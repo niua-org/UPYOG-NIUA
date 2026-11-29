@@ -298,7 +298,7 @@ def intent_and_ui_node(state: AdvBookingState) -> dict:
 
     clean_um = user_msg.strip().lower()
 
-    # 18. Machine cancel command from UI button: [CANCEL_DRAFT]
+    # 18. UI-triggered draft cancellation: resets all fields when the frontend sends the [CANCEL_DRAFT] control message
     if user_msg.strip() == "[CANCEL_DRAFT]":
         logger.info(f"[adv_booking.intent_and_ui] Received UI [CANCEL_DRAFT] for phone={phone_number}")
         reset_draft = {f: None for f in ALL_FIELDS}
@@ -340,7 +340,6 @@ def intent_and_ui_node(state: AdvBookingState) -> dict:
 
         user_lang = state.get("user_language") or ("hi" if any('ऀ' <= c <= 'ॿ' for c in user_msg) else "en")
         msg = get_adv_cancellation_message(user_lang)
-        MemoryManager.save_long_term_interaction(phone_number=phone_number, role="assistant", content=msg)
         return {"messages": [AIMessage(content=msg)], "draft_booking": reset_draft, "missing_fields": []}    
 
     # 3. Resume logic — 'continue' alone (sent by draft switcher) always resumes

@@ -877,6 +877,11 @@ def mdms_get(module_name: str, master_name: str, base_url: Optional[str] = None)
         logger.error(f"[mdms_get] MDMS error for {module_name}/{master_name}: {e}")
         return []
 
+def _is_night_light_enabled(value: Any) -> bool:
+    """Check whether a night-light value represents an enabled state."""
+    return value is True or str(value).strip().lower() in {
+        "true", "yes", "1"
+    }
 
 def slot_search(addType: str, faceArea: str, location: str,
                 start_date: str, end_date: str, nightLight: bool,
@@ -898,7 +903,7 @@ def slot_search(addType: str, faceArea: str, location: str,
         req_info = api_client.get_system_request_info()
 
     # UPYOG /_slot-search expects nightLight as a string ("true"/"false") and bookingId="" to match the frontend payload
-    is_nl_req=nightLight is True or str(nightLight).strip().lower() in ("true","yes","1")
+    is_nl_req=_is_night_light_enabled(nightLight)
     payload = {
         "RequestInfo": req_info,
         "advertisementSlotSearchCriteria": [{
@@ -935,7 +940,7 @@ def slot_search(addType: str, faceArea: str, location: str,
                 raw_nl = s.get("nightLight")
                 if raw_nl is None:
                     raw_nl=is_nl_req
-                is_nl_slot = raw_nl is True or str(raw_nl).strip().lower() in ("true", "yes", "1")
+                is_nl_slot = _is_night_light_enabled(raw_nl)
 
                 normalized.append({
                     "type":   s.get("addType")       or addType,

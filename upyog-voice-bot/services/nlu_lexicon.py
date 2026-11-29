@@ -114,3 +114,50 @@ def is_generic_service_initiation(text: str) -> bool:
     """Returns True if user input is a generic service initiation phrase without detailed form values."""
     clean = (text or "").strip().lower()
     return bool(GENERIC_INITIATION_REGEX.search(clean))
+# ====================================================================
+# 7. DRAFT MENU SELECTION KEYWORDS
+# ====================================================================
+DRAFT_CONTINUE_KEYWORDS: Set[str] = {
+    "continue", "resume", "continue application", "resume application", "draft continue", "draft resume",
+    "jaari", "aage", "aage badho", "wahi se", "1", "option 1"
+}
+
+DRAFT_START_NEW_KEYWORDS: Set[str] = {
+    "start new", "start new application", "new application", "new",
+    "fresh", "naya", "nayi", "shuru se", "restart", "start over",
+    "naya application", "nayi shikayat", "new service", "new request", "2", "option 2"
+}
+
+DRAFT_CANCEL_KEYWORDS: Set[str] = {
+    "cancel", "cancel draft", "delete draft", "delete", "discard",
+    "clear", "remove", "hatao", "hata do", "hata", "radd", "mitado", "3", "option 3"
+}
+
+def _matches_draft_action(text: str, keywords: Set[str]) -> bool:
+    clean = (text or "").strip().lower()
+    return clean in keywords or any(clean.startswith(k + " ") for k in keywords)
+
+
+def is_draft_continue(text: str) -> bool:
+    return _matches_draft_action(text, DRAFT_CONTINUE_KEYWORDS)
+
+
+def is_draft_start_new(text: str) -> bool:
+    return _matches_draft_action(text, DRAFT_START_NEW_KEYWORDS)
+
+
+def is_draft_cancel(text: str) -> bool:
+    return _matches_draft_action(text, DRAFT_CANCEL_KEYWORDS)
+
+# ====================================================================
+# 8. GENERIC OPTION RESPONSES & WORKFLOW CANCEL INTENTS
+# ====================================================================
+GENERIC_OPTION_RESPONSES: Set[str] = {
+    "yes", "no", "yeah", "yup", "ya", "ok", "okay", "sure",
+    "confirm", "cancel", "haan", "nahi", "nahin", "1", "2",
+    "option 1", "option 2"
+}
+
+WORKFLOW_CANCEL_INTENTS: Set[str] = {
+    "adv_cancel", "booking_cancel", "grievance_cancel"
+}

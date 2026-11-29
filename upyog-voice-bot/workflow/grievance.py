@@ -436,7 +436,6 @@ def extraction_node(state: GrievanceState):
     # Deterministic extraction based on the active step being answered
     cleaned_input = re.sub(r'^\d+[\.\)]\s*', '', user_msg).strip() # Strip leading numbering e.g. "1. PropertyTax" -> "PropertyTax"
     # Use centralized lexicon to ensure consistent exclusion across all fields
-    EXCLUDED_WORDS = EXCLUDED_FIELD_WORDS
     
     if curr_field == "category":
         cats = draft.get("_category_options") or _pgr_categories()
@@ -458,7 +457,7 @@ def extraction_node(state: GrievanceState):
             norm_input = re.sub(r'[\s_]+', '', cleaned_input.lower())
             matched_cat = None
             # Guard: Refusal when asked for Category
-            if norm_input in EXCLUDED_WORDS:
+            if norm_input in EXCLUDED_FIELD_WORDS:
                 draft.setdefault("_failed_fields", [])
                 if "category" not in draft["_failed_fields"]:
                     draft["_failed_fields"].append("category")
@@ -468,7 +467,7 @@ def extraction_node(state: GrievanceState):
                 )
 
             # Guard: Refusal words must NEVER match as a category
-            if norm_input not in EXCLUDED_WORDS:
+            if norm_input not in EXCLUDED_FIELD_WORDS:
                 # 1. Exact match
                 matched_cat = next((k for k in cat_keys if re.sub(r'[\s_]+', '', k.lower()) == norm_input), None)
                 # 2. Substring match only if input has 3+ characters (prevents short words like "no" matching)
@@ -506,7 +505,7 @@ def extraction_node(state: GrievanceState):
             norm_input = re.sub(r'[\s_]+', '', cleaned_input.lower())
             matched = None
             # Guard: Refusal when asked for Sub-Category / Complaint Type
-            if norm_input in EXCLUDED_WORDS:
+            if norm_input in EXCLUDED_FIELD_WORDS:
                 draft.setdefault("_failed_fields", [])
                 if "sub_category" not in draft["_failed_fields"]:
                     draft["_failed_fields"].append("sub_category")
@@ -516,7 +515,7 @@ def extraction_node(state: GrievanceState):
                 )
      
             # Guard: Refusal words must NEVER match as a sub-category
-            if norm_input not in EXCLUDED_WORDS:
+            if norm_input not in EXCLUDED_FIELD_WORDS:
             # 1. Exact match
                 matched = next((s for s in sub_ops if re.sub(r'[\s_]+', '', s["name"].lower()) == norm_input), None)
                 # 2. Substring match only if input has 3+ characters
@@ -553,7 +552,7 @@ def extraction_node(state: GrievanceState):
             norm_input = re.sub(r'[\s_]+', '', cleaned_input.lower())
             matched = None
             # Guard: Refusal when asked for Area / Locality
-            if norm_input in EXCLUDED_WORDS:
+            if norm_input in EXCLUDED_FIELD_WORDS:
                 draft.setdefault("_failed_fields", [])
                 if "locality" not in draft["_failed_fields"]:
                     draft["_failed_fields"].append("locality")
@@ -561,7 +560,7 @@ def extraction_node(state: GrievanceState):
                     "**Area / Locality is required** so our municipal officers can locate and resolve the issue. "
                     "Please select your locality from the list, or type **'cancel'** to exit."
                 )
-            if norm_input not in EXCLUDED_WORDS:
+            if norm_input not in EXCLUDED_FIELD_WORDS:
                 matched = next((l for l in loc_ops if re.sub(r'[\s_]+', '', l["name"].lower()) == norm_input), None)
             # 2. Substring match only if input has 3+ characters (prevents "no" matching "Gali No.")
             if not matched and len(norm_input) >= 3:
@@ -653,7 +652,7 @@ def extraction_node(state: GrievanceState):
     )
 
     if bot_actually_asked and curr_field and not draft.get(curr_field) and curr_field not in draft.get("_field_errors", {}):
-        if not is_start_new_workflow(user_msg) and not is_meta_cmd and norm_input not in EXCLUDED_WORDS:
+        if not is_start_new_workflow(user_msg) and not is_meta_cmd and norm_input not in EXCLUDED_FIELD_WORDS:
             if curr_field == "sub_category":
                 # Wipe mismatched description so it doesn't linger and contradict the chosen complaint type
                 draft["description"] = None

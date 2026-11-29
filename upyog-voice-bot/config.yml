@@ -53,7 +53,6 @@ system_messages:
       en: "Understood. The request has been cancelled. How else can I assist you today?"
       hi: "ठीक है, अनुरोध रद्द कर दिया गया है। मैं आपकी और क्या सहायता कर सकता हूँ?"
 
-
 # ============================================================
 # Services Registry
 # The bot reads this at runtime to build its greeting message.
