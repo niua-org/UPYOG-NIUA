@@ -16,9 +16,11 @@ import org.upyog.family.web.contract.FamilyMergeRequest;
 import org.upyog.family.web.contract.FamilyRequest;
 import org.upyog.family.web.contract.FamilySplitRequest;
 import org.upyog.family.web.contract.RuralPropertyDetail;
+import org.upyog.family.web.contract.UrbanPropertyDetail;
 import org.upyog.family.web.contract.UserIncomeDetail;
 import org.upyog.family.web.contract.UserProperty;
 import org.upyog.family.web.contract.UserVehicleDetail;
+import org.upyog.family.web.contract.Workflow;
 import org.egov.tracer.model.CustomException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -307,6 +309,102 @@ class FamilyValidatorTest {
     }
 
     /**
+     * Verifies that family creation succeeds when declared urban property has a valid OTP consent token.
+     */
+    @Test
+    @DisplayName("validateCreate should succeed with urban property when valid consent token is provided")
+    void validateCreate_UrbanProperty_ValidConsentToken_Success() {
+        when(familyRepository.findActiveFamilyIdsByMemberUuid(anyString())).thenReturn(Collections.emptyList());
+        when(userClient.validatePropertyConsentToken(eq("PB-PT-2026-001"), eq("PROP-CONSENT-123"), any()))
+                .thenReturn(true);
+
+        UserProperty urbanProp = UserProperty.builder()
+                .localityType("URBAN")
+                .ownershipType("INDIVIDUAL")
+                .consentToken("PROP-CONSENT-123")
+                .urbanPropertyDetail(UrbanPropertyDetail.builder()
+                        .upyogPropertyId("PB-PT-2026-001")
+                        .urbanAddress("House 123, Amritsar")
+                        .build())
+                .build();
+
+        family.getMembers().get(0).setProperties(Collections.singletonList(urbanProp));
+        family.setFamilyAddressPropertyId("PB-PT-2026-001");
+
+        assertDoesNotThrow(() -> validator.validateCreate(request));
+    }
+
+    /**
+     * Verifies that family creation throws INVALID_PROPERTY_CONSENT_TOKEN when urban property has an invalid or expired token.
+     */
+    @Test
+    @DisplayName("validateCreate should fail with urban property when invalid consent token is provided")
+    void validateCreate_UrbanProperty_InvalidConsentToken_ThrowsException() {
+        when(familyRepository.findActiveFamilyIdsByMemberUuid(anyString())).thenReturn(Collections.emptyList());
+        when(userClient.validatePropertyConsentToken(eq("PB-PT-2026-001"), eq("PROP-CONSENT-INVALID"), any()))
+                .thenReturn(false);
+
+        UserProperty urbanProp = UserProperty.builder()
+                .localityType("URBAN")
+                .ownershipType("INDIVIDUAL")
+                .consentToken("PROP-CONSENT-INVALID")
+                .urbanPropertyDetail(UrbanPropertyDetail.builder()
+                        .upyogPropertyId("PB-PT-2026-001")
+                        .urbanAddress("House 123, Amritsar")
+                        .build())
+                .build();
+
+        family.getMembers().get(0).setProperties(Collections.singletonList(urbanProp));
+        family.setFamilyAddressPropertyId("PB-PT-2026-001");
+
+        CustomException ex = assertThrows(CustomException.class, () -> validator.validateCreate(request));
+        assertEquals(FamilyConstants.ERROR_INVALID_PROPERTY_CONSENT_TOKEN, ex.getCode());
+    }
+
+    @Test
+    @DisplayName("validateCreate should fail with urban property when consent token is missing")
+    void validateCreate_UrbanProperty_MissingConsentToken_ThrowsException() {
+        when(familyRepository.findActiveFamilyIdsByMemberUuid(anyString())).thenReturn(Collections.emptyList());
+
+        UserProperty urbanProp = UserProperty.builder()
+                .localityType("URBAN")
+                .ownershipType("INDIVIDUAL")
+                .urbanPropertyDetail(UrbanPropertyDetail.builder()
+                        .upyogPropertyId("PB-PT-2026-001")
+                        .urbanAddress("House 123, Amritsar")
+                        .build())
+                .build();
+
+        family.getMembers().get(0).setProperties(Collections.singletonList(urbanProp));
+        family.setFamilyAddressPropertyId("PB-PT-2026-001");
+
+        CustomException ex = assertThrows(CustomException.class, () -> validator.validateCreate(request));
+        assertEquals(FamilyConstants.ERROR_PROPERTY_CONSENT_TOKEN_REQUIRED, ex.getCode());
+    }
+
+    @Test
+    @DisplayName("validateCreate should fail with urban property when userClient is null")
+    void validateCreate_UrbanProperty_NullUserClient_ThrowsException() {
+        FamilyValidator validatorWithoutClient = new FamilyValidator(familyRepository, fileStoreClient, familyMasterDataService, null);
+
+        UserProperty urbanProp = UserProperty.builder()
+                .localityType("URBAN")
+                .ownershipType("INDIVIDUAL")
+                .consentToken("PROP-CONSENT-123")
+                .urbanPropertyDetail(UrbanPropertyDetail.builder()
+                        .upyogPropertyId("PB-PT-2026-001")
+                        .urbanAddress("House 123, Amritsar")
+                        .build())
+                .build();
+
+        family.getMembers().get(0).setProperties(Collections.singletonList(urbanProp));
+        family.setFamilyAddressPropertyId("PB-PT-2026-001");
+
+        CustomException ex = assertThrows(CustomException.class, () -> validatorWithoutClient.validateCreate(request));
+        assertEquals(FamilyConstants.ERROR_INVALID_REQUEST, ex.getCode());
+    }
+
+    /**
      * Fix for PR Comment #15 (FamilyValidator.java:210):
      * Verifies that validateCreate throws an exception when familyAddressPropertyId does not match
      * any of the declared properties of the family members.
@@ -461,5 +559,122 @@ class FamilyValidatorTest {
 
         CustomException ex = assertThrows(CustomException.class, () -> validator.validateCreate(request));
         assertEquals("USER_NOT_VERIFIED", ex.getCode());
+    }
+
+    @Test
+    @DisplayName("validateUpdate with workflow APPROVE should succeed for PENDING_FOR_APPROVAL status even when caller is officer")
+    void validateUpdate_WithWorkflowAction_SucceedsForPendingApprovalStatus() {
+        Family existingFamily = Family.builder()
+                .familyId("FAM-2026-0001")
+                .tenantId("pg.citya")
+                .headUserUuid("user-uuid-head")
+                .status(FamilyStatus.PENDING_FOR_APPROVAL)
+                .members(new ArrayList<>(Collections.singletonList(
+                        FamilyMember.builder().userUuid("user-uuid-head").relationshipWithHead("HEAD").isHead(true).active(true).build()
+                )))
+                .build();
+
+        Family updatePayload = Family.builder()
+                .familyId("FAM-2026-0001")
+                .tenantId("pg.citya")
+                .workflow(Workflow.builder().action(FamilyConstants.ACTION_APPROVE).comments("Approved").build())
+                .build();
+
+        FamilyRequest updateRequest = FamilyRequest.builder()
+                .family(updatePayload)
+                .requestInfo(RequestInfo.builder().userInfo(User.builder().uuid("officer-uuid").build()).build())
+                .build();
+
+        assertDoesNotThrow(() -> validator.validateUpdate(updateRequest, existingFamily));
+    }
+
+    @Test
+    @DisplayName("validateUpdate with workflow APPROVE should succeed for INACTIVE status when approving newly created family")
+    void validateUpdate_WithWorkflowAction_SucceedsForInactiveFamily() {
+        Family existingFamily = Family.builder()
+                .familyId("FAM-2026-0001")
+                .tenantId("pg.citya")
+                .headUserUuid("user-uuid-head")
+                .status(FamilyStatus.INACTIVE)
+                .members(new ArrayList<>(Collections.singletonList(
+                        FamilyMember.builder().userUuid("user-uuid-head").relationshipWithHead("HEAD").isHead(true).active(true).build()
+                )))
+                .build();
+
+        Family updatePayload = Family.builder()
+                .familyId("FAM-2026-0001")
+                .tenantId("pg.citya")
+                .workflow(Workflow.builder().action(FamilyConstants.ACTION_APPROVE).build())
+                .members(new ArrayList<>(Collections.singletonList(
+                        FamilyMember.builder().userUuid("user-uuid-head").relationshipWithHead("HEAD").isHead(true).active(true).build()
+                )))
+                .build();
+
+        FamilyRequest updateRequest = FamilyRequest.builder()
+                .family(updatePayload)
+                .requestInfo(RequestInfo.builder().userInfo(User.builder().uuid("officer-uuid").build()).build())
+                .build();
+
+        assertDoesNotThrow(() -> validator.validateUpdate(updateRequest, existingFamily));
+    }
+
+    @Test
+    @DisplayName("validateUpdate without workflow should fail if caller is not the HoF")
+    void validateUpdate_WithoutWorkflow_UnauthorizedNonHoFCaller() {
+        Family existingFamily = Family.builder()
+                .familyId("FAM-2026-0001")
+                .tenantId("pg.citya")
+                .headUserUuid("user-uuid-head")
+                .status(FamilyStatus.ACTIVE)
+                .build();
+
+        Family updatePayload = Family.builder()
+                .familyId("FAM-2026-0001")
+                .tenantId("pg.citya")
+                .category("GENERAL")
+                .build();
+
+        FamilyRequest updateRequest = FamilyRequest.builder()
+                .family(updatePayload)
+                .requestInfo(RequestInfo.builder().userInfo(User.builder().uuid("random-caller-uuid").build()).build())
+                .build();
+
+        CustomException ex = assertThrows(CustomException.class, () -> validator.validateUpdate(updateRequest, existingFamily));
+        assertEquals(FamilyConstants.ERROR_UNAUTHORIZED_ACCESS, ex.getCode());
+    }
+
+    @Test
+    @DisplayName("validateCreate should throw exception when workflow action is blank in payload")
+    void validateCreate_BlankWorkflowAction_ThrowsException() {
+        family.setWorkflow(Workflow.builder().action("").build());
+        CustomException ex = assertThrows(CustomException.class, () -> validator.validateCreate(request));
+        assertEquals(FamilyConstants.ERROR_INVALID_REQUEST, ex.getCode());
+        assertEquals(FamilyConstants.MSG_WORKFLOW_DATA_EMPTY, ex.getMessage());
+    }
+
+    @Test
+    @DisplayName("validateUpdate should throw exception when workflow action is blank in payload")
+    void validateUpdate_BlankWorkflowAction_ThrowsException() {
+        Family existingFamily = Family.builder()
+                .familyId("FAM-2026-0001")
+                .tenantId("pg.citya")
+                .headUserUuid("user-uuid-head")
+                .status(FamilyStatus.ACTIVE)
+                .build();
+
+        Family updatePayload = Family.builder()
+                .familyId("FAM-2026-0001")
+                .tenantId("pg.citya")
+                .workflow(Workflow.builder().action(" ").build())
+                .build();
+
+        FamilyRequest updateRequest = FamilyRequest.builder()
+                .family(updatePayload)
+                .requestInfo(RequestInfo.builder().userInfo(User.builder().uuid("officer-uuid").build()).build())
+                .build();
+
+        CustomException ex = assertThrows(CustomException.class, () -> validator.validateUpdate(updateRequest, existingFamily));
+        assertEquals(FamilyConstants.ERROR_INVALID_REQUEST, ex.getCode());
+        assertEquals(FamilyConstants.MSG_WORKFLOW_DATA_EMPTY, ex.getMessage());
     }
 }
