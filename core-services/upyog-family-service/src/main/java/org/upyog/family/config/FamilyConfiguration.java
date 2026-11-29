@@ -9,6 +9,12 @@ import org.egov.tracer.model.CustomException;
 import org.upyog.family.util.FamilyConstants;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
+import org.apache.commons.lang3.StringUtils;
+
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Service configuration properties for upyog-family-service.
@@ -160,6 +166,15 @@ public class FamilyConfiguration {
     @Value("${family.kafka.assign.hof.topic}")
     private String assignHofTopic;
 
+    @Value("${family.kafka.asset.property.save.topic}")
+    private String saveAssetPropertyTopic;
+
+    @Value("${family.kafka.asset.income.save.topic}")
+    private String saveAssetIncomeTopic;
+
+    @Value("${family.kafka.asset.vehicle.save.topic}")
+    private String saveAssetVehicleTopic;
+
     @Value("${family.default.offset}")
     private Integer defaultOffset;
 
@@ -187,6 +202,73 @@ public class FamilyConfiguration {
 
     @Value("${family.workflow.module.name}")
     private String familyModuleName;
+
+    // Rural Property IdGen & User Document Integration
+    @Value("${egov.idgen.rural.property.id.name}")
+    private String idGenRuralPropertyIdName;
+
+    @Value("${egov.user.document.create.path}")
+    private String userDocumentCreatePath;
+
+    @Value("${egov.user.document.search.path}")
+    private String userDocumentSearchPath;
+
+    // Asset Authorization & Search Pagination
+    @Value("${egov.asset.privileged.roles}")
+    private String assetPrivilegedRoles;
+
+    @Value("${egov.asset.search.default.limit}")
+    private Integer assetSearchDefaultLimit;
+
+    @Value("${egov.asset.search.max.limit}")
+    private Integer assetSearchMaxLimit;
+
+    @Value("${egov.asset.search.default.offset}")
+    private Integer assetSearchDefaultOffset;
+
+    // Income Identifier Type MDMS & Fallback Configuration
+    @Value("${mdms.income.identifier.type.enabled}")
+    private Boolean mdmsIncomeIdentifierTypeEnabled;
+
+    @Value("${mdms.income.identifier.type.moduleName}")
+    private String mdmsIncomeIdentifierTypeModuleName;
+
+    @Value("${mdms.income.identifier.type.masterName}")
+    private String mdmsIncomeIdentifierTypeMasterName;
+
+    @Value("${mdms.income.identifier.type.filter}")
+    private String mdmsIncomeIdentifierTypeFilter;
+
+    @Value("${income.identifier.types.allowed}")
+    private String allowedIncomeIdentifierTypes;
+
+    @Value("${income.identifier.type.cache.ttl.millis}")
+    private Long incomeIdentifierTypeCacheTtlMillis;
+
+    // Property Service & Urban Property OTP Verification
+    @Value("${property.service.host}")
+    private String propertyServiceHost;
+
+    @Value("${property.service.search.endpoint}")
+    private String propertyServiceSearchEndpoint;
+
+    @Value("${property.service.system.role}")
+    private String propertyServiceSystemRole;
+
+    @Value("${property.otp.fixed.enabled}")
+    private Boolean propertyOtpFixedEnabled;
+
+    @Value("${property.otp.fixed.value}")
+    private String propertyOtpFixedValue;
+
+    @Value("${property.otp.reference.ttl.ms}")
+    private Long propertyOtpReferenceTtlMs;
+
+    @Value("${property.otp.verify.max.attempts}")
+    private Integer propertyOtpVerifyMaxAttempts;
+
+    @Value("${property.consent.token.ttl.ms}")
+    private Long propertyConsentTokenTtlMs;
 
     /**
      * Gets the configured time-to-live (TTL) for consent tokens in milliseconds.
@@ -226,5 +308,21 @@ public class FamilyConfiguration {
                     "family.otp.reference.ttl.minutes is not configured");
         }
         return familyOtpReferenceTtlMinutes * 60L * 1000L;
+    }
+
+    /**
+     * Resolves the configured set of privileged role codes permitted to access citizen assets.
+     *
+     * @return set of uppercase role codes
+     */
+    public Set<String> getAssetPrivilegedRoles() {
+        if (StringUtils.isBlank(assetPrivilegedRoles)) {
+            return Collections.emptySet();
+        }
+        return Arrays.stream(assetPrivilegedRoles.split(","))
+                .map(String::trim)
+                .filter(StringUtils::isNotBlank)
+                .map(String::toUpperCase)
+                .collect(Collectors.toSet());
     }
 }

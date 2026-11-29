@@ -85,4 +85,33 @@ public interface UserClient {
      * @return true if valid and unexpired
      */
     boolean validatePropertyConsentToken(String propertyId, String consentToken, RequestInfo requestInfo);
+
+    /**
+     * Persists a citizen document attachment via {@code egov-user} document endpoint.
+     *
+     * @param document    document metadata and filestoreId
+     * @param userUuid    owning citizen UUID
+     * @param tenantId    tenant identifier
+     * @param requestInfo request context envelope
+     * @return created document with assigned ID, or null if persistence failed/skipped
+     */
+    default org.upyog.family.web.contract.UserDocument createDocument(org.upyog.family.web.contract.UserDocument document,
+                                                                      String userUuid, String tenantId,
+                                                                      RequestInfo requestInfo) {
+        return null;
+    }
+
+    /**
+     * Batch-fetches citizen documents by their IDs from {@code egov-user} document search endpoint.
+     *
+     * @param documentIds list of document IDs
+     * @param tenantId    optional tenant identifier
+     * @param requestInfo request context envelope
+     * @return map of document ID to UserDocument
+     */
+    default Map<String, org.upyog.family.web.contract.UserDocument> searchDocumentsByIds(List<String> documentIds,
+                                                                                         String tenantId,
+                                                                                         RequestInfo requestInfo) {
+        return java.util.Collections.emptyMap();
+    }
 }

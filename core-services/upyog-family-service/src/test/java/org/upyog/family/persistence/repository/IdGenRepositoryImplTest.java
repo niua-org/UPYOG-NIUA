@@ -137,6 +137,35 @@ class IdGenRepositoryImplTest {
     }
 
     @Test
+    @DisplayName("generateRuralPropertyId: Successfully generates single rural property ID via IDGen")
+    void testGenerateRuralPropertyId_Success() {
+        when(configuration.getIdGenHost()).thenReturn("http://localhost:8086");
+        when(configuration.getIdGenPath()).thenReturn("/egov-idgen/id/_generate");
+        when(configuration.getIdGenRuralPropertyIdName()).thenReturn("rural.property.id");
+
+        Map<String, Object> mockResponse = new HashMap<>();
+        Map<String, Object> idRes = new HashMap<>();
+        idRes.put("id", "RP-2026-000001");
+        mockResponse.put("idResponses", Collections.singletonList(idRes));
+
+        when(restTemplate.postForObject(eq("http://localhost:8086/egov-idgen/id/_generate"), any(HttpEntity.class), eq(Map.class)))
+                .thenReturn(mockResponse);
+
+        String ruralId = idGenRepository.generateRuralPropertyId(new RequestInfo(), "pg.citya");
+
+        assertEquals("RP-2026-000001", ruralId);
+    }
+
+    @Test
+    @DisplayName("generateRuralPropertyId: Throws CustomException when rural property ID name is missing")
+    void testGenerateRuralPropertyId_MissingConfig_ThrowsCustomException() {
+        when(configuration.getIdGenRuralPropertyIdName()).thenReturn(null);
+
+        assertThrows(CustomException.class, () ->
+                idGenRepository.generateRuralPropertyId(new RequestInfo(), "pg.citya"));
+    }
+
+    @Test
     @DisplayName("getIdList: Throws CustomException when IDGen service returns empty response")
     void testGetIdList_EmptyResponse_ThrowsCustomException() {
         when(configuration.getIdGenHost()).thenReturn("http://localhost:8086");

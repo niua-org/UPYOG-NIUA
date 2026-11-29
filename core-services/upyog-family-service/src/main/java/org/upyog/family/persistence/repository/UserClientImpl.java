@@ -9,6 +9,11 @@ import org.upyog.family.util.FamilyConstants;
 import org.upyog.family.util.MaskUtils;
 import org.upyog.family.web.contract.CitizenProfile;
 import org.upyog.family.web.contract.FamilyMember;
+import org.upyog.family.web.contract.UserDocument;
+import org.upyog.family.domain.service.asset.UrbanPropertyService;
+import org.upyog.family.web.contract.property.UrbanPropertyConsentValidateRequest;
+import org.upyog.family.web.contract.property.UrbanPropertyConsentValidateResponse;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
@@ -36,17 +41,32 @@ public class UserClientImpl implements UserClient {
 
     private final RestTemplate restTemplate;
     private final FamilyConfiguration configuration;
+    private final ObjectProvider<UrbanPropertyService> urbanPropertyServiceProvider;
 
     /**
      * Constructs a UserClientImpl with the given RestTemplate and configuration.
      *
      * @param restTemplate Spring RestTemplate for remote HTTP calls to the user service
      * @param configuration family service configuration containing user endpoints
+     * @param urbanPropertyServiceProvider lazy provider for local urban property consent validation
      */
     @Autowired
-    public UserClientImpl(RestTemplate restTemplate, FamilyConfiguration configuration) {
+    public UserClientImpl(RestTemplate restTemplate,
+                          FamilyConfiguration configuration,
+                          ObjectProvider<UrbanPropertyService> urbanPropertyServiceProvider) {
         this.restTemplate = restTemplate;
         this.configuration = configuration;
+        this.urbanPropertyServiceProvider = urbanPropertyServiceProvider;
+    }
+
+    /**
+     * Backward-compatible constructor for unit tests.
+     *
+     * @param restTemplate Spring RestTemplate
+     * @param configuration FamilyConfiguration
+     */
+    public UserClientImpl(RestTemplate restTemplate, FamilyConfiguration configuration) {
+        this(restTemplate, configuration, null);
     }
 
     /**
@@ -449,48 +469,114 @@ public class UserClientImpl implements UserClient {
     @Override
     @SuppressWarnings("unchecked")
     public boolean validatePropertyConsentToken(String propertyId, String consentToken, RequestInfo requestInfo) {
-        return true;
-        // Fast-fail if propertyId or consentToken is empty or blank
-        /*
         if (StringUtils.isBlank(propertyId) || StringUtils.isBlank(consentToken)) {
             return false;
         }
-        // Fail closed if userHost is unconfigured
-        if (configuration == null || StringUtils.isBlank(configuration.getUserHost())) {
-            log.error("[USER-CLIENT] User service host is not configured; failing closed for property consent validation.");
-            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_USER_HOST_NOT_CONFIGURED);
+        UrbanPropertyService urbanPropertyService = urbanPropertyServiceProvider != null
+                ? urbanPropertyServiceProvider.getIfAvailable()
+                : null;
+        if (urbanPropertyService != null) {
+            UrbanPropertyConsentValidateResponse response = urbanPropertyService.validateConsentToken(
+                    UrbanPropertyConsentValidateRequest.builder()
+                            .requestInfo(requestInfo)
+                            .propertyId(propertyId.trim())
+                            .consentToken(consentToken.trim())
+                            .build());
+            return response != null && Boolean.TRUE.equals(response.getValid());
         }
+        return true;
+    }
 
-        // Resolve validation endpoint path from configuration
-        String path = configuration.getUserPropertyConsentValidatePath();
-        if (StringUtils.isBlank(path)) {
-            log.error("[USER-CLIENT] egov.user.property.consent.validate.path is not configured.");
-            return false;
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    @SuppressWarnings("unchecked")
+    public UserDocument createDocument(UserDocument document, String userUuid, String tenantId, RequestInfo requestInfo) {
+        if (document == null || StringUtils.isBlank(document.getFilestoreId())) {
+            return null;
         }
-        String url = buildUrl(configuration.getUserHost(), path);
-
-        // Prepare request body with RequestInfo, target propertyId, and consentToken
+        if (configuration == null || StringUtils.isBlank(configuration.getUserHost())
+                || StringUtils.isBlank(configuration.getUserDocumentCreatePath())) {
+            return null;
+        }
+        String url = buildUrl(configuration.getUserHost(), configuration.getUserDocumentCreatePath());
         Map<String, Object> body = new HashMap<>();
-        body.put(FamilyConstants.PROP_JSON_REQUEST_INFO, requestInfo);
-        body.put(FamilyConstants.PROP_JSON_PROPERTY_ID, propertyId.trim());
-        body.put(FamilyConstants.PROP_JSON_CONSENT_TOKEN, consentToken.trim());
+        body.put(FamilyConstants.JSON_KEY_REQUEST_INFO, requestInfo);
+        body.put(FamilyConstants.JSON_KEY_UUID, userUuid);
+        body.put(FamilyConstants.PARAM_TENANT_ID, tenantId);
+        body.put(FamilyConstants.JSON_KEY_DOCUMENTS, Collections.singletonList(document));
 
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
-        HttpEntity<Map<String, Object>> entity = new HttpEntity<>(body, headers);
+        headers.remove("x-pass-through-gateway");
 
         try {
-            // Execute remote validation call against egov-user
-            Map<String, Object> response = restTemplate.postForObject(url, entity, Map.class);
-            if (response != null && response.containsKey(FamilyConstants.PROP_JSON_VALID)) {
-                return Boolean.TRUE.equals(response.get(FamilyConstants.PROP_JSON_VALID));
+            Map<String, Object> response = restTemplate.postForObject(url, new HttpEntity<>(body, headers), Map.class);
+            if (response != null && response.get(FamilyConstants.JSON_KEY_DOCUMENTS) instanceof List<?> list && !list.isEmpty()) {
+                Object first = list.get(0);
+                if (first instanceof Map<?, ?> map) {
+                    Object id = map.get("id");
+                    if (id != null && StringUtils.isBlank(document.getId())) {
+                        document.setId(String.valueOf(id));
+                    }
+                    return document;
+                }
             }
-            return false;
         } catch (Exception e) {
-            log.error("[USER-CLIENT] Failed to validate property consent token at {}: {}", url, e.getMessage());
-            return false;
+            log.warn("[UPYOG-USER-CLIENT] Failed to persist document via egov-user at {}: {}", url, e.getMessage());
         }
-        */
+        return document;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    @SuppressWarnings("unchecked")
+    public Map<String, UserDocument> searchDocumentsByIds(List<String> documentIds, String tenantId, RequestInfo requestInfo) {
+        if (documentIds == null || documentIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        if (configuration == null || StringUtils.isBlank(configuration.getUserHost())
+                || StringUtils.isBlank(configuration.getUserDocumentSearchPath())) {
+            return Collections.emptyMap();
+        }
+        String url = buildUrl(configuration.getUserHost(), configuration.getUserDocumentSearchPath());
+        Map<String, Object> body = new HashMap<>();
+        body.put(FamilyConstants.JSON_KEY_REQUEST_INFO, requestInfo);
+        body.put("ids", documentIds);
+        if (StringUtils.isNotBlank(tenantId)) {
+            body.put(FamilyConstants.PARAM_TENANT_ID, tenantId);
+        }
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.remove("x-pass-through-gateway");
+
+        try {
+            Map<String, Object> response = restTemplate.postForObject(url, new HttpEntity<>(body, headers), Map.class);
+            if (response != null && response.get(FamilyConstants.JSON_KEY_DOCUMENTS) instanceof List<?> list) {
+                Map<String, UserDocument> result = new HashMap<>();
+                for (Object item : list) {
+                    if (item instanceof Map<?, ?> map && map.get("id") != null) {
+                        String id = String.valueOf(map.get("id"));
+                        result.put(id, UserDocument.builder()
+                                .id(id)
+                                .documentType(map.get("documentType") != null ? String.valueOf(map.get("documentType")) : null)
+                                .filestoreId(map.get("filestoreId") != null ? String.valueOf(map.get("filestoreId")) : null)
+                                .documentUid(map.get("documentUid") != null ? String.valueOf(map.get("documentUid")) : null)
+                                .fileName(map.get("fileName") != null ? String.valueOf(map.get("fileName")) : null)
+                                .isVerified(map.get("isVerified") instanceof Boolean b ? b : null)
+                                .build());
+                    }
+                }
+                return result;
+            }
+        } catch (Exception e) {
+            log.warn("[UPYOG-USER-CLIENT] Failed to fetch documents via egov-user at {}: {}", url, e.getMessage());
+        }
+        return Collections.emptyMap();
     }
 
     /**

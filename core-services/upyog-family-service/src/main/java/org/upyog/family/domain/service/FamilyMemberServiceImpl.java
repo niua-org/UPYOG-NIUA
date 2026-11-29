@@ -6,6 +6,7 @@ import org.egov.common.contract.request.RequestInfo;
 import org.egov.tracer.model.CustomException;
 import org.upyog.family.config.FamilyConfiguration;
 import org.upyog.family.domain.model.MemberStatus;
+import org.upyog.family.domain.service.asset.FamilyMemberAssetService;
 import org.upyog.family.domain.validator.AddMemberValidator;
 import org.upyog.family.domain.validator.JoinFamilyValidator;
 import org.upyog.family.domain.validator.LeaveFamilyValidator;
@@ -65,6 +66,7 @@ public class FamilyMemberServiceImpl implements FamilyMemberService {
     private final KafkaProducer kafkaProducer;
     private final FamilyConfiguration configuration;
     private final IdGenRepository idGenRepository;
+    private final FamilyMemberAssetService memberAssetService;
 
     /**
      * Constructs {@link FamilyMemberServiceImpl} with all required repository and validator dependencies.
@@ -77,6 +79,7 @@ public class FamilyMemberServiceImpl implements FamilyMemberService {
      * @param kafkaProducer asynchronous messaging producer for DB persistence
      * @param configuration service configuration properties
      * @param idGenRepository idgen repository for generating formatted member IDs
+     * @param memberAssetService optional local asset persistence and enrichment service
      */
     @Autowired
     public FamilyMemberServiceImpl(FamilyRepository familyRepository,
@@ -86,7 +89,8 @@ public class FamilyMemberServiceImpl implements FamilyMemberService {
                                   UserClient userClient,
                                   KafkaProducer kafkaProducer,
                                   FamilyConfiguration configuration,
-                                  @Autowired(required = false) IdGenRepository idGenRepository) {
+                                  @Autowired(required = false) IdGenRepository idGenRepository,
+                                  @Autowired(required = false) FamilyMemberAssetService memberAssetService) {
         this.familyRepository = familyRepository;
         this.addMemberValidator = addMemberValidator;
         this.joinFamilyValidator = joinFamilyValidator;
@@ -95,6 +99,21 @@ public class FamilyMemberServiceImpl implements FamilyMemberService {
         this.kafkaProducer = kafkaProducer;
         this.configuration = configuration;
         this.idGenRepository = idGenRepository;
+        this.memberAssetService = memberAssetService;
+    }
+
+    /**
+     * Constructs {@link FamilyMemberServiceImpl} without optional asset service for testing/backwards compatibility.
+     */
+    public FamilyMemberServiceImpl(FamilyRepository familyRepository,
+                                  AddMemberValidator addMemberValidator,
+                                  JoinFamilyValidator joinFamilyValidator,
+                                  LeaveFamilyValidator leaveFamilyValidator,
+                                  UserClient userClient,
+                                  KafkaProducer kafkaProducer,
+                                  FamilyConfiguration configuration,
+                                  IdGenRepository idGenRepository) {
+        this(familyRepository, addMemberValidator, joinFamilyValidator, leaveFamilyValidator, userClient, kafkaProducer, configuration, idGenRepository, null);
     }
 
     /**
@@ -107,7 +126,7 @@ public class FamilyMemberServiceImpl implements FamilyMemberService {
                                   UserClient userClient,
                                   KafkaProducer kafkaProducer,
                                   FamilyConfiguration configuration) {
-        this(familyRepository, addMemberValidator, joinFamilyValidator, leaveFamilyValidator, userClient, kafkaProducer, configuration, null);
+        this(familyRepository, addMemberValidator, joinFamilyValidator, leaveFamilyValidator, userClient, kafkaProducer, configuration, null, null);
     }
 
     /**
@@ -258,6 +277,9 @@ public class FamilyMemberServiceImpl implements FamilyMemberService {
                     throw new CustomException(FamilyConstants.ERROR_MEMBER_ASSET_SYNC_FAILED, FamilyConstants.MSG_MEMBER_ASSET_SYNC_FAILED);
                 }
             } else {
+                if (memberAssetService != null) {
+                    memberAssetService.persistMemberAssets(Collections.singletonList(newMember), existingFamily.getTenantId(), requestInfo);
+                }
                 log.info("[UPYOG-MEMBER-SERVICE] Successfully synchronized assets for added member: {} in family: {}",
                         newMember.getUserUuid(), existingFamily.getFamilyId());
             }
@@ -363,6 +385,9 @@ public class FamilyMemberServiceImpl implements FamilyMemberService {
                     throw new CustomException(FamilyConstants.ERROR_MEMBER_ASSET_SYNC_FAILED, FamilyConstants.MSG_MEMBER_ASSET_SYNC_FAILED);
                 }
             } else {
+                if (memberAssetService != null) {
+                    memberAssetService.persistMemberAssets(Collections.singletonList(joinedMember), existingFamily.getTenantId(), requestInfo);
+                }
                 log.info("[UPYOG-MEMBER-SERVICE] Successfully synchronized assets for joined member: {} in family: {}",
                         joinedMember.getUserUuid(), existingFamily.getFamilyId());
             }
@@ -491,6 +516,9 @@ public class FamilyMemberServiceImpl implements FamilyMemberService {
                 }
                 family.enrichHeadName();
             }
+        }
+        if (memberAssetService != null) {
+            memberAssetService.enrichFamilyMemberAssets(families, requestInfo);
         }
     }
 

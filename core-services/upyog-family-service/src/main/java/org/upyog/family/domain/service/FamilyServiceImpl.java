@@ -8,6 +8,7 @@ import org.egov.common.contract.request.RequestInfo;
 import org.upyog.family.config.FamilyConfiguration;
 import org.upyog.family.domain.model.FamilyStatus;
 import org.upyog.family.domain.model.LineageActionType;
+import org.upyog.family.domain.service.asset.FamilyMemberAssetService;
 import org.upyog.family.domain.validator.FamilyValidator;
 import org.upyog.family.persistence.repository.FamilyRepository;
 import org.upyog.family.persistence.repository.IdGenRepository;
@@ -72,10 +73,27 @@ public class FamilyServiceImpl implements FamilyService {
     private final FamilyConfiguration configuration;
     private final WorkflowService workflowService;
     private final ObjectMapper objectMapper;
+    private final FamilyMemberAssetService memberAssetService;
 
     /**
      * Constructs a new {@code FamilyServiceImpl} with all required service dependencies,
-     * optional workflow service integration, and JSON object mapper.
+     * optional workflow service integration, and JSON object mapper (without asset service,
+     * preserved for backwards compatibility with unit tests).
+     */
+    public FamilyServiceImpl(FamilyRepository familyRepository,
+                             FamilyValidator familyValidator,
+                             IdGenRepository idGenRepository,
+                             UserClient userClient,
+                             KafkaProducer kafkaProducer,
+                             FamilyConfiguration configuration,
+                             WorkflowService workflowService,
+                             ObjectMapper objectMapper) {
+        this(familyRepository, familyValidator, idGenRepository, userClient, kafkaProducer, configuration, workflowService, objectMapper, null);
+    }
+
+    /**
+     * Constructs a new {@code FamilyServiceImpl} with all required service dependencies,
+     * optional workflow service integration, JSON object mapper, and local member asset persistence service.
      *
      * @param familyRepository   repository for database persistence
      * @param familyValidator    domain validator component
@@ -85,6 +103,7 @@ public class FamilyServiceImpl implements FamilyService {
      * @param configuration      family module application configuration
      * @param workflowService    optional workflow lifecycle integration service
      * @param objectMapper       optional Jackson object mapper instance
+     * @param memberAssetService optional local member asset persistence and enrichment service
      */
     @Autowired
     public FamilyServiceImpl(FamilyRepository familyRepository,
@@ -94,7 +113,8 @@ public class FamilyServiceImpl implements FamilyService {
                              KafkaProducer kafkaProducer,
                              FamilyConfiguration configuration,
                              @Autowired(required = false) WorkflowService workflowService,
-                             @Autowired(required = false) ObjectMapper objectMapper) {
+                             @Autowired(required = false) ObjectMapper objectMapper,
+                             @Autowired(required = false) FamilyMemberAssetService memberAssetService) {
         this.familyRepository = familyRepository;
         this.familyValidator = familyValidator;
         this.idGenRepository = idGenRepository;
@@ -103,6 +123,7 @@ public class FamilyServiceImpl implements FamilyService {
         this.configuration = configuration;
         this.workflowService = workflowService;
         this.objectMapper = objectMapper != null ? objectMapper : new ObjectMapper();
+        this.memberAssetService = memberAssetService;
     }
 
     /**
@@ -261,6 +282,9 @@ public class FamilyServiceImpl implements FamilyService {
                     throw new CustomException(FamilyConstants.ERROR_MEMBER_ASSET_SYNC_FAILED, FamilyConstants.MSG_MEMBER_ASSET_SYNC_FAILED);
                 }
             } else {
+                if (memberAssetService != null) {
+                    memberAssetService.persistMemberAssets(members, family.getTenantId(), requestInfo);
+                }
                 recordAssetSyncStatus(family, FamilyConstants.STATUS_SUCCESS);
                 log.info("[UPYOG-FAMILY-SERVICE] Successfully synchronized member assets for family: {}", familyId);
             }
@@ -442,6 +466,9 @@ public class FamilyServiceImpl implements FamilyService {
                     throw new CustomException(FamilyConstants.ERROR_MEMBER_ASSET_SYNC_FAILED, FamilyConstants.MSG_MEMBER_ASSET_SYNC_FAILED);
                 }
             } else {
+                if (memberAssetService != null) {
+                    memberAssetService.persistMemberAssets(membersToSync, existingFamily.getTenantId(), requestInfo);
+                }
                 recordAssetSyncStatus(existingFamily, FamilyConstants.STATUS_SUCCESS);
                 log.info("[UPYOG-FAMILY-SERVICE] Successfully synchronized {} modified member(s) declared assets for family: {}",
                         membersToSync.size(), existingFamily.getFamilyId());
@@ -750,6 +777,9 @@ public class FamilyServiceImpl implements FamilyService {
                     && profileMap.containsKey(family.getHeadUserUuid()) && profileMap.get(family.getHeadUserUuid()) != null) {
                 family.setHeadName(profileMap.get(family.getHeadUserUuid()).getName());
             }
+        }
+        if (memberAssetService != null) {
+            memberAssetService.enrichFamilyMemberAssets(families, requestInfo);
         }
     }
 
