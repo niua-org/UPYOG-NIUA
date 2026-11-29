@@ -749,12 +749,16 @@ function renderDocCardInMessage(container, fileName, fileData) {
       </div>
     `;
   } else {
-    thumb.innerHTML = `
-      <img src="${fileData}" alt="${fileName}" class="user-doc-thumb-img" />
-      <div class="thumb-hover-overlay">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
-      </div>
-    `;
+    thumb.innerHTML = '';
+    const img = document.createElement('img');
+    img.className = 'user-doc-thumb-img';
+    img.setAttribute('src', fileData || '');
+    img.setAttribute('alt', fileName || '');
+    const overlay = document.createElement('div');
+    overlay.className = 'thumb-hover-overlay';
+    overlay.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>';
+    thumb.appendChild(img);
+    thumb.appendChild(overlay);
   }
 
   // Info
@@ -1100,28 +1104,45 @@ function addBotMessage(text, mode, inputType, options, field, minDate) {
           selectedFileData = evt.target.result;
           const isPdf = file.name.toLowerCase().endsWith('.pdf') || (selectedFileData || '').startsWith('data:application/pdf');
 
-          pendingChip.innerHTML = `
-            <div class="file-pending-thumb" title="Click to preview (80% window)">
-              ${isPdf 
-                ? '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>'
-                : `<img src="${selectedFileData}" alt="preview"/>`
-              }
-            </div>
-            <div class="file-pending-info" title="Click to preview (80% window)">
-              <div class="file-pending-name">${file.name}</div>
-              <div class="file-pending-sub">${isPdf ? 'PDF Document' : 'Image'} • Tap to preview (80%)</div>
-            </div>
-            <button type="button" class="file-pending-remove-btn" title="Remove selected file">✕</button>
-          `;
-          pendingChip.style.display = 'flex';
-
+          pendingChip.innerHTML = '';
           const openPrev = () => openDocPreviewModal(file.name, selectedFileData);
-          const thumbEl = pendingChip.querySelector('.file-pending-thumb');
-          const infoEl = pendingChip.querySelector('.file-pending-info');
-          if (thumbEl) thumbEl.onclick = openPrev;
-          if (infoEl) infoEl.onclick = openPrev;
 
-          const removeBtn = pendingChip.querySelector('.file-pending-remove-btn');
+          const thumbEl = document.createElement('div');
+          thumbEl.className = 'file-pending-thumb';
+          thumbEl.title = 'Click to preview (80% window)';
+          if (isPdf) {
+            thumbEl.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>';
+          } else {
+            const img = document.createElement('img');
+            img.setAttribute('src', selectedFileData || '');
+            img.setAttribute('alt', 'preview');
+            thumbEl.appendChild(img);
+          }
+          thumbEl.onclick = openPrev;
+
+          const infoEl = document.createElement('div');
+          infoEl.className = 'file-pending-info';
+          infoEl.title = 'Click to preview (80% window)';
+          const nameEl = document.createElement('div');
+          nameEl.className = 'file-pending-name';
+          nameEl.textContent = file.name;
+          const subEl = document.createElement('div');
+          subEl.className = 'file-pending-sub';
+          subEl.textContent = `${isPdf ? 'PDF Document' : 'Image'} • Tap to preview (80%)`;
+          infoEl.appendChild(nameEl);
+          infoEl.appendChild(subEl);
+          infoEl.onclick = openPrev;
+
+          const removeBtn = document.createElement('button');
+          removeBtn.type = 'button';
+          removeBtn.className = 'file-pending-remove-btn';
+          removeBtn.title = 'Remove selected file';
+          removeBtn.textContent = '✕';
+
+          pendingChip.appendChild(thumbEl);
+          pendingChip.appendChild(infoEl);
+          pendingChip.appendChild(removeBtn);
+          pendingChip.style.display = 'flex';
           if (removeBtn) {
             removeBtn.onclick = function (ev) {
               ev.stopPropagation();

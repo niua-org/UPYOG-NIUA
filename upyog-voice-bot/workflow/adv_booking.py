@@ -232,9 +232,9 @@ def intent_and_ui_node(state: AdvBookingState) -> dict:
     phone_number = state.get("phone_number", "default")
     
     # 2. Get the current draft booking data (if any), ensuring it's a valid dictionary
-    draft_booking = state.get("draft_booking") or {}
-    if not isinstance(draft_booking, dict):
-        draft_booking = {}
+    raw_draft = state.get("draft_booking")
+    draft_booking = dict(raw_draft) if isinstance(raw_draft, dict) else {}
+    draft_booking.pop("_cancelled", None)
         
     # 3. Extract the very last message sent by the user
     user_msg = messages[-1].content if messages else ""
@@ -507,7 +507,8 @@ def extraction_node(state: AdvBookingState):
             draft_booking["applicantName"] = prof_data.get("name")
             draft_booking["mobileNumber"] = prof_data.get("mobile")
             draft_booking["emailId"] = prof_data.get("email") or ""
-            logger.info(f"[adv_booking] Auto-populated profile details: name={draft_booking.get('applicantName')}, mobile={draft_booking.get('mobileNumber')}")
+            filled = [f for f in ("applicantName", "mobileNumber", "emailId") if draft_booking.get(f)]
+            logger.info(f"[adv_booking] Auto-populated profile details: fields={filled}")
             return {"draft_booking": draft_booking}
         elif (opts and len(opts) > 1 and matched == opts[1]) or consent is False:
             # Citizen chose "Edit Details" -> pre-fill profile data so they don't have to re-enter all fields
@@ -518,9 +519,10 @@ def extraction_node(state: AdvBookingState):
             logger.info("[adv_booking] Citizen selected 'Edit Details'. Preparing to ask which detail to change.")
             return {"draft_booking": draft_booking}
         else:
-            draft_booking["applicantName"] = prof_data.get("name")
-            draft_booking["mobileNumber"] = prof_data.get("mobile")
-            draft_booking["emailId"] = prof_data.get("email") or ""
+            draft_booking["_profile_prompt"] = prof_data
+            draft_booking["_profile_handled"] = False
+            logger.info("[adv_booking] Unrecognized reply to profile prompt; re-prompting citizen.")
+            return {"draft_booking": draft_booking}
 
     # Handle citizen choice of which profile detail to edit
     if draft_booking.get("_awaiting_profile_field_choice"):
@@ -805,7 +807,8 @@ def ask_next_node(state: AdvBookingState):
         from services.user_service import get_user_profile_info
         prof = get_user_profile_info(phone_number) or {}
         prof_name = (draft_booking.get("applicantName") or prof.get("name") or "").strip()
-        prof_phone = (draft_booking.get("mobileNumber") or prof.get("mobileNumber") or (phone_number if (phone_number and phone_number != "default") else "")).strip()
+        fallback_phone = phone_number.strip() if re.fullmatch(r"[6-9][0-9]{9}", (phone_number or "").strip()) else ""
+        prof_phone = (draft_booking.get("mobileNumber") or prof.get("mobileNumber") or fallback_phone).strip()
         prof_email = (draft_booking.get("emailId") or prof.get("emailId") or "").strip()
 
         if prof_name or prof_phone:
@@ -848,7 +851,13 @@ def ask_next_node(state: AdvBookingState):
             resp = f"{text}\n<ui-calendar mode=\"single\" minDate=\"tomorrow\" />"
     elif ui_type == "file" or next_step.get("id", "").startswith("doc_"):
         if not val_err:
-            text = f"Please upload your {field_label} in JPG, PNG, or PDF format (file size must be less than 2 MB)."
+            user_lang = state.get("user_language") or ("hi" if is_hindi else "en")
+            cfg_du = _raw_cfg.get("system_messages", {}).get("document_upload", {})
+            tmpl = cfg_du.get(f"prompt_{user_lang}") or cfg_du.get(
+                "prompt_en",
+                "Please upload your {field_label} in JPG, PNG, or PDF format (file size must be less than 2 MB).",
+            )
+            text = tmpl.format(field_label=field_label)
         resp = text
     else:
         resp = text

@@ -526,21 +526,21 @@ def is_informational_question(
         return False
 
     # Workflow initiations (e.g. "help me file a grievance", "book an adv...", "file a complaint")
-    # are transactional service requests and must not be intercepted as FAQ questions.
+    # are transactional service requests—only bypass FAQ if it doesn't look like a question.
+    clean_in = user_input.strip().lower()
+    sys_msgs = (system_config or {}).get("system_messages") or _SYSTEM_MESSAGES or {}
+    starters = (sys_msgs.get("faq_question") or {}).get("question_starters") or DEFAULT_QUESTION_STARTERS
+    looks_like_question = ("?" in user_input) or any(
+        clean_in == q.lower() or clean_in.startswith(f"{q.lower()} ") for q in starters
+    )
+
     from workflow.workflow_helper import is_workflow_initiation
-    if is_workflow_initiation(user_input):
+    if not looks_like_question and is_workflow_initiation(user_input):
         return False
 
     intent = (intent_data or {}).get("intent", "")
     is_question = bool((intent_data or {}).get("is_question", False))
-    if intent == "faq" or is_question or "?" in user_input:
-        return True
-
-    sys_msgs = (system_config or {}).get("system_messages") or _SYSTEM_MESSAGES or {}
-    starters = (sys_msgs.get("faq_question") or {}).get("question_starters") or DEFAULT_QUESTION_STARTERS
-
-    clean_in = user_input.strip().lower()
-    return any(clean_in == q.lower() or clean_in.startswith(f"{q.lower()} ") for q in starters)
+    return intent == "faq" or is_question or looks_like_question
 
 
 def resolve_active_and_target_plugin(
@@ -675,9 +675,9 @@ def handle_workflow_interruption_or_faq(
     if not active_plugin or active_plugin not in workflows or is_ui_payload:
         return False, None
 
-    # Never treat workflow initiation requests (e.g. switching to grievance or starting adv) as FAQ interruptions
+    # Never treat non-question workflow initiation requests as FAQ interruptions
     from workflow.workflow_helper import is_workflow_initiation
-    if is_workflow_initiation(user_input):
+    if not is_informational_question(user_input, intent_data=intent_data) and is_workflow_initiation(user_input):
         return False, None
 
     # 1. Option selection guard: check if user_input matches active workflow options or numbers
@@ -1078,16 +1078,6 @@ def execute_rag_fallback(user_input: str, user_language: str, detected_script: s
         }
 
     response_text = retrieve_document(user_input, user_language, history, session_id=session_id)
-
-    # if response_text and ("शिकायत" in response_text or "grievance" in response_text.lower() or "एक शिकायत" in response_text):
-    #     audio_output = text_to_speech(response_text, user_language)
-    #     return {
-    #         "response": response_text,
-    #         "lang": user_language,
-    #         "mode": "grievance_offered",
-    #         "audio": audio_output
-    #     }
-
     response_text = re.sub(r'\bUpyog\b', 'UPYOG', response_text, flags=re.IGNORECASE)
     audio_output = text_to_speech(response_text, user_language)
 

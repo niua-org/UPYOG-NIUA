@@ -40,6 +40,11 @@ system_messages:
       "नाम": "applicantName"
       "मोबाइल नंबर": "mobileNumber"
       "ईमेल आईडी": "emailId"
+  document_upload:
+    prompt_en: "Please upload your {field_label} in JPG, PNG, or PDF format (file size must be less than 2 MB)."
+    prompt_hi: "कृपया अपना {field_label} JPG, PNG, या PDF फ़ॉर्मेट में अपलोड करें (फ़ाइल का आकार 2 MB से कम होना चाहिए)।"
+    upload_failed_en: "Failed to upload '{file_name}'. Please try uploading the document again."
+    upload_failed_hi: "'{file_name}' अपलोड करने में विफल रहा। कृपया दस्तावेज़ फिर से अपलोड करने का प्रयास करें।"
   faq_question:
     question_starters: [
       "what", "how", "why", "when", "where", "who", "which", "whose", "whom",

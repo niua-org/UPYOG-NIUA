@@ -20,7 +20,13 @@ except Exception:
     IST = timezone(timedelta(hours=5, minutes=30))
 
 
-ALLOWED_DOC_EXTENSIONS = {".jpg", ".jpeg", ".png", ".pdf"}
+_DOC_SPECS = {
+    ".pdf": (b"%PDF-", {"application/pdf"}),
+    ".png": (b"\x89PNG", {"image/png"}),
+    ".jpg": (b"\xff\xd8\xff", {"image/jpeg", "image/jpg"}),
+    ".jpeg": (b"\xff\xd8\xff", {"image/jpeg", "image/jpg"}),
+}
+ALLOWED_DOC_EXTENSIONS = set(_DOC_SPECS)
 MAX_DOC_SIZE_BYTES = 2 * 1024 * 1024  # 2 MB
 _UUID_RE = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 _PINCODE_RE = re.compile(r"\b[1-9][0-9]{5}\b")
@@ -164,13 +170,22 @@ def validate_document(
             None
         )
 
+    magic, allowed_mimes = _DOC_SPECS[ext]
     size_bytes = file_size_bytes
-    if size_bytes is None and file_data_base64:
+    if file_data_base64:
+        header, raw_b64 = file_data_base64.split(",", 1) if "," in file_data_base64 else ("", file_data_base64)
+        if header.lower().startswith("data:"):
+            mime = header[5:].split(";", 1)[0].strip().lower()
+            if mime not in allowed_mimes:
+                return False, f"'{clean_name}' MIME type ({mime or 'unknown'}) does not match its {ext} extension.", None
         try:
-            raw_b64 = file_data_base64.split(",", 1)[1] if "," in file_data_base64 else file_data_base64
-            size_bytes = len(base64.b64decode(raw_b64.strip()))
+            decoded = base64.b64decode(raw_b64.strip(), validate=True)
         except Exception:
-            pass
+            return False, f"'{clean_name}' has invalid file data. Please upload a valid JPG, PNG, or PDF file.", None
+        if not decoded.startswith(magic):
+            return False, f"'{clean_name}' content does not match its {ext} format. Please upload a valid JPG, PNG, or PDF file.", None
+        if size_bytes is None:
+            size_bytes = len(decoded)
 
     if size_bytes is not None and size_bytes > MAX_DOC_SIZE_BYTES:
         size_mb = size_bytes / (1024 * 1024)

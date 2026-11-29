@@ -332,8 +332,8 @@ def find_closest_domain_token(word: str, vocab: Dict[str, str]) -> Optional[Tupl
     Rules:
       - Word must have length >= 4 (short words are skipped to prevent false positives).
       - Common conversational English and Hinglish words are protected from mutation.
-      - Max edit distance = 1 for words <= 5 characters.
-      - Max edit distance = 2 for words >= 6 characters.
+      - Max edit distance = 2 for words <= 5 characters.
+      - Max edit distance = 4 for words >= 6 characters.
       - Normalized similarity ratio >= 0.85.
 
     Returns:

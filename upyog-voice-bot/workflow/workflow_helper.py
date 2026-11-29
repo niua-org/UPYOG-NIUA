@@ -1,4 +1,5 @@
 import logging
+import re
 from datetime import datetime
 from typing import Any, Callable, Dict, List, Optional
 
@@ -63,10 +64,10 @@ def parse_consent_response(user_msg: str, user_language: str = "en") -> Optional
     if not msg:
         return None
 
-    if msg in CONSENT_NO_KEYWORDS or any(msg.startswith(w) for w in ("no", "cancel", "nahi", "nahin", "stop", "abort")):
+    if msg in CONSENT_NO_KEYWORDS or re.match(r"^(?:no|cancel|nahi|nahin|stop|abort)(?:\s*[,!.]|\s+(?:please|thanks|cancel|it)|$)", msg):
         return False
 
-    if msg in CONSENT_YES_KEYWORDS or any(msg.startswith(w) for w in ("yes", "proceed", "haan", "sure", "start")):
+    if msg in CONSENT_YES_KEYWORDS or re.match(r"^(?:yes|proceed|haan|sure|start)(?:\s*[,!.]|\s+(?:please|proceed|it|booking)|$)", msg):
         return True
 
     return None
@@ -116,23 +117,25 @@ def is_workflow_initiation(user_msg: str, workflow_key: str = "") -> bool:
     words = msg.replace(",", " ").replace(".", " ").replace("?", " ").split()
     word_set = set(words)
 
-    has_trigger = any(
-        trigger in word_set or any(w.startswith(trigger) for w in words)
-        for trigger in all_triggers
-    )
+    has_trigger = any(trigger in word_set for trigger in all_triggers)
     if not has_trigger:
         has_trigger = any(trigger in msg for trigger in all_triggers if " " in trigger)
     if not has_trigger:
         return False
 
+    services = cfg.get("services", [])
     if not workflow_key:
-        return True
+        return any(
+            kw.lower() in msg
+            for srv in services
+            for kw in (srv.get("keywords", []) + ([srv.get("name")] if srv.get("name") else []) + ([srv.get("name_hi")] if srv.get("name_hi") else []))
+        )
 
-    srv = next((s for s in cfg.get("services", []) if s.get("key") == workflow_key), {})
+    srv = next((s for s in services if s.get("key") == workflow_key), {})
     kw_list = [k.lower() for k in srv.get("keywords", [])]
     srv_name = (srv.get("name") or "").lower()
     srv_name_hi = (srv.get("name_hi") or "").lower()
-    return any(kw in msg for kw in kw_list) or (srv_name in msg) or (srv_name_hi in msg)
+    return any(kw in msg for kw in kw_list) or (bool(srv_name) and srv_name in msg) or (bool(srv_name_hi) and srv_name_hi in msg)
 
 
 # ==========================================
@@ -275,7 +278,8 @@ def make_consent_node(
                 logger.info(f"[{workflow_key}] Citizen granted consent -> proceeding")
                 return {draft_key: draft, "messages": messages}
 
-        if not draft.get("_consent_pending") and is_workflow_initiation(user_msg, workflow_key):
+        has_active_data = any(v for k, v in draft.items() if not str(k).startswith("_") and v)
+        if not draft.get("_consent_pending") and (not has_active_data or draft.get("_cancelled")) and is_workflow_initiation(user_msg, workflow_key):
             logger.info(f"[{workflow_key}] Fresh workflow initiation detected: '{user_msg}' -> resetting draft")
             return {draft_key: _reset_draft(cancelled=False)}
 
@@ -305,7 +309,7 @@ def build_consent_node(
     user_msg = (state.get("messages") or [None])[-1].content if state.get("messages") else ""
     um_lower = user_msg.strip().lower()
 
-    if draft.get("_consent_granted") or draft.get("_steps_communicated") or "continue" in um_lower or um_lower in ("resume", "[resume_draft]"):
+    if draft.get("_consent_granted") or um_lower in ("continue", "resume", "[resume_draft]"):
         draft["_consent_granted"] = True
         return None
 

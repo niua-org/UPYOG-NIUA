@@ -12,7 +12,6 @@ import faiss
 from dotenv import load_dotenv
 from prompts.system_prompt import (
     HARD_BLOCK_TOPICS,
-    OUT_OF_DOMAIN_KEYWORDS,
     build_rag_system_prompt,
     build_rag_stream_system_prompt,
     build_query_rewriter_prompt,
@@ -111,12 +110,16 @@ threading.Thread(target=load_resources, daemon=True).start()
 
 def is_hard_blocked(query: str) -> bool:
     q = query.lower()
-    # Check both malicious injection/hard topics AND broad out-of-domain keywords (fitness, cooking, stocks, etc.)
-    all_blocked = HARD_BLOCK_TOPICS + OUT_OF_DOMAIN_KEYWORDS
-    blocked = any(re.search(rf"\b{re.escape(topic)}\b", q) for topic in all_blocked)
-    if blocked:
-        logger.info(f"[DOMAIN CHECK] Query '{query}' matched out-of-domain topics.")
-    return blocked
+    for topic in HARD_BLOCK_TOPICS:
+        t = topic.lower()
+        if t and t[0].isalnum() and t[-1].isalnum():
+            matched = bool(re.search(rf"\b{re.escape(t)}\b", q))
+        else:
+            matched = t in q
+        if matched:
+            logger.info(f"[DOMAIN CHECK] Query '{query}' matched hard-blocked topic.")
+            return True
+    return False
 
 def is_in_domain(query: str) -> tuple:
     if is_hard_blocked(query):
