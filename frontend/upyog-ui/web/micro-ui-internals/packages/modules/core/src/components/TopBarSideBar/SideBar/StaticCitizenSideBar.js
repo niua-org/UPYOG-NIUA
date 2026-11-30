@@ -634,10 +634,11 @@ const StaticCitizenSideBar = ({ linkData, islinkDataLoading, isSidebarCollapsed,
   }
 
   menuItems.splice(1, 0, {
+    type: "link",
     text: t("CREATE_FAMILY"),
     element: "PROFILE",
+    link: `${APPLICATION_PATH}/citizen/profile/profile-details`,
     icon: "PersonIcon",
-    populators: { onClick: showProfilePage },
   });
 
   const filteredMenuItems = menuItems.filter((item) => {

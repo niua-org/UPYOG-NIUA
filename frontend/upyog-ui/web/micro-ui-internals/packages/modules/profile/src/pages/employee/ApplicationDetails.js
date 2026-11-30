@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useParams } from "react-router-dom";
 import { Header } from "@nudmcdgnpm/digit-ui-react-components";
 import ApplicationDetailsTemplate from "../../../../templates/ApplicationDetails";
+import FamilyMemberCard from "../../components/FamilyMemberCard";
 
 /**
  * ApplicationDetails component for the Family Service application details page.
@@ -24,69 +25,69 @@ const ApplicationDetails = ({ parentRoute }) => {
   const [showToast, setShowToast] = useState(null);
 
   /**
-   * Formats a DOB value into DD/MM/YYYY for presentation.
+   * Fetches the family details and formats sections for ApplicationDetailsTemplate:
+   * - ES_FAMILY_DETAILS summary
+   * - Collapsible FamilyMemberCard per member (with Head of Family badge on head member,
+   *   and per-member Income, Vehicle, Property, and Document details)
+   * - Optional family-level documents if present at root level
    *
-   * @param {number|string} dob - Timestamp epoch or formatted date string.
-   * @returns {string} Formatted date string or NA fallback.
+   * @param {Object} [isCancelledRef] - Ref flag from useEffect cleanup to ignore stale responses/errors.
+   * @param {boolean} [clearToast=false] - Whether to clear existing toast before fetching.
    */
-  const formatDob = (dob) => {
-    if (!dob) return t("CS_NA");
-    if (typeof dob === "number") {
-      return Digit.DateUtils?.ConvertEpochToDate?.(dob) || t("CS_NA");
-    }
-    return dob;
-  };
-
-  /**
-   * Builds the formatted key-value attribute array for a family member or head of family.
-   * Shows data directly when present, otherwise falls back to NA.
-   *
-   * @param {Object} member - Family member object from backend response.
-   * @returns {Array<Object>} Array of title and value pairs.
-   */
-  const buildMemberValues = (member) => {
-    const citizen = member?.citizenDetails;
-    return [
-      { title: "CORE_COMMON_NAME", value: member?.name || t("CS_NA") },
-      { title: "CORE_COMMON_MOBILE_NUMBER", value: member?.mobileNumber || t("CS_NA") },
-      { title: "CORE_COMMON_PROFILE_ALT_MOBILE_NUMBER", value: citizen?.alternateMobileNumber || t("CS_NA") },
-      { title: "CORE_COMMON_PROFILE_EMAIL", value: citizen?.emailId || t("CS_NA") },
-      { title: "CORE_COMMON_GENDER", value: member?.gender ? t(member.gender) : t("CS_NA") },
-      { title: "CORE_COMMON_PROFILE_DOB", value: formatDob(member?.dob || citizen?.dob) },
-      { title: "CORE_COMMON_FATHER_NAME", value: citizen?.fatherName || t("CS_NA") },
-      { title: "CORE_COMMON_MOTHER_NAME", value: citizen?.motherName || t("CS_NA") },
-      { title: "CORE_COMMON_SPOUSENAME", value: citizen?.spouseName || t("CS_NA") },
-      { title: "RELATIONSHIP_WITH_HEAD", value: member?.relationshipWithHead ? t(member.relationshipWithHead) : t("CS_NA") },
-      { title: "PROFILE_CASTE", value: citizen?.caste || t("CS_NA") },
-      { title: "PROFILE_SPECIALLY_ABLED", value: citizen?.isSpeciallyAbled ? t("YES") : t("NO") },
-      { title: "CORE_COMMON_STATUS", value: member?.active ? t("ACTIVE") : t("INACTIVE") },
-    ];
-  };
-
-  /**
-   * Fetches the family details using Digit.UserService.familySearch and formats
-   * them into sections expected by ApplicationDetailsTemplate.
-   */
-  const fetchFamilyDetails = async () => {
+  const fetchFamilyDetails = async (isCancelledRef, clearToast = false) => {
+    if (!familyId) return;
+    if (!tenantId) return;
     try {
       setIsLoading(true);
+      if (clearToast) {
+        setShowToast(null);
+      }
 
       const response = await Digit.UserService.familySearch(tenantId, { familyId });
+      if (isCancelledRef?.current) return;
+
       const found = response?.Families?.[0];
 
       setFamilyData(found);
 
       if (found) {
-        const headMember = found?.members?.find((m) => m.isHead);
+        const memberSections = Array.isArray(found?.members)
+          ? found.members.map((m, idx) => ({
+              belowComponent: () => (
+                <FamilyMemberCard
+                  key={m?.id ? m.id : idx}
+                  member={m}
+                  index={idx}
+                  defaultExpanded={idx === 0}
+                />
+              ),
+            }))
+          : [];
 
-        const memberSections = (found?.members || []).map((m, idx) => ({
-          title: `${t("MEMBER")} ${idx + 1}`,
-          asSectionHeader: true,
-          values: buildMemberValues(m),
-        }));
+        const familyDocValues = Array.isArray(found?.documents)
+          ? found.documents
+              .filter((doc) => doc?.filestoreId)
+              .map((doc) => ({
+                title: doc?.documentType ? t(doc.documentType) : t("ES_DOCUMENT"),
+                fileStoreId: doc.filestoreId,
+                documentType: doc?.documentType,
+              }))
+          : [];
+
+        const extraSections = [];
+        if (familyDocValues.length > 0) {
+          extraSections.push({
+            title: "ES_FAMILY_DOCUMENTS",
+            asSectionHeader: true,
+            additionalDetails: {
+              documents: [{ values: familyDocValues }],
+            },
+          });
+        }
 
         const formatted = {
           applicationNo: found.applicationNo,
+          headerStatus: found.applicationStatus,
           applicationData: {
             ...found,
             applicationNumber: found.applicationNo,
@@ -96,44 +97,47 @@ const ApplicationDetails = ({ parentRoute }) => {
               title: "ES_FAMILY_DETAILS",
               asSectionHeader: true,
               values: [
-                { title: "ES_INBOX_APPLICATION_NO", value: found.applicationNo },
                 { title: "CORE_COMMON_FAMILY_ID", value: found.familyId },
-                {
-                  title: "CS_INBOX_STATUS_FILTER",
-                  value: t(found.applicationStatus),
-                },
+                { title: "HEAD_OF_FAMILY", value: found.headName },
+                { title: "PROFILE_CASTE", value: found.category },
+                { title: "CS_INBOX_STATUS_FILTER", value: found.status },
+                { title: "ES_FAMILY_SOURCE", value: found.familySource },
               ],
             },
-            {
-              title: "ES_HEAD_OF_FAMILY_DETAILS",
-              asSectionHeader: true,
-              values: buildMemberValues(headMember),
-            },
             ...memberSections,
+            ...extraSections,
           ],
         };
 
         setAppDetailsToShow(formatted);
       }
     } catch (err) {
+      if (isCancelledRef?.current) return;
+      console.error("[Family ApplicationDetails] Failed to fetch family details:", err);
       setShowToast({
         key: "error",
         error: { message: t("ES_FAMILY_FETCH_FAILED") },
       });
     } finally {
-      setIsLoading(false);
+      if (!isCancelledRef?.current) {
+        setIsLoading(false);
+      }
     }
   };
 
   useEffect(() => {
-    fetchFamilyDetails();
+    const isCancelledRef = { current: false };
+    fetchFamilyDetails(isCancelledRef, true);
+    return () => {
+      isCancelledRef.current = true;
+    };
   }, [familyId, tenantId]);
 
   /**
    * Hook retrieving workflow transition actions and history for the family-service business service.
    */
   const workflowDetails = Digit.Hooks.useWorkflowDetails({
-    tenantId: familyData?.tenantId || tenantId,
+    tenantId: familyData?.tenantId ? familyData.tenantId : tenantId,
     id: familyId,
     moduleCode: "family-service",
     role: "FAMILY_APPROVER",
@@ -176,10 +180,11 @@ const ApplicationDetails = ({ parentRoute }) => {
       if (callbacks?.onError) {
         callbacks.onError(e);
       }
-      const backendError =
-        e?.response?.data?.Errors?.[0]?.message ||
-        e?.message ||
-        t("ES_FAMILY_ACTION_FAILED");
+      const backendError = e?.response?.data?.Errors?.[0]?.message
+        ? e.response.data.Errors[0].message
+        : e?.message
+        ? e.message
+        : t("ES_FAMILY_ACTION_FAILED");
       setShowToast({
         key: "error",
         error: { message: backendError },
@@ -194,8 +199,19 @@ const ApplicationDetails = ({ parentRoute }) => {
     setShowToast(null);
   };
 
+  /**
+   * Automatically dismisses any active toast notification after 2 seconds.
+   */
+  useEffect(() => {
+    if (!showToast) return;
+    const timer = setTimeout(() => {
+      setShowToast(null);
+    }, 2000);
+    return () => clearTimeout(timer);
+  }, [showToast]);
+
   return (
-    <div>
+    <div className="family-application-details-page">
       <div className="employee-application-details family-details-header">
         <Header className="family-header-title">
           {t("FAMILY_APPLICATION_DETAILS")}
@@ -206,7 +222,15 @@ const ApplicationDetails = ({ parentRoute }) => {
         applicationDetails={appDetailsToShow}
         isLoading={isLoading}
         isDataLoading={isLoading}
-        applicationData={appDetailsToShow?.applicationData}
+        applicationData={
+          appDetailsToShow?.applicationData
+            ? {
+                ...appDetailsToShow.applicationData,
+                status: appDetailsToShow.headerStatus,
+                channel: undefined,
+              }
+            : undefined
+        }
         mutate={mutate}
         workflowDetails={workflowDetails}
         businessService="family-service"

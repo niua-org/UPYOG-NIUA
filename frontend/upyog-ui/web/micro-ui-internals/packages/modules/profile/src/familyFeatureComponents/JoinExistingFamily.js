@@ -91,7 +91,7 @@ const JoinExistingFamily = () => {
     } catch (err) {
       console.log("error while checking HOF status", err);
       showError(
-        err?.response?.data?.Errors?.[0]?.code ||
+        t(err?.response?.data?.Errors?.[0]?.code) ||
         t("ERR_PROFILE_CHECK_HOF_FAILED")
       );
     } finally {

@@ -78,6 +78,17 @@ const SearchApp = ({ parentRoute }) => {
   }, [register]);
 
   /**
+   * Automatically dismisses any active toast notification after 2 seconds.
+   */
+  useEffect(() => {
+    if (!showToast) return;
+    const timer = setTimeout(() => {
+      setShowToast(null);
+    }, 2000);
+    return () => clearTimeout(timer);
+  }, [showToast]);
+
+  /**
    * Available application status dropdown filter options.
    */
   const statusOptions = useMemo(
