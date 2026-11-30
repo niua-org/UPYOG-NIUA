@@ -41,8 +41,8 @@ const getApplicantRelationship = (uuid) => {
  */
 const createInitialApplicant = (currentUser, relationshipWithHead = "") => ({
   userUuid: currentUser?.uuid,
-  name: currentUser?.name || "Citizen",
-  relationshipWithHead: relationshipWithHead || "SELF",
+  name: currentUser?.name || "",
+  relationshipWithHead: relationshipWithHead || "",
   isHead: true,
   isApplicant: true,
   mobileNumber: currentUser?.mobileNumber,
@@ -181,11 +181,11 @@ const FamilyMemberAdded = () => {
         return (
           <div className="family-member-name-wrap">
             <span className="family-member-name-text">
-              {member.name || "Family Member"}
+              {member.name}
             </span>
             {isApplicant && (
               <span className="family-member-you-badge">
-                ({t("CORE_COMMON_YOU", "You")})
+                {t("CORE_COMMON_YOU")}
               </span>
             )}
           </div>
@@ -297,7 +297,7 @@ const FamilyMemberAdded = () => {
       // 4. Handle missing familyId explicitly
       if (!createdFamilyId) {
         throw new Error(
-          t("ERR_FAMILY_ID_NOT_GENERATED", "Family created, but failed to retrieve generated Family ID. Please check profile details.")
+          t("ERR_FAMILY_ID_NOT_GENERATED")
         );
       }
 
