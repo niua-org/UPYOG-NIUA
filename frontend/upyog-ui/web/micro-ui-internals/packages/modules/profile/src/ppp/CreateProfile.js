@@ -41,8 +41,8 @@ const defaultGenderOptions = [
   { i18nKey: "COMMON_GENDER_TRANSGENDER", code: "TRANSGENDER", value: "TRANSGENDER", name: "Transgender" },
 ];
 
-// Caste category options
-const casteOptions = [
+// Default Caste category options
+const defaultCasteOptions = [
   { i18nKey: "PROFILE_CASTE_GENERAL", code: "General", name: "General" },
   { i18nKey: "PROFILE_CASTE_OBC", code: "OBC", name: "OBC" },
   { i18nKey: "PROFILE_CASTE_SC", code: "SC", name: "SC" },
@@ -55,40 +55,8 @@ const speciallyAbledOptions = [
   { i18nKey: "NO", code: "No", name: "No" },
 ];
 
-// Relationship with Head of Family (HOF)
-const relationWithHof = [
-  { i18nKey: "HOF", code: "HOF", name: "Hof" },
-  { i18nKey: "RELATION_SPOUSE", code: "SPOUSE", name: "Spouse" },
-  { i18nKey: "RELATION_SON", code: "SON", name: "Son" },
-  { i18nKey: "RELATION_DAUGHTER", code: "DAUGHTER", name: "Daughter"},
-  { i18nKey: "RELATION_FATHER", code: "FATHER", name: "Father" },
-  { i18nKey: "RELATION_MOTHER", code: "MOTHER", name: "Mother" },
-  { i18nKey: "RELATION_BROTHER", code: "BROTHER", name: "Brother" },
-  { i18nKey: "RELATION_DEPENDENT", code: "DEPENDENT", name: "Dependent" },
-  { i18nKey: "RELATION_SISTER", code: "SISTER", name: "Sister" },
-  { i18nKey: "RELATION_GUARDIAN", code: "GUARDIAN", name: "Guardian" },
-  { i18nKey: "RELATION_SON_IN_LAW", code: "SON IN LAW", name: "Son In Law" },
-  { i18nKey: "RELATION_DAUGHTERINLAW", code: "DAUGHTER IN LAW", name: "Daughter In Law" },
-  { i18nKey: "RELATION_GRAND_SON", code: "GRANDSON", name: "Grandson" },
-  { i18nKey: "RELATION_GRAND_DAUGHTER", code: "GRANDDAUGHTER", name: "Granddaughter" },
-  { i18nKey: "RELATION_GRAND_FATER", code: "GRANDFATHER", name: "Grandfather" },
-  { i18nKey: "RELATION_GRAND_MOTHER", code: "GRANDMOTHER", name: "Grandmother" },
-  { i18nKey: "RELATION_OTHER", code: "OTHER", name: "Other" }
-];
 
-// Date of Birth Proof types
-const birthDocument = [
-  { i18nKey: "10TH", code: "10th", name: "10th" },
-  { i18nKey: "BIRTH_CERTIFICATE", code: "Birth Certificate", name: "Birth Certificate" },
-];
 
-// Identity Proof types
-const identityProof = [
-  { i18nKey: "AADHAAR_CARD", code: "Aadhaar Card", name: "Aadhaar Card" },
-  { i18nKey: "VOTER_ID", code: "Voter Id", name: "Voter Id" },
-  { i18nKey: "DRIVING_LICENCE", code: "Driving Licence", name: "Driving Licence" },
-  { i18nKey: "PASSPORT", code: "Passport", name: "Passport" },
-];
 
 // Caste Certificate document types
 const casteDocumentOptions = [
@@ -155,6 +123,72 @@ const CreateProfile = ({ config, onSelect, formData }) => {
   const isSelf = !memberParam || memberParam === Digit.UserService.getUser()?.info?.uuid;
   const routerVerifiedMember = location?.state?.verifiedMember;
 
+  // Getting relationship data from MDMS
+  const { data: relationshipData } = Digit.Hooks.useEnabledMDMS(stateId, "Family", [{ name: "RelationOptions" }], {
+    select: (data) => {
+      const formattedData = data?.["Family"]?.["RelationOptions"]?.map((details) => {
+        return {
+          i18nKey: `${details.i18nKey}`,
+          code: `${details.code}`,
+          name: `${details.name}`,
+          active: `${details.active}`,
+        };
+      });
+      return formattedData || [];
+    },
+  });
+
+  // Getting Birth Proof data from MDMS
+  const { data: birthDocument } = Digit.Hooks.useEnabledMDMS(stateId, "Family", [{ name: "BirthOptions" }], {
+    select: (data) => {
+      const formattedData = data?.["Family"]?.["BirthOptions"]?.map((details) => {
+        return {
+          i18nKey: `${details.i18nKey}`,
+          code: `${details.code}`,
+          name: `${details.name}`,
+          active: `${details.active}`,
+        };
+      });
+      return formattedData || [];
+    },
+  });
+
+  // Getting Caste Proof data from MDMS
+  const { data: mdmsCasteOptions } = Digit.Hooks.useEnabledMDMS(stateId, "Family", [{ name: "CasteOptions" }], {
+    select: (data) => {
+      const formattedData = data?.["Family"]?.["CasteOptions"]?.map((details) => {
+        return {
+          i18nKey: `${details.i18nKey}`,
+          code: `${details.code}`,
+          name: `${details.name}`,
+          active: `${details.active}`,
+        };
+      });
+      return formattedData || [];
+    },
+  });
+  // Getting Identity Proof data from MDMS
+  const { data: identityProof } = Digit.Hooks.useEnabledMDMS(stateId, "Family", [{ name: "IdentityProofOptions" }], {
+    select: (data) => {
+      const formattedData = data?.["Family"]?.["IdentityProofOptions"]?.map((details) => {
+        return {
+          i18nKey: `${details.i18nKey}`,
+          code: `${details.code}`,
+          name: `${details.name}`,
+          active: `${details.active}`,
+        };
+      });
+      return formattedData || [];
+    },
+  });
+
+  // Safe fallback while MDMS query is loading asynchronously
+  const casteOptions = (Array.isArray(mdmsCasteOptions) && mdmsCasteOptions.length > 0)
+    ? mdmsCasteOptions
+    : defaultCasteOptions;
+  
+  
+
   const user = useMemo(() => {
     if (isSelf) return loggedInUser;
     // Prefer member passed in router navigation state (in-memory, keeps Aadhaar mobile locked and avoids sessionStorage persistence);
@@ -200,7 +234,14 @@ const CreateProfile = ({ config, onSelect, formData }) => {
 
   // Additional Dropdown Fields
   const [relationshipWithHof, setRelationshipWithHof] = useState(saved.relationshipWithHof || null);
-  const [caste, setCaste] = useState(saved.caste || casteOptions[0]);
+  const [caste, setCaste] = useState(saved.caste || defaultCasteOptions[0]);
+
+  // Sync caste option with MDMS once fetched
+  useEffect(() => {
+    if (!saved.caste && Array.isArray(mdmsCasteOptions) && mdmsCasteOptions.length > 0) {
+      setCaste((prev) => (prev?.code ? mdmsCasteOptions.find((o) => o.code === prev.code) || mdmsCasteOptions[0] : mdmsCasteOptions[0]));
+    }
+  }, [mdmsCasteOptions, saved.caste]);
   const [speciallyAbled, setSpeciallyAbled] = useState(saved.speciallyAbled || speciallyAbledOptions[1]);
 
   // Document Proofs State
@@ -679,7 +720,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
                 setRelationshipWithHof(v);
                 setErrors((prev) => ({ ...prev, relationshipWithHof: null }));
               }}
-              option={relationWithHof}
+              option={relationshipData}
               optionKey="name"
               t={t}
               placeholder={t("SELECT", "Select")}
