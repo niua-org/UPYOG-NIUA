@@ -1,4 +1,4 @@
-package org.egov.user.web.contract.family;
+package org.upyog.family.web.contract.family;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
@@ -15,9 +15,6 @@ import java.util.List;
 
 /**
  * Standard UPYOG response contract enclosing complete family unit details, member demographics, and assets.
- *
- * @author UPYOG Team
- * @since 1.0.0
  */
 @Getter
 @Setter

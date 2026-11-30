@@ -4,6 +4,7 @@ import org.egov.common.contract.request.RequestInfo;
 import org.egov.common.contract.request.User;
 import org.upyog.family.config.FamilyConfiguration;
 import org.upyog.family.domain.model.FamilyStatus;
+import org.upyog.family.domain.service.asset.FamilyMemberAssetService;
 import org.upyog.family.domain.validator.FamilyValidator;
 import org.upyog.family.persistence.repository.FamilyRepository;
 import org.upyog.family.persistence.repository.IdGenRepository;
@@ -15,6 +16,7 @@ import org.upyog.family.util.ResponseInfoFactory;
 import org.upyog.family.web.contract.AuditDetails;
 import org.upyog.family.web.contract.CitizenProfile;
 import org.upyog.family.web.contract.Family;
+import org.upyog.family.web.contract.FamilyDocument;
 import org.upyog.family.web.contract.FamilyMember;
 import org.upyog.family.web.contract.FamilyMergeRequest;
 import org.egov.tracer.model.CustomException;
@@ -22,6 +24,9 @@ import org.upyog.family.util.FamilyConstants;
 import org.upyog.family.web.contract.FamilyRequest;
 import org.upyog.family.web.contract.FamilySearchCriteria;
 import org.upyog.family.web.contract.FamilySplitRequest;
+import org.upyog.family.web.contract.UserDocument;
+import org.upyog.family.web.contract.UserIncomeDetail;
+import org.upyog.family.web.contract.UserProperty;
 import org.upyog.family.web.contract.UserVehicleDetail;
 import org.upyog.family.web.contract.Workflow;
 import org.upyog.family.web.contract.workflow.State;
@@ -43,7 +48,9 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.argThat;
@@ -121,6 +128,8 @@ class FamilyServiceImplTest {
     void createFamily_Success() {
         when(idGenRepository.generateFamilyId(any(), eq("pg.citya"))).thenReturn("FAM-2026-0001");
         when(idGenRepository.generateApplicationNo(any(), eq("pg.citya"))).thenReturn("APP-2026-0001");
+        when(idGenRepository.generateMemberIds(any(), eq("pg.citya"), eq(2)))
+                .thenReturn(Arrays.asList("MEM-2026-0001", "MEM-2026-0002"));
         when(configuration.getCreateFamilyTopic()).thenReturn("save-ug-family");
 
         Map<String, CitizenProfile> profileMap = new HashMap<>();
@@ -133,6 +142,12 @@ class FamilyServiceImplTest {
         assertEquals("FAM-2026-0001", result.getFamilyId());
         assertEquals("APP-2026-0001", result.getApplicationNo());
         assertEquals(FamilyStatus.ACTIVE, result.getStatus());
+        assertNotNull(result.getMembers().get(0).getId());
+        assertTrue(!result.getMembers().get(0).getId().startsWith("MEM-"));
+        assertEquals("MEM-2026-0001", result.getMembers().get(0).getMemberId());
+        assertNotNull(result.getMembers().get(1).getId());
+        assertTrue(!result.getMembers().get(1).getId().startsWith("MEM-"));
+        assertEquals("MEM-2026-0002", result.getMembers().get(1).getMemberId());
         verify(kafkaProducer).push(eq("save-ug-family"), eq(request));
         verify(userClient).syncMemberAssets(eq(family.getMembers()), eq("pg.citya"), eq(requestInfo));
     }
@@ -554,5 +569,146 @@ class FamilyServiceImplTest {
         assertEquals(FamilyStatus.REJECTED.name(), result.getApplicationStatus());
         verify(workflowService).updateWorkflowStatus(any(FamilyRequest.class));
         verify(kafkaProducer).push(eq("update-ug-family"), any(FamilyRequest.class));
+    }
+
+    @Test
+    @DisplayName("searchFamilies by familyId should return full citizenDetails, family documents, and assets")
+    void searchFamilies_ByFamilyId_ReturnsFullDetails() {
+        FamilyMemberAssetService assetService = org.mockito.Mockito.mock(FamilyMemberAssetService.class);
+        FamilyServiceImpl serviceWithAssets = new FamilyServiceImpl(
+                familyRepository, familyValidator, idGenRepository, userClient,
+                kafkaProducer, configuration, workflowService,
+                new com.fasterxml.jackson.databind.ObjectMapper(), assetService);
+
+        FamilySearchCriteria criteria = FamilySearchCriteria.builder()
+                .tenantId("pg.citya")
+                .familyId("FAM-2026-0001")
+                .build();
+
+        family.setFamilyId("FAM-2026-0001");
+        family.setApplicationNo("FAM-APP-2026-0001");
+        family.setDocuments(Collections.singletonList(FamilyDocument.builder()
+                .id("fdoc-1")
+                .documentType("RATION_CARD")
+                .filestoreId("fs-fam-1")
+                .active(true)
+                .build()));
+
+        when(familyRepository.search(criteria)).thenReturn(Collections.singletonList(family));
+        when(userClient.searchFullProfilesByUuids(anyList(), eq("pg.citya"), eq(requestInfo)))
+                .thenReturn(Map.of("user-uuid-head", CitizenProfile.builder()
+                        .id(101L)
+                        .uuid("user-uuid-head")
+                        .name("Rajesh Sharma")
+                        .mobileNumber("9876543210")
+                        .fatherName("Mahesh Sharma")
+                        .addresses(List.of(Map.of("city", "citya")))
+                        .documents(List.of(UserDocument.builder().id("udoc-1").filestoreId("fs-u1").build()))
+                        .build()));
+
+        List<Family> results = serviceWithAssets.searchFamilies(criteria, requestInfo);
+
+        assertEquals(1, results.size());
+        Family result = results.get(0);
+        assertEquals(1, result.getDocuments().size());
+        FamilyMember head = result.getMembers().get(0);
+        assertNotNull(head.getCitizenDetails());
+        assertEquals("Mahesh Sharma", head.getCitizenDetails().getFatherName());
+        assertNotNull(head.getCitizenDetails().getAddresses());
+        assertEquals(1, head.getCitizenDetails().getDocuments().size());
+        verify(userClient).searchFullProfilesByUuids(anyList(), eq("pg.citya"), eq(requestInfo));
+        verify(assetService).enrichFamilyMemberAssets(anyList(), eq(requestInfo));
+    }
+
+    @Test
+    @DisplayName("searchFamilies by applicationNo should return full citizenDetails and invoke asset enrichment")
+    void searchFamilies_ByApplicationNo_ReturnsFullDetails() {
+        FamilyMemberAssetService assetService = org.mockito.Mockito.mock(FamilyMemberAssetService.class);
+        FamilyServiceImpl serviceWithAssets = new FamilyServiceImpl(
+                familyRepository, familyValidator, idGenRepository, userClient,
+                kafkaProducer, configuration, workflowService,
+                new com.fasterxml.jackson.databind.ObjectMapper(), assetService);
+
+        FamilySearchCriteria criteria = FamilySearchCriteria.builder()
+                .tenantId("pg.citya")
+                .applicationNo("FAM-APP-2026-0001")
+                .build();
+
+        family.setFamilyId("FAM-2026-0001");
+        family.setApplicationNo("FAM-APP-2026-0001");
+
+        when(familyRepository.search(criteria)).thenReturn(Collections.singletonList(family));
+        when(userClient.searchFullProfilesByUuids(anyList(), eq("pg.citya"), eq(requestInfo)))
+                .thenReturn(Map.of("user-uuid-head", CitizenProfile.builder()
+                        .uuid("user-uuid-head")
+                        .name("Rajesh Sharma")
+                        .addresses(List.of(Map.of("city", "citya")))
+                        .build()));
+
+        List<Family> results = serviceWithAssets.searchFamilies(criteria, requestInfo);
+
+        assertEquals(1, results.size());
+        assertNotNull(results.get(0).getMembers().get(0).getCitizenDetails());
+        verify(userClient).searchFullProfilesByUuids(anyList(), eq("pg.citya"), eq(requestInfo));
+        verify(assetService).enrichFamilyMemberAssets(anyList(), eq(requestInfo));
+    }
+
+    @Test
+    @DisplayName("searchFamilies by user (memberUserUuid) should return basic details only without full profiles or assets")
+    void searchFamilies_ByMemberUserUuid_ReturnsBasicDetailsOnly() {
+        FamilyMemberAssetService assetService = org.mockito.Mockito.mock(FamilyMemberAssetService.class);
+        FamilyServiceImpl serviceWithAssets = new FamilyServiceImpl(
+                familyRepository, familyValidator, idGenRepository, userClient,
+                kafkaProducer, configuration, workflowService,
+                new com.fasterxml.jackson.databind.ObjectMapper(), assetService);
+
+        FamilySearchCriteria criteria = FamilySearchCriteria.builder()
+                .tenantId("pg.citya")
+                .memberUserUuid("user-uuid-son")
+                .build();
+
+        family.setFamilyId("FAM-2026-0001");
+        family.setApplicationNo("FAM-APP-2026-0001");
+        family.setDocuments(Collections.singletonList(FamilyDocument.builder().id("fdoc-1").build()));
+        family.getMembers().get(0).setProperties(List.of(UserProperty.builder().id("p1").build()));
+        family.getMembers().get(0).setIncome(UserIncomeDetail.builder().id("inc-1").build());
+
+        when(familyRepository.search(criteria)).thenReturn(Collections.singletonList(family));
+        when(userClient.searchUsersByUuids(anyList(), eq(requestInfo)))
+                .thenReturn(Map.of(
+                        "user-uuid-head", CitizenProfile.builder()
+                                .uuid("user-uuid-head")
+                                .name("Rajesh Sharma")
+                                .mobileNumber("9876543210")
+                                .gender("MALE")
+                                .build(),
+                        "user-uuid-son", CitizenProfile.builder()
+                                .uuid("user-uuid-son")
+                                .name("Amit Sharma")
+                                .mobileNumber("9876543211")
+                                .gender("MALE")
+                                .build()
+                ));
+
+        List<Family> results = serviceWithAssets.searchFamilies(criteria, requestInfo);
+
+        assertEquals(1, results.size());
+        Family result = results.get(0);
+        assertEquals("FAM-2026-0001", result.getFamilyId());
+        assertEquals("FAM-APP-2026-0001", result.getApplicationNo());
+        assertEquals("Rajesh Sharma", result.getHeadName());
+        assertTrue(result.getDocuments().isEmpty());
+
+        FamilyMember head = result.getMembers().get(0);
+        assertEquals("Rajesh Sharma", head.getName());
+        assertEquals("9876543210", head.getMobileNumber());
+        assertNull(head.getCitizenDetails());
+        assertNull(head.getIncome());
+        assertTrue(head.getProperties().isEmpty());
+        assertTrue(head.getVehicles().isEmpty());
+
+        verify(userClient).searchUsersByUuids(anyList(), eq(requestInfo));
+        verify(userClient, never()).searchFullProfilesByUuids(anyList(), any(), any());
+        verify(assetService, never()).enrichFamilyMemberAssets(anyList(), any());
     }
 }

@@ -30,7 +30,6 @@ import org.egov.user.domain.service.utils.UserConstants;
 import org.egov.user.util.AadhaarNumberUtils;
 import org.egov.user.util.MaskUtils;
 import org.egov.user.persistence.repository.AddressRepository;
-import org.egov.user.persistence.repository.FamilyRestRepository;
 import org.egov.user.persistence.repository.UserDocumentRepository;
 import org.egov.user.persistence.repository.UserRepository;
 import org.egov.user.web.contract.UserRequest;
@@ -39,10 +38,7 @@ import org.egov.user.web.contract.document.UserDocumentSearchCriteria;
 import org.egov.user.web.contract.multiauth.AuthType;
 import org.egov.user.web.contract.profile.AadhaarCitizenVerifyRequest;
 import org.egov.user.web.contract.profile.AadhaarCitizenVerifyResponse;
-import org.egov.user.web.contract.profile.AadhaarHofCheckRequest;
-import org.egov.user.web.contract.profile.AadhaarHofCheckResponse;
 import org.egov.user.web.contract.profile.AadhaarSearchRequest;
-import org.egov.user.web.contract.profile.FamilyHofStatus;
 import org.egov.user.web.contract.profile.ProfileCreateRequest;
 import org.egov.user.web.contract.profile.ProfileIncludeEntity;
 import org.egov.user.web.contract.profile.ProfileInitRequest;
@@ -109,14 +105,12 @@ public class ProfileServiceImpl implements ProfileService {
     private final AddressMasterDataService addressMasterDataService;
     private final AddressService addressService;
     private final UserDocumentService userDocumentService;
-    private final FamilyRestRepository familyRestRepository;
     @Autowired(required = false)
     @Setter
     private UserConfiguration userConfiguration;
 
     /**
-     * Primary Spring-managed constructor injecting core repositories, validators, modular address/document services,
-     * and optional family REST repository.
+     * Primary Spring-managed constructor injecting core repositories, validators, and modular address/document services.
      *
      * @param userRepository              repository for user persistence
      * @param profileValidator            validator for profile request lifecycle rules
@@ -127,7 +121,6 @@ public class ProfileServiceImpl implements ProfileService {
      * @param addressMasterDataService    service for MDMS address boundary resolution
      * @param addressService              service for address lifecycle management
      * @param userDocumentService         service for document proof lifecycle management
-     * @param familyRestRepository        repository for family service lookups
      */
     @Autowired
     public ProfileServiceImpl(UserRepository userRepository,
@@ -138,32 +131,14 @@ public class ProfileServiceImpl implements ProfileService {
                               UserDocumentRepository userDocumentRepository,
                               @Autowired(required = false) AddressMasterDataService addressMasterDataService,
                               @Autowired(required = false) AddressService addressService,
-                              @Autowired(required = false) UserDocumentService userDocumentService,
-                              @Autowired(required = false) FamilyRestRepository familyRestRepository) {
+                              @Autowired(required = false) UserDocumentService userDocumentService) {
         this(userRepository, profileValidator, identityVerificationService, encryptionDecryptionUtil,
                 addressRepository, userDocumentRepository, addressMasterDataService, addressService,
-                userDocumentService, null, familyRestRepository);
+                userDocumentService, null);
     }
 
     /**
-     * Constructor for backward compatibility with 9 arguments.
-     */
-    public ProfileServiceImpl(UserRepository userRepository,
-                              ProfileValidator profileValidator,
-                              IdentityVerificationService identityVerificationService,
-                              EncryptionDecryptionUtil encryptionDecryptionUtil,
-                              AddressRepository addressRepository,
-                              UserDocumentRepository userDocumentRepository,
-                              AddressMasterDataService addressMasterDataService,
-                              AddressService addressService,
-                              UserDocumentService userDocumentService) {
-        this(userRepository, profileValidator, identityVerificationService, encryptionDecryptionUtil,
-                addressRepository, userDocumentRepository, addressMasterDataService, addressService,
-                userDocumentService, null, null);
-    }
-
-    /**
-     * Constructor including optional userConfiguration for configurable state tenant resolution.
+     * Full constructor including optional userConfiguration for configurable state tenant resolution.
      */
     public ProfileServiceImpl(UserRepository userRepository,
                               ProfileValidator profileValidator,
@@ -175,25 +150,6 @@ public class ProfileServiceImpl implements ProfileService {
                               AddressService addressService,
                               UserDocumentService userDocumentService,
                               UserConfiguration userConfiguration) {
-        this(userRepository, profileValidator, identityVerificationService, encryptionDecryptionUtil,
-                addressRepository, userDocumentRepository, addressMasterDataService, addressService,
-                userDocumentService, userConfiguration, null);
-    }
-
-    /**
-     * Full constructor including all dependencies.
-     */
-    public ProfileServiceImpl(UserRepository userRepository,
-                              ProfileValidator profileValidator,
-                              IdentityVerificationService identityVerificationService,
-                              EncryptionDecryptionUtil encryptionDecryptionUtil,
-                              AddressRepository addressRepository,
-                              UserDocumentRepository userDocumentRepository,
-                              AddressMasterDataService addressMasterDataService,
-                              AddressService addressService,
-                              UserDocumentService userDocumentService,
-                              UserConfiguration userConfiguration,
-                              FamilyRestRepository familyRestRepository) {
         this.userRepository = userRepository;
         this.profileValidator = profileValidator;
         this.identityVerificationService = identityVerificationService;
@@ -204,7 +160,6 @@ public class ProfileServiceImpl implements ProfileService {
         this.addressService = addressService;
         this.userDocumentService = userDocumentService;
         this.userConfiguration = userConfiguration;
-        this.familyRestRepository = familyRestRepository;
     }
 
     /**
@@ -497,7 +452,6 @@ public class ProfileServiceImpl implements ProfileService {
         if (savedUser.getAddresses() != null) {
             decryptedUser.setAddresses(savedUser.getAddresses());
         }
-        enrichFamilyId(decryptedUser, stateTenant, request.getRequestInfo());
         return decryptedUser;
     }
 
@@ -544,7 +498,6 @@ public class ProfileServiceImpl implements ProfileService {
             log.info("[PROFILE-SERVICE] Matched existing citizen ID: {}, UUID: {} for mobile: {}",
                     existingUser.getId(), existingUser.getUuid(), MaskUtils.maskMobile(mobile));
             User decrypted = decryptUser(existingUser, request.getRequestInfo());
-            enrichFamilyId(decrypted, stateTenant, request.getRequestInfo());
             return decrypted;
         }
 
@@ -697,7 +650,6 @@ public class ProfileServiceImpl implements ProfileService {
 
         User refreshedUser = findTargetUser(rawExistingUser.getUuid(), rawExistingUser.getId(), null, rawExistingUser.getTenantId());
         User decryptedUser = decryptUser(refreshedUser, request.getRequestInfo());
-        enrichFamilyId(decryptedUser, rawExistingUser.getTenantId(), request.getRequestInfo());
         return decryptedUser;
     }
 
@@ -822,9 +774,6 @@ public class ProfileServiceImpl implements ProfileService {
             return;
         }
 
-        // Dynamically enrich familyId for citizen from upyog-family-service (Single Source of Truth)
-        enrichFamilyId(user, tenant, requestInfo);
-
         if (CollectionUtils.isEmpty(includes)) {
             return;
         }
@@ -939,24 +888,6 @@ public class ProfileServiceImpl implements ProfileService {
     }
 
     /**
-     * Resolves and enriches active familyId from upyog-family-service for a single citizen user.
-     */
-    private void enrichFamilyId(User user, String tenantId, RequestInfo requestInfo) {
-        if (familyRestRepository == null || user == null || StringUtils.isBlank(user.getUuid())) {
-            return;
-        }
-        try {
-            String familyId = familyRestRepository.getActiveFamilyIdByUserUuid(user.getUuid(), tenantId, requestInfo);
-            if (StringUtils.isNotBlank(familyId)) {
-                user.setFamilyId(familyId);
-            }
-        } catch (Exception e) {
-            log.warn("[PROFILE-SERVICE] Non-blocking: Failed to enrich familyId from family service for user {}: {}",
-                    user.getUuid(), e.getMessage());
-        }
-    }
-
-    /**
      * Re-synchronizes citizen demographics with Aadhaar e-KYC using OTP authentication.
      * Overwrites verified name, DOB, gender, and masked Aadhaar directly from the identity verification provider.
      * Increments profile edit count and records the resync timestamp.
@@ -1038,7 +969,6 @@ public class ProfileServiceImpl implements ProfileService {
 
         User refreshedUser = findTargetUser(rawExistingUser.getUuid(), rawExistingUser.getId(), null, rawExistingUser.getTenantId());
         User decryptedUser = decryptUser(refreshedUser, request.getRequestInfo());
-        enrichFamilyId(decryptedUser, rawExistingUser.getTenantId(), request.getRequestInfo());
         return decryptedUser;
     }
 
@@ -1680,7 +1610,6 @@ public class ProfileServiceImpl implements ProfileService {
             }
 
             User decryptedUser = decryptUser(existingUser, request.getRequestInfo());
-            enrichFamilyId(decryptedUser, stateTenant, request.getRequestInfo());
 
             UserSearchResponseContent content = new UserSearchResponseContent(decryptedUser);
             return AadhaarCitizenVerifyResponse.builder()
@@ -1749,7 +1678,6 @@ public class ProfileServiceImpl implements ProfileService {
                 savedUser.getId(), savedUser.getUuid());
 
         User decryptedUser = decryptUser(savedUser, request.getRequestInfo());
-        enrichFamilyId(decryptedUser, stateTenant, request.getRequestInfo());
 
         UserSearchResponseContent content = new UserSearchResponseContent(decryptedUser);
         return AadhaarCitizenVerifyResponse.builder()
@@ -1855,7 +1783,6 @@ public class ProfileServiceImpl implements ProfileService {
         }
 
         User decryptedUser = decryptUser(existingUser, request.getRequestInfo());
-        enrichFamilyId(decryptedUser, stateTenant, request.getRequestInfo());
 
         UserSearchResponseContent content = new UserSearchResponseContent(decryptedUser);
         return AadhaarCitizenVerifyResponse.builder()
@@ -2099,82 +2026,7 @@ public class ProfileServiceImpl implements ProfileService {
         if (citizen == null) {
             return Collections.emptyList();
         }
-        // Aadhaar search participates in the same SSOT familyId enrichment as other profile endpoints
-        enrichFamilyId(citizen, stateTenant, request.getRequestInfo());
         return Collections.singletonList(citizen);
-    }
-
-    /**
-     * {@inheritDoc}
-     */
-    @Override
-    public AadhaarHofCheckResponse checkAadhaarHof(AadhaarHofCheckRequest request) {
-        if (request == null) {
-            throw new CustomException(UserConstants.ERROR_INVALID_REQUEST, "Aadhaar HoF check request cannot be null");
-        }
-
-        if (request.getRequestInfo() == null) {
-            throw new CustomException(UserConstants.ERROR_INVALID_REQUEST, "RequestInfo is mandatory");
-        }
-
-        if (StringUtils.isBlank(request.getAadhaarNumber())) {
-            throw new CustomException(UserConstants.ERROR_AADHAAR_NUMBER_REQUIRED, "Aadhaar number is mandatory");
-        }
-
-        String normalizedAadhaar = AadhaarNumberUtils.normalizeToTwelveDigits(request.getAadhaarNumber());
-        if (normalizedAadhaar == null) {
-            throw new CustomException(UserConstants.ERROR_INVALID_AADHAAR_FORMAT, UserConstants.MSG_INVALID_AADHAAR_FORMAT);
-        }
-
-        String rawTenant = StringUtils.isNotBlank(request.getTenantId())
-                ? request.getTenantId().trim()
-                : (request.getRequestInfo().getUserInfo() != null ? request.getRequestInfo().getUserInfo().getTenantId() : null);
-        String stateTenant = resolveStateTenant(rawTenant);
-        log.info("[PROFILE-SERVICE] Checking HoF status for Aadhaar: {} in tenant: {}",
-                MaskUtils.maskAadhaar(normalizedAadhaar), stateTenant);
-
-        // 1. Check if citizen exists in eg_user
-        User citizen = findCitizenByAadhaar(normalizedAadhaar, stateTenant, request.getRequestInfo());
-        if (citizen == null || StringUtils.isBlank(citizen.getUuid()) || !Boolean.TRUE.equals(citizen.getActive())) {
-            log.warn("[PROFILE-SERVICE] Citizen not found or inactive for provided Aadhaar");
-            // Fix for PR Comment #1 (Security/Anti-Enumeration): Return generic error to prevent oracle enumeration of registered Aadhaar numbers
-            throw new CustomException(UserConstants.ERROR_NOT_HEAD_OF_FAMILY, UserConstants.MSG_CITIZEN_NOT_HEAD_OF_FAMILY);
-        }
-
-        // 2. Query family service to verify active family mapping and HoF status
-        if (familyRestRepository == null) {
-            throw new CustomException(UserConstants.ERROR_SERVICE_UNAVAILABLE, "Family service repository is not configured");
-        }
-
-        FamilyHofStatus hofStatus = familyRestRepository.checkUserHofStatus(
-                citizen.getUuid(), rawTenant, request.getRequestInfo());
-
-        if (hofStatus == null || !hofStatus.isFamilyFound() || !hofStatus.isHof()) {
-            log.warn("[PROFILE-SERVICE] Citizen {} is not mapped to an active family or is not HoF", citizen.getUuid());
-            // Fix for PR Comment #1 (Security/Anti-Enumeration): Return uniform error code
-            throw new CustomException(UserConstants.ERROR_NOT_HEAD_OF_FAMILY, UserConstants.MSG_CITIZEN_NOT_HEAD_OF_FAMILY);
-        }
-
-        // Fix for PR Comment #1 & Keshav Review (Security/PII Protection):
-        // Prevent identity harvesting: Only the self citizen caller is permitted to see full details (userUuid, userName, familyId).
-        // Any other citizen or employee caller receives only the limited verification envelope (isHof, maskedAadhaar, tenantId).
-        String callerUuid = request.getRequestInfo().getUserInfo() != null ? request.getRequestInfo().getUserInfo().getUuid() : null;
-        boolean isSelf = citizen.getUuid().equalsIgnoreCase(callerUuid);
-
-        String returnUserUuid = isSelf ? citizen.getUuid() : null;
-        String returnUserName = isSelf ? citizen.getName() : null;
-        String returnFamilyId = isSelf ? hofStatus.getFamilyId() : null;
-
-        return AadhaarHofCheckResponse.builder()
-                .responseInfo(createResponseInfo(request.getRequestInfo(), UserConstants.STATUS_SUCCESS))
-                .isHof(true)
-                .userUuid(returnUserUuid)
-                .userName(returnUserName)
-                .maskedAadhaar(MaskUtils.maskAadhaar(normalizedAadhaar))
-                .familyId(returnFamilyId)
-                .tenantId(stateTenant)
-                .message(UserConstants.MSG_CITIZEN_HOF_VERIFIED_SUCCESS)
-                .build();
     }
 
     /**

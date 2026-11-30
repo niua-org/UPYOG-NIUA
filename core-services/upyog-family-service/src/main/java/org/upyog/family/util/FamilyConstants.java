@@ -140,6 +140,7 @@ public final class FamilyConstants {
     public static final String ERROR_MEMBER_NOT_FOUND = "FAMILY_MEMBER_NOT_FOUND";
     public static final String ERROR_HEAD_CANNOT_LEAVE = "HEAD_CANNOT_LEAVE_WITHOUT_TRANSFER";
     public static final String ERROR_INVALID_HOF_ASSIGNMENT = "INVALID_HOF_ASSIGNMENT";
+    public static final String ERROR_NOT_HEAD_OF_FAMILY = "NOT_HEAD_OF_FAMILY";
     public static final String ERROR_ALREADY_HEAD = "MEMBER_ALREADY_HEAD_OF_FAMILY";
     public static final String ERROR_MEMBER_INACTIVE = "FAMILY_MEMBER_ALREADY_INACTIVE";
     public static final String ERROR_UNAUTHORIZED_ACCESS = "UNAUTHORIZED_ACCESS";
@@ -326,4 +327,5 @@ public final class FamilyConstants {
     public static final String PROP_JSON_VALID = "valid";
     public static final String MSG_USER_CLIENT_UNAVAILABLE = "User verification client is unavailable";
     public static final String MSG_USER_CLIENT_UNAVAILABLE_FOR_CONSENT = "User verification client is unavailable for validating property consent";
+    public static final String MSG_CITIZEN_NOT_HEAD_OF_FAMILY = "Citizen is not verified as Head of Family or does not have an active family record";
 }

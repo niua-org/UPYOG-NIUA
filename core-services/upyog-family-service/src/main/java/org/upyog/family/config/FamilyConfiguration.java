@@ -59,8 +59,23 @@ public class FamilyConfiguration {
     @Value("${egov.user.search.path}")
     private String userSearchPath;
 
+    @Value("${egov.user.search.v2.path}")
+    private String userSearchV2Path;
+
+    @Value("${egov.user.aadhaar.search.path}")
+    private String userAadhaarSearchPath;
+
+    @Value("${egov.user.login.v2.path}")
+    private String userLoginV2Path;
+
     @Value("${egov.user.create.path}")
     private String userCreatePath;
+
+    @Value("${state.level.tenant.id}")
+    private String stateLevelTenantId;
+
+    @Value("${egov.family.privileged.roles}")
+    private String familyPrivilegedRoles;
 
     @Value("${egov.user.member.asset.sync.path}")
     private String userMemberAssetSyncPath;
@@ -320,6 +335,22 @@ public class FamilyConfiguration {
             return Collections.emptySet();
         }
         return Arrays.stream(assetPrivilegedRoles.split(","))
+                .map(String::trim)
+                .filter(StringUtils::isNotBlank)
+                .map(String::toUpperCase)
+                .collect(Collectors.toSet());
+    }
+
+    /**
+     * Resolves the configured set of privileged role codes permitted to access full family profile details across tenants.
+     *
+     * @return set of uppercase role codes
+     */
+    public Set<String> getFamilyPrivilegedRolesSet() {
+        if (StringUtils.isBlank(familyPrivilegedRoles)) {
+            return Collections.emptySet();
+        }
+        return Arrays.stream(familyPrivilegedRoles.split(","))
                 .map(String::trim)
                 .filter(StringUtils::isNotBlank)
                 .map(String::toUpperCase)

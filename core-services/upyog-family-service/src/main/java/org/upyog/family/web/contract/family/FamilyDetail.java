@@ -1,4 +1,4 @@
-package org.egov.user.web.contract.family;
+package org.upyog.family.web.contract.family;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
@@ -8,15 +8,13 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
+import org.upyog.family.web.contract.AuditDetails;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /**
  * Detailed family unit aggregate encapsulating household attributes and enriched member details.
- *
- * @author UPYOG Team
- * @since 1.0.0
  */
 @Getter
 @Setter
@@ -63,4 +61,7 @@ public class FamilyDetail {
     @JsonProperty("members")
     @Builder.Default
     private List<FamilyMemberDetail> members = new ArrayList<>();
+
+    @JsonProperty("auditDetails")
+    private AuditDetails auditDetails;
 }

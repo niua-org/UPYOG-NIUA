@@ -111,6 +111,7 @@ public class FamilyRepositoryImpl implements FamilyRepository {
 
                 jdbcTemplate.update(FamilyQueryBuilder.INSERT_MEMBER_SQL,
                         member.getId(),
+                        member.getMemberId(),
                         member.getFamilyId(),
                         member.getTenantId(),
                         member.getUserUuid(),
@@ -195,6 +196,7 @@ public class FamilyRepositoryImpl implements FamilyRepository {
 
                 if (StringUtils.isNotBlank(member.getId()) && existsMember(member.getId())) {
                     jdbcTemplate.update(FamilyQueryBuilder.UPDATE_MEMBER_SQL,
+                            member.getMemberId(),
                             member.getUserUuid(),
                             member.getRelationshipWithHead(),
                             Boolean.TRUE.equals(member.getIsHead()),
@@ -221,6 +223,7 @@ public class FamilyRepositoryImpl implements FamilyRepository {
 
                     jdbcTemplate.update(FamilyQueryBuilder.INSERT_MEMBER_SQL,
                             member.getId(),
+                            member.getMemberId(),
                             member.getFamilyId(),
                             member.getTenantId(),
                             member.getUserUuid(),

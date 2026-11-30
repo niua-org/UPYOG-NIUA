@@ -114,4 +114,41 @@ public interface UserClient {
                                                                                          RequestInfo requestInfo) {
         return java.util.Collections.emptyMap();
     }
+
+    /**
+     * Batch-fetches complete citizen profiles (demographics, postal addresses, and KYC documents)
+     * from {@code egov-user} for the specified citizen UUIDs.
+     *
+     * @param uuids       list of citizen user UUIDs
+     * @param tenantId    optional tenant identifier scoping the lookup
+     * @param requestInfo request context envelope
+     * @return map of citizen UUID to enriched {@link CitizenProfile}
+     */
+    default Map<String, CitizenProfile> searchFullProfilesByUuids(List<String> uuids,
+                                                                  String tenantId,
+                                                                  RequestInfo requestInfo) {
+        return searchUsersByUuids(uuids, requestInfo);
+    }
+
+    /**
+     * Resolves an existing citizen profile from {@code egov-user} by 12-digit Aadhaar number.
+     *
+     * @param aadhaarNumber normalized 12-digit Aadhaar number
+     * @param tenantId      state/tenant identifier
+     * @param requestInfo   request context envelope
+     * @return matched {@link CitizenProfile} or {@code null} if not found
+     */
+    default CitizenProfile searchUserByAadhaar(String aadhaarNumber, String tenantId, RequestInfo requestInfo) {
+        return null;
+    }
+
+    /**
+     * Authenticates a citizen via {@code egov-user} V2 login endpoint ({@code /users/v2/_login}).
+     *
+     * @param loginRequest login request payload forwarded to {@code egov-user}
+     * @return raw response envelope from {@code egov-user} containing OAuth tokens and citizen details
+     */
+    default java.util.Map<String, Object> loginV2(java.util.Map<String, Object> loginRequest) {
+        return java.util.Collections.emptyMap();
+    }
 }

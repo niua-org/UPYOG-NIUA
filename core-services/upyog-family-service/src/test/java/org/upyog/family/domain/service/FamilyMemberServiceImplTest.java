@@ -124,6 +124,8 @@ class FamilyMemberServiceImplTest {
         assertEquals(2, result.getMembers().size());
         FamilyMember added = result.getMembers().get(1);
         assertEquals("member-uuid-2", added.getUserUuid());
+        assertNotNull(added.getId());
+        assertNotNull(added.getMemberId());
         assertTrue(added.getActive());
         assertEquals(MemberStatus.ACTIVE, added.getStatus());
         verify(kafkaProducer).push(any(), any());
@@ -149,6 +151,8 @@ class FamilyMemberServiceImplTest {
         assertEquals(2, result.getMembers().size());
         FamilyMember joined = result.getMembers().get(1);
         assertEquals("applicant-uuid-3", joined.getUserUuid());
+        assertNotNull(joined.getId());
+        assertNotNull(joined.getMemberId());
         assertEquals("DAUGHTER", joined.getRelationshipWithHead());
         verify(kafkaProducer).push(any(), any());
     }

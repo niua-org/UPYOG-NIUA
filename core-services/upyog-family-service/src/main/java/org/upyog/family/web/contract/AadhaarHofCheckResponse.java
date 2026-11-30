@@ -1,47 +1,43 @@
-package org.egov.user.web.contract.profile;
+package org.upyog.family.web.contract;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
-import lombok.Data;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
 import org.egov.common.contract.response.ResponseInfo;
-
-import java.io.Serializable;
 
 /**
  * Response payload returning the Head of Family (HoF) evaluation result for a verified Aadhaar citizen.
- *
- * @author UPYOG Team
- * @since 1.0.0
  */
 @Schema(description = "Response envelope containing Head of Family (HoF) verification result")
-@Data
+@Getter
+@Setter
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class AadhaarHofCheckResponse implements Serializable {
+@JsonInclude(JsonInclude.Include.NON_NULL)
+public class AadhaarHofCheckResponse {
 
-    private static final long serialVersionUID = 1L;
-
-    @Schema(description = "Standard UPYOG ResponseInfo contract")
     @JsonProperty("ResponseInfo")
     private ResponseInfo responseInfo;
 
     @Schema(description = "Indicates whether the citizen is the active Head of Family (HoF)", example = "true")
     @JsonProperty("isHof")
-    private Boolean isHof;
+    private boolean isHof;
 
-    @Schema(description = "Unique user UUID of the matched citizen", example = "3fa85f64-5717-4562-b3fc-2c963f66afa6")
+    @Schema(description = "Unique citizen user UUID resolved from egov-user")
     @JsonProperty("userUuid")
     private String userUuid;
 
-    @Schema(description = "Full name of the verified citizen", example = "Ramesh Kumar")
+    @Schema(description = "Citizen legal name", example = "Ramesh Kumar")
     @JsonProperty("userName")
     private String userName;
 
-    @Schema(description = "Masked Aadhaar number of the citizen", example = "XXXXXXXX1234")
+    @Schema(description = "Masked Aadhaar number", example = "XXXXXXXX9012")
     @JsonProperty("maskedAadhaar")
     private String maskedAadhaar;
 

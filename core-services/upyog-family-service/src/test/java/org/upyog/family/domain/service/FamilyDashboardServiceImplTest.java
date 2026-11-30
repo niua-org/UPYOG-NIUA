@@ -11,18 +11,25 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.upyog.family.domain.model.FamilyStatus;
 import org.upyog.family.domain.model.LineageActionType;
+import org.upyog.family.domain.service.asset.FamilyMemberAssetService;
 import org.upyog.family.persistence.repository.FamilyRepository;
 import org.upyog.family.persistence.repository.UserClient;
 import org.upyog.family.util.FamilyConstants;
 import org.upyog.family.util.ResponseInfoFactory;
 import org.upyog.family.web.contract.CitizenProfile;
 import org.upyog.family.web.contract.Family;
+import org.upyog.family.web.contract.FamilyDashboardMetrics;
 import org.upyog.family.web.contract.FamilyDashboardResponse;
 import org.upyog.family.web.contract.FamilyDocument;
 import org.upyog.family.web.contract.FamilyLineage;
 import org.upyog.family.web.contract.FamilyMember;
 import org.upyog.family.web.contract.FamilySearchCriteria;
+import org.upyog.family.web.contract.UserDocument;
+import org.upyog.family.web.contract.UserIncomeDetail;
+import org.upyog.family.web.contract.UserProperty;
+import org.upyog.family.web.contract.UserVehicleDetail;
 
+import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
@@ -34,6 +41,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -212,5 +220,49 @@ class FamilyDashboardServiceImplTest {
         FamilyMember father = response.getDashboard().getActiveMembers().get(1);
         assertEquals("member-uuid-2", father.getUserUuid());
         assertEquals("Father Member", father.getName());
+    }
+
+    @Test
+    @DisplayName("Should return full household metadata, documents, V2 citizen profiles, and enriched member assets")
+    void getFamilyDashboard_FullDetailsAndAssetsEnriched() {
+        FamilyMemberAssetService assetService = org.mockito.Mockito.mock(FamilyMemberAssetService.class);
+        FamilyDashboardServiceImpl fullDashboardService = new FamilyDashboardServiceImpl(
+                familyRepository, userClient, responseInfoFactory, assetService);
+
+        activeFamily.setApplicationNo("FAM-APP-2026-0001");
+        activeFamily.setApplicationStatus("APPROVED");
+        activeFamily.setCategory("GENERAL");
+        activeFamily.setFamilyType("UPYOG_INTERNAL");
+        activeFamily.setFamilySource("CITIZEN_PORTAL");
+        activeFamily.getMembers().get(0).setProperties(Collections.singletonList(UserProperty.builder().id("p1").build()));
+        activeFamily.getMembers().get(0).setVehicles(Collections.singletonList(UserVehicleDetail.builder().id("v1").build()));
+        activeFamily.getMembers().get(0).setIncome(UserIncomeDetail.builder().annualIncome(new BigDecimal("600000")).build());
+
+        CitizenProfile fullHeadProfile = CitizenProfile.builder()
+                .uuid("head-uuid-1")
+                .name("Rajesh Sharma")
+                .addresses(Collections.singletonList(java.util.Map.of("city", "citya")))
+                .documents(Collections.singletonList(UserDocument.builder().id("ud1").filestoreId("fs1").build()))
+                .build();
+
+        when(familyRepository.findByFamilyIdAndTenantId("FAM-2026-0001", "pg.citya")).thenReturn(Optional.of(activeFamily));
+        when(familyRepository.findLineageByFamilyId("FAM-2026-0001")).thenReturn(Collections.emptyList());
+        when(userClient.searchFullProfilesByUuids(anyList(), eq("pg.citya"), any())).thenReturn(Map.of("head-uuid-1", fullHeadProfile));
+        when(responseInfoFactory.createResponseInfoFromRequestInfo(any(), any(Boolean.class))).thenReturn(new ResponseInfo());
+
+        FamilyDashboardResponse response = fullDashboardService.getFamilyDashboard("FAM-2026-0001", "pg.citya", new RequestInfo());
+        FamilyDashboardMetrics metrics = response.getDashboard();
+
+        assertEquals("FAM-APP-2026-0001", metrics.getApplicationNo());
+        assertEquals("APPROVED", metrics.getApplicationStatus());
+        assertEquals("GENERAL", metrics.getCategory());
+        assertEquals(1, metrics.getDocuments().size());
+        assertEquals(2, metrics.getMembers().size());
+        assertEquals(1, metrics.getTotalPropertiesCount());
+        assertEquals(1, metrics.getTotalVehiclesCount());
+        assertEquals(new BigDecimal("600000"), metrics.getTotalAnnualIncome());
+        assertNotNull(metrics.getActiveMembers().get(0).getCitizenDetails().getAddresses());
+        assertEquals(1, metrics.getActiveMembers().get(0).getCitizenDetails().getDocuments().size());
+        org.mockito.Mockito.verify(assetService).enrichFamilyMemberAssets(anyList(), any());
     }
 }

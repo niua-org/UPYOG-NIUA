@@ -238,7 +238,10 @@ public class FamilyMemberServiceImpl implements FamilyMemberService {
         }
 
         if (StringUtils.isBlank(newMember.getId())) {
-            newMember.setId(generateMemberIdOrDefault(requestInfo, existingFamily.getTenantId()));
+            newMember.setId(UUID.randomUUID().toString());
+        }
+        if (StringUtils.isBlank(newMember.getMemberId())) {
+            newMember.setMemberId(generateMemberIdOrDefault(requestInfo, existingFamily.getTenantId()));
         }
         newMember.setFamilyId(existingFamily.getFamilyId());
         newMember.setTenantId(existingFamily.getTenantId());
@@ -338,7 +341,8 @@ public class FamilyMemberServiceImpl implements FamilyMemberService {
 
         // Construct joined member aggregate binding 3NF asset declarations (properties, income, vehicles)
         FamilyMember joinedMember = FamilyMember.builder()
-                .id(generateMemberIdOrDefault(requestInfo, existingFamily.getTenantId()))
+                .id(UUID.randomUUID().toString())
+                .memberId(generateMemberIdOrDefault(requestInfo, existingFamily.getTenantId()))
                 .familyId(existingFamily.getFamilyId())
                 .tenantId(existingFamily.getTenantId())
                 .userUuid(request.getApplicantUserUuid())

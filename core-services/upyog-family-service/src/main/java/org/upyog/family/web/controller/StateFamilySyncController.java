@@ -4,18 +4,15 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.common.contract.response.ResponseInfo;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 import org.upyog.family.domain.service.StateFamilySyncService;
+import org.upyog.family.persistence.repository.UserClient;
 import org.upyog.family.util.MaskUtils;
 import org.upyog.family.util.ResponseInfoFactory;
 import org.upyog.family.web.contract.Family;
@@ -25,6 +22,8 @@ import org.upyog.family.web.contract.state.StateFamilySyncRequest;
 import org.upyog.family.web.contract.state.StateFamilySyncResponse;
 
 import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /**
  * REST Controller exposing UC2 State Family Registry Integration (Wrapper Model) endpoints.
@@ -40,18 +39,33 @@ public class StateFamilySyncController {
 
     private final StateFamilySyncService stateFamilySyncService;
     private final ResponseInfoFactory responseInfoFactory;
+    private final UserClient userClient;
 
     /**
      * Constructs a StateFamilySyncController with the required service and response factory dependencies.
      *
      * @param stateFamilySyncService service for state family synchronization and JIT provisioning
-     * @param responseInfoFactory factory for generating standard UPYOG ResponseInfo headers
+     * @param responseInfoFactory    factory for generating standard UPYOG ResponseInfo headers
+     */
+    public StateFamilySyncController(StateFamilySyncService stateFamilySyncService,
+                                     ResponseInfoFactory responseInfoFactory) {
+        this(stateFamilySyncService, responseInfoFactory, null);
+    }
+
+    /**
+     * Constructs a StateFamilySyncController with optional {@link UserClient} for UC2 login orchestration.
+     *
+     * @param stateFamilySyncService service for state family synchronization and JIT provisioning
+     * @param responseInfoFactory    factory for generating standard UPYOG ResponseInfo headers
+     * @param userClient             client calling {@code egov-user} login endpoints
      */
     @Autowired
     public StateFamilySyncController(StateFamilySyncService stateFamilySyncService,
-                                     ResponseInfoFactory responseInfoFactory) {
+                                     ResponseInfoFactory responseInfoFactory,
+                                     @Autowired(required = false) UserClient userClient) {
         this.stateFamilySyncService = stateFamilySyncService;
         this.responseInfoFactory = responseInfoFactory;
+        this.userClient = userClient;
     }
 
     /**
@@ -130,5 +144,58 @@ public class StateFamilySyncController {
                 .build();
 
         return new ResponseEntity<>(response, HttpStatus.OK);
+    }
+
+    /**
+     * Orchestrates UC2 citizen login from {@code upyog-family-service} by authenticating credentials
+     * against {@code egov-user} ({@code /users/v2/_login}), running local JIT family provisioning when
+     * {@code stateFamilyId} is supplied, and returning the login response enriched with {@code familyId}.
+     *
+     * @param loginRequest request payload forwarded to {@code egov-user} plus optional {@code referenceId}/{@code stateFamilyId}
+     * @return login response enriched with provisioned {@code familyId}
+     */
+    @PostMapping("/_login")
+    @Operation(summary = "Authenticate via egov-user and execute local JIT Family provisioning (UC2)")
+    @SuppressWarnings("unchecked")
+    public ResponseEntity<Map<String, Object>> loginAndProvision(
+            @RequestBody Map<String, Object> loginRequest) {
+        Map<String, Object> authResponse = userClient != null
+                ? new LinkedHashMap<>(userClient.loginV2(loginRequest))
+                : new LinkedHashMap<>();
+        String stateFamilyId = extractString(loginRequest, "stateFamilyId");
+        Object userObj = authResponse.get("user");
+        if (StringUtils.isNotBlank(stateFamilyId) && userObj instanceof Map<?, ?> rawUser) {
+            Map<String, Object> userMap = new LinkedHashMap<>((Map<String, Object>) rawUser);
+            String userUuid = extractString(userMap, "uuid");
+            String tenantId = StringUtils.isNotBlank(extractString(loginRequest, "tenantId"))
+                    ? extractString(loginRequest, "tenantId")
+                    : extractString(userMap, "tenantId");
+            if (StringUtils.isNotBlank(userUuid) && StringUtils.isNotBlank(tenantId)) {
+                Family family = stateFamilySyncService.jitProvisionFamilyAndMember(
+                        StateFamilyJitProvisionRequest.builder()
+                                .referenceId(extractString(loginRequest, "referenceId"))
+                                .stateFamilyId(stateFamilyId)
+                                .tenantId(tenantId)
+                                .userUuid(userUuid)
+                                .selectedMemberId(extractString(loginRequest, "selectedMemberId"))
+                                .mobileNumber(extractString(loginRequest, "mobileNumber"))
+                                .aadhaarNumber(extractString(loginRequest, "aadhaarNumber"))
+                                .build());
+                if (family != null && StringUtils.isNotBlank(family.getFamilyId())) {
+                    userMap.put("familyId", family.getFamilyId());
+                    authResponse.put("user", userMap);
+                    authResponse.put("familyId", family.getFamilyId());
+                }
+            }
+        }
+        return new ResponseEntity<>(authResponse, HttpStatus.OK);
+    }
+
+    private String extractString(Map<?, ?> map, String key) {
+        if (map == null) {
+            return null;
+        }
+        Object val = map.get(key);
+        return val != null ? String.valueOf(val) : null;
     }
 }

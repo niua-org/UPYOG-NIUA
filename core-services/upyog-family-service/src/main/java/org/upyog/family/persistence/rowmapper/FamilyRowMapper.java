@@ -156,8 +156,15 @@ public class FamilyRowMapper implements ResultSetExtractor<List<Family>> {
                     }
                 }
 
+                String memberBusinessId = null;
+                try {
+                    memberBusinessId = rs.getString("m_member_id");
+                } catch (SQLException ignored) {
+                }
+
                 FamilyMember member = FamilyMember.builder()
                         .id(memberId)
+                        .memberId(memberBusinessId)
                         .familyId(rs.getString("m_family_id"))
                         .tenantId(rs.getString("m_tenant_id"))
                         .userUuid(rs.getString("m_user_uuid"))

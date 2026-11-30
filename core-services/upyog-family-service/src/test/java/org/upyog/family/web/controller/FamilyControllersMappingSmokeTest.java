@@ -13,6 +13,7 @@ import org.upyog.family.domain.service.FamilyDashboardService;
 import org.upyog.family.domain.service.FamilyHeadService;
 import org.upyog.family.domain.service.FamilyMemberService;
 import org.upyog.family.domain.service.FamilyOtpService;
+import org.upyog.family.domain.service.FamilyProfileService;
 import org.upyog.family.domain.service.FamilyService;
 import org.upyog.family.domain.service.StateFamilySyncService;
 import org.upyog.family.domain.service.asset.IncomeService;
@@ -29,6 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
  */
 @WebMvcTest(controllers = {
         FamilyController.class,
+        FamilyProfileController.class,
         FamilyMemberController.class,
         FamilyHeadController.class,
         FamilyDashboardController.class,
@@ -44,6 +46,7 @@ class FamilyControllersMappingSmokeTest {
     @Configuration
     @Import({
             FamilyController.class,
+            FamilyProfileController.class,
             FamilyMemberController.class,
             FamilyHeadController.class,
             FamilyDashboardController.class,
@@ -61,6 +64,9 @@ class FamilyControllersMappingSmokeTest {
 
     @MockBean
     private FamilyService familyService;
+
+    @MockBean
+    private FamilyProfileService familyProfileService;
 
     @MockBean
     private FamilyOtpService familyOtpService;

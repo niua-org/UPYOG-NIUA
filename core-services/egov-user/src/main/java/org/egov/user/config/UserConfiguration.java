@@ -129,15 +129,6 @@ public class UserConfiguration {
     @Value("${filestore.validation.enabled}")
     private Boolean filestoreValidationEnabled;
 
-    @Value("${family.service.host}")
-    private String familyServiceHost;
-
-    @Value("${family.service.state.jit.endpoint}")
-    private String familyServiceStateJitEndpoint;
-
-    @Value("${family.service.search.endpoint}")
-    private String familyServiceSearchEndpoint;
-
     // Family MDMS Configuration
     @Value("${family.mdms.module}")
     private String mdmsFamilyModule;
@@ -221,10 +212,6 @@ public class UserConfiguration {
     @Value("${egov.asset.privileged.roles}")
     private String assetPrivilegedRoles;
 
-    // Family Profile Authorization Configuration
-    @Value("${egov.family.privileged.roles}")
-    private String familyPrivilegedRoles;
-
     /**
      * Resolves the configured set of privileged role codes permitted to access citizen assets.
      *
@@ -235,22 +222,6 @@ public class UserConfiguration {
             return Collections.emptySet();
         }
         return Arrays.stream(assetPrivilegedRoles.split(","))
-                .map(String::trim)
-                .filter(StringUtils::isNotBlank)
-                .map(String::toUpperCase)
-                .collect(Collectors.toSet());
-    }
-
-    /**
-     * Resolves the configured set of privileged role codes permitted to access family full profile data across citizens.
-     *
-     * @return set of uppercase role codes, or an empty set if not configured
-     */
-    public Set<String> getFamilyPrivilegedRoles() {
-        if (StringUtils.isBlank(familyPrivilegedRoles)) {
-            return Collections.emptySet();
-        }
-        return Arrays.stream(familyPrivilegedRoles.split(","))
                 .map(String::trim)
                 .filter(StringUtils::isNotBlank)
                 .map(String::toUpperCase)
