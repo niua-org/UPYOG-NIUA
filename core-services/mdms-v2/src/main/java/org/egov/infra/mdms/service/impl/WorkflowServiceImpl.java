@@ -3,11 +3,10 @@ package org.egov.infra.mdms.service.impl;
 import lombok.extern.slf4j.Slf4j;
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.infra.mdms.config.ApplicationConfig;
-import org.egov.infra.mdms.model.ThemeConfig;
+import org.egov.infra.mdms.model.Config;
 import org.egov.infra.mdms.model.WorkflowProcessInstance;
 import org.egov.infra.mdms.model.WorkflowRequest;
 import org.egov.infra.mdms.service.WorkflowService;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
 
@@ -15,207 +14,111 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-
-/**
- * Implementation of WorkflowService.
- *
- * Creates workflow instances for theme configuration updates.
- */
 @Slf4j
 @Service
 public class WorkflowServiceImpl implements WorkflowService {
 
+    private static final String THEME_CONFIG_TYPE = "THEME";
+    private static final String DEFAULT_MODULE = "MDMS";
 
     private final ApplicationConfig applicationConfig;
-
     private final RestTemplate restTemplate;
 
-
-    @Autowired
-    public WorkflowServiceImpl(
-            ApplicationConfig applicationConfig) {
-
+    public WorkflowServiceImpl(ApplicationConfig applicationConfig) {
         this.applicationConfig = applicationConfig;
         this.restTemplate = new RestTemplate();
     }
 
-
-    /**
-     * Creates workflow instance for theme configuration update.
-     *
-     * @param themeConfig theme configuration details
-     * @param requestInfo request information
-     * @return workflow id
-     */
     @Override
-    public String createWorkflow(
-            ThemeConfig themeConfig,
-            RequestInfo requestInfo) {
+    public String createWorkflow(Config config, RequestInfo requestInfo) {
+        WorkflowProcessInstance process = buildProcess(config, "INITIATE");
+        process.setComment("Config update");
 
-
-        String url = applicationConfig.getWorkflowHost()
-                + applicationConfig.getWorkflowTransitionEndpoint();
-
-
-        WorkflowProcessInstance process = new WorkflowProcessInstance();
-
-        // Same id will be used to track workflow against theme config row.
-        process.setBusinessId(themeConfig.getId());
-        process.setTenantId(themeConfig.getTenantId());
-        process.setBusinessService(
-                applicationConfig.getThemeConfigBusinessService()
-        );
-        process.setModuleName("MDMS");
-        process.setAction("INITIATE");
-        process.setComment("Theme config update");
-
-
-        List<WorkflowProcessInstance> processInstances = new ArrayList<>();
-        processInstances.add(process);
-
-
-        WorkflowRequest request = new WorkflowRequest();
-        request.setRequestInfo(requestInfo);
-        request.setProcessInstances(processInstances);
-
-
-        log.info(
-                "Creating workflow for theme config id : {}",
-                themeConfig.getId()
-        );
-
-        try {
-
-            Map<String, Object> response =
-                    restTemplate.postForObject(
-                            url,
-                            request,
-                            Map.class
-                    );
-
-
-            log.info(
-                    "Workflow URL : {}",
-                    url
-            );
-
-            log.info(
-                    "Workflow Request : {}",
-                    request
-            );
-
-            log.info(
-                    "Workflow Response : {}",
-                    response
-            );
-
-
-            if (response != null
-                    && response.get("ProcessInstances") != null) {
-
-
-                List<Map<String, Object>> instances =
-                        (List<Map<String, Object>>) response.get("ProcessInstances");
-
-
-                if (!instances.isEmpty()) {
-
-                    return String.valueOf(
-                            instances.get(0).get("id")
-                    );
-                }
-            }
-
-
-        } catch (Exception e) {
-
-            log.error(
-                    "Error while creating workflow",
-                    e
-            );
-        }
-
-
-        return null;
+        return executeWorkflow(process, requestInfo, config.getId());
     }
 
-
-    /**
-     * Updates workflow transition.
-     *
-     * @param themeConfig theme configuration details
-     * @param requestInfo request information
-     * @param action workflow action
-     * @return workflow id
-     */
     @Override
     public String transitionWorkflow(
-            ThemeConfig themeConfig,
+            Config config,
             RequestInfo requestInfo,
             String action) {
 
+        WorkflowProcessInstance process = buildProcess(config, action);
+        process.setComment("Config " + action);
+
+        return executeWorkflow(process, requestInfo, config.getId());
+    }
+
+    private WorkflowProcessInstance buildProcess(Config config, String action) {
+        WorkflowProcessInstance process = new WorkflowProcessInstance();
+
+        process.setBusinessId(config.getId());
+        process.setTenantId(config.getTenantId());
+        process.setBusinessService(resolveBusinessService(config));
+        process.setModuleName(
+                config.getModule() == null || config.getModule().isBlank()
+                        ? DEFAULT_MODULE
+                        : config.getModule());
+        process.setAction(action);
+
+        return process;
+    }
+
+    private String resolveBusinessService(Config config) {
+        // FORM reuses the existing generic configuration approval workflow.
+        if ("FORM".equalsIgnoreCase(config.getConfigType())) {
+            return applicationConfig.getConfigBusinessService();
+        }
+
+        // Preserve the original THEME and other configuration behavior.
+        if (config.getBusinessService() != null
+                && !config.getBusinessService().isBlank()) {
+            return config.getBusinessService();
+        }
+
+        if (THEME_CONFIG_TYPE.equalsIgnoreCase(config.getConfigType())) {
+            return applicationConfig.getConfigBusinessService();
+        }
+
+        throw new IllegalArgumentException(
+                "businessService is mandatory for configType: " + config.getConfigType());
+    }
+
+    @SuppressWarnings("unchecked")
+    private String executeWorkflow(
+            WorkflowProcessInstance process,
+            RequestInfo requestInfo,
+            String configId) {
 
         String url = applicationConfig.getWorkflowHost()
                 + applicationConfig.getWorkflowTransitionEndpoint();
 
-
-        WorkflowProcessInstance process = new WorkflowProcessInstance();
-
-        process.setBusinessId(themeConfig.getId());
-        process.setTenantId(themeConfig.getTenantId());
-        process.setBusinessService(
-                applicationConfig.getThemeConfigBusinessService()
-        );
-        process.setModuleName("MDMS");
-        process.setAction(action);
-        process.setComment("Theme config " + action);
-
-
         List<WorkflowProcessInstance> processInstances = new ArrayList<>();
         processInstances.add(process);
-
 
         WorkflowRequest request = new WorkflowRequest();
         request.setRequestInfo(requestInfo);
         request.setProcessInstances(processInstances);
 
+        log.info("Config workflow request for configId {}: {}", configId, request);
 
-        log.info(
-                "Workflow transition request : {}",
-                request
-        );
+        Map<String, Object> response = restTemplate.postForObject(
+                url,
+                request,
+                Map.class);
 
+        log.info("Config workflow response for configId {}: {}", configId, response);
 
-        Map<String, Object> response =
-                restTemplate.postForObject(
-                        url,
-                        request,
-                        Map.class
-                );
-
-
-        log.info(
-                "Workflow transition response : {}",
-                response
-        );
-
-
-        if (response != null
-                && response.get("ProcessInstances") != null) {
-
+        if (response != null && response.get("ProcessInstances") instanceof List) {
             List<Map<String, Object>> instances =
                     (List<Map<String, Object>>) response.get("ProcessInstances");
 
-            if (!instances.isEmpty()) {
-
-                return String.valueOf(
-                        instances.get(0).get("id")
-                );
+            if (!instances.isEmpty() && instances.get(0).get("id") != null) {
+                return String.valueOf(instances.get(0).get("id"));
             }
         }
 
-
-        return null;
+        throw new IllegalStateException(
+                "Workflow service did not return a workflow id for config: " + configId);
     }
-
 }

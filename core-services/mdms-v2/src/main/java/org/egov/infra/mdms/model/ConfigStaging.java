@@ -17,7 +17,7 @@ import java.util.Map;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class ThemeConfigStaging {
+public class ConfigStaging {
 
     /**
      * Unique identifier of staging record.

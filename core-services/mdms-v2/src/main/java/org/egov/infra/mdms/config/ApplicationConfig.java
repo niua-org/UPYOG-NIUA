@@ -3,9 +3,9 @@ package org.egov.infra.mdms.config;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
+import org.egov.common.utils.MultiStateInstanceUtil;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
-import org.egov.common.utils.MultiStateInstanceUtil;
 import org.springframework.context.annotation.Import;
 
 @Configuration
@@ -36,30 +36,18 @@ public class ApplicationConfig {
     @Value("${egov.mdms.schema.delete.topic}")
     private String deleteSchemaTopicName;
 
-    /**
- * Kafka topic name used for creating theme configuration.
- *
- * This topic is consumed by Persister to store
- * theme configuration in live table.
- */
-    @Value("${egov.mdms.theme.config.save.topic}")
-    private String saveThemeConfigTopicName;
+    // Shared Kafka topics for every configuration type.
+    @Value("${egov.mdms.config.save.topic}")
+    private String saveConfigTopicName;
 
+    @Value("${egov.mdms.config.staging.save.topic}")
+    private String saveConfigStagingTopicName;
 
-/**
- * Kafka topic name used for creating theme configuration staging request.
- */
-    @Value("${egov.mdms.theme.config.staging.update.topic}")
-    private String updateThemeConfigStagingTopicName;
-    @Value("${egov.mdms.theme.config.status.update.topic}")
-    private String updateThemeConfigStatusTopicName;
+    @Value("${egov.mdms.config.status.update.topic}")
+    private String updateConfigStatusTopicName;
 
-
-    /**
-     * Kafka topic name used for creating theme configuration staging request.
-     */
-    @Value("${egov.mdms.theme.config.staging.save.topic}")
-    private String saveThemeConfigStagingTopicName;
+    @Value("${egov.mdms.config.draft.update.topic}")
+    private String updateConfigDraftTopicName;
 
     @Value("${workflow.host}")
     private String workflowHost;
@@ -67,9 +55,7 @@ public class ApplicationConfig {
     @Value("${workflow.transition.endpoint}")
     private String workflowTransitionEndpoint;
 
+    // Fallback for existing THEME configurations.
     @Value("${theme.config.workflow.business.service}")
-    private String themeConfigBusinessService;
-
-    
-
+    private String configBusinessService;
 }

@@ -5,11 +5,11 @@ import lombok.Data;
 import org.egov.common.contract.request.RequestInfo;
 
 @Data
-public class ThemeConfigStagingRequest {
+public class ConfigStagingRequest {
 
     @JsonProperty("RequestInfo")
     private RequestInfo requestInfo;
 
-    @JsonProperty("themeConfigStaging")
-    private ThemeConfigStaging themeConfigStaging;
+    @JsonProperty("configStaging")
+    private ConfigStaging configStaging;
 }
