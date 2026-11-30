@@ -56,6 +56,6 @@ public class ApplicationConfig {
     private String workflowTransitionEndpoint;
 
     // Fallback for existing THEME configurations.
-    @Value("${theme.config.workflow.business.service}")
+    @Value("${config.workflow.business.service}")
     private String configBusinessService;
 }
