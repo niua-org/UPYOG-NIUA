@@ -154,4 +154,28 @@ class UserClientImplTest {
         Map<String, Object> res = userClient.loginV2(req);
         assertEquals("tok-123", res.get("access_token"));
     }
+
+    @Test
+    @DisplayName("searchUsersByUuids parses formatted yyyy-MM-dd dob and dd-MM-yyyy HH:mm:ss identityVerifiedDate from egov-user")
+    @SuppressWarnings("unchecked")
+    void searchUsersByUuids_ParsesFormattedDobStringToEpochMillis() {
+        when(restTemplate.postForObject(
+                eq("http://localhost:8181/user/_search"),
+                any(HttpEntity.class),
+                eq(Map.class)))
+                .thenReturn(Map.of("user", List.of(Map.of(
+                        "uuid", "u-dob-1",
+                        "name", "Aarav Sharma",
+                        "dob", "1972-01-24",
+                        "identityVerifiedDate", "20-11-2026 10:15:30",
+                        "active", true
+                ))));
+
+        Map<String, CitizenProfile> result = userClient.searchUsersByUuids(List.of("u-dob-1"), requestInfo);
+
+        CitizenProfile profile = result.get("u-dob-1");
+        assertNotNull(profile);
+        assertEquals(65059200000L, profile.getDob());
+        assertNotNull(profile.getIdentityVerifiedDate());
+    }
 }

@@ -21,6 +21,11 @@ import org.springframework.http.MediaType;
 import org.springframework.stereotype.Repository;
 import org.springframework.web.client.RestTemplate;
 
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -405,11 +410,7 @@ public class UserClientImpl implements UserClient {
      * @return populated CitizenProfile instance
      */
     private CitizenProfile mapToCitizenProfile(Map<String, Object> map) {
-        Long dob = null;
-        Object dobObj = map.get(FamilyConstants.JSON_KEY_DOB);
-        if (dobObj instanceof Number) {
-            dob = ((Number) dobObj).longValue();
-        }
+        Long dob = parseEpochMillis(map.get(FamilyConstants.JSON_KEY_DOB));
 
         Boolean isIdentityVerified = null;
         Object idVerifiedObj = map.get(FamilyConstants.JSON_KEY_IS_IDENTITY_VERIFIED);
@@ -443,7 +444,7 @@ public class UserClientImpl implements UserClient {
         }
 
         Long id = map.get("id") instanceof Number n ? n.longValue() : null;
-        Long idVerifiedDate = map.get("identityVerifiedDate") instanceof Number n ? n.longValue() : null;
+        Long idVerifiedDate = parseEpochMillis(map.get("identityVerifiedDate"));
         Boolean active = map.get("active") instanceof Boolean b ? b
                 : (map.get("active") != null ? Boolean.valueOf(String.valueOf(map.get("active"))) : null);
 
@@ -758,6 +759,44 @@ public class UserClientImpl implements UserClient {
         headers.setContentType(MediaType.APPLICATION_JSON);
         headers.remove("x-pass-through-gateway");
         return headers;
+    }
+
+    private static final DateTimeFormatter DMY_DATE_FORMAT = DateTimeFormatter.ofPattern("dd-MM-yyyy");
+    private static final DateTimeFormatter DMY_DATETIME_FORMAT = DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm:ss");
+    private static final DateTimeFormatter YMD_DATETIME_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+
+    private Long parseEpochMillis(Object rawValue) {
+        if (rawValue == null) {
+            return null;
+        }
+        if (rawValue instanceof Number n) {
+            return n.longValue();
+        }
+        String text = String.valueOf(rawValue).trim();
+        if (text.isEmpty()) {
+            return null;
+        }
+        try {
+            return Long.parseLong(text);
+        } catch (NumberFormatException ignored) {
+        }
+        for (DateTimeFormatter fmt : new DateTimeFormatter[]{DateTimeFormatter.ISO_LOCAL_DATE, DMY_DATE_FORMAT}) {
+            try {
+                return LocalDate.parse(text, fmt).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli();
+            } catch (Exception ignored) {
+            }
+        }
+        for (DateTimeFormatter fmt : new DateTimeFormatter[]{DMY_DATETIME_FORMAT, YMD_DATETIME_FORMAT}) {
+            try {
+                return LocalDateTime.parse(text, fmt).toInstant(ZoneOffset.UTC).toEpochMilli();
+            } catch (Exception ignored) {
+            }
+        }
+        try {
+            return Instant.parse(text).toEpochMilli();
+        } catch (Exception ignored) {
+            return null;
+        }
     }
 
     /**
