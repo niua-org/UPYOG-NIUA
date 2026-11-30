@@ -21,7 +21,7 @@ import java.util.Map;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class ThemeConfig {
+public class Config {
 
     /**
      * Unique identifier of theme configuration record.
@@ -35,6 +35,22 @@ public class ThemeConfig {
      * pg
      */
     private String tenantId;
+
+    // Identifies the configuration category, for example THEME.
+    private String configType;
+
+    // Configuration deployment environment.
+    private String environment;
+
+    // Workflow business service associated with this configuration.
+    private String businessService;
+
+    // Workflow module associated with this configuration.
+    private String module;
+
+    // Optional metadata for configuration-specific extensions.
+    private Map<String, Object> additionalDetails;
+
 
     /**
      * Type of theme configuration.

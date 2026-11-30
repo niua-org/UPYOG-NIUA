@@ -15,15 +15,15 @@ import com.fasterxml.jackson.annotation.JsonAlias;
  *  - REJECT
  */
 @Data
-public class ThemeConfigWorkflowRequest {
+public class ConfigWorkflowRequest {
 
 
     /**
      * Theme configuration on which
      * workflow action is performed.
      */
-    @JsonAlias({"themeConfigStaging", "themeConfig"})
-    private ThemeConfig themeConfig;
+    @JsonAlias({"configStaging", "config"})
+    private Config config;
 
     private String action;
 
