@@ -1,9 +1,9 @@
 package org.egov.infra.mdms.controller;
 
 import org.egov.common.contract.request.RequestInfo;
-import org.egov.infra.mdms.model.ThemeConfig;
-import org.egov.infra.mdms.model.ThemeConfigWorkflowRequest;
-import org.egov.infra.mdms.service.ThemeConfigService;
+import org.egov.infra.mdms.model.Config;
+import org.egov.infra.mdms.model.ConfigWorkflowRequest;
+import org.egov.infra.mdms.service.ConfigService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -19,27 +19,27 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-class ThemeConfigControllerTest {
+class ConfigControllerTest {
 
     @Mock
-    private ThemeConfigService themeConfigService;
+    private ConfigService configService;
 
     @InjectMocks
-    private ThemeConfigController controller;
+    private ConfigController controller;
 
-    private static ThemeConfigWorkflowRequest workflowRequest(ThemeConfig theme, RequestInfo requestInfo) {
-        ThemeConfigWorkflowRequest request = new ThemeConfigWorkflowRequest();
-        request.setThemeConfig(theme);
+    private static ConfigWorkflowRequest workflowRequest(Config theme, RequestInfo requestInfo) {
+        ConfigWorkflowRequest request = new ConfigWorkflowRequest();
+        request.setConfig(theme);
         request.setRequestInfo(requestInfo);
         return request;
     }
 
     @Test
     void create_success_returnsOkWithId() {
-        ThemeConfig theme = ThemeConfig.builder().tenantId("pg").themeType("LOGIN").build();
-        ThemeConfigWorkflowRequest request = workflowRequest(theme, RequestInfo.builder().build());
-        ThemeConfig created = ThemeConfig.builder().id("theme-1").build();
-        when(themeConfigService.create(theme, request.getRequestInfo())).thenReturn(created);
+        Config theme = Config.builder().tenantId("pg").configType("THEME").themeType("LOGIN").build();
+        ConfigWorkflowRequest request = workflowRequest(theme, RequestInfo.builder().build());
+        Config created = Config.builder().id("theme-1").build();
+        when(configService.create(theme, request.getRequestInfo(), null)).thenReturn(created);
 
         ResponseEntity<?> response = controller.create(request);
 
@@ -49,9 +49,9 @@ class ThemeConfigControllerTest {
 
     @Test
     void create_failure_returnsInternalServerError() {
-        ThemeConfig theme = ThemeConfig.builder().tenantId("pg").themeType("LOGIN").build();
-        ThemeConfigWorkflowRequest request = workflowRequest(theme, RequestInfo.builder().build());
-        when(themeConfigService.create(theme, request.getRequestInfo()))
+        Config theme = Config.builder().tenantId("pg").configType("THEME").themeType("LOGIN").build();
+        ConfigWorkflowRequest request = workflowRequest(theme, RequestInfo.builder().build());
+        when(configService.create(theme, request.getRequestInfo(), null))
                 .thenThrow(new RuntimeException("boom"));
 
         ResponseEntity<?> response = controller.create(request);
@@ -61,10 +61,10 @@ class ThemeConfigControllerTest {
 
     @Test
     void search_returnsThemeList() {
-        ThemeConfig theme = ThemeConfig.builder().tenantId("pg").themeType("LOGIN").isActive(true).build();
-        ThemeConfigWorkflowRequest request = workflowRequest(theme, null);
-        when(themeConfigService.search("pg", "LOGIN", true))
-                .thenReturn(List.of(ThemeConfig.builder().id("t1").build()));
+        Config theme = Config.builder().tenantId("pg").configType("THEME").environment("PROD").themeType("LOGIN").isActive(true).build();
+        ConfigWorkflowRequest request = workflowRequest(theme, null);
+        when(configService.search("pg", "THEME", "PROD", "LOGIN", true))
+                .thenReturn(List.of(Config.builder().id("t1").build()));
 
         ResponseEntity<?> response = controller.search(request);
 
