@@ -110,7 +110,7 @@ const normalizeGender = (gender) => {
 
 const CreateProfile = ({ config, onSelect, formData }) => {
   const { t } = useTranslation();
-  const stateId = Digit.ULBService.getStateId() || Digit.ULBService.getCurrentTenantId() || "pg";
+  const stateId = Digit.ULBService.getStateId() || Digit.ULBService.getCurrentTenantId();
   const { user: loggedInUser, loading } = useProfileUser();
   const saved = formData?.[config?.key] || {};
 
@@ -186,8 +186,6 @@ const CreateProfile = ({ config, onSelect, formData }) => {
   const casteOptions = (Array.isArray(mdmsCasteOptions) && mdmsCasteOptions.length > 0)
     ? mdmsCasteOptions
     : defaultCasteOptions;
-  
-  
 
   const user = useMemo(() => {
     if (isSelf) return loggedInUser;
@@ -360,7 +358,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
         return next;
       });
     }
-    setToast({ error: false, label: t("PROFILE_PHOTO_UPLOAD_SUCCESS", "Profile photo uploaded successfully") });
+    setToast({ error: false, label: t("PROFILE_PHOTO_UPLOAD_SUCCESS") });
   };
 
   const removeProfilePic = () => {
@@ -371,7 +369,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
       ...prev,
       photo: "CORE_COMMON_PROFILE_PHOTO_REQUIRED",
     }));
-    setToast({ error: false, label: t("PROFILE_PHOTO_REMOVED", "Profile photo removed") });
+    setToast({ error: false, label: t("PROFILE_PHOTO_REMOVED") });
   };
 
   // Collects every validation error for the current values (pure: does not touch state)
@@ -387,11 +385,11 @@ const CreateProfile = ({ config, onSelect, formData }) => {
     if (!form.gender) nextErrors.gender = "CORE_COMMON_PROFILE_GENDER_REQUIRED";
     if (!form.dob) nextErrors.dob = "CORE_COMMON_PROFILE_DOB_REQUIRED";
     if (!form.mobileNumber?.trim()) nextErrors.mobileNumber = "CORE_COMMON_PROFILE_MOBILE_REQUIRED";
-    if (!form.altContactNumber?.trim()) nextErrors.altContactNumber = "CORE_COMMON_PROFILE_ALT_MOBILE_REQUIRED";
     if (!form.emailId?.trim()) nextErrors.emailId = "CORE_COMMON_PROFILE_EMAIL_REQUIRED";
     if (!form.fatherName?.trim()) nextErrors.fatherName = "CORE_COMMON_PROFILE_FATHER_REQUIRED";
 
-    if (form.altContactNumber && validators.altMobileNumber(form.altContactNumber)) {
+    // Validate 10-digit format only if user entered an alternate number (since it is optional)
+    if (form.altContactNumber?.trim() && validators.altMobileNumber(form.altContactNumber)) {
       nextErrors.altContactNumber = validators.altMobileNumber(form.altContactNumber);
     }
     if (form.emailId && validators.email(form.emailId)) {
@@ -465,7 +463,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
     if (!validateForm()) {
       setToast({
         error: true,
-        label: t("PLEASE_FILL_MANDATORY_FIELDS", "Please fill all mandatory fields and upload required documents."),
+        label: t("PLEASE_FILL_MANDATORY_FIELDS"),
       });
       return;
     }
@@ -501,7 +499,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
           err?.response?.data?.Errors?.[0]?.description ||
           err?.Errors?.[0]?.message ||
           err?.Errors?.[0]?.description ||
-          t("CORE_COMMON_PROFILE_UPDATE_ERROR", "Failed to update profile. Please try again.");
+          t("CORE_COMMON_PROFILE_UPDATE_ERROR");
         setToast({
           error: true,
           label: errorMessage,
@@ -561,15 +559,15 @@ const CreateProfile = ({ config, onSelect, formData }) => {
           />
           <div className="create-profile-photo-details">
             <h3 className="create-profile-photo-title">
-              {form.name || t("CORE_COMMON_PROFILE_DETAILS", "Profile Details")}
+              {form.name || t("CORE_COMMON_PROFILE_DETAILS")}
             </h3>
             <span className="create-profile-photo-help">
-              {t("PROFILE_PHOTO_UPLOAD_HELP", "Click on the camera icon to upload or update your profile photo.")}
+              {t("PROFILE_PHOTO_UPLOAD_HELP")}
               <span className="create-profile-required-asterisk">*</span>
             </span>
             {errors.photo && (
               <span className="create-profile-photo-error">
-                {t(errors.photo, "Profile photo is mandatory.")}
+                {t(errors.photo)}
               </span>
             )}
             <div className="create-profile-photo-button-row">
@@ -579,7 +577,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
                   onClick={() => setShowUploadDrawer(true)}
                   className={`create-profile-photo-upload-btn ${errors.photo ? "create-profile-photo-upload-btn-error" : ""}`}
                 >
-                  📷 {t("UPDATE_PHOTO", "Upload Photo")}
+                  📷 {t("UPDATE_PHOTO")}
                 </button>
               )}
               {photoThumb && !isViewMode && (
@@ -588,7 +586,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
                   onClick={removeProfilePic}
                   className="create-profile-photo-remove-btn"
                 >
-                  🗑️ {t("REMOVE_PHOTO", "Remove")}
+                  🗑️ {t("REMOVE_PHOTO")}
                 </button>
               )}
             </div>
@@ -598,19 +596,19 @@ const CreateProfile = ({ config, onSelect, formData }) => {
         {/* Form Fields: Dynamic 3-Column Per Row Grid */}
         <div className="profile-grid-3col">
           {/* Row 1 */}
-          <FormField label={t("CORE_COMMON_PROFILE_NAME", "Name")} required error={errors.name} t={t}>
+          <FormField label={t("CORE_COMMON_PROFILE_NAME")} required error={errors.name} t={t}>
             <TextInput
               t={t}
               type="text"
               name="name"
               value={form.name}
-              placeholder={t("CORE_COMMON_PROFILE_NAME", "Name")}
+              placeholder={t("CORE_COMMON_PROFILE_NAME")}
               onChange={(e) => setFieldValue("name", e.target.value)}
               disable={true}
             />
           </FormField>
 
-          <FormField label={t("CORE_COMMON_PROFILE_GENDER", "Gender")} required error={errors.gender} t={t}>
+          <FormField label={t("CORE_COMMON_PROFILE_GENDER")} required error={errors.gender} t={t}>
             <Dropdown
               selected={form.gender}
               select={(v) => setFieldValue("gender", v)}
@@ -618,12 +616,12 @@ const CreateProfile = ({ config, onSelect, formData }) => {
               optionKey="name"
               t={t}
               name="gender"
-              placeholder={t("SELECT_GENDER", "Select gender")}
+              placeholder={t("SELECT_GENDER")}
               disable={true}
             />
           </FormField>
 
-          <FormField label={t("CORE_COMMON_PROFILE_DOB", "Date of Birth")} required error={errors.dob} t={t}>
+          <FormField label={t("CORE_COMMON_PROFILE_DOB")} required error={errors.dob} t={t}>
             <DatePicker
               date={form.dob}
               onChange={(v) => setFieldValue("dob", v)}
@@ -633,7 +631,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
           </FormField>
 
           {/* Row 2 */}
-          <FormField label={t("CORE_COMMON_PROFILE_MOBILE_NUMBER", "Mobile no.")} required error={errors.mobileNumber} t={t}>
+          <FormField label={t("CORE_COMMON_PROFILE_MOBILE_NUMBER")} required error={errors.mobileNumber} t={t}>
             <MobileNumber
               value={form.mobileNumber}
               name="mobileNumber"
@@ -642,7 +640,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
             />
           </FormField>
 
-          <FormField label={t("CORE_COMMON_PROFILE_ALT_MOBILE_NUMBER", "Alternate Mobile No.")} required error={errors.altContactNumber} t={t}>
+          <FormField label={t("CORE_COMMON_PROFILE_ALT_MOBILE_NUMBER")} error={errors.altContactNumber} t={t}>
             <MobileNumber
               value={form.altContactNumber}
               name="altContactNumber"
@@ -651,69 +649,69 @@ const CreateProfile = ({ config, onSelect, formData }) => {
             />
           </FormField>
 
-          <FormField label={t("CORE_COMMON_PROFILE_EMAIL", "Email")} required error={errors.emailId} t={t}>
+          <FormField label={t("CORE_COMMON_PROFILE_EMAIL")} required error={errors.emailId} t={t}>
             <TextInput
               t={t}
               type="email"
               name="emailId"
               value={form.emailId}
-              placeholder={t("ENTER_EMAIL", "Enter email")}
+              placeholder={t("ENTER_EMAIL")}
               onChange={(e) => setFieldValue("emailId", e.target.value)}
               disable={isViewMode}
             />
           </FormField>
 
           {/* Row 3 */}
-          <FormField label={t("CORE_COMMON_FATHER_NAME", "Father Name")} required error={errors.fatherName} t={t}>
+          <FormField label={t("CORE_COMMON_FATHER_NAME")} required error={errors.fatherName} t={t}>
             <TextInput
               t={t}
               type="text"
               name="fatherName"
               value={form.fatherName}
-              placeholder={t("ENTER_FATHER_NAME", "Enter father's name")}
+              placeholder={t("ENTER_FATHER_NAME")}
               onChange={(e) => setFieldValue("fatherName", e.target.value)}
               disable={isViewMode}
             />
           </FormField>
 
-          <FormField label={t("CORE_COMMON_MOTHER_NAME", "Mother Name")} error={errors.motherName} t={t}>
+          <FormField label={t("CORE_COMMON_MOTHER_NAME")} error={errors.motherName} t={t}>
             <TextInput
               t={t}
               type="text"
               name="motherName"
               value={form.motherName}
-              placeholder={t("ENTER_MOTHER_NAME", "Enter mother's name")}
+              placeholder={t("ENTER_MOTHER_NAME")}
               onChange={(e) => setFieldValue("motherName", e.target.value)}
               disable={isViewMode}
             />
           </FormField>
 
-          <FormField label={t("CORE_COMMON_SPOUSENAME", "Spouse Name")} error={errors.spouseName} t={t}>
+          <FormField label={t("CORE_COMMON_SPOUSENAME")} error={errors.spouseName} t={t}>
             <TextInput
               t={t}
               type="text"
               name="spouseName"
               value={form.spouseName}
-              placeholder={t("ENTER_SPOUSE_NAME", "Enter spouse name")}
+              placeholder={t("ENTER_SPOUSE_NAME")}
               onChange={(e) => setFieldValue("spouseName", e.target.value)}
               disable={isViewMode}
             />
           </FormField>
 
           {/* Row 4 */}
-          <FormField label={t("CORE_COMMON_GUARDIAN_NAME", "Guardian Name")} error={errors.guardianName} t={t}>
+          <FormField label={t("CORE_COMMON_GUARDIAN_NAME")} error={errors.guardianName} t={t}>
             <TextInput
               t={t}
               type="text"
               name="guardianName"
               value={form.guardianName}
-              placeholder={t("ENTER_GUARDIAN_NAME", "Enter guardian name")}
+              placeholder={t("ENTER_GUARDIAN_NAME")}
               onChange={(e) => setFieldValue("guardianName", e.target.value)}
               disable={isViewMode}
             />
           </FormField>
 
-          <FormField label={t("PROFILE_RELATIONSHIP_WITH_HOF", "Relationship with HOF")} required error={errors.relationshipWithHof} t={t}>
+          <FormField label={t("PROFILE_RELATIONSHIP_WITH_HOF")} required error={errors.relationshipWithHof} t={t}>
             <Dropdown
               selected={relationshipWithHof}
               select={(v) => {
@@ -723,21 +721,21 @@ const CreateProfile = ({ config, onSelect, formData }) => {
               option={relationshipData}
               optionKey="name"
               t={t}
-              placeholder={t("SELECT", "Select")}
+              placeholder={t("SELECT")}
               disable={isViewMode}
               optionCardStyles={{ maxHeight: "220px", overflowY: "auto" }}
             />
           </FormField>
 
           {/* Divyang (appears right after Relationship with HOF) */}
-          <FormField label={t("PROFILE_SPECIALLY_ABLED", "Divyang/Handicapped")} required error={errors.speciallyAbled} t={t}>
+          <FormField label={t("PROFILE_SPECIALLY_ABLED")} required error={errors.speciallyAbled} t={t}>
             <Dropdown
               selected={speciallyAbled}
               select={handleSpeciallyAbledChange}
               option={speciallyAbledOptions}
               optionKey="name"
               t={t}
-              placeholder={t("YES_NO", "Yes / No")}
+              placeholder={t("YES_NO")}
               disable={isViewMode}
             />
           </FormField>
@@ -745,7 +743,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
           {/* Divyang Proof appears in the next column dynamically when Divyang is Yes */}
           {isSpeciallyAbled && (
             <DocumentUploadCard
-              label={t("PROFILE_DISABILITY_PROOF", "Divyang/Handicapped Proof")}
+              label={t("PROFILE_DISABILITY_PROOF")}
               required={true}
               options={disabilityDocumentOptions}
               selectedType={disabilityProofType}
@@ -753,7 +751,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
                 setDisabilityProofType(v);
                 setErrors((prev) => ({ ...prev, disabilityProofType: null }));
               }}
-              typePlaceholder={t("CHOOSE_DOCUMENT_TYPE", "Choose Document Type")}
+              typePlaceholder={t("CHOOSE_DOCUMENT_TYPE")}
               file={disabilityProofFile}
               onFileChange={(f) => {
                 setDisabilityProofFile(f);
@@ -767,14 +765,14 @@ const CreateProfile = ({ config, onSelect, formData }) => {
           )}
 
           {/* Caste follows in the next available column */}
-          <FormField label={t("PROFILE_CASTE", "Caste")} required error={errors.caste} t={t}>
+          <FormField label={t("PROFILE_CASTE")} required error={errors.caste} t={t}>
             <Dropdown
               selected={caste}
               select={handleCasteChange}
               option={casteOptions}
               optionKey="name"
               t={t}
-              placeholder={t("GENERAL_OBC_SC_ST", "General / OBC / SC / ST")}
+              placeholder={t("GENERAL_OBC_SC_ST")}
               disable={isViewMode}
             />
           </FormField>
@@ -782,7 +780,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
           {/* Caste Certificate appears in the next column dynamically when Caste is not General */}
           {needsCasteProof && (
             <DocumentUploadCard
-              label={t("PROFILE_CASTE_PROOF", "Caste Certificate")}
+              label={t("PROFILE_CASTE_PROOF")}
               required={true}
               options={casteDocumentOptions}
               selectedType={casteProofType}
@@ -790,7 +788,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
                 setCasteProofType(v);
                 setErrors((prev) => ({ ...prev, casteProofType: null }));
               }}
-              typePlaceholder={t("CHOOSE_DOCUMENT_TYPE", "Choose Document Type")}
+              typePlaceholder={t("CHOOSE_DOCUMENT_TYPE")}
               file={casteProofFile}
               onFileChange={(f) => {
                 setCasteProofFile(f);
@@ -805,7 +803,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
 
           {/* Identity Proof (Always Shown, shifts dynamically) */}
           <DocumentUploadCard
-            label={t("PROFILE_IDENTITY_PROOF", "Identity Proof")}
+            label={t("PROFILE_IDENTITY_PROOF")}
             required={true}
             options={identityProof}
             selectedType={identityProofType}
@@ -813,7 +811,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
               setIdentityProofType(v);
               setErrors((prev) => ({ ...prev, identityProofType: null }));
             }}
-            typePlaceholder={t("CHOOSE_IDENTITY_TYPE", "Choose Identity Type")}
+            typePlaceholder={t("CHOOSE_IDENTITY_TYPE")}
             file={identityProofFile}
             onFileChange={(f) => {
               setIdentityProofFile(f);
@@ -827,7 +825,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
 
           {/* Date of Birth Proof (Always Shown, shifts dynamically) */}
           <DocumentUploadCard
-            label={t("PROFILE_DOB_PROOF", "Date of Birth Proof")}
+            label={t("PROFILE_DOB_PROOF")}
             required={true}
             options={birthDocument}
             selectedType={birthProofType}
@@ -835,7 +833,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
               setBirthProofType(v);
               setErrors((prev) => ({ ...prev, birthProofType: null }));
             }}
-            typePlaceholder={t("CHOOSE_DOCUMENT_TYPE", "Choose Document Type")}
+            typePlaceholder={t("CHOOSE_DOCUMENT_TYPE")}
             file={birthProofFile}
             onFileChange={(f) => {
               setBirthProofFile(f);

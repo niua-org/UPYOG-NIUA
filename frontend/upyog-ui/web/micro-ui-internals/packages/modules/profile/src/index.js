@@ -1,10 +1,16 @@
 import { AppContainer, BackButton, PrivateRoute } from "@nudmcdgnpm/digit-ui-react-components";
 import React from "react";
-import { Route, Routes } from "react-router-dom";
-
+import { Route, Routes, useLocation } from "react-router-dom";
+import { useTranslation } from "react-i18next";
+import ProfileBreadCrumb from "./components/ProfileBreadCrumb";
 
 const App = () => {
-  const { path, url } = Digit.Hooks.useModuleBasePath();
+  const { t } = useTranslation();
+  const location = useLocation();
+  const navigate = Digit.Hooks.useCustomNavigate();
+  const searchParams = new URLSearchParams(location.search);
+  const flow = searchParams.get("flow");
+
   const ProfileDetails = Digit?.ComponentRegistryService?.getComponent("ProfileDetails");
   const EditProfile = Digit?.ComponentRegistryService?.getComponent("EditProfile");
   const JoinExistingFamily = Digit?.ComponentRegistryService?.getComponent("JoinExistingFamily");
@@ -18,13 +24,35 @@ const App = () => {
   const FamilyDashboard = Digit?.ComponentRegistryService?.getComponent("FamilyDashboard");
   const FamilyCreate = Digit?.ComponentRegistryService?.getComponent("FamilyCreate");
 
+  // Response screens check
+  const isResponsePage =
+    location.pathname.includes("family-joined") ||
+    location.pathname.includes("family-created") ||
+    location.pathname.includes("family-join-acknowledgement") ||
+    location.pathname.includes("family-create-acknowledgement");
 
+  // Determine active flow
+  const isJoinFlow =
+    location.pathname.includes("join-family") ||
+    location.pathname.includes("found-family") ||
+    flow === "join";
 
- 
+  const isCreateFlow =
+    (location.pathname.includes("create-family") && flow !== "join") ||
+    location.pathname.includes("family-member-added") ||
+    location.pathname.includes("add-family-member") ||
+    location.pathname.includes("family-member-verified");
+
+  // Breadcrumbs only render during Create Family and Join Family flows, never on Response or Dashboard screens
+  const shouldShowBreadCrumb = !isResponsePage && (isJoinFlow || isCreateFlow);
+
   return (
-    <span className={`${"profile-citizen"}`}>
+    <span className="profile-citizen">
       <AppContainer>
-        {<BackButton>Back</BackButton>}
+        <BackButton onClick={isResponsePage ? () => navigate("/upyog-ui/citizen") : undefined}>
+          {t("CS_COMMON_BACK")}
+        </BackButton>
+        {shouldShowBreadCrumb && <ProfileBreadCrumb />}
         <Routes>
           <Route path="profile-details" element={<PrivateRoute><ProfileDetails /></PrivateRoute>} />
           <Route path="edit-details" element={<PrivateRoute><EditProfile /></PrivateRoute>} />
