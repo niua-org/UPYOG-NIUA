@@ -1,8 +1,8 @@
 package org.egov.infra.mdms.service.impl;
 
 import org.egov.common.contract.request.RequestInfo;
-import org.egov.infra.mdms.model.ThemeConfig;
-import org.egov.infra.mdms.repository.ThemeConfigRepository;
+import org.egov.infra.mdms.model.Config;
+import org.egov.infra.mdms.repository.ConfigRepository;
 import org.egov.infra.mdms.service.WorkflowService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -15,50 +15,60 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-class ThemeConfigServiceImplTest {
+class ConfigServiceImplTest {
 
     @Mock
-    private ThemeConfigRepository themeConfigRepository;
+    private ConfigRepository configRepository;
     @Mock
     private WorkflowService workflowService;
 
-    private ThemeConfigServiceImpl service;
+    private ConfigServiceImpl service;
 
     @BeforeEach
     void setUp() {
-        service = new ThemeConfigServiceImpl(themeConfigRepository, workflowService);
+        service = new ConfigServiceImpl(configRepository, workflowService);
     }
 
     @Test
     void create_firstThemeForTenant_setsSystemDefaultAndPersists() {
-        ThemeConfig input = ThemeConfig.builder().tenantId("pg.citya").themeType("LOGIN").build();
-        when(themeConfigRepository.existsTheme("pg.citya", "LOGIN")).thenReturn(false);
-        when(themeConfigRepository.existsActiveTheme("pg.citya", "LOGIN")).thenReturn(false);
+        Config input = Config.builder()
+                .tenantId("pg.citya")
+                .configType("THEME")
+                .themeType("LOGIN")
+                .build();
 
-        ThemeConfig created = service.create(input, RequestInfo.builder().build());
+        when(configRepository.existsConfig("pg.citya", "THEME", "PROD", "LOGIN"))
+                .thenReturn(false);
+        when(workflowService.createWorkflow(any(), any())).thenReturn("wf-1");
+
+        Config created = service.create(input, RequestInfo.builder().build());
 
         assertThat(created.getThemeName()).isEqualTo("System Default");
-        assertThat(created.getStatus()).isEqualTo("DEFAULT");
-        assertThat(created.getIsActive()).isTrue();
+        assertThat(created.getStatus()).isEqualTo("PENDING");
+        assertThat(created.getIsActive()).isFalse();
         assertThat(created.getId()).isNotBlank();
-        verify(themeConfigRepository).deactivateAllThemes("pg.citya", "LOGIN");
-        verify(themeConfigRepository).create(created);
+        assertThat(created.getWorkflowId()).isEqualTo("wf-1");
+
+        verify(configRepository).createStaging(created);
+        verify(configRepository, never())
+                .deactivateAllConfigs("pg.citya", "THEME", "PROD", "LOGIN");
     }
 
     @Test
     void create_duplicateThemeName_throwsRuntimeException() {
-        ThemeConfig input = ThemeConfig.builder()
+        Config input = Config.builder()
                 .tenantId("pg.citya")
+                .configType("THEME")
                 .themeType("LOGIN")
                 .themeName("City Theme")
                 .build();
-        when(themeConfigRepository.existsTheme("pg.citya", "LOGIN")).thenReturn(true);
-        when(themeConfigRepository.existsActiveTheme("pg.citya", "LOGIN")).thenReturn(true);
-        when(themeConfigRepository.existsThemeName("pg.citya", "LOGIN", "City Theme")).thenReturn(true);
+        when(configRepository.existsConfig("pg.citya", "THEME", "PROD", "LOGIN")).thenReturn(true);
+        when(configRepository.existsConfigName("pg.citya", "THEME", "PROD", "LOGIN", "City Theme")).thenReturn(true);
 
         assertThatThrownBy(() -> service.create(input, RequestInfo.builder().build()))
                 .isInstanceOf(RuntimeException.class)
@@ -67,7 +77,12 @@ class ThemeConfigServiceImplTest {
 
     @Test
     void update_missingThemeName_throwsRuntimeException() {
-        ThemeConfig input = ThemeConfig.builder().tenantId("pg.citya").themeType("LOGIN").build();
+        Config input = Config.builder()
+                .id("theme-1")
+                .tenantId("pg.citya")
+                .configType("THEME")
+                .themeType("LOGIN")
+                .build();
 
         assertThatThrownBy(() -> service.update(input, RequestInfo.builder().build()))
                 .isInstanceOf(RuntimeException.class)
@@ -76,42 +91,46 @@ class ThemeConfigServiceImplTest {
 
     @Test
     void update_validRequest_createsPendingStagingRow() {
-        ThemeConfig input = ThemeConfig.builder()
+        Config input = Config.builder()
                 .tenantId("pg.citya")
+                .configType("THEME")
                 .themeType("LOGIN")
                 .themeName("City Theme")
                 .build();
-        when(themeConfigRepository.existsThemeName("pg.citya", "LOGIN", "City Theme")).thenReturn(false);
-        when(themeConfigRepository.existsPendingTheme("pg.citya", "LOGIN")).thenReturn(false);
+
+        when(configRepository.existsConfig("pg.citya", "THEME", "PROD", "LOGIN"))
+                .thenReturn(false);
         when(workflowService.createWorkflow(any(), any())).thenReturn("wf-1");
 
-        ThemeConfig updated = service.update(input, RequestInfo.builder().build());
+        Config updated = service.update(input, RequestInfo.builder().build());
 
         assertThat(updated.getStatus()).isEqualTo("PENDING");
         assertThat(updated.getWorkflowId()).isEqualTo("wf-1");
-        verify(themeConfigRepository).createStaging(updated);
+
+        verify(configRepository).createStaging(updated);
     }
 
     @Test
     void updateWorkflowStatus_setDefault_activatesTheme() {
-        ThemeConfig input = ThemeConfig.builder()
+        Config input = Config.builder()
                 .id("theme-1")
                 .tenantId("pg.citya")
+                .configType("THEME")
                 .themeType("LOGIN")
                 .build();
 
-        ThemeConfig result = service.updateWorkflowStatus(
+        Config result = service.updateWorkflowStatus(
                 input, "SET_DEFAULT", RequestInfo.builder().build());
 
         assertThat(result.getIsActive()).isTrue();
-        verify(themeConfigRepository).setDefaultTheme("theme-1", "pg.citya", "LOGIN");
+        verify(configRepository).deployConfig(input);
     }
 
     @Test
     void search_delegatesToRepository() {
-        when(themeConfigRepository.search("pg.citya", "LOGIN", true))
-                .thenReturn(java.util.List.of(ThemeConfig.builder().id("t1").build()));
+        when(configRepository.search("pg.citya", "THEME", "PROD", "LOGIN", true))
+                .thenReturn(java.util.List.of(Config.builder().id("t1").build()));
 
-        assertThat(service.search("pg.citya", "LOGIN", true)).hasSize(1);
+        assertThat(service.search("pg.citya", "THEME", "PROD", "LOGIN", true)).hasSize(1);
     }
 }
