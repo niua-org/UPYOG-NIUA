@@ -109,11 +109,11 @@ public class FamilyController {
      * @throws org.egov.tracer.model.CustomException if tenantId is missing or invalid.
      */
     @PostMapping("/_search")
-    @Operation(summary = "Search Family Units by FamilyId, Member UUID, Mobile Number, or Tenant in UPYOG")
+    @Operation(summary = "Search Family Units by FamilyId, ApplicationNo, Member UUID, Mobile Number, or Tenant in UPYOG")
     public ResponseEntity<FamilyResponse> searchFamilies(@Valid @ModelAttribute FamilySearchCriteria criteria,
                                                          @RequestBody(required = false) RequestInfo requestInfo) {
-        log.info("[UPYOG-FAMILY-CONTROLLER] Received /_search request with criteria: tenant={}, familyId={}, memberUuid={}",
-                criteria.getTenantId(), criteria.getFamilyId(), criteria.getMemberUserUuid());
+        log.info("[UPYOG-FAMILY-CONTROLLER] Received /_search request with criteria: tenant={}, familyId={}, applicationNo={}, memberUuid={}",
+                criteria.getTenantId(), criteria.getFamilyId(), criteria.getApplicationNo(), criteria.getMemberUserUuid());
 
         List<Family> families = familyService.searchFamilies(criteria, requestInfo);
         ResponseInfo responseInfo = responseInfoFactory.createResponseInfoFromRequestInfo(requestInfo, true);

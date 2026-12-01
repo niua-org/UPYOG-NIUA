@@ -1,5 +1,6 @@
 package org.upyog.family.web.contract;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -24,7 +25,14 @@ import java.util.List;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
 public class CitizenProfile {
+
+    /**
+     * Internal numeric user ID from {@code egov-user}.
+     */
+    @JsonProperty("id")
+    private Long id;
 
     /**
      * Unique citizen user UUID from {@code egov-user}.
@@ -140,4 +148,25 @@ public class CitizenProfile {
      */
     @JsonProperty("isIdentityVerified")
     private Boolean isIdentityVerified;
+
+    @JsonProperty("identityVerifiedDate")
+    private Long identityVerifiedDate;
+
+    @JsonProperty("identityVerifiedSource")
+    private String identityVerifiedSource;
+
+    @JsonProperty("active")
+    private Boolean active;
+
+    @JsonProperty("type")
+    private String type;
+
+    @JsonProperty("tenantId")
+    private String tenantId;
+
+    @JsonProperty("familyId")
+    private String familyId;
+
+    @JsonProperty("addresses")
+    private Object addresses;
 }

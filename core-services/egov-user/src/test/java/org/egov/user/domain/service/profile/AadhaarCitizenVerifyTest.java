@@ -12,7 +12,6 @@ import org.egov.user.domain.service.identity.VerifiedAadhaarDemographics;
 import org.egov.user.domain.service.profile.validator.ProfileValidator;
 import org.egov.user.domain.service.utils.EncryptionDecryptionUtil;
 import org.egov.user.persistence.repository.AddressRepository;
-import org.egov.user.persistence.repository.FamilyRestRepository;
 import org.egov.user.persistence.repository.UserDocumentRepository;
 import org.egov.user.persistence.repository.UserRepository;
 import org.egov.user.web.contract.profile.AadhaarCitizenVerifyRequest;
@@ -67,9 +66,6 @@ class AadhaarCitizenVerifyTest {
     @Mock
     private UserDocumentRepository userDocumentRepository;
 
-    @Mock
-    private FamilyRestRepository familyRestRepository;
-
     private ProfileServiceImpl profileService;
 
     @BeforeEach
@@ -84,8 +80,7 @@ class AadhaarCitizenVerifyTest {
                 null,
                 null,
                 null,
-                null,
-                familyRestRepository
+                null
         );
         when(encryptionDecryptionUtil.encryptObject(any(), any(), any())).thenAnswer(i -> i.getArgument(0));
         when(encryptionDecryptionUtil.decryptObject(any(), any(), any(), any())).thenAnswer(i -> i.getArgument(0));
@@ -138,9 +133,6 @@ class AadhaarCitizenVerifyTest {
         when(userRepository.findAll(any(UserSearchCriteria.class)))
                 .thenReturn(Collections.singletonList(existingUser));
 
-        when(familyRestRepository.getActiveFamilyIdByUserUuid(eq(userUuid), eq("pg"), any()))
-                .thenReturn("UPYOG-FAM-2024-001");
-
         AadhaarCitizenVerifyRequest request = AadhaarCitizenVerifyRequest.builder()
                 .requestInfo(RequestInfo.builder().apiId("org.upyog.dx").build())
                 .referenceId(refId)
@@ -160,7 +152,6 @@ class AadhaarCitizenVerifyTest {
         assertEquals("9876543210", response.getUser().getMobileNumber());
         assertEquals(Gender.MALE.toString(), response.getUser().getGender());
         assertEquals(aadhaar, response.getUser().getAadhaarNumber());
-        assertEquals("UPYOG-FAM-2024-001", response.getUser().getFamilyId());
         assertTrue(response.getUser().getIsIdentityVerified());
 
         verify(userRepository, atLeastOnce()).update(any(), any(), eq(101L), eq(userUuid));

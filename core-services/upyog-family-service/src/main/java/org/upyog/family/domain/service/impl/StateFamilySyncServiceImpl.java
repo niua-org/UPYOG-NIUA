@@ -377,6 +377,7 @@ public class StateFamilySyncServiceImpl implements StateFamilySyncService {
 
                 FamilyMember newMember = FamilyMember.builder()
                         .id(UUID.randomUUID().toString())
+                        .memberId(StringUtils.isNotBlank(targetMemberId) ? targetMemberId : UUID.randomUUID().toString())
                         .familyId(existingFamily.getFamilyId())
                         .tenantId(tenantId)
                         .userUuid(userUuid)
@@ -460,6 +461,7 @@ public class StateFamilySyncServiceImpl implements StateFamilySyncService {
 
                 FamilyMember fm = FamilyMember.builder()
                         .id(UUID.randomUUID().toString())
+                        .memberId(StringUtils.isNotBlank(sm.getMemberId()) ? sm.getMemberId() : UUID.randomUUID().toString())
                         .familyId(stateFamilyId)
                         .tenantId(tenantId)
                         .userUuid(memberUserUuid)
@@ -490,6 +492,7 @@ public class StateFamilySyncServiceImpl implements StateFamilySyncService {
         if (members.isEmpty()) {
             FamilyMember hofMember = FamilyMember.builder()
                     .id(UUID.randomUUID().toString())
+                    .memberId(UUID.randomUUID().toString())
                     .familyId(stateFamilyId)
                     .tenantId(tenantId)
                     .userUuid(userUuid)

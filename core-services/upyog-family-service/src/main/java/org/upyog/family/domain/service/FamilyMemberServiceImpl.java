@@ -6,6 +6,7 @@ import org.egov.common.contract.request.RequestInfo;
 import org.egov.tracer.model.CustomException;
 import org.upyog.family.config.FamilyConfiguration;
 import org.upyog.family.domain.model.MemberStatus;
+import org.upyog.family.domain.service.asset.FamilyMemberAssetService;
 import org.upyog.family.domain.validator.AddMemberValidator;
 import org.upyog.family.domain.validator.JoinFamilyValidator;
 import org.upyog.family.domain.validator.LeaveFamilyValidator;
@@ -65,6 +66,7 @@ public class FamilyMemberServiceImpl implements FamilyMemberService {
     private final KafkaProducer kafkaProducer;
     private final FamilyConfiguration configuration;
     private final IdGenRepository idGenRepository;
+    private final FamilyMemberAssetService memberAssetService;
 
     /**
      * Constructs {@link FamilyMemberServiceImpl} with all required repository and validator dependencies.
@@ -77,6 +79,7 @@ public class FamilyMemberServiceImpl implements FamilyMemberService {
      * @param kafkaProducer asynchronous messaging producer for DB persistence
      * @param configuration service configuration properties
      * @param idGenRepository idgen repository for generating formatted member IDs
+     * @param memberAssetService optional local asset persistence and enrichment service
      */
     @Autowired
     public FamilyMemberServiceImpl(FamilyRepository familyRepository,
@@ -86,7 +89,8 @@ public class FamilyMemberServiceImpl implements FamilyMemberService {
                                   UserClient userClient,
                                   KafkaProducer kafkaProducer,
                                   FamilyConfiguration configuration,
-                                  @Autowired(required = false) IdGenRepository idGenRepository) {
+                                  @Autowired(required = false) IdGenRepository idGenRepository,
+                                  @Autowired(required = false) FamilyMemberAssetService memberAssetService) {
         this.familyRepository = familyRepository;
         this.addMemberValidator = addMemberValidator;
         this.joinFamilyValidator = joinFamilyValidator;
@@ -95,6 +99,21 @@ public class FamilyMemberServiceImpl implements FamilyMemberService {
         this.kafkaProducer = kafkaProducer;
         this.configuration = configuration;
         this.idGenRepository = idGenRepository;
+        this.memberAssetService = memberAssetService;
+    }
+
+    /**
+     * Constructs {@link FamilyMemberServiceImpl} without optional asset service for testing/backwards compatibility.
+     */
+    public FamilyMemberServiceImpl(FamilyRepository familyRepository,
+                                  AddMemberValidator addMemberValidator,
+                                  JoinFamilyValidator joinFamilyValidator,
+                                  LeaveFamilyValidator leaveFamilyValidator,
+                                  UserClient userClient,
+                                  KafkaProducer kafkaProducer,
+                                  FamilyConfiguration configuration,
+                                  IdGenRepository idGenRepository) {
+        this(familyRepository, addMemberValidator, joinFamilyValidator, leaveFamilyValidator, userClient, kafkaProducer, configuration, idGenRepository, null);
     }
 
     /**
@@ -107,7 +126,7 @@ public class FamilyMemberServiceImpl implements FamilyMemberService {
                                   UserClient userClient,
                                   KafkaProducer kafkaProducer,
                                   FamilyConfiguration configuration) {
-        this(familyRepository, addMemberValidator, joinFamilyValidator, leaveFamilyValidator, userClient, kafkaProducer, configuration, null);
+        this(familyRepository, addMemberValidator, joinFamilyValidator, leaveFamilyValidator, userClient, kafkaProducer, configuration, null, null);
     }
 
     /**
@@ -219,7 +238,10 @@ public class FamilyMemberServiceImpl implements FamilyMemberService {
         }
 
         if (StringUtils.isBlank(newMember.getId())) {
-            newMember.setId(generateMemberIdOrDefault(requestInfo, existingFamily.getTenantId()));
+            newMember.setId(UUID.randomUUID().toString());
+        }
+        if (StringUtils.isBlank(newMember.getMemberId())) {
+            newMember.setMemberId(generateMemberIdOrDefault(requestInfo, existingFamily.getTenantId()));
         }
         newMember.setFamilyId(existingFamily.getFamilyId());
         newMember.setTenantId(existingFamily.getTenantId());
@@ -258,7 +280,7 @@ public class FamilyMemberServiceImpl implements FamilyMemberService {
                     throw new CustomException(FamilyConstants.ERROR_MEMBER_ASSET_SYNC_FAILED, FamilyConstants.MSG_MEMBER_ASSET_SYNC_FAILED);
                 }
             } else {
-                log.info("[UPYOG-MEMBER-SERVICE] Successfully synchronized assets for added member: {} in family: {}",
+                log.info("[UPYOG-MEMBER-SERVICE] Successfully synchronized demographics for added member: {} in family: {}",
                         newMember.getUserUuid(), existingFamily.getFamilyId());
             }
         } else {
@@ -274,8 +296,11 @@ public class FamilyMemberServiceImpl implements FamilyMemberService {
         existingFamily.getAuditDetails().setLastModifiedBy(userUuid);
         existingFamily.getAuditDetails().setLastModifiedTime(now);
 
-        // Persist to Database via Kafka Persister (standard UPYOG pattern)
+        // Persist family update and local member assets via Kafka Persister (independent of egov-user sync)
         kafkaProducer.push(configuration.getUpdateFamilyTopic(), new FamilyRequest(requestInfo, existingFamily));
+        if (memberAssetService != null && hasAddedAssets) {
+            memberAssetService.persistMemberAssets(Collections.singletonList(newMember), existingFamily.getTenantId(), requestInfo);
+        }
 
         enrichCitizenDemographics(Collections.singletonList(existingFamily), requestInfo);
         log.info("[UPYOG-MEMBER-SERVICE] Successfully queued member {} link to family {} in Kafka persister",
@@ -316,7 +341,8 @@ public class FamilyMemberServiceImpl implements FamilyMemberService {
 
         // Construct joined member aggregate binding 3NF asset declarations (properties, income, vehicles)
         FamilyMember joinedMember = FamilyMember.builder()
-                .id(generateMemberIdOrDefault(requestInfo, existingFamily.getTenantId()))
+                .id(UUID.randomUUID().toString())
+                .memberId(generateMemberIdOrDefault(requestInfo, existingFamily.getTenantId()))
                 .familyId(existingFamily.getFamilyId())
                 .tenantId(existingFamily.getTenantId())
                 .userUuid(request.getApplicantUserUuid())
@@ -363,7 +389,7 @@ public class FamilyMemberServiceImpl implements FamilyMemberService {
                     throw new CustomException(FamilyConstants.ERROR_MEMBER_ASSET_SYNC_FAILED, FamilyConstants.MSG_MEMBER_ASSET_SYNC_FAILED);
                 }
             } else {
-                log.info("[UPYOG-MEMBER-SERVICE] Successfully synchronized assets for joined member: {} in family: {}",
+                log.info("[UPYOG-MEMBER-SERVICE] Successfully synchronized demographics for joined member: {} in family: {}",
                         joinedMember.getUserUuid(), existingFamily.getFamilyId());
             }
         } else {
@@ -379,8 +405,11 @@ public class FamilyMemberServiceImpl implements FamilyMemberService {
         existingFamily.getAuditDetails().setLastModifiedBy(userUuid);
         existingFamily.getAuditDetails().setLastModifiedTime(now);
 
-        // Persist to Database via Kafka Persister (standard UPYOG pattern)
+        // Persist family update and local member assets via Kafka Persister (independent of egov-user sync)
         kafkaProducer.push(configuration.getUpdateFamilyTopic(), new FamilyRequest(requestInfo, existingFamily));
+        if (memberAssetService != null && hasAssets) {
+            memberAssetService.persistMemberAssets(Collections.singletonList(joinedMember), existingFamily.getTenantId(), requestInfo);
+        }
 
         enrichCitizenDemographics(Collections.singletonList(existingFamily), requestInfo);
         log.info("[UPYOG-MEMBER-SERVICE] Successfully queued joined member {} to family {} in Kafka persister",
@@ -491,6 +520,9 @@ public class FamilyMemberServiceImpl implements FamilyMemberService {
                 }
                 family.enrichHeadName();
             }
+        }
+        if (memberAssetService != null) {
+            memberAssetService.enrichFamilyMemberAssets(families, requestInfo);
         }
     }
 

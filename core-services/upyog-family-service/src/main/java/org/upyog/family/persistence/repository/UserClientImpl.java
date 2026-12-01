@@ -9,6 +9,11 @@ import org.upyog.family.util.FamilyConstants;
 import org.upyog.family.util.MaskUtils;
 import org.upyog.family.web.contract.CitizenProfile;
 import org.upyog.family.web.contract.FamilyMember;
+import org.upyog.family.web.contract.UserDocument;
+import org.upyog.family.domain.service.asset.UrbanPropertyService;
+import org.upyog.family.web.contract.property.UrbanPropertyConsentValidateRequest;
+import org.upyog.family.web.contract.property.UrbanPropertyConsentValidateResponse;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
@@ -16,6 +21,11 @@ import org.springframework.http.MediaType;
 import org.springframework.stereotype.Repository;
 import org.springframework.web.client.RestTemplate;
 
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -36,17 +46,32 @@ public class UserClientImpl implements UserClient {
 
     private final RestTemplate restTemplate;
     private final FamilyConfiguration configuration;
+    private final ObjectProvider<UrbanPropertyService> urbanPropertyServiceProvider;
 
     /**
      * Constructs a UserClientImpl with the given RestTemplate and configuration.
      *
      * @param restTemplate Spring RestTemplate for remote HTTP calls to the user service
      * @param configuration family service configuration containing user endpoints
+     * @param urbanPropertyServiceProvider lazy provider for local urban property consent validation
      */
     @Autowired
-    public UserClientImpl(RestTemplate restTemplate, FamilyConfiguration configuration) {
+    public UserClientImpl(RestTemplate restTemplate,
+                          FamilyConfiguration configuration,
+                          ObjectProvider<UrbanPropertyService> urbanPropertyServiceProvider) {
         this.restTemplate = restTemplate;
         this.configuration = configuration;
+        this.urbanPropertyServiceProvider = urbanPropertyServiceProvider;
+    }
+
+    /**
+     * Backward-compatible constructor for unit tests.
+     *
+     * @param restTemplate Spring RestTemplate
+     * @param configuration FamilyConfiguration
+     */
+    public UserClientImpl(RestTemplate restTemplate, FamilyConfiguration configuration) {
+        this(restTemplate, configuration, null);
     }
 
     /**
@@ -324,36 +349,32 @@ public class UserClientImpl implements UserClient {
                 memberMap.put(FamilyConstants.JSON_KEY_FAMILY_ID, m.getFamilyId());
             }
 
-            // Demographics & Documents from citizenDetails if present
+            // Demographics & Documents from citizenDetails if present (assets live in upyog-family-service)
+            boolean hasUserDemographicsOrDocs = false;
             if (m.getCitizenDetails() != null) {
                 CitizenProfile cp = m.getCitizenDetails();
                 if (StringUtils.isNotBlank(cp.getCaste())) {
                     memberMap.put(FamilyConstants.JSON_KEY_CASTE, cp.getCaste());
+                    hasUserDemographicsOrDocs = true;
                 }
                 if (cp.getIsSpeciallyAbled() != null) {
                     memberMap.put(FamilyConstants.JSON_KEY_IS_SPECIALLY_ABLED, cp.getIsSpeciallyAbled());
+                    hasUserDemographicsOrDocs = true;
                 }
                 if (cp.getDocuments() != null && !cp.getDocuments().isEmpty()) {
                     memberMap.put(FamilyConstants.JSON_KEY_DOCUMENTS, cp.getDocuments());
+                    hasUserDemographicsOrDocs = true;
                 }
             }
 
-            // Directly declared properties, income, vehicles on member
-            if (m.getProperties() != null && !m.getProperties().isEmpty()) {
-                memberMap.put(FamilyConstants.JSON_KEY_PROPERTIES, m.getProperties());
+            if (hasUserDemographicsOrDocs) {
+                memberPayloadList.add(memberMap);
             }
-            if (m.getIncome() != null) {
-                memberMap.put(FamilyConstants.JSON_KEY_INCOME, m.getIncome());
-            }
-            if (m.getVehicles() != null && !m.getVehicles().isEmpty()) {
-                memberMap.put(FamilyConstants.JSON_KEY_VEHICLES, m.getVehicles());
-            }
-
-            memberPayloadList.add(memberMap);
         }
 
         if (memberPayloadList.isEmpty()) {
-            return false;
+            log.debug("[UPYOG-USER-CLIENT] No member demographics or documents to sync to egov-user");
+            return true;
         }
 
         Map<String, Object> requestBody = new HashMap<>();
@@ -385,11 +406,7 @@ public class UserClientImpl implements UserClient {
      * @return populated CitizenProfile instance
      */
     private CitizenProfile mapToCitizenProfile(Map<String, Object> map) {
-        Long dob = null;
-        Object dobObj = map.get(FamilyConstants.JSON_KEY_DOB);
-        if (dobObj instanceof Number) {
-            dob = ((Number) dobObj).longValue();
-        }
+        Long dob = parseEpochMillis(map.get(FamilyConstants.JSON_KEY_DOB));
 
         Boolean isIdentityVerified = null;
         Object idVerifiedObj = map.get(FamilyConstants.JSON_KEY_IS_IDENTITY_VERIFIED);
@@ -422,7 +439,13 @@ public class UserClientImpl implements UserClient {
             guardianRelation = (String) map.get("relationship");
         }
 
+        Long id = map.get("id") instanceof Number n ? n.longValue() : null;
+        Long idVerifiedDate = parseEpochMillis(map.get("identityVerifiedDate"));
+        Boolean active = map.get("active") instanceof Boolean b ? b
+                : (map.get("active") != null ? Boolean.valueOf(String.valueOf(map.get("active"))) : null);
+
         return CitizenProfile.builder()
+                .id(id)
                 .uuid((String) map.get(FamilyConstants.JSON_KEY_UUID))
                 .userName((String) map.get(FamilyConstants.JSON_KEY_USER_NAME))
                 .name((String) map.get(FamilyConstants.JSON_KEY_NAME))
@@ -440,6 +463,12 @@ public class UserClientImpl implements UserClient {
                 .caste((String) map.get(FamilyConstants.JSON_KEY_CASTE))
                 .isSpeciallyAbled(isSpeciallyAbled)
                 .isIdentityVerified(isIdentityVerified)
+                .identityVerifiedDate(idVerifiedDate)
+                .identityVerifiedSource((String) map.get("identityVerifiedSource"))
+                .active(active)
+                .type((String) map.get("type"))
+                .tenantId((String) map.get(FamilyConstants.PARAM_TENANT_ID))
+                .addresses(map.get("addresses"))
                 .build();
     }
 
@@ -449,48 +478,322 @@ public class UserClientImpl implements UserClient {
     @Override
     @SuppressWarnings("unchecked")
     public boolean validatePropertyConsentToken(String propertyId, String consentToken, RequestInfo requestInfo) {
-        return true;
-        // Fast-fail if propertyId or consentToken is empty or blank
-        /*
         if (StringUtils.isBlank(propertyId) || StringUtils.isBlank(consentToken)) {
             return false;
         }
-        // Fail closed if userHost is unconfigured
-        if (configuration == null || StringUtils.isBlank(configuration.getUserHost())) {
-            log.error("[USER-CLIENT] User service host is not configured; failing closed for property consent validation.");
-            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_USER_HOST_NOT_CONFIGURED);
+        UrbanPropertyService urbanPropertyService = urbanPropertyServiceProvider != null
+                ? urbanPropertyServiceProvider.getIfAvailable()
+                : null;
+        if (urbanPropertyService != null) {
+            UrbanPropertyConsentValidateResponse response = urbanPropertyService.validateConsentToken(
+                    UrbanPropertyConsentValidateRequest.builder()
+                            .requestInfo(requestInfo)
+                            .propertyId(propertyId.trim())
+                            .consentToken(consentToken.trim())
+                            .build());
+            return response != null && Boolean.TRUE.equals(response.getValid());
         }
+        log.warn("[UPYOG-USER-CLIENT] UrbanPropertyService unavailable to validate consent token for property: {}", propertyId);
+        return false;
+    }
 
-        // Resolve validation endpoint path from configuration
-        String path = configuration.getUserPropertyConsentValidatePath();
-        if (StringUtils.isBlank(path)) {
-            log.error("[USER-CLIENT] egov.user.property.consent.validate.path is not configured.");
-            return false;
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    @SuppressWarnings("unchecked")
+    public UserDocument createDocument(UserDocument document, String userUuid, String tenantId, RequestInfo requestInfo) {
+        if (document == null || StringUtils.isBlank(document.getFilestoreId())) {
+            return null;
         }
-        String url = buildUrl(configuration.getUserHost(), path);
-
-        // Prepare request body with RequestInfo, target propertyId, and consentToken
+        if (configuration == null || StringUtils.isBlank(configuration.getUserHost())
+                || StringUtils.isBlank(configuration.getUserDocumentCreatePath())) {
+            return null;
+        }
+        String url = buildUrl(configuration.getUserHost(), configuration.getUserDocumentCreatePath());
         Map<String, Object> body = new HashMap<>();
-        body.put(FamilyConstants.PROP_JSON_REQUEST_INFO, requestInfo);
-        body.put(FamilyConstants.PROP_JSON_PROPERTY_ID, propertyId.trim());
-        body.put(FamilyConstants.PROP_JSON_CONSENT_TOKEN, consentToken.trim());
+        body.put(FamilyConstants.JSON_KEY_REQUEST_INFO, requestInfo);
+        body.put(FamilyConstants.JSON_KEY_UUID, userUuid);
+        body.put(FamilyConstants.PARAM_TENANT_ID, tenantId);
+        body.put(FamilyConstants.JSON_KEY_DOCUMENTS, Collections.singletonList(document));
 
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
-        HttpEntity<Map<String, Object>> entity = new HttpEntity<>(body, headers);
+        headers.remove("x-pass-through-gateway");
 
         try {
-            // Execute remote validation call against egov-user
-            Map<String, Object> response = restTemplate.postForObject(url, entity, Map.class);
-            if (response != null && response.containsKey(FamilyConstants.PROP_JSON_VALID)) {
-                return Boolean.TRUE.equals(response.get(FamilyConstants.PROP_JSON_VALID));
+            Map<String, Object> response = restTemplate.postForObject(url, new HttpEntity<>(body, headers), Map.class);
+            if (response != null && response.get(FamilyConstants.JSON_KEY_DOCUMENTS) instanceof List<?> list && !list.isEmpty()) {
+                Object first = list.get(0);
+                if (first instanceof Map<?, ?> map) {
+                    Object id = map.get("id");
+                    if (id != null && StringUtils.isBlank(document.getId())) {
+                        document.setId(String.valueOf(id));
+                    }
+                    return document;
+                }
             }
-            return false;
         } catch (Exception e) {
-            log.error("[USER-CLIENT] Failed to validate property consent token at {}: {}", url, e.getMessage());
-            return false;
+            log.warn("[UPYOG-USER-CLIENT] Failed to persist document via egov-user at {}: {}", url, e.getMessage());
         }
-        */
+        return document;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    @SuppressWarnings("unchecked")
+    public Map<String, UserDocument> searchDocumentsByIds(List<String> documentIds, String tenantId, RequestInfo requestInfo) {
+        if (documentIds == null || documentIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        if (configuration == null || StringUtils.isBlank(configuration.getUserHost())
+                || StringUtils.isBlank(configuration.getUserDocumentSearchPath())) {
+            return Collections.emptyMap();
+        }
+        String url = buildUrl(configuration.getUserHost(), configuration.getUserDocumentSearchPath());
+        Map<String, Object> body = new HashMap<>();
+        body.put(FamilyConstants.JSON_KEY_REQUEST_INFO, requestInfo);
+        body.put("ids", documentIds);
+        if (StringUtils.isNotBlank(tenantId)) {
+            body.put(FamilyConstants.PARAM_TENANT_ID, tenantId);
+        }
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.remove("x-pass-through-gateway");
+
+        try {
+            Map<String, Object> response = restTemplate.postForObject(url, new HttpEntity<>(body, headers), Map.class);
+            if (response != null && response.get(FamilyConstants.JSON_KEY_DOCUMENTS) instanceof List<?> list) {
+                Map<String, UserDocument> result = new HashMap<>();
+                for (Object item : list) {
+                    if (item instanceof Map<?, ?> map && map.get("id") != null) {
+                        String id = String.valueOf(map.get("id"));
+                        result.put(id, UserDocument.builder()
+                                .id(id)
+                                .documentType(map.get("documentType") != null ? String.valueOf(map.get("documentType")) : null)
+                                .filestoreId(map.get("filestoreId") != null ? String.valueOf(map.get("filestoreId")) : null)
+                                .documentUid(map.get("documentUid") != null ? String.valueOf(map.get("documentUid")) : null)
+                                .fileName(map.get("fileName") != null ? String.valueOf(map.get("fileName")) : null)
+                                .isVerified(map.get("isVerified") instanceof Boolean b ? b : null)
+                                .build());
+                    }
+                }
+                return result;
+            }
+        } catch (Exception e) {
+            log.warn("[UPYOG-USER-CLIENT] Failed to fetch documents via egov-user at {}: {}", url, e.getMessage());
+        }
+        return Collections.emptyMap();
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    @SuppressWarnings("unchecked")
+    public Map<String, CitizenProfile> searchFullProfilesByUuids(List<String> uuids, String tenantId, RequestInfo requestInfo) {
+        if (uuids == null || uuids.isEmpty() || configuration == null || StringUtils.isBlank(configuration.getUserHost())) {
+            return Collections.emptyMap();
+        }
+        String searchPath = StringUtils.isNotBlank(configuration.getUserSearchV2Path())
+                ? configuration.getUserSearchV2Path()
+                : configuration.getUserSearchPath();
+        if (StringUtils.isBlank(searchPath)) {
+            return Collections.emptyMap();
+        }
+
+        String url = buildUrl(configuration.getUserHost(), searchPath);
+        Map<String, Object> body = new HashMap<>();
+        body.put(FamilyConstants.JSON_KEY_REQUEST_INFO, requestInfo);
+        body.put(FamilyConstants.JSON_KEY_UUID, uuids);
+        if (StringUtils.isNotBlank(tenantId)) {
+            body.put(FamilyConstants.PARAM_TENANT_ID, tenantId);
+        }
+        body.put("type", "CITIZEN");
+
+        Map<String, CitizenProfile> profileMap = new HashMap<>();
+        try {
+            Map<String, Object> response = restTemplate.postForObject(url, new HttpEntity<>(body, createInterServiceHeaders()), Map.class);
+            if (response != null && response.get(FamilyConstants.JSON_KEY_USER) instanceof List<?> userList) {
+                for (Object item : userList) {
+                    if (item instanceof Map<?, ?> map) {
+                        CitizenProfile profile = mapToCitizenProfile((Map<String, Object>) map);
+                        if (StringUtils.isNotBlank(profile.getUuid())) {
+                            profileMap.put(profile.getUuid(), profile);
+                        }
+                    }
+                }
+            }
+        } catch (Exception e) {
+            log.warn("[UPYOG-USER-CLIENT] Batch V2 user search failed at {}: {}", url, e.getMessage());
+        }
+
+        if (profileMap.isEmpty()) {
+            profileMap.putAll(searchUsersByUuids(uuids, requestInfo));
+        }
+
+        enrichDocumentsForUsers(profileMap, uuids, tenantId, requestInfo);
+        return profileMap;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    @SuppressWarnings("unchecked")
+    public CitizenProfile searchUserByAadhaar(String aadhaarNumber, String tenantId, RequestInfo requestInfo) {
+        if (StringUtils.isBlank(aadhaarNumber) || configuration == null
+                || StringUtils.isBlank(configuration.getUserHost())
+                || StringUtils.isBlank(configuration.getUserAadhaarSearchPath())) {
+            return null;
+        }
+        String url = buildUrl(configuration.getUserHost(), configuration.getUserAadhaarSearchPath());
+        Map<String, Object> body = new HashMap<>();
+        body.put(FamilyConstants.JSON_KEY_REQUEST_INFO, requestInfo);
+        body.put("aadhaarNumber", aadhaarNumber.trim());
+        if (StringUtils.isNotBlank(tenantId)) {
+            body.put(FamilyConstants.PARAM_TENANT_ID, tenantId.trim());
+        }
+
+        try {
+            Map<String, Object> response = restTemplate.postForObject(
+                    url, new HttpEntity<>(body, createInterServiceHeaders()), Map.class);
+            if (response != null && response.get(FamilyConstants.JSON_KEY_USER) instanceof List<?> userList && !userList.isEmpty()) {
+                Object first = userList.get(0);
+                if (first instanceof Map<?, ?> map) {
+                    return mapToCitizenProfile((Map<String, Object>) map);
+                }
+            }
+        } catch (Exception e) {
+            log.warn("[UPYOG-USER-CLIENT] Aadhaar user lookup failed at {}: {}", url, e.getMessage());
+        }
+        return null;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> loginV2(Map<String, Object> loginRequest) {
+        if (loginRequest == null || configuration == null
+                || StringUtils.isBlank(configuration.getUserHost())
+                || StringUtils.isBlank(configuration.getUserLoginV2Path())) {
+            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
+                    "User login integration is not configured");
+        }
+        String url = buildUrl(configuration.getUserHost(), configuration.getUserLoginV2Path());
+        Map<String, Object> response = restTemplate.postForObject(
+                url, new HttpEntity<>(loginRequest, createInterServiceHeaders()), Map.class);
+        return response != null ? response : Collections.emptyMap();
+    }
+
+    @SuppressWarnings("unchecked")
+    private void enrichDocumentsForUsers(Map<String, CitizenProfile> profileMap,
+                                         List<String> uuids,
+                                         String tenantId,
+                                         RequestInfo requestInfo) {
+        if (profileMap.isEmpty() || uuids.isEmpty() || configuration == null
+                || StringUtils.isBlank(configuration.getUserHost())
+                || StringUtils.isBlank(configuration.getUserDocumentSearchPath())) {
+            return;
+        }
+        String docUrl = buildUrl(configuration.getUserHost(), configuration.getUserDocumentSearchPath());
+        Map<String, Object> body = new HashMap<>();
+        body.put(FamilyConstants.JSON_KEY_REQUEST_INFO, requestInfo);
+        body.put("userUuids", uuids);
+        if (StringUtils.isNotBlank(tenantId)) {
+            body.put(FamilyConstants.PARAM_TENANT_ID, tenantId);
+        }
+        body.put("active", Boolean.TRUE);
+
+        try {
+            Map<String, Object> response = restTemplate.postForObject(
+                    docUrl, new HttpEntity<>(body, createInterServiceHeaders()), Map.class);
+            if (response != null && response.get(FamilyConstants.JSON_KEY_DOCUMENTS) instanceof List<?> list) {
+                Map<String, List<UserDocument>> docsByUser = new HashMap<>();
+                for (Object item : list) {
+                    if (item instanceof Map<?, ?> map) {
+                        UserDocument doc = mapToUserDocument((Map<String, Object>) map);
+                        if (StringUtils.isNotBlank(doc.getUserUuid())) {
+                            docsByUser.computeIfAbsent(doc.getUserUuid(), k -> new ArrayList<>()).add(doc);
+                        }
+                    }
+                }
+                for (Map.Entry<String, List<UserDocument>> entry : docsByUser.entrySet()) {
+                    CitizenProfile p = profileMap.get(entry.getKey());
+                    if (p != null) {
+                        p.setDocuments(entry.getValue());
+                    }
+                }
+            }
+        } catch (Exception e) {
+            log.warn("[UPYOG-USER-CLIENT] Non-blocking document enrichment failed at {}: {}", docUrl, e.getMessage());
+        }
+    }
+
+    private UserDocument mapToUserDocument(Map<String, Object> map) {
+        return UserDocument.builder()
+                .id(map.get("id") != null ? String.valueOf(map.get("id")) : null)
+                .userUuid(map.get("uuid") != null ? String.valueOf(map.get("uuid"))
+                        : (map.get("userUuid") != null ? String.valueOf(map.get("userUuid")) : null))
+                .tenantId(map.get("tenantId") != null ? String.valueOf(map.get("tenantId")) : null)
+                .documentType(map.get("documentType") != null ? String.valueOf(map.get("documentType")) : null)
+                .filestoreId(map.get("filestoreId") != null ? String.valueOf(map.get("filestoreId")) : null)
+                .documentUid(map.get("documentUid") != null ? String.valueOf(map.get("documentUid")) : null)
+                .fileName(map.get("fileName") != null ? String.valueOf(map.get("fileName")) : null)
+                .referenceType(map.get("referenceType") != null ? String.valueOf(map.get("referenceType")) : null)
+                .referenceId(map.get("referenceId") != null ? String.valueOf(map.get("referenceId")) : null)
+                .isVerified(map.get("isVerified") instanceof Boolean b ? b : null)
+                .build();
+    }
+
+    private HttpHeaders createInterServiceHeaders() {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.remove("x-pass-through-gateway");
+        return headers;
+    }
+
+    private static final DateTimeFormatter DMY_DATE_FORMAT = DateTimeFormatter.ofPattern("dd-MM-yyyy");
+    private static final DateTimeFormatter DMY_DATETIME_FORMAT = DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm:ss");
+    private static final DateTimeFormatter YMD_DATETIME_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+
+    private Long parseEpochMillis(Object rawValue) {
+        if (rawValue == null) {
+            return null;
+        }
+        if (rawValue instanceof Number n) {
+            return n.longValue();
+        }
+        String text = String.valueOf(rawValue).trim();
+        if (text.isEmpty()) {
+            return null;
+        }
+        try {
+            return Long.parseLong(text);
+        } catch (NumberFormatException ignored) {
+        }
+        for (DateTimeFormatter fmt : new DateTimeFormatter[]{DateTimeFormatter.ISO_LOCAL_DATE, DMY_DATE_FORMAT}) {
+            try {
+                return LocalDate.parse(text, fmt).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli();
+            } catch (Exception ignored) {
+            }
+        }
+        for (DateTimeFormatter fmt : new DateTimeFormatter[]{DMY_DATETIME_FORMAT, YMD_DATETIME_FORMAT}) {
+            try {
+                return LocalDateTime.parse(text, fmt).toInstant(ZoneOffset.UTC).toEpochMilli();
+            } catch (Exception ignored) {
+            }
+        }
+        try {
+            return Instant.parse(text).toEpochMilli();
+        } catch (Exception ignored) {
+            return null;
+        }
     }
 
     /**

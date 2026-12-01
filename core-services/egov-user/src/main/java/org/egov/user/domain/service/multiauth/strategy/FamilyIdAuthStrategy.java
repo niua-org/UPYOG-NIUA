@@ -25,15 +25,12 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 
-import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.RestTemplate;
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -261,7 +258,6 @@ public class FamilyIdAuthStrategy implements MultiAuthStrategy {
                             selectedUser.getId(), e.getMessage());
                 }
             }
-            triggerFamilyJitProvision(selectedUser, request);
             return AuthenticatedUserResult.builder()
                     .user(selectedUser)
                     .isNewUser(false)
@@ -309,7 +305,6 @@ public class FamilyIdAuthStrategy implements MultiAuthStrategy {
                             user.getId(), e.getMessage());
                 }
             }
-            triggerFamilyJitProvision(user, request);
             return AuthenticatedUserResult.builder()
                     .user(user)
                     .isNewUser(false)
@@ -349,90 +344,11 @@ public class FamilyIdAuthStrategy implements MultiAuthStrategy {
             throw new CustomException(UserConstants.ERROR_ACCOUNT_INACTIVE, UserConstants.MSG_ACCOUNT_INACTIVE);
         }
 
-        triggerFamilyJitProvision(createdUser, request);
         return AuthenticatedUserResult.builder()
                 .user(createdUser)
                 .isNewUser(true)
                 .authType(AuthType.FAMILY_ID)
                 .build();
-    }
-
-    /**
-     * Triggers JIT family existence check and member mapping in upyog-family-service.
-     * Ensures family aggregate is created and member is mapped upon successful OTP verification.
-     *
-     * @param user    authenticated citizen domain user
-     * @param request login request containing referenceId / familyId
-     */
-    private void triggerFamilyJitProvision(User user, LoginV2Request request) {
-        if (user == null || (StringUtils.isBlank(request.getFamilyId()) && StringUtils.isBlank(request.getReferenceId()))) {
-            return;
-        }
-
-        // Only invoke State JIT provision endpoint if tenant policy is configured for STATE_REGISTRY
-        if (familyConfigurationService != null) {
-            FamilyConfig config = familyConfigurationService.getActiveFamilyConfiguration(request.getRequestInfo(), request.getTenantId());
-            if (config != null && !config.isStateRegistry()) {
-                log.info("[FAMILY-AUTH-STRATEGY] Skipping State Family JIT provision: tenant {} is configured as {}",
-                        request.getTenantId(), config.getFamilyType());
-                return;
-            }
-        }
-
-        if (restTemplate == null) {
-            log.debug("[FAMILY-AUTH-STRATEGY] RestTemplate not configured, skipping JIT family notification");
-            return;
-        }
-        try {
-            if (userConfiguration == null || StringUtils.isBlank(userConfiguration.getFamilyServiceHost())) {
-                throw new CustomException(UserConstants.ERROR_INVALID_REQUEST, "family.service.host is not configured");
-            }
-            if (StringUtils.isBlank(userConfiguration.getFamilyServiceStateJitEndpoint())) {
-                throw new CustomException(UserConstants.ERROR_INVALID_REQUEST, "family.service.state.jit.endpoint is not configured");
-            }
-
-            String host = userConfiguration.getFamilyServiceHost().trim();
-            if (!host.endsWith("/")) {
-                host += "/";
-            }
-            String endpoint = userConfiguration.getFamilyServiceStateJitEndpoint().trim();
-            String url = host + (endpoint.startsWith("/") ? endpoint.substring(1) : endpoint);
-
-            Map<String, Object> jitRequest = new HashMap<>();
-            jitRequest.put("RequestInfo", request.getRequestInfo());
-            jitRequest.put("referenceId", request.getReferenceId());
-            jitRequest.put("stateFamilyId", request.getFamilyId());
-            jitRequest.put("tenantId", request.getTenantId());
-            jitRequest.put("userUuid", user.getUuid());
-            jitRequest.put("selectedMemberId", request.getSelectedMemberId());
-            jitRequest.put("mobileNumber", request.getMobileNumber());
-            jitRequest.put("aadhaarNumber", request.getAadhaarNumber());
-
-            log.info("[FAMILY-AUTH-STRATEGY] Triggering JIT Family & Member check in upyog-family-service at {}: familyId={}, userUuid={}",
-                    url, request.getFamilyId(), user.getUuid());
-
-            restTemplate.postForObject(url, jitRequest, Map.class);
-            log.info("[FAMILY-AUTH-STRATEGY] JIT Family check & member mapping completed successfully for user: {}", user.getUuid());
-        } catch (HttpStatusCodeException e) {
-            log.error("[FAMILY-AUTH-STRATEGY] upyog-family-service rejected JIT provision with status {}: {}",
-                    e.getStatusCode(), e.getResponseBodyAsString());
-            String errorCode = UserConstants.ERROR_INVALID_REQUEST;
-            String errorMessage = "User already belongs to another active family";
-            try {
-                JsonNode root = new ObjectMapper().readTree(e.getResponseBodyAsString());
-                JsonNode errors = root.get("Errors");
-                if (errors != null && errors.isArray() && errors.size() > 0) {
-                    JsonNode firstError = errors.get(0);
-                    if (firstError.has("code")) errorCode = firstError.get("code").asText();
-                    if (firstError.has("message")) errorMessage = firstError.get("message").asText();
-                }
-            } catch (Exception parseEx) {
-                log.warn("[FAMILY-AUTH-STRATEGY] Could not parse error response from family service: {}", parseEx.getMessage());
-            }
-            throw new CustomException(errorCode, errorMessage);
-        } catch (Exception e) {
-            log.warn("[FAMILY-AUTH-STRATEGY] Non-blocking: upyog-family-service JIT notification encountered: {}", e.getMessage());
-        }
     }
 
     /**

@@ -8,10 +8,12 @@ import org.egov.common.contract.request.RequestInfo;
 import org.upyog.family.config.FamilyConfiguration;
 import org.upyog.family.domain.model.FamilyStatus;
 import org.upyog.family.domain.model.LineageActionType;
+import org.upyog.family.domain.service.asset.FamilyMemberAssetService;
 import org.upyog.family.domain.validator.FamilyValidator;
 import org.upyog.family.persistence.repository.FamilyRepository;
 import org.upyog.family.persistence.repository.IdGenRepository;
 import org.upyog.family.persistence.repository.UserClient;
+import org.upyog.family.util.CitizenProfileEnricher;
 import org.upyog.family.util.FamilyConstants;
 import org.upyog.family.util.KafkaProducer;
 import org.upyog.family.util.MaskUtils;
@@ -72,10 +74,27 @@ public class FamilyServiceImpl implements FamilyService {
     private final FamilyConfiguration configuration;
     private final WorkflowService workflowService;
     private final ObjectMapper objectMapper;
+    private final FamilyMemberAssetService memberAssetService;
 
     /**
      * Constructs a new {@code FamilyServiceImpl} with all required service dependencies,
-     * optional workflow service integration, and JSON object mapper.
+     * optional workflow service integration, and JSON object mapper (without asset service,
+     * preserved for backwards compatibility with unit tests).
+     */
+    public FamilyServiceImpl(FamilyRepository familyRepository,
+                             FamilyValidator familyValidator,
+                             IdGenRepository idGenRepository,
+                             UserClient userClient,
+                             KafkaProducer kafkaProducer,
+                             FamilyConfiguration configuration,
+                             WorkflowService workflowService,
+                             ObjectMapper objectMapper) {
+        this(familyRepository, familyValidator, idGenRepository, userClient, kafkaProducer, configuration, workflowService, objectMapper, null);
+    }
+
+    /**
+     * Constructs a new {@code FamilyServiceImpl} with all required service dependencies,
+     * optional workflow service integration, JSON object mapper, and local member asset persistence service.
      *
      * @param familyRepository   repository for database persistence
      * @param familyValidator    domain validator component
@@ -85,6 +104,7 @@ public class FamilyServiceImpl implements FamilyService {
      * @param configuration      family module application configuration
      * @param workflowService    optional workflow lifecycle integration service
      * @param objectMapper       optional Jackson object mapper instance
+     * @param memberAssetService optional local member asset persistence and enrichment service
      */
     @Autowired
     public FamilyServiceImpl(FamilyRepository familyRepository,
@@ -94,7 +114,8 @@ public class FamilyServiceImpl implements FamilyService {
                              KafkaProducer kafkaProducer,
                              FamilyConfiguration configuration,
                              @Autowired(required = false) WorkflowService workflowService,
-                             @Autowired(required = false) ObjectMapper objectMapper) {
+                             @Autowired(required = false) ObjectMapper objectMapper,
+                             @Autowired(required = false) FamilyMemberAssetService memberAssetService) {
         this.familyRepository = familyRepository;
         this.familyValidator = familyValidator;
         this.idGenRepository = idGenRepository;
@@ -103,6 +124,7 @@ public class FamilyServiceImpl implements FamilyService {
         this.configuration = configuration;
         this.workflowService = workflowService;
         this.objectMapper = objectMapper != null ? objectMapper : new ObjectMapper();
+        this.memberAssetService = memberAssetService;
     }
 
     /**
@@ -170,27 +192,8 @@ public class FamilyServiceImpl implements FamilyService {
 
         List<FamilyMember> members = family.getMembers();
         if (members != null && !members.isEmpty()) {
-            int unassignedCount = (int) members.stream()
-                    .filter(m -> StringUtils.isBlank(m.getId()))
-                    .count();
-            List<String> generatedMemberIds = Collections.emptyList();
-            if (unassignedCount > 0 && idGenRepository != null) {
-                try {
-                    generatedMemberIds = idGenRepository.generateMemberIds(requestInfo, family.getTenantId(), unassignedCount);
-                } catch (Exception e) {
-                    log.warn("[UPYOG-FAMILY-SERVICE] IdGen failed to generate member IDs, falling back to UUID: {}", e.getMessage());
-                }
-            }
-            int memberIdIdx = 0;
+            assignMemberIdentifiers(members, requestInfo, family.getTenantId());
             for (FamilyMember member : members) {
-                if (StringUtils.isBlank(member.getId())) {
-                    if (generatedMemberIds != null && memberIdIdx < generatedMemberIds.size()
-                            && StringUtils.isNotBlank(generatedMemberIds.get(memberIdIdx))) {
-                        member.setId(generatedMemberIds.get(memberIdIdx++));
-                    } else {
-                        member.setId(UUID.randomUUID().toString());
-                    }
-                }
                 member.setFamilyId(familyId);
                 member.setTenantId(family.getTenantId());
                 if (member.getActive() == null) {
@@ -261,6 +264,9 @@ public class FamilyServiceImpl implements FamilyService {
                     throw new CustomException(FamilyConstants.ERROR_MEMBER_ASSET_SYNC_FAILED, FamilyConstants.MSG_MEMBER_ASSET_SYNC_FAILED);
                 }
             } else {
+                if (memberAssetService != null) {
+                    memberAssetService.persistMemberAssets(members, family.getTenantId(), requestInfo);
+                }
                 recordAssetSyncStatus(family, FamilyConstants.STATUS_SUCCESS);
                 log.info("[UPYOG-FAMILY-SERVICE] Successfully synchronized member assets for family: {}", familyId);
             }
@@ -320,7 +326,8 @@ public class FamilyServiceImpl implements FamilyService {
             return Collections.emptyList();
         }
 
-        enrichCitizenDemographics(families, requestInfo);
+        boolean detailedSearch = isDetailedSearch(criteria);
+        enrichCitizenDemographics(families, criteria, requestInfo, detailedSearch);
         return families;
     }
 
@@ -397,8 +404,23 @@ public class FamilyServiceImpl implements FamilyService {
                 : Collections.emptyList();
 
         if (updatePayload.getMembers() != null) {
+            Map<String, FamilyMember> prevByUserUuid = new HashMap<>();
+            for (FamilyMember pm : previousMembers) {
+                if (StringUtils.isNotBlank(pm.getUserUuid())) {
+                    prevByUserUuid.putIfAbsent(pm.getUserUuid(), pm);
+                }
+            }
             existingFamily.setMembers(updatePayload.getMembers());
             for (FamilyMember m : existingFamily.getMembers()) {
+                FamilyMember matchedPrev = StringUtils.isNotBlank(m.getUserUuid())
+                        ? prevByUserUuid.get(m.getUserUuid())
+                        : null;
+                if (StringUtils.isBlank(m.getId()) && matchedPrev != null && StringUtils.isNotBlank(matchedPrev.getId())) {
+                    m.setId(matchedPrev.getId());
+                }
+                if (StringUtils.isBlank(m.getMemberId()) && matchedPrev != null && StringUtils.isNotBlank(matchedPrev.getMemberId())) {
+                    m.setMemberId(matchedPrev.getMemberId());
+                }
                 m.setFamilyId(existingFamily.getFamilyId());
                 m.setTenantId(existingFamily.getTenantId());
                 if (m.getAuditDetails() == null) {
@@ -408,13 +430,20 @@ public class FamilyServiceImpl implements FamilyService {
                     m.getAuditDetails().setLastModifiedTime(now);
                 }
             }
+            assignMemberIdentifiers(existingFamily.getMembers(), requestInfo, existingFamily.getTenantId());
         }
 
         if (updatePayload.getDocuments() != null) {
             existingFamily.setDocuments(updatePayload.getDocuments());
             for (FamilyDocument d : existingFamily.getDocuments()) {
+                if (StringUtils.isBlank(d.getId())) {
+                    d.setId(UUID.randomUUID().toString());
+                }
                 d.setFamilyId(existingFamily.getFamilyId());
                 d.setTenantId(existingFamily.getTenantId());
+                if (d.getActive() == null) {
+                    d.setActive(true);
+                }
                 if (d.getAuditDetails() == null) {
                     d.setAuditDetails(existingFamily.getAuditDetails());
                 } else {
@@ -442,6 +471,9 @@ public class FamilyServiceImpl implements FamilyService {
                     throw new CustomException(FamilyConstants.ERROR_MEMBER_ASSET_SYNC_FAILED, FamilyConstants.MSG_MEMBER_ASSET_SYNC_FAILED);
                 }
             } else {
+                if (memberAssetService != null) {
+                    memberAssetService.persistMemberAssets(membersToSync, existingFamily.getTenantId(), requestInfo);
+                }
                 recordAssetSyncStatus(existingFamily, FamilyConstants.STATUS_SUCCESS);
                 log.info("[UPYOG-FAMILY-SERVICE] Successfully synchronized {} modified member(s) declared assets for family: {}",
                         membersToSync.size(), existingFamily.getFamilyId());
@@ -544,28 +576,7 @@ public class FamilyServiceImpl implements FamilyService {
 
         // 2. Create new child family unit via Kafka persister
         String newFamilyId = idGenRepository.generateFamilyId(requestInfo, request.getTenantId());
-        int unassignedSplitCount = (int) splittingMembers.stream()
-                .filter(m -> StringUtils.isBlank(m.getId()))
-                .count();
-        List<String> generatedSplitMemberIds = Collections.emptyList();
-        if (unassignedSplitCount > 0 && idGenRepository != null) {
-            try {
-                generatedSplitMemberIds = idGenRepository.generateMemberIds(requestInfo, request.getTenantId(), unassignedSplitCount);
-            } catch (Exception e) {
-                log.warn("[UPYOG-FAMILY-SERVICE] IdGen failed to generate split member IDs, falling back to UUID: {}", e.getMessage());
-            }
-        }
-        int splitMemberIdIdx = 0;
-        for (FamilyMember m : splittingMembers) {
-            if (StringUtils.isBlank(m.getId())) {
-                if (generatedSplitMemberIds != null && splitMemberIdIdx < generatedSplitMemberIds.size()
-                        && StringUtils.isNotBlank(generatedSplitMemberIds.get(splitMemberIdIdx))) {
-                    m.setId(generatedSplitMemberIds.get(splitMemberIdIdx++));
-                } else {
-                    m.setId(UUID.randomUUID().toString());
-                }
-            }
-        }
+        assignMemberIdentifiers(splittingMembers, requestInfo, request.getTenantId());
         Family childFamily = Family.builder()
                 .id(UUID.randomUUID().toString())
                 .familyId(newFamilyId)
@@ -649,6 +660,8 @@ public class FamilyServiceImpl implements FamilyService {
                 member.getAuditDetails().setLastModifiedTime(now);
 
                 FamilyMember transferredMember = FamilyMember.builder()
+                        .id(UUID.randomUUID().toString())
+                        .memberId(member.getMemberId())
                         .userUuid(member.getUserUuid())
                         .tenantId(request.getTenantId())
                         .relationshipWithHead(member.getUserUuid().equals(request.getCommonHeadUserUuid())
@@ -675,10 +688,8 @@ public class FamilyServiceImpl implements FamilyService {
             survivingFamily.setFamilyType(FamilyConstants.TYPE_UPYOG_INTERNAL);
         }
         survivingFamily.setHeadUserUuid(request.getCommonHeadUserUuid());
+        assignMemberIdentifiers(survivingFamily.getMembers(), requestInfo, request.getTenantId());
         for (FamilyMember m : survivingFamily.getMembers()) {
-            if (StringUtils.isBlank(m.getId())) {
-                m.setId(UUID.randomUUID().toString());
-            }
             m.setIsHead(m.getUserUuid().equals(request.getCommonHeadUserUuid()));
         }
         survivingFamily.getAuditDetails().setLastModifiedBy(userUuid);
@@ -703,53 +714,114 @@ public class FamilyServiceImpl implements FamilyService {
     }
 
     /**
-     * Enriches a collection of {@link Family} aggregates with live citizen demographic details from {@code egov-user}.
+     * Assigns random UUID primary keys ({@code id}) and generated member business identifiers
+     * ({@code memberId}) when missing on family members.
+     */
+    private void assignMemberIdentifiers(List<FamilyMember> members, RequestInfo requestInfo, String tenantId) {
+        if (members == null || members.isEmpty()) {
+            return;
+        }
+        int unassignedCount = (int) members.stream()
+                .filter(m -> StringUtils.isBlank(m.getMemberId()))
+                .count();
+        List<String> generatedMemberIds = Collections.emptyList();
+        if (unassignedCount > 0 && idGenRepository != null) {
+            try {
+                generatedMemberIds = idGenRepository.generateMemberIds(requestInfo, tenantId, unassignedCount);
+            } catch (Exception e) {
+                log.warn("[UPYOG-FAMILY-SERVICE] IdGen failed to generate member IDs, falling back to UUID: {}", e.getMessage());
+            }
+        }
+        int memberIdIdx = 0;
+        for (FamilyMember member : members) {
+            if (StringUtils.isBlank(member.getId())) {
+                member.setId(UUID.randomUUID().toString());
+            }
+            if (StringUtils.isBlank(member.getMemberId())) {
+                if (generatedMemberIds != null && memberIdIdx < generatedMemberIds.size()
+                        && StringUtils.isNotBlank(generatedMemberIds.get(memberIdIdx))) {
+                    member.setMemberId(generatedMemberIds.get(memberIdIdx++));
+                } else {
+                    member.setMemberId(UUID.randomUUID().toString());
+                }
+            }
+        }
+    }
+
+    /**
+     * Enriches a collection of {@link Family} aggregates with live citizen demographic details
+     * and declared member assets (full mode) for mutations and detailed searches.
      *
-     * <p>Collects distinct member UUIDs across all supplied families, dispatches a single bulk lookup
-     * to {@link UserClient#searchUsersByUuids}, and maps the resolved {@link CitizenProfile} objects back
-     * into their corresponding {@link FamilyMember#setCitizenDetails(CitizenProfile)} slots.
-     * Operates safely when inputs are null, empty, or when inter-service lookups return partial results.</p>
-     *
-     * @param families the list of family aggregates whose members require demographic enrichment; may be {@code null}.
+     * @param families    the list of family aggregates whose members require enrichment; may be {@code null}.
      * @param requestInfo the active request context containing auth tokens for inter-service communication.
      */
     private void enrichCitizenDemographics(List<Family> families, RequestInfo requestInfo) {
+        enrichCitizenDemographics(families, null, requestInfo, true);
+    }
+
+    /**
+     * Enriches {@link Family} aggregates according to the search granularity:
+     * <ul>
+     *   <li><b>Detailed</b> ({@code familyId}, {@code familyIds}, or {@code applicationNo} provided):
+     *       resolves full user profiles (demographics, addresses, KYC documents) via {@link UserClient#searchFullProfilesByUuids}
+     *       and populates member assets (properties, income, vehicles) via {@link FamilyMemberAssetService}.</li>
+     *   <li><b>Basic</b> (searching by user, e.g. {@code memberUserUuid}, {@code mobileNumber}, {@code headUserUuid}):
+     *       resolves basic citizen summary info and omits heavy nested details (addresses, documents, assets).</li>
+     * </ul>
+     *
+     * @param families    resolved family aggregates
+     * @param criteria    optional search criteria
+     * @param requestInfo request context envelope
+     * @param detailed    true for complete details, false for basic summary details
+     */
+    private void enrichCitizenDemographics(List<Family> families,
+                                           FamilySearchCriteria criteria,
+                                           RequestInfo requestInfo,
+                                           boolean detailed) {
         if (families == null || families.isEmpty()) {
             return;
         }
 
-        List<String> allMemberUuids = families.stream()
-                .filter(f -> f.getMembers() != null)
-                .flatMap(f -> f.getMembers().stream())
-                .map(FamilyMember::getUserUuid)
-                .filter(StringUtils::isNotBlank)
-                .distinct()
-                .collect(Collectors.toList());
+        String effectiveTenant = (criteria != null && StringUtils.isNotBlank(criteria.getTenantId()))
+                ? criteria.getTenantId()
+                : families.get(0).getTenantId();
+        CitizenProfileEnricher.enrichFamilies(families, userClient, effectiveTenant, requestInfo, detailed);
 
-        for (Family f : families) {
-            if (StringUtils.isNotBlank(f.getHeadUserUuid()) && !allMemberUuids.contains(f.getHeadUserUuid())) {
-                allMemberUuids.add(f.getHeadUserUuid());
+        if (!detailed) {
+            for (Family family : families) {
+                stripDetailedFieldsForBasicSearch(family);
             }
+        } else if (memberAssetService != null) {
+            memberAssetService.enrichFamilyMemberAssets(families, requestInfo);
         }
+    }
 
-        if (allMemberUuids.isEmpty()) {
+    /**
+     * Returns true when the caller searches specifically by family identifier or application number,
+     * requiring the complete household, member profile, document, and asset payload.
+     */
+    private boolean isDetailedSearch(FamilySearchCriteria criteria) {
+        if (criteria == null) {
+            return false;
+        }
+        return StringUtils.isNotBlank(criteria.getFamilyId())
+                || (criteria.getFamilyIds() != null && !criteria.getFamilyIds().isEmpty())
+                || StringUtils.isNotBlank(criteria.getApplicationNo());
+    }
+
+    private void stripDetailedFieldsForBasicSearch(Family family) {
+        family.setDocuments(Collections.emptyList());
+        family.setAdditionalDetails(null);
+        if (family.getMembers() == null) {
             return;
         }
-
-        Map<String, CitizenProfile> profileMap = userClient.searchUsersByUuids(allMemberUuids, requestInfo);
-        for (Family family : families) {
-            if (family.getMembers() != null) {
-                for (FamilyMember member : family.getMembers()) {
-                    if (profileMap.containsKey(member.getUserUuid())) {
-                        member.enrichFromCitizenProfile(profileMap.get(member.getUserUuid()));
-                    }
-                }
-                family.enrichHeadName();
-            }
-            if (StringUtils.isBlank(family.getHeadName()) && StringUtils.isNotBlank(family.getHeadUserUuid())
-                    && profileMap.containsKey(family.getHeadUserUuid()) && profileMap.get(family.getHeadUserUuid()) != null) {
-                family.setHeadName(profileMap.get(family.getHeadUserUuid()).getName());
-            }
+        for (FamilyMember member : family.getMembers()) {
+            member.setCitizenDetails(null);
+            member.setProperties(Collections.emptyList());
+            member.setIncome(null);
+            member.setVehicles(Collections.emptyList());
+            member.setConsentToken(null);
+            member.setAdditionalDetails(null);
         }
     }
 

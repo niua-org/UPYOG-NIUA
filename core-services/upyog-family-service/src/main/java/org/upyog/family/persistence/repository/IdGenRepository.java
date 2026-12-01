@@ -35,6 +35,15 @@ public interface IdGenRepository {
     String generateApplicationNo(RequestInfo requestInfo, String tenantId);
 
     /**
+     * Calls UPYOG IdGen microservice to generate a formatted, unique sequential Rural Property ID.
+     *
+     * @param requestInfo UPYOG request context envelope
+     * @param tenantId target tenant identifier
+     * @return generated unique Rural Property ID string
+     */
+    String generateRuralPropertyId(RequestInfo requestInfo, String tenantId);
+
+    /**
      * Calls UPYOG IdGen microservice to generate a formatted, unique sequential Family Member ID.
      *
      * @param requestInfo UPYOG request context envelope

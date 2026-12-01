@@ -34,11 +34,11 @@ public class FamilyQueryBuilder {
             + "FROM ug_family WHERE family_id = ?";
 
     public static final String INSERT_MEMBER_SQL =
-            "INSERT INTO ug_family_member (id, family_id, tenant_id, user_uuid, relationship_with_head, "
+            "INSERT INTO ug_family_member (id, member_id, family_id, tenant_id, user_uuid, relationship_with_head, "
             + "is_head, is_verified, active, status, exit_reason, exit_date, consent_token, consent_date, "
             + "effective_from, effective_to, additional_details, "
             + "created_by, created_time, last_modified_by, last_modified_time) "
-            + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?)";
+            + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?)";
 
     public static final String INSERT_DOC_SQL =
             "INSERT INTO ug_family_document (id, family_id, tenant_id, document_type, filestore_id, "
@@ -51,7 +51,7 @@ public class FamilyQueryBuilder {
             + "WHERE family_id = ?";
 
     public static final String UPDATE_MEMBER_SQL =
-            "UPDATE ug_family_member SET user_uuid = ?, relationship_with_head = ?, is_head = ?, is_verified = ?, "
+            "UPDATE ug_family_member SET member_id = COALESCE(member_id, ?), user_uuid = ?, relationship_with_head = ?, is_head = ?, is_verified = ?, "
             + "active = ?, status = ?, exit_reason = ?, exit_date = ?, consent_token = ?, consent_date = ?, "
             + "effective_from = ?, effective_to = ?, additional_details = ?::jsonb, "
             + "last_modified_by = ?, last_modified_time = ? WHERE id = ?";
@@ -88,7 +88,7 @@ public class FamilyQueryBuilder {
             + "f.additional_details as f_additional_details, f.created_by as f_created_by, "
             + "f.created_time as f_created_time, f.last_modified_by as f_last_modified_by, "
             + "f.last_modified_time as f_last_modified_time, "
-            + "m.id as m_id, m.family_id as m_family_id, m.tenant_id as m_tenant_id, "
+            + "m.id as m_id, m.member_id as m_member_id, m.family_id as m_family_id, m.tenant_id as m_tenant_id, "
             + "m.user_uuid as m_user_uuid, m.relationship_with_head as m_relationship, "
             + "m.is_head as m_is_head, m.is_verified as m_is_verified, m.active as m_active, "
             + "m.status as m_status, m.exit_reason as m_exit_reason, m.exit_date as m_exit_date, "

@@ -31,6 +31,54 @@ public class UserDocument {
     private String id;
 
     /**
+     * Internal user numeric ID associated with this document in {@code egov-user}.
+     */
+    @JsonProperty("userId")
+    private Long userId;
+
+    /**
+     * Citizen UUID owning this document.
+     */
+    @JsonProperty("userUuid")
+    private String userUuid;
+
+    /**
+     * Tenant identifier scoping the document.
+     */
+    @JsonProperty("tenantId")
+    private String tenantId;
+
+    /**
+     * Verification flag indicating whether the document is verified.
+     */
+    @JsonProperty("isVerified")
+    private Boolean isVerified;
+
+    /**
+     * Actor UUID who created the document record.
+     */
+    @JsonProperty("createdBy")
+    private String createdBy;
+
+    /**
+     * Creation timestamp in epoch milliseconds.
+     */
+    @JsonProperty("createdTime")
+    private Long createdTime;
+
+    /**
+     * Actor UUID who last modified the document record.
+     */
+    @JsonProperty("lastModifiedBy")
+    private String lastModifiedBy;
+
+    /**
+     * Last modification timestamp in epoch milliseconds.
+     */
+    @JsonProperty("lastModifiedTime")
+    private Long lastModifiedTime;
+
+    /**
      * Document type code (e.g. {@code IDENTITY_PROOF}, {@code CASTE_CERTIFICATE}, {@code SALARY_PROOF}).
      */
     @JsonProperty("documentType")

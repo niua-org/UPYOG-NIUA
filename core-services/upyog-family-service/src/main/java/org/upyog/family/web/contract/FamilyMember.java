@@ -44,6 +44,12 @@ public class FamilyMember {
     private String id;
 
     /**
+     * Formatted business identifier for the family member generated via {@code idgen} (e.g. {@code MEM-2026-0001}).
+     */
+    @JsonProperty("memberId")
+    private String memberId;
+
+    /**
      * The business identifier of the parent family unit (e.g. {@code FAM-2026-0001}).
      */
     @JsonProperty("familyId")

@@ -85,4 +85,70 @@ public interface UserClient {
      * @return true if valid and unexpired
      */
     boolean validatePropertyConsentToken(String propertyId, String consentToken, RequestInfo requestInfo);
+
+    /**
+     * Persists a citizen document attachment via {@code egov-user} document endpoint.
+     *
+     * @param document    document metadata and filestoreId
+     * @param userUuid    owning citizen UUID
+     * @param tenantId    tenant identifier
+     * @param requestInfo request context envelope
+     * @return created document with assigned ID, or null if persistence failed/skipped
+     */
+    default org.upyog.family.web.contract.UserDocument createDocument(org.upyog.family.web.contract.UserDocument document,
+                                                                      String userUuid, String tenantId,
+                                                                      RequestInfo requestInfo) {
+        return null;
+    }
+
+    /**
+     * Batch-fetches citizen documents by their IDs from {@code egov-user} document search endpoint.
+     *
+     * @param documentIds list of document IDs
+     * @param tenantId    optional tenant identifier
+     * @param requestInfo request context envelope
+     * @return map of document ID to UserDocument
+     */
+    default Map<String, org.upyog.family.web.contract.UserDocument> searchDocumentsByIds(List<String> documentIds,
+                                                                                         String tenantId,
+                                                                                         RequestInfo requestInfo) {
+        return java.util.Collections.emptyMap();
+    }
+
+    /**
+     * Batch-fetches complete citizen profiles (demographics, postal addresses, and KYC documents)
+     * from {@code egov-user} for the specified citizen UUIDs.
+     *
+     * @param uuids       list of citizen user UUIDs
+     * @param tenantId    optional tenant identifier scoping the lookup
+     * @param requestInfo request context envelope
+     * @return map of citizen UUID to enriched {@link CitizenProfile}
+     */
+    default Map<String, CitizenProfile> searchFullProfilesByUuids(List<String> uuids,
+                                                                  String tenantId,
+                                                                  RequestInfo requestInfo) {
+        return searchUsersByUuids(uuids, requestInfo);
+    }
+
+    /**
+     * Resolves an existing citizen profile from {@code egov-user} by 12-digit Aadhaar number.
+     *
+     * @param aadhaarNumber normalized 12-digit Aadhaar number
+     * @param tenantId      state/tenant identifier
+     * @param requestInfo   request context envelope
+     * @return matched {@link CitizenProfile} or {@code null} if not found
+     */
+    default CitizenProfile searchUserByAadhaar(String aadhaarNumber, String tenantId, RequestInfo requestInfo) {
+        return null;
+    }
+
+    /**
+     * Authenticates a citizen via {@code egov-user} V2 login endpoint ({@code /users/v2/_login}).
+     *
+     * @param loginRequest login request payload forwarded to {@code egov-user}
+     * @return raw response envelope from {@code egov-user} containing OAuth tokens and citizen details
+     */
+    default java.util.Map<String, Object> loginV2(java.util.Map<String, Object> loginRequest) {
+        return java.util.Collections.emptyMap();
+    }
 }
