@@ -78,13 +78,14 @@ const SearchApp = ({ parentRoute }) => {
   }, [register]);
 
   /**
-   * Automatically dismisses any active toast notification after 2 seconds.
+   * Automatically dismisses active toast notifications (5s for errors, 2s otherwise).
    */
   useEffect(() => {
     if (!showToast) return;
+    const delay = showToast?.error ? 5000 : 2000;
     const timer = setTimeout(() => {
       setShowToast(null);
-    }, 2000);
+    }, delay);
     return () => clearTimeout(timer);
   }, [showToast]);
 

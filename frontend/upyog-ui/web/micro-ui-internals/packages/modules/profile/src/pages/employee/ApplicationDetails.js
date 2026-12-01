@@ -35,8 +35,16 @@ const ApplicationDetails = ({ parentRoute }) => {
    * @param {boolean} [clearToast=false] - Whether to clear existing toast before fetching.
    */
   const fetchFamilyDetails = async (isCancelledRef, clearToast = false) => {
-    if (!familyId) return;
-    if (!tenantId) return;
+    if (!familyId) {
+      setIsLoading(false);
+      setShowToast({ key: "error", error: { message: t("ES_FAMILY_FETCH_FAILED") } });
+      return;
+    }
+    if (!tenantId) {
+      setIsLoading(false);
+      setShowToast({ key: "error", error: { message: t("ES_FAMILY_FETCH_FAILED") } });
+      return;
+    }
     try {
       setIsLoading(true);
       if (clearToast) {
@@ -99,7 +107,7 @@ const ApplicationDetails = ({ parentRoute }) => {
               values: [
                 { title: "CORE_COMMON_FAMILY_ID", value: found.familyId },
                 { title: "HEAD_OF_FAMILY", value: found.headName },
-                { title: "PROFILE_CASTE", value: found.category },
+                { title: "ES_FAMILY_CATEGORY", value: found.category },
                 { title: "CS_INBOX_STATUS_FILTER", value: found.status },
                 { title: "ES_FAMILY_SOURCE", value: found.familySource },
               ],
@@ -200,13 +208,14 @@ const ApplicationDetails = ({ parentRoute }) => {
   };
 
   /**
-   * Automatically dismisses any active toast notification after 2 seconds.
+   * Automatically dismisses active toast notifications (5s for errors, 2s otherwise).
    */
   useEffect(() => {
     if (!showToast) return;
+    const delay = showToast?.key === "error" ? 5000 : 2000;
     const timer = setTimeout(() => {
       setShowToast(null);
-    }, 2000);
+    }, delay);
     return () => clearTimeout(timer);
   }, [showToast]);
 
