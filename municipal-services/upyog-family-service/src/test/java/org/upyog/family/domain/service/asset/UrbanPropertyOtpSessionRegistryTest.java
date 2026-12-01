@@ -1,14 +1,27 @@
 package org.upyog.family.domain.service.asset;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.core.ValueOperations;
+
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 /**
  * Unit tests validating in-memory session registry lifecycle, challenge lockout,
@@ -178,6 +191,57 @@ public class UrbanPropertyOtpSessionRegistryTest {
 
         // Can now successfully reserve slot again
         assertTrue(registry.tryReserveOtpDispatchSlot(callerUuid, propertyId, mobile));
+    }
+
+    @Test
+    @DisplayName("Redis-backed registry shares property challenges, rate limits, and consent tokens across pods")
+    @SuppressWarnings("unchecked")
+    void redisBacked_SharesChallengeRateLimitsAndConsentAcrossPods() {
+        Map<String, Object> fakeRedis = new ConcurrentHashMap<>();
+        ObjectMapper mapper = new ObjectMapper();
+        RedisTemplate<String, Object> redisTemplate = mock(RedisTemplate.class);
+        ValueOperations<String, Object> valueOps = mock(ValueOperations.class);
+        when(redisTemplate.opsForValue()).thenReturn(valueOps);
+
+        doAnswer(inv -> {
+            fakeRedis.put(inv.getArgument(0), mapper.convertValue(inv.getArgument(1), Map.class));
+            return null;
+        }).when(valueOps).set(anyString(), any(), anyLong(), any(TimeUnit.class));
+        when(valueOps.get(anyString())).thenAnswer(inv -> fakeRedis.get(inv.getArgument(0)));
+        when(valueOps.getAndDelete(anyString())).thenAnswer(inv -> fakeRedis.remove(inv.getArgument(0)));
+        when(valueOps.increment(anyString())).thenAnswer(inv -> {
+            String key = inv.getArgument(0);
+            long next = ((Number) fakeRedis.getOrDefault(key, 0L)).longValue() + 1L;
+            fakeRedis.put(key, next);
+            return next;
+        });
+        when(valueOps.decrement(anyString())).thenAnswer(inv -> {
+            String key = inv.getArgument(0);
+            long next = ((Number) fakeRedis.getOrDefault(key, 0L)).longValue() - 1L;
+            fakeRedis.put(key, next);
+            return next;
+        });
+        when(redisTemplate.delete(anyString())).thenAnswer(inv -> fakeRedis.remove(inv.getArgument(0)) != null);
+
+        UrbanPropertyOtpSessionRegistry pod1 = new UrbanPropertyOtpSessionRegistry(redisTemplate, mapper);
+        UrbanPropertyOtpSessionRegistry pod2 = new UrbanPropertyOtpSessionRegistry(redisTemplate, mapper);
+
+        pod1.registerChallenge("PROP-REF-1", "PT-777", "pg.citya", "9876543210", "caller-1", 60_000L, 2);
+        UrbanPropertyOtpSessionRegistry.OtpChallenge resolved = pod2.resolveActiveChallenge("PROP-REF-1", "PT-777", "pg.citya");
+        assertNotNull(resolved);
+        assertEquals(1, resolved.recordFailedAttempt());
+
+        pod1.registerConsentToken("PROP-CONSENT-REDIS", "PT-777", "pg.citya", "9876543210", "owner-1", "caller-1", 60_000L);
+        assertTrue(pod2.validateConsentToken("PT-777", "PROP-CONSENT-REDIS", "caller-1", "pg.citya"));
+        assertTrue(pod2.consumeConsentToken("PT-777", "PROP-CONSENT-REDIS", "caller-1", "pg.citya"));
+        assertFalse(pod1.consumeConsentToken("PT-777", "PROP-CONSENT-REDIS", "caller-1", "pg.citya"));
+
+        assertTrue(pod1.tryReserveOtpDispatchSlot("caller-rl", "PT-RL", "9000000001"));
+        assertTrue(pod2.tryReserveOtpDispatchSlot("caller-rl", "PT-RL", "9000000001"));
+        assertTrue(pod1.tryReserveOtpDispatchSlot("caller-rl", "PT-RL", "9000000001"));
+        assertFalse(pod2.tryReserveOtpDispatchSlot("caller-rl", "PT-RL", "9000000001"));
+        pod2.releaseOtpDispatchSlot("caller-rl", "PT-RL", "9000000001");
+        assertTrue(pod1.tryReserveOtpDispatchSlot("caller-rl", "PT-RL", "9000000001"));
     }
 
 }

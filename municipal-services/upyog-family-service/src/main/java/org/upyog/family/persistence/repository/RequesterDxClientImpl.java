@@ -2,11 +2,16 @@ package org.upyog.family.persistence.repository;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.tracer.model.CustomException;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -15,10 +20,11 @@ import org.springframework.web.client.RestTemplate;
 import org.upyog.family.config.FamilyConfiguration;
 import org.upyog.family.util.FamilyConstants;
 import org.upyog.family.util.MaskUtils;
+import org.upyog.family.util.RedisSessionStore;
 
+import java.io.Serializable;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -41,63 +47,76 @@ import java.util.concurrent.ConcurrentHashMap;
 @Slf4j
 public class RequesterDxClientImpl implements RequesterDxClient {
 
+    private static final long DEFAULT_CONSENT_TTL_MS = 15L * 60L * 1000L;
+    private static final long CONSUMED_REPLAY_TTL_MS = 24L * 60L * 60L * 1000L;
+
     private final RestTemplate restTemplate;
     private final FamilyConfiguration configuration;
     private final ObjectMapper objectMapper;
+    private final RedisSessionStore redisStore;
 
     /**
-     * In-memory replay tracking cache binding consumed consent tokens to citizen and family identities.
+     * In-memory fallback replay cache binding consumed consent tokens to citizen and family identities.
      */
     private final Map<String, TokenBinding> consumedTokens = new ConcurrentHashMap<>();
 
     /**
-     * In-memory cache of verified HoF consent tokens issued through family OTP verification.
+     * In-memory fallback cache of verified HoF consent tokens issued through family OTP verification.
      */
     private final Map<String, TokenBinding> registeredFamilyConsentTokens = new ConcurrentHashMap<>();
 
     /**
-     * Inner binding record associating an Aadhaar token with a member, family, and generation timestamp.
+     * Binding record associating an Aadhaar or HoF token with a member, family, and generation timestamp.
      */
-    private static class TokenBinding {
-        private final String memberId;
-        private final String familyId;
-        private final long timestamp;
+    @Getter
+    @Setter
+    @NoArgsConstructor
+    @AllArgsConstructor
+    static class TokenBinding implements Serializable {
+        private static final long serialVersionUID = 1L;
 
-        /**
-         * Constructs a token binding record.
-         *
-         * @param memberId member UUID or identifier
-         * @param familyId family UUID or identifier
-         * @param timestamp epoch millisecond creation time
-         */
-        TokenBinding(String memberId, String familyId, long timestamp) {
-            this.memberId = memberId;
-            this.familyId = familyId;
-            this.timestamp = timestamp;
-        }
+        private String memberId;
+        private String familyId;
+        private long timestamp;
     }
 
     /**
-     * Constructs a RequesterDxClientImpl with RestTemplate, FamilyConfiguration, and ObjectMapper.
+     * Constructs a RequesterDxClientImpl without Redis (backward-compatible for unit tests).
      *
-     * @param restTemplate Spring RestTemplate for making HTTP calls to requester-services-dx
+     * @param restTemplate  Spring RestTemplate for making HTTP calls to requester-services-dx
      * @param configuration family module configuration for endpoints and timeouts
-     * @param objectMapper Jackson ObjectMapper for parsing response payloads
+     * @param objectMapper  Jackson ObjectMapper for parsing response payloads
+     */
+    public RequesterDxClientImpl(RestTemplate restTemplate,
+                                 FamilyConfiguration configuration,
+                                 ObjectMapper objectMapper) {
+        this(restTemplate, configuration, objectMapper, null);
+    }
+
+    /**
+     * Constructs a RequesterDxClientImpl with RestTemplate, FamilyConfiguration, ObjectMapper, and optional Redis.
+     *
+     * @param restTemplate  Spring RestTemplate for making HTTP calls to requester-services-dx
+     * @param configuration family module configuration for endpoints and timeouts
+     * @param objectMapper  Jackson ObjectMapper for parsing response payloads
+     * @param redisTemplate optional RedisTemplate for distributed consent token storage across pods
      */
     @Autowired
     public RequesterDxClientImpl(RestTemplate restTemplate,
                                  FamilyConfiguration configuration,
-                                 ObjectMapper objectMapper) {
+                                 ObjectMapper objectMapper,
+                                 @Autowired(required = false) RedisTemplate<String, Object> redisTemplate) {
         this.restTemplate = restTemplate;
         this.configuration = configuration;
         this.objectMapper = objectMapper != null ? objectMapper : new ObjectMapper();
+        this.redisStore = new RedisSessionStore(redisTemplate, this.objectMapper, "UPYOG-DX-CLIENT");
     }
 
     /**
      * Registers a verified Head of Family consent token bound to a target family.
      *
      * @param consentToken the verified consent token string
-     * @param familyId target family identifier
+     * @param familyId     target family identifier
      */
     @Override
     public void registerConsentToken(String consentToken, String familyId) {
@@ -107,15 +126,20 @@ public class RequesterDxClientImpl implements RequesterDxClient {
     /**
      * Registers a verified Head of Family consent token bound to both a target family and an applicant UUID.
      *
-     * @param consentToken the verified consent token string
-     * @param familyId target family identifier
+     * @param consentToken  the verified consent token string
+     * @param familyId      target family identifier
      * @param applicantUuid citizen user UUID permitted to use this token
      */
     @Override
     public void registerConsentToken(String consentToken, String familyId, String applicantUuid) {
         if (StringUtils.isNotBlank(consentToken)) {
-            registeredFamilyConsentTokens.put(consentToken.trim(),
-                    new TokenBinding(applicantUuid, familyId, System.currentTimeMillis()));
+            String key = consentToken.trim();
+            TokenBinding binding = new TokenBinding(applicantUuid, familyId, System.currentTimeMillis());
+            registeredFamilyConsentTokens.put(key, binding);
+            long ttlMs = (configuration != null && configuration.getConsentTokenTtlMs() > 0)
+                    ? configuration.getConsentTokenTtlMs()
+                    : DEFAULT_CONSENT_TTL_MS;
+            redisStore.put(consentRedisKey(key), binding, ttlMs);
             log.info("[UPYOG-DX-CLIENT] Registered verified HoF consent token '{}' for family '{}' and applicant '{}'",
                     MaskUtils.maskToken(consentToken), familyId, applicantUuid);
         }
@@ -155,42 +179,9 @@ public class RequesterDxClientImpl implements RequesterDxClient {
         String trimmedToken = consentToken.trim();
 
         // 0. Registered HoF consent token check: Issued during verified family OTP workflow
-        TokenBinding registeredBinding = registeredFamilyConsentTokens.get(trimmedToken);
-        if (registeredBinding != null) {
-            // Check TTL expiration (configurable via family.consent.token.ttl.minutes, defaults to 15 minutes)
-            if (configuration == null) {
-                throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_FAMILY_CONFIGURATION_REQUIRED);
-            }
-            long ttlMs = configuration.getConsentTokenTtlMs();
-            long elapsed = System.currentTimeMillis() - registeredBinding.timestamp;
-            if (elapsed > ttlMs) {
-                registeredFamilyConsentTokens.remove(trimmedToken);
-                log.warn("[UPYOG-DX-CLIENT] Registered consent token expired after {} ms (TTL limit: {} ms) for family '{}'",
-                        elapsed, ttlMs, familyId);
-                return false;
-            }
-
-            if (StringUtils.isNotBlank(familyId) && StringUtils.isNotBlank(registeredBinding.familyId)
-                    && !registeredBinding.familyId.equals(familyId)) {
-                log.warn("[UPYOG-DX-CLIENT] Registered consent token family mismatch: token bound to '{}', requested family '{}'",
-                        registeredBinding.familyId, familyId);
-                return false;
-            }
-
-            if (StringUtils.isNotBlank(registeredBinding.memberId) && StringUtils.isNotBlank(memberUuidOrAadhaar)
-                    && !registeredBinding.memberId.equals(memberUuidOrAadhaar)) {
-                log.warn("[UPYOG-DX-CLIENT] Registered consent token applicant mismatch: token bound to applicant '{}', requested member '{}'",
-                        MaskUtils.maskIdentifier(registeredBinding.memberId), MaskUtils.maskIdentifier(memberUuidOrAadhaar));
-                return false;
-            }
-
-            // Evict single-use token to prevent replay attacks
-            registeredFamilyConsentTokens.remove(trimmedToken);
-
-            log.info("[UPYOG-DX-CLIENT] Token '{}' successfully verified and consumed for family '{}'",
-                    MaskUtils.maskToken(trimmedToken), familyId);
-            recordTokenBinding(trimmedToken, memberUuidOrAadhaar, familyId);
-            return true;
+        Boolean registeredOutcome = verifyRegisteredToken(trimmedToken, memberUuidOrAadhaar, familyId);
+        if (registeredOutcome != null) {
+            return registeredOutcome;
         }
 
         // 1. Mock Prefix Handling: Strictly gated behind family.consent.mock.enabled flag
@@ -238,10 +229,10 @@ public class RequesterDxClientImpl implements RequesterDxClient {
 
         // 3. Replay Prevention: Check if token has already been consumed
         String tokenKey = StringUtils.isNotBlank(referenceId) ? referenceId : trimmedToken;
-        TokenBinding existingBinding = consumedTokens.get(tokenKey);
+        TokenBinding existingBinding = resolveConsumedToken(tokenKey);
         if (existingBinding != null) {
             log.warn("[UPYOG-DX-CLIENT] Replay attack prevented! Token '{}' was previously consumed for member: '{}', family: '{}'.",
-                    MaskUtils.maskToken(tokenKey), MaskUtils.maskAadhaar(existingBinding.memberId), existingBinding.familyId);
+                    MaskUtils.maskToken(tokenKey), MaskUtils.maskAadhaar(existingBinding.getMemberId()), existingBinding.getFamilyId());
             return false;
         }
 
@@ -320,6 +311,68 @@ public class RequesterDxClientImpl implements RequesterDxClient {
         }
     }
 
+    private Boolean verifyRegisteredToken(String trimmedToken, String memberUuidOrAadhaar, String familyId) {
+        RedisSessionStore.ReadResult<TokenBinding> redisResult =
+                redisStore.get(consentRedisKey(trimmedToken), TokenBinding.class);
+        TokenBinding registeredBinding = redisResult.getValue();
+        if (registeredBinding == null) {
+            if (!redisResult.isQueried()) {
+                registeredBinding = registeredFamilyConsentTokens.get(trimmedToken);
+            } else {
+                registeredFamilyConsentTokens.remove(trimmedToken);
+            }
+        }
+        if (registeredBinding == null) {
+            return null;
+        }
+        if (configuration == null) {
+            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_FAMILY_CONFIGURATION_REQUIRED);
+        }
+        long ttlMs = configuration.getConsentTokenTtlMs();
+        long elapsed = System.currentTimeMillis() - registeredBinding.getTimestamp();
+        if (elapsed > ttlMs) {
+            registeredFamilyConsentTokens.remove(trimmedToken);
+            redisStore.delete(consentRedisKey(trimmedToken));
+            log.warn("[UPYOG-DX-CLIENT] Registered consent token expired after {} ms (TTL limit: {} ms) for family '{}'",
+                    elapsed, ttlMs, familyId);
+            return Boolean.FALSE;
+        }
+        if (StringUtils.isNotBlank(familyId) && StringUtils.isNotBlank(registeredBinding.getFamilyId())
+                && !registeredBinding.getFamilyId().equals(familyId)) {
+            log.warn("[UPYOG-DX-CLIENT] Registered consent token family mismatch: token bound to '{}', requested family '{}'",
+                    registeredBinding.getFamilyId(), familyId);
+            return Boolean.FALSE;
+        }
+        if (StringUtils.isNotBlank(registeredBinding.getMemberId()) && StringUtils.isNotBlank(memberUuidOrAadhaar)
+                && !registeredBinding.getMemberId().equals(memberUuidOrAadhaar)) {
+            log.warn("[UPYOG-DX-CLIENT] Registered consent token applicant mismatch: token bound to applicant '{}', requested member '{}'",
+                    MaskUtils.maskIdentifier(registeredBinding.getMemberId()), MaskUtils.maskIdentifier(memberUuidOrAadhaar));
+            return Boolean.FALSE;
+        }
+
+        // Atomically consume single-use token in Redis (and local cache) to prevent concurrent replay
+        RedisSessionStore.ReadResult<TokenBinding> deleted =
+                redisStore.getAndDelete(consentRedisKey(trimmedToken), TokenBinding.class);
+        registeredFamilyConsentTokens.remove(trimmedToken);
+        if (deleted.isQueried() && deleted.getValue() == null) {
+            return Boolean.FALSE;
+        }
+
+        log.info("[UPYOG-DX-CLIENT] Token '{}' successfully verified and consumed for family '{}'",
+                MaskUtils.maskToken(trimmedToken), familyId);
+        recordTokenBinding(trimmedToken, memberUuidOrAadhaar, familyId);
+        return Boolean.TRUE;
+    }
+
+    private TokenBinding resolveConsumedToken(String tokenKey) {
+        RedisSessionStore.ReadResult<TokenBinding> redisResult =
+                redisStore.get(consumedRedisKey(tokenKey), TokenBinding.class);
+        if (redisResult.getValue() != null) {
+            return redisResult.getValue();
+        }
+        return !redisResult.isQueried() ? consumedTokens.get(tokenKey) : null;
+    }
+
     /**
      * Records token consumption binding to member and family to prevent replay attacks.
      *
@@ -329,7 +382,20 @@ public class RequesterDxClientImpl implements RequesterDxClient {
      */
     private void recordTokenBinding(String tokenKey, String memberId, String familyId) {
         if (StringUtils.isNotBlank(tokenKey)) {
-            consumedTokens.put(tokenKey, new TokenBinding(memberId, familyId, System.currentTimeMillis()));
+            TokenBinding binding = new TokenBinding(memberId, familyId, System.currentTimeMillis());
+            consumedTokens.put(tokenKey, binding);
+            long ttlMs = (configuration != null && configuration.getConsentTokenTtlMs() > 0)
+                    ? Math.max(configuration.getConsentTokenTtlMs(), CONSUMED_REPLAY_TTL_MS)
+                    : CONSUMED_REPLAY_TTL_MS;
+            redisStore.put(consumedRedisKey(tokenKey), binding, ttlMs);
         }
+    }
+
+    private String consentRedisKey(String token) {
+        return FamilyConstants.REDIS_FAMILY_CONSENT_TOKEN_PREFIX + token;
+    }
+
+    private String consumedRedisKey(String tokenKey) {
+        return FamilyConstants.REDIS_FAMILY_CONSUMED_CONSENT_PREFIX + tokenKey;
     }
 }

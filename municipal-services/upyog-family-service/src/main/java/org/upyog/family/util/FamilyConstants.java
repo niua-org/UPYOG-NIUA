@@ -164,6 +164,14 @@ public final class FamilyConstants {
     public static final String DEFAULT_CITIZEN_NAME = "Citizen";
 
     // ==========================================
+    // Redis Cache Key Prefixes
+    // ==========================================
+    public static final String REDIS_FAMILY_OTP_CHALLENGE_PREFIX = "UPYOG_FAMILY_OTP_CHALLENGE:";
+    public static final String REDIS_FAMILY_OTP_ATTEMPTS_PREFIX = "UPYOG_FAMILY_OTP_ATTEMPTS:";
+    public static final String REDIS_FAMILY_CONSENT_TOKEN_PREFIX = "UPYOG_FAMILY_CONSENT_TOKEN:";
+    public static final String REDIS_FAMILY_CONSUMED_CONSENT_PREFIX = "UPYOG_FAMILY_CONSUMED_CONSENT:";
+
+    // ==========================================
     // JSON Keys & Query Parameters
     // ==========================================
     public static final String JSON_KEY_USER = "user";
