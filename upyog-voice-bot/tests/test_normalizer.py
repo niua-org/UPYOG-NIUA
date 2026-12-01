@@ -306,6 +306,31 @@ class TestNormalizer(unittest.TestCase):
         self.assertIsNotNone(res8)
         self.assertEqual(res8["service_key"], "adv_booking")
 
+    def test_fuzzy_distance_thresholds(self):
+        vocab = {
+            "acknowledgement": "acknowledgement",
+            "municipalcorporation": "municipalcorporation",
+            "municipalcorporationdepartment": "municipalcorporationdepartment",
+        }
+        # Distance 3 on >= 6-char word with ratio >= 0.85 should match
+        res_d3 = find_closest_domain_token("acknwldgemnt", vocab)
+        self.assertIsNotNone(res_d3)
+        self.assertEqual(res_d3[0], "acknowledgement")
+        self.assertEqual(res_d3[1], 3)
+
+        # Distance 4 on >= 6-char word with ratio >= 0.85 should match
+        res_d4 = find_closest_domain_token("municplcorpraton", vocab)
+        self.assertIsNotNone(res_d4)
+        self.assertEqual(res_d4[0], "municipalcorporation")
+        self.assertEqual(res_d4[1], 4)
+
+        # Distance 5 must be rejected even when ratio >= 0.85
+        res_d5 = find_closest_domain_token("municplcorpratondepartmnt", vocab)
+        self.assertIsNone(res_d5)
+
+        # Distance <= 4 but ratio < 0.85 must be rejected
+        self.assertIsNone(find_closest_domain_token("bllbr", {"billboard": "billboard"}))
+
 
 if __name__ == "__main__":
     unittest.main()
