@@ -388,3 +388,14 @@ export const stageVerifiedMember = (memberId, relationship) => {
     clearVerifiedMember();
     return true;
 };
+
+
+export const formatMasterOptions = (list) =>
+  Array.isArray(list)
+    ? list.map((details) => ({
+        i18nKey: `${details.i18nKey}`,
+        code: `${details.code}`,
+        name: `${details.name}`,
+        ...(details.active !== undefined && { active: `${details.active}` }),
+      }))
+    : [];

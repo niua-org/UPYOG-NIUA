@@ -1,21 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { FormStep, Dropdown, TextInput, UploadFile, RadioButtons } from "@nudmcdgnpm/digit-ui-react-components";
-import { TAX_VALIDATORS, FormField } from "../utils";
+import { TAX_VALIDATORS, FormField, formatMasterOptions } from "../utils";
 import DocumentUploadCard from "../utils/DocumentUploadCard";
-
-/// TODO - Need to Add all these in MDMS
-const TAX_ID_OPTIONS = [
-  { i18nKey: "PROFILE_PAN_NUMBER", code: "PAN" },
-  { i18nKey: "PROFILE_TAN_NUMBER", code: "TAN" },
-  { i18nKey: "PROFILE_GST_NUMBER", code: "GST" },
-];
-
-const INCOME_PROOF_OPTIONS = [
-  { i18nKey: "PROFILE_INCOME_PROOF_SALARY_SLIP", code: "SALARY_SLIP", name: "Salary Slip" },
-  { i18nKey: "PROFILE_INCOME_PROOF_ITR", code: "ITR", name: "ITR" },
-];
-
 
 /**
  * Income Details Page Developed to get the Income details of the family Members
@@ -34,6 +21,7 @@ const IncomeDetails = ({ t, config, onSelect, userType, formData }) => {
   const [searchParams] = useSearchParams();
   const isViewMode = searchParams.get("mode") === "view" || !!config?.isViewMode;
   const saved = formData?.[config?.key] || {};
+  const stateId = Digit.ULBService.getStateId();
 
   const [hasIncomeSource, setHasIncomeSource] = useState(saved.hasIncomeSource || null);
   const [taxIdType, setTaxIdType] = useState(saved.taxIdType || null);
@@ -49,8 +37,8 @@ const IncomeDetails = ({ t, config, onSelect, userType, formData }) => {
   const [incomeProofType, setIncomeProofType] = useState(saved.incomeProofType || null);
   const [incomeProofFile, setIncomeProofFile] = useState(saved.incomeProofFile || null);
 
-  // Hook Call to get the Occupation from MDMS
-  const { data: Occupations } = Digit.Hooks.useEnabledMDMS(Digit.ULBService.getStateId(), "common-masters", [{ name: "Occupation" }],
+  // Hooks Call to get the Data from MDMS
+  const { data: Occupations } = Digit.Hooks.useEnabledMDMS(stateId, "common-masters", [{ name: "Occupation" }],
     {
       select: (data) => {
         const formattedData = data?.["common-masters"]?.["Occupation"]
@@ -59,10 +47,24 @@ const IncomeDetails = ({ t, config, onSelect, userType, formData }) => {
     });
   let OCCUPATION_OPTIONS = []; // Empty array which will store the options of Occupations
 
-  Occupations &&
-      Occupations.map((occupations) => {
-        OCCUPATION_OPTIONS.push({ i18nKey: `PROFILE_OCCUPATION_${occupations.code}`, code: `${occupations.code}`, value: `${occupations.name}` });
-      });
+  Occupations && Occupations.map((occupations) => {OCCUPATION_OPTIONS.push({ i18nKey: `PROFILE_OCCUPATION_${occupations.code}`, code: `${occupations.code}`, value: `${occupations.name}` })});
+
+  const { data: incomeMdms = {} } = Digit.Hooks.useEnabledMDMS(
+    stateId,
+    "Family",
+    [{ name: "TaxIdTypes" }, { name: "IncomeProof" }],
+    {
+      select: (data) => {
+        const family = data?.["Family"] || {};
+        return {
+          taxIdTypes: formatMasterOptions(family.TaxIdTypes),
+          incomeProof: formatMasterOptions(family.IncomeProof),
+        };
+      },
+    }
+  );
+  const { taxIdTypes: TAX_ID_OPTIONS = [], incomeProof: INCOME_PROOF_OPTIONS = [] } = incomeMdms;
+
 
   const goNext = () => {
     if (isViewMode) {
@@ -139,7 +141,7 @@ const IncomeDetails = ({ t, config, onSelect, userType, formData }) => {
     setTaxProof(file);
     (async () => {
       try {
-        const response = await Digit.UploadServices.Filestorage("profile", file, Digit.ULBService.getStateId());
+        const response = await Digit.UploadServices.Filestorage("profile", file, stateId);
         if (response?.data?.files?.length > 0) setUploadedTaxProof(response.data.files[0].fileStoreId);
         else setTaxProofError(t("CS_FILE_UPLOAD_ERROR"));
       } catch {
@@ -215,6 +217,7 @@ const IncomeDetails = ({ t, config, onSelect, userType, formData }) => {
               style={fullWidth}
               placeholder={t("PROFILE_SELECT_OCCUPATION")}
               disable={isViewMode}
+              optionCardStyles={{ maxHeight: "220px", overflowY: "auto" }}
             />
           </FormField>
 
@@ -241,6 +244,7 @@ const IncomeDetails = ({ t, config, onSelect, userType, formData }) => {
               style={fullWidth}
               placeholder={t("PROFILE_SELECT_TAX_ID_TYPE")}
               disable={isViewMode}
+              optionCardStyles={{ maxHeight: "220px", overflowY: "auto" }}
             />
           </FormField>
 
@@ -307,7 +311,7 @@ const IncomeDetails = ({ t, config, onSelect, userType, formData }) => {
             file={incomeProofFile}
             onFileChange={(f) => setIncomeProofFile(f)}
             t={t}
-            stateId={Digit.ULBService.getStateId()}
+            stateId={stateId}
             disabled={isViewMode}
           />
         </div>

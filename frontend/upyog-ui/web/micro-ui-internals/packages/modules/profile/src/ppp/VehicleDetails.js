@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 import { FormStep, Dropdown, TextInput, UploadFile, DatePicker, RadioButtons, DeleteIcon } from "@nudmcdgnpm/digit-ui-react-components";
-import { FormField } from "../utils";
+import { FormField, formatMasterOptions } from "../utils";
 
 /**
  * VehicleDetails — Step component in the Create Family Flow.
@@ -27,28 +27,6 @@ import { FormField } from "../utils";
 const VEHICLE_NO_REGEX = /^([A-Z]{2}[0-9]{1,2}[A-Z]{1,3}[0-9]{4}|[0-9]{2}BH[0-9]{4}[A-Z]{1,2})$/;
 const fullWidth = { width: "100%" };
 
-const VEHICLE_TYPE = [
-  { i18nKey: "2_WHEELER", code: "2_WHEELER" },
-  { i18nKey: "3_WHEELER", code: "3_WHEELER" },
-  { i18nKey: "4_WHEELER", code: "4_WHEELER" },
-];
-
-const VEHICLE_CATEGORY = [
-  { i18nKey: "VEH_PERSONAL", code: "PERSONAL" },
-  { i18nKey: "VEH_COMMERCIAL", code: "COMMERCIAL" },
-  { i18nKey: "VEH_RENTAL", code: "RENTAL" },
-  { i18nKey: "VEH_COMPANY_PROVIDED", code: "COMPANY_PROVIDED" },
-];
-
-const FUEL_TYPE = [
-  { i18nKey: "VEH_PETROL", code: "PETROL" },
-  { i18nKey: "VEH_DIESEL", code: "DIESEL" },
-  { i18nKey: "VEH_CNG", code: "CNG" },
-  { i18nKey: "VEH_ELECTRIC", code: "ELECTRIC" },
-  { i18nKey: "VEH_HYBRID", code: "HYBRID" },
-  { i18nKey: "VEH_PETROL_CNG", code: "PETROL_CNG" },
-];
-
 // Helper to create an initial blank vehicle model
 const createBlankVehicle = () => ({
   id: `veh-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
@@ -69,8 +47,25 @@ const VehicleDetails = ({ t, config, onSelect, formData }) => {
   const [searchParams] = useSearchParams();
   const isViewMode = searchParams.get("mode") === "view" || !!config?.isViewMode;
   const saved = formData?.[config?.key] || {};
-
+  const stateId = Digit.ULBService.getStateId();
   const [hasVehicle, setHasVehicle] = useState(saved.hasVehicle || null);
+
+  const { data: vehicleMdms = {} } = Digit.Hooks.useEnabledMDMS(
+    stateId, "Family", [{ name: "VehicleTypes" }, { name: "VehicleCategory" }, { name: "FuelType" }],
+    {
+      select: (data) => {
+        const family = data?.["Family"] || {};
+        return {
+          vehicleTypes: formatMasterOptions(family.VehicleTypes),
+          vehicleCategory: formatMasterOptions(family.VehicleCategory),
+          fuelType: formatMasterOptions(family.FuelType),
+        };
+      },
+    }
+  );
+  
+  const { vehicleTypes: VEHICLE_TYPE = [], vehicleCategory: VEHICLE_CATEGORY = [], fuelType: FUEL_TYPE = [] } = vehicleMdms;
+
 
   // Initialize vehicleList: restore from saved.vehicleList, or fallback from saved single vehicle
   const [vehicleList, setVehicleList] = useState(() => {
@@ -276,6 +271,7 @@ const VehicleDetails = ({ t, config, onSelect, formData }) => {
                         style={fullWidth}
                         placeholder={t("PROFILE_SELECT_VEHICLE_TYPE")}
                         disable={isViewMode}
+                        optionCardStyles={{ maxHeight: "220px", overflowY: "auto" }}
                       />
                     </FormField>
 
@@ -289,6 +285,7 @@ const VehicleDetails = ({ t, config, onSelect, formData }) => {
                         style={fullWidth}
                         placeholder={t("PROFILE_SELECT_VEHICLE_CATEGORY")}
                         disable={isViewMode}
+                        optionCardStyles={{ maxHeight: "220px", overflowY: "auto" }}
                       />
                     </FormField>
 
@@ -302,6 +299,7 @@ const VehicleDetails = ({ t, config, onSelect, formData }) => {
                         style={fullWidth}
                         placeholder={t("PROFILE_SELECT_FUEL_CATEGORY")}
                         disable={isViewMode}
+                        optionCardStyles={{ maxHeight: "220px", overflowY: "auto" }}
                       />
                     </FormField>
 

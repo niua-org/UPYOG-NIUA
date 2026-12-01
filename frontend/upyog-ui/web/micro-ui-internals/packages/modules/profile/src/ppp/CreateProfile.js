@@ -17,6 +17,7 @@ import { DEFAULT_CASTE, SPECIALLY_ABLED_YES } from "../utils/constants";
 import { buildUpdateUserPayload, buildSessionUser } from "../utils/payloads";
 import { validators } from "../utils/profileValidators";
 import DocumentUploadCard from "../utils/DocumentUploadCard";
+import { formatMasterOptions } from "../utils";
 
 /**
  * CreateProfile — Step 1 ("Personal Details") of the Create Family flow.
@@ -34,15 +35,7 @@ import DocumentUploadCard from "../utils/DocumentUploadCard";
  
  * Maps an MDMS master list into standard Dropdown option objects.
  */
-const formatMasterOptions = (list) =>
-  Array.isArray(list)
-    ? list.map((details) => ({
-        i18nKey: `${details.i18nKey}`,
-        code: `${details.code}`,
-        name: `${details.name}`,
-        ...(details.active !== undefined && { active: `${details.active}` }),
-      }))
-    : [];
+
 
 /**
  * Format date value to YYYY-MM-DD for DatePicker component
@@ -670,7 +663,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
             />
           </FormField>
 
-          <FormField label={t("PROFILE_RELATIONSHIP_WITH_HOFaaa")} required error={errors.relationshipWithHof} t={t}>
+          <FormField label={t("PROFILE_RELATIONSHIP_WITH_HOF")} required error={errors.relationshipWithHof} t={t}>
             <Dropdown
               selected={relationshipWithHof}
               select={(v) => {
