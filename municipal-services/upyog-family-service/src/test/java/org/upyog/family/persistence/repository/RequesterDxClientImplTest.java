@@ -9,6 +9,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.http.HttpEntity;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
@@ -16,13 +18,18 @@ import org.upyog.family.config.FamilyConfiguration;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -222,5 +229,31 @@ class RequesterDxClientImplTest {
 
         boolean verified = client.verifyConsentToken("TOKEN-EXPIRED-999", "user-bob", "FAM-001", "pg.citya", requestInfo);
         assertFalse(verified, "Token must be rejected after exceeding configurable TTL");
+    }
+
+    @Test
+    @DisplayName("Redis-backed client shares and atomically consumes consent tokens across pods")
+    @SuppressWarnings("unchecked")
+    void redisBacked_SharesAndConsumesConsentTokenAcrossPods() {
+        when(configuration.getConsentTokenTtlMs()).thenReturn(10 * 60 * 1000L);
+
+        Map<String, Object> fakeRedis = new ConcurrentHashMap<>();
+        RedisTemplate<String, Object> redisTemplate = mock(RedisTemplate.class);
+        ValueOperations<String, Object> valueOps = mock(ValueOperations.class);
+        when(redisTemplate.opsForValue()).thenReturn(valueOps);
+        doAnswer(inv -> {
+            fakeRedis.put(inv.getArgument(0), objectMapper.convertValue(inv.getArgument(1), Map.class));
+            return null;
+        }).when(valueOps).set(anyString(), any(), anyLong(), any(TimeUnit.class));
+        when(valueOps.get(anyString())).thenAnswer(inv -> fakeRedis.get(inv.getArgument(0)));
+        when(valueOps.getAndDelete(anyString())).thenAnswer(inv -> fakeRedis.remove(inv.getArgument(0)));
+
+        RequesterDxClientImpl senderPod = new RequesterDxClientImpl(restTemplate, configuration, objectMapper, redisTemplate);
+        RequesterDxClientImpl verifierPod = new RequesterDxClientImpl(restTemplate, configuration, objectMapper, redisTemplate);
+
+        senderPod.registerConsentToken("CONSENT-REDIS-1", "FAM-900", "user-alice");
+
+        assertTrue(verifierPod.verifyConsentToken("CONSENT-REDIS-1", "user-alice", "FAM-900", "pg.citya", requestInfo));
+        assertFalse(senderPod.verifyConsentToken("CONSENT-REDIS-1", "user-alice", "FAM-900", "pg.citya", requestInfo));
     }
 }

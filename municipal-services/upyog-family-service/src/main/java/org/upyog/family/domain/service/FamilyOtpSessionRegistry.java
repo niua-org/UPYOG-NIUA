@@ -1,19 +1,27 @@
 package org.upyog.family.domain.service;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Component;
+import org.upyog.family.util.FamilyConstants;
+import org.upyog.family.util.RedisSessionStore;
 
+import java.io.Serializable;
 import java.time.Instant;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * In-memory registry binding family OTP {@code referenceId} values to the mobile/tenant context
- * issued at send time, tracking failed validation attempts and one-time use.
- *
- * <p>Supports mock demo mode (fixed OTP still requires a valid, non-expired reference) and real
- * egov-otp flows where the reference UUID must match the send response.</p>
+ * Distributed session registry binding family OTP {@code referenceId} values to the mobile/tenant
+ * context issued at send time, backed by Redis when available with an in-memory fallback.
  *
  * @author UPYOG Team
  * @since 1.0.0
@@ -21,18 +29,57 @@ import java.util.concurrent.ConcurrentHashMap;
 @Component
 public class FamilyOtpSessionRegistry {
 
+    private final RedisSessionStore redisStore;
+    private final Map<String, OtpChallenge> challengesByReferenceId = new ConcurrentHashMap<>();
+
+    /**
+     * Creates a registry backed by Redis when {@code redisTemplate} is available, falling back to
+     * local in-memory storage otherwise.
+     *
+     * @param redisTemplate optional Spring RedisTemplate
+     * @param objectMapper  optional Jackson ObjectMapper for Redis payload conversion
+     */
+    @Autowired
+    public FamilyOtpSessionRegistry(@Autowired(required = false) RedisTemplate<String, Object> redisTemplate,
+                                    @Autowired(required = false) ObjectMapper objectMapper) {
+        this.redisStore = new RedisSessionStore(redisTemplate, objectMapper, "UPYOG-FAMILY-OTP-REGISTRY");
+    }
+
+    /**
+     * Convenience constructor accepting only {@link RedisTemplate}.
+     *
+     * @param redisTemplate optional Spring RedisTemplate
+     */
+    public FamilyOtpSessionRegistry(RedisTemplate<String, Object> redisTemplate) {
+        this(redisTemplate, null);
+    }
+
+    /**
+     * Default constructor for local/unit-test execution without Redis.
+     */
+    public FamilyOtpSessionRegistry() {
+        this(null, null);
+    }
+
     /**
      * Mutable OTP challenge state keyed by reference identifier.
      */
     @Getter
-    public static final class OtpChallenge {
-        private final String referenceId;
-        private final String mobileNumber;
-        private final String tenantId;
-        private final long expiresAtEpochMs;
-        private final int maxAttempts;
+    @Setter
+    @NoArgsConstructor
+    public static final class OtpChallenge implements Serializable {
+        private static final long serialVersionUID = 1L;
+
+        private String referenceId;
+        private String mobileNumber;
+        private String tenantId;
+        private long expiresAtEpochMs;
+        private int maxAttempts;
         private int failedAttempts;
         private boolean used;
+
+        @JsonIgnore
+        private transient FamilyOtpSessionRegistry registry;
 
         /**
          * Creates a new OTP challenge record.
@@ -43,8 +90,12 @@ public class FamilyOtpSessionRegistry {
          * @param expiresAtEpochMs  epoch millis when the challenge expires
          * @param maxAttempts       maximum failed validation attempts allowed
          */
-        public OtpChallenge(String referenceId, String mobileNumber, String tenantId,
-                            long expiresAtEpochMs, int maxAttempts) {
+        @JsonCreator
+        public OtpChallenge(@JsonProperty("referenceId") String referenceId,
+                            @JsonProperty("mobileNumber") String mobileNumber,
+                            @JsonProperty("tenantId") String tenantId,
+                            @JsonProperty("expiresAtEpochMs") long expiresAtEpochMs,
+                            @JsonProperty("maxAttempts") int maxAttempts) {
             this.referenceId = referenceId;
             this.mobileNumber = mobileNumber;
             this.tenantId = tenantId;
@@ -55,6 +106,7 @@ public class FamilyOtpSessionRegistry {
         /**
          * @return {@code true} if the challenge is past its expiry time
          */
+        @JsonIgnore
         public boolean isExpired() {
             return Instant.now().toEpochMilli() > expiresAtEpochMs;
         }
@@ -62,15 +114,25 @@ public class FamilyOtpSessionRegistry {
         /**
          * @return {@code true} if failed attempts reached the configured maximum
          */
+        @JsonIgnore
         public boolean isExhausted() {
-            return failedAttempts >= maxAttempts;
+            int currentAttempts = registry != null ? registry.getFailedAttempts(referenceId) : failedAttempts;
+            return currentAttempts >= maxAttempts;
         }
 
         /**
-         * Records one failed OTP validation attempt.
+         * Records one failed OTP validation attempt, updating Redis when bound to a registry.
          */
         public void recordFailedAttempt() {
-            failedAttempts++;
+            if (registry != null) {
+                registry.recordFailedAttempt(referenceId);
+                return;
+            }
+            recordLocalFailedAttempt();
+        }
+
+        int recordLocalFailedAttempt() {
+            return ++failedAttempts;
         }
 
         /**
@@ -80,8 +142,6 @@ public class FamilyOtpSessionRegistry {
             this.used = true;
         }
     }
-
-    private final Map<String, OtpChallenge> challengesByReferenceId = new ConcurrentHashMap<>();
 
     /**
      * Registers a newly issued OTP reference for later validation.
@@ -96,8 +156,14 @@ public class FamilyOtpSessionRegistry {
         if (StringUtils.isAnyBlank(referenceId, mobileNumber, tenantId)) {
             return;
         }
-        long expiresAt = Instant.now().toEpochMilli() + Math.max(ttlMs, 1L);
-        challengesByReferenceId.put(referenceId, new OtpChallenge(referenceId, mobileNumber, tenantId, expiresAt, maxAttempts));
+        String key = referenceId.trim();
+        long effectiveTtl = Math.max(ttlMs, 1L);
+        long expiresAt = Instant.now().toEpochMilli() + effectiveTtl;
+        OtpChallenge challenge = new OtpChallenge(key, mobileNumber, tenantId, expiresAt, maxAttempts);
+        challenge.setRegistry(this);
+        challengesByReferenceId.put(key, challenge);
+        redisStore.put(challengeRedisKey(key), challenge, effectiveTtl);
+        redisStore.delete(attemptsRedisKey(key));
     }
 
     /**
@@ -112,12 +178,23 @@ public class FamilyOtpSessionRegistry {
         if (StringUtils.isAnyBlank(referenceId, mobileNumber, tenantId)) {
             return null;
         }
-        OtpChallenge challenge = challengesByReferenceId.get(referenceId);
+        String key = referenceId.trim();
+        RedisSessionStore.ReadResult<OtpChallenge> redisResult =
+                redisStore.get(challengeRedisKey(key), OtpChallenge.class);
+        OtpChallenge challenge = redisResult.getValue();
+        if (challenge == null) {
+            if (!redisResult.isQueried()) {
+                challenge = challengesByReferenceId.get(key);
+            } else {
+                challengesByReferenceId.remove(key);
+            }
+        }
         if (challenge == null) {
             return null;
         }
+        challenge.setRegistry(this);
         if (challenge.isUsed() || challenge.isExpired() || challenge.isExhausted()) {
-            challengesByReferenceId.remove(referenceId);
+            invalidate(key);
             return null;
         }
         if (!StringUtils.equals(challenge.getMobileNumber(), mobileNumber)
@@ -128,13 +205,54 @@ public class FamilyOtpSessionRegistry {
     }
 
     /**
+     * Records a failed verification attempt for {@code referenceId} in Redis and local fallback state.
+     *
+     * @param referenceId OTP reference identifier
+     * @return updated failed attempt count
+     */
+    public int recordFailedAttempt(String referenceId) {
+        if (StringUtils.isBlank(referenceId)) {
+            return 0;
+        }
+        String key = referenceId.trim();
+        OtpChallenge local = challengesByReferenceId.get(key);
+        long remainingTtl = local != null
+                ? Math.max(local.getExpiresAtEpochMs() - Instant.now().toEpochMilli(), 1L)
+                : 600_000L;
+        Long redisCount = redisStore.incrementWithTtl(attemptsRedisKey(key), remainingTtl);
+        int localCount = local != null ? local.recordLocalFailedAttempt() : 0;
+        return redisCount != null ? redisCount.intValue() : localCount;
+    }
+
+    /**
+     * Reads current failed verification attempts for {@code referenceId}.
+     *
+     * @param referenceId OTP reference identifier
+     * @return failed attempt count
+     */
+    public int getFailedAttempts(String referenceId) {
+        if (StringUtils.isBlank(referenceId)) {
+            return 0;
+        }
+        String key = referenceId.trim();
+        Integer redisAttempts = redisStore.getInt(attemptsRedisKey(key));
+        if (redisAttempts != null) {
+            return redisAttempts;
+        }
+        OtpChallenge local = challengesByReferenceId.get(key);
+        return local != null ? local.getFailedAttempts() : 0;
+    }
+
+    /**
      * Invalidates a challenge so it cannot be reused (e.g. after max failed attempts).
      *
      * @param referenceId reference identifier to remove
      */
     public void invalidate(String referenceId) {
         if (StringUtils.isNotBlank(referenceId)) {
-            challengesByReferenceId.remove(referenceId);
+            String key = referenceId.trim();
+            challengesByReferenceId.remove(key);
+            redisStore.delete(challengeRedisKey(key), attemptsRedisKey(key));
         }
     }
 
@@ -148,6 +266,14 @@ public class FamilyOtpSessionRegistry {
             return;
         }
         challenge.markUsed();
-        challengesByReferenceId.remove(challenge.getReferenceId());
+        invalidate(challenge.getReferenceId());
+    }
+
+    private String challengeRedisKey(String referenceId) {
+        return FamilyConstants.REDIS_FAMILY_OTP_CHALLENGE_PREFIX + referenceId;
+    }
+
+    private String attemptsRedisKey(String referenceId) {
+        return FamilyConstants.REDIS_FAMILY_OTP_ATTEMPTS_PREFIX + referenceId;
     }
 }
