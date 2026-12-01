@@ -173,7 +173,7 @@ class ConfigServiceImplTest {
         assertThat(configCaptor.getValue().getEnvironment()).isEqualTo("PROD");
         assertThat(configCaptor.getValue().getBusinessService()).isEqualTo("THEME_CONFIG");
         assertThat(result.getStatus()).isEqualTo("APPROVED");
-        verify(configRepository).update(result);
+        verify(configRepository).update(result, "APPROVE");
     }
 
     @Test

@@ -18,7 +18,7 @@ public interface ConfigRepository {
     void updateDraft(Config config);
 
     /** Publishes a workflow status update. */
-    void update(Config config);
+    void update(Config config, String action);
 
     /** Loads one configuration scoped by identifier and tenant. */
     Config findByIdAndTenantId(String id, String tenantId);

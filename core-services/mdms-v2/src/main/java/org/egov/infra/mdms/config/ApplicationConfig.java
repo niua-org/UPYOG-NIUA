@@ -49,10 +49,6 @@ public class ApplicationConfig {
     @Value("${egov.mdms.config.staging.save.topic}")
     private String saveConfigStagingTopicName;
 
-    /** Shared Kafka topic for updating configuration status. */
-    @Value("${egov.mdms.config.status.update.topic}")
-    private String updateConfigStatusTopicName;
-
     /** Shared Kafka topic for updating configuration drafts. */
     @Value("${egov.mdms.config.draft.update.topic}")
     private String updateConfigDraftTopicName;
