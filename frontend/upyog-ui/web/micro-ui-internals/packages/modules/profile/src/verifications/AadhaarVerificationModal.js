@@ -533,10 +533,9 @@ const AadhaarVerificationModal = ({
           popupStyles={{ maxWidth: "520px", width: "92%", borderRadius: "12px", padding: "20px 24px" }}
         >
           {formBody}
+          {/* Only show non-error (e.g. success) toast if needed, never error toast outside modal */}
+          {toast && !toast.error && <Toast error={false} label={toast.label} onClose={() => setToast(null)} />}
         </Modal>
-
-        {/* Only show non-error (e.g. success) toast if needed, never error toast outside modal */}
-        {toast && !toast.error && <Toast error={false} label={toast.label} onClose={() => setToast(null)} />}
       </React.Fragment>
     );
   }
