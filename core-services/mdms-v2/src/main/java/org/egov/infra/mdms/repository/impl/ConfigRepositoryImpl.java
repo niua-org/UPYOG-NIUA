@@ -71,11 +71,30 @@ public class ConfigRepositoryImpl implements ConfigRepository {
         producer.push(applicationConfig.getUpdateConfigDraftTopicName(), config);
     }
 
-    /** Publishes a workflow status update event. */
+    /** Persists a workflow status transition before returning to the caller. */
     @Override
-    public void update(Config config) {
-        log.info("Publishing config status update for id {} with status {}", config.getId(), config.getStatus());
-        producer.push(applicationConfig.getUpdateConfigStatusTopicName(), config);
+    @Transactional
+    public void update(Config config, String action) {
+        String environment = config.getEnvironment() == null ? "PROD" : config.getEnvironment();
+        int updated = jdbcTemplate.update(
+                "UPDATE ug_configs SET status = ?, workflowid = ?, isactive = ?, " +
+                        "lastmodifiedby = ?, lastmodifiedtime = ? " +
+                        "WHERE id = ?::uuid AND tenantid = ? AND configtype = ? " +
+                        "AND UPPER(environment) = UPPER(?) AND status = 'PENDING'",
+                config.getStatus(),
+                config.getWorkflowId(),
+                Boolean.TRUE.equals(config.getIsActive()),
+                config.getLastModifiedBy(),
+                config.getLastModifiedTime() == null ? System.currentTimeMillis() : config.getLastModifiedTime(),
+                config.getId(),
+                config.getTenantId(),
+                config.getConfigType(),
+                environment);
+        if (updated != 1) {
+            throw new CustomException("CONFIG_STATE_INVALID", "Configuration is no longer PENDING");
+        }
+        auditConfig(config, action);
+        log.info("Persisted config status transition for id {} with status {}", config.getId(), config.getStatus());
     }
 
     /** Loads a configuration using its id and tenant scope. */

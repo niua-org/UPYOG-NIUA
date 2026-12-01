@@ -51,13 +51,29 @@ class ConfigRepositoryImplTest {
     }
 
     @Test
-    void update_pushesStatusTopic() {
-        when(applicationConfig.getUpdateConfigStatusTopicName()).thenReturn("update-config");
-        Config config = Config.builder().id("id-1").status("APPROVED").build();
+    void update_persistsStatusBeforeReturningAndAudits() {
+        Config config = Config.builder()
+                .id("id-1")
+                .tenantId("pg")
+                .configType("THEME")
+                .environment("PROD")
+                .status("APPROVED")
+                .workflowId("workflow-1")
+                .isActive(false)
+                .lastModifiedBy("user-1")
+                .lastModifiedTime(10L)
+                .build();
+        when(jdbcTemplate.update(anyString(), any(Object[].class))).thenReturn(1);
 
-        repository.update(config);
+        repository.update(config, "APPROVE");
 
-        verify(producer).push("update-config", config);
+        ArgumentCaptor<String> sqlCaptor = ArgumentCaptor.forClass(String.class);
+        verify(jdbcTemplate, org.mockito.Mockito.times(2)).update(sqlCaptor.capture(), any(Object[].class));
+        assertThat(sqlCaptor.getAllValues().get(0))
+                .contains("UPDATE ug_configs SET status")
+                .contains("status = 'PENDING'");
+        assertThat(sqlCaptor.getAllValues().get(1)).contains("ug_configs_audit");
+        org.mockito.Mockito.verifyNoInteractions(producer);
     }
 
     @Test

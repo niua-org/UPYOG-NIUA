@@ -123,6 +123,8 @@ Supported endpoints are `POST /_create`, `POST /_update`, `POST /_search` and
 service. Workflow actions are accepted only for records in `PENDING` state. Direct
 `ACTIVATE`, `DEPLOY`, `SET_DEFAULT` and `DEACTIVATE` actions require `CONFIG_ADMIN`;
 `DEACTIVATE` is supported for deployed `FORM` configurations.
+Approval and rejection status changes are persisted synchronously after the
+workflow transition, so a subsequent deploy does not wait for the persister.
 
 Search supports tenant, type, environment, theme type, workflow business service,
 module, status and active-state filters, with `offset` and `limit` paging. Results
@@ -136,10 +138,12 @@ Before deploying MDMS v2:
 1. Apply `V20261130100000__create_generic_config_tables.sql`.
 2. Ensure the `CONFIG` workflow business service and its transitions exist.
 3. Configure the MDMS `/v1/config` actions and `CONFIG_ADMIN` role-actions.
-4. Deploy the matching `mdms-persister.yml` topic mappings with the service.
+4. Deploy the matching `mdms-persister.yml` topic mappings for configuration
+   creation and draft updates with the service.
 5. Keep the legacy theme topic mappings while old service instances are draining.
 
 ### Audit Support
 
 Generic configuration audit records retain the source configuration id. Synchronous
-activation, deactivation, deployment and default changes also write audit snapshots.
+approval, rejection, activation, deactivation, deployment and default changes also
+write audit snapshots.

@@ -210,7 +210,7 @@ public class ConfigServiceImpl implements ConfigService {
 
         applyActor(config, requestInfo);
         config.setWorkflowId(workflowService.transitionWorkflow(config, requestInfo, operation));
-        configRepository.update(config);
+        configRepository.update(config, operation);
         return config;
     }
 
