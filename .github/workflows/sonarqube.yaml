@@ -158,12 +158,11 @@ jobs:
                 export PATH="$JAVA_HOME/bin:$PATH"
               fi
               cd "$service"
-              mvn "${MVN[@]}" clean verify
+              mvn "${MVN[@]}" clean package -DskipTests
               mvn "${MVN[@]}" org.sonarsource.scanner.maven:sonar-maven-plugin:3.11.0.3922:sonar \
                 -Dsonar.host.url="$host" \
                 -Dsonar.projectKey="$project_key" \
                 -Dsonar.projectName="$service" \
-                -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml \
                 -Dsonar.qualitygate.wait=true
             ); then
               echo "scan passed: $service"

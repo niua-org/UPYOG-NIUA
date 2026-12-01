@@ -1,272 +1,431 @@
 package org.egov.infra.mdms.service.impl;
 
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.egov.common.contract.request.RequestInfo;
+import org.egov.infra.mdms.config.ApplicationConfig;
 import org.egov.infra.mdms.model.Config;
 import org.egov.infra.mdms.repository.ConfigRepository;
 import org.egov.infra.mdms.service.ConfigService;
 import org.egov.infra.mdms.service.WorkflowService;
+import org.egov.tracer.model.CustomException;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
-@Slf4j
+/**
+ * Implements configuration lifecycle validation and workflow orchestration.
+ */
 @RequiredArgsConstructor
 @Service
 public class ConfigServiceImpl implements ConfigService {
 
     private static final String THEME_CONFIG_TYPE = "THEME";
+    private static final String FORM_CONFIG_TYPE = "FORM";
     private static final String DRAFT = "DRAFT";
     private static final String PENDING = "PENDING";
+    private static final String APPROVED = "APPROVED";
+    private static final String DEPLOYED = "DEPLOYED";
     private static final String PUBLISH = "PUBLISH";
+    private static final String CONFIG_ADMIN_ROLE = "CONFIG_ADMIN";
+    private static final int MAX_SEARCH_LIMIT = 500;
 
     private final ConfigRepository configRepository;
     private final WorkflowService workflowService;
+    private final ApplicationConfig applicationConfig;
 
-    // Existing callers that omit action retain the previous publish behavior.
+    /**
+     * Creates and publishes a configuration using the default publish action.
+     *
+     * @param config configuration details
+     * @param requestInfo authenticated request information
+     * @return the created configuration
+     */
     @Override
     public Config create(Config config, RequestInfo requestInfo) {
         return create(config, requestInfo, PUBLISH);
     }
 
+    /**
+     * Creates a configuration as a draft or publishes it for approval.
+     *
+     * @param config configuration details
+     * @param requestInfo authenticated request information
+     * @param action DRAFT or PUBLISH
+     * @return the created configuration
+     */
     @Override
     public Config create(Config config, RequestInfo requestInfo, String action) {
         validateConfigType(config);
         String operation = normalizeAction(action);
-
-        initializeMetadata(config);
+        applyWorkflowDefaults(config);
+        initializeMetadata(config, requestInfo, true);
         validateThemeCreation(config);
+        validateNoPendingSubmission(config);
 
         config.setStatus(DRAFT.equals(operation) ? DRAFT : PENDING);
         config.setIsActive(false);
-
         if (PUBLISH.equals(operation)) {
             config.setWorkflowId(workflowService.createWorkflow(config, requestInfo));
         }
 
-        // Persister inserts both newly saved drafts and direct publications.
         configRepository.createStaging(config);
         return config;
     }
 
-    // Existing callers that omit action retain publish behavior.
+    /**
+     * Updates a draft using the default publish action.
+     *
+     * @param config updated configuration details
+     * @param requestInfo authenticated request information
+     * @return the updated configuration
+     */
     @Override
     public Config update(Config config, RequestInfo requestInfo) {
         return update(config, requestInfo, PUBLISH);
     }
 
+    /**
+     * Updates a saved draft or publishes it for approval.
+     *
+     * @param config updated configuration details
+     * @param requestInfo authenticated request information
+     * @param action DRAFT or PUBLISH
+     * @return the updated configuration
+     */
     @Override
     public Config update(Config config, RequestInfo requestInfo, String action) {
         validateConfigType(config);
         String operation = normalizeAction(action);
 
-        if (config.getEnvironment() == null || config.getEnvironment().isBlank()) {
-            config.setEnvironment("PROD");
+        if (config.getId() == null || config.getId().isBlank()) {
+            if (DRAFT.equals(operation)) {
+                throw configError("CONFIG_ID_REQUIRED", "Config id is mandatory when updating a draft");
+            }
+            return create(config, requestInfo, operation);
         }
 
-        if (config.getId() == null || config.getId().isBlank()) {
-            // Preserve compatibility for older publish clients that submit a new record here.
-            if (DRAFT.equals(operation)) {
-                throw new IllegalArgumentException("Config id is mandatory when updating a draft");
-            }
-            initializeMetadata(config);
-            validateThemeCreation(config);
-            config.setStatus(PENDING);
-            config.setIsActive(false);
-            config.setWorkflowId(workflowService.createWorkflow(config, requestInfo));
-            configRepository.createStaging(config);
-            return config;
-        }
+        Config stored = findStoredConfig(config.getId(), config.getTenantId());
+        requireDraft(stored);
+        requireMatchingScope(config, stored);
+
+        config.setTenantId(stored.getTenantId());
+        config.setConfigType(stored.getConfigType());
+        config.setEnvironment(stored.getEnvironment());
+        config.setThemeType(stored.getThemeType());
+        config.setBusinessService(stored.getBusinessService());
+        config.setModule(stored.getModule());
+        config.setCreatedBy(stored.getCreatedBy());
+        config.setCreatedTime(stored.getCreatedTime());
+        initializeMetadata(config, requestInfo, false);
 
         validateDraftUpdate(config);
-        initializeMetadata(config);
-        config.setStatus(DRAFT.equals(operation) ? DRAFT : PENDING);
-        config.setIsActive(false);
-
-        // Publishing an existing draft starts workflow but retains its original ID.
         if (PUBLISH.equals(operation)) {
+            validateNoPendingSubmission(config);
+            config.setStatus(PENDING);
             config.setWorkflowId(workflowService.createWorkflow(config, requestInfo));
         } else {
+            config.setStatus(DRAFT);
             config.setWorkflowId(null);
         }
 
+        config.setIsActive(false);
         configRepository.updateDraft(config);
         return config;
     }
 
-    private void validateThemeCreation(Config config) {
-        if (!isThemeConfig(config)) {
-            return;
-        }
-
-        boolean exists = configRepository.existsConfig(
-                config.getTenantId(),
-                config.getConfigType(),
-                config.getEnvironment(),
-                config.getThemeType());
-
-        if (!exists) {
-            // First theme keeps its reserved display name; it is not automatically deployed.
-            config.setThemeName("System Default");
-            return;
-        }
-
-        if (config.getThemeName() == null || config.getThemeName().isBlank()) {
-            throw new IllegalArgumentException("Theme name is mandatory");
-        }
-
-        if ("System Default".equalsIgnoreCase(config.getThemeName())) {
-            throw new IllegalArgumentException("Theme name 'System Default' is reserved");
-        }
-
-        if (configRepository.existsConfigName(
-                config.getTenantId(),
-                config.getConfigType(),
-                config.getEnvironment(),
-                config.getThemeType(),
-                config.getThemeName())) {
-            throw new IllegalArgumentException("Theme name already exists");
-        }
-    }
-
-    private void validateDraftUpdate(Config config) {
-        if (isThemeConfig(config)
-                && (config.getThemeName() == null || config.getThemeName().isBlank())) {
-            throw new IllegalArgumentException("Theme name is mandatory");
-        }
-    }
-
-    private String normalizeAction(String action) {
-        if (action == null || action.isBlank()
-                || PUBLISH.equalsIgnoreCase(action)) {
-            return PUBLISH;
-        }
-
-        if (DRAFT.equalsIgnoreCase(action)) {
-            return DRAFT;
-        }
-
-        throw new IllegalArgumentException("Unsupported config action: " + action);
-    }
-
+    /**
+     * Applies an approval, rejection or privileged deployment action to a stored record.
+     *
+     * @param requestConfig request containing only the target id and tenant
+     * @param action workflow or deployment action
+     * @param requestInfo authenticated request information
+     * @return the updated persisted configuration
+     */
     @Override
     public Config updateWorkflowStatus(
-            Config config,
+            Config requestConfig,
             String action,
             RequestInfo requestInfo) {
-
-        validateConfigType(config);
-
-        if (config.getEnvironment() == null || config.getEnvironment().isBlank()) {
-            config.setEnvironment("PROD");
+        if (requestConfig == null || isBlank(requestConfig.getId()) || isBlank(requestConfig.getTenantId())) {
+            throw configError("CONFIG_ID_AND_TENANT_REQUIRED", "Config id and tenantId are mandatory");
         }
 
-        if ("DEACTIVATE".equalsIgnoreCase(action) && isFormConfig(config)) {
-            if (config.getId() == null) {
-                throw new IllegalArgumentException("Config id is mandatory for deactivation");
+        String operation = action == null ? "" : action.trim().toUpperCase(Locale.ROOT);
+        Config config = findStoredConfig(requestConfig.getId(), requestConfig.getTenantId());
+
+        if (isPrivilegedAction(operation)) {
+            requireConfigAdmin(requestInfo);
+            applyActor(config, requestInfo);
+            if ("DEACTIVATE".equals(operation)) {
+                if (!isFormConfig(config)) {
+                    throw configError("CONFIG_ACTION_UNSUPPORTED", "DEACTIVATE is supported only for FORM configs");
+                }
+                configRepository.setFormActive(config, false);
+                config.setIsActive(false);
+                return config;
             }
 
-            config.setLastModifiedTime(System.currentTimeMillis());
-
-            if (requestInfo != null && requestInfo.getUserInfo() != null) {
-                config.setLastModifiedBy(requestInfo.getUserInfo().getUuid());
+            if ("ACTIVATE".equals(operation) || "DEPLOY".equals(operation)) {
+                if (isFormConfig(config)) {
+                    configRepository.setFormActive(config, true);
+                    config.setIsActive(true);
+                } else {
+                    configRepository.deployConfig(config);
+                    config.setStatus(DEPLOYED);
+                    config.setIsActive(true);
+                }
+                return config;
             }
 
-            configRepository.setFormActive(config, false);
-            config.setStatus("DEPLOYED");
-            config.setIsActive(false);
+            if (!APPROVED.equalsIgnoreCase(config.getStatus())) {
+                throw configError("CONFIG_STATE_INVALID", "Only an APPROVED configuration can be set as default");
+            }
+            configRepository.setDefaultConfig(config);
+            config.setIsActive(true);
+            config.setStatus(DEPLOYED);
             return config;
         }
 
-        if ("ACTIVATE".equalsIgnoreCase(action)
-                || "DEPLOY".equalsIgnoreCase(action)
-                || "SET_DEFAULT".equalsIgnoreCase(action)) {
-            if (config.getId() == null) {
-                throw new IllegalArgumentException("Config id is mandatory for deployment");
-            }
-
-            if (isFormConfig(config)) {
-                config.setLastModifiedTime(System.currentTimeMillis());
-
-            if (requestInfo != null && requestInfo.getUserInfo() != null) {
-                config.setLastModifiedBy(requestInfo.getUserInfo().getUuid());
-            }
-
-            configRepository.setFormActive(config, true);
-                config.setStatus("DEPLOYED");
-                config.setIsActive(true);
-            } else {
-                // Existing THEME deployment path is intentionally unchanged.
-                configRepository.deployConfig(config);
-                config.setStatus("DEPLOYED");
-                config.setIsActive(true);
-            }
-            return config;
+        if (!"APPROVE".equals(operation) && !"REJECT".equals(operation)) {
+            throw configError("CONFIG_ACTION_INVALID", "Unsupported configuration action");
+        }
+        if (!PENDING.equalsIgnoreCase(config.getStatus())) {
+            throw configError("CONFIG_STATE_INVALID", "Only a PENDING configuration can be approved or rejected");
         }
 
-        if ("APPROVE".equalsIgnoreCase(action)) {
-            if (isFormConfig(config)) {
-                // Forms become deployed and active immediately after approval.
-                config.setStatus("DEPLOYED");
-                config.setIsActive(true);
-            } else if (isThemeConfig(config) && configRepository.isFirstConfig(config.getId())) {
-                // Preserve the existing first-theme auto-deployment behavior.
-                config.setStatus("DEPLOYED");
+        if ("APPROVE".equals(operation)) {
+            if (isFormConfig(config) || (isThemeConfig(config) && configRepository.isFirstConfig(config.getId()))) {
+                config.setStatus(DEPLOYED);
                 config.setIsActive(true);
             } else {
-                config.setStatus("APPROVED");
+                config.setStatus(APPROVED);
                 config.setIsActive(false);
             }
-        } else if ("REJECT".equalsIgnoreCase(action)) {
+        } else {
             config.setStatus("REJECTED");
             config.setIsActive(false);
-        } else {
-            throw new IllegalArgumentException("Unsupported workflow action: " + action);
         }
 
-        config.setLastModifiedTime(System.currentTimeMillis());
-
-        if (requestInfo != null && requestInfo.getUserInfo() != null) {
-            config.setLastModifiedBy(requestInfo.getUserInfo().getUuid());
-        }
-
-        config.setWorkflowId(workflowService.transitionWorkflow(
-                config, requestInfo, action));
-
+        applyActor(config, requestInfo);
+        config.setWorkflowId(workflowService.transitionWorkflow(config, requestInfo, operation));
         configRepository.update(config);
         return config;
     }
 
+    /**
+     * Searches configurations while limiting results to the caller's permissions.
+     *
+     * @param tenantId tenant identifier
+     * @param configType configuration type
+     * @param environment deployment environment
+     * @param themeType optional theme type
+     * @param businessService optional workflow scope
+     * @param module optional workflow module
+     * @param status optional configuration status
+     * @param isActive optional active-state filter
+     * @param offset zero-based offset
+     * @param limit maximum number of results
+     * @param requestInfo authenticated request information
+     * @return matching configurations
+     */
     @Override
     public List<Config> search(
             String tenantId,
             String configType,
             String environment,
             String themeType,
-            Boolean isActive) {
-
-        if (configType == null || configType.isBlank()) {
-            throw new IllegalArgumentException("configType is mandatory");
+            String businessService,
+            String module,
+            String status,
+            Boolean isActive,
+            int offset,
+            int limit,
+            RequestInfo requestInfo) {
+        if (isBlank(tenantId) || isBlank(configType)) {
+            throw configError("CONFIG_SEARCH_SCOPE_REQUIRED", "tenantId and configType are mandatory");
+        }
+        if (offset < 0 || limit < 1 || limit > MAX_SEARCH_LIMIT) {
+            throw configError(
+                    "CONFIG_SEARCH_PAGING_INVALID",
+                    "offset must be non-negative and limit must be between 1 and " + MAX_SEARCH_LIMIT);
         }
 
-        if (environment == null || environment.isBlank()) {
-            environment = "PROD";
+        String safeStatus = status;
+        if (!hasConfigAdminRole(requestInfo)) {
+            if (!isBlank(status) && !DEPLOYED.equalsIgnoreCase(status)) {
+                throw configError("CONFIG_ADMIN_REQUIRED", "CONFIG_ADMIN role is required to search unpublished configs");
+            }
+            safeStatus = DEPLOYED;
         }
 
         return configRepository.search(
-                tenantId, configType, environment, themeType, isActive);
+                tenantId,
+                configType,
+                isBlank(environment) ? "PROD" : environment.trim().toUpperCase(Locale.ROOT),
+                themeType,
+                businessService,
+                module,
+                safeStatus,
+                isActive,
+                offset,
+                limit);
+    }
+
+    private void validateThemeCreation(Config config) {
+        if (!isThemeConfig(config)) {
+            return;
+        }
+        if (isBlank(config.getThemeType())) {
+            throw configError("THEME_TYPE_REQUIRED", "themeType is mandatory for THEME configs");
+        }
+
+        boolean exists = configRepository.existsConfig(
+                config.getTenantId(), config.getConfigType(), config.getEnvironment(), config.getThemeType());
+        if (!exists) {
+            config.setThemeName("System Default");
+            return;
+        }
+
+        if (isBlank(config.getThemeName())) {
+            throw configError("THEME_NAME_REQUIRED", "Theme name is mandatory");
+        }
+        if ("System Default".equalsIgnoreCase(config.getThemeName())) {
+            throw configError("THEME_NAME_RESERVED", "Theme name 'System Default' is reserved");
+        }
+        if (configRepository.existsConfigName(
+                config.getTenantId(),
+                config.getConfigType(),
+                config.getEnvironment(),
+                config.getThemeType(),
+                config.getThemeName())) {
+            throw configError("THEME_NAME_DUPLICATE", "Theme name already exists");
+        }
+    }
+
+    private void validateDraftUpdate(Config config) {
+        if (isThemeConfig(config) && isBlank(config.getThemeName())) {
+            throw configError("THEME_NAME_REQUIRED", "Theme name is mandatory");
+        }
+    }
+
+    private void validateNoPendingSubmission(Config config) {
+        if (configRepository.existsPendingConfig(config)) {
+            throw configError("CONFIG_PENDING_EXISTS", "A configuration submission is already pending for this scope");
+        }
     }
 
     private void validateConfigType(Config config) {
         if (config == null) {
-            throw new IllegalArgumentException("Config request is mandatory");
+            throw configError("CONFIG_REQUIRED", "Config request is mandatory");
         }
+        if (isBlank(config.getTenantId())) {
+            throw configError("CONFIG_TENANT_REQUIRED", "tenantId is mandatory");
+        }
+        if (isBlank(config.getConfigType())) {
+            throw configError("CONFIG_TYPE_REQUIRED", "configType is mandatory");
+        }
+    }
 
-        if (config.getConfigType() == null || config.getConfigType().isBlank()) {
-            throw new IllegalArgumentException("configType is mandatory");
+    private Config findStoredConfig(String id, String tenantId) {
+        if (isBlank(id)) {
+            throw configError("CONFIG_ID_REQUIRED", "Config id is mandatory");
         }
+        if (isBlank(tenantId)) {
+            throw configError("CONFIG_TENANT_REQUIRED", "tenantId is mandatory");
+        }
+        try {
+            UUID.fromString(id);
+        } catch (IllegalArgumentException exception) {
+            throw configError("CONFIG_ID_INVALID", "Config id must be a UUID");
+        }
+        Config stored = configRepository.findByIdAndTenantId(id, tenantId);
+        if (stored == null) {
+            throw configError("CONFIG_NOT_FOUND", "Configuration was not found for the supplied id and tenant");
+        }
+        return stored;
+    }
+
+    private void requireDraft(Config config) {
+        if (!DRAFT.equalsIgnoreCase(config.getStatus())) {
+            throw configError("CONFIG_STATE_INVALID", "Only a DRAFT configuration can be updated");
+        }
+    }
+
+    private void requireMatchingScope(Config request, Config stored) {
+        if ((!isBlank(request.getConfigType()) && !request.getConfigType().equalsIgnoreCase(stored.getConfigType()))
+                || (!isBlank(request.getEnvironment()) && !request.getEnvironment().equalsIgnoreCase(stored.getEnvironment()))
+                || (!isBlank(request.getThemeType()) && !request.getThemeType().equalsIgnoreCase(stored.getThemeType()))
+                || (!isBlank(request.getBusinessService()) && !request.getBusinessService().equalsIgnoreCase(stored.getBusinessService()))
+                || (!isBlank(request.getModule()) && !request.getModule().equalsIgnoreCase(stored.getModule()))) {
+            throw configError("CONFIG_SCOPE_MISMATCH", "Configuration scope cannot be changed while updating a draft");
+        }
+    }
+
+    private String normalizeAction(String action) {
+        if (isBlank(action) || PUBLISH.equalsIgnoreCase(action)) {
+            return PUBLISH;
+        }
+        if (DRAFT.equalsIgnoreCase(action)) {
+            return DRAFT;
+        }
+        throw configError("CONFIG_ACTION_INVALID", "Unsupported configuration action");
+    }
+
+    private void applyWorkflowDefaults(Config config) {
+        String environment = isBlank(config.getEnvironment()) ? "PROD" : config.getEnvironment();
+        config.setEnvironment(environment.trim().toUpperCase(Locale.ROOT));
+        config.setBusinessService(applicationConfig.getConfigBusinessService());
+        config.setModule(applicationConfig.getConfigWorkflowModule());
+    }
+
+    private void initializeMetadata(Config config, RequestInfo requestInfo, boolean newRecord) {
+        String actor = actorId(requestInfo);
+        if (newRecord) {
+            if (isBlank(config.getId())) {
+                config.setId(UUID.randomUUID().toString());
+            }
+            if (config.getCreatedTime() == null) {
+                config.setCreatedTime(System.currentTimeMillis());
+            }
+            config.setCreatedBy(actor);
+        }
+        config.setLastModifiedBy(actor);
+        config.setLastModifiedTime(System.currentTimeMillis());
+    }
+
+    private void applyActor(Config config, RequestInfo requestInfo) {
+        config.setLastModifiedBy(actorId(requestInfo));
+        config.setLastModifiedTime(System.currentTimeMillis());
+    }
+
+    private String actorId(RequestInfo requestInfo) {
+        if (requestInfo == null || requestInfo.getUserInfo() == null) {
+            return null;
+        }
+        return requestInfo.getUserInfo().getUuid();
+    }
+
+    private boolean hasConfigAdminRole(RequestInfo requestInfo) {
+        return requestInfo != null
+                && requestInfo.getUserInfo() != null
+                && requestInfo.getUserInfo().getRoles() != null
+                && requestInfo.getUserInfo().getRoles().stream()
+                .anyMatch(role -> role != null && CONFIG_ADMIN_ROLE.equalsIgnoreCase(role.getCode()));
+    }
+
+    private void requireConfigAdmin(RequestInfo requestInfo) {
+        if (!hasConfigAdminRole(requestInfo)) {
+            throw configError("CONFIG_ADMIN_REQUIRED", "CONFIG_ADMIN role is required for this action");
+        }
+    }
+
+    private boolean isPrivilegedAction(String action) {
+        return "ACTIVATE".equals(action)
+                || "DEPLOY".equals(action)
+                || "SET_DEFAULT".equals(action)
+                || "DEACTIVATE".equals(action);
     }
 
     private boolean isThemeConfig(Config config) {
@@ -274,29 +433,14 @@ public class ConfigServiceImpl implements ConfigService {
     }
 
     private boolean isFormConfig(Config config) {
-        return "FORM".equalsIgnoreCase(config.getConfigType());
+        return FORM_CONFIG_TYPE.equalsIgnoreCase(config.getConfigType());
     }
 
-    private void initializeMetadata(Config config) {
-        if (config.getEnvironment() == null || config.getEnvironment().isBlank()) {
-            config.setEnvironment("PROD");
-        }
+    private boolean isBlank(String value) {
+        return value == null || value.isBlank();
+    }
 
-        if (config.getId() == null || config.getId().isBlank()) {
-            config.setId(UUID.randomUUID().toString());
-        }
-
-        long now = System.currentTimeMillis();
-
-        if (config.getCreatedTime() == null) {
-            config.setCreatedTime(now);
-        }
-
-        config.setLastModifiedTime(now);
-
-        if (config.getCreatedBy() == null
-                && config.getLastModifiedBy() != null) {
-            config.setCreatedBy(config.getLastModifiedBy());
-        }
+    private CustomException configError(String code, String message) {
+        return new CustomException(code, message);
     }
 }

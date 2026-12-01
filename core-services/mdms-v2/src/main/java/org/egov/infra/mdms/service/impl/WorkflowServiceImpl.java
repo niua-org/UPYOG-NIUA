@@ -7,8 +7,10 @@ import org.egov.infra.mdms.model.Config;
 import org.egov.infra.mdms.model.WorkflowProcessInstance;
 import org.egov.infra.mdms.model.WorkflowRequest;
 import org.egov.infra.mdms.service.WorkflowService;
+import org.egov.tracer.model.CustomException;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClientException;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -19,16 +21,27 @@ import java.util.Map;
 public class WorkflowServiceImpl implements WorkflowService {
 
     private static final String THEME_CONFIG_TYPE = "THEME";
-    private static final String DEFAULT_MODULE = "MDMS";
-
     private final ApplicationConfig applicationConfig;
     private final RestTemplate restTemplate;
 
-    public WorkflowServiceImpl(ApplicationConfig applicationConfig) {
+    /**
+     * Creates the workflow service with the shared REST client.
+     *
+     * @param applicationConfig workflow endpoint and routing configuration
+     * @param restTemplate shared, timeout-configured REST client
+     */
+    public WorkflowServiceImpl(ApplicationConfig applicationConfig, RestTemplate restTemplate) {
         this.applicationConfig = applicationConfig;
-        this.restTemplate = new RestTemplate();
+        this.restTemplate = restTemplate;
     }
 
+    /**
+     * Starts the approval workflow for a configuration.
+     *
+     * @param config configuration being submitted
+     * @param requestInfo authenticated request information
+     * @return workflow instance identifier
+     */
     @Override
     public String createWorkflow(Config config, RequestInfo requestInfo) {
         WorkflowProcessInstance process = buildProcess(config, "INITIATE");
@@ -37,6 +50,14 @@ public class WorkflowServiceImpl implements WorkflowService {
         return executeWorkflow(process, requestInfo, config.getId());
     }
 
+    /**
+     * Applies an approval or rejection action to an existing workflow.
+     *
+     * @param config persisted configuration
+     * @param requestInfo authenticated request information
+     * @param action workflow action
+     * @return workflow instance identifier
+     */
     @Override
     public String transitionWorkflow(
             Config config,
@@ -55,33 +76,27 @@ public class WorkflowServiceImpl implements WorkflowService {
         process.setBusinessId(config.getId());
         process.setTenantId(config.getTenantId());
         process.setBusinessService(resolveBusinessService(config));
-        process.setModuleName(
-                config.getModule() == null || config.getModule().isBlank()
-                        ? DEFAULT_MODULE
-                        : config.getModule());
+        process.setModuleName(applicationConfig.getConfigWorkflowModule());
         process.setAction(action);
 
         return process;
     }
 
     private String resolveBusinessService(Config config) {
-        // FORM reuses the existing generic configuration approval workflow.
-        if ("FORM".equalsIgnoreCase(config.getConfigType())) {
+        String businessService = config.getBusinessService();
+        if (businessService == null || businessService.isBlank()) {
             return applicationConfig.getConfigBusinessService();
         }
 
-        // Preserve the original THEME and other configuration behavior.
-        if (config.getBusinessService() != null
-                && !config.getBusinessService().isBlank()) {
-            return config.getBusinessService();
+        if (applicationConfig.getConfigBusinessService().equalsIgnoreCase(businessService)
+                || (THEME_CONFIG_TYPE.equalsIgnoreCase(config.getConfigType())
+                && applicationConfig.getLegacyThemeBusinessService().equalsIgnoreCase(businessService))) {
+            return businessService;
         }
 
-        if (THEME_CONFIG_TYPE.equalsIgnoreCase(config.getConfigType())) {
-            return applicationConfig.getConfigBusinessService();
-        }
-
-        throw new IllegalArgumentException(
-                "businessService is mandatory for configType: " + config.getConfigType());
+        throw new CustomException(
+                "CONFIG_WORKFLOW_SERVICE_INVALID",
+                "The workflow business service is not allowed for this configuration");
     }
 
     @SuppressWarnings("unchecked")
@@ -100,14 +115,17 @@ public class WorkflowServiceImpl implements WorkflowService {
         request.setRequestInfo(requestInfo);
         request.setProcessInstances(processInstances);
 
-        log.info("Config workflow request for configId {}: {}", configId, request);
+        log.info("Submitting config workflow action {} for configId {}", process.getAction(), configId);
 
-        Map<String, Object> response = restTemplate.postForObject(
-                url,
-                request,
-                Map.class);
-
-        log.info("Config workflow response for configId {}: {}", configId, response);
+        Map<String, Object> response;
+        try {
+            response = restTemplate.postForObject(url, request, Map.class);
+        } catch (RestClientException exception) {
+            log.error("Workflow request failed for configId {}", configId, exception);
+            throw new CustomException(
+                    "CONFIG_WORKFLOW_ERROR",
+                    "Unable to process the configuration workflow action");
+        }
 
         if (response != null && response.get("ProcessInstances") instanceof List) {
             List<Map<String, Object>> instances =
@@ -118,7 +136,8 @@ public class WorkflowServiceImpl implements WorkflowService {
             }
         }
 
-        throw new IllegalStateException(
-                "Workflow service did not return a workflow id for config: " + configId);
+        throw new CustomException(
+                "CONFIG_WORKFLOW_RESPONSE_INVALID",
+                "Workflow service did not return a workflow identifier");
     }
 }

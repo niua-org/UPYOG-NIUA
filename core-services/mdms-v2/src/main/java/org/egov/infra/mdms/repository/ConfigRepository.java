@@ -3,36 +3,58 @@ package org.egov.infra.mdms.repository;
 import java.util.List;
 import org.egov.infra.mdms.model.Config;
 
+/**
+ * Persistence and event-publishing operations for generic configurations.
+ */
 public interface ConfigRepository {
 
+    /** Publishes a configuration create event. */
     void create(Config config);
 
+    /** Publishes a new configuration or draft for persistence. */
     void createStaging(Config config);
 
+    /** Publishes an update to an existing draft. */
     void updateDraft(Config config);
 
+    /** Publishes a workflow status update. */
     void update(Config config);
 
-    List<Config> search(String tenantId, String configType, String environment, String themeType, Boolean isActive);
+    /** Loads one configuration scoped by identifier and tenant. */
+    Config findByIdAndTenantId(String id, String tenantId);
 
-    boolean existsPendingConfig(String tenantId, String configType, String environment, String themeType);
+    /** Checks whether a pending configuration exists in the same scope. */
+    boolean existsPendingConfig(Config config);
 
+    /** Checks whether a configuration exists in the given theme scope. */
     boolean existsConfig(String tenantId, String configType, String environment, String themeType);
 
+    /** Determines whether the configuration is the first theme in its scope. */
     boolean isFirstConfig(String id);
 
-    boolean existsConfigName(String tenantId, String configType, String environment, String themeType, String configName);
+    /** Checks whether a theme name already exists in the given scope. */
+    boolean existsConfigName(
+            String tenantId, String configType, String environment, String themeType, String configName);
 
-    void deactivateAllConfigs(String tenantId, String configType, String environment, String themeType);
+    /** Sets the selected approved configuration as the default in its scope. */
+    void setDefaultConfig(Config config);
 
-    boolean existsActiveConfig(String tenantId, String configType, String environment, String themeType);
+    /** Activates or deactivates an already deployed form. */
+    void setFormActive(Config config, boolean active);
 
-    void activateOldestConfig(String tenantId, String configType, String environment, String themeType);
-
-    void setDefaultConfig(String id, String tenantId, String configType, String environment, String themeType);
-
+    /** Deploys an approved configuration and records an audit snapshot. */
     void deployConfig(Config config);
 
-    // FORM activation is independent; it must not deactivate other forms.
-    void setFormActive(Config config, boolean active);
+    /** Searches configurations with scope, status, active-state and paging filters. */
+    List<Config> search(
+            String tenantId,
+            String configType,
+            String environment,
+            String themeType,
+            String businessService,
+            String module,
+            String status,
+            Boolean isActive,
+            int offset,
+            int limit);
 }

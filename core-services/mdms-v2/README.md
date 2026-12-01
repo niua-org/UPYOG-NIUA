@@ -112,55 +112,34 @@ Supported operations:
 - Schema definition deletion
 - MDMS data deletion
 
-### Theme Configuration Management
+### Generic Configuration Management
 
-Theme Configuration provides APIs to manage UI theme configurations.
+The generic configuration API manages themes, forms and other MDMS configuration types.
+New clients should use `/mdms-v2/v1/config`; `/mdms-v2/v1/theme-config` remains available
+temporarily for existing theme clients and preserves its legacy response shape.
 
-### APIs
+Supported endpoints are `POST /_create`, `POST /_update`, `POST /_search` and
+`POST /_action`. Publish and update operations use the `CONFIG` workflow business
+service. Workflow actions are accepted only for records in `PENDING` state. Direct
+`ACTIVATE`, `DEPLOY`, `SET_DEFAULT` and `DEACTIVATE` actions require `CONFIG_ADMIN`;
+`DEACTIVATE` is supported for deployed `FORM` configurations.
 
-#### Create Theme Configuration
+Search supports tenant, type, environment, theme type, workflow business service,
+module, status and active-state filters, with `offset` and `limit` paging. Results
+default to 100 and the maximum page size is 500. Callers without `CONFIG_ADMIN` only
+see `DEPLOYED` configurations.
 
+#### Deployment dependencies
 
-Creates a new theme configuration and persists data asynchronously through Persister.
+Before deploying MDMS v2:
 
-#### Update Theme Configuration
-
-Creates a pending theme configuration update request and triggers workflow approval.
-
-Workflow states:
-- `PENDING`
-- `APPROVED`
-- `REJECTED`
-
-#### Theme Configuration Workflow Action
-
-Handles workflow approval and rejection actions.
-
-Supported actions:
-- `APPROVE`
-- `REJECT`
-
-#### Search Theme Configuration
-
-Fetches active theme configuration.
-
-Priority:
-1. `APPROVED` configuration
-2. `DEFAULT` configuration fallback
+1. Apply `V20261130100000__create_generic_config_tables.sql`.
+2. Ensure the `CONFIG` workflow business service and its transitions exist.
+3. Configure the MDMS `/v1/config` actions and `CONFIG_ADMIN` role-actions.
+4. Deploy the matching `mdms-persister.yml` topic mappings with the service.
+5. Keep the legacy theme topic mappings while old service instances are draining.
 
 ### Audit Support
 
-Added audit tracking for theme configuration lifecycle.
-
-Audit captures:
-- Theme configuration changes
-- Workflow status changes
-- Created and modified details
-- Workflow information
-- Operation performed
-
-Supported audit operations:
-- `CREATE`
-- `APPROVE`
-- `REJECT`
-- `UPDATE`
+Generic configuration audit records retain the source configuration id. Synchronous
+activation, deactivation, deployment and default changes also write audit snapshots.

@@ -1,9 +1,13 @@
 package org.egov.infra.mdms.service.impl;
 
 import org.egov.common.contract.request.RequestInfo;
+import org.egov.common.contract.request.Role;
+import org.egov.common.contract.request.User;
+import org.egov.infra.mdms.config.ApplicationConfig;
 import org.egov.infra.mdms.model.Config;
 import org.egov.infra.mdms.repository.ConfigRepository;
 import org.egov.infra.mdms.service.WorkflowService;
+import org.egov.tracer.model.CustomException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -11,10 +15,11 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.util.List;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -22,28 +27,32 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class ConfigServiceImplTest {
 
+    private static final String THEME_ID = "11111111-1111-4111-8111-111111111111";
+    private static final String DRAFT_ID = "22222222-2222-4222-8222-222222222222";
+
     @Mock
     private ConfigRepository configRepository;
     @Mock
     private WorkflowService workflowService;
+    @Mock
+    private ApplicationConfig applicationConfig;
 
     private ConfigServiceImpl service;
 
     @BeforeEach
     void setUp() {
-        service = new ConfigServiceImpl(configRepository, workflowService);
+        service = new ConfigServiceImpl(configRepository, workflowService, applicationConfig);
     }
 
     @Test
     void create_firstThemeForTenant_setsSystemDefaultAndPersists() {
+        stubWorkflowDefaults();
         Config input = Config.builder()
                 .tenantId("pg.citya")
                 .configType("THEME")
                 .themeType("LOGIN")
                 .build();
-
-        when(configRepository.existsConfig("pg.citya", "THEME", "PROD", "LOGIN"))
-                .thenReturn(false);
+        when(configRepository.existsConfig("pg.citya", "THEME", "PROD", "LOGIN")).thenReturn(false);
         when(workflowService.createWorkflow(any(), any())).thenReturn("wf-1");
 
         Config created = service.create(input, RequestInfo.builder().build());
@@ -53,14 +62,14 @@ class ConfigServiceImplTest {
         assertThat(created.getIsActive()).isFalse();
         assertThat(created.getId()).isNotBlank();
         assertThat(created.getWorkflowId()).isEqualTo("wf-1");
-
+        assertThat(created.getBusinessService()).isEqualTo("CONFIG");
+        assertThat(created.getModule()).isEqualTo("MDMS");
         verify(configRepository).createStaging(created);
-        verify(configRepository, never())
-                .deactivateAllConfigs("pg.citya", "THEME", "PROD", "LOGIN");
     }
 
     @Test
-    void create_duplicateThemeName_throwsRuntimeException() {
+    void create_duplicateThemeName_throwsCustomException() {
+        stubWorkflowDefaults();
         Config input = Config.builder()
                 .tenantId("pg.citya")
                 .configType("THEME")
@@ -68,69 +77,176 @@ class ConfigServiceImplTest {
                 .themeName("City Theme")
                 .build();
         when(configRepository.existsConfig("pg.citya", "THEME", "PROD", "LOGIN")).thenReturn(true);
-        when(configRepository.existsConfigName("pg.citya", "THEME", "PROD", "LOGIN", "City Theme")).thenReturn(true);
+        when(configRepository.existsConfigName("pg.citya", "THEME", "PROD", "LOGIN", "City Theme"))
+                .thenReturn(true);
 
         assertThatThrownBy(() -> service.create(input, RequestInfo.builder().build()))
-                .isInstanceOf(RuntimeException.class)
-                .hasMessageContaining("already exists");
+                .isInstanceOf(CustomException.class)
+                .hasMessageContaining("Theme name already exists");
     }
 
     @Test
-    void update_missingThemeName_throwsRuntimeException() {
-        Config input = Config.builder()
-                .id("theme-1")
-                .tenantId("pg.citya")
-                .configType("THEME")
-                .themeType("LOGIN")
-                .build();
-
-        assertThatThrownBy(() -> service.update(input, RequestInfo.builder().build()))
-                .isInstanceOf(RuntimeException.class)
-                .hasMessageContaining("Theme name is mandatory");
-    }
-
-    @Test
-    void update_validRequest_createsPendingStagingRow() {
-        Config input = Config.builder()
+    void update_nonDraftRecordIsRejectedBeforeWorkflow() {
+        Config request = Config.builder()
+                .id(THEME_ID)
                 .tenantId("pg.citya")
                 .configType("THEME")
                 .themeType("LOGIN")
                 .themeName("City Theme")
                 .build();
+        when(configRepository.findByIdAndTenantId(THEME_ID, "pg.citya"))
+                .thenReturn(Config.builder()
+                        .id(THEME_ID)
+                        .tenantId("pg.citya")
+                        .configType("THEME")
+                        .themeType("LOGIN")
+                        .environment("PROD")
+                        .status("PENDING")
+                        .build());
 
-        when(configRepository.existsConfig("pg.citya", "THEME", "PROD", "LOGIN"))
-                .thenReturn(false);
-        when(workflowService.createWorkflow(any(), any())).thenReturn("wf-1");
-
-        Config updated = service.update(input, RequestInfo.builder().build());
-
-        assertThat(updated.getStatus()).isEqualTo("PENDING");
-        assertThat(updated.getWorkflowId()).isEqualTo("wf-1");
-
-        verify(configRepository).createStaging(updated);
+        assertThatThrownBy(() -> service.update(request, RequestInfo.builder().build()))
+                .isInstanceOf(CustomException.class)
+                .hasMessageContaining("Only a DRAFT configuration can be updated");
+        verify(workflowService, never()).createWorkflow(any(), any());
     }
 
     @Test
-    void updateWorkflowStatus_setDefault_activatesTheme() {
-        Config input = Config.builder()
-                .id("theme-1")
+    void update_existingDraftChecksScopeBeforeStartingWorkflow() {
+        Config stored = Config.builder()
+                .id(DRAFT_ID)
+                .tenantId("pg.citya")
+                .configType("FORM")
+                .environment("PROD")
+                .businessService("CONFIG")
+                .module("MDMS")
+                .status("DRAFT")
+                .createdBy("creator")
+                .createdTime(1L)
+                .build();
+        Config request = Config.builder()
+                .id(DRAFT_ID)
+                .tenantId("pg.citya")
+                .configType("FORM")
+                .build();
+        when(configRepository.findByIdAndTenantId(DRAFT_ID, "pg.citya")).thenReturn(stored);
+        when(workflowService.createWorkflow(any(), any())).thenReturn("wf-2");
+
+        Config updated = service.update(request, RequestInfo.builder().build(), "PUBLISH");
+
+        assertThat(updated.getStatus()).isEqualTo("PENDING");
+        assertThat(updated.getCreatedBy()).isEqualTo("creator");
+        assertThat(updated.getCreatedTime()).isEqualTo(1L);
+        verify(workflowService).createWorkflow(org.mockito.ArgumentMatchers.same(updated), any());
+        verify(configRepository).updateDraft(updated);
+    }
+
+    @Test
+    void updateWorkflowStatus_usesStoredConfigInsteadOfRequestFields() {
+        Config stored = Config.builder()
+                .id(THEME_ID)
                 .tenantId("pg.citya")
                 .configType("THEME")
                 .themeType("LOGIN")
+                .environment("PROD")
+                .businessService("THEME_CONFIG")
+                .module("MDMS")
+                .status("PENDING")
                 .build();
+        Config request = Config.builder()
+                .id(THEME_ID)
+                .tenantId("pg.citya")
+                .configType("FORM")
+                .themeType("SPOOFED")
+                .environment("STAGING")
+                .businessService("OTHER")
+                .module("OTHER")
+                .build();
+        when(configRepository.findByIdAndTenantId(THEME_ID, "pg.citya")).thenReturn(stored);
+        when(workflowService.transitionWorkflow(any(), any(), any())).thenReturn("wf-3");
 
-        Config result = service.updateWorkflowStatus(
-                input, "SET_DEFAULT", RequestInfo.builder().build());
+        Config result = service.updateWorkflowStatus(request, "APPROVE", RequestInfo.builder().build());
 
-        assertThat(result.getIsActive()).isTrue();
-        verify(configRepository).deployConfig(input);
+        ArgumentCaptor<Config> configCaptor = ArgumentCaptor.forClass(Config.class);
+        verify(workflowService).transitionWorkflow(configCaptor.capture(), any(), org.mockito.ArgumentMatchers.eq("APPROVE"));
+        assertThat(configCaptor.getValue().getConfigType()).isEqualTo("THEME");
+        assertThat(configCaptor.getValue().getThemeType()).isEqualTo("LOGIN");
+        assertThat(configCaptor.getValue().getEnvironment()).isEqualTo("PROD");
+        assertThat(configCaptor.getValue().getBusinessService()).isEqualTo("THEME_CONFIG");
+        assertThat(result.getStatus()).isEqualTo("APPROVED");
+        verify(configRepository).update(result);
     }
 
     @Test
-    void search_delegatesToRepository() {
-        when(configRepository.search("pg.citya", "THEME", "PROD", "LOGIN", true))
-                .thenReturn(java.util.List.of(Config.builder().id("t1").build()));
+    void updateWorkflowStatus_rejectsNonPendingWorkflowActions() {
+        when(configRepository.findByIdAndTenantId(THEME_ID, "pg.citya"))
+                .thenReturn(Config.builder()
+                        .id(THEME_ID)
+                        .tenantId("pg.citya")
+                        .configType("THEME")
+                        .status("APPROVED")
+                        .build());
 
-        assertThat(service.search("pg.citya", "THEME", "PROD", "LOGIN", true)).hasSize(1);
+        assertThatThrownBy(() -> service.updateWorkflowStatus(
+                Config.builder().id(THEME_ID).tenantId("pg.citya").build(),
+                "REJECT",
+                RequestInfo.builder().build()))
+                .isInstanceOf(CustomException.class)
+                .hasMessageContaining("Only a PENDING configuration");
+        verify(workflowService, never()).transitionWorkflow(any(), any(), any());
+    }
+
+    @Test
+    void updateWorkflowStatus_requiresConfigAdminForDeployment() {
+        when(configRepository.findByIdAndTenantId(THEME_ID, "pg.citya"))
+                .thenReturn(Config.builder()
+                        .id(THEME_ID)
+                        .tenantId("pg.citya")
+                        .configType("THEME")
+                        .status("APPROVED")
+                        .build());
+
+        assertThatThrownBy(() -> service.updateWorkflowStatus(
+                Config.builder().id(THEME_ID).tenantId("pg.citya").build(),
+                "DEPLOY",
+                RequestInfo.builder().build()))
+                .isInstanceOf(CustomException.class)
+                .hasMessageContaining("CONFIG_ADMIN");
+        verify(configRepository, never()).deployConfig(any());
+    }
+
+    @Test
+    void search_appliesDeployedOnlyFilterForNonAdmins() {
+        service.search(
+                "pg.citya", "FORM", "PROD", null, "CONFIG", "MDMS",
+                null, false, 0, 25, RequestInfo.builder().build());
+
+        verify(configRepository).search(
+                "pg.citya", "FORM", "PROD", null, "CONFIG", "MDMS",
+                "DEPLOYED", false, 0, 25);
+    }
+
+    @Test
+    void search_allowsConfigAdminToSearchAllStatuses() {
+        service.search(
+                "pg.citya", "FORM", "PROD", null, null, null,
+                null, null, 0, 25, adminRequestInfo());
+
+        verify(configRepository).search(
+                "pg.citya", "FORM", "PROD", null, null, null,
+                null, null, 0, 25);
+    }
+
+    private static RequestInfo adminRequestInfo() {
+        return RequestInfo.builder()
+                .userInfo(User.builder()
+                        .uuid("admin")
+                        .roles(List.of(Role.builder().code("CONFIG_ADMIN").build()))
+                        .build())
+                .build();
+    }
+
+    private void stubWorkflowDefaults() {
+        when(applicationConfig.getConfigBusinessService()).thenReturn("CONFIG");
+        when(applicationConfig.getConfigWorkflowModule()).thenReturn("MDMS");
     }
 }

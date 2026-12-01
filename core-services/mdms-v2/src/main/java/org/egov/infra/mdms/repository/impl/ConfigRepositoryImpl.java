@@ -6,13 +6,22 @@ import org.egov.infra.mdms.config.ApplicationConfig;
 import org.egov.infra.mdms.model.Config;
 import org.egov.infra.mdms.producer.Producer;
 import org.egov.infra.mdms.repository.ConfigRepository;
+import org.egov.tracer.model.CustomException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.io.IOException;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Stores configuration records and publishes asynchronous lifecycle events.
+ */
 @Repository
 @Slf4j
 public class ConfigRepositoryImpl implements ConfigRepository {
@@ -22,6 +31,14 @@ public class ConfigRepositoryImpl implements ConfigRepository {
     private final JdbcTemplate jdbcTemplate;
     private final ObjectMapper objectMapper;
 
+    /**
+     * Creates the configuration repository.
+     *
+     * @param producer Kafka event producer
+     * @param applicationConfig configured event topics
+     * @param jdbcTemplate database access helper
+     * @param objectMapper JSON serializer
+     */
     public ConfigRepositoryImpl(
             Producer producer,
             ApplicationConfig applicationConfig,
@@ -33,52 +50,77 @@ public class ConfigRepositoryImpl implements ConfigRepository {
         this.objectMapper = objectMapper;
     }
 
+    /** Publishes a create event for a configuration. */
     @Override
     public void create(Config config) {
-        log.info("Publishing config create event: {}", config);
+        log.info("Publishing config create event for id {}", config.getId());
         producer.push(applicationConfig.getSaveConfigTopicName(), config);
     }
 
+    /** Publishes a new configuration or draft for persistence. */
     @Override
     public void createStaging(Config config) {
-        log.info("Publishing config staging event: {}", config);
+        log.info("Publishing config staging event for id {}", config.getId());
         producer.push(applicationConfig.getSaveConfigStagingTopicName(), config);
     }
 
+    /** Publishes an update event for a saved draft. */
     @Override
     public void updateDraft(Config config) {
-        log.info("Publishing generic config draft update: {}", config);
+        log.info("Publishing config draft update for id {}", config.getId());
         producer.push(applicationConfig.getUpdateConfigDraftTopicName(), config);
     }
 
+    /** Publishes a workflow status update event. */
     @Override
     public void update(Config config) {
-        log.info("Publishing config status update event: {}", config);
+        log.info("Publishing config status update for id {} with status {}", config.getId(), config.getStatus());
         producer.push(applicationConfig.getUpdateConfigStatusTopicName(), config);
     }
 
+    /** Loads a configuration using its id and tenant scope. */
     @Override
-    public boolean existsPendingConfig(String tenantId, String configType, String environment, String themeType) {
+    public Config findByIdAndTenantId(String id, String tenantId) {
+        List<Config> results = jdbcTemplate.query(
+                "SELECT * FROM ug_configs WHERE id = ?::uuid AND tenantid = ?",
+                configRowMapper(),
+                id,
+                tenantId);
+        return results.isEmpty() ? null : results.get(0);
+    }
+
+    /** Checks whether a pending configuration exists in the same scope. */
+    @Override
+    public boolean existsPendingConfig(Config config) {
         String sql = "SELECT COUNT(*) FROM ug_configs " +
-                "WHERE tenantid=? AND configtype=? AND UPPER(environment)=UPPER(?) AND themetype IS NOT DISTINCT FROM ? AND status='PENDING'";
-
+                "WHERE tenantid = ? AND configtype = ? AND UPPER(environment) = UPPER(?) " +
+                "AND themetype IS NOT DISTINCT FROM ? " +
+                "AND businessservice IS NOT DISTINCT FROM ? AND module IS NOT DISTINCT FROM ? " +
+                "AND status = 'PENDING'";
         Integer count = jdbcTemplate.queryForObject(
-                sql, Integer.class, tenantId, configType, environment, themeType);
-
+                sql,
+                Integer.class,
+                config.getTenantId(),
+                config.getConfigType(),
+                config.getEnvironment(),
+                config.getThemeType(),
+                config.getBusinessService(),
+                config.getModule());
         return count != null && count > 0;
     }
 
+    /** Checks whether a configuration exists in the given theme scope. */
     @Override
     public boolean existsConfig(String tenantId, String configType, String environment, String themeType) {
         String sql = "SELECT COUNT(*) FROM ug_configs " +
-                "WHERE tenantid=? AND configtype=? AND UPPER(environment)=UPPER(?) AND themetype IS NOT DISTINCT FROM ?";
-
+                "WHERE tenantid = ? AND configtype = ? AND UPPER(environment) = UPPER(?) " +
+                "AND themetype IS NOT DISTINCT FROM ?";
         Integer count = jdbcTemplate.queryForObject(
                 sql, Integer.class, tenantId, configType, environment, themeType);
-
         return count != null && count > 0;
     }
 
+    /** Determines whether the configuration is the first theme in its scope. */
     @Override
     public boolean isFirstConfig(String id) {
         String sql = "SELECT COUNT(*) FROM ug_configs current_config " +
@@ -91,198 +133,241 @@ public class ConfigRepositoryImpl implements ConfigRepository {
                 "AND UPPER(other_config.environment) = UPPER(current_config.environment) " +
                 "AND other_config.themetype IS NOT DISTINCT FROM current_config.themetype " +
                 "AND other_config.id <> current_config.id)";
-
         Integer count = jdbcTemplate.queryForObject(sql, Integer.class, id);
         return count != null && count == 1;
     }
 
+    /** Checks whether a theme name already exists in the given scope. */
     @Override
     public boolean existsConfigName(
             String tenantId, String configType, String environment, String themeType, String configName) {
-
         String sql = "SELECT COUNT(*) FROM ug_configs " +
-                "WHERE tenantid=? AND configtype=? AND UPPER(environment)=UPPER(?) AND themetype IS NOT DISTINCT FROM ? " +
-                "AND LOWER(themename)=LOWER(?)";
-
+                "WHERE tenantid = ? AND configtype = ? AND UPPER(environment) = UPPER(?) " +
+                "AND themetype IS NOT DISTINCT FROM ? AND LOWER(themename) = LOWER(?)";
         Integer count = jdbcTemplate.queryForObject(
                 sql, Integer.class, tenantId, configType, environment, themeType, configName);
-
         return count != null && count > 0;
     }
 
+    /** Sets an approved configuration as the only active default in its scope. */
     @Override
-    public void deactivateAllConfigs(String tenantId, String configType, String environment, String themeType) {
-        String sql = "UPDATE ug_configs SET isactive=false " +
-                "WHERE tenantid=? AND configtype=? AND UPPER(environment)=UPPER(?) AND themetype IS NOT DISTINCT FROM ? AND isactive=true";
-
-        jdbcTemplate.update(sql, tenantId, configType, environment, themeType);
-    }
-
-    @Override
-    public boolean existsActiveConfig(String tenantId, String configType, String environment, String themeType) {
-        String sql = "SELECT COUNT(*) FROM ug_configs " +
-                "WHERE tenantid=? AND configtype=? AND UPPER(environment)=UPPER(?) AND themetype IS NOT DISTINCT FROM ? AND isactive=true";
-
-        Integer count = jdbcTemplate.queryForObject(
-                sql, Integer.class, tenantId, configType, environment, themeType);
-
-        return count != null && count > 0;
-    }
-
-    @Override
-    public void activateOldestConfig(String tenantId, String configType, String environment, String themeType) {
-        String sql = "UPDATE ug_configs SET isactive=true WHERE id=(" +
-                "SELECT id FROM ug_configs WHERE tenantid=? AND configtype=? AND UPPER(environment)=UPPER(?) AND themetype IS NOT DISTINCT FROM ? " +
-                "AND status IN ('DEFAULT','APPROVED') ORDER BY createdtime ASC LIMIT 1)";
-
-        jdbcTemplate.update(sql, tenantId, configType, environment, themeType);
-    }
-
-    @Override
-    public void setDefaultConfig(
-            String id, String tenantId, String configType, String environment, String themeType) {
-
-        deactivateAllConfigs(tenantId, configType, environment, themeType);
-
-        String sql = "UPDATE ug_configs SET isactive=true " +
-                "WHERE id=? AND tenantid=? AND configtype=? AND UPPER(environment)=UPPER(?) AND themetype IS NOT DISTINCT FROM ? " +
-                "AND status IN ('DEFAULT','APPROVED')";
-
-        jdbcTemplate.update(sql, id, tenantId, configType, environment, themeType);
-    }
-
-    @Override
-    public void setFormActive(Config config, boolean active) {
-        if (config == null || config.getId() == null || config.getTenantId() == null) {
-            throw new IllegalArgumentException("FORM id and tenantId are mandatory");
+    @Transactional
+    public void setDefaultConfig(Config config) {
+        String environment = config.getEnvironment() == null ? "PROD" : config.getEnvironment();
+        String eligibleSql = "SELECT COUNT(*) FROM ug_configs " +
+                "WHERE id = ?::uuid AND tenantid = ? AND configtype = ? " +
+                "AND UPPER(environment) = UPPER(?) AND themetype IS NOT DISTINCT FROM ? " +
+                "AND status IN ('DEFAULT', 'APPROVED')";
+        Integer eligible = jdbcTemplate.queryForObject(
+                eligibleSql,
+                Integer.class,
+                config.getId(),
+                config.getTenantId(),
+                config.getConfigType(),
+                environment,
+                config.getThemeType());
+        if (eligible == null || eligible != 1) {
+            throw new CustomException("CONFIG_STATE_INVALID", "Only an APPROVED configuration can be set as default");
         }
 
-        String environment = config.getEnvironment() == null
-                ? "PROD"
-                : config.getEnvironment();
-
-        String sql = "UPDATE ug_configs " +
-                "SET isactive = ?, lastmodifiedby = ?, lastmodifiedtime = ? " +
-                "WHERE id = ?::uuid AND tenantid = ? AND configtype = 'FORM' " +
-                "AND UPPER(environment) = UPPER(?) AND status = 'DEPLOYED'";
+        deactivateAndAudit(config, environment);
 
         int updated = jdbcTemplate.update(
-                sql,
+                "UPDATE ug_configs SET isactive = true, status = 'DEPLOYED', " +
+                        "lastmodifiedby = ?, lastmodifiedtime = ? " +
+                        "WHERE id = ?::uuid AND tenantid = ? AND configtype = ? " +
+                        "AND UPPER(environment) = UPPER(?) AND themetype IS NOT DISTINCT FROM ? " +
+                        "AND status IN ('DEFAULT', 'APPROVED')",
+                config.getLastModifiedBy(),
+                config.getLastModifiedTime() == null ? System.currentTimeMillis() : config.getLastModifiedTime(),
+                config.getId(),
+                config.getTenantId(),
+                config.getConfigType(),
+                environment,
+                config.getThemeType());
+        if (updated != 1) {
+            throw new CustomException("CONFIG_DEPLOYMENT_FAILED", "Configuration could not be set as default");
+        }
+        auditConfig(config, "SET_DEFAULT");
+    }
+
+    /** Activates or deactivates an already deployed form. */
+    @Override
+    @Transactional
+    public void setFormActive(Config config, boolean active) {
+        String environment = config.getEnvironment() == null ? "PROD" : config.getEnvironment();
+        int updated = jdbcTemplate.update(
+                "UPDATE ug_configs SET isactive = ?, lastmodifiedby = ?, lastmodifiedtime = ? " +
+                        "WHERE id = ?::uuid AND tenantid = ? AND configtype = 'FORM' " +
+                        "AND UPPER(environment) = UPPER(?) AND status = 'DEPLOYED'",
                 active,
                 config.getLastModifiedBy(),
-                config.getLastModifiedTime() == null
-                        ? System.currentTimeMillis()
-                        : config.getLastModifiedTime(),
+                config.getLastModifiedTime() == null ? System.currentTimeMillis() : config.getLastModifiedTime(),
                 config.getId(),
                 config.getTenantId(),
                 environment);
-
         if (updated != 1) {
-            throw new IllegalStateException(
+            throw new CustomException(
+                    "CONFIG_STATE_INVALID",
                     "FORM must be DEPLOYED before it can be activated or deactivated");
         }
+        auditConfig(config, active ? "ACTIVATE" : "DEACTIVATE");
     }
 
+    /** Deploys an approved configuration and records an audit snapshot. */
     @Override
     @Transactional
     public void deployConfig(Config config) {
-        if (config == null || config.getId() == null || config.getTenantId() == null) {
-            throw new IllegalArgumentException("Config id and tenantId are mandatory for deployment");
-        }
-
         String environment = config.getEnvironment() == null ? "PROD" : config.getEnvironment();
-
-        // Validate approval before changing the currently deployed configuration.
-        String approvedSql = "SELECT COUNT(*) FROM ug_configs " +
-                "WHERE id = ?::uuid AND tenantid = ? AND configtype = ? " +
-                "AND UPPER(environment) = UPPER(?) AND status = 'APPROVED'";
-
         Integer approved = jdbcTemplate.queryForObject(
-                approvedSql, Integer.class, config.getId(), config.getTenantId(),
-                config.getConfigType(), environment);
-
+                "SELECT COUNT(*) FROM ug_configs " +
+                        "WHERE id = ?::uuid AND tenantid = ? AND configtype = ? " +
+                        "AND UPPER(environment) = UPPER(?) AND status = 'APPROVED'",
+                Integer.class,
+                config.getId(),
+                config.getTenantId(),
+                config.getConfigType(),
+                environment);
         if (approved == null || approved != 1) {
-            throw new IllegalStateException("Only an APPROVED configuration can be deployed");
+            throw new CustomException("CONFIG_STATE_INVALID", "Only an APPROVED configuration can be deployed");
         }
 
-        // Only THEME has one active configuration per tenant/environment/themeType.
         if ("THEME".equalsIgnoreCase(config.getConfigType())) {
-            String deactivateSql = "UPDATE ug_configs SET isactive = FALSE, status = 'APPROVED' " +
-                    "WHERE tenantid = ? AND configtype = 'THEME' " +
-                    "AND UPPER(environment) = UPPER(?) " +
-                    "AND themetype IS NOT DISTINCT FROM ? AND isactive = TRUE";
-            jdbcTemplate.update(deactivateSql, config.getTenantId(), environment, config.getThemeType());
+            deactivateAndAudit(config, environment);
         }
 
-        String activateSql = "UPDATE ug_configs SET isactive = TRUE, status = 'DEPLOYED' " +
-                "WHERE id = ?::uuid AND tenantid = ? AND configtype = ? " +
-                "AND UPPER(environment) = UPPER(?) AND status = 'APPROVED'";
         int updated = jdbcTemplate.update(
-                activateSql, config.getId(), config.getTenantId(),
-                config.getConfigType(), environment);
-
+                "UPDATE ug_configs SET isactive = true, status = 'DEPLOYED', " +
+                        "lastmodifiedby = ?, lastmodifiedtime = ? " +
+                        "WHERE id = ?::uuid AND tenantid = ? AND configtype = ? " +
+                        "AND UPPER(environment) = UPPER(?) AND status = 'APPROVED'",
+                config.getLastModifiedBy(),
+                config.getLastModifiedTime() == null ? System.currentTimeMillis() : config.getLastModifiedTime(),
+                config.getId(),
+                config.getTenantId(),
+                config.getConfigType(),
+                environment);
         if (updated != 1) {
-            throw new IllegalStateException("Configuration deployment failed");
+            throw new CustomException("CONFIG_DEPLOYMENT_FAILED", "Configuration deployment failed");
+        }
+        auditConfig(config, "DEPLOY");
+    }
+
+    /** Searches configurations with scope, status, active-state and paging filters. */
+    @Override
+    public List<Config> search(
+            String tenantId,
+            String configType,
+            String environment,
+            String themeType,
+            String businessService,
+            String module,
+            String status,
+            Boolean isActive,
+            int offset,
+            int limit) {
+        StringBuilder sql = new StringBuilder(
+                "SELECT * FROM ug_configs WHERE tenantid = ? AND configtype = ? " +
+                        "AND UPPER(environment) = UPPER(?)");
+        List<Object> parameters = new ArrayList<>();
+        parameters.add(tenantId);
+        parameters.add(configType);
+        parameters.add(environment);
+
+        appendFilter(sql, parameters, "themetype", themeType);
+        appendFilter(sql, parameters, "businessservice", businessService);
+        appendFilter(sql, parameters, "module", module);
+        appendFilter(sql, parameters, "status", status);
+        if (isActive != null) {
+            sql.append(" AND isactive = ?");
+            parameters.add(isActive);
+        }
+        sql.append(" ORDER BY createdtime ASC LIMIT ? OFFSET ?");
+        parameters.add(limit);
+        parameters.add(offset);
+
+        return jdbcTemplate.query(sql.toString(), configRowMapper(), parameters.toArray());
+    }
+
+    private void appendFilter(StringBuilder sql, List<Object> parameters, String column, String value) {
+        if (value != null && !value.isBlank()) {
+            sql.append(" AND ").append(column).append(" = ?");
+            parameters.add(value);
         }
     }
 
-    @Override
-    public List<Config> search(
-            String tenantId, String configType, String environment, String themeType, Boolean isActive) {
+    private void auditConfig(Config config, String operation) {
+        jdbcTemplate.update(
+                "INSERT INTO ug_configs_audit (" +
+                        "id, configid, tenantid, themetype, configtype, themename, config, isactive, status, " +
+                        "workflowid, createdby, createdtime, lastmodifiedby, lastmodifiedtime, environment, " +
+                        "businessservice, module, additionaldetails, operation) " +
+                        "SELECT gen_random_uuid(), id, tenantid, themetype, configtype, themename, config, " +
+                        "isactive, status, workflowid, createdby, createdtime, lastmodifiedby, lastmodifiedtime, " +
+                        "environment, businessservice, module, additionaldetails, ? " +
+                        "FROM ug_configs WHERE id = ?::uuid AND tenantid = ?",
+                operation,
+                config.getId(),
+                config.getTenantId());
+    }
 
-        StringBuilder sql = new StringBuilder(
-                "SELECT * FROM ug_configs WHERE tenantid=? AND configtype=? AND UPPER(environment)=UPPER(?)");
+    private void deactivateAndAudit(Config config, String environment) {
+        jdbcTemplate.update(
+                "WITH changed AS (" +
+                        "UPDATE ug_configs SET isactive = false, status = 'APPROVED', " +
+                        "lastmodifiedby = ?, lastmodifiedtime = ? " +
+                        "WHERE tenantid = ? AND configtype = ? AND UPPER(environment) = UPPER(?) " +
+                        "AND themetype IS NOT DISTINCT FROM ? AND isactive = true " +
+                        "RETURNING *" +
+                        ") INSERT INTO ug_configs_audit (" +
+                        "id, configid, tenantid, themetype, configtype, themename, config, isactive, status, " +
+                        "workflowid, createdby, createdtime, lastmodifiedby, lastmodifiedtime, environment, " +
+                        "businessservice, module, additionaldetails, operation) " +
+                        "SELECT gen_random_uuid(), id, tenantid, themetype, configtype, themename, config, " +
+                        "isactive, status, workflowid, createdby, createdtime, lastmodifiedby, lastmodifiedtime, " +
+                        "environment, businessservice, module, additionaldetails, 'DEACTIVATE' FROM changed",
+                config.getLastModifiedBy(),
+                config.getLastModifiedTime() == null ? System.currentTimeMillis() : config.getLastModifiedTime(),
+                config.getTenantId(),
+                config.getConfigType(),
+                environment,
+                config.getThemeType());
+    }
 
-        if (themeType != null && !themeType.isBlank()) {
-            sql.append(" AND themetype IS NOT DISTINCT FROM ?");
+    private RowMapper<Config> configRowMapper() {
+        return this::mapConfig;
+    }
+
+    private Config mapConfig(ResultSet rs, int rowNum) throws SQLException {
+        Config config = new Config();
+        config.setId(rs.getString("id"));
+        config.setTenantId(rs.getString("tenantid"));
+        config.setConfigType(rs.getString("configtype"));
+        config.setThemeType(rs.getString("themetype"));
+        config.setThemeName(rs.getString("themename"));
+        config.setStatus(rs.getString("status"));
+        config.setWorkflowId(rs.getString("workflowid"));
+        config.setIsActive(rs.getBoolean("isactive"));
+        config.setCreatedBy(rs.getString("createdby"));
+        config.setCreatedTime(rs.getLong("createdtime"));
+        config.setLastModifiedBy(rs.getString("lastmodifiedby"));
+        config.setLastModifiedTime(rs.getLong("lastmodifiedtime"));
+        config.setEnvironment(rs.getString("environment"));
+        config.setBusinessService(rs.getString("businessservice"));
+        config.setModule(rs.getString("module"));
+
+        try {
+            String json = rs.getString("config");
+            if (json != null) {
+                config.setConfig(objectMapper.readValue(json, Map.class));
+            }
+            String additionalDetails = rs.getString("additionaldetails");
+            if (additionalDetails != null) {
+                config.setAdditionalDetails(objectMapper.readValue(additionalDetails, Map.class));
+            }
+        } catch (IOException exception) {
+            throw new CustomException("CONFIG_JSON_INVALID", "Unable to parse configuration data");
         }
-
-        if (Boolean.TRUE.equals(isActive)) {
-            sql.append(" AND isactive=true");
-        }
-
-        sql.append(" ORDER BY createdtime ASC");
-
-        return jdbcTemplate.query(
-                sql.toString(),
-                (rs, rowNum) -> {
-                    Config config = new Config();
-                    config.setId(rs.getString("id"));
-                    config.setTenantId(rs.getString("tenantid"));
-                    config.setConfigType(rs.getString("configtype"));
-                    config.setThemeType(rs.getString("themetype"));
-                    config.setThemeName(rs.getString("themename"));
-                    config.setStatus(rs.getString("status"));
-                    config.setWorkflowId(rs.getString("workflowid"));
-                    config.setIsActive(rs.getBoolean("isactive"));
-                    config.setCreatedBy(rs.getString("createdby"));
-                    config.setCreatedTime(rs.getLong("createdtime"));
-                    config.setLastModifiedBy(rs.getString("lastmodifiedby"));
-                    config.setLastModifiedTime(rs.getLong("lastmodifiedtime"));
-                    config.setEnvironment(rs.getString("environment"));
-                    config.setBusinessService(rs.getString("businessservice"));
-                    config.setModule(rs.getString("module"));
-
-                    try {
-                        String json = rs.getString("config");
-                        if (json != null) {
-                            config.setConfig(objectMapper.readValue(json, Map.class));
-                        }
-
-                        String additionalDetails = rs.getString("additionaldetails");
-                        if (additionalDetails != null) {
-                            config.setAdditionalDetails(
-                                    objectMapper.readValue(additionalDetails, Map.class));
-                        }
-                    } catch (Exception e) {
-                        throw new IllegalStateException("Unable to parse config JSON", e);
-                    }
-
-                    return config;
-                },
-                themeType != null && !themeType.isBlank()
-                        ? new Object[]{tenantId, configType, environment, themeType}
-                        : new Object[]{tenantId, configType, environment}
-        );
+        return config;
     }
 }
