@@ -31,43 +31,18 @@ import DocumentUploadCard from "../utils/DocumentUploadCard";
  *   4. Caste Certificate (casteDocumentOptions) + document upload
  *   5. Divyang / Specially Abled Proof (disabilityDocumentOptions) + document upload
  * - Save as Draft & Save & Next actions.
+ 
+ * Maps an MDMS master list into standard Dropdown option objects.
  */
-
-// Default gender choices
-const defaultGenderOptions = [
-  { i18nKey: "COMMON_GENDER_MALE", code: "MALE", value: "MALE", name: "Male" },
-  { i18nKey: "COMMON_GENDER_FEMALE", code: "FEMALE", value: "FEMALE", name: "Female" },
-  { i18nKey: "COMMON_GENDER_TRANSGENDER", code: "TRANSGENDER", value: "TRANSGENDER", name: "Transgender" },
-];
-
-// Default Caste category options
-const defaultCasteOptions = [
-  { i18nKey: "PROFILE_CASTE_GENERAL", code: "General", name: "General" },
-  { i18nKey: "PROFILE_CASTE_OBC", code: "OBC", name: "OBC" },
-  { i18nKey: "PROFILE_CASTE_SC", code: "SC", name: "SC" },
-  { i18nKey: "PROFILE_CASTE_ST", code: "ST", name: "ST" },
-];
-
-// Specially abled / Divyang options
-const speciallyAbledOptions = [
-  { i18nKey: "YES", code: "Yes", name: "Yes" },
-  { i18nKey: "NO", code: "No", name: "No" },
-];
-
-
-
-
-// Caste Certificate document types
-const casteDocumentOptions = [
-  { i18nKey: "CASTE_CERTIFICATE", code: "Caste Certificate", name: "Caste Certificate" },
-  { i18nKey: "COMMUNITY_CERTIFICATE", code: "Community Certificate", name: "Community Certificate" },
-];
-
-// Disability Certificate document types
-const disabilityDocumentOptions = [
-  { i18nKey: "DISABILITY_CERTIFICATE", code: "Disability Certificate", name: "Disability Certificate" },
-  { i18nKey: "UDID_CARD", code: "UDID Card", name: "UDID Card" },
-];
+const formatMasterOptions = (list) =>
+  Array.isArray(list)
+    ? list.map((details) => ({
+        i18nKey: `${details.i18nKey}`,
+        code: `${details.code}`,
+        name: `${details.name}`,
+        ...(details.active !== undefined && { active: `${details.active}` }),
+      }))
+    : [];
 
 /**
  * Format date value to YYYY-MM-DD for DatePicker component
@@ -122,69 +97,48 @@ const CreateProfile = ({ config, onSelect, formData }) => {
   const isSelf = !memberParam || memberParam === Digit.UserService.getUser()?.info?.uuid;
   const routerVerifiedMember = location?.state?.verifiedMember;
 
-  // Getting relationship data from MDMS
-  const { data: relationshipData } = Digit.Hooks.useEnabledMDMS(stateId, "Family", [{ name: "RelationOptions" }], {
-    select: (data) => {
-      const formattedData = data?.["Family"]?.["RelationOptions"]?.map((details) => {
+  /**
+   * Fetch all "Family" MDMS dropdown masters in a single request.
+   * Note: `useEnabledMDMS` resolves asynchronously, so destructured lists default to `[]`
+   * to keep dropdowns and effects safe before the API responds.
+   */
+  const { data: familyMdms = {} } = Digit.Hooks.useEnabledMDMS(
+    stateId,
+    "Family",
+    [
+      { name: "RelationOptions" },
+      { name: "BirthOptions" },
+      { name: "CasteOptions" },
+      { name: "IdentityProofOptions" },
+      { name: "SpeciallyOptions" },
+      { name: "CasteDocumentOptions" },
+      { name: "DisabilityOptions" },
+    ],
+    {
+      select: (data) => {
+        const family = data?.["Family"] || {};
         return {
-          i18nKey: `${details.i18nKey}`,
-          code: `${details.code}`,
-          name: `${details.name}`,
-          active: `${details.active}`,
+          relationshipData: formatMasterOptions(family.RelationOptions),
+          birthDocument: formatMasterOptions(family.BirthOptions),
+          casteOptions: formatMasterOptions(family.CasteOptions),
+          identityProof: formatMasterOptions(family.IdentityProofOptions),
+          speciallyAbledOptions: formatMasterOptions(family.SpeciallyOptions),
+          casteDocumentOptions: formatMasterOptions(family.CasteDocumentOptions),
+          disabilityDocumentOptions: formatMasterOptions(family.DisabilityOptions),
         };
-      });
-      return formattedData || [];
-    },
-  });
+      },
+    }
+  );
 
-  // Getting Birth Proof data from MDMS
-  const { data: birthDocument } = Digit.Hooks.useEnabledMDMS(stateId, "Family", [{ name: "BirthOptions" }], {
-    select: (data) => {
-      const formattedData = data?.["Family"]?.["BirthOptions"]?.map((details) => {
-        return {
-          i18nKey: `${details.i18nKey}`,
-          code: `${details.code}`,
-          name: `${details.name}`,
-          active: `${details.active}`,
-        };
-      });
-      return formattedData || [];
-    },
-  });
-
-  // Getting Caste Proof data from MDMS
-  const { data: mdmsCasteOptions } = Digit.Hooks.useEnabledMDMS(stateId, "Family", [{ name: "CasteOptions" }], {
-    select: (data) => {
-      const formattedData = data?.["Family"]?.["CasteOptions"]?.map((details) => {
-        return {
-          i18nKey: `${details.i18nKey}`,
-          code: `${details.code}`,
-          name: `${details.name}`,
-          active: `${details.active}`,
-        };
-      });
-      return formattedData || [];
-    },
-  });
-  // Getting Identity Proof data from MDMS
-  const { data: identityProof } = Digit.Hooks.useEnabledMDMS(stateId, "Family", [{ name: "IdentityProofOptions" }], {
-    select: (data) => {
-      const formattedData = data?.["Family"]?.["IdentityProofOptions"]?.map((details) => {
-        return {
-          i18nKey: `${details.i18nKey}`,
-          code: `${details.code}`,
-          name: `${details.name}`,
-          active: `${details.active}`,
-        };
-      });
-      return formattedData || [];
-    },
-  });
-
-  // Safe fallback while MDMS query is loading asynchronously
-  const casteOptions = (Array.isArray(mdmsCasteOptions) && mdmsCasteOptions.length > 0)
-    ? mdmsCasteOptions
-    : defaultCasteOptions;
+  const {
+    relationshipData = [],
+    birthDocument = [],
+    casteOptions = [],
+    identityProof = [],
+    speciallyAbledOptions = [],
+    casteDocumentOptions = [],
+    disabilityDocumentOptions = [],
+  } = familyMdms;
 
   const user = useMemo(() => {
     if (isSelf) return loggedInUser;
@@ -230,16 +184,26 @@ const CreateProfile = ({ config, onSelect, formData }) => {
   });
 
   // Additional Dropdown Fields
+  // Note: `caste` and `speciallyAbled` start as `null` (when not in `saved`) because their options
+  // load asynchronously from MDMS; indexing `options[0]`/`options[1]` during initial render would throw.
   const [relationshipWithHof, setRelationshipWithHof] = useState(saved.relationshipWithHof || null);
-  const [caste, setCaste] = useState(saved.caste || defaultCasteOptions[0]);
+  const [caste, setCaste] = useState(saved.caste || null);
 
-  // Sync caste option with MDMS once fetched
+  // Default `caste` to "General" (or first available option) once MDMS CasteOptions finishes loading
   useEffect(() => {
-    if (!saved.caste && Array.isArray(mdmsCasteOptions) && mdmsCasteOptions.length > 0) {
-      setCaste((prev) => (prev?.code ? mdmsCasteOptions.find((o) => o.code === prev.code) || mdmsCasteOptions[0] : mdmsCasteOptions[0]));
+    if (!caste && Array.isArray(casteOptions) && casteOptions.length > 0) {
+      setCaste(casteOptions.find((o) => o.code === DEFAULT_CASTE) || casteOptions[0]);
     }
-  }, [mdmsCasteOptions, saved.caste]);
-  const [speciallyAbled, setSpeciallyAbled] = useState(saved.speciallyAbled || speciallyAbledOptions[1]);
+  }, [casteOptions, caste]);
+
+  const [speciallyAbled, setSpeciallyAbled] = useState(saved.speciallyAbled || null);
+
+  // Default `speciallyAbled` to "No" once MDMS SpeciallyAbledOptions finishes loading
+  useEffect(() => {
+    if (!speciallyAbled && Array.isArray(speciallyAbledOptions) && speciallyAbledOptions.length > 0) {
+      setSpeciallyAbled(speciallyAbledOptions.find((o) => o.code === "No") || speciallyAbledOptions[1] || speciallyAbledOptions[0]);
+    }
+  }, [speciallyAbledOptions, speciallyAbled]);
 
   // Document Proofs State
   const [identityProofType, setIdentityProofType] = useState(saved.identityProofType || null);
@@ -311,7 +275,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
         };
       });
     }
-    return defaultGenderOptions;
+  
   }, [genderData]);
 
   // Derived state for conditional proofs
@@ -706,7 +670,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
             />
           </FormField>
 
-          <FormField label={t("PROFILE_RELATIONSHIP_WITH_HOF")} required error={errors.relationshipWithHof} t={t}>
+          <FormField label={t("PROFILE_RELATIONSHIP_WITH_HOFaaa")} required error={errors.relationshipWithHof} t={t}>
             <Dropdown
               selected={relationshipWithHof}
               select={(v) => {
