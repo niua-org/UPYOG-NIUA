@@ -17,6 +17,8 @@ JaCoCo's line-coverage minimum is 0.10 for `MDMSService` and `org.egov.infra.mdm
 
 No `*IT` is checked in. Flyway is on the classpath, but a bootable Spring context and database were not confirmed, so an end-to-end test is deferred. `mvn verify` has no Failsafe tests to run.
 
+The configuration tests use mocked repositories and workflow clients. Neither `mvn test` nor `mvn verify` connects to PostgreSQL or applies the configuration migration. For manual database testing, keep `spring.datasource` and `spring.flyway` URL/user settings pointed at the same local database; keep machine-specific credentials out of commits.
+
 ## ArchUnit
 
 Not added. `MDMSController` delegates to `MDMSService` and does not call a repository. Other controllers were not inspected, so a module-wide layering rule was not introduced.

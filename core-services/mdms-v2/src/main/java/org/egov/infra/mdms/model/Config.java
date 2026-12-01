@@ -8,7 +8,7 @@ import lombok.NoArgsConstructor;
 import java.util.Map;
 
 /**
- * Represents live theme configuration.
+ * Represents a generic MDMS configuration, including theme configurations.
  *
  * Theme configuration is maintained at state tenant level.
  * Separate configurations can be maintained for different theme types
@@ -24,7 +24,7 @@ import java.util.Map;
 public class Config {
 
     /**
-     * Unique identifier of theme configuration record.
+     * Unique identifier of the configuration record.
      */
     private String id;
 
@@ -36,19 +36,19 @@ public class Config {
      */
     private String tenantId;
 
-    // Identifies the configuration category, for example THEME.
+    /** Identifies the configuration category, for example THEME or FORM. */
     private String configType;
 
-    // Configuration deployment environment.
+    /** Configuration deployment environment. */
     private String environment;
 
-    // Workflow business service associated with this configuration.
+    /** Workflow business service assigned by MDMS. */
     private String businessService;
 
-    // Workflow module associated with this configuration.
+    /** Workflow module assigned by MDMS. */
     private String module;
 
-    // Optional metadata for configuration-specific extensions.
+    /** Optional metadata for configuration-specific extensions. */
     private Map<String, Object> additionalDetails;
 
 
@@ -107,7 +107,9 @@ public class Config {
      */
     private Long lastModifiedTime;
 
+    /** Display name used by theme configurations. */
     private String themeName;
-    
+
+    /** Indicates whether this configuration should become the default. */
     private Boolean setAsDefault;
 }

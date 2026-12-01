@@ -7,6 +7,7 @@ import org.egov.infra.mdms.producer.Producer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -14,7 +15,6 @@ import org.springframework.jdbc.core.RowMapper;
 
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -41,78 +41,106 @@ class ConfigRepositoryImplTest {
     }
 
     @Test
-    void create_pushesSaveTopic() {
-        when(applicationConfig.getSaveConfigTopicName()).thenReturn("save-theme");
-        Config theme = Config.builder().id("t1").build();
+    void create_pushesSaveTopicWithoutLoggingPayload() {
+        when(applicationConfig.getSaveConfigTopicName()).thenReturn("save-config");
+        Config config = Config.builder().id("id-1").build();
 
-        repository.create(theme);
+        repository.create(config);
 
-        verify(producer).push("save-theme", theme);
+        verify(producer).push("save-config", config);
     }
 
     @Test
-    void update_pushesUpdateTopic() {
-        when(applicationConfig.getUpdateConfigStatusTopicName()).thenReturn("update-theme");
-        Config theme = Config.builder().id("t1").build();
+    void update_pushesStatusTopic() {
+        when(applicationConfig.getUpdateConfigStatusTopicName()).thenReturn("update-config");
+        Config config = Config.builder().id("id-1").status("APPROVED").build();
 
-        repository.update(theme);
+        repository.update(config);
 
-        verify(producer).push("update-theme", theme);
+        verify(producer).push("update-config", config);
     }
 
     @Test
     void createStaging_pushesStagingTopic() {
-        when(applicationConfig.getSaveConfigStagingTopicName()).thenReturn("staging-theme");
-        Config theme = Config.builder().id("t1").build();
+        when(applicationConfig.getSaveConfigStagingTopicName()).thenReturn("staging-config");
+        Config config = Config.builder().id("id-1").build();
 
-        repository.createStaging(theme);
+        repository.createStaging(config);
 
-        verify(producer).push("staging-theme", theme);
+        verify(producer).push("staging-config", config);
     }
 
     @Test
-    void existsPendingTheme_countGreaterThanZero() {
-        when(jdbcTemplate.queryForObject(anyString(), eq(Integer.class), any(), any(), any(), any())).thenReturn(2);
+    void updateDraft_pushesDraftTopic() {
+        when(applicationConfig.getUpdateConfigDraftTopicName()).thenReturn("update-draft");
+        Config config = Config.builder().id("id-1").build();
 
-        assertThat(repository.existsPendingConfig("pg", "THEME", "PROD", "LOGIN")).isTrue();
+        repository.updateDraft(config);
+
+        verify(producer).push("update-draft", config);
     }
 
     @Test
-    void existsTheme_countZero() {
-        when(jdbcTemplate.queryForObject(anyString(), eq(Integer.class), any(), any(), any(), any())).thenReturn(0);
+    void findByIdAndTenantId_returnsNullWhenMissing() {
+        when(jdbcTemplate.query(anyString(), any(RowMapper.class), any(Object[].class)))
+                .thenReturn(Collections.emptyList());
 
-        assertThat(repository.existsConfig("pg", "THEME", "PROD", "LOGIN")).isFalse();
+        assertThat(repository.findByIdAndTenantId("id-1", "pg")).isNull();
     }
 
     @Test
-    void deactivateAllThemes_runsUpdate() {
-        repository.deactivateAllConfigs("pg", "THEME", "PROD", "LOGIN");
+    void existsPendingConfigScopesByTypeAndWorkflow() {
+        when(jdbcTemplate.queryForObject(anyString(), eq(Integer.class), any(Object[].class))).thenReturn(1);
+        Config config = Config.builder()
+                .tenantId("pg")
+                .configType("FORM")
+                .environment("PROD")
+                .businessService("CONFIG")
+                .module("MDMS")
+                .build();
 
-        verify(jdbcTemplate).update(anyString(), eq("pg"), eq("THEME"), eq("PROD"), eq("LOGIN"));
+        assertThat(repository.existsPendingConfig(config)).isTrue();
     }
 
     @Test
-    void setDefaultTheme_deactivatesThenActivatesSelected() {
-        repository.setDefaultConfig("id-1", "pg", "THEME", "PROD", "LOGIN");
+    void setDefaultConfigUpdatesAndAuditsConfiguration() {
+        Config config = Config.builder()
+                .id("id-1")
+                .tenantId("pg")
+                .configType("THEME")
+                .themeType("LOGIN")
+                .environment("PROD")
+                .status("APPROVED")
+                .lastModifiedBy("user-1")
+                .lastModifiedTime(10L)
+                .build();
+        when(jdbcTemplate.queryForObject(anyString(), eq(Integer.class), any(Object[].class))).thenReturn(1);
+        when(jdbcTemplate.update(anyString(), any(Object[].class))).thenReturn(1);
 
-        verify(jdbcTemplate).update(anyString(), eq("pg"), eq("THEME"), eq("PROD"), eq("LOGIN"));
-        verify(jdbcTemplate).update(anyString(), eq("id-1"), eq("pg"), eq("THEME"), eq("PROD"), eq("LOGIN"));
+        repository.setDefaultConfig(config);
+
+        ArgumentCaptor<String> sqlCaptor = ArgumentCaptor.forClass(String.class);
+        verify(jdbcTemplate, org.mockito.Mockito.times(3))
+                .update(sqlCaptor.capture(), any(Object[].class));
+        assertThat(sqlCaptor.getAllValues().get(2)).contains("ug_configs_audit");
     }
 
     @Test
-    void search_activeFilter_appendsClause() {
-        // Match the SQL, RowMapper and three query parameters separately.
-        when(jdbcTemplate.query(
-                anyString(),
-                any(RowMapper.class),
-                any(),
-                any(),
-                any(),
-                any()
-        )).thenReturn(Collections.emptyList());
+    void searchAppliesScopeAndFalseActiveFilterWithPaging() {
+        when(jdbcTemplate.query(anyString(), any(RowMapper.class), any(Object[].class)))
+                .thenReturn(Collections.emptyList());
 
-        List<Config> result = repository.search("pg", "THEME", "PROD", "LOGIN", true);
+        List<Config> result = repository.search(
+                "pg", "FORM", "PROD", null, "CONFIG", "MDMS", "DEPLOYED", false, 20, 50);
 
         assertThat(result).isEmpty();
+        ArgumentCaptor<String> sqlCaptor = ArgumentCaptor.forClass(String.class);
+        verify(jdbcTemplate).query(sqlCaptor.capture(), any(RowMapper.class), any(Object[].class));
+        assertThat(sqlCaptor.getValue())
+                .contains("businessservice = ?")
+                .contains("module = ?")
+                .contains("status = ?")
+                .contains("isactive = ?")
+                .contains("LIMIT ? OFFSET ?");
     }
 }

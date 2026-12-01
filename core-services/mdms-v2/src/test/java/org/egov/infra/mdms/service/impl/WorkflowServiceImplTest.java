@@ -14,7 +14,6 @@ import org.mockito.quality.Strictness;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
 
-import java.lang.reflect.Field;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -40,11 +39,11 @@ class WorkflowServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        workflowService = new WorkflowServiceImpl(applicationConfig);
-        setRestTemplate(workflowService, restTemplate);
+        workflowService = new WorkflowServiceImpl(applicationConfig, restTemplate);
         when(applicationConfig.getWorkflowHost()).thenReturn("http://workflow");
         when(applicationConfig.getWorkflowTransitionEndpoint()).thenReturn("/transition");
         when(applicationConfig.getConfigBusinessService()).thenReturn("THEME_CONFIG");
+        when(applicationConfig.getConfigWorkflowModule()).thenReturn("MDMS");
     }
 
     @Test
@@ -68,19 +67,19 @@ class WorkflowServiceImplTest {
 
         assertThatThrownBy(() ->
                 workflowService.createWorkflow(config(), RequestInfo.builder().build()))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("did not return a workflow id");
+                .isInstanceOf(org.egov.tracer.model.CustomException.class)
+                .hasMessageContaining("did not return a workflow identifier");
     }
 
     @Test
     void createWorkflow_restFailure_throwsException() {
-        when(restTemplate.postForObject(any(), any(), eq(Map.class)))
+        when(restTemplate.postForObject(eq("http://workflow/transition"), any(), eq(Map.class)))
                 .thenThrow(new RestClientException("down"));
 
         assertThatThrownBy(() ->
                 workflowService.createWorkflow(config(), RequestInfo.builder().build()))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("did not return a workflow id");
+                .isInstanceOf(org.egov.tracer.model.CustomException.class)
+                .hasMessageContaining("Unable to process the configuration workflow action");
     }
 
     @Test
@@ -105,8 +104,8 @@ class WorkflowServiceImplTest {
         assertThatThrownBy(() ->
                 workflowService.transitionWorkflow(
                         config(), RequestInfo.builder().build(), "REJECT"))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("did not return a workflow id");
+                .isInstanceOf(org.egov.tracer.model.CustomException.class)
+                .hasMessageContaining("did not return a workflow identifier");
     }
 
     private static Config config() {
@@ -117,13 +116,4 @@ class WorkflowServiceImplTest {
                 .build();
     }
 
-    private static void setRestTemplate(WorkflowServiceImpl target, RestTemplate restTemplate) {
-        try {
-            Field field = WorkflowServiceImpl.class.getDeclaredField("restTemplate");
-            field.setAccessible(true);
-            field.set(target, restTemplate);
-        } catch (ReflectiveOperationException ex) {
-            throw new IllegalStateException(ex);
-        }
-    }
 }

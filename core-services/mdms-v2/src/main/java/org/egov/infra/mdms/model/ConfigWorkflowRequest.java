@@ -1,33 +1,33 @@
 package org.egov.infra.mdms.model;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Data;
 import org.egov.common.contract.request.RequestInfo;
-import com.fasterxml.jackson.annotation.JsonProperty;
-import com.fasterxml.jackson.annotation.JsonAlias;
 
 
 /**
- * Request model used for updating theme configuration
- * status after workflow action.
- *
- * Workflow actions:
- *  - APPROVE
- *  - REJECT
+ * Request model for configuration create, update, search and workflow actions.
  */
 @Data
 public class ConfigWorkflowRequest {
 
-
     /**
-     * Theme configuration on which
-     * workflow action is performed.
+     * Configuration on which the operation is performed.
      */
     @JsonAlias({"configStaging", "config"})
     private Config config;
 
+    /** Operation requested for the configuration. */
     private String action;
 
+    /** Zero-based result offset for searches. */
+    private Integer offset;
+
+    /** Maximum number of search results to return. */
+    private Integer limit;
+
+    /** Request metadata, including the authenticated user. */
     @JsonProperty("RequestInfo")
     private RequestInfo requestInfo;
-
 }
