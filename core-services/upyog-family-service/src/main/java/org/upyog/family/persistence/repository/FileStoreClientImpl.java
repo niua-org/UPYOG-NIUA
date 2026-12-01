@@ -41,7 +41,8 @@ public class FileStoreClientImpl implements FileStoreClient {
      *
      * @param tenantId tenant identifier representing the city/state jurisdiction
      * @param fileStoreId unique identifier of the uploaded document in FileStore
-     * @return true if file exists or filestore service is in offline/mock mode; false otherwise
+     * @return true if the document URL is resolved from FileStore; false otherwise
+     * @throws CustomException if filestore configuration is missing or remote lookup fails
      */
     @Override
     @SuppressWarnings("unchecked")

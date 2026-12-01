@@ -178,4 +178,10 @@ class UserClientImplTest {
         assertEquals(65059200000L, profile.getDob());
         assertNotNull(profile.getIdentityVerifiedDate());
     }
+
+    @Test
+    @DisplayName("validatePropertyConsentToken fails closed when UrbanPropertyService bean is unavailable")
+    void validatePropertyConsentToken_UnavailableService_ReturnsFalse() {
+        assertFalse(userClient.validatePropertyConsentToken("PG-PT-1013-037468", "token-123", requestInfo));
+    }
 }

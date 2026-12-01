@@ -30,6 +30,9 @@ public class UrbanPropertyOtpSessionRegistry {
     private final Map<String, VerifiedPropertyConsent> verifiedConsents = new ConcurrentHashMap<>();
     private final Map<String, List<Long>> localOtpSendTimestamps = new ConcurrentHashMap<>();
 
+    /**
+     * Stateful challenge metadata representing an active OTP verification attempt for an urban property.
+     */
     @Getter
     @Setter
     @Builder
@@ -48,23 +51,46 @@ public class UrbanPropertyOtpSessionRegistry {
         @Builder.Default
         private AtomicInteger failedAttempts = new AtomicInteger(0);
 
+        /**
+         * Checks whether this OTP challenge has passed its expiration timestamp.
+         *
+         * @return true if expired, false otherwise
+         */
         public boolean isExpired() {
             return System.currentTimeMillis() > expiresAt;
         }
 
+        /**
+         * Increments and returns the failed verification attempt counter for this challenge.
+         *
+         * @return updated failed attempt count
+         */
         public int recordFailedAttempt() {
             return failedAttempts.incrementAndGet();
         }
 
+        /**
+         * Returns the current failed attempt count for this challenge.
+         *
+         * @return current failed attempt count
+         */
         public int getFailedAttemptsCount() {
             return failedAttempts != null ? failedAttempts.get() : 0;
         }
 
+        /**
+         * Checks whether failed attempts have reached or exceeded {@code maxAttempts}.
+         *
+         * @return true if attempts are exhausted, false otherwise
+         */
         public boolean isExhausted() {
             return getFailedAttemptsCount() >= maxAttempts;
         }
     }
 
+    /**
+     * Stateful consent artifact proving OTP verification for linking a municipal urban property.
+     */
     @Getter
     @Setter
     @Builder
@@ -84,10 +110,18 @@ public class UrbanPropertyOtpSessionRegistry {
         @Builder.Default
         private boolean consumed = false;
 
+        /**
+         * Checks whether this consent token has passed its expiration timestamp.
+         *
+         * @return true if expired, false otherwise
+         */
         public boolean isExpired() {
             return System.currentTimeMillis() > expiresAt;
         }
 
+        /**
+         * Marks this consent token as consumed so it cannot be replayed.
+         */
         public void markConsumed() {
             this.consumed = true;
         }
@@ -109,6 +143,14 @@ public class UrbanPropertyOtpSessionRegistry {
         return AssetConstants.REDIS_PROP_OTP_RATE_PREFIX + "PROPERTY:" + prop;
     }
 
+    /**
+     * Checks whether sending an OTP is within configured caller, mobile, and property rate limits.
+     *
+     * @param callerUuid   UUID of the caller requesting OTP dispatch
+     * @param propertyId   municipal property identifier
+     * @param mobileNumber owner mobile number receiving the OTP
+     * @return true if OTP dispatch is permitted, false otherwise
+     */
     public boolean isOtpDispatchAllowed(String callerUuid, String propertyId, String mobileNumber) {
         if (StringUtils.isBlank(propertyId)) {
             return false;
@@ -133,10 +175,24 @@ public class UrbanPropertyOtpSessionRegistry {
         return true;
     }
 
+    /**
+     * Checks whether OTP dispatch is allowed for the specified property without caller or mobile scoping.
+     *
+     * @param propertyId municipal property identifier
+     * @return true if dispatch is allowed, false otherwise
+     */
     public boolean isOtpDispatchAllowed(String propertyId) {
         return isOtpDispatchAllowed(null, propertyId, null);
     }
 
+    /**
+     * Atomically reserves a rate-limit slot across caller, mobile, and property dimensions.
+     *
+     * @param callerUuid   UUID of the caller requesting OTP dispatch
+     * @param propertyId   municipal property identifier
+     * @param mobileNumber owner mobile number receiving the OTP
+     * @return true if a slot was reserved, false if any limit was exceeded
+     */
     public boolean tryReserveOtpDispatchSlot(String callerUuid, String propertyId, String mobileNumber) {
         if (StringUtils.isBlank(propertyId)) {
             return false;
@@ -178,6 +234,13 @@ public class UrbanPropertyOtpSessionRegistry {
         }
     }
 
+    /**
+     * Releases the most recently reserved OTP dispatch slot across caller, mobile, and property rate-limit keys.
+     *
+     * @param callerUuid   UUID of the caller who reserved the slot
+     * @param propertyId   municipal property identifier
+     * @param mobileNumber owner mobile number
+     */
     public void releaseOtpDispatchSlot(String callerUuid, String propertyId, String mobileNumber) {
         if (StringUtils.isBlank(propertyId)) {
             return;
@@ -195,10 +258,26 @@ public class UrbanPropertyOtpSessionRegistry {
         }
     }
 
+    /**
+     * Records an OTP dispatch event for the specified property without caller or mobile scoping.
+     *
+     * @param propertyId municipal property identifier
+     */
     public void recordOtpDispatch(String propertyId) {
         tryReserveOtpDispatchSlot(null, propertyId, null);
     }
 
+    /**
+     * Registers a new OTP challenge session bound to property, tenant, mobile number, and caller.
+     *
+     * @param referenceId  unique OTP challenge reference identifier
+     * @param propertyId   municipal property identifier
+     * @param tenantId     tenant identifier
+     * @param mobileNumber owner mobile number
+     * @param callerUuid   requesting caller UUID
+     * @param ttlMs        time-to-live duration in milliseconds
+     * @param maxAttempts  maximum allowed verification failures
+     */
     public void registerChallenge(String referenceId, String propertyId, String tenantId,
                                   String mobileNumber, String callerUuid, long ttlMs, int maxAttempts) {
         cleanExpiredChallenges();
@@ -216,11 +295,27 @@ public class UrbanPropertyOtpSessionRegistry {
         activeChallenges.put(referenceId, challenge);
     }
 
+    /**
+     * Registers a new OTP challenge session without explicit caller UUID binding.
+     *
+     * @param referenceId  unique OTP challenge reference identifier
+     * @param propertyId   municipal property identifier
+     * @param tenantId     tenant identifier
+     * @param mobileNumber owner mobile number
+     * @param ttlMs        time-to-live duration in milliseconds
+     * @param maxAttempts  maximum allowed verification failures
+     */
     public void registerChallenge(String referenceId, String propertyId, String tenantId,
                                   String mobileNumber, long ttlMs, int maxAttempts) {
         registerChallenge(referenceId, propertyId, tenantId, mobileNumber, null, ttlMs, maxAttempts);
     }
 
+    /**
+     * Records a failed OTP verification attempt against an active challenge.
+     *
+     * @param referenceId unique OTP challenge reference identifier
+     * @return updated failed attempt count, or {@code 0} if challenge is not found
+     */
     public int recordFailedAttempt(String referenceId) {
         if (StringUtils.isBlank(referenceId)) {
             return 0;
@@ -229,6 +324,14 @@ public class UrbanPropertyOtpSessionRegistry {
         return challenge != null ? challenge.recordFailedAttempt() : 0;
     }
 
+    /**
+     * Resolves an active, non-expired, non-exhausted OTP challenge matching reference, property, and tenant.
+     *
+     * @param referenceId unique OTP challenge reference identifier
+     * @param propertyId  municipal property identifier
+     * @param tenantId    optional tenant identifier to verify
+     * @return matching {@link OtpChallenge}, or {@code null} if missing, expired, exhausted, or mismatched
+     */
     public OtpChallenge resolveActiveChallenge(String referenceId, String propertyId, String tenantId) {
         cleanExpiredChallenges();
         if (StringUtils.isAnyBlank(referenceId, propertyId)) {
@@ -251,12 +354,28 @@ public class UrbanPropertyOtpSessionRegistry {
         return challenge;
     }
 
+    /**
+     * Removes an active OTP challenge from the registry.
+     *
+     * @param referenceId unique OTP challenge reference identifier
+     */
     public void invalidateChallenge(String referenceId) {
         if (StringUtils.isNotBlank(referenceId)) {
             activeChallenges.remove(referenceId.trim());
         }
     }
 
+    /**
+     * Stores a verified single-use property consent token bound to property, tenant, owner, and caller.
+     *
+     * @param consentToken generated consent token string
+     * @param propertyId   municipal property identifier
+     * @param tenantId     tenant identifier
+     * @param mobileNumber verified owner mobile number
+     * @param ownerUuid    optional matched owner user UUID
+     * @param callerUuid   optional requesting caller UUID
+     * @param ttlMs        token time-to-live duration in milliseconds
+     */
     public void registerConsentToken(String consentToken, String propertyId, String tenantId,
                                      String mobileNumber, String ownerUuid, String callerUuid, long ttlMs) {
         cleanExpiredConsents();
@@ -277,11 +396,30 @@ public class UrbanPropertyOtpSessionRegistry {
                 MaskUtils.maskIdentifier(consentToken), propertyId, callerUuid);
     }
 
+    /**
+     * Stores a verified property consent token without explicit caller UUID binding.
+     *
+     * @param consentToken generated consent token string
+     * @param propertyId   municipal property identifier
+     * @param tenantId     tenant identifier
+     * @param mobileNumber verified owner mobile number
+     * @param ownerUuid    optional matched owner user UUID
+     * @param ttlMs        token time-to-live duration in milliseconds
+     */
     public void registerConsentToken(String consentToken, String propertyId, String tenantId,
                                      String mobileNumber, String ownerUuid, long ttlMs) {
         registerConsentToken(consentToken, propertyId, tenantId, mobileNumber, ownerUuid, null, ttlMs);
     }
 
+    /**
+     * Validates a consent token against property, tenant, and caller without consuming it.
+     *
+     * @param propertyId   municipal property identifier
+     * @param consentToken consent token string to validate
+     * @param callerUuid   optional requesting caller UUID
+     * @param tenantId     optional tenant identifier
+     * @return {@code true} if active and valid, {@code false} otherwise
+     */
     public boolean validateConsentToken(String propertyId, String consentToken, String callerUuid, String tenantId) {
         cleanExpiredConsents();
         if (StringUtils.isBlank(propertyId) || StringUtils.isBlank(consentToken)) {
@@ -311,10 +449,26 @@ public class UrbanPropertyOtpSessionRegistry {
         return true;
     }
 
+    /**
+     * Validates a consent token against propertyId without caller or tenant binding.
+     *
+     * @param propertyId   municipal property identifier
+     * @param consentToken consent token string to validate
+     * @return {@code true} if active and valid, {@code false} otherwise
+     */
     public boolean validateConsentToken(String propertyId, String consentToken) {
         return validateConsentToken(propertyId, consentToken, null, null);
     }
 
+    /**
+     * Atomically consumes and invalidates a single-use property consent token upon asset linkage.
+     *
+     * @param propertyId   municipal property identifier
+     * @param consentToken consent token string to consume
+     * @param callerUuid   optional requesting caller UUID
+     * @param tenantId     optional tenant identifier
+     * @return {@code true} if the token was valid and consumed, {@code false} otherwise
+     */
     public boolean consumeConsentToken(String propertyId, String consentToken, String callerUuid, String tenantId) {
         if (StringUtils.isBlank(propertyId) || StringUtils.isBlank(consentToken)) {
             return false;
@@ -338,6 +492,11 @@ public class UrbanPropertyOtpSessionRegistry {
         return true;
     }
 
+    /**
+     * Marks an active consent token as consumed without removing its map entry.
+     *
+     * @param consentToken consent token string
+     */
     public void markConsentConsumed(String consentToken) {
         if (StringUtils.isBlank(consentToken)) {
             return;

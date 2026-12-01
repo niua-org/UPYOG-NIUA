@@ -63,6 +63,20 @@ serviceMaps:
             - jsonPath: $.Family.members.*.auditDetails.lastModifiedBy
             - jsonPath: $.Family.members.*.auditDetails.lastModifiedTime
 
+        - query: INSERT INTO ug_family_document (id, family_id, tenant_id, document_type, filestore_id, active, created_by, created_time, last_modified_by, last_modified_time) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING;
+          basePath: Family.documents.*
+          jsonMaps:
+            - jsonPath: $.Family.documents.*.id
+            - jsonPath: $.Family.documents.*.familyId
+            - jsonPath: $.Family.documents.*.tenantId
+            - jsonPath: $.Family.documents.*.documentType
+            - jsonPath: $.Family.documents.*.filestoreId
+            - jsonPath: $.Family.documents.*.active
+            - jsonPath: $.Family.documents.*.auditDetails.createdBy
+            - jsonPath: $.Family.documents.*.auditDetails.createdTime
+            - jsonPath: $.Family.documents.*.auditDetails.lastModifiedBy
+            - jsonPath: $.Family.documents.*.auditDetails.lastModifiedTime
+
     - version: 1.0.0
       description: Updates Family metadata and member linkages in UPYOG
       fromTopic: update-ug-family
@@ -120,6 +134,20 @@ serviceMaps:
             - jsonPath: $.Family.members.*.auditDetails.createdTime
             - jsonPath: $.Family.members.*.auditDetails.lastModifiedBy
             - jsonPath: $.Family.members.*.auditDetails.lastModifiedTime
+
+        - query: INSERT INTO ug_family_document (id, family_id, tenant_id, document_type, filestore_id, active, created_by, created_time, last_modified_by, last_modified_time) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET document_type = EXCLUDED.document_type, filestore_id = EXCLUDED.filestore_id, active = EXCLUDED.active, last_modified_by = EXCLUDED.last_modified_by, last_modified_time = EXCLUDED.last_modified_time;
+          basePath: Family.documents.*
+          jsonMaps:
+            - jsonPath: $.Family.documents.*.id
+            - jsonPath: $.Family.documents.*.familyId
+            - jsonPath: $.Family.documents.*.tenantId
+            - jsonPath: $.Family.documents.*.documentType
+            - jsonPath: $.Family.documents.*.filestoreId
+            - jsonPath: $.Family.documents.*.active
+            - jsonPath: $.Family.documents.*.auditDetails.createdBy
+            - jsonPath: $.Family.documents.*.auditDetails.createdTime
+            - jsonPath: $.Family.documents.*.auditDetails.lastModifiedBy
+            - jsonPath: $.Family.documents.*.auditDetails.lastModifiedTime
 
     - version: 1.0.0
       description: Persists declared citizen Property, Urban/Rural details, Co-Owners, and audit snapshots

@@ -130,6 +130,15 @@ public class FamilyProfileServiceImpl implements FamilyProfileService {
             throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, "Aadhaar number is mandatory");
         }
 
+        RequestInfo requestInfo = request.getRequestInfo();
+        String callerUuid = (requestInfo != null && requestInfo.getUserInfo() != null)
+                ? requestInfo.getUserInfo().getUuid()
+                : null;
+        if (StringUtils.isBlank(callerUuid)) {
+            throw new CustomException(FamilyConstants.ERROR_UNAUTHORIZED_ACCESS,
+                    "Authenticated caller info is required");
+        }
+
         String normalizedAadhaar = AadhaarNumberUtils.normalizeToTwelveDigits(request.getAadhaarNumber());
         if (normalizedAadhaar == null) {
             throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
@@ -143,7 +152,6 @@ public class FamilyProfileServiceImpl implements FamilyProfileService {
                 ? request.getTenantId().trim()
                 : stateTenant;
 
-        RequestInfo requestInfo = request.getRequestInfo();
         CitizenProfile citizen = userClient != null
                 ? userClient.searchUserByAadhaar(normalizedAadhaar, requestedTenant, requestInfo)
                 : null;
@@ -159,15 +167,11 @@ public class FamilyProfileServiceImpl implements FamilyProfileService {
                     FamilyConstants.MSG_CITIZEN_NOT_HEAD_OF_FAMILY);
         }
 
-        String callerUuid = (requestInfo != null && requestInfo.getUserInfo() != null)
-                ? requestInfo.getUserInfo().getUuid()
-                : null;
-        boolean callerIsSelf = StringUtils.isNotBlank(callerUuid)
-                && callerUuid.trim().equals(citizen.getUuid());
+        boolean callerIsSelf = callerUuid.trim().equals(citizen.getUuid());
 
         // When a citizen queries another HoF's Aadhaar (e.g. during Join Family flow),
         // reject immediately if the applicant already belongs to an active family.
-        if (StringUtils.isNotBlank(callerUuid) && !callerIsSelf && !isEmployeeOrSystem(requestInfo)) {
+        if (!callerIsSelf && !isEmployeeOrSystem(requestInfo)) {
             List<String> callerActiveFamilies = familyRepository.findActiveFamilyIdsByMemberUuid(callerUuid.trim());
             if (!CollectionUtils.isEmpty(callerActiveFamilies)) {
                 throw new CustomException(FamilyConstants.ERROR_MEMBER_ALREADY_EXISTS,

@@ -463,4 +463,17 @@ class FamilyProfileServiceImplTest {
         assertEquals(FamilyConstants.ERROR_MEMBER_ALREADY_EXISTS, ex.getCode());
         assertEquals("Applicant already belongs to active family: FAM-2026-000094", ex.getMessage());
     }
+
+    @Test
+    @DisplayName("checkAadhaarHof: Rejects unauthenticated caller without userInfo.uuid")
+    void checkAadhaarHof_MissingCallerInfo_ThrowsUnauthorized() {
+        CustomException ex = assertThrows(CustomException.class, () ->
+                familyProfileService.checkAadhaarHof(AadhaarHofCheckRequest.builder()
+                        .requestInfo(RequestInfo.builder().build())
+                        .aadhaarNumber("123456789012")
+                        .tenantId("pg.citya")
+                        .build()));
+
+        assertEquals(FamilyConstants.ERROR_UNAUTHORIZED_ACCESS, ex.getCode());
+    }
 }

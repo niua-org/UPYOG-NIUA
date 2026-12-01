@@ -280,10 +280,7 @@ public class FamilyMemberServiceImpl implements FamilyMemberService {
                     throw new CustomException(FamilyConstants.ERROR_MEMBER_ASSET_SYNC_FAILED, FamilyConstants.MSG_MEMBER_ASSET_SYNC_FAILED);
                 }
             } else {
-                if (memberAssetService != null) {
-                    memberAssetService.persistMemberAssets(Collections.singletonList(newMember), existingFamily.getTenantId(), requestInfo);
-                }
-                log.info("[UPYOG-MEMBER-SERVICE] Successfully synchronized assets for added member: {} in family: {}",
+                log.info("[UPYOG-MEMBER-SERVICE] Successfully synchronized demographics for added member: {} in family: {}",
                         newMember.getUserUuid(), existingFamily.getFamilyId());
             }
         } else {
@@ -299,8 +296,11 @@ public class FamilyMemberServiceImpl implements FamilyMemberService {
         existingFamily.getAuditDetails().setLastModifiedBy(userUuid);
         existingFamily.getAuditDetails().setLastModifiedTime(now);
 
-        // Persist to Database via Kafka Persister (standard UPYOG pattern)
+        // Persist family update and local member assets via Kafka Persister (independent of egov-user sync)
         kafkaProducer.push(configuration.getUpdateFamilyTopic(), new FamilyRequest(requestInfo, existingFamily));
+        if (memberAssetService != null && hasAddedAssets) {
+            memberAssetService.persistMemberAssets(Collections.singletonList(newMember), existingFamily.getTenantId(), requestInfo);
+        }
 
         enrichCitizenDemographics(Collections.singletonList(existingFamily), requestInfo);
         log.info("[UPYOG-MEMBER-SERVICE] Successfully queued member {} link to family {} in Kafka persister",
@@ -389,10 +389,7 @@ public class FamilyMemberServiceImpl implements FamilyMemberService {
                     throw new CustomException(FamilyConstants.ERROR_MEMBER_ASSET_SYNC_FAILED, FamilyConstants.MSG_MEMBER_ASSET_SYNC_FAILED);
                 }
             } else {
-                if (memberAssetService != null) {
-                    memberAssetService.persistMemberAssets(Collections.singletonList(joinedMember), existingFamily.getTenantId(), requestInfo);
-                }
-                log.info("[UPYOG-MEMBER-SERVICE] Successfully synchronized assets for joined member: {} in family: {}",
+                log.info("[UPYOG-MEMBER-SERVICE] Successfully synchronized demographics for joined member: {} in family: {}",
                         joinedMember.getUserUuid(), existingFamily.getFamilyId());
             }
         } else {
@@ -408,8 +405,11 @@ public class FamilyMemberServiceImpl implements FamilyMemberService {
         existingFamily.getAuditDetails().setLastModifiedBy(userUuid);
         existingFamily.getAuditDetails().setLastModifiedTime(now);
 
-        // Persist to Database via Kafka Persister (standard UPYOG pattern)
+        // Persist family update and local member assets via Kafka Persister (independent of egov-user sync)
         kafkaProducer.push(configuration.getUpdateFamilyTopic(), new FamilyRequest(requestInfo, existingFamily));
+        if (memberAssetService != null && hasAssets) {
+            memberAssetService.persistMemberAssets(Collections.singletonList(joinedMember), existingFamily.getTenantId(), requestInfo);
+        }
 
         enrichCitizenDemographics(Collections.singletonList(existingFamily), requestInfo);
         log.info("[UPYOG-MEMBER-SERVICE] Successfully queued joined member {} to family {} in Kafka persister",

@@ -82,34 +82,53 @@ public class AssetAuthorizationService {
     }
 
     /**
-     * Determines whether the caller has a privileged administrative, employee, or system role.
+     * Determines whether the caller has a privileged administrative or system role configured in
+     * {@code egov.asset.privileged.roles}.
      *
      * @param requestInfo request context
-     * @return true if caller has privileged role, false otherwise
+     * @return true if caller is SYSTEM or holds a configured privileged role, false otherwise
      */
     public boolean isPrivilegedCaller(RequestInfo requestInfo) {
         if (requestInfo == null || requestInfo.getUserInfo() == null) {
             return false;
         }
         User callerInfo = requestInfo.getUserInfo();
-        String userType = callerInfo.getType();
-        if (FamilyConstants.USER_TYPE_EMPLOYEE.equalsIgnoreCase(userType)
-                || AssetConstants.USER_TYPE_SYSTEM.equalsIgnoreCase(userType)) {
+        if (AssetConstants.USER_TYPE_SYSTEM.equalsIgnoreCase(callerInfo.getType())) {
             return true;
         }
-
-        Set<String> privilegedRoles = (configuration != null && configuration.getAssetPrivilegedRoles() != null)
-                ? configuration.getAssetPrivilegedRoles()
-                : Collections.emptySet();
-        if (callerInfo.getRoles() != null) {
-            for (Role role : callerInfo.getRoles()) {
-                if (role != null && StringUtils.isNotBlank(role.getCode())
-                        && privilegedRoles.contains(role.getCode().trim().toUpperCase())) {
-                    return true;
-                }
+        if (configuration == null || callerInfo.getRoles() == null) {
+            return false;
+        }
+        Set<String> privilegedRoles = configuration.getAssetPrivilegedRoles();
+        if (privilegedRoles == null || privilegedRoles.isEmpty()) {
+            return false;
+        }
+        for (Role role : callerInfo.getRoles()) {
+            if (role != null && StringUtils.isNotBlank(role.getCode())
+                    && privilegedRoles.contains(role.getCode().trim().toUpperCase())) {
+                return true;
             }
         }
         return false;
+    }
+
+    /**
+     * Checks whether a privileged caller's tenant permits accessing resources under {@code targetTenantId}.
+     *
+     * @param requestInfo    request context containing caller tenant affiliation
+     * @param targetTenantId tenant identifier of the target asset
+     * @return true if tenant matches or caller belongs to configured {@code state.level.tenant.id}
+     */
+    public boolean isTenantAllowed(RequestInfo requestInfo, String targetTenantId) {
+        String callerTenant = (requestInfo != null && requestInfo.getUserInfo() != null)
+                ? requestInfo.getUserInfo().getTenantId()
+                : null;
+        if (StringUtils.isBlank(targetTenantId) || StringUtils.isBlank(callerTenant)) {
+            return true;
+        }
+        String stateTenant = configuration != null ? configuration.getStateLevelTenantId() : null;
+        return callerTenant.trim().equalsIgnoreCase(targetTenantId.trim())
+                || (StringUtils.isNotBlank(stateTenant) && stateTenant.trim().equalsIgnoreCase(callerTenant.trim()));
     }
 
     /**
@@ -130,6 +149,11 @@ public class AssetAuthorizationService {
         }
 
         if (isPrivilegedCaller(requestInfo)) {
+            if (!isTenantAllowed(requestInfo, tenantId)) {
+                log.warn("[ASSET-AUTH] Cross-tenant asset access blocked for privileged actor {} on tenant {}", callerUuid, tenantId);
+                throw new CustomException(AssetConstants.ERROR_UNAUTHORIZED_ACCESS,
+                        "Unauthorized access: Caller tenant does not match asset tenant " + tenantId);
+            }
             log.info("[ASSET-AUTH] Privileged actor {} granted access to assets of citizen {}", callerUuid, targetUserUuid);
             return;
         }
@@ -158,7 +182,7 @@ public class AssetAuthorizationService {
             return false;
         }
         if (isPrivilegedCaller(requestInfo)) {
-            return true;
+            return isTenantAllowed(requestInfo, tenantId);
         }
         if (requestInfo == null || requestInfo.getUserInfo() == null
                 || StringUtils.isBlank(requestInfo.getUserInfo().getUuid())) {
@@ -170,7 +194,14 @@ public class AssetAuthorizationService {
     }
 
     /**
-     * Scopes search criteria and validates read access for citizen callers.
+     * Scopes search criteria and validates read access for citizen and privileged callers.
+     *
+     * @param callerUuid      UUID of the calling actor
+     * @param targetUserUuid  optional single target citizen UUID filter
+     * @param targetUserUuids optional list of target citizen UUIDs filter
+     * @param tenantId        target tenant identifier
+     * @param requestInfo     request context envelope
+     * @param userUuidSetter  callback to scope query criteria to {@code callerUuid} for citizens
      */
     public void scopeSearchCriteria(String callerUuid,
                                     String targetUserUuid,
@@ -179,6 +210,11 @@ public class AssetAuthorizationService {
                                     RequestInfo requestInfo,
                                     Consumer<String> userUuidSetter) {
         if (isPrivilegedCaller(requestInfo)) {
+            if (!isTenantAllowed(requestInfo, tenantId)) {
+                log.warn("[ASSET-AUTH] Cross-tenant asset search blocked for actor {} on tenant {}", callerUuid, tenantId);
+                throw new CustomException(AssetConstants.ERROR_UNAUTHORIZED_ACCESS,
+                        "Unauthorized access: Caller tenant does not match search tenant " + tenantId);
+            }
             return;
         }
         if (StringUtils.isBlank(targetUserUuid) && CollectionUtils.isEmpty(targetUserUuids)) {

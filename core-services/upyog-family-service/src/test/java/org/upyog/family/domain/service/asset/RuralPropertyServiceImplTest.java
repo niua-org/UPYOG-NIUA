@@ -67,7 +67,11 @@ public class RuralPropertyServiceImplTest {
         idGenRepository = mock(IdGenRepository.class);
         familyRepository = mock(FamilyRepository.class);
 
-        assetAuthorizationService = new AssetAuthorizationService(userClient, familyRepository);
+        assetAuthorizationService = new AssetAuthorizationService(userClient, familyRepository,
+                org.upyog.family.config.FamilyConfiguration.builder()
+                        .assetPrivilegedRoles("EMPLOYEE")
+                        .stateLevelTenantId("pg")
+                        .build());
 
         ruralPropertyService = new RuralPropertyServiceImpl(
                 propertyRepository,

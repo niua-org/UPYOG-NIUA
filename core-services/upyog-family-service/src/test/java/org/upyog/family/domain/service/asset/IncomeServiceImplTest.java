@@ -64,7 +64,11 @@ public class IncomeServiceImplTest {
         userClient = mock(UserClient.class);
         familyRepository = mock(FamilyRepository.class);
 
-        assetAuthorizationService = new AssetAuthorizationService(userClient, familyRepository);
+        assetAuthorizationService = new AssetAuthorizationService(userClient, familyRepository,
+                FamilyConfiguration.builder()
+                        .assetPrivilegedRoles("EMPLOYEE")
+                        .stateLevelTenantId("pg")
+                        .build());
 
         familyConfiguration = mock(FamilyConfiguration.class);
         when(familyConfiguration.getIncomeIdentifierTypeCacheTtlMillis()).thenReturn(300000L);

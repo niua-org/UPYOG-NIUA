@@ -436,8 +436,14 @@ public class FamilyServiceImpl implements FamilyService {
         if (updatePayload.getDocuments() != null) {
             existingFamily.setDocuments(updatePayload.getDocuments());
             for (FamilyDocument d : existingFamily.getDocuments()) {
+                if (StringUtils.isBlank(d.getId())) {
+                    d.setId(UUID.randomUUID().toString());
+                }
                 d.setFamilyId(existingFamily.getFamilyId());
                 d.setTenantId(existingFamily.getTenantId());
+                if (d.getActive() == null) {
+                    d.setActive(true);
+                }
                 if (d.getAuditDetails() == null) {
                     d.setAuditDetails(existingFamily.getAuditDetails());
                 } else {

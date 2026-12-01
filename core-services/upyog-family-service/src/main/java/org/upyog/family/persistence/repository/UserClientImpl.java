@@ -349,36 +349,32 @@ public class UserClientImpl implements UserClient {
                 memberMap.put(FamilyConstants.JSON_KEY_FAMILY_ID, m.getFamilyId());
             }
 
-            // Demographics & Documents from citizenDetails if present
+            // Demographics & Documents from citizenDetails if present (assets live in upyog-family-service)
+            boolean hasUserDemographicsOrDocs = false;
             if (m.getCitizenDetails() != null) {
                 CitizenProfile cp = m.getCitizenDetails();
                 if (StringUtils.isNotBlank(cp.getCaste())) {
                     memberMap.put(FamilyConstants.JSON_KEY_CASTE, cp.getCaste());
+                    hasUserDemographicsOrDocs = true;
                 }
                 if (cp.getIsSpeciallyAbled() != null) {
                     memberMap.put(FamilyConstants.JSON_KEY_IS_SPECIALLY_ABLED, cp.getIsSpeciallyAbled());
+                    hasUserDemographicsOrDocs = true;
                 }
                 if (cp.getDocuments() != null && !cp.getDocuments().isEmpty()) {
                     memberMap.put(FamilyConstants.JSON_KEY_DOCUMENTS, cp.getDocuments());
+                    hasUserDemographicsOrDocs = true;
                 }
             }
 
-            // Directly declared properties, income, vehicles on member
-            if (m.getProperties() != null && !m.getProperties().isEmpty()) {
-                memberMap.put(FamilyConstants.JSON_KEY_PROPERTIES, m.getProperties());
+            if (hasUserDemographicsOrDocs) {
+                memberPayloadList.add(memberMap);
             }
-            if (m.getIncome() != null) {
-                memberMap.put(FamilyConstants.JSON_KEY_INCOME, m.getIncome());
-            }
-            if (m.getVehicles() != null && !m.getVehicles().isEmpty()) {
-                memberMap.put(FamilyConstants.JSON_KEY_VEHICLES, m.getVehicles());
-            }
-
-            memberPayloadList.add(memberMap);
         }
 
         if (memberPayloadList.isEmpty()) {
-            return false;
+            log.debug("[UPYOG-USER-CLIENT] No member demographics or documents to sync to egov-user");
+            return true;
         }
 
         Map<String, Object> requestBody = new HashMap<>();
@@ -497,7 +493,8 @@ public class UserClientImpl implements UserClient {
                             .build());
             return response != null && Boolean.TRUE.equals(response.getValid());
         }
-        return true;
+        log.warn("[UPYOG-USER-CLIENT] UrbanPropertyService unavailable to validate consent token for property: {}", propertyId);
+        return false;
     }
 
     /**
