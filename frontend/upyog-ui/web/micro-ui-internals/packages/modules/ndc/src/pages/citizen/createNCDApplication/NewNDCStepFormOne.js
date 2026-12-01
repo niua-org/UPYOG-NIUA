@@ -209,22 +209,6 @@ export const NewNDCStepFormOne = ({ config, onGoNext, onBackClick, t }) => {
       }
     });
 
-    if (
-      data?.PropertyDetails?.tlNumber &&
-      !ndcDetails.some((d) => d.businessService === "TL" && d.consumerCode === data?.PropertyDetails?.tlNumber)
-    ) {
-      ndcDetails.push({
-        applicantId: applicantId,
-        businessService: "TL",
-        consumerCode: data?.PropertyDetails?.tlNumber,
-        additionalDetails: {
-          propertyAddress: data?.PropertyDetails?.address,
-          propertyType: data?.cpt?.details?.usageCategory,
-        },
-        dueAmount: 0,
-      });
-    }
-
     /*
      * =======================================================
      * PROPERTY TAX
@@ -442,22 +426,6 @@ export const NewNDCStepFormOne = ({ config, onGoNext, onBackClick, t }) => {
           });
         }
       });
-
-      if (
-        data?.PropertyDetails?.tlNumber &&
-        !ndcDetails.some((d) => d.businessService === "TL" && d.consumerCode === data?.PropertyDetails?.tlNumber)
-      ) {
-        ndcDetails.push({
-          applicantId: applicantId,
-          businessService: "TL",
-          consumerCode: data?.PropertyDetails?.tlNumber,
-          additionalDetails: {
-            propertyAddress: data?.PropertyDetails?.address,
-            propertyType: data?.cpt?.details?.usageCategory,
-          },
-          dueAmount: 0,
-        });
-      }
 
       /*
        * =====================================================

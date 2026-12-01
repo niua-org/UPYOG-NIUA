@@ -226,13 +226,6 @@ const ApplicationOverview = () => {
       item?.businessService === "SW" 
   );
 
-  const hasBPA = ndcDetailsList.some(
-    (item) =>
-      item?.businessService === "BPA" ||
-      item?.businessService?.includes("BPA") ||
-      item?.businessService?.includes("BUILDING")
-  );
-
   const hasPT = ndcDetailsList.some(
     (item) =>
       item?.businessService === "PT"
@@ -250,7 +243,6 @@ const ApplicationOverview = () => {
     const act = item?.action;
     if (act === "FORWARD_TL") return hasTL;
     if (act === "FORWARD_WS_SW") return hasWS_SW;
-    if (act === "FORWARD_BPA") return hasBPA;
     if (act === "FORWARD_PT") return hasPT;
     return true;
   });
@@ -694,7 +686,12 @@ const ApplicationOverview = () => {
           )}
         </div>
       </Card>
-      <NDCWFTimeline workflowDetails={workflowDetails} application={applicationDetails?.Applications?.[0]} t={t} />
+      <NDCWFTimeline
+        workflowDetails={workflowDetails}
+        application={applicationDetails?.Applications?.[0]}
+        userType="employee"
+        t={t}
+      />
 
       {applicationDetails?.Applications?.[0]?.applicationStatus !== "INITIATED" && actions?.length && (
         <ActionBar>

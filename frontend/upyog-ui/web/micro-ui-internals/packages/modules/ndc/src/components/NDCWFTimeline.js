@@ -11,7 +11,27 @@ import {
   DisplayPhotos,
 } from "@nudmcdgnpm/digit-ui-react-components";
 
-const NDCWFCaption = ({ data, OpenImage, t }) => {
+/**
+ * Caption renderer for a single NDC workflow checkpoint.
+ * Displays the checkpoint timestamp, actor name and optional designation,
+ * phone number, submission channel, comments, workflow comments, and attachment thumbnails.
+ *
+ * @param {object} props - Component props.
+ * @param {object} props.data - Normalized checkpoint caption payload.
+ * @param {string} [props.data.date] - Formatted date of the workflow transition.
+ * @param {string} [props.data.name] - Assigner or assignee display name.
+ * @param {string|null} [props.data.designation] - Localized employee designation label.
+ * @param {string} [props.data.mobileNumber] - Contact number rendered via `TelePhone`.
+ * @param {string|null} [props.data.source] - Application submission channel code.
+ * @param {string} [props.data.comment] - Primary workflow transition comment.
+ * @param {string[]} [props.data.wfComment] - Additional workflow comment strings.
+ * @param {object} [props.data.thumbnailsToShow] - Attachment thumbnails and full image URLs.
+ * @param {Function} props.OpenImage - Handler invoked when an attachment thumbnail is clicked.
+ * @param {Function} props.t - i18next translation function.
+ * @param {boolean} [props.isEmployee=false] - Whether timeline is rendered in employee portal context; gates contact number display.
+ * @returns {JSX.Element} Checkpoint caption block.
+ */
+const NDCWFCaption = ({ data, OpenImage, t, isEmployee = false }) => {
   return (
     <div style={{ marginTop: "6px" }}>
       {data?.date && (
@@ -29,7 +49,7 @@ const NDCWFCaption = ({ data, OpenImage, t }) => {
           ) : null}
         </p>
       )}
-      {data?.mobileNumber && (
+      {isEmployee && data?.mobileNumber && (
         <div style={{ margin: "2px 0" }}>
           <TelePhone mobile={data.mobileNumber} />
         </div>
@@ -76,15 +96,39 @@ const NDCWFCaption = ({ data, OpenImage, t }) => {
   );
 };
 
+/**
+ * Workflow timeline component for NDC applications using the standard UPYOG
+ * `ConnectingCheckPoints` and `CheckPoint` layout.
+ * Renders workflow transitions from passed `workflowDetails` or fetches them for `ndc-services`,
+ * resolves checkpoint state labels, and enriches employee designations only for employee sessions
+ * so citizen views do not trigger unauthorized HRMS employee searches.
+ *
+ * @param {object} props - Component props.
+ * @param {object} [props.workflowDetails] - Pre-fetched workflow details object from `useWorkflowDetails`.
+ * @param {object} [props.application] - NDC application object containing `applicationNo`, `tenantId`, `channel`, and `auditDetails`.
+ * @param {string} [props.id] - Application business ID used when `application.applicationNo` is omitted.
+ * @param {string} [props.tenantId] - Tenant ID override for workflow and employee lookups.
+ * @param {string} [props.userType] - Portal context (`"citizen"` or `"employee"`); inferred from user/URL if omitted.
+ * @param {Function} [props.t] - Optional i18next translation function.
+ * @returns {JSX.Element|null} Timeline card, loader, or `null` when no transitions exist.
+ */
 const NDCWFTimeline = ({
   workflowDetails: propWorkflowDetails,
   application,
   id,
   tenantId: propTenantId,
+  userType: propUserType,
   t: propT,
 }) => {
   const { t: hookT } = useTranslation();
   const t = propT || hookT;
+
+  const userInfo = Digit.UserService.getUser()?.info;
+  const resolvedUserType =
+    propUserType?.toLowerCase() ||
+    userInfo?.type?.toLowerCase() ||
+    (window.location.href.includes("/citizen") ? "citizen" : "employee");
+  const isEmployee = resolvedUserType === "employee";
 
   const tenantId =
     propTenantId ||
@@ -125,7 +169,7 @@ const NDCWFTimeline = ({
   const { data: employeeData } = Digit.Hooks.useEmployeeSearch(
     tenantId,
     { codes: userCodes, isActive: true },
-    { enabled: !!userCodes }
+    { enabled: isEmployee && !!userCodes }
   );
 
   const designationMap = useMemo(() => {
@@ -141,6 +185,13 @@ const NDCWFTimeline = ({
     return map;
   }, [employeeData]);
 
+  /**
+   * Opens a full-size attachment image in a new browser tab.
+   *
+   * @param {string} imageSource - Fallback thumbnail or image URL.
+   * @param {number} index - Clicked thumbnail index.
+   * @param {object} thumbnailsToShow - Attachment map containing `images`, `fullImage`, and `thumbs`.
+   */
   const OpenImage = (imageSource, index, thumbnailsToShow) => {
     const url =
       thumbnailsToShow?.images?.[index] ||
@@ -151,6 +202,12 @@ const NDCWFTimeline = ({
     }
   };
 
+  /**
+   * Resolves the localized status label for a workflow checkpoint using NDC key fallbacks.
+   *
+   * @param {object} checkpoint - Workflow timeline entry.
+   * @returns {string} Localized checkpoint heading.
+   */
   const getCheckpointLabel = (checkpoint) => {
     const stateCode = checkpoint?.state || checkpoint?.status;
     const action = checkpoint?.performedAction;
@@ -176,6 +233,12 @@ const NDCWFTimeline = ({
     return stateCode || t("CS_COMMON_NA");
   };
 
+  /**
+   * Builds caption props and returns the rendered `NDCWFCaption` for a timeline entry.
+   *
+   * @param {object} checkpoint - Workflow timeline entry.
+   * @returns {JSX.Element} Caption component for the checkpoint.
+   */
   const getTimelineCaptions = (checkpoint) => {
     const userName =
       checkpoint?.assigner?.userName || checkpoint?.assignes?.[0]?.userName;
@@ -191,16 +254,24 @@ const NDCWFTimeline = ({
           : null),
       name: checkpoint?.assigner?.name || checkpoint?.assignes?.[0]?.name,
       designation,
-      mobileNumber:
-        checkpoint?.assigner?.mobileNumber ||
-        checkpoint?.assignes?.[0]?.mobileNumber,
+      mobileNumber: isEmployee
+        ? checkpoint?.assigner?.mobileNumber ||
+          checkpoint?.assignes?.[0]?.mobileNumber
+        : null,
       source: application?.channel || null,
       comment: checkpoint?.comment,
       wfComment: checkpoint?.wfComment,
       thumbnailsToShow: checkpoint?.thumbnailsToShow,
     };
 
-    return <NDCWFCaption data={captionData} OpenImage={OpenImage} t={t} />;
+    return (
+      <NDCWFCaption
+        data={captionData}
+        OpenImage={OpenImage}
+        t={t}
+        isEmployee={isEmployee}
+      />
+    );
   };
 
   if (isLoading) {

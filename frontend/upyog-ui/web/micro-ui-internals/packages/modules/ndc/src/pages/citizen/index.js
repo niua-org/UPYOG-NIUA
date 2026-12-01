@@ -33,6 +33,7 @@ const App = () => {
   const NDCResponseCitizen = Digit.ComponentRegistryService.getComponent("NDCResponseCitizen");
   const ApplicationOverview = Digit?.ComponentRegistryService?.getComponent("CitizenApplicationOverview");
   const isResponse = window.location.href.includes("/response");
+  const isNewApplication = location.pathname.includes("/new-application");
   const isMobile = window.Digit.Utils.browser.isMobile();
 
   return (
@@ -41,7 +42,7 @@ const App = () => {
         {!isResponse ? (
           <div className={window.location.href.includes("application-overview") || isMobile ? 'ndc-margin-left-10' : ''}>
             <BackButton>{t("CS_COMMON_BACK")}</BackButton>
-            <NDCBreadCrumbs location={location} />
+            {!isNewApplication && <NDCBreadCrumbs location={location} />}
           </div>
         ) : null}
         <Routes>

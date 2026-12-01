@@ -3,10 +3,11 @@ import React, { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useTranslation } from "react-i18next";
 import { useLocation } from "react-router-dom";
-import { Stepper, Toast, BackButton } from "@nudmcdgnpm/digit-ui-react-components";
+import { Stepper, Toast } from "@nudmcdgnpm/digit-ui-react-components";
 
 import { config } from "../../../config/citizen/CitizenNDCApplicationConfig";
 import { setNDCStep, updateNDCForm, resetNDCForm } from "../../../redux/actions/NDCFormActions";
+import { ROUTE_TO_STEP, getRouteInfo, getApplicationNumber, navigateToStep } from "../../../utils/stepNavigation";
 
 const getLocalLabel = (t, key, fallback) => {
   if (!key) return fallback;
@@ -65,47 +66,6 @@ const updatedCreateEmployeeconfig = createEmployeeConfig.map((item) => {
     currStepConfig: config.filter((newConfigItem) => newConfigItem.stepNumber === item.stepNumber),
   };
 });
-
-const STEP_ROUTES = {
-  1: "application-details",
-  2: "documents",
-  3: "summary",
-};
-
-const ROUTE_TO_STEP = {
-  "application-details": 1,
-  "documents": 2,
-  "summary": 3,
-};
-
-const getRouteInfo = (pathname) => {
-  const match = pathname.match(/^(.*?)\/(application-details|documents|summary)\/?$/);
-  if (match) {
-    return {
-      basePath: match[1],
-      stepRoute: match[2],
-      stepNumber: ROUTE_TO_STEP[match[2]] || 1,
-    };
-  }
-  return {
-    basePath: pathname.replace(/\/+$/, ""),
-    stepRoute: null,
-    stepNumber: 1,
-  };
-};
-
-const getApplicationNumber = (pathname) => {
-  const match = pathname.match(/(NDC-[A-Za-z0-9\-_]+)/);
-  if (match) return match[1];
-
-  const cleaned = pathname.replace(/\/(application-details|documents|summary)\/?$/, "");
-  const segments = cleaned.split("/").filter(Boolean);
-  const last = segments[segments.length - 1];
-  if (last && last !== "new-application" && last !== "create") {
-    return last;
-  }
-  return null;
-};
 
 export const NewNDCStepForm = () => {
   const navigate = Digit.Hooks.useCustomNavigate();
@@ -174,10 +134,14 @@ export const NewNDCStepForm = () => {
     };
   }, [dispatch]);
 
+  /**
+   * Navigates to the sub-route for `targetStep` and syncs the active step in Redux.
+   *
+   * @param {number} targetStep - Target stepper step (`1`, `2`, or `3`).
+   * @returns {void}
+   */
   const handleStepChange = (targetStep) => {
-    const nextRoute = STEP_ROUTES[targetStep] || "application-details";
-    dispatch(setNDCStep(targetStep));
-    navigate(`${basePath}/${nextRoute}`);
+    navigateToStep(targetStep, { basePath, dispatch, navigate, setNDCStep });
   };
 
   const handleSubmit = () => {};
@@ -206,10 +170,6 @@ export const NewNDCStepForm = () => {
 
   return (
     <div className="citizen-ndc-page employeeCard ndc-hide-vertical-stepper">
-      <div className="citizen-ndc-top-nav">
-        <BackButton>{getLocalLabel(t, "CS_COMMON_BACK", "Back")}</BackButton>
-      </div>
-
       <div className="citizen-ndc-hero-card">
         <div className="citizen-ndc-hero-left">
           <div className="citizen-ndc-hero-icon">

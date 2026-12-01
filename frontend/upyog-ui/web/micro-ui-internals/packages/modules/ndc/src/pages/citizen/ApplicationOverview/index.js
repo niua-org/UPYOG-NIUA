@@ -373,7 +373,12 @@ const CitizenApplicationOverview = () => {
           )}
         </div>
       </Card>
-      <NDCWFTimeline workflowDetails={workflowDetails} application={applicationDetails?.Applications?.[0]} t={t} />
+      <NDCWFTimeline
+        workflowDetails={workflowDetails}
+        application={applicationDetails?.Applications?.[0]}
+        userType="citizen"
+        t={t}
+      />
       {(isLoading || isDetailsLoading || checkLoading || getLoader) && <Loader page={true} />}
     </div>
   );

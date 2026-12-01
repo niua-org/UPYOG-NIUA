@@ -5,14 +5,34 @@ import { useSelector } from "react-redux";
 import { useTranslation } from "react-i18next";
 import "../../css/ndc.css";
 
+/**
+ * Form step component for viewing, adding, and verifying dues across Water (`WS`), Sewerage (`SW`),
+ * and Trade License (`TL`) records associated with the selected property, as well as selecting and
+ * validating applicant/owner contact details.
+ *
+ * State shape (`propertyDetails`, synced to FormComposer via `onSelect("PropertyDetails", ...)`):
+ * - `waterConnection`: Array of `{ connectionNo: string, isEdit: boolean, billData: Object, isLoading: boolean }`.
+ * - `sewerageConnection`: Array of `{ connectionNo: string, isEdit: boolean, billData: Object, isLoading: boolean }`.
+ * - `tradeLicense`: Array of `{ connectionNo: string, billConsumerCode?: string, isEdit: boolean, billData: Object, isLoading: boolean }`.
+ * - `tlNumber`: String derived from `tradeLicense[0]?.connectionNo` whenever TL search results sync, a manual TL input changes, or a TL row is deleted.
+ * - `propertyBillData`: `{ isLoading: boolean, billData: Object }` for PT bill status.
+ * - `firstName`, `email`, `mobileNumber`, `address`, `remarks`: Owner/applicant contact fields.
+ *
+ * @param {Object} props - Component props.
+ * @param {Object} props.config - Form step configuration object.
+ * @param {Function} props.onSelect - FormComposer callback `(key, value, config) => void`.
+ * @param {string} props.userType - Current portal user type (`"citizen"` or `"employee"`).
+ * @param {Object} props.formData - Current NDC form data.
+ * @param {Object} props.formState - FormComposer form state.
+ * @param {Function} props.clearErrors - Callback to clear validation errors.
+ * @returns {JSX.Element} Property details, utility dues, and owner details section.
+ */
 export const PropertyDetailsForm = ({ config, onSelect, userType, formData, formState, clearErrors }) => {
   const { control, setValue } = useForm({
     mode: "onChange",
   });
 
   const { t } = useTranslation();
-
-  const tenantId = Digit.ULBService.getCurrentTenantId();
 
   const apiDataCheck = useSelector((state) => state.ndc.NDCForm?.formData?.responseData);
 
@@ -22,12 +42,21 @@ export const PropertyDetailsForm = ({ config, onSelect, userType, formData, form
 
   const cpt = cptFromRedux?.details ? cptFromRedux : formData?.cpt?.details ? formData?.cpt : cptFromRedux || formData?.cpt;
 
+  const tenantId =
+    cpt?.details?.tenantId ||
+    Digit.ULBService.getCitizenCurrentTenant(true) ||
+    Digit.ULBService.getCurrentTenantId();
+
   const getFieldLabel = (key, fallback) => {
     const translated = t(key);
     return translated && translated !== key ? translated : fallback;
   };
 
   const propertyId = cpt?.details?.propertyId;
+  const ownerMobile =
+    cpt?.details?.owners?.find((o) => o.status !== "INACTIVE" && o.mobileNumber)?.mobileNumber ||
+    cpt?.details?.owners?.[0]?.mobileNumber ||
+    "";
 
   const [showToast, setShowToast] = useState(null);
   const [propertyLoader, setPropertyLoader] = useState(false);
@@ -43,7 +72,20 @@ export const PropertyDetailsForm = ({ config, onSelect, userType, formData, form
       propertyId: propertyId,
     },
     config: {
-      enabled: !!propertyId,
+      enabled: Boolean(propertyId && tenantId),
+    },
+    bussinessService: "WS",
+    t,
+  });
+
+  const { isLoading: waterApplicationLoading, data: waterApplicationData } = Digit.Hooks.ws.useSearchWS({
+    tenantId,
+    filters: {
+      searchType: "APPLICATION",
+      propertyId: propertyId,
+    },
+    config: {
+      enabled: Boolean(propertyId && tenantId),
     },
     bussinessService: "WS",
     t,
@@ -56,7 +98,20 @@ export const PropertyDetailsForm = ({ config, onSelect, userType, formData, form
       propertyId: propertyId,
     },
     config: {
-      enabled: !!propertyId,
+      enabled: Boolean(propertyId && tenantId),
+    },
+    bussinessService: "SW",
+    t,
+  });
+
+  const { isLoading: sewerageApplicationLoading, data: sewerageApplicationData } = Digit.Hooks.ws.useSearchWS({
+    tenantId,
+    filters: {
+      searchType: "APPLICATION",
+      propertyId: propertyId,
+    },
+    config: {
+      enabled: Boolean(propertyId && tenantId),
     },
     bussinessService: "SW",
     t,
@@ -65,11 +120,11 @@ export const PropertyDetailsForm = ({ config, onSelect, userType, formData, form
   const { isLoading: tradeLicenseLoading, data: tradeLicenseData } = Digit.Hooks.tl.useSearch({
     tenantId,
     filters: {
-      propertyId: propertyId,
-      propertyIds: propertyId,
+      mobileNumber: ownerMobile,
+      limit: 50,
     },
     config: {
-      enabled: !!propertyId,
+      enabled: Boolean(propertyId && tenantId && ownerMobile),
     },
   });
 
@@ -225,12 +280,55 @@ export const PropertyDetailsForm = ({ config, onSelect, userType, formData, form
     });
   }, [cpt?.details, apiDataCheck, selectedRow]);
 
+  /**
+   * Merges issued WS/SW connections with pending-payment applications (`PENDING_FOR_PAYMENT`),
+   * deduplicating by connection/application number.
+   *
+   * @param {Array<Object>} connectionsData - Issued connection records (`connectionNo`).
+   * @param {Array<Object>} applicationsData - Application records (`applicationNo`, `applicationStatus`).
+   * @returns {Array<{connectionNo: string, isEdit: boolean, billData: Object, isLoading: boolean}>} Normalized row list.
+   */
+  const mergeWsSwRows = (connectionsData, applicationsData) => {
+    const seen = new Set();
+    const rows = [];
+
+    (connectionsData || []).forEach((item) => {
+      const code = item?.connectionNo;
+      if (code && !seen.has(code)) {
+        seen.add(code);
+        rows.push({
+          connectionNo: code,
+          isEdit: false,
+          billData: {},
+          isLoading: false,
+        });
+      }
+    });
+
+    (applicationsData || []).forEach((item) => {
+      const code = item?.applicationNo;
+      if (code && !seen.has(code) && (!item?.connectionNo || item?.applicationStatus === "PENDING_FOR_PAYMENT")) {
+        seen.add(code);
+        rows.push({
+          connectionNo: code,
+          isEdit: false,
+          billData: {},
+          isLoading: false,
+        });
+      }
+    });
+
+    return rows;
+  };
+
   useEffect(() => {
     let waterConnection = [];
 
     if (apiDataCheck?.[0]?.NdcDetails) {
       waterConnection =
-        apiDataCheck?.[0]?.NdcDetails?.filter((item) => item.businessService === "WS")?.map((item) => ({
+        apiDataCheck?.[0]?.NdcDetails?.filter(
+          (item) => item.businessService === "WS" || item.businessService === "WS.ONE_TIME_FEE"
+        )?.map((item) => ({
           connectionNo: item?.consumerCode,
           isEdit: false,
           billData: {
@@ -239,27 +337,26 @@ export const PropertyDetailsForm = ({ config, onSelect, userType, formData, form
           isLoading: false,
         })) || [];
     } else {
-      waterConnection =
-        waterConnectionData?.map((item) => ({
-          connectionNo: item?.connectionNo,
-          isEdit: false,
-          billData: {},
-          isLoading: false,
-        })) || [];
+      waterConnection = mergeWsSwRows(waterConnectionData, waterApplicationData);
     }
 
-    setPropertyDetails((prev) => ({
-      ...prev,
-      waterConnection,
-    }));
-  }, [waterConnectionData, apiDataCheck]);
+    setPropertyDetails((prev) => {
+      const manualRows = (prev?.waterConnection || []).filter((item) => item?.isEdit);
+      return {
+        ...prev,
+        waterConnection: [...waterConnection, ...manualRows],
+      };
+    });
+  }, [waterConnectionData, waterApplicationData, apiDataCheck]);
 
   useEffect(() => {
     let sewerageConnection = [];
 
     if (apiDataCheck?.[0]?.NdcDetails) {
       sewerageConnection =
-        apiDataCheck?.[0]?.NdcDetails?.filter((item) => item.businessService === "SW")?.map((item) => ({
+        apiDataCheck?.[0]?.NdcDetails?.filter(
+          (item) => item.businessService === "SW" || item.businessService === "SW.ONE_TIME_FEE"
+        )?.map((item) => ({
           connectionNo: item?.consumerCode,
           isEdit: false,
           billData: {
@@ -268,20 +365,17 @@ export const PropertyDetailsForm = ({ config, onSelect, userType, formData, form
           isLoading: false,
         })) || [];
     } else {
-      sewerageConnection =
-        sewerageConnectionData?.map((item) => ({
-          connectionNo: item?.connectionNo,
-          isEdit: false,
-          billData: {},
-          isLoading: false,
-        })) || [];
+      sewerageConnection = mergeWsSwRows(sewerageConnectionData, sewerageApplicationData);
     }
 
-    setPropertyDetails((prev) => ({
-      ...prev,
-      sewerageConnection,
-    }));
-  }, [sewerageConnectionData, apiDataCheck]);
+    setPropertyDetails((prev) => {
+      const manualRows = (prev?.sewerageConnection || []).filter((item) => item?.isEdit);
+      return {
+        ...prev,
+        sewerageConnection: [...sewerageConnection, ...manualRows],
+      };
+    });
+  }, [sewerageConnectionData, sewerageApplicationData, apiDataCheck]);
 
   useEffect(() => {
     let tradeLicense = [];
@@ -304,8 +398,15 @@ export const PropertyDetailsForm = ({ config, onSelect, userType, formData, form
         ? tradeLicenseData
         : [];
 
+      const RELEVANT_TL_STATUSES = new Set(["APPROVED", "EXPIRED", "MANUALEXPIRED", "PENDINGPAYMENT"]);
+
       const filteredLicenses = rawLicenses.filter((lic) => {
         if (!propertyId) return false;
+        const hasIssuedLicense = Boolean(lic?.licenseNumber);
+        const isPendingPayment = lic?.status === "PENDINGPAYMENT";
+        if (!hasIssuedLicense && !isPendingPayment) return false;
+        if (lic?.status && !RELEVANT_TL_STATUSES.has(lic.status) && !hasIssuedLicense) return false;
+
         let addDetail = lic?.tradeLicenseDetail?.additionalDetail || lic?.additionalDetail;
         if (typeof addDetail === "string") {
           try {
@@ -330,6 +431,7 @@ export const PropertyDetailsForm = ({ config, onSelect, userType, formData, form
         filteredLicenses
           ?.map((item) => ({
             connectionNo: item?.licenseNumber || item?.applicationNumber || "",
+            billConsumerCode: item?.applicationNumber || item?.licenseNumber || "",
             isEdit: false,
             billData: {},
             isLoading: false,
@@ -344,7 +446,7 @@ export const PropertyDetailsForm = ({ config, onSelect, userType, formData, form
       return {
         ...prev,
         tradeLicense: combined,
-        tlNumber: combined?.[0]?.connectionNo || prev?.tlNumber || "",
+        tlNumber: combined?.[0]?.connectionNo || "",
       };
     });
   }, [tradeLicenseData, apiDataCheck, propertyId]);
@@ -355,6 +457,11 @@ export const PropertyDetailsForm = ({ config, onSelect, userType, formData, form
     }
   }, [propertyDetails]);
 
+  /**
+   * Appends an empty editable row to `propertyDetails.waterConnection`.
+   *
+   * @returns {void}
+   */
   function addWaterConnection() {
     setPropertyDetails((prev) => ({
       ...prev,
@@ -370,6 +477,11 @@ export const PropertyDetailsForm = ({ config, onSelect, userType, formData, form
     }));
   }
 
+  /**
+   * Appends an empty editable row to `propertyDetails.sewerageConnection`.
+   *
+   * @returns {void}
+   */
   function addSewerageConnection() {
     setPropertyDetails((prev) => ({
       ...prev,
@@ -385,6 +497,15 @@ export const PropertyDetailsForm = ({ config, onSelect, userType, formData, form
     }));
   }
 
+  /**
+   * Appends an empty editable Trade License entry to `propertyDetails.tradeLicense`.
+   *
+   * Row state shape: `{ connectionNo: string, isEdit: boolean, billData: Object, isLoading: boolean }`.
+   * Note: `propertyDetails.tlNumber` is derived from `tradeLicense[0]?.connectionNo` and is updated
+   * automatically when TL search results sync, when the first TL input value changes, or when a TL row is deleted.
+   *
+   * @returns {void}
+   */
   function addTradeLicense() {
     setPropertyDetails((prev) => ({
       ...prev,
@@ -400,168 +521,128 @@ export const PropertyDetailsForm = ({ config, onSelect, userType, formData, form
     }));
   }
 
+  const SERVICE_LIST_KEY = {
+    WS: "waterConnection",
+    SW: "sewerageConnection",
+    TL: "tradeLicense",
+  };
+
+  const getNoBillMessage = (service) => {
+    if (service === "WS") return t("NDC_NO_BILLS_FOUND_WS");
+    if (service === "SW") return t("NDC_NO_BILLS_FOUND_SW");
+    if (service === "TL") {
+      return t("NDC_NO_BILLS_FOUND_TL") !== "NDC_NO_BILLS_FOUND_TL"
+        ? t("NDC_NO_BILLS_FOUND_TL")
+        : "No dues found for Trade License";
+    }
+    return t("NDC_NO_BILLS_FOUND_PROPERTY");
+  };
+
+  /**
+   * Functionally updates a single row at `index` inside `propertyDetails[SERVICE_LIST_KEY[service]]`
+   * using `prev` so concurrent bill checks do not overwrite each other.
+   *
+   * @param {"WS"|"SW"|"TL"} service - Service code mapping to the connection/license list key.
+   * @param {number} index - Zero-based row index to update.
+   * @param {Object} patch - Partial row fields to merge (e.g., `{ billData, isLoading }`).
+   * @returns {void}
+   */
+  const updateServiceItem = (service, index, patch) => {
+    const listKey = SERVICE_LIST_KEY[service];
+    if (!listKey) return;
+
+    setPropertyDetails((prev) => {
+      const list = [...(prev?.[listKey] || [])];
+      if (!list[index]) return prev;
+      list[index] = {
+        ...list[index],
+        ...patch,
+      };
+      return {
+        ...prev,
+        [listKey]: list,
+      };
+    });
+  };
+
+  /**
+   * Fetches billing dues for a Property (`PT`), Water (`WS`/`WS.ONE_TIME_FEE`), Sewerage (`SW`/`SW.ONE_TIME_FEE`),
+   * or Trade License (`TL`) consumer code and updates the corresponding row or `propertyBillData` state.
+   *
+   * Behavior by service:
+   * - `WS` / `SW`: Checks `WS.ONE_TIME_FEE` / `SW.ONE_TIME_FEE` for `WS_AP`/`SW_AP` application numbers
+   *   (or as a fallback when no regular connection bill exists).
+   * - `TL`: Queries `fetchBill` with `businessService: "TL"` and `consumercodes`. If no bill is returned
+   *   (e.g., a manually entered `licenseNumber`), resolves `applicationNumber` via `Digit.TLService.TLsearch`
+   *   and retries `fetchBill`.
+   * - `PT`: Updates `propertyDetails.propertyBillData` (`{ isLoading, billData }`) and toggles `propertyLoader`.
+   *
+   * @param {"PT"|"WS"|"SW"|"TL"} bussinessService - Service identifier for the bill lookup.
+   * @param {string} consumercodes - Consumer code (`propertyId`, `connectionNo`/`applicationNo`, or TL `applicationNumber`/`licenseNumber`).
+   * @param {number} [index] - Row index within `waterConnection`, `sewerageConnection`, or `tradeLicense` (unused for `PT`).
+   * @returns {Promise<void>}
+   */
   async function fetchBill(bussinessService, consumercodes, index) {
     try {
-      if (bussinessService === "WS") {
-        const updated = [...(propertyDetails?.waterConnection || [])];
-
-        if (!updated[index]) {
+      const listKey = SERVICE_LIST_KEY[bussinessService];
+      if (listKey) {
+        if (!propertyDetails?.[listKey]?.[index]) {
           return;
         }
-
-        updated[index] = {
-          ...updated[index],
-          isLoading: true,
-        };
-
-        setPropertyDetails((prev) => ({
-          ...prev,
-          waterConnection: updated,
-        }));
-      }
-
-      if (bussinessService === "SW") {
-        const updated = [...(propertyDetails?.sewerageConnection || [])];
-
-        if (!updated[index]) {
-          return;
-        }
-
-        updated[index] = {
-          ...updated[index],
-          isLoading: true,
-        };
-
-        setPropertyDetails((prev) => ({
-          ...prev,
-          sewerageConnection: updated,
-        }));
-      }
-
-      if (bussinessService === "TL") {
-        const updated = [...(propertyDetails?.tradeLicense || [])];
-
-        if (!updated[index]) {
-          return;
-        }
-
-        updated[index] = {
-          ...updated[index],
-          isLoading: true,
-        };
-
-        setPropertyDetails((prev) => ({
-          ...prev,
-          tradeLicense: updated,
-        }));
-      }
-
-      if (bussinessService === "PT") {
+        updateServiceItem(bussinessService, index, { isLoading: true });
+      } else if (bussinessService === "PT") {
         setPropertyLoader(true);
       }
 
-      const result = await Digit.PaymentService.fetchBill(tenantId, {
-        businessService: bussinessService,
-        consumerCode: consumercodes,
-      });
+      let result = null;
+      const trimmedCode = String(consumercodes || "").trim();
+      const servicesToCheck =
+        bussinessService === "WS"
+          ? trimmedCode.startsWith("WS_AP")
+            ? ["WS.ONE_TIME_FEE", "WS"]
+            : ["WS", "WS.ONE_TIME_FEE"]
+          : bussinessService === "SW"
+          ? trimmedCode.startsWith("SW_AP")
+            ? ["SW.ONE_TIME_FEE", "SW"]
+            : ["SW", "SW.ONE_TIME_FEE"]
+          : [bussinessService];
+
+      for (const svc of servicesToCheck) {
+        const res = await Digit.PaymentService.fetchBill(tenantId, {
+          businessService: svc,
+          consumerCode: trimmedCode,
+        });
+        result = res;
+        if (res?.Bill?.length > 0) {
+          break;
+        }
+      }
+
+      // If checking TL with a manually entered licenseNumber returns no bill, resolve its applicationNumber
+      if (bussinessService === "TL" && !(result?.Bill?.length > 0) && trimmedCode) {
+        try {
+          const tlRes = await Digit.TLService.TLsearch({
+            tenantId,
+            filters: { licenseNumbers: trimmedCode },
+          });
+          const appNo = tlRes?.Licenses?.[0]?.applicationNumber;
+          if (appNo && appNo !== trimmedCode) {
+            result = await Digit.PaymentService.fetchBill(tenantId, {
+              businessService: "TL",
+              consumerCode: appNo,
+            });
+          }
+        } catch (tlErr) {
+          console.error("Error resolving TL applicationNumber for bill lookup:", tlErr);
+        }
+      }
 
       if (result?.Bill?.length > 0) {
         const bill = result.Bill[0];
 
-        if (bussinessService === "WS") {
-          const updated = [...(propertyDetails?.waterConnection || [])];
-
-          if (updated[index]) {
-            updated[index] = {
-              ...updated[index],
-              billData: bill,
-              isLoading: false,
-            };
-          }
-
-          setPropertyDetails((prev) => ({
-            ...prev,
-            waterConnection: updated,
-          }));
-
-          if (Number(bill?.totalAmount) > 0) {
-            setShowToast({
-              error: true,
-              label: t("NDC_MESSAGE_DUES_FOUND_PLEASE_PAY"),
-            });
-          } else {
-            setShowToast({
-              error: false,
-              label: t("NDC_NO_BILLS_FOUND_WS"),
-            });
-          }
-
-          return;
-        }
-
-        if (bussinessService === "SW") {
-          const updated = [...(propertyDetails?.sewerageConnection || [])];
-
-          if (updated[index]) {
-            updated[index] = {
-              ...updated[index],
-              billData: bill,
-              isLoading: false,
-            };
-          }
-
-          setPropertyDetails((prev) => ({
-            ...prev,
-            sewerageConnection: updated,
-          }));
-
-          if (Number(bill?.totalAmount) > 0) {
-            setShowToast({
-              error: true,
-              label: t("NDC_MESSAGE_DUES_FOUND_PLEASE_PAY"),
-            });
-          } else {
-            setShowToast({
-              error: false,
-              label: t("NDC_NO_BILLS_FOUND_SW"),
-            });
-          }
-
-          return;
-        }
-
-        if (bussinessService === "TL") {
-          const updated = [...(propertyDetails?.tradeLicense || [])];
-
-          if (updated[index]) {
-            updated[index] = {
-              ...updated[index],
-              billData: bill,
-              isLoading: false,
-            };
-          }
-
-          setPropertyDetails((prev) => ({
-            ...prev,
-            tradeLicense: updated,
-          }));
-
-          if (Number(bill?.totalAmount) > 0) {
-            setShowToast({
-              error: true,
-              label: t("NDC_MESSAGE_DUES_FOUND_PLEASE_PAY"),
-            });
-          } else {
-            setShowToast({
-              error: false,
-              label: t("NDC_NO_BILLS_FOUND_TL") !== "NDC_NO_BILLS_FOUND_TL" ? t("NDC_NO_BILLS_FOUND_TL") : "No dues found for Trade License",
-            });
-          }
-
-          return;
-        }
-
-        if (bussinessService === "PT") {
+        if (listKey) {
+          updateServiceItem(bussinessService, index, { billData: bill, isLoading: false });
+        } else if (bussinessService === "PT") {
           setPropertyDetails((prev) => ({
             ...prev,
             propertyBillData: {
@@ -570,282 +651,40 @@ export const PropertyDetailsForm = ({ config, onSelect, userType, formData, form
               isLoading: false,
             },
           }));
-
           setPropertyLoader(false);
-
-          if (Number(bill?.totalAmount) > 0) {
-            setShowToast({
-              error: true,
-              label: t("NDC_MESSAGE_DUES_FOUND_PLEASE_PAY"),
-            });
-          } else {
-            setShowToast({
-              error: false,
-              label: t("NDC_NO_BILLS_FOUND_PROPERTY"),
-            });
-          }
-
-          return;
         }
+
+        setShowToast(
+          Number(bill?.totalAmount) > 0
+            ? { error: true, label: t("NDC_MESSAGE_DUES_FOUND_PLEASE_PAY") }
+            : { error: false, label: getNoBillMessage(bussinessService) }
+        );
+        return;
       }
 
-      if (result?.Bill) {
-        if (bussinessService === "WS") {
-          const updated = [...(propertyDetails?.waterConnection || [])];
-
-          if (!updated[index]) {
-            return;
-          }
-
-          updated[index] = {
-            ...updated[index],
-            billData: {
-              totalAmount: 0,
-            },
-            isLoading: false,
-          };
-
-          setPropertyDetails((prev) => ({
-            ...prev,
-            waterConnection: updated,
-          }));
-
-          setShowToast({
-            error: false,
-            label: t("NDC_NO_BILLS_FOUND_WS"),
-          });
-
-          return;
-        }
-
-        if (bussinessService === "SW") {
-          const updated = [...(propertyDetails?.sewerageConnection || [])];
-
-          if (!updated[index]) {
-            return;
-          }
-
-          updated[index] = {
-            ...updated[index],
-            billData: {
-              totalAmount: 0,
-            },
-            isLoading: false,
-          };
-
-          setPropertyDetails((prev) => ({
-            ...prev,
-            sewerageConnection: updated,
-          }));
-
-          setShowToast({
-            error: false,
-            label: t("NDC_NO_BILLS_FOUND_SW"),
-          });
-
-          return;
-        }
-
-        if (bussinessService === "TL") {
-          const updated = [...(propertyDetails?.tradeLicense || [])];
-
-          if (!updated[index]) {
-            return;
-          }
-
-          updated[index] = {
-            ...updated[index],
-            billData: {
-              totalAmount: 0,
-            },
-            isLoading: false,
-          };
-
-          setPropertyDetails((prev) => ({
-            ...prev,
-            tradeLicense: updated,
-          }));
-
-          setShowToast({
-            error: false,
-            label: t("NDC_NO_BILLS_FOUND_TL") !== "NDC_NO_BILLS_FOUND_TL" ? t("NDC_NO_BILLS_FOUND_TL") : "No dues found for Trade License",
-          });
-
-          return;
-        }
-
-        if (bussinessService === "PT") {
-          setPropertyDetails((prev) => ({
-            ...prev,
-            propertyBillData: {
-              ...(prev.propertyBillData || {}),
-              isLoading: false,
-              billData: {
-                totalAmount: 0,
-              },
-            },
-          }));
-
-          setPropertyLoader(false);
-
-          setShowToast({
-            error: false,
-            label: t("NDC_NO_BILLS_FOUND_PROPERTY"),
-          });
-
-          return;
-        }
-      }
-
-      if (bussinessService === "WS") {
-        const updated = [...(propertyDetails?.waterConnection || [])];
-
-        if (!updated[index]) {
-          return;
-        }
-
-        updated[index] = {
-          ...updated[index],
-          isLoading: false,
-          billData: {
-            totalAmount: 0,
-          },
-        };
-
-        setPropertyDetails((prev) => ({
-          ...prev,
-          waterConnection: updated,
-        }));
-
-        setShowToast({
-          error: false,
-          label: t("NDC_NO_BILLS_FOUND_WS"),
-        });
-      }
-
-      if (bussinessService === "SW") {
-        const updated = [...(propertyDetails?.sewerageConnection || [])];
-
-        if (!updated[index]) {
-          return;
-        }
-
-        updated[index] = {
-          ...updated[index],
-          isLoading: false,
-          billData: {
-            totalAmount: 0,
-          },
-        };
-
-        setPropertyDetails((prev) => ({
-          ...prev,
-          sewerageConnection: updated,
-        }));
-
-        setShowToast({
-          error: false,
-          label: t("NDC_NO_BILLS_FOUND_SW"),
-        });
-      }
-
-      if (bussinessService === "TL") {
-        const updated = [...(propertyDetails?.tradeLicense || [])];
-
-        if (!updated[index]) {
-          return;
-        }
-
-        updated[index] = {
-          ...updated[index],
-          isLoading: false,
-          billData: {
-            totalAmount: 0,
-          },
-        };
-
-        setPropertyDetails((prev) => ({
-          ...prev,
-          tradeLicense: updated,
-        }));
-
-        setShowToast({
-          error: false,
-          label: t("NDC_NO_BILLS_FOUND_TL") !== "NDC_NO_BILLS_FOUND_TL" ? t("NDC_NO_BILLS_FOUND_TL") : "No dues found for Trade License",
-        });
-      }
-
-      if (bussinessService === "PT") {
+      if (listKey) {
+        updateServiceItem(bussinessService, index, { billData: { totalAmount: 0 }, isLoading: false });
+      } else if (bussinessService === "PT") {
         setPropertyDetails((prev) => ({
           ...prev,
           propertyBillData: {
             ...(prev.propertyBillData || {}),
             isLoading: false,
-            billData: {
-              totalAmount: 0,
-            },
+            billData: { totalAmount: 0 },
           },
         }));
-
         setPropertyLoader(false);
-
-        setShowToast({
-          error: false,
-          label: t("NDC_NO_BILLS_FOUND_PROPERTY"),
-        });
       }
+
+      setShowToast({
+        error: false,
+        label: getNoBillMessage(bussinessService),
+      });
     } catch (error) {
       console.error("Error while fetching bill:", error);
 
       setPropertyLoader(false);
-
-      if (bussinessService === "WS") {
-        const updated = [...(propertyDetails?.waterConnection || [])];
-
-        if (updated[index]) {
-          updated[index] = {
-            ...updated[index],
-            isLoading: false,
-          };
-        }
-
-        setPropertyDetails((prev) => ({
-          ...prev,
-          waterConnection: updated,
-        }));
-      }
-
-      if (bussinessService === "SW") {
-        const updated = [...(propertyDetails?.sewerageConnection || [])];
-
-        if (updated[index]) {
-          updated[index] = {
-            ...updated[index],
-            isLoading: false,
-          };
-        }
-
-        setPropertyDetails((prev) => ({
-          ...prev,
-          sewerageConnection: updated,
-        }));
-      }
-
-      if (bussinessService === "TL") {
-        const updated = [...(propertyDetails?.tradeLicense || [])];
-
-        if (updated[index]) {
-          updated[index] = {
-            ...updated[index],
-            isLoading: false,
-          };
-        }
-
-        setPropertyDetails((prev) => ({
-          ...prev,
-          tradeLicense: updated,
-        }));
-      }
+      updateServiceItem(bussinessService, index, { isLoading: false });
 
       setShowToast({
         error: true,
@@ -946,6 +785,8 @@ export const PropertyDetailsForm = ({ config, onSelect, userType, formData, form
                         updated[index] = {
                           ...updated[index],
                           connectionNo: value,
+                          billConsumerCode: value,
+                          billData: {},
                         };
 
                         setPropertyDetails((prev) => ({
@@ -969,8 +810,9 @@ export const PropertyDetailsForm = ({ config, onSelect, userType, formData, form
                   <div className="ndc-action-column">
                     {!apiDataCheck?.[0]?.NdcDetails && item?.connectionNo && !item?.billData?.id && item?.billData?.totalAmount !== 0 && (
                       <button
+                        type="button"
                         className="submit-bar ndc-action-button"
-                        onClick={() => fetchBill(serviceCode, item.connectionNo, index)}
+                        onClick={() => fetchBill(serviceCode, item.billConsumerCode || item.connectionNo, index)}
                       >
                         {displayCheckStatus}
                       </button>
@@ -978,6 +820,7 @@ export const PropertyDetailsForm = ({ config, onSelect, userType, formData, form
 
                     {item?.connectionNo && item?.billData?.totalAmount > 0 && (
                       <button
+                        type="button"
                         className="submit-bar ndc-action-button"
                         onClick={() => {
                           setSelectedBillData(item?.billData);
@@ -992,6 +835,7 @@ export const PropertyDetailsForm = ({ config, onSelect, userType, formData, form
 
                     {item?.isEdit && (
                       <button
+                        type="button"
                         className="ndc-delete-button"
                         onClick={() => {
                           const updated = [...(connections || [])];
@@ -1016,7 +860,7 @@ export const PropertyDetailsForm = ({ config, onSelect, userType, formData, form
         )}
 
         <div className={`ndc-add-connection ${addClass}`}>
-          <button className="submit-bar ndc-action-button" onClick={addHandler}>
+          <button type="button" className="submit-bar ndc-action-button" onClick={addHandler}>
             {addButtonLabel}
           </button>
         </div>
@@ -1032,7 +876,7 @@ export const PropertyDetailsForm = ({ config, onSelect, userType, formData, form
             {renderConnectionRows(
               "waterConnection",
               propertyDetails?.waterConnection,
-              waterConnectionLoading,
+              waterConnectionLoading || waterApplicationLoading,
               "NDC_WATER_CONNECTION",
               "CHECK_STATUS_WATER",
               addWaterConnection,
@@ -1041,7 +885,7 @@ export const PropertyDetailsForm = ({ config, onSelect, userType, formData, form
             {renderConnectionRows(
               "sewerageConnection",
               propertyDetails?.sewerageConnection,
-              sewerageConnectionLoading,
+              sewerageConnectionLoading || sewerageApplicationLoading,
               "NDC_SEWERAGE_CONNECTION",
               "CHECK_STATUS_SEWERAGE",
               addSewerageConnection,

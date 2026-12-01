@@ -124,16 +124,6 @@ export const NewNDCStepFormOne = ({ config, onGoNext, onBackClick, t }) => {
       }
     });
 
-    if (
-      data?.PropertyDetails?.tlNumber &&
-      !ndcDetails.some((d) => d.businessService === "TL" && d.consumerCode === data?.PropertyDetails?.tlNumber)
-    ) {
-      ndcDetails.push({
-        businessService: "TL",
-        consumerCode: data?.PropertyDetails?.tlNumber,
-      });
-    }
-
     if (data?.PropertyDetails?.propertyBillData?.billData) {
       const billData = data?.PropertyDetails?.propertyBillData?.billData;
       ndcDetails.push({
@@ -234,12 +224,22 @@ export const NewNDCStepFormOne = ({ config, onGoNext, onBackClick, t }) => {
 
     if (propertyDetails?.tradeLicense?.length > 0) {
       propertyDetails.tradeLicense.forEach((value) => {
-        if (value?.billData?.id && value?.billData?.totalAmount > 0) {
-          const payMsg =
-            t("NDC_MESSAGE_PLEASE_PAY_DUES_OF_TRADE_LICENSE") !== "NDC_MESSAGE_PLEASE_PAY_DUES_OF_TRADE_LICENSE"
-              ? t("NDC_MESSAGE_PLEASE_PAY_DUES_OF_TRADE_LICENSE")
-              : "Please pay dues of Trade License";
-          invalidFields.push(`${payMsg} ${value?.connectionNo}`);
+        if (value?.connectionNo) {
+          if (value?.billData?.totalAmount != 0 && !value?.billData?.id) {
+            const checkMsg =
+              t("NDC_MESSAGE_PLEASE_CHECK_STATUS_OF_TRADE_LICENSE") !== "NDC_MESSAGE_PLEASE_CHECK_STATUS_OF_TRADE_LICENSE"
+                ? t("NDC_MESSAGE_PLEASE_CHECK_STATUS_OF_TRADE_LICENSE")
+                : "Please check status of Trade License";
+            invalidFields.push(`${checkMsg} ${value?.connectionNo}`);
+          }
+
+          if (value?.billData?.id && value?.billData?.totalAmount > 0) {
+            const payMsg =
+              t("NDC_MESSAGE_PLEASE_PAY_DUES_OF_TRADE_LICENSE") !== "NDC_MESSAGE_PLEASE_PAY_DUES_OF_TRADE_LICENSE"
+                ? t("NDC_MESSAGE_PLEASE_PAY_DUES_OF_TRADE_LICENSE")
+                : "Please pay dues of Trade License";
+            invalidFields.push(`${payMsg} ${value?.connectionNo}`);
+          }
         }
       });
     }
