@@ -13,6 +13,11 @@ def build_adv_extract_prompt(
     user_msg: str
 ) -> str:
     """Builds prompt for extracting advertisement booking form fields from user messages."""
+    from datetime import datetime
+    today_dt = datetime.now()
+    today_str = today_dt.strftime("%Y-%m-%d")
+    current_year = today_dt.year
+
     return f"""You are a strict data extraction AI for UPYOG Advertisement bookings.
 Your ONLY job is to extract ANY updated or newly specified fields from the user's message.
 Target fields to extract: {json.dumps(llm_extractable_fields)}
@@ -23,6 +28,7 @@ Question the user is answering: "{last_assistant_msg}"
 User message: "{user_msg}"
 
 CRITICAL RULES:
+- Today's reference date is {today_str} (Year {current_year}). When dates are mentioned (e.g., "from 19th nov to 20th nov", "tomorrow", "next week"), resolve them into YYYY-MM-DD format using year {current_year}.
 - If the user's message clearly answers or updates one or more target fields, extract them.
 - If a field is not mentioned or changed, return null for that field.
 - If already collected fields contain selected_slots, their dates are authoritative for start_date and end_date; do not restore a wider date range from earlier messages.
@@ -97,9 +103,9 @@ Rules:
 1. Extract every missing field that can be determined from this message, even when several details are given together.
 2. Infer the complaint category from the meaning of the issue and return its exact name from the valid options. For example, water not reaching a home is a water-supply complaint if that option is available.
 3. For 'sub_category', return a value only when it exactly matches an option valid for the selected category. Never invent category or subcategory options.
-4. For 'locality', extract only a named area that matches a valid locality option. Phrases like 'near my house' are not a locality name. Never invent or accept arbitrary locality values.
+4. For 'locality', extract the clean base area or locality name without filler words or sub-block numbers (e.g. if the user says 'near Model Town block A' or 'Model Town phase 1', extract 'Model Town'). If the user mentions any other area (e.g. 'Sector 14'), extract the clean area name as text. Never return null if an area was mentioned.
 5. For 'description', rewrite the reported issue as one concise, standalone sentence in the user's language. Remove filing instructions, use collected details when relevant, and never add facts.
-6. Return null for a field that cannot be determined or does not match its valid options.
+6. Return null for a field that cannot be determined from the user's message.
 7. NEVER extract meta or navigation words like 'continue', 'resume', 'draft', 'show drafts', 'my drafts' as any field value.
 
 Return exactly one valid JSON object with only the requested fields. Do not include Markdown fences or other text.

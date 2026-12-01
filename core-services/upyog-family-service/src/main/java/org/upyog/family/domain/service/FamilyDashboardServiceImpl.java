@@ -5,8 +5,11 @@ import org.apache.commons.lang3.StringUtils;
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.common.contract.response.ResponseInfo;
 import org.egov.tracer.model.CustomException;
+import org.upyog.family.domain.model.MemberStatus;
+import org.upyog.family.domain.service.asset.FamilyMemberAssetService;
 import org.upyog.family.persistence.repository.FamilyRepository;
 import org.upyog.family.persistence.repository.UserClient;
+import org.upyog.family.util.CitizenProfileEnricher;
 import org.upyog.family.util.FamilyConstants;
 import org.upyog.family.util.ResponseInfoFactory;
 import org.upyog.family.web.contract.CitizenProfile;
@@ -15,10 +18,11 @@ import org.upyog.family.web.contract.FamilyDashboardMetrics;
 import org.upyog.family.web.contract.FamilyDashboardResponse;
 import org.upyog.family.web.contract.FamilyLineage;
 import org.upyog.family.web.contract.FamilyMember;
-import org.upyog.family.web.contract.FamilySearchCriteria;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -40,21 +44,34 @@ public class FamilyDashboardServiceImpl implements FamilyDashboardService {
     private final FamilyRepository familyRepository;
     private final UserClient userClient;
     private final ResponseInfoFactory responseInfoFactory;
+    private final FamilyMemberAssetService memberAssetService;
 
     /**
-     * Constructs {@link FamilyDashboardServiceImpl} with required repository and client dependencies.
+     * Constructs {@link FamilyDashboardServiceImpl} without optional asset service.
+     */
+    public FamilyDashboardServiceImpl(FamilyRepository familyRepository,
+                                     UserClient userClient,
+                                     ResponseInfoFactory responseInfoFactory) {
+        this(familyRepository, userClient, responseInfoFactory, null);
+    }
+
+    /**
+     * Constructs {@link FamilyDashboardServiceImpl} with required repository, client, and optional asset service.
      *
-     * @param familyRepository data repository for family lookups and lineage queries
-     * @param userClient client querying {@code egov-user} for citizen profiles
+     * @param familyRepository    data repository for family lookups and lineage queries
+     * @param userClient          client querying {@code egov-user} for citizen profiles
      * @param responseInfoFactory utility creating standard UPYOG {@link ResponseInfo} headers
+     * @param memberAssetService  optional service enriching member assets (properties, income, vehicles)
      */
     @Autowired
     public FamilyDashboardServiceImpl(FamilyRepository familyRepository,
                                      UserClient userClient,
-                                     ResponseInfoFactory responseInfoFactory) {
+                                     ResponseInfoFactory responseInfoFactory,
+                                     @Autowired(required = false) FamilyMemberAssetService memberAssetService) {
         this.familyRepository = familyRepository;
         this.userClient = userClient;
         this.responseInfoFactory = responseInfoFactory;
+        this.memberAssetService = memberAssetService;
     }
 
     /**
@@ -75,30 +92,30 @@ public class FamilyDashboardServiceImpl implements FamilyDashboardService {
 
         Family family = familyRepository.findByFamilyIdAndTenantId(familyId, tenantId)
                 .orElseThrow(() -> new CustomException(FamilyConstants.ERROR_FAMILY_NOT_FOUND,
-                        "Family with ID " + familyId + " not found."));
+                        FamilyConstants.MSG_FAMILY_ID_PREFIX + familyId + FamilyConstants.MSG_NOT_FOUND_SUFFIX));
         enrichCitizenDemographics(Collections.singletonList(family), requestInfo);
 
-        List<FamilyMember> members = family.getMembers() != null ? new java.util.ArrayList<>(family.getMembers()) : new java.util.ArrayList<>();
+        List<FamilyMember> members = family.getMembers() != null ? new ArrayList<>(family.getMembers()) : new ArrayList<>();
 
         // Ensure the Head of Family is present in the members roster
         boolean headPresentInMembers = members.stream()
                 .anyMatch(m -> StringUtils.isNotBlank(family.getHeadUserUuid()) && family.getHeadUserUuid().equals(m.getUserUuid()));
 
         if (!headPresentInMembers && StringUtils.isNotBlank(family.getHeadUserUuid())) {
-            Map<String, CitizenProfile> headProfileMap = userClient.searchUsersByUuids(
-                    Collections.singletonList(family.getHeadUserUuid()), requestInfo);
+            Map<String, CitizenProfile> headProfileMap = CitizenProfileEnricher.resolveProfilesByUuids(
+                    userClient, Collections.singletonList(family.getHeadUserUuid()), tenantId, requestInfo, true);
             CitizenProfile headProfile = headProfileMap != null ? headProfileMap.get(family.getHeadUserUuid()) : null;
 
             FamilyMember headMember = FamilyMember.builder()
-                    .id("HEAD-" + (family.getHeadUserUuid().length() >= 8 ? family.getHeadUserUuid().substring(0, 8) : family.getHeadUserUuid()))
+                    .id(null)
                     .familyId(family.getFamilyId())
                     .tenantId(family.getTenantId())
                     .userUuid(family.getHeadUserUuid())
-                    .relationshipWithHead("HEAD")
+                    .relationshipWithHead(FamilyConstants.RELATIONSHIP_SELF)
                     .isHead(true)
                     .isVerified(headProfile != null && Boolean.TRUE.equals(headProfile.getIsIdentityVerified()))
                     .active(true)
-                    .status(org.upyog.family.domain.model.MemberStatus.ACTIVE)
+                    .status(MemberStatus.ACTIVE)
                     .name(headProfile != null ? headProfile.getName() : null)
                     .mobileNumber(headProfile != null ? headProfile.getMobileNumber() : null)
                     .gender(headProfile != null ? headProfile.getGender() : null)
@@ -114,6 +131,10 @@ public class FamilyDashboardServiceImpl implements FamilyDashboardService {
             }
         }
 
+        if (memberAssetService != null) {
+            memberAssetService.enrichFamilyMemberAssets(Collections.singletonList(family), requestInfo);
+        }
+
         int totalMembers = members.size();
         List<FamilyMember> activeMembers = members.stream()
                 .filter(m -> Boolean.TRUE.equals(m.getActive()))
@@ -127,6 +148,17 @@ public class FamilyDashboardServiceImpl implements FamilyDashboardService {
         int documentsCount = family.getDocuments() != null
                 ? (int) family.getDocuments().stream().filter(d -> Boolean.TRUE.equals(d.getActive())).count()
                 : 0;
+
+        int totalPropertiesCount = members.stream()
+                .mapToInt(m -> m.getProperties() != null ? m.getProperties().size() : 0)
+                .sum();
+        int totalVehiclesCount = members.stream()
+                .mapToInt(m -> m.getVehicles() != null ? m.getVehicles().size() : 0)
+                .sum();
+        BigDecimal totalAnnualIncome = members.stream()
+                .filter(m -> m.getIncome() != null && m.getIncome().getAnnualIncome() != null)
+                .map(m -> m.getIncome().getAnnualIncome())
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         List<FamilyLineage> lineages = familyRepository.findLineageByFamilyId(familyId);
         int lineageCount = lineages.size();
@@ -148,9 +180,19 @@ public class FamilyDashboardServiceImpl implements FamilyDashboardService {
         }
 
         FamilyDashboardMetrics metrics = FamilyDashboardMetrics.builder()
+                .id(family.getId())
                 .familyId(family.getFamilyId())
                 .tenantId(family.getTenantId())
-                .familyStatus(family.getStatus() != null ? family.getStatus().name() : "ACTIVE")
+                .familyStatus(family.getStatus() != null ? family.getStatus().name() : FamilyConstants.STATUS_ACTIVE)
+                .applicationStatus(family.getApplicationStatus())
+                .applicationNo(family.getApplicationNo())
+                .approvedBy(family.getApprovedBy())
+                .approvalDate(family.getApprovalDate())
+                .familyCertificateId(family.getFamilyCertificateId())
+                .familyAddressPropertyId(family.getFamilyAddressPropertyId())
+                .familySource(family.getFamilySource())
+                .familyType(family.getFamilyType())
+                .category(family.getCategory())
                 .headUserUuid(family.getHeadUserUuid())
                 .headName(headName)
                 .totalMembersCount(totalMembers)
@@ -158,8 +200,15 @@ public class FamilyDashboardServiceImpl implements FamilyDashboardService {
                 .verifiedMembersCount(verifiedCount)
                 .documentsCount(documentsCount)
                 .lineageEventsCount(lineageCount)
+                .totalPropertiesCount(totalPropertiesCount)
+                .totalVehiclesCount(totalVehiclesCount)
+                .totalAnnualIncome(totalAnnualIncome)
                 .activeMembers(activeMembers)
+                .members(members)
+                .documents(family.getDocuments())
                 .recentLineage(lineages)
+                .additionalDetails(family.getAdditionalDetails())
+                .auditDetails(family.getAuditDetails())
                 .build();
 
         ResponseInfo responseInfo = responseInfoFactory.createResponseInfoFromRequestInfo(requestInfo, true);
@@ -170,48 +219,12 @@ public class FamilyDashboardServiceImpl implements FamilyDashboardService {
     }
 
     /**
-     * Enriches family members with live citizen demographic data retrieved from egov-user service.
+     * Enriches family members with live citizen demographic, address, and document data from egov-user.
      *
-     * @param families list of Family domain aggregates to enrich
+     * @param families    list of Family domain aggregates to enrich
      * @param requestInfo UPYOG request context envelope
      */
     private void enrichCitizenDemographics(List<Family> families, RequestInfo requestInfo) {
-        if (families == null || families.isEmpty()) {
-            return;
-        }
-
-        List<String> allMemberUuids = families.stream()
-                .filter(f -> f.getMembers() != null)
-                .flatMap(f -> f.getMembers().stream())
-                .map(FamilyMember::getUserUuid)
-                .filter(StringUtils::isNotBlank)
-                .distinct()
-                .collect(Collectors.toList());
-
-        for (Family f : families) {
-            if (StringUtils.isNotBlank(f.getHeadUserUuid()) && !allMemberUuids.contains(f.getHeadUserUuid())) {
-                allMemberUuids.add(f.getHeadUserUuid());
-            }
-        }
-
-        if (allMemberUuids.isEmpty()) {
-            return;
-        }
-
-        Map<String, CitizenProfile> profileMap = userClient.searchUsersByUuids(allMemberUuids, requestInfo);
-        for (Family family : families) {
-            if (family.getMembers() != null) {
-                for (FamilyMember member : family.getMembers()) {
-                    if (profileMap.containsKey(member.getUserUuid())) {
-                        member.enrichFromCitizenProfile(profileMap.get(member.getUserUuid()));
-                    }
-                }
-                family.enrichHeadName();
-            }
-            if (StringUtils.isBlank(family.getHeadName()) && StringUtils.isNotBlank(family.getHeadUserUuid())
-                    && profileMap.containsKey(family.getHeadUserUuid()) && profileMap.get(family.getHeadUserUuid()) != null) {
-                family.setHeadName(profileMap.get(family.getHeadUserUuid()).getName());
-            }
-        }
+        CitizenProfileEnricher.enrichFamilies(families, userClient, null, requestInfo, true);
     }
 }

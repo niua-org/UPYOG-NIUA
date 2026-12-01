@@ -126,6 +126,9 @@ def get_workflow_reset_draft(wf_name: str, cancelled: bool = False) -> dict:
         reset_draft["locality_code"] = None
         reset_draft["_awaiting_confirm"] = None
         reset_draft["_confirmed"] = None
+    reset_draft["_steps_communicated"] = None
+    reset_draft["_consent_granted"] = None
+    reset_draft["_consent_pending"] = None
     if cancelled:
         reset_draft["_cancelled"] = True
     return reset_draft
@@ -521,16 +524,23 @@ def is_informational_question(
     """
     if not user_input:
         return False
-    intent = (intent_data or {}).get("intent", "")
-    is_question = bool((intent_data or {}).get("is_question", False))
-    if intent == "faq" or is_question or "?" in user_input:
-        return True
 
+    # Workflow initiations (e.g. "help me file a grievance", "book an adv...", "file a complaint")
+    # are transactional service requests—only bypass FAQ if it doesn't look like a question.
+    clean_in = user_input.strip().lower()
     sys_msgs = (system_config or {}).get("system_messages") or _SYSTEM_MESSAGES or {}
     starters = (sys_msgs.get("faq_question") or {}).get("question_starters") or DEFAULT_QUESTION_STARTERS
+    looks_like_question = ("?" in user_input) or any(
+        clean_in == q.lower() or clean_in.startswith(f"{q.lower()} ") for q in starters
+    )
 
-    clean_in = user_input.strip().lower()
-    return any(clean_in == q.lower() or clean_in.startswith(f"{q.lower()} ") for q in starters)
+    from workflow.workflow_helper import is_workflow_initiation
+    if not looks_like_question and is_workflow_initiation(user_input):
+        return False
+
+    intent = (intent_data or {}).get("intent", "")
+    is_question = bool((intent_data or {}).get("is_question", False))
+    return intent == "faq" or is_question or looks_like_question
 
 
 def resolve_active_and_target_plugin(
@@ -571,6 +581,19 @@ def resolve_active_and_target_plugin(
                 plugin_intent = s_key
                 break
 
+        # Check canonical synonym registry for alternative expressions (e.g. billboard, unipole, kachra, light band)
+        # Reason: Bridges citizen colloquialisms and voice synonyms to official workflow plugins
+        if not plugin_intent and intent != "profile":
+            from services.normalizer import resolve_service_by_synonyms
+            syn_match = resolve_service_by_synonyms(ui_lower)
+            if syn_match and syn_match.get("target_workflow") in workflows:
+                plugin_intent = syn_match["target_workflow"]
+                logger.info(
+                    f"[Router] Target plugin resolved via service synonyms: '{plugin_intent}' "
+                    f"(matched expression: '{syn_match.get('matched_expression')}') "
+                    f"[Reason: Citizen used alternative/colloquial expression for supported service]"
+                )
+
         if not plugin_intent and intent != "profile":
             if intent in ["grievance_candidate", "grievance_status_candidate"]:
                 plugin_intent = "grievance"
@@ -579,7 +602,11 @@ def resolve_active_and_target_plugin(
             elif intent in ["adv_confirm", "booking_confirm", "grievance_confirm"]:
                 plugin_intent = active_plugin or ("adv_booking" if "adv" in intent or "booking" in intent else "grievance")
 
-    is_generic_response = ui_lower in ["yes", "no", "yeah", "yup", "ya", "ok", "okay", "sure", "confirm", "cancel", "haan", "nahi", "nahin", "1", "2", "option 1", "option 2"]
+    from workflow.workflow_helper import parse_consent_response
+    is_generic_response = (
+        ui_lower in ["yes", "no", "yeah", "yup", "ya", "ok", "okay", "sure", "confirm", "cancel", "haan", "nahi", "nahin", "1", "2", "option 1", "option 2"]
+        or parse_consent_response(ui_lower) is not None
+    )
     if plugin_intent and active_plugin and plugin_intent != active_plugin and not is_generic_response:
         logger.info(f"[Router] User switched service: {active_plugin} -> {plugin_intent}")
         if active_plugin in workflows:
@@ -646,6 +673,11 @@ def handle_workflow_interruption_or_faq(
             - dict | None: Response dictionary containing FAQ response and draft save note if interrupted.
     """
     if not active_plugin or active_plugin not in workflows or is_ui_payload:
+        return False, None
+
+    # Never treat non-question workflow initiation requests as FAQ interruptions
+    from workflow.workflow_helper import is_workflow_initiation
+    if not is_informational_question(user_input, intent_data=intent_data) and is_workflow_initiation(user_input):
         return False, None
 
     # 1. Option selection guard: check if user_input matches active workflow options or numbers
@@ -747,6 +779,27 @@ def handle_draft_management(intent: str, user_input: str, user_language: str, ph
     ui_lower = user_input.lower()
 
     if intent == "draft_continue_application":
+        continue_keywords = {
+            "continue", "resume", "continue draft", "resume draft",
+            "continue application", "resume application", "continue my draft",
+            "continue my application", "resume my draft", "resume my application",
+            "aage badho", "jaari rakho", "draft continue", "draft resume"
+        }
+        ui_clean = user_input.strip().lower()
+        is_explicit_continue = (
+            ui_clean in continue_keywords or
+            any(ui_clean.startswith(kw) for kw in ["continue", "resume", "aage", "jaari"])
+        )
+
+        # If a workflow is already active and the user is entering form values (e.g. address, name, locality),
+        # do not hijack their input as a draft-resume operation. Let it flow to the active workflow!
+        if active_plugin and not is_explicit_continue:
+            logger.info(
+                f"[handle_draft_management] Active workflow '{active_plugin}' in progress. "
+                f"Treating '{user_input}' as field input rather than draft resume."
+            )
+            return False, None
+
         all_drafts = MemoryManager.get_all_draft_states(phone)
         if len(all_drafts) == 1:
             target_wf = all_drafts[0].get("plugin_name", "adv_booking")
@@ -757,7 +810,8 @@ def handle_draft_management(intent: str, user_input: str, user_language: str, ph
                     config_update = {"configurable": {"thread_id": phone if (phone and phone != "default") else session_id}}
                     workflows[target_wf].update_state(config_update, {draft_key: draft_data})
 
-            agent_res = process_user_message("continue", phone, session_id, target_workflow=target_wf, user_language=user_language)
+            msg_to_send = "continue" if is_explicit_continue else user_input
+            agent_res = process_user_message(msg_to_send, phone, session_id, target_workflow=target_wf, user_language=user_language)
             audio = text_to_speech(agent_res.get("response", ""), user_language)
             return True, {
                 "response": agent_res.get("response", ""),
@@ -1003,12 +1057,17 @@ def execute_workflow_plugin(target_wf: str, user_input: str, user_language: str,
 
 def execute_rag_fallback(user_input: str, user_language: str, detected_script: str, history: list, session_id: str) -> dict:
     """Executes domain checking, Faiss/Groq retrieval, and grievance offering checks."""
-    from services.rag_service import is_in_domain, get_rejection_message, retrieve_document
+    from services.rag_service import is_in_domain, retrieve_document
     from services.voice_service import text_to_speech
 
     in_domain, reason = is_in_domain(user_input)
     if not in_domain and reason == "out_of_domain":
-        message = get_rejection_message("out_of_domain", user_language)
+        sys_blocked = _SYSTEM_MESSAGES.get("blocked", {})
+        message = (
+            sys_blocked.get("response_hi", "मैं केवल UPYOG और शहरी सरकारी सेवाओं के बारे में सहायता कर सकता हूँ।")
+            if user_language == 'hi' else
+            sys_blocked.get("response_en", "I can only help with UPYOG and urban government services.")
+        )
         audio_output = text_to_speech(message, user_language)
         return {
             "response": message,
@@ -1018,27 +1077,7 @@ def execute_rag_fallback(user_input: str, user_language: str, detected_script: s
             "audio": audio_output
         }
 
-    if not in_domain and reason == "too_short":
-        message = get_rejection_message("too_short", user_language)
-        audio_output = text_to_speech(message, user_language)
-        return {
-            "response": message,
-            "lang": user_language,
-            "mode": "clarify",
-            "audio": audio_output
-        }
-
     response_text = retrieve_document(user_input, user_language, history, session_id=session_id)
-
-    if response_text and ("शिकायत" in response_text or "grievance" in response_text.lower() or "एक शिकायत" in response_text):
-        audio_output = text_to_speech(response_text, user_language)
-        return {
-            "response": response_text,
-            "lang": user_language,
-            "mode": "grievance_offered",
-            "audio": audio_output
-        }
-
     response_text = re.sub(r'\bUpyog\b', 'UPYOG', response_text, flags=re.IGNORECASE)
     audio_output = text_to_speech(response_text, user_language)
 
@@ -1098,7 +1137,6 @@ def build_chat_error_response(error: Exception, user_language: str = "en") -> di
         "mode": mode,
         "audio": audio_output
     }
-
 
 def validate_and_sanitize_name(name: Any) -> Optional[str]:
     """Validates and sanitizes citizen name extracted by LLM.
@@ -1206,13 +1244,26 @@ def dispatch_chat_request(
     phone = phone_anchor if (phone_anchor and phone_anchor != "default") else session_id
     history_key = phone_anchor if (phone_anchor and phone_anchor != "default") else session_id
 
+    # 0. Pre-NLU : Entity NormalizationMasking, Voice ASR Acoustics, and Closed-Domain Fuzzy Correction
+    # Note: working_input is used ONLY for intent classification, fast-path matching, synonym
+    # resolution, and RAG query expansion. Raw unmutated user_input is strictly preserved for
+    # workflow execution, draft handlers, and free-text citizen form answers (names, addresses, etc.).
+    from services.normalizer import normalize_voice_and_text
+    working_input, has_norm_changes, norm_audit = normalize_voice_and_text(user_input)
+    if has_norm_changes:
+        logger.debug(
+            f"[Pre-NLU Normalizer] Normalized query: '{user_input}' -> '{working_input}' | "
+            f"Actions: {norm_audit}"
+        )
+        logger.info(f"[Pre-NLU Normalizer] Applied {len(norm_audit)} normalization rules for NLU/routing.")
+
     # 1. Multi-Draft Selection Menu Interception (if citizen is selecting an option)
-    is_multi_handled, multi_resp = handle_pending_multi_draft(user_input, user_language, phone, session_id, workflows)
+    is_multi_handled, multi_resp = handle_pending_multi_draft(working_input, user_language, phone, session_id, workflows)
     if is_multi_handled:
         return multi_resp
 
     # 2. Fast-Path Keyword Matching (bypass expensive LLM call for exact greetings & login queries)
-    clean_in = re.sub(r'[\s_]+', ' ', user_input.strip().lower())
+    clean_in = re.sub(r'[\s_]+', ' ', working_input.strip().lower())
     greeting_kws = [k.lower() for k in system_config.get("system_messages", {}).get("greeting", {}).get("keywords", [])]
     if not greeting_kws:
         greeting_kws = ["hello", "hi", "hey", "namaste", "नमस्ते", "हेलो"]
@@ -1221,7 +1272,7 @@ def dispatch_chat_request(
     login_query_kws = [k.lower() for k in login_cfg.get("keywords_query", ["how to login", "how do i login", "login kaise kare", "login help"])]
     login_claim_kws = [k.lower() for k in login_cfg.get("keywords_claim", ["login done", "logged in", "login ho gaya", "maine login kar liya"])]
 
-    special_intent = detect_special_intents(user_input)
+    special_intent = detect_special_intents(working_input)
     if special_intent:
         intent_data = special_intent
     elif clean_in in greeting_kws:
@@ -1252,7 +1303,7 @@ def dispatch_chat_request(
             "reasoning": "fast-path login claim keyword match"
         }
     else:
-        intent_data = classify_intent(user_input, history, user_language)
+        intent_data = classify_intent(working_input, history, user_language)
 
     # 3. Save citizen name if introduction was extracted and passes security validation
     extracted_name = intent_data.get("extracted_name")
@@ -1267,7 +1318,7 @@ def dispatch_chat_request(
     is_question = bool(intent_data.get("is_question", False)) or (intent == "faq")
     config = {"configurable": {"thread_id": phone}}
     active_plugin, plugin_intent, target_wf = resolve_active_and_target_plugin(
-        user_input, intent, phone, session_id, workflows, services_registry, config, is_question=is_question
+        working_input, intent, phone, session_id, workflows, services_registry, config, is_question=is_question
     )
 
     # 5. Service / Workflow Cancellation Intent (adv_cancel, grievance_cancel, booking_cancel)
@@ -1334,26 +1385,25 @@ def dispatch_chat_request(
 
     # 7. Out-of-domain conversational queries (Semantic Domain Filter - only when NOT in an active workflow)
     if not active_plugin and intent == "out_of_domain":
-        from services.rag_service import get_rejection_message
-        sys_blocked = (system_config or {}).get("system_messages", {}).get("blocked", {})
+        sys_blocked = (system_config or {}).get("system_messages", {}).get("blocked", {}) or _SYSTEM_MESSAGES.get("blocked", {})
         if user_language == 'hi':
-            blocked_msg = sys_blocked.get("response_hi") or get_rejection_message("out_of_domain", "hi")
+            blocked_msg = sys_blocked.get("response_hi", "मैं केवल UPYOG और शहरी सरकारी सेवाओं के बारे में सहायता कर सकता हूँ।")
         else:
-            blocked_msg = sys_blocked.get("response_en") or get_rejection_message("out_of_domain", "en")
+            blocked_msg = sys_blocked.get("response_en", "I can only help with UPYOG and urban government services.")
         audio_output = text_to_speech(blocked_msg, user_language)
         return {"response": blocked_msg, "lang": user_language, "audio": audio_output, "mode": "blocked"}
 
     # 8. Login guidance & claim verification
     if intent in ["login_query", "login_claim"]:
-        is_login_handled, login_resp = handle_login_intent(user_input, user_language, is_authenticated, cached_info, detected_intent=intent)
+        is_login_handled, login_resp = handle_login_intent(working_input, user_language, is_authenticated, cached_info, detected_intent=intent)
         if is_login_handled:
             return login_resp
 
     # 9. Mid-Workflow Interruption / FAQ
-    ui_lower = user_input.strip().lower()
+    ui_lower = working_input.strip().lower()
     is_ui_payload = (ui_lower.startswith("[") and ui_lower.endswith("]")) or (ui_lower.startswith("{") and ui_lower.endswith("}"))
     is_interrupted, faq_resp = handle_workflow_interruption_or_faq(
-        user_input, user_language, history, session_id, phone, active_plugin, workflows, config, is_ui_payload, intent_data=intent_data
+        working_input, user_language, history, session_id, phone, active_plugin, workflows, config, is_ui_payload, intent_data=intent_data
     )
     if is_interrupted:
         return faq_resp
@@ -1370,7 +1420,7 @@ def dispatch_chat_request(
     wf_intents_cfg = (system_config or {}).get("system_messages", {}).get("workflow_intents") or DEFAULT_WORKFLOW_INTENTS
     workflow_intents = set(wf_intents_cfg)
 
-    is_query_question = is_informational_question(user_input, intent_data, system_config=system_config)
+    is_query_question = is_informational_question(working_input, intent_data, system_config=system_config)
 
     has_genuine_tracking_id = any(
         _has_valid_tracking_id(clean_in, srv.get("id_prefixes", []))
@@ -1386,10 +1436,12 @@ def dispatch_chat_request(
 
     if should_execute_wf:
         logger.info(f"Routing to dynamic plugin: {target_wf}")
+        # Note: Pass raw user_input so citizen form answers (addresses, names, complaint descriptions)
+        # remain unmutated and preserve exact formatting/spelling.
         return execute_workflow_plugin(
             target_wf, user_input, user_language, phone, session_id, is_authenticated
         )
 
     # 12. Knowledge Base RAG / FAQ Retrieval Fallback
-    return execute_rag_fallback(user_input, user_language, detected_script, history, session_id)
+    return execute_rag_fallback(working_input, user_language, detected_script, history, session_id)
 

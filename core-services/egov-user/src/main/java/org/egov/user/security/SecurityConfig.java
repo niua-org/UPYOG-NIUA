@@ -52,7 +52,7 @@ public class SecurityConfig {
             .authorizeHttpRequests(authz -> authz
                 // 1. Infrastructure, Health & API Documentation
                 .requestMatchers("/actuator/**", "/health/**").permitAll()
-                .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**", "/swagger-resources/**", "/webjars/**").permitAll()
+                .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**", "/v3/api-docs.yaml", "/swagger-resources/**", "/webjars/**").permitAll()
                 .requestMatchers("/error").permitAll()
 
                 // 2. OAuth2 & Authentication Endpoints (Unauthenticated / Public)

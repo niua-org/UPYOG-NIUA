@@ -41,7 +41,6 @@ class IdGenRepositoryImplTest {
         when(configuration.getIdGenHost()).thenReturn("http://localhost:8086");
         when(configuration.getIdGenPath()).thenReturn("/egov-idgen/id/_generate");
         when(configuration.getIdGenFamilyIdName()).thenReturn("family.id");
-        when(configuration.getIdGenFamilyIdFormat()).thenReturn("FAM-[cy:yyyy]-[seq_family_id]");
 
         Map<String, Object> mockResponse = new HashMap<>();
         Map<String, Object> idRes = new HashMap<>();
@@ -62,6 +61,7 @@ class IdGenRepositoryImplTest {
         assertEquals(1, requests.size());
         assertEquals("family.id", requests.get(0).get("idName"));
         assertEquals("pg", requests.get(0).get("tenantId"));
+        assertNull(requests.get(0).get("format"));
     }
 
     @Test
@@ -70,7 +70,6 @@ class IdGenRepositoryImplTest {
         when(configuration.getIdGenHost()).thenReturn("http://localhost:8086");
         when(configuration.getIdGenPath()).thenReturn("/egov-idgen/id/_generate");
         when(configuration.getIdGenMemberIdName()).thenReturn("family.member.id");
-        when(configuration.getIdGenMemberIdFormat()).thenReturn("MEM-[cy:yyyy]-[seq_family_member_id]");
 
         Map<String, Object> mockResponse = new HashMap<>();
         Map<String, Object> idRes1 = new HashMap<>();
@@ -104,6 +103,66 @@ class IdGenRepositoryImplTest {
         when(configuration.getIdGenMemberIdName()).thenReturn(null);
 
         assertThrows(CustomException.class, () -> idGenRepository.generateMemberIds(new RequestInfo(), "pg.citya", 2));
+    }
+
+    @Test
+    @DisplayName("generateApplicationNo: Successfully generates single application number via IDGen")
+    void testGenerateApplicationNo_Success() {
+        when(configuration.getIdGenHost()).thenReturn("http://localhost:8086");
+        when(configuration.getIdGenPath()).thenReturn("/egov-idgen/id/_generate");
+        when(configuration.getIdGenApplicationNum()).thenReturn("family.application.num");
+
+        Map<String, Object> mockResponse = new HashMap<>();
+        Map<String, Object> idRes = new HashMap<>();
+        idRes.put("id", "APP-2026-000001");
+        mockResponse.put("idResponses", Collections.singletonList(idRes));
+
+        when(restTemplate.postForObject(eq("http://localhost:8086/egov-idgen/id/_generate"), any(HttpEntity.class), eq(Map.class)))
+                .thenReturn(mockResponse);
+
+        String appNo = idGenRepository.generateApplicationNo(new RequestInfo(), "pg.citya");
+
+        assertEquals("APP-2026-000001", appNo);
+    }
+
+    @Test
+    @DisplayName("generateApplicationNo: Throws CustomException when application num name is missing")
+    void testGenerateApplicationNo_MissingApplicationNum_ThrowsCustomException() {
+        when(configuration.getIdGenApplicationNum()).thenReturn(null);
+
+        CustomException ex = assertThrows(CustomException.class, () ->
+                idGenRepository.generateApplicationNo(new RequestInfo(), "pg.citya"));
+        assertEquals(org.upyog.family.util.FamilyConstants.ERROR_INVALID_REQUEST, ex.getCode());
+        assertEquals(org.upyog.family.util.FamilyConstants.MSG_IDGEN_APPLICATION_NUM_NOT_CONFIGURED, ex.getMessage());
+    }
+
+    @Test
+    @DisplayName("generateRuralPropertyId: Successfully generates single rural property ID via IDGen")
+    void testGenerateRuralPropertyId_Success() {
+        when(configuration.getIdGenHost()).thenReturn("http://localhost:8086");
+        when(configuration.getIdGenPath()).thenReturn("/egov-idgen/id/_generate");
+        when(configuration.getIdGenRuralPropertyIdName()).thenReturn("rural.property.id");
+
+        Map<String, Object> mockResponse = new HashMap<>();
+        Map<String, Object> idRes = new HashMap<>();
+        idRes.put("id", "RP-2026-000001");
+        mockResponse.put("idResponses", Collections.singletonList(idRes));
+
+        when(restTemplate.postForObject(eq("http://localhost:8086/egov-idgen/id/_generate"), any(HttpEntity.class), eq(Map.class)))
+                .thenReturn(mockResponse);
+
+        String ruralId = idGenRepository.generateRuralPropertyId(new RequestInfo(), "pg.citya");
+
+        assertEquals("RP-2026-000001", ruralId);
+    }
+
+    @Test
+    @DisplayName("generateRuralPropertyId: Throws CustomException when rural property ID name is missing")
+    void testGenerateRuralPropertyId_MissingConfig_ThrowsCustomException() {
+        when(configuration.getIdGenRuralPropertyIdName()).thenReturn(null);
+
+        assertThrows(CustomException.class, () ->
+                idGenRepository.generateRuralPropertyId(new RequestInfo(), "pg.citya"));
     }
 
     @Test

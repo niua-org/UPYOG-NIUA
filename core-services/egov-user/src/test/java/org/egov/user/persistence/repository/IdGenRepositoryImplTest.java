@@ -36,12 +36,11 @@ class IdGenRepositoryImplTest {
     }
 
     @Test
-    @DisplayName("generateCitizenId: Successfully generates citizen ID via IDGen")
+    @DisplayName("generateCitizenId: Successfully generates citizen ID via IDGen without format")
     void testGenerateCitizenId_Success() {
         when(configuration.getIdGenHost()).thenReturn("http://localhost:8088");
         when(configuration.getIdGenPath()).thenReturn("/egov-idgen/id/_generate");
         when(configuration.getIdGenCitizenIdName()).thenReturn("user.citizen.id");
-        when(configuration.getIdGenCitizenIdFormat()).thenReturn("CITIZEN-[cy:yyyy]-[seq_citizen_id]");
 
         Map<String, Object> mockResponse = new HashMap<>();
         Map<String, Object> idRes = new HashMap<>();
@@ -62,15 +61,15 @@ class IdGenRepositoryImplTest {
         assertEquals(1, requests.size());
         assertEquals("user.citizen.id", requests.get(0).get("idName"));
         assertEquals("pg", requests.get(0).get("tenantId"));
+        assertNull(requests.get(0).get("format"));
     }
 
     @Test
-    @DisplayName("generateUserDocumentId: Successfully generates user document ID via IDGen")
+    @DisplayName("generateUserDocumentId: Successfully generates user document ID via IDGen without format")
     void testGenerateUserDocumentId_Success() {
         when(configuration.getIdGenHost()).thenReturn("http://localhost:8088");
         when(configuration.getIdGenPath()).thenReturn("/egov-idgen/id/_generate");
         when(configuration.getIdGenUserDocIdName()).thenReturn("user.document.id");
-        when(configuration.getIdGenUserDocIdFormat()).thenReturn("DOC-[cy:yyyy]-[seq_user_doc_id]");
 
         Map<String, Object> mockResponse = new HashMap<>();
         Map<String, Object> idRes = new HashMap<>();

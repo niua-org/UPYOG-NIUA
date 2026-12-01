@@ -3,12 +3,12 @@ package org.egov.user.domain.service.profile;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.tracer.model.CustomException;
+import org.egov.tracer.model.Error;
 import org.egov.user.domain.model.Address;
 import org.egov.user.domain.model.AddressSearchCriteria;
 import org.egov.user.domain.model.User;
 import org.egov.user.domain.model.UserDocument;
 import org.egov.user.domain.model.UserSearchCriteria;
-import org.egov.user.web.contract.document.UserDocumentSearchCriteria;
 import org.egov.user.domain.service.address.AddressService;
 import org.egov.user.domain.service.document.UserDocumentService;
 import org.egov.user.domain.service.identity.IdentityVerificationService;
@@ -20,6 +20,7 @@ import org.egov.user.persistence.repository.AddressRepository;
 import org.egov.user.persistence.repository.UserDocumentRepository;
 import org.egov.user.persistence.repository.UserRepository;
 import org.egov.user.web.contract.UserSearchResponseContent;
+import org.egov.user.web.contract.document.UserDocumentSearchCriteria;
 import org.egov.user.web.contract.profile.ProfileIncludeEntity;
 import org.egov.user.web.contract.profile.ProfileResponse;
 import org.egov.user.web.contract.profile.ProfileSearchRequest;
@@ -32,6 +33,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
+import java.math.BigDecimal;
 import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -83,9 +85,6 @@ public class ProfileSearchIncludeFlagsTest {
     @Mock
     private UserDocumentService userDocumentService;
 
-    @Mock
-    private org.egov.user.persistence.repository.FamilyRestRepository familyRestRepository;
-
     private ProfileServiceImpl profileService;
     private ObjectMapper objectMapper;
 
@@ -101,8 +100,7 @@ public class ProfileSearchIncludeFlagsTest {
                 null,
                 addressService,
                 userDocumentService,
-                null,
-                familyRestRepository
+                null
         );
         objectMapper = new ObjectMapper();
         when(encryptionDecryptionUtil.encryptObject(any(), any(), any())).thenAnswer(i -> i.getArgument(0));
@@ -703,32 +701,6 @@ public class ProfileSearchIncludeFlagsTest {
         UserDocument resultDoc = result.getDocuments().get(0);
         assertEquals("1", resultDoc.getId());
         assertEquals(Boolean.TRUE, resultDoc.getActive());
-    }
-
-    @Test
-    @DisplayName("Should enrich familyId dynamically from FamilyRestRepository when available")
-    public void testProfileSearch_EnrichesFamilyIdFromFamilyService() {
-        ProfileSearchRequest request = ProfileSearchRequest.builder()
-                .tenantId("pg.citya")
-                .uuid(Collections.singletonList("uuid-123"))
-                .include(Collections.singletonList(ProfileIncludeEntity.PROFILE))
-                .build();
-
-        User user = createSampleUser("uuid-123");
-        when(userRepository.findAll(any(UserSearchCriteria.class))).thenReturn(Collections.singletonList(user));
-        when(familyRestRepository.getActiveFamilyIdByUserUuid(eq("uuid-123"), anyString(), any()))
-                .thenReturn("FAM-2024-00123");
-
-        List<User> results = profileService.searchProfile(request);
-
-        assertNotNull(results);
-        assertEquals(1, results.size());
-        User result = results.get(0);
-        assertEquals("FAM-2024-00123", result.getFamilyId());
-
-        // Verify mapping into UserSearchResponseContent
-        UserSearchResponseContent content = new UserSearchResponseContent(result, Collections.singleton(ProfileIncludeEntity.PROFILE));
-        assertEquals("FAM-2024-00123", content.getFamilyId());
     }
 
     @Test

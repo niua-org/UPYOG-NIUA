@@ -7,10 +7,7 @@ from typing import Dict, Any, Optional
 from flask import Blueprint, request, jsonify, Response
 from dotenv import load_dotenv
 
-try:
-    from groq import Groq
-except ImportError:
-    Groq = None
+from services.llm_client import get_llm_client
 
 load_dotenv()
 
@@ -43,31 +40,31 @@ def summarize_and_store_memory(phone_anchor, messages_to_summarize):
             role = "User" if msg.get("role") == "user" else "Assistant"
             convo_text += f"{role}: {msg.get('content')}\n"
 
-        if not groq_client and Groq:
-            groq_client = Groq(api_key=GROQ_API_KEY)
+        client = get_llm_client()
+        if not client.is_configured():
+            return
 
         from prompts.memory_prompts import build_memory_summary_prompt
         prompt = build_memory_summary_prompt(convo_text=convo_text)
 
-        if groq_client:
-            response = groq_client.chat.completions.create(
-                messages=[{"role": "user", "content": prompt}],
-                model=GROQ_MODEL,
-                max_tokens=400,
-                temperature=0.3
-            )
-            summary_text = response.choices[0].message.content.strip()
+        response = client.chat.completions.create(
+            messages=[{"role": "user", "content": prompt}],
+            model=GROQ_MODEL,
+            max_tokens=400,
+            temperature=0.3
+        )
+        summary_text = response.choices[0].message.content.strip()
 
-            embedding = model.encode([summary_text])[0].tolist()
+        embedding = model.encode([summary_text])[0].tolist()
 
-            success = MemoryManager.save_long_term_interaction(
-                phone_number=phone_anchor,
-                role="system_summary",
-                content=summary_text,
-                embedding=embedding
-            )
-            if success:
-                logger.info(f"Successfully summarized and stored memory for {phone_anchor}")
+        success = MemoryManager.save_long_term_interaction(
+            phone_number=phone_anchor,
+            role="system_summary",
+            content=summary_text,
+            embedding=embedding
+        )
+        if success:
+            logger.info(f"Successfully summarized and stored memory for {phone_anchor}")
     except Exception as e:
         logger.error(f"Error in summarize_and_store_memory: {e}")
 
@@ -123,16 +120,39 @@ def chat():
             if isinstance(raw_hist, list):
                 history = [h for h in raw_hist if isinstance(h, dict) and "role" in h and "content" in h]
 
-        # 4. Handle Document Uploads if attached 
-        if file_name and file_data and token:
-            from mcp_tools import upload_to_filestore
-            file_store_id = upload_to_filestore(file_name, file_data, token)
-            if file_store_id:
-                user_input = json.dumps({"document": file_store_id})
-                file_name = None
+        # 4. Handle Document Uploads if attached (validate format: JPG, PNG, PDF and size < 2 MB)
+        if file_name:
+            from services.validator import validate_document
+            req_lang = (user_data.get("lang") or user_data.get("language") or "").strip().lower()
+            if req_lang in ("en", "hi"):
+                doc_lang = req_lang
+            elif user_input:
+                doc_lang = detect_language(user_input).get("lang", "en")
+            elif any(any('\u0900' <= c <= '\u097f' for c in str(h.get("content", ""))) for h in history[-3:]):
+                doc_lang = "hi"
+            else:
+                doc_lang = "en"
 
-        if file_name and not user_input:
-            user_input = json.dumps({"document": file_name})
+            is_valid_doc, doc_err, _ = validate_document(file_name, file_data)
+            if not is_valid_doc:
+                audio_output = text_to_speech(doc_err, doc_lang)
+                return jsonify({"response": f"⚠️ {doc_err}", "lang": doc_lang, "audio": audio_output, "mode": "validation_error"})
+
+            if file_data and token:
+                from mcp_tools import upload_to_filestore
+                file_store_id = upload_to_filestore(file_name, file_data, token)
+                if file_store_id:
+                    user_input = json.dumps({"document": file_store_id})
+                    file_name = None
+                else:
+                    cfg_du = _SYSTEM_CONFIG.get("system_messages", {}).get("document_upload", {})
+                    tmpl = cfg_du.get(f"upload_failed_{doc_lang}") or cfg_du.get("upload_failed_en", "")
+                    upload_err = tmpl.format(file_name=file_name)
+                    audio_output = text_to_speech(upload_err, doc_lang)
+                    return jsonify({"response": f"⚠️ {upload_err}", "lang": doc_lang, "audio": audio_output, "mode": "validation_error"})
+            elif not user_input:
+                user_input = json.dumps({"document": file_name})
+                file_name = None
 
         if not user_input and not file_name:
             return jsonify({"response": "", "lang": "en", "audio": ""})

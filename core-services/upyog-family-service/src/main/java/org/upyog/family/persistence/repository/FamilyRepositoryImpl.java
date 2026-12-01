@@ -7,6 +7,7 @@ import org.upyog.family.domain.model.LineageActionType;
 import org.upyog.family.persistence.builder.FamilyQueryBuilder;
 import org.upyog.family.persistence.rowmapper.FamilyRowMapper;
 import org.upyog.family.util.FamilyConstants;
+import org.upyog.family.util.FamilyJsonConverter;
 import org.upyog.family.web.contract.Family;
 import org.upyog.family.web.contract.FamilyDocument;
 import org.upyog.family.web.contract.FamilyLineage;
@@ -35,7 +36,7 @@ public class FamilyRepositoryImpl implements FamilyRepository {
     private final JdbcTemplate jdbcTemplate;
     private final FamilyQueryBuilder queryBuilder;
     private final FamilyRowMapper rowMapper;
-    private final org.upyog.family.util.FamilyJsonConverter jsonConverter;
+    private final FamilyJsonConverter jsonConverter;
 
     /**
      * Constructs a FamilyRepositoryImpl with required database access and parsing dependencies.
@@ -49,15 +50,20 @@ public class FamilyRepositoryImpl implements FamilyRepository {
     public FamilyRepositoryImpl(JdbcTemplate jdbcTemplate,
                                 FamilyQueryBuilder queryBuilder,
                                 FamilyRowMapper rowMapper,
-                                org.upyog.family.util.FamilyJsonConverter jsonConverter) {
+                                FamilyJsonConverter jsonConverter) {
         this.jdbcTemplate = jdbcTemplate;
         this.queryBuilder = queryBuilder;
         this.rowMapper = rowMapper;
-        this.jsonConverter = jsonConverter != null ? jsonConverter : new org.upyog.family.util.FamilyJsonConverter(new ObjectMapper());
+        this.jsonConverter = jsonConverter != null ? jsonConverter : new FamilyJsonConverter(new ObjectMapper());
     }
 
     /**
-     * Persists a new Family aggregate, members, and documents to ug_family, ug_family_member, and ug_family_document.
+     * Persists a new Family aggregate, associated members, and verification documents to {@code ug_family},
+     * {@code ug_family_member}, and {@code ug_family_document} relational tables.
+     *
+     * <p>Binds all household attributes including {@code application_status}, {@code application_no},
+     * {@code approved_by}, {@code approval_date}, {@code family_certificate_id}, and creates an immutable snapshot
+     * in {@code ug_family_audit}.</p>
      *
      * @param family the Family aggregate to persist
      * @return the persisted Family aggregate
@@ -105,6 +111,7 @@ public class FamilyRepositoryImpl implements FamilyRepository {
 
                 jdbcTemplate.update(FamilyQueryBuilder.INSERT_MEMBER_SQL,
                         member.getId(),
+                        member.getMemberId(),
                         member.getFamilyId(),
                         member.getTenantId(),
                         member.getUserUuid(),
@@ -189,6 +196,7 @@ public class FamilyRepositoryImpl implements FamilyRepository {
 
                 if (StringUtils.isNotBlank(member.getId()) && existsMember(member.getId())) {
                     jdbcTemplate.update(FamilyQueryBuilder.UPDATE_MEMBER_SQL,
+                            member.getMemberId(),
                             member.getUserUuid(),
                             member.getRelationshipWithHead(),
                             Boolean.TRUE.equals(member.getIsHead()),
@@ -215,6 +223,7 @@ public class FamilyRepositoryImpl implements FamilyRepository {
 
                     jdbcTemplate.update(FamilyQueryBuilder.INSERT_MEMBER_SQL,
                             member.getId(),
+                            member.getMemberId(),
                             member.getFamilyId(),
                             member.getTenantId(),
                             member.getUserUuid(),

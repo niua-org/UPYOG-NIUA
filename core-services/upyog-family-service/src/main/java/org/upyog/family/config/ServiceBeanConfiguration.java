@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.client.RestTemplate;
 
 /**
@@ -16,14 +17,21 @@ import org.springframework.web.client.RestTemplate;
 @Configuration
 public class ServiceBeanConfiguration {
 
+    private static final int DEFAULT_CONNECT_TIMEOUT_MS = 5000;
+    private static final int DEFAULT_READ_TIMEOUT_MS = 30000;
+
     /**
-     * Configures the primary RestTemplate bean for UPYOG inter-service HTTP communications.
+     * Configures the primary RestTemplate bean with bounded connect and read timeouts
+     * for UPYOG inter-service HTTP communications.
      *
      * @return configured RestTemplate instance
      */
     @Bean
     public RestTemplate restTemplate() {
-        return new RestTemplate();
+        SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
+        requestFactory.setConnectTimeout(DEFAULT_CONNECT_TIMEOUT_MS);
+        requestFactory.setReadTimeout(DEFAULT_READ_TIMEOUT_MS);
+        return new RestTemplate(requestFactory);
     }
 
     /**

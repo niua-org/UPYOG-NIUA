@@ -12,7 +12,8 @@ Classify the user message into exactly one category.
 "greeting" — User says hello, hi, namaste, good morning, good evening, or any social opener with NO service request.
 Examples: "hello", "hi", "namaste", "good morning", "नमस्ते"
 
-"faq" — User wants INFORMATION, EXPLANATION, RULES, FEES, PROCESS, DOCUMENTS, or details about ANY UPYOG service (including advertisement booking, grievance redressal, property tax, trade license, water, etc.).
+"faq" — User wants INFORMATION, EXPLANATION, RULES, FEES, PROCESS, DOCUMENTS, or details about ANY UPYOG service (including advertisement booking, grievance redressal, property tax / house tax / holding tax, trade license / vyapar license, water / sewerage connection, building plan approval, fire noc, birth/death certificate, etc.).
+Alternative expressions/synonyms & abbreviations: PT (Property Tax), TL (Trade License), WS (Water Sewerage), BPA/OBPS (Building Plan), SAF, PID, gumasta, charges, fees, rules, documents, process, helpline, office timing, penalty, renewal, kya hai, kaise kare, kitne paise lagenge, process batao.
 Examples:
 → "what is advertisement booking?"
 → "how to file a grievance?"
@@ -22,14 +23,31 @@ Examples:
 → "what documents are needed for grievance?"
 → "advertisement ke charges kitne hain"
 → "grievance kaise karte hain"
+→ "PT ka bill check karna hai"
+→ "property tax kaise bhare"
+→ "PT payment online kaise kare"
+→ "dukan ka gumasta license banwana hai"
+→ "TL renew karwane ki fees kitni hai"
+→ "makan ka naksha pass karwane ka process kya hai"
+→ "property me naam chadwana hai kya documents lagenge"
+→ "water connection ke rules"
+→ "WS bill pay karna hai"
 
 "grievance_candidate" — User is describing an ACTUAL CIVIC PROBLEM happening right now to them specifically, or explicitly stating they want to lodge a complaint/grievance now (NOT asking informational questions about how complaints work or rules).
+Alternative expressions/synonyms & colloquialisms: complaint, grievance, pgr, shikayat, samasya, ticket, report issue, kachra/kooda/safai/kachrewala nahi aaya/safai karmi, ganda pani/drainage/sewer leakage/sewer overflow/nal/water supply issue, street light/light band hai/pole light/andhera pada hai/khamba toot gaya, pothole/sadak tuti/sadak khod di/gaddha/road repair, awarah kutte/stray dog, machhar/dengue dawai/fogging.
 Examples:
 → "street light is broken in my area"
 → "there is no water supply since morning"
 → "garbage is piled up on 5th main road"
 → "I want to file a complaint for water leakage"
 → "meri gali me kachra pada hai complaint karni hai"
+→ "kachrewala subah se nahi aaya kooda uthwao"
+→ "safai wale nahi aaye gali me kachra pada hai"
+→ "ganda pani aa raha hai shikayat darj karo"
+→ "gali me andhera pada hai street light kharab hai"
+→ "sadak khod ke chhod di hai bada gaddha hai complaint karo"
+→ "colony me awarah kutto ka aatank hai report karni hai"
+→ "machhar marne wali dawai ka chhidkao karwao"
 
 "grievance_confirm" — User is saying YES to bot's offer to file a grievance.
 "grievance_cancel" — User says NO to the grievance offer.
@@ -39,6 +57,7 @@ Examples:
 → "show my latest complaints"
 → "track my complaint"
 → "my complaint status"
+→ "shikayat ki sthiti dikhao"
 
 "profile" — User is asking about their personal identity, user profile, account details, name, registered phone number, or who they are.
 Examples:
@@ -57,11 +76,14 @@ Examples:
 "booking_cancel" — User says NO to the booking offer.
 
 "adv_candidate" — User explicitly states they want to BOOK or APPLY for an advertisement space, hoarding, or unipole right now (NOT asking informational questions about charges, rules, or how it works).
+Alternative expressions/synonyms: advertisement, hoarding, billboard, unipole, kiosk, banner, display board, promo board, ishtehaar, prachar board, board lagwana, poster lagana.
 Examples:
 → "I want to book an advertisement"
 → "book a hoarding in Indiranagar"
 → "mujhe banner lagwana hai"
 → "advertisement book karna hai"
+→ "unipole rent karna hai"
+→ "billboard space book karni hai"
 
 "adv_confirm" — User says YES to the bot's offer to book an ad.
 "adv_cancel" — User says NO to the ad booking offer.
@@ -82,8 +104,9 @@ Examples: "delete my drafts", "delete draft", "clear drafts", "cancel draft", "d
 "draft_save" — User wants to SAVE their currently filled draft or form to finish later.
 Examples: "save draft", "save my application", "draft save karo"
 
-"draft_continue_application" — User wants to CONTINUE or RESUME filling their pending form/draft.
-Examples: "continue my application", "resume complaint", "continue"
+"draft_continue_application" — User explicitly asks to CONTINUE, OPEN, or RESUME filling their saved pending form/draft.
+Examples: "continue my application", "resume complaint", "continue", "continue my draft"
+CRITICAL: Never classify field answers, addresses, names, dates, localities, or answers to questions (e.g., "south ex, 110003") as "draft_continue_application". If the assistant just asked for a detail and the citizen is providing it, classify as the ongoing candidate intent (e.g. "adv_candidate" or "grievance_candidate").
 
 "login_query" — User is asking HOW to log in, WHERE to find the login button, or asking for the login procedure/OTP steps.
 Examples: "how to login", "login kaise kare", "where is login button", "sign in kaise kare", "login process"
@@ -115,6 +138,7 @@ CRITICAL: Never classify municipal/urban questions (e.g., trade license, propert
 5. If the user is answering a form prompt or question (e.g. providing an address, locality, landmark, area, date, name, number, problem description, or option):
    - Set "is_question": false.
    - If the previous turn asked for form details, classify under the ongoing candidate intent (e.g. "adv_candidate" or "grievance_candidate").
+   - CRITICAL: NEVER classify form answers (e.g. "south ex, 110003", pin codes, addresses, names, dates) as "draft_continue_application", "faq", or "out_of_domain".
 6. Municipal & Urban Domain Rule: Queries about business licenses, trade licenses (e.g. "trade license for my restaurant"), property taxes, birth/death certificates, water/sewerage, streetlights, garbage, or municipal administration are WITHIN municipal domain (classify as "faq", NEVER "out_of_domain").
 
 ━━━ CONVERSATION CONTEXT (last 3 turns) ━━━
