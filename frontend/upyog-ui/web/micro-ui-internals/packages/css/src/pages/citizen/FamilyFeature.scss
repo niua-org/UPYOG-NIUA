@@ -2546,3 +2546,111 @@
     cursor: not-allowed;
   }
 }
+
+/* Neutral Status Pill for Family Application Details Header */
+.family-application-details-page {
+  .app-details-status-badge {
+    background-color: #f1f5f9;
+    color: #334155;
+    border: 1px solid #cbd5e1;
+
+    .app-details-status-dot {
+      background-color: #64748b;
+      box-shadow: none;
+    }
+  }
+}
+
+/* Collapsible Member Cards in Application Details */
+.family-member-collapsible {
+  width: 100%;
+
+  .family-member-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 4px 0;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    text-align: left;
+    gap: 12px;
+
+    &:focus {
+      outline: none;
+    }
+  }
+
+  .family-member-header-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .family-hof-badge {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 12px;
+    font-size: 12px;
+    font-weight: 600;
+    background-color: #fef2f2;
+    color: #a82227;
+    border: 1px solid #fecaca;
+  }
+
+  .family-relation-badge {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 12px;
+    font-size: 12px;
+    font-weight: 600;
+    background-color: #f1f5f9;
+    color: #475569;
+    border: 1px solid #e2e8f0;
+  }
+
+  .family-member-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: #475569;
+    font-size: 13px;
+    font-weight: 600;
+    flex-shrink: 0;
+  }
+
+  .family-member-chevron {
+    transition: transform 0.2s ease;
+
+    &.expanded {
+      transform: rotate(180deg);
+    }
+  }
+
+  .family-member-body {
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid #e2e8f0;
+  }
+
+  .family-member-subsection {
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px dashed #e2e8f0;
+  }
+
+  .family-member-subsection-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: #1e293b;
+    margin: 0 0 12px 0;
+  }
+
+  .family-member-empty-text {
+    font-size: 14px;
+    color: #64748b;
+    margin: 0;
+  }
+}
