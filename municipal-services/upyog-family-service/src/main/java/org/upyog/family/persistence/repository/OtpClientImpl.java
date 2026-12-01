@@ -11,6 +11,7 @@ import org.springframework.http.MediaType;
 import org.springframework.stereotype.Repository;
 import org.springframework.web.client.RestTemplate;
 import org.upyog.family.config.FamilyConfiguration;
+import org.upyog.family.domain.model.FamilyOtpChallenge;
 import org.upyog.family.domain.service.FamilyOtpSessionRegistry;
 import org.upyog.family.util.FamilyConstants;
 import org.upyog.family.util.KafkaProducer;
@@ -141,7 +142,7 @@ public class OtpClientImpl implements OtpClient {
             return false;
         }
 
-        FamilyOtpSessionRegistry.OtpChallenge challenge =
+        FamilyOtpChallenge challenge =
                 sessionRegistry.resolveActiveChallenge(referenceId, mobileNumber, tenantId);
         if (challenge == null) {
             log.warn("[UPYOG-OTP-CLIENT] No active OTP session for referenceId: {}", MaskUtils.maskIdentifier(referenceId));

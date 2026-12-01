@@ -47,9 +47,6 @@ import java.util.concurrent.ConcurrentHashMap;
 @Slf4j
 public class RequesterDxClientImpl implements RequesterDxClient {
 
-    private static final long DEFAULT_CONSENT_TTL_MS = 15L * 60L * 1000L;
-    private static final long CONSUMED_REPLAY_TTL_MS = 24L * 60L * 60L * 1000L;
-
     private final RestTemplate restTemplate;
     private final FamilyConfiguration configuration;
     private final ObjectMapper objectMapper;
@@ -136,10 +133,10 @@ public class RequesterDxClientImpl implements RequesterDxClient {
             String key = consentToken.trim();
             TokenBinding binding = new TokenBinding(applicantUuid, familyId, System.currentTimeMillis());
             registeredFamilyConsentTokens.put(key, binding);
-            long ttlMs = (configuration != null && configuration.getConsentTokenTtlMs() > 0)
-                    ? configuration.getConsentTokenTtlMs()
-                    : DEFAULT_CONSENT_TTL_MS;
-            redisStore.put(consentRedisKey(key), binding, ttlMs);
+            long ttlMs = configuration != null ? configuration.getConsentTokenTtlMs() : 0L;
+            if (ttlMs > 0) {
+                redisStore.put(consentRedisKey(key), binding, ttlMs);
+            }
             log.info("[UPYOG-DX-CLIENT] Registered verified HoF consent token '{}' for family '{}' and applicant '{}'",
                     MaskUtils.maskToken(consentToken), familyId, applicantUuid);
         }
@@ -384,10 +381,12 @@ public class RequesterDxClientImpl implements RequesterDxClient {
         if (StringUtils.isNotBlank(tokenKey)) {
             TokenBinding binding = new TokenBinding(memberId, familyId, System.currentTimeMillis());
             consumedTokens.put(tokenKey, binding);
-            long ttlMs = (configuration != null && configuration.getConsentTokenTtlMs() > 0)
-                    ? Math.max(configuration.getConsentTokenTtlMs(), CONSUMED_REPLAY_TTL_MS)
-                    : CONSUMED_REPLAY_TTL_MS;
-            redisStore.put(consumedRedisKey(tokenKey), binding, ttlMs);
+            long ttlMs = configuration != null
+                    ? Math.max(configuration.getConsentTokenTtlMs(), configuration.getConsumedReplayTtlMs())
+                    : 0L;
+            if (ttlMs > 0) {
+                redisStore.put(consumedRedisKey(tokenKey), binding, ttlMs);
+            }
         }
     }
 

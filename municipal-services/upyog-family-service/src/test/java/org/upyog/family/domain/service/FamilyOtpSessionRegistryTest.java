@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
+import org.upyog.family.domain.model.FamilyOtpChallenge;
 import org.upyog.family.util.FamilyConstants;
 
 import java.util.Map;
@@ -38,7 +39,7 @@ class FamilyOtpSessionRegistryTest {
     void resolveActiveChallenge_MatchingContext_ReturnsChallenge() {
         registry.register("REF-1", "9876543210", "pg.citya", 60_000L, 3);
 
-        FamilyOtpSessionRegistry.OtpChallenge challenge =
+        FamilyOtpChallenge challenge =
                 registry.resolveActiveChallenge("REF-1", "9876543210", "pg.citya");
 
         assertNotNull(challenge);
@@ -50,7 +51,7 @@ class FamilyOtpSessionRegistryTest {
     void recordFailedAttempts_ExhaustsSession() {
         registry.register("REF-2", "9876543210", "pg.citya", 60_000L, 2);
 
-        FamilyOtpSessionRegistry.OtpChallenge challenge =
+        FamilyOtpChallenge challenge =
                 registry.resolveActiveChallenge("REF-2", "9876543210", "pg.citya");
         assertNotNull(challenge);
 
@@ -66,7 +67,7 @@ class FamilyOtpSessionRegistryTest {
     @DisplayName("consume removes challenge so it cannot be reused")
     void consume_RemovesChallenge() {
         registry.register("REF-3", "9876543210", "pg.citya", 60_000L, 3);
-        FamilyOtpSessionRegistry.OtpChallenge challenge =
+        FamilyOtpChallenge challenge =
                 registry.resolveActiveChallenge("REF-3", "9876543210", "pg.citya");
         registry.consume(challenge);
         assertNull(registry.resolveActiveChallenge("REF-3", "9876543210", "pg.citya"));
@@ -104,7 +105,7 @@ class FamilyOtpSessionRegistryTest {
 
         writerPod.register("REF-REDIS-1", "9876543210", "pg.citya", 60_000L, 2);
 
-        FamilyOtpSessionRegistry.OtpChallenge challenge =
+        FamilyOtpChallenge challenge =
                 readerPod.resolveActiveChallenge("REF-REDIS-1", "9876543210", "pg.citya");
         assertNotNull(challenge);
         assertEquals("9876543210", challenge.getMobileNumber());
@@ -134,7 +135,7 @@ class FamilyOtpSessionRegistryTest {
         FamilyOtpSessionRegistry resilient = new FamilyOtpSessionRegistry(redisTemplate, new ObjectMapper());
         resilient.register("REF-FALLBACK", "9876543210", "pg.citya", 60_000L, 3);
 
-        FamilyOtpSessionRegistry.OtpChallenge resolved =
+        FamilyOtpChallenge resolved =
                 resilient.resolveActiveChallenge("REF-FALLBACK", "9876543210", "pg.citya");
         assertNotNull(resolved);
     }

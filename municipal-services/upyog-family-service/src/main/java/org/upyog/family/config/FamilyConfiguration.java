@@ -121,6 +121,9 @@ public class FamilyConfiguration {
     @Value("${family.consent.token.ttl.minutes}")
     private Long consentTokenTtlMinutes;
 
+    @Value("${family.consent.consumed.replay.ttl.minutes}")
+    private Long consumedReplayTtlMinutes;
+
     @Value("${family.sms.otp.message.template}")
     private String smsOtpMessageTemplate;
 
@@ -294,6 +297,19 @@ public class FamilyConfiguration {
                     "family.consent.token.ttl.minutes is not configured");
         }
         return consentTokenTtlMinutes * 60L * 1000L;
+    }
+
+    /**
+     * Returns consumed consent replay cache TTL in milliseconds.
+     *
+     * @return replay cache TTL in milliseconds
+     */
+    public long getConsumedReplayTtlMs() {
+        if (consumedReplayTtlMinutes == null || consumedReplayTtlMinutes <= 0) {
+            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
+                    "family.consent.consumed.replay.ttl.minutes is not configured");
+        }
+        return consumedReplayTtlMinutes * 60L * 1000L;
     }
 
     /**
