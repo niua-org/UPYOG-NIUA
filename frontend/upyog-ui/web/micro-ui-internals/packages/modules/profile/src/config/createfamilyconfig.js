@@ -26,7 +26,11 @@ export const createfamilyconfig =
                         "submitBarLabel": "COMMON_SAVE_NEXT",
                         "header": "ES_TITLE_PROFILE_DETAILS",
                         "cardText": "",
-                    }
+                    },
+                    "timeLine":[{
+                        "currentStep":1,
+                        "actions":"ES_TITLE_PROFILE_DETAILS"
+                    }]
                 },
             ],
         },
@@ -46,7 +50,11 @@ export const createfamilyconfig =
                         "submitBarLabel": "COMMON_SAVE_NEXT",
                         "header": "ES_TITILE_PROPERTY_DETAILS",
                         "cardText": "",
-                    }
+                    },
+                    "timeLine":[{
+                        "currentStep":2,
+                        "actions":"ES_TITILE_PROPERTY_DETAILS"
+                    }]
                 },
             ],
         },
@@ -66,7 +74,11 @@ export const createfamilyconfig =
                         "submitBarLabel": "COMMON_SAVE_NEXT",
                         "header": "ES_TITLE_INCOME_DETAILS",
                         "cardText": "",
-                    }
+                    },
+                    "timeLine":[{
+                        "currentStep":3,
+                        "actions":"ES_TITLE_INCOME_DETAILS"
+                    }]
                 },
             ],
         },
@@ -86,6 +98,10 @@ export const createfamilyconfig =
                         "nextStep": null,
                         "isMandatory": true,
                         "type": "component",
+                        "timeLine":[{
+                            "currentStep":4,
+                            "actions":"ES_TITLE_VEHICLE_DETAILS"
+                        }]
                     },
                 ],
         },

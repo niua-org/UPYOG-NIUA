@@ -2,7 +2,6 @@ import React, { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { useSearchParams } from "react-router-dom";
 import { FormStep, Card, CardHeader, CardLabel, Dropdown, EditIcon, DeleteIcon, RadioButtons, SubmitBar, Toast } from "@nudmcdgnpm/digit-ui-react-components";
-import FamilyCreateTabs from "../../config/FamilyCreateTabs";
 import RuralPropertyForm from "./RuralForm";
 import UrbanPropertyForm from "./UrbanForm";
 
@@ -311,7 +310,6 @@ const PropertyDetails = ({ t, config, onSelect, onUpdate, formData }) => {
 
   return (
     <React.Fragment>
-      <div><FamilyCreateTabs t={t} /></div>
       <Card className="property-details-container">
         <CardHeader>{t(("ES_TITILE_PROPERTY_DETAILS"))}</CardHeader>
         <p>{t(("PROFILE_PROPERTY_PORTFOLIO_SUBTITLE"))}</p>

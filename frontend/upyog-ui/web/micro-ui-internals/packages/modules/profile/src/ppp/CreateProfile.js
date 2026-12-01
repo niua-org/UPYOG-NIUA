@@ -12,7 +12,6 @@ import {
   CardLabelError,
 } from "@nudmcdgnpm/digit-ui-react-components";
 import UploadDrawer from "../components/UploadDrawer";
-import FamilyCreateTabs from "../config/FamilyCreateTabs";
 import { FormField, AvatarUpload, toGenderOption, fetchThumbnail, useProfileUser, getVerifiedMember, getFamilyMembers, setFamilyMembers } from "../utils";
 import { DEFAULT_CASTE, SPECIALLY_ABLED_YES } from "../utils/constants";
 import { buildUpdateUserPayload, buildSessionUser } from "../utils/payloads";
@@ -531,10 +530,6 @@ const CreateProfile = ({ config, onSelect, formData }) => {
 
   return (
     <React.Fragment>
-      <div>
-        <FamilyCreateTabs t={t} />
-      </div>
-
       <FormStep
         config={{
           ...config,

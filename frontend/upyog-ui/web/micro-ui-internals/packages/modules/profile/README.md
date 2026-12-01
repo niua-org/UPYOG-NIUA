@@ -63,7 +63,6 @@ profile/
     │
     ├── config/
     │   ├── createfamilyconfig.js    ← Step config for Create Family flow
-    │   └── FamilyCreateTabs.js      ← Tab navigator (auto-derived from config)
     │
     └── utils/
         ├── index.js                 ← Shared utilities, hooks, presentational components

@@ -2,7 +2,6 @@ import React, { useState, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 import { FormStep, Dropdown, TextInput, UploadFile, DatePicker, RadioButtons, DeleteIcon } from "@nudmcdgnpm/digit-ui-react-components";
 import { FormField } from "../utils";
-import FamilyCreateTabs from "../config/FamilyCreateTabs";
 
 /**
  * VehicleDetails — Step component in the Create Family Flow.
@@ -213,7 +212,6 @@ const VehicleDetails = ({ t, config, onSelect, formData }) => {
 
   return (
     <React.Fragment>
-      <FamilyCreateTabs t={t} />
       <FormStep
         config={{
           ...config,

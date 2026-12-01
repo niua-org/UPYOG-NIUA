@@ -2,7 +2,6 @@ import React, { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { FormStep, Dropdown, TextInput, UploadFile, RadioButtons } from "@nudmcdgnpm/digit-ui-react-components";
 import { TAX_VALIDATORS, FormField } from "../utils";
-import FamilyCreateTabs from "../config/FamilyCreateTabs";
 import DocumentUploadCard from "../utils/DocumentUploadCard";
 
 /// TODO - Need to Add all these in MDMS
@@ -176,8 +175,6 @@ const IncomeDetails = ({ t, config, onSelect, userType, formData }) => {
 
   return (
     <React.Fragment>
-      <FamilyCreateTabs t={t} />
-
       <FormStep
         config={{
           ...config,

@@ -24,6 +24,8 @@ import { Route, useLocation, useSearchParams, Routes, Navigate } from "react-rou
 import { createfamilyconfig } from "../config/createfamilyconfig";
 import { PROFILE_ROUTES } from "../utils/constants";
 import { stageVerifiedMember, getFamilyMembers, setFamilyMembers } from "../utils";
+import { Timeline } from "@nudmcdgnpm/digit-ui-react-components";
+import React from "react";
 
 
 const FamilyCreate = ({ parentRoute }) => {
@@ -154,6 +156,8 @@ const FamilyCreate = ({ parentRoute }) => {
   config.indexRoute = "profileDetails";
 
   return (
+    <React.Fragment>
+    <Timeline config={config} />
     <Routes>
       {config.map((routeObj, index) => {
         const { component, texts, inputs, key } = routeObj;
@@ -170,6 +174,7 @@ const FamilyCreate = ({ parentRoute }) => {
       })}
       <Route path="*" element={<Navigate to={`${config.indexRoute}`} replace />} />
     </Routes>
+    </React.Fragment>
   );
 };
 
