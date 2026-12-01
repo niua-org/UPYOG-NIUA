@@ -125,11 +125,7 @@ const FamilyMemberCard = ({ member, index, defaultExpanded = false }) => {
             inc?.identifierType && inc?.identifierValue
               ? `${inc.identifierType} (${inc.identifierValue})`
               : t("CS_NA"),
-        },
-        {
-          title: "ES_VERIFICATION_SOURCE",
-          value: inc?.verificationSource ? t(inc.verificationSource) : t("CS_NA"),
-        },
+        }
       ]
     : [];
 
