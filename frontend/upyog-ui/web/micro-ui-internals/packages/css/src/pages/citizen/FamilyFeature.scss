@@ -21,6 +21,105 @@
 
 .profile-citizen {
 
+
+  display: block;
+  width: 100%;
+
+  /* ==========================================================================
+     TIMELINE (SCOPED TO PROFILE MODULE ONLY)
+     ========================================================================== */
+  .timeline-container {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    width: 100%;
+    max-width: 960px;
+    margin: 8px auto 24px !important; // Overrides Timeline.js inline marginRight: auto
+    padding: 0 8px;
+    box-sizing: border-box;
+
+    @media (max-width: 768px) {
+      min-width: 0 !important;
+      margin: 8px auto 20px !important;
+      padding: 0 4px;
+    }
+
+    .timeline-checkpoint {
+      position: relative;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      z-index: 1;
+    }
+
+    .timeline-content {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      width: 100%;
+
+      .secondary-color {
+        color: #1e293b;
+        padding: 8px 4px 0;
+        font-size: 12px;
+        font-weight: 500;
+        line-height: 1.3;
+        text-align: center;
+        word-break: break-word;
+        max-width: 130px;
+      }
+    }
+
+    .circle {
+      width: 28px;
+      height: 28px;
+      min-width: 28px;
+      background-color: #94a3b8;
+      color: #ffffff;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 1;
+      box-sizing: border-box;
+      position: relative;
+      z-index: 2;
+
+      svg {
+        width: 14px;
+        height: 14px;
+        fill: #ffffff;
+      }
+
+      &.active {
+        background-color: #a82227;
+        border-color: #a82227;
+        box-shadow: 0 0 0 3px #fee2e2;
+      }
+    }
+
+    .line {
+      position: absolute;
+      top: 14px;
+      left: calc(50% + 18px);
+      width: calc(100% - 36px);
+      height: 3px;
+      background-color: #94a3b8;
+      border-radius: 2px;
+      z-index: 1;
+      transform: translateY(-50%);
+
+      &.active {
+        background-color: #a82227;
+      }
+    }
+  }
+
   /* ==========================================================================
      1. COMMON / SHARED PROFILE STYLES
      ========================================================================== */
