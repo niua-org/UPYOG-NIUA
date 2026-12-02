@@ -8,10 +8,12 @@ import java.util.Map;
 
 import org.egov.common.contract.request.User;
 import org.egov.tracer.model.CustomException;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.upyog.adv.config.BookingConfiguration;
 import org.upyog.adv.constants.BookingConstants;
 import org.upyog.adv.repository.DemandRepository;
+import org.upyog.adv.user.service.UserIdentityResolutionService;
 import org.upyog.adv.util.BookingUtil;
 import org.upyog.adv.util.MdmsUtil;
 import org.upyog.adv.web.models.AdvertisementDemandEstimationCriteria;
@@ -49,13 +51,23 @@ public class DemandService {
 	private final CalculationService calculationService;
 	private final DemandRepository demandRepository;
 	private final MdmsUtil mdmsUtil;
+	private final UserIdentityResolutionService userIdentityResolutionService;
 
+	@Autowired
 	public DemandService(BookingConfiguration config, CalculationService calculationService,
-			DemandRepository demandRepository, MdmsUtil mdmsUtil) {
+			DemandRepository demandRepository, MdmsUtil mdmsUtil,
+			@Autowired(required = false) UserIdentityResolutionService userIdentityResolutionService) {
 		this.config = config;
 		this.calculationService = calculationService;
 		this.demandRepository = demandRepository;
 		this.mdmsUtil = mdmsUtil;
+		this.userIdentityResolutionService = userIdentityResolutionService;
+	}
+
+	/** Backward-compatible constructor without {@link UserIdentityResolutionService}. */
+	public DemandService(BookingConfiguration config, CalculationService calculationService,
+			DemandRepository demandRepository, MdmsUtil mdmsUtil) {
+		this(config, calculationService, demandRepository, mdmsUtil, null);
 	}
 
 	/**
@@ -74,10 +86,7 @@ public class DemandService {
 		String tenantId = bookingRequest.getBookingApplication().getTenantId();
 		String consumerCode = bookingRequest.getBookingApplication().getBookingNo();
 		BookingDetail bookingDetail = bookingRequest.getBookingApplication();
-		User user = bookingRequest.getRequestInfo().getUserInfo();
-
-		User owner = User.builder().name(user.getName()).emailId(user.getEmailId()).mobileNumber(user.getMobileNumber())
-				.build();
+		User owner = resolveDemandPayer(bookingRequest, bookingDetail);
 
 		Map<String, Object> mdmsDataMap = (Map<String, Object>) mdmsData;
 
@@ -120,6 +129,25 @@ public class DemandService {
 				.requestInfo(estimationCriteria.getRequestInfo()).build();
 		Object mdmsData = mdmsUtil.mDMSCall(bookingRequest.getRequestInfo(), tenantId);
 		return createDemand(bookingRequest, mdmsData, false);
+	}
+
+	/**
+	 * Resolves the demand payer from the booking's citizen ({@code userUuid}) when available,
+	 * falling back to {@code RequestInfo.userInfo} for unauthenticated/estimate calls.
+	 */
+	private User resolveDemandPayer(BookingRequest bookingRequest, BookingDetail bookingDetail) {
+		if (bookingDetail != null && bookingDetail.getUserUuid() != null && userIdentityResolutionService != null) {
+			User citizen = userIdentityResolutionService
+					.fetchUsersMap(bookingRequest.getRequestInfo(), List.of(bookingDetail.getUserUuid()))
+					.get(bookingDetail.getUserUuid());
+			if (citizen != null) {
+				return User.builder().uuid(citizen.getUuid()).name(citizen.getName())
+						.emailId(citizen.getEmailId()).mobileNumber(citizen.getMobileNumber()).build();
+			}
+		}
+		User caller = bookingRequest.getRequestInfo().getUserInfo();
+		return User.builder().name(caller.getName()).emailId(caller.getEmailId())
+				.mobileNumber(caller.getMobileNumber()).build();
 	}
 
 	private LocalDate getMaxBookingDate(BookingDetail bookingDetail) {

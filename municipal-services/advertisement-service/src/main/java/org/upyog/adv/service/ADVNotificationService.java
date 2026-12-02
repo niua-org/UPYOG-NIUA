@@ -85,7 +85,11 @@ public class ADVNotificationService {
 		String tenantId = bookingRequest.getBookingApplication().getTenantId();
 		String action = status;
 
-        Set<String> mobileNumbers = new HashSet<>(util.fetchUserUUIDs(new HashSet<>(), requestInfo, tenantId).keySet());
+		Set<String> mobileNumbers = new HashSet<>();
+		if (bookingDetail.getApplicantDetail() != null
+				&& StringUtils.isNotBlank(bookingDetail.getApplicantDetail().getApplicantMobileNo())) {
+			mobileNumbers.add(bookingDetail.getApplicantDetail().getApplicantMobileNo());
+		}
 		List<String> configuredChannelNames = fetchChannelList(new RequestInfo(), tenantId.split("\\.")[0],
 				config.getModuleName(), action);
 
@@ -197,16 +201,18 @@ public class ADVNotificationService {
 		String tenantId = request.getBookingApplication().getTenantId();
 		List<String> toUsers = new ArrayList<>();
 
-		// Mobile no will be used to filter out user to send notification
-		String mobileNumber = request.getRequestInfo().getUserInfo().getMobileNumber();
-
-		Map<String, String> mapOfPhoneNoAndUUIDs = fetchUserUUIDs(mobileNumber, request.getRequestInfo(), tenantId);
-
-		if (CollectionUtils.isEmpty(mapOfPhoneNoAndUUIDs.keySet())) {
-			log.error("UUID search failed in event  processing for ADV!");
+		// Target the booking's citizen userUuid so employee-created bookings still notify the citizen.
+		String citizenUuid = request.getBookingApplication().getUserUuid();
+		if (StringUtils.isNotBlank(citizenUuid)) {
+			toUsers.add(citizenUuid);
+		} else {
+			String mobileNumber = request.getRequestInfo().getUserInfo().getMobileNumber();
+			Map<String, String> mapOfPhoneNoAndUUIDs = fetchUserUUIDs(mobileNumber, request.getRequestInfo(), tenantId);
+			if (CollectionUtils.isEmpty(mapOfPhoneNoAndUUIDs.keySet())) {
+				log.error("UUID search failed in event processing for ADV!");
+			}
+			toUsers.add(mapOfPhoneNoAndUUIDs.get(mobileNumber));
 		}
-
-		toUsers.add(mapOfPhoneNoAndUUIDs.get(mobileNumber));
 
 		log.info("Message for user event : " + message);
 		Recepient recepient = Recepient.builder().toUsers(toUsers).toRoles(null).build();
