@@ -25,6 +25,7 @@ import org.upyog.adv.constants.BookingConstants;
 import org.upyog.adv.enums.BookingStatusEnum;
 import org.upyog.adv.kafka.Producer;
 import org.upyog.adv.repository.BookingRepository;
+import org.upyog.adv.repository.DemandRepository;
 import org.upyog.adv.repository.querybuilder.AdvertisementBookingQueryBuilder;
 import org.upyog.adv.repository.rowmapper.AdvertisementDraftApplicationRowMapper;
 import org.upyog.adv.repository.rowmapper.AdvertisementDraftIdRowMapper;
@@ -99,7 +100,9 @@ public class BookingRepositoryImpl implements BookingRepository {
 	private final BookingPaymentTimerRowMapper bookingPaymentTimerRowMapper;
 	private final ObjectMapper objectMapper;
 	private final BookingRepository self;
+	private final DemandRepository demandRepository;
 
+	@org.springframework.beans.factory.annotation.Autowired
 	public BookingRepositoryImpl(Producer producer, BookingConfiguration bookingConfiguration,
 			BookingDetailRowmapper bookingRowmapper, BookingCartDetailRowmapper cartDetailRowmapper,
 			DocumentDetailsRowMapper detailsRowMapper, JdbcTemplate jdbcTemplate,
@@ -108,7 +111,8 @@ public class BookingRepositoryImpl implements BookingRepository {
 			AdvertisementUpdateSlotAvailabilityRowMapper availabilityUpdateRowMapper,
 			AdvertisementDraftApplicationRowMapper draftApplicationRowMapper,
 			BookingPaymentTimerRowMapper bookingPaymentTimerRowMapper, ObjectMapper objectMapper,
-			@Lazy BookingRepository self) {
+			@Lazy BookingRepository self,
+			@org.springframework.beans.factory.annotation.Autowired(required = false) DemandRepository demandRepository) {
 		this.producer = producer;
 		this.bookingConfiguration = bookingConfiguration;
 		this.bookingRowmapper = bookingRowmapper;
@@ -122,6 +126,22 @@ public class BookingRepositoryImpl implements BookingRepository {
 		this.bookingPaymentTimerRowMapper = bookingPaymentTimerRowMapper;
 		this.objectMapper = objectMapper;
 		this.self = self;
+		this.demandRepository = demandRepository;
+	}
+
+	/** Backward-compatible constructor without {@link DemandRepository}. */
+	public BookingRepositoryImpl(Producer producer, BookingConfiguration bookingConfiguration,
+			BookingDetailRowmapper bookingRowmapper, BookingCartDetailRowmapper cartDetailRowmapper,
+			DocumentDetailsRowMapper detailsRowMapper, JdbcTemplate jdbcTemplate,
+			AdvertisementBookingQueryBuilder queryBuilder,
+			AdvertisementSlotAvailabilityRowMapper availabilityRowMapper,
+			AdvertisementUpdateSlotAvailabilityRowMapper availabilityUpdateRowMapper,
+			AdvertisementDraftApplicationRowMapper draftApplicationRowMapper,
+			BookingPaymentTimerRowMapper bookingPaymentTimerRowMapper, ObjectMapper objectMapper,
+			@Lazy BookingRepository self) {
+		this(producer, bookingConfiguration, bookingRowmapper, cartDetailRowmapper, detailsRowMapper, jdbcTemplate,
+				queryBuilder, availabilityRowMapper, availabilityUpdateRowMapper, draftApplicationRowMapper,
+				bookingPaymentTimerRowMapper, objectMapper, self, null);
 	}
 
 	@Override
@@ -590,7 +610,7 @@ public class BookingRepositoryImpl implements BookingRepository {
 				log.info(rowsDeleted + " expired entry(ies) deleted for booking ID: " + bookingId);
 
 				self.updateBookingSynchronously(bookingId, "", null, BookingStatusEnum.BOOKING_EXPIRED.toString());
-
+				cancelExpiredBookingDemand(bookingId);
 			}
 		}
 
@@ -699,6 +719,27 @@ public class BookingRepositoryImpl implements BookingRepository {
 		jdbcTemplate.update(bookingAuditQuery, bookingapplication.getBookingId());
 
 		jdbcTemplate.update(cartAuditQuery, bookingapplication.getBookingId());
+	}
+
+	/**
+	 * Cancels the corresponding demand/bill in {@code billing-service} when a booking's payment timer expires.
+	 *
+	 * @param bookingId expired booking identifier
+	 */
+	private void cancelExpiredBookingDemand(String bookingId) {
+		if (demandRepository == null || StringUtils.isBlank(bookingId)) {
+			return;
+		}
+		try {
+			List<BookingDetail> bookings = getBookingDetails(
+					AdvertisementSearchCriteria.builder().bookingIds(List.of(bookingId)).build());
+			if (!bookings.isEmpty()) {
+				BookingDetail expired = bookings.get(0);
+				demandRepository.cancelDemand(expired.getTenantId(), expired.getBookingNo());
+			}
+		} catch (Exception e) {
+			log.error("Failed to cancel demand for expired bookingId: {}", bookingId, e);
+		}
 	}
 
 }

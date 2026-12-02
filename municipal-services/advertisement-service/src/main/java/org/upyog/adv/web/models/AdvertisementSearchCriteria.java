@@ -72,6 +72,9 @@ public class AdvertisementSearchCriteria {
     @JsonIgnore
     private List<String> createdBy = Collections.emptyList(); // Default to empty list
 
+    @JsonIgnore
+    private List<String> userUuids = Collections.emptyList();
+
     public boolean isEmpty() {
         return tenantId == null && status == null && bookingIds.isEmpty() &&
                bookingNo == null && mobileNumber == null &&

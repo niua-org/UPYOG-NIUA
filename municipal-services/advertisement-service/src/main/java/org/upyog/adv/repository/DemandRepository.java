@@ -5,7 +5,9 @@ import java.util.List;
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.tracer.model.CustomException;
 import org.springframework.stereotype.Repository;
+import org.springframework.util.CollectionUtils;
 import org.upyog.adv.config.BookingConfiguration;
+import org.upyog.adv.web.models.RequestInfoWrapper;
 import org.upyog.adv.web.models.billing.Demand;
 import org.upyog.adv.web.models.billing.DemandRequest;
 import org.upyog.adv.web.models.billing.DemandResponse;
@@ -76,6 +78,50 @@ public class DemandRepository {
 		}
 		return response.getDemands();
 
+	}
+
+	/**
+	 * Searches demands in {@code billing-service} for a given tenant and consumer code.
+	 *
+	 * @param requestInfo     request metadata
+	 * @param tenantId        tenant identifier
+	 * @param consumerCode    booking number / consumer code
+	 * @param businessService business service code
+	 * @return list of matching {@link Demand} records
+	 */
+	public List<Demand> searchDemand(RequestInfo requestInfo, String tenantId, String consumerCode,
+			String businessService) {
+		StringBuilder url = new StringBuilder(config.getBillingHost())
+				.append(config.getDemandSearchEndpoint())
+				.append("?tenantId=").append(tenantId)
+				.append("&consumerCode=").append(consumerCode)
+				.append("&businessService=").append(businessService);
+		Object result = serviceRequestRepository.fetchResult(url, RequestInfoWrapper.builder().requestInfo(requestInfo).build());
+		if (result == null) {
+			return List.of();
+		}
+		DemandResponse response = mapper.convertValue(result, DemandResponse.class);
+		return response != null && response.getDemands() != null ? response.getDemands() : List.of();
+	}
+
+	/**
+	 * Cancels all active demands for an expired booking so the corresponding bill is cancelled.
+	 *
+	 * @param tenantId     tenant identifier
+	 * @param consumerCode booking number / consumer code
+	 */
+	public void cancelDemand(String tenantId, String consumerCode) {
+		if (tenantId == null || consumerCode == null) {
+			return;
+		}
+		RequestInfo requestInfo = RequestInfo.builder().build();
+		List<Demand> demands = searchDemand(requestInfo, tenantId, consumerCode, config.getBusinessServiceName());
+		if (CollectionUtils.isEmpty(demands)) {
+			return;
+		}
+		demands.forEach(d -> d.setStatus(Demand.StatusEnum.CANCELLED));
+		updateDemand(requestInfo, demands);
+		log.info("Cancelled {} demand(s) for expired bookingNo: {}", demands.size(), consumerCode);
 	}
 
 }

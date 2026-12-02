@@ -22,6 +22,8 @@ import org.springframework.util.CollectionUtils;
 import org.upyog.adv.config.BookingConfiguration;
 import org.upyog.adv.constants.BookingConstants;
 import org.upyog.adv.repository.ServiceRequestRepository;
+import org.upyog.adv.user.mapper.UserAddressMapper;
+import org.upyog.adv.user.service.UserIdentityResolutionService;
 import org.upyog.adv.util.NotificationUtil;
 import org.upyog.adv.web.models.BookingDetail;
 import org.upyog.adv.web.models.BookingRequest;
@@ -50,22 +52,33 @@ public class ADVNotificationService {
 	private final BookingConfiguration config;
 	private final NotificationUtil util;
 	private final ServiceRequestRepository serviceRequestRepository;
-	private final ADVEncryptionService advEncryptionService;
+	private final UserIdentityResolutionService userIdentityResolutionService;
+	private final UserAddressMapper userAddressMapper;
 
 	public ADVNotificationService(BookingConfiguration config, NotificationUtil util,
-			ServiceRequestRepository serviceRequestRepository, ADVEncryptionService advEncryptionService) {
+			ServiceRequestRepository serviceRequestRepository,
+			UserIdentityResolutionService userIdentityResolutionService,
+			UserAddressMapper userAddressMapper) {
 		this.config = config;
 		this.util = util;
 		this.serviceRequestRepository = serviceRequestRepository;
-		this.advEncryptionService = advEncryptionService;
+		this.userIdentityResolutionService = userIdentityResolutionService;
+		this.userAddressMapper = userAddressMapper;
 	}
 
 	public void process(BookingRequest bookingRequest, String status) {
 		BookingDetail bookingDetail = bookingRequest.getBookingApplication();
-        RequestInfo requestInfo = bookingRequest.getRequestInfo();
+		RequestInfo requestInfo = bookingRequest.getRequestInfo();
 
-		// Decrypt applicant detail it will be used in notification
-		bookingDetail = advEncryptionService.decryptObject(bookingDetail, bookingRequest.getRequestInfo());
+		if (bookingDetail.getApplicantDetail() == null && StringUtils.isNotBlank(bookingDetail.getUserUuid())) {
+			var usersMap = userIdentityResolutionService.fetchUsersMap(requestInfo,
+					List.of(bookingDetail.getUserUuid()));
+			var user = usersMap.get(bookingDetail.getUserUuid());
+			if (user != null) {
+				bookingDetail.setApplicantDetail(
+						userAddressMapper.toApplicantDetail(bookingDetail.getBookingId(), user));
+			}
+		}
 
 		log.info("Processing notification for booking no : " + bookingDetail.getBookingNo() + " with status : "
 				+ status);

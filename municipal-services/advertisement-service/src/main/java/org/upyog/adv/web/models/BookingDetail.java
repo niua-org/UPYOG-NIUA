@@ -52,6 +52,18 @@ public class BookingDetail {
 
 	private String paymentReceiptFilestoreId;
 
+	/** UUID of the citizen/applicant in {@code egov-user}. */
+	@JsonProperty("userUuid")
+	private String userUuid;
+
+	/** Numeric ID of the citizen's address in {@code egov-user} ({@code eg_user_address.id}). */
+	@JsonProperty("addressId")
+	private Long addressId;
+
+	/** Creator user type from {@code RequestInfo.userInfo.type} (e.g. {@code CITIZEN} or {@code EMPLOYEE}). */
+	@JsonProperty("createdByType")
+	private String createdByType;
+
 	@NotNull(groups = CreateApplicationGroup.class)
 	@Valid
 	@JsonProperty("cartDetails")
@@ -62,10 +74,8 @@ public class BookingDetail {
 	@Valid
 	private List<DocumentDetail> uploadedDocumentDetails;
 
-	@Valid
 	private ApplicantDetail applicantDetail;
 
-	@Valid
 	private Address address;
 
 	private AuditDetails auditDetails;

@@ -46,15 +46,10 @@ public class AdvertisementBookingQueryBuilder {
 
 	private static final String BOOKING_DETAILS_QUERY = """
 			SELECT ecbd.booking_id, booking_no, payment_date, application_date, tenant_id,
-			booking_status,receipt_no, ecbd.createdby, ecbd.createdtime,
-			ecbd.lastmodifiedby, ecbd.lastmodifiedtime,ecbd.permission_letter_filestore_id, ecbd.payment_receipt_filestore_id,
-			appl.applicant_detail_id, applicant_name, applicant_email_id, applicant_mobile_no,
-			applicant_alternate_mobile_no,
-			address_id, door_no, house_no, address_line_1,address_line_2,
-			landmark, city, city_code, pincode, street_name, locality, locality_code
-			FROM public.eg_adv_booking_detail ecbd
-			join public.eg_adv_applicant_detail appl on ecbd.booking_id = appl.booking_id
-			join public.eg_adv_address_detail addr on appl.applicant_detail_id = addr.applicant_detail_id""";
+			booking_status, receipt_no, ecbd.createdby, ecbd.createdtime,
+			ecbd.lastmodifiedby, ecbd.lastmodifiedtime, ecbd.permission_letter_filestore_id, ecbd.payment_receipt_filestore_id,
+			ecbd.user_uuid, ecbd.address_id, ecbd.created_by_type
+			FROM public.eg_adv_booking_detail ecbd""";
 
 	private static final String SLOT_DETAILS_QUERY = "select * from public.eg_adv_cart_detail where booking_id in (";
 
@@ -144,7 +139,6 @@ public class AdvertisementBookingQueryBuilder {
 	private static final String BOOKING_DETAILS_COUNT_QUERY = """
 			SELECT count(ecbd.booking_id)
 			FROM public.eg_adv_booking_detail ecbd
-			join public.eg_adv_applicant_detail appl on ecbd.booking_id = appl.booking_id
 			""";
 
 	private static final String PAGINATION_WRAPPER = "SELECT * FROM "
@@ -274,13 +268,6 @@ public class AdvertisementBookingQueryBuilder {
 			preparedStmtList.add(criteria.getStatus());
 		}
 
-		// Applicant Name
-		if (criteria.getApplicantName() != null) {
-			addClauseIfRequired(preparedStmtList, builder);
-			builder.append(" appl.applicant_name = ? ");
-			preparedStmtList.add(criteria.getApplicantName().trim());
-		}
-
 		// Face Area
 		if (criteria.getFaceArea() != null) {
 			addClauseIfRequired(preparedStmtList, builder);
@@ -288,12 +275,11 @@ public class AdvertisementBookingQueryBuilder {
 			preparedStmtList.add(criteria.getFaceArea());
 		}
 
-		// Mobile Numbers
-		if (criteria.getMobileNumber() != null) {
-			List<String> mobileNos = Arrays.asList(criteria.getMobileNumber().split(","));
+		// Pre-resolved User UUIDs (from mobileNumber / applicantName search via egov-user)
+		if (!CollectionUtils.isEmpty(criteria.getUserUuids())) {
 			addClauseIfRequired(preparedStmtList, builder);
-			builder.append(" appl.applicant_mobile_no IN (").append(createQueryParams(mobileNos)).append(")");
-			addToPreparedStatement(preparedStmtList, mobileNos);
+			builder.append(" ecbd.user_uuid IN (").append(createQueryParams(criteria.getUserUuids())).append(")");
+			addToPreparedStatement(preparedStmtList, criteria.getUserUuids());
 		}
 
 		// Created By

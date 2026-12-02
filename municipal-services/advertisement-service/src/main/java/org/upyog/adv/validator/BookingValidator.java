@@ -59,8 +59,8 @@ public class BookingValidator {
 	 * @param mdmsData MDMS master data used for validation
 	 */
 	public void validateCreate(BookingRequest bookingRequest, Object mdmsData) {
-		log.info("validating master data for create booking request for applicant mobile no : "
-				+ bookingRequest.getBookingApplication().getApplicantDetail().getApplicantMobileNo());
+		log.info("validating master data for create booking request for userUuid : {}",
+				bookingRequest.getBookingApplication().getUserUuid());
 
 		List<CartDetail> cartDetails = bookingRequest.getBookingApplication().getCartDetails();
 		if (cartDetails == null || cartDetails.isEmpty()) {
