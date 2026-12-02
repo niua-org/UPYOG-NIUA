@@ -99,25 +99,23 @@ const CreateProfile = ({ config, onSelect, formData }) => {
     stateId,
     "Family",
     [
-      { name: "RelationOptions" },
-      { name: "BirthOptions" },
-      { name: "CasteOptions" },
-      { name: "IdentityProofOptions" },
-      { name: "SpeciallyOptions" },
-      { name: "CasteDocumentOptions" },
-      { name: "DisabilityOptions" },
+      { name: "Relationship" },
+      { name: "BirthDocument" },
+      { name: "ProfileCast" },
+      { name: "IdentityProof" },
+      { name: "CasteDocument" },
+      { name: "DisabilityDocument" },
     ],
     {
       select: (data) => {
         const family = data?.["Family"] || {};
         return {
-          relationshipData: formatMasterOptions(family.RelationOptions),
-          birthDocument: formatMasterOptions(family.BirthOptions),
-          casteOptions: formatMasterOptions(family.CasteOptions),
-          identityProof: formatMasterOptions(family.IdentityProofOptions),
-          speciallyAbledOptions: formatMasterOptions(family.SpeciallyOptions),
-          casteDocumentOptions: formatMasterOptions(family.CasteDocumentOptions),
-          disabilityDocumentOptions: formatMasterOptions(family.DisabilityOptions),
+          relationshipData: formatMasterOptions(family.Relationship),
+          birthDocument: formatMasterOptions(family.BirthDocument),
+          casteOptions: formatMasterOptions(family.ProfileCast),
+          identityProof: formatMasterOptions(family.IdentityProof),
+          casteDocumentOptions: formatMasterOptions(family.CasteDocument),
+          disabilityDocumentOptions: formatMasterOptions(family.DisabilityDocument),
         };
       },
     }
@@ -128,7 +126,6 @@ const CreateProfile = ({ config, onSelect, formData }) => {
     birthDocument = [],
     casteOptions = [],
     identityProof = [],
-    speciallyAbledOptions = [],
     casteDocumentOptions = [],
     disabilityDocumentOptions = [],
   } = familyMdms;
@@ -182,7 +179,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
   const [relationshipWithHof, setRelationshipWithHof] = useState(saved.relationshipWithHof || null);
   const [caste, setCaste] = useState(saved.caste || null);
 
-  // Default `caste` to "General" (or first available option) once MDMS CasteOptions finishes loading
+  // Default `caste` to "General" (or first available option) once MDMS CasteDocument finishes loading
   useEffect(() => {
     if (!caste && Array.isArray(casteOptions) && casteOptions.length > 0) {
       setCaste(casteOptions.find((o) => o.code === DEFAULT_CASTE) || casteOptions[0]);
@@ -190,6 +187,20 @@ const CreateProfile = ({ config, onSelect, formData }) => {
   }, [casteOptions, caste]);
 
   const [speciallyAbled, setSpeciallyAbled] = useState(saved.speciallyAbled || null);
+
+  // Speacially able dropdown options
+  const speciallyAbledOptions = [
+    { 
+      name: t("YES"), 
+      code: "Yes" ,
+      i18nKey: "Yes"
+    }, 
+    { 
+      name: t("NO"), 
+      code: "No" ,
+      i18nKey: "No"
+    }
+  ]
 
   // Default `speciallyAbled` to "No" once MDMS SpeciallyAbledOptions finishes loading
   useEffect(() => {
