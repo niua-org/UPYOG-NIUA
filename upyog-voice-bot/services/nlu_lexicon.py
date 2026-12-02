@@ -16,7 +16,7 @@ from typing import Set
 BARE_NEGATIONS: Set[str] = {
     "no", "nope", "nah", "naw", "na", "nahi", "nahin", "na ji", "never",
     "none", "not now", "not really", "nothing", "nopes", "mat karo",
-    "dont", "don't", "no thanks", "no please"
+    "dont", "don't", "no thanks", "no please", "skip", "pass"
 }
 
 # ====================================================================
@@ -161,3 +161,6 @@ GENERIC_OPTION_RESPONSES: Set[str] = {
 WORKFLOW_CANCEL_INTENTS: Set[str] = {
     "adv_cancel", "booking_cancel", "grievance_cancel"
 }
+
+NIGHTLIGHT_YES_VALUES = {"yes", "haan", "ha", "y", "true", "required", "need", "needed", "yes please", "ji haan", "ji ha", "with nightlight"}
+NIGHTLIGHT_NO_VALUES = {"no", "nahi", "nahin", "n", "false", "not required", "none", "no thanks", "ji nahi", "without nightlight"}

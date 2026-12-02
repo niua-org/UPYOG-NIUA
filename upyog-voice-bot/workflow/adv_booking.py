@@ -19,14 +19,22 @@ from prompts.workflow_prompts import (
 from services.nlu_lexicon import (
     is_bare_negation,
     is_start_new_workflow,
+    is_generic_service_initiation,
     is_explicit_cancel,
-    is_affirmative,
-    EXCLUDED_FIELD_WORDS
+    EXCLUDED_FIELD_WORDS,
+    NIGHTLIGHT_YES_VALUES,
+    NIGHTLIGHT_NO_VALUES
 )
 
 from services.validator import validate_field
 
 from workflow.base_state import BaseAgentState
+from workflow.workflow_helper import (
+    parse_consent_response,
+    make_consent_node,
+    consent_router,
+    build_consent_node,
+)
 # BaseAgentState = The universal "ID Card" (TypedDict) for all modules. Contains messages, phone, session_id etc.
 
 logger = logging.getLogger(__name__)
@@ -49,9 +57,6 @@ class AdvBookingState(BaseAgentState):
     # Example: ["faceArea", "start_date", "end_date"] means these 3 are still needed.
 
 from mcp_tools import create_booking, mdms_get, slot_search, search_ads
-
-NIGHTLIGHT_YES_VALUES = {"yes", "haan", "ha", "y", "true", "required", "need", "needed", "yes please", "ji haan", "ji ha"}
-NIGHTLIGHT_NO_VALUES = {"no", "nahi", "nahin", "n", "false", "not required", "none", "no thanks", "ji nahi"}
 
 
 def get_adv_cancellation_message(user_language: str = "en") -> str:
@@ -233,13 +238,12 @@ def intent_and_ui_node(state: AdvBookingState) -> dict:
     phone_number = state.get("phone_number", "default")
     
     # 2. Get the current draft booking data (if any), ensuring it's a valid dictionary
-    draft_booking = state.get("draft_booking") or {}
+    raw_draft = state.get("draft_booking")
+    draft_booking = dict(raw_draft) if isinstance(raw_draft, dict) else {}
     draft_booking.pop("_cancelled", None)
     draft_booking.pop("_confirmed", None)
     if not all(draft_booking.get(f) for f in ALL_FIELDS):
         draft_booking.pop("_awaiting_confirm", None)
-    if not isinstance(draft_booking, dict):
-        draft_booking = {}
         
     # 3. Extract the very last message sent by the user
     user_msg = messages[-1].content if messages else ""
@@ -297,14 +301,17 @@ def intent_and_ui_node(state: AdvBookingState) -> dict:
             user_msg = "continue"
 
     clean_um = user_msg.strip().lower()
-
-    # 18. UI-triggered draft cancellation: resets all fields when the frontend sends the [CANCEL_DRAFT] control message
+     # 18. UI-triggered draft cancellation: resets all fields when the frontend sends the [CANCEL_DRAFT] control message
     if user_msg.strip() == "[CANCEL_DRAFT]":
         logger.info(f"[adv_booking.intent_and_ui] Received UI [CANCEL_DRAFT] for phone={phone_number}")
         reset_draft = {f: None for f in ALL_FIELDS}
         reset_draft["selected_slots"] = None
         reset_draft["applicant_details"] = None
         reset_draft.pop("_awaiting_confirm", None)
+        reset_draft["_consent_pending"] = False
+        reset_draft["_consent_granted"] = False
+        reset_draft["_steps_communicated"] = False
+        reset_draft["_profile_handled"] = None
         try:
             MemoryManager.delete_draft_state(phone_number, "adv_booking")
         except Exception as e:
@@ -319,6 +326,10 @@ def intent_and_ui_node(state: AdvBookingState) -> dict:
         reset_draft["selected_slots"] = None
         reset_draft["applicant_details"] = None
         reset_draft.pop("_awaiting_confirm", None)
+        reset_draft["_consent_pending"] = False
+        reset_draft["_consent_granted"] = False
+        reset_draft["_steps_communicated"] = False
+        reset_draft["_profile_handled"] = None
         try:
             MemoryManager.delete_draft_state(phone_number, "adv_booking")
         except Exception as e:
@@ -333,6 +344,12 @@ def intent_and_ui_node(state: AdvBookingState) -> dict:
         reset_draft["selected_slots"] = None
         reset_draft["applicant_details"] = None
         reset_draft.pop("_awaiting_confirm", None)
+        reset_draft["_consent_pending"] = False
+        reset_draft["_consent_granted"] = False
+        reset_draft["_steps_communicated"] = False
+        reset_draft["_profile_handled"] = None
+        reset_draft["_cancelled"] = True
+
         try:
             MemoryManager.delete_draft_state(phone_number, "adv_booking")
         except Exception as e:
@@ -462,7 +479,36 @@ def intent_router(state: AdvBookingState) -> str:
         # The last message is from the AI (bot already responded in intent_and_ui_node).
         # e.g. Bot sent back a booking history table. No more processing needed this turn.
         return END      
-    return "extraction"  
+    return "consent"
+
+
+def extract_date_range_from_text(text: str) -> tuple[Optional[str], Optional[str]]:
+    """Extracts start and end dates from user message (e.g. 'from 19th nov to 20th nov', '19/11/2026 to 20/11/2026')."""
+    try:
+        from datetime import datetime
+        from dateutil import parser
+        now = datetime.now()
+        m_iso = re.search(r"(\d{4}[-/]\d{1,2}[-/]\d{1,2})\s+(?:to|till|-)\s+(\d{4}[-/]\d{1,2}[-/]\d{1,2})", text, re.IGNORECASE)
+        if m_iso:
+            return parser.parse(m_iso.group(1), default=now).strftime("%Y-%m-%d"), parser.parse(m_iso.group(2), default=now).strftime("%Y-%m-%d")
+        m = re.search(
+            r"(?:from\s+)?(\d{1,2}(?:st|nd|rd|th)?(?:\s+[a-zA-Z]+|\s*[-/]\s*\d{1,2}(?:[-/]\s*\d{2,4})?)?)\s+(?:to|till|-)\s+(\d{1,2}(?:st|nd|rd|th)?(?:\s+[a-zA-Z]+|\s*[-/]\s*\d{1,2}(?:[-/]\s*\d{2,4})?)(?:\s+\d{2,4})?)",
+            text,
+            re.IGNORECASE,
+        )
+        if m:
+            s1 = m.group(1).strip()
+            s2 = m.group(2).strip()
+            if not re.search(r"[a-zA-Z]{3,}", s1) and re.search(r"[a-zA-Z]{3,}", s2):
+                month_match = re.search(r"[a-zA-Z]{3,}(?:\s+\d{2,4})?", s2)
+                if month_match:
+                    s1 = f"{s1} {month_match.group(0)}"
+            d1 = parser.parse(s1, default=now, dayfirst=True).strftime("%Y-%m-%d")
+            d2 = parser.parse(s2, default=now, dayfirst=True).strftime("%Y-%m-%d")
+            return d1, d2
+    except Exception:
+        pass
+    return None, None
 
 
 # Uses LLM (AI) to read the user's English sentence and extract the actual data (like Date or Location) into our draft memory
@@ -483,14 +529,58 @@ def extraction_node(state: AdvBookingState):
         return {"draft_booking": draft_booking}
     if user_msg.strip().startswith("{") and user_msg.strip().endswith("}"):
         return {"draft_booking": draft_booking}
-    
+
+    if draft_booking.pop("_just_consented", False):
+        logger.info(f"[adv_booking extract_node] User message '{user_msg}' was consent approval; skipping field extraction.")
+        return {"draft_booking": draft_booking}
+
+    # Handle citizen response to profile details confirmation dynamically
+    if draft_booking.get("_profile_prompt"):
+        prof_data = draft_booking.pop("_profile_prompt")
+        opts = prof_data.get("options", [])
+        matched = match_option(user_msg, opts)
+        consent = parse_consent_response(user_msg)
+
+        draft_booking["_profile_handled"] = True
+        if (opts and matched == opts[0]) or consent is True:
+            draft_booking["applicantName"] = prof_data.get("name")
+            draft_booking["mobileNumber"] = prof_data.get("mobile")
+            draft_booking["emailId"] = prof_data.get("email") or ""
+            filled = [f for f in ("applicantName", "mobileNumber", "emailId") if draft_booking.get(f)]
+            logger.info(f"[adv_booking] Auto-populated profile details: fields={filled}")
+            return {"draft_booking": draft_booking}
+        elif (opts and len(opts) > 1 and matched == opts[1]) or consent is False:
+            # Citizen chose "Edit Details" -> pre-fill profile data so they don't have to re-enter all fields
+            draft_booking["applicantName"] = prof_data.get("name")
+            draft_booking["mobileNumber"] = prof_data.get("mobile")
+            draft_booking["emailId"] = prof_data.get("email") or ""
+            draft_booking["_profile_edit_pending"] = True
+            logger.info("[adv_booking] Citizen selected 'Edit Details'. Preparing to ask which detail to change.")
+            return {"draft_booking": draft_booking}
+        else:
+            draft_booking["_profile_prompt"] = prof_data
+            draft_booking["_profile_handled"] = False
+            logger.info("[adv_booking] Unrecognized reply to profile prompt; re-prompting citizen.")
+            return {"draft_booking": draft_booking}
+
+    # Handle citizen choice of which profile detail to edit
+    if draft_booking.get("_awaiting_profile_field_choice"):
+        fields_map = draft_booking.pop("_awaiting_profile_field_choice")
+        if isinstance(fields_map, dict):
+            matched_label = match_option(user_msg, list(fields_map.keys()))
+            if matched_label and matched_label in fields_map:
+                target_field = fields_map[matched_label]
+                draft_booking[target_field] = None
+                logger.info(f"[adv_booking] Citizen chose to edit {matched_label} -> cleared {target_field}")
+                return {"draft_booking": draft_booking}
+
     generic_confirmations = ["yes", "yeah", "sure", "ok", "okay", "yep", "start", "begin", "y"]
     if not draft_booking and user_msg.strip().lower() in generic_confirmations:
         user_msg = ""
         
     # Navigation / resume commands should NEVER be extracted as form field values
     meta_commands = ["continue", "proceed", "next", "resume", "aage", "aage badho", "jaari", "start", "begin"]
-    if user_msg.strip().lower() in meta_commands:
+    if user_msg.strip().lower() in meta_commands or is_generic_service_initiation(user_msg):
         logger.info(f"[adv_booking extract_node] User message '{user_msg}' is a navigation command; skipping extraction.")
         return {"draft_booking": draft_booking}
 
@@ -525,21 +615,35 @@ def extraction_node(state: AdvBookingState):
 
     did_fast_extract = False
 
-    # Fast-path for nightLight ("yes"/"no" are valid choices here, not generic excluded words)
-    if curr_field == "nightLight":
-        if ui_clean in NIGHTLIGHT_YES_VALUES:
-            draft_booking["nightLight"] = "Yes"
-            did_fast_extract = True
-            logger.info("[extract_node] Citizen selected 'Yes' for nightLight facility.")
-        elif ui_clean in NIGHTLIGHT_NO_VALUES or is_bare_negation(ui_clean):
-            draft_booking["nightLight"] = "No"
-            did_fast_extract = True
-            logger.info("[extract_node] Citizen selected 'No' for nightLight facility.")
+    if curr_field and curr_field in llm_extractable_fields:
+        field_def = next((item for item in FORM_FIELDS if item["id"] == curr_field), None)
+        if field_def and field_def.get("mdms"):
+            opts = _mdms_get(*field_def["mdms"])
+            matched = match_option(cleaned_input, opts)
+            if matched:
+                draft_booking[curr_field] = matched
+                did_fast_extract = True
+                logger.info(f"[extract_node] Fast-path exact option match for {curr_field}: {matched}")
+        elif curr_field == "nightLight":
+            if ui_clean in NIGHTLIGHT_YES_VALUES:
+                draft_booking["nightLight"] = "Yes"
+                did_fast_extract = True
+                logger.info("[extract_node] Citizen selected 'Yes' for nightLight facility.")
+            elif ui_clean in NIGHTLIGHT_NO_VALUES or is_bare_negation(ui_clean):
+                draft_booking["nightLight"] = "No"
+                did_fast_extract = True
+                logger.info("[extract_node] Citizen selected 'No' for nightLight facility.")
+        elif curr_field in ["start_date", "end_date"]:
+            f_def = next((item for item in FORM_FIELDS if item["id"] == curr_field), {"id": curr_field, "type": "date"})
+            is_valid, _, clean_d = validate_field(f_def, user_msg.strip(), draft=draft_booking)
+            if is_valid and clean_d:
+                draft_booking[curr_field] = clean_d
+                did_fast_extract = True
+                logger.info(f"[extract_node] Fast-path valid date match for {curr_field}: {clean_d}")
 
-    # Guard: If citizen entered a refusal / bare negation ("no", "nahi")
-    # For nightLight: "no" is a VALID choice ("No"), NOT a refusal!
-    # For all other fields (addType, location, faceArea): "no" is a refusal and must raise a required error.
-    elif curr_field and (is_bare_negation(ui_clean) or ui_clean in EXCLUDED_FIELD_WORDS):
+    # Refusal guard: If citizen entered a refusal / bare negation ("no", "nahi") for a mandatory field
+    # Note: nightLight is handled above and will have did_fast_extract=True for "no".
+    if not did_fast_extract and curr_field and (is_bare_negation(ui_clean) or ui_clean in EXCLUDED_FIELD_WORDS):
         field_def = next((item for item in FORM_FIELDS if item["id"] == curr_field), {})
         field_name = field_def.get("label", curr_field)
         draft_booking.setdefault("_failed_fields", [])
@@ -551,6 +655,20 @@ def extraction_node(state: AdvBookingState):
         )
         logger.info(f"[extract_node] Refusal detected for mandatory field '{curr_field}'. Prompting with required warning.")
         return {"draft_booking": draft_booking}
+
+    # Deterministic date-range extraction if dates are mentioned anywhere in user message
+    if ("start_date" in llm_extractable_fields or "end_date" in llm_extractable_fields) and not draft_booking.get("selected_slots"):
+        d_start, d_end = extract_date_range_from_text(user_msg)
+        if d_start and d_end:
+            s_field = next((item for item in FORM_FIELDS if item["id"] == "start_date"), {"id": "start_date", "type": "date"})
+            e_field = next((item for item in FORM_FIELDS if item["id"] == "end_date"), {"id": "end_date", "type": "date"})
+            is_valid_s, _, clean_s = validate_field(s_field, d_start, draft=draft_booking)
+            is_valid_e, _, clean_e = validate_field(e_field, d_end, draft={"start_date": clean_s or d_start})
+            if is_valid_s and is_valid_e:
+                draft_booking["start_date"] = clean_s
+                draft_booking["end_date"] = clean_e
+                did_fast_extract = True
+                logger.info(f"[extract_node] Fast-path date range match: {clean_s} to {clean_e}")
 
 
     # Recalculate remaining missing fields
@@ -591,6 +709,7 @@ def extraction_node(state: AdvBookingState):
             last_assistant_msg=last_assistant_msg,
             user_msg=user_msg
         )
+        draft_before_llm=dict(draft_booking)
         try:
             ext = llm.invoke([SystemMessage(content=extract_prompt)])
             raw_text = ext.content.strip()
@@ -608,7 +727,12 @@ def extraction_node(state: AdvBookingState):
                     #1. Look up field configuration from config.yml to determine if it has predefined options
                     field_def = next((item for item in FORM_FIELDS if item["id"] == field), {})
                     options = _mdms_get(*field_def["mdms"]) if field_def.get("mdms") else None
-                    
+                    if field=="nightLight":
+                        nl_norm=str(val).strip().lower()
+                        if nl_norm in NIGHTLIGHT_YES_VALUES:
+                            val="Yes"
+                        elif nl_norm in NIGHTLIGHT_NO_VALUES or is_bare_negation(nl_norm):
+                            val="No"
                     #2. Call Validator.py to check the value 
                     is_valid, err_msg, clean_val = validate_field(field_def, val, draft=draft_booking, valid_options=options)
                     if is_valid:
@@ -654,6 +778,36 @@ def extraction_node(state: AdvBookingState):
                     elif ui_clean in NIGHTLIGHT_NO_VALUES:
                         draft_booking["nightLight"] = "No"
                         logger.info("[extract_node fallback] Recovered nightLight = No during error")
+
+    # If the bot was waiting for a specific dropdown (MDMS) field and extraction left it empty,
+    # run validate_field on the user's input: accepts similar/fuzzy matches or sets a clear warning.
+    if (
+        curr_field
+        and not draft_booking.get(curr_field)
+        and user_msg.strip()
+        and not is_edit_query
+        and not draft_booking.get("_awaiting_confirm")
+    ):
+        curr_def = next((item for item in FORM_FIELDS if item["id"] == curr_field), None)
+        if curr_def and curr_def.get("mdms"):
+            curr_opts = _mdms_get(*curr_def["mdms"])
+            is_valid, err_msg, clean_val = validate_field(
+                curr_def, cleaned_input, draft=draft_booking, valid_options=curr_opts
+            )
+            if is_valid and clean_val:
+                draft_booking[curr_field] = clean_val
+                if curr_field in draft_booking.get("_failed_fields", []):
+                    draft_booking["_failed_fields"].remove(curr_field)
+                draft_booking.get("_field_errors", {}).pop(curr_field, None)
+                logger.info(f"[extract_node] Matched similar/fuzzy option for '{curr_field}': {clean_val}")
+            elif err_msg:
+                draft_booking.clear()
+                draft_booking.update(draft_before_llm)
+                draft_booking.setdefault("_failed_fields", [])
+                if curr_field not in draft_booking["_failed_fields"]:
+                    draft_booking["_failed_fields"].append(curr_field)
+                draft_booking.setdefault("_field_errors", {})[curr_field] = err_msg
+                logger.info(f"[extract_node] Invalid option '{user_msg}' for dropdown '{curr_field}': {err_msg}")
             
     # Date constraint enforcement: bookings cannot start today or in the past
     from datetime import datetime, timedelta
@@ -692,6 +846,31 @@ def ask_next_node(state: AdvBookingState):
         draft_booking = {}
     messages = state.get("messages", [])
     user_msg = messages[-1].content if messages else ""
+    is_hindi = any('ऀ' <= c <= 'ॿ' for c in user_msg)
+
+    # If citizen chose to edit applicant details, ask which specific detail they want to change
+    if draft_booking.get("_profile_edit_pending"):
+        draft_booking["_profile_edit_pending"] = False
+        user_lang = state.get("user_language") or ("hi" if is_hindi else "en")
+        cfg_ap = _raw_cfg.get("system_messages", {}).get("applicant_profile", {})
+        edit_prompt = cfg_ap.get(f"edit_prompt_{user_lang}") or cfg_ap.get("edit_prompt_en", "Which detail would you like to change?")
+        fields_map = cfg_ap.get(f"edit_options_{user_lang}") or cfg_ap.get("edit_options_en", {})
+        edit_opts = list(fields_map.keys())
+        opts_str = ", ".join(f"'{o}'" for o in edit_opts)
+        resp = f"{edit_prompt}\n<ui-dropdown options=[{opts_str}] />"
+        draft_booking["_awaiting_profile_field_choice"] = fields_map
+
+        if user_msg and user_msg not in ["continue", "hello"]:
+            MemoryManager.save_long_term_interaction(phone_number=phone_number, role="user", content=user_msg)
+        MemoryManager.save_long_term_interaction(phone_number=phone_number, role="assistant", content=resp)
+
+        return {
+            "messages": [AIMessage(content=resp)],
+            "draft_booking": draft_booking,
+            "missing_fields": [f for f in ALL_FIELDS if not draft_booking.get(f)],
+            "input_type": "dropdown",
+            "options": edit_opts
+        }
     
     next_step = get_next_step(draft_booking)
     if not next_step:
@@ -705,8 +884,8 @@ def ask_next_node(state: AdvBookingState):
         options = _mdms_get(*next_step["mdms"])
 
     text = f"Please provide the {field_label}."
+    is_hindi = any('ऀ' <= c <= 'ॿ' for c in user_msg)
     if llm:
-        is_hindi = any('ऀ' <= c <= 'ॿ' for c in user_msg)
         lang_rule = "Respond in Hindi." if is_hindi else "Respond in English. Do NOT output any Devanagari or Hindi text."
         ctx = build_adv_question_prompt(
             draft_booking=draft_booking,
@@ -725,6 +904,50 @@ def ask_next_node(state: AdvBookingState):
     val_err = draft_booking.get("_field_errors", {}).pop(next_step.get("id"), None)
     if val_err:
         text = f"⚠️ {val_err}\n\n{text}"
+    else:
+        consent_resp = build_consent_node("adv_booking", draft_booking, "draft_booking", ALL_FIELDS, state)
+        if consent_resp:
+            return consent_resp
+
+    # Dynamic profile details confirmation for applicant details
+    cfg_ap = _raw_cfg.get("system_messages", {}).get("applicant_profile", {})
+    profile_field_ids = set((cfg_ap.get("edit_options_en") or {}).values()) or {"applicantName", "mobileNumber", "emailId"}
+    if next_step.get("id") in profile_field_ids and not draft_booking.get("_profile_handled"):
+        from services.user_service import get_user_profile_info
+        prof = get_user_profile_info(phone_number) or {}
+        prof_name = (draft_booking.get("applicantName") or prof.get("name") or "").strip()
+        fallback_phone = phone_number.strip() if re.fullmatch(r"[6-9][0-9]{9}", (phone_number or "").strip()) else ""
+        prof_phone = (draft_booking.get("mobileNumber") or prof.get("mobileNumber") or fallback_phone).strip()
+        prof_email = (draft_booking.get("emailId") or prof.get("emailId") or "").strip()
+
+        if prof_name or prof_phone:
+            user_lang = state.get("user_language") or ("hi" if is_hindi else "en")
+            tmpl = cfg_ap.get(f"prompt_{user_lang}") or cfg_ap.get("prompt_en", "")
+            opts = cfg_ap.get(f"options_{user_lang}") or cfg_ap.get("options_en", ["Use Profile Details", "Edit Details"])
+
+            not_avail = "उपलब्ध नहीं" if user_lang == "hi" else "Not provided"
+            profile_msg = tmpl.format(
+                name=prof_name or not_avail,
+                mobile=prof_phone or not_avail,
+                email=prof_email or not_avail
+            )
+            draft_booking["_profile_prompt"] = {"name": prof_name, "mobile": prof_phone, "email": prof_email, "options": opts}
+            opts_str = ", ".join(f"'{o}'" for o in opts)
+            resp = f"{profile_msg}\n<ui-dropdown options=[{opts_str}] />"
+
+            if user_msg and user_msg not in ["continue", "hello", "I have selected a slot."]:
+                MemoryManager.save_long_term_interaction(phone_number=phone_number, role="user", content=user_msg)
+            MemoryManager.save_long_term_interaction(phone_number=phone_number, role="assistant", content=resp)
+
+            return {
+                "messages": [AIMessage(content=resp)],
+                "draft_booking": draft_booking,
+                "missing_fields": [f for f in ALL_FIELDS if not draft_booking.get(f)],
+                "input_type": "dropdown",
+                "options": opts
+            }
+        else:
+            draft_booking["_profile_handled"] = True
 
     if ui_type == "dropdown" and options:
         opts_str = ", ".join(f"'{o}'" for o in options)
@@ -735,6 +958,16 @@ def ask_next_node(state: AdvBookingState):
             resp = f"{text}\n<ui-calendar mode=\"single\" minDate=\"{s_date}\" />"
         else:
             resp = f"{text}\n<ui-calendar mode=\"single\" minDate=\"tomorrow\" />"
+    elif ui_type == "file" or next_step.get("id", "").startswith("doc_"):
+        if not val_err:
+            user_lang = state.get("user_language") or ("hi" if is_hindi else "en")
+            cfg_du = _raw_cfg.get("system_messages", {}).get("document_upload", {})
+            tmpl = cfg_du.get(f"prompt_{user_lang}") or cfg_du.get(
+                "prompt_en",
+                "Please upload your {field_label} in JPG, PNG, or PDF format (file size must be less than 2 MB).",
+            )
+            text = tmpl.format(field_label=field_label)
+        resp = text
     else:
         resp = text
 
@@ -742,12 +975,14 @@ def ask_next_node(state: AdvBookingState):
         MemoryManager.save_long_term_interaction(phone_number=phone_number, role="user", content=user_msg)
     MemoryManager.save_long_term_interaction(phone_number=phone_number, role="assistant", content=resp)
 
+    out_input_type = "dropdown" if (ui_type == "dropdown" and options) else ("date" if ui_type == "date" else ("file" if (ui_type == "file" or next_step.get("id", "").startswith("doc_")) else "text"))
+
     return {
         "messages": [AIMessage(content=resp)],
         "draft_booking": draft_booking,
         "missing_fields": [f for f in ALL_FIELDS if not draft_booking.get(f)], 
-        "input_type": "text", 
-        "options": []
+        "input_type": out_input_type,
+        "options": options if ui_type == "dropdown" else []
     }
 
 
@@ -846,6 +1081,11 @@ def create_booking_node(state: AdvBookingState):
     reset_draft["applicant_details"] = None
     reset_draft["_awaiting_confirm"] = None
     reset_draft["_cancelled"] = False  # Must NOT be left True for future sessions!
+    reset_draft["_steps_communicated"] = None
+    reset_draft["_consent_granted"] = None
+    reset_draft["_consent_pending"] = None
+    reset_draft["_profile_handled"] = None
+
     
     # Delete from Qdrant since it's now a completed booking, no longer a draft
     MemoryManager.delete_draft_state(phone_number, "adv_booking")
@@ -881,6 +1121,10 @@ def cancel_booking_node(state: AdvBookingState):
     reset_draft["selected_slots"] = None
     reset_draft["applicant_details"] = None
     reset_draft["_awaiting_confirm"] = None
+    reset_draft["_steps_communicated"] = None
+    reset_draft["_consent_granted"] = None
+    reset_draft["_consent_pending"] = None
+    reset_draft["_profile_handled"] = None
     reset_draft["_cancelled"] = True
 
     user_lang = state.get("user_language")
@@ -904,12 +1148,20 @@ def router(state: AdvBookingState) -> str:
     messages = state.get("messages", [])
     user_msg = messages[-1].content if messages else ""
 
-    #DEFENSIVE GUARD: If form fields failed to load, cancel safely
-    #instead of evaluating all([]) as True and jumping to confirmation
+    # DEFENSIVE GUARD: If form fields failed to load, cancel safely
+    # instead of evaluating all([]) as True and jumping to confirmation
     if not ALL_FIELDS:
         logger.error("[adv_booking.router] Route -> cancel: ALL_FIELDS is empty")
         return "cancel"
-    
+
+    if draft_booking.get("_cancelled"):
+        logger.info("[adv_booking.router] Route -> cancel")
+        return "cancel"
+
+    if draft_booking.get("_profile_edit_pending"):
+        logger.info("[adv_booking.router] Route -> ask_next (_profile_edit_pending)")
+        return "ask_next"
+
     if all(draft_booking.get(f) for f in SEARCH_FIELDS) and not draft_booking.get("selected_slots"):
         logger.info("[adv_booking.router] Route -> slot_search")
         return "slot_search"
@@ -956,6 +1208,16 @@ def router(state: AdvBookingState) -> str:
 workflow_graph = StateGraph(AdvBookingState)
 
 workflow_graph.add_node("intent_and_ui", intent_and_ui_node)
+workflow_graph.add_node(
+    "consent",
+    make_consent_node(
+        "adv_booking",
+        "draft_booking",
+        ALL_FIELDS,
+        get_adv_cancellation_message,
+        extra_reset_keys=["selected_slots", "applicant_details", "_awaiting_confirm", "_profile_handled"],
+    ),
+)
 workflow_graph.add_node("extraction", extraction_node)
 workflow_graph.add_node("slot_search", slot_search_node)
 workflow_graph.add_node("confirm_booking", confirm_booking_node)
@@ -968,6 +1230,14 @@ workflow_graph.add_edge(START, "intent_and_ui")
 workflow_graph.add_conditional_edges(
     "intent_and_ui",
     intent_router,
+    {
+        "consent": "consent",
+        END: END
+    }
+)
+workflow_graph.add_conditional_edges(
+    "consent",
+    consent_router,
     {
         "extraction": "extraction",
         END: END

@@ -100,7 +100,7 @@ class MultiDraftSwitcher:
             menu_lines.append("\nPlease select a button below or enter the option number.")
 
         options.append(f"{len(drafts) + 1}. Start New Service Request")
-        options.append(f"{len(drafts) + 1}. Delete All Drafts")
+        options.append(f"{len(drafts) + 2}. Delete All Drafts")
         
         return {
             "has_drafts": True,
