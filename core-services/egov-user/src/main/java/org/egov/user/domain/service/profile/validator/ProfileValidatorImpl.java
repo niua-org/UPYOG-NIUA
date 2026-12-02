@@ -176,25 +176,24 @@ public class ProfileValidatorImpl implements ProfileValidator {
             }
         }
 
-        // 3. Mandatory Document Proofs Validation
-        // Address Proof: Each address has its own address proof in the address object (filestoreId)
-        // or fallback to request-level addressProofFileStoreId / documents list
+        // 3. Document Proofs Validation
+        // Address Proof (optional): attach fallback request-level addressProofFileStoreId / documents entry when provided
         String fallbackAddressProof = StringUtils.isNotBlank(request.getAddressProofFileStoreId())
                 ? request.getAddressProofFileStoreId()
                 : findFilestoreIdForDocType(request.getDocuments(), UserConstants.ADDRESS_PROOF_TYPES);
 
         for (Address addr : effectiveAddrs) {
-            if (addr != null) {
-                if (StringUtils.isBlank(addr.getFilestoreId())) {
-                    if (StringUtils.isNotBlank(fallbackAddressProof)) {
-                        addr.setFilestoreId(fallbackAddressProof);
-                    } else {
-                        String typeStr = addr.getType() != null ? addr.getType().name() : (addr.getAddressType() != null ? addr.getAddressType() : "Address");
-                        log.error("[PROFILE-VALIDATOR] Upload Address Proof is mandatory for address: {}", typeStr);
-                        throw new CustomException(UserConstants.UG_USER_DOC_ADDRESS_PROOF_MANDATORY,
-                                "Upload Address Proof is mandatory for " + typeStr + ".");
-                    }
+            if (addr != null && StringUtils.isBlank(addr.getFilestoreId())) {
+                if (StringUtils.isNotBlank(fallbackAddressProof)) {
+                    addr.setFilestoreId(fallbackAddressProof);
                 }
+                // TODO: Uncomment when address proof document becomes mandatory for profile creation
+                // else {
+                //     String typeStr = addr.getType() != null ? addr.getType().name() : (addr.getAddressType() != null ? addr.getAddressType() : "Address");
+                //     log.error("[PROFILE-VALIDATOR] Upload Address Proof is mandatory for address: {}", typeStr);
+                //     throw new CustomException(UserConstants.UG_USER_DOC_ADDRESS_PROOF_MANDATORY,
+                //             "Upload Address Proof is mandatory for " + typeStr + ".");
+                // }
             }
         }
 

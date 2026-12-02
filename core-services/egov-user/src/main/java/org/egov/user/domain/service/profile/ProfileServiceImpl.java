@@ -330,12 +330,13 @@ public class ProfileServiceImpl implements ProfileService {
             addr.setUserId(savedUser.getId());
             addr.setUserUuid(savedUser.getUuid());
             addr.setLastModifiedBy(savedUser.getId());
-            String typeToValidate = StringUtils.isNotBlank(addr.getAddressType())
-                    ? addr.getAddressType()
-                    : (addr.getType() != null ? addr.getType().name() : null);
-            if (addressMasterDataService != null && StringUtils.isNotBlank(typeToValidate)) {
-                addressMasterDataService.validateAddressType(request.getRequestInfo(), request.getTenantId(), typeToValidate);
-            }
+            // TODO: Uncomment when MDMS address type validation is required during profile creation
+            // String typeToValidate = StringUtils.isNotBlank(addr.getAddressType())
+            //         ? addr.getAddressType()
+            //         : (addr.getType() != null ? addr.getType().name() : null);
+            // if (addressMasterDataService != null && StringUtils.isNotBlank(typeToValidate)) {
+            //     addressMasterDataService.validateAddressType(request.getRequestInfo(), request.getTenantId(), typeToValidate);
+            // }
             if (addr.getType() == null && StringUtils.isNotBlank(addr.getAddressType())) {
                 addr.setType(AddressType.fromValue(addr.getAddressType()));
             } else if (addr.getType() == null) {
