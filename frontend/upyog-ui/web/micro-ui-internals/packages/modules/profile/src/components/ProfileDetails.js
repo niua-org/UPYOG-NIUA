@@ -7,7 +7,7 @@ import AadhaarVerificationModal from "../verifications/AadhaarVerificationModal"
 
 /**
  * Custom hook to fetch and manage the logged-in citizen's profile details.
- * Fetches user profile, addresses, and documents from userSearch API with unmount
+ * Fetches user profile, addresses, and documents from userProfileSearch API with unmount
  * and race-condition guards.
  *
  * @returns {{
@@ -45,7 +45,7 @@ const useProfileUser = () => {
 
     try {
       // The updated /user/profile/_search endpoint expects a single uuid string rather than a list of UUIDs
-      const response = await Digit.UserService.userSearch(
+      const response = await Digit.UserService.userProfileSearch(
         tenantId,
         { uuid: uuid, include: ["ADDRESS", "PROFILE", "DOCUMENT"] },
         {}

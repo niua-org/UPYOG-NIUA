@@ -32,7 +32,7 @@ const FamilyDashboard = () => {
         if (!uuid) {
           throw new Error("USER_NOT_FOUND");
         }
-        const userResponse = await Digit.UserService.userSearch(
+        const userResponse = await Digit.UserService.userProfileSearch(
             tenantId,
             { uuid, include: ["ADDRESS", "PROFILE", "DOCUMENT"] },
             {}

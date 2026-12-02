@@ -19,7 +19,7 @@ export const createfamilyconfig =
                     "withoutLabel": true,
                     "key": "profileDetails",
                     "type": "component",
-                    "nextStep": "propertyDetails",
+                    "nextStep": "familyDetails",
                     "hideInEmployee": true,
                     "isMandatory": true,
                     "texts": {
@@ -30,6 +30,30 @@ export const createfamilyconfig =
                     "timeLine":[{
                         "currentStep":1,
                         "actions":"ES_TITLE_PROFILE_DETAILS"
+                    }]
+                },
+            ],
+        },
+        {
+            "head": "ES_TITLE_FAMILY_DETAILS",
+            "body": [
+                {
+                    "route": "familyDetails",
+                    "component": "FamilyDetails",
+                    "withoutLabel": true,
+                    "key": "allFamilyDetails",
+                    "type": "component",
+                    "nextStep": "propertyDetails",
+                    "hideInEmployee": true,
+                    "isMandatory": true,
+                    "texts": {
+                        "submitBarLabel": "COMMON_SAVE_NEXT",
+                        "header": "ES_TITLE_FAMILY_DETAILS",
+                        "cardText": "",
+                    },
+                    "timeLine":[{
+                        "currentStep":2,
+                        "actions":"ES_TITLE_FAMILY_DETAILS"
                     }]
                 },
             ],
@@ -52,7 +76,7 @@ export const createfamilyconfig =
                         "cardText": "",
                     },
                     "timeLine":[{
-                        "currentStep":2,
+                        "currentStep":3,
                         "actions":"ES_TITILE_PROPERTY_DETAILS"
                     }]
                 },
@@ -76,7 +100,7 @@ export const createfamilyconfig =
                         "cardText": "",
                     },
                     "timeLine":[{
-                        "currentStep":3,
+                        "currentStep":4,
                         "actions":"ES_TITLE_INCOME_DETAILS"
                     }]
                 },
@@ -99,7 +123,7 @@ export const createfamilyconfig =
                         "isMandatory": true,
                         "type": "component",
                         "timeLine":[{
-                            "currentStep":4,
+                            "currentStep":5,
                             "actions":"ES_TITLE_VEHICLE_DETAILS"
                         }]
                     },

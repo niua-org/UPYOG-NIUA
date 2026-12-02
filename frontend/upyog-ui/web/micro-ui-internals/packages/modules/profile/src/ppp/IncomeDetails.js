@@ -20,8 +20,9 @@ const fullWidth = { width: "100%" };
 
 const createBlankIncome = () => ({
   id: `inc-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
-  occupation: null,
+  incomeSource: null,
   annualIncome: "",
+  hasTaxId: null,
   taxIdType: null,
   taxIdNumber: "",
   taxIdError: null,
@@ -33,6 +34,17 @@ const createBlankIncome = () => ({
   incomeProofType: null,
   incomeProofFile: null,
 });
+
+//TODO: Move these to MDMS in future
+const INCOME_SOURCE_OPTIONS = [
+  { i18nKey: "PROFILE_INCOME_SOURCE_SALARIED", code: "SALARIED", name: "Salaried" },
+  { i18nKey: "PROFILE_INCOME_SOURCE_AGRICULTURE", code: "AGRICULTURE", name: "Agriculture" },
+  { i18nKey: "PROFILE_INCOME_SOURCE_DAILY_WAGER", code: "DAILY_WAGER", name: "Daily Wager" },
+  { i18nKey: "PROFILE_INCOME_SOURCE_CATTLE", code: "CATTLE", name: "Cattle" },
+  { i18nKey: "PROFILE_INCOME_SOURCE_GOVT_PENSION", code: "GOVT_PENSION", name: "Govt Pension" },
+  { i18nKey: "PROFILE_INCOME_SOURCE_HONORARIUM", code: "HONORARIUM", name: "Honorarium" },
+  { i18nKey: "PROFILE_INCOME_SOURCE_INTEREST", code: "INTEREST", name: "Interest" },
+];
 
 const IncomeDetails = ({ t, config, onSelect, formData }) => {
   const [searchParams] = useSearchParams();
@@ -46,12 +58,13 @@ const IncomeDetails = ({ t, config, onSelect, formData }) => {
     if (Array.isArray(saved.incomeList) && saved.incomeList.length > 0) {
       return saved.incomeList;
     }
-    if (saved.annualIncome || saved.occupation || saved.taxIdNumber) {
+    if (saved.annualIncome || saved.incomeSource || saved.taxIdNumber) {
       return [
         {
           id: "inc-initial",
-          occupation: saved.occupation || null,
+          incomeSource: saved.incomeSource || null,
           annualIncome: saved.annualIncome || "",
+          hasTaxId: saved.hasTaxId || (saved.taxIdType ? "Yes" : null),
           taxIdType: saved.taxIdType || null,
           taxIdNumber: saved.taxIdNumber || "",
           taxIdError: null,
@@ -68,20 +81,6 @@ const IncomeDetails = ({ t, config, onSelect, formData }) => {
     return [createBlankIncome()];
   });
 
-  // MDMS: Occupation
-  const { data: Occupations } = Digit.Hooks.useEnabledMDMS(stateId, "common-masters", [{ name: "Occupation" }], {
-    select: (data) => data?.["common-masters"]?.["Occupation"],
-  });
-
-  const OCCUPATION_OPTIONS = [];
-  Occupations &&
-    Occupations.forEach((occ) => {
-      OCCUPATION_OPTIONS.push({
-        i18nKey: `PROFILE_OCCUPATION_${occ.code}`,
-        code: `${occ.code}`,
-        value: `${occ.name}`,
-      });
-    });
 
   // MDMS: Tax ID Types & Income Proof Types
   const { data: incomeMdms = {} } = Digit.Hooks.useEnabledMDMS(
@@ -135,22 +134,6 @@ const IncomeDetails = ({ t, config, onSelect, formData }) => {
     setIncomeList((prev) => prev.filter((inc) => inc.id !== id));
   };
 
-  const handleOccupationChange = (inc, val) => {
-    const resetTan = val?.code === "SALARIED" && inc.taxIdType?.code === "TAN";
-    updateIncomeById(inc.id, {
-      occupation: val,
-      ...(resetTan && {
-        taxIdType: null,
-        taxIdNumber: "",
-        taxIdValidated: false,
-        validateStatus: null,
-        taxIdError: null,
-        taxProof: null,
-        uploadedTaxProof: null,
-        taxProofError: null,
-      }),
-    });
-  };
 
   const handleTaxIdTypeChange = (id, val) => {
     updateIncomeById(id, {
@@ -223,18 +206,27 @@ const IncomeDetails = ({ t, config, onSelect, formData }) => {
   };
 
   const isIncomeComplete = (inc) => {
-    const taxIdSatisfied = !inc.taxIdType || inc.taxIdValidated || !!inc.uploadedTaxProof;
-    const hasBlockingTaxError = !!inc.taxIdError && !inc.uploadedTaxProof;
+    if (inc.hasTaxId === null) return false;
+    const taxSectionSatisfied =
+      inc.hasTaxId === "No"
+        ? true
+        : (() => {
+            const taxIdSatisfied = !inc.taxIdType || inc.taxIdValidated || !!inc.uploadedTaxProof;
+            const hasBlockingTaxError = !!inc.taxIdError && !inc.uploadedTaxProof;
+            return (
+              !hasBlockingTaxError &&
+              (!inc.taxIdType || inc.taxIdNumber) &&
+              taxIdSatisfied
+            );
+          })();
+
     return Boolean(
       inc.annualIncome &&
-      inc.occupation &&
-      inc.incomeProofType &&
-      inc.incomeProofFile?.fileStoreId &&
-      !hasBlockingTaxError &&
-      (!inc.taxIdType || inc.taxIdNumber) &&
-      taxIdSatisfied
+      inc.incomeSource &&
+      taxSectionSatisfied
     );
   };
+
 
   const isDisabled =
     hasIncomeSource === null
@@ -259,13 +251,13 @@ const IncomeDetails = ({ t, config, onSelect, formData }) => {
       {
         hasIncomeSource: "Yes",
         incomeList,
-        // Backward-compatible fallback properties mapping to first income entry
-        occupation: firstInc.occupation,
+        incomeSource: firstInc.incomeSource,
         annualIncome: firstInc.annualIncome,
-        taxIdType: firstInc.taxIdType,
-        taxIdNumber: firstInc.taxIdNumber,
-        taxIdValidated: firstInc.taxIdValidated,
-        uploadedTaxProof: firstInc.uploadedTaxProof,
+        hasTaxId: firstInc.hasTaxId,
+        taxIdType: firstInc.hasTaxId === "No" ? null : firstInc.taxIdType,
+        taxIdNumber: firstInc.hasTaxId === "No" ? "" : firstInc.taxIdNumber,
+        taxIdValidated: firstInc.hasTaxId === "No" ? false : firstInc.taxIdValidated,
+        uploadedTaxProof: firstInc.hasTaxId === "No" ? null : firstInc.uploadedTaxProof,
         incomeProofType: firstInc.incomeProofType,
         incomeProofFile: firstInc.incomeProofFile,
         uploadedIncomeFile: firstInc.incomeProofFile?.fileStoreId || null,
@@ -303,6 +295,7 @@ const IncomeDetails = ({ t, config, onSelect, formData }) => {
           onSelect={(val) => !isViewMode && setHasIncomeSource(val.code)}
           disabled={isViewMode}
           name="hasIncomeSource"
+          style={{ display: "flex", flexWrap: "wrap", alignItems: "center" }}
           innerStyles={{ display: "flex", alignItems: "center", marginRight: "24px" }}
         />
 
@@ -310,12 +303,6 @@ const IncomeDetails = ({ t, config, onSelect, formData }) => {
         {hasIncomeSource === "Yes" && (
           <div className="income-details-list-wrapper">
             {incomeList.map((inc, index) => {
-              // When Salaried only PAN and GST will render
-              const filteredTaxIdOptions =
-                inc.occupation?.code === "SALARIED"
-                  ? TAX_ID_OPTIONS.filter((opt) => opt.code !== "TAN")
-                  : TAX_ID_OPTIONS;
-
               const isValidateBtnDisabled = !inc.taxIdNumber || !!inc.taxIdError;
               const showTaxProof = inc.validateStatus === "error";
 
@@ -338,15 +325,15 @@ const IncomeDetails = ({ t, config, onSelect, formData }) => {
                   </div>
 
                   <div className="profile-grid-3col">
-                    <FormField label={t("PROFILE_OCCUPATION")} required t={t}>
+                    <FormField label={t("PROFILE_INCOME_SOURCE")} required t={t}>
                       <Dropdown
-                        selected={inc.occupation}
-                        select={(val) => handleOccupationChange(inc, val)}
-                        option={OCCUPATION_OPTIONS}
-                        optionKey="i18nKey"
+                        selected={inc.incomeSource}
+                        select={(val) => updateIncomeById(inc.id, { incomeSource: val })}
+                        option={INCOME_SOURCE_OPTIONS}
+                        optionKey="name"
                         t={t}
                         style={fullWidth}
-                        placeholder={t("PROFILE_SELECT_OCCUPATION")}
+                        placeholder={t("PROFILE_SELECT_INCOME_SOURCE")}
                         disable={isViewMode}
                         optionCardStyles={{ maxHeight: "220px", overflowY: "auto" }}
                       />
@@ -365,11 +352,42 @@ const IncomeDetails = ({ t, config, onSelect, formData }) => {
                       />
                     </FormField>
 
+                    <FormField label={t("PROFILE_HAS_TAX_ID")} required t={t}>
+                      <RadioButtons
+                        options={[
+                          { code: "Yes", i18nKey: "COMMON_YES" },
+                          { code: "No", i18nKey: "COMMON_NO" },
+                        ]}
+                        optionsKey="i18nKey"
+                        isDependent={true}
+                        selectedOption={inc.hasTaxId ? { code: inc.hasTaxId } : null}
+                        onSelect={(val) => {
+                          if (isViewMode) return;
+                          updateIncomeById(inc.id, {
+                            hasTaxId: val.code,
+                            taxIdType: null,
+                            taxIdNumber: "",
+                            taxIdError: null,
+                            taxIdValidated: false,
+                            validateStatus: null,
+                            taxProof: null,
+                            uploadedTaxProof: null,
+                            taxProofError: null,
+                          });
+                        }}
+                        disabled={isViewMode}
+                        name={`hasTaxId_${inc.id}`}
+                        style={{ display: "flex", flexWrap: "wrap", alignItems: "center", margin: "15px" }}
+                        innerStyles={{ display: "flex", alignItems: "center", marginRight: "24px" }}
+                      />
+                    </FormField>
+
+                  {inc.hasTaxId === "Yes" && (
                     <FormField label={t("PROFILE_TAX_ID_TYPE")} required t={t}>
                       <Dropdown
                         selected={inc.taxIdType}
                         select={(val) => handleTaxIdTypeChange(inc.id, val)}
-                        option={filteredTaxIdOptions}
+                        option={TAX_ID_OPTIONS}
                         optionKey="i18nKey"
                         t={t}
                         style={fullWidth}
@@ -378,6 +396,8 @@ const IncomeDetails = ({ t, config, onSelect, formData }) => {
                         optionCardStyles={{ maxHeight: "220px", overflowY: "auto" }}
                       />
                     </FormField>
+                  )}
+
 
                     {inc.taxIdType && (
                       <FormField label={t(inc.taxIdType.i18nKey)} required error={inc.taxIdError} t={t}>
@@ -437,7 +457,7 @@ const IncomeDetails = ({ t, config, onSelect, formData }) => {
 
                     <DocumentUploadCard
                       label={t("PROFILE_INCOME_PROOF")}
-                      required
+                      // required
                       options={INCOME_PROOF_OPTIONS}
                       selectedType={inc.incomeProofType}
                       onSelectType={(v) => updateIncomeById(inc.id, { incomeProofType: v })}

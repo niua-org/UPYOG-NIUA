@@ -1,4 +1,4 @@
-import React, { useRef, useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams, useLocation } from "react-router-dom";
 import {
@@ -8,8 +8,7 @@ import {
   TextInput,
   Toast,
   DatePicker,
-  MobileNumber,
-  CardLabelError,
+  MobileNumber
 } from "@nudmcdgnpm/digit-ui-react-components";
 import UploadDrawer from "../components/UploadDrawer";
 import { FormField, AvatarUpload, toGenderOption, fetchThumbnail, useProfileUser, getVerifiedMember, getFamilyMembers, setFamilyMembers } from "../utils";
@@ -167,9 +166,6 @@ const CreateProfile = ({ config, onSelect, formData }) => {
     mobileNumber: saved.mobileNumber || user?.mobileNumber || "",
     altContactNumber: saved.altContactNumber || user?.altContactNumber || "",
     emailId: saved.emailId || user?.emailId || "",
-    fatherName: saved.fatherName || user?.fatherName || "",
-    motherName: saved.motherName || user?.motherName || "",
-    spouseName: saved.spouseName || user?.spouseName || "",
     guardianName: saved.guardianName || user?.guardianName || "",
   });
 
@@ -259,9 +255,6 @@ const CreateProfile = ({ config, onSelect, formData }) => {
           : (prev.mobileNumber || user.mobileNumber || ""),
         altContactNumber: prev.altContactNumber || user.altContactNumber || "",
         emailId: prev.emailId || user.emailId || "",
-        fatherName: prev.fatherName || user.fatherName || "",
-        motherName: prev.motherName || user.motherName || "",
-        spouseName: prev.spouseName || user.spouseName || "",
         guardianName: prev.guardianName || user.guardianName || "",
       }));
     }
@@ -353,8 +346,6 @@ const CreateProfile = ({ config, onSelect, formData }) => {
     if (!form.dob) nextErrors.dob = "CORE_COMMON_PROFILE_DOB_REQUIRED";
     if (!form.mobileNumber?.trim()) nextErrors.mobileNumber = "CORE_COMMON_PROFILE_MOBILE_REQUIRED";
     if (!form.emailId?.trim()) nextErrors.emailId = "CORE_COMMON_PROFILE_EMAIL_REQUIRED";
-    if (!form.fatherName?.trim()) nextErrors.fatherName = "CORE_COMMON_PROFILE_FATHER_REQUIRED";
-
     // Validate 10-digit format only if user entered an alternate number (since it is optional)
     if (form.altContactNumber?.trim() && validators.altMobileNumber(form.altContactNumber)) {
       nextErrors.altContactNumber = validators.altMobileNumber(form.altContactNumber);
@@ -620,43 +611,6 @@ const CreateProfile = ({ config, onSelect, formData }) => {
               value={form.emailId}
               placeholder={t("ENTER_EMAIL")}
               onChange={(e) => setFieldValue("emailId", e.target.value)}
-              disable={isViewMode}
-            />
-          </FormField>
-
-          {/* Row 3 */}
-          <FormField label={t("CORE_COMMON_FATHER_NAME")} required error={errors.fatherName} t={t}>
-            <TextInput
-              t={t}
-              type="text"
-              name="fatherName"
-              value={form.fatherName}
-              placeholder={t("ENTER_FATHER_NAME")}
-              onChange={(e) => setFieldValue("fatherName", e.target.value)}
-              disable={isViewMode}
-            />
-          </FormField>
-
-          <FormField label={t("CORE_COMMON_MOTHER_NAME")} error={errors.motherName} t={t}>
-            <TextInput
-              t={t}
-              type="text"
-              name="motherName"
-              value={form.motherName}
-              placeholder={t("ENTER_MOTHER_NAME")}
-              onChange={(e) => setFieldValue("motherName", e.target.value)}
-              disable={isViewMode}
-            />
-          </FormField>
-
-          <FormField label={t("CORE_COMMON_SPOUSENAME")} error={errors.spouseName} t={t}>
-            <TextInput
-              t={t}
-              type="text"
-              name="spouseName"
-              value={form.spouseName}
-              placeholder={t("ENTER_SPOUSE_NAME")}
-              onChange={(e) => setFieldValue("spouseName", e.target.value)}
               disable={isViewMode}
             />
           </FormField>

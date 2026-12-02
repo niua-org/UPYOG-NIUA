@@ -116,7 +116,7 @@ const EditDocuments = ({ userDetails, onDocumentsUpdate }) => {
   const refreshDocuments = useCallback(async () => {
     if (!userInfo.uuid) return;
 
-    const response = await Digit.UserService.userSearch(
+    const response = await Digit.UserService.userProfileSearch(
       tenantId,
       {
         uuid: userInfo.uuid,

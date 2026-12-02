@@ -26,9 +26,6 @@ export const buildUpdateUserPayload = ({ userInfo, form, photoId, locale }) => (
   altContactNumber: form.altContactNumber,
   photo: photoId,
   locale,
-  fatherName: form?.fatherName,
-  motherName: form?.motherName,
-  spouseName: form?.spouseName,
   guardianName: form?.guardianName,
 });
 
@@ -43,9 +40,6 @@ export const buildSessionUser = ({ sessionUser, form, photoThumb }) => ({
     emailId: form.emailId,
     permanentCity: form.city,
     photo: photoThumb,
-    fatherName: form?.fatherName,
-    motherName: form?.motherName,
-    spouseName: form?.spouseName,
     guardianName: form?.guardianName,
   },
 });
@@ -175,6 +169,7 @@ export const buildCreateFamilyPayload = ({ membersList, tenantId, selectedHeadUu
     const incomeDetails = memberData.income || {};
     const vehicleDetails = memberData.vehicles || {};
     const propertyDetails = memberData.property || {};
+    const allFamilyDetails = memberData.allFamilyDetails || {};
 
     // --- Citizen Documents ---
     const citizenDocuments = [
@@ -218,9 +213,9 @@ export const buildCreateFamilyPayload = ({ membersList, tenantId, selectedHeadUu
       mobileNumber: profileDetails.mobileNumber || member.mobileNumber,
       alternateMobileNumber: profileDetails.altContactNumber,
       emailId: profileDetails.emailId,
-      fatherName: profileDetails.fatherName,
-      motherName: profileDetails.motherName,
-      spouseName: profileDetails.spouseName,
+      fatherName: [allFamilyDetails.fatherFirstName, allFamilyDetails.fatherLastName].filter(Boolean).join(" "),
+      motherName: [allFamilyDetails.motherFirstName, allFamilyDetails.motherLastName].filter(Boolean).join(" "),
+      spouseName: [allFamilyDetails.spouseFirstName, allFamilyDetails.spouseLastName].filter(Boolean).join(" ") || undefined,
       guardian: profileDetails.guardianName,
       guardianRelation: profileDetails.guardianRelation?.code || profileDetails.guardianRelation,
       caste: profileDetails.caste?.code,
@@ -341,10 +336,7 @@ export const buildCreateFamilyPayload = ({ membersList, tenantId, selectedHeadUu
       gender: profileDetails.gender?.code || profileDetails.gender || member.gender,
       dob: toEpoch(profileDetails.dob),
       photo: profileDetails.photo || undefined,
-      relationshipWithHead:
-        String(member.relationshipWithHead || profileDetails.relationshipWithHof?.code || "")
-          .toUpperCase()
-          .replace(/\s+/g, "_") || undefined,
+      relationshipWithHead: String(member.relationshipWithHead || profileDetails.relationshipWithHof?.code || "").toUpperCase().replace(/\s+/g, "_") || undefined,
       isHead: member.userUuid === finalHeadUuid,
       isVerified: member.isVerified ?? true,
       active: true,
@@ -432,6 +424,7 @@ export const buildJoinFamilyPayload = ({
   const propertyDetails = applicantParams.property || {};
   const incomeDetails = applicantParams.income || {};
   const vehicleDetails = applicantParams.vehicles || {};
+  const allFamilyDetails = applicantParams.allFamilyDetails || {};
 
   const effectiveUuid = applicantUserUuid || user?.uuid || Digit.UserService.getUser()?.info?.uuid;
 
@@ -478,9 +471,9 @@ export const buildJoinFamilyPayload = ({
     photo: profileDetails.photo || user?.photo || undefined,
     emailId: profileDetails.emailId || user?.emailId || undefined,
     alternateMobileNumber: profileDetails.altContactNumber || user?.altContactNumber || undefined,
-    fatherName: profileDetails.fatherName || user?.fatherName || undefined,
-    motherName: profileDetails.motherName || user?.motherName || undefined,
-    spouseName: profileDetails.spouseName || user?.spouseName || undefined,
+    fatherName: [allFamilyDetails.fatherFirstName, allFamilyDetails.fatherLastName].filter(Boolean).join(" "),
+    motherName: [allFamilyDetails.motherFirstName, allFamilyDetails.motherLastName].filter(Boolean).join(" "),
+    spouseName: [allFamilyDetails.spouseFirstName, allFamilyDetails.spouseLastName].filter(Boolean).join(" ") || undefined,
     caste: (profileDetails.caste?.code || profileDetails.caste?.name || profileDetails.caste || "").toUpperCase() || undefined,
     isSpeciallyAbled: profileDetails.speciallyAbled?.code === "Yes" || profileDetails.isSpeciallyAbled === true,
     ...(citizenDocuments.length > 0 && { documents: citizenDocuments }),

@@ -235,6 +235,7 @@ const VehicleDetails = ({ t, config, onSelect, formData }) => {
           onSelect={(val) => !isViewMode && setHasVehicle(val.code)}
           disabled={isViewMode}
           name="hasVehicle"
+          style={{ display: "flex", flexWrap: "wrap", alignItems: "center" }}
           innerStyles={{ display: "flex", alignItems: "center", marginRight: "24px" }}
         />
 
