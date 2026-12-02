@@ -125,20 +125,22 @@ public class AddressServiceImpl implements AddressService {
         // Validate Section 8 mandatory address fields
         address.validateMandatoryAddressFields();
 
-        // TODO: Uncomment when MDMS address type validation is required
-        // if (addressMasterDataService != null) {
-        //     String typeToValidate = StringUtils.isNotBlank(address.getAddressType())
-        //             ? address.getAddressType()
-        //             : (address.getType() != null ? address.getType().name() : null);
-        //     addressMasterDataService.validateAddressType(request.getRequestInfo(), tenantId, typeToValidate);
-        // }
+        // Validate Address Type against UPYOG MDMS / application.properties master data
+        if (addressMasterDataService != null) {
+            String typeToValidate = StringUtils.isNotBlank(address.getAddressType())
+                    ? address.getAddressType()
+                    : (address.getType() != null ? address.getType().name() : null);
+            addressMasterDataService.validateAddressType(request.getRequestInfo(), tenantId, typeToValidate);
+        }
 
         // TODO: Uncomment when address proof document (filestoreId) becomes mandatory for address creation
-        // if (StringUtils.isBlank(address.getFilestoreId())) {
-        //     log.error("[ADDRESS-SERVICE] Address proof filestoreId is mandatory for creating address for userUuid: {}", resolvedUuid);
-        //     throw new CustomException(UserConstants.UG_USER_ADDRESS_FILESTORE_ID_MANDATORY,
-        //             UserConstants.MSG_ADDRESS_FILESTORE_ID_MANDATORY);
-        // }
+        /*
+        if (StringUtils.isBlank(address.getFilestoreId())) {
+            log.error("[ADDRESS-SERVICE] Address proof filestoreId is mandatory for creating address for userUuid: {}", resolvedUuid);
+            throw new CustomException(UserConstants.UG_USER_ADDRESS_FILESTORE_ID_MANDATORY,
+                    UserConstants.MSG_ADDRESS_FILESTORE_ID_MANDATORY);
+        }
+        */
 
         // Validate attached address proof filestoreId if provided
         validateFileStoreId(tenantId, address.getFilestoreId());
@@ -255,13 +257,13 @@ public class AddressServiceImpl implements AddressService {
         // Enforce Section 8 non-editable address fields (City, Locality, House Number, Pin Code)
         address.validateNonEditableAddressFields(existingDecrypted);
 
-        // TODO: Uncomment when MDMS address type validation is required during address update
-        // if (addressMasterDataService != null && (address.getType() != null || StringUtils.isNotBlank(address.getAddressType()))) {
-        //     String typeToValidate = StringUtils.isNotBlank(address.getAddressType())
-        //             ? address.getAddressType()
-        //             : (address.getType() != null ? address.getType().name() : null);
-        //     addressMasterDataService.validateAddressType(request.getRequestInfo(), tenantId, typeToValidate);
-        // }
+        // Validate Address Type against UPYOG MDMS / application.properties master data if provided
+        if (addressMasterDataService != null && (address.getType() != null || StringUtils.isNotBlank(address.getAddressType()))) {
+            String typeToValidate = StringUtils.isNotBlank(address.getAddressType())
+                    ? address.getAddressType()
+                    : (address.getType() != null ? address.getType().name() : null);
+            addressMasterDataService.validateAddressType(request.getRequestInfo(), tenantId, typeToValidate);
+        }
 
         // Preserve existing address proof if not provided in update request
         if (StringUtils.isBlank(address.getFilestoreId()) && StringUtils.isNotBlank(existing.getFilestoreId())) {

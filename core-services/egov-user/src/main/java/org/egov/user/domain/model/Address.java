@@ -173,10 +173,9 @@ public class Address {
         if (StringUtils.isBlank(this.pinCode)) {
             throw new CustomException(UserConstants.UG_USER_ADDRESS_PIN_CODE_MANDATORY, UserConstants.MSG_PIN_CODE_MANDATORY);
         }
-        // TODO: Uncomment when addressType is mandatory for address creation/profile
-        // if (this.type == null && StringUtils.isBlank(this.addressType)) {
-        //     throw new CustomException(UserConstants.UG_USER_ADDRESS_TYPE_MANDATORY, UserConstants.MSG_ADDRESS_TYPE_MANDATORY);
-        // }
+        if (this.type == null && StringUtils.isBlank(this.addressType)) {
+            throw new CustomException(UserConstants.UG_USER_ADDRESS_TYPE_MANDATORY, UserConstants.MSG_ADDRESS_TYPE_MANDATORY);
+        }
     }
 
     /**

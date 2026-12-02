@@ -318,12 +318,14 @@ public class ProfileSection8ValidationTest {
         }
 
         @Test
-        @DisplayName("validateMandatoryAddressFields should succeed when Address Type is missing (optional)")
-        public void shouldSucceedWhenAddressTypeMissing() {
+        @DisplayName("validateMandatoryAddressFields should fail when Address Type is missing")
+        public void shouldFailWhenAddressTypeMissing() {
             Address address = createValidAddress();
             address.setType(null);
             address.setAddressType(null);
-            assertDoesNotThrow(address::validateMandatoryAddressFields);
+            CustomException ex = assertThrows(CustomException.class, address::validateMandatoryAddressFields);
+            assertEquals(UserConstants.UG_USER_ADDRESS_TYPE_MANDATORY, ex.getCode());
+            assertTrue(ex.getMessage().contains("Address Type"));
         }
 
         @Test
