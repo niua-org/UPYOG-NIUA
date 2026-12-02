@@ -114,20 +114,11 @@ const FamilyMemberCard = ({ member, index, defaultExpanded = false }) => {
     { title: "PROFILE_SPECIALLY_ABLED", value: formatFamilyBoolean(citizen?.isSpeciallyAbled, t) },
   ];
 
-  const inc = member?.income;
-  const incomeItems = inc
-    ? [
-        { title: "ES_OCCUPATION", value: inc?.occupation ? t(inc.occupation) : t("CS_NA") },
-        { title: "ES_ANNUAL_INCOME", value: formatFamilyCurrency(inc?.annualIncome, t) },
-        {
-          title: "ES_IDENTIFIER",
-          value:
-            inc?.identifierType && inc?.identifierValue
-              ? `${inc.identifierType} (${inc.identifierValue})`
-              : t("CS_NA"),
-        }
-      ]
-    : [];
+    const incomes = Array.isArray(member?.income)
+    ? member.income
+    : member?.income
+      ? [member.income]
+      : [];
 
   const vehicles = Array.isArray(member?.vehicles) ? member.vehicles : [];
   const properties = Array.isArray(member?.properties) ? member.properties : [];
@@ -152,25 +143,29 @@ const FamilyMemberCard = ({ member, index, defaultExpanded = false }) => {
     });
   }
 
-  if (inc?.salaryProofDocument?.filestoreId) {
-    addDocPreview(
-      inc.salaryProofDocument.documentType
-        ? t(inc.salaryProofDocument.documentType)
-        : t("ES_SALARY_PROOF"),
-      inc.salaryProofDocument.filestoreId,
-      inc.salaryProofDocument.documentType
-    );
-  }
+  incomes.forEach((inc) => {
+    if (inc?.salaryProofDocument?.filestoreId) {
+      addDocPreview(
+        inc.salaryProofDocument.documentType
+          ? t(inc.salaryProofDocument.documentType)
+          : t("ES_SALARY_PROOF"),
+        inc.salaryProofDocument.filestoreId,
+        inc.salaryProofDocument.documentType,
+        inc?.identifierValue
+      );
+    }
 
-  if (inc?.taxProofDocument?.filestoreId) {
-    addDocPreview(
-      inc.taxProofDocument.documentType
-        ? t(inc.taxProofDocument.documentType)
-        : t("ES_TAX_PROOF"),
-      inc.taxProofDocument.filestoreId,
-      inc.taxProofDocument.documentType
-    );
-  }
+    if (inc?.taxProofDocument?.filestoreId) {
+      addDocPreview(
+        inc.taxProofDocument.documentType
+          ? t(inc.taxProofDocument.documentType)
+          : t("ES_TAX_PROOF"),
+        inc.taxProofDocument.filestoreId,
+        inc.taxProofDocument.documentType,
+        inc?.identifierValue
+      );
+    }
+  });
 
   vehicles.forEach((v) => {
     if (v?.rcDocument?.filestoreId) {
@@ -237,8 +232,31 @@ const FamilyMemberCard = ({ member, index, defaultExpanded = false }) => {
 
           <div className="family-member-subsection">
             <h4 className="family-member-subsection-title">{t("ES_FAMILY_INCOME_DETAILS")}</h4>
-            {incomeItems.length > 0 ? (
-              <KeyValueGrid items={incomeItems} />
+            {incomes.length > 0 ? (
+              <div className="app-details-table-wrapper">
+                <table className="app-details-modern-table">
+                  <thead>
+                    <tr>
+                      <th>{t("ES_OCCUPATION")}</th>
+                      <th>{t("ES_ANNUAL_INCOME")}</th>
+                      <th>{t("ES_IDENTIFIER")}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {incomes.map((inc, iIdx) => (
+                      <tr key={inc?.id ? inc.id : iIdx}>
+                        <td>{inc?.occupation ? t(inc.occupation) : t("CS_NA")}</td>
+                        <td>{formatFamilyCurrency(inc?.annualIncome, t)}</td>
+                        <td>
+                          {inc?.identifierType && inc?.identifierValue
+                            ? `${inc.identifierType} (${inc.identifierValue})`
+                            : t("CS_NA")}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             ) : (
               <p className="family-member-empty-text">{t("CS_NA")}</p>
             )}

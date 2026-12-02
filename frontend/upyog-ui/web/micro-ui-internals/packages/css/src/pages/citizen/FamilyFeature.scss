@@ -1655,6 +1655,47 @@
     font-weight: 500;
   }
 
+    .income-details-list-wrapper {
+    margin-top: 24px;
+  }
+
+  .income-details-card {
+    background: #fafafa;
+    border-radius: 6px;
+    border: 1px solid #e8e8e8;
+    padding: 20px;
+    margin-bottom: 24px;
+  }
+
+  .income-details-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #e0e0e0;
+  }
+
+  .income-details-card-title {
+    font-size: 18px;
+    font-weight: 700;
+    color: #0b0c0c;
+  }
+
+  .income-details-delete-btn {
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 4px;
+    display: flex;
+    align-items: center;
+  }
+
+  .income-details-add-wrapper {
+    margin-top: 16px;
+    margin-bottom: 24px;
+  }
+
 
   /* ==========================================================================
      11. VEHICLE DETAILS (VehicleDetails.js)

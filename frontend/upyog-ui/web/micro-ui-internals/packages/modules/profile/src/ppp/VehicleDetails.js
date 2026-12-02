@@ -70,7 +70,10 @@ const VehicleDetails = ({ t, config, onSelect, formData }) => {
   // Initialize vehicleList: restore from saved.vehicleList, or fallback from saved single vehicle
   const [vehicleList, setVehicleList] = useState(() => {
     if (Array.isArray(saved.vehicleList) && saved.vehicleList.length > 0) {
-      return saved.vehicleList;
+      return saved.vehicleList.map((v) => ({
+        ...v,
+        vehicleRc: v.uploadedRCFile ? { name: t("PROFILE_FILE_UPLOADED") } : null,
+      }));
     }
     if (saved.vehicleNo) {
       return [

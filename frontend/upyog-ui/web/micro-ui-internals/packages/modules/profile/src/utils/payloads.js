@@ -83,6 +83,66 @@ export const buildCreateDocumentPayload = ({ userUuid, tenantId, documentType, f
   active: true,
 });
 
+
+/**
+ * Builds the normalized array of income objects for both Create Family and Join Family payloads.
+ */
+const buildIncomePayloadList = (incomeDetails = {}, { uppercaseValues = false, defaultVerified = false } = {}) => {
+  if (!incomeDetails || incomeDetails.hasIncomeSource === "No") return undefined;
+
+  const rawList =
+    Array.isArray(incomeDetails.incomeList) && incomeDetails.incomeList.length > 0
+      ? incomeDetails.incomeList
+      : incomeDetails.annualIncome
+        ? [incomeDetails]
+        : [];
+
+  const validList = rawList.filter((inc) => inc && inc.annualIncome);
+  if (validList.length === 0) return undefined;
+
+  return validList.map((inc) => {
+    const rawOcc = inc.occupation?.code || inc.occupation?.name || inc.occupation || "";
+    const rawTaxType = inc.taxIdType?.code || inc.taxIdType?.name || inc.taxIdType || "";
+    const incomeFileId = inc.incomeProofFile?.fileStoreId || inc.uploadedIncomeFile;
+    const taxCode = inc.taxIdType?.code;
+
+    return {
+      occupation: uppercaseValues ? rawOcc.toUpperCase() : rawOcc,
+      annualIncome: Number(inc.annualIncome),
+      identifierType: uppercaseValues ? rawTaxType.toUpperCase() : inc.taxIdType?.code,
+      identifierValue: inc.taxIdNumber || undefined,
+      isVerified: inc.taxIdValidated || defaultVerified,
+      verificationSource: inc.verificationSource || undefined,
+      otpVerified: inc.otpVerified || defaultVerified,
+      ...(incomeFileId && {
+        salaryProofDocument: {
+          documentType: inc.incomeProofType?.code || (uppercaseValues ? undefined : "SALARY_PROOF"),
+          filestoreId: incomeFileId,
+          fileName: inc.incomeProofType?.code,
+          referenceType: "INCOME",
+          active: true,
+        },
+      }),
+      ...(inc.uploadedTaxProof && {
+        taxProofDocument: {
+          documentType: `${taxCode || "TAX"}_PROOF`,
+          filestoreId: inc.uploadedTaxProof,
+          ...(uppercaseValues && { fileName: `${taxCode}_PROOF` }),
+          referenceType: "INCOME",
+          active: true,
+        },
+      }),
+      ...(inc.employerName && {
+        additionalDetails: {
+          employerName: inc.employerName,
+          designation: inc.designation,
+        },
+      }),
+    };
+  });
+};
+
+
 /**
  * Builds the Family Create API payload from familyDetails session data + staged members list
  * Property fields are read only from portfolio entries; noProperty suppresses the array.
@@ -175,40 +235,10 @@ export const buildCreateFamilyPayload = ({ membersList, tenantId, selectedHeadUu
     };
 
     // --- Income Details ---
-    const income = incomeDetails.hasIncomeSource === "No" || !incomeDetails.annualIncome
-    ? undefined
-      : {
-          occupation: incomeDetails.occupation?.code || incomeDetails.occupation,
-          annualIncome: Number(incomeDetails.annualIncome),
-          identifierType: incomeDetails.taxIdType?.code,
-          identifierValue: incomeDetails.taxIdNumber,
-          isVerified: incomeDetails.taxIdValidated || false,
-          verificationSource: incomeDetails.verificationSource || undefined,
-          otpVerified: incomeDetails.otpVerified || false,
-          ...(incomeDetails.uploadedIncomeFile && {
-            salaryProofDocument: {
-              documentType: incomeDetails.incomeProofType?.code || "SALARY_PROOF",
-              filestoreId: incomeDetails.uploadedIncomeFile,
-              referenceType: "INCOME",
-              fileName: incomeDetails.incomeProofType?.code,
-              active: true,
-            },
-          }),
-          ...(incomeDetails.uploadedTaxProof && {
-            taxProofDocument: {
-              documentType: `${incomeDetails.taxIdType?.code || "TAX"}_PROOF`,
-              filestoreId: incomeDetails.uploadedTaxProof,
-              referenceType: "INCOME",
-              active: true,
-            },
-          }),
-          ...(incomeDetails.employerName && {
-            additionalDetails: {
-              employerName: incomeDetails.employerName,
-              designation: incomeDetails.designation,
-            },
-          }),
-        };
+    const income = buildIncomePayloadList(incomeDetails, {
+      uppercaseValues: false,
+      defaultVerified: false,
+    });
 
     // --- Vehicle Details ---
     let vehicles;
@@ -596,43 +626,11 @@ export const buildJoinFamilyPayload = ({
     }
   }
 
-  // 4. Income Object
-  const income = incomeDetails.hasIncomeSource === "No" || !incomeDetails.annualIncome
-    ? 
-    undefined
-    : {
-        occupation: (incomeDetails.occupation?.code || incomeDetails.occupation?.name || incomeDetails.occupation || "").toUpperCase(),
-        annualIncome: Number(incomeDetails.annualIncome),
-        identifierType: (incomeDetails.taxIdType?.code || incomeDetails.taxIdType?.name || incomeDetails.taxIdType || "").toUpperCase(),
-        identifierValue: incomeDetails.taxIdNumber || undefined,
-        isVerified: incomeDetails.taxIdValidated || true,
-        verificationSource: incomeDetails?.verificationSource,
-        otpVerified: incomeDetails.otpVerified || true,
-        ...(incomeDetails.uploadedIncomeFile && {
-          salaryProofDocument: {
-            documentType: incomeDetails.incomeProofType?.code,
-            filestoreId: incomeDetails.uploadedIncomeFile,
-            fileName: incomeDetails.incomeProofType?.code,
-            referenceType: "INCOME",
-            active: true,
-          },
-        }),
-        ...(incomeDetails.uploadedTaxProof && {
-          taxProofDocument: {
-            documentType: `${incomeDetails.taxIdType?.code}_PROOF`,
-            filestoreId: incomeDetails.uploadedTaxProof,
-            fileName: `${incomeDetails.taxIdType?.code}_PROOF`,
-            referenceType: "INCOME",
-            active: true,
-          },
-        }),
-        ...(incomeDetails.employerName && {
-          additionalDetails: {
-            employerName: incomeDetails.employerName,
-            designation: incomeDetails.designation,
-          },
-        }),
-      };
+  // 4. Income Array (single or multiple entries)
+  const income = buildIncomePayloadList(incomeDetails, {
+    uppercaseValues: true,
+    defaultVerified: true,
+  });
 
   // 5. Vehicles Array
     let vehicles = [];
