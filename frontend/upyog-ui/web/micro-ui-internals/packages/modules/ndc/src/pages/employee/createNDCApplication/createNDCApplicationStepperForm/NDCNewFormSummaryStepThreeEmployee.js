@@ -1,11 +1,15 @@
 import "../../../../../css/ndc.css";
 import React from "react";
 import { useDispatch, useSelector } from "react-redux";
+import { useLocation } from "react-router-dom";
 import NDCSummary from "../../../../pageComponents/NDCSummary";
-import { resetNDCForm } from "../../../../redux/actions/NDCFormActions";
+import { resetNDCForm, setNDCStep } from "../../../../redux/actions/NDCFormActions";
+import { dedupeNdcDetails } from "../../../../utils";
+import { getRouteInfo, navigateToStep } from "../../../../utils/stepNavigation";
 
 const NDCNewFormSummaryStepThreeEmployee = ({ config, onGoNext, onBackClick, t }) => {
   const dispatch = useDispatch();
+  const location = useLocation();
 
   const navigate = Digit.Hooks.useCustomNavigate();
 
@@ -112,7 +116,7 @@ const NDCNewFormSummaryStepThreeEmployee = ({ config, onGoNext, onBackClick, t }
 
       owners: owners,
 
-      NdcDetails: baseApplication?.NdcDetails,
+      NdcDetails: dedupeNdcDetails(baseApplication?.NdcDetails),
 
       /**
        * Documents will be populated below.
@@ -191,9 +195,20 @@ const NDCNewFormSummaryStepThreeEmployee = ({ config, onGoNext, onBackClick, t }
     onBackClick(config.key, data);
   };
 
+  /**
+   * Navigates directly from a Summary section edit icon to the corresponding step route.
+   *
+   * @param {number} targetStep - Target step index (`1` for application details, `2` for documents).
+   * @returns {void}
+   */
+  const onEditStep = (targetStep) => {
+    const { basePath } = getRouteInfo(location.pathname);
+    navigateToStep(targetStep, { basePath, dispatch, navigate, setNDCStep });
+  };
+
   return (
     <React.Fragment>
-      <NDCSummary formData={formData} goNext={goNext} onGoBack={onGoBack} />
+      <NDCSummary formData={formData} goNext={goNext} onGoBack={onGoBack} onEditStep={onEditStep} />
     </React.Fragment>
   );
 };

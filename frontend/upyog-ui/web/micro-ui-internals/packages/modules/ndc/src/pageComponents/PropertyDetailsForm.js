@@ -1,9 +1,59 @@
-import React, { useEffect, useState } from "react";
-import { CardLabel, LabelFieldPair, TextInput, Loader, DeleteIcon, Table } from "@nudmcdgnpm/digit-ui-react-components";
+import React, { useEffect, useMemo, useState } from "react";
+import { CardLabel, LabelFieldPair, TextInput, Loader, DeleteIcon, Table, Toast } from "@nudmcdgnpm/digit-ui-react-components";
 import { useForm, Controller } from "react-hook-form";
 import { useSelector } from "react-redux";
 import { useTranslation } from "react-i18next";
 import "../../css/ndc.css";
+
+/**
+ * Fetches all Trade License pages for a single owner mobile number via `Digit.TLService.TLsearch`
+ * until the backend returns fewer records than `pageSize`, `Count` is reached, or no new rows arrive.
+ *
+ * @param {string} tenantId - Tenant ID for Trade License search.
+ * @param {string} mobileNumber - Owner mobile number to query.
+ * @param {number} [pageSize=100] - Number of records requested per page.
+ * @returns {Promise<Object[]>} All Trade License records returned for the mobile number.
+ */
+async function fetchAllTradeLicensesForMobile(tenantId, mobileNumber, pageSize = 100) {
+  const allLicenses = [];
+  const seenKeys = new Set();
+  let offset = 0;
+
+  while (true) {
+    const res = await Digit.TLService.TLsearch({
+      tenantId,
+      filters: {
+        mobileNumber,
+        limit: pageSize,
+        offset,
+      },
+    });
+    const batch = Array.isArray(res?.Licenses) ? res.Licenses : [];
+    let addedInBatch = 0;
+
+    batch.forEach((lic, idx) => {
+      const key = lic?.applicationNumber || lic?.licenseNumber || `${offset}-${idx}`;
+      if (!seenKeys.has(key)) {
+        seenKeys.add(key);
+        allLicenses.push(lic);
+        addedInBatch += 1;
+      }
+    });
+
+    const totalCount = typeof res?.Count === "number" ? res.Count : null;
+    if (
+      batch.length < pageSize ||
+      addedInBatch === 0 ||
+      (totalCount !== null && allLicenses.length >= totalCount)
+    ) {
+      break;
+    }
+
+    offset += pageSize;
+  }
+
+  return allLicenses;
+}
 
 /**
  * Form step component for viewing, adding, and verifying dues across Water (`WS`), Sewerage (`SW`),
@@ -53,10 +103,19 @@ export const PropertyDetailsForm = ({ config, onSelect, userType, formData, form
   };
 
   const propertyId = cpt?.details?.propertyId;
-  const ownerMobile =
-    cpt?.details?.owners?.find((o) => o.status !== "INACTIVE" && o.mobileNumber)?.mobileNumber ||
-    cpt?.details?.owners?.[0]?.mobileNumber ||
-    "";
+  const ownerMobiles = useMemo(() => {
+    const owners = cpt?.details?.owners || [];
+    const active = owners
+      .filter((o) => o?.status !== "INACTIVE" && o?.mobileNumber)
+      .map((o) => String(o.mobileNumber).trim())
+      .filter(Boolean);
+    const fallback =
+      active.length > 0
+        ? active
+        : owners.map((o) => String(o?.mobileNumber || "").trim()).filter(Boolean);
+    return [...new Set(fallback)];
+  }, [cpt?.details?.owners]);
+  const ownerMobilesKey = ownerMobiles.join(",");
 
   const [showToast, setShowToast] = useState(null);
   const [propertyLoader, setPropertyLoader] = useState(false);
@@ -64,6 +123,8 @@ export const PropertyDetailsForm = ({ config, onSelect, userType, formData, form
   const [selectedBillData, setSelectedBillData] = useState({});
   const [propertyDetails, setPropertyDetails] = useState(formData?.PropertyDetails || {});
   const [selectedRow, setSelectedRow] = useState(null);
+  const [tradeLicenseLoading, setTradeLicenseLoading] = useState(false);
+  const [tradeLicenseData, setTradeLicenseData] = useState({ Licenses: [] });
 
   const { isLoading: waterConnectionLoading, data: waterConnectionData } = Digit.Hooks.ws.useSearchWS({
     tenantId,
@@ -117,16 +178,52 @@ export const PropertyDetailsForm = ({ config, onSelect, userType, formData, form
     t,
   });
 
-  const { isLoading: tradeLicenseLoading, data: tradeLicenseData } = Digit.Hooks.tl.useSearch({
-    tenantId,
-    filters: {
-      mobileNumber: ownerMobile,
-      limit: 50,
-    },
-    config: {
-      enabled: Boolean(propertyId && tenantId && ownerMobile),
-    },
-  });
+  useEffect(() => {
+    let cancelled = false;
+
+    if (apiDataCheck?.[0]?.NdcDetails || !propertyId || !tenantId || ownerMobiles.length === 0) {
+      setTradeLicenseData({ Licenses: [] });
+      setTradeLicenseLoading(false);
+      return;
+    }
+
+    (async () => {
+      setTradeLicenseLoading(true);
+      try {
+        const settled = await Promise.allSettled(
+          ownerMobiles.map((mobile) => fetchAllTradeLicensesForMobile(tenantId, mobile))
+        );
+        if (cancelled) return;
+
+        const merged = [];
+        const seenApps = new Set();
+        settled.forEach((result) => {
+          if (result.status !== "fulfilled") return;
+          result.value.forEach((lic) => {
+            const key = lic?.applicationNumber || lic?.licenseNumber;
+            if (!key || !seenApps.has(key)) {
+              if (key) seenApps.add(key);
+              merged.push(lic);
+            }
+          });
+        });
+        setTradeLicenseData({ Licenses: merged });
+      } catch (err) {
+        if (!cancelled) {
+          console.error("Error fetching Trade Licenses for owners:", err);
+          setTradeLicenseData({ Licenses: [] });
+        }
+      } finally {
+        if (!cancelled) {
+          setTradeLicenseLoading(false);
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [propertyId, tenantId, ownerMobilesKey, apiDataCheck]);
 
   /*
    * Inline styles are kept here so the owner section remains
@@ -404,8 +501,9 @@ export const PropertyDetailsForm = ({ config, onSelect, userType, formData, form
         if (!propertyId) return false;
         const hasIssuedLicense = Boolean(lic?.licenseNumber);
         const isPendingPayment = lic?.status === "PENDINGPAYMENT";
+        // Include issued licenses as well as PENDINGPAYMENT TL applications that already carry an active fee demand
         if (!hasIssuedLicense && !isPendingPayment) return false;
-        if (lic?.status && !RELEVANT_TL_STATUSES.has(lic.status) && !hasIssuedLicense) return false;
+        if (lic?.status && !RELEVANT_TL_STATUSES.has(lic.status)) return false;
 
         let addDetail = lic?.tradeLicenseDetail?.additionalDetail || lic?.additionalDetail;
         if (typeof addDetail === "string") {
@@ -427,16 +525,25 @@ export const PropertyDetailsForm = ({ config, onSelect, userType, formData, form
         );
       });
 
-      tradeLicense =
-        filteredLicenses
-          ?.map((item) => ({
-            connectionNo: item?.licenseNumber || item?.applicationNumber || "",
-            billConsumerCode: item?.applicationNumber || item?.licenseNumber || "",
-            isEdit: false,
-            billData: {},
-            isLoading: false,
-          }))
-          ?.filter((item) => !!item.connectionNo) || [];
+      // Deduplicate by licenseNumber when issued (preferring PENDINGPAYMENT renewals), or by applicationNumber for unissued pending-payment rows
+      const dedupedLicenses = new Map();
+      filteredLicenses.forEach((item) => {
+        const dedupeKey = item?.licenseNumber ? `lic:${item.licenseNumber}` : `app:${item?.applicationNumber}`;
+        const existing = dedupedLicenses.get(dedupeKey);
+        if (!existing || item?.status === "PENDINGPAYMENT") {
+          dedupedLicenses.set(dedupeKey, item);
+        }
+      });
+
+      tradeLicense = Array.from(dedupedLicenses.values())
+        .map((item) => ({
+          connectionNo: item?.licenseNumber || item?.applicationNumber || "",
+          billConsumerCode: item?.applicationNumber || item?.licenseNumber || "",
+          isEdit: false,
+          billData: {},
+          isLoading: false,
+        }))
+        .filter((item) => !!item.connectionNo);
     }
 
     setPropertyDetails((prev) => {
@@ -525,17 +632,6 @@ export const PropertyDetailsForm = ({ config, onSelect, userType, formData, form
     WS: "waterConnection",
     SW: "sewerageConnection",
     TL: "tradeLicense",
-  };
-
-  const getNoBillMessage = (service) => {
-    if (service === "WS") return t("NDC_NO_BILLS_FOUND_WS");
-    if (service === "SW") return t("NDC_NO_BILLS_FOUND_SW");
-    if (service === "TL") {
-      return t("NDC_NO_BILLS_FOUND_TL") !== "NDC_NO_BILLS_FOUND_TL"
-        ? t("NDC_NO_BILLS_FOUND_TL")
-        : "No dues found for Trade License";
-    }
-    return t("NDC_NO_BILLS_FOUND_PROPERTY");
   };
 
   /**
@@ -654,11 +750,6 @@ export const PropertyDetailsForm = ({ config, onSelect, userType, formData, form
           setPropertyLoader(false);
         }
 
-        setShowToast(
-          Number(bill?.totalAmount) > 0
-            ? { error: true, label: t("NDC_MESSAGE_DUES_FOUND_PLEASE_PAY") }
-            : { error: false, label: getNoBillMessage(bussinessService) }
-        );
         return;
       }
 
@@ -675,11 +766,6 @@ export const PropertyDetailsForm = ({ config, onSelect, userType, formData, form
         }));
         setPropertyLoader(false);
       }
-
-      setShowToast({
-        error: false,
-        label: getNoBillMessage(bussinessService),
-      });
     } catch (error) {
       console.error("Error while fetching bill:", error);
 
@@ -819,19 +905,26 @@ export const PropertyDetailsForm = ({ config, onSelect, userType, formData, form
                     )}
 
                     {item?.connectionNo && item?.billData?.totalAmount > 0 && (
-                      <button
-                        type="button"
-                        className="submit-bar ndc-action-button"
-                        onClick={() => {
-                          setSelectedBillData(item?.billData);
-                          setShowPayModal(true);
-                        }}
-                      >
-                        {t("PAY_DUES")}
-                      </button>
+                      <>
+                        <div className="ndc-badge-dues-pending">
+                          {getFieldLabel("PT_DUES_PENDING", "Dues Pending")}: Rs. {item?.billData?.totalAmount}
+                        </div>
+                        <button
+                          type="button"
+                          className="submit-bar ndc-action-button"
+                          onClick={() => {
+                            setSelectedBillData(item?.billData);
+                            setShowPayModal(true);
+                          }}
+                        >
+                          {getFieldLabel("PAY_DUES", "Pay Dues")}
+                        </button>
+                      </>
                     )}
 
-                    {item?.connectionNo && item?.billData?.totalAmount === 0 && <div className="ndc-no-dues-box">{t("NO_DUES")}</div>}
+                    {item?.connectionNo && item?.billData?.totalAmount === 0 && (
+                      <div className="ndc-no-dues-box">{getFieldLabel("NO_DUES", "No Dues")}</div>
+                    )}
 
                     {item?.isEdit && (
                       <button
@@ -1147,9 +1240,12 @@ export const PropertyDetailsForm = ({ config, onSelect, userType, formData, form
         </div>
 
         {showToast && (
-          <div className="ndc-details-form-message" role="alert">
-            {t(showToast?.label)}
-          </div>
+          <Toast
+            error={Boolean(showToast?.error)}
+            isDleteBtn={true}
+            label={t(showToast?.label)}
+            onClose={() => setShowToast(null)}
+          />
         )}
 
         {showPayModal && PayWSBillModal && (

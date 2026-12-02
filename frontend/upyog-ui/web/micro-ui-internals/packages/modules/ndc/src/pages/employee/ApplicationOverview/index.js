@@ -24,7 +24,7 @@ import NDCModal from "../../../pageComponents/NDCModal";
 import { Loader } from "../../../components/Loader";
 import NDCWFTimeline from "../../../components/NDCWFTimeline";
 import getAcknowledgementData from "../../../getAcknowlegment";
-import { EmployeeData, downloadNDCAcknowledgement } from "../../../utils";
+import { EmployeeData, downloadNDCAcknowledgement, dedupeNdcDetails } from "../../../utils";
 const availableOptions = [
   { code: "yes", name: "Yes" },
   { code: "no", name: "No" },
@@ -243,6 +243,8 @@ const ApplicationOverview = () => {
     const act = item?.action;
     if (act === "FORWARD_TL") return hasTL;
     if (act === "FORWARD_WS_SW") return hasWS_SW;
+    // Hide FORWARD_BPA since the NDC application flow does not collect BPA details
+    if (act === "FORWARD_BPA") return false;
     if (act === "FORWARD_PT") return hasPT;
     return true;
   });
@@ -285,7 +287,7 @@ const ApplicationOverview = () => {
         applicationNo: ndcObject?.applicationNo,
       };
       const Documents = removeDuplicatesByUUID(ndcObject?.Documents || []);
-      const NdcDetails = removeDuplicatesByUUID(ndcObject?.NdcDetails || [])?.map((item) => ({
+      const NdcDetails = dedupeNdcDetails(ndcObject?.NdcDetails || [])?.map((item) => ({
         businessService:
           item?.businessService === "WS"
             ? "NDC_WATER_SERVICE_CONNECTION"

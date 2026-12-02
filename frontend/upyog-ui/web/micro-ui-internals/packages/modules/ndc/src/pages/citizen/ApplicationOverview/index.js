@@ -5,7 +5,7 @@ import { useParams } from "react-router-dom";
 import NDCDocument from "../../../pageComponents/NDCDocument";
 import getAcknowledgementData from "../../../getAcknowlegment";
 import NDCWFTimeline from "../../../components/NDCWFTimeline";
-import { EmployeeData, downloadNDCAcknowledgement } from "../../../utils";
+import { EmployeeData, downloadNDCAcknowledgement, dedupeNdcDetails } from "../../../utils";
 import { Loader } from "../../../components/Loader";
 
 // This component is the overview page for the NDC application.
@@ -151,7 +151,7 @@ const CitizenApplicationOverview = () => {
         applicationNo: ndcObject?.applicationNo,
       };
       const Documents = removeDuplicatesByUUID(ndcObject?.Documents || []);
-      const NdcDetails = removeDuplicatesByUUID(ndcObject?.NdcDetails || [])?.map((item) => ({
+      const NdcDetails = dedupeNdcDetails(ndcObject?.NdcDetails || [])?.map((item) => ({
         businessService:
           item?.businessService === "WS"
             ? "NDC_WATER_SERVICE_CONNECTION"

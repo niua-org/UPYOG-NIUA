@@ -4,6 +4,7 @@ import { FormComposer, Toast } from "@nudmcdgnpm/digit-ui-react-components";
 import { updateNDCForm } from "../../../../redux/actions/NDCFormActions";
 import { useState } from "react";
 import { Loader } from "../../../../components/Loader";
+import { isBillChecked } from "../../../../utils";
 import _ from "lodash";
 
 export const NewNDCStepFormOne = ({ config, onGoNext, onBackClick, t }) => {
@@ -23,7 +24,11 @@ export const NewNDCStepFormOne = ({ config, onGoNext, onBackClick, t }) => {
   const tenantId = window.localStorage.getItem("Employee.tenant-id");
 
   function goNext(data) {
-    const missingFields = validateStepData(currentStepData);
+    const stepData = {
+      ...currentStepData,
+      ...data,
+    };
+    const missingFields = validateStepData(stepData);
 
     if (missingFields.length > 0) {
       setError(`${missingFields[0]}`);
@@ -35,8 +40,9 @@ export const NewNDCStepFormOne = ({ config, onGoNext, onBackClick, t }) => {
     }
     if (checkFormData?.apiData?.Applications?.[0]?.applicationNo || checkFormData?.responseData?.[0]?.applicationNo) {
       onGoNext();
-    } else createApplication(data);
-
+      return;
+    }
+    createApplication(stepData);
     onGoNext();
   }
 
@@ -75,40 +81,44 @@ export const NewNDCStepFormOne = ({ config, onGoNext, onBackClick, t }) => {
 
     // Add each water connection to NdcDetails
     (data?.PropertyDetails?.waterConnection || []).forEach((wc) => {
-      ndcDetails.push({
-        uuid: wc?.billData?.id,
-        applicantId: applicantId,
-        businessService: "WS",
-        consumerCode: wc?.connectionNo,
-        additionalDetails: {
-          propertyAddress: data?.PropertyDetails?.address,
-          propertyType: data?.cpt?.details?.usageCategory,
-          // connectionType: wc?.billData,
-          // meterNumber: "NOT_AVAILABLE"
-        },
-        dueAmount: wc?.billData?.totalAmount || 0,
-        status: wc?.billData?.status,
-      });
+      if (wc?.connectionNo && isBillChecked(wc)) {
+        ndcDetails.push({
+          uuid: wc?.billData?.id,
+          applicantId: applicantId,
+          businessService: "WS",
+          consumerCode: wc?.connectionNo,
+          additionalDetails: {
+            propertyAddress: data?.PropertyDetails?.address,
+            propertyType: data?.cpt?.details?.usageCategory,
+            // connectionType: wc?.billData,
+            // meterNumber: "NOT_AVAILABLE"
+          },
+          dueAmount: Number(wc?.billData?.totalAmount ?? 0),
+          status: wc?.billData?.status,
+        });
+      }
     });
 
     // Add each sewerage connection to NdcDetails
     (data?.PropertyDetails?.sewerageConnection || []).forEach((sc) => {
-      ndcDetails.push({
-        uuid: sc?.billData?.id,
-        applicantId: applicantId,
-        businessService: "SW",
-        consumerCode: sc?.connectionNo,
-        additionalDetails: {
-          propertyAddress: data?.PropertyDetails?.address,
-          propertyType: data?.cpt?.details?.usageCategory,
-        },
-        dueAmount: sc?.billData?.totalAmount || 0,
-        status: sc?.billData?.status,
-      });
+      if (sc?.connectionNo && isBillChecked(sc)) {
+        ndcDetails.push({
+          uuid: sc?.billData?.id,
+          applicantId: applicantId,
+          businessService: "SW",
+          consumerCode: sc?.connectionNo,
+          additionalDetails: {
+            propertyAddress: data?.PropertyDetails?.address,
+            propertyType: data?.cpt?.details?.usageCategory,
+          },
+          dueAmount: Number(sc?.billData?.totalAmount ?? 0),
+          status: sc?.billData?.status,
+        });
+      }
     });
 
     (data?.PropertyDetails?.tradeLicense || []).forEach((tl) => {
-      if (tl?.connectionNo) {
+      if (tl?.connectionNo && isBillChecked(tl)) {
         ndcDetails.push({
           uuid: tl?.billData?.id,
           applicantId: applicantId,
@@ -118,7 +128,7 @@ export const NewNDCStepFormOne = ({ config, onGoNext, onBackClick, t }) => {
             propertyAddress: data?.PropertyDetails?.address,
             propertyType: data?.cpt?.details?.usageCategory,
           },
-          dueAmount: tl?.billData?.totalAmount || 0,
+          dueAmount: Number(tl?.billData?.totalAmount ?? 0),
           status: tl?.billData?.status,
         });
       }
@@ -201,23 +211,24 @@ export const NewNDCStepFormOne = ({ config, onGoNext, onBackClick, t }) => {
 
     if (propertyDetails?.waterConnection?.length > 0) {
       propertyDetails.waterConnection.forEach((value) => {
-        // if (value?.billData?.totalAmount != 0) {
-        //   invalidFields.push(`${t("NDC_MESSAGE_PLEASE_CHECK_STATUS_OF_WATER_CONNECTION")} ${value?.connectionNo}`);
-        // }
-
-        if (value?.billData?.id && value?.billData?.totalAmount > 0) {
-          invalidFields.push(`${t("NDC_MESSAGE_PLEASE_PAY_DUES_OF_WATER_CONNECTION")} ${value?.connectionNo}`);
+        if (value?.connectionNo) {
+          if (!isBillChecked(value)) {
+            invalidFields.push(`${t("NDC_MESSAGE_PLEASE_CHECK_STATUS_OF_WATER_CONNECTION")} ${value?.connectionNo}`);
+          } else if (Number(value?.billData?.totalAmount || 0) > 0) {
+            invalidFields.push(`${t("NDC_MESSAGE_PLEASE_PAY_DUES_OF_WATER_CONNECTION")} ${value?.connectionNo}`);
+          }
         }
       });
     }
 
     if (propertyDetails?.sewerageConnection?.length > 0) {
       propertyDetails.sewerageConnection.forEach((value) => {
-        // if (value?.billData?.totalAmount != 0) {
-        //   invalidFields.push(`${t("NDC_MESSAGE_PLEASE_CHECK_STATUS_OF_SEWERAGE_CONNECTION")} ${value?.connectionNo}`);
-        // }
-        if (value?.billData?.id && value?.billData?.totalAmount > 0) {
-          invalidFields.push(`${t("NDC_MESSAGE_PLEASE_PAY_DUES_OF_SEWERAGE_CONNECTION")} ${value?.connectionNo}`);
+        if (value?.connectionNo) {
+          if (!isBillChecked(value)) {
+            invalidFields.push(`${t("NDC_MESSAGE_PLEASE_CHECK_STATUS_OF_SEWERAGE_CONNECTION")} ${value?.connectionNo}`);
+          } else if (Number(value?.billData?.totalAmount || 0) > 0) {
+            invalidFields.push(`${t("NDC_MESSAGE_PLEASE_PAY_DUES_OF_SEWERAGE_CONNECTION")} ${value?.connectionNo}`);
+          }
         }
       });
     }
@@ -225,15 +236,13 @@ export const NewNDCStepFormOne = ({ config, onGoNext, onBackClick, t }) => {
     if (propertyDetails?.tradeLicense?.length > 0) {
       propertyDetails.tradeLicense.forEach((value) => {
         if (value?.connectionNo) {
-          if (value?.billData?.totalAmount != 0 && !value?.billData?.id) {
+          if (!isBillChecked(value)) {
             const checkMsg =
               t("NDC_MESSAGE_PLEASE_CHECK_STATUS_OF_TRADE_LICENSE") !== "NDC_MESSAGE_PLEASE_CHECK_STATUS_OF_TRADE_LICENSE"
                 ? t("NDC_MESSAGE_PLEASE_CHECK_STATUS_OF_TRADE_LICENSE")
                 : "Please check status of Trade License";
             invalidFields.push(`${checkMsg} ${value?.connectionNo}`);
-          }
-
-          if (value?.billData?.id && value?.billData?.totalAmount > 0) {
+          } else if (Number(value?.billData?.totalAmount || 0) > 0) {
             const payMsg =
               t("NDC_MESSAGE_PLEASE_PAY_DUES_OF_TRADE_LICENSE") !== "NDC_MESSAGE_PLEASE_PAY_DUES_OF_TRADE_LICENSE"
                 ? t("NDC_MESSAGE_PLEASE_PAY_DUES_OF_TRADE_LICENSE")

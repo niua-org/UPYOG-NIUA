@@ -123,3 +123,40 @@ export const downloadNDCReceipt = async (tenantId, payments, application) => {
   const fileStore = await Digit.PaymentService.printReciept(tenantId, { fileStoreIds: response.filestoreIds[0] });
   window.open(fileStore[response.filestoreIds[0]], "_blank");
 };
+
+/**
+ * Returns whether a Water, Sewerage, or Trade License row has completed a bill lookup
+ * (either `billData.id` is present or `billData.totalAmount` is a valid numeric value).
+ *
+ * @param {Object} row - Service row from `PropertyDetails`.
+ * @returns {boolean} `true` when bill status was checked; `false` when unchecked.
+ */
+export const isBillChecked = (row) => {
+  const amt = row?.billData?.totalAmount;
+  const hasNumericAmount =
+    typeof amt === "number"
+      ? !Number.isNaN(amt)
+      : typeof amt === "string" && amt.trim() !== "" && !Number.isNaN(Number(amt));
+  return hasNumericAmount || Boolean(row?.billData?.id);
+};
+
+/**
+ * Deduplicates `NdcDetails` entries by normalized `businessService` + `consumerCode`
+ * (or `uuid` fallback when service/code are absent), keeping the latest occurrence
+ * so repeated backend rows with distinct `uuid`s are rendered or submitted once.
+ *
+ * @param {Object[]} [list=[]] - Raw `NdcDetails` array.
+ * @returns {Object[]} Deduplicated `NdcDetails` entries.
+ */
+export const dedupeNdcDetails = (list = []) => {
+  if (!Array.isArray(list)) return [];
+  const map = new Map();
+  list.forEach((item, index) => {
+    if (!item) return;
+    const service = String(item?.businessService || "").trim().toUpperCase();
+    const code = String(item?.consumerCode || "").trim().toUpperCase();
+    const key = service || code ? `${service}:${code}` : item?.uuid || `__idx_${index}`;
+    map.set(key, item);
+  });
+  return Array.from(map.values());
+};

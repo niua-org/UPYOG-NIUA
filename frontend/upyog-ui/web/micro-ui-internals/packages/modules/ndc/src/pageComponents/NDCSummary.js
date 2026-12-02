@@ -4,7 +4,7 @@ import { SubmitBar, CheckBox } from "@nudmcdgnpm/digit-ui-react-components";
 import { useTranslation } from "react-i18next";
 import NDCDocument from "../components/NDCDocument";
 
-const NDCSummary = ({ formData, goNext, onGoBack }) => {
+const NDCSummary = ({ formData, goNext, onGoBack, onEditStep }) => {
   const { t } = useTranslation();
 
   /*
@@ -173,7 +173,18 @@ const NDCSummary = ({ formData, goNext, onGoBack }) => {
    * =========================================================
    */
 
-  const handleEdit = () => {
+  /**
+   * Navigates back to a specific step when triggered from a section edit button,
+   * or falls back to `onGoBack` for the bottom Back button.
+   *
+   * @param {number} [targetStep] - Optional stepper step index (`1` for application details, `2` for documents).
+   * @returns {void}
+   */
+  const handleEdit = (targetStep) => {
+    if (targetStep && typeof onEditStep === "function") {
+      onEditStep(targetStep);
+      return;
+    }
     if (typeof onGoBack === "function") {
       onGoBack();
     }
@@ -218,7 +229,7 @@ const NDCSummary = ({ formData, goNext, onGoBack }) => {
         ================================================== */}
 
         <div className="ndc-summary-section">
-          {renderSectionHeader(t("Applicant Details"), handleEdit)}
+          {renderSectionHeader(t("Applicant Details"), () => handleEdit(1))}
 
           {renderLabel(t("Full Name"), fullName)}
 
@@ -232,7 +243,7 @@ const NDCSummary = ({ formData, goNext, onGoBack }) => {
         ================================================== */}
 
         <div className="ndc-summary-section">
-          {renderSectionHeader(t("Application Details"), handleEdit)}
+          {renderSectionHeader(t("Application Details"), () => handleEdit(1))}
 
           {renderLabel(t("Address"), address)}
 
@@ -254,7 +265,7 @@ const NDCSummary = ({ formData, goNext, onGoBack }) => {
         ================================================== */}
 
         <div className="ndc-summary-section">
-          {renderSectionHeader(t("Documents"), handleEdit)}
+          {renderSectionHeader(t("Documents"), () => handleEdit(2))}
 
           {docs?.length > 0 ? (
             <div className="ndc-document-list">
@@ -283,7 +294,7 @@ const NDCSummary = ({ formData, goNext, onGoBack }) => {
 
         <div className="ndc-summary-actions">
           {typeof onGoBack === "function" && (
-            <button type="button" className="citizen-ndc-back-action-btn" onClick={handleEdit}>
+            <button type="button" className="citizen-ndc-back-action-btn" onClick={() => handleEdit()}>
               {t("CS_COMMON_BACK") !== "CS_COMMON_BACK" ? t("CS_COMMON_BACK") : "Back"}
             </button>
           )}
