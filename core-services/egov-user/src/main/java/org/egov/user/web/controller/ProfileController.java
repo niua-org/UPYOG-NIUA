@@ -12,20 +12,15 @@ import org.egov.common.contract.response.ResponseInfo;
 import org.egov.tracer.model.Error;
 import org.egov.user.domain.model.User;
 import org.egov.user.domain.service.asset.MemberAssetService;
-import org.egov.user.domain.service.family.FamilyProfileService;
 import org.egov.user.domain.service.profile.ProfileService;
 import org.egov.user.domain.service.utils.UserConstants;
 import org.egov.user.util.MaskUtils;
 import org.egov.user.web.contract.UserSearchResponseContent;
 import org.egov.user.web.contract.asset.MemberAssetSyncRequest;
 import org.egov.user.web.contract.asset.MemberAssetSyncResponse;
-import org.egov.user.web.contract.family.FamilyProfileResponse;
-import org.egov.user.web.contract.family.FamilyProfileSearchRequest;
 import org.egov.user.web.contract.profile.AadhaarCitizenVerifyRequest;
 import org.egov.user.web.contract.profile.AadhaarCitizenVerifyResponse;
 import org.egov.user.web.contract.profile.AadhaarEkycMarkVerifiedRequest;
-import org.egov.user.web.contract.profile.AadhaarHofCheckRequest;
-import org.egov.user.web.contract.profile.AadhaarHofCheckResponse;
 import org.egov.user.web.contract.profile.AadhaarSearchRequest;
 import org.egov.user.web.contract.profile.ProfileCreateRequest;
 import org.egov.user.web.contract.profile.ProfileIncludeEntity;
@@ -40,11 +35,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.util.CollectionUtils;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import static org.egov.tracer.http.HttpUtils.isInterServiceCall;
 
@@ -85,33 +76,18 @@ public class ProfileController {
 
     private final ProfileService profileService;
     private final MemberAssetService memberAssetService;
-    private final FamilyProfileService familyProfileService;
 
     /**
-     * Constructs the profile controller with citizen profile, member asset, and family profile services.
+     * Constructs the profile controller with citizen profile and member asset services.
      *
-     * @param profileService citizen profile domain service
+     * @param profileService     citizen profile domain service
      * @param memberAssetService citizen member asset domain service
-     * @param familyProfileService family profile and asset aggregation domain service
      */
     @Autowired
     public ProfileController(ProfileService profileService,
-                             @Autowired(required = false) MemberAssetService memberAssetService,
-                             @Autowired(required = false) FamilyProfileService familyProfileService) {
+                             @Autowired(required = false) MemberAssetService memberAssetService) {
         this.profileService = profileService;
         this.memberAssetService = memberAssetService;
-        this.familyProfileService = familyProfileService;
-    }
-
-    /**
-     * Backward-compatible constructor for ProfileController without {@link FamilyProfileService}.
-     *
-     * @param profileService citizen profile domain service
-     * @param memberAssetService citizen member asset domain service
-     */
-    public ProfileController(ProfileService profileService,
-                             MemberAssetService memberAssetService) {
-        this(profileService, memberAssetService, null);
     }
 
     /**
@@ -120,7 +96,7 @@ public class ProfileController {
      * @param profileService service handling citizen profile lifecycle operations
      */
     public ProfileController(ProfileService profileService) {
-        this(profileService, null, null);
+        this(profileService, null);
     }
 
     /**
@@ -429,42 +405,16 @@ public class ProfileController {
     }
 
     /**
-     * Checks if a citizen with the given Aadhaar number exists in the system and is the active Head of Family (HoF).
-     *
-     * @param request Aadhaar HoF check request payload containing Aadhaar number and tenantId
-     * @return {@link AadhaarHofCheckResponse} stating whether the citizen exists and is confirmed HoF
-     */
-    @Operation(
-            summary = "Check Citizen Existence and Head of Family (HoF) Status by Aadhaar",
-            description = "Validates if the provided 12-digit Aadhaar number belongs to an existing citizen in the system and whether that citizen is the designated Head of Family (HoF) in upyog-family-service."
-    )
-    @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Citizen exists and is confirmed as Head of Family",
-                    content = @Content(schema = @Schema(implementation = AadhaarHofCheckResponse.class))),
-            @ApiResponse(responseCode = "400", description = "Invalid Aadhaar format, citizen not found, citizen not in family, or citizen not HoF"),
-            @ApiResponse(responseCode = "500", description = "Internal server error")
-    })
-    @PostMapping("/aadhaar/_checkHof")
-    public ResponseEntity<AadhaarHofCheckResponse> checkAadhaarHof(@RequestBody @Valid AadhaarHofCheckRequest request) {
-        log.info("[PROFILE-CONTROLLER] Received Aadhaar HoF check request. tenant: {}, aadhaar: {}",
-                request != null ? request.getTenantId() : null,
-                MaskUtils.maskAadhaar(request != null ? request.getAadhaarNumber() : null));
-
-        AadhaarHofCheckResponse response = profileService.checkAadhaarHof(request);
-        return new ResponseEntity<>(response, HttpStatus.OK);
-    }
-
-    /**
-     * Inter-service endpoint to synchronize member profile demographics, attached documents, and asset declarations
-     * (properties, income, vehicles) into egov-user core registry.
+     * Inter-service endpoint to synchronize member profile demographics and attached documents
+     * into egov-user core registry.
      *
      * @param request member asset sync request payload
      * @param headers HTTP headers used to validate inter-service origin
      * @return response summarizing synchronization results for each member
      */
     @Operation(
-            summary = "Synchronize Member Assets and Demographics",
-            description = "Synchronizes member profile demographics (father/mother/spouse name, caste, specially-abled status), attached documents, and declarations (properties, income, vehicles) into egov-user core registry. Restricted to trusted internal services."
+            summary = "Synchronize Member Demographics and Documents",
+            description = "Synchronizes member profile demographics (father/mother/spouse name, caste, specially-abled status) and attached documents into egov-user core registry. Restricted to trusted internal services."
     )
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Member assets synchronized successfully",
@@ -486,40 +436,6 @@ public class ProfileController {
             throw new CustomException(UserConstants.ERROR_SERVICE_UNAVAILABLE, UserConstants.MSG_SERVICE_UNAVAILABLE_MEMBER_ASSET);
         }
         MemberAssetSyncResponse response = memberAssetService.syncMemberAssets(request);
-        return new ResponseEntity<>(response, HttpStatus.OK);
-    }
-
-    /**
-     * Searches complete family household details by familyId, resolving active members
-     * from upyog-family-service and enriching each member with demographics, addresses, documents,
-     * vehicles, income, and properties from egov-user core registry.
-     *
-     * @param request family profile search request payload containing familyId, optional tenantId, and RequestInfo
-     * @return HTTP 200 response enclosing the complete family aggregate and member asset details
-     */
-    @Operation(
-            summary = "Search Family Full Profile and Assets",
-            description = "Searches complete household information by familyId, retrieving demographics, addresses, documents, vehicles, income declarations, and properties for all members of the family."
-    )
-    @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Family profile and member assets retrieved successfully",
-                    content = @Content(schema = @Schema(implementation = FamilyProfileResponse.class))),
-            @ApiResponse(responseCode = "400", description = "Missing mandatory familyId or validation failure"),
-            @ApiResponse(responseCode = "401", description = "Unauthorized caller context"),
-            @ApiResponse(responseCode = "404", description = "Family not found"),
-            @ApiResponse(responseCode = "500", description = "Internal server error")
-    })
-    @PostMapping("/family/_details")
-    public ResponseEntity<FamilyProfileResponse> getFamilyProfileDetails(@RequestBody @Valid FamilyProfileSearchRequest request) {
-        log.info("[PROFILE-CONTROLLER] Received family profile search request for familyId: {}, tenantId: {}",
-                request != null ? request.getFamilyId() : null,
-                request != null ? request.getTenantId() : null);
-
-        if (familyProfileService == null) {
-            throw new CustomException(UserConstants.ERROR_SERVICE_UNAVAILABLE, "Family profile service is unavailable");
-        }
-
-        FamilyProfileResponse response = familyProfileService.searchFamilyProfile(request);
         return new ResponseEntity<>(response, HttpStatus.OK);
     }
 

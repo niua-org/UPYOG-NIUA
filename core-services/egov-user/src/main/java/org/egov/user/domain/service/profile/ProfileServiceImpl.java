@@ -18,13 +18,9 @@ import org.egov.user.domain.model.enums.BloodGroup;
 import org.egov.user.domain.model.enums.Gender;
 import org.egov.user.domain.model.enums.GuardianRelation;
 import org.egov.user.domain.model.enums.UserType;
-import org.egov.user.domain.model.asset.UserIncome;
-import org.egov.user.domain.model.asset.UserProperty;
-import org.egov.user.domain.model.asset.UserVehicle;
 import org.egov.user.domain.model.UserDocument;
 import org.egov.user.domain.service.address.AddressMasterDataService;
 import org.egov.user.domain.service.address.AddressService;
-import org.egov.user.domain.service.asset.AssetAuthorizationService;
 import org.egov.user.domain.service.document.UserDocumentService;
 import org.egov.user.domain.service.identity.IdentityVerificationService;
 import org.egov.user.domain.service.identity.VerifiedAadhaarDemographics;
@@ -34,22 +30,15 @@ import org.egov.user.domain.service.utils.UserConstants;
 import org.egov.user.util.AadhaarNumberUtils;
 import org.egov.user.util.MaskUtils;
 import org.egov.user.persistence.repository.AddressRepository;
-import org.egov.user.persistence.repository.FamilyRestRepository;
 import org.egov.user.persistence.repository.UserDocumentRepository;
-import org.egov.user.persistence.repository.UserIncomeRepository;
-import org.egov.user.persistence.repository.UserPropertyRepository;
 import org.egov.user.persistence.repository.UserRepository;
-import org.egov.user.persistence.repository.UserVehicleRepository;
 import org.egov.user.web.contract.UserRequest;
 import org.egov.user.web.contract.UserSearchResponseContent;
 import org.egov.user.web.contract.document.UserDocumentSearchCriteria;
 import org.egov.user.web.contract.multiauth.AuthType;
 import org.egov.user.web.contract.profile.AadhaarCitizenVerifyRequest;
 import org.egov.user.web.contract.profile.AadhaarCitizenVerifyResponse;
-import org.egov.user.web.contract.profile.AadhaarHofCheckRequest;
-import org.egov.user.web.contract.profile.AadhaarHofCheckResponse;
 import org.egov.user.web.contract.profile.AadhaarSearchRequest;
-import org.egov.user.web.contract.profile.FamilyHofStatus;
 import org.egov.user.web.contract.profile.ProfileCreateRequest;
 import org.egov.user.web.contract.profile.ProfileIncludeEntity;
 import org.egov.user.web.contract.profile.ProfileInitRequest;
@@ -116,55 +105,12 @@ public class ProfileServiceImpl implements ProfileService {
     private final AddressMasterDataService addressMasterDataService;
     private final AddressService addressService;
     private final UserDocumentService userDocumentService;
-    private final FamilyRestRepository familyRestRepository;
-    private final UserPropertyRepository userPropertyRepository;
-    private final UserIncomeRepository userIncomeRepository;
-    private final UserVehicleRepository userVehicleRepository;
     @Autowired(required = false)
     @Setter
     private UserConfiguration userConfiguration;
-    @Autowired(required = false)
-    @Setter
-    private AssetAuthorizationService assetAuthorizationService;
 
     /**
-     * Resolves the AssetAuthorizationService bean, falling back to a lazily instantiated instance.
-     */
-    private AssetAuthorizationService getAssetAuthorizationService() {
-        if (this.assetAuthorizationService != null) {
-            return this.assetAuthorizationService;
-        }
-        synchronized (this) {
-            if (this.assetAuthorizationService == null) {
-                this.assetAuthorizationService = new AssetAuthorizationService(this.userRepository, this.familyRestRepository, this.userConfiguration);
-            }
-            return this.assetAuthorizationService;
-        }
-    }
-
-    /**
-     * Determines whether the caller context is authorized to view declared assets (PROPERTY, INCOME, VEHICLE)
-     * for a citizen user.
-     * Authorized strictly if caller is:
-     * 1. Self (target citizen's UUID matches caller's UUID)
-     * 2. Head of Family (HoF) for the household containing the target citizen
-     * 3. An employee or privileged system role
-     *
-     * @param user        citizen user record
-     * @param tenantId    tenant identifier
-     * @param requestInfo caller request context containing credentials
-     * @return true if caller is authorized to view assets, false otherwise
-     */
-    private boolean isAuthorizedForAssetAccess(User user, String tenantId, RequestInfo requestInfo) {
-        if (user == null || StringUtils.isBlank(user.getUuid())) {
-            return false;
-        }
-        return getAssetAuthorizationService().isAuthorizedToViewAssets(user.getUuid(), tenantId, requestInfo);
-    }
-
-    /**
-     * Primary Spring-managed constructor injecting core repositories, validators, modular address/document services,
-     * optional family REST repository, and citizen asset repositories.
+     * Primary Spring-managed constructor injecting core repositories, validators, and modular address/document services.
      *
      * @param userRepository              repository for user persistence
      * @param profileValidator            validator for profile request lifecycle rules
@@ -175,10 +121,6 @@ public class ProfileServiceImpl implements ProfileService {
      * @param addressMasterDataService    service for MDMS address boundary resolution
      * @param addressService              service for address lifecycle management
      * @param userDocumentService         service for document proof lifecycle management
-     * @param familyRestRepository        repository for family service lookups
-     * @param userPropertyRepository      repository for property asset queries
-     * @param userIncomeRepository        repository for income declaration queries
-     * @param userVehicleRepository       repository for vehicle declaration queries
      */
     @Autowired
     public ProfileServiceImpl(UserRepository userRepository,
@@ -189,54 +131,14 @@ public class ProfileServiceImpl implements ProfileService {
                               UserDocumentRepository userDocumentRepository,
                               @Autowired(required = false) AddressMasterDataService addressMasterDataService,
                               @Autowired(required = false) AddressService addressService,
-                              @Autowired(required = false) UserDocumentService userDocumentService,
-                              @Autowired(required = false) FamilyRestRepository familyRestRepository,
-                              @Autowired(required = false) UserPropertyRepository userPropertyRepository,
-                              @Autowired(required = false) UserIncomeRepository userIncomeRepository,
-                              @Autowired(required = false) UserVehicleRepository userVehicleRepository) {
+                              @Autowired(required = false) UserDocumentService userDocumentService) {
         this(userRepository, profileValidator, identityVerificationService, encryptionDecryptionUtil,
                 addressRepository, userDocumentRepository, addressMasterDataService, addressService,
-                userDocumentService, null, familyRestRepository,
-                userPropertyRepository, userIncomeRepository, userVehicleRepository);
+                userDocumentService, null);
     }
 
     /**
-     * Constructor for backward compatibility with 10 arguments.
-     */
-    public ProfileServiceImpl(UserRepository userRepository,
-                              ProfileValidator profileValidator,
-                              IdentityVerificationService identityVerificationService,
-                              EncryptionDecryptionUtil encryptionDecryptionUtil,
-                              AddressRepository addressRepository,
-                              UserDocumentRepository userDocumentRepository,
-                              AddressMasterDataService addressMasterDataService,
-                              AddressService addressService,
-                              UserDocumentService userDocumentService,
-                              FamilyRestRepository familyRestRepository) {
-        this(userRepository, profileValidator, identityVerificationService, encryptionDecryptionUtil,
-                addressRepository, userDocumentRepository, addressMasterDataService, addressService,
-                userDocumentService, null, familyRestRepository, null, null, null);
-    }
-
-    /**
-     * Constructor for backward compatibility with 9 arguments.
-     */
-    public ProfileServiceImpl(UserRepository userRepository,
-                              ProfileValidator profileValidator,
-                              IdentityVerificationService identityVerificationService,
-                              EncryptionDecryptionUtil encryptionDecryptionUtil,
-                              AddressRepository addressRepository,
-                              UserDocumentRepository userDocumentRepository,
-                              AddressMasterDataService addressMasterDataService,
-                              AddressService addressService,
-                              UserDocumentService userDocumentService) {
-        this(userRepository, profileValidator, identityVerificationService, encryptionDecryptionUtil,
-                addressRepository, userDocumentRepository, addressMasterDataService, addressService,
-                userDocumentService, null, null, null, null, null);
-    }
-
-    /**
-     * Constructor including optional userConfiguration for configurable state tenant resolution.
+     * Full constructor including optional userConfiguration for configurable state tenant resolution.
      */
     public ProfileServiceImpl(UserRepository userRepository,
                               ProfileValidator profileValidator,
@@ -248,47 +150,6 @@ public class ProfileServiceImpl implements ProfileService {
                               AddressService addressService,
                               UserDocumentService userDocumentService,
                               UserConfiguration userConfiguration) {
-        this(userRepository, profileValidator, identityVerificationService, encryptionDecryptionUtil,
-                addressRepository, userDocumentRepository, addressMasterDataService, addressService,
-                userDocumentService, userConfiguration, null, null, null, null);
-    }
-
-    /**
-     * Constructor including 11 dependencies.
-     */
-    public ProfileServiceImpl(UserRepository userRepository,
-                              ProfileValidator profileValidator,
-                              IdentityVerificationService identityVerificationService,
-                              EncryptionDecryptionUtil encryptionDecryptionUtil,
-                              AddressRepository addressRepository,
-                              UserDocumentRepository userDocumentRepository,
-                              AddressMasterDataService addressMasterDataService,
-                              AddressService addressService,
-                              UserDocumentService userDocumentService,
-                              UserConfiguration userConfiguration,
-                              FamilyRestRepository familyRestRepository) {
-        this(userRepository, profileValidator, identityVerificationService, encryptionDecryptionUtil,
-                addressRepository, userDocumentRepository, addressMasterDataService, addressService,
-                userDocumentService, userConfiguration, familyRestRepository, null, null, null);
-    }
-
-    /**
-     * Full constructor including all dependencies.
-     */
-    public ProfileServiceImpl(UserRepository userRepository,
-                              ProfileValidator profileValidator,
-                              IdentityVerificationService identityVerificationService,
-                              EncryptionDecryptionUtil encryptionDecryptionUtil,
-                              AddressRepository addressRepository,
-                              UserDocumentRepository userDocumentRepository,
-                              AddressMasterDataService addressMasterDataService,
-                              AddressService addressService,
-                              UserDocumentService userDocumentService,
-                              UserConfiguration userConfiguration,
-                              FamilyRestRepository familyRestRepository,
-                              UserPropertyRepository userPropertyRepository,
-                              UserIncomeRepository userIncomeRepository,
-                              UserVehicleRepository userVehicleRepository) {
         this.userRepository = userRepository;
         this.profileValidator = profileValidator;
         this.identityVerificationService = identityVerificationService;
@@ -299,10 +160,6 @@ public class ProfileServiceImpl implements ProfileService {
         this.addressService = addressService;
         this.userDocumentService = userDocumentService;
         this.userConfiguration = userConfiguration;
-        this.familyRestRepository = familyRestRepository;
-        this.userPropertyRepository = userPropertyRepository;
-        this.userIncomeRepository = userIncomeRepository;
-        this.userVehicleRepository = userVehicleRepository;
     }
 
     /**
@@ -595,7 +452,6 @@ public class ProfileServiceImpl implements ProfileService {
         if (savedUser.getAddresses() != null) {
             decryptedUser.setAddresses(savedUser.getAddresses());
         }
-        enrichFamilyId(decryptedUser, stateTenant, request.getRequestInfo());
         return decryptedUser;
     }
 
@@ -642,7 +498,6 @@ public class ProfileServiceImpl implements ProfileService {
             log.info("[PROFILE-SERVICE] Matched existing citizen ID: {}, UUID: {} for mobile: {}",
                     existingUser.getId(), existingUser.getUuid(), MaskUtils.maskMobile(mobile));
             User decrypted = decryptUser(existingUser, request.getRequestInfo());
-            enrichFamilyId(decrypted, stateTenant, request.getRequestInfo());
             return decrypted;
         }
 
@@ -795,7 +650,6 @@ public class ProfileServiceImpl implements ProfileService {
 
         User refreshedUser = findTargetUser(rawExistingUser.getUuid(), rawExistingUser.getId(), null, rawExistingUser.getTenantId());
         User decryptedUser = decryptUser(refreshedUser, request.getRequestInfo());
-        enrichFamilyId(decryptedUser, rawExistingUser.getTenantId(), request.getRequestInfo());
         return decryptedUser;
     }
 
@@ -892,9 +746,6 @@ public class ProfileServiceImpl implements ProfileService {
 
         Boolean active = (request != null && request.getActive() != null) ? request.getActive() : Boolean.TRUE;
 
-        // Batch pre-fetch 3NF assets across all matched citizens to prevent N+1 queries (strictly scoped to authorized callers)
-        batchEnrichAssets(decryptedUsers, includes, active, errors, stateTenant, request != null ? request.getRequestInfo() : null);
-
         for (User user : decryptedUsers) {
             enrichRelatedEntities(user, tenant, includes, request != null ? request.getRequestInfo() : null, active, errors);
         }
@@ -923,20 +774,14 @@ public class ProfileServiceImpl implements ProfileService {
             return;
         }
 
-        // Dynamically enrich familyId for citizen from upyog-family-service (Single Source of Truth)
-        enrichFamilyId(user, tenant, requestInfo);
-
         if (CollectionUtils.isEmpty(includes)) {
             return;
         }
 
         boolean includeAddresses = includes.contains(ProfileIncludeEntity.ADDRESS);
         boolean includeDocuments = includes.contains(ProfileIncludeEntity.DOCUMENT);
-        boolean includeProperties = includes.contains(ProfileIncludeEntity.PROPERTY);
-        boolean includeIncome = includes.contains(ProfileIncludeEntity.INCOME);
-        boolean includeVehicles = includes.contains(ProfileIncludeEntity.VEHICLE);
 
-        if (!includeAddresses && !includeDocuments && !includeProperties && !includeIncome && !includeVehicles) {
+        if (!includeAddresses && !includeDocuments) {
             return;
         }
 
@@ -1040,222 +885,6 @@ public class ProfileServiceImpl implements ProfileService {
                 }
             }
         }
-
-        boolean canAccessAssets = isAuthorizedForAssetAccess(user, tenant, requestInfo);
-
-        if (includeProperties) {
-            if (!canAccessAssets) {
-                user.setProperties(null);
-            } else if (user.getProperties() == null) {
-                try {
-                    if (userPropertyRepository != null) {
-                        List<UserProperty> properties = userPropertyRepository.findPropertiesByUserUuid(user.getUuid(), active);
-                        if (!CollectionUtils.isEmpty(properties)) {
-                            user.setProperties(properties);
-                        }
-                    }
-                } catch (Exception e) {
-                    log.error("[PROFILE-SERVICE] Error enriching properties for profile search: {}", e.getMessage(), e);
-                    if (errors != null) {
-                        Error err = new Error();
-                        err.setCode("PROPERTY_ENRICHMENT_FAILED");
-                        err.setMessage("Failed to enrich property details for citizen profile search: " + e.getMessage());
-                        err.setDescription(e.getMessage());
-                        errors.add(err);
-                    } else {
-                        if (e instanceof CustomException) {
-                            throw (CustomException) e;
-                        }
-                        throw new CustomException("PROPERTY_ENRICHMENT_FAILED", "Failed to enrich property details for citizen profile search: " + e.getMessage());
-                    }
-                }
-            }
-        }
-
-        if (includeIncome) {
-            if (!canAccessAssets) {
-                user.setIncome(null);
-            } else if (user.getIncome() == null) {
-                try {
-                    if (userIncomeRepository != null) {
-                        UserIncome income = userIncomeRepository.findActiveIncomeByUserUuid(user.getUuid(), active);
-                        if (income != null) {
-                            user.setIncome(income);
-                        }
-                    }
-                } catch (Exception e) {
-                    log.error("[PROFILE-SERVICE] Error enriching income for profile search: {}", e.getMessage(), e);
-                    if (errors != null) {
-                        Error err = new Error();
-                        err.setCode("INCOME_ENRICHMENT_FAILED");
-                        err.setMessage("Failed to enrich income details for citizen profile search: " + e.getMessage());
-                        err.setDescription(e.getMessage());
-                        errors.add(err);
-                    } else {
-                        if (e instanceof CustomException) {
-                            throw (CustomException) e;
-                        }
-                        throw new CustomException("INCOME_ENRICHMENT_FAILED", "Failed to enrich income details for citizen profile search: " + e.getMessage());
-                    }
-                }
-            }
-        }
-
-        if (includeVehicles) {
-            if (!canAccessAssets) {
-                user.setVehicles(null);
-            } else if (user.getVehicles() == null) {
-                try {
-                    if (userVehicleRepository != null) {
-                        List<UserVehicle> vehicles = userVehicleRepository.findVehiclesByUserUuid(user.getUuid(), active);
-                        if (!CollectionUtils.isEmpty(vehicles)) {
-                            user.setVehicles(vehicles);
-                        }
-                    }
-                } catch (Exception e) {
-                    log.error("[PROFILE-SERVICE] Error enriching vehicles for profile search: {}", e.getMessage(), e);
-                    if (errors != null) {
-                        Error err = new Error();
-                        err.setCode("VEHICLE_ENRICHMENT_FAILED");
-                        err.setMessage("Failed to enrich vehicle details for citizen profile search: " + e.getMessage());
-                        err.setDescription(e.getMessage());
-                        errors.add(err);
-                    } else {
-                        if (e instanceof CustomException) {
-                            throw (CustomException) e;
-                        }
-                        throw new CustomException("VEHICLE_ENRICHMENT_FAILED", "Failed to enrich vehicle details for citizen profile search: " + e.getMessage());
-                    }
-                }
-            }
-        }
-    }
-
-    /**
-     * Batch pre-fetches 3NF declared assets (properties, incomes, and vehicles) across all citizens
-     * matching the profile search, completely eliminating N+1 sequential SQL query execution.
-     * Scopes asset queries strictly to authorized citizens (self, same family's HOF, or privileged employee/system roles).
-     *
-     * @param users       list of matched decrypted citizen user records
-     * @param includes    requested entity inclusion flags
-     * @param active      active status filter
-     * @param errors      optional list to collect partial degradation errors
-     * @param stateTenant state tenant identifier
-     * @param requestInfo caller request context
-     */
-    private void batchEnrichAssets(List<User> users, Set<ProfileIncludeEntity> includes, Boolean active, List<Error> errors, String stateTenant, RequestInfo requestInfo) {
-        if (CollectionUtils.isEmpty(users) || CollectionUtils.isEmpty(includes)) {
-            return;
-        }
-
-        boolean hasProperty = includes.contains(ProfileIncludeEntity.PROPERTY) && userPropertyRepository != null;
-        boolean hasIncome = includes.contains(ProfileIncludeEntity.INCOME) && userIncomeRepository != null;
-        boolean hasVehicle = includes.contains(ProfileIncludeEntity.VEHICLE) && userVehicleRepository != null;
-
-        if (!hasProperty && !hasIncome && !hasVehicle) {
-            return;
-        }
-
-        // Scope asset queries strictly to: self, the same family's HOF, or privileged employee/system roles
-        List<User> authorizedUsers = users.stream()
-                .filter(u -> u != null && StringUtils.isNotBlank(u.getUuid()))
-                .filter(u -> isAuthorizedForAssetAccess(u, stateTenant, requestInfo))
-                .collect(Collectors.toList());
-
-        if (authorizedUsers.isEmpty()) {
-            return;
-        }
-
-        List<String> userUuids = authorizedUsers.stream()
-                .map(User::getUuid)
-                .collect(Collectors.toList());
-
-        if (hasProperty) {
-            try {
-                Map<String, List<UserProperty>> propertiesByUser = userPropertyRepository.findPropertiesByUserUuids(userUuids, active);
-                for (User user : authorizedUsers) {
-                    if (user != null && propertiesByUser.containsKey(user.getUuid())) {
-                        user.setProperties(propertiesByUser.get(user.getUuid()));
-                    }
-                }
-            } catch (Exception e) {
-                log.error("[PROFILE-SERVICE] Error batch enriching properties: {}", e.getMessage(), e);
-                if (errors != null) {
-                    Error err = new Error();
-                    err.setCode("PROPERTY_ENRICHMENT_FAILED");
-                    err.setMessage("Failed to enrich property details for citizen profile search: " + e.getMessage());
-                    err.setDescription(e.getMessage());
-                    errors.add(err);
-                } else {
-                    if (e instanceof CustomException) throw (CustomException) e;
-                    throw new CustomException("PROPERTY_ENRICHMENT_FAILED", "Failed to enrich property details for citizen profile search: " + e.getMessage());
-                }
-            }
-        }
-
-        if (hasIncome) {
-            try {
-                Map<String, UserIncome> incomeByUser = userIncomeRepository.findActiveIncomesByUserUuids(userUuids, active);
-                for (User user : authorizedUsers) {
-                    if (user != null && incomeByUser.containsKey(user.getUuid())) {
-                        user.setIncome(incomeByUser.get(user.getUuid()));
-                    }
-                }
-            } catch (Exception e) {
-                log.error("[PROFILE-SERVICE] Error batch enriching income: {}", e.getMessage(), e);
-                if (errors != null) {
-                    Error err = new Error();
-                    err.setCode("INCOME_ENRICHMENT_FAILED");
-                    err.setMessage("Failed to enrich income details for citizen profile search: " + e.getMessage());
-                    err.setDescription(e.getMessage());
-                    errors.add(err);
-                } else {
-                    if (e instanceof CustomException) throw (CustomException) e;
-                    throw new CustomException("INCOME_ENRICHMENT_FAILED", "Failed to enrich income details for citizen profile search: " + e.getMessage());
-                }
-            }
-        }
-
-        if (hasVehicle) {
-            try {
-                Map<String, List<UserVehicle>> vehiclesByUser = userVehicleRepository.findVehiclesByUserUuids(userUuids, active);
-                for (User user : authorizedUsers) {
-                    if (user != null && vehiclesByUser.containsKey(user.getUuid())) {
-                        user.setVehicles(vehiclesByUser.get(user.getUuid()));
-                    }
-                }
-            } catch (Exception e) {
-                log.error("[PROFILE-SERVICE] Error batch enriching vehicles: {}", e.getMessage(), e);
-                if (errors != null) {
-                    Error err = new Error();
-                    err.setCode("VEHICLE_ENRICHMENT_FAILED");
-                    err.setMessage("Failed to enrich vehicle details for citizen profile search: " + e.getMessage());
-                    err.setDescription(e.getMessage());
-                    errors.add(err);
-                } else {
-                    if (e instanceof CustomException) throw (CustomException) e;
-                    throw new CustomException("VEHICLE_ENRICHMENT_FAILED", "Failed to enrich vehicle details for citizen profile search: " + e.getMessage());
-                }
-            }
-        }
-    }
-
-    /**
-     * Resolves and enriches active familyId from upyog-family-service for a single citizen user.
-     */
-    private void enrichFamilyId(User user, String tenantId, RequestInfo requestInfo) {
-        if (familyRestRepository == null || user == null || StringUtils.isBlank(user.getUuid())) {
-            return;
-        }
-        try {
-            String familyId = familyRestRepository.getActiveFamilyIdByUserUuid(user.getUuid(), tenantId, requestInfo);
-            if (StringUtils.isNotBlank(familyId)) {
-                user.setFamilyId(familyId);
-            }
-        } catch (Exception e) {
-            log.warn("[PROFILE-SERVICE] Non-blocking: Failed to enrich familyId from family service for user {}: {}",
-                    user.getUuid(), e.getMessage());
-        }
     }
 
     /**
@@ -1340,7 +969,6 @@ public class ProfileServiceImpl implements ProfileService {
 
         User refreshedUser = findTargetUser(rawExistingUser.getUuid(), rawExistingUser.getId(), null, rawExistingUser.getTenantId());
         User decryptedUser = decryptUser(refreshedUser, request.getRequestInfo());
-        enrichFamilyId(decryptedUser, rawExistingUser.getTenantId(), request.getRequestInfo());
         return decryptedUser;
     }
 
@@ -1982,7 +1610,6 @@ public class ProfileServiceImpl implements ProfileService {
             }
 
             User decryptedUser = decryptUser(existingUser, request.getRequestInfo());
-            enrichFamilyId(decryptedUser, stateTenant, request.getRequestInfo());
 
             UserSearchResponseContent content = new UserSearchResponseContent(decryptedUser);
             return AadhaarCitizenVerifyResponse.builder()
@@ -2051,7 +1678,6 @@ public class ProfileServiceImpl implements ProfileService {
                 savedUser.getId(), savedUser.getUuid());
 
         User decryptedUser = decryptUser(savedUser, request.getRequestInfo());
-        enrichFamilyId(decryptedUser, stateTenant, request.getRequestInfo());
 
         UserSearchResponseContent content = new UserSearchResponseContent(decryptedUser);
         return AadhaarCitizenVerifyResponse.builder()
@@ -2157,7 +1783,6 @@ public class ProfileServiceImpl implements ProfileService {
         }
 
         User decryptedUser = decryptUser(existingUser, request.getRequestInfo());
-        enrichFamilyId(decryptedUser, stateTenant, request.getRequestInfo());
 
         UserSearchResponseContent content = new UserSearchResponseContent(decryptedUser);
         return AadhaarCitizenVerifyResponse.builder()
@@ -2401,82 +2026,7 @@ public class ProfileServiceImpl implements ProfileService {
         if (citizen == null) {
             return Collections.emptyList();
         }
-        // Aadhaar search participates in the same SSOT familyId enrichment as other profile endpoints
-        enrichFamilyId(citizen, stateTenant, request.getRequestInfo());
         return Collections.singletonList(citizen);
-    }
-
-    /**
-     * {@inheritDoc}
-     */
-    @Override
-    public AadhaarHofCheckResponse checkAadhaarHof(AadhaarHofCheckRequest request) {
-        if (request == null) {
-            throw new CustomException(UserConstants.ERROR_INVALID_REQUEST, "Aadhaar HoF check request cannot be null");
-        }
-
-        if (request.getRequestInfo() == null) {
-            throw new CustomException(UserConstants.ERROR_INVALID_REQUEST, "RequestInfo is mandatory");
-        }
-
-        if (StringUtils.isBlank(request.getAadhaarNumber())) {
-            throw new CustomException(UserConstants.ERROR_AADHAAR_NUMBER_REQUIRED, "Aadhaar number is mandatory");
-        }
-
-        String normalizedAadhaar = AadhaarNumberUtils.normalizeToTwelveDigits(request.getAadhaarNumber());
-        if (normalizedAadhaar == null) {
-            throw new CustomException(UserConstants.ERROR_INVALID_AADHAAR_FORMAT, UserConstants.MSG_INVALID_AADHAAR_FORMAT);
-        }
-
-        String rawTenant = StringUtils.isNotBlank(request.getTenantId())
-                ? request.getTenantId().trim()
-                : (request.getRequestInfo().getUserInfo() != null ? request.getRequestInfo().getUserInfo().getTenantId() : null);
-        String stateTenant = resolveStateTenant(rawTenant);
-        log.info("[PROFILE-SERVICE] Checking HoF status for Aadhaar: {} in tenant: {}",
-                MaskUtils.maskAadhaar(normalizedAadhaar), stateTenant);
-
-        // 1. Check if citizen exists in eg_user
-        User citizen = findCitizenByAadhaar(normalizedAadhaar, stateTenant, request.getRequestInfo());
-        if (citizen == null || StringUtils.isBlank(citizen.getUuid()) || !Boolean.TRUE.equals(citizen.getActive())) {
-            log.warn("[PROFILE-SERVICE] Citizen not found or inactive for provided Aadhaar");
-            // Fix for PR Comment #1 (Security/Anti-Enumeration): Return generic error to prevent oracle enumeration of registered Aadhaar numbers
-            throw new CustomException(UserConstants.ERROR_NOT_HEAD_OF_FAMILY, UserConstants.MSG_CITIZEN_NOT_HEAD_OF_FAMILY);
-        }
-
-        // 2. Query family service to verify active family mapping and HoF status
-        if (familyRestRepository == null) {
-            throw new CustomException(UserConstants.ERROR_SERVICE_UNAVAILABLE, "Family service repository is not configured");
-        }
-
-        FamilyHofStatus hofStatus = familyRestRepository.checkUserHofStatus(
-                citizen.getUuid(), rawTenant, request.getRequestInfo());
-
-        if (hofStatus == null || !hofStatus.isFamilyFound() || !hofStatus.isHof()) {
-            log.warn("[PROFILE-SERVICE] Citizen {} is not mapped to an active family or is not HoF", citizen.getUuid());
-            // Fix for PR Comment #1 (Security/Anti-Enumeration): Return uniform error code
-            throw new CustomException(UserConstants.ERROR_NOT_HEAD_OF_FAMILY, UserConstants.MSG_CITIZEN_NOT_HEAD_OF_FAMILY);
-        }
-
-        // Fix for PR Comment #1 & Keshav Review (Security/PII Protection):
-        // Prevent identity harvesting: Only the self citizen caller is permitted to see full details (userUuid, userName, familyId).
-        // Any other citizen or employee caller receives only the limited verification envelope (isHof, maskedAadhaar, tenantId).
-        String callerUuid = request.getRequestInfo().getUserInfo() != null ? request.getRequestInfo().getUserInfo().getUuid() : null;
-        boolean isSelf = citizen.getUuid().equalsIgnoreCase(callerUuid);
-
-        String returnUserUuid = isSelf ? citizen.getUuid() : null;
-        String returnUserName = isSelf ? citizen.getName() : null;
-        String returnFamilyId = isSelf ? hofStatus.getFamilyId() : null;
-
-        return AadhaarHofCheckResponse.builder()
-                .responseInfo(createResponseInfo(request.getRequestInfo(), UserConstants.STATUS_SUCCESS))
-                .isHof(true)
-                .userUuid(returnUserUuid)
-                .userName(returnUserName)
-                .maskedAadhaar(MaskUtils.maskAadhaar(normalizedAadhaar))
-                .familyId(returnFamilyId)
-                .tenantId(stateTenant)
-                .message(UserConstants.MSG_CITIZEN_HOF_VERIFIED_SUCCESS)
-                .build();
     }
 
     /**

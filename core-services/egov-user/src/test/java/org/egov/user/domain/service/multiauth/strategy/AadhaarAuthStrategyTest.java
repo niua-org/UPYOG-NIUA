@@ -45,9 +45,6 @@ public class AadhaarAuthStrategyTest {
     @Mock
     private RestTemplate restTemplate;
 
-    @Mock
-    private org.egov.user.persistence.repository.FamilyRestRepository familyRestRepository;
-
     private ObjectMapper objectMapper;
     private UserConfiguration userConfiguration;
     private AadhaarAuthStrategy aadhaarAuthStrategy;
@@ -61,7 +58,7 @@ public class AadhaarAuthStrategyTest {
         userConfiguration.setRolesStateLevelEnabled(true);
 
         aadhaarAuthStrategy = new AadhaarAuthStrategy(
-                userService, userRepository, restTemplate, objectMapper, null, userConfiguration, familyRestRepository
+                userService, userRepository, restTemplate, objectMapper, null, userConfiguration
         );
     }
 
@@ -116,14 +113,12 @@ public class AadhaarAuthStrategyTest {
         activeCitizen.setAadhaarNumber("123456789012");
 
         when(userRepository.findAll(any(UserSearchCriteria.class))).thenReturn(Collections.singletonList(activeCitizen));
-        when(familyRestRepository.getActiveFamilyIdByUserUuid(eq("uuid-active"), any(), any())).thenReturn("FAM-AADHAAR-999");
 
         AuthenticatedUserResult result = aadhaarAuthStrategy.authenticateAndResolveUser(request);
         assertNotNull(result);
         assertFalse(result.isNewUser());
         assertEquals("uuid-active", result.getUser().getUuid());
         assertEquals(Boolean.TRUE, result.getUser().getIsIdentityVerified());
-        assertEquals("FAM-AADHAAR-999", result.getUser().getFamilyId());
     }
 
     @Test

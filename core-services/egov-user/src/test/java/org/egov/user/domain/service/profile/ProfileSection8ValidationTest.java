@@ -453,15 +453,23 @@ public class ProfileSection8ValidationTest {
         }
 
         @Test
-        @DisplayName("validateCreate should fail when Address Proof is missing")
-        public void shouldFailWhenAddressProofMissing() {
+        @DisplayName("validateCreate should succeed when Address Proof is omitted")
+        public void shouldSucceedWhenAddressProofMissing() {
             ProfileCreateRequest request = createValidProfileRequest();
             request.setAddressProofFileStoreId(null);
+            if (request.getAddress() != null) {
+                request.getAddress().setFilestoreId(null);
+            }
+            if (request.getAddresses() != null) {
+                request.getAddresses().forEach(a -> {
+                    if (a != null) {
+                        a.setFilestoreId(null);
+                    }
+                });
+            }
             request.setDocuments(Collections.emptyList());
 
-            CustomException ex = assertThrows(CustomException.class, () -> profileValidator.validateCreate(request));
-            assertEquals(UserConstants.UG_USER_DOC_ADDRESS_PROOF_MANDATORY, ex.getCode());
-            assertTrue(ex.getMessage().contains("Address Proof"));
+            assertDoesNotThrow(() -> profileValidator.validateCreate(request));
         }
 
         @Test
