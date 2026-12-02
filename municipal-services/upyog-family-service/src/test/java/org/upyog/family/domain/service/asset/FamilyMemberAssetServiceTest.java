@@ -95,7 +95,6 @@ class FamilyMemberAssetServiceTest {
     @DisplayName("persistMemberAssets should save rural property, income, and vehicle declarations locally")
     void persistMemberAssets_Success() {
         when(idGenRepository.generateRuralPropertyId(any(), eq("pg.citya"))).thenReturn("RP-2026-0001");
-        when(incomeRepository.findActiveIncomeIdByUserUuid("member-uuid-1")).thenReturn(null);
         when(vehicleRepository.findVehicleIdByUserAndNumber("member-uuid-1", "DL01AB1234")).thenReturn(null);
         when(userClient.createDocument(any(UserDocument.class), anyString(), anyString(), any()))
                 .thenAnswer(inv -> inv.getArgument(0));
@@ -115,7 +114,7 @@ class FamilyMemberAssetServiceTest {
                 .build();
 
         UserIncomeDetail income = UserIncomeDetail.builder()
-                .occupation("FARMER")
+                .sourceOfIncome("FARMER")
                 .annualIncome(new BigDecimal("180000"))
                 .identifierType("PAN")
                 .identifierValue("ABCDE1234F")
@@ -131,7 +130,7 @@ class FamilyMemberAssetServiceTest {
                 .userUuid("member-uuid-1")
                 .tenantId("pg.citya")
                 .properties(Collections.singletonList(ruralProp))
-                .income(income)
+                .incomes(Collections.singletonList(income))
                 .vehicles(Collections.singletonList(vehicle))
                 .build();
 
@@ -167,7 +166,7 @@ class FamilyMemberAssetServiceTest {
                 .id("inc-1")
                 .userUuid("member-uuid-1")
                 .tenantId("pg.citya")
-                .occupation("ENGINEER")
+                .sourceOfIncome("ENGINEER")
                 .annualIncome(new BigDecimal("750000"))
                 .identifierType("PAN")
                 .identifierValue("ABCDE1234F")
@@ -183,8 +182,8 @@ class FamilyMemberAssetServiceTest {
 
         when(propertyRepository.findPropertiesByUserUuids(anyList(), anyBoolean()))
                 .thenReturn(Collections.singletonMap("member-uuid-1", Collections.singletonList(prop)));
-        when(incomeRepository.findActiveIncomesByUserUuids(anyList(), anyBoolean()))
-                .thenReturn(Collections.singletonMap("member-uuid-1", income));
+        when(incomeRepository.findActiveIncomeListsByUserUuids(anyList(), anyBoolean()))
+                .thenReturn(Collections.singletonMap("member-uuid-1", Collections.singletonList(income)));
         when(vehicleRepository.findVehiclesByUserUuids(anyList(), anyBoolean()))
                 .thenReturn(Collections.singletonMap("member-uuid-1", Collections.singletonList(vehicle)));
 
@@ -210,8 +209,9 @@ class FamilyMemberAssetServiceTest {
         assertEquals("PT-101", member.getProperties().get(0).getUrbanPropertyDetail().getUpyogPropertyId());
         assertEquals("fs-1", member.getProperties().get(0).getDocument().getFilestoreId());
 
-        assertNotNull(member.getIncome());
-        assertEquals("ENGINEER", member.getIncome().getOccupation());
+        assertNotNull(member.getIncomes());
+        assertEquals(1, member.getIncomes().size());
+        assertEquals("ENGINEER", member.getIncomes().get(0).getSourceOfIncome());
 
         assertNotNull(member.getVehicles());
         assertEquals(1, member.getVehicles().size());

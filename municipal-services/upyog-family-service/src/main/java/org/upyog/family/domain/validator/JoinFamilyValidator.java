@@ -292,21 +292,10 @@ public class JoinFamilyValidator {
      * @throws CustomException if occupation is invalid in MDMS or attached proofs do not exist
      */
     private void validateIncome(JoinFamilyRequest request, String tenantId) {
-        UserIncomeDetail income = request.getIncome();
-        if (income == null) {
-            return;
-        }
-        if (income.getAnnualIncome() != null && income.getAnnualIncome().compareTo(BigDecimal.ZERO) < 0) {
-            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, "Annual income cannot be negative.");
-        }
-        if (StringUtils.isNotBlank(income.getOccupation())) {
-            masterDataService.validateOccupation(request.getRequestInfo(), tenantId, income.getOccupation());
-        }
-        if (income.getSalaryProofDocument() != null) {
-            validateUserDocument(tenantId, income.getSalaryProofDocument());
-        }
-        if (income.getTaxProofDocument() != null) {
-            validateUserDocument(tenantId, income.getTaxProofDocument());
+        FamilyDetailValidatorSupport.validateIncomes(
+                request.getIncomes(), request.getRequestInfo(), tenantId, masterDataService, fileStoreClient);
+        if (request.getMember() != null) {
+            FamilyDetailValidatorSupport.validateMemberDetailsAndDocuments(request.getMember(), tenantId, fileStoreClient);
         }
     }
 

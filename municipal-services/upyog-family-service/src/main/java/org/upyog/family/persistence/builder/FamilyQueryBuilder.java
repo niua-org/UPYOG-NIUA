@@ -40,11 +40,6 @@ public class FamilyQueryBuilder {
             + "created_by, created_time, last_modified_by, last_modified_time) "
             + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?)";
 
-    public static final String INSERT_DOC_SQL =
-            "INSERT INTO ug_family_document (id, family_id, tenant_id, document_type, filestore_id, "
-            + "active, created_by, created_time, last_modified_by, last_modified_time) "
-            + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
-
     public static final String UPDATE_FAMILY_SQL =
             "UPDATE ug_family SET head_user_uuid = ?, category = ?, "
             + "status = ?, family_type = ?, additional_details = ?::jsonb, last_modified_by = ?, last_modified_time = ? "
@@ -56,9 +51,15 @@ public class FamilyQueryBuilder {
             + "effective_from = ?, effective_to = ?, additional_details = ?::jsonb, "
             + "last_modified_by = ?, last_modified_time = ? WHERE id = ?";
 
-    public static final String UPDATE_DOC_SQL =
-            "UPDATE ug_family_document SET active = ?, last_modified_by = ?, last_modified_time = ? "
-            + "WHERE id = ?";
+    public static final String SELECT_ADDRESS_BY_FAMILY_IDS_PREFIX =
+            "SELECT id, family_id, address_type, house_no, address_line_1, address_line_2, street_name, landmark, "
+            + "city, city_code, locality, locality_code, pincode, owns_residence_property, electricity_consumer_no, "
+            + "electricity_provider, property_ownership, electricity_consumer_source, additional_details, "
+            + "created_by, created_time, last_modified_by, last_modified_time FROM ug_family_address_details WHERE family_id IN (";
+
+    public static final String SELECT_DOCS_BY_OWNER_IDS_PREFIX =
+            "SELECT id, owner_id, owner_type, tenant_id, document_type, filestore_id, active, additional_details, "
+            + "created_by, created_time, last_modified_by, last_modified_time FROM ug_family_document WHERE owner_id IN (";
 
     public static final String INSERT_LINEAGE_SQL =
             "INSERT INTO ug_family_lineage (id, parent_family_id, child_family_id, action_type, reason, created_time) "
@@ -71,13 +72,10 @@ public class FamilyQueryBuilder {
     public static final String EXISTS_MEMBER_SQL =
             "SELECT count(1) FROM ug_family_member WHERE id = ?";
 
-    public static final String EXISTS_DOC_SQL =
-            "SELECT count(1) FROM ug_family_document WHERE id = ?";
-
     private static final String BASE_FAMILY_SELECT_FIELDS =
             "SELECT f.id as f_id, f.family_id as f_family_id, f.tenant_id as f_tenant_id, "
             + "f.head_user_uuid as f_head_user_uuid, f.category as f_category, "
-            + "f.status as f_status, f.family_type as f_family_type, "
+            + "f.status as f_status, f.family_type as f_family_type, f.occupation as f_occupation, "
             + "f.application_status as f_application_status, "
             + "f.application_no as f_application_no, "
             + "f.approved_by as f_approved_by, "
@@ -94,13 +92,16 @@ public class FamilyQueryBuilder {
             + "m.status as m_status, m.exit_reason as m_exit_reason, m.exit_date as m_exit_date, "
             + "m.consent_token as m_consent_token, m.consent_date as m_consent_date, "
             + "m.effective_from as m_effective_from, m.effective_to as m_effective_to, "
+            + "m.residing_in_india as m_residing_in_india, m.marital_status as m_marital_status, "
+            + "m.is_voter_in_state as m_is_voter_in_state, m.voter_id_number as m_voter_id_number, "
+            + "m.voter_id_issue_date as m_voter_id_issue_date, "
+            + "m.voter_ero_state as m_voter_ero_state, m.is_divyang as m_is_divyang, m.divyang_type as m_divyang_type, "
+            + "m.divyang_percentage as m_divyang_percentage, "
+            + "m.divyang_certificate_issued_by as m_divyang_certificate_issued_by, "
+            + "m.divyang_certificate_validity as m_divyang_certificate_validity, "
             + "m.additional_details as m_additional_details, m.created_by as m_created_by, "
             + "m.created_time as m_created_time, m.last_modified_by as m_last_modified_by, "
-            + "m.last_modified_time as m_last_modified_time, "
-            + "d.id as d_id, d.family_id as d_family_id, d.tenant_id as d_tenant_id, "
-            + "d.document_type as d_document_type, d.filestore_id as d_filestore_id, "
-            + "d.active as d_active, d.created_by as d_created_by, d.created_time as d_created_time, "
-            + "d.last_modified_by as d_last_modified_by, d.last_modified_time as d_last_modified_time ";
+            + "m.last_modified_time as m_last_modified_time ";
 
     @Autowired
     /**
@@ -218,7 +219,6 @@ public class FamilyQueryBuilder {
 
         query.append("LIMIT ? OFFSET ?) f ")
              .append("LEFT JOIN ug_family_member m ON f.family_id = m.family_id ")
-             .append("LEFT JOIN ug_family_document d ON f.family_id = d.family_id ")
              .append("ORDER BY f.created_time DESC, m.created_time ASC ");
 
         preparedStmtList.add(limit);
@@ -269,5 +269,20 @@ public class FamilyQueryBuilder {
             preparedStmtList.add(memberUserUuids.get(i));
         }
         whereClause.append(") AND active = true) ");
+    }
+
+    /**
+     * Builds a parameterized {@code IN (?, ...)} SQL query from a {@code ... WHERE col IN (} prefix.
+     */
+    public String buildBatchInQuery(String selectWhereInPrefix, int paramCount, String suffix) {
+        StringBuilder sb = new StringBuilder(selectWhereInPrefix);
+        for (int i = 0; i < paramCount; i++) {
+            if (i > 0) {
+                sb.append(", ");
+            }
+            sb.append("?");
+        }
+        sb.append(") ").append(suffix);
+        return sb.toString();
     }
 }

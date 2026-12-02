@@ -79,10 +79,10 @@ public class IncomeSearchCriteria {
     private String tenantId;
 
     /**
-     * Occupation classification code filter.
+     * Source of income classification code filter.
      */
-    @JsonProperty("occupation")
-    private String occupation;
+    @JsonProperty("sourceOfIncome")
+    private String sourceOfIncome;
 
     /**
      * Fiscal identifier type filter (e.g. {@code PAN}, {@code TAN}, or {@code GSTIN}).
@@ -169,7 +169,7 @@ public class IncomeSearchCriteria {
                 || StringUtils.isNotBlank(id)
                 || (incomeIds != null && !incomeIds.isEmpty())
                 || StringUtils.isNotBlank(tenantId)
-                || StringUtils.isNotBlank(occupation)
+                || StringUtils.isNotBlank(sourceOfIncome)
                 || StringUtils.isNotBlank(identifierType)
                 || StringUtils.isNotBlank(identifierValue);
     }

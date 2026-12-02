@@ -671,7 +671,7 @@ class FamilyServiceImplTest {
         family.setApplicationNo("FAM-APP-2026-0001");
         family.setDocuments(Collections.singletonList(FamilyDocument.builder().id("fdoc-1").build()));
         family.getMembers().get(0).setProperties(List.of(UserProperty.builder().id("p1").build()));
-        family.getMembers().get(0).setIncome(UserIncomeDetail.builder().id("inc-1").build());
+        family.getMembers().get(0).setIncomes(List.of(UserIncomeDetail.builder().id("inc-1").build()));
 
         when(familyRepository.search(criteria)).thenReturn(Collections.singletonList(family));
         when(userClient.searchUsersByUuids(anyList(), eq(requestInfo)))
@@ -703,7 +703,7 @@ class FamilyServiceImplTest {
         assertEquals("Rajesh Sharma", head.getName());
         assertEquals("9876543210", head.getMobileNumber());
         assertNull(head.getCitizenDetails());
-        assertNull(head.getIncome());
+        assertTrue(head.getIncomes().isEmpty());
         assertTrue(head.getProperties().isEmpty());
         assertTrue(head.getVehicles().isEmpty());
 

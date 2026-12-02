@@ -160,6 +160,12 @@ public final class FamilyConstants {
     // ==========================================
     public static final String LOCALITY_TYPE_URBAN = "URBAN";
     public static final String LOCALITY_TYPE_RURAL = "RURAL";
+    public static final String DOC_OWNER_FAMILY = "FAMILY";
+    public static final String DOC_OWNER_FAMILY_MEMBER = "FAMILY_MEMBER";
+    public static final String DOC_OWNER_DOB_PROOF = "DOB_PROOF";
+    public static final String DOC_OWNER_VOTER_ID = "VOTER_ID";
+    public static final String DOC_OWNER_DIVYANG_CERT = "DIVYANG_CERT";
+    public static final String DOC_OWNER_DEATH_CERT = "DEATH_CERT";
     public static final String CONSENT_TOKEN_PREFIX = "CONSENT-VERIFIED-";
     public static final String DEFAULT_CITIZEN_NAME = "Citizen";
 

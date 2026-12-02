@@ -244,7 +244,7 @@ class FamilyMemberServiceImplTest {
                 .build();
 
         UserIncomeDetail income = UserIncomeDetail.builder()
-                .occupation("SALARIED_PRIVATE")
+                .sourceOfIncome("SALARIED_PRIVATE")
                 .annualIncome(BigDecimal.valueOf(600000))
                 .build();
 
@@ -261,7 +261,7 @@ class FamilyMemberServiceImplTest {
                 .txnId("TXN-CONSENT-12345")
                 .citizenDetails(profile)
                 .properties(Collections.singletonList(property))
-                .income(income)
+                .incomes(Collections.singletonList(income))
                 .vehicles(Collections.singletonList(vehicle))
                 .build();
 
@@ -279,7 +279,7 @@ class FamilyMemberServiceImplTest {
         assertEquals(1, joined.getProperties().size());
         assertEquals("pg.citya", joined.getProperties().get(0).getTenantId());
         assertEquals("applicant-uuid-99", joined.getProperties().get(0).getUserUuid());
-        assertEquals(income, joined.getIncome());
+        assertEquals(income, joined.getIncomes().get(0));
         assertEquals(1, joined.getVehicles().size());
 
         verify(userClient).syncMemberAssets(any(), eq("pg.citya"), any());
@@ -302,7 +302,7 @@ class FamilyMemberServiceImplTest {
                 .build();
 
         UserIncomeDetail income = UserIncomeDetail.builder()
-                .occupation("BUSINESS")
+                .sourceOfIncome("BUSINESS")
                 .annualIncome(BigDecimal.valueOf(800000))
                 .build();
 
@@ -319,7 +319,7 @@ class FamilyMemberServiceImplTest {
                 .consentToken("CONSENT-8888")
                 .citizenDetails(profile)
                 .properties(Collections.singletonList(property))
-                .income(income)
+                .incomes(Collections.singletonList(income))
                 .vehicles(Collections.singletonList(vehicle))
                 .build();
 
@@ -337,7 +337,7 @@ class FamilyMemberServiceImplTest {
         assertEquals(1, added.getProperties().size());
         assertEquals("pg.citya", added.getProperties().get(0).getTenantId());
         assertEquals("member-uuid-88", added.getProperties().get(0).getUserUuid());
-        assertEquals(income, added.getIncome());
+        assertEquals(income, added.getIncomes().get(0));
         assertEquals(1, added.getVehicles().size());
 
         verify(userClient).syncMemberAssets(any(), eq("pg.citya"), any());

@@ -129,6 +129,20 @@ public class Family {
     private String familyType;
 
     /**
+     * Primary household / family occupation classification.
+     */
+    @JsonProperty("occupation")
+    private String occupation;
+
+    /**
+     * Structured household address, residence ownership, and electricity connection details.
+     */
+    @Valid
+    @JsonProperty("addressDetails")
+    @Builder.Default
+    private List<FamilyAddressDetail> addressDetails = new ArrayList<>();
+
+    /**
      * Dynamic extensible JSON metadata (e.g. address details, state sync identifiers, ration card numbers).
      */
     @JsonProperty("additionalDetails")

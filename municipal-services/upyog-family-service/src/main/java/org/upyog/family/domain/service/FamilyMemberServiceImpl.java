@@ -14,6 +14,7 @@ import org.upyog.family.persistence.repository.FamilyRepository;
 import org.upyog.family.persistence.repository.IdGenRepository;
 import org.upyog.family.persistence.repository.UserClient;
 import org.upyog.family.util.FamilyConstants;
+import org.upyog.family.util.FamilyDetailEnricher;
 import org.upyog.family.util.KafkaProducer;
 import org.upyog.family.web.contract.AddMemberRequest;
 import org.upyog.family.web.contract.AuditDetails;
@@ -164,8 +165,8 @@ public class FamilyMemberServiceImpl implements FamilyMemberService {
         if ((newMember.getProperties() == null || newMember.getProperties().isEmpty()) && !request.getProperties().isEmpty()) {
             newMember.setProperties(request.getProperties());
         }
-        if (newMember.getIncome() == null && request.getIncome() != null) {
-            newMember.setIncome(request.getIncome());
+        if ((newMember.getIncomes() == null || newMember.getIncomes().isEmpty()) && !request.getIncomes().isEmpty()) {
+            newMember.setIncomes(request.getIncomes());
         }
         if ((newMember.getVehicles() == null || newMember.getVehicles().isEmpty()) && !request.getVehicles().isEmpty()) {
             newMember.setVehicles(request.getVehicles());
@@ -338,8 +339,9 @@ public class FamilyMemberServiceImpl implements FamilyMemberService {
 
         // Citizen demographics (name, mobile, gender, dob, photo) are derived from citizenDetails as the Single Source of Truth (3NF)
         CitizenProfile profile = request.getCitizenDetails();
+        FamilyMember reqMember = request.getMember();
 
-        // Construct joined member aggregate binding 3NF asset declarations (properties, income, vehicles)
+        // Construct joined member aggregate binding 3NF asset and member detail declarations
         FamilyMember joinedMember = FamilyMember.builder()
                 .id(UUID.randomUUID().toString())
                 .memberId(generateMemberIdOrDefault(requestInfo, existingFamily.getTenantId()))
@@ -359,9 +361,28 @@ public class FamilyMemberServiceImpl implements FamilyMemberService {
                 .consentToken(maskOrHashConsentToken(request.getTxnId()))
                 .consentDate(now)
                 .effectiveFrom(now)
+                .residingInIndia(reqMember != null ? reqMember.getResidingInIndia() : null)
+                .maritalStatus(reqMember != null ? reqMember.getMaritalStatus() : null)
+                .isVoterInState(reqMember != null ? reqMember.getIsVoterInState() : null)
+                .voterIdNumber(reqMember != null ? reqMember.getVoterIdNumber() : null)
+                .voterIdDocFilestoreId(reqMember != null ? reqMember.getVoterIdDocFilestoreId() : null)
+                .voterIdIssueDate(reqMember != null ? reqMember.getVoterIdIssueDate() : null)
+                .voterEroState(reqMember != null ? reqMember.getVoterEroState() : null)
+                .isDivyang(reqMember != null ? reqMember.getIsDivyang() : null)
+                .divyangType(reqMember != null ? reqMember.getDivyangType() : null)
+                .divyangPercentage(reqMember != null ? reqMember.getDivyangPercentage() : null)
+                .divyangDocFilestoreId(reqMember != null ? reqMember.getDivyangDocFilestoreId() : null)
+                .divyangCertificateIssuedBy(reqMember != null ? reqMember.getDivyangCertificateIssuedBy() : null)
+                .divyangCertificateValidity(reqMember != null ? reqMember.getDivyangCertificateValidity() : null)
+                .bankDetails(reqMember != null && reqMember.getBankDetails() != null ? reqMember.getBankDetails() : new ArrayList<>())
+                .agricultureLandDetails(reqMember != null && reqMember.getAgricultureLandDetails() != null ? reqMember.getAgricultureLandDetails() : new ArrayList<>())
+                .educationalDetails(reqMember != null && reqMember.getEducationalDetails() != null ? reqMember.getEducationalDetails() : new ArrayList<>())
+                .pobDetails(reqMember != null && reqMember.getPobDetails() != null ? reqMember.getPobDetails() : new ArrayList<>())
+                .relationDetails(reqMember != null && reqMember.getRelationDetails() != null ? reqMember.getRelationDetails() : new ArrayList<>())
+                .documents(reqMember != null && reqMember.getDocuments() != null ? reqMember.getDocuments() : new ArrayList<>())
                 .citizenDetails(profile)
                 .properties(request.getProperties() != null ? request.getProperties() : new ArrayList<>())
-                .income(request.getIncome())
+                .incomes(request.getIncomes() != null ? request.getIncomes() : new ArrayList<>())
                 .vehicles(request.getVehicles() != null ? request.getVehicles() : new ArrayList<>())
                 .auditDetails(AuditDetails.builder()
                         .createdBy(userUuid)
@@ -587,7 +608,7 @@ public class FamilyMemberServiceImpl implements FamilyMemberService {
         if (m.getProperties() != null && !m.getProperties().isEmpty()) {
             return true;
         }
-        if (m.getIncome() != null) {
+        if (m.getIncomes() != null && !m.getIncomes().isEmpty()) {
             return true;
         }
         if (m.getVehicles() != null && !m.getVehicles().isEmpty()) {
@@ -597,32 +618,12 @@ public class FamilyMemberServiceImpl implements FamilyMemberService {
     }
 
     /**
-     * Enriches declared member assets with citizen user UUID and tenant ID.
-     * Force-overwrites userUuid and tenantId to prevent client parameter tampering or cross-tenant injection.
-     *
-     * @param member target family member
-     * @param tenantId common tenant identifier
+     * Enriches declared member assets and child detail lists with citizen user UUID, tenant ID, and audit details.
      */
     private void enrichMemberAssets(FamilyMember member, String tenantId) {
         if (member == null) {
             return;
         }
-        String userUuid = member.getUserUuid();
-        if (member.getProperties() != null) {
-            for (UserProperty prop : member.getProperties()) {
-                prop.setUserUuid(userUuid);
-                prop.setTenantId(tenantId);
-            }
-        }
-        if (member.getIncome() != null) {
-            member.getIncome().setUserUuid(userUuid);
-            member.getIncome().setTenantId(tenantId);
-        }
-        if (member.getVehicles() != null) {
-            for (UserVehicleDetail vehicle : member.getVehicles()) {
-                vehicle.setUserUuid(userUuid);
-                vehicle.setTenantId(tenantId);
-            }
-        }
+        FamilyDetailEnricher.enrichMemberChildLists(member, tenantId, member.getAuditDetails());
     }
 }

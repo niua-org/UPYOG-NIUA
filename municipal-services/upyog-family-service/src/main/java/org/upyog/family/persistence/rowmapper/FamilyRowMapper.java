@@ -8,7 +8,6 @@ import org.upyog.family.domain.model.FamilyStatus;
 import org.upyog.family.domain.model.MemberStatus;
 import org.upyog.family.web.contract.AuditDetails;
 import org.upyog.family.web.contract.Family;
-import org.upyog.family.web.contract.FamilyDocument;
 import org.upyog.family.web.contract.FamilyMember;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataAccessException;
@@ -62,7 +61,6 @@ public class FamilyRowMapper implements ResultSetExtractor<List<Family>> {
     public List<Family> extractData(ResultSet rs) throws SQLException, DataAccessException {
         Map<String, Family> familyMap = new LinkedHashMap<>();
         Map<String, Set<String>> memberIdMap = new LinkedHashMap<>();
-        Map<String, Set<String>> docIdMap = new LinkedHashMap<>();
 
         while (rs.next()) {
             String familyId = rs.getString("f_family_id");
@@ -91,6 +89,7 @@ public class FamilyRowMapper implements ResultSetExtractor<List<Family>> {
 
                 String familyAddressPropertyId = null;
                 String familySource = null;
+                String occupation = null;
                 String applicationStatus = null;
                 String applicationNo = null;
                 String approvedBy = null;
@@ -99,6 +98,7 @@ public class FamilyRowMapper implements ResultSetExtractor<List<Family>> {
                 try {
                     familyAddressPropertyId = rs.getString("f_family_address_property_id");
                     familySource = rs.getString("f_family_source");
+                    occupation = safeGetString(rs, "f_occupation");
                     applicationStatus = rs.getString("f_application_status");
                     applicationNo = rs.getString("f_application_no");
                     approvedBy = rs.getString("f_approved_by");
@@ -123,9 +123,11 @@ public class FamilyRowMapper implements ResultSetExtractor<List<Family>> {
                         .approvalDate(approvalDate)
                         .familyCertificateId(familyCertificateId)
                         .familyType(rs.getString("f_family_type"))
+                        .occupation(occupation)
                         .familyAddressPropertyId(familyAddressPropertyId)
                         .familySource(familySource)
                         .additionalDetails(additionalDetails)
+                        .addressDetails(new ArrayList<>())
                         .members(new ArrayList<>())
                         .documents(new ArrayList<>())
                         .auditDetails(familyAudit)
@@ -133,7 +135,6 @@ public class FamilyRowMapper implements ResultSetExtractor<List<Family>> {
 
                 familyMap.put(familyId, family);
                 memberIdMap.put(familyId, new HashSet<>());
-                docIdMap.put(familyId, new HashSet<>());
             }
 
             // Extract member
@@ -179,6 +180,18 @@ public class FamilyRowMapper implements ResultSetExtractor<List<Family>> {
                         .consentDate(rs.getObject("m_consent_date") != null ? rs.getLong("m_consent_date") : null)
                         .effectiveFrom(rs.getLong("m_effective_from"))
                         .effectiveTo(rs.getLong("m_effective_to"))
+                        .residingInIndia(safeGetBoolean(rs, "m_residing_in_india"))
+                        .maritalStatus(safeGetString(rs, "m_marital_status"))
+                        .isVoterInState(safeGetBoolean(rs, "m_is_voter_in_state"))
+                        .voterIdNumber(safeGetString(rs, "m_voter_id_number"))
+                        .voterIdIssueDate(safeGetString(rs, "m_voter_id_issue_date"))
+                        .voterEroState(safeGetString(rs, "m_voter_ero_state"))
+                        .isDivyang(safeGetBoolean(rs, "m_is_divyang"))
+                        .divyangType(safeGetString(rs, "m_divyang_type"))
+                        .divyangPercentage(safeGetBigDecimal(rs, "m_divyang_percentage"))
+                        .divyangCertificateIssuedBy(safeGetString(rs, "m_divyang_certificate_issued_by"))
+                        .divyangCertificateValidity(safeGetString(rs, "m_divyang_certificate_validity"))
+                        .documents(new ArrayList<>())
                         .additionalDetails(memberAdditionalDetails)
                         .auditDetails(memberAudit)
                         .build();
@@ -186,32 +199,33 @@ public class FamilyRowMapper implements ResultSetExtractor<List<Family>> {
                 family.getMembers().add(member);
                 memberIdMap.get(familyId).add(memberId);
             }
-
-            // Extract document
-            String docId = rs.getString("d_id");
-            if (StringUtils.isNotBlank(docId) && !docIdMap.get(familyId).contains(docId)) {
-                AuditDetails docAudit = AuditDetails.builder()
-                        .createdBy(rs.getString("d_created_by"))
-                        .createdTime(rs.getLong("d_created_time"))
-                        .lastModifiedBy(rs.getString("d_last_modified_by"))
-                        .lastModifiedTime(rs.getLong("d_last_modified_time"))
-                        .build();
-
-                FamilyDocument doc = FamilyDocument.builder()
-                        .id(docId)
-                        .familyId(rs.getString("d_family_id"))
-                        .tenantId(rs.getString("d_tenant_id"))
-                        .documentType(rs.getString("d_document_type"))
-                        .filestoreId(rs.getString("d_filestore_id"))
-                        .active(rs.getBoolean("d_active"))
-                        .auditDetails(docAudit)
-                        .build();
-
-                family.getDocuments().add(doc);
-                docIdMap.get(familyId).add(docId);
-            }
         }
 
         return new ArrayList<>(familyMap.values());
+    }
+
+    private String safeGetString(ResultSet rs, String col) {
+        try {
+            return rs.getString(col);
+        } catch (SQLException e) {
+            return null;
+        }
+    }
+
+    private Boolean safeGetBoolean(ResultSet rs, String col) {
+        try {
+            Object val = rs.getObject(col);
+            return val != null ? rs.getBoolean(col) : null;
+        } catch (SQLException e) {
+            return null;
+        }
+    }
+
+    private java.math.BigDecimal safeGetBigDecimal(ResultSet rs, String col) {
+        try {
+            return rs.getBigDecimal(col);
+        } catch (SQLException e) {
+            return null;
+        }
     }
 }

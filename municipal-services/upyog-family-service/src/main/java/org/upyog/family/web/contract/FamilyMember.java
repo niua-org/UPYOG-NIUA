@@ -14,6 +14,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.upyog.family.domain.model.ExitReason;
 import org.upyog.family.domain.model.MemberStatus;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -184,11 +185,12 @@ public class FamilyMember {
     private List<UserProperty> properties = new ArrayList<>();
 
     /**
-     * Income declaration and employment verification details for this member.
+     * Income declarations and employment verification details for this member.
      */
     @Valid
-    @JsonProperty("income")
-    private UserIncomeDetail income;
+    @JsonProperty("incomes")
+    @Builder.Default
+    private List<UserIncomeDetail> incomes = new ArrayList<>();
 
     /**
      * Vehicle ownership declarations for this member.
@@ -197,6 +199,81 @@ public class FamilyMember {
     @JsonProperty("vehicles")
     @Builder.Default
     private List<UserVehicleDetail> vehicles = new ArrayList<>();
+
+    /**
+     * Whether the citizen is currently residing in India.
+     */
+    @JsonProperty("residingInIndia")
+    private Boolean residingInIndia;
+
+    /**
+     * Marital status (e.g. {@code MARRIED}, {@code UNMARRIED}, {@code SEPARATED}, {@code WIDOWER}, {@code DIVORCED}).
+     */
+    @JsonProperty("maritalStatus")
+    private String maritalStatus;
+
+    @JsonProperty("isVoterInState")
+    private Boolean isVoterInState;
+
+    @JsonProperty("voterIdNumber")
+    private String voterIdNumber;
+
+    @JsonProperty("voterIdDocFilestoreId")
+    private String voterIdDocFilestoreId;
+
+    @JsonProperty("voterIdIssueDate")
+    private String voterIdIssueDate;
+
+    @JsonProperty("voterEroState")
+    private String voterEroState;
+
+    @JsonProperty("isDivyang")
+    private Boolean isDivyang;
+
+    @JsonProperty("divyangType")
+    private String divyangType;
+
+    @JsonProperty("divyangPercentage")
+    private BigDecimal divyangPercentage;
+
+    @JsonProperty("divyangDocFilestoreId")
+    private String divyangDocFilestoreId;
+
+    @JsonProperty("divyangCertificateIssuedBy")
+    private String divyangCertificateIssuedBy;
+
+    @JsonProperty("divyangCertificateValidity")
+    private String divyangCertificateValidity;
+
+    @Valid
+    @JsonProperty("bankDetails")
+    @Builder.Default
+    private List<FamilyBankDetail> bankDetails = new ArrayList<>();
+
+    @Valid
+    @JsonProperty("agricultureLandDetails")
+    @Builder.Default
+    private List<FamilyAgricultureLandDetail> agricultureLandDetails = new ArrayList<>();
+
+    @Valid
+    @JsonProperty("educationalDetails")
+    @Builder.Default
+    private List<FamilyEducationalDetail> educationalDetails = new ArrayList<>();
+
+    @Valid
+    @JsonProperty("pobDetails")
+    @Builder.Default
+    private List<FamilyPobDetail> pobDetails = new ArrayList<>();
+
+    @Valid
+    @JsonProperty("relationDetails")
+    @Builder.Default
+    private List<FamilyMemberRelationDetail> relationDetails = new ArrayList<>();
+
+    @Valid
+    @JsonProperty("documents")
+    @Builder.Default
+    private List<FamilyDocument> documents = new ArrayList<>();
 
     /**
      * Standard UPYOG audit metadata recording actor UUIDs and epoch creation/modification timestamps.

@@ -159,8 +159,8 @@ public class AddMemberValidator {
         if ((member.getProperties() == null || member.getProperties().isEmpty()) && !request.getProperties().isEmpty()) {
             member.setProperties(request.getProperties());
         }
-        if (member.getIncome() == null && request.getIncome() != null) {
-            member.setIncome(request.getIncome());
+        if ((member.getIncomes() == null || member.getIncomes().isEmpty()) && !request.getIncomes().isEmpty()) {
+            member.setIncomes(request.getIncomes());
         }
         if ((member.getVehicles() == null || member.getVehicles().isEmpty()) && !request.getVehicles().isEmpty()) {
             member.setVehicles(request.getVehicles());
@@ -376,22 +376,9 @@ public class AddMemberValidator {
      * @throws CustomException if occupation is invalid in MDMS or attached proofs do not exist
      */
     private void validateMemberIncome(FamilyMember member, RequestInfo requestInfo, String tenantId) {
-        UserIncomeDetail income = member.getIncome();
-        if (income == null) {
-            return;
-        }
-        if (income.getAnnualIncome() != null && income.getAnnualIncome().compareTo(BigDecimal.ZERO) < 0) {
-            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, "Annual income cannot be negative.");
-        }
-        if (StringUtils.isNotBlank(income.getOccupation())) {
-            masterDataService.validateOccupation(requestInfo, tenantId, income.getOccupation());
-        }
-        if (income.getSalaryProofDocument() != null) {
-            validateUserDocument(tenantId, income.getSalaryProofDocument());
-        }
-        if (income.getTaxProofDocument() != null) {
-            validateUserDocument(tenantId, income.getTaxProofDocument());
-        }
+        FamilyDetailValidatorSupport.validateIncomes(
+                member.getIncomes(), requestInfo, tenantId, masterDataService, fileStoreClient);
+        FamilyDetailValidatorSupport.validateMemberDetailsAndDocuments(member, tenantId, fileStoreClient);
     }
 
     /**

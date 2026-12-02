@@ -18,6 +18,7 @@ import org.upyog.family.web.contract.FamilyDashboardMetrics;
 import org.upyog.family.web.contract.FamilyDashboardResponse;
 import org.upyog.family.web.contract.FamilyLineage;
 import org.upyog.family.web.contract.FamilyMember;
+import org.upyog.family.web.contract.UserIncomeDetail;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -145,9 +146,14 @@ public class FamilyDashboardServiceImpl implements FamilyDashboardService {
                 .filter(m -> Boolean.TRUE.equals(m.getIsVerified()))
                 .count();
 
-        int documentsCount = family.getDocuments() != null
+        int documentsCount = (family.getDocuments() != null
                 ? (int) family.getDocuments().stream().filter(d -> Boolean.TRUE.equals(d.getActive())).count()
-                : 0;
+                : 0)
+                + (int) members.stream()
+                        .filter(m -> m.getDocuments() != null)
+                        .flatMap(m -> m.getDocuments().stream())
+                        .filter(d -> Boolean.TRUE.equals(d.getActive()))
+                        .count();
 
         int totalPropertiesCount = members.stream()
                 .mapToInt(m -> m.getProperties() != null ? m.getProperties().size() : 0)
@@ -156,8 +162,10 @@ public class FamilyDashboardServiceImpl implements FamilyDashboardService {
                 .mapToInt(m -> m.getVehicles() != null ? m.getVehicles().size() : 0)
                 .sum();
         BigDecimal totalAnnualIncome = members.stream()
-                .filter(m -> m.getIncome() != null && m.getIncome().getAnnualIncome() != null)
-                .map(m -> m.getIncome().getAnnualIncome())
+                .filter(m -> m.getIncomes() != null)
+                .flatMap(m -> m.getIncomes().stream())
+                .filter(inc -> inc != null && inc.getAnnualIncome() != null)
+                .map(UserIncomeDetail::getAnnualIncome)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         List<FamilyLineage> lineages = familyRepository.findLineageByFamilyId(familyId);

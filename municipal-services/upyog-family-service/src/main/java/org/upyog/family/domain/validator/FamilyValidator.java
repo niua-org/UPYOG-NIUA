@@ -239,7 +239,13 @@ public class FamilyValidator {
 
             // Validate declared vehicles for member
             validateMemberVehicles(member, family.getTenantId());
+
+            // Validate structured member detail lists and member documents
+            FamilyDetailValidatorSupport.validateMemberDetailsAndDocuments(member, family.getTenantId(), fileStoreClient);
         }
+
+        // Validate structured household address details
+        FamilyDetailValidatorSupport.validateAddressDetails(family.getAddressDetails());
 
         // 3. Validate residence property linkage
         // Fix for PR Comment #15 (FamilyValidator.java:210):
@@ -387,19 +393,8 @@ public class FamilyValidator {
      * @throws CustomException if occupation is invalid in MDMS or attached proofs do not exist
      */
     private void validateMemberIncome(FamilyMember member, FamilyRequest request, String tenantId) {
-        if (member.getIncome() == null) {
-            return;
-        }
-        UserIncomeDetail income = member.getIncome();
-        if (StringUtils.isNotBlank(income.getOccupation())) {
-            familyMasterDataService.validateOccupation(request.getRequestInfo(), tenantId, income.getOccupation());
-        }
-        if (income.getSalaryProofDocument() != null) {
-            validateUserDocument(tenantId, income.getSalaryProofDocument());
-        }
-        if (income.getTaxProofDocument() != null) {
-            validateUserDocument(tenantId, income.getTaxProofDocument());
-        }
+        FamilyDetailValidatorSupport.validateIncomes(
+                member.getIncomes(), request.getRequestInfo(), tenantId, familyMasterDataService, fileStoreClient);
     }
 
     /**
@@ -527,7 +522,14 @@ public class FamilyValidator {
                                 FamilyConstants.MSG_CITIZEN_ALREADY_ACTIVE_PREFIX + member.getUserUuid() + FamilyConstants.MSG_CITIZEN_ALREADY_ACTIVE_SUFFIX + activeFamilyIds.get(0));
                     }
                 }
+
+                validateMemberIncome(member, request, existingFamily.getTenantId());
+                FamilyDetailValidatorSupport.validateMemberDetailsAndDocuments(member, existingFamily.getTenantId(), fileStoreClient);
             }
+        }
+        if (family != null) {
+            FamilyDetailValidatorSupport.validateAddressDetails(family.getAddressDetails());
+            FamilyDetailValidatorSupport.validateFamilyDocuments(family.getDocuments(), existingFamily.getTenantId(), fileStoreClient);
         }
     }
 

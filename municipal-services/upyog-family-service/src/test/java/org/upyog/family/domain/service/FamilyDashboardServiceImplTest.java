@@ -236,7 +236,7 @@ class FamilyDashboardServiceImplTest {
         activeFamily.setFamilySource("CITIZEN_PORTAL");
         activeFamily.getMembers().get(0).setProperties(Collections.singletonList(UserProperty.builder().id("p1").build()));
         activeFamily.getMembers().get(0).setVehicles(Collections.singletonList(UserVehicleDetail.builder().id("v1").build()));
-        activeFamily.getMembers().get(0).setIncome(UserIncomeDetail.builder().annualIncome(new BigDecimal("600000")).build());
+        activeFamily.getMembers().get(0).setIncomes(Collections.singletonList(UserIncomeDetail.builder().annualIncome(new BigDecimal("600000")).build()));
 
         CitizenProfile fullHeadProfile = CitizenProfile.builder()
                 .uuid("head-uuid-1")

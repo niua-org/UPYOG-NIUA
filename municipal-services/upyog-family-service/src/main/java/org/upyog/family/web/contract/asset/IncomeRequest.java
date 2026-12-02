@@ -78,10 +78,16 @@ public class IncomeRequest {
     private String tenantId;
 
     /**
-     * Occupation classification code (e.g. SALARIED, SELF_EMPLOYED, BUSINESS, FARMER).
+     * Source of income classification code (e.g. Agriculture, Daily Wager, Cattle, Govt Pension, Honorarium, Interest).
      */
-    @JsonProperty("occupation")
-    private String occupation;
+    @JsonProperty("sourceOfIncome")
+    private String sourceOfIncome;
+
+    /**
+     * Flag indicating whether citizen holds a PAN Card.
+     */
+    @JsonProperty("hasPanCard")
+    private Boolean hasPanCard;
 
     /**
      * Declared annual income figure.
@@ -225,8 +231,12 @@ public class IncomeRequest {
             target.setTenantId(effectiveTenantId);
         }
 
-        if (StringUtils.isNotBlank(this.occupation)) {
-            target.setOccupation(this.occupation.trim());
+        if (StringUtils.isNotBlank(this.sourceOfIncome)) {
+            target.setSourceOfIncome(this.sourceOfIncome.trim());
+        }
+
+        if (this.hasPanCard != null) {
+            target.setHasPanCard(this.hasPanCard);
         }
 
         if (this.annualIncome != null) {

@@ -10,10 +10,17 @@ import lombok.Setter;
 import lombok.ToString;
 import org.upyog.family.web.contract.AuditDetails;
 import org.upyog.family.web.contract.CitizenProfile;
+import org.upyog.family.web.contract.FamilyAgricultureLandDetail;
+import org.upyog.family.web.contract.FamilyBankDetail;
+import org.upyog.family.web.contract.FamilyDocument;
+import org.upyog.family.web.contract.FamilyEducationalDetail;
+import org.upyog.family.web.contract.FamilyMemberRelationDetail;
+import org.upyog.family.web.contract.FamilyPobDetail;
 import org.upyog.family.web.contract.UserIncomeDetail;
 import org.upyog.family.web.contract.UserProperty;
 import org.upyog.family.web.contract.UserVehicleDetail;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 /**
@@ -65,11 +72,68 @@ public class FamilyMemberDetail {
     @JsonProperty("properties")
     private List<UserProperty> properties;
 
-    @JsonProperty("income")
-    private UserIncomeDetail income;
+    @JsonProperty("incomes")
+    private List<UserIncomeDetail> incomes;
 
     @JsonProperty("vehicles")
     private List<UserVehicleDetail> vehicles;
+
+    @JsonProperty("residingInIndia")
+    private Boolean residingInIndia;
+
+    @JsonProperty("maritalStatus")
+    private String maritalStatus;
+
+    @JsonProperty("isVoterInState")
+    private Boolean isVoterInState;
+
+    @JsonProperty("voterIdNumber")
+    private String voterIdNumber;
+
+    @JsonProperty("voterIdDocFilestoreId")
+    private String voterIdDocFilestoreId;
+
+    @JsonProperty("voterIdIssueDate")
+    private String voterIdIssueDate;
+
+    @JsonProperty("voterEroState")
+    private String voterEroState;
+
+    @JsonProperty("isDivyang")
+    private Boolean isDivyang;
+
+    @JsonProperty("divyangType")
+    private String divyangType;
+
+    @JsonProperty("divyangPercentage")
+    private BigDecimal divyangPercentage;
+
+    @JsonProperty("divyangDocFilestoreId")
+    private String divyangDocFilestoreId;
+
+    @JsonProperty("divyangCertificateIssuedBy")
+    private String divyangCertificateIssuedBy;
+
+    @JsonProperty("divyangCertificateValidity")
+    private String divyangCertificateValidity;
+
+    @JsonProperty("bankDetails")
+    private List<FamilyBankDetail> bankDetails;
+
+    @JsonProperty("agricultureLandDetails")
+    private List<FamilyAgricultureLandDetail> agricultureLandDetails;
+
+    @JsonProperty("educationalDetails")
+    private List<FamilyEducationalDetail> educationalDetails;
+
+    @JsonProperty("pobDetails")
+    private List<FamilyPobDetail> pobDetails;
+
+    @JsonProperty("relationDetails")
+    private List<FamilyMemberRelationDetail> relationDetails;
+
+    @JsonProperty("documents")
+    private List<FamilyDocument> documents;
 
     @JsonProperty("auditDetails")
     private AuditDetails auditDetails;

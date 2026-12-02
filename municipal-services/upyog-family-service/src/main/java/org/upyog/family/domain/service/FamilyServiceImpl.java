@@ -15,6 +15,7 @@ import org.upyog.family.persistence.repository.IdGenRepository;
 import org.upyog.family.persistence.repository.UserClient;
 import org.upyog.family.util.CitizenProfileEnricher;
 import org.upyog.family.util.FamilyConstants;
+import org.upyog.family.util.FamilyDetailEnricher;
 import org.upyog.family.util.KafkaProducer;
 import org.upyog.family.util.MaskUtils;
 import org.upyog.family.web.contract.AuditDetails;
@@ -190,6 +191,8 @@ public class FamilyServiceImpl implements FamilyService {
             family.setId(UUID.randomUUID().toString());
         }
 
+        FamilyDetailEnricher.enrichFamilyAddressDetails(family, familyId, auditDetails);
+
         List<FamilyMember> members = family.getMembers();
         if (members != null && !members.isEmpty()) {
             assignMemberIdentifiers(members, requestInfo, family.getTenantId());
@@ -203,47 +206,13 @@ public class FamilyServiceImpl implements FamilyService {
                     member.setEffectiveFrom(now);
                 }
                 member.setAuditDetails(auditDetails);
-
-                // Inherit common tenantId and userUuid across declared assets
-                if (member.getProperties() != null) {
-                    for (UserProperty prop : member.getProperties()) {
-                        prop.setTenantId(family.getTenantId());
-                        if (StringUtils.isBlank(prop.getUserUuid())) {
-                            prop.setUserUuid(member.getUserUuid());
-                        }
-                        prop.setAuditDetails(auditDetails);
-                    }
-                }
-                if (member.getIncome() != null) {
-                    member.getIncome().setTenantId(family.getTenantId());
-                    if (StringUtils.isBlank(member.getIncome().getUserUuid())) {
-                        member.getIncome().setUserUuid(member.getUserUuid());
-                    }
-                    member.getIncome().setAuditDetails(auditDetails);
-                }
-                if (member.getVehicles() != null) {
-                    for (UserVehicleDetail vehicle : member.getVehicles()) {
-                        vehicle.setTenantId(family.getTenantId());
-                        if (StringUtils.isBlank(vehicle.getUserUuid())) {
-                            vehicle.setUserUuid(member.getUserUuid());
-                        }
-                        vehicle.setAuditDetails(auditDetails);
-                    }
-                }
+                FamilyDetailEnricher.enrichMemberChildLists(member, family.getTenantId(), auditDetails);
             }
         }
 
         if (family.getDocuments() != null) {
             for (FamilyDocument doc : family.getDocuments()) {
-                if (StringUtils.isBlank(doc.getId())) {
-                    doc.setId(UUID.randomUUID().toString());
-                }
-                doc.setFamilyId(familyId);
-                doc.setTenantId(family.getTenantId());
-                if (doc.getActive() == null) {
-                    doc.setActive(true);
-                }
-                doc.setAuditDetails(auditDetails);
+                FamilyDetailEnricher.enrichDocument(doc, familyId, FamilyConstants.DOC_OWNER_FAMILY, family.getTenantId(), auditDetails);
             }
         }
 
@@ -389,11 +358,18 @@ public class FamilyServiceImpl implements FamilyService {
         if (StringUtils.isNotBlank(updatePayload.getCategory())) {
             existingFamily.setCategory(updatePayload.getCategory());
         }
+        if (StringUtils.isNotBlank(updatePayload.getOccupation())) {
+            existingFamily.setOccupation(updatePayload.getOccupation());
+        }
         if (StringUtils.isNotBlank(updatePayload.getHeadUserUuid())) {
             existingFamily.setHeadUserUuid(updatePayload.getHeadUserUuid());
         }
         if (updatePayload.getAdditionalDetails() != null) {
             existingFamily.setAdditionalDetails(updatePayload.getAdditionalDetails());
+        }
+        if (updatePayload.getAddressDetails() != null) {
+            existingFamily.setAddressDetails(updatePayload.getAddressDetails());
+            FamilyDetailEnricher.enrichFamilyAddressDetails(existingFamily, existingFamily.getFamilyId(), existingFamily.getAuditDetails());
         }
 
         // Fix for PR Comment #11 (FamilyServiceImpl.java:338):
@@ -431,25 +407,21 @@ public class FamilyServiceImpl implements FamilyService {
                 }
             }
             assignMemberIdentifiers(existingFamily.getMembers(), requestInfo, existingFamily.getTenantId());
+            for (FamilyMember m : existingFamily.getMembers()) {
+                FamilyDetailEnricher.enrichMemberChildLists(m, existingFamily.getTenantId(), m.getAuditDetails());
+            }
         }
 
         if (updatePayload.getDocuments() != null) {
             existingFamily.setDocuments(updatePayload.getDocuments());
             for (FamilyDocument d : existingFamily.getDocuments()) {
-                if (StringUtils.isBlank(d.getId())) {
-                    d.setId(UUID.randomUUID().toString());
+                AuditDetails docAudit = d.getAuditDetails() != null ? d.getAuditDetails() : existingFamily.getAuditDetails();
+                if (d.getAuditDetails() != null) {
+                    docAudit.setLastModifiedBy(userUuid);
+                    docAudit.setLastModifiedTime(now);
                 }
-                d.setFamilyId(existingFamily.getFamilyId());
-                d.setTenantId(existingFamily.getTenantId());
-                if (d.getActive() == null) {
-                    d.setActive(true);
-                }
-                if (d.getAuditDetails() == null) {
-                    d.setAuditDetails(existingFamily.getAuditDetails());
-                } else {
-                    d.getAuditDetails().setLastModifiedBy(userUuid);
-                    d.getAuditDetails().setLastModifiedTime(now);
-                }
+                FamilyDetailEnricher.enrichDocument(d, existingFamily.getFamilyId(), FamilyConstants.DOC_OWNER_FAMILY,
+                        existingFamily.getTenantId(), docAudit);
             }
         }
 
@@ -811,6 +783,7 @@ public class FamilyServiceImpl implements FamilyService {
 
     private void stripDetailedFieldsForBasicSearch(Family family) {
         family.setDocuments(Collections.emptyList());
+        family.setAddressDetails(Collections.emptyList());
         family.setAdditionalDetails(null);
         if (family.getMembers() == null) {
             return;
@@ -818,8 +791,14 @@ public class FamilyServiceImpl implements FamilyService {
         for (FamilyMember member : family.getMembers()) {
             member.setCitizenDetails(null);
             member.setProperties(Collections.emptyList());
-            member.setIncome(null);
+            member.setIncomes(Collections.emptyList());
             member.setVehicles(Collections.emptyList());
+            member.setBankDetails(Collections.emptyList());
+            member.setAgricultureLandDetails(Collections.emptyList());
+            member.setEducationalDetails(Collections.emptyList());
+            member.setPobDetails(Collections.emptyList());
+            member.setRelationDetails(Collections.emptyList());
+            member.setDocuments(Collections.emptyList());
             member.setConsentToken(null);
             member.setAdditionalDetails(null);
         }
@@ -861,7 +840,7 @@ public class FamilyServiceImpl implements FamilyService {
             if (m.getCitizenDetails().getIsSpeciallyAbled() != null) return true;
         }
         if (m.getProperties() != null && !m.getProperties().isEmpty()) return true;
-        if (m.getIncome() != null) return true;
+        if (m.getIncomes() != null && !m.getIncomes().isEmpty()) return true;
         if (m.getVehicles() != null && !m.getVehicles().isEmpty()) return true;
         return false;
     }
@@ -952,13 +931,13 @@ public class FamilyServiceImpl implements FamilyService {
                 return true;
             }
 
-            // Check income
-            boolean incomingHasIncome = incoming.getIncome() != null;
-            boolean existingHasIncome = existing.getIncome() != null;
-            if (incomingHasIncome != existingHasIncome) {
+            // Check incomes
+            boolean incomingHasIncomes = incoming.getIncomes() != null && !incoming.getIncomes().isEmpty();
+            boolean existingHasIncomes = existing.getIncomes() != null && !existing.getIncomes().isEmpty();
+            if (incomingHasIncomes != existingHasIncomes) {
                 return true;
             }
-            if (incomingHasIncome && !objectMapper.valueToTree(incoming.getIncome()).equals(objectMapper.valueToTree(existing.getIncome()))) {
+            if (incomingHasIncomes && !objectMapper.valueToTree(incoming.getIncomes()).equals(objectMapper.valueToTree(existing.getIncomes()))) {
                 return true;
             }
 
