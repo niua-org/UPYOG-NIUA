@@ -6,6 +6,7 @@ import org.egov.infra.mdms.config.ApplicationConfig;
 import org.egov.infra.mdms.model.Config;
 import org.egov.infra.mdms.producer.Producer;
 import org.egov.infra.mdms.repository.ConfigRepository;
+import org.egov.infra.mdms.repository.querybuilder.ConfigQueryBuilder;
 import org.egov.infra.mdms.constants.ConfigConstants;
 import org.egov.tracer.model.CustomException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -31,6 +32,7 @@ public class ConfigRepositoryImpl implements ConfigRepository {
     private final ApplicationConfig applicationConfig;
     private final JdbcTemplate jdbcTemplate;
     private final ObjectMapper objectMapper;
+    private final ConfigQueryBuilder queryBuilder;
 
     /**
      * Creates the configuration repository.
@@ -39,16 +41,19 @@ public class ConfigRepositoryImpl implements ConfigRepository {
      * @param applicationConfig configured event topics
      * @param jdbcTemplate database access helper
      * @param objectMapper JSON serializer
+     * @param queryBuilder SQL query builder
      */
     public ConfigRepositoryImpl(
             Producer producer,
             ApplicationConfig applicationConfig,
             JdbcTemplate jdbcTemplate,
-            ObjectMapper objectMapper) {
+            ObjectMapper objectMapper,
+            ConfigQueryBuilder queryBuilder) {
         this.producer = producer;
         this.applicationConfig = applicationConfig;
         this.jdbcTemplate = jdbcTemplate;
         this.objectMapper = objectMapper;
+        this.queryBuilder = queryBuilder;
     }
 
     /** Publishes a create event for a configuration. */
@@ -78,10 +83,7 @@ public class ConfigRepositoryImpl implements ConfigRepository {
     public void update(Config config, String action) {
         String environment = config.getEnvironment() == null ? "PROD" : config.getEnvironment();
         int updated = jdbcTemplate.update(
-                "UPDATE ug_configs SET status = ?, workflowid = ?, isactive = ?, " +
-                        "lastmodifiedby = ?, lastmodifiedtime = ? " +
-                        "WHERE id = ?::uuid AND tenantid = ? AND configtype = ? " +
-                        "AND UPPER(environment) = UPPER(?) AND status = 'PENDING'",
+                queryBuilder.updateStatusQuery(),
                 config.getStatus(),
                 config.getWorkflowId(),
                 Boolean.TRUE.equals(config.getIsActive()),
@@ -104,7 +106,7 @@ public class ConfigRepositoryImpl implements ConfigRepository {
     @Override
     public Config findByIdAndTenantId(String id, String tenantId) {
         List<Config> results = jdbcTemplate.query(
-                "SELECT * FROM ug_configs WHERE id = ?::uuid AND tenantid = ?",
+                queryBuilder.findByIdQuery(),
                 configRowMapper(),
                 id,
                 tenantId);
@@ -114,13 +116,8 @@ public class ConfigRepositoryImpl implements ConfigRepository {
     /** Checks whether a pending configuration exists in the same scope. */
     @Override
     public boolean existsPendingConfig(Config config) {
-        String sql = "SELECT COUNT(*) FROM ug_configs " +
-                "WHERE tenantid = ? AND configtype = ? AND UPPER(environment) = UPPER(?) " +
-                "AND themetype IS NOT DISTINCT FROM ? " +
-                "AND businessservice IS NOT DISTINCT FROM ? AND module IS NOT DISTINCT FROM ? " +
-                "AND status = 'PENDING'";
         Integer count = jdbcTemplate.queryForObject(
-                sql,
+                queryBuilder.existsPendingQuery(),
                 Integer.class,
                 config.getTenantId(),
                 config.getConfigType(),
@@ -134,28 +131,16 @@ public class ConfigRepositoryImpl implements ConfigRepository {
     /** Checks whether a configuration exists in the given theme scope. */
     @Override
     public boolean existsConfig(String tenantId, String configType, String environment, String themeType) {
-        String sql = "SELECT COUNT(*) FROM ug_configs " +
-                "WHERE tenantid = ? AND configtype = ? AND UPPER(environment) = UPPER(?) " +
-                "AND themetype IS NOT DISTINCT FROM ?";
         Integer count = jdbcTemplate.queryForObject(
-                sql, Integer.class, tenantId, configType, environment, themeType);
+                queryBuilder.existsConfigQuery(), Integer.class, tenantId, configType, environment, themeType);
         return count != null && count > 0;
     }
 
     /** Determines whether the configuration is the first theme in its scope. */
     @Override
     public boolean isFirstConfig(String id) {
-        String sql = "SELECT COUNT(*) FROM ug_configs current_config " +
-                "WHERE current_config.id = ?::uuid " +
-                "AND current_config.configtype = 'THEME' " +
-                "AND NOT EXISTS (" +
-                "SELECT 1 FROM ug_configs other_config " +
-                "WHERE other_config.tenantid = current_config.tenantid " +
-                "AND other_config.configtype = current_config.configtype " +
-                "AND UPPER(other_config.environment) = UPPER(current_config.environment) " +
-                "AND other_config.themetype IS NOT DISTINCT FROM current_config.themetype " +
-                "AND other_config.id <> current_config.id)";
-        Integer count = jdbcTemplate.queryForObject(sql, Integer.class, id);
+        Integer count = jdbcTemplate.queryForObject(
+                queryBuilder.isFirstConfigQuery(), Integer.class, id);
         return count != null && count == 1;
     }
 
@@ -163,11 +148,9 @@ public class ConfigRepositoryImpl implements ConfigRepository {
     @Override
     public boolean existsConfigName(
             String tenantId, String configType, String environment, String themeType, String configName) {
-        String sql = "SELECT COUNT(*) FROM ug_configs " +
-                "WHERE tenantid = ? AND configtype = ? AND UPPER(environment) = UPPER(?) " +
-                "AND themetype IS NOT DISTINCT FROM ? AND LOWER(themename) = LOWER(?)";
         Integer count = jdbcTemplate.queryForObject(
-                sql, Integer.class, tenantId, configType, environment, themeType, configName);
+                queryBuilder.existsConfigNameQuery(),
+                Integer.class, tenantId, configType, environment, themeType, configName);
         return count != null && count > 0;
     }
 
@@ -176,12 +159,8 @@ public class ConfigRepositoryImpl implements ConfigRepository {
     @Transactional
     public void setDefaultConfig(Config config) {
         String environment = config.getEnvironment() == null ? "PROD" : config.getEnvironment();
-        String eligibleSql = "SELECT COUNT(*) FROM ug_configs " +
-                "WHERE id = ?::uuid AND tenantid = ? AND configtype = ? " +
-                "AND UPPER(environment) = UPPER(?) AND themetype IS NOT DISTINCT FROM ? " +
-                "AND status IN ('DEFAULT', 'APPROVED')";
         Integer eligible = jdbcTemplate.queryForObject(
-                eligibleSql,
+                queryBuilder.eligibleDefaultQuery(),
                 Integer.class,
                 config.getId(),
                 config.getTenantId(),
@@ -197,11 +176,7 @@ public class ConfigRepositoryImpl implements ConfigRepository {
         deactivateAndAudit(config, environment);
 
         int updated = jdbcTemplate.update(
-                "UPDATE ug_configs SET isactive = true, status = 'DEPLOYED', " +
-                        "lastmodifiedby = ?, lastmodifiedtime = ? " +
-                        "WHERE id = ?::uuid AND tenantid = ? AND configtype = ? " +
-                        "AND UPPER(environment) = UPPER(?) AND themetype IS NOT DISTINCT FROM ? " +
-                        "AND status IN ('DEFAULT', 'APPROVED')",
+                queryBuilder.setDefaultQuery(),
                 config.getLastModifiedBy(),
                 config.getLastModifiedTime() == null ? System.currentTimeMillis() : config.getLastModifiedTime(),
                 config.getId(),
@@ -223,9 +198,7 @@ public class ConfigRepositoryImpl implements ConfigRepository {
     public void setFormActive(Config config, boolean active) {
         String environment = config.getEnvironment() == null ? "PROD" : config.getEnvironment();
         int updated = jdbcTemplate.update(
-                "UPDATE ug_configs SET isactive = ?, lastmodifiedby = ?, lastmodifiedtime = ? " +
-                        "WHERE id = ?::uuid AND tenantid = ? AND configtype = 'FORM' " +
-                        "AND UPPER(environment) = UPPER(?) AND status = 'DEPLOYED'",
+                queryBuilder.setFormActiveQuery(),
                 active,
                 config.getLastModifiedBy(),
                 config.getLastModifiedTime() == null ? System.currentTimeMillis() : config.getLastModifiedTime(),
@@ -246,9 +219,7 @@ public class ConfigRepositoryImpl implements ConfigRepository {
     public void deployConfig(Config config) {
         String environment = config.getEnvironment() == null ? "PROD" : config.getEnvironment();
         Integer approved = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM ug_configs " +
-                        "WHERE id = ?::uuid AND tenantid = ? AND configtype = ? " +
-                        "AND UPPER(environment) = UPPER(?) AND status = 'APPROVED'",
+                queryBuilder.approvedConfigQuery(),
                 Integer.class,
                 config.getId(),
                 config.getTenantId(),
@@ -265,10 +236,7 @@ public class ConfigRepositoryImpl implements ConfigRepository {
         }
 
         int updated = jdbcTemplate.update(
-                "UPDATE ug_configs SET isactive = true, status = 'DEPLOYED', " +
-                        "lastmodifiedby = ?, lastmodifiedtime = ? " +
-                        "WHERE id = ?::uuid AND tenantid = ? AND configtype = ? " +
-                        "AND UPPER(environment) = UPPER(?) AND status = 'APPROVED'",
+                queryBuilder.deployConfigQuery(),
                 config.getLastModifiedBy(),
                 config.getLastModifiedTime() == null ? System.currentTimeMillis() : config.getLastModifiedTime(),
                 config.getId(),
@@ -296,9 +264,7 @@ public class ConfigRepositoryImpl implements ConfigRepository {
             Boolean isActive,
             int offset,
             int limit) {
-        StringBuilder sql = new StringBuilder(
-                "SELECT * FROM ug_configs WHERE tenantid = ? AND configtype = ? " +
-                        "AND UPPER(environment) = UPPER(?)");
+        StringBuilder sql = new StringBuilder(queryBuilder.searchBaseQuery());
         List<Object> parameters = new ArrayList<>();
         parameters.add(tenantId);
         parameters.add(configType);
@@ -328,14 +294,7 @@ public class ConfigRepositoryImpl implements ConfigRepository {
 
     private void auditConfig(Config config, String operation) {
         jdbcTemplate.update(
-                "INSERT INTO ug_configs_audit (" +
-                        "id, configid, tenantid, themetype, configtype, themename, config, isactive, status, " +
-                        "workflowid, createdby, createdtime, lastmodifiedby, lastmodifiedtime, environment, " +
-                        "businessservice, module, additionaldetails, operation) " +
-                        "SELECT gen_random_uuid(), id, tenantid, themetype, configtype, themename, config, " +
-                        "isactive, status, workflowid, createdby, createdtime, lastmodifiedby, lastmodifiedtime, " +
-                        "environment, businessservice, module, additionaldetails, ? " +
-                        "FROM ug_configs WHERE id = ?::uuid AND tenantid = ?",
+                queryBuilder.auditQuery(),
                 operation,
                 config.getId(),
                 config.getTenantId());
@@ -343,19 +302,7 @@ public class ConfigRepositoryImpl implements ConfigRepository {
 
     private void deactivateAndAudit(Config config, String environment) {
         jdbcTemplate.update(
-                "WITH changed AS (" +
-                        "UPDATE ug_configs SET isactive = false, status = 'APPROVED', " +
-                        "lastmodifiedby = ?, lastmodifiedtime = ? " +
-                        "WHERE tenantid = ? AND configtype = ? AND UPPER(environment) = UPPER(?) " +
-                        "AND themetype IS NOT DISTINCT FROM ? AND isactive = true " +
-                        "RETURNING *" +
-                        ") INSERT INTO ug_configs_audit (" +
-                        "id, configid, tenantid, themetype, configtype, themename, config, isactive, status, " +
-                        "workflowid, createdby, createdtime, lastmodifiedby, lastmodifiedtime, environment, " +
-                        "businessservice, module, additionaldetails, operation) " +
-                        "SELECT gen_random_uuid(), id, tenantid, themetype, configtype, themename, config, " +
-                        "isactive, status, workflowid, createdby, createdtime, lastmodifiedby, lastmodifiedtime, " +
-                        "environment, businessservice, module, additionaldetails, 'DEACTIVATE' FROM changed",
+                queryBuilder.deactivateAndAuditQuery(),
                 config.getLastModifiedBy(),
                 config.getLastModifiedTime() == null ? System.currentTimeMillis() : config.getLastModifiedTime(),
                 config.getTenantId(),
