@@ -4,8 +4,9 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
-import lombok.Data;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
 import org.egov.common.contract.response.ResponseInfo;
 
 import java.util.List;
@@ -16,7 +17,8 @@ import java.util.List;
  * The unwrapped configuration preserves the existing single-config response
  * fields while the Configs list provides the standard MDMS response shape.
  */
-@Data
+@Getter
+@Setter
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor

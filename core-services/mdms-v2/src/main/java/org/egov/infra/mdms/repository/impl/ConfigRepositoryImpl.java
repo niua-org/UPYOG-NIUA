@@ -6,6 +6,7 @@ import org.egov.infra.mdms.config.ApplicationConfig;
 import org.egov.infra.mdms.model.Config;
 import org.egov.infra.mdms.producer.Producer;
 import org.egov.infra.mdms.repository.ConfigRepository;
+import org.egov.infra.mdms.constants.ConfigConstants;
 import org.egov.tracer.model.CustomException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
@@ -91,7 +92,9 @@ public class ConfigRepositoryImpl implements ConfigRepository {
                 config.getConfigType(),
                 environment);
         if (updated != 1) {
-            throw new CustomException("CONFIG_STATE_INVALID", "Configuration is no longer PENDING");
+            throw new CustomException(
+                    ConfigConstants.CONFIG_STATE_INVALID,
+                    ConfigConstants.CONFIG_NO_LONGER_PENDING);
         }
         auditConfig(config, action);
         log.info("Persisted config status transition for id {} with status {}", config.getId(), config.getStatus());
@@ -186,7 +189,9 @@ public class ConfigRepositoryImpl implements ConfigRepository {
                 environment,
                 config.getThemeType());
         if (eligible == null || eligible != 1) {
-            throw new CustomException("CONFIG_STATE_INVALID", "Only an APPROVED configuration can be set as default");
+            throw new CustomException(
+                    ConfigConstants.CONFIG_STATE_INVALID,
+                    ConfigConstants.CONFIG_APPROVED_REQUIRED_DEFAULT);
         }
 
         deactivateAndAudit(config, environment);
@@ -205,7 +210,9 @@ public class ConfigRepositoryImpl implements ConfigRepository {
                 environment,
                 config.getThemeType());
         if (updated != 1) {
-            throw new CustomException("CONFIG_DEPLOYMENT_FAILED", "Configuration could not be set as default");
+            throw new CustomException(
+                    ConfigConstants.CONFIG_DEPLOYMENT_FAILED,
+                    ConfigConstants.CONFIG_DEPLOYMENT_DEFAULT_FAILED);
         }
         auditConfig(config, "SET_DEFAULT");
     }
@@ -227,8 +234,8 @@ public class ConfigRepositoryImpl implements ConfigRepository {
                 environment);
         if (updated != 1) {
             throw new CustomException(
-                    "CONFIG_STATE_INVALID",
-                    "FORM must be DEPLOYED before it can be activated or deactivated");
+                    ConfigConstants.CONFIG_STATE_INVALID,
+                    ConfigConstants.CONFIG_FORM_NOT_DEPLOYED);
         }
         auditConfig(config, active ? "ACTIVATE" : "DEACTIVATE");
     }
@@ -248,7 +255,9 @@ public class ConfigRepositoryImpl implements ConfigRepository {
                 config.getConfigType(),
                 environment);
         if (approved == null || approved != 1) {
-            throw new CustomException("CONFIG_STATE_INVALID", "Only an APPROVED configuration can be deployed");
+            throw new CustomException(
+                    ConfigConstants.CONFIG_STATE_INVALID,
+                    ConfigConstants.CONFIG_APPROVED_REQUIRED_DEPLOY);
         }
 
         if ("THEME".equalsIgnoreCase(config.getConfigType())) {
@@ -267,7 +276,9 @@ public class ConfigRepositoryImpl implements ConfigRepository {
                 config.getConfigType(),
                 environment);
         if (updated != 1) {
-            throw new CustomException("CONFIG_DEPLOYMENT_FAILED", "Configuration deployment failed");
+            throw new CustomException(
+                    ConfigConstants.CONFIG_DEPLOYMENT_FAILED,
+                    ConfigConstants.CONFIG_DEPLOYMENT_FAILED_MESSAGE);
         }
         auditConfig(config, "DEPLOY");
     }

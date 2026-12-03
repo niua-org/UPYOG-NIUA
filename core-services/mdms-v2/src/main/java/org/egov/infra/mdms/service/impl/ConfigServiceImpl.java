@@ -1,10 +1,13 @@
 package org.egov.infra.mdms.service.impl;
 
+import static org.egov.infra.mdms.constants.ConfigConstants.*;
+
 import lombok.RequiredArgsConstructor;
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.infra.mdms.config.ApplicationConfig;
 import org.egov.infra.mdms.model.Config;
 import org.egov.infra.mdms.repository.ConfigRepository;
+import org.egov.infra.mdms.constants.ConfigConstants;
 import org.egov.infra.mdms.service.ConfigService;
 import org.egov.infra.mdms.service.WorkflowService;
 import org.egov.tracer.model.CustomException;
@@ -20,16 +23,6 @@ import java.util.UUID;
 @RequiredArgsConstructor
 @Service
 public class ConfigServiceImpl implements ConfigService {
-
-    private static final String THEME_CONFIG_TYPE = "THEME";
-    private static final String FORM_CONFIG_TYPE = "FORM";
-    private static final String DRAFT = "DRAFT";
-    private static final String PENDING = "PENDING";
-    private static final String APPROVED = "APPROVED";
-    private static final String DEPLOYED = "DEPLOYED";
-    private static final String PUBLISH = "PUBLISH";
-    private static final String CONFIG_ADMIN_ROLE = "CONFIG_ADMIN";
-    private static final int MAX_SEARCH_LIMIT = 500;
 
     private final ConfigRepository configRepository;
     private final WorkflowService workflowService;
@@ -180,7 +173,9 @@ public class ConfigServiceImpl implements ConfigService {
             }
 
             if (!APPROVED.equalsIgnoreCase(config.getStatus())) {
-                throw configError("CONFIG_STATE_INVALID", "Only an APPROVED configuration can be set as default");
+                throw configError(
+                        ConfigConstants.CONFIG_STATE_INVALID,
+                        ConfigConstants.CONFIG_APPROVED_REQUIRED_DEFAULT);
             }
             configRepository.setDefaultConfig(config);
             config.setIsActive(true);
@@ -189,10 +184,14 @@ public class ConfigServiceImpl implements ConfigService {
         }
 
         if (!"APPROVE".equals(operation) && !"REJECT".equals(operation)) {
-            throw configError("CONFIG_ACTION_INVALID", "Unsupported configuration action");
+            throw configError(
+                    ConfigConstants.CONFIG_ACTION_INVALID,
+                    ConfigConstants.CONFIG_ACTION_UNSUPPORTED);
         }
         if (!PENDING.equalsIgnoreCase(config.getStatus())) {
-            throw configError("CONFIG_STATE_INVALID", "Only a PENDING configuration can be approved or rejected");
+            throw configError(
+                    ConfigConstants.CONFIG_STATE_INVALID,
+                    ConfigConstants.CONFIG_PENDING_REQUIRED_ACTION);
         }
 
         if ("APPROVE".equals(operation)) {
@@ -273,6 +272,11 @@ public class ConfigServiceImpl implements ConfigService {
                 limit);
     }
 
+    /**
+     * Validates theme metadata and uniqueness during configuration creation.
+     *
+     * @param config configuration to validate
+     */
     private void validateThemeCreation(Config config) {
         if (!isThemeConfig(config)) {
             return;
@@ -304,18 +308,33 @@ public class ConfigServiceImpl implements ConfigService {
         }
     }
 
+    /**
+     * Validates fields required before updating a draft.
+     *
+     * @param config draft configuration
+     */
     private void validateDraftUpdate(Config config) {
         if (isThemeConfig(config) && isBlank(config.getThemeName())) {
             throw configError("THEME_NAME_REQUIRED", "Theme name is mandatory");
         }
     }
 
+    /**
+     * Rejects a submission when another pending configuration exists in the same scope.
+     *
+     * @param config configuration submission
+     */
     private void validateNoPendingSubmission(Config config) {
         if (configRepository.existsPendingConfig(config)) {
             throw configError("CONFIG_PENDING_EXISTS", "A configuration submission is already pending for this scope");
         }
     }
 
+    /**
+     * Validates mandatory tenant and configuration type fields.
+     *
+     * @param config configuration request
+     */
     private void validateConfigType(Config config) {
         if (config == null) {
             throw configError("CONFIG_REQUIRED", "Config request is mandatory");
@@ -328,6 +347,13 @@ public class ConfigServiceImpl implements ConfigService {
         }
     }
 
+    /**
+     * Finds a stored configuration using its id and tenant scope.
+     *
+     * @param id configuration id
+     * @param tenantId tenant identifier
+     * @return stored configuration
+     */
     private Config findStoredConfig(String id, String tenantId) {
         if (isBlank(id)) {
             throw configError("CONFIG_ID_REQUIRED", "Config id is mandatory");
@@ -342,17 +368,32 @@ public class ConfigServiceImpl implements ConfigService {
         }
         Config stored = configRepository.findByIdAndTenantId(id, tenantId);
         if (stored == null) {
-            throw configError("CONFIG_NOT_FOUND", "Configuration was not found for the supplied id and tenant");
+            throw configError(
+                    ConfigConstants.CONFIG_NOT_FOUND,
+                    ConfigConstants.CONFIG_NOT_FOUND_MESSAGE);
         }
         return stored;
     }
 
+    /**
+     * Ensures that a configuration is still in draft state.
+     *
+     * @param config stored configuration
+     */
     private void requireDraft(Config config) {
         if (!DRAFT.equalsIgnoreCase(config.getStatus())) {
-            throw configError("CONFIG_STATE_INVALID", "Only a DRAFT configuration can be updated");
+            throw configError(
+                    ConfigConstants.CONFIG_STATE_INVALID,
+                    ConfigConstants.CONFIG_DRAFT_REQUIRED);
         }
     }
 
+    /**
+     * Ensures draft updates cannot change persisted scope fields.
+     *
+     * @param request update request
+     * @param stored persisted configuration
+     */
     private void requireMatchingScope(Config request, Config stored) {
         if ((!isBlank(request.getConfigType()) && !request.getConfigType().equalsIgnoreCase(stored.getConfigType()))
                 || (!isBlank(request.getEnvironment()) && !request.getEnvironment().equalsIgnoreCase(stored.getEnvironment()))
@@ -363,6 +404,12 @@ public class ConfigServiceImpl implements ConfigService {
         }
     }
 
+    /**
+     * Normalizes create/update actions to PUBLISH or DRAFT.
+     *
+     * @param action requested action
+     * @return normalized action
+     */
     private String normalizeAction(String action) {
         if (isBlank(action) || PUBLISH.equalsIgnoreCase(action)) {
             return PUBLISH;
@@ -370,9 +417,16 @@ public class ConfigServiceImpl implements ConfigService {
         if (DRAFT.equalsIgnoreCase(action)) {
             return DRAFT;
         }
-        throw configError("CONFIG_ACTION_INVALID", "Unsupported configuration action");
+        throw configError(
+                ConfigConstants.CONFIG_ACTION_INVALID,
+                ConfigConstants.CONFIG_ACTION_UNSUPPORTED);
     }
 
+    /**
+     * Applies the default environment and workflow routing values.
+     *
+     * @param config configuration to update
+     */
     private void applyWorkflowDefaults(Config config) {
         String environment = isBlank(config.getEnvironment()) ? "PROD" : config.getEnvironment();
         config.setEnvironment(environment.trim().toUpperCase(Locale.ROOT));
@@ -380,6 +434,13 @@ public class ConfigServiceImpl implements ConfigService {
         config.setModule(applicationConfig.getConfigWorkflowModule());
     }
 
+    /**
+     * Initializes audit and creation metadata for a configuration.
+     *
+     * @param config configuration to update
+     * @param requestInfo authenticated request information
+     * @param newRecord whether the configuration is newly created
+     */
     private void initializeMetadata(Config config, RequestInfo requestInfo, boolean newRecord) {
         String actor = actorId(requestInfo);
         if (newRecord) {
@@ -395,11 +456,23 @@ public class ConfigServiceImpl implements ConfigService {
         config.setLastModifiedTime(System.currentTimeMillis());
     }
 
+    /**
+     * Applies the authenticated actor's audit metadata to a configuration.
+     *
+     * @param config configuration to update
+     * @param requestInfo authenticated request information
+     */
     private void applyActor(Config config, RequestInfo requestInfo) {
         config.setLastModifiedBy(actorId(requestInfo));
         config.setLastModifiedTime(System.currentTimeMillis());
     }
 
+    /**
+     * Extracts the actor UUID from request information.
+     *
+     * @param requestInfo authenticated request information
+     * @return actor UUID, or null when unavailable
+     */
     private String actorId(RequestInfo requestInfo) {
         if (requestInfo == null || requestInfo.getUserInfo() == null) {
             return null;
@@ -407,6 +480,12 @@ public class ConfigServiceImpl implements ConfigService {
         return requestInfo.getUserInfo().getUuid();
     }
 
+    /**
+     * Checks whether the requester has the CONFIG_ADMIN role.
+     *
+     * @param requestInfo authenticated request information
+     * @return true when CONFIG_ADMIN is present
+     */
     private boolean hasConfigAdminRole(RequestInfo requestInfo) {
         return requestInfo != null
                 && requestInfo.getUserInfo() != null
@@ -415,12 +494,23 @@ public class ConfigServiceImpl implements ConfigService {
                 .anyMatch(role -> role != null && CONFIG_ADMIN_ROLE.equalsIgnoreCase(role.getCode()));
     }
 
+    /**
+     * Requires the CONFIG_ADMIN role for a workflow action.
+     *
+     * @param requestInfo authenticated request information
+     */
     private void requireConfigAdmin(RequestInfo requestInfo) {
         if (!hasConfigAdminRole(requestInfo)) {
             throw configError("CONFIG_ADMIN_REQUIRED", "CONFIG_ADMIN role is required for this action");
         }
     }
 
+    /**
+     * Checks whether an action requires privileged MDMS access.
+     *
+     * @param action normalized workflow action
+     * @return true for privileged deployment actions
+     */
     private boolean isPrivilegedAction(String action) {
         return "ACTIVATE".equals(action)
                 || "DEPLOY".equals(action)
@@ -428,18 +518,43 @@ public class ConfigServiceImpl implements ConfigService {
                 || "DEACTIVATE".equals(action);
     }
 
+    /**
+     * Checks whether a configuration is a theme configuration.
+     *
+     * @param config configuration to inspect
+     * @return true for THEME configuration type
+     */
     private boolean isThemeConfig(Config config) {
         return THEME_CONFIG_TYPE.equalsIgnoreCase(config.getConfigType());
     }
 
+    /**
+     * Checks whether a configuration is a form configuration.
+     *
+     * @param config configuration to inspect
+     * @return true for FORM configuration type
+     */
     private boolean isFormConfig(Config config) {
         return FORM_CONFIG_TYPE.equalsIgnoreCase(config.getConfigType());
     }
 
+    /**
+     * Checks whether a string is null or blank.
+     *
+     * @param value value to inspect
+     * @return true when the value is null or blank
+     */
     private boolean isBlank(String value) {
         return value == null || value.isBlank();
     }
 
+    /**
+     * Creates a configuration-specific custom exception.
+     *
+     * @param code error code
+     * @param message error message
+     * @return custom exception
+     */
     private CustomException configError(String code, String message) {
         return new CustomException(code, message);
     }
