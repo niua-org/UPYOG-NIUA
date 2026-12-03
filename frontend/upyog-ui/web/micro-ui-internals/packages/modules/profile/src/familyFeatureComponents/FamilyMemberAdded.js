@@ -319,6 +319,7 @@ const FamilyMemberAdded = () => {
             profileDetails: { ...profileDetails },
             income: { ...(memberDetails.income || {}) },
             vehicles: { ...(memberDetails.vehicles || {}) },
+            otherDetails: { ...(memberDetails.otherDetails || {}) },
             property: {
               ...property,
               noProperty: property.noProperty,

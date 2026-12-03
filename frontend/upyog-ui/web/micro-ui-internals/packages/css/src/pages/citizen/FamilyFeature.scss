@@ -1162,45 +1162,36 @@
   }
 
   .property-details-add-btn {
-    margin-top: 16px;
+    margin: 0;
     min-height: 40px;
-    border: 1px solid #0b4f9c;
-    border-radius: 4px;
-    background: #ffffff;
-    color: #0b4f9c;
+    border: 1px solid #00703c;
+    border-radius: 22px;
+    background: linear-gradient(90deg, #00703c 0%, #005a30 100%);
+    color: #ffffff;
     padding: 8px 16px;
     cursor: pointer;
   }
 
-  .property-details-add-sticky {
+  .property-details-action-row {
     position: sticky;
     top: 0;
     z-index: 5;
-    width: fit-content;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: max-content;
     padding: 8px 0;
     background-color: #ffffff;
   }
 
-  .property-details-primary-badge {
-    display: inline-block;
-    margin-left: 8px;
-    padding: 3px 8px;
-    border-radius: 12px;
-    background-color: #e7f5ec;
-    color: #216e39;
-    font-size: 12px;
-    font-weight: 600;
-    vertical-align: middle;
-  }
+  .property-details-fetch-consent {
+    display: flex;
+    align-items: center;
+    gap: 8px;
 
-  .property-details-primary-action-btn {
-    padding: 6px 10px;
-    border: 1px solid #0b4f9c;
-    border-radius: 4px;
-    background-color: #ffffff;
-    color: #0b4f9c;
-    font-size: 12px;
-    cursor: pointer;
+    .profile-btn-primary {
+      min-height: 40px;
+    }
   }
 
   .property-details-save-next-wrap {
@@ -1369,28 +1360,6 @@
     overflow-wrap: anywhere;
   }
 
-  .urban-property-card-actions {
-    position: absolute;
-    top: 10px;
-    right: 12px;
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 8px;
-  }
-
-  .urban-property-action-btn {
-    padding: 6px 10px;
-    border: 1px solid #b1afb4;
-    border-radius: 16px;
-    background: #ffffff;
-    color: #000000;
-    font-size: 12px;
-    font-weight: 600;
-    cursor: pointer;
-  }
-
   .urban-property-default-btn {
     padding: 6px 12px;
     border: 1px solid #2e7d32;
@@ -1400,11 +1369,6 @@
     font-size: 12px;
     font-weight: 700;
     cursor: default;
-  }
-
-  .urban-property-remove-btn {
-    border-color: #d4353a;
-    color: #d4353a;
   }
 
   .urban-property-no-property {

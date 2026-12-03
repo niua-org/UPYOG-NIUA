@@ -28,6 +28,7 @@ import FamilyCreate from "./ppp";
 import CreateProfile from "./ppp/CreateProfile";
 import IncomeDetails from "./ppp/IncomeDetails";
 import VehicleDetails from "./ppp/VehicleDetails";
+import OtherDetails from "./ppp/OtherDetails";
 import PropertyDetails from "./ppp/PropertyDetails/PropertyDetails";
 import DocumentDetails from "./ppp/DocumentDetails";
 import FamilyDetails from "./ppp/FamilyDetails";
@@ -98,6 +99,7 @@ FamilyCreate,
 CreateProfile,
 IncomeDetails,
 VehicleDetails,
+OtherDetails,
 PropertyDetails,
 DocumentDetails,
 EmployeeApp,
