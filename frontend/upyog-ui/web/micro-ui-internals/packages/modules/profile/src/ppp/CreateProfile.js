@@ -80,10 +80,21 @@ const YES_NO_OPTIONS = [
 ];
 
 // Dropdown options for Birth Location (Urban / Rural)
-const getSelectedOption = (value, options) => {
-  if (!value) return null;
-  const selectedValue = typeof value === "object" ? value.code || value.name : value;
-  return options.find((option) => option.code === selectedValue || option.name === selectedValue) || null;
+const getSelectedOption = (value, options = []) => {
+  if (!value || !Array.isArray(options)) return null;
+
+  const selectedValue =
+    typeof value === "object"
+      ? value.code || value.name
+      : value;
+
+  return (
+    options.find(
+      (option) =>
+        option.code === selectedValue ||
+        option.name === selectedValue
+    ) || null
+  );
 };
 
 // calculate age from date of birth
@@ -242,7 +253,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
     emailId: saved.emailId || user?.emailId || "",
     firstName: saved.firstName || (saved.name || user?.name || "").trim().split(/\s+/)[0] || "",
     lastName: saved.lastName || (saved.name || user?.name || "").trim().split(/\s+/).slice(1).join(" ") || "",
-    birthLocation: getSelectedOption(saved.birthLocation, localityTypeOptions ),
+    birthLocation: getSelectedOption(saved.birthLocation, localityTypeOptions),
     birthCity: saved.birthCity || null,
     birthLocality: saved.birthLocality || saved.birthBlockTown || null,
     birthVillage: getSelectedOption(saved.birthVillage, villageOptions),
@@ -264,10 +275,26 @@ const CreateProfile = ({ config, onSelect, formData }) => {
   const [relationshipWithHof, setRelationshipWithHof] = useState(saved.relationshipWithHof || null);
   const [occupation, setOccupation] = useState(getSelectedOption(saved.occupation, occupationOptions));
   const [caste, setCaste] = useState(getSelectedOption(saved.caste, CASTE_CATEGORY_OPTIONS));
-  const [district, setDistrict] = useState(saved.district || null);
+  const [district, setDistrict] = useState(saved.birthDistrict || null);
 
 
   const [speciallyAbled, setSpeciallyAbled] = useState(saved.speciallyAbled || null);
+  // Prefill Birth Location after LocalityType MDMS options are loaded
+  useEffect(() => {
+    if (!saved.birthLocation || !localityTypeOptions.length) return;
+
+    setForm((prev) => {
+      if (prev.birthLocation) return prev;
+
+      return {
+        ...prev,
+        birthLocation: getSelectedOption(
+          saved.birthLocation,
+          localityTypeOptions
+        ),
+      };
+    });
+  }, [saved.birthLocation, localityTypeOptions]);
 
   // Speacially able dropdown options
   const speciallyAbledOptions = [
