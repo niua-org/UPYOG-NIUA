@@ -9,8 +9,10 @@ import org.apache.commons.lang3.StringUtils;
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.common.contract.request.User;
 import org.egov.tracer.model.CustomException;
+import org.egov.tracer.model.ServiceCallException;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
+import org.springframework.web.client.HttpClientErrorException;
 import org.upyog.adv.config.BookingConfiguration;
 import org.upyog.adv.constants.BookingConstants;
 import org.upyog.adv.repository.ServiceRequestRepository;
@@ -134,11 +136,67 @@ public class UserIdentityResolutionService {
                 .address(addressInput)
                 .build();
 
-        Object raw = serviceRequestRepository.fetchResult(uri, request);
+        Object raw;
+        try {
+            raw = serviceRequestRepository.fetchResult(uri, request);
+        } catch (ServiceCallException ex) {
+            if (ex.getError() != null && ex.getError().contains("DUPLICATE_ADDRESS")) {
+                Long existingId = findExistingAddressId(requestInfo, userUuid, addressInput.getTenantId(), addressInput);
+                if (existingId != null) {
+                    return existingId;
+                }
+            }
+            throw ex;
+        } catch (HttpClientErrorException ex) {
+            if (ex.getResponseBodyAsString().contains("DUPLICATE_ADDRESS")) {
+                Long existingId = findExistingAddressId(requestInfo, userUuid, addressInput.getTenantId(), addressInput);
+                if (existingId != null) {
+                    return existingId;
+                }
+            }
+            throw ex;
+        }
         AddressResponse response = objectMapper.convertValue(raw, AddressResponse.class);
         if (response == null || CollectionUtils.isEmpty(response.getAddress())
                 || response.getAddress().get(0).getId() == null) {
             throw new CustomException(BookingConstants.ADDRESS_CREATE_FAILED, "Failed to create address in egov-user");
+        }
+        return response.getAddress().get(0).getId();
+    }
+
+    /**
+     * Looks up an existing active address for {@code userUuid} when {@code /address/_create}
+     * reports {@code DUPLICATE_ADDRESS}.
+     */
+    private Long findExistingAddressId(RequestInfo requestInfo,
+                                       String userUuid,
+                                       String tenantId,
+                                       AddressV2 addressInput) {
+        StringBuilder uri = new StringBuilder(properties.getUserHost())
+                .append(properties.getAddressSearchEndpoint());
+        AddressSearchRequest searchRequest = AddressSearchRequest.builder()
+                .requestInfo(requestInfo)
+                .uuid(userUuid)
+                .tenantId(tenantId)
+                .build();
+        Object raw = serviceRequestRepository.fetchResult(uri, searchRequest);
+        if (raw == null) {
+            return null;
+        }
+        AddressResponse response = objectMapper.convertValue(raw, AddressResponse.class);
+        if (response == null || CollectionUtils.isEmpty(response.getAddress())) {
+            return null;
+        }
+        for (AddressV2 existing : response.getAddress()) {
+            if (existing.getId() != null
+                    && StringUtils.equalsIgnoreCase(StringUtils.trimToEmpty(existing.getAddress()),
+                            StringUtils.trimToEmpty(addressInput.getAddress()))
+                    && StringUtils.equalsIgnoreCase(StringUtils.trimToEmpty(existing.getCity()),
+                            StringUtils.trimToEmpty(addressInput.getCity()))
+                    && StringUtils.equalsIgnoreCase(StringUtils.trimToEmpty(existing.getPinCode()),
+                            StringUtils.trimToEmpty(addressInput.getPinCode()))) {
+                return existing.getId();
+            }
         }
         return response.getAddress().get(0).getId();
     }

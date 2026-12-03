@@ -3,6 +3,9 @@ package org.upyog.adv.web.controllers;
 import java.util.List;
 
 import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import java.util.Optional;
+import java.util.Map;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -15,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.upyog.adv.constants.BookingConstants;
 import org.upyog.adv.enums.BookingStatusEnum;
 import org.upyog.adv.service.AdvertisementValidationService;
+import org.upyog.adv.service.BookingBackfillService;
 import org.upyog.adv.service.BookingService;
 import org.upyog.adv.service.DemandService;
 import org.upyog.adv.util.BookingUtil;
@@ -41,18 +45,13 @@ import lombok.extern.slf4j.Slf4j;
 @Tag(name = "Advertisement Controller", description = "Operations related to Advertisement Booking")
 @RequestMapping("/booking")
 @Slf4j
+@RequiredArgsConstructor
 public class AdvertisementServiceApiController {
 
 	private final AdvertisementValidationService validationService;
 	private final BookingService bookingService;
 	private final DemandService demandService;
-
-	public AdvertisementServiceApiController(AdvertisementValidationService validationService,
-			BookingService bookingService, DemandService demandService) {
-		this.validationService = validationService;
-		this.bookingService = bookingService;
-		this.demandService = demandService;
-	}
+	private final Optional<BookingBackfillService> bookingBackfillService;
 
 	@Operation(summary = "Create Advertisement Booking", description = "Creates a new advertisement booking with all the required details")
 	@RequestMapping(value = "/v1/_create", method = RequestMethod.POST)
@@ -163,7 +162,39 @@ public class AdvertisementServiceApiController {
 			AdvertisementResponse response = AdvertisementResponse.builder().responseInfo(responseInfo).build();
 			return new ResponseEntity<>(response, HttpStatus.OK);
 		}
-	 
+
 	
+	/**
+	 * Triggers a batch backfill of legacy advertisement bookings to populate
+	 * missing user UUID and address ID references.
+	 *
+	 * <p>The backfill process decrypts legacy applicant information, resolves
+	 * the corresponding user and address records, and updates the booking
+	 * and audit tables.
+	 *
+	 * @param requestInfoWrapper request metadata required for downstream user
+	 *                           and encryption service calls
+	 * @param batchSize maximum number of booking records to process
+	 *                   (default: 500)
+	 * @return HTTP response containing the backfill execution summary
+	 */
+	@Operation(
+			summary = "Backfill Legacy Bookings",
+			description = "Populates user_uuid and address_id for legacy advertisement bookings"
+	)
+	@PostMapping("/v1/_backfill")
+	public ResponseEntity<Map<String, Object>> backfillLegacyBookings(
+			@RequestBody RequestInfoWrapper requestInfoWrapper,
+			@RequestParam(value = "batchSize", defaultValue = "500") int batchSize) {
+
+		if (bookingBackfillService.isEmpty()) {
+			throw new IllegalStateException("Booking backfill service is not available");
+		}
+
+		Map<String, Object> response = bookingBackfillService.get()
+				.backfill(requestInfoWrapper.getRequestInfo(), batchSize);
+
+		return ResponseEntity.ok(response);
+	}
 
 }
