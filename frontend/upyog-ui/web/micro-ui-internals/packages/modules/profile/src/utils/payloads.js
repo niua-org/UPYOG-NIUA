@@ -619,7 +619,7 @@ export const buildVerifiedMemberInfo = ({ response = {}, cleanAadhaar = "" }) =>
 /**
  * Builds the Join Family API payload matching the updated /family/v1/member/_join contract.
  * Standardizes applicant's personal, property, income, and vehicle details into the backend contract.
- * 
+ *
  * @param {Object} params
  * @param {string} params.familyId - The target family ID to join
  * @param {string} params.tenantId - Tenant identifier (e.g. pg.citya)
@@ -681,7 +681,7 @@ export const buildJoinFamilyPayload = ({
     },
   ].filter(Boolean);
 
-  // 2. Citizen Details
+  // 2. Citizen Details (top-level + inside member)
   const citizenDetails = {
     uuid: effectiveUuid,
     userName: profileDetails.mobileNumber || user?.mobileNumber || user?.userName,
@@ -692,24 +692,20 @@ export const buildJoinFamilyPayload = ({
     photo: profileDetails.photo || user?.photo || undefined,
     emailId: profileDetails.emailId || user?.emailId || undefined,
     alternateMobileNumber: profileDetails.altContactNumber || user?.altContactNumber || undefined,
-    occupation: profileDetails.occupation?.code || profileDetails.occupation?.name || profileDetails.occupation,
-    fatherName: [allFamilyDetails.fatherFirstName, allFamilyDetails.fatherLastName].filter(Boolean).join(" "),
-    motherName: [allFamilyDetails.motherFirstName, allFamilyDetails.motherLastName].filter(Boolean).join(" "),
+    fatherName: [allFamilyDetails.fatherFirstName, allFamilyDetails.fatherLastName].filter(Boolean).join(" ") || undefined,
+    motherName: [allFamilyDetails.motherFirstName, allFamilyDetails.motherLastName].filter(Boolean).join(" ") || undefined,
     spouseName: [allFamilyDetails.spouseFirstName, allFamilyDetails.spouseLastName].filter(Boolean).join(" ") || undefined,
+    guardian: profileDetails.guardianName || undefined,
+    guardianRelation: profileDetails.guardianRelation?.code || profileDetails.guardianRelation || undefined,
     caste: (profileDetails.caste?.code || profileDetails.caste?.name || profileDetails.caste || "").toUpperCase() || undefined,
     isSpeciallyAbled: profileDetails.speciallyAbled?.code === "Yes" || profileDetails.isSpeciallyAbled === true,
+    isIdentityVerified: verifiedData?.isIdentityVerified ?? false,
+    relationshipWithHead: relationshipCode,
+    tenantId,
+    familyId,
     ...(Object.keys(birthProofMetadata).length > 0 && { birthProofMetadata }),
     ...(citizenDocuments.length > 0 && { documents: citizenDocuments }),
-    ...(otherDetails.ownsAgriculturalLand && {
-      agriculturePropertyDetails: {
-        ownsAgriculturalLand: otherDetails.ownsAgriculturalLand.code || otherDetails.ownsAgriculturalLand,
-        landLocatedInState: otherDetails.landLocatedInState?.code || otherDetails.landLocatedInState,
-        district: otherDetails.district?.code || otherDetails.district,
-        blockTown: otherDetails.blockTown?.code || otherDetails.blockTown,
-        wardVillage: otherDetails.wardVillage?.code || otherDetails.wardVillage,
-        landUnit: otherDetails.landUnit?.code || otherDetails.landUnit,
-      },
-    }),
+    addresses: {},
   };
 
   // 3. Properties Array
@@ -718,12 +714,22 @@ export const buildJoinFamilyPayload = ({
 
   if (Array.isArray(portfolio) && portfolio.length > 0) {
     properties = portfolio.map((entry) => {
-      const isRural = entry.localityType === "RURAL";
       const ownerType = entry.ownershipType === "JOINT" ? "JOINT_OWNER" : "INDIVIDUAL";
+      const baseOwners = [{ userUuid: effectiveUuid, ownerType, active: true }];
+      const docPayload = entry.propertyDocument?.fileStoreId
+        ? {
+            document: {
+              documentType: entry.documentType?.code || "PROPERTY_ADDRESS_PROOF",
+              filestoreId: entry.propertyDocument.fileStoreId,
+              fileName: entry.propertyDocument.name,
+              referenceType: "PROPERTY",
+              active: true,
+            },
+          }
+        : {};
 
-      if (isRural) {
+      if (entry.localityType === "RURAL") {
         return {
-          propertyId: entry.propertyId || undefined,
           localityType: "RURAL",
           ownershipType: entry.ownershipType || "INDIVIDUAL",
           declarationConfirmed: true,
@@ -735,65 +741,46 @@ export const buildJoinFamilyPayload = ({
             propertyType: entry.propertyType?.code || entry.propertyType,
             propertyUsage: entry.propertyUsage?.code || entry.propertyUsage,
             surveyNumber: entry.surveyNumber || entry.khasraNumber || undefined,
+            userUuid: effectiveUuid,
+            tenantId,
           },
-          owners: [
-            {
-              userUuid: effectiveUuid,
-              ownerType,
-              active: true,
-            },
-          ],
-          ...(entry.propertyDocument?.fileStoreId && {
-            document: {
-              documentType: entry.documentType?.code,
-              filestoreId: entry.propertyDocument.fileStoreId,
-              fileName: entry.propertyDocument.name,
-              referenceType: "PROPERTY",
-              active: true,
-            },
-          }),
+          owners: baseOwners,
+          ...docPayload,
         };
       }
 
-      // Urban Property
       return {
-        propertyId: entry.propertyId || undefined,
         localityType: "URBAN",
         ownershipType: entry.ownershipType || "INDIVIDUAL",
         declarationConfirmed: true,
-        tenantId: entry.tenantId,
         ...(entry.consentToken && { consentToken: entry.consentToken }),
         urbanPropertyDetail: {
           upyogPropertyId: entry.propertyId,
           propertyTaxAmount: entry.propertyTaxAmount || 0,
           urbanAddress: entry.propertyAddress,
+          userUuid: effectiveUuid,
+          tenantId,
         },
-        owners: [
-          {
-            userUuid: effectiveUuid,
-            ownerType: "INDIVIDUAL",
-            active: true,
-          },
-        ],
-        ...(entry.propertyDocument?.fileStoreId && {
-          document: {
-            documentType: entry.documentType?.code,
-            filestoreId: entry.propertyDocument.fileStoreId,
-            fileName: entry.propertyDocument.name,
-            referenceType: "PROPERTY",
-            active: true,
-          },
-        }),
+        owners: [{ userUuid: effectiveUuid, ownerType: "INDIVIDUAL", active: true }],
+        ...docPayload,
       };
     });
   } else if (propertyDetails.localityType) {
-    // Single Property Form fallback
-    const isRural = propertyDetails.localityType === "RURAL";
     const ownerType = propertyDetails.ownershipType === "JOINT" ? "JOINT_OWNER" : "INDIVIDUAL";
+    const docPayload = propertyDetails.propertyDocument?.fileStoreId
+      ? {
+          document: {
+            documentType: propertyDetails.documentType?.code || "PROPERTY_ADDRESS_PROOF",
+            filestoreId: propertyDetails.propertyDocument.fileStoreId,
+            fileName: propertyDetails.propertyDocument.name,
+            referenceType: "PROPERTY",
+            active: true,
+          },
+        }
+      : {};
 
-    if (isRural) {
+    if (propertyDetails.localityType === "RURAL") {
       properties.push({
-        propertyId: propertyDetails.propertyId || undefined,
         localityType: "RURAL",
         ownershipType: propertyDetails.ownershipType || "INDIVIDUAL",
         declarationConfirmed: true,
@@ -805,103 +792,268 @@ export const buildJoinFamilyPayload = ({
           propertyType: propertyDetails.propertyType?.code || propertyDetails.propertyType,
           propertyUsage: propertyDetails.propertyUsage?.code || propertyDetails.propertyUsage,
           surveyNumber: propertyDetails.surveyNumber || propertyDetails.khasraNumber || undefined,
+          userUuid: effectiveUuid,
+          tenantId,
         },
-        owners: [
-          {
-            userUuid: effectiveUuid,
-            ownerType,
-            active: true,
-          },
-        ],
-        ...(propertyDetails.propertyDocument?.fileStoreId && {
-          document: {
-            documentType: propertyDetails.documentType?.code,
-            filestoreId: propertyDetails.propertyDocument.fileStoreId,
-            fileName: propertyDetails.propertyDocument.name,
-            referenceType: "PROPERTY",
-            active: true,
-          },
-        }),
+        owners: [{ userUuid: effectiveUuid, ownerType, active: true }],
+        ...docPayload,
       });
     } else {
       properties.push({
-        propertyId: propertyDetails.propertyId || undefined,
         localityType: "URBAN",
         ownershipType: propertyDetails.ownershipType || "INDIVIDUAL",
         declarationConfirmed: true,
-        tenantId: propertyDetails.tenantId,
         ...(propertyDetails.consentToken && { consentToken: propertyDetails.consentToken }),
         urbanPropertyDetail: {
           upyogPropertyId: propertyDetails.propertyId,
           propertyTaxAmount: propertyDetails.propertyTaxAmount || 0,
           urbanAddress: propertyDetails.propertyAddress,
+          userUuid: effectiveUuid,
+          tenantId,
         },
-        owners: [
-          {
-            userUuid: effectiveUuid,
-            ownerType: "INDIVIDUAL",
-            active: true,
-          },
-        ],
-        ...(propertyDetails.propertyDocument?.fileStoreId && {
-          document: {
-            documentType: propertyDetails.documentType?.code,
-            filestoreId: propertyDetails.propertyDocument.fileStoreId,
-            fileName: propertyDetails.propertyDocument.name,
-            referenceType: "PROPERTY",
-            active: true,
-          },
-        }),
+        owners: [{ userUuid: effectiveUuid, ownerType: "INDIVIDUAL", active: true }],
+        ...docPayload,
       });
     }
   }
 
-  // 4. Income Array (single or multiple entries)
-  const income = buildIncomePayloadList(incomeDetails, {
-    uppercaseValues: true,
-    defaultVerified: true,
-  });
+  // 4. Incomes
+  const incomes = buildIncomePayloadList(incomeDetails, { uppercaseValues: true, defaultVerified: true });
 
-  // 5. Vehicles Array
-    let vehicles = [];
-    if (vehicleDetails?.hasVehicle === "Yes" || vehicleDetails?.vehicleNo) {
-      const list =
-        Array.isArray(vehicleDetails.vehicleList) && vehicleDetails.vehicleList.length > 0
-          ? vehicleDetails.vehicleList
-          : vehicleDetails.vehicleNo
-            ? [vehicleDetails]
-            : [];
+  // 5. Vehicles
+  let vehicles = [];
+  if (vehicleDetails?.hasVehicle === "Yes" || vehicleDetails?.vehicleNo) {
+    const list =
+      Array.isArray(vehicleDetails.vehicleList) && vehicleDetails.vehicleList.length > 0
+        ? vehicleDetails.vehicleList
+        : vehicleDetails.vehicleNo
+          ? [vehicleDetails]
+          : [];
 
-      vehicles = list.map((veh) => ({
-        vehicleNumber: veh.vehicleNo,
-        purchaseDate: veh.purchaseYear || undefined,
-        isVerified: veh.vehicleNoValidated || true,
-        validationSource: veh.validationSource || "VAHAN",
-        vehicleType: (veh.vehicleType?.code || veh.vehicleType?.name || veh.vehicleType || "").toUpperCase().replace(/\s+/g, "_"),
-        makerModel: veh.makerModel || undefined,
-        fuelType: veh.fuelType?.code || veh.fuelType || undefined,
-        category: veh.vehicleCategory?.code || veh.vehicleCategory || undefined,
-        ...(veh.uploadedRCFile && {
-          rcDocument: {
-            documentType: "RC_CERTIFICATE",
-            filestoreId: veh.uploadedRCFile,
-            fileName: "RC_CERTIFICATE",
-            referenceType: "VEHICLE",
-            active: true,
+    vehicles = list.map((veh) => ({
+      vehicleNumber: veh.vehicleNo,
+      purchaseDate: veh.purchaseYear || undefined,
+      isVerified: veh.vehicleNoValidated || true,
+      validationSource: veh.validationSource || "VAHAN",
+      vehicleType: (veh.vehicleType?.code || veh.vehicleType?.name || veh.vehicleType || "").toUpperCase().replace(/\s+/g, "_"),
+      makerModel: veh.makerModel || undefined,
+      fuelType: veh.fuelType?.code || veh.fuelType || undefined,
+      category: veh.vehicleCategory?.code || veh.vehicleCategory || undefined,
+      userUuid: effectiveUuid,
+      tenantId,
+      ...(veh.uploadedRCFile && {
+        rcDocument: {
+          documentType: "RC_CERTIFICATE",
+          filestoreId: veh.uploadedRCFile,
+          fileName: "RC_CERTIFICATE",
+          referenceType: "VEHICLE",
+          active: true,
+        },
+      }),
+    }));
+  }
+
+  // 6. Bank Details
+  const bankDetails =
+    otherDetails.hasBankAccount?.code === "YES" && otherDetails.bankAccountNumber
+      ? [
+          {
+            accountNo: otherDetails.bankAccountNumber,
+            ifscCode: otherDetails.ifscCode || undefined,
+            bankName: otherDetails.bankName || undefined,
+            bankBranchName: otherDetails.branchName || undefined,
+            accountHolderName: profileDetails.name || user?.name || undefined,
           },
-        }),
-      }));
-    }
+        ]
+      : undefined;
+
+  // 7. Agriculture Land Details
+  const agricultureLandDetails =
+    otherDetails.ownsAgriculturalLand?.code === "YES"
+      ? [
+          {
+            ownsAgriculturalLand: true,
+            locatedInState: otherDetails.landLocatedInState?.code === "YES",
+            district: otherDetails.district?.code || otherDetails.district?.name || undefined,
+            blockTown: otherDetails.blockTown?.code || otherDetails.blockTown?.name || undefined,
+            wardVillage: otherDetails.wardVillage?.code || otherDetails.wardVillage?.name || undefined,
+            landUnit: otherDetails.landUnit?.code || undefined,
+            landValue: otherDetails.landValue || undefined,
+          },
+        ]
+      : undefined;
+
+  // 8. Educational Details
+  const educationalDetails = otherDetails.highestEducation
+    ? [
+        {
+          educationQualification: otherDetails.highestEducation?.code,
+          institutionName: otherDetails.institutionName || undefined,
+          passingYear: otherDetails.passingYear?.code || otherDetails.passingYear || undefined,
+        },
+      ]
+    : undefined;
+
+  // 9. POB Details
+  const pobDetails = profileDetails.birthLocation
+    ? [
+        {
+          areaType: (profileDetails.birthLocation?.code || "").toUpperCase(),
+          city: profileDetails.birthCity?.name || profileDetails.birthCity?.label || undefined,
+          district: profileDetails.birthDistrict?.name || profileDetails.birthDistrict?.label || undefined,
+          locality: profileDetails.birthLocality?.name || profileDetails.birthLocality?.label || undefined,
+          village: profileDetails.birthVillage?.name || undefined,
+          residingInStateSince: profileDetails.residingInStateSince || undefined,
+        },
+      ]
+    : undefined;
+
+  // 10. Relation Details
+  const relationDetails = [];
+  if (allFamilyDetails.fatherAlive != null) {
+    const fatherAlive = allFamilyDetails.fatherAlive?.code === "YES";
+    relationDetails.push({
+      relationType: "FATHER",
+      isAlive: fatherAlive,
+      firstName: allFamilyDetails.fatherFirstName || undefined,
+      lastName: allFamilyDetails.fatherLastName || undefined,
+      ...(fatherAlive
+        ? { aadhaarNumber: allFamilyDetails.fatherAadhaar || undefined }
+        : {
+            deathDate: allFamilyDetails.fatherDeathDate || undefined,
+            deathCertificateFilestoreId:
+              allFamilyDetails.fatherDeathCertificate?.fileStoreId ||
+              allFamilyDetails.fatherDeathCertificate ||
+              undefined,
+          }),
+    });
+  }
+  if (allFamilyDetails.motherAlive != null) {
+    const motherAlive = allFamilyDetails.motherAlive?.code === "YES";
+    relationDetails.push({
+      relationType: "MOTHER",
+      isAlive: motherAlive,
+      firstName: allFamilyDetails.motherFirstName || undefined,
+      lastName: allFamilyDetails.motherLastName || undefined,
+      ...(motherAlive
+        ? { aadhaarNumber: allFamilyDetails.motherAadhaar || undefined }
+        : {
+            deathDate: allFamilyDetails.motherDeathDate || undefined,
+            deathCertificateFilestoreId:
+              allFamilyDetails.motherDeathCertificate?.fileStoreId ||
+              allFamilyDetails.motherDeathCertificate ||
+              undefined,
+          }),
+    });
+  }
+  if (allFamilyDetails.maritalStatus?.code === "MARRIED" && allFamilyDetails.spouseAlive != null) {
+    const spouseAlive = allFamilyDetails.spouseAlive?.code === "YES";
+    relationDetails.push({
+      relationType: "SPOUSE",
+      isAlive: spouseAlive,
+      firstName: allFamilyDetails.spouseFirstName || undefined,
+      lastName: allFamilyDetails.spouseLastName || undefined,
+      ...(spouseAlive && { aadhaarNumber: allFamilyDetails.spouseAadhaar || undefined }),
+    });
+  }
+
+  // 11. Member-level Documents
+  const memberDocuments = [
+    profileDetails.birthProofFile?.fileStoreId && {
+      ownerType: "DOB_PROOF",
+      documentType: profileDetails.birthProofType?.code,
+      filestoreId: profileDetails.birthProofFile.fileStoreId,
+      active: true,
+      ...(profileDetails.birthProofMetadata && { additionalDetails: profileDetails.birthProofMetadata }),
+    },
+    profileDetails.identityProofFile?.fileStoreId && {
+      ownerType: "IDENTITY_PROOF",
+      documentType: profileDetails.identityProofType?.code || "AADHAAR",
+      filestoreId: profileDetails.identityProofFile.fileStoreId,
+      active: true,
+    },
+    profileDetails.casteProof?.fileStoreId && {
+      ownerType: "CASTE_PROOF",
+      documentType: profileDetails.casteProofType?.code,
+      filestoreId: profileDetails.casteProof.fileStoreId,
+      active: true,
+    },
+    profileDetails.disabilityProof?.fileStoreId && {
+      ownerType: "DISABILITY_PROOF",
+      documentType: profileDetails.disabilityProofType?.code,
+      filestoreId: profileDetails.disabilityProof.fileStoreId,
+      active: true,
+    },
+    profileDetails.voterProofFile?.fileStoreId && {
+      ownerType: "VOTER_PROOF",
+      documentType: profileDetails.voterProofType?.code,
+      filestoreId: profileDetails.voterProofFile.fileStoreId,
+      active: true,
+    },
+  ].filter(Boolean);
+
+  // 12. Voter & Divyang flags
+  const isVoterEnrolled = profileDetails.voterEnrolled?.code === "YES";
+  const isDivyang = profileDetails.speciallyAbled?.code === "Yes";
+  const maritalStatus = allFamilyDetails.maritalStatus?.code || undefined;
+
+  // 13. Member object (new contract — all member data nested here)
+  const member = {
+    userUuid: effectiveUuid,
+    familyId,
+    tenantId,
+    name: profileDetails.name || user?.name,
+    mobileNumber: profileDetails.mobileNumber || user?.mobileNumber,
+    gender: (profileDetails.gender?.code || profileDetails.gender?.value || profileDetails.gender || user?.gender || "").toUpperCase(),
+    dob: toEpoch(profileDetails.dob || user?.dob),
+    photo: profileDetails.photo || user?.photo || undefined,
+    relationshipWithHead: relationshipCode,
+    isHead: false,
+    isVerified: verifiedData?.isVerified ?? true,
+    active: true,
+    status: "ACTIVE",
+    consentToken: verifiedData?.consentToken || undefined,
+    consentDate: verifiedData?.consentDate || undefined,
+    effectiveFrom: verifiedData?.effectiveFrom || undefined,
+    residingInIndia: true,
+    maritalStatus,
+    isVoterInState: isVoterEnrolled,
+    ...(isVoterEnrolled && {
+      voterIdNumber: profileDetails.voterIdNumber || undefined,
+      voterIdDocFilestoreId: profileDetails.voterProofFile?.fileStoreId || undefined,
+      voterElectoralRegistrationOfficer: profileDetails.voterEro || undefined,
+    }),
+    isDivyang,
+    ...(isDivyang && {
+      divyangType: profileDetails.disabilityType?.name || profileDetails.disabilityType?.code || undefined,
+      divyangPercentage: profileDetails.disabilityPercentage ? Number(profileDetails.disabilityPercentage) : undefined,
+      divyangDocFilestoreId: profileDetails.disabilityProof?.fileStoreId || undefined,
+      divyangCertificateIssuedBy: profileDetails.disabilityIssuer || undefined,
+      divyangCertificateValidity: profileDetails.disabilityValidUntil || undefined,
+    }),
+    citizenDetails,
+    ...(properties.length > 0 && { properties }),
+    ...(incomes && { incomes }),
+    ...(vehicles.length > 0 && { vehicles }),
+    ...(bankDetails && { bankDetails }),
+    ...(agricultureLandDetails && { agricultureLandDetails }),
+    ...(educationalDetails && { educationalDetails }),
+    ...(pobDetails && { pobDetails }),
+    ...(relationDetails.length > 0 && { relationDetails }),
+    ...(memberDocuments.length > 0 && { documents: memberDocuments }),
+  };
 
   return {
     familyId,
     tenantId,
     applicantUserUuid: effectiveUuid,
+    userUuid: effectiveUuid,
     relationshipWithHead: relationshipCode,
-    txnId: verifiedData?.txnId || verifiedData?.consentToken,
+    txnId: verifiedData?.txnId || undefined,
+    member,
     citizenDetails,
-    properties,
-    ...(income && { income }),
-    vehicles,
+    ...(properties.length > 0 && { properties }),
+    ...(incomes && { incomes }),
+    ...(vehicles.length > 0 && { vehicles }),
   };
 };
