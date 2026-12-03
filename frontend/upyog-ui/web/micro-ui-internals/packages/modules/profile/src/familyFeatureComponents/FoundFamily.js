@@ -107,15 +107,15 @@ const FoundFamily = () => {
       ["PROFILE_LOCALITY_TYPE", propertyDetails.localityType ? t(`${propertyDetails.localityType}`) : null],
       isUrban
         ? ["PROFILE_PROPERTY_ID", propertyDetails?.propertiesPortfolio?.[0].propertyId]
-        : ["PROFILE_GRAM_PANCHAYAT", propertyDetails?.propertiesPortfolio?.[0].gramPanchayat?.name || propertyDetails?.propertiesPortfolio?.[0].gramPanchayat],
+        : ["PROFILE_GRAM_PANCHAYAT", propertyDetails?.propertiesPortfolio?.[0]?.gramPanchayat?.name || propertyDetails?.propertiesPortfolio?.[0]?.gramPanchayat],
       isUrban
         ? ["PROFILE_PROPERTY_LOCATION", propertyDetails?.propertiesPortfolio?.[0].propertyAddress]
-        : ["PROFILE_VILLAGE", propertyDetails?.propertiesPortfolio?.[0].village?.name || propertyDetails?.propertiesPortfolio?.[0].village],
+        : ["PROFILE_VILLAGE", propertyDetails?.propertiesPortfolio?.[0]?.village?.name || propertyDetails?.propertiesPortfolio?.[0]?.village],
       !isUrban
-        ? ["PROFILE_PROPERTY_TYPE", propertyDetails?.propertiesPortfolio?.[0].propertyType?.code || propertyDetails?.propertiesPortfolio?.[0].propertyType?.name || propertyDetails?.propertiesPortfolio?.[0].propertyType]
+        ? ["PROFILE_PROPERTY_TYPE", propertyDetails?.propertiesPortfolio?.[0]?.propertyType?.code || propertyDetails?.propertiesPortfolio?.[0]?.propertyType?.name || propertyDetails?.propertiesPortfolio?.[0]?.propertyType]
         : null,
       !isUrban
-        ? ["COMMON_ADDRESS", propertyDetails?.propertiesPortfolio?.[0].propertyAddress]
+        ? ["COMMON_ADDRESS", propertyDetails?.propertiesPortfolio?.[0]?.propertyAddress]
         : null,
     ].filter(Boolean);
 

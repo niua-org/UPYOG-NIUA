@@ -302,7 +302,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
 
   const [disabilityProofType, setDisabilityProofType] = useState(saved.disabilityProofType || null);
   const [disabilityProofFile, setDisabilityProofFile] = useState(saved.disabilityProofFile || saved.disabilityProof || null);
-  const [voterProofType, setVoterProofType] = useState(saved.voterProofType || null);
+  const voterProofType = saved.voterProofType || { code: "VOTER_ID", name: "Voter ID Proof" };
   const [voterProofFile, setVoterProofFile] = useState(saved.voterProofFile || null);
 
   const [errors, setErrors] = useState({});
@@ -543,7 +543,6 @@ const CreateProfile = ({ config, onSelect, formData }) => {
         if (voterIdError) nextErrors.voterIdNumber = voterIdError;
       }
       if (!form.voterEro?.trim()) nextErrors.voterEro = "PROFILE_VOTER_ERO_REQUIRED";
-      if (!voterProofType) nextErrors.voterProofType = "PROFILE_SELECT_DOC_TYPE";
       if (!voterProofFile?.fileStoreId) nextErrors.voterProofFile = "PROFILE_PROOF_REQUIRED";
     }
 
@@ -1034,7 +1033,14 @@ const CreateProfile = ({ config, onSelect, formData }) => {
                   placeholder="ABC1234567"
                   maxlength={10}
                   pattern="[A-Z]{3}[0-9]{7}"
-                  onChange={(e) => setFieldValue("voterIdNumber", e.target.value.slice(0, 10).toUpperCase())}
+                  onChange={(e) => {
+                    const value = e.target.value.slice(0, 10).toUpperCase();
+                    setFieldValue("voterIdNumber", value);
+                    setErrors((prev) => ({
+                      ...prev,
+                      voterIdNumber: value ? validators.voterIdNumber(value) : null,
+                    }));
+                  }}
                   disable={isViewMode}
                 />
               </FormField>
@@ -1052,19 +1058,13 @@ const CreateProfile = ({ config, onSelect, formData }) => {
               <DocumentUploadCard
                 label={t("PROFILE_VOTER_PROOF", "Voter ID Proof")}
                 required={true}
-                options={identityProof}
-                selectedType={voterProofType}
-                onSelectType={(value) => {
-                  setVoterProofType(value);
-                  setErrors((prev) => ({ ...prev, voterProofType: null }));
-                }}
-                typePlaceholder={t("SELECT")}
+                showTypeSelector={false}
                 file={voterProofFile}
                 onFileChange={(file) => {
                   setVoterProofFile(file);
                   setErrors((prev) => ({ ...prev, voterProofFile: null }));
                 }}
-                error={errors.voterProofType || errors.voterProofFile}
+                error={errors.voterProofFile}
                 t={t}
                 stateId={stateId}
                 disabled={isViewMode}

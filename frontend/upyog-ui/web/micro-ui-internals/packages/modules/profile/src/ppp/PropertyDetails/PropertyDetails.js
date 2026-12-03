@@ -103,7 +103,7 @@ const PropertyDetails = ({ t, config, onSelect, onUpdate, formData }) => {
     }
 
     return portfolio;
-  }, []);
+  }, [saved.propertiesPortfolio, saved.localityType]);
 
   const [properties, setProperties] = useState(initialPortfolio);
   const [noProperty, setNoProperty] = useState(saved.noProperty === true);
@@ -116,6 +116,11 @@ const PropertyDetails = ({ t, config, onSelect, onUpdate, formData }) => {
   const autoFetchPropertiesEnabled = config?.autoFetchProperties === true;
   const mobileNumber =
     formData?.profileDetails?.mobileNumber || Digit.UserService.getUser()?.info?.mobileNumber;
+
+  useEffect(() => {
+    setProperties(initialPortfolio);
+    setNoProperty(saved.noProperty === true);
+  }, [initialPortfolio, saved.noProperty]);
 
   useEffect(() => {
     if (!toast) return undefined;

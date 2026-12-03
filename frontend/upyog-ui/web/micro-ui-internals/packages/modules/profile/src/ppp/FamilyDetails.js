@@ -179,10 +179,10 @@ const buildInitialForm = (saved = {}, profile = {}) => {
 
 const SectionHeader = ({ title, showCheckbox, checkboxLabel, checked, onChange }) => (
   <div
-    className="profile-section-header"
+    className="profile-section-header create-profile-section-title"
     style={{ gridColumn: "1 / -1", display: "flex", alignItems: "center", gap: "12px" }}
   >
-    <h3 className="profile-section-title" style={{ margin: 0 }}>{title}</h3>
+    <span>{title}</span>
     {showCheckbox && (
       <label style={{ display: "flex", alignItems: "center", gap: "6px", fontWeight: "normal", cursor: "pointer" }}>
         <input type="checkbox" checked={!!checked} onChange={(e) => onChange(e.target.checked)} />

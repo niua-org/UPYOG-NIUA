@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Card, CardLabel, Dropdown, Loader, OTPInput, SearchIconSvg, SubmitBar, TextInput } from "@nudmcdgnpm/digit-ui-react-components";
 import { useTranslation } from "react-i18next";
 import { OTP_LENGTH } from "../../utils/constants";
@@ -95,6 +95,32 @@ const UrbanPropertyForm = ({ data = {}, onChange, disabled = false, existingProp
   });
   const [isLoading, setIsLoading] = useState(false);
   const [isVerifying, setIsVerifying] = useState(false);
+
+  useEffect(() => {
+    if (data.properties?.length) {
+      setPropertyCards(data.properties);
+    } else if (data.propertyId) {
+      setPropertyCards([{
+        propertyId: data.propertyId,
+        propertyTaxAmount: data.propertyTaxAmount ?? 0,
+        ownerName: data.ownerName,
+        propertyAddress: data.propertyAddress,
+        status: data.status,
+        tenantId: data.tenantId,
+        ownershipCategory: data.ownershipCategory || "",
+        consentToken: data.consentToken || "",
+        consentExpiresAt: data.consentExpiresAt || 0,
+      }]);
+    } else {
+      setPropertyCards([]);
+    }
+
+    if (data.properties?.some((property) => property.consentToken)) {
+      setCandidate(null);
+      setOtpReference("");
+      setOtp("");
+    }
+  }, [data.properties, data.propertyId, data.consentToken, data.consentExpiresAt]);
 
   const publishProperties = (properties) => {
     const selectedProperty = properties[0];
@@ -274,7 +300,7 @@ const UrbanPropertyForm = ({ data = {}, onChange, disabled = false, existingProp
       };
       const nextProperties = [verifiedProperty];
       setPropertyCards(nextProperties);
-      setCandidate(verifiedProperty);
+      setCandidate(null);
       publishProperties(nextProperties);
       setOtpReference("");
       setOtp("");

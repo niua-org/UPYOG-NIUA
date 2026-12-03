@@ -45,7 +45,7 @@ const uploadWithRetry = async (module, file, tenant, maxRetries = 2) => {
  * DocumentUploadCard
  *
  * Reusable document upload field used across the Profile module.
- * Renders a document type dropdown, a file picker (JPG/PNG/PDF, max 5MB),
+ * Optionally renders a document type dropdown, a file picker (JPG/PNG/PDF, max 5MB),
  * an upload restriction hint, and an inline error label.
  *
  * Uploads the selected file to Digit Filestorage and returns `{ name, fileStoreId }`
@@ -58,6 +58,7 @@ const uploadWithRetry = async (module, file, tenant, maxRetries = 2) => {
  * @param {object}   props.selectedType      - Currently selected dropdown option.
  * @param {Function} props.onSelectType      - Callback fired when dropdown selection changes.
  * @param {string}   [props.typePlaceholder] - Placeholder text for the dropdown.
+ * @param {boolean}  [props.showTypeSelector=true] - Whether to render the document type dropdown.
  * @param {{ name: string, fileStoreId: string } | null} props.file - Currently uploaded file `{ name, fileStoreId }`, or null.
  * @param {Function} props.onFileChange      - Callback fired with `{ name, fileStoreId }` on upload, or `null` on delete.
  * @param {string}   [props.error]           - External error message to display below the file box.
@@ -67,7 +68,21 @@ const uploadWithRetry = async (module, file, tenant, maxRetries = 2) => {
  *
  * @returns {JSX.Element}
  */
-const DocumentUploadCard = ({ label, required, options, selectedType, onSelectType, typePlaceholder, file, onFileChange, error, t, stateId, disabled = false }) => {
+const DocumentUploadCard = ({
+  label,
+  required,
+  options,
+  selectedType,
+  onSelectType,
+  typePlaceholder,
+  file,
+  onFileChange,
+  error,
+  t,
+  stateId,
+  disabled = false,
+  showTypeSelector = true,
+}) => {
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState(null);
   const fileInputRef = React.useRef(null);
@@ -120,16 +135,18 @@ const DocumentUploadCard = ({ label, required, options, selectedType, onSelectTy
       <label style={profileStyles.label}>
         {label}{required && <span style={profileStyles.required}> *</span>}
       </label>
-      <Dropdown
-        selected={selectedType}
-        select={onSelectType}
-        option={options}
-        optionKey="i18nKey"
-        t={t}
-        placeholder={typePlaceholder || t("CHOOSE_DOCUMENT_TYPE")}
-        disable={disabled}
-        style={styles.dropdownMargin}
-      />
+      {showTypeSelector && (
+        <Dropdown
+          selected={selectedType}
+          select={onSelectType}
+          option={options}
+          optionKey="i18nKey"
+          t={t}
+          placeholder={typePlaceholder || t("CHOOSE_DOCUMENT_TYPE")}
+          disable={disabled}
+          style={styles.dropdownMargin}
+        />
+      )}
       <div style={{ ...styles.fileBox, ...(hasError ? styles.fileBoxError : {}), ...(disabled ? styles.fileBoxDisabled : {}) }}>
         <div style={styles.fileInner}>
           <input type="file" ref={fileInputRef} accept=".jpg,.jpeg,.png,.pdf" onChange={handleFileSelect} disabled={disabled || uploading} style={{ display: "none" }} />
