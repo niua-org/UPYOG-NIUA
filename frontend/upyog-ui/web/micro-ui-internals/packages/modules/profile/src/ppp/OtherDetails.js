@@ -3,6 +3,30 @@ import { useSearchParams } from "react-router-dom";
 import { Dropdown, FormStep, TextInput } from "@nudmcdgnpm/digit-ui-react-components";
 import { FormField } from "../utils";
 
+/**
+ * OtherDetails — Step ("Other Details") of the Create Family flow (PPP).
+ *
+ * Sections:
+ *  1. Agriculture Property Details
+ *       Do you own agricultural land?* -> Yes -> Is land located in State?* -> District*, Block/Town*,
+ *       Ward/Village*, Unit of land* (shown only after the state question is answered; No clears everything)
+ *  2. Education Details
+ *       Highest Education Qualification*, Passing Year (optional, year dropdown),
+ *       Bank Account?* -> Yes -> Bank Account Number*, IFSC Code*, Branch Name*
+ *
+ * How it works:
+ *  - Same step contract as CreateProfile: props `{ t, config, onSelect, formData }`,
+ *    prefills from `formData[config.key]` and returns everything as ONE object via `onSelect(config.key, form)`.
+ *  - Dropdown values are stored as option objects ({ code, name | i18nKey }), so payload builders should read `.code`.
+ *  - Bank fields are cleared when "Bank Account" is No; land fields are cleared when the parent answer changes.
+ *  - Account number: 9–18 digits. IFSC: 11 chars (AAAA0XXXXXX), auto-uppercased.
+ *  - Branch Name is auto-filled from the IFSC (public ifsc.razorpay.com lookup, aborted on re-type) and read-only;
+ *    it becomes editable only if the lookup service is unreachable. An unknown IFSC shows an inline error.
+ *  - "Save & Next" stays disabled until all mandatory visible fields are valid (collectErrors).
+ *  - `?mode=view` or `config.isViewMode` renders everything read-only.
+ *
+ */
+
 const YES_NO_OPTIONS = [
   { code: "YES", name: "Yes" },
   { code: "NO", name: "No" },
