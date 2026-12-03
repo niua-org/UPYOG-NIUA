@@ -7,6 +7,7 @@ import org.egov.infra.mdms.model.Config;
 import org.egov.infra.mdms.model.WorkflowProcessInstance;
 import org.egov.infra.mdms.model.WorkflowRequest;
 import org.egov.infra.mdms.service.WorkflowService;
+import org.egov.infra.mdms.constants.ConfigConstants;
 import org.egov.tracer.model.CustomException;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
@@ -19,8 +20,6 @@ import java.util.Map;
 @Slf4j
 @Service
 public class WorkflowServiceImpl implements WorkflowService {
-
-    private static final String THEME_CONFIG_TYPE = "THEME";
     private final ApplicationConfig applicationConfig;
     private final RestTemplate restTemplate;
 
@@ -89,14 +88,14 @@ public class WorkflowServiceImpl implements WorkflowService {
         }
 
         if (applicationConfig.getConfigBusinessService().equalsIgnoreCase(businessService)
-                || (THEME_CONFIG_TYPE.equalsIgnoreCase(config.getConfigType())
+                || (ConfigConstants.THEME_CONFIG_TYPE.equalsIgnoreCase(config.getConfigType())
                 && applicationConfig.getLegacyThemeBusinessService().equalsIgnoreCase(businessService))) {
             return businessService;
         }
 
         throw new CustomException(
-                "CONFIG_WORKFLOW_SERVICE_INVALID",
-                "The workflow business service is not allowed for this configuration");
+                ConfigConstants.CONFIG_WORKFLOW_SERVICE_INVALID,
+                ConfigConstants.CONFIG_WORKFLOW_SERVICE_INVALID_MESSAGE);
     }
 
     @SuppressWarnings("unchecked")
@@ -123,8 +122,8 @@ public class WorkflowServiceImpl implements WorkflowService {
         } catch (RestClientException exception) {
             log.error("Workflow request failed for configId {}", configId, exception);
             throw new CustomException(
-                    "CONFIG_WORKFLOW_ERROR",
-                    "Unable to process the configuration workflow action");
+                    ConfigConstants.CONFIG_WORKFLOW_ERROR,
+                    ConfigConstants.CONFIG_WORKFLOW_ERROR_MESSAGE);
         }
 
         if (response != null && response.get("ProcessInstances") instanceof List) {
@@ -137,7 +136,7 @@ public class WorkflowServiceImpl implements WorkflowService {
         }
 
         throw new CustomException(
-                "CONFIG_WORKFLOW_RESPONSE_INVALID",
-                "Workflow service did not return a workflow identifier");
+                ConfigConstants.CONFIG_WORKFLOW_RESPONSE_INVALID,
+                ConfigConstants.CONFIG_WORKFLOW_RESPONSE_INVALID_MESSAGE);
     }
 }

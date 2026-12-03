@@ -6,7 +6,6 @@ import org.egov.infra.mdms.config.ApplicationConfig;
 import org.egov.infra.mdms.model.Config;
 import org.egov.infra.mdms.producer.Producer;
 import org.egov.infra.mdms.repository.ConfigRepository;
-import org.egov.infra.mdms.repository.querybuilder.ConfigQueryBuilder;
 import org.egov.infra.mdms.constants.ConfigConstants;
 import org.egov.tracer.model.CustomException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -22,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.egov.infra.mdms.constants.ConfigConstants.*;
+import static org.egov.infra.mdms.repository.querybuilder.ConfigQueryBuilder.*;
 
 /**
  * Stores configuration records and publishes asynchronous lifecycle events.
@@ -34,7 +34,6 @@ public class ConfigRepositoryImpl implements ConfigRepository {
     private final ApplicationConfig applicationConfig;
     private final JdbcTemplate jdbcTemplate;
     private final ObjectMapper objectMapper;
-    private final ConfigQueryBuilder queryBuilder;
 
     /**
      * Creates the configuration repository.
@@ -43,19 +42,16 @@ public class ConfigRepositoryImpl implements ConfigRepository {
      * @param applicationConfig configured event topics
      * @param jdbcTemplate database access helper
      * @param objectMapper JSON serializer
-     * @param queryBuilder SQL query builder
      */
     public ConfigRepositoryImpl(
             Producer producer,
             ApplicationConfig applicationConfig,
             JdbcTemplate jdbcTemplate,
-            ObjectMapper objectMapper,
-            ConfigQueryBuilder queryBuilder) {
+            ObjectMapper objectMapper) {
         this.producer = producer;
         this.applicationConfig = applicationConfig;
         this.jdbcTemplate = jdbcTemplate;
         this.objectMapper = objectMapper;
-        this.queryBuilder = queryBuilder;
     }
 
     /** Publishes a create event for a configuration. */
@@ -85,7 +81,7 @@ public class ConfigRepositoryImpl implements ConfigRepository {
     public void update(Config config, String action) {
         String environment = config.getEnvironment() == null ? DEFAULT_ENVIRONMENT : config.getEnvironment();
         int updated = jdbcTemplate.update(
-                queryBuilder.updateStatusQuery(),
+                UPDATE_STATUS_QUERY,
                 config.getStatus(),
                 config.getWorkflowId(),
                 Boolean.TRUE.equals(config.getIsActive()),
@@ -108,7 +104,7 @@ public class ConfigRepositoryImpl implements ConfigRepository {
     @Override
     public Config findByIdAndTenantId(String id, String tenantId) {
         List<Config> results = jdbcTemplate.query(
-                queryBuilder.findByIdQuery(),
+                FIND_BY_ID_QUERY,
                 configRowMapper(),
                 id,
                 tenantId);
@@ -119,7 +115,7 @@ public class ConfigRepositoryImpl implements ConfigRepository {
     @Override
     public boolean existsPendingConfig(Config config) {
         Integer count = jdbcTemplate.queryForObject(
-                queryBuilder.existsPendingQuery(),
+                EXISTS_PENDING_QUERY,
                 Integer.class,
                 config.getTenantId(),
                 config.getConfigType(),
@@ -134,7 +130,7 @@ public class ConfigRepositoryImpl implements ConfigRepository {
     @Override
     public boolean existsConfig(String tenantId, String configType, String environment, String themeType) {
         Integer count = jdbcTemplate.queryForObject(
-                queryBuilder.existsConfigQuery(), Integer.class, tenantId, configType, environment, themeType);
+                EXISTS_CONFIG_QUERY, Integer.class, tenantId, configType, environment, themeType);
         return count != null && count > 0;
     }
 
@@ -142,7 +138,7 @@ public class ConfigRepositoryImpl implements ConfigRepository {
     @Override
     public boolean isFirstConfig(String id) {
         Integer count = jdbcTemplate.queryForObject(
-                queryBuilder.isFirstConfigQuery(), Integer.class, id);
+                IS_FIRST_CONFIG_QUERY, Integer.class, id);
         return count != null && count == 1;
     }
 
@@ -151,7 +147,7 @@ public class ConfigRepositoryImpl implements ConfigRepository {
     public boolean existsConfigName(
             String tenantId, String configType, String environment, String themeType, String configName) {
         Integer count = jdbcTemplate.queryForObject(
-                queryBuilder.existsConfigNameQuery(),
+                EXISTS_CONFIG_NAME_QUERY,
                 Integer.class, tenantId, configType, environment, themeType, configName);
         return count != null && count > 0;
     }
@@ -163,7 +159,7 @@ public class ConfigRepositoryImpl implements ConfigRepository {
         String environment = config.getEnvironment() == null
                 ? DEFAULT_ENVIRONMENT : config.getEnvironment();
         Integer eligible = jdbcTemplate.queryForObject(
-                queryBuilder.eligibleDefaultQuery(),
+                ELIGIBLE_DEFAULT_QUERY,
                 Integer.class,
                 config.getId(),
                 config.getTenantId(),
@@ -179,7 +175,7 @@ public class ConfigRepositoryImpl implements ConfigRepository {
         deactivateAndAudit(config, environment);
 
         int updated = jdbcTemplate.update(
-                queryBuilder.setDefaultQuery(),
+                SET_DEFAULT_QUERY,
                 config.getLastModifiedBy(),
                 config.getLastModifiedTime() == null ? System.currentTimeMillis() : config.getLastModifiedTime(),
                 config.getId(),
@@ -201,7 +197,7 @@ public class ConfigRepositoryImpl implements ConfigRepository {
     public void setFormActive(Config config, boolean active) {
         String environment = config.getEnvironment() == null ? DEFAULT_ENVIRONMENT : config.getEnvironment();
         int updated = jdbcTemplate.update(
-                queryBuilder.setFormActiveQuery(),
+                SET_FORM_ACTIVE_QUERY,
                 active,
                 config.getLastModifiedBy(),
                 config.getLastModifiedTime() == null ? System.currentTimeMillis() : config.getLastModifiedTime(),
@@ -222,7 +218,7 @@ public class ConfigRepositoryImpl implements ConfigRepository {
     public void deployConfig(Config config) {
         String environment = config.getEnvironment() == null ? DEFAULT_ENVIRONMENT : config.getEnvironment();
         Integer approved = jdbcTemplate.queryForObject(
-                queryBuilder.approvedConfigQuery(),
+                APPROVED_CONFIG_QUERY,
                 Integer.class,
                 config.getId(),
                 config.getTenantId(),
@@ -239,7 +235,7 @@ public class ConfigRepositoryImpl implements ConfigRepository {
         }
 
         int updated = jdbcTemplate.update(
-                queryBuilder.deployConfigQuery(),
+                DEPLOY_CONFIG_QUERY,
                 config.getLastModifiedBy(),
                 config.getLastModifiedTime() == null ? System.currentTimeMillis() : config.getLastModifiedTime(),
                 config.getId(),
@@ -267,7 +263,7 @@ public class ConfigRepositoryImpl implements ConfigRepository {
             Boolean isActive,
             int offset,
             int limit) {
-        StringBuilder sql = new StringBuilder(queryBuilder.searchBaseQuery());
+        StringBuilder sql = new StringBuilder(SEARCH_BASE_QUERY);
         List<Object> parameters = new ArrayList<>();
         parameters.add(tenantId);
         parameters.add(configType);
@@ -297,7 +293,7 @@ public class ConfigRepositoryImpl implements ConfigRepository {
 
     private void auditConfig(Config config, String operation) {
         jdbcTemplate.update(
-                queryBuilder.auditQuery(),
+                AUDIT_QUERY,
                 operation,
                 config.getId(),
                 config.getTenantId());
@@ -305,7 +301,7 @@ public class ConfigRepositoryImpl implements ConfigRepository {
 
     private void deactivateAndAudit(Config config, String environment) {
         jdbcTemplate.update(
-                queryBuilder.deactivateAndAuditQuery(),
+                DEACTIVATE_AND_AUDIT_QUERY,
                 config.getLastModifiedBy(),
                 config.getLastModifiedTime() == null ? System.currentTimeMillis() : config.getLastModifiedTime(),
                 config.getTenantId(),
@@ -346,7 +342,9 @@ public class ConfigRepositoryImpl implements ConfigRepository {
                 config.setAdditionalDetails(objectMapper.readValue(additionalDetails, Map.class));
             }
         } catch (IOException exception) {
-            throw new CustomException("CONFIG_JSON_INVALID", "Unable to parse configuration data");
+            throw new CustomException(
+                    ConfigConstants.CONFIG_JSON_INVALID,
+                    ConfigConstants.CONFIG_JSON_INVALID_MESSAGE);
         }
         return config;
     }
