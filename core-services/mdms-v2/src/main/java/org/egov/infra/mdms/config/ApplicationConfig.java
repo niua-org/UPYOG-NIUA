@@ -66,11 +66,11 @@ public class ApplicationConfig {
     private String configBusinessService;
 
     /** Legacy workflow business service used by in-flight theme requests. */
-    @Value("${theme.config.legacy.business.service:THEME_CONFIG}")
+    @Value("${theme.config.legacy.business.service}")
     private String legacyThemeBusinessService;
 
     /** Workflow module assigned by MDMS rather than supplied by clients. */
-    @Value("${config.workflow.module:MDMS}")
+    @Value("${config.workflow.module}")
     private String configWorkflowModule;
 
     /**
