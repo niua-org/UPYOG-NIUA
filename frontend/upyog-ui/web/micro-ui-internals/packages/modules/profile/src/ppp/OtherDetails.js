@@ -351,7 +351,7 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
             <Dropdown
               selected={form.highestEducation}
               select={(value) => {
-                const below10th = value?.code === BELOW_10TH_CODE;
+                const below10th = value?.code === "BELOW_10TH";
                 setForm((previous) => ({
                   ...previous,
                   highestEducation: value,
