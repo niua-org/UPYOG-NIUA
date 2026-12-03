@@ -404,6 +404,8 @@ const Urls = {
     familyDashboard: "/family/v1/dashboard/_search",
     isHof: "/family/v1/head/_isHof",
     checkAadhaarHof: "/family/v1/family/aadhaar/_checkHof",
+    sendUrbanPropertyOtp: "/family/v1/urban-property/otp/_send",
+    verifyUrbanPropertyOtp: "/family/v1/urban-property/otp/_verify",
   }
 };
 

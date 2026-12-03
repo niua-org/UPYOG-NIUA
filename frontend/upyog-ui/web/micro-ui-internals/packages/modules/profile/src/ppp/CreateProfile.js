@@ -12,8 +12,8 @@ import {
 } from "@nudmcdgnpm/digit-ui-react-components";
 import UploadDrawer from "../components/UploadDrawer";
 import { FormField, AvatarUpload, toGenderOption, fetchThumbnail, useProfileUser, getVerifiedMember, getFamilyMembers, setFamilyMembers } from "../utils";
-import { DEFAULT_CASTE, SPECIALLY_ABLED_YES } from "../utils/constants";
-import { buildUpdateUserPayload, buildSessionUser } from "../utils/payloads";
+import { SPECIALLY_ABLED_YES } from "../utils/constants";
+import { buildUpdateUserPayload, buildSessionUser, getBirthProofMetadata } from "../utils/payloads";
 import { validators } from "../utils/profileValidators";
 import DocumentUploadCard from "../utils/DocumentUploadCard";
 import { formatMasterOptions } from "../utils";
@@ -74,11 +74,99 @@ const normalizeGender = (gender) => {
   };
 };
 
+const createOptions = (values) => values.map((value) => ({ code: value, name: value, i18nKey: value }));
+const BIRTH_PROOF_OPTIONS = [
+  { code: "BIRTH_CERTIFICATE", name: "Birth Certificate", i18nKey: "Birth Certificate" },
+  { code: "MATRIC_MARK_SHEET_CERTIFICATE", name: "Matric Mark Sheet/Certificate", i18nKey: "Matric Mark Sheet/Certificate" },
+  { code: "SCHOOL_CERTIFICATE_SCHOOL_RECORD", name: "School Certificate + School Record", i18nKey: "School Certificate + School Record" },
+  { code: "PASSPORT", name: "Passport", i18nKey: "Passport" },
+  { code: "ELECTORAL_PHOTO_ID_CARD", name: "Electoral Photo ID Card", i18nKey: "Electoral Photo ID Card" },
+];
+const CASTE_CATEGORY_OPTIONS = [
+  { code: "GEN", name: "GEN", i18nKey: "GEN" },
+  { code: "BC-A", name: "BC-A", i18nKey: "BC-A" },
+  { code: "BC-B", name: "BC-B", i18nKey: "BC-B" },
+  { code: "SC", name: "SC", i18nKey: "SC" },
+  ...createOptions([
+    "Deprived Scheduled Caste",
+    "De-notified Tribe",
+    "Taprivas Jati",
+    "Deprived Scheduled Caste(Jobs)",
+    "Other schedule caste"
+  ]),
+];
+const includeMissingOptions = (options, requiredOptions) => {
+  const knownValues = new Set(
+    options.flatMap((option) => [option.code, option.name].filter(Boolean).map((value) => String(value).toUpperCase()))
+  );
+  return [
+    ...options,
+    ...requiredOptions.filter(
+      (option) => !knownValues.has(option.code.toUpperCase()) && !knownValues.has(option.name.toUpperCase())
+    ),
+  ];
+};
+const YES_NO_OPTIONS = [
+  { code: "YES", name: "Yes" },
+  { code: "NO", name: "No" },
+];
+const REGISTRATION_OFFICER_DESIGNATION_OPTIONS = createOptions([
+  "Registrar",
+  "Sub-Registrar",
+  "Medical Officer",
+]);
+const BIRTH_LOCATION_OPTIONS = createOptions(["Rural", "Urban"]);
+const BIRTH_VILLAGE_OPTIONS = createOptions([
+  "Alipur",
+  "Bawana",
+  "Chhawla",
+  "Kanjhawala",
+  "Kapashera",
+  "Mehrauli",
+  "Najafgarh",
+  "Nangloi",
+]);
+const getSelectedOption = (value, options) => {
+  if (!value) return null;
+  const selectedValue = typeof value === "object" ? value.code || value.name : value;
+  return options.find((option) => option.code === selectedValue || option.name === selectedValue) || null;
+};
+const DISABILITY_TYPE_OPTIONS = createOptions([
+  "Locomotor Disability",
+  "Visual Impairment",
+  "Hearing Impairment",
+  "Speech and Language Disability",
+  "Intellectual Disability",
+  "Multiple Disabilities",
+]);
+const CERTIFICATE_ISSUER_OPTIONS = createOptions([
+  "District Medical Board",
+  "Civil Surgeon",
+  "Chief Medical Officer",
+  "Medical Officer",
+]);
+
+const getAge = (dob) => {
+  if (!dob) return "";
+  const birthDate = new Date(dob);
+  if (Number.isNaN(birthDate.getTime())) return "";
+  const today = new Date();
+  let age = today.getFullYear() - birthDate.getFullYear();
+  if (
+    today.getMonth() < birthDate.getMonth() ||
+    (today.getMonth() === birthDate.getMonth() && today.getDate() < birthDate.getDate())
+  ) {
+    age -= 1;
+  }
+  return age >= 0 ? String(age) : "";
+};
+
 const CreateProfile = ({ config, onSelect, formData }) => {
   const { t } = useTranslation();
   const stateId = Digit.ULBService.getStateId() || Digit.ULBService.getCurrentTenantId();
   const { user: loggedInUser, loading } = useProfileUser();
   const saved = formData?.[config?.key] || {};
+  const { data: allCities = [], isLoading: isLoadingCities } = Digit.Hooks.useTenants();
 
   // `?member=<uuid>` = a member added through Aadhaar; no param (or own uuid) = the applicant themself.
   // Everything below prefills from `user`: the logged-in user's profile, or the Aadhaar-verified details of the member.
@@ -100,7 +188,6 @@ const CreateProfile = ({ config, onSelect, formData }) => {
     [
       { name: "Relationship" },
       { name: "BirthDocument" },
-      { name: "ProfileCast" },
       { name: "IdentityProof" },
       { name: "CasteDocument" },
       { name: "DisabilityDocument" },
@@ -111,7 +198,6 @@ const CreateProfile = ({ config, onSelect, formData }) => {
         return {
           relationshipData: formatMasterOptions(family.Relationship),
           birthDocument: formatMasterOptions(family.BirthDocument),
-          casteOptions: formatMasterOptions(family.ProfileCast),
           identityProof: formatMasterOptions(family.IdentityProof),
           casteDocumentOptions: formatMasterOptions(family.CasteDocument),
           disabilityDocumentOptions: formatMasterOptions(family.DisabilityDocument),
@@ -123,11 +209,23 @@ const CreateProfile = ({ config, onSelect, formData }) => {
   const {
     relationshipData = [],
     birthDocument = [],
-    casteOptions = [],
     identityProof = [],
     casteDocumentOptions = [],
     disabilityDocumentOptions = [],
   } = familyMdms;
+  const { data: occupationData = [] } = Digit.Hooks.useEnabledMDMS(
+    stateId,
+    "common-masters",
+    [{ name: "Occupation" }],
+    {
+      select: (data) => data?.["common-masters"]?.Occupation || [],
+    }
+  );
+  const occupationOptions = occupationData.map((occupation) => ({
+    i18nKey: `PROFILE_OCCUPATION_${occupation.code}`,
+    code: `${occupation.code}`,
+    value: `${occupation.name}`,
+  }));
 
   const user = useMemo(() => {
     if (isSelf) return loggedInUser;
@@ -166,6 +264,20 @@ const CreateProfile = ({ config, onSelect, formData }) => {
     mobileNumber: saved.mobileNumber || user?.mobileNumber || "",
     altContactNumber: saved.altContactNumber || user?.altContactNumber || "",
     emailId: saved.emailId || user?.emailId || "",
+    firstName: saved.firstName || (saved.name || user?.name || "").trim().split(/\s+/)[0] || "",
+    lastName: saved.lastName || (saved.name || user?.name || "").trim().split(/\s+/).slice(1).join(" ") || "",
+    birthLocation: getSelectedOption(saved.birthLocation, BIRTH_LOCATION_OPTIONS),
+    birthCity: saved.birthCity || null,
+    birthLocality: saved.birthLocality || saved.birthBlockTown || null,
+    birthVillage: getSelectedOption(saved.birthVillage || saved.birthVillageColony, BIRTH_VILLAGE_OPTIONS),
+    disabilityType: saved.disabilityType || null,
+    disabilityPercentage: saved.disabilityPercentage ?? "",
+    disabilityIssuer: saved.disabilityIssuer || "",
+    disabilityValidUntil: saved.disabilityValidUntil || "",
+    voterEnrolled: saved.voterEnrolled || null,
+    voterIdNumber: saved.voterIdNumber || "",
+    voterEro: saved.voterEro || "",
+    birthProofMetadata: getBirthProofMetadata(saved.birthProofMetadata),
     guardianName: saved.guardianName || user?.guardianName || "",
   });
 
@@ -173,14 +285,8 @@ const CreateProfile = ({ config, onSelect, formData }) => {
   // Note: `caste` and `speciallyAbled` start as `null` (when not in `saved`) because their options
   // load asynchronously from MDMS; indexing `options[0]`/`options[1]` during initial render would throw.
   const [relationshipWithHof, setRelationshipWithHof] = useState(saved.relationshipWithHof || null);
-  const [caste, setCaste] = useState(saved.caste || null);
-
-  // Default `caste` to "General" (or first available option) once MDMS CasteDocument finishes loading
-  useEffect(() => {
-    if (!caste && Array.isArray(casteOptions) && casteOptions.length > 0) {
-      setCaste(casteOptions.find((o) => o.code === DEFAULT_CASTE) || casteOptions[0]);
-    }
-  }, [casteOptions, caste]);
+  const [occupation, setOccupation] = useState(getSelectedOption(saved.occupation, occupationOptions));
+  const [caste, setCaste] = useState(getSelectedOption(saved.caste, CASTE_CATEGORY_OPTIONS));
 
   const [speciallyAbled, setSpeciallyAbled] = useState(saved.speciallyAbled || null);
 
@@ -217,6 +323,8 @@ const CreateProfile = ({ config, onSelect, formData }) => {
 
   const [disabilityProofType, setDisabilityProofType] = useState(saved.disabilityProofType || null);
   const [disabilityProofFile, setDisabilityProofFile] = useState(saved.disabilityProofFile || saved.disabilityProof || null);
+  const [voterProofType, setVoterProofType] = useState(saved.voterProofType || null);
+  const [voterProofFile, setVoterProofFile] = useState(saved.voterProofFile || null);
 
   const [errors, setErrors] = useState({});
   const [toast, setToast] = useState(null);
@@ -255,6 +363,8 @@ const CreateProfile = ({ config, onSelect, formData }) => {
           : (prev.mobileNumber || user.mobileNumber || ""),
         altContactNumber: prev.altContactNumber || user.altContactNumber || "",
         emailId: prev.emailId || user.emailId || "",
+        firstName: prev.firstName || (user.name || "").trim().split(/\s+/)[0] || "",
+        lastName: prev.lastName || (user.name || "").trim().split(/\s+/).slice(1).join(" ") || "",
         guardianName: prev.guardianName || user.guardianName || "",
       }));
     }
@@ -277,7 +387,48 @@ const CreateProfile = ({ config, onSelect, formData }) => {
 
   // Derived state for conditional proofs
   const isSpeciallyAbled = speciallyAbled?.code === "Yes" || speciallyAbled?.code === SPECIALLY_ABLED_YES;
-  const needsCasteProof = caste && caste.code !== "General" && caste.code !== DEFAULT_CASTE;
+  const isGeneralCaste = ["GENERAL", "GEN"].includes(String(caste?.code || caste?.name || "").toUpperCase());
+  const needsCasteProof = caste && !isGeneralCaste;
+  const isRuralBirth = String(form.birthLocation?.code || "").toUpperCase() === "RURAL";
+  const isVoterEnrolled = form.voterEnrolled?.code === "YES";
+  const birthProofCode = [birthProofType?.code, birthProofType?.name].filter(Boolean).join(" ").toUpperCase();
+  const isBirthCertificate = birthProofCode.includes("BIRTH");
+  const isMatricProof = birthProofCode.includes("MATRIC");
+  const isSchoolProof = birthProofCode.includes("SCHOOL");
+  const isPassportProof = birthProofCode.includes("PASSPORT");
+  const isElectoralProof = birthProofCode.includes("ELECTORAL") || birthProofCode.includes("VOTER");
+  const { data: fetchedLocalities = [], isLoading: isLoadingLocalities } = Digit.Hooks.useBoundaryLocalities(
+    form.birthCity?.code || form.birthCity,
+    "revenue",
+    { enabled: !!form.birthCity },
+    t
+  );
+  const birthLocalityOptions = useMemo(
+    () =>
+      fetchedLocalities.map((locality) => ({
+        i18nKey: locality.i18nkey,
+        code: locality.code,
+        label: locality.label,
+        area: locality.area,
+        boundaryNum: locality.boundaryNum,
+      })),
+    [fetchedLocalities]
+  );
+  const selectedBirthCity =
+    (allCities || []).find((city) => city.code === (form.birthCity?.code || form.birthCity)) || form.birthCity;
+  const selectedBirthLocality =
+    birthLocalityOptions.find(
+      (locality) => locality.code === (form.birthLocality?.code || form.birthLocality)
+    ) || form.birthLocality;
+
+  const setDropdownValue = (field, value) => {
+    setFieldValue(field, value);
+  };
+
+  useEffect(() => {
+    if (!occupationOptions.length) return;
+    setOccupation((current) => getSelectedOption(current || saved.occupation, occupationOptions));
+  }, [occupationData, saved.occupation]);
 
   const setFieldValue = (field, valueOrEvent) => {
     const value = valueOrEvent && valueOrEvent.target !== undefined ? valueOrEvent.target.value : valueOrEvent;
@@ -285,10 +436,22 @@ const CreateProfile = ({ config, onSelect, formData }) => {
     setErrors((prev) => ({ ...prev, [field]: null }));
   };
 
+  const setBirthProofMetadata = (field, value) => {
+    setForm((prev) => {
+      const birthProofMetadata = getBirthProofMetadata(prev.birthProofMetadata);
+      if (field === "registeredFromState") delete birthProofMetadata.registrationOfficer;
+      return {
+        ...prev,
+        birthProofMetadata: { ...birthProofMetadata, [field]: value },
+      };
+    });
+    setErrors((prev) => ({ ...prev, [`birthProofMetadata.${field}`]: null }));
+  };
+
   const handleCasteChange = (val) => {
     setCaste(val);
     setErrors((prev) => ({ ...prev, caste: null }));
-    if (val?.code === "General" || val?.code === DEFAULT_CASTE) {
+    if (["GENERAL", "GEN"].includes(String(val?.code || val?.name || "").toUpperCase())) {
       setCasteProofFile(null);
       setCasteProofType(null);
       setErrors((prev) => ({ ...prev, casteProofFile: null }));
@@ -341,11 +504,14 @@ const CreateProfile = ({ config, onSelect, formData }) => {
       nextErrors.photo = "CORE_COMMON_PROFILE_PHOTO_REQUIRED";
     }
 
-    if (!form.name?.trim()) nextErrors.name = "CORE_COMMON_PROFILE_NAME_REQUIRED";
+    if (!form.firstName?.trim()) nextErrors.firstName = "CORE_COMMON_PROFILE_NAME_REQUIRED";
+    if (!form.lastName?.trim()) nextErrors.lastName = "CORE_COMMON_PROFILE_NAME_REQUIRED";
     if (!form.gender) nextErrors.gender = "CORE_COMMON_PROFILE_GENDER_REQUIRED";
     if (!form.dob) nextErrors.dob = "CORE_COMMON_PROFILE_DOB_REQUIRED";
+    if (!getAge(form.dob)) nextErrors.age = "CORE_COMMON_PROFILE_DOB_REQUIRED";
     if (!form.mobileNumber?.trim()) nextErrors.mobileNumber = "CORE_COMMON_PROFILE_MOBILE_REQUIRED";
     if (!form.emailId?.trim()) nextErrors.emailId = "CORE_COMMON_PROFILE_EMAIL_REQUIRED";
+
     // Validate 10-digit format only if user entered an alternate number (since it is optional)
     if (form.altContactNumber?.trim() && validators.altMobileNumber(form.altContactNumber)) {
       nextErrors.altContactNumber = validators.altMobileNumber(form.altContactNumber);
@@ -378,6 +544,57 @@ const CreateProfile = ({ config, onSelect, formData }) => {
       nextErrors.disabilityProofFile = "PROFILE_PROOF_REQUIRED";
     }
 
+    if (!form.birthLocation) nextErrors.birthLocation = "PROFILE_BIRTH_LOCATION_REQUIRED";
+    if (form.birthLocation) {
+      if (!form.birthCity) nextErrors.birthCity = "PROFILE_BIRTH_CITY_REQUIRED";
+      if (!form.birthLocality) nextErrors.birthLocality = "PROFILE_BIRTH_LOCALITY_REQUIRED";
+      if (isRuralBirth && !form.birthVillage) nextErrors.birthVillage = "PROFILE_BIRTH_VILLAGE_REQUIRED";
+    }
+    if (!form.voterEnrolled) nextErrors.voterEnrolled = "PROFILE_VOTER_ENROLMENT_REQUIRED";
+    if (!occupation) nextErrors.occupation = "PROFILE_FIELD_REQUIRED";
+
+    if (isVoterEnrolled) {
+      if (!form.voterIdNumber?.trim()) nextErrors.voterIdNumber = "PROFILE_VOTER_ID_REQUIRED";
+      else {
+        const voterIdError = validators.voterIdNumber(form.voterIdNumber);
+        if (voterIdError) nextErrors.voterIdNumber = voterIdError;
+      }
+      if (!form.voterEro?.trim()) nextErrors.voterEro = "PROFILE_VOTER_ERO_REQUIRED";
+      if (!voterProofType) nextErrors.voterProofType = "PROFILE_SELECT_DOC_TYPE";
+      if (!voterProofFile?.fileStoreId) nextErrors.voterProofFile = "PROFILE_PROOF_REQUIRED";
+    }
+
+    if (isSpeciallyAbled) {
+      if (!form.disabilityType) nextErrors.disabilityType = "PROFILE_DISABILITY_TYPE_REQUIRED";
+      if (form.disabilityPercentage === "" || Number(form.disabilityPercentage) < 0 || Number(form.disabilityPercentage) > 100) {
+        nextErrors.disabilityPercentage = "PROFILE_DISABILITY_PERCENTAGE_REQUIRED";
+      }
+      if (!form.disabilityIssuer?.trim()) nextErrors.disabilityIssuer = "PROFILE_DISABILITY_ISSUER_REQUIRED";
+      if (!form.disabilityValidUntil) nextErrors.disabilityValidUntil = "PROFILE_DISABILITY_VALIDITY_REQUIRED";
+      if (!disabilityProofType) nextErrors.disabilityProofType = "PROFILE_SELECT_DOC_TYPE";
+    }
+    if (needsCasteProof && !casteProofType) nextErrors.casteProofType = "PROFILE_SELECT_DOC_TYPE";
+
+    const requiredBirthMetadata = isBirthCertificate
+      ? ["registrationDate", "registrationNumber", "registeredFromState"]
+      : isMatricProof
+        ? ["issueDate", "certificateNumber", "board"]
+        : isSchoolProof
+          ? ["issueDate", "board", "schoolName", "schoolState"]
+          : isPassportProof
+            ? ["issueDate", "expiryDate", "placeOfIssue", "passportNumber"]
+            : isElectoralProof
+              ? ["issueDate", "electoralOfficer"]
+              : [];
+    if (isBirthCertificate && form.birthProofMetadata?.registeredFromState?.code === "YES") {
+      requiredBirthMetadata.push("registrationOfficer");
+    }
+    requiredBirthMetadata.forEach((field) => {
+      if (!form.birthProofMetadata?.[field]) {
+        nextErrors[`birthProofMetadata.${field}`] = "PROFILE_FIELD_REQUIRED";
+      }
+    });
+
     return nextErrors;
   };
 
@@ -394,15 +611,18 @@ const CreateProfile = ({ config, onSelect, formData }) => {
   // Compile full form payload
   const compilePayload = () => ({
     ...form,
+    name: [form.firstName, form.lastName].filter(Boolean).join(" ") || form.name,
     photo: photoId,
     relationshipWithHof,
-    occupation: saved.occupation || undefined,
+    occupation,
     caste,
     casteProof: needsCasteProof ? casteProofFile : null,
     casteProofType,
     speciallyAbled,
     disabilityProof: isSpeciallyAbled ? disabilityProofFile : null,
     disabilityProofType,
+    voterProofType: isVoterEnrolled ? voterProofType : null,
+    voterProofFile: isVoterEnrolled ? voterProofFile : null,
     identityProofType,
     identityProofFile,
     birthProofType,
@@ -549,20 +769,52 @@ const CreateProfile = ({ config, onSelect, formData }) => {
 
         {/* Form Fields: Dynamic 3-Column Per Row Grid */}
         <div className="profile-grid-3col">
+          <div className="create-profile-section-title">
+            {t("CORE_COMMON_PROFILE_PERSONAL_DETAILS", "Personal Details")}
+          </div>
+
           {/* Row 1 */}
-          <FormField label={t("CORE_COMMON_PROFILE_NAME")} required error={errors.name} t={t}>
+          <FormField
+            label={t("PROFILE_FIRST_NAME", "First Name")}
+            labelSuffix={<span style={{ color: "#A82227" }}> (as per aadhaar)</span>}
+            required
+            error={errors.firstName}
+            t={t}
+          >
             <TextInput
               t={t}
               type="text"
-              name="name"
-              value={form.name}
-              placeholder={t("CORE_COMMON_PROFILE_NAME")}
-              onChange={(e) => setFieldValue("name", e.target.value)}
+              name="firstName"
+              value={form.firstName}
+              placeholder={t("PROFILE_FIRST_NAME", "First Name")}
               disable={true}
             />
           </FormField>
 
-          <FormField label={t("CORE_COMMON_PROFILE_GENDER")} required error={errors.gender} t={t}>
+          <FormField
+            label={t("PROFILE_LAST_NAME", "Last Name")}
+            labelSuffix={<span style={{ color: "#A82227" }}> (as per aadhaar)</span>}
+            required
+            error={errors.lastName}
+            t={t}
+          >
+            <TextInput
+              t={t}
+              type="text"
+              name="lastName"
+              value={form.lastName}
+              placeholder={t("PROFILE_LAST_NAME", "Last Name")}
+              disable={true}
+            />
+          </FormField>
+
+          <FormField
+            label={t("CORE_COMMON_PROFILE_GENDER")}
+            labelSuffix={<span style={{ color: "#A82227" }}> (as per aadhaar)</span>}
+            required
+            error={errors.gender}
+            t={t}
+          >
             <Dropdown
               selected={form.gender}
               select={(v) => setFieldValue("gender", v)}
@@ -570,22 +822,46 @@ const CreateProfile = ({ config, onSelect, formData }) => {
               optionKey="name"
               t={t}
               name="gender"
-              placeholder={t("SELECT_GENDER")}
+              placeholder={t("SELECT")}
               disable={true}
             />
           </FormField>
 
-          <FormField label={t("CORE_COMMON_PROFILE_DOB")} required error={errors.dob} t={t}>
-            <DatePicker
-              date={form.dob}
-              onChange={(v) => setFieldValue("dob", v)}
+          <FormField
+            label={t("CORE_COMMON_PROFILE_DOB")}
+            labelSuffix={<span style={{ color: "#A82227" }}> (as per aadhaar)</span>}
+            required
+            error={errors.dob}
+            t={t}
+          >
+            <TextInput
+              t={t}
+              type="text"
+              name="dob"
+              value={form.dob}
               placeholder="DD/MM/YYYY"
-              disabled={true}
+              disable={true}
             />
           </FormField>
 
+          <FormField
+            label={t("PROFILE_AGE", "Age")}
+            labelSuffix={<span style={{ color: "#A82227" }}> (as per aadhaar)</span>}
+            required
+            error={errors.age}
+            t={t}
+          >
+            <TextInput t={t} type="text" name="age" value={getAge(form.dob)} disable={true} />
+          </FormField>
+
           {/* Row 2 */}
-          <FormField label={t("CORE_COMMON_PROFILE_MOBILE_NUMBER")} required error={errors.mobileNumber} t={t}>
+          <FormField
+            label={t("CORE_COMMON_PROFILE_MOBILE_NUMBER")}
+            labelSuffix={<span style={{ color: "#A82227" }}> (as per aadhaar)</span>}
+            required
+            error={errors.mobileNumber}
+            t={t}
+          >
             <MobileNumber
               value={form.mobileNumber}
               name="mobileNumber"
@@ -615,19 +891,6 @@ const CreateProfile = ({ config, onSelect, formData }) => {
             />
           </FormField>
 
-          {/* Row 4 */}
-          <FormField label={t("CORE_COMMON_GUARDIAN_NAME")} error={errors.guardianName} t={t}>
-            <TextInput
-              t={t}
-              type="text"
-              name="guardianName"
-              value={form.guardianName}
-              placeholder={t("ENTER_GUARDIAN_NAME")}
-              onChange={(e) => setFieldValue("guardianName", e.target.value)}
-              disable={isViewMode}
-            />
-          </FormField>
-
           <FormField label={t("PROFILE_RELATIONSHIP_WITH_HOF")} required error={errors.relationshipWithHof} t={t}>
             <Dropdown
               selected={relationshipWithHof}
@@ -644,41 +907,250 @@ const CreateProfile = ({ config, onSelect, formData }) => {
             />
           </FormField>
 
+          <FormField label={t("PROFILE_OCCUPATION")} required error={errors.occupation} t={t}>
+            <Dropdown
+              selected={occupation}
+              select={(value) => {
+                setOccupation(value);
+                setErrors((prev) => ({ ...prev, occupation: null }));
+              }}
+              option={occupationOptions}
+              optionKey="i18nKey"
+              t={t}
+              style={{ width: "100%" }}
+              placeholder={t("PROFILE_SELECT_OCCUPATION")}
+              disable={isViewMode}
+              optionCardStyles={{ maxHeight: "220px", overflowY: "auto" }}
+            />
+          </FormField>
+
+          <div className="create-profile-section-title">
+            {t("PROFILE_ADDITIONAL_DETAILS", "Additional Details")}
+          </div>
+
+          <FormField label={t("PROFILE_BIRTH_LOCATION", "Place of Birth")} required error={errors.birthLocation} t={t}>
+            <Dropdown
+              selected={form.birthLocation}
+              select={(value) => {
+                setForm((prev) => ({
+                  ...prev,
+                  birthLocation: value,
+                  birthCity: null,
+                  birthLocality: null,
+                  birthVillage: null,
+                }));
+                setErrors((prev) => ({
+                  ...prev,
+                  birthLocation: null,
+                  birthCity: null,
+                  birthLocality: null,
+                  birthVillage: null,
+                }));
+              }}
+              option={BIRTH_LOCATION_OPTIONS}
+              optionKey="name"
+              t={t}
+              placeholder={t("SELECT")}
+              disable={isViewMode}
+            />
+          </FormField>
+
+          {form.birthLocation && (
+            <>
+              <FormField label={t("PROFILE_BIRTH_CITY", "Place of Birth City")} required error={errors.birthCity} t={t}>
+                <Dropdown
+                  selected={selectedBirthCity}
+                  select={(value) => {
+                    setForm((prev) => ({
+                      ...prev,
+                      birthCity: value,
+                      birthLocality: null,
+                      birthVillage: null,
+                    }));
+                    setErrors((prev) => ({
+                      ...prev,
+                      birthCity: null,
+                      birthLocality: null,
+                      birthVillage: null,
+                    }));
+                  }}
+                  option={allCities}
+                  optionKey="i18nKey"
+                  t={t}
+                  placeholder={t("SELECT")}
+                  disable={isViewMode || isLoadingCities}
+                  optionCardStyles={{ overflowY: "auto", maxHeight: "300px" }}
+                />
+              </FormField>
+
+              <FormField label={t("PROFILE_BIRTH_LOCALITY", "Place of Birth Locality")} required error={errors.birthLocality} t={t}>
+                <Dropdown
+                  selected={selectedBirthLocality}
+                  select={(value) => setDropdownValue("birthLocality", value)}
+                  option={birthLocalityOptions}
+                  optionKey="i18nKey"
+                  t={t}
+                  placeholder={t("SELECT")}
+                  disable={isViewMode || !form.birthCity || isLoadingLocalities}
+                  optionCardStyles={{ overflowY: "auto", maxHeight: "300px" }}
+                />
+              </FormField>
+
+              {isRuralBirth && (
+                <FormField label={t("PROFILE_BIRTH_VILLAGE", "Place of Birth Village")} required error={errors.birthVillage} t={t}>
+                  <Dropdown
+                    selected={form.birthVillage}
+                    select={(value) => setDropdownValue("birthVillage", value)}
+                    option={BIRTH_VILLAGE_OPTIONS}
+                    optionKey="name"
+                    t={t}
+                    placeholder={t("SELECT")}
+                    disable={isViewMode}
+                  />
+                </FormField>
+              )}
+            </>
+          )}
+
+          <FormField label={t("PROFILE_VOTER_ENROLLED", "Voter Enrolment")} required error={errors.voterEnrolled} t={t}>
+            <Dropdown
+              selected={form.voterEnrolled}
+              select={(value) => setDropdownValue("voterEnrolled", value)}
+              option={YES_NO_OPTIONS}
+              optionKey="name"
+              t={t}
+              placeholder={t("SELECT")}
+              disable={isViewMode}
+            />
+          </FormField>
+          {isVoterEnrolled && (
+            <>
+              <FormField label={t("PROFILE_VOTER_ID_NUMBER", "Voter ID Number")} required error={errors.voterIdNumber} t={t}>
+                <TextInput
+                  t={t}
+                  type="text"
+                  name="voterIdNumber"
+                  value={form.voterIdNumber}
+                  placeholder="ABC1234567"
+                  maxlength={10}
+                  pattern="[A-Z]{3}[0-9]{7}"
+                  onChange={(e) => setFieldValue("voterIdNumber", e.target.value.slice(0, 10).toUpperCase())}
+                  disable={isViewMode}
+                />
+              </FormField>
+              <FormField label={t("PROFILE_VOTER_ERO", "Electoral Registration Officer (ERO)")} required error={errors.voterEro} t={t}>
+                <TextInput
+                  t={t}
+                  type="text"
+                  name="voterEro"
+                  value={form.voterEro}
+                  placeholder={t("PROFILE_VOTER_ERO", "Electoral Registration Officer")}
+                  onChange={(e) => setFieldValue("voterEro", e.target.value)}
+                  disable={isViewMode}
+                />
+              </FormField>
+              <DocumentUploadCard
+                label={t("PROFILE_VOTER_PROOF", "Voter ID Proof")}
+                required={true}
+                options={identityProof}
+                selectedType={voterProofType}
+                onSelectType={(value) => {
+                  setVoterProofType(value);
+                  setErrors((prev) => ({ ...prev, voterProofType: null }));
+                }}
+                typePlaceholder={t("SELECT")}
+                file={voterProofFile}
+                onFileChange={(file) => {
+                  setVoterProofFile(file);
+                  setErrors((prev) => ({ ...prev, voterProofFile: null }));
+                }}
+                error={errors.voterProofType || errors.voterProofFile}
+                t={t}
+                stateId={stateId}
+                disabled={isViewMode}
+              />
+            </>
+          )}
+
           {/* Divyang (appears right after Relationship with HOF) */}
-          <FormField label={t("PROFILE_SPECIALLY_ABLED")} required error={errors.speciallyAbled} t={t}>
+          <FormField label={t("PROFILE_IS_SPECIALLY_ABLED", "Is Divyang / Handicapped")} required error={errors.speciallyAbled} t={t}>
             <Dropdown
               selected={speciallyAbled}
               select={handleSpeciallyAbledChange}
-              option={speciallyAbledOptions}
+              option={[{"code": "Yes", "name": t("YES")}, {"code": "No", "name": t("NO")}]}
               optionKey="name"
               t={t}
-              placeholder={t("YES_NO")}
+              placeholder={t("SELECT")}
               disable={isViewMode}
             />
           </FormField>
 
           {/* Divyang Proof appears in the next column dynamically when Divyang is Yes */}
           {isSpeciallyAbled && (
-            <DocumentUploadCard
-              label={t("PROFILE_DISABILITY_PROOF")}
-              required={true}
-              options={disabilityDocumentOptions}
-              selectedType={disabilityProofType}
-              onSelectType={(v) => {
-                setDisabilityProofType(v);
-                setErrors((prev) => ({ ...prev, disabilityProofType: null }));
-              }}
-              typePlaceholder={t("CHOOSE_DOCUMENT_TYPE")}
-              file={disabilityProofFile}
-              onFileChange={(f) => {
-                setDisabilityProofFile(f);
-                setErrors((prev) => ({ ...prev, disabilityProofFile: null }));
-              }}
-              error={errors.disabilityProofFile}
-              t={t}
-              stateId={stateId}
-              disabled={isViewMode}
-            />
+            <>
+              <FormField label={t("PROFILE_DISABILITY_TYPE", "Divyang Type")} required error={errors.disabilityType} t={t}>
+                <Dropdown
+                  selected={form.disabilityType}
+                  select={(value) => setDropdownValue("disabilityType", value)}
+                  option={DISABILITY_TYPE_OPTIONS}
+                  optionKey="name"
+                  t={t}
+                  placeholder={t("SELECT")}
+                  disable={isViewMode}
+                />
+              </FormField>
+              <FormField label={t("PROFILE_DISABILITY_PERCENTAGE", "Disability Percentage")} required error={errors.disabilityPercentage} t={t}>
+                <TextInput
+                  t={t}
+                  type="number"
+                  name="disabilityPercentage"
+                  value={form.disabilityPercentage}
+                  placeholder={t("PROFILE_DISABILITY_PERCENTAGE", "Disability Percentage")}
+                  onChange={(e) => setFieldValue("disabilityPercentage", e.target.value)}
+                  disable={isViewMode}
+                />
+              </FormField>
+              <FormField label={t("PROFILE_DISABILITY_ISSUER", "Certificate Issuer")} required error={errors.disabilityIssuer} t={t}>
+                <Dropdown
+                  t={t}
+                  name="disabilityIssuer"
+                  selected={getSelectedOption(form.disabilityIssuer, CERTIFICATE_ISSUER_OPTIONS)}
+                  select={(value) => setFieldValue("disabilityIssuer", value?.name || "")}
+                  option={CERTIFICATE_ISSUER_OPTIONS}
+                  optionKey="name"
+                  placeholder={t("SELECT")}
+                  disable={isViewMode}
+                />
+              </FormField>
+              <FormField label={t("PROFILE_DISABILITY_VALID_UNTIL", "Certificate Valid Until")} required error={errors.disabilityValidUntil} t={t}>
+                <DatePicker
+                  date={form.disabilityValidUntil}
+                  onChange={(value) => setFieldValue("disabilityValidUntil", value)}
+                  placeholder="DD/MM/YYYY"
+                  disabled={isViewMode}
+                />
+              </FormField>
+              <DocumentUploadCard
+                label={t("PROFILE_DISABILITY_PROOF")}
+                required={true}
+                options={disabilityDocumentOptions}
+                selectedType={disabilityProofType}
+                onSelectType={(v) => {
+                  setDisabilityProofType(v);
+                  setErrors((prev) => ({ ...prev, disabilityProofType: null }));
+                }}
+                typePlaceholder={t("SELECT")}
+                file={disabilityProofFile}
+                onFileChange={(f) => {
+                  setDisabilityProofFile(f);
+                  setErrors((prev) => ({ ...prev, disabilityProofFile: null }));
+                }}
+                error={errors.disabilityProofType || errors.disabilityProofFile}
+                t={t}
+                stateId={stateId}
+                disabled={isViewMode}
+              />
+            </>
           )}
 
           {/* Caste follows in the next available column */}
@@ -686,10 +1158,10 @@ const CreateProfile = ({ config, onSelect, formData }) => {
             <Dropdown
               selected={caste}
               select={handleCasteChange}
-              option={casteOptions}
+              option={CASTE_CATEGORY_OPTIONS}
               optionKey="name"
               t={t}
-              placeholder={t("GENERAL_OBC_SC_ST")}
+              placeholder={t("SELECT")}
               disable={isViewMode}
             />
           </FormField>
@@ -697,7 +1169,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
           {/* Caste Certificate appears in the next column dynamically when Caste is not General */}
           {needsCasteProof && (
             <DocumentUploadCard
-              label={t("PROFILE_CASTE_PROOF")}
+              label={t("PROFILE_CATEGORY_CERTIFICATE", "Category Certificate")}
               required={true}
               options={casteDocumentOptions}
               selectedType={casteProofType}
@@ -705,13 +1177,13 @@ const CreateProfile = ({ config, onSelect, formData }) => {
                 setCasteProofType(v);
                 setErrors((prev) => ({ ...prev, casteProofType: null }));
               }}
-              typePlaceholder={t("CHOOSE_DOCUMENT_TYPE")}
+              typePlaceholder={t("SELECT")}
               file={casteProofFile}
               onFileChange={(f) => {
                 setCasteProofFile(f);
                 setErrors((prev) => ({ ...prev, casteProofFile: null }));
               }}
-              error={errors.casteProofFile}
+              error={errors.casteProofType || errors.casteProofFile}
               t={t}
               stateId={stateId}
               disabled={isViewMode}
@@ -728,7 +1200,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
               setIdentityProofType(v);
               setErrors((prev) => ({ ...prev, identityProofType: null }));
             }}
-            typePlaceholder={t("CHOOSE_IDENTITY_TYPE")}
+            typePlaceholder={t("SELECT")}
             file={identityProofFile}
             onFileChange={(f) => {
               setIdentityProofFile(f);
@@ -748,9 +1220,10 @@ const CreateProfile = ({ config, onSelect, formData }) => {
             selectedType={birthProofType}
             onSelectType={(v) => {
               setBirthProofType(v);
+              setForm((prev) => ({ ...prev, birthProofMetadata: {} }));
               setErrors((prev) => ({ ...prev, birthProofType: null }));
             }}
-            typePlaceholder={t("CHOOSE_DOCUMENT_TYPE")}
+            typePlaceholder={t("SELECT")}
             file={birthProofFile}
             onFileChange={(f) => {
               setBirthProofFile(f);
@@ -761,6 +1234,95 @@ const CreateProfile = ({ config, onSelect, formData }) => {
             stateId={stateId}
             disabled={isViewMode}
           />
+          {isBirthCertificate && (
+            <>
+              <FormField label={t("PROFILE_BIRTH_REGISTRATION_DATE", "Date of Registration")} required error={errors["birthProofMetadata.registrationDate"]} t={t}>
+                <DatePicker date={form.birthProofMetadata.registrationDate || ""} onChange={(value) => setBirthProofMetadata("registrationDate", value)} placeholder="DD/MM/YYYY" disabled={isViewMode} />
+              </FormField>
+              <FormField label={t("PROFILE_BIRTH_REGISTRATION_NUMBER", "Registration Number")} required error={errors["birthProofMetadata.registrationNumber"]} t={t}>
+                <TextInput t={t} type="text" value={form.birthProofMetadata.registrationNumber || ""} onChange={(e) => setBirthProofMetadata("registrationNumber", e.target.value)} disable={isViewMode} />
+              </FormField>
+              <FormField label={t("PROFILE_REGISTERED_FROM_State", "Registered from State")} required error={errors["birthProofMetadata.registeredFromState"]} t={t}>
+                <Dropdown
+                  selected={form.birthProofMetadata.registeredFromState}
+                  select={(value) => setBirthProofMetadata("registeredFromState", value)}
+                  option={YES_NO_OPTIONS}
+                  optionKey="name"
+                  t={t}
+                  placeholder={t("SELECT")}
+                  disable={isViewMode}
+                />
+              </FormField>
+              {form.birthProofMetadata.registeredFromState?.code === "YES" && (
+                <FormField label={t("PROFILE_REGISTRATION_OFFICER_DESIGNATION", "Designation of Registration Officer")} required error={errors["birthProofMetadata.registrationOfficer"]} t={t}>
+                  <Dropdown
+                    selected={form.birthProofMetadata.registrationOfficer}
+                    select={(value) => setBirthProofMetadata("registrationOfficer", value)}
+                    option={REGISTRATION_OFFICER_DESIGNATION_OPTIONS}
+                    optionKey="name"
+                    t={t}
+                    placeholder={t("SELECT")}
+                    disable={isViewMode}
+                  />
+                </FormField>
+              )}
+            </>
+          )}
+          {isMatricProof && (
+            <>
+              <FormField label={t("PROFILE_DATE_OF_ISSUE", "Date of Issue")} required error={errors["birthProofMetadata.issueDate"]} t={t}>
+                <DatePicker date={form.birthProofMetadata.issueDate || ""} onChange={(value) => setBirthProofMetadata("issueDate", value)} placeholder="DD/MM/YYYY" disabled={isViewMode} />
+              </FormField>
+              <FormField label={t("PROFILE_CERTIFICATE_NUMBER", "Certificate No.")} required error={errors["birthProofMetadata.certificateNumber"]} t={t}>
+                <TextInput t={t} type="text" value={form.birthProofMetadata.certificateNumber || ""} onChange={(e) => setBirthProofMetadata("certificateNumber", e.target.value)} disable={isViewMode} />
+              </FormField>
+              <FormField label={t("PROFILE_SCHOOL_EDUCATION_BOARD", "Name of School Education Board")} required error={errors["birthProofMetadata.board"]} t={t}>
+                <TextInput t={t} type="text" value={form.birthProofMetadata.board || ""} onChange={(e) => setBirthProofMetadata("board", e.target.value)} disable={isViewMode} />
+              </FormField>
+            </>
+          )}
+          {isSchoolProof && (
+            <>
+              <FormField label={t("PROFILE_DATE_OF_ISSUE", "Date of Issue")} required error={errors["birthProofMetadata.issueDate"]} t={t}>
+                <DatePicker date={form.birthProofMetadata.issueDate || ""} onChange={(value) => setBirthProofMetadata("issueDate", value)} placeholder="DD/MM/YYYY" disabled={isViewMode} />
+              </FormField>
+              <FormField label={t("PROFILE_SCHOOL_EDUCATION_BOARD", "Name of School Education Board")} required error={errors["birthProofMetadata.board"]} t={t}>
+                <TextInput t={t} type="text" value={form.birthProofMetadata.board || ""} onChange={(e) => setBirthProofMetadata("board", e.target.value)} disable={isViewMode} />
+              </FormField>
+              <FormField label={t("PROFILE_SCHOOL_NAME", "School Name")} required error={errors["birthProofMetadata.schoolName"]} t={t}>
+                <TextInput t={t} type="text" value={form.birthProofMetadata.schoolName || ""} onChange={(e) => setBirthProofMetadata("schoolName", e.target.value)} disable={isViewMode} />
+              </FormField>
+              <FormField label={t("PROFILE_SCHOOL_STATE", "School State")} required error={errors["birthProofMetadata.schoolState"]} t={t}>
+                <TextInput t={t} type="text" value={form.birthProofMetadata.schoolState || ""} onChange={(e) => setBirthProofMetadata("schoolState", e.target.value)} disable={isViewMode} />
+              </FormField>
+            </>
+          )}
+          {isPassportProof && (
+            <>
+              <FormField label={t("PROFILE_PASSPORT_ISSUE_DATE", "Passport Issue Date")} required error={errors["birthProofMetadata.issueDate"]} t={t}>
+                <DatePicker date={form.birthProofMetadata.issueDate || ""} onChange={(value) => setBirthProofMetadata("issueDate", value)} placeholder="DD/MM/YYYY" disabled={isViewMode} />
+              </FormField>
+              <FormField label={t("PROFILE_PASSPORT_EXPIRY_DATE", "Passport Expiry Date")} required error={errors["birthProofMetadata.expiryDate"]} t={t}>
+                <DatePicker date={form.birthProofMetadata.expiryDate || ""} onChange={(value) => setBirthProofMetadata("expiryDate", value)} placeholder="DD/MM/YYYY" disabled={isViewMode} />
+              </FormField>
+              <FormField label={t("PROFILE_PASSPORT_PLACE_OF_ISSUE", "Passport Place of Issue")} required error={errors["birthProofMetadata.placeOfIssue"]} t={t}>
+                <TextInput t={t} type="text" value={form.birthProofMetadata.placeOfIssue || ""} onChange={(e) => setBirthProofMetadata("placeOfIssue", e.target.value)} disable={isViewMode} />
+              </FormField>
+              <FormField label={t("PROFILE_PASSPORT_NUMBER", "Passport No.")} required error={errors["birthProofMetadata.passportNumber"]} t={t}>
+                <TextInput t={t} type="text" value={form.birthProofMetadata.passportNumber || ""} onChange={(e) => setBirthProofMetadata("passportNumber", e.target.value)} disable={isViewMode} />
+              </FormField>
+            </>
+          )}
+          {isElectoralProof && (
+            <>
+              <FormField label={t("PROFILE_DATE_OF_ISSUE", "Date of Issue")} required error={errors["birthProofMetadata.issueDate"]} t={t}>
+                <DatePicker date={form.birthProofMetadata.issueDate || ""} onChange={(value) => setBirthProofMetadata("issueDate", value)} placeholder="DD/MM/YYYY" disabled={isViewMode} />
+              </FormField>
+              <FormField label={t("PROFILE_ELECTORAL_REGISTRATION_OFFICER_State", "Electoral Registration Officer of State")} required error={errors["birthProofMetadata.electoralOfficer"]} t={t}>
+                <TextInput t={t} type="text" value={form.birthProofMetadata.electoralOfficer || ""} onChange={(e) => setBirthProofMetadata("electoralOfficer", e.target.value)} disable={isViewMode} />
+              </FormField>
+            </>
+          )}
         </div>
       </FormStep>
 

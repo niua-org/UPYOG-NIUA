@@ -455,6 +455,17 @@
     }
   }
 
+  .create-profile-section-title {
+    grid-column: 1 / -1;
+    margin-bottom: -8px;
+    padding: 8px 12px;
+    border-left: 4px solid #931616;
+    border-bottom: 1px solid #d6d5d5;
+    background: #f5f7f8;
+    font-size: 16px;
+    font-weight: 600;
+  }
+
   .profile-dropdown-scroll {
     max-height: 220px;
     overflow-y: auto;
@@ -1135,7 +1146,25 @@
   }
 
   .property-details-ownership-question {
-    margin-bottom: 12px;
+    display: block;
+    align-items: center;
+    gap: 24px;
+    margin-bottom: 8px;
+
+    .card-label {
+      margin-bottom: 5px;
+    }
+
+    .radio-wrap {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      margin: 0;
+
+      > div {
+        margin-bottom: 0;
+      }
+    }
   }
 
   .property-details-rural-badge {
@@ -1179,6 +1208,7 @@
     display: flex;
     align-items: center;
     gap: 12px;
+    margin-bottom: 5px;
     width: max-content;
     padding: 8px 0;
     background-color: #ffffff;
@@ -1292,6 +1322,16 @@
     margin-bottom: 24px;
   }
 
+  .urban-property-resend-prompt {
+    display: block;
+    margin: 5px 0;
+    font-size: 14px;
+  }
+
+  .urban-property-resend-button {
+    color: #a82227;
+  }
+
   .urban-property-form-search-input {
     width: 100%;
   }
@@ -1343,6 +1383,7 @@
     display: grid;
     grid-template-columns: 1fr;
     gap: 8px;
+    margin-bottom: 8px;
   }
 
   .urban-property-card-field {

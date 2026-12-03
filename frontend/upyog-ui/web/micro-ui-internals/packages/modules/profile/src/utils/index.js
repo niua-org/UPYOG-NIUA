@@ -157,11 +157,12 @@ export const AvatarUpload = ({ imageUrl, name, onCameraClick }) => (
 );
 
 // Label + input + error — used in EditProfile form fields
-export const FormField = ({ label, required, error, t, children, style }) => (
+export const FormField = ({ label, labelSuffix, required, error, t, children, style }) => (
   <div style={style}>
     <label className="profile-form-label">
       {label}
       {required && <span className="profile-form-required"> *</span>}
+      {labelSuffix}
     </label>
     {children}
     {error && <CardLabelError>{t(error)}</CardLabelError>}

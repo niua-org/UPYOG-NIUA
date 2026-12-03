@@ -88,6 +88,7 @@ const FamilyMemberCard = ({ member, index, defaultExpanded = false }) => {
   const [isExpanded, setIsExpanded] = useState(defaultExpanded);
 
   const citizen = member?.citizenDetails;
+  const additionalDetails = member?.additionalDetails || {};
   const memberName = member?.name ? member.name : t("CS_NA");
   const memberStatus =
     member?.active !== null && member?.active !== undefined
@@ -112,6 +113,12 @@ const FamilyMemberCard = ({ member, index, defaultExpanded = false }) => {
     { title: "CORE_COMMON_SPOUSENAME", value: citizen?.spouseName },
     { title: "PROFILE_CASTE", value: citizen?.caste },
     { title: "PROFILE_SPECIALLY_ABLED", value: formatFamilyBoolean(citizen?.isSpeciallyAbled, t) },
+    ...(additionalDetails.disabilityType
+      ? [
+          { title: "PROFILE_DISABILITY_TYPE", value: t(additionalDetails.disabilityType) },
+          { title: "PROFILE_DISABILITY_PERCENTAGE", value: additionalDetails.disabilityPercentage },
+        ]
+      : []),
   ];
 
     const incomes = Array.isArray(member?.income)

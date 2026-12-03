@@ -1,23 +1,44 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { useSearchParams } from "react-router-dom";
-import { FormStep, Card, CardHeader, CardLabel, Dropdown, EditIcon, DeleteIcon, RadioButtons, SubmitBar, Toast } from "@nudmcdgnpm/digit-ui-react-components";
+import { Card, CardHeader, CardLabel, Dropdown, EditIcon, DeleteIcon, Loader, RadioButtons, SubmitBar, Toast } from "@nudmcdgnpm/digit-ui-react-components";
+import { formatMasterOptions } from "../../utils";
 import RuralPropertyForm from "./RuralForm";
 import UrbanPropertyForm from "./UrbanForm";
 
-const LOCALITY_TYPE_OPTIONS = [
-  {
-    name: "Urban",
-    code: "URBAN",
-  },
-  {
-    name: "Rural",
-    code: "RURAL",
-  },
-];
-
 const getPropertyAddressId = (property) =>
-  property?.propertyId || property?.primaryPropertyId || property?.surveyNumber || property?.khasraNumber || "";
+  property?.propertyId || property?.surveyNumber || property?.khasraNumber || "";
+
+const withoutPrimaryAddress = (property) => {
+  const cleanProperty = { ...property };
+  delete cleanProperty.isPrimaryAddress;
+  delete cleanProperty.primaryPropertyId;
+  return cleanProperty;
+};
+
+const getPropertyOwnerName = (property) =>
+  property.ownerName ||
+  property.owners
+    ?.filter((owner) => owner.status !== "INACTIVE")
+    .map((owner) => owner.name)
+    .filter(Boolean)
+    .join(", ") ||
+  "";
+
+const getPropertyAddress = (property) => {
+  if (typeof property.propertyAddress === "string") return property.propertyAddress;
+
+  const address = property.address || {};
+  return [
+    address.doorNo,
+    address.street,
+    address.locality?.name || address.locality?.area || address.locality?.code,
+    address.city?.name || address.city,
+    address.pincode,
+  ]
+    .filter(Boolean)
+    .join(", ");
+};
 
 /**
  * Collects and manages a family's urban and rural property portfolio.
@@ -30,44 +51,58 @@ const getPropertyAddressId = (property) =>
  *
  * @param {object} props Component props.
  * @param {Function} props.t Translation function.
- * @param {object} props.config Form-step configuration; its key identifies this property's saved value.
+ * @param {object} props.config Form-step configuration; its key identifies this property's saved value and `autoFetchProperties` enables mobile-number-based suggestions.
  * @param {Function} props.onSelect Completes the step and submits the final property value.
  * @param {Function} [props.onUpdate] Persists partial property changes while the step is active.
  * @param {object} props.formData Form data keyed by step configuration key.
- * @returns {JSX.Element} Property portfolio form with add, edit, and primary-property controls.
+ * @returns {JSX.Element} Property portfolio form with add and edit controls.
  */
 const PropertyDetails = ({ t, config, onSelect, onUpdate, formData }) => {
   const [searchParams] = useSearchParams();
   const isViewMode = searchParams.get("mode") === "view" || !!config?.isViewMode;
   const saved = formData?.[config?.key] || {};
-  
-  
+  const stateId = Digit.ULBService.getStateId() || Digit.ULBService.getCurrentTenantId() || "pg";
+  const { data: propertyMdms = {} } = Digit.Hooks.useEnabledMDMS(
+    stateId,
+    "Family",
+    [
+      { name: "LocalityType" },
+      { name: "GramPanchayat" },
+      { name: "Village" },
+      { name: "Wards" },
+      { name: "PropertyDocuments" },
+    ],
+    {
+      select: (data) => {
+        const family = data?.["Family"] || {};
+        const toOptions = (list) => formatMasterOptions(list).filter((option) => option.active !== "false");
+        return {
+          localityTypeOptions: toOptions(family.LocalityType),
+          gramPanchayatOptions: toOptions(family.GramPanchayat),
+          villageOptions: toOptions(family.Village),
+          wardOptions: toOptions(family.Wards),
+          documentTypeOptions: toOptions(family.PropertyDocuments),
+        };
+      },
+    }
+  );
+  const {
+    localityTypeOptions = [],
+    gramPanchayatOptions = [],
+    villageOptions = [],
+    wardOptions = [],
+    documentTypeOptions = [],
+  } = propertyMdms;
 
   const initialPortfolio = useMemo(() => {
     let portfolio = [];
     if (Array.isArray(saved.propertiesPortfolio) && saved.propertiesPortfolio.length) {
-      portfolio = saved.propertiesPortfolio;
+      portfolio = saved.propertiesPortfolio.map(withoutPrimaryAddress);
     } else if (saved.localityType) {
-      portfolio = [{ ...saved, portfolioId: `property-${Date.now()}` }];
+      portfolio = [{ ...withoutPrimaryAddress(saved), portfolioId: `property-${Date.now()}` }];
     }
 
-    if (!portfolio.some((property) => property.isPrimaryAddress)) {
-      const savedPrimaryIndex = saved.primaryPropertyId
-        ? portfolio.findIndex((property) => getPropertyAddressId(property) === saved.primaryPropertyId)
-        : -1;
-      const primaryIndex = portfolio.length === 1 ? 0 : savedPrimaryIndex;
-      if (primaryIndex >= 0) {
-        portfolio = portfolio.map((property, index) => ({
-          ...property,
-          isPrimaryAddress: index === primaryIndex,
-          primaryPropertyId: index === primaryIndex ? getPropertyAddressId(property) : "",
-        }));
-      }
-    }
-
-    return [...portfolio].sort((first, second) =>
-      Number(Boolean(second.isPrimaryAddress)) - Number(Boolean(first.isPrimaryAddress))
-    );
+    return portfolio;
   }, []);
 
   const [properties, setProperties] = useState(initialPortfolio);
@@ -77,17 +112,31 @@ const PropertyDetails = ({ t, config, onSelect, onUpdate, formData }) => {
   const [localityType, setLocalityType] = useState(null);
   const [draft, setDraft] = useState({});
   const [toast, setToast] = useState(null);
+  const [isFetchingLinkedProperties, setIsFetchingLinkedProperties] = useState(false);
+  const autoFetchPropertiesEnabled = config?.autoFetchProperties === true;
+  const mobileNumber =
+    formData?.profileDetails?.mobileNumber || Digit.UserService.getUser()?.info?.mobileNumber;
+
+  useEffect(() => {
+    if (!toast) return undefined;
+    const timeoutId = setTimeout(() => setToast(null), 5000);
+    return () => clearTimeout(timeoutId);
+  }, [toast]);
+
+  useEffect(() => {
+    if (editingIndex === null || localityType) return;
+    const savedLocalityType = properties[editingIndex]?.localityType;
+    const selectedLocalityType = localityTypeOptions.find((option) => option.code === savedLocalityType);
+    if (selectedLocalityType) setLocalityType(selectedLocalityType);
+  }, [editingIndex, localityType, localityTypeOptions, properties]);
 
   const persistProperties = (nextProperties) => {
-    const primaryFirst = [...nextProperties].sort((first, second) =>
-      Number(Boolean(second.isPrimaryAddress)) - Number(Boolean(first.isPrimaryAddress))
-    );
-    setProperties(primaryFirst);
+    const cleanProperties = nextProperties.map(withoutPrimaryAddress);
+    setProperties(cleanProperties);
     onUpdate?.(config.key, {
-      propertiesPortfolio: primaryFirst,
-      localityType: primaryFirst[0]?.localityType || "",
+      propertiesPortfolio: cleanProperties,
+      localityType: cleanProperties[0]?.localityType || "",
       noProperty: false,
-      primaryPropertyId: getPropertyAddressId(primaryFirst.find((property) => property.isPrimaryAddress)),
     });
   };
 
@@ -104,7 +153,7 @@ const PropertyDetails = ({ t, config, onSelect, onUpdate, formData }) => {
   const openEditProperty = (index) => {
     if (isViewMode) return;
     const property = properties[index];
-    const selectedLocality = LOCALITY_TYPE_OPTIONS.find((option) => option.code === property.localityType) || null;
+    const selectedLocality = localityTypeOptions.find((option) => option.code === property.localityType) || null;
     setEditingIndex(index);
     setLocalityType(selectedLocality);
     setDraft({ ...property });
@@ -129,7 +178,10 @@ const PropertyDetails = ({ t, config, onSelect, onUpdate, formData }) => {
 
   const isUrbanValid = () => {
     const urbanProperties = draft.properties || [];
-    return Boolean(draft.propertyId || urbanProperties[0]?.propertyId);
+    const hasValidConsent = urbanProperties.length
+      ? urbanProperties.every((property) => property.consentToken && Number(property.consentExpiresAt) > Date.now())
+      : draft.consentToken && Number(draft.consentExpiresAt) > Date.now();
+    return Boolean((draft.propertyId || urbanProperties[0]?.propertyId) && hasValidConsent);
   };
 
   const isRuralValid = () =>
@@ -146,10 +198,9 @@ const PropertyDetails = ({ t, config, onSelect, onUpdate, formData }) => {
     if (!canSaveProperty) return;
     const savedProperties = localityType.code === "URBAN"
       ? (() => {
-          const urbanProperty = draft.properties?.[0] || draft;
-          const propertyId = urbanProperty.propertyId || draft.propertyId;
-          const isPrimaryAddress = Boolean(urbanProperty.isPrimaryAddress || draft.isPrimaryAddress);
-          const existingIndex = properties.findIndex(
+        const urbanProperty = draft.properties?.[0] || draft;
+        const propertyId = urbanProperty.propertyId || draft.propertyId;
+        const existingIndex = properties.findIndex(
             (property, index) =>
               index !== editingIndex &&
               property.localityType === "URBAN" &&
@@ -165,8 +216,6 @@ const PropertyDetails = ({ t, config, onSelect, onUpdate, formData }) => {
             ...urbanProperty,
             localityType: "URBAN",
             propertyId,
-            isPrimaryAddress,
-            primaryPropertyId: isPrimaryAddress ? propertyId : "",
             portfolioId: editingIndex !== null
               ? properties[editingIndex].portfolioId
               : `property-${Date.now()}`,
@@ -189,50 +238,13 @@ const PropertyDetails = ({ t, config, onSelect, onUpdate, formData }) => {
       nextProperties.push(...savedProperties);
     }
 
-    if (savedProperties.some((property) => property.isPrimaryAddress)) {
-      nextProperties.forEach((property, index) => {
-        nextProperties[index] = { ...property, isPrimaryAddress: false, primaryPropertyId: "" };
-      });
-      const newPrimary = nextProperties.find((property) => property.portfolioId === savedProperties[0].portfolioId);
-      if (newPrimary) {
-        const primaryIndex = nextProperties.indexOf(newPrimary);
-        nextProperties[primaryIndex] = {
-          ...newPrimary,
-          isPrimaryAddress: true,
-          primaryPropertyId: getPropertyAddressId(newPrimary),
-        };
-      }
-    } else if (nextProperties.length === 1) {
-      nextProperties[0] = {
-        ...nextProperties[0],
-        isPrimaryAddress: true,
-        primaryPropertyId: getPropertyAddressId(nextProperties[0]),
-      };
-    }
-
     persistProperties(nextProperties);
     closeDrawer();
   };
 
   const deleteProperty = (index) => {
     const remainingProperties = properties.filter((_, propertyIndex) => propertyIndex !== index);
-    if (remainingProperties.length === 1 && !remainingProperties[0].isPrimaryAddress) {
-      remainingProperties[0] = {
-        ...remainingProperties[0],
-        isPrimaryAddress: true,
-        primaryPropertyId: getPropertyAddressId(remainingProperties[0]),
-      };
-    }
     persistProperties(remainingProperties);
-  };
-
-  const setPrimaryProperty = (index) => {
-    const nextProperties = properties.map((property, propertyIndex) => ({
-      ...property,
-      isPrimaryAddress: propertyIndex === index,
-      primaryPropertyId: propertyIndex === index ? getPropertyAddressId(property) : "",
-    }));
-    persistProperties(nextProperties);
   };
 
   const handlePropertyOwnershipChange = (option) => {
@@ -245,7 +257,6 @@ const PropertyDetails = ({ t, config, onSelect, onUpdate, formData }) => {
       onUpdate?.(config.key, {
         propertiesPortfolio: [],
         localityType: "",
-        primaryPropertyId: "",
         noProperty: true,
       });
     } else {
@@ -253,11 +264,90 @@ const PropertyDetails = ({ t, config, onSelect, onUpdate, formData }) => {
     }
   };
 
+  const handleFetchLinkedProperties = async () => {
+    setToast(null);
+
+    if (!autoFetchPropertiesEnabled || properties.length || isFetchingLinkedProperties) return;
+    if (!mobileNumber) {
+      setToast({
+        error: true,
+        label: t("PROFILE_PROPERTY_FETCH_MISSING_MOBILE_NUMBER", {
+          defaultValue: "We could not identify your profile to search for linked properties.",
+        }),
+      });
+      return;
+    }
+
+    setIsFetchingLinkedProperties(true);
+    try {
+      const tenantId = Digit.ULBService.getCitizenCurrentTenant(true) || Digit.ULBService.getCurrentTenantId();
+      const response = await Digit.PTService.search({
+        tenantId,
+        filters: { mobileNumber, limit: 10 },
+      });
+      const seenPropertyIds = new Set();
+      const linkedProperties = (response?.Properties || [])
+        .filter((property) => property?.propertyId)
+        .filter((property) => {
+          const propertyId = String(property.propertyId).toLowerCase();
+          if (seenPropertyIds.has(propertyId)) return false;
+          seenPropertyIds.add(propertyId);
+          return true;
+        })
+        .map((property) => {
+          const propertyId = property.propertyId;
+          return {
+            localityType: "URBAN",
+            propertyId,
+            tenantId: property.tenantId || tenantId,
+            propertyTaxAmount: property.propertyTaxAmount ?? property.taxAmount ?? 0,
+            ownerName: getPropertyOwnerName(property),
+            propertyAddress: getPropertyAddress(property),
+            status: property.status,
+            ownershipCategory: property.ownershipCategory || "",
+            consentToken: "",
+            consentExpiresAt: 0,
+            fetchedByMobileSearch: true,
+            portfolioId: `linked-property-${propertyId}`,
+          };
+        });
+
+      if (!linkedProperties.length) {
+        setToast({
+          error: true,
+          label: t("PROFILE_NO_LINKED_PROPERTIES_FOUND", {
+            defaultValue: "No properties linked to your profile were found. You can add a property manually.",
+          }),
+        });
+        return;
+      }
+
+      persistProperties(linkedProperties);
+      setToast({
+        error: false,
+        label: t("PROFILE_LINKED_PROPERTIES_FOUND", {
+          count: linkedProperties.length,
+          defaultValue: "Found {{count}} linked properties.",
+        }),
+      });
+    } catch (error) {
+      console.error("Failed to fetch properties linked to the user's profile:", error);
+      setToast({
+        error: true,
+        label: t("PROFILE_PROPERTY_FETCH_FAILED", {
+          defaultValue: "We could not fetch linked properties. Please try again or add a property manually.",
+        }),
+      });
+    } finally {
+      setIsFetchingLinkedProperties(false);
+    }
+  };
+
   const getPropertyTitle = (property) => {
     if (property.localityType === "RURAL") {
       return property.village?.name || property.village || "Rural property";
     }
-    return `Property ID: ${property.propertyId || property.primaryPropertyId || "Urban property"}`;
+    return `Property ID: ${property.propertyId || "Urban property"}`;
   };
 
   const getPropertyLocation = (property) => {
@@ -274,35 +364,34 @@ const PropertyDetails = ({ t, config, onSelect, onUpdate, formData }) => {
       onSelect(config.key, {
         propertiesPortfolio: [],
         localityType: "",
-        primaryPropertyId: "",
         noProperty: true,
       }, false);
       return;
     }
     if (!properties.length) return;
-    const hasPrimaryProperty = properties.some((property) => property.isPrimaryAddress);
-
-    if (properties.length > 1 && !hasPrimaryProperty) {
+    const hasUnexpiredUrbanConsents = properties
+      .filter((property) => property.localityType === "URBAN" && !property.fetchedByMobileSearch)
+      .every((property) => property.consentToken && Number(property.consentExpiresAt) > Date.now());
+    if (!hasUnexpiredUrbanConsents) {
       setToast({
         error: true,
-        label: t(("PROFILE_SELECT_PRIMARY_URBAN_PROPERTY")),
+        label: t("PROFILE_PROPERTY_REVERIFY_REQUIRED", "Verify ownership by OTP before saving this property."),
       });
       return;
     }
-
-    const selectedProperties =
-      properties.length === 1 && !hasPrimaryProperty
-        ? [{ ...properties[0], isPrimaryAddress: true, primaryPropertyId: getPropertyAddressId(properties[0]) }]
-        : properties;
     onSelect(config.key, {
-      propertiesPortfolio: selectedProperties,
-      localityType: selectedProperties[0].localityType,
+      propertiesPortfolio: properties,
+      localityType: properties[0].localityType,
       noProperty: false,
-      primaryPropertyId: getPropertyAddressId(selectedProperties.find((property) => property.isPrimaryAddress)),
     }, false);
   };
-  const hasPrimaryProperty = properties.some((property) => property.isPrimaryAddress);
-  const canProceed = noProperty || (properties.length > 0 && (properties.length === 1 || hasPrimaryProperty));
+  const allUrbanPropertiesVerified = properties
+    .filter((property) => property.localityType === "URBAN" && !property.fetchedByMobileSearch)
+    .every((property) => property.consentToken && Number(property.consentExpiresAt) > Date.now());
+  const canProceed = noProperty || (
+    properties.length > 0 &&
+    allUrbanPropertiesVerified
+  );
   const propertyOwnershipOptions = [
     { code: "YES", name: t(("PROFILE_PROPERTY_OWNED_YES"))},
     { code: "NO", name: t(("PROFILE_PROPERTY_OWNED_NO"))},
@@ -318,13 +407,28 @@ const PropertyDetails = ({ t, config, onSelect, onUpdate, formData }) => {
           <CardLabel>{t(("PROFILE_DO_YOU_OWN_PROPERTY"))}</CardLabel>
           <RadioButtons  name="ppp-property-ownership" options={propertyOwnershipOptions} optionsKey="name"
             selectedOption={propertyOwnershipOptions.find((option) => option.code === (noProperty ? "NO" : "YES"))}
-            onSelect={handlePropertyOwnershipChange} disabled={isViewMode} innerStyles={{ display: "flex", alignItems: "center", marginRight: "24px" }}
+            onSelect={handlePropertyOwnershipChange} disabled={isViewMode} innerStyles={{ display: "flex", alignItems: "center" }}
           />
         </div>
 
         {!isViewMode && !noProperty && (
-          <div className="property-details-add-sticky">
-            <button type="button" className="property-details-add-btn" onClick={openAddProperty}> + Add Property</button>
+          <div className="property-details-action-row">
+            {autoFetchPropertiesEnabled && properties.length === 0 && (
+              <div className="property-details-fetch-consent">
+                <button
+                  type="button"
+                  className="profile-btn-primary"
+                  onClick={handleFetchLinkedProperties}
+                  disabled={isFetchingLinkedProperties}
+                >
+                  {t("PROFILE_FETCH_PROPERTIES", "Fetch Properties")}
+                </button>
+                {isFetchingLinkedProperties && <Loader />}
+              </div>
+            )}
+            <button type="button" className="property-details-add-btn" onClick={openAddProperty}>
+              + Add Property
+            </button>
           </div>
         )}
 
@@ -341,10 +445,14 @@ const PropertyDetails = ({ t, config, onSelect, onUpdate, formData }) => {
                 <div>
                   <div className="property-details-summary-title">
                     {getPropertyTitle(property)}
-                    {property.isPrimaryAddress && (
-                      <span className="property-details-primary-badge">{t(("PROFILE_PRIMARY_ADDRESS"))}</span>
-                    )}
                   </div>
+                  {property.localityType === "URBAN" &&
+                    !property.fetchedByMobileSearch &&
+                    (!property.consentToken || Number(property.consentExpiresAt) <= Date.now()) && (
+                      <div className="property-details-summary-meta" role="alert">
+                        {t("PROFILE_PROPERTY_REVERIFY_REQUIRED", "Verify ownership by OTP before saving this property.")}
+                      </div>
+                    )}
                   <div className="property-details-summary-location">Location: {getPropertyLocation(property)}</div>
                   <div className="property-details-summary-type">
                     <span>Type:</span>{" "}
@@ -358,15 +466,6 @@ const PropertyDetails = ({ t, config, onSelect, onUpdate, formData }) => {
                 </div>
                 {!isViewMode && (
                   <div className="profile-property-summary-actions property-details-card-actions">
-                    {!property.isPrimaryAddress && (
-                      <button
-                        type="button"
-                        className="property-details-primary-action-btn"
-                        onClick={() => setPrimaryProperty(index)}
-                      >
-                        {t(("PROFILE_MARK_AS_PRIMARY"))}
-                      </button>
-                    )}
                     <button type="button" className="property-details-icon-btn" onClick={() => openEditProperty(index)} aria-label="Edit property">
                       <EditIcon />
                     </button>
@@ -398,14 +497,24 @@ const PropertyDetails = ({ t, config, onSelect, onUpdate, formData }) => {
 
               <div className="profile-property-drawer-body property-details-drawer-body">
                 <CardLabel>Locality Type <span className="astericColor">*</span></CardLabel>
-                <Dropdown selected={localityType} select={handleLocalityTypeChange} option={LOCALITY_TYPE_OPTIONS}
+                <Dropdown selected={localityType} select={handleLocalityTypeChange} option={localityTypeOptions}
                   optionKey="name" placeholder="Urban/Rural" />
                 {localityType?.code === "URBAN" && (<UrbanPropertyForm t={t} data={draft} onChange={updateDraft}
                     existingPropertyIds={properties.filter((property, index) => index !== editingIndex && property.localityType === "URBAN")
                       .map((property) => property.propertyId)}
                   />
                 )}
-                {localityType?.code === "RURAL" && (<RuralPropertyForm t={t} data={draft} onChange={updateDraft} />)}
+                {localityType?.code === "RURAL" && (
+                  <RuralPropertyForm
+                    t={t}
+                    data={draft}
+                    onChange={updateDraft}
+                    gramPanchayatOptions={gramPanchayatOptions}
+                    villageOptions={villageOptions}
+                    wardOptions={wardOptions}
+                    documentTypeOptions={documentTypeOptions}
+                  />
+                )}
               </div>
 
               <div className="profile-property-drawer-footer property-details-drawer-footer">

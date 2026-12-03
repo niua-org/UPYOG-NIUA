@@ -106,7 +106,7 @@ const FoundFamily = () => {
     const pairs = [
       ["PROFILE_LOCALITY_TYPE", propertyDetails.localityType ? t(`${propertyDetails.localityType}`) : null],
       isUrban
-        ? ["PROFILE_PROPERTY_ID", propertyDetails.primaryPropertyId || propertyDetails.propertyId]
+        ? ["PROFILE_PROPERTY_ID", propertyDetails.propertyId]
         : ["PROFILE_GRAM_PANCHAYAT", propertyDetails.gramPanchayat?.name || propertyDetails.gramPanchayat],
       isUrban
         ? ["PROFILE_PROPERTY_LOCATION", propertyDetails.propertyAddress]

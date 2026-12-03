@@ -167,7 +167,7 @@ const FamilyCreate = ({ parentRoute }) => {
             path={`${routeObj.route}`}
             key={index}
             element={
-              <Component config={{ texts, inputs, key, isViewMode }} onSelect={handleSelect} onUpdate={handleUpdate} onSkip={handleSkip} t={t} formData={params} onAdd={handleMultiple} />
+              <Component config={{ texts, inputs, key, isViewMode, autoFetchProperties: routeObj.autoFetchProperties }} onSelect={handleSelect} onUpdate={handleUpdate} onSkip={handleSkip} t={t} formData={params} onAdd={handleMultiple} />
             }
           />
         );

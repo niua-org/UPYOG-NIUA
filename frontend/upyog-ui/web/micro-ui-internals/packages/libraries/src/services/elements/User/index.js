@@ -365,6 +365,26 @@ export const UserService = {
       userService: true,
     }),
 
+  sendUrbanPropertyOtp: (details) =>
+    ServiceRequest({
+      serviceName: "sendUrbanPropertyOtp",
+      url: Urls.profile.sendUrbanPropertyOtp,
+      data: details,
+      auth: true,
+      method: "POST",
+      userService: true,
+    }),
+
+  verifyUrbanPropertyOtp: (details) =>
+    ServiceRequest({
+      serviceName: "verifyUrbanPropertyOtp",
+      url: Urls.profile.verifyUrbanPropertyOtp,
+      data: details,
+      auth: true,
+      method: "POST",
+      userService: true,
+    }),
+
   verifyProfile: (details) =>
     ServiceRequest({
       url: Urls.profile.verifyProfile,
