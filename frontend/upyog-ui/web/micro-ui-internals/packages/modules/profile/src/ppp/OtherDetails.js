@@ -1,6 +1,6 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Dropdown, FormStep } from "@nudmcdgnpm/digit-ui-react-components";
+import { Dropdown, FormStep, TextInput } from "@nudmcdgnpm/digit-ui-react-components";
 import { FormField } from "../utils";
 
 const YES_NO_OPTIONS = [
@@ -16,6 +16,41 @@ const LAND_UNIT_OPTIONS = ["Acre", "Bigha", "Biswa", "According to the states"].
   name,
 }));
 
+// TODO: move to MDMS (Family master). Labels are translated at render time via optionKey="i18nKey".
+const EDUCATION_OPTIONS = [
+  { code: "NO_FORMAL", i18nKey: "PROFILE_EDUCATION_NO_FORMAL" },
+  { code: "BELOW_10TH", i18nKey: "PROFILE_EDUCATION_BELOW_10TH" },
+  { code: "10TH", i18nKey: "PROFILE_EDUCATION_10TH" },
+  { code: "12TH", i18nKey: "PROFILE_EDUCATION_12TH" },
+  { code: "ITI", i18nKey: "PROFILE_EDUCATION_ITI" },
+  { code: "POLYTECHNIC", i18nKey: "PROFILE_EDUCATION_POLYTECHNIC" },
+  { code: "GRADUATE", i18nKey: "PROFILE_EDUCATION_GRADUATE" },
+  { code: "POST_GRADUATE", i18nKey: "PROFILE_EDUCATION_POST_GRADUATE" },
+  { code: "DOCTORATE", i18nKey: "PROFILE_EDUCATION_DOCTORATE" },
+];
+
+const IFSC_REGEX = /^[A-Z]{4}0[A-Z0-9]{6}$/;
+const ACCOUNT_NUMBER_REGEX = /^\d{9,18}$/;
+const MIN_PASSING_YEAR = 1950;
+// Current year down to MIN_PASSING_YEAR, newest first
+const YEAR_OPTIONS = Array.from({ length: new Date().getFullYear() - MIN_PASSING_YEAR + 1 }, (_, i) => {
+  const year = String(new Date().getFullYear() - i);
+  return { code: year, name: year };
+});
+
+/**
+ * Looks up the branch name for an IFSC code.
+ * Returns the branch name, or null when the IFSC does not exist (404). Throws on network / server errors.
+ */
+const fetchBranchByIfsc = async (ifsc, signal) => {
+  if (!IFSC_REGEX.test(ifsc)) throw new Error("INVALID_IFSC");
+  const res = await fetch(`https://ifsc.razorpay.com/${ifsc}`, { signal });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error("IFSC_LOOKUP_FAILED");
+  const data = await res.json();
+  return data?.BRANCH || "";
+};
+
 const OtherDetails = ({ t, config, onSelect, formData }) => {
   const [searchParams] = useSearchParams();
   const isViewMode = searchParams.get("mode") === "view" || !!config?.isViewMode;
@@ -27,8 +62,16 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
     blockTown: saved.blockTown || null,
     wardVillage: saved.wardVillage || null,
     landUnit: saved.landUnit || null,
+    highestEducation: saved.highestEducation || null,
+    passingYear: saved.passingYear || null,
+    hasBankAccount: saved.hasBankAccount || null,
+    bankAccountNumber: saved.bankAccountNumber || "",
+    ifscCode: saved.ifscCode || "",
+    branchName: saved.branchName || "",
   });
   const [errors, setErrors] = useState({});
+  // IDLE | LOADING | FOUND | NOT_FOUND | ERROR (ERROR = lookup service unreachable, branch name becomes editable)
+  const [ifscStatus, setIfscStatus] = useState("IDLE");
 
   const updateField = (field, value) => {
     setForm((previous) => ({ ...previous, [field]: value }));
@@ -37,8 +80,34 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
 
   const showAgriculturalDetails = form.ownsAgriculturalLand?.code === "YES";
   const showLandLocation = showAgriculturalDetails && !!form.landLocatedInState;
+  const showBankDetails = form.hasBankAccount?.code === "YES";
 
-  const validate = () => {
+  // Auto-fill Branch Name as soon as a valid 11-character IFSC is entered
+  useEffect(() => {
+    if (!showBankDetails || !IFSC_REGEX.test(form.ifscCode)) {
+      setIfscStatus("IDLE");
+      return undefined;
+    }
+    const controller = new AbortController();
+    setIfscStatus("LOADING");
+    fetchBranchByIfsc(form.ifscCode, controller.signal)
+      .then((branch) => {
+        if (branch === null) {
+          setIfscStatus("NOT_FOUND");
+          setForm((previous) => ({ ...previous, branchName: "" }));
+        } else {
+          setIfscStatus("FOUND");
+          setForm((previous) => ({ ...previous, branchName: branch }));
+        }
+      })
+      .catch((err) => {
+        if (err?.name !== "AbortError") setIfscStatus("ERROR");
+      });
+    return () => controller.abort();
+  }, [form.ifscCode, showBankDetails]);
+
+  // Pure: collects every validation error for the current values (does not touch state)
+  const collectErrors = () => {
     const nextErrors = {};
     if (!form.ownsAgriculturalLand) nextErrors.ownsAgriculturalLand = "CORE_COMMON_REQUIRED_ERRMSG";
     if (showAgriculturalDetails) {
@@ -50,6 +119,26 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
         if (!form.landUnit) nextErrors.landUnit = "CORE_COMMON_REQUIRED_ERRMSG";
       }
     }
+    if (!form.highestEducation) nextErrors.highestEducation = "CORE_COMMON_REQUIRED_ERRMSG";
+    if (!form.hasBankAccount) nextErrors.hasBankAccount = "CORE_COMMON_REQUIRED_ERRMSG";
+    if (showBankDetails) {
+      if (!form.bankAccountNumber) nextErrors.bankAccountNumber = "CORE_COMMON_REQUIRED_ERRMSG";
+      else if (!ACCOUNT_NUMBER_REGEX.test(form.bankAccountNumber)) nextErrors.bankAccountNumber = "PROFILE_INVALID_ACCOUNT_NUMBER";
+
+      if (!form.ifscCode) nextErrors.ifscCode = "CORE_COMMON_REQUIRED_ERRMSG";
+      else if (!IFSC_REGEX.test(form.ifscCode)) nextErrors.ifscCode = "PROFILE_INVALID_IFSC";
+      else if (ifscStatus === "NOT_FOUND") nextErrors.ifscCode = "PROFILE_IFSC_NOT_FOUND";
+
+      // Empty while the lookup is running (or after a failed lookup until typed manually)
+      if (!form.branchName?.trim()) nextErrors.branchName = "CORE_COMMON_REQUIRED_ERRMSG";
+    }
+    return nextErrors;
+  };
+
+  const isFormComplete = Object.keys(collectErrors()).length === 0;
+
+  const validate = () => {
+    const nextErrors = collectErrors();
     setErrors(nextErrors);
     return Object.keys(nextErrors).length === 0;
   };
@@ -66,28 +155,17 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
         ...config,
         texts: {
           ...config?.texts,
-          header: config?.texts?.header || "Other Details",
-          submitBarLabel: isViewMode ? "COMMON_NEXT" : (config?.texts?.submitBarLabel || "COMMON_SAVE_NEXT"),
+          submitBarLabel: isViewMode ? "COMMON_NEXT" : config?.texts?.submitBarLabel || "COMMON_SAVE_NEXT",
         },
       }}
       onSelect={handleNext}
-      isDisabled={isViewMode ? false : !form.ownsAgriculturalLand || (showAgriculturalDetails && (
-        !form.landLocatedInState ||
-        (showLandLocation && (!form.district || !form.blockTown || !form.wardVillage || !form.landUnit))
-      ))}
+      isDisabled={isViewMode ? false : !isFormComplete}
       t={t}
     >
       <div className="rural-property-section">
-        <div className="rural-property-section-title">
-          {t("PROFILE_AGRICULTURE_PROPERTY_DETAILS", "Agriculture Property Details")}
-        </div>
+        <div className="rural-property-section-title">{t("PROFILE_AGRICULTURE_PROPERTY_DETAILS")}</div>
         <div className="profile-grid-3col">
-          <FormField
-            label={t("PROFILE_OWN_AGRICULTURAL_LAND", "Do you own agricultural land")}
-            required
-            error={errors.ownsAgriculturalLand}
-            t={t}
-          >
+          <FormField label={t("PROFILE_OWN_AGRICULTURAL_LAND")} required error={errors.ownsAgriculturalLand} t={t}>
             <Dropdown
               selected={form.ownsAgriculturalLand}
               select={(value) => {
@@ -113,12 +191,7 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
           </FormField>
 
           {showAgriculturalDetails && (
-            <FormField
-              label={t("PROFILE_AGRICULTURAL_LAND_IN_STATE", "Is land located in State")}
-              required
-              error={errors.landLocatedInState}
-              t={t}
-            >
+            <FormField label={t("PROFILE_AGRICULTURAL_LAND_IN_STATE")} required error={errors.landLocatedInState} t={t}>
               <Dropdown
                 selected={form.landLocatedInState}
                 select={(value) => {
@@ -150,7 +223,7 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
 
           {showLandLocation && (
             <>
-              <FormField label={t("PROFILE_DISTRICT", "District")} required error={errors.district} t={t}>
+              <FormField label={t("PROFILE_DISTRICT")} required error={errors.district} t={t}>
                 <Dropdown
                   selected={form.district}
                   select={(value) => updateField("district", value)}
@@ -161,7 +234,7 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
                   disable={isViewMode}
                 />
               </FormField>
-              <FormField label={t("PROFILE_BLOCK_TOWN", "Block/Town")} required error={errors.blockTown} t={t}>
+              <FormField label={t("PROFILE_BLOCK_TOWN")} required error={errors.blockTown} t={t}>
                 <Dropdown
                   selected={form.blockTown}
                   select={(value) => updateField("blockTown", value)}
@@ -172,7 +245,7 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
                   disable={isViewMode}
                 />
               </FormField>
-              <FormField label={t("PROFILE_WARD_VILLAGE", "Ward/Village")} required error={errors.wardVillage} t={t}>
+              <FormField label={t("PROFILE_WARD_VILLAGE")} required error={errors.wardVillage} t={t}>
                 <Dropdown
                   selected={form.wardVillage}
                   select={(value) => updateField("wardVillage", value)}
@@ -183,7 +256,7 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
                   disable={isViewMode}
                 />
               </FormField>
-              <FormField label={t("PROFILE_UNIT_OF_LAND", "Unit of land")} required error={errors.landUnit} t={t}>
+              <FormField label={t("PROFILE_UNIT_OF_LAND")} required error={errors.landUnit} t={t}>
                 <Dropdown
                   selected={form.landUnit}
                   select={(value) => updateField("landUnit", value)}
@@ -200,8 +273,115 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
       </div>
 
       <div className="rural-property-section">
-        <div className="rural-property-section-title">
-          {t("PROFILE_EDUCATION_DETAILS", "Education Details")}
+        <div className="rural-property-section-title">{t("PROFILE_EDUCATION_DETAILS")}</div>
+        <div className="profile-grid-3col">
+          <FormField label={t("PROFILE_HIGHEST_EDUCATION")} required error={errors.highestEducation} t={t}>
+            <Dropdown
+              selected={form.highestEducation}
+              select={(value) => updateField("highestEducation", value)}
+              option={EDUCATION_OPTIONS}
+              optionKey="i18nKey"
+              t={t}
+              placeholder={t("SELECT")}
+              disable={isViewMode}
+              optionCardStyles={{ maxHeight: "220px", overflowY: "auto" }}
+            />
+          </FormField>
+
+          <FormField label={t("PROFILE_EDUCATION_PASSING_YEAR")} error={errors.passingYear} t={t}>
+            <Dropdown
+              selected={form.passingYear}
+              select={(value) => updateField("passingYear", value)}
+              option={YEAR_OPTIONS}
+              optionKey="name"
+              t={t}
+              placeholder={t("SELECT")}
+              disable={isViewMode}
+              optionCardStyles={{ maxHeight: "180px", overflowY: "auto" }}
+            />
+          </FormField>
+
+          <FormField label={t("PROFILE_HAS_BANK_ACCOUNT")} required error={errors.hasBankAccount} t={t}>
+            <Dropdown
+              selected={form.hasBankAccount}
+              select={(value) => {
+                setForm((previous) => ({
+                  ...previous,
+                  hasBankAccount: value,
+                  ...(value?.code === "NO" && { bankAccountNumber: "", ifscCode: "", branchName: "" }),
+                }));
+                setErrors((previous) => ({
+                  ...previous,
+                  hasBankAccount: null,
+                  bankAccountNumber: null,
+                  ifscCode: null,
+                  branchName: null,
+                }));
+              }}
+              option={YES_NO_OPTIONS}
+              optionKey="name"
+              t={t}
+              placeholder={t("SELECT")}
+              disable={isViewMode}
+            />
+          </FormField>
+
+          {showBankDetails && (
+            <>
+              <FormField label={t("PROFILE_BANK_ACCOUNT_NUMBER")} required error={errors.bankAccountNumber} t={t}>
+                <TextInput
+                  t={t}
+                  type="text"
+                  name="bankAccountNumber"
+                  value={form.bankAccountNumber}
+                  placeholder={t("PROFILE_BANK_ACCOUNT_NUMBER")}
+                  inputMode="numeric"
+                  maxLength={18}
+                  onChange={(e) => updateField("bankAccountNumber", e.target.value.replace(/\D/g, "").slice(0, 18))}
+                  disable={isViewMode}
+                />
+              </FormField>
+
+              <FormField
+                label={t("PROFILE_IFSC_CODE")}
+                required
+                error={errors.ifscCode || (ifscStatus === "NOT_FOUND" ? "PROFILE_IFSC_NOT_FOUND" : null)}
+                t={t}
+              >
+                <TextInput
+                  t={t}
+                  type="text"
+                  name="ifscCode"
+                  value={form.ifscCode}
+                  placeholder="ABCD0123456"
+                  maxLength={11}
+                  onChange={(e) => {
+                    const ifscCode = e.target.value
+                      .toUpperCase()
+                      .replace(/[^A-Z0-9]/g, "")
+                      .slice(0, 11);
+                    // Branch name belongs to the previous IFSC, so clear it; the effect refills it once the IFSC is valid
+                    setForm((previous) => ({ ...previous, ifscCode, branchName: "" }));
+                    setErrors((previous) => ({ ...previous, ifscCode: null, branchName: null }));
+                  }}
+                  disable={isViewMode}
+                />
+              </FormField>
+
+              <FormField label={t("PROFILE_BRANCH_NAME")} required error={errors.branchName} t={t}>
+                <TextInput
+                  t={t}
+                  type="text"
+                  name="branchName"
+                  value={form.branchName}
+                  placeholder={t("PROFILE_BRANCH_NAME")}
+                  onChange={(e) => updateField("branchName", e.target.value)}
+                  // Pre-filled from IFSC; editable only if the lookup service could not be reached
+                  disable={isViewMode || ifscStatus !== "ERROR"}
+                />
+              </FormField>
+            </>
+          )}
         </div>
       </div>
     </FormStep>
