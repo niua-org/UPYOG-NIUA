@@ -276,13 +276,13 @@ const RelativeFields = ({ prefix, form, errors, setField, t, disabled, maxDate, 
 };
 
 // ─── AddressSection ───────────────────────────────────────────────────────────
-const AddressSection = ({ form, errors, setField, t, disabled, allCities, structuredLocalities }) => (
+const AddressSection = ({ form, errors, setField, t, disabled, allCities, structuredLocalities, addressTypeOptions }) => (
   <>
     <FormField label={t("COMMON_ADDRESS_TYPE")} required error={errors.addressType} t={t}>
       <Dropdown
         selected={form.addressType}
         select={(v) => setField("addressType", v)}
-        option={ADDRESS_TYPE_OPTIONS}
+        option={addressTypeOptions}
         optionKey="i18nKey"
         t={t}
         placeholder={t("SELECT")}
@@ -782,6 +782,7 @@ const FamilyDetails = ({ config, onSelect, formData }) => {
             disabled={isViewMode || sameAddressAsHof}
             allCities={allCities}
             structuredLocalities={structuredLocalities}
+            addressTypeOptions={ADDRESS_TYPE_OPTIONS}
           />
 
           {/* ── Electricity Details ── */}
