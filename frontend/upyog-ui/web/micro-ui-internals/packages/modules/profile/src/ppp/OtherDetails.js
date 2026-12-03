@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Dropdown, FormStep, TextInput } from "@nudmcdgnpm/digit-ui-react-components";
 import { FormField } from "../utils";
+import { formatMasterOptions } from "../utils";
 
 /**
  * OtherDetails — Step ("Other Details") of the Create Family flow (PPP).
@@ -57,6 +58,7 @@ const fetchBranchByIfsc = async (ifsc, signal) => {
 
 const OtherDetails = ({ t, config, onSelect, formData }) => {
   const [searchParams] = useSearchParams();
+  const stateId = Digit.ULBService.getStateId();
   const isViewMode = searchParams.get("mode") === "view" || !!config?.isViewMode;
   const saved = formData?.[config?.key] || {};
   const [form, setForm] = useState({
@@ -110,7 +112,7 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
     }
   );
 
-    const { data: incomeMdms = {} } = Digit.Hooks.useEnabledMDMS(
+    const { data: familyDetails = {} } = Digit.Hooks.useEnabledMDMS(
       stateId,
       "Family",
       [{ name: "EducationDetails" }, { name: "Village" }],
@@ -118,13 +120,13 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
         select: (data) => {
           const family = data?.["Family"] || {};
           return {
-            taxIdTypes: formatMasterOptions(family.EducationDetails),
-            incomeProof: formatMasterOptions(family.Village),
+            EducationDetails: formatMasterOptions(family.EducationDetails),
+            Village: formatMasterOptions(family.Village),
           };
         },
       }
     );
-    const { taxIdTypes: EDUCATION_OPTIONS = [], incomeProof: VILLAGE_OPTIONS = [] } = incomeMdms;
+    const { EducationDetails: EDUCATION_OPTIONS = [], Village: VILLAGE_OPTIONS = [] } = familyDetails;
 
   const showAgriculturalDetails = form.ownsAgriculturalLand?.code === "YES";
   const showLandLocation = showAgriculturalDetails && !!form.landLocatedInState;
@@ -309,7 +311,7 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
                   selected={form.landUnit}
                   select={(value) => updateField("landUnit", value)}
                   option={LandUnits}
-                  optionKey="name"
+                  optionKey="i18nKey"
                   t={t}
                   placeholder={t("SELECT")}
                   disable={isViewMode}
