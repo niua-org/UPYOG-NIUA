@@ -2,7 +2,6 @@ package org.egov.infra.mdms.controller;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import jakarta.servlet.http.HttpServletRequest;
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.infra.mdms.model.Config;
 import org.egov.infra.mdms.model.ConfigResponse;
@@ -22,7 +21,6 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
-import static org.mockito.Mockito.mock;
 
 @ExtendWith(MockitoExtension.class)
 class ConfigControllerTest {
@@ -47,7 +45,7 @@ class ConfigControllerTest {
         Config created = Config.builder().id("theme-1").build();
         when(configService.create(config, request.getRequestInfo(), null)).thenReturn(created);
 
-        ResponseEntity<?> response = controller.create(request, null);
+        ResponseEntity<?> response = controller.create(request);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         ConfigResponse body = (ConfigResponse) response.getBody();
@@ -68,7 +66,7 @@ class ConfigControllerTest {
         when(configService.create(config, request.getRequestInfo(), null))
                 .thenThrow(new CustomException("CONFIG_INVALID", "invalid"));
 
-        assertThatThrownBy(() -> controller.create(request, null))
+        assertThatThrownBy(() -> controller.create(request))
                 .isInstanceOf(CustomException.class)
                 .hasMessageContaining("invalid");
     }
@@ -88,7 +86,7 @@ class ConfigControllerTest {
                 "pg", "THEME", "PROD", "LOGIN", null, null, null, false, 0, 100, request.getRequestInfo()))
                 .thenReturn(List.of(result));
 
-        ResponseEntity<?> response = controller.search(request, null);
+        ResponseEntity<?> response = controller.search(request);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         ConfigResponse body = (ConfigResponse) response.getBody();
@@ -96,19 +94,4 @@ class ConfigControllerTest {
         assertThat(body.getResponseInfo()).isNotNull();
     }
 
-    @Test
-    void legacyThemeSearchKeepsListResponseShape() {
-        Config criteria = Config.builder().tenantId("pg").configType("THEME").build();
-        ConfigWorkflowRequest request = workflowRequest(criteria, RequestInfo.builder().build());
-        when(configService.search(
-                "pg", "THEME", null, null, null, null, null, null, 0, 100, request.getRequestInfo()))
-                .thenReturn(List.of(Config.builder().id("theme-1").build()));
-        HttpServletRequest servletRequest = mock(HttpServletRequest.class);
-        when(servletRequest.getRequestURI()).thenReturn("/mdms-v2/v1/theme-config/_search");
-
-        ResponseEntity<?> response = controller.search(request, servletRequest);
-
-        assertThat(response.getBody()).isInstanceOf(List.class);
-        assertThat((List<?>) response.getBody()).hasSize(1);
-    }
 }

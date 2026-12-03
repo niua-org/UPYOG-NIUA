@@ -13,20 +13,16 @@ import org.egov.tracer.model.CustomException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
-import java.util.Map;
 
 /**
- * Handles generic configuration endpoints and preserves the legacy theme URL
- * for existing clients during the compatibility period.
+ * Handles generic configuration endpoints.
  */
 @RestController
 @RequiredArgsConstructor
-@RequestMapping({"/v1/config", "/v1/theme-config"})
+@RequestMapping("/v1/config")
 public class ConfigController {
 
-    private static final String LEGACY_PATH = "/v1/theme-config/";
     private static final int DEFAULT_OFFSET = 0;
     private static final int DEFAULT_LIMIT = 100;
 
@@ -41,18 +37,11 @@ public class ConfigController {
      */
     @PostMapping("/_create")
     public ResponseEntity<?> create(
-            @Valid @RequestBody ConfigWorkflowRequest request,
-            HttpServletRequest servletRequest) {
+            @Valid @RequestBody ConfigWorkflowRequest request) {
         Config response = configService.create(
                 request.getConfig(),
                 request.getRequestInfo(),
                 request.getAction());
-
-        if (isLegacyRequest(servletRequest)) {
-            return ResponseEntity.ok(Map.of(
-                    "Status", "Config created successfully",
-                    "id", response.getId()));
-        }
 
         return ResponseEntity.ok(configResponse(
                 request.getRequestInfo(),
@@ -69,16 +58,11 @@ public class ConfigController {
      */
     @PostMapping("/_update")
     public ResponseEntity<?> update(
-            @Valid @RequestBody ConfigWorkflowRequest request,
-            HttpServletRequest servletRequest) {
+            @Valid @RequestBody ConfigWorkflowRequest request) {
         Config response = configService.update(
                 request.getConfig(),
                 request.getRequestInfo(),
                 request.getAction());
-
-        if (isLegacyRequest(servletRequest)) {
-            return ResponseEntity.ok(response);
-        }
 
         return ResponseEntity.ok(configResponse(request.getRequestInfo(), response, null));
     }
@@ -92,8 +76,7 @@ public class ConfigController {
      */
     @PostMapping("/_search")
     public ResponseEntity<?> search(
-            @Valid @RequestBody ConfigWorkflowRequest request,
-            HttpServletRequest servletRequest) {
+            @Valid @RequestBody ConfigWorkflowRequest request) {
         Config criteria = request.getConfig();
         if (criteria == null) {
             throw new CustomException("CONFIG_SEARCH_CRITERIA_REQUIRED", "Config search criteria are mandatory");
@@ -114,10 +97,6 @@ public class ConfigController {
                 limit,
                 request.getRequestInfo());
 
-        if (isLegacyRequest(servletRequest)) {
-            return ResponseEntity.ok(response);
-        }
-
         return ResponseEntity.ok(ConfigResponse.builder()
                 .responseInfo(responseInfo(request.getRequestInfo()))
                 .configs(response)
@@ -133,16 +112,11 @@ public class ConfigController {
      */
     @PostMapping("/_action")
     public ResponseEntity<?> workflowUpdate(
-            @Valid @RequestBody ConfigWorkflowRequest request,
-            HttpServletRequest servletRequest) {
+            @Valid @RequestBody ConfigWorkflowRequest request) {
         Config response = configService.updateWorkflowStatus(
                 request.getConfig(),
                 request.getAction(),
                 request.getRequestInfo());
-
-        if (isLegacyRequest(servletRequest)) {
-            return ResponseEntity.ok(response);
-        }
 
         return ResponseEntity.ok(configResponse(request.getRequestInfo(), response, null));
     }
@@ -161,8 +135,4 @@ public class ConfigController {
         return ResponseInfoUtil.createResponseInfoFromRequestInfo(safeRequestInfo, Boolean.TRUE);
     }
 
-    private boolean isLegacyRequest(HttpServletRequest request) {
-        return request != null && request.getRequestURI() != null
-                && request.getRequestURI().contains(LEGACY_PATH);
-    }
 }
