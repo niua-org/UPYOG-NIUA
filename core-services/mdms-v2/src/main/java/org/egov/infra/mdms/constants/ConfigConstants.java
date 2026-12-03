@@ -1,48 +1,81 @@
 package org.egov.infra.mdms.constants;
 
+/**
+ * Defines configuration types, workflow values, roles, error codes and messages.
+ */
 public final class ConfigConstants {
 
+    /** Prevents instantiation of this utility constants class. */
     private ConfigConstants() {
     }
 
+    /** Theme configuration type. */
     public static final String THEME_CONFIG_TYPE = "THEME";
+    /** Form configuration type. */
     public static final String FORM_CONFIG_TYPE = "FORM";
+    /** Default deployment environment. */
     public static final String DEFAULT_ENVIRONMENT = "PROD";
+    /** Draft workflow status. */
     public static final String DRAFT = "DRAFT";
+    /** Pending approval status. */
     public static final String PENDING = "PENDING";
+    /** Approved configuration status. */
     public static final String APPROVED = "APPROVED";
+    /** Deployed or active configuration status. */
     public static final String DEPLOYED = "DEPLOYED";
+    /** Default configuration status. */
     public static final String DEFAULT = "DEFAULT";
+    /** Creates or publishes a configuration. */
     public static final String PUBLISH = "PUBLISH";
+    /** Activates a configuration. */
     public static final String ACTIVATE = "ACTIVATE";
+    /** Deactivates a configuration. */
     public static final String DEACTIVATE = "DEACTIVATE";
+    /** Deploys an approved configuration. */
     public static final String DEPLOY = "DEPLOY";
+    /** Sets an approved configuration as default. */
     public static final String SET_DEFAULT = "SET_DEFAULT";
+    /** Role required to approve or reject configurations. */
     public static final String CONFIG_ADMIN_ROLE = "CONFIG_ADMIN";
+    /** Maximum number of configurations returned by one search. */
     public static final int MAX_SEARCH_LIMIT = 500;
 
+    /** Error code for invalid configuration state transitions. */
     public static final String CONFIG_STATE_INVALID = "CONFIG_STATE_INVALID";
+    /** Error code for configuration deployment failures. */
     public static final String CONFIG_DEPLOYMENT_FAILED = "CONFIG_DEPLOYMENT_FAILED";
+    /** Error code for unsupported configuration actions. */
     public static final String CONFIG_ACTION_INVALID = "CONFIG_ACTION_INVALID";
+    /** Error code when a configuration is not found. */
     public static final String CONFIG_NOT_FOUND = "CONFIG_NOT_FOUND";
 
+    /** Message used when a configuration is no longer pending. */
     public static final String CONFIG_NO_LONGER_PENDING = "Configuration is no longer PENDING";
+    /** Message requiring an approved configuration before it can be default. */
     public static final String CONFIG_APPROVED_REQUIRED_DEFAULT =
             "Only an APPROVED configuration can be set as default";
+    /** Message used when setting the default configuration fails. */
     public static final String CONFIG_DEPLOYMENT_DEFAULT_FAILED =
             "Configuration could not be set as default";
+    /** Message used when a form is not in deployed state. */
     public static final String CONFIG_FORM_NOT_DEPLOYED =
             "FORM must be DEPLOYED before it can be activated or deactivated";
+    /** Message requiring an approved configuration before deployment. */
     public static final String CONFIG_APPROVED_REQUIRED_DEPLOY =
             "Only an APPROVED configuration can be deployed";
+    /** Message used when generic configuration deployment fails. */
     public static final String CONFIG_DEPLOYMENT_FAILED_MESSAGE =
             "Configuration deployment failed";
+    /** Message used for unsupported configuration actions. */
     public static final String CONFIG_ACTION_UNSUPPORTED =
             "Unsupported configuration action";
+    /** Message requiring pending status for approval or rejection. */
     public static final String CONFIG_PENDING_REQUIRED_ACTION =
             "Only a PENDING configuration can be approved or rejected";
+    /** Message used when an id and tenant do not identify a configuration. */
     public static final String CONFIG_NOT_FOUND_MESSAGE =
             "Configuration was not found for the supplied id and tenant";
+    /** Message requiring draft status before updating. */
     public static final String CONFIG_DRAFT_REQUIRED =
             "Only a DRAFT configuration can be updated";
 }
