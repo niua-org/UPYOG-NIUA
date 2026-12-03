@@ -68,10 +68,13 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
     // blockTown: saved.blockTown || null,
     wardVillage: saved.wardVillage || null,
     landUnit: saved.landUnit || null,
+    landArea: saved.landArea || "",
     highestEducation: saved.highestEducation || null,
     passingYear: saved.passingYear || null,
     hasBankAccount: saved.hasBankAccount || null,
     bankAccountNumber: saved.bankAccountNumber || "",
+    accountHolderName: saved.accountHolderName || "",     // NEW
+    bankName: saved.bankName || "",   
     ifscCode: saved.ifscCode || "",
     branchName: saved.branchName || "",
   });
@@ -131,6 +134,7 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
   const showAgriculturalDetails = form.ownsAgriculturalLand?.code === "YES";
   const showLandLocation = showAgriculturalDetails && !!form.landLocatedInState;
   const showBankDetails = form.hasBankAccount?.code === "YES";
+  const isBelow10th = form.highestEducation?.code === "BELOW_10TH";
 
   // Auto-fill Branch Name as soon as a valid 11-character IFSC is entered
   useEffect(() => {
@@ -167,11 +171,17 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
         // if (!form.blockTown) nextErrors.blockTown = "CORE_COMMON_REQUIRED_ERRMSG";
         if (!form.wardVillage) nextErrors.wardVillage = "CORE_COMMON_REQUIRED_ERRMSG";
         if (!form.landUnit) nextErrors.landUnit = "CORE_COMMON_REQUIRED_ERRMSG";
+        if (!form.landArea) nextErrors.landArea = "CORE_COMMON_REQUIRED_ERRMSG";
+        else if (!LAND_AREA_REGEX.test(form.landArea) || Number(form.landArea) <= 0) nextErrors.landArea = "PROFILE_INVALID_LAND_AREA";
       }
     }
     if (!form.highestEducation) nextErrors.highestEducation = "CORE_COMMON_REQUIRED_ERRMSG";
+    if (form.highestEducation && !isBelow10th && !form.passingYear) nextErrors.passingYear = "CORE_COMMON_REQUIRED_ERRMSG";
     if (!form.hasBankAccount) nextErrors.hasBankAccount = "CORE_COMMON_REQUIRED_ERRMSG";
     if (showBankDetails) {
+      if (!form.bankName?.trim()) nextErrors.bankName = "CORE_COMMON_REQUIRED_ERRMSG";
+      if (!form.accountHolderName?.trim()) nextErrors.accountHolderName = "CORE_COMMON_REQUIRED_ERRMSG";
+      else if (!ACCOUNT_HOLDER_NAME_REGEX.test(form.accountHolderName.trim())) nextErrors.accountHolderName = "PROFILE_INVALID_ACCOUNT_HOLDER_NAME";
       if (!form.bankAccountNumber) nextErrors.bankAccountNumber = "CORE_COMMON_REQUIRED_ERRMSG";
       else if (!ACCOUNT_NUMBER_REGEX.test(form.bankAccountNumber)) nextErrors.bankAccountNumber = "PROFILE_INVALID_ACCOUNT_NUMBER";
 
@@ -229,6 +239,7 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
                     // blockTown: null,
                     wardVillage: null,
                     landUnit: null,
+                    landArea: "",
                   }));
                 }
               }}
@@ -252,6 +263,7 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
                     // blockTown: null,
                     wardVillage: null,
                     landUnit: null,
+                    landArea: ""
                   }));
                   setErrors((previous) => ({
                     ...previous,
@@ -260,6 +272,7 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
                     // blockTown: null,
                     wardVillage: null,
                     landUnit: null,
+                    landArea: ""
                   }));
                 }}
                 option={YES_NO_OPTIONS}
@@ -284,17 +297,6 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
                   disable={isViewMode}
                 />
               </FormField>
-              {/* <FormField label={t("PROFILE_BLOCK_TOWN")} required error={errors.blockTown} t={t}>
-                <Dropdown
-                  selected={form.blockTown}
-                  select={(value) => updateField("blockTown", value)}
-                  option={BLOCK_OPTIONS}
-                  optionKey="name"
-                  t={t}
-                  placeholder={t("SELECT")}
-                  disable={isViewMode}
-                />
-              </FormField> */}
               <FormField label={t("PROFILE_WARD_VILLAGE")} required error={errors.wardVillage} t={t}>
                 <Dropdown
                   selected={form.wardVillage}
@@ -317,6 +319,23 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
                   disable={isViewMode}
                 />
               </FormField>
+              <FormField label={t("PROFILE_LAND_AREA")} required error={errors.landArea} t={t}>
+              <TextInput
+                t={t}
+                type="text"
+                name="landArea"
+                value={form.landArea}
+                placeholder={t("PROFILE_LAND_AREA")}
+                inputMode="decimal"
+                maxLength={10}
+                onChange={(e) => {
+                  const cleaned = e.target.value.replace(/[^\d.]/g, "");
+                  const [whole, ...rest] = cleaned.split(".");
+                  updateField("landArea", rest.length ? `${whole}.${rest.join("").slice(0, 2)}` : whole);
+                }}
+                disable={isViewMode}
+              />
+            </FormField>
             </>
           )}
         </div>
@@ -328,7 +347,19 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
           <FormField label={t("PROFILE_HIGHEST_EDUCATION")} required error={errors.highestEducation} t={t}>
             <Dropdown
               selected={form.highestEducation}
-              select={(value) => updateField("highestEducation", value)}
+              select={(value) => {
+                const below10th = value?.code === BELOW_10TH_CODE;
+                setForm((previous) => ({
+                  ...previous,
+                  highestEducation: value,
+                  ...(below10th && { passingYear: null }),
+                }));
+                setErrors((previous) => ({
+                  ...previous,
+                  highestEducation: null,
+                  ...(below10th && { passingYear: null }),
+                }));
+              }}
               option={EDUCATION_OPTIONS}
               optionKey="i18nKey"
               t={t}
@@ -338,7 +369,7 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
             />
           </FormField>
 
-          <FormField label={t("PROFILE_EDUCATION_PASSING_YEAR")} error={errors.passingYear} t={t}>
+          <FormField label={t("PROFILE_EDUCATION_PASSING_YEAR")} required={!isBelow10th} error={errors.passingYear} t={t}>
             <Dropdown
               selected={form.passingYear}
               select={(value) => updateField("passingYear", value)}
@@ -346,7 +377,7 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
               optionKey="name"
               t={t}
               placeholder={t("SELECT")}
-              disable={isViewMode}
+              disable={isViewMode || isBelow10th}
               optionCardStyles={{ maxHeight: "180px", overflowY: "auto" }}
             />
           </FormField>
@@ -358,11 +389,13 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
                 setForm((previous) => ({
                   ...previous,
                   hasBankAccount: value,
-                  ...(value?.code === "NO" && { bankAccountNumber: "", ifscCode: "", branchName: "" }),
+                  ...(value?.code === "NO" && { bankAccountNumber: "", accountHolderName: "", bankName: "", ifscCode: "", branchName: "" }),
                 }));
                 setErrors((previous) => ({
                   ...previous,
                   hasBankAccount: null,
+                  accountHolderName: null,
+                  bankName: null,
                   bankAccountNumber: null,
                   ifscCode: null,
                   branchName: null,
@@ -430,6 +463,31 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
                   disable={isViewMode || ifscStatus !== "ERROR"}
                 />
               </FormField>
+              <FormField label={t("PROFILE_ACCOUNT_HOLDER_NAME")} required error={errors.accountHolderName} t={t}>
+              <TextInput
+                t={t}
+                type="text"
+                name="accountHolderName"
+                value={form.accountHolderName}
+                placeholder={t("PROFILE_ACCOUNT_HOLDER_NAME")}
+                maxLength={60}
+                onChange={(e) => updateField("accountHolderName", e.target.value.replace(/[^A-Za-z .'-]/g, ""))}
+                disable={isViewMode}
+              />
+            </FormField>
+
+            <FormField label={t("PROFILE_BANK_NAME")} required error={errors.bankName} t={t}>
+              <TextInput
+                t={t}
+                type="text"
+                name="bankName"
+                value={form.bankName}
+                placeholder={t("PROFILE_BANK_NAME")}
+                maxLength={100}
+                onChange={(e) => updateField("bankName", e.target.value)}
+                disable={isViewMode}
+              />
+            </FormField>
             </>
           )}
         </div>

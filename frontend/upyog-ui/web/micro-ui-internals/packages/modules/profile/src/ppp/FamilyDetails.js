@@ -193,7 +193,7 @@ const RelativeFields = ({ prefix, form, errors, setField, t, disabled, maxDate, 
           option={YES_NO_OPTIONS}
           optionKey="i18nKey"
           t={t}
-          placeholder={t("YES_NO")}
+          placeholder={t("SELECT")}
           disable={disabled}
         />
       </FormField>
@@ -276,19 +276,8 @@ const RelativeFields = ({ prefix, form, errors, setField, t, disabled, maxDate, 
 };
 
 // ─── AddressSection ───────────────────────────────────────────────────────────
-const AddressSection = ({ form, errors, setField, t, disabled, allCities, structuredLocalities, addressTypeOptions }) => (
+const AddressSection = ({ form, errors, setField, t, disabled, allCities, structuredLocalities }) => (
   <>
-    <FormField label={t("COMMON_ADDRESS_TYPE")} required error={errors.addressType} t={t}>
-      <Dropdown
-        selected={form.addressType}
-        select={(v) => setField("addressType", v)}
-        option={addressTypeOptions}
-        optionKey="i18nKey"
-        t={t}
-        placeholder={t("SELECT")}
-        disable={disabled}
-      />
-    </FormField>
 
     <FormField label={t("HOUSE_NO")} required error={errors.addressHouseNo} t={t}>
       <TextInput
@@ -398,7 +387,7 @@ const AddressSection = ({ form, errors, setField, t, disabled, allCities, struct
         option={YES_NO_OPTIONS}
         optionKey="i18nKey"
         t={t}
-        placeholder={t("YES_NO")}
+        placeholder={t("SELECT")}
         disable={disabled}
       />
     </FormField>
@@ -498,19 +487,6 @@ const FamilyDetails = ({ config, onSelect, formData }) => {
     ELECTRICITY_CONSUME_FROM_OPTIONS = []
   } = familyDetails;
 
-   const { data: ADDRESS_TYPE_OPTIONS = [] } = Digit.Hooks.useEnabledMDMS(
-    stateId,
-    "common-masters",
-    [{ name: "AddressType" }],
-    {
-      select: (data) =>
-        (data?.["common-masters"]?.AddressType || []).map((d) => ({
-          code: d.code,
-          name: d.name,
-          i18nKey: `${d.code}`,
-        })),
-    }
-  );
   const [searchParams] = useSearchParams();
   const isViewMode = searchParams.get("mode") === "view" || !!config?.isViewMode;
 
@@ -782,7 +758,6 @@ const FamilyDetails = ({ config, onSelect, formData }) => {
             disabled={isViewMode || sameAddressAsHof}
             allCities={allCities}
             structuredLocalities={structuredLocalities}
-            addressTypeOptions={ADDRESS_TYPE_OPTIONS}
           />
 
           {/* ── Electricity Details ── */}
