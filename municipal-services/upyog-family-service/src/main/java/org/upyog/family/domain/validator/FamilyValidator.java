@@ -56,6 +56,7 @@ public class FamilyValidator {
     private final UserClient userClient;
     private final FamilyConfigurationService familyConfigurationService;
     private final org.upyog.family.config.FamilyConfiguration configuration;
+    private final FamilyDetailValidatorSupport detailValidatorSupport;
 
     /**
      * Constructs {@link FamilyValidator} with repository, filestore, master data, user client, and configuration service.
@@ -80,10 +81,17 @@ public class FamilyValidator {
         this.userClient = userClient;
         this.familyConfigurationService = familyConfigurationService;
         this.configuration = configuration;
+        this.detailValidatorSupport = new FamilyDetailValidatorSupport(familyMasterDataService, fileStoreClient);
     }
 
     /**
      * Backward-compatible constructor for testing without FamilyConfiguration.
+     *
+     * @param familyRepository         repository for family exclusivity and uniqueness lookups
+     * @param fileStoreClient          FileStore client for document existence verification
+     * @param familyMasterDataService  MDMS master validation service
+     * @param userClient               user registry client for citizen verification
+     * @param familyConfigurationService tenant-level configuration service
      */
     public FamilyValidator(FamilyRepository familyRepository,
                            FileStoreClient fileStoreClient,
@@ -95,6 +103,11 @@ public class FamilyValidator {
 
     /**
      * Backward-compatible constructor for testing without FamilyConfigurationService.
+     *
+     * @param familyRepository         repository for family exclusivity and uniqueness lookups
+     * @param fileStoreClient          FileStore client for document existence verification
+     * @param familyMasterDataService  MDMS master validation service
+     * @param userClient               user registry client for citizen verification
      */
     public FamilyValidator(FamilyRepository familyRepository,
                            FileStoreClient fileStoreClient,
@@ -241,7 +254,7 @@ public class FamilyValidator {
             validateMemberVehicles(member, family.getTenantId());
 
             // Validate structured member detail lists and member documents
-            FamilyDetailValidatorSupport.validateMemberDetailsAndDocuments(member, family.getTenantId(), fileStoreClient);
+            detailValidatorSupport.validateMemberDetailsAndDocuments(member, family.getTenantId());
         }
 
         // Validate structured household address details
@@ -393,8 +406,7 @@ public class FamilyValidator {
      * @throws CustomException if occupation is invalid in MDMS or attached proofs do not exist
      */
     private void validateMemberIncome(FamilyMember member, FamilyRequest request, String tenantId) {
-        FamilyDetailValidatorSupport.validateIncomes(
-                member.getIncomes(), request.getRequestInfo(), tenantId, familyMasterDataService, fileStoreClient);
+        detailValidatorSupport.validateIncomes(member.getIncomes(), request.getRequestInfo(), tenantId);
     }
 
     /**
@@ -524,12 +536,12 @@ public class FamilyValidator {
                 }
 
                 validateMemberIncome(member, request, existingFamily.getTenantId());
-                FamilyDetailValidatorSupport.validateMemberDetailsAndDocuments(member, existingFamily.getTenantId(), fileStoreClient);
+                detailValidatorSupport.validateMemberDetailsAndDocuments(member, existingFamily.getTenantId());
             }
         }
         if (family != null) {
             FamilyDetailValidatorSupport.validateAddressDetails(family.getAddressDetails());
-            FamilyDetailValidatorSupport.validateFamilyDocuments(family.getDocuments(), existingFamily.getTenantId(), fileStoreClient);
+            detailValidatorSupport.validateFamilyDocuments(family.getDocuments(), existingFamily.getTenantId());
         }
     }
 

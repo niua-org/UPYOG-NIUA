@@ -4,13 +4,13 @@ import org.apache.commons.lang3.StringUtils;
 import org.upyog.family.web.contract.AuditDetails;
 import org.upyog.family.web.contract.Family;
 import org.upyog.family.web.contract.FamilyAddressDetail;
-import org.upyog.family.web.contract.FamilyAgricultureLandDetail;
-import org.upyog.family.web.contract.FamilyBankDetail;
 import org.upyog.family.web.contract.FamilyDocument;
-import org.upyog.family.web.contract.FamilyEducationalDetail;
 import org.upyog.family.web.contract.FamilyMember;
+import org.upyog.family.web.contract.FamilyMemberAgricultureLandDetail;
+import org.upyog.family.web.contract.FamilyMemberBankDetail;
+import org.upyog.family.web.contract.FamilyMemberEducationalDetail;
+import org.upyog.family.web.contract.FamilyMemberPobDetail;
 import org.upyog.family.web.contract.FamilyMemberRelationDetail;
-import org.upyog.family.web.contract.FamilyPobDetail;
 import org.upyog.family.web.contract.UserIncomeDetail;
 import org.upyog.family.web.contract.UserProperty;
 import org.upyog.family.web.contract.UserVehicleDetail;
@@ -30,6 +30,13 @@ public final class FamilyDetailEnricher {
     private FamilyDetailEnricher() {
     }
 
+    /**
+     * Stamps primary keys, {@code familyId}, and {@link AuditDetails} on household address entries.
+     *
+     * @param family   parent household aggregate
+     * @param familyId generated or existing family business identifier
+     * @param audit    audit metadata to assign when missing
+     */
     public static void enrichFamilyAddressDetails(Family family, String familyId, AuditDetails audit) {
         if (family == null || family.getAddressDetails() == null) {
             return;
@@ -48,6 +55,16 @@ public final class FamilyDetailEnricher {
         }
     }
 
+    /**
+     * Stamps owning identifiers ({@code userUuid}, {@code memberId}, {@code tenantId}) and audit metadata
+     * across member assets, member detail lists, and member-owned {@code ug_family_document} records.
+     * Also synchronizes model-only proof fields ({@code voterIdDocFilestoreId}, {@code divyangDocFilestoreId},
+     * {@code relationDetails[].deathCertificateFilestoreId}) into {@code member.documents}.
+     *
+     * @param member   family member contract to enrich
+     * @param tenantId household tenant identifier
+     * @param audit    audit metadata to assign when missing
+     */
     public static void enrichMemberChildLists(FamilyMember member, String tenantId, AuditDetails audit) {
         if (member == null) {
             return;
@@ -92,7 +109,7 @@ public final class FamilyDetailEnricher {
             }
         }
         if (member.getBankDetails() != null) {
-            for (FamilyBankDetail b : member.getBankDetails()) {
+            for (FamilyMemberBankDetail b : member.getBankDetails()) {
                 if (b == null) continue;
                 if (StringUtils.isBlank(b.getId())) b.setId(UUID.randomUUID().toString());
                 b.setMemberId(memberId);
@@ -100,7 +117,7 @@ public final class FamilyDetailEnricher {
             }
         }
         if (member.getAgricultureLandDetails() != null) {
-            for (FamilyAgricultureLandDetail ag : member.getAgricultureLandDetails()) {
+            for (FamilyMemberAgricultureLandDetail ag : member.getAgricultureLandDetails()) {
                 if (ag == null) continue;
                 if (StringUtils.isBlank(ag.getId())) ag.setId(UUID.randomUUID().toString());
                 ag.setMemberId(memberId);
@@ -108,7 +125,7 @@ public final class FamilyDetailEnricher {
             }
         }
         if (member.getEducationalDetails() != null) {
-            for (FamilyEducationalDetail ed : member.getEducationalDetails()) {
+            for (FamilyMemberEducationalDetail ed : member.getEducationalDetails()) {
                 if (ed == null) continue;
                 if (StringUtils.isBlank(ed.getId())) ed.setId(UUID.randomUUID().toString());
                 ed.setMemberId(memberId);
@@ -116,7 +133,7 @@ public final class FamilyDetailEnricher {
             }
         }
         if (member.getPobDetails() != null) {
-            for (FamilyPobDetail pob : member.getPobDetails()) {
+            for (FamilyMemberPobDetail pob : member.getPobDetails()) {
                 if (pob == null) continue;
                 if (StringUtils.isBlank(pob.getId())) pob.setId(UUID.randomUUID().toString());
                 pob.setMemberId(memberId);
@@ -131,8 +148,8 @@ public final class FamilyDetailEnricher {
                 if (rel.getAuditDetails() == null) rel.setAuditDetails(audit);
                 if (StringUtils.isNotBlank(rel.getDeathCertificateFilestoreId())) {
                     Map<String, Object> meta = new LinkedHashMap<>();
-                    meta.put("relationId", rel.getId());
-                    meta.put("relationType", rel.getRelationType());
+                    meta.put(FamilyConstants.META_KEY_RELATION_ID, rel.getId());
+                    meta.put(FamilyConstants.META_KEY_RELATION_TYPE, rel.getRelationType());
                     ensureMemberDocument(member, FamilyConstants.DOC_OWNER_DEATH_CERT,
                             rel.getDeathCertificateFilestoreId(), meta);
                 }
@@ -154,6 +171,15 @@ public final class FamilyDetailEnricher {
         }
     }
 
+    /**
+     * Stamps primary key, owning key, owner type, tenant, active flag, and audit metadata on a {@link FamilyDocument}.
+     *
+     * @param doc              document contract to enrich
+     * @param ownerId          family business ID or member ID owning this document
+     * @param defaultOwnerType fallback owner type when not explicitly supplied
+     * @param tenantId         tenant identifier
+     * @param audit            audit metadata to assign when missing
+     */
     public static void enrichDocument(FamilyDocument doc,
                                       String ownerId,
                                       String defaultOwnerType,

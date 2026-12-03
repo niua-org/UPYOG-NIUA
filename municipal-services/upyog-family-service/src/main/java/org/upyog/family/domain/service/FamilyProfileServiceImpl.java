@@ -377,7 +377,7 @@ public class FamilyProfileServiceImpl implements FamilyProfileService {
                 .voterIdNumber(includeFullMemberData ? member.getVoterIdNumber() : null)
                 .voterIdDocFilestoreId(includeFullMemberData ? member.getVoterIdDocFilestoreId() : null)
                 .voterIdIssueDate(includeFullMemberData ? member.getVoterIdIssueDate() : null)
-                .voterEroState(includeFullMemberData ? member.getVoterEroState() : null)
+                .voterElectoralRegistrationOfficer(includeFullMemberData ? member.getVoterElectoralRegistrationOfficer() : null)
                 .isDivyang(includeFullMemberData ? member.getIsDivyang() : null)
                 .divyangType(includeFullMemberData ? member.getDivyangType() : null)
                 .divyangPercentage(includeFullMemberData ? member.getDivyangPercentage() : null)

@@ -65,8 +65,8 @@ public class UserIdentityVerificationSecurityTest {
 
         userClient = new UserClientImpl(restTemplate, configuration);
         familyValidator = new FamilyValidator(familyRepository, fileStoreClient, familyMasterDataService, userClient);
-        addMemberValidator = new AddMemberValidator(familyRepository, familyMasterDataService, requesterDxClient, userClient);
-        joinFamilyValidator = new JoinFamilyValidator(familyRepository, familyMasterDataService, requesterDxClient, userClient);
+        addMemberValidator = new AddMemberValidator(familyRepository, familyMasterDataService, requesterDxClient, userClient, null, fileStoreClient);
+        joinFamilyValidator = new JoinFamilyValidator(familyRepository, familyMasterDataService, requesterDxClient, userClient, null, fileStoreClient);
     }
 
     private RequestInfo createCitizenRequestInfo(String uuid) {

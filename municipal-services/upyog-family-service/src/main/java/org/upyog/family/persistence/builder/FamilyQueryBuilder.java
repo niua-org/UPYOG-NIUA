@@ -95,7 +95,7 @@ public class FamilyQueryBuilder {
             + "m.residing_in_india as m_residing_in_india, m.marital_status as m_marital_status, "
             + "m.is_voter_in_state as m_is_voter_in_state, m.voter_id_number as m_voter_id_number, "
             + "m.voter_id_issue_date as m_voter_id_issue_date, "
-            + "m.voter_ero_state as m_voter_ero_state, m.is_divyang as m_is_divyang, m.divyang_type as m_divyang_type, "
+            + "m.voter_electoral_registration_officer as m_voter_electoral_registration_officer, m.is_divyang as m_is_divyang, m.divyang_type as m_divyang_type, "
             + "m.divyang_percentage as m_divyang_percentage, "
             + "m.divyang_certificate_issued_by as m_divyang_certificate_issued_by, "
             + "m.divyang_certificate_validity as m_divyang_certificate_validity, "
@@ -103,12 +103,12 @@ public class FamilyQueryBuilder {
             + "m.created_time as m_created_time, m.last_modified_by as m_last_modified_by, "
             + "m.last_modified_time as m_last_modified_time ";
 
-    @Autowired
     /**
-     * Constructs a FamilyQueryBuilder with the injected family service configuration.
+     * Constructs a {@link FamilyQueryBuilder} with the injected family service configuration.
      *
      * @param configuration family module configuration for limits and offsets
      */
+    @Autowired
     public FamilyQueryBuilder(FamilyConfiguration configuration) {
         this.configuration = configuration;
     }
@@ -273,6 +273,11 @@ public class FamilyQueryBuilder {
 
     /**
      * Builds a parameterized {@code IN (?, ...)} SQL query from a {@code ... WHERE col IN (} prefix.
+     *
+     * @param selectWhereInPrefix leading SQL ending right after the opening parenthesis of {@code IN (}
+     * @param paramCount          number of {@code ?} placeholders to emit
+     * @param suffix              trailing SQL clause (such as {@code ORDER BY ...}) appended after {@code )}
+     * @return complete parameterized batch lookup SQL string
      */
     public String buildBatchInQuery(String selectWhereInPrefix, int paramCount, String suffix) {
         StringBuilder sb = new StringBuilder(selectWhereInPrefix);

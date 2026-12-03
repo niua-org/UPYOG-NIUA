@@ -40,6 +40,10 @@ public class UserIncomeRepository {
 
     /**
      * Constructs a {@code UserIncomeRepository} for read-only tests without Kafka/configuration.
+     *
+     * @param namedParameterJdbcTemplate named parameter JDBC operations template
+     * @param objectMapper               Jackson JSON mapper for serialization
+     * @param queryBuilder               SQL query builder for income lookups
      */
     public UserIncomeRepository(NamedParameterJdbcTemplate namedParameterJdbcTemplate,
                                 ObjectMapper objectMapper,
@@ -293,6 +297,10 @@ public class UserIncomeRepository {
 
     /**
      * Batch retrieves all matching income declarations grouped as a list per citizen {@code userUuid}.
+     *
+     * @param userUuids list of citizen user UUIDs to query
+     * @param active    optional active flag filter ({@code null} to return both active and inactive rows)
+     * @return map keyed by citizen {@code userUuid} to their matching {@link UserIncome} records
      */
     public Map<String, List<UserIncome>> findActiveIncomeListsByUserUuids(List<String> userUuids, Boolean active) {
         if (userUuids == null || userUuids.isEmpty()) {

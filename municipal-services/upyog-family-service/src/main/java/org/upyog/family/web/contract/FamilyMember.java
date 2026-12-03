@@ -221,55 +221,69 @@ public class FamilyMember {
     @JsonProperty("voterIdDocFilestoreId")
     private String voterIdDocFilestoreId;
 
+    /** Voter ID certificate issue date ({@code YYYY-MM-DD}). */
     @JsonProperty("voterIdIssueDate")
     private String voterIdIssueDate;
 
-    @JsonProperty("voterEroState")
-    private String voterEroState;
+    /** Name or designation of the Electoral Registration Officer of State. */
+    @JsonProperty("voterElectoralRegistrationOfficer")
+    private String voterElectoralRegistrationOfficer;
 
+    /** Flag indicating whether the member is Divyang (person with disability). */
     @JsonProperty("isDivyang")
     private Boolean isDivyang;
 
+    /** Divyang classification ({@code PERMANENT}, {@code TEMPORARY}, {@code PARTIAL}). */
     @JsonProperty("divyangType")
     private String divyangType;
 
+    /** Certified disability percentage. */
     @JsonProperty("divyangPercentage")
     private BigDecimal divyangPercentage;
 
+    /** Divyang certificate FileStore ID (persisted in {@code ug_family_document}). */
     @JsonProperty("divyangDocFilestoreId")
     private String divyangDocFilestoreId;
 
+    /** Issuing authority name for the Divyang certificate. */
     @JsonProperty("divyangCertificateIssuedBy")
     private String divyangCertificateIssuedBy;
 
+    /** Divyang certificate validity date ({@code YYYY-MM-DD}) for temporary certificates. */
     @JsonProperty("divyangCertificateValidity")
     private String divyangCertificateValidity;
 
+    /** Bank account detail declarations owned by this member. */
     @Valid
     @JsonProperty("bankDetails")
     @Builder.Default
-    private List<FamilyBankDetail> bankDetails = new ArrayList<>();
+    private List<FamilyMemberBankDetail> bankDetails = new ArrayList<>();
 
+    /** Agricultural landholding declarations owned by this member. */
     @Valid
     @JsonProperty("agricultureLandDetails")
     @Builder.Default
-    private List<FamilyAgricultureLandDetail> agricultureLandDetails = new ArrayList<>();
+    private List<FamilyMemberAgricultureLandDetail> agricultureLandDetails = new ArrayList<>();
 
+    /** Educational qualification records for this member. */
     @Valid
     @JsonProperty("educationalDetails")
     @Builder.Default
-    private List<FamilyEducationalDetail> educationalDetails = new ArrayList<>();
+    private List<FamilyMemberEducationalDetail> educationalDetails = new ArrayList<>();
 
+    /** Place-of-birth and state residency records for this member. */
     @Valid
     @JsonProperty("pobDetails")
     @Builder.Default
-    private List<FamilyPobDetail> pobDetails = new ArrayList<>();
+    private List<FamilyMemberPobDetail> pobDetails = new ArrayList<>();
 
+    /** Parent and spouse relation declarations for this member. */
     @Valid
     @JsonProperty("relationDetails")
     @Builder.Default
     private List<FamilyMemberRelationDetail> relationDetails = new ArrayList<>();
 
+    /** Member-level proof documents persisted in {@code ug_family_document}. */
     @Valid
     @JsonProperty("documents")
     @Builder.Default

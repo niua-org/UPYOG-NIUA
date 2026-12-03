@@ -185,7 +185,7 @@ public class FamilyRowMapper implements ResultSetExtractor<List<Family>> {
                         .isVoterInState(safeGetBoolean(rs, "m_is_voter_in_state"))
                         .voterIdNumber(safeGetString(rs, "m_voter_id_number"))
                         .voterIdIssueDate(safeGetString(rs, "m_voter_id_issue_date"))
-                        .voterEroState(safeGetString(rs, "m_voter_ero_state"))
+                        .voterElectoralRegistrationOfficer(safeGetString(rs, "m_voter_electoral_registration_officer"))
                         .isDivyang(safeGetBoolean(rs, "m_is_divyang"))
                         .divyangType(safeGetString(rs, "m_divyang_type"))
                         .divyangPercentage(safeGetBigDecimal(rs, "m_divyang_percentage"))

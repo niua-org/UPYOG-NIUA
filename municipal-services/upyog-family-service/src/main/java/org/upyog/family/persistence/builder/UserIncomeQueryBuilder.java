@@ -44,6 +44,11 @@ public class UserIncomeQueryBuilder {
         this(null);
     }
 
+    /**
+     * Returns the configured default page size limit for asset/income search queries.
+     *
+     * @return configured default search limit
+     */
     public int getDefaultSearchLimit() {
         if (familyConfiguration == null || familyConfiguration.getAssetSearchDefaultLimit() == null) {
             throw new CustomException(AssetConstants.ERROR_INVALID_REQUEST,
@@ -52,6 +57,11 @@ public class UserIncomeQueryBuilder {
         return familyConfiguration.getAssetSearchDefaultLimit();
     }
 
+    /**
+     * Returns the configured maximum page size limit for asset/income search queries.
+     *
+     * @return configured maximum search limit
+     */
     public int getMaxSearchLimit() {
         if (familyConfiguration == null || familyConfiguration.getAssetSearchMaxLimit() == null) {
             throw new CustomException(AssetConstants.ERROR_INVALID_REQUEST,
@@ -60,6 +70,11 @@ public class UserIncomeQueryBuilder {
         return familyConfiguration.getAssetSearchMaxLimit();
     }
 
+    /**
+     * Returns the configured default offset for asset/income search queries.
+     *
+     * @return configured default search offset
+     */
     public int getDefaultSearchOffset() {
         if (familyConfiguration == null || familyConfiguration.getAssetSearchDefaultOffset() == null) {
             throw new CustomException(AssetConstants.ERROR_INVALID_REQUEST,

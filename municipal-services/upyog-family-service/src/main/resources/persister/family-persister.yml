@@ -66,7 +66,7 @@ serviceMaps:
             - jsonPath: $.Family.addressDetails.*.auditDetails.lastModifiedBy
             - jsonPath: $.Family.addressDetails.*.auditDetails.lastModifiedTime
 
-        - query: INSERT INTO ug_family_member (id, member_id, family_id, tenant_id, user_uuid, relationship_with_head, is_head, is_verified, active, status, exit_reason, exit_date, consent_token, consent_date, effective_from, effective_to, residing_in_india, marital_status, is_voter_in_state, voter_id_number, voter_id_issue_date, voter_ero_state, is_divyang, divyang_type, divyang_percentage, divyang_certificate_issued_by, divyang_certificate_validity, additional_details, created_by, created_time, last_modified_by, last_modified_time) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, '')::date, ?, ?, ?, ?, ?, NULLIF(?, '')::date, ?::jsonb, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING;
+        - query: INSERT INTO ug_family_member (id, member_id, family_id, tenant_id, user_uuid, relationship_with_head, is_head, is_verified, active, status, exit_reason, exit_date, consent_token, consent_date, effective_from, effective_to, residing_in_india, marital_status, is_voter_in_state, voter_id_number, voter_id_issue_date, voter_electoral_registration_officer, is_divyang, divyang_type, divyang_percentage, divyang_certificate_issued_by, divyang_certificate_validity, additional_details, created_by, created_time, last_modified_by, last_modified_time) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, '')::date, ?, ?, ?, ?, ?, NULLIF(?, '')::date, ?::jsonb, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING;
           basePath: Family.members.*
           jsonMaps:
             - jsonPath: $.Family.members.*.id
@@ -90,7 +90,7 @@ serviceMaps:
             - jsonPath: $.Family.members.*.isVoterInState
             - jsonPath: $.Family.members.*.voterIdNumber
             - jsonPath: $.Family.members.*.voterIdIssueDate
-            - jsonPath: $.Family.members.*.voterEroState
+            - jsonPath: $.Family.members.*.voterElectoralRegistrationOfficer
             - jsonPath: $.Family.members.*.isDivyang
             - jsonPath: $.Family.members.*.divyangType
             - jsonPath: $.Family.members.*.divyangPercentage
@@ -293,7 +293,7 @@ serviceMaps:
             - jsonPath: $.Family.addressDetails.*.auditDetails.lastModifiedBy
             - jsonPath: $.Family.addressDetails.*.auditDetails.lastModifiedTime
 
-        - query: INSERT INTO ug_family_member (id, member_id, family_id, tenant_id, user_uuid, relationship_with_head, is_head, is_verified, active, status, exit_reason, exit_date, consent_token, consent_date, effective_from, effective_to, residing_in_india, marital_status, is_voter_in_state, voter_id_number, voter_id_issue_date, voter_ero_state, is_divyang, divyang_type, divyang_percentage, divyang_certificate_issued_by, divyang_certificate_validity, additional_details, created_by, created_time, last_modified_by, last_modified_time) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, '')::date, ?, ?, ?, ?, ?, NULLIF(?, '')::date, ?::jsonb, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET member_id = COALESCE(EXCLUDED.member_id, ug_family_member.member_id), relationship_with_head = EXCLUDED.relationship_with_head, is_head = EXCLUDED.is_head, is_verified = EXCLUDED.is_verified, active = EXCLUDED.active, status = EXCLUDED.status, exit_reason = EXCLUDED.exit_reason, exit_date = EXCLUDED.exit_date, consent_token = EXCLUDED.consent_token, consent_date = EXCLUDED.consent_date, effective_from = EXCLUDED.effective_from, effective_to = EXCLUDED.effective_to, residing_in_india = EXCLUDED.residing_in_india, marital_status = EXCLUDED.marital_status, is_voter_in_state = EXCLUDED.is_voter_in_state, voter_id_number = EXCLUDED.voter_id_number, voter_id_issue_date = EXCLUDED.voter_id_issue_date, voter_ero_state = EXCLUDED.voter_ero_state, is_divyang = EXCLUDED.is_divyang, divyang_type = EXCLUDED.divyang_type, divyang_percentage = EXCLUDED.divyang_percentage, divyang_certificate_issued_by = EXCLUDED.divyang_certificate_issued_by, divyang_certificate_validity = EXCLUDED.divyang_certificate_validity, additional_details = EXCLUDED.additional_details, last_modified_by = EXCLUDED.last_modified_by, last_modified_time = EXCLUDED.last_modified_time;
+        - query: INSERT INTO ug_family_member (id, member_id, family_id, tenant_id, user_uuid, relationship_with_head, is_head, is_verified, active, status, exit_reason, exit_date, consent_token, consent_date, effective_from, effective_to, residing_in_india, marital_status, is_voter_in_state, voter_id_number, voter_id_issue_date, voter_electoral_registration_officer, is_divyang, divyang_type, divyang_percentage, divyang_certificate_issued_by, divyang_certificate_validity, additional_details, created_by, created_time, last_modified_by, last_modified_time) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, '')::date, ?, ?, ?, ?, ?, NULLIF(?, '')::date, ?::jsonb, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET member_id = COALESCE(EXCLUDED.member_id, ug_family_member.member_id), relationship_with_head = EXCLUDED.relationship_with_head, is_head = EXCLUDED.is_head, is_verified = EXCLUDED.is_verified, active = EXCLUDED.active, status = EXCLUDED.status, exit_reason = EXCLUDED.exit_reason, exit_date = EXCLUDED.exit_date, consent_token = EXCLUDED.consent_token, consent_date = EXCLUDED.consent_date, effective_from = EXCLUDED.effective_from, effective_to = EXCLUDED.effective_to, residing_in_india = EXCLUDED.residing_in_india, marital_status = EXCLUDED.marital_status, is_voter_in_state = EXCLUDED.is_voter_in_state, voter_id_number = EXCLUDED.voter_id_number, voter_id_issue_date = EXCLUDED.voter_id_issue_date, voter_electoral_registration_officer = EXCLUDED.voter_electoral_registration_officer, is_divyang = EXCLUDED.is_divyang, divyang_type = EXCLUDED.divyang_type, divyang_percentage = EXCLUDED.divyang_percentage, divyang_certificate_issued_by = EXCLUDED.divyang_certificate_issued_by, divyang_certificate_validity = EXCLUDED.divyang_certificate_validity, additional_details = EXCLUDED.additional_details, last_modified_by = EXCLUDED.last_modified_by, last_modified_time = EXCLUDED.last_modified_time;
           basePath: Family.members.*
           jsonMaps:
             - jsonPath: $.Family.members.*.id
@@ -317,7 +317,7 @@ serviceMaps:
             - jsonPath: $.Family.members.*.isVoterInState
             - jsonPath: $.Family.members.*.voterIdNumber
             - jsonPath: $.Family.members.*.voterIdIssueDate
-            - jsonPath: $.Family.members.*.voterEroState
+            - jsonPath: $.Family.members.*.voterElectoralRegistrationOfficer
             - jsonPath: $.Family.members.*.isDivyang
             - jsonPath: $.Family.members.*.divyangType
             - jsonPath: $.Family.members.*.divyangPercentage

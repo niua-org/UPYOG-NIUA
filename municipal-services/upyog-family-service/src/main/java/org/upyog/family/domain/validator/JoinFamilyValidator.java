@@ -45,6 +45,7 @@ public class JoinFamilyValidator {
     private final UserClient userClient;
     private final FamilyConfigurationService familyConfigurationService;
     private final FileStoreClient fileStoreClient;
+    private final FamilyDetailValidatorSupport detailValidatorSupport;
 
     /**
      * Constructs a JoinFamilyValidator with required repository, master data, DX requester, user client, configuration service, and filestore client.
@@ -62,13 +63,14 @@ public class JoinFamilyValidator {
                                RequesterDxClient requesterDxClient,
                                UserClient userClient,
                                @Autowired(required = false) FamilyConfigurationService familyConfigurationService,
-                               @Autowired(required = false) FileStoreClient fileStoreClient) {
+                               FileStoreClient fileStoreClient) {
         this.familyRepository = familyRepository;
         this.masterDataService = masterDataService;
         this.requesterDxClient = requesterDxClient;
         this.userClient = userClient;
         this.familyConfigurationService = familyConfigurationService;
         this.fileStoreClient = fileStoreClient;
+        this.detailValidatorSupport = new FamilyDetailValidatorSupport(masterDataService, fileStoreClient);
     }
 
     /**
@@ -292,10 +294,9 @@ public class JoinFamilyValidator {
      * @throws CustomException if occupation is invalid in MDMS or attached proofs do not exist
      */
     private void validateIncome(JoinFamilyRequest request, String tenantId) {
-        FamilyDetailValidatorSupport.validateIncomes(
-                request.getIncomes(), request.getRequestInfo(), tenantId, masterDataService, fileStoreClient);
+        detailValidatorSupport.validateIncomes(request.getIncomes(), request.getRequestInfo(), tenantId);
         if (request.getMember() != null) {
-            FamilyDetailValidatorSupport.validateMemberDetailsAndDocuments(request.getMember(), tenantId, fileStoreClient);
+            detailValidatorSupport.validateMemberDetailsAndDocuments(request.getMember(), tenantId);
         }
     }
 

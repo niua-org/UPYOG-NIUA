@@ -14,6 +14,7 @@ import org.upyog.family.domain.model.asset.UrbanPropertyDetail;
 import org.upyog.family.domain.model.asset.UserIncome;
 import org.upyog.family.domain.model.asset.UserProperty;
 import org.upyog.family.domain.model.asset.UserVehicle;
+import org.upyog.family.persistence.repository.FamilyMemberDetailRepository;
 import org.upyog.family.persistence.repository.FamilyRepository;
 import org.upyog.family.persistence.repository.IdGenRepository;
 import org.upyog.family.persistence.repository.UserClient;
@@ -71,6 +72,9 @@ class FamilyMemberAssetServiceTest {
     @Mock
     private FamilyRepository familyRepository;
 
+    @Mock
+    private FamilyMemberDetailRepository memberDetailRepository;
+
     private FamilyMemberAssetService service;
     private RequestInfo requestInfo;
 
@@ -84,7 +88,8 @@ class FamilyMemberAssetServiceTest {
                 authService,
                 idGenRepository,
                 urbanPropertyService,
-                userClient
+                userClient,
+                memberDetailRepository
         );
         requestInfo = RequestInfo.builder()
                 .userInfo(User.builder().uuid("actor-uuid-1").type("EMPLOYEE").build())
@@ -195,7 +200,7 @@ class FamilyMemberAssetServiceTest {
         when(userClient.searchDocumentsByIds(anyList(), eq("pg.citya"), eq(requestInfo)))
                 .thenReturn(Map.of("doc-1", hydratedDoc));
 
-        FamilyMember member = FamilyMember.builder().userUuid("member-uuid-1").build();
+        FamilyMember member = FamilyMember.builder().id("m-1").memberId("MEM-1").userUuid("member-uuid-1").build();
         Family family = Family.builder()
                 .familyId("FAM-1")
                 .tenantId("pg.citya")

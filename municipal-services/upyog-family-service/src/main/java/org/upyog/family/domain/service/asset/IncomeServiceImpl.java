@@ -79,6 +79,12 @@ public class IncomeServiceImpl implements IncomeService {
         this.restTemplate = restTemplate;
     }
 
+    /**
+     * Constructs an {@link IncomeServiceImpl} with mandatory repository and authorization service dependencies.
+     *
+     * @param incomeRepository           repository for citizen income persistence and lookups
+     * @param assetAuthorizationService  caller authorization helper for citizen/employee asset access
+     */
     public IncomeServiceImpl(UserIncomeRepository incomeRepository,
                              AssetAuthorizationService assetAuthorizationService) {
         this(incomeRepository, assetAuthorizationService, null, null);
@@ -119,7 +125,7 @@ public class IncomeServiceImpl implements IncomeService {
             throw new CustomException("INVALID_TENANT_ID", "tenantId is mandatory for income declarations");
         }
 
-        boolean unemployed = "UNEMPLOYED".equalsIgnoreCase(StringUtils.trimToEmpty(inc.getSourceOfIncome()));
+        boolean unemployed = AssetConstants.SOURCE_UNEMPLOYED.equalsIgnoreCase(StringUtils.trimToEmpty(inc.getSourceOfIncome()));
         boolean panAbsent = Boolean.FALSE.equals(inc.getHasPanCard());
 
         // Validate mandatory income fields unless citizen has no PAN or is unemployed

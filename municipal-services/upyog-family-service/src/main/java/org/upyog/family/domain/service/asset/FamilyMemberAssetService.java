@@ -25,13 +25,13 @@ import org.upyog.family.util.AssetConstants;
 import org.upyog.family.util.FamilyConstants;
 import org.upyog.family.web.contract.AuditDetails;
 import org.upyog.family.web.contract.Family;
-import org.upyog.family.web.contract.FamilyAgricultureLandDetail;
-import org.upyog.family.web.contract.FamilyBankDetail;
 import org.upyog.family.web.contract.FamilyDocument;
-import org.upyog.family.web.contract.FamilyEducationalDetail;
 import org.upyog.family.web.contract.FamilyMember;
+import org.upyog.family.web.contract.FamilyMemberAgricultureLandDetail;
+import org.upyog.family.web.contract.FamilyMemberBankDetail;
+import org.upyog.family.web.contract.FamilyMemberEducationalDetail;
+import org.upyog.family.web.contract.FamilyMemberPobDetail;
 import org.upyog.family.web.contract.FamilyMemberRelationDetail;
-import org.upyog.family.web.contract.FamilyPobDetail;
 import org.upyog.family.web.contract.UserDocument;
 import org.upyog.family.web.contract.UserIncomeDetail;
 import org.upyog.family.web.contract.UserVehicleDetail;
@@ -41,12 +41,13 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
  * Coordinates persistence and batch search enrichment of member asset declarations
- * (properties, income, vehicles) inside {@code upyog-family-service}.
+ * (properties, income, vehicles) and structured member detail collections inside {@code upyog-family-service}.
  */
 @Service
 @Slf4j
@@ -61,34 +62,35 @@ public class FamilyMemberAssetService {
     private final UserClient userClient;
     private final FamilyMemberDetailRepository memberDetailRepository;
 
+    /**
+     * Constructs {@link FamilyMemberAssetService} with mandatory asset repositories, services, and detail repository.
+     *
+     * @param propertyRepository        repository for citizen properties
+     * @param incomeRepository          repository for citizen incomes
+     * @param vehicleRepository         repository for citizen vehicles
+     * @param assetAuthorizationService asset authorization service
+     * @param idGenRepository           ID generator repository
+     * @param urbanPropertyService      urban property consent service
+     * @param userClient                user service integration client
+     * @param memberDetailRepository    read-only repository for member detail collections
+     */
+    @Autowired
     public FamilyMemberAssetService(UserPropertyRepository propertyRepository,
                                     UserIncomeRepository incomeRepository,
                                     UserVehicleRepository vehicleRepository,
                                     AssetAuthorizationService assetAuthorizationService,
                                     IdGenRepository idGenRepository,
                                     UrbanPropertyService urbanPropertyService,
-                                    UserClient userClient) {
-        this(propertyRepository, incomeRepository, vehicleRepository, assetAuthorizationService,
-                idGenRepository, urbanPropertyService, userClient, null);
-    }
-
-    @Autowired
-    public FamilyMemberAssetService(UserPropertyRepository propertyRepository,
-                                    UserIncomeRepository incomeRepository,
-                                    UserVehicleRepository vehicleRepository,
-                                    AssetAuthorizationService assetAuthorizationService,
-                                    @Autowired(required = false) IdGenRepository idGenRepository,
-                                    @Autowired(required = false) UrbanPropertyService urbanPropertyService,
-                                    @Autowired(required = false) UserClient userClient,
-                                    @Autowired(required = false) FamilyMemberDetailRepository memberDetailRepository) {
-        this.propertyRepository = propertyRepository;
-        this.incomeRepository = incomeRepository;
-        this.vehicleRepository = vehicleRepository;
-        this.assetAuthorizationService = assetAuthorizationService;
-        this.idGenRepository = idGenRepository;
-        this.urbanPropertyService = urbanPropertyService;
-        this.userClient = userClient;
-        this.memberDetailRepository = memberDetailRepository;
+                                    UserClient userClient,
+                                    FamilyMemberDetailRepository memberDetailRepository) {
+        this.propertyRepository = Objects.requireNonNull(propertyRepository, "propertyRepository must not be null");
+        this.incomeRepository = Objects.requireNonNull(incomeRepository, "incomeRepository must not be null");
+        this.vehicleRepository = Objects.requireNonNull(vehicleRepository, "vehicleRepository must not be null");
+        this.assetAuthorizationService = Objects.requireNonNull(assetAuthorizationService, "assetAuthorizationService must not be null");
+        this.idGenRepository = Objects.requireNonNull(idGenRepository, "idGenRepository must not be null");
+        this.urbanPropertyService = Objects.requireNonNull(urbanPropertyService, "urbanPropertyService must not be null");
+        this.userClient = Objects.requireNonNull(userClient, "userClient must not be null");
+        this.memberDetailRepository = Objects.requireNonNull(memberDetailRepository, "memberDetailRepository must not be null");
     }
 
     /**
@@ -133,51 +135,53 @@ public class FamilyMemberAssetService {
             return;
         }
 
+        boolean hasMembers = families.stream()
+                .anyMatch(f -> f != null && !CollectionUtils.isEmpty(f.getMembers()));
+        if (!hasMembers) {
+            return;
+        }
+
         List<String> memberUuids = families.stream()
-                .filter(f -> f.getMembers() != null)
+                .filter(f -> f != null && f.getMembers() != null)
                 .flatMap(f -> f.getMembers().stream())
                 .map(FamilyMember::getUserUuid)
                 .filter(StringUtils::isNotBlank)
                 .distinct()
                 .collect(Collectors.toList());
         List<String> memberIds = families.stream()
-                .filter(f -> f.getMembers() != null)
+                .filter(f -> f != null && f.getMembers() != null)
                 .flatMap(f -> f.getMembers().stream())
                 .map(this::resolveMemberKey)
                 .filter(StringUtils::isNotBlank)
                 .distinct()
                 .collect(Collectors.toList());
-        if (memberUuids.isEmpty() && memberIds.isEmpty()) {
-            return;
+        if (memberIds.isEmpty()) {
+            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
+                    FamilyConstants.MSG_MEMBER_ID_REQUIRED_FOR_HYDRATION);
         }
 
-        Map<String, List<UserProperty>> propsByUser = safeMap(!memberUuids.isEmpty() && propertyRepository != null
+        Map<String, List<UserProperty>> propsByUser = safeMap(!memberUuids.isEmpty()
                 ? propertyRepository.findPropertiesByUserUuids(memberUuids, true)
                 : null);
 
-        Map<String, List<UserIncome>> incomesByUser = safeMap(!memberUuids.isEmpty() && incomeRepository != null
+        Map<String, List<UserIncome>> incomesByUser = safeMap(!memberUuids.isEmpty()
                 ? incomeRepository.findActiveIncomeListsByUserUuids(memberUuids, true)
                 : null);
 
-        Map<String, List<UserVehicle>> vehiclesByUser = safeMap(!memberUuids.isEmpty() && vehicleRepository != null
+        Map<String, List<UserVehicle>> vehiclesByUser = safeMap(!memberUuids.isEmpty()
                 ? vehicleRepository.findVehiclesByUserUuids(memberUuids, true)
                 : null);
 
-        Map<String, List<FamilyBankDetail>> banksByMember = safeMap(!memberIds.isEmpty() && memberDetailRepository != null
-                ? memberDetailRepository.findBankDetailsByMemberIds(memberIds)
-                : null);
-        Map<String, List<FamilyAgricultureLandDetail>> agriByMember = safeMap(!memberIds.isEmpty() && memberDetailRepository != null
-                ? memberDetailRepository.findAgricultureLandDetailsByMemberIds(memberIds)
-                : null);
-        Map<String, List<FamilyEducationalDetail>> eduByMember = safeMap(!memberIds.isEmpty() && memberDetailRepository != null
-                ? memberDetailRepository.findEducationalDetailsByMemberIds(memberIds)
-                : null);
-        Map<String, List<FamilyPobDetail>> pobByMember = safeMap(!memberIds.isEmpty() && memberDetailRepository != null
-                ? memberDetailRepository.findPobDetailsByMemberIds(memberIds)
-                : null);
-        Map<String, List<FamilyMemberRelationDetail>> relationsByMember = safeMap(!memberIds.isEmpty() && memberDetailRepository != null
-                ? memberDetailRepository.findRelationDetailsByMemberIds(memberIds)
-                : null);
+        Map<String, List<FamilyMemberBankDetail>> banksByMember = safeMap(
+                memberDetailRepository.findBankDetailsByMemberIds(memberIds));
+        Map<String, List<FamilyMemberAgricultureLandDetail>> agriByMember = safeMap(
+                memberDetailRepository.findAgricultureLandDetailsByMemberIds(memberIds));
+        Map<String, List<FamilyMemberEducationalDetail>> eduByMember = safeMap(
+                memberDetailRepository.findEducationalDetailsByMemberIds(memberIds));
+        Map<String, List<FamilyMemberPobDetail>> pobByMember = safeMap(
+                memberDetailRepository.findPobDetailsByMemberIds(memberIds));
+        Map<String, List<FamilyMemberRelationDetail>> relationsByMember = safeMap(
+                memberDetailRepository.findRelationDetailsByMemberIds(memberIds));
 
         Map<String, UserDocument> hydratedDocs = hydrateReferencedDocuments(
                 propsByUser, incomesByUser, vehiclesByUser, families.get(0).getTenantId(), requestInfo);
@@ -258,8 +262,8 @@ public class FamilyMemberAssetService {
                 continue;
             }
             for (FamilyDocument doc : deathDocs) {
-                String relId = extractMetaField(doc.getAdditionalDetails(), "relationId");
-                String relType = extractMetaField(doc.getAdditionalDetails(), "relationType");
+                String relId = extractMetaField(doc.getAdditionalDetails(), FamilyConstants.META_KEY_RELATION_ID);
+                String relType = extractMetaField(doc.getAdditionalDetails(), FamilyConstants.META_KEY_RELATION_TYPE);
                 boolean idMatch = StringUtils.isNotBlank(relId) && relId.equals(rel.getId());
                 boolean typeMatch = StringUtils.isNotBlank(relType) && relType.equalsIgnoreCase(rel.getRelationType());
                 if (idMatch || typeMatch || (relId == null && relType == null && Boolean.FALSE.equals(rel.getIsAlive()))) {

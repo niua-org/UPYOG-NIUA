@@ -3,30 +3,53 @@ package org.upyog.family.domain.validator;
 import org.apache.commons.lang3.StringUtils;
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.tracer.model.CustomException;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
 import org.upyog.family.domain.service.master.FamilyMasterDataService;
 import org.upyog.family.persistence.repository.FileStoreClient;
+import org.upyog.family.util.AssetConstants;
 import org.upyog.family.util.FamilyConstants;
 import org.upyog.family.web.contract.FamilyAddressDetail;
 import org.upyog.family.web.contract.FamilyDocument;
-import org.upyog.family.web.contract.FamilyEducationalDetail;
 import org.upyog.family.web.contract.FamilyMember;
+import org.upyog.family.web.contract.FamilyMemberEducationalDetail;
+import org.upyog.family.web.contract.FamilyMemberPobDetail;
 import org.upyog.family.web.contract.FamilyMemberRelationDetail;
-import org.upyog.family.web.contract.FamilyPobDetail;
 import org.upyog.family.web.contract.UserDocument;
 import org.upyog.family.web.contract.UserIncomeDetail;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Objects;
 
 /**
- * Shared validation routines for address details, member income lists,
+ * Shared validation component for household address details, member income lists,
  * citizen detail collections, and FileStore documents across family validators.
  */
-public final class FamilyDetailValidatorSupport {
+@Component
+public class FamilyDetailValidatorSupport {
 
-    private FamilyDetailValidatorSupport() {
+    private final FamilyMasterDataService masterDataService;
+    private final FileStoreClient fileStoreClient;
+
+    /**
+     * Constructs a {@link FamilyDetailValidatorSupport} with mandatory master-data and FileStore dependencies.
+     *
+     * @param masterDataService MDMS master validation service
+     * @param fileStoreClient   FileStore existence validation client
+     */
+    @Autowired
+    public FamilyDetailValidatorSupport(FamilyMasterDataService masterDataService,
+                                        FileStoreClient fileStoreClient) {
+        this.masterDataService = Objects.requireNonNull(masterDataService, "masterDataService must not be null");
+        this.fileStoreClient = Objects.requireNonNull(fileStoreClient, "fileStoreClient must not be null");
     }
 
+    /**
+     * Validates mandatory address attributes across all household address entries.
+     *
+     * @param addressDetails list of family address detail records
+     */
     public static void validateAddressDetails(List<FamilyAddressDetail> addressDetails) {
         if (addressDetails == null || addressDetails.isEmpty()) {
             return;
@@ -44,11 +67,17 @@ public final class FamilyDetailValidatorSupport {
         }
     }
 
-    public static void validateIncomes(List<UserIncomeDetail> incomes,
-                                       RequestInfo requestInfo,
-                                       String tenantId,
-                                       FamilyMasterDataService masterDataService,
-                                       FileStoreClient fileStoreClient) {
+    /**
+     * Validates member income entries, non-negative income figures, MDMS occupation codes,
+     * and attached income/tax proof documents.
+     *
+     * @param incomes     list of income declarations
+     * @param requestInfo request context envelope
+     * @param tenantId    tenant identifier
+     */
+    public void validateIncomes(List<UserIncomeDetail> incomes,
+                                RequestInfo requestInfo,
+                                String tenantId) {
         if (incomes == null || incomes.isEmpty()) {
             return;
         }
@@ -60,27 +89,30 @@ public final class FamilyDetailValidatorSupport {
                 throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, "Annual income cannot be negative.");
             }
             if (StringUtils.isNotBlank(income.getSourceOfIncome())
-                    && !"UNEMPLOYED".equalsIgnoreCase(income.getSourceOfIncome().trim())
-                    && masterDataService != null) {
+                    && !AssetConstants.SOURCE_UNEMPLOYED.equalsIgnoreCase(income.getSourceOfIncome().trim())) {
                 masterDataService.validateOccupation(requestInfo, tenantId, income.getSourceOfIncome());
             }
-            validateUserDocument(tenantId, income.getSalaryProofDocument(), fileStoreClient);
-            validateUserDocument(tenantId, income.getTaxProofDocument(), fileStoreClient);
+            validateUserDocument(tenantId, income.getSalaryProofDocument());
+            validateUserDocument(tenantId, income.getTaxProofDocument());
         }
     }
 
-    public static void validateMemberDetailsAndDocuments(FamilyMember member,
-                                                         String tenantId,
-                                                         FileStoreClient fileStoreClient) {
+    /**
+     * Validates structured member detail lists (education, place of birth, relations) and attached proof documents.
+     *
+     * @param member   family member contract
+     * @param tenantId tenant identifier
+     */
+    public void validateMemberDetailsAndDocuments(FamilyMember member, String tenantId) {
         if (member == null) {
             return;
         }
-        validateFamilyDocuments(member.getDocuments(), tenantId, fileStoreClient);
-        validateFileStoreId(tenantId, member.getVoterIdDocFilestoreId(), fileStoreClient);
-        validateFileStoreId(tenantId, member.getDivyangDocFilestoreId(), fileStoreClient);
+        validateFamilyDocuments(member.getDocuments(), tenantId);
+        validateFileStoreId(tenantId, member.getVoterIdDocFilestoreId());
+        validateFileStoreId(tenantId, member.getDivyangDocFilestoreId());
 
         if (member.getEducationalDetails() != null) {
-            for (FamilyEducationalDetail ed : member.getEducationalDetails()) {
+            for (FamilyMemberEducationalDetail ed : member.getEducationalDetails()) {
                 if (ed != null && StringUtils.isBlank(ed.getEducationQualification())) {
                     throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
                             "educationQualification is mandatory in educationalDetails");
@@ -88,8 +120,10 @@ public final class FamilyDetailValidatorSupport {
             }
         }
         if (member.getPobDetails() != null) {
-            for (FamilyPobDetail pob : member.getPobDetails()) {
-                if (pob == null) continue;
+            for (FamilyMemberPobDetail pob : member.getPobDetails()) {
+                if (pob == null) {
+                    continue;
+                }
                 String area = StringUtils.trimToEmpty(pob.getAreaType()).toUpperCase();
                 if (!FamilyConstants.LOCALITY_TYPE_URBAN.equals(area) && !FamilyConstants.LOCALITY_TYPE_RURAL.equals(area)) {
                     throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
@@ -99,20 +133,26 @@ public final class FamilyDetailValidatorSupport {
         }
         if (member.getRelationDetails() != null) {
             for (FamilyMemberRelationDetail rel : member.getRelationDetails()) {
-                if (rel == null) continue;
+                if (rel == null) {
+                    continue;
+                }
                 if (StringUtils.isBlank(rel.getRelationType()) || rel.getIsAlive() == null
                         || StringUtils.isBlank(rel.getFirstName())) {
                     throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
                             "relationType, isAlive, and firstName are mandatory in relationDetails");
                 }
-                validateFileStoreId(tenantId, rel.getDeathCertificateFilestoreId(), fileStoreClient);
+                validateFileStoreId(tenantId, rel.getDeathCertificateFilestoreId());
             }
         }
     }
 
-    public static void validateFamilyDocuments(List<FamilyDocument> documents,
-                                               String tenantId,
-                                               FileStoreClient fileStoreClient) {
+    /**
+     * Validates that all supplied {@link FamilyDocument} entries contain a valid FileStore ID.
+     *
+     * @param documents list of family or member document entries
+     * @param tenantId  tenant identifier
+     */
+    public void validateFamilyDocuments(List<FamilyDocument> documents, String tenantId) {
         if (documents == null || documents.isEmpty()) {
             return;
         }
@@ -124,11 +164,11 @@ public final class FamilyDetailValidatorSupport {
                 throw new CustomException(FamilyConstants.ERROR_FILESTORE_NOT_FOUND,
                         FamilyConstants.MSG_DOCUMENT_FILESTORE_ID_MANDATORY);
             }
-            validateFileStoreId(tenantId, doc.getFilestoreId(), fileStoreClient);
+            validateFileStoreId(tenantId, doc.getFilestoreId());
         }
     }
 
-    private static void validateUserDocument(String tenantId, UserDocument doc, FileStoreClient fileStoreClient) {
+    private void validateUserDocument(String tenantId, UserDocument doc) {
         if (doc == null) {
             return;
         }
@@ -136,11 +176,11 @@ public final class FamilyDetailValidatorSupport {
             throw new CustomException(FamilyConstants.ERROR_FILESTORE_NOT_FOUND,
                     FamilyConstants.MSG_DOCUMENT_FILESTORE_ID_MANDATORY);
         }
-        validateFileStoreId(tenantId, doc.getFilestoreId(), fileStoreClient);
+        validateFileStoreId(tenantId, doc.getFilestoreId());
     }
 
-    private static void validateFileStoreId(String tenantId, String filestoreId, FileStoreClient fileStoreClient) {
-        if (StringUtils.isBlank(filestoreId) || fileStoreClient == null) {
+    private void validateFileStoreId(String tenantId, String filestoreId) {
+        if (StringUtils.isBlank(filestoreId)) {
             return;
         }
         if (!fileStoreClient.validateFileExists(tenantId, filestoreId)) {

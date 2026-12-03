@@ -49,6 +49,10 @@ public class FamilyDashboardServiceImpl implements FamilyDashboardService {
 
     /**
      * Constructs {@link FamilyDashboardServiceImpl} without optional asset service.
+     *
+     * @param familyRepository    data repository for family lookups and lineage queries
+     * @param userClient          client querying {@code egov-user} for citizen profiles
+     * @param responseInfoFactory utility creating standard UPYOG {@link ResponseInfo} headers
      */
     public FamilyDashboardServiceImpl(FamilyRepository familyRepository,
                                      UserClient userClient,

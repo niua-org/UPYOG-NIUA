@@ -45,7 +45,7 @@ CREATE TABLE IF NOT EXISTS ug_family_address_details (
 
 CREATE INDEX IF NOT EXISTS idx_ug_family_address_family_id ON ug_family_address_details(family_id);
 
--- 2. Family Bank Details (Member-level List per member_id)
+-- 2. Family Bank Details (Member-level List keyed by ug_family_member.member_id business ID, distinct from ug_family_member.id PK and user_uuid)
 CREATE TABLE IF NOT EXISTS ug_family_bank_details (
     id VARCHAR(64) PRIMARY KEY,
     member_id VARCHAR(64) NOT NULL,
@@ -147,7 +147,7 @@ ALTER TABLE ug_family_member ADD COLUMN IF NOT EXISTS marital_status VARCHAR(32)
 ALTER TABLE ug_family_member ADD COLUMN IF NOT EXISTS is_voter_in_state BOOLEAN DEFAULT FALSE;
 ALTER TABLE ug_family_member ADD COLUMN IF NOT EXISTS voter_id_number VARCHAR(64);
 ALTER TABLE ug_family_member ADD COLUMN IF NOT EXISTS voter_id_issue_date DATE;
-ALTER TABLE ug_family_member ADD COLUMN IF NOT EXISTS voter_ero_state VARCHAR(128);
+ALTER TABLE ug_family_member ADD COLUMN IF NOT EXISTS voter_electoral_registration_officer VARCHAR(128);
 ALTER TABLE ug_family_member ADD COLUMN IF NOT EXISTS is_divyang BOOLEAN DEFAULT FALSE;
 ALTER TABLE ug_family_member ADD COLUMN IF NOT EXISTS divyang_type VARCHAR(32);
 ALTER TABLE ug_family_member ADD COLUMN IF NOT EXISTS divyang_percentage NUMERIC(5,2);

@@ -53,7 +53,7 @@ import java.util.stream.Collectors;
  * and household consolidation (merge). Adheres to transactional boundaries and coordinates asynchronous
  * database indexing via Kafka persister topics.</p>
  *
- * <p><b>Thread Safety & Architecture:</b></p>
+ * <p><b>Thread Safety &amp; Architecture:</b></p>
  * <ul>
  *   <li>Stateless Spring {@link Service} singleton with constructor-injected thread-safe components.</li>
  *   <li>Database write operations are demarcated with {@link Transactional} semantics to maintain local consistency
@@ -81,6 +81,15 @@ public class FamilyServiceImpl implements FamilyService {
      * Constructs a new {@code FamilyServiceImpl} with all required service dependencies,
      * optional workflow service integration, and JSON object mapper (without asset service,
      * preserved for backwards compatibility with unit tests).
+     *
+     * @param familyRepository repository for database persistence
+     * @param familyValidator  domain validator component
+     * @param idGenRepository  ID generation service repository
+     * @param userClient       client for user registry service
+     * @param kafkaProducer    Kafka message producer
+     * @param configuration    family module application configuration
+     * @param workflowService  optional workflow lifecycle integration service
+     * @param objectMapper     optional Jackson object mapper instance
      */
     public FamilyServiceImpl(FamilyRepository familyRepository,
                              FamilyValidator familyValidator,

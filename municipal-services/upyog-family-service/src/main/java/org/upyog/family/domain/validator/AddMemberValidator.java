@@ -47,6 +47,7 @@ public class AddMemberValidator {
     private final UserClient userClient;
     private final FamilyConfigurationService familyConfigurationService;
     private final FileStoreClient fileStoreClient;
+    private final FamilyDetailValidatorSupport detailValidatorSupport;
 
     /**
      * Constructs an AddMemberValidator with required repository, master data, DX requester, user client, configuration service, and filestore client.
@@ -64,13 +65,14 @@ public class AddMemberValidator {
                               RequesterDxClient requesterDxClient,
                               UserClient userClient,
                               @Autowired(required = false) FamilyConfigurationService familyConfigurationService,
-                              @Autowired(required = false) FileStoreClient fileStoreClient) {
+                              FileStoreClient fileStoreClient) {
         this.familyRepository = familyRepository;
         this.masterDataService = masterDataService;
         this.requesterDxClient = requesterDxClient;
         this.userClient = userClient;
         this.familyConfigurationService = familyConfigurationService;
         this.fileStoreClient = fileStoreClient;
+        this.detailValidatorSupport = new FamilyDetailValidatorSupport(masterDataService, fileStoreClient);
     }
 
     /**
@@ -376,9 +378,8 @@ public class AddMemberValidator {
      * @throws CustomException if occupation is invalid in MDMS or attached proofs do not exist
      */
     private void validateMemberIncome(FamilyMember member, RequestInfo requestInfo, String tenantId) {
-        FamilyDetailValidatorSupport.validateIncomes(
-                member.getIncomes(), requestInfo, tenantId, masterDataService, fileStoreClient);
-        FamilyDetailValidatorSupport.validateMemberDetailsAndDocuments(member, tenantId, fileStoreClient);
+        detailValidatorSupport.validateIncomes(member.getIncomes(), requestInfo, tenantId);
+        detailValidatorSupport.validateMemberDetailsAndDocuments(member, tenantId);
     }
 
     /**

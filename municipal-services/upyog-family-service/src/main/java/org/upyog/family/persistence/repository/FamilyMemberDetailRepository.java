@@ -2,11 +2,22 @@ package org.upyog.family.persistence.repository;
 
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
+import org.egov.tracer.model.CustomException;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
+import org.upyog.family.persistence.builder.FamilyMemberDetailQueryBuilder;
+import org.upyog.family.util.FamilyConstants;
 import org.upyog.family.util.FamilyJsonConverter;
+import org.upyog.family.web.contract.AuditDetails;
+import org.upyog.family.web.contract.FamilyMemberAgricultureLandDetail;
+import org.upyog.family.web.contract.FamilyMemberBankDetail;
+import org.upyog.family.web.contract.FamilyMemberEducationalDetail;
+import org.upyog.family.web.contract.FamilyMemberPobDetail;
+import org.upyog.family.web.contract.FamilyMemberRelationDetail;
+
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -14,22 +25,13 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Function;
-import java.util.stream.Collectors;
-import org.upyog.family.web.contract.AuditDetails;
-import org.upyog.family.web.contract.FamilyAgricultureLandDetail;
-import org.upyog.family.web.contract.FamilyBankDetail;
-import org.upyog.family.web.contract.FamilyEducationalDetail;
-import org.upyog.family.web.contract.FamilyMemberRelationDetail;
-import org.upyog.family.web.contract.FamilyPobDetail;
-import java.util.List;
-import java.util.Map;
+import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * Read-only JDBC repository managing batch lookups for the 5 member-owned
- * detail tables keyed by {@code member_id} (writes are persisted via Kafka Persister).
+ * Read-only JDBC repository managing batch lookups for the five {@code member_id}-keyed
+ * family member detail tables (writes are handled asynchronously via Kafka Persister).
  */
 @Repository
 @Slf4j
@@ -37,69 +39,99 @@ public class FamilyMemberDetailRepository {
 
     private final JdbcTemplate jdbcTemplate;
     private final FamilyJsonConverter jsonConverter;
+    private final FamilyMemberDetailQueryBuilder queryBuilder;
 
+    /**
+     * Constructs a {@link FamilyMemberDetailRepository} with mandatory query builder and JDBC dependencies.
+     *
+     * @param jdbcTemplate   Spring JDBC template for database reads
+     * @param jsonConverter  JSONB deserialization utility
+     * @param queryBuilder   parameterized SQL builder for member detail tables
+     */
     @Autowired
-    public FamilyMemberDetailRepository(JdbcTemplate jdbcTemplate, FamilyJsonConverter jsonConverter) {
-        this.jdbcTemplate = jdbcTemplate;
-        this.jsonConverter = jsonConverter;
+    public FamilyMemberDetailRepository(JdbcTemplate jdbcTemplate,
+                                        FamilyJsonConverter jsonConverter,
+                                        FamilyMemberDetailQueryBuilder queryBuilder) {
+        this.jdbcTemplate = Objects.requireNonNull(jdbcTemplate, "jdbcTemplate must not be null");
+        this.jsonConverter = Objects.requireNonNull(jsonConverter, "jsonConverter must not be null");
+        this.queryBuilder = Objects.requireNonNull(queryBuilder, "queryBuilder must not be null");
     }
 
     /**
      * Batch-fetches bank account details grouped by {@code memberId}.
+     *
+     * @param memberIds list of {@code ug_family_member.member_id} values
+     * @return map keyed by {@code memberId} to bank detail lists
      */
-    public Map<String, List<FamilyBankDetail>> findBankDetailsByMemberIds(List<String> memberIds) {
-        String base = "SELECT id, member_id, account_no, ifsc_code, bank_name, bank_branch_name, account_holder_name, "
-                + "additional_details, created_by, created_time, last_modified_by, last_modified_time "
-                + "FROM ug_family_bank_details";
-        return fetchGroupedByMemberId(base, memberIds, this::mapBankDetail, FamilyBankDetail::getMemberId);
+    public Map<String, List<FamilyMemberBankDetail>> findBankDetailsByMemberIds(List<String> memberIds) {
+        return fetchGroupedByMemberId(
+                FamilyMemberDetailQueryBuilder.SELECT_BANK_DETAILS_BASE,
+                memberIds,
+                this::mapBankDetail,
+                FamilyMemberBankDetail::getMemberId);
     }
 
     /**
      * Batch-fetches agricultural landholding details grouped by {@code memberId}.
+     *
+     * @param memberIds list of {@code ug_family_member.member_id} values
+     * @return map keyed by {@code memberId} to agricultural land detail lists
      */
-    public Map<String, List<FamilyAgricultureLandDetail>> findAgricultureLandDetailsByMemberIds(List<String> memberIds) {
-        String base = "SELECT id, member_id, owns_agricultural_land, located_in_state, district, block_town, ward_village, "
-                + "land_unit, land_value, additional_details, created_by, created_time, last_modified_by, last_modified_time "
-                + "FROM ug_family_agriculture_land_details";
-        return fetchGroupedByMemberId(base, memberIds, this::mapAgriLandDetail, FamilyAgricultureLandDetail::getMemberId);
+    public Map<String, List<FamilyMemberAgricultureLandDetail>> findAgricultureLandDetailsByMemberIds(List<String> memberIds) {
+        return fetchGroupedByMemberId(
+                FamilyMemberDetailQueryBuilder.SELECT_AGRI_LAND_DETAILS_BASE,
+                memberIds,
+                this::mapAgriLandDetail,
+                FamilyMemberAgricultureLandDetail::getMemberId);
     }
 
     /**
      * Batch-fetches educational qualification details grouped by {@code memberId}.
+     *
+     * @param memberIds list of {@code ug_family_member.member_id} values
+     * @return map keyed by {@code memberId} to educational detail lists
      */
-    public Map<String, List<FamilyEducationalDetail>> findEducationalDetailsByMemberIds(List<String> memberIds) {
-        String base = "SELECT id, member_id, education_qualification, institution_name, passing_year, "
-                + "additional_details, created_by, created_time, last_modified_by, last_modified_time "
-                + "FROM ug_family_educational_details";
-        return fetchGroupedByMemberId(base, memberIds, this::mapEducationalDetail, FamilyEducationalDetail::getMemberId);
+    public Map<String, List<FamilyMemberEducationalDetail>> findEducationalDetailsByMemberIds(List<String> memberIds) {
+        return fetchGroupedByMemberId(
+                FamilyMemberDetailQueryBuilder.SELECT_EDUCATIONAL_DETAILS_BASE,
+                memberIds,
+                this::mapEducationalDetail,
+                FamilyMemberEducationalDetail::getMemberId);
     }
 
     /**
-     * Batch-fetches place-of-birth details grouped by {@code memberId}.
+     * Batch-fetches place-of-birth and state residency details grouped by {@code memberId}.
+     *
+     * @param memberIds list of {@code ug_family_member.member_id} values
+     * @return map keyed by {@code memberId} to place-of-birth detail lists
      */
-    public Map<String, List<FamilyPobDetail>> findPobDetailsByMemberIds(List<String> memberIds) {
-        String base = "SELECT id, member_id, area_type, city, district, locality, village, residing_in_state_since, "
-                + "additional_details, created_by, created_time, last_modified_by, last_modified_time "
-                + "FROM ug_family_pob_details";
-        return fetchGroupedByMemberId(base, memberIds, this::mapPobDetail, FamilyPobDetail::getMemberId);
+    public Map<String, List<FamilyMemberPobDetail>> findPobDetailsByMemberIds(List<String> memberIds) {
+        return fetchGroupedByMemberId(
+                FamilyMemberDetailQueryBuilder.SELECT_POB_DETAILS_BASE,
+                memberIds,
+                this::mapPobDetail,
+                FamilyMemberPobDetail::getMemberId);
     }
 
     /**
-     * Batch-fetches relation details (father/mother/spouse) grouped by {@code memberId}.
+     * Batch-fetches parental and spouse relation details grouped by {@code memberId}.
+     *
+     * @param memberIds list of {@code ug_family_member.member_id} values
+     * @return map keyed by {@code memberId} to relation detail lists
      */
     public Map<String, List<FamilyMemberRelationDetail>> findRelationDetailsByMemberIds(List<String> memberIds) {
-        String base = "SELECT id, member_id, relation_type, is_alive, first_name, last_name, aadhaar_number, "
-                + "death_date, additional_details, "
-                + "created_by, created_time, last_modified_by, last_modified_time "
-                + "FROM ug_family_member_relation_details";
-        return fetchGroupedByMemberId(base, memberIds, this::mapRelationDetail, FamilyMemberRelationDetail::getMemberId);
+        return fetchGroupedByMemberId(
+                FamilyMemberDetailQueryBuilder.SELECT_RELATION_DETAILS_BASE,
+                memberIds,
+                this::mapRelationDetail,
+                FamilyMemberRelationDetail::getMemberId);
     }
 
     private <T> Map<String, List<T>> fetchGroupedByMemberId(String selectFromSql,
                                                             List<String> memberIds,
                                                             RowMapper<T> rowMapper,
                                                             Function<T, String> keyExtractor) {
-        if (jdbcTemplate == null || memberIds == null || memberIds.isEmpty()) {
+        if (memberIds == null || memberIds.isEmpty()) {
             return Collections.emptyMap();
         }
         List<String> distinctIds = memberIds.stream()
@@ -109,8 +141,7 @@ public class FamilyMemberDetailRepository {
         if (distinctIds.isEmpty()) {
             return Collections.emptyMap();
         }
-        String placeholders = distinctIds.stream().map(u -> "?").collect(Collectors.joining(", "));
-        String sql = selectFromSql + " WHERE member_id IN (" + placeholders + ") ORDER BY created_time ASC";
+        String sql = queryBuilder.buildBatchSelectByMemberIdsQuery(selectFromSql, distinctIds.size());
         try {
             List<T> rows = jdbcTemplate.query(sql, distinctIds.toArray(), rowMapper);
             Map<String, List<T>> grouped = new HashMap<>();
@@ -123,14 +154,15 @@ public class FamilyMemberDetailRepository {
                 }
             }
             return grouped;
-        } catch (Exception e) {
-            log.warn("[UPYOG-MEMBER-DETAIL-REPO] Batch lookup failed for SQL {}: {}", selectFromSql, e.getMessage());
-            return Collections.emptyMap();
+        } catch (DataAccessException ex) {
+            log.error("[UPYOG-MEMBER-DETAIL-REPO] Batch lookup failed for SQL {}", sql, ex);
+            throw new CustomException(FamilyConstants.ERROR_DB_FETCH_FAILED,
+                    "Failed to fetch family member detail records: " + ex.getMessage());
         }
     }
 
-    private FamilyBankDetail mapBankDetail(ResultSet rs, int rowNum) throws SQLException {
-        return FamilyBankDetail.builder()
+    private FamilyMemberBankDetail mapBankDetail(ResultSet rs, int rowNum) throws SQLException {
+        return FamilyMemberBankDetail.builder()
                 .id(rs.getString("id"))
                 .memberId(rs.getString("member_id"))
                 .accountNo(rs.getString("account_no"))
@@ -143,8 +175,8 @@ public class FamilyMemberDetailRepository {
                 .build();
     }
 
-    private FamilyAgricultureLandDetail mapAgriLandDetail(ResultSet rs, int rowNum) throws SQLException {
-        return FamilyAgricultureLandDetail.builder()
+    private FamilyMemberAgricultureLandDetail mapAgriLandDetail(ResultSet rs, int rowNum) throws SQLException {
+        return FamilyMemberAgricultureLandDetail.builder()
                 .id(rs.getString("id"))
                 .memberId(rs.getString("member_id"))
                 .ownsAgriculturalLand(getNullableBoolean(rs, "owns_agricultural_land"))
@@ -159,8 +191,8 @@ public class FamilyMemberDetailRepository {
                 .build();
     }
 
-    private FamilyEducationalDetail mapEducationalDetail(ResultSet rs, int rowNum) throws SQLException {
-        return FamilyEducationalDetail.builder()
+    private FamilyMemberEducationalDetail mapEducationalDetail(ResultSet rs, int rowNum) throws SQLException {
+        return FamilyMemberEducationalDetail.builder()
                 .id(rs.getString("id"))
                 .memberId(rs.getString("member_id"))
                 .educationQualification(rs.getString("education_qualification"))
@@ -171,8 +203,8 @@ public class FamilyMemberDetailRepository {
                 .build();
     }
 
-    private FamilyPobDetail mapPobDetail(ResultSet rs, int rowNum) throws SQLException {
-        return FamilyPobDetail.builder()
+    private FamilyMemberPobDetail mapPobDetail(ResultSet rs, int rowNum) throws SQLException {
+        return FamilyMemberPobDetail.builder()
                 .id(rs.getString("id"))
                 .memberId(rs.getString("member_id"))
                 .areaType(rs.getString("area_type"))
@@ -216,8 +248,6 @@ public class FamilyMemberDetailRepository {
     }
 
     private Object fromJson(String json) {
-        return (jsonConverter != null && StringUtils.isNotBlank(json))
-                ? jsonConverter.parseJson(json)
-                : null;
+        return StringUtils.isNotBlank(json) ? jsonConverter.parseJson(json) : null;
     }
 }

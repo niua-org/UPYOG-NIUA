@@ -16,9 +16,11 @@ import org.upyog.family.web.contract.FamilyLineage;
 import org.upyog.family.web.contract.FamilyMember;
 import org.upyog.family.web.contract.FamilySearchCriteria;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
+import org.egov.tracer.model.CustomException;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -48,7 +50,12 @@ public class FamilyRepositoryImpl implements FamilyRepository {
     private final FamilyJsonConverter jsonConverter;
 
     /**
-     * Constructs a FamilyRepositoryImpl with required database access and parsing dependencies.
+     * Constructs a {@link FamilyRepositoryImpl} with required database access and parsing dependencies.
+     *
+     * @param jdbcTemplate  Spring JDBC template for database reads
+     * @param queryBuilder  parameterized SQL query builder for family searches
+     * @param rowMapper     result set row mapper assembling {@code Family} aggregates
+     * @param jsonConverter JSONB deserialization helper for additional details
      */
     @Autowired
     public FamilyRepositoryImpl(JdbcTemplate jdbcTemplate,
@@ -355,6 +362,12 @@ public class FamilyRepositoryImpl implements FamilyRepository {
         return StringUtils.isNotBlank(member.getMemberId()) ? member.getMemberId() : member.getId();
     }
 
+    /**
+     * Batch-hydrates household address details and owner-scoped documents into resolved families and members.
+     *
+     * @param families resolved family aggregates from base search
+     * @throws CustomException if database queries fail during batch hydration
+     */
     private void hydrateAddressesAndDocuments(List<Family> families) {
         if (families == null || families.isEmpty()) {
             return;
@@ -369,9 +382,9 @@ public class FamilyRepositoryImpl implements FamilyRepository {
         }
 
         // 1. Batch hydrate household addressDetails by familyId
+        String addrSql = queryBuilder.buildBatchInQuery(
+                FamilyQueryBuilder.SELECT_ADDRESS_BY_FAMILY_IDS_PREFIX, familyIds.size(), "ORDER BY created_time ASC");
         try {
-            String addrSql = queryBuilder.buildBatchInQuery(
-                    FamilyQueryBuilder.SELECT_ADDRESS_BY_FAMILY_IDS_PREFIX, familyIds.size(), "ORDER BY created_time ASC");
             List<FamilyAddressDetail> addrRows = jdbcTemplate.query(addrSql, familyIds.toArray(), (rs, rowNum) -> mapAddressRow(rs));
             if (addrRows != null && !addrRows.isEmpty()) {
                 Map<String, List<FamilyAddressDetail>> byFamily = addrRows.stream()
@@ -384,8 +397,10 @@ public class FamilyRepositoryImpl implements FamilyRepository {
                     }
                 }
             }
-        } catch (Exception e) {
-            log.warn("[UPYOG-FAMILY-REPO] Batch address hydration skipped/failed: {}", e.getMessage());
+        } catch (DataAccessException ex) {
+            log.error("[UPYOG-FAMILY-REPO] Batch address hydration failed", ex);
+            throw new CustomException(FamilyConstants.ERROR_DB_FETCH_FAILED,
+                    "Failed to fetch family address details: " + ex.getMessage());
         }
 
         // 2. Single batch hydrate ug_family_document for both families (familyId) and members (memberId)
@@ -398,9 +413,9 @@ public class FamilyRepositoryImpl implements FamilyRepository {
                         .forEach(ownerIds::add);
             }
         }
+        String docSql = queryBuilder.buildBatchInQuery(
+                FamilyQueryBuilder.SELECT_DOCS_BY_OWNER_IDS_PREFIX, ownerIds.size(), "ORDER BY created_time ASC");
         try {
-            String docSql = queryBuilder.buildBatchInQuery(
-                    FamilyQueryBuilder.SELECT_DOCS_BY_OWNER_IDS_PREFIX, ownerIds.size(), "ORDER BY created_time ASC");
             List<FamilyDocument> docRows = jdbcTemplate.query(docSql, ownerIds.toArray(), (rs, rowNum) -> mapDocumentRow(rs));
             if (docRows == null || docRows.isEmpty()) {
                 return;
@@ -437,8 +452,10 @@ public class FamilyRepositoryImpl implements FamilyRepository {
                     }
                 }
             }
-        } catch (Exception e) {
-            log.warn("[UPYOG-FAMILY-REPO] Batch document hydration skipped/failed: {}", e.getMessage());
+        } catch (DataAccessException ex) {
+            log.error("[UPYOG-FAMILY-REPO] Batch document hydration failed", ex);
+            throw new CustomException(FamilyConstants.ERROR_DB_FETCH_FAILED,
+                    "Failed to fetch family document records: " + ex.getMessage());
         }
     }
 
