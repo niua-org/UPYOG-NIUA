@@ -30,10 +30,16 @@ public class FamilyDocument {
     private String id;
 
     /**
-     * The unique business identifier of the associated family unit (e.g. {@code FAM-2026-0001}).
+     * Owning entity identifier (familyId when {@code ownerType = FAMILY}, or member {@code memberId} for member proofs).
      */
-    @JsonProperty("familyId")
-    private String familyId;
+    @JsonProperty("ownerId")
+    private String ownerId;
+
+    /**
+     * Owner scope classification ({@code FAMILY}, {@code FAMILY_MEMBER}, {@code DOB_PROOF}, {@code VOTER_ID}, {@code DIVYANG_CERT}, {@code DEATH_CERT}).
+     */
+    @JsonProperty("ownerType")
+    private String ownerType;
 
     /**
      * Tenant identifier scoping the document (e.g. {@code pg.citya}).
@@ -60,6 +66,12 @@ public class FamilyDocument {
      */
     @JsonProperty("active")
     private Boolean active;
+
+    /**
+     * Extensible JSON metadata for conditional proof fields (e.g. registration number, issue date, passport details).
+     */
+    @JsonProperty("additionalDetails")
+    private Object additionalDetails;
 
     /**
      * Standard UPYOG audit metadata recording creator and modification timestamps.

@@ -146,6 +146,7 @@ public final class FamilyConstants {
     public static final String ERROR_UNAUTHORIZED_ACCESS = "UNAUTHORIZED_ACCESS";
     public static final String ERROR_USER_NOT_VERIFIED = "USER_NOT_VERIFIED";
     public static final String ERROR_MEMBER_ASSET_SYNC_FAILED = "MEMBER_ASSET_SYNC_FAILED";
+    public static final String ERROR_DB_FETCH_FAILED = "FAMILY_DB_FETCH_ERROR";
     public static final String ERROR_WORKFLOW = "WORKFLOW_ERROR";
 
     // State Registry Integration Error Codes
@@ -160,6 +161,14 @@ public final class FamilyConstants {
     // ==========================================
     public static final String LOCALITY_TYPE_URBAN = "URBAN";
     public static final String LOCALITY_TYPE_RURAL = "RURAL";
+    public static final String DOC_OWNER_FAMILY = "FAMILY";
+    public static final String DOC_OWNER_FAMILY_MEMBER = "FAMILY_MEMBER";
+    public static final String DOC_OWNER_DOB_PROOF = "DOB_PROOF";
+    public static final String DOC_OWNER_VOTER_ID = "VOTER_ID";
+    public static final String DOC_OWNER_DIVYANG_CERT = "DIVYANG_CERT";
+    public static final String DOC_OWNER_DEATH_CERT = "DEATH_CERT";
+    public static final String META_KEY_RELATION_ID = "relationId";
+    public static final String META_KEY_RELATION_TYPE = "relationType";
     public static final String CONSENT_TOKEN_PREFIX = "CONSENT-VERIFIED-";
     public static final String DEFAULT_CITIZEN_NAME = "Citizen";
 
@@ -336,4 +345,5 @@ public final class FamilyConstants {
     public static final String MSG_USER_CLIENT_UNAVAILABLE = "User verification client is unavailable";
     public static final String MSG_USER_CLIENT_UNAVAILABLE_FOR_CONSENT = "User verification client is unavailable for validating property consent";
     public static final String MSG_CITIZEN_NOT_HEAD_OF_FAMILY = "Citizen is not verified as Head of Family or does not have an active family record";
+    public static final String MSG_MEMBER_ID_REQUIRED_FOR_HYDRATION = "Every family member must have a valid memberId for member detail lookup.";
 }

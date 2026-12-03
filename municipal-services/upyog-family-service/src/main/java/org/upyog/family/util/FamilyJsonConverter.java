@@ -48,4 +48,22 @@ public class FamilyJsonConverter {
             return null;
         }
     }
+
+    /**
+     * Parses a JSON string (e.g. PostgreSQL JSONB column) into a Jackson tree or null on blank/invalid input.
+     *
+     * @param json serialized JSON string
+     * @return parsed JSON object or null
+     */
+    public Object parseJson(String json) {
+        if (json == null || json.isBlank()) {
+            return null;
+        }
+        try {
+            return objectMapper.readTree(json);
+        } catch (Exception e) {
+            log.warn("[FAMILY-JSON-CONVERTER] Error parsing JSON string: {}", e.getMessage());
+            return null;
+        }
+    }
 }
