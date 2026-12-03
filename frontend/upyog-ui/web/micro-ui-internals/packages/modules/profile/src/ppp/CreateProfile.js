@@ -242,10 +242,10 @@ const CreateProfile = ({ config, onSelect, formData }) => {
     emailId: saved.emailId || user?.emailId || "",
     firstName: saved.firstName || (saved.name || user?.name || "").trim().split(/\s+/)[0] || "",
     lastName: saved.lastName || (saved.name || user?.name || "").trim().split(/\s+/).slice(1).join(" ") || "",
-    birthLocation: getSelectedOption(saved.birthLocation),
+    birthLocation: getSelectedOption(saved.birthLocation, localityTypeOptions ),
     birthCity: saved.birthCity || null,
     birthLocality: saved.birthLocality || saved.birthBlockTown || null,
-    birthVillage: getSelectedOption(saved.birthVillage),
+    birthVillage: getSelectedOption(saved.birthVillage, villageOptions),
     registrationOfficerDesignation: getSelectedOption(saved.registrationOfficerDesignation, registrationOfficerDesignationOptions),
     disabilityType: saved.disabilityType || null,
     disabilityPercentage: saved.disabilityPercentage ?? "",
@@ -949,7 +949,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
                   setErrors((prev) => ({ ...prev, birthDistrict: null, birthCity: null, birthLocality: null }));
                 }}
                 option={districtOptions}
-                optionKey="name"
+                optionKey="i18nKey"
                 t={t}
                 placeholder={t("SELECT")}
                 disable={isViewMode}
