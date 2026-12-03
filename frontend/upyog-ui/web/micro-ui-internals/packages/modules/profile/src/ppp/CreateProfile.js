@@ -11,12 +11,11 @@ import {
   MobileNumber
 } from "@nudmcdgnpm/digit-ui-react-components";
 import UploadDrawer from "../components/UploadDrawer";
-import { FormField, AvatarUpload, toGenderOption, fetchThumbnail, useProfileUser, getVerifiedMember, getFamilyMembers, setFamilyMembers } from "../utils";
+import { FormField, AvatarUpload, toGenderOption, fetchThumbnail, useProfileUser, getVerifiedMember, getFamilyMembers, setFamilyMembers, formatMasterOptions } from "../utils";
 import { SPECIALLY_ABLED_YES } from "../utils/constants";
 import { buildUpdateUserPayload, buildSessionUser, getBirthProofMetadata } from "../utils/payloads";
 import { validators } from "../utils/profileValidators";
 import DocumentUploadCard from "../utils/DocumentUploadCard";
-import { formatMasterOptions } from "../utils";
 
 /**
  * CreateProfile — Step 1 ("Personal Details") of the Create Family flow.
@@ -74,78 +73,20 @@ const normalizeGender = (gender) => {
   };
 };
 
-const createOptions = (values) => values.map((value) => ({ code: value, name: value, i18nKey: value }));
-const BIRTH_PROOF_OPTIONS = [
-  { code: "BIRTH_CERTIFICATE", name: "Birth Certificate", i18nKey: "Birth Certificate" },
-  { code: "MATRIC_MARK_SHEET_CERTIFICATE", name: "Matric Mark Sheet/Certificate", i18nKey: "Matric Mark Sheet/Certificate" },
-  { code: "SCHOOL_CERTIFICATE_SCHOOL_RECORD", name: "School Certificate + School Record", i18nKey: "School Certificate + School Record" },
-  { code: "PASSPORT", name: "Passport", i18nKey: "Passport" },
-  { code: "ELECTORAL_PHOTO_ID_CARD", name: "Electoral Photo ID Card", i18nKey: "Electoral Photo ID Card" },
-];
-const CASTE_CATEGORY_OPTIONS = [
-  { code: "GEN", name: "GEN", i18nKey: "GEN" },
-  { code: "BC-A", name: "BC-A", i18nKey: "BC-A" },
-  { code: "BC-B", name: "BC-B", i18nKey: "BC-B" },
-  { code: "SC", name: "SC", i18nKey: "SC" },
-  ...createOptions([
-    "Deprived Scheduled Caste",
-    "De-notified Tribe",
-    "Taprivas Jati",
-    "Deprived Scheduled Caste(Jobs)",
-    "Other schedule caste"
-  ]),
-];
-const includeMissingOptions = (options, requiredOptions) => {
-  const knownValues = new Set(
-    options.flatMap((option) => [option.code, option.name].filter(Boolean).map((value) => String(value).toUpperCase()))
-  );
-  return [
-    ...options,
-    ...requiredOptions.filter(
-      (option) => !knownValues.has(option.code.toUpperCase()) && !knownValues.has(option.name.toUpperCase())
-    ),
-  ];
-};
+// Dropdown options for Yes/No fields
 const YES_NO_OPTIONS = [
   { code: "YES", name: "Yes" },
   { code: "NO", name: "No" },
 ];
-const REGISTRATION_OFFICER_DESIGNATION_OPTIONS = createOptions([
-  "Registrar",
-  "Sub-Registrar",
-  "Medical Officer",
-]);
-const BIRTH_LOCATION_OPTIONS = createOptions(["Rural", "Urban"]);
-const BIRTH_VILLAGE_OPTIONS = createOptions([
-  "Alipur",
-  "Bawana",
-  "Chhawla",
-  "Kanjhawala",
-  "Kapashera",
-  "Mehrauli",
-  "Najafgarh",
-  "Nangloi",
-]);
+
+// Dropdown options for Birth Location (Urban / Rural)
 const getSelectedOption = (value, options) => {
   if (!value) return null;
   const selectedValue = typeof value === "object" ? value.code || value.name : value;
   return options.find((option) => option.code === selectedValue || option.name === selectedValue) || null;
 };
-const DISABILITY_TYPE_OPTIONS = createOptions([
-  "Locomotor Disability",
-  "Visual Impairment",
-  "Hearing Impairment",
-  "Speech and Language Disability",
-  "Intellectual Disability",
-  "Multiple Disabilities",
-]);
-const CERTIFICATE_ISSUER_OPTIONS = createOptions([
-  "District Medical Board",
-  "Civil Surgeon",
-  "Chief Medical Officer",
-  "Medical Officer",
-]);
 
+// calculate age from date of birth
 const getAge = (dob) => {
   if (!dob) return "";
   const birthDate = new Date(dob);
@@ -189,8 +130,14 @@ const CreateProfile = ({ config, onSelect, formData }) => {
       { name: "Relationship" },
       { name: "BirthDocument" },
       { name: "IdentityProof" },
+      { name: "ProfileCast" },
       { name: "CasteDocument" },
       { name: "DisabilityDocument" },
+      { name: "DisabilityType" }, 
+      { name: "CertificateIssuer" },
+      { name: "Village" },
+      { name: "RegistrationOfficerDesignation" },
+      { name: "LocalityType" }
     ],
     {
       select: (data) => {
@@ -199,8 +146,14 @@ const CreateProfile = ({ config, onSelect, formData }) => {
           relationshipData: formatMasterOptions(family.Relationship),
           birthDocument: formatMasterOptions(family.BirthDocument),
           identityProof: formatMasterOptions(family.IdentityProof),
+          CASTE_CATEGORY_OPTIONS: formatMasterOptions(family.ProfileCast),
           casteDocumentOptions: formatMasterOptions(family.CasteDocument),
           disabilityDocumentOptions: formatMasterOptions(family.DisabilityDocument),
+          disabilityTypeOptions: formatMasterOptions(family.DisabilityType),
+          certificateIssuerOptions: formatMasterOptions(family.CertificateIssuer),
+          villageOptions: formatMasterOptions(family.Village),
+          registrationOfficerDesignationOptions: formatMasterOptions(family.RegistrationOfficerDesignation),
+          localityTypeOptions: formatMasterOptions(family.LocalityType),
         };
       },
     }
@@ -212,6 +165,12 @@ const CreateProfile = ({ config, onSelect, formData }) => {
     identityProof = [],
     casteDocumentOptions = [],
     disabilityDocumentOptions = [],
+    CASTE_CATEGORY_OPTIONS = [],
+    disabilityTypeOptions = [], 
+    certificateIssuerOptions = [],
+    villageOptions = [],
+    registrationOfficerDesignationOptions = [],
+    localityTypeOptions = [],
   } = familyMdms;
   const { data: occupationData = [] } = Digit.Hooks.useEnabledMDMS(
     stateId,
@@ -266,10 +225,11 @@ const CreateProfile = ({ config, onSelect, formData }) => {
     emailId: saved.emailId || user?.emailId || "",
     firstName: saved.firstName || (saved.name || user?.name || "").trim().split(/\s+/)[0] || "",
     lastName: saved.lastName || (saved.name || user?.name || "").trim().split(/\s+/).slice(1).join(" ") || "",
-    birthLocation: getSelectedOption(saved.birthLocation, BIRTH_LOCATION_OPTIONS),
+    birthLocation: getSelectedOption(saved.birthLocation),
     birthCity: saved.birthCity || null,
     birthLocality: saved.birthLocality || saved.birthBlockTown || null,
-    birthVillage: getSelectedOption(saved.birthVillage || saved.birthVillageColony, BIRTH_VILLAGE_OPTIONS),
+    birthVillage: getSelectedOption(saved.birthVillage),
+    registrationOfficerDesignation: getSelectedOption(saved.registrationOfficerDesignation, registrationOfficerDesignationOptions),
     disabilityType: saved.disabilityType || null,
     disabilityPercentage: saved.disabilityPercentage ?? "",
     disabilityIssuer: saved.disabilityIssuer || "",
@@ -947,7 +907,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
                   birthVillage: null,
                 }));
               }}
-              option={BIRTH_LOCATION_OPTIONS}
+              option={localityTypeOptions}
               optionKey="name"
               t={t}
               placeholder={t("SELECT")}
@@ -1001,7 +961,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
                   <Dropdown
                     selected={form.birthVillage}
                     select={(value) => setDropdownValue("birthVillage", value)}
-                    option={BIRTH_VILLAGE_OPTIONS}
+                    option={villageOptions}
                     optionKey="name"
                     t={t}
                     placeholder={t("SELECT")}
@@ -1092,7 +1052,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
                 <Dropdown
                   selected={form.disabilityType}
                   select={(value) => setDropdownValue("disabilityType", value)}
-                  option={DISABILITY_TYPE_OPTIONS}
+                  option={disabilityTypeOptions}
                   optionKey="name"
                   t={t}
                   placeholder={t("SELECT")}
@@ -1114,9 +1074,9 @@ const CreateProfile = ({ config, onSelect, formData }) => {
                 <Dropdown
                   t={t}
                   name="disabilityIssuer"
-                  selected={getSelectedOption(form.disabilityIssuer, CERTIFICATE_ISSUER_OPTIONS)}
+                  selected={form.disabilityIssuer}
                   select={(value) => setFieldValue("disabilityIssuer", value?.name || "")}
-                  option={CERTIFICATE_ISSUER_OPTIONS}
+                  option={certificateIssuerOptions}
                   optionKey="name"
                   placeholder={t("SELECT")}
                   disable={isViewMode}
@@ -1258,7 +1218,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
                   <Dropdown
                     selected={form.birthProofMetadata.registrationOfficer}
                     select={(value) => setBirthProofMetadata("registrationOfficer", value)}
-                    option={REGISTRATION_OFFICER_DESIGNATION_OPTIONS}
+                    option={registrationOfficerDesignationOptions}
                     optionKey="name"
                     t={t}
                     placeholder={t("SELECT")}

@@ -55,7 +55,7 @@ const useProfileUser = () => {
         setUser(response?.user?.[0] || null);
         setError(false);
       }
-      const familyResponse = await Digit.UserService.familySearch(tenantId, { headUserUuid:uuid });
+      const familyResponse = await Digit.UserService.familySearch(tenantId, { memberUserUuid:uuid });
       if (isMountedRef.current && currentRequestId === requestIdRef.current) {
         setFamilyData(familyResponse);  // ← state mein store karo
       }

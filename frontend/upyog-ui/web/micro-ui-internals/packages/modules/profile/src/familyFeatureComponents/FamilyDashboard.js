@@ -32,14 +32,11 @@ const FamilyDashboard = () => {
         if (!uuid) {
           throw new Error("USER_NOT_FOUND");
         }
-        const userResponse = await Digit.UserService.userProfileSearch(
-            tenantId,
-            { uuid, include: ["ADDRESS", "PROFILE", "DOCUMENT"] },
-            {}
-          );
+        const userResponse = await Digit.UserService.familySearch(tenantId, { memberUserUuid:uuid });
+        console.log("userResponse", userResponse);
 
-        const user = userResponse?.user?.[0];
-        const familyId = user?.familyId || user?.additionalDetails?.familyId;
+        const user = userResponse?.Families?.[0];
+        const familyId = user?.familyId;
 
         if (!familyId) {
           throw new Error("FAMILY_ID_NOT_FOUND");

@@ -33,7 +33,6 @@ const YES_NO_OPTIONS = [
 ];
 
 const DISTRICT_OPTIONS = ["District 1", "District 2", "District 3"].map((name) => ({ code: name, name }));
-const BLOCK_OPTIONS = ["Block/Town 1", "Block/Town 2", "Block/Town 3"].map((name) => ({ code: name, name }));
 const VILLAGE_OPTIONS = ["Village 1", "Village 2", "Village 3"].map((name) => ({ code: name, name }));
 const LAND_UNIT_OPTIONS = ["Acre", "Bigha", "Biswa", "According to the states"].map((name) => ({
   code: name.toUpperCase().replace(/ /g, "_"),
@@ -83,7 +82,7 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
     ownsAgriculturalLand: saved.ownsAgriculturalLand || null,
     landLocatedInState: saved.landLocatedInState || null,
     district: saved.district || null,
-    blockTown: saved.blockTown || null,
+    // blockTown: saved.blockTown || null,
     wardVillage: saved.wardVillage || null,
     landUnit: saved.landUnit || null,
     highestEducation: saved.highestEducation || null,
@@ -138,7 +137,7 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
       if (!form.landLocatedInState) nextErrors.landLocatedInState = "CORE_COMMON_REQUIRED_ERRMSG";
       if (showLandLocation) {
         if (!form.district) nextErrors.district = "CORE_COMMON_REQUIRED_ERRMSG";
-        if (!form.blockTown) nextErrors.blockTown = "CORE_COMMON_REQUIRED_ERRMSG";
+        // if (!form.blockTown) nextErrors.blockTown = "CORE_COMMON_REQUIRED_ERRMSG";
         if (!form.wardVillage) nextErrors.wardVillage = "CORE_COMMON_REQUIRED_ERRMSG";
         if (!form.landUnit) nextErrors.landUnit = "CORE_COMMON_REQUIRED_ERRMSG";
       }
@@ -200,7 +199,7 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
                     ownsAgriculturalLand: value,
                     landLocatedInState: null,
                     district: null,
-                    blockTown: null,
+                    // blockTown: null,
                     wardVillage: null,
                     landUnit: null,
                   }));
@@ -223,7 +222,7 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
                     ...previous,
                     landLocatedInState: value,
                     district: null,
-                    blockTown: null,
+                    // blockTown: null,
                     wardVillage: null,
                     landUnit: null,
                   }));
@@ -231,7 +230,7 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
                     ...previous,
                     landLocatedInState: null,
                     district: null,
-                    blockTown: null,
+                    // blockTown: null,
                     wardVillage: null,
                     landUnit: null,
                   }));
@@ -258,7 +257,7 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
                   disable={isViewMode}
                 />
               </FormField>
-              <FormField label={t("PROFILE_BLOCK_TOWN")} required error={errors.blockTown} t={t}>
+              {/* <FormField label={t("PROFILE_BLOCK_TOWN")} required error={errors.blockTown} t={t}>
                 <Dropdown
                   selected={form.blockTown}
                   select={(value) => updateField("blockTown", value)}
@@ -268,7 +267,7 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
                   placeholder={t("SELECT")}
                   disable={isViewMode}
                 />
-              </FormField>
+              </FormField> */}
               <FormField label={t("PROFILE_WARD_VILLAGE")} required error={errors.wardVillage} t={t}>
                 <Dropdown
                   selected={form.wardVillage}
