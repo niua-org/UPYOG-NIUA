@@ -7,11 +7,17 @@ public final class ConfigConstants {
 
     public static final String THEME_CONFIG_TYPE = "THEME";
     public static final String FORM_CONFIG_TYPE = "FORM";
+    public static final String DEFAULT_ENVIRONMENT = "PROD";
     public static final String DRAFT = "DRAFT";
     public static final String PENDING = "PENDING";
     public static final String APPROVED = "APPROVED";
     public static final String DEPLOYED = "DEPLOYED";
+    public static final String DEFAULT = "DEFAULT";
     public static final String PUBLISH = "PUBLISH";
+    public static final String ACTIVATE = "ACTIVATE";
+    public static final String DEACTIVATE = "DEACTIVATE";
+    public static final String DEPLOY = "DEPLOY";
+    public static final String SET_DEFAULT = "SET_DEFAULT";
     public static final String CONFIG_ADMIN_ROLE = "CONFIG_ADMIN";
     public static final int MAX_SEARCH_LIMIT = 500;
 

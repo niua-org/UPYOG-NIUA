@@ -21,6 +21,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import static org.egov.infra.mdms.constants.ConfigConstants.*;
+
 /**
  * Stores configuration records and publishes asynchronous lifecycle events.
  */
@@ -81,7 +83,7 @@ public class ConfigRepositoryImpl implements ConfigRepository {
     @Override
     @Transactional
     public void update(Config config, String action) {
-        String environment = config.getEnvironment() == null ? "PROD" : config.getEnvironment();
+        String environment = config.getEnvironment() == null ? DEFAULT_ENVIRONMENT : config.getEnvironment();
         int updated = jdbcTemplate.update(
                 queryBuilder.updateStatusQuery(),
                 config.getStatus(),
@@ -189,14 +191,14 @@ public class ConfigRepositoryImpl implements ConfigRepository {
                     ConfigConstants.CONFIG_DEPLOYMENT_FAILED,
                     ConfigConstants.CONFIG_DEPLOYMENT_DEFAULT_FAILED);
         }
-        auditConfig(config, "SET_DEFAULT");
+        auditConfig(config, SET_DEFAULT);
     }
 
     /** Activates or deactivates an already deployed form. */
     @Override
     @Transactional
     public void setFormActive(Config config, boolean active) {
-        String environment = config.getEnvironment() == null ? "PROD" : config.getEnvironment();
+        String environment = config.getEnvironment() == null ? DEFAULT_ENVIRONMENT : config.getEnvironment();
         int updated = jdbcTemplate.update(
                 queryBuilder.setFormActiveQuery(),
                 active,
@@ -210,14 +212,14 @@ public class ConfigRepositoryImpl implements ConfigRepository {
                     ConfigConstants.CONFIG_STATE_INVALID,
                     ConfigConstants.CONFIG_FORM_NOT_DEPLOYED);
         }
-        auditConfig(config, active ? "ACTIVATE" : "DEACTIVATE");
+        auditConfig(config, active ? ACTIVATE : DEACTIVATE);
     }
 
     /** Deploys an approved configuration and records an audit snapshot. */
     @Override
     @Transactional
     public void deployConfig(Config config) {
-        String environment = config.getEnvironment() == null ? "PROD" : config.getEnvironment();
+        String environment = config.getEnvironment() == null ? DEFAULT_ENVIRONMENT : config.getEnvironment();
         Integer approved = jdbcTemplate.queryForObject(
                 queryBuilder.approvedConfigQuery(),
                 Integer.class,
@@ -231,7 +233,7 @@ public class ConfigRepositoryImpl implements ConfigRepository {
                     ConfigConstants.CONFIG_APPROVED_REQUIRED_DEPLOY);
         }
 
-        if ("THEME".equalsIgnoreCase(config.getConfigType())) {
+        if (THEME_CONFIG_TYPE.equalsIgnoreCase(config.getConfigType())) {
             deactivateAndAudit(config, environment);
         }
 
@@ -248,7 +250,7 @@ public class ConfigRepositoryImpl implements ConfigRepository {
                     ConfigConstants.CONFIG_DEPLOYMENT_FAILED,
                     ConfigConstants.CONFIG_DEPLOYMENT_FAILED_MESSAGE);
         }
-        auditConfig(config, "DEPLOY");
+        auditConfig(config, DEPLOY);
     }
 
     /** Searches configurations with scope, status, active-state and paging filters. */
