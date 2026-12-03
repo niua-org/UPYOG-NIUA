@@ -9,7 +9,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 /**
- * Family member agricultural landholding contract mapped to {@code ug_family_agriculture_land_details}.
+ * Family member agricultural landholding contract mapped to {@code ug_family_member_agriculture_land_details}.
  */
 @Getter
 @Setter

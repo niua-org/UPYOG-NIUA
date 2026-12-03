@@ -374,7 +374,7 @@ class FamilyEnhancementTest {
 
         ArgumentCaptor<String> sqlCaptor = ArgumentCaptor.forClass(String.class);
         verify(jdbcTemplate).query(sqlCaptor.capture(), any(Object[].class), any(RowMapper.class));
-        assertTrue(sqlCaptor.getValue().contains("FROM ug_family_bank_details WHERE member_id IN (?, ?) ORDER BY created_time ASC"));
+        assertTrue(sqlCaptor.getValue().contains("FROM ug_family_member_bank_details WHERE member_id IN (?, ?) ORDER BY created_time ASC"));
     }
 
     @Test

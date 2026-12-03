@@ -3,10 +3,10 @@
 -- Description:
 --   Creates 6 detail tables:
 --     1. ug_family_address_details (household addresses & electricity details)
---     2. ug_family_bank_details (member bank accounts by member_id)
---     3. ug_family_agriculture_land_details (member agricultural land by member_id)
---     4. ug_family_educational_details (member education records by member_id)
---     5. ug_family_pob_details (member place-of-birth & state residency by member_id)
+--     2. ug_family_member_bank_details (member bank accounts by member_id)
+--     3. ug_family_member_agriculture_land_details (member agricultural land by member_id)
+--     4. ug_family_member_educational_details (member education records by member_id)
+--     5. ug_family_member_pob_details (member place-of-birth & state residency by member_id)
 --     6. ug_family_member_relation_details (father/mother/spouse details by member_id)
 --   Alters 4 existing tables (+ audit tables where applicable):
 --     7. ug_family / ug_family_audit (adds occupation)
@@ -45,8 +45,8 @@ CREATE TABLE IF NOT EXISTS ug_family_address_details (
 
 CREATE INDEX IF NOT EXISTS idx_ug_family_address_family_id ON ug_family_address_details(family_id);
 
--- 2. Family Bank Details (Member-level List keyed by ug_family_member.member_id business ID, distinct from ug_family_member.id PK and user_uuid)
-CREATE TABLE IF NOT EXISTS ug_family_bank_details (
+-- 2. Family Member Bank Details (Member-level List keyed by ug_family_member.member_id business ID, distinct from ug_family_member.id PK and user_uuid)
+CREATE TABLE IF NOT EXISTS ug_family_member_bank_details (
     id VARCHAR(64) PRIMARY KEY,
     member_id VARCHAR(64) NOT NULL,
     account_no VARCHAR(256),
@@ -61,10 +61,10 @@ CREATE TABLE IF NOT EXISTS ug_family_bank_details (
     last_modified_time BIGINT
 );
 
-CREATE INDEX IF NOT EXISTS idx_ug_family_bank_member_id ON ug_family_bank_details(member_id);
+CREATE INDEX IF NOT EXISTS idx_ug_family_member_bank_member_id ON ug_family_member_bank_details(member_id);
 
--- 3. Family Agriculture Land Details (Member-level List per member_id)
-CREATE TABLE IF NOT EXISTS ug_family_agriculture_land_details (
+-- 3. Family Member Agriculture Land Details (Member-level List per member_id)
+CREATE TABLE IF NOT EXISTS ug_family_member_agriculture_land_details (
     id VARCHAR(64) PRIMARY KEY,
     member_id VARCHAR(64) NOT NULL,
     owns_agricultural_land BOOLEAN NOT NULL,
@@ -81,10 +81,10 @@ CREATE TABLE IF NOT EXISTS ug_family_agriculture_land_details (
     last_modified_time BIGINT
 );
 
-CREATE INDEX IF NOT EXISTS idx_ug_family_agri_land_member_id ON ug_family_agriculture_land_details(member_id);
+CREATE INDEX IF NOT EXISTS idx_ug_family_member_agri_land_member_id ON ug_family_member_agriculture_land_details(member_id);
 
--- 4. Family Educational Details (Member-level List per member_id)
-CREATE TABLE IF NOT EXISTS ug_family_educational_details (
+-- 4. Family Member Educational Details (Member-level List per member_id)
+CREATE TABLE IF NOT EXISTS ug_family_member_educational_details (
     id VARCHAR(64) PRIMARY KEY,
     member_id VARCHAR(64) NOT NULL,
     education_qualification VARCHAR(128) NOT NULL,
@@ -97,10 +97,10 @@ CREATE TABLE IF NOT EXISTS ug_family_educational_details (
     last_modified_time BIGINT
 );
 
-CREATE INDEX IF NOT EXISTS idx_ug_family_edu_member_id ON ug_family_educational_details(member_id);
+CREATE INDEX IF NOT EXISTS idx_ug_family_member_edu_member_id ON ug_family_member_educational_details(member_id);
 
--- 5. Family Place of Birth Details (Member-level List per member_id)
-CREATE TABLE IF NOT EXISTS ug_family_pob_details (
+-- 5. Family Member Place of Birth Details (Member-level List per member_id)
+CREATE TABLE IF NOT EXISTS ug_family_member_pob_details (
     id VARCHAR(64) PRIMARY KEY,
     member_id VARCHAR(64) NOT NULL,
     area_type VARCHAR(16) NOT NULL,
@@ -116,7 +116,7 @@ CREATE TABLE IF NOT EXISTS ug_family_pob_details (
     last_modified_time BIGINT
 );
 
-CREATE INDEX IF NOT EXISTS idx_ug_family_pob_member_id ON ug_family_pob_details(member_id);
+CREATE INDEX IF NOT EXISTS idx_ug_family_member_pob_member_id ON ug_family_member_pob_details(member_id);
 
 -- 6. Family Member Relation Details (Member-level List per member_id)
 CREATE TABLE IF NOT EXISTS ug_family_member_relation_details (
@@ -135,7 +135,7 @@ CREATE TABLE IF NOT EXISTS ug_family_member_relation_details (
     last_modified_time BIGINT
 );
 
-CREATE INDEX IF NOT EXISTS idx_ug_family_relation_member_id ON ug_family_member_relation_details(member_id);
+CREATE INDEX IF NOT EXISTS idx_ug_family_member_relation_member_id ON ug_family_member_relation_details(member_id);
 
 -- 7. Alter ug_family & ug_family_audit (Add occupation)
 ALTER TABLE ug_family ADD COLUMN IF NOT EXISTS occupation VARCHAR(128);

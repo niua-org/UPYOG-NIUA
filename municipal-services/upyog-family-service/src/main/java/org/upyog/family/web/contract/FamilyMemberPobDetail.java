@@ -9,7 +9,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 /**
- * Family member place-of-birth and state residency contract mapped to {@code ug_family_pob_details}.
+ * Family member place-of-birth and state residency contract mapped to {@code ug_family_member_pob_details}.
  */
 @Getter
 @Setter

@@ -8,7 +8,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 /**
- * Family member bank account detail contract mapped to {@code ug_family_bank_details}.
+ * Family member bank account detail contract mapped to {@code ug_family_member_bank_details}.
  */
 @Getter
 @Setter

@@ -9,7 +9,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 /**
- * Family member educational qualification contract mapped to {@code ug_family_educational_details}.
+ * Family member educational qualification contract mapped to {@code ug_family_member_educational_details}.
  */
 @Getter
 @Setter
