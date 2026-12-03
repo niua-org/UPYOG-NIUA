@@ -511,7 +511,7 @@ public class FamilyMemberAssetService {
                                                                  Map<String, List<UserVehicle>> vehiclesByUser,
                                                                  String tenantId,
                                                                  RequestInfo requestInfo) {
-        if (userClient == null) {
+        if (assetAuthorizationService == null) {
             return Collections.emptyMap();
         }
         List<String> docIds = new ArrayList<>();
@@ -531,7 +531,7 @@ public class FamilyMemberAssetService {
         if (uniqueIds.isEmpty()) {
             return Collections.emptyMap();
         }
-        return userClient.searchDocumentsByIds(uniqueIds, tenantId, requestInfo);
+        return assetAuthorizationService.searchAssetDocumentsByIds(uniqueIds);
     }
 
     private UserProperty toDomainProperty(org.upyog.family.web.contract.UserProperty cp, String userUuid, String tenantId) {

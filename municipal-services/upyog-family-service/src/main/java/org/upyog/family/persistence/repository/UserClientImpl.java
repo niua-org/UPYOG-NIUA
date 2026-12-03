@@ -8,7 +8,6 @@ import org.upyog.family.config.FamilyConfiguration;
 import org.upyog.family.util.FamilyConstants;
 import org.upyog.family.util.MaskUtils;
 import org.upyog.family.web.contract.CitizenProfile;
-import org.upyog.family.web.contract.FamilyMember;
 import org.upyog.family.web.contract.UserDocument;
 import org.upyog.family.domain.service.asset.UrbanPropertyService;
 import org.upyog.family.web.contract.property.UrbanPropertyConsentValidateRequest;
@@ -308,98 +307,6 @@ public class UserClientImpl implements UserClient {
     }
 
     /**
-     * Synchronizes family member demographic profiles and asset declarations (properties, income,
-     * vehicles, attached documents) to the core UPYOG registry in {@code egov-user}.
-     *
-     * @param members list of family members with asset declarations
-     * @param tenantId tenant identifier
-     * @param requestInfo UPYOG request context envelope
-     * @return true if synchronization succeeded, false otherwise
-     */
-    @Override
-    public boolean syncMemberAssets(List<FamilyMember> members, String tenantId, RequestInfo requestInfo) {
-        if (members == null || members.isEmpty()) {
-            return false;
-        }
-
-        if (configuration == null || StringUtils.isBlank(configuration.getUserHost())) {
-            log.warn("[UPYOG-USER-CLIENT] egov.user.host is not configured; skipping member asset synchronization");
-            return false;
-        }
-
-        String syncPath = configuration.getUserMemberAssetSyncPath();
-        if (StringUtils.isBlank(syncPath)) {
-            log.error("[UPYOG-USER-CLIENT] egov.user.member.asset.sync.path is not configured; skipping member asset synchronization");
-            return false;
-        }
-        String url = buildUrl(configuration.getUserHost(), syncPath);
-
-        log.info("[UPYOG-USER-CLIENT] Synchronizing assets for {} member(s) to egov-user at: {}", members.size(), url);
-
-        List<Map<String, Object>> memberPayloadList = new ArrayList<>();
-        for (FamilyMember m : members) {
-            if (m == null || StringUtils.isBlank(m.getUserUuid())) {
-                continue;
-            }
-
-            Map<String, Object> memberMap = new HashMap<>();
-            memberMap.put(FamilyConstants.JSON_KEY_USER_UUID, m.getUserUuid());
-            memberMap.put(FamilyConstants.PARAM_TENANT_ID, StringUtils.isNotBlank(m.getTenantId()) ? m.getTenantId() : tenantId);
-            if (StringUtils.isNotBlank(m.getFamilyId())) {
-                memberMap.put(FamilyConstants.JSON_KEY_FAMILY_ID, m.getFamilyId());
-            }
-
-            // Demographics & Documents from citizenDetails if present (assets live in upyog-family-service)
-            boolean hasUserDemographicsOrDocs = false;
-            if (m.getCitizenDetails() != null) {
-                CitizenProfile cp = m.getCitizenDetails();
-                if (StringUtils.isNotBlank(cp.getCaste())) {
-                    memberMap.put(FamilyConstants.JSON_KEY_CASTE, cp.getCaste());
-                    hasUserDemographicsOrDocs = true;
-                }
-                if (cp.getIsSpeciallyAbled() != null) {
-                    memberMap.put(FamilyConstants.JSON_KEY_IS_SPECIALLY_ABLED, cp.getIsSpeciallyAbled());
-                    hasUserDemographicsOrDocs = true;
-                }
-                if (cp.getDocuments() != null && !cp.getDocuments().isEmpty()) {
-                    memberMap.put(FamilyConstants.JSON_KEY_DOCUMENTS, cp.getDocuments());
-                    hasUserDemographicsOrDocs = true;
-                }
-            }
-
-            if (hasUserDemographicsOrDocs) {
-                memberPayloadList.add(memberMap);
-            }
-        }
-
-        if (memberPayloadList.isEmpty()) {
-            log.debug("[UPYOG-USER-CLIENT] No member demographics or documents to sync to egov-user");
-            return true;
-        }
-
-        Map<String, Object> requestBody = new HashMap<>();
-        requestBody.put(FamilyConstants.JSON_KEY_REQUEST_INFO, requestInfo);
-        requestBody.put(FamilyConstants.JSON_KEY_MEMBERS, memberPayloadList);
-
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        // Explicitly ensure inter-service context by omitting or removing gateway pass-through header
-        headers.remove("x-pass-through-gateway");
-        HttpEntity<Map<String, Object>> entity = new HttpEntity<>(requestBody, headers);
-
-        try {
-            Map<?, ?> response = restTemplate.postForObject(url, entity, Map.class);
-            Object statusObj = response != null ? response.get(FamilyConstants.JSON_KEY_STATUS) : null;
-            String status = statusObj != null ? String.valueOf(statusObj) : null;
-            log.info("[UPYOG-USER-CLIENT] Synchronized member assets with egov-user. Response status: {}", status);
-            return FamilyConstants.STATUS_SUCCESS.equalsIgnoreCase(status);
-        } catch (Exception e) {
-            log.warn("[UPYOG-USER-CLIENT] Member asset synchronization to egov-user failed or unreachable: {}", e.getMessage());
-            return false;
-        }
-    }
-
-    /**
      * Maps a raw user map returned by the user service into a strongly-typed CitizenProfile object.
      *
      * @param map raw user attributes map
@@ -495,98 +402,6 @@ public class UserClientImpl implements UserClient {
         }
         log.warn("[UPYOG-USER-CLIENT] UrbanPropertyService unavailable to validate consent token for property: {}", propertyId);
         return false;
-    }
-
-    /**
-     * {@inheritDoc}
-     */
-    @Override
-    @SuppressWarnings("unchecked")
-    public UserDocument createDocument(UserDocument document, String userUuid, String tenantId, RequestInfo requestInfo) {
-        if (document == null || StringUtils.isBlank(document.getFilestoreId())) {
-            return null;
-        }
-        if (configuration == null || StringUtils.isBlank(configuration.getUserHost())
-                || StringUtils.isBlank(configuration.getUserDocumentCreatePath())) {
-            return null;
-        }
-        String url = buildUrl(configuration.getUserHost(), configuration.getUserDocumentCreatePath());
-        Map<String, Object> body = new HashMap<>();
-        body.put(FamilyConstants.JSON_KEY_REQUEST_INFO, requestInfo);
-        body.put(FamilyConstants.JSON_KEY_UUID, userUuid);
-        body.put(FamilyConstants.PARAM_TENANT_ID, tenantId);
-        body.put(FamilyConstants.JSON_KEY_DOCUMENTS, Collections.singletonList(document));
-
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        headers.remove("x-pass-through-gateway");
-
-        try {
-            Map<String, Object> response = restTemplate.postForObject(url, new HttpEntity<>(body, headers), Map.class);
-            if (response != null && response.get(FamilyConstants.JSON_KEY_DOCUMENTS) instanceof List<?> list && !list.isEmpty()) {
-                Object first = list.get(0);
-                if (first instanceof Map<?, ?> map) {
-                    Object id = map.get("id");
-                    if (id != null && StringUtils.isBlank(document.getId())) {
-                        document.setId(String.valueOf(id));
-                    }
-                    return document;
-                }
-            }
-        } catch (Exception e) {
-            log.warn("[UPYOG-USER-CLIENT] Failed to persist document via egov-user at {}: {}", url, e.getMessage());
-        }
-        return document;
-    }
-
-    /**
-     * {@inheritDoc}
-     */
-    @Override
-    @SuppressWarnings("unchecked")
-    public Map<String, UserDocument> searchDocumentsByIds(List<String> documentIds, String tenantId, RequestInfo requestInfo) {
-        if (documentIds == null || documentIds.isEmpty()) {
-            return Collections.emptyMap();
-        }
-        if (configuration == null || StringUtils.isBlank(configuration.getUserHost())
-                || StringUtils.isBlank(configuration.getUserDocumentSearchPath())) {
-            return Collections.emptyMap();
-        }
-        String url = buildUrl(configuration.getUserHost(), configuration.getUserDocumentSearchPath());
-        Map<String, Object> body = new HashMap<>();
-        body.put(FamilyConstants.JSON_KEY_REQUEST_INFO, requestInfo);
-        body.put("ids", documentIds);
-        if (StringUtils.isNotBlank(tenantId)) {
-            body.put(FamilyConstants.PARAM_TENANT_ID, tenantId);
-        }
-
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        headers.remove("x-pass-through-gateway");
-
-        try {
-            Map<String, Object> response = restTemplate.postForObject(url, new HttpEntity<>(body, headers), Map.class);
-            if (response != null && response.get(FamilyConstants.JSON_KEY_DOCUMENTS) instanceof List<?> list) {
-                Map<String, UserDocument> result = new HashMap<>();
-                for (Object item : list) {
-                    if (item instanceof Map<?, ?> map && map.get("id") != null) {
-                        String id = String.valueOf(map.get("id"));
-                        result.put(id, UserDocument.builder()
-                                .id(id)
-                                .documentType(map.get("documentType") != null ? String.valueOf(map.get("documentType")) : null)
-                                .filestoreId(map.get("filestoreId") != null ? String.valueOf(map.get("filestoreId")) : null)
-                                .documentUid(map.get("documentUid") != null ? String.valueOf(map.get("documentUid")) : null)
-                                .fileName(map.get("fileName") != null ? String.valueOf(map.get("fileName")) : null)
-                                .isVerified(map.get("isVerified") instanceof Boolean b ? b : null)
-                                .build());
-                    }
-                }
-                return result;
-            }
-        } catch (Exception e) {
-            log.warn("[UPYOG-USER-CLIENT] Failed to fetch documents via egov-user at {}: {}", url, e.getMessage());
-        }
-        return Collections.emptyMap();
     }
 
     /**

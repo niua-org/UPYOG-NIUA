@@ -223,9 +223,7 @@ public class MdmsFamilyConfigurationServiceImpl implements FamilyConfigurationSe
             return null;
         }
 
-        String moduleName = StringUtils.isNotBlank(configuration.getMdmsFamilyModule())
-                ? configuration.getMdmsFamilyModule()
-                : FamilyConstants.MDMS_MODULE_COMMON_MASTERS;
+        String moduleName = configuration.getMdmsFamilyModule();
         String masterName = StringUtils.isNotBlank(configuration.getMdmsConfigurationMaster())
                 ? configuration.getMdmsConfigurationMaster()
                 : FamilyConstants.MDMS_MASTER_FAMILY_CONFIGURATION;

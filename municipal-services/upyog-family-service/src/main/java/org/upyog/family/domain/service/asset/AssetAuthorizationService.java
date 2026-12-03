@@ -10,6 +10,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 import org.upyog.family.config.FamilyConfiguration;
+import org.upyog.family.persistence.repository.FamilyDocumentRepository;
 import org.upyog.family.persistence.repository.FamilyRepository;
 import org.upyog.family.persistence.repository.UserClient;
 import org.upyog.family.util.AssetConstants;
@@ -38,31 +39,48 @@ public class AssetAuthorizationService {
     private final UserClient userClient;
     private final FamilyRepository familyRepository;
     private final FamilyConfiguration configuration;
+    private final FamilyDocumentRepository familyDocumentRepository;
 
     /**
-     * Constructs {@link AssetAuthorizationService} with user client, family repository, and configuration.
+     * Constructs {@link AssetAuthorizationService} with user client, family repository, configuration, and local document repository.
      *
-     * @param userClient       client communicating with {@code egov-user}
-     * @param familyRepository local repository for verifying Head of Family household membership
-     * @param configuration    centralized family service configuration
+     * @param userClient               client communicating with {@code egov-user}
+     * @param familyRepository         local repository for verifying Head of Family household membership
+     * @param configuration            centralized family service configuration
+     * @param familyDocumentRepository local repository for persisting proof documents in {@code ug_family_document}
      */
     @Autowired
     public AssetAuthorizationService(@Autowired(required = false) UserClient userClient,
                                      @Autowired(required = false) FamilyRepository familyRepository,
-                                     @Autowired(required = false) FamilyConfiguration configuration) {
+                                     @Autowired(required = false) FamilyConfiguration configuration,
+                                     @Autowired(required = false) FamilyDocumentRepository familyDocumentRepository) {
         this.userClient = userClient;
         this.familyRepository = familyRepository;
         this.configuration = configuration;
+        this.familyDocumentRepository = familyDocumentRepository;
     }
 
     /**
-     * Convenience constructor without explicit configuration.
+     * Convenience constructor without explicit document repository.
+     *
+     * @param userClient       client communicating with {@code egov-user}
+     * @param familyRepository local family repository
+     * @param configuration    centralized family service configuration
+     */
+    public AssetAuthorizationService(UserClient userClient,
+                                     FamilyRepository familyRepository,
+                                     FamilyConfiguration configuration) {
+        this(userClient, familyRepository, configuration, null);
+    }
+
+    /**
+     * Convenience constructor without explicit configuration or document repository.
      *
      * @param userClient       client communicating with {@code egov-user}
      * @param familyRepository local family repository
      */
     public AssetAuthorizationService(UserClient userClient, FamilyRepository familyRepository) {
-        this(userClient, familyRepository, null);
+        this(userClient, familyRepository, null, null);
     }
 
     /**
@@ -264,7 +282,8 @@ public class AssetAuthorizationService {
     }
 
     /**
-     * Enriches document metadata and persists it via {@code egov-user} document endpoint when a filestoreId is present.
+     * Enriches document metadata ({@code id}, {@code referenceId}/{@code ownerId}, {@code referenceType}/{@code ownerType},
+     * {@code documentType}, audit fields, and {@code additionalDetails}) for Kafka Persister insertion into {@code ug_family_document}.
      *
      * @param doc           document payload
      * @param userUuid      citizen UUID
@@ -273,7 +292,7 @@ public class AssetAuthorizationService {
      * @param referenceId   parent asset record ID
      * @param actorUuid     calling actor UUID
      * @param requestInfo   request context
-     * @return persisted document ID, or null if no document/filestoreId supplied
+     * @return generated or existing document ID, or null if no document/filestoreId supplied
      */
     public String persistAssetDocument(UserDocument doc,
                                        String userUuid,
@@ -288,19 +307,67 @@ public class AssetAuthorizationService {
         if (StringUtils.isBlank(doc.getId())) {
             doc.setId(UUID.randomUUID().toString());
         }
+        long now = System.currentTimeMillis();
+        String effectiveRefId = StringUtils.isNotBlank(referenceId) ? referenceId.trim() : userUuid;
+        String effectiveDocType = StringUtils.isNotBlank(doc.getDocumentType())
+                ? doc.getDocumentType().trim()
+                : referenceType;
         doc.setUserUuid(userUuid);
         doc.setTenantId(tenantId);
         doc.setReferenceType(referenceType);
-        doc.setReferenceId(referenceId);
-        doc.setCreatedBy(actorUuid);
-        doc.setLastModifiedBy(actorUuid);
-        if (userClient != null) {
-            UserDocument persisted = userClient.createDocument(doc, userUuid, tenantId, requestInfo);
-            if (persisted != null && StringUtils.isNotBlank(persisted.getId())) {
-                return persisted.getId();
-            }
+        doc.setReferenceId(effectiveRefId);
+        doc.setDocumentType(effectiveDocType);
+        if (doc.getActive() == null) {
+            doc.setActive(true);
         }
+        if (StringUtils.isBlank(doc.getCreatedBy())) {
+            doc.setCreatedBy(actorUuid);
+        }
+        if (doc.getCreatedTime() == null) {
+            doc.setCreatedTime(now);
+        }
+        doc.setLastModifiedBy(actorUuid);
+        doc.setLastModifiedTime(now);
+        enrichDocumentAdditionalDetails(doc);
         return doc.getId();
+    }
+
+    @SuppressWarnings("unchecked")
+    private void enrichDocumentAdditionalDetails(UserDocument doc) {
+        java.util.Map<String, Object> details = doc.getAdditionalDetails() instanceof java.util.Map<?, ?> existing
+                ? new java.util.LinkedHashMap<>((java.util.Map<String, Object>) existing)
+                : new java.util.LinkedHashMap<>();
+        if (StringUtils.isNotBlank(doc.getUserUuid())) {
+            details.putIfAbsent(FamilyConstants.JSON_KEY_USER_UUID, doc.getUserUuid().trim());
+        }
+        if (doc.getUserId() != null) {
+            details.putIfAbsent("userId", doc.getUserId());
+        }
+        if (StringUtils.isNotBlank(doc.getDocumentUid())) {
+            details.putIfAbsent("documentUid", doc.getDocumentUid().trim());
+        }
+        if (StringUtils.isNotBlank(doc.getFileName())) {
+            details.putIfAbsent("fileName", doc.getFileName().trim());
+        }
+        if (doc.getIsVerified() != null) {
+            details.putIfAbsent(FamilyConstants.JSON_KEY_IS_VERIFIED, doc.getIsVerified());
+        }
+        if (!details.isEmpty()) {
+            doc.setAdditionalDetails(details);
+        }
+    }
+
+    /**
+     * Batch-fetches asset proof documents from {@code ug_family_document} by their IDs.
+     *
+     * @param documentIds list of document identifiers
+     * @return map of document ID to hydrated {@link UserDocument}
+     */
+    public Map<String, UserDocument> searchAssetDocumentsByIds(List<String> documentIds) {
+        if (familyDocumentRepository == null || CollectionUtils.isEmpty(documentIds)) {
+            return Collections.emptyMap();
+        }
+        return familyDocumentRepository.findDocumentsByIds(documentIds);
     }
 
     private boolean isCallerHeadOfFamilyForMember(String callerUuid, String targetUserUuid, String tenantId) {

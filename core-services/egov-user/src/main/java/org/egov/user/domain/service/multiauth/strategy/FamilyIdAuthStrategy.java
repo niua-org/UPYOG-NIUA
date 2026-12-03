@@ -7,8 +7,6 @@ import org.egov.user.domain.model.Role;
 import org.egov.user.domain.model.User;
 import org.egov.user.domain.model.UserSearchCriteria;
 import org.egov.user.domain.model.enums.UserType;
-import org.egov.user.domain.service.config.FamilyConfigurationService;
-import org.egov.user.web.contract.config.FamilyConfig;
 import org.egov.user.domain.service.UserService;
 import org.egov.user.persistence.repository.OtpRepository;
 import org.egov.user.persistence.repository.UserRepository;
@@ -56,7 +54,6 @@ public class FamilyIdAuthStrategy implements MultiAuthStrategy {
     private final RestTemplate restTemplate;
 
     private final org.egov.user.config.UserConfiguration userConfiguration;
-    private final FamilyConfigurationService familyConfigurationService;
     private final Map<String, Integer> invalidOtpAttempts = new ConcurrentHashMap<>();
 
     /**
@@ -68,7 +65,6 @@ public class FamilyIdAuthStrategy implements MultiAuthStrategy {
      * @param encryptionDecryptionUtil utility for encrypted criteria and decryption
      * @param restTemplate             HTTP client for invoking state JIT family provisioning
      * @param userConfiguration        application configuration properties
-     * @param familyConfigurationService dynamic state family configuration service
      */
     @Autowired
     public FamilyIdAuthStrategy(UserService userService,
@@ -76,24 +72,13 @@ public class FamilyIdAuthStrategy implements MultiAuthStrategy {
                                 OtpRepository otpRepository,
                                 EncryptionDecryptionUtil encryptionDecryptionUtil,
                                 @Autowired(required = false) RestTemplate restTemplate,
-                                @Autowired(required = false) org.egov.user.config.UserConfiguration userConfiguration,
-                                @Autowired(required = false) FamilyConfigurationService familyConfigurationService) {
+                                @Autowired(required = false) org.egov.user.config.UserConfiguration userConfiguration) {
         this.userService = userService;
         this.userRepository = userRepository;
         this.otpRepository = otpRepository;
         this.encryptionDecryptionUtil = encryptionDecryptionUtil;
         this.restTemplate = restTemplate;
         this.userConfiguration = userConfiguration;
-        this.familyConfigurationService = familyConfigurationService;
-    }
-
-    public FamilyIdAuthStrategy(UserService userService,
-                                UserRepository userRepository,
-                                OtpRepository otpRepository,
-                                EncryptionDecryptionUtil encryptionDecryptionUtil,
-                                RestTemplate restTemplate,
-                                org.egov.user.config.UserConfiguration userConfiguration) {
-        this(userService, userRepository, otpRepository, encryptionDecryptionUtil, restTemplate, userConfiguration, null);
     }
 
     /**
@@ -192,11 +177,6 @@ public class FamilyIdAuthStrategy implements MultiAuthStrategy {
         if (StringUtils.isBlank(otp)) {
             log.error("[FAMILY-AUTH-STRATEGY] Validation failed: OTP is blank for family: {}", familyId);
             throw new CustomException(UserConstants.ERROR_INVALID_OTP, UserConstants.MSG_LOGIN_OTP_REQUIRED);
-        }
-
-        // Validate state family configuration policy
-        if (familyConfigurationService != null) {
-            familyConfigurationService.validateFamilySupported(request.getRequestInfo(), tenantId);
         }
 
         // Determine effective identifier for OTP and user resolution: mobileNumber OR aadhaarNumber OR familyId

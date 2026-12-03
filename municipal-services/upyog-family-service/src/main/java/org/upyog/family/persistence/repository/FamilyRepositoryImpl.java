@@ -479,6 +479,8 @@ public class FamilyRepositoryImpl implements FamilyRepository {
                 .electricityProvider(rs.getString("electricity_provider"))
                 .propertyOwnership(rs.getString("property_ownership"))
                 .electricityConsumerSource(rs.getString("electricity_consumer_source"))
+                .electricityBillFilestoreId(rs.getString("electricity_bill_filestore_id"))
+                .addressProofFilestoreId(rs.getString("address_proof_filestore_id"))
                 .additionalDetails(jsonConverter.parseJson(rs.getString("additional_details")))
                 .auditDetails(readRowAudit(rs))
                 .build();

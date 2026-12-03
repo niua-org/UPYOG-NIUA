@@ -61,4 +61,13 @@ public interface RuralPropertyService {
      * @return deactivated {@link UserProperty} entity
      */
     UserProperty deactivateRuralProperty(String propertyId, String userUuid, RequestInfo requestInfo);
+
+    /**
+     * Generates a unique formatted Rural Property ID ({@code PG-RPT-000000}) via IdGen for the supplied tenant.
+     *
+     * @param requestInfo standard UPYOG request context envelope
+     * @param tenantId    tenant identifier scoping the IdGen sequence
+     * @return generated Rural Property ID
+     */
+    String generateRuralPropertyId(RequestInfo requestInfo, String tenantId);
 }

@@ -77,13 +77,6 @@ public class FamilyConfiguration {
     @Value("${egov.family.privileged.roles}")
     private String familyPrivilegedRoles;
 
-    @Value("${egov.user.member.asset.sync.path}")
-    private String userMemberAssetSyncPath;
-
-    // Fix for PR Comment #10: Controls whether family creation/update fails if member asset sync fails
-    @Value("${family.member.asset.sync.fail.on.error}")
-    private Boolean failOnAssetSyncError;
-
     // Fix for PR Comment #14: Whether identity verification is mandatory for all members (including minors/dependents)
     @Value("${family.member.verification.mandatory.for.all}")
     private Boolean memberVerificationMandatoryForAll;
@@ -221,9 +214,6 @@ public class FamilyConfiguration {
     // Rural Property IdGen & User Document Integration
     @Value("${egov.idgen.rural.property.id.name}")
     private String idGenRuralPropertyIdName;
-
-    @Value("${egov.user.document.create.path}")
-    private String userDocumentCreatePath;
 
     @Value("${egov.user.document.search.path}")
     private String userDocumentSearchPath;

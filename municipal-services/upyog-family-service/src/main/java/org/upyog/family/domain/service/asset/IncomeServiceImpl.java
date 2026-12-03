@@ -136,9 +136,9 @@ public class IncomeServiceImpl implements IncomeService {
             }
         }
 
-        // Validate annual income figure when provided
-        if (inc.getAnnualIncome() != null && inc.getAnnualIncome().compareTo(BigDecimal.ZERO) < 0) {
-            throw new CustomException(AssetConstants.ERROR_INVALID_INCOME_REQUEST, "Annual income cannot be negative");
+        // Validate annual income figure when provided (must be strictly greater than zero)
+        if (inc.getAnnualIncome() != null && inc.getAnnualIncome().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new CustomException(AssetConstants.ERROR_INVALID_INCOME_REQUEST, AssetConstants.MSG_ANNUAL_INCOME_GREATER_THAN_ZERO);
         }
 
         // Validate identifier type against allowable fiscal types when provided
@@ -147,7 +147,8 @@ public class IncomeServiceImpl implements IncomeService {
             String identifierType = inc.getIdentifierType().trim().toUpperCase();
             if (!allowedIdentifierTypes.contains(identifierType)) {
                 throw new CustomException(AssetConstants.ERROR_INVALID_INCOME_REQUEST,
-                        "Invalid identifierType: " + identifierType + ". Allowable types are " + String.join(", ", allowedIdentifierTypes));
+                        AssetConstants.MSG_INVALID_IDENTIFIER_TYPE_PREFIX + identifierType
+                                + AssetConstants.MSG_ALLOWABLE_TYPES_SUFFIX + String.join(", ", allowedIdentifierTypes));
             }
             inc.setIdentifierType(identifierType);
         }
@@ -233,8 +234,8 @@ public class IncomeServiceImpl implements IncomeService {
         }
 
         if (incoming.getAnnualIncome() != null) {
-            if (incoming.getAnnualIncome().compareTo(BigDecimal.ZERO) < 0) {
-                throw new CustomException(AssetConstants.ERROR_INVALID_INCOME_REQUEST, "Annual income cannot be negative");
+            if (incoming.getAnnualIncome().compareTo(BigDecimal.ZERO) <= 0) {
+                throw new CustomException(AssetConstants.ERROR_INVALID_INCOME_REQUEST, AssetConstants.MSG_ANNUAL_INCOME_GREATER_THAN_ZERO);
             }
             existing.setAnnualIncome(incoming.getAnnualIncome());
         }
@@ -244,7 +245,8 @@ public class IncomeServiceImpl implements IncomeService {
             String idType = incoming.getIdentifierType().trim().toUpperCase();
             if (!allowedIdentifierTypes.contains(idType)) {
                 throw new CustomException(AssetConstants.ERROR_INVALID_INCOME_REQUEST,
-                        "Invalid identifierType: " + idType + ". Allowable types are " + String.join(", ", allowedIdentifierTypes));
+                        AssetConstants.MSG_INVALID_IDENTIFIER_TYPE_PREFIX + idType
+                                + AssetConstants.MSG_ALLOWABLE_TYPES_SUFFIX + String.join(", ", allowedIdentifierTypes));
             }
             existing.setIdentifierType(idType);
         }
@@ -286,6 +288,7 @@ public class IncomeServiceImpl implements IncomeService {
                     incoming.getSalaryProofDocument(), existing.getUserUuid(), existing.getTenantId(),
                     AssetConstants.DOC_REF_TYPE_INCOME_SALARY, existing.getId(), actorUuid, request.getRequestInfo());
             existing.setSalaryProofDocId(salaryDocId);
+            existing.setSalaryProofDocument(incoming.getSalaryProofDocument());
         }
 
         // Update tax proof document if provided
@@ -295,6 +298,7 @@ public class IncomeServiceImpl implements IncomeService {
                     incoming.getTaxProofDocument(), existing.getUserUuid(), existing.getTenantId(),
                     AssetConstants.DOC_REF_TYPE_INCOME_TAX, existing.getId(), actorUuid, request.getRequestInfo());
             existing.setTaxProofDocId(taxDocId);
+            existing.setTaxProofDocument(incoming.getTaxProofDocument());
         }
 
         incomeRepository.saveIncome(existing);

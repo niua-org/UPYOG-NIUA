@@ -13,6 +13,7 @@ import org.upyog.family.domain.model.asset.UserProperty;
 import org.upyog.family.util.AssetConstants;
 import org.upyog.family.persistence.repository.IdGenRepository;
 import org.upyog.family.persistence.repository.UserPropertyRepository;
+import org.upyog.family.persistence.repository.FamilyDocumentRepository;
 import org.upyog.family.persistence.repository.FamilyRepository;
 import org.upyog.family.persistence.repository.UserClient;
 import org.upyog.family.web.contract.asset.RuralPropertyRequest;
@@ -50,6 +51,7 @@ public class RuralPropertyServiceImplTest {
     private UserClient userClient;
     private IdGenRepository idGenRepository;
     private FamilyRepository familyRepository;
+    private FamilyDocumentRepository familyDocumentRepository;
     private AssetAuthorizationService assetAuthorizationService;
     private RuralPropertyServiceImpl ruralPropertyService;
 
@@ -66,12 +68,14 @@ public class RuralPropertyServiceImplTest {
         userClient = mock(UserClient.class);
         idGenRepository = mock(IdGenRepository.class);
         familyRepository = mock(FamilyRepository.class);
+        familyDocumentRepository = mock(FamilyDocumentRepository.class);
 
         assetAuthorizationService = new AssetAuthorizationService(userClient, familyRepository,
                 org.upyog.family.config.FamilyConfiguration.builder()
                         .assetPrivilegedRoles("EMPLOYEE")
                         .stateLevelTenantId("pg")
-                        .build());
+                        .build(),
+                familyDocumentRepository);
 
         ruralPropertyService = new RuralPropertyServiceImpl(
                 propertyRepository,
@@ -170,11 +174,11 @@ public class RuralPropertyServiceImplTest {
         assertNotNull(savedProp.getRuralPropertyDetail());
         assertEquals("PG-RP-2026-11-16-000001", savedProp.getRuralPropertyDetail().getPropertyId());
         assertEquals(1, savedProp.getOwners().size());
-
-        ArgumentCaptor<UserDocument> docCaptor = ArgumentCaptor.forClass(UserDocument.class);
-        verify(userClient, times(1)).createDocument(docCaptor.capture(), any(), any(), any());
-        assertEquals(TEST_OPERATOR_UUID, docCaptor.getValue().getCreatedBy());
-        assertEquals(TEST_OPERATOR_UUID, docCaptor.getValue().getLastModifiedBy());
+        assertNotNull(savedProp.getDocumentId());
+        assertNotNull(savedProp.getDocument());
+        assertEquals(TEST_OPERATOR_UUID, savedProp.getDocument().getCreatedBy());
+        assertEquals(TEST_OPERATOR_UUID, savedProp.getDocument().getLastModifiedBy());
+        assertEquals(AssetConstants.DOC_REF_TYPE_PROPERTY, savedProp.getDocument().getReferenceType());
     }
 
     @Test

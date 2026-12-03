@@ -248,31 +248,6 @@ public class UserIdentityVerificationSecurityTest {
     }
 
     @Test
-    @DisplayName("UserClient: syncMemberAssets successfully dispatches member payload to egov-user")
-    void testSyncMemberAssets_Success() {
-        when(configuration.getUserHost()).thenReturn("http://localhost:8085");
-        when(configuration.getUserMemberAssetSyncPath()).thenReturn("/user/profile/_sync-member-assets");
-
-        FamilyMember member = FamilyMember.builder()
-                .userUuid("member-uuid-1")
-                .tenantId("pg.citya")
-                .properties(Collections.singletonList(UserProperty.builder().localityType("URBAN").ownershipType("INDIVIDUAL").build()))
-                .incomes(Collections.singletonList(UserIncomeDetail.builder().annualIncome(new BigDecimal("500000")).build()))
-                .vehicles(Collections.singletonList(UserVehicleDetail.builder().vehicleNumber("PB02AB1234").build()))
-                .citizenDetails(CitizenProfile.builder().caste("GENERAL").isSpeciallyAbled(false).build())
-                .build();
-
-        Map<String, Object> mockResponse = new HashMap<>();
-        mockResponse.put("status", "SUCCESS");
-        when(restTemplate.postForObject(eq("http://localhost:8085/user/profile/_sync-member-assets"), any(HttpEntity.class), eq(Map.class)))
-                .thenReturn(mockResponse);
-
-        boolean synced = userClient.syncMemberAssets(Collections.singletonList(member), "pg.citya", RequestInfo.builder().build());
-        assertTrue(synced);
-        verify(restTemplate).postForObject(eq("http://localhost:8085/user/profile/_sync-member-assets"), any(HttpEntity.class), eq(Map.class));
-    }
-
-    @Test
     @DisplayName("UserClient: searchUsersByUuids maps all demographic attributes including caste and speciallyAbled")
     void testSearchUsersByUuids_MapsDemographics() {
         when(configuration.getUserHost()).thenReturn("http://localhost:8085");

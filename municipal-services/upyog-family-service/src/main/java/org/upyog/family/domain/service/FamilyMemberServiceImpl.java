@@ -270,29 +270,7 @@ public class FamilyMemberServiceImpl implements FamilyMemberService {
         // Ensure userUuid and tenantId are properly populated on declared properties, income, and vehicles
         enrichMemberAssets(newMember, existingFamily.getTenantId());
 
-        // Synchronize added member profile demographics and declared 3NF assets to egov-user BEFORE Kafka push.
-        // This ensures asset records (properties, income, vehicles) exist in egov-user before the family update event
-        // is queued to Kafka persister. If failOnAssetSyncError is enabled (default true) and assets are declared,
-        // aborts transaction to prevent unattached or orphaned asset declarations.
         boolean hasAddedAssets = hasDeclaredAssets(newMember);
-        if (hasAddedAssets) {
-            log.info("[UPYOG-MEMBER-SERVICE] Synchronizing added member assets to egov-user for family: {}",
-                    existingFamily.getFamilyId());
-            boolean addedSyncSuccess = userClient.syncMemberAssets(Collections.singletonList(newMember), existingFamily.getTenantId(), requestInfo);
-            if (!addedSyncSuccess) {
-                log.error("[UPYOG-MEMBER-SERVICE] Member asset synchronization failed for added member: {} in family: {}",
-                        newMember.getUserUuid(), existingFamily.getFamilyId());
-                if (configuration != null && Boolean.TRUE.equals(configuration.getFailOnAssetSyncError())) {
-                    throw new CustomException(FamilyConstants.ERROR_MEMBER_ASSET_SYNC_FAILED, FamilyConstants.MSG_MEMBER_ASSET_SYNC_FAILED);
-                }
-            } else {
-                log.info("[UPYOG-MEMBER-SERVICE] Successfully synchronized demographics for added member: {} in family: {}",
-                        newMember.getUserUuid(), existingFamily.getFamilyId());
-            }
-        } else {
-            log.info("[UPYOG-MEMBER-SERVICE] No assets declared for added member: {}, skipping egov-user sync",
-                    newMember.getUserUuid());
-        }
 
         if (existingFamily.getMembers() == null) {
             existingFamily.setMembers(new ArrayList<>());
@@ -302,7 +280,7 @@ public class FamilyMemberServiceImpl implements FamilyMemberService {
         existingFamily.getAuditDetails().setLastModifiedBy(userUuid);
         existingFamily.getAuditDetails().setLastModifiedTime(now);
 
-        // Persist family update and local member assets via Kafka Persister (independent of egov-user sync)
+        // Persist family update and local member assets in upyog-family-service
         kafkaProducer.push(configuration.getUpdateFamilyTopic(), new FamilyRequest(requestInfo, existingFamily));
         if (memberAssetService != null && hasAddedAssets) {
             memberAssetService.persistMemberAssets(Collections.singletonList(newMember), existingFamily.getTenantId(), requestInfo);
@@ -319,13 +297,13 @@ public class FamilyMemberServiceImpl implements FamilyMemberService {
      * Processes an independent citizen request to join an existing family unit upon Head of Family authorization in UPYOG.
      *
      * <p>Validates applicant credentials, 3NF profile and asset declarations, and the verified HoF consent token via
-     * {@link JoinFamilyValidator}. Synchronizes declared assets to {@code egov-user}, adds the applicant to the active
+     * {@link JoinFamilyValidator}. Persists declared assets in {@code upyog-family-service}, adds the applicant to the active
      * members roster with status {@link MemberStatus#JOINED}, pushes the event to Kafka persister, and decorates the
      * family aggregate with demographics from {@code egov-user}.</p>
      *
      * @param request join family request containing applicant UUID, relationship with head, verified HoF consent token, and asset declarations.
      * @return the updated {@link Family} aggregate including the newly joined member.
-     * @throws CustomException if target family does not exist, consent is invalid, applicant already belongs to another family, or asset sync fails.
+     * @throws CustomException if target family does not exist, consent is invalid, or applicant already belongs to another family.
      */
     @Override
     @Transactional
@@ -352,28 +330,7 @@ public class FamilyMemberServiceImpl implements FamilyMemberService {
         // Propagate citizen userUuid and tenantId across declared properties, income, and vehicles
         enrichMemberAssets(joinedMember, existingFamily.getTenantId());
 
-        // Synchronize joined member profile and declared 3NF assets to egov-user BEFORE Kafka push.
-        // Adheres to the createFamily architecture: ensures 3NF records in egov-user are updated synchronously
-        // before the family membership record is committed to Kafka persister topic.
         boolean hasAssets = hasDeclaredAssets(joinedMember);
-        if (hasAssets) {
-            log.info("[UPYOG-MEMBER-SERVICE] Synchronizing joined member assets to egov-user for family: {}",
-                    existingFamily.getFamilyId());
-            boolean syncSuccess = userClient.syncMemberAssets(Collections.singletonList(joinedMember), existingFamily.getTenantId(), requestInfo);
-            if (!syncSuccess) {
-                log.error("[UPYOG-MEMBER-SERVICE] Member asset synchronization failed for joined member: {} in family: {}",
-                        joinedMember.getUserUuid(), existingFamily.getFamilyId());
-                if (configuration != null && Boolean.TRUE.equals(configuration.getFailOnAssetSyncError())) {
-                    throw new CustomException(FamilyConstants.ERROR_MEMBER_ASSET_SYNC_FAILED, FamilyConstants.MSG_MEMBER_ASSET_SYNC_FAILED);
-                }
-            } else {
-                log.info("[UPYOG-MEMBER-SERVICE] Successfully synchronized demographics for joined member: {} in family: {}",
-                        joinedMember.getUserUuid(), existingFamily.getFamilyId());
-            }
-        } else {
-            log.info("[UPYOG-MEMBER-SERVICE] No assets declared for joined member: {}, skipping egov-user sync",
-                    joinedMember.getUserUuid());
-        }
 
         if (existingFamily.getMembers() == null) {
             existingFamily.setMembers(new ArrayList<>());
@@ -383,7 +340,7 @@ public class FamilyMemberServiceImpl implements FamilyMemberService {
         existingFamily.getAuditDetails().setLastModifiedBy(userUuid);
         existingFamily.getAuditDetails().setLastModifiedTime(now);
 
-        // Persist family update and local member assets via Kafka Persister (independent of egov-user sync)
+        // Persist family update and local member assets in upyog-family-service
         kafkaProducer.push(configuration.getUpdateFamilyTopic(), new FamilyRequest(requestInfo, existingFamily));
         if (memberAssetService != null && hasAssets) {
             memberAssetService.persistMemberAssets(Collections.singletonList(joinedMember), existingFamily.getTenantId(), requestInfo);

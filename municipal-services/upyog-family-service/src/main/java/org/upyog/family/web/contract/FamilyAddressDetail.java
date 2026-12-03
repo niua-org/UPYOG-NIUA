@@ -78,6 +78,14 @@ public class FamilyAddressDetail {
     @JsonProperty("electricityConsumerSource")
     private String electricityConsumerSource;
 
+    /** Non-mandatory FileStore ID for the uploaded electricity bill proof. */
+    @JsonProperty("electricityBillFilestoreId")
+    private String electricityBillFilestoreId;
+
+    /** Optional FileStore ID for the uploaded household address proof document. */
+    @JsonProperty("addressProofFilestoreId")
+    private String addressProofFilestoreId;
+
     @JsonProperty("additionalDetails")
     private Object additionalDetails;
 
