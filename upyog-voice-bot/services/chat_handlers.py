@@ -90,14 +90,6 @@ WORKFLOW_METADATA = {
     },
 }
 
-# Maps legacy/short intent prefixes (e.g. 'adv_candidate', 'booking_confirm')
-# to their canonical workflow plugin key in WORKFLOW_METADATA.
-# INTENT_PREFIX_TO_PLUGIN = {
-#     "grievance": "grievance",
-#     "adv": "adv_booking",
-#     "booking": "adv_booking",
-# }
-
 def load_intent_prefix_mapping()->Dict[str,str]:
     """Dynamically builds intent prefix-to-plugin mapping from registered workflows.
 
@@ -240,8 +232,7 @@ def is_draft_actively_in_progress(wf_name: str, state_values: dict) -> bool:
     # Ensure missig_fields belong to THIS workflow (since workflows share a checkpointer)
     wf_fields=set(get_workflow_fields(wf_name))
     own_missing=any(f in wf_fields for f in (state_values.get("missing_fields") or []))
-    # FIX: Even on Step 1 (when has_fields is empty), if the bot has asked a question (messages exists) 
-    # and the workflow is waiting for form input (missing_fields exists), it IS actively in progress!
+    # Even on Step 1 (no fields filled yet), an active consent prompt or own missing field means in progress
     has_active_flow = bool(messages and (own_missing or draft.get("_consent_pending")))
     return bool((has_fields or has_options or has_active_flow) and messages)
 
@@ -1565,6 +1556,7 @@ def dispatch_chat_request(
         if is_mid_form_negation:
             pass
 
+        # A newly switched workflow awaiting consent has no filled fields yet, so route cancel to its consent node before the mismatch guard
         elif intended_plugin and intended_plugin in workflows and ((workflows[intended_plugin].get_state(config).values or {}).get(get_workflow_draft_key(intended_plugin),{}) or {}).get("_consent_pending"):
             logger.info(f"[WorkflowCancel] '{intended_plugin}' is awaiting consent; routing '{user_input}' to consent node.")
             return execute_workflow_plugin(intended_plugin, user_input, user_language, phone, session_id, is_authenticated)

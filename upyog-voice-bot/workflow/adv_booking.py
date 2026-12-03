@@ -677,7 +677,7 @@ def extraction_node(state: AdvBookingState):
             f for f in llm_extractable_fields
             if not draft_booking.get(f)
         ]
-    
+    draft_before_llm=dict(draft_booking)
     if user_msg and llm_extractable_fields and llm:
         schema_hints = {}
         for f in llm_extractable_fields:
@@ -709,7 +709,6 @@ def extraction_node(state: AdvBookingState):
             last_assistant_msg=last_assistant_msg,
             user_msg=user_msg
         )
-        draft_before_llm=dict(draft_booking)
         try:
             ext = llm.invoke([SystemMessage(content=extract_prompt)])
             raw_text = ext.content.strip()
@@ -727,6 +726,7 @@ def extraction_node(state: AdvBookingState):
                     #1. Look up field configuration from config.yml to determine if it has predefined options
                     field_def = next((item for item in FORM_FIELDS if item["id"] == field), {})
                     options = _mdms_get(*field_def["mdms"]) if field_def.get("mdms") else None
+                                      # Normalize LLM phrasing (e.g. "required") to canonical "Yes"/"No" before option validation
                     if field=="nightLight":
                         nl_norm=str(val).strip().lower()
                         if nl_norm in NIGHTLIGHT_YES_VALUES:
@@ -800,6 +800,7 @@ def extraction_node(state: AdvBookingState):
                     draft_booking["_failed_fields"].remove(curr_field)
                 draft_booking.get("_field_errors", {}).pop(curr_field, None)
                 logger.info(f"[extract_node] Matched similar/fuzzy option for '{curr_field}': {clean_val}")
+                          # Roll back accidental side-extractions (e.g. address) when the prompted dropdown input was invalid
             elif err_msg:
                 draft_booking.clear()
                 draft_booking.update(draft_before_llm)
