@@ -165,7 +165,7 @@ const VehicleDetails = ({ t, config, onSelect, formData }) => {
     })();
   };
 
-  const isVehicleComplete = (veh) => veh.vehicleType && veh.vehicleCategory && veh.fuelType && veh.vehicleNo && veh.vehicleNoValidated && veh.purchaseYear && veh.uploadedRCFile;
+  const isVehicleComplete = (veh) => veh.vehicleType && veh.vehicleCategory && veh.fuelType && veh.vehicleNo && veh.purchaseYear && veh.uploadedRCFile;
 
   // To check if user does not enter duplicate number, while adding multiple vehicle
   const hasDuplicateVehicleNo = () => {
@@ -308,8 +308,8 @@ const VehicleDetails = ({ t, config, onSelect, formData }) => {
                     </FormField>
 
                     <FormField label={t("PROFILE_VEHICLE_NO")} required t={t} error={veh.vehicleNoError || (isDuplicate ? t("PROFILE_DUPLICATE_VEHICLE_NO") : null)}>
-                      <div className="income-details-tax-row">
-                        <div className="income-details-tax-wrap">
+                      {/* <div className="income-details-tax-row">
+                        <div className="income-details-tax-wrap"> */}
                           <TextInput
                             t={t}
                             type="text"
@@ -321,7 +321,7 @@ const VehicleDetails = ({ t, config, onSelect, formData }) => {
                             style={fullWidth}
                             disable={isViewMode}
                           />
-                        </div>
+                        {/* </div>
                         <button
                           type="button"
                           onClick={() => handleValidateVehicleNo(veh)}
@@ -332,10 +332,11 @@ const VehicleDetails = ({ t, config, onSelect, formData }) => {
                         >
                           {veh.vehicleNoValidated ? `✓ ${t("PROFILE_VALIDATED")}` : t("PROFILE_VALIDATE")}
                         </button>
-                      </div>
+                      </div> 
                       {veh.vehicleNoValidateStatus === "success" && (
                         <p className="income-details-validate-success-msg">{t("PROFILE_VEHICLE_NO_VALID")}</p>
                       )}
+                        */}
                     </FormField>
 
                     <FormField label={t("PROFILE_VEHICLE_PURCHASE_YEAR")} required t={t}>

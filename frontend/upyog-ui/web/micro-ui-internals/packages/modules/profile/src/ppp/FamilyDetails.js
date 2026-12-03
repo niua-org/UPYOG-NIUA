@@ -1,13 +1,37 @@
 /**
- * FamilyDetails — Step ("Family Details") of the Create Family flow (PPP).
- * ... (existing JSDoc unchanged) ...
- * 
- * NEW SECTIONS (added):
- *  4. Address Details  — City*, Locality*, Pincode*, House No*, Street Name*, Address Line 1*, Address Line 2*,
- *                        Landmark, Address Type*, Do you own the property?* (Yes/No)
- *     rence-tracker>       index=9 <mar<mmarker-index=22 reference-tracker> marker-index=21 reference-tracker>rker-index=18 reference-tracker> reference-tracker>ark mare-tracker>ker-index=11 reference-tracker>k markeex=12 reference-tracker>r-index=10 reference-tracker>reference-tracker>            (addressProofNeeded = false — no upload required here)
- *  5. Eeference-tracker>lectricity Details — Consu</mark>mer No*, Provider*, Property Ownership* (Owner/Rented),
- *                           [Rented only] Electricity Consume from where* (Self/Owner)
+ * @file FamilyDetails.js
+ * @module ppp/FamilyDetails
+ *
+ * @description
+ * Step component for the "Family Details" step of the Create Family / Join Family flow (PPP).
+ * Rendered by the multi-step wizard when `config.key === "allFamilyDetails"`.
+ *
+ * Collects six logical sections:
+ *  1. Father Details  — Alive?, First/Last Name, Aadhaar (alive) or Death Date + Certificate (deceased)
+ *  2. Mother Details  — same shape as Father
+ *  3. Marital Status  — drives visibility of Spouse section
+ *  4. Spouse Details  — same shape as Father (no death certificate)
+ *  5. Address Details — Type, House No, Street, Line1, Line2, Landmark, City, Locality, Pincode,
+ *                       "Do you own the property?" (Yes/No). No address-proof upload.
+ *  6. Electricity Details — Consumer No, Provider, Property Ownership (Owner/Rented),
+ *                           [Rented only] Electricity Consume from where (ference-tracker>12 reference-tracker>8 referark marker-index=17 reference-tracker>x=13 reference-tracker>ence-trark marker-index=15 reference-tracker>r-index=14 reference-tracker>acker>Self/Ow<mark marker-index=9 reference-tracker>ner)
+ *
+ * "Same dex=10 reference-tracker>as HOF" checkbox:
+ *  - Shown in Address and Electricity section headers ONLY w>-index=2 reference-tracker>arker-index=0 ker-index=4 reference-tracker>reference-tracker>hen the current user is NOT the HOF.
+ *  - HOF is detected via getFamilyMembers().find(m => m.isHead === true).
+ *  - On tick: prefills all address / electricity fields from
+ *             sessionStorage["Family_Details"][hofUuid].allFamilyDetails and locks the section.
+ *             `ownProperty` is prefilled but remains editable.
+ *  - On untick: clears the section fields and restores editable mode.
+ *  - Checkbox states are persisted in the payload as `_sameAddressAsHof` / `_sameElectricityAsHof`
+ *    so back-navigation can restore the locked state.
+ *
+ * All collected data is stored under `formData.allFamilyDetails`
+ * (config key confirmed in createfamilyconfig.js).
+ *
+ * @param {Object}   props.config    - Step config from the wizard (key, texts, isViewMode, …)
+ * @param {Function} props.onSelect  - Wizard callback: onSelect(config.key, payload)
+ * @param {Object}   props.formData  - Accumulated wizard form data
  */
 
 import React, { useState, useEffect, useMemo } from "react";
@@ -18,9 +42,9 @@ import {
   FormStep,
   TextInput,
   DatePicker,
-  Toast,
+  Toast
 } from "@nudmcdgnpm/digit-ui-react-components";
-import { FormField } from "../utils";
+import { FormField, getFamilyMembers } from "../utils";
 import { AADHAAR_LENGTH } from "../utils/constants";
 import DocumentUploadCard from "../utils/DocumentUploadCard";
 
@@ -56,11 +80,19 @@ const RESET_ON_CHANGE = {
   motherAlive: ["motherAadhaar", "motherDeathDate", "motherDeathCertificate"],
   spouseAlive: ["spouseAadhaar", "spouseDeathDate"],
   maritalStatus: ["spouseAlive", "spouseFirstName", "spouseLastName", "spouseAadhaar", "spouseDeathDate"],
-  // address city change → reset locality
   addressCity: ["addressLocality"],
-  // ownership change → reset consumeFrom
   propertyOwnership: ["electricityConsumeFrom"],
 };
+
+const ADDRESS_FIELDS_LIST = [
+  "addressType", "addressHouseNo", "addressStreetName", "addressLine1",
+  "addressLine2", "addressLandmark", "addressCity", "addressLocality",
+  "addressPincode", "ownProperty",
+];
+
+const ELECTRICITY_FIELDS_LIST = [
+  "electricityConsumerNo", "electricityProvider", "propertyOwnership", "electricityConsumeFrom",
+];
 
 const NAME_MAX_LENGTH = 50;
 const NAME_REGEX = /^[A-Za-z\u0900-\u097F][A-Za-z\u0900-\u097F .'-]*$/;
@@ -68,12 +100,17 @@ const AADHAAR_REGEX = new RegExp(`^[2-9][0-9]{${AADHAAR_LENGTH - 1}}$`);
 const PINCODE_REGEX = /^[0-9]{6}$/;
 const CONSUMER_NO_REGEX = /^[A-Za-z0-9\-/]{1,20}$/;
 
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
 const isYes = (opt) => opt?.code === "YES";
 const isNo = (opt) => opt?.code === "NO";
 const isMarried = (opt) => opt?.code === "MARRIED";
 const isRented = (opt) => opt?.code === "RENTED";
 
-const blankFor = (key) => (/Alive$|DeathCertificate$|^maritalStatus$|City$|Locality$|Type$|Ownership$|ConsumeFrom$|ownProperty$/.test(key) ? null : "");
+const blankFor = (key) =>
+  /Alive$|DeathCertificate$|^maritalStatus$|City$|Locality$|Type$|Ownership$|ConsumeFrom$|ownProperty$/.test(key)
+    ? null
+    : "";
 
 const todayISO = () => {
   const d = new Date();
@@ -89,10 +126,29 @@ const splitName = (full = "") => {
 
 const isRelativeVisible = (prefix, form) => prefix !== "spouse" || isMarried(form.maritalStatus);
 
+/**
+ * Reads HOF's allFamilyDetails from sessionStorage["Family_Details"].
+ * @param {string} hofUuid
+ * @returns {Object|null}
+ */
+const getHofFamilyDetails = (hofUuid) => {
+  if (!hofUuid) return null;
+  try {
+    const all = JSON.parse(sessionStorage.getItem("Digit.Family_Details") || "{}");
+    return all?.value?.[hofUuid]?.allFamilyDetails || null;
+  } catch {
+    return null;
+  }
+};
+
 const buildInitialForm = (saved = {}, profile = {}) => {
+  const prefillNames = {
+    father: splitName(profile.fatherName),
+    mother: splitName(profile.motherName),
+    spouse: splitName(profile.spouseName),
+  };
   const form = {
     maritalStatus: null,
-    // Address fields
     addressType: null,
     addressHouseNo: "",
     addressStreetName: "",
@@ -103,16 +159,10 @@ const buildInitialForm = (saved = {}, profile = {}) => {
     addressLocality: null,
     addressPincode: "",
     ownProperty: null,
-    // Electricity fields
     electricityConsumerNo: "",
     electricityProvider: "",
     propertyOwnership: null,
     electricityConsumeFrom: null,
-  };
-  const prefillNames = {
-    father: splitName(profile.fatherName),
-    mother: splitName(profile.motherName),
-    spouse: splitName(profile.spouseName),
   };
   RELATIVES.forEach((p) => {
     form[`${p}Alive`] = null;
@@ -125,7 +175,25 @@ const buildInitialForm = (saved = {}, profile = {}) => {
   return { ...form, ...saved };
 };
 
-// ─── RelativeFields (unchanged) ──────────────────────────────────────────────
+// ─── SectionHeader ────────────────────────────────────────────────────────────
+
+const SectionHeader = ({ title, showCheckbox, checkboxLabel, checked, onChange }) => (
+  <div
+    className="profile-section-header"
+    style={{ gridColumn: "1 / -1", display: "flex", alignItems: "center", gap: "12px" }}
+  >
+    <h3 className="profile-section-title" style={{ margin: 0 }}>{title}</h3>
+    {showCheckbox && (
+      <label style={{ display: "flex", alignItems: "center", gap: "6px", fontWeight: "normal", cursor: "pointer" }}>
+        <input type="checkbox" checked={!!checked} onChange={(e) => onChange(e.target.checked)} />
+        {checkboxLabel}
+      </label>
+    )}
+  </div>
+);
+
+// ─── RelativeFields ───────────────────────────────────────────────────────────
+
 const RelativeFields = ({ prefix, form, errors, setField, t, disabled, maxDate, stateId, deathCertOptions }) => {
   const P = prefix.toUpperCase();
   const alive = form[`${prefix}Alive`];
@@ -353,6 +421,7 @@ const AddressSection = ({ form, errors, setField, t, disabled, allCities, struct
 );
 
 // ─── ElectricitySection ───────────────────────────────────────────────────────
+
 const ElectricitySection = ({ form, errors, setField, t, disabled }) => (
   <>
     <FormField label={t("FAMILY_ELECTRICITY_CONSUMER_NO")} required error={errors.electricityConsumerNo} t={t}>
@@ -407,14 +476,8 @@ const ElectricitySection = ({ form, errors, setField, t, disabled }) => (
   </>
 );
 
-// ─── SectionHeader ────────────────────────────────────────────────────────────
-const SectionHeader = ({ title }) => (
-  <div className="profile-section-header" style={{ gridColumn: "1 / -1" }}>
-    <h3 className="profile-section-title">{title}</h3>
-  </div>
-);
-
 // ─── Main Component ───────────────────────────────────────────────────────────
+
 const FamilyDetails = ({ config, onSelect, formData }) => {
   const { t } = useTranslation();
   const stateId = Digit.ULBService.getStateId() || Digit.ULBService.getCurrentTenantId();
@@ -424,9 +487,12 @@ const FamilyDetails = ({ config, onSelect, formData }) => {
   const saved = formData?.[config?.key] || {};
   const profileStep = formData?.profileDetails || {};
 
-  const [form, setForm] = useState(() => buildInitialForm(saved, profileStep));
+  const [form, setFormState] = useState(() => buildInitialForm(saved, profileStep));
   const [errors, setErrors] = useState({});
   const [toast, setToast] = useState(null);
+
+  const [sameAddressAsHof, setSameAddressAsHof] = useState(() => !!saved._sameAddressAsHof);
+  const [sameElectricityAsHof, setSameElectricityAsHof] = useState(() => !!saved._sameElectricityAsHof);
 
   const maxDate = todayISO();
 
@@ -435,10 +501,24 @@ const FamilyDetails = ({ config, onSelect, formData }) => {
     [t]
   );
 
-  // City list for address section
+  // ── HOF detection ──────────────────────────────────────────────────────────
+  const currentMemberUuid = searchParams.get("member");
+  const hofMember = useMemo(() => getFamilyMembers().find((m) => m.isHead === true), []);
+console.log("hofMember", hofMember);
+  const showSameAsHof = !!(hofMember && hofMember.userUuid !== currentMemberUuid);
+  console.log("showSameAsHof", showSameAsHof);
+  const hofData = useMemo(
+    () => (showSameAsHof ? getHofFamilyDetails(hofMember.userUuid) : null),
+    [showSameAsHof, hofMember]
+  );
+
+  console.log("hofData", hofData);
+
+
+
+  // ── City / Locality hooks ──────────────────────────────────────────────────
   const { data: allCities } = Digit.Hooks.useTenants();
 
-  // Locality list — depends on selected city
   const { data: fetchedLocalities } = Digit.Hooks.useBoundaryLocalities(
     form.addressCity?.code,
     "revenue",
@@ -464,10 +544,11 @@ const FamilyDetails = ({ config, onSelect, formData }) => {
     return () => clearTimeout(timer);
   }, [toast]);
 
+  // ── Field setter ───────────────────────────────────────────────────────────
   const setField = (field, value) => {
     const changed = (form[field]?.code ?? form[field]) !== (value?.code ?? value);
     const dependents = changed ? RESET_ON_CHANGE[field] || [] : [];
-    setForm((prev) => {
+    setFormState((prev) => {
       const next = { ...prev, [field]: value };
       dependents.forEach((k) => { next[k] = blankFor(k); });
       return next;
@@ -479,6 +560,52 @@ const FamilyDetails = ({ config, onSelect, formData }) => {
     });
   };
 
+  // ── "Same as HOF" toggle handlers ─────────────────────────────────────────
+  const handleSameAddressToggle = (checked) => {
+    setSameAddressAsHof(checked);
+    if (checked && hofData) {
+      setFormState((prev) => {
+        const next = { ...prev };
+        ADDRESS_FIELDS_LIST.forEach((k) => { next[k] = hofData[k] ?? blankFor(k); });
+        return next;
+      });
+      setErrors((prev) => {
+        const next = { ...prev };
+        ADDRESS_FIELDS_LIST.forEach((k) => { next[k] = null; });
+        return next;
+      });
+    } else {
+      setFormState((prev) => {
+        const next = { ...prev };
+        ADDRESS_FIELDS_LIST.forEach((k) => { next[k] = blankFor(k); });
+        return next;
+      });
+    }
+  };
+
+  const handleSameElectricityToggle = (checked) => {
+    setSameElectricityAsHof(checked);
+    if (checked && hofData) {
+      setFormState((prev) => {
+        const next = { ...prev };
+        ELECTRICITY_FIELDS_LIST.forEach((k) => { next[k] = hofData[k] ?? blankFor(k); });
+        return next;
+      });
+      setErrors((prev) => {
+        const next = { ...prev };
+        ELECTRICITY_FIELDS_LIST.forEach((k) => { next[k] = null; });
+        return next;
+      });
+    } else {
+      setFormState((prev) => {
+        const next = { ...prev };
+        ELECTRICITY_FIELDS_LIST.forEach((k) => { next[k] = blankFor(k); });
+        return next;
+      });
+    }
+  };
+
+  // ── Validation ─────────────────────────────────────────────────────────────
   const collectErrors = () => {
     const e = {};
     const aadhaarOwners = {};
@@ -549,7 +676,7 @@ const FamilyDetails = ({ config, onSelect, formData }) => {
 
     RELATIVES.forEach((p) => {
       if (!isRelativeVisible(p, form)) {
-        RELATIVE_FIELDS.forEach((k) => (payload[`${p}${k}`] = blankFor(`${p}${k}`)));
+        RELATIVE_FIELDS.forEach((k) => { payload[`${p}${k}`] = blankFor(`${p}${k}`); });
         return;
       }
       const alive = form[`${p}Alive`];
@@ -557,12 +684,14 @@ const FamilyDetails = ({ config, onSelect, formData }) => {
       if (!isNo(alive)) { payload[`${p}DeathDate`] = ""; payload[`${p}DeathCertificate`] = null; }
     });
 
-    ["fatherFirstName", "fatherLastName", "motherFirstName", "motherLastName", "spouseFirstName", "spouseLastName"].forEach((k) => {
-      payload[k] = (payload[k] || "").trim();
-    });
+    ["fatherFirstName", "fatherLastName", "motherFirstName", "motherLastName", "spouseFirstName", "spouseLastName"]
+      .forEach((k) => { payload[k] = (payload[k] || "").trim(); });
 
-    // Clear electricityConsumeFrom if not rented
     if (!isRented(form.propertyOwnership)) payload.electricityConsumeFrom = null;
+
+    // Persist checkbox states for back-navigation restore
+    payload._sameAddressAsHof = sameAddressAsHof;
+    payload._sameElectricityAsHof = sameElectricityAsHof;
 
     return payload;
   };
@@ -613,26 +742,39 @@ const FamilyDetails = ({ config, onSelect, formData }) => {
           {isRelativeVisible("spouse", form) && <RelativeFields prefix="spouse" {...relativeProps} />}
 
           {/* ── Address Details ── */}
-          <SectionHeader title={t("FAMILY_ADDRESS_DETAILS_HEADER")} />
+          <SectionHeader
+            title={t("FAMILY_ADDRESS_DETAILS_HEADER")}
+            showCheckbox={showSameAsHof}
+            checkboxLabel={t("FAMILY_SAME_AS_HOF")}
+            checked={sameAddressAsHof}
+            onChange={handleSameAddressToggle}
+          />
           <AddressSection
             form={form}
             errors={errors}
             setField={setField}
             t={t}
-            disabled={isViewMode}
+            disabled={isViewMode || sameAddressAsHof}
             allCities={allCities}
             structuredLocalities={structuredLocalities}
           />
 
           {/* ── Electricity Details ── */}
-          <SectionHeader title={t("FAMILY_ELECTRICITY_DETAILS_HEADER")} />
+          <SectionHeader
+            title={t("FAMILY_ELECTRICITY_DETAILS_HEADER")}
+            showCheckbox={showSameAsHof}
+            checkboxLabel={t("FAMILY_SAME_AS_HOF")}
+            checked={sameElectricityAsHof}
+            onChange={handleSameElectricityToggle}
+          />
           <ElectricitySection
             form={form}
             errors={errors}
             setField={setField}
             t={t}
-            disabled={isViewMode}
+            disabled={isViewMode || sameElectricityAsHof}
           />
+
         </div>
       </FormStep>
 
