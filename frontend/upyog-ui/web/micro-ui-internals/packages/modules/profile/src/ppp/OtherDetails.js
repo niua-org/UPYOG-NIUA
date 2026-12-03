@@ -73,7 +73,7 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
     passingYear: saved.passingYear || null,
     hasBankAccount: saved.hasBankAccount || null,
     bankAccountNumber: saved.bankAccountNumber || "",
-    accountHolderName: saved.accountHolderName || "",     // NEW
+    accountHolderName: saved.accountHolderName || "",
     bankName: saved.bankName || "",   
     ifscCode: saved.ifscCode || "",
     branchName: saved.branchName || "",
@@ -272,7 +272,7 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
                     // blockTown: null,
                     wardVillage: null,
                     landUnit: null,
-                    landArea: ""
+                    landArea: null
                   }));
                 }}
                 option={YES_NO_OPTIONS}

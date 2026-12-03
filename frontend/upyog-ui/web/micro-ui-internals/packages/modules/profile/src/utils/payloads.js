@@ -427,6 +427,7 @@ export const buildCreateFamilyPayload = ({ membersList, tenantId, selectedHeadUu
           blockTown: otherDetails.blockTown?.code || otherDetails.blockTown?.name || undefined,
           wardVillage: otherDetails.wardVillage?.code || otherDetails.wardVillage?.name || undefined,
           landUnit: otherDetails.landUnit?.code || undefined,
+          landValue: otherDetails.landArea || undefined,
         }),
       },
     ];
@@ -447,9 +448,12 @@ export const buildCreateFamilyPayload = ({ membersList, tenantId, selectedHeadUu
         ? [
             {
               accountNo: otherDetails.bankAccountNumber,
+              bankName: otherDetails.bankName || undefined,
+              ifscCode: otherDetails.ifscCode || undefined,
+              accountNo: otherDetails.bankAccountNumber,
               ifscCode: otherDetails.ifscCode || undefined,
               bankBranchName: otherDetails.branchName || undefined,
-              accountHolderName: memberName || undefined,
+              accountHolderName: otherDetails.accountHolderName||memberName || undefined,
             },
           ]
         : undefined;
@@ -862,7 +866,7 @@ export const buildJoinFamilyPayload = ({
             ifscCode: otherDetails.ifscCode || undefined,
             bankName: otherDetails.bankName || undefined,
             bankBranchName: otherDetails.branchName || undefined,
-            accountHolderName: profileDetails.name || user?.name || undefined,
+            accountHolderName: otherDetails.accountHolderName || undefined,
           },
         ]
       : undefined;
@@ -878,7 +882,7 @@ export const buildJoinFamilyPayload = ({
             blockTown: otherDetails.blockTown?.code || otherDetails.blockTown?.name || undefined,
             wardVillage: otherDetails.wardVillage?.code || otherDetails.wardVillage?.name || undefined,
             landUnit: otherDetails.landUnit?.code || undefined,
-            landValue: otherDetails.landValue || undefined,
+            landValue: otherDetails.landArea || undefined
           },
         ]
       : undefined;
