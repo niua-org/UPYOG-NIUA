@@ -99,12 +99,12 @@ const DocumentUploadCard = ({
     const isAllowedType = (selectedFile.type ? allowedMime : true) && hasAllowedExtension;
 
     if (!isAllowedType) {
-      setUploadError(t("PROFILE_DOC_INVALID_TYPE", "Only .jpg, .jpeg, .png and .pdf files are allowed"));
+      setUploadError(t("PROFILE_DOC_INVALID_TYPE"));
       return;
     }
     const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
     if (selectedFile.size > MAX_FILE_SIZE) {
-      setUploadError(t("CS_MAXIMUM_UPLOAD_SIZE_EXCEEDED", "File size should be less than 5MB"));
+      setUploadError(t("CS_MAXIMUM_UPLOAD_SIZE_EXCEEDED"));
       return;
     }
     setUploadError(null);
@@ -115,7 +115,7 @@ const DocumentUploadCard = ({
       onFileChange(uploadedFile);
     } catch (err) {
       console.error("Document upload error in DocumentUploadCard:", err);
-      setUploadError(t("CORE_COMMON_PROFILE_FILE_UPLOAD_ERROR", "An error occurred while uploading the file"));
+      setUploadError(t("CORE_COMMON_PROFILE_FILE_UPLOAD_ERROR"));
     } finally {
       setUploading(false);
     }
@@ -131,7 +131,13 @@ const DocumentUploadCard = ({
   const hasError = !!(uploadError || error);
 
   return (
-    <div style={styles.wrapper}>
+    <div style={{
+      ...styles.wrapper, 
+      width: "100%",
+      minWidth: 0,
+      maxWidth: "100%",
+      boxSizing: "border-box"
+      }}>
       <label style={profileStyles.label}>
         {label}{required && <span style={profileStyles.required}> *</span>}
       </label>
@@ -163,7 +169,7 @@ const DocumentUploadCard = ({
         )}
       </div>
        <div style={styles.fileRestrictionText}>
-        {t("CS_FILE_SIZE_RESTRICTIONS", "Only .jpg, .jpeg, .png and .pdf files up to 5MB are allowed")}
+        {t("CS_FILE_SIZE_RESTRICTIONS")}
       </div>
       {hasError && <CardLabelError style={styles.errorMargin}>{uploadError || t(error)}</CardLabelError>}
     </div>
