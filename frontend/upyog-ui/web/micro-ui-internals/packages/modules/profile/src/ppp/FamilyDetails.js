@@ -53,18 +53,6 @@ const YES_NO_OPTIONS = [
   { code: "NO", i18nKey: "NO" },
 ];
 
-const RELATIVES = ["father", "mother", "spouse"];
-const RELATIVE_FIELDS = ["Alive", "FirstName", "LastName", "Aadhaar", "DeathDate", "DeathCertificate"];
-
-const RESET_ON_CHANGE = {
-  fatherAlive: ["fatherAadhaar", "fatherDeathDate", "fatherDeathCertificate"],
-  motherAlive: ["motherAadhaar", "motherDeathDate", "motherDeathCertificate"],
-  spouseAlive: ["spouseAadhaar", "spouseDeathDate"],
-  maritalStatus: ["spouseAlive", "spouseFirstName", "spouseLastName", "spouseAadhaar", "spouseDeathDate"],
-  addressCity: ["addressLocality"],
-  propertyOwnership: ["electricityConsumeFrom"],
-};
-
 
   /**
    * Fetch all "Family" MDMS dropdown masters in a single request.
@@ -72,7 +60,7 @@ const RESET_ON_CHANGE = {
    * to keep dropdowns and effects safe before the API responds.
    */
   const { data: familyDetails = {} } = Digit.Hooks.useEnabledMDMS(
-    stateId,
+    Digit.ULBService.getStateId(),
     "Family",
     [
       { name: "MartialStatus" },
@@ -98,7 +86,7 @@ const RESET_ON_CHANGE = {
   } = familyDetails;
 
    const { data: ADDRESS_TYPE_OPTIONS = [] } = Digit.Hooks.useEnabledMDMS(
-    stateId,
+    Digit.ULBService.getStateId(),
     "common-masters",
     [{ name: "AddressType" }],
     {
@@ -110,6 +98,21 @@ const RESET_ON_CHANGE = {
         })),
     }
   );
+
+const RELATIVES = ["father", "mother", "spouse"];
+const RELATIVE_FIELDS = ["Alive", "FirstName", "LastName", "Aadhaar", "DeathDate", "DeathCertificate"];
+
+const RESET_ON_CHANGE = {
+  fatherAlive: ["fatherAadhaar", "fatherDeathDate", "fatherDeathCertificate"],
+  motherAlive: ["motherAadhaar", "motherDeathDate", "motherDeathCertificate"],
+  spouseAlive: ["spouseAadhaar", "spouseDeathDate"],
+  maritalStatus: ["spouseAlive", "spouseFirstName", "spouseLastName", "spouseAadhaar", "spouseDeathDate"],
+  addressCity: ["addressLocality"],
+  propertyOwnership: ["electricityConsumeFrom"],
+};
+
+
+
 
 const ADDRESS_FIELDS_LIST = [
   "addressType", "addressHouseNo", "addressStreetName", "addressLine1",
@@ -531,16 +534,11 @@ const FamilyDetails = ({ config, onSelect, formData }) => {
   // ── HOF detection ──────────────────────────────────────────────────────────
   const currentMemberUuid = searchParams.get("member");
   const hofMember = useMemo(() => getFamilyMembers().find((m) => m.isHead === true), []);
-console.log("hofMember", hofMember);
   const showSameAsHof = !!(hofMember && hofMember.userUuid !== currentMemberUuid);
-  console.log("showSameAsHof", showSameAsHof);
   const hofData = useMemo(
     () => (showSameAsHof ? getHofFamilyDetails(hofMember.userUuid) : null),
     [showSameAsHof, hofMember]
   );
-
-  console.log("hofData", hofData);
-
 
 
   // ── City / Locality hooks ──────────────────────────────────────────────────
