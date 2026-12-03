@@ -65,8 +65,8 @@ public class UserIdentityVerificationSecurityTest {
 
         userClient = new UserClientImpl(restTemplate, configuration);
         familyValidator = new FamilyValidator(familyRepository, fileStoreClient, familyMasterDataService, userClient);
-        addMemberValidator = new AddMemberValidator(familyRepository, familyMasterDataService, requesterDxClient, userClient);
-        joinFamilyValidator = new JoinFamilyValidator(familyRepository, familyMasterDataService, requesterDxClient, userClient);
+        addMemberValidator = new AddMemberValidator(familyRepository, familyMasterDataService, requesterDxClient, userClient, null, fileStoreClient);
+        joinFamilyValidator = new JoinFamilyValidator(familyRepository, familyMasterDataService, requesterDxClient, userClient, null, fileStoreClient);
     }
 
     private RequestInfo createCitizenRequestInfo(String uuid) {
@@ -257,7 +257,7 @@ public class UserIdentityVerificationSecurityTest {
                 .userUuid("member-uuid-1")
                 .tenantId("pg.citya")
                 .properties(Collections.singletonList(UserProperty.builder().localityType("URBAN").ownershipType("INDIVIDUAL").build()))
-                .income(UserIncomeDetail.builder().annualIncome(new BigDecimal("500000")).build())
+                .incomes(Collections.singletonList(UserIncomeDetail.builder().annualIncome(new BigDecimal("500000")).build()))
                 .vehicles(Collections.singletonList(UserVehicleDetail.builder().vehicleNumber("PB02AB1234").build()))
                 .citizenDetails(CitizenProfile.builder().caste("GENERAL").isSpeciallyAbled(false).build())
                 .build();

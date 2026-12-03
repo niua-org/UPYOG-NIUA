@@ -47,6 +47,7 @@ public class AddMemberValidator {
     private final UserClient userClient;
     private final FamilyConfigurationService familyConfigurationService;
     private final FileStoreClient fileStoreClient;
+    private final FamilyDetailValidatorSupport detailValidatorSupport;
 
     /**
      * Constructs an AddMemberValidator with required repository, master data, DX requester, user client, configuration service, and filestore client.
@@ -64,13 +65,14 @@ public class AddMemberValidator {
                               RequesterDxClient requesterDxClient,
                               UserClient userClient,
                               @Autowired(required = false) FamilyConfigurationService familyConfigurationService,
-                              @Autowired(required = false) FileStoreClient fileStoreClient) {
+                              FileStoreClient fileStoreClient) {
         this.familyRepository = familyRepository;
         this.masterDataService = masterDataService;
         this.requesterDxClient = requesterDxClient;
         this.userClient = userClient;
         this.familyConfigurationService = familyConfigurationService;
         this.fileStoreClient = fileStoreClient;
+        this.detailValidatorSupport = new FamilyDetailValidatorSupport(masterDataService, fileStoreClient);
     }
 
     /**
@@ -159,8 +161,8 @@ public class AddMemberValidator {
         if ((member.getProperties() == null || member.getProperties().isEmpty()) && !request.getProperties().isEmpty()) {
             member.setProperties(request.getProperties());
         }
-        if (member.getIncome() == null && request.getIncome() != null) {
-            member.setIncome(request.getIncome());
+        if ((member.getIncomes() == null || member.getIncomes().isEmpty()) && !request.getIncomes().isEmpty()) {
+            member.setIncomes(request.getIncomes());
         }
         if ((member.getVehicles() == null || member.getVehicles().isEmpty()) && !request.getVehicles().isEmpty()) {
             member.setVehicles(request.getVehicles());
@@ -376,22 +378,8 @@ public class AddMemberValidator {
      * @throws CustomException if occupation is invalid in MDMS or attached proofs do not exist
      */
     private void validateMemberIncome(FamilyMember member, RequestInfo requestInfo, String tenantId) {
-        UserIncomeDetail income = member.getIncome();
-        if (income == null) {
-            return;
-        }
-        if (income.getAnnualIncome() != null && income.getAnnualIncome().compareTo(BigDecimal.ZERO) < 0) {
-            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, "Annual income cannot be negative.");
-        }
-        if (StringUtils.isNotBlank(income.getOccupation())) {
-            masterDataService.validateOccupation(requestInfo, tenantId, income.getOccupation());
-        }
-        if (income.getSalaryProofDocument() != null) {
-            validateUserDocument(tenantId, income.getSalaryProofDocument());
-        }
-        if (income.getTaxProofDocument() != null) {
-            validateUserDocument(tenantId, income.getTaxProofDocument());
-        }
+        detailValidatorSupport.validateIncomes(member.getIncomes(), requestInfo, tenantId);
+        detailValidatorSupport.validateMemberDetailsAndDocuments(member, tenantId);
     }
 
     /**

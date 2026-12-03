@@ -129,7 +129,7 @@ class FamilyProfileServiceImplTest {
                 .isHead(false)
                 .active(true)
                 .status(MemberStatus.ACTIVE)
-                .income(UserIncomeDetail.builder().id("inc-caller").annualIncome(new BigDecimal("450000")).build())
+                .incomes(List.of(UserIncomeDetail.builder().id("inc-caller").annualIncome(new BigDecimal("450000")).build()))
                 .build();
 
         Family family = Family.builder()
@@ -193,7 +193,8 @@ class FamilyProfileServiceImplTest {
         assertEquals("Sunita Kumar", callerDetail.getProfile().getName());
         assertNotNull(callerDetail.getProfile().getAddresses());
         assertEquals(1, callerDetail.getProfile().getDocuments().size());
-        assertNotNull(callerDetail.getIncome());
+        assertNotNull(callerDetail.getIncomes());
+        assertEquals(1, callerDetail.getIncomes().size());
 
         verify(familyMemberAssetService).enrichFamilyMemberAssets(anyList(), eq(citizenRequestInfo));
     }

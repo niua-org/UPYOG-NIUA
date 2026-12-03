@@ -45,10 +45,16 @@ public class UserIncome {
     private String tenantId;
 
     /**
-     * Occupation classification code (dynamically validated against MDMS).
+     * Source of income code (e.g. Agriculture, Daily Wager, Cattle, Govt Pension, Honorarium, Interest).
      */
-    @JsonProperty("occupation")
-    private String occupation;
+    @JsonProperty("sourceOfIncome")
+    private String sourceOfIncome;
+
+    /**
+     * Flag indicating whether citizen has a PAN Card.
+     */
+    @JsonProperty("hasPanCard")
+    private Boolean hasPanCard;
 
     /**
      * Declared annual income figure.

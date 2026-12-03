@@ -134,7 +134,7 @@ public class IncomeServiceImplTest {
                 .id(TEST_INCOME_ID)
                 .userUuid(TEST_USER_UUID)
                 .tenantId(TEST_TENANT_ID)
-                .occupation("SALARIED")
+                .sourceOfIncome("SALARIED")
                 .annualIncome(new BigDecimal("750000.00"))
                 .identifierType("PAN")
                 .identifierValue("ABCDE1234F")
@@ -146,7 +146,7 @@ public class IncomeServiceImplTest {
                 .requestInfo(createTestRequestInfo())
                 .userUuid(TEST_USER_UUID)
                 .tenantId(TEST_TENANT_ID)
-                .occupation("SALARIED")
+                .sourceOfIncome("SALARIED")
                 .annualIncome(new BigDecimal("750000.00"))
                 .identifierType("PAN")
                 .identifierValue("ABCDE1234F")
@@ -156,7 +156,7 @@ public class IncomeServiceImplTest {
 
         assertNotNull(result);
         assertNotNull(result.getId());
-        assertEquals("SALARIED", result.getOccupation());
+        assertEquals("SALARIED", result.getSourceOfIncome());
 
         ArgumentCaptor<UserIncome> captor = ArgumentCaptor.forClass(UserIncome.class);
         verify(incomeRepository, times(1)).saveIncome(captor.capture());
@@ -188,7 +188,7 @@ public class IncomeServiceImplTest {
                 .requestInfo(createTestRequestInfo())
                 .userUuid(TEST_USER_UUID)
                 .tenantId(TEST_TENANT_ID)
-                .occupation("SALARIED")
+                .sourceOfIncome("SALARIED")
                 .annualIncome(new BigDecimal("900000.00"))
                 .identifierType("PAN")
                 .identifierValue("ABCDE1234F")
@@ -215,7 +215,7 @@ public class IncomeServiceImplTest {
         IncomeRequest request = IncomeRequest.builder()
                 .requestInfo(createTestRequestInfo())
                 .tenantId(TEST_TENANT_ID)
-                .occupation("SALARIED")
+                .sourceOfIncome("SALARIED")
                 .annualIncome(new BigDecimal("500000.00"))
                 .identifierType("PAN")
                 .build();
@@ -233,7 +233,7 @@ public class IncomeServiceImplTest {
                 .requestInfo(createTestRequestInfo())
                 .userUuid(TEST_USER_UUID)
                 .tenantId(TEST_TENANT_ID)
-                .occupation("SALARIED")
+                .sourceOfIncome("SALARIED")
                 .annualIncome(new BigDecimal("500000.00"))
                 .identifierType("PAN")
                 .build();
@@ -250,7 +250,7 @@ public class IncomeServiceImplTest {
         IncomeRequest request = IncomeRequest.builder()
                 .requestInfo(createTestRequestInfo())
                 .userUuid(TEST_USER_UUID)
-                .occupation("SALARIED")
+                .sourceOfIncome("SALARIED")
                 .annualIncome(new BigDecimal("500000.00"))
                 .identifierType("PAN")
                 .build();
@@ -285,7 +285,7 @@ public class IncomeServiceImplTest {
                 .requestInfo(createTestRequestInfo())
                 .userUuid(TEST_USER_UUID)
                 .tenantId(TEST_TENANT_ID)
-                .occupation("SALARIED")
+                .sourceOfIncome("SALARIED")
                 .annualIncome(new BigDecimal("-100.00"))
                 .identifierType("PAN")
                 .build();
@@ -303,7 +303,7 @@ public class IncomeServiceImplTest {
                 .requestInfo(createTestRequestInfo())
                 .userUuid(TEST_USER_UUID)
                 .tenantId(TEST_TENANT_ID)
-                .occupation("SALARIED")
+                .sourceOfIncome("SALARIED")
                 .annualIncome(new BigDecimal("500000.00"))
                 .identifierType("PASSPORT")
                 .build();
@@ -319,7 +319,7 @@ public class IncomeServiceImplTest {
                 .id(TEST_INCOME_ID)
                 .userUuid(TEST_USER_UUID)
                 .tenantId(TEST_TENANT_ID)
-                .occupation("SALARIED")
+                .sourceOfIncome("SALARIED")
                 .annualIncome(new BigDecimal("500000.00"))
                 .identifierType("PAN")
                 .identifierValue("ABCDE1234F")
@@ -332,7 +332,7 @@ public class IncomeServiceImplTest {
                 .incomeId(TEST_INCOME_ID)
                 .userUuid(TEST_USER_UUID)
                 .annualIncome(new BigDecimal("700000.00"))
-                .occupation("BUSINESS")
+                .sourceOfIncome("BUSINESS")
                 .build();
 
         UserIncome result = incomeService.updateIncome(request);
@@ -342,7 +342,7 @@ public class IncomeServiceImplTest {
         verify(incomeRepository, times(1)).saveIncome(captor.capture());
         UserIncome saved = captor.getValue();
         assertEquals(new BigDecimal("700000.00"), saved.getAnnualIncome());
-        assertEquals("BUSINESS", saved.getOccupation());
+        assertEquals("BUSINESS", saved.getSourceOfIncome());
         assertEquals(TEST_OPERATOR_UUID, saved.getLastModifiedBy());
     }
 
@@ -435,7 +435,7 @@ public class IncomeServiceImplTest {
 
         UserIncome mockPersisted = UserIncome.builder()
                 .id(TEST_INCOME_ID).userUuid(TEST_USER_UUID).tenantId(TEST_TENANT_ID)
-                .occupation("BUSINESS").annualIncome(new BigDecimal("1200000.00"))
+                .sourceOfIncome("BUSINESS").annualIncome(new BigDecimal("1200000.00"))
                 .identifierType("GSTIN").identifierValue("07AAAAA0000A1Z5")
                 .status(AssetConstants.STATUS_ACTIVE_UPPERCASE).build();
         when(incomeRepository.findIncomeById(any())).thenReturn(mockPersisted);
@@ -444,7 +444,7 @@ public class IncomeServiceImplTest {
                 .requestInfo(createCitizenRequestInfo(TEST_USER_UUID))
                 .userUuid(TEST_USER_UUID)
                 .tenantId(TEST_TENANT_ID)
-                .occupation("BUSINESS")
+                .sourceOfIncome("BUSINESS")
                 .annualIncome(new BigDecimal("1200000.00"))
                 .identifierType("GSTIN")
                 .identifierValue("07AAAAA0000A1Z5")
@@ -463,7 +463,7 @@ public class IncomeServiceImplTest {
 
         UserIncome mockPersisted = UserIncome.builder()
                 .id(TEST_INCOME_ID).userUuid(TEST_MEMBER_UUID).tenantId(TEST_TENANT_ID)
-                .occupation("STUDENT").annualIncome(BigDecimal.ZERO)
+                .sourceOfIncome("STUDENT").annualIncome(BigDecimal.ZERO)
                 .identifierType("PAN").identifierValue("ABCDE1234F")
                 .status(AssetConstants.STATUS_ACTIVE_UPPERCASE).build();
         when(incomeRepository.findIncomeById(any())).thenReturn(mockPersisted);
@@ -472,7 +472,7 @@ public class IncomeServiceImplTest {
                 .requestInfo(createCitizenRequestInfo(TEST_USER_UUID))
                 .userUuid(TEST_MEMBER_UUID)
                 .tenantId(TEST_TENANT_ID)
-                .occupation("STUDENT")
+                .sourceOfIncome("STUDENT")
                 .annualIncome(BigDecimal.ZERO)
                 .identifierType("PAN")
                 .identifierValue("ABCDE1234F")
@@ -492,7 +492,7 @@ public class IncomeServiceImplTest {
                 .requestInfo(createCitizenRequestInfo(TEST_USER_UUID))
                 .userUuid("stranger-uuid")
                 .tenantId(TEST_TENANT_ID)
-                .occupation("SALARIED")
+                .sourceOfIncome("SALARIED")
                 .annualIncome(new BigDecimal("500000.00"))
                 .identifierType("PAN")
                 .build();
