@@ -69,6 +69,7 @@ export const createfamilyconfig =
                     "type": "component",
                     "isMandatory": true,
                     "hideInEmployee": true,
+                    "autoFetchProperties": true,
                     "nextStep": "incomeDetails",
                     "texts": {
                         "submitBarLabel": "COMMON_SAVE_NEXT",
@@ -119,7 +120,7 @@ export const createfamilyconfig =
                             "header": "ES_TITLE_VEHICLE_DETAILS",
                         },
                         "key": "vehicles",
-                        "nextStep": null,
+                        "nextStep": "otherDetails",
                         "isMandatory": true,
                         "type": "component",
                         "timeLine":[{
@@ -128,5 +129,28 @@ export const createfamilyconfig =
                         }]
                     },
                 ],
+        },
+        {
+            "head": "ES_TITLE_OTHER_DETAILS",
+            "body": [
+                {
+                    "route": "otherDetails",
+                    "component": "OtherDetails",
+                    "withoutLabel": true,
+                    "key": "otherDetails",
+                    "nextStep": null,
+                    "isMandatory": true,
+                    "type": "component",
+                    "hideInEmployee": true,
+                    "texts": {
+                        "submitBarLabel": "COMMON_SAVE_NEXT",
+                        "header": "ES_TITLE_OTHER_DETAILS",
+                    },
+                    "timeLine":[{
+                        "currentStep":6,
+                        "actions":"ES_TITLE_OTHER_DETAILS"
+                    }]
+                },
+            ],
         },
     ];
