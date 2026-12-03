@@ -14,7 +14,40 @@ const getPropertyOwnershipType = (ownershipType) => {
 };
 
 const getPropertyAddressId = (property) =>
-  property?.propertyId || property?.primaryPropertyId || property?.surveyNumber || property?.khasraNumber;
+  property?.propertyId || property?.surveyNumber || property?.khasraNumber;
+
+const BIRTH_PROOF_METADATA_FIELDS = [
+  "registrationDate",
+  "registrationNumber",
+  "registeredFromState",
+  "registrationOfficer",
+  "issueDate",
+  "certificateNumber",
+  "board",
+  "schoolName",
+  "schoolState",
+  "expiryDate",
+  "placeOfIssue",
+  "passportNumber",
+  "electoralOfficer",
+];
+
+export const getBirthProofMetadata = (metadata = {}) =>
+  Object.fromEntries(
+    Object.entries(metadata).filter(([field]) => BIRTH_PROOF_METADATA_FIELDS.includes(field))
+  );
+
+const getBirthProofMetadataPayload = (metadata = {}) =>
+  Object.fromEntries(
+    Object.entries(getBirthProofMetadata(metadata))
+      .map(([field, value]) => [
+        field,
+        value && typeof value === "object"
+          ? value.code || value.value || value.name
+          : value,
+      ])
+      .filter(([, value]) => value !== null && value !== undefined && value !== "")
+  );
 
 // Body for Digit.UserService.updateUser
 export const buildUpdateUserPayload = ({ userInfo, form, photoId, locale }) => ({
@@ -140,7 +173,7 @@ const buildIncomePayloadList = (incomeDetails = {}, { uppercaseValues = false, d
 /**
  * Builds the Family Create API payload from familyDetails session data + staged members list
  * Property fields are read only from portfolio entries; noProperty suppresses the array.
- * The selected primary address may be urban or rural; rural addresses use their survey/khasra number when no property ID exists.
+ * The first property supplies the family address; rural addresses use their survey/khasra number when no property ID exists.
  * TODO - Need to Enhance this payload as lots of info is un-necessary
  * */
 export const buildCreateFamilyPayload = ({ membersList, tenantId, selectedHeadUuid, familyDetails = {} }) => {
@@ -152,15 +185,7 @@ export const buildCreateFamilyPayload = ({ membersList, tenantId, selectedHeadUu
   const headPropertyPortfolio = headMemberData.property?.propertiesPortfolio || [];
 
   // Derive family-level fields from head's session data
-  const primaryAddress =
-    headPropertyPortfolio.find((property) => property.isPrimaryAddress) ||
-    (headPropertyPortfolio.length === 1 ? headPropertyPortfolio[0] : undefined);
-  const familyAddressPropertyId =
-    getPropertyAddressId(primaryAddress) ||
-    (!headPropertyPortfolio.length && !headMemberData.property?.noProperty
-      ? headMemberData.property?.primaryPropertyId
-      : undefined) ||
-    undefined;
+  const familyAddressPropertyId = getPropertyAddressId(headPropertyPortfolio[0] || headMemberData.property) || undefined;
   const category = headProfile.caste?.code || undefined;
 
   const finalMembers = members.map((member) => {
@@ -169,6 +194,7 @@ export const buildCreateFamilyPayload = ({ membersList, tenantId, selectedHeadUu
     const incomeDetails = memberData.income || {};
     const vehicleDetails = memberData.vehicles || {};
     const propertyDetails = memberData.property || {};
+    const otherDetails = memberData.otherDetails || {};
     const allFamilyDetails = memberData.allFamilyDetails || {};
 
     // --- Citizen Documents ---
@@ -201,6 +227,13 @@ export const buildCreateFamilyPayload = ({ membersList, tenantId, selectedHeadUu
         referenceType: "CITIZEN_PROFILE",
         active: true,
       },
+      profileDetails.voterProofFile?.fileStoreId && {
+        documentType: profileDetails.voterProofType?.code,
+        filestoreId: profileDetails.voterProofFile.fileStoreId,
+        fileName: profileDetails.voterProofFile.name,
+        referenceType: "CITIZEN_PROFILE",
+        active: true,
+      },
     ].filter(Boolean);
 
     // --- Citizen Details ---
@@ -213,6 +246,7 @@ export const buildCreateFamilyPayload = ({ membersList, tenantId, selectedHeadUu
       mobileNumber: profileDetails.mobileNumber || member.mobileNumber,
       alternateMobileNumber: profileDetails.altContactNumber,
       emailId: profileDetails.emailId,
+      occupation: profileDetails.occupation?.code || profileDetails.occupation?.name || profileDetails.occupation,
       fatherName: [allFamilyDetails.fatherFirstName, allFamilyDetails.fatherLastName].filter(Boolean).join(" "),
       motherName: [allFamilyDetails.motherFirstName, allFamilyDetails.motherLastName].filter(Boolean).join(" "),
       spouseName: [allFamilyDetails.spouseFirstName, allFamilyDetails.spouseLastName].filter(Boolean).join(" ") || undefined,
@@ -309,6 +343,8 @@ export const buildCreateFamilyPayload = ({ membersList, tenantId, selectedHeadUu
           localityType: "URBAN",
           ownershipType: "INDIVIDUAL",
           declarationConfirmed: true,
+          tenantId: entry.tenantId,
+          ...(entry.consentToken && { consentToken: entry.consentToken }),
           urbanPropertyDetail: {
             upyogPropertyId: entry.propertyId,
             propertyTaxAmount: entry.propertyTaxAmount || 0,
@@ -320,12 +356,67 @@ export const buildCreateFamilyPayload = ({ membersList, tenantId, selectedHeadUu
     }
 
     // --- Member-level additionalDetails ---
+    const agriculturePropertyDetails = otherDetails.ownsAgriculturalLand
+      ? {
+          ownsAgriculturalLand: otherDetails.ownsAgriculturalLand.code || otherDetails.ownsAgriculturalLand,
+          landLocatedInState: otherDetails.landLocatedInState?.code || otherDetails.landLocatedInState,
+          district: otherDetails.district?.code || otherDetails.district,
+          blockTown: otherDetails.blockTown?.code || otherDetails.blockTown,
+          wardVillage: otherDetails.wardVillage?.code || otherDetails.wardVillage,
+          landUnit: otherDetails.landUnit?.code || otherDetails.landUnit,
+        }
+      : undefined;
+
     const memberAdditionalDetails =
-      profileDetails.educationLevel || profileDetails.maritalStatus
+      profileDetails.occupation ||
+      profileDetails.educationLevel ||
+      profileDetails.fatherAadhaar ||
+      profileDetails.motherAadhaar ||
+      profileDetails.birthLocation ||
+      profileDetails.voterEnrolled ||
+      agriculturePropertyDetails ||
+      profileDetails.speciallyAbled?.code === "Yes" ||
+      profileDetails.speciallyAbled?.code === "YES"
         ? {
+            occupation: profileDetails.occupation?.code || profileDetails.occupation?.name || profileDetails.occupation,
             educationLevel: profileDetails.educationLevel?.code || profileDetails.educationLevel,
-            maritalStatus: profileDetails.maritalStatus?.code || profileDetails.maritalStatus,
-            disabilityPercentage: profileDetails.disabilityPercentage ?? 0,
+            firstName: profileDetails.firstName,
+            lastName: profileDetails.lastName,
+            fatherAadhaar: profileDetails.fatherAadhaar,
+            fatherAlive: profileDetails.fatherAlive?.code,
+            fatherDeathDate: profileDetails.fatherAlive?.code === "NO" ? profileDetails.fatherDeathDate : undefined,
+            motherAadhaar: profileDetails.motherAadhaar,
+            motherAlive: profileDetails.motherAlive?.code,
+            motherDeathDate: profileDetails.motherAlive?.code === "NO" ? profileDetails.motherDeathDate : undefined,
+            ...(String(profileDetails.relationshipWithHof?.code || profileDetails.relationshipWithHof || "").toUpperCase() === "SPOUSE" && {
+              spouseAadhaar: profileDetails.spouseAadhaar,
+              spouseIsFamilyMember: profileDetails.spouseIsFamilyMember?.code,
+              spouseAlive: profileDetails.spouseAlive?.code,
+              spouseDeathDate: profileDetails.spouseAlive?.code === "NO" ? profileDetails.spouseDeathDate : undefined,
+            }),
+            birthLocation: profileDetails.birthLocation?.code || profileDetails.birthLocation,
+            birthCity: profileDetails.birthCity?.code || profileDetails.birthCity,
+            birthLocality: profileDetails.birthLocality?.code || profileDetails.birthLocality,
+            ...(String(profileDetails.birthLocation?.code || profileDetails.birthLocation).toUpperCase() === "RURAL" && {
+              birthVillage: profileDetails.birthVillage?.code || profileDetails.birthVillage,
+            }),
+            birthProofMetadata: getBirthProofMetadataPayload(profileDetails.birthProofMetadata),
+            disabilityType: profileDetails.speciallyAbled?.code === "Yes" || profileDetails.speciallyAbled?.code === "YES"
+              ? profileDetails.disabilityType?.code
+              : undefined,
+            disabilityPercentage: profileDetails.speciallyAbled?.code === "Yes" || profileDetails.speciallyAbled?.code === "YES"
+              ? Number(profileDetails.disabilityPercentage)
+              : undefined,
+            disabilityIssuer: profileDetails.speciallyAbled?.code === "Yes" || profileDetails.speciallyAbled?.code === "YES"
+              ? profileDetails.disabilityIssuer
+              : undefined,
+            disabilityValidUntil: profileDetails.speciallyAbled?.code === "Yes" || profileDetails.speciallyAbled?.code === "YES"
+              ? profileDetails.disabilityValidUntil
+              : undefined,
+            voterEnrolled: profileDetails.voterEnrolled?.code,
+            voterIdNumber: profileDetails.voterEnrolled?.code === "YES" ? profileDetails.voterIdNumber : undefined,
+            voterEro: profileDetails.voterEnrolled?.code === "YES" ? profileDetails.voterEro : undefined,
+            agriculturePropertyDetails,
           }
         : undefined;
 
@@ -424,9 +515,11 @@ export const buildJoinFamilyPayload = ({
   const propertyDetails = applicantParams.property || {};
   const incomeDetails = applicantParams.income || {};
   const vehicleDetails = applicantParams.vehicles || {};
+  const otherDetails = applicantParams.otherDetails || {};
   const allFamilyDetails = applicantParams.allFamilyDetails || {};
 
   const effectiveUuid = applicantUserUuid || user?.uuid || Digit.UserService.getUser()?.info?.uuid;
+  const birthProofMetadata = getBirthProofMetadataPayload(profileDetails.birthProofMetadata);
 
   // 1. Citizen Documents
   const citizenDocuments = [
@@ -471,12 +564,27 @@ export const buildJoinFamilyPayload = ({
     photo: profileDetails.photo || user?.photo || undefined,
     emailId: profileDetails.emailId || user?.emailId || undefined,
     alternateMobileNumber: profileDetails.altContactNumber || user?.altContactNumber || undefined,
+    occupation: profileDetails.occupation?.code || profileDetails.occupation?.name || profileDetails.occupation,
+    fatherName: profileDetails.fatherName || user?.fatherName || undefined,
+    motherName: profileDetails.motherName || user?.motherName || undefined,
+    spouseName: profileDetails.spouseName || user?.spouseName || undefined,
     fatherName: [allFamilyDetails.fatherFirstName, allFamilyDetails.fatherLastName].filter(Boolean).join(" "),
     motherName: [allFamilyDetails.motherFirstName, allFamilyDetails.motherLastName].filter(Boolean).join(" "),
     spouseName: [allFamilyDetails.spouseFirstName, allFamilyDetails.spouseLastName].filter(Boolean).join(" ") || undefined,
     caste: (profileDetails.caste?.code || profileDetails.caste?.name || profileDetails.caste || "").toUpperCase() || undefined,
     isSpeciallyAbled: profileDetails.speciallyAbled?.code === "Yes" || profileDetails.isSpeciallyAbled === true,
+    ...(Object.keys(birthProofMetadata).length > 0 && { birthProofMetadata }),
     ...(citizenDocuments.length > 0 && { documents: citizenDocuments }),
+    ...(otherDetails.ownsAgriculturalLand && {
+      agriculturePropertyDetails: {
+        ownsAgriculturalLand: otherDetails.ownsAgriculturalLand.code || otherDetails.ownsAgriculturalLand,
+        landLocatedInState: otherDetails.landLocatedInState?.code || otherDetails.landLocatedInState,
+        district: otherDetails.district?.code || otherDetails.district,
+        blockTown: otherDetails.blockTown?.code || otherDetails.blockTown,
+        wardVillage: otherDetails.wardVillage?.code || otherDetails.wardVillage,
+        landUnit: otherDetails.landUnit?.code || otherDetails.landUnit,
+      },
+    }),
   };
 
   // 3. Properties Array
@@ -528,8 +636,10 @@ export const buildJoinFamilyPayload = ({
         localityType: "URBAN",
         ownershipType: entry.ownershipType || "INDIVIDUAL",
         declarationConfirmed: true,
+        tenantId: entry.tenantId,
+        ...(entry.consentToken && { consentToken: entry.consentToken }),
         urbanPropertyDetail: {
-          upyogPropertyId: entry.propertyId || entry.primaryPropertyId,
+          upyogPropertyId: entry.propertyId,
           propertyTaxAmount: entry.propertyTaxAmount || 0,
           urbanAddress: entry.propertyAddress,
         },
@@ -594,8 +704,10 @@ export const buildJoinFamilyPayload = ({
         localityType: "URBAN",
         ownershipType: propertyDetails.ownershipType || "INDIVIDUAL",
         declarationConfirmed: true,
+        tenantId: propertyDetails.tenantId,
+        ...(propertyDetails.consentToken && { consentToken: propertyDetails.consentToken }),
         urbanPropertyDetail: {
-          upyogPropertyId: propertyDetails.primaryPropertyId || propertyDetails.propertyId,
+          upyogPropertyId: propertyDetails.propertyId,
           propertyTaxAmount: propertyDetails.propertyTaxAmount || 0,
           urbanAddress: propertyDetails.propertyAddress,
         },
