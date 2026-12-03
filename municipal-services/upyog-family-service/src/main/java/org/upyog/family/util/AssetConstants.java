@@ -58,6 +58,7 @@ public final class AssetConstants {
     public static final String MSG_VEHICLE_DEACTIVATED_SUCCESS = "Vehicle marked as inactive successfully";
 
     // Income
+    public static final String SOURCE_UNEMPLOYED = "UNEMPLOYED";
     public static final String ERROR_INCOME_NOT_FOUND = "INCOME_NOT_FOUND";
     public static final String ERROR_INVALID_INCOME_REQUEST = "INVALID_INCOME_REQUEST";
     public static final String ERROR_INCOME_MANDATORY_FIELDS = "INCOME_MANDATORY_FIELDS";

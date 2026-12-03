@@ -108,12 +108,13 @@ public class JoinFamilyRequest {
     private List<UserProperty> properties = new ArrayList<>();
 
     /**
-     * Declared income, employment taxonomy, and salary/tax proof documents.
-     * <p>Optional income declaration model matching the createFamily member asset structure.</p>
+     * Declared income records, employment taxonomy, and salary/tax proof documents.
+     * <p>Optional income declaration list matching the createFamily member asset structure.</p>
      */
     @Valid
-    @JsonProperty("income")
-    private UserIncomeDetail income;
+    @JsonProperty("incomes")
+    @Builder.Default
+    private List<UserIncomeDetail> incomes = new ArrayList<>();
 
     /**
      * Declared motor vehicles, VAHAN classifications, and RC documents.
@@ -194,16 +195,15 @@ public class JoinFamilyRequest {
     }
 
     /**
-     * Resolves declared income, falling back to member.
-     * <p>Returns income details from direct attribute if present, otherwise delegates to nested member.</p>
+     * Resolves declared incomes, falling back to member.
      *
-     * @return user income details
+     * @return list of user income details
      */
-    public UserIncomeDetail getIncome() {
-        if (income != null) {
-            return income;
+    public List<UserIncomeDetail> getIncomes() {
+        if (incomes != null && !incomes.isEmpty()) {
+            return incomes;
         }
-        return member != null ? member.getIncome() : null;
+        return member != null ? member.getIncomes() : incomes;
     }
 
     /**

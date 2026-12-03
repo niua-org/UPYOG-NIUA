@@ -1,5 +1,6 @@
 package org.upyog.family.domain.service.asset;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.egov.common.contract.request.RequestInfo;
@@ -14,15 +15,23 @@ import org.upyog.family.domain.model.asset.UrbanPropertyDetail;
 import org.upyog.family.domain.model.asset.UserIncome;
 import org.upyog.family.domain.model.asset.UserProperty;
 import org.upyog.family.domain.model.asset.UserVehicle;
+import org.upyog.family.persistence.repository.FamilyMemberDetailRepository;
 import org.upyog.family.persistence.repository.IdGenRepository;
 import org.upyog.family.persistence.repository.UserClient;
 import org.upyog.family.persistence.repository.UserIncomeRepository;
 import org.upyog.family.persistence.repository.UserPropertyRepository;
 import org.upyog.family.persistence.repository.UserVehicleRepository;
 import org.upyog.family.util.AssetConstants;
+import org.upyog.family.util.FamilyConstants;
 import org.upyog.family.web.contract.AuditDetails;
 import org.upyog.family.web.contract.Family;
+import org.upyog.family.web.contract.FamilyDocument;
 import org.upyog.family.web.contract.FamilyMember;
+import org.upyog.family.web.contract.FamilyMemberAgricultureLandDetail;
+import org.upyog.family.web.contract.FamilyMemberBankDetail;
+import org.upyog.family.web.contract.FamilyMemberEducationalDetail;
+import org.upyog.family.web.contract.FamilyMemberPobDetail;
+import org.upyog.family.web.contract.FamilyMemberRelationDetail;
 import org.upyog.family.web.contract.UserDocument;
 import org.upyog.family.web.contract.UserIncomeDetail;
 import org.upyog.family.web.contract.UserVehicleDetail;
@@ -32,12 +41,13 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
  * Coordinates persistence and batch search enrichment of member asset declarations
- * (properties, income, vehicles) inside {@code upyog-family-service}.
+ * (properties, income, vehicles) and structured member detail collections inside {@code upyog-family-service}.
  */
 @Service
 @Slf4j
@@ -50,22 +60,37 @@ public class FamilyMemberAssetService {
     private final IdGenRepository idGenRepository;
     private final UrbanPropertyService urbanPropertyService;
     private final UserClient userClient;
+    private final FamilyMemberDetailRepository memberDetailRepository;
 
+    /**
+     * Constructs {@link FamilyMemberAssetService} with mandatory asset repositories, services, and detail repository.
+     *
+     * @param propertyRepository        repository for citizen properties
+     * @param incomeRepository          repository for citizen incomes
+     * @param vehicleRepository         repository for citizen vehicles
+     * @param assetAuthorizationService asset authorization service
+     * @param idGenRepository           ID generator repository
+     * @param urbanPropertyService      urban property consent service
+     * @param userClient                user service integration client
+     * @param memberDetailRepository    read-only repository for member detail collections
+     */
     @Autowired
     public FamilyMemberAssetService(UserPropertyRepository propertyRepository,
                                     UserIncomeRepository incomeRepository,
                                     UserVehicleRepository vehicleRepository,
                                     AssetAuthorizationService assetAuthorizationService,
-                                    @Autowired(required = false) IdGenRepository idGenRepository,
-                                    @Autowired(required = false) UrbanPropertyService urbanPropertyService,
-                                    @Autowired(required = false) UserClient userClient) {
-        this.propertyRepository = propertyRepository;
-        this.incomeRepository = incomeRepository;
-        this.vehicleRepository = vehicleRepository;
-        this.assetAuthorizationService = assetAuthorizationService;
-        this.idGenRepository = idGenRepository;
-        this.urbanPropertyService = urbanPropertyService;
-        this.userClient = userClient;
+                                    IdGenRepository idGenRepository,
+                                    UrbanPropertyService urbanPropertyService,
+                                    UserClient userClient,
+                                    FamilyMemberDetailRepository memberDetailRepository) {
+        this.propertyRepository = Objects.requireNonNull(propertyRepository, "propertyRepository must not be null");
+        this.incomeRepository = Objects.requireNonNull(incomeRepository, "incomeRepository must not be null");
+        this.vehicleRepository = Objects.requireNonNull(vehicleRepository, "vehicleRepository must not be null");
+        this.assetAuthorizationService = Objects.requireNonNull(assetAuthorizationService, "assetAuthorizationService must not be null");
+        this.idGenRepository = Objects.requireNonNull(idGenRepository, "idGenRepository must not be null");
+        this.urbanPropertyService = Objects.requireNonNull(urbanPropertyService, "urbanPropertyService must not be null");
+        this.userClient = Objects.requireNonNull(userClient, "userClient must not be null");
+        this.memberDetailRepository = Objects.requireNonNull(memberDetailRepository, "memberDetailRepository must not be null");
     }
 
     /**
@@ -93,14 +118,14 @@ public class FamilyMemberAssetService {
             String effectiveTenant = StringUtils.isNotBlank(member.getTenantId()) ? member.getTenantId() : tenantId;
 
             persistProperties(member.getProperties(), userUuid, effectiveTenant, actorUuid, requestInfo);
-            persistIncome(member.getIncome(), userUuid, effectiveTenant, actorUuid, requestInfo);
+            persistIncomes(member.getIncomes(), userUuid, effectiveTenant, actorUuid, requestInfo);
             persistVehicles(member.getVehicles(), userUuid, effectiveTenant, actorUuid, requestInfo);
         }
     }
 
     /**
-     * Batch-fetches active properties, income, and vehicles for all members across {@code families}
-     * and enriches each {@link FamilyMember} contract.
+     * Batch-fetches active properties, incomes, vehicles, and citizen detail lists for all members across {@code families}
+     * and enriches each {@link FamilyMember} contract in a single pass.
      *
      * @param families    family aggregates to enrich
      * @param requestInfo request context envelope
@@ -110,68 +135,161 @@ public class FamilyMemberAssetService {
             return;
         }
 
+        boolean hasMembers = families.stream()
+                .anyMatch(f -> f != null && !CollectionUtils.isEmpty(f.getMembers()));
+        if (!hasMembers) {
+            return;
+        }
+
         List<String> memberUuids = families.stream()
-                .filter(f -> f.getMembers() != null)
+                .filter(f -> f != null && f.getMembers() != null)
                 .flatMap(f -> f.getMembers().stream())
                 .map(FamilyMember::getUserUuid)
                 .filter(StringUtils::isNotBlank)
                 .distinct()
                 .collect(Collectors.toList());
-        if (memberUuids.isEmpty()) {
-            return;
+        List<String> memberIds = families.stream()
+                .filter(f -> f != null && f.getMembers() != null)
+                .flatMap(f -> f.getMembers().stream())
+                .map(this::resolveMemberKey)
+                .filter(StringUtils::isNotBlank)
+                .distinct()
+                .collect(Collectors.toList());
+        if (memberIds.isEmpty()) {
+            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
+                    FamilyConstants.MSG_MEMBER_ID_REQUIRED_FOR_HYDRATION);
         }
 
-        Map<String, List<UserProperty>> propsByUser = propertyRepository != null
+        Map<String, List<UserProperty>> propsByUser = safeMap(!memberUuids.isEmpty()
                 ? propertyRepository.findPropertiesByUserUuids(memberUuids, true)
-                : new HashMap<>();
-        if (propsByUser == null) {
-            propsByUser = new HashMap<>();
-        }
+                : null);
 
-        Map<String, UserIncome> incomeByUser = incomeRepository != null
-                ? incomeRepository.findActiveIncomesByUserUuids(memberUuids, true)
-                : new HashMap<>();
-        if (incomeByUser == null) {
-            incomeByUser = new HashMap<>();
-        }
+        Map<String, List<UserIncome>> incomesByUser = safeMap(!memberUuids.isEmpty()
+                ? incomeRepository.findActiveIncomeListsByUserUuids(memberUuids, true)
+                : null);
 
-        Map<String, List<UserVehicle>> vehiclesByUser = vehicleRepository != null
+        Map<String, List<UserVehicle>> vehiclesByUser = safeMap(!memberUuids.isEmpty()
                 ? vehicleRepository.findVehiclesByUserUuids(memberUuids, true)
-                : new HashMap<>();
-        if (vehiclesByUser == null) {
-            vehiclesByUser = new HashMap<>();
-        }
+                : null);
+
+        Map<String, List<FamilyMemberBankDetail>> banksByMember = safeMap(
+                memberDetailRepository.findBankDetailsByMemberIds(memberIds));
+        Map<String, List<FamilyMemberAgricultureLandDetail>> agriByMember = safeMap(
+                memberDetailRepository.findAgricultureLandDetailsByMemberIds(memberIds));
+        Map<String, List<FamilyMemberEducationalDetail>> eduByMember = safeMap(
+                memberDetailRepository.findEducationalDetailsByMemberIds(memberIds));
+        Map<String, List<FamilyMemberPobDetail>> pobByMember = safeMap(
+                memberDetailRepository.findPobDetailsByMemberIds(memberIds));
+        Map<String, List<FamilyMemberRelationDetail>> relationsByMember = safeMap(
+                memberDetailRepository.findRelationDetailsByMemberIds(memberIds));
 
         Map<String, UserDocument> hydratedDocs = hydrateReferencedDocuments(
-                propsByUser, incomeByUser, vehiclesByUser, families.get(0).getTenantId(), requestInfo);
+                propsByUser, incomesByUser, vehiclesByUser, families.get(0).getTenantId(), requestInfo);
 
         for (Family family : families) {
             if (family.getMembers() == null) {
                 continue;
             }
             for (FamilyMember member : family.getMembers()) {
-                if (member == null || StringUtils.isBlank(member.getUserUuid())) {
+                if (member == null) {
                     continue;
                 }
                 String uuid = member.getUserUuid();
-                List<UserProperty> dbProps = propsByUser.get(uuid);
-                if (!CollectionUtils.isEmpty(dbProps)) {
-                    member.setProperties(dbProps.stream()
-                            .map(p -> toContractProperty(p, hydratedDocs))
-                            .collect(Collectors.toList()));
+                if (StringUtils.isNotBlank(uuid)) {
+                    List<UserProperty> dbProps = propsByUser.get(uuid);
+                    if (!CollectionUtils.isEmpty(dbProps)) {
+                        member.setProperties(dbProps.stream()
+                                .map(p -> toContractProperty(p, hydratedDocs))
+                                .collect(Collectors.toList()));
+                    }
+                    List<UserIncome> dbIncomes = incomesByUser.get(uuid);
+                    if (!CollectionUtils.isEmpty(dbIncomes)) {
+                        member.setIncomes(dbIncomes.stream()
+                                .map(inc -> toContractIncome(inc, hydratedDocs))
+                                .collect(Collectors.toList()));
+                    }
+                    List<UserVehicle> dbVehicles = vehiclesByUser.get(uuid);
+                    if (!CollectionUtils.isEmpty(dbVehicles)) {
+                        member.setVehicles(dbVehicles.stream()
+                                .map(v -> toContractVehicle(v, hydratedDocs))
+                                .collect(Collectors.toList()));
+                    }
                 }
-                UserIncome dbIncome = incomeByUser.get(uuid);
-                if (dbIncome != null) {
-                    member.setIncome(toContractIncome(dbIncome, hydratedDocs));
+                String memberKey = resolveMemberKey(member);
+                if (StringUtils.isNotBlank(memberKey)) {
+                    if (!CollectionUtils.isEmpty(banksByMember.get(memberKey))) {
+                        member.setBankDetails(banksByMember.get(memberKey));
+                    }
+                    if (!CollectionUtils.isEmpty(agriByMember.get(memberKey))) {
+                        member.setAgricultureLandDetails(agriByMember.get(memberKey));
+                    }
+                    if (!CollectionUtils.isEmpty(eduByMember.get(memberKey))) {
+                        member.setEducationalDetails(eduByMember.get(memberKey));
+                    }
+                    if (!CollectionUtils.isEmpty(pobByMember.get(memberKey))) {
+                        member.setPobDetails(pobByMember.get(memberKey));
+                    }
+                    if (!CollectionUtils.isEmpty(relationsByMember.get(memberKey))) {
+                        member.setRelationDetails(relationsByMember.get(memberKey));
+                    }
                 }
-                List<UserVehicle> dbVehicles = vehiclesByUser.get(uuid);
-                if (!CollectionUtils.isEmpty(dbVehicles)) {
-                    member.setVehicles(dbVehicles.stream()
-                            .map(v -> toContractVehicle(v, hydratedDocs))
-                            .collect(Collectors.toList()));
+                hydrateRelationDeathCertFilestoreIds(member);
+            }
+        }
+    }
+
+    private String resolveMemberKey(FamilyMember member) {
+        if (member == null) {
+            return null;
+        }
+        return StringUtils.isNotBlank(member.getMemberId()) ? member.getMemberId() : member.getId();
+    }
+
+    private void hydrateRelationDeathCertFilestoreIds(FamilyMember member) {
+        if (member == null || CollectionUtils.isEmpty(member.getRelationDetails())
+                || CollectionUtils.isEmpty(member.getDocuments())) {
+            return;
+        }
+        List<FamilyDocument> deathDocs = member.getDocuments().stream()
+                .filter(d -> d != null && FamilyConstants.DOC_OWNER_DEATH_CERT.equalsIgnoreCase(d.getOwnerType())
+                        && StringUtils.isNotBlank(d.getFilestoreId()))
+                .collect(Collectors.toList());
+        if (deathDocs.isEmpty()) {
+            return;
+        }
+        for (FamilyMemberRelationDetail rel : member.getRelationDetails()) {
+            if (rel == null || StringUtils.isNotBlank(rel.getDeathCertificateFilestoreId())) {
+                continue;
+            }
+            for (FamilyDocument doc : deathDocs) {
+                String relId = extractMetaField(doc.getAdditionalDetails(), FamilyConstants.META_KEY_RELATION_ID);
+                String relType = extractMetaField(doc.getAdditionalDetails(), FamilyConstants.META_KEY_RELATION_TYPE);
+                boolean idMatch = StringUtils.isNotBlank(relId) && relId.equals(rel.getId());
+                boolean typeMatch = StringUtils.isNotBlank(relType) && relType.equalsIgnoreCase(rel.getRelationType());
+                if (idMatch || typeMatch || (relId == null && relType == null && Boolean.FALSE.equals(rel.getIsAlive()))) {
+                    rel.setDeathCertificateFilestoreId(doc.getFilestoreId());
+                    break;
                 }
             }
         }
+    }
+
+    private String extractMetaField(Object additionalDetails, String key) {
+        if (additionalDetails == null) {
+            return null;
+        }
+        if (additionalDetails instanceof Map<?, ?> map) {
+            Object val = map.get(key);
+            return val != null ? String.valueOf(val) : null;
+        }
+        if (additionalDetails instanceof JsonNode node && node.hasNonNull(key)) {
+            return node.get(key).asText();
+        }
+        return null;
+    }
+
+    private <T> Map<String, List<T>> safeMap(Map<String, List<T>> input) {
+        return input != null ? input : new HashMap<>();
     }
 
     private void persistProperties(List<org.upyog.family.web.contract.UserProperty> contractProps,
@@ -294,46 +412,50 @@ public class FamilyMemberAssetService {
         }
     }
 
-    private void persistIncome(UserIncomeDetail contractIncome,
-                               String userUuid, String tenantId, String actorUuid, RequestInfo requestInfo) {
-        if (contractIncome == null || incomeRepository == null) {
+    private void persistIncomes(List<UserIncomeDetail> contractIncomes,
+                                String userUuid, String tenantId, String actorUuid, RequestInfo requestInfo) {
+        if (CollectionUtils.isEmpty(contractIncomes) || incomeRepository == null) {
             return;
         }
-        UserIncome income = toDomainIncome(contractIncome, userUuid, tenantId);
-        if (StringUtils.isBlank(income.getId())) {
-            String existingId = incomeRepository.findActiveIncomeIdByUserUuid(userUuid);
-            income.setId(existingId != null ? existingId : UUID.randomUUID().toString());
-        } else {
-            String existingOwner = incomeRepository.findUserUuidByIncomeId(income.getId());
-            if (existingOwner != null && !existingOwner.equals(userUuid)) {
-                log.warn("[FAMILY-ASSET-SERVICE] Cross-user income access blocked for ID {}", income.getId());
+        for (UserIncomeDetail contractIncome : contractIncomes) {
+            if (contractIncome == null) {
+                continue;
+            }
+            UserIncome income = toDomainIncome(contractIncome, userUuid, tenantId);
+            if (StringUtils.isBlank(income.getId())) {
                 income.setId(UUID.randomUUID().toString());
+            } else {
+                String existingOwner = incomeRepository.findUserUuidByIncomeId(income.getId());
+                if (existingOwner != null && !existingOwner.equals(userUuid)) {
+                    log.warn("[FAMILY-ASSET-SERVICE] Cross-user income access blocked for ID {}", income.getId());
+                    income.setId(UUID.randomUUID().toString());
+                }
             }
-        }
-        income.setUserUuid(userUuid);
-        income.setTenantId(StringUtils.isNotBlank(income.getTenantId()) ? income.getTenantId() : tenantId);
-        if (StringUtils.isBlank(income.getStatus())) {
-            income.setStatus(AssetConstants.STATUS_ACTIVE_UPPERCASE);
-        }
-        income.setCreatedBy(actorUuid);
-        income.setLastModifiedBy(actorUuid);
+            income.setUserUuid(userUuid);
+            income.setTenantId(StringUtils.isNotBlank(income.getTenantId()) ? income.getTenantId() : tenantId);
+            if (StringUtils.isBlank(income.getStatus())) {
+                income.setStatus(AssetConstants.STATUS_ACTIVE_UPPERCASE);
+            }
+            income.setCreatedBy(actorUuid);
+            income.setLastModifiedBy(actorUuid);
 
-        if (assetAuthorizationService != null) {
-            String salaryDocId = assetAuthorizationService.persistAssetDocument(
-                    income.getSalaryProofDocument(), userUuid, income.getTenantId(),
-                    AssetConstants.DOC_REF_TYPE_INCOME_SALARY, income.getId(), actorUuid, requestInfo);
-            if (StringUtils.isNotBlank(salaryDocId)) {
-                income.setSalaryProofDocId(salaryDocId);
+            if (assetAuthorizationService != null) {
+                String salaryDocId = assetAuthorizationService.persistAssetDocument(
+                        income.getSalaryProofDocument(), userUuid, income.getTenantId(),
+                        AssetConstants.DOC_REF_TYPE_INCOME_SALARY, income.getId(), actorUuid, requestInfo);
+                if (StringUtils.isNotBlank(salaryDocId)) {
+                    income.setSalaryProofDocId(salaryDocId);
+                }
+                String taxDocId = assetAuthorizationService.persistAssetDocument(
+                        income.getTaxProofDocument(), userUuid, income.getTenantId(),
+                        AssetConstants.DOC_REF_TYPE_INCOME_TAX, income.getId(), actorUuid, requestInfo);
+                if (StringUtils.isNotBlank(taxDocId)) {
+                    income.setTaxProofDocId(taxDocId);
+                }
             }
-            String taxDocId = assetAuthorizationService.persistAssetDocument(
-                    income.getTaxProofDocument(), userUuid, income.getTenantId(),
-                    AssetConstants.DOC_REF_TYPE_INCOME_TAX, income.getId(), actorUuid, requestInfo);
-            if (StringUtils.isNotBlank(taxDocId)) {
-                income.setTaxProofDocId(taxDocId);
-            }
-        }
 
-        incomeRepository.saveIncome(income);
+            incomeRepository.saveIncome(income);
+        }
     }
 
     private void persistVehicles(List<UserVehicleDetail> contractVehicles,
@@ -385,7 +507,7 @@ public class FamilyMemberAssetService {
     }
 
     private Map<String, UserDocument> hydrateReferencedDocuments(Map<String, List<UserProperty>> propsByUser,
-                                                                 Map<String, UserIncome> incomeByUser,
+                                                                 Map<String, List<UserIncome>> incomesByUser,
                                                                  Map<String, List<UserVehicle>> vehiclesByUser,
                                                                  String tenantId,
                                                                  RequestInfo requestInfo) {
@@ -395,14 +517,14 @@ public class FamilyMemberAssetService {
         List<String> docIds = new ArrayList<>();
         propsByUser.values().stream().flatMap(List::stream)
                 .map(UserProperty::getDocumentId).filter(StringUtils::isNotBlank).forEach(docIds::add);
-        for (UserIncome inc : incomeByUser.values()) {
+        incomesByUser.values().stream().flatMap(List::stream).forEach(inc -> {
             if (StringUtils.isNotBlank(inc.getSalaryProofDocId())) {
                 docIds.add(inc.getSalaryProofDocId());
             }
             if (StringUtils.isNotBlank(inc.getTaxProofDocId())) {
                 docIds.add(inc.getTaxProofDocId());
             }
-        }
+        });
         vehiclesByUser.values().stream().flatMap(List::stream)
                 .map(UserVehicle::getRcDocId).filter(StringUtils::isNotBlank).forEach(docIds::add);
         List<String> uniqueIds = docIds.stream().distinct().collect(Collectors.toList());
@@ -485,7 +607,8 @@ public class FamilyMemberAssetService {
                 .id(ci.getId())
                 .userUuid(StringUtils.isNotBlank(ci.getUserUuid()) ? ci.getUserUuid() : userUuid)
                 .tenantId(StringUtils.isNotBlank(ci.getTenantId()) ? ci.getTenantId() : tenantId)
-                .occupation(ci.getOccupation())
+                .sourceOfIncome(ci.getSourceOfIncome())
+                .hasPanCard(ci.getHasPanCard())
                 .annualIncome(ci.getAnnualIncome())
                 .identifierType(ci.getIdentifierType())
                 .identifierValue(ci.getIdentifierValue())
@@ -594,7 +717,8 @@ public class FamilyMemberAssetService {
                 .id(inc.getId())
                 .userUuid(inc.getUserUuid())
                 .tenantId(inc.getTenantId())
-                .occupation(inc.getOccupation())
+                .sourceOfIncome(inc.getSourceOfIncome())
+                .hasPanCard(inc.getHasPanCard())
                 .annualIncome(inc.getAnnualIncome())
                 .identifierType(inc.getIdentifierType())
                 .identifierValue(inc.getIdentifierValue())

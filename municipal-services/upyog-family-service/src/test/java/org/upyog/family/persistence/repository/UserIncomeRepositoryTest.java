@@ -69,7 +69,7 @@ class UserIncomeRepositoryTest {
                 .id("inc-1")
                 .userUuid("user-1")
                 .tenantId("pg.citya")
-                .occupation("DOCTOR")
+                .sourceOfIncome("DOCTOR")
                 .annualIncome(new BigDecimal("2500000.00"))
                 .identifierType("PAN")
                 .identifierValue("ABCDE1234F")
