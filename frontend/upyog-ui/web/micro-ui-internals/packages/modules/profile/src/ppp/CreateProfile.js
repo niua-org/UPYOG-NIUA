@@ -186,6 +186,23 @@ const CreateProfile = ({ config, onSelect, formData }) => {
     value: `${occupation.name}`,
   }));
 
+  const { data: districtOptions = [] } = Digit.Hooks.useEnabledMDMS(
+    stateId,
+    "common-masters",
+    [{ name: "Districts" }],
+    {
+      select: (data) =>
+        (data?.["common-masters"]?.Districts || []).map((d) => ({
+          code: d.code,
+          name: d.name,
+          i18nKey: `COMMON_MASTERS_DISTRICT_${d.code}`,
+        })),
+    }
+  );
+
+
+
+
   const user = useMemo(() => {
     if (isSelf) return loggedInUser;
     // Prefer member passed in router navigation state (in-memory, keeps Aadhaar mobile locked and avoids sessionStorage persistence);
@@ -247,6 +264,8 @@ const CreateProfile = ({ config, onSelect, formData }) => {
   const [relationshipWithHof, setRelationshipWithHof] = useState(saved.relationshipWithHof || null);
   const [occupation, setOccupation] = useState(getSelectedOption(saved.occupation, occupationOptions));
   const [caste, setCaste] = useState(getSelectedOption(saved.caste, CASTE_CATEGORY_OPTIONS));
+  const [district, setDistrict] = useState(saved.district || null);
+
 
   const [speciallyAbled, setSpeciallyAbled] = useState(saved.speciallyAbled || null);
 
@@ -374,12 +393,15 @@ const CreateProfile = ({ config, onSelect, formData }) => {
       })),
     [fetchedLocalities]
   );
-  const selectedBirthCity =
-    (allCities || []).find((city) => city.code === (form.birthCity?.code || form.birthCity)) || form.birthCity;
-  const selectedBirthLocality =
-    birthLocalityOptions.find(
-      (locality) => locality.code === (form.birthLocality?.code || form.birthLocality)
-    ) || form.birthLocality;
+
+  const filteredCities = useMemo(() => {
+    if (!district) return allCities;
+    return allCities.filter((city) => city?.city?.districtCode === district.code);
+  }, [allCities, district]);
+
+
+  const selectedBirthCity = filteredCities.find((city) => city.code === (form.birthCity?.code || form.birthCity)) || form.birthCity;
+  const selectedBirthLocality =birthLocalityOptions.find((locality) => locality.code === (form.birthLocality?.code || form.birthLocality)) || form.birthLocality;
 
   const setDropdownValue = (field, value) => {
     setFieldValue(field, value);
@@ -506,6 +528,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
 
     if (!form.birthLocation) nextErrors.birthLocation = "PROFILE_BIRTH_LOCATION_REQUIRED";
     if (form.birthLocation) {
+      if (form.birthLocation && !district) nextErrors.birthDistrict = "PROFILE_DISTRICT_REQUIRED";
       if (!form.birthCity) nextErrors.birthCity = "PROFILE_BIRTH_CITY_REQUIRED";
       if (!form.birthLocality) nextErrors.birthLocality = "PROFILE_BIRTH_LOCALITY_REQUIRED";
       if (isRuralBirth && !form.birthVillage) nextErrors.birthVillage = "PROFILE_BIRTH_VILLAGE_REQUIRED";
@@ -587,6 +610,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
     identityProofFile,
     birthProofType,
     birthProofFile,
+    birthDistrict: district
   });
 
   // Save & Next (or Next in view mode)
@@ -917,6 +941,22 @@ const CreateProfile = ({ config, onSelect, formData }) => {
 
           {form.birthLocation && (
             <>
+            <FormField label={t("PROFILE_BIRTH_DISTRICT", "District")} required error={errors.birthDistrict} t={t}>
+              <Dropdown
+                selected={district}
+                select={(value) => {
+                  setDistrict(value);
+                  setForm((prev) => ({ ...prev, birthCity: null, birthLocality: null, birthVillage: null }));
+                  setErrors((prev) => ({ ...prev, birthDistrict: null, birthCity: null, birthLocality: null }));
+                }}
+                option={districtOptions}
+                optionKey="name"
+                t={t}
+                placeholder={t("SELECT")}
+                disable={isViewMode}
+                optionCardStyles={{ maxHeight: "220px", overflowY: "auto" }}
+              />
+            </FormField>
               <FormField label={t("PROFILE_BIRTH_CITY", "Place of Birth City")} required error={errors.birthCity} t={t}>
                 <Dropdown
                   selected={selectedBirthCity}
@@ -934,7 +974,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
                       birthVillage: null,
                     }));
                   }}
-                  option={allCities}
+                  option={filteredCities}
                   optionKey="i18nKey"
                   t={t}
                   placeholder={t("SELECT")}

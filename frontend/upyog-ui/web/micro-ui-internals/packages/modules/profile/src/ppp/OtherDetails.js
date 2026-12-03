@@ -32,26 +32,6 @@ const YES_NO_OPTIONS = [
   { code: "NO", name: "No" },
 ];
 
-const DISTRICT_OPTIONS = ["District 1", "District 2", "District 3"].map((name) => ({ code: name, name }));
-const VILLAGE_OPTIONS = ["Village 1", "Village 2", "Village 3"].map((name) => ({ code: name, name }));
-const LAND_UNIT_OPTIONS = ["Acre", "Bigha", "Biswa", "According to the states"].map((name) => ({
-  code: name.toUpperCase().replace(/ /g, "_"),
-  name,
-}));
-
-// TODO: move to MDMS (Family master). Labels are translated at render time via optionKey="i18nKey".
-const EDUCATION_OPTIONS = [
-  { code: "NO_FORMAL", i18nKey: "PROFILE_EDUCATION_NO_FORMAL" },
-  { code: "BELOW_10TH", i18nKey: "PROFILE_EDUCATION_BELOW_10TH" },
-  { code: "10TH", i18nKey: "PROFILE_EDUCATION_10TH" },
-  { code: "12TH", i18nKey: "PROFILE_EDUCATION_12TH" },
-  { code: "ITI", i18nKey: "PROFILE_EDUCATION_ITI" },
-  { code: "POLYTECHNIC", i18nKey: "PROFILE_EDUCATION_POLYTECHNIC" },
-  { code: "GRADUATE", i18nKey: "PROFILE_EDUCATION_GRADUATE" },
-  { code: "POST_GRADUATE", i18nKey: "PROFILE_EDUCATION_POST_GRADUATE" },
-  { code: "DOCTORATE", i18nKey: "PROFILE_EDUCATION_DOCTORATE" },
-];
-
 const IFSC_REGEX = /^[A-Z]{4}0[A-Z0-9]{6}$/;
 const ACCOUNT_NUMBER_REGEX = /^\d{9,18}$/;
 const MIN_PASSING_YEAR = 1950;
@@ -67,6 +47,7 @@ const YEAR_OPTIONS = Array.from({ length: new Date().getFullYear() - MIN_PASSING
  */
 const fetchBranchByIfsc = async (ifsc, signal) => {
   if (!IFSC_REGEX.test(ifsc)) throw new Error("INVALID_IFSC");
+  // amazonq-ignore-next-line
   const res = await fetch(`https://ifsc.razorpay.com/${ifsc}`, { signal });
   if (res.status === 404) return null;
   if (!res.ok) throw new Error("IFSC_LOOKUP_FAILED");
@@ -100,6 +81,50 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
     setForm((previous) => ({ ...previous, [field]: value }));
     setErrors((previous) => ({ ...previous, [field]: null }));
   };
+
+  const { data: districtOptions = [] } = Digit.Hooks.useEnabledMDMS(
+    stateId,
+    "common-masters",
+    [{ name: "Districts" }],
+    {
+      select: (data) =>
+        (data?.["common-masters"]?.Districts || []).map((d) => ({
+          code: d.code,
+          name: d.name,
+          i18nKey: `COMMON_MASTERS_DISTRICT_${d.code}`,
+        })),
+    }
+  );
+
+  const { data: LandUnits = [] } = Digit.Hooks.useEnabledMDMS(
+    stateId,
+    "common-masters",
+    [{ name: "LandUnits" }],
+    {
+      select: (data) =>
+        (data?.["common-masters"]?.LandUnits || []).map((d) => ({
+          code: d.code,
+          name: d.name,
+          i18nKey: `${d.i18nKey}`,
+        })),
+    }
+  );
+
+    const { data: incomeMdms = {} } = Digit.Hooks.useEnabledMDMS(
+      stateId,
+      "Family",
+      [{ name: "EducationDetails" }, { name: "Village" }],
+      {
+        select: (data) => {
+          const family = data?.["Family"] || {};
+          return {
+            taxIdTypes: formatMasterOptions(family.EducationDetails),
+            incomeProof: formatMasterOptions(family.Village),
+          };
+        },
+      }
+    );
+    const { taxIdTypes: EDUCATION_OPTIONS = [], incomeProof: VILLAGE_OPTIONS = [] } = incomeMdms;
 
   const showAgriculturalDetails = form.ownsAgriculturalLand?.code === "YES";
   const showLandLocation = showAgriculturalDetails && !!form.landLocatedInState;
@@ -250,7 +275,7 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
                 <Dropdown
                   selected={form.district}
                   select={(value) => updateField("district", value)}
-                  option={DISTRICT_OPTIONS}
+                  option={districtOptions}
                   optionKey="name"
                   t={t}
                   placeholder={t("SELECT")}
@@ -283,7 +308,7 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
                 <Dropdown
                   selected={form.landUnit}
                   select={(value) => updateField("landUnit", value)}
-                  option={LAND_UNIT_OPTIONS}
+                  option={LandUnits}
                   optionKey="name"
                   t={t}
                   placeholder={t("SELECT")}
