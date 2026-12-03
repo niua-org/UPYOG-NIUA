@@ -33,7 +33,6 @@ const FamilyDashboard = () => {
           throw new Error("USER_NOT_FOUND");
         }
         const userResponse = await Digit.UserService.familySearch(tenantId, { memberUserUuid:uuid });
-        console.log("userResponse", userResponse);
 
         const user = userResponse?.Families?.[0];
         const familyId = user?.familyId;
@@ -83,6 +82,21 @@ const FamilyDashboard = () => {
   }, [dashboard]);
 
   // const handleAddNewMember = () => setShowAddMemberModal(true);
+
+  // convert DOB from milliseconds to DD/MM/YYYY format
+  const formatDOB = (dob) => {
+  if (!dob) return "";
+
+  const date = new Date(Number(dob));
+
+  if (isNaN(date.getTime())) return "";
+
+  const day = String(date.getDate()).padStart(2, "0");
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const year = date.getFullYear();
+
+  return `${day}/${month}/${year}`;
+};
 
   const getInitials = (name) => {
     if (!name) return "";
@@ -148,7 +162,7 @@ const FamilyDashboard = () => {
             const mobile = citizenDetails.mobileNumber;
             const email = citizenDetails.emailId;
             const gender = citizenDetails.gender;
-            const dob = citizenDetails.dob;
+            const dob = citizenDetails.dob ? formatDOB(citizenDetails.dob) : "";
             const hasDetails = mobile || email || gender || dob;
 
             return (
