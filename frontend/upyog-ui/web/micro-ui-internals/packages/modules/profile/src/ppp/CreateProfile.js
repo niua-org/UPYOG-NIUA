@@ -296,6 +296,15 @@ const CreateProfile = ({ config, onSelect, formData }) => {
     });
   }, [saved.birthLocation, localityTypeOptions]);
 
+    useEffect(() => {
+    if (!saved.caste || !CASTE_CATEGORY_OPTIONS.length) return;
+
+    setCaste((prev) => {
+      if (prev) return prev;
+      return getSelectedOption(saved.caste, CASTE_CATEGORY_OPTIONS);
+    });
+  }, [saved.caste, CASTE_CATEGORY_OPTIONS]);
+
   // Speacially able dropdown options
   const speciallyAbledOptions = [
     { 
