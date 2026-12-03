@@ -209,7 +209,7 @@ public class ConfigServiceImpl implements ConfigService {
                 config.setIsActive(false);
             }
         } else {
-            config.setStatus("REJECTED");
+            config.setStatus(REJECTED);
             config.setIsActive(false);
         }
 
@@ -292,7 +292,9 @@ public class ConfigServiceImpl implements ConfigService {
             return;
         }
         if (isBlank(config.getThemeType())) {
-            throw configError("THEME_TYPE_REQUIRED", "themeType is mandatory for THEME configs");
+            throw configError(
+                    ConfigConstants.THEME_TYPE_REQUIRED,
+                    ConfigConstants.THEME_TYPE_REQUIRED_MESSAGE);
         }
 
         boolean exists = configRepository.existsConfig(
@@ -303,10 +305,14 @@ public class ConfigServiceImpl implements ConfigService {
         }
 
         if (isBlank(config.getThemeName())) {
-            throw configError("THEME_NAME_REQUIRED", "Theme name is mandatory");
+            throw configError(
+                    ConfigConstants.THEME_NAME_REQUIRED,
+                    ConfigConstants.THEME_NAME_REQUIRED_MESSAGE);
         }
         if ("System Default".equalsIgnoreCase(config.getThemeName())) {
-            throw configError("THEME_NAME_RESERVED", "Theme name 'System Default' is reserved");
+            throw configError(
+                    ConfigConstants.THEME_NAME_RESERVED,
+                    ConfigConstants.THEME_NAME_RESERVED_MESSAGE);
         }
         if (configRepository.existsConfigName(
                 config.getTenantId(),
@@ -314,7 +320,9 @@ public class ConfigServiceImpl implements ConfigService {
                 config.getEnvironment(),
                 config.getThemeType(),
                 config.getThemeName())) {
-            throw configError("THEME_NAME_DUPLICATE", "Theme name already exists");
+            throw configError(
+                    ConfigConstants.THEME_NAME_DUPLICATE,
+                    ConfigConstants.THEME_NAME_DUPLICATE_MESSAGE);
         }
     }
 
@@ -325,7 +333,9 @@ public class ConfigServiceImpl implements ConfigService {
      */
     private void validateDraftUpdate(Config config) {
         if (isThemeConfig(config) && isBlank(config.getThemeName())) {
-            throw configError("THEME_NAME_REQUIRED", "Theme name is mandatory");
+            throw configError(
+                    ConfigConstants.THEME_NAME_REQUIRED,
+                    ConfigConstants.THEME_NAME_REQUIRED_MESSAGE);
         }
     }
 
@@ -336,7 +346,9 @@ public class ConfigServiceImpl implements ConfigService {
      */
     private void validateNoPendingSubmission(Config config) {
         if (configRepository.existsPendingConfig(config)) {
-            throw configError("CONFIG_PENDING_EXISTS", "A configuration submission is already pending for this scope");
+            throw configError(
+                    ConfigConstants.CONFIG_PENDING_EXISTS,
+                    ConfigConstants.CONFIG_PENDING_EXISTS_MESSAGE);
         }
     }
 
@@ -347,13 +359,19 @@ public class ConfigServiceImpl implements ConfigService {
      */
     private void validateConfigType(Config config) {
         if (config == null) {
-            throw configError("CONFIG_REQUIRED", "Config request is mandatory");
+            throw configError(
+                    ConfigConstants.CONFIG_REQUIRED,
+                    ConfigConstants.CONFIG_REQUIRED_MESSAGE);
         }
         if (isBlank(config.getTenantId())) {
-            throw configError("CONFIG_TENANT_REQUIRED", "tenantId is mandatory");
+            throw configError(
+                    ConfigConstants.CONFIG_TENANT_REQUIRED,
+                    ConfigConstants.CONFIG_TENANT_REQUIRED_MESSAGE);
         }
         if (isBlank(config.getConfigType())) {
-            throw configError("CONFIG_TYPE_REQUIRED", "configType is mandatory");
+            throw configError(
+                    ConfigConstants.CONFIG_TYPE_REQUIRED,
+                    ConfigConstants.CONFIG_TYPE_REQUIRED_MESSAGE);
         }
     }
 
@@ -366,15 +384,21 @@ public class ConfigServiceImpl implements ConfigService {
      */
     private Config findStoredConfig(String id, String tenantId) {
         if (isBlank(id)) {
-            throw configError("CONFIG_ID_REQUIRED", "Config id is mandatory");
+            throw configError(
+                    ConfigConstants.CONFIG_ID_REQUIRED,
+                    ConfigConstants.CONFIG_ID_REQUIRED_MESSAGE);
         }
         if (isBlank(tenantId)) {
-            throw configError("CONFIG_TENANT_REQUIRED", "tenantId is mandatory");
+            throw configError(
+                    ConfigConstants.CONFIG_TENANT_REQUIRED,
+                    ConfigConstants.CONFIG_TENANT_REQUIRED_MESSAGE);
         }
         try {
             UUID.fromString(id);
         } catch (IllegalArgumentException exception) {
-            throw configError("CONFIG_ID_INVALID", "Config id must be a UUID");
+            throw configError(
+                    ConfigConstants.CONFIG_ID_INVALID,
+                    ConfigConstants.CONFIG_ID_INVALID_MESSAGE);
         }
         Config stored = configRepository.findByIdAndTenantId(id, tenantId);
         if (stored == null) {
@@ -410,7 +434,9 @@ public class ConfigServiceImpl implements ConfigService {
                 || (!isBlank(request.getThemeType()) && !request.getThemeType().equalsIgnoreCase(stored.getThemeType()))
                 || (!isBlank(request.getBusinessService()) && !request.getBusinessService().equalsIgnoreCase(stored.getBusinessService()))
                 || (!isBlank(request.getModule()) && !request.getModule().equalsIgnoreCase(stored.getModule()))) {
-            throw configError("CONFIG_SCOPE_MISMATCH", "Configuration scope cannot be changed while updating a draft");
+            throw configError(
+                    ConfigConstants.CONFIG_SCOPE_MISMATCH,
+                    ConfigConstants.CONFIG_SCOPE_MISMATCH_MESSAGE);
         }
     }
 
@@ -512,7 +538,9 @@ public class ConfigServiceImpl implements ConfigService {
      */
     private void requireConfigAdmin(RequestInfo requestInfo) {
         if (!hasConfigAdminRole(requestInfo)) {
-            throw configError("CONFIG_ADMIN_REQUIRED", "CONFIG_ADMIN role is required for this action");
+            throw configError(
+                    ConfigConstants.CONFIG_ADMIN_REQUIRED,
+                    "CONFIG_ADMIN role is required for this action");
         }
     }
 

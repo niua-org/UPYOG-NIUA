@@ -21,6 +21,8 @@ public final class ConfigConstants {
     public static final String PENDING = "PENDING";
     /** Approved configuration status. */
     public static final String APPROVED = "APPROVED";
+    /** Rejected configuration status. */
+    public static final String REJECTED = "REJECTED";
     /** Deployed or active configuration status. */
     public static final String DEPLOYED = "DEPLOYED";
     /** Default configuration status. */
@@ -104,4 +106,42 @@ public final class ConfigConstants {
     public static final String CONFIG_SEARCH_PAGING_INVALID =
             "CONFIG_SEARCH_PAGING_INVALID";
     public static final String CONFIG_ADMIN_REQUIRED = "CONFIG_ADMIN_REQUIRED";
+    public static final String CONFIG_TENANT_REQUIRED = "CONFIG_TENANT_REQUIRED";
+    public static final String CONFIG_TENANT_REQUIRED_MESSAGE = "tenantId is mandatory";
+    public static final String CONFIG_TYPE_REQUIRED = "CONFIG_TYPE_REQUIRED";
+    public static final String CONFIG_TYPE_REQUIRED_MESSAGE = "configType is mandatory";
+    public static final String CONFIG_ID_INVALID = "CONFIG_ID_INVALID";
+    public static final String CONFIG_ID_INVALID_MESSAGE = "Config id must be a UUID";
+    public static final String CONFIG_SCOPE_MISMATCH = "CONFIG_SCOPE_MISMATCH";
+    public static final String CONFIG_SCOPE_MISMATCH_MESSAGE =
+            "Configuration scope cannot be changed while updating a draft";
+    public static final String THEME_TYPE_REQUIRED = "THEME_TYPE_REQUIRED";
+    public static final String THEME_TYPE_REQUIRED_MESSAGE =
+            "themeType is mandatory for THEME configs";
+    public static final String THEME_NAME_REQUIRED = "THEME_NAME_REQUIRED";
+    public static final String THEME_NAME_REQUIRED_MESSAGE = "Theme name is mandatory";
+    public static final String THEME_NAME_RESERVED = "THEME_NAME_RESERVED";
+    public static final String THEME_NAME_RESERVED_MESSAGE =
+            "Theme name 'System Default' is reserved";
+    public static final String THEME_NAME_DUPLICATE = "THEME_NAME_DUPLICATE";
+    public static final String THEME_NAME_DUPLICATE_MESSAGE = "Theme name already exists";
+    public static final String CONFIG_PENDING_EXISTS = "CONFIG_PENDING_EXISTS";
+    public static final String CONFIG_PENDING_EXISTS_MESSAGE =
+            "A configuration submission is already pending for this scope";
+    public static final String CONFIG_REQUIRED = "CONFIG_REQUIRED";
+    public static final String CONFIG_REQUIRED_MESSAGE = "Config request is mandatory";
+    public static final String CONFIG_WORKFLOW_SERVICE_INVALID =
+            "CONFIG_WORKFLOW_SERVICE_INVALID";
+    public static final String CONFIG_WORKFLOW_SERVICE_INVALID_MESSAGE =
+            "The workflow business service is not allowed for this configuration";
+    public static final String CONFIG_WORKFLOW_ERROR = "CONFIG_WORKFLOW_ERROR";
+    public static final String CONFIG_WORKFLOW_ERROR_MESSAGE =
+            "Unable to process the configuration workflow action";
+    public static final String CONFIG_WORKFLOW_RESPONSE_INVALID =
+            "CONFIG_WORKFLOW_RESPONSE_INVALID";
+    public static final String CONFIG_WORKFLOW_RESPONSE_INVALID_MESSAGE =
+            "Workflow service did not return a workflow identifier";
+    public static final String CONFIG_JSON_INVALID = "CONFIG_JSON_INVALID";
+    public static final String CONFIG_JSON_INVALID_MESSAGE =
+            "Unable to parse configuration data";
 }
