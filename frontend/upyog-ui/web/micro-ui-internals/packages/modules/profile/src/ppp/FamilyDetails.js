@@ -44,7 +44,7 @@ import {
   DatePicker,
   Toast
 } from "@nudmcdgnpm/digit-ui-react-components";
-import { FormField, getFamilyMembers } from "../utils";
+import { FormField, getFamilyMembers, formatMasterOptions } from "../utils";
 import { AADHAAR_LENGTH } from "../utils/constants";
 import DocumentUploadCard from "../utils/DocumentUploadCard";
 
@@ -52,52 +52,6 @@ const YES_NO_OPTIONS = [
   { code: "YES", i18nKey: "YES" },
   { code: "NO", i18nKey: "NO" },
 ];
-
-
-  /**
-   * Fetch all "Family" MDMS dropdown masters in a single request.
-   * Note: `useEnabledMDMS` resolves asynchronously, so destructured lists default to `[]`
-   * to keep dropdowns and effects safe before the API responds.
-   */
-  const { data: familyDetails = {} } = Digit.Hooks.useEnabledMDMS(
-    Digit.ULBService.getStateId(),
-    "Family",
-    [
-      { name: "MartialStatus" },
-      { name: "PropertyOwnership" },
-      { name: "ElectricityConsumptionFrom" }
-    ],
-    {
-      select: (data) => {
-        const family = data?.["Family"] || {};
-        return {
-          MARITAL_STATUS_OPTIONS: formatMasterOptions(family.MartialStatus),
-          PROPERTY_OWNERSHIP_OPTIONS: formatMasterOptions(family.PropertyOwnership),
-          ELECTRICITY_CONSUME_FROM_OPTIONS: formatMasterOptions(family.ElectricityConsumptionFrom)
-        };
-      },
-    }
-  );
-
-  const {
-    MARITAL_STATUS_OPTIONS = [],
-    PROPERTY_OWNERSHIP_OPTIONS = [],
-    ELECTRICITY_CONSUME_FROM_OPTIONS = []
-  } = familyDetails;
-
-   const { data: ADDRESS_TYPE_OPTIONS = [] } = Digit.Hooks.useEnabledMDMS(
-    Digit.ULBService.getStateId(),
-    "common-masters",
-    [{ name: "AddressType" }],
-    {
-      select: (data) =>
-        (data?.["common-masters"]?.AddressType || []).map((d) => ({
-          code: d.code,
-          name: d.name,
-          i18nKey: `${d.code}`,
-        })),
-    }
-  );
 
 const RELATIVES = ["father", "mother", "spouse"];
 const RELATIVE_FIELDS = ["Alive", "FirstName", "LastName", "Aadhaar", "DeathDate", "DeathCertificate"];
@@ -228,6 +182,7 @@ const RelativeFields = ({ prefix, form, errors, setField, t, disabled, maxDate, 
   const P = prefix.toUpperCase();
   const alive = form[`${prefix}Alive`];
   const hasDeathCertificate = prefix !== "spouse";
+  
 
   return (
     <>
@@ -452,7 +407,7 @@ const AddressSection = ({ form, errors, setField, t, disabled, allCities, struct
 
 // ─── ElectricitySection ───────────────────────────────────────────────────────
 
-const ElectricitySection = ({ form, errors, setField, t, disabled }) => (
+const ElectricitySection = ({ form, errors, setField, t, disabled, ownerShipOptions, consumptionForm }) => (
   <>
     <FormField label={t("FAMILY_ELECTRICITY_CONSUMER_NO")} required error={errors.electricityConsumerNo} t={t}>
       <TextInput
@@ -482,7 +437,7 @@ const ElectricitySection = ({ form, errors, setField, t, disabled }) => (
       <Dropdown
         selected={form.propertyOwnership}
         select={(v) => setField("propertyOwnership", v)}
-        option={PROPERTY_OWNERSHIP_OPTIONS}
+        option={ownerShipOptions}
         optionKey="i18nKey"
         t={t}
         placeholder={t("SELECT")}
@@ -495,7 +450,7 @@ const ElectricitySection = ({ form, errors, setField, t, disabled }) => (
         <Dropdown
           selected={form.electricityConsumeFrom}
           select={(v) => setField("electricityConsumeFrom", v)}
-          option={ELECTRICITY_CONSUME_FROM_OPTIONS}
+          option={consumptionForm}
           optionKey="i18nKey"
           t={t}
           placeholder={t("SELECT")}
@@ -511,6 +466,51 @@ const ElectricitySection = ({ form, errors, setField, t, disabled }) => (
 const FamilyDetails = ({ config, onSelect, formData }) => {
   const { t } = useTranslation();
   const stateId = Digit.ULBService.getStateId() || Digit.ULBService.getCurrentTenantId();
+
+  /**
+   * Fetch all "Family" MDMS dropdown masters in a single request.
+   * Note: `useEnabledMDMS` resolves asynchronously, so destructured lists default to `[]`
+   * to keep dropdowns and effects safe before the API responds.
+   */
+  const { data: familyDetails = {} } = Digit.Hooks.useEnabledMDMS(
+    stateId,
+    "Family",
+    [
+      { name: "MartialStatus" },
+      { name: "PropertyOwnership" },
+      { name: "ElectricityConsumptionFrom" }
+    ],
+    {
+      select: (data) => {
+        const family = data?.["Family"] || {};
+        return {
+          MARITAL_STATUS_OPTIONS: formatMasterOptions(family.MartialStatus),
+          PROPERTY_OWNERSHIP_OPTIONS: formatMasterOptions(family.PropertyOwnership),
+          ELECTRICITY_CONSUME_FROM_OPTIONS: formatMasterOptions(family.ElectricityConsumptionFrom)
+        };
+      },
+    }
+  );
+
+  const {
+    MARITAL_STATUS_OPTIONS = [],
+    PROPERTY_OWNERSHIP_OPTIONS = [],
+    ELECTRICITY_CONSUME_FROM_OPTIONS = []
+  } = familyDetails;
+
+   const { data: ADDRESS_TYPE_OPTIONS = [] } = Digit.Hooks.useEnabledMDMS(
+    stateId,
+    "common-masters",
+    [{ name: "AddressType" }],
+    {
+      select: (data) =>
+        (data?.["common-masters"]?.AddressType || []).map((d) => ({
+          code: d.code,
+          name: d.name,
+          i18nKey: `${d.code}`,
+        })),
+    }
+  );
   const [searchParams] = useSearchParams();
   const isViewMode = searchParams.get("mode") === "view" || !!config?.isViewMode;
 
@@ -798,6 +798,8 @@ const FamilyDetails = ({ config, onSelect, formData }) => {
             setField={setField}
             t={t}
             disabled={isViewMode || sameElectricityAsHof}
+            ownerShipOptions={PROPERTY_OWNERSHIP_OPTIONS}
+            consumptionForm={ELECTRICITY_CONSUME_FROM_OPTIONS}
           />
 
         </div>
