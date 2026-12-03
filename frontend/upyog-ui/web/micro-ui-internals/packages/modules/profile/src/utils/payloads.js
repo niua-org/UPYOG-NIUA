@@ -418,19 +418,19 @@ export const buildCreateFamilyPayload = ({ membersList, tenantId, selectedHeadUu
     }
 
     // --- agricultureLandDetails (locatedInState — correct Swagger key) ---
-    const agricultureLandDetails = [
-      {
-        ownsAgriculturalLand: otherDetails.ownsAgriculturalLand?.code === "YES",
-        ...(otherDetails.ownsAgriculturalLand?.code === "YES" && {
+const agricultureLandDetails =
+  otherDetails.ownsAgriculturalLand?.code === "YES"
+    ? [
+        {
+          ownsAgriculturalLand: true,
           locatedInState: otherDetails.landLocatedInState?.code === "YES",
           district: otherDetails.district?.code || otherDetails.district?.name || undefined,
-          blockTown: otherDetails.blockTown?.code || otherDetails.blockTown?.name || undefined,
           wardVillage: otherDetails.wardVillage?.code || otherDetails.wardVillage?.name || undefined,
           landUnit: otherDetails.landUnit?.code || undefined,
-          landValue: otherDetails.landArea || undefined,
-        }),
-      },
-    ];
+          landValue: otherDetails.landArea ? Number(otherDetails.landArea) : undefined,
+        },
+      ]
+    : undefined;
 
     // --- educationalDetails ---
     const educationalDetails = otherDetails.highestEducation
@@ -449,8 +449,6 @@ export const buildCreateFamilyPayload = ({ membersList, tenantId, selectedHeadUu
             {
               accountNo: otherDetails.bankAccountNumber,
               bankName: otherDetails.bankName || undefined,
-              ifscCode: otherDetails.ifscCode || undefined,
-              accountNo: otherDetails.bankAccountNumber,
               ifscCode: otherDetails.ifscCode || undefined,
               bankBranchName: otherDetails.branchName || undefined,
               accountHolderName: otherDetails.accountHolderName||memberName || undefined,

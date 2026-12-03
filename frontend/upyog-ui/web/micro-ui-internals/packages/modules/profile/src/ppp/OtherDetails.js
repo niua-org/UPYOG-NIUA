@@ -36,6 +36,8 @@ const YES_NO_OPTIONS = [
 const IFSC_REGEX = /^[A-Z]{4}0[A-Z0-9]{6}$/;
 const ACCOUNT_NUMBER_REGEX = /^\d{9,18}$/;
 const MIN_PASSING_YEAR = 1950;
+const LAND_AREA_REGEX = /^\d+(\.\d{1,2})?$/;
+const ACCOUNT_HOLDER_NAME_REGEX = /^[A-Za-z][A-Za-z .'-]{1,59}$/;
 // Current year down to MIN_PASSING_YEAR, newest first
 const YEAR_OPTIONS = Array.from({ length: new Date().getFullYear() - MIN_PASSING_YEAR + 1 }, (_, i) => {
   const year = String(new Date().getFullYear() - i);
@@ -323,6 +325,7 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
               <TextInput
                 t={t}
                 type="text"
+                inputmode="numeric"
                 name="landArea"
                 value={form.landArea}
                 placeholder={t("PROFILE_LAND_AREA")}
