@@ -6,15 +6,21 @@ import org.springframework.stereotype.Component;
 @Component
 public class ConfigQueryBuilder {
 
+    public static final String UPDATE_STATUS_QUERY =
+            "UPDATE ug_configs SET status = ?, workflowid = ?, isactive = ?, " +
+            "lastmodifiedby = ?, lastmodifiedtime = ? " +
+            "WHERE id = ?::uuid AND tenantid = ? AND configtype = ? " +
+            "AND UPPER(environment) = UPPER(?) AND status = 'PENDING'";
+
+    public static final String FIND_BY_ID_QUERY =
+            "SELECT * FROM ug_configs WHERE id = ?::uuid AND tenantid = ?";
+
     public String updateStatusQuery() {
-        return "UPDATE ug_configs SET status = ?, workflowid = ?, isactive = ?, " +
-                "lastmodifiedby = ?, lastmodifiedtime = ? " +
-                "WHERE id = ?::uuid AND tenantid = ? AND configtype = ? " +
-                "AND UPPER(environment) = UPPER(?) AND status = 'PENDING'";
+        return UPDATE_STATUS_QUERY;
     }
 
     public String findByIdQuery() {
-        return "SELECT * FROM ug_configs WHERE id = ?::uuid AND tenantid = ?";
+        return FIND_BY_ID_QUERY;
     }
 
     public String existsPendingQuery() {

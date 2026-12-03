@@ -35,6 +35,12 @@ public class ApplicationConfig {
     @Value("${mdms.default.limit}")
     private Integer defaultLimit;
 
+    @Value("${config.search.default.offset}")
+    private Integer configSearchDefaultOffset;
+
+    @Value("${config.search.default.limit}")
+    private Integer configSearchDefaultLimit;
+
     @Value("${egov.mdms.data.delete.topic}")
     private String deleteMdmsDataTopicName;
 

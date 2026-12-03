@@ -9,6 +9,7 @@ import org.egov.infra.mdms.model.Config;
 import org.egov.infra.mdms.model.ConfigResponse;
 import org.egov.infra.mdms.model.ConfigWorkflowRequest;
 import org.egov.infra.mdms.service.ConfigService;
+import org.egov.infra.mdms.constants.ConfigConstants;
 import org.egov.tracer.model.CustomException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -23,10 +24,8 @@ import java.util.List;
 @RequestMapping("/v1/config")
 public class ConfigController {
 
-    private static final int DEFAULT_OFFSET = 0;
-    private static final int DEFAULT_LIMIT = 100;
-
     private final ConfigService configService;
+    private final org.egov.infra.mdms.config.ApplicationConfig applicationConfig;
 
     /**
      * Creates a configuration draft or starts its approval workflow.
@@ -79,11 +78,17 @@ public class ConfigController {
             @Valid @RequestBody ConfigWorkflowRequest request) {
         Config criteria = request.getConfig();
         if (criteria == null) {
-            throw new CustomException("CONFIG_SEARCH_CRITERIA_REQUIRED", "Config search criteria are mandatory");
+            throw new CustomException(
+                    ConfigConstants.CONFIG_SEARCH_CRITERIA_REQUIRED,
+                    ConfigConstants.CONFIG_SEARCH_CRITERIA_REQUIRED_MESSAGE);
         }
 
-        int offset = request.getOffset() == null ? DEFAULT_OFFSET : request.getOffset();
-        int limit = request.getLimit() == null ? DEFAULT_LIMIT : request.getLimit();
+        int offset = request.getOffset() == null
+                ? applicationConfig.getConfigSearchDefaultOffset()
+                : request.getOffset();
+        int limit = request.getLimit() == null
+                ? applicationConfig.getConfigSearchDefaultLimit()
+                : request.getLimit();
         List<Config> response = configService.search(
                 criteria.getTenantId(),
                 criteria.getConfigType(),

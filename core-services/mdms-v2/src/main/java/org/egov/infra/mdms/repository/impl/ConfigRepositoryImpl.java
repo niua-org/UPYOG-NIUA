@@ -160,7 +160,8 @@ public class ConfigRepositoryImpl implements ConfigRepository {
     @Override
     @Transactional
     public void setDefaultConfig(Config config) {
-        String environment = config.getEnvironment() == null ? "PROD" : config.getEnvironment();
+        String environment = config.getEnvironment() == null
+                ? DEFAULT_ENVIRONMENT : config.getEnvironment();
         Integer eligible = jdbcTemplate.queryForObject(
                 queryBuilder.eligibleDefaultQuery(),
                 Integer.class,

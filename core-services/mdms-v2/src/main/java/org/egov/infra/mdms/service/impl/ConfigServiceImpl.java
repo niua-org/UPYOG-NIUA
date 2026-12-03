@@ -94,7 +94,9 @@ public class ConfigServiceImpl implements ConfigService {
 
         if (config.getId() == null || config.getId().isBlank()) {
             if (DRAFT.equals(operation)) {
-                throw configError("CONFIG_ID_REQUIRED", "Config id is mandatory when updating a draft");
+                throw configError(
+                        ConfigConstants.CONFIG_ID_REQUIRED,
+                        "Config id is mandatory when updating a draft");
             }
             return create(config, requestInfo, operation);
         }
@@ -142,7 +144,9 @@ public class ConfigServiceImpl implements ConfigService {
             String action,
             RequestInfo requestInfo) {
         if (requestConfig == null || isBlank(requestConfig.getId()) || isBlank(requestConfig.getTenantId())) {
-            throw configError("CONFIG_ID_AND_TENANT_REQUIRED", "Config id and tenantId are mandatory");
+            throw configError(
+                    ConfigConstants.CONFIG_ID_AND_TENANT_REQUIRED,
+                    ConfigConstants.CONFIG_ID_AND_TENANT_REQUIRED_MESSAGE);
         }
 
         String operation = action == null ? "" : action.trim().toUpperCase(Locale.ROOT);
@@ -151,16 +155,18 @@ public class ConfigServiceImpl implements ConfigService {
         if (isPrivilegedAction(operation)) {
             requireConfigAdmin(requestInfo);
             applyActor(config, requestInfo);
-            if ("DEACTIVATE".equals(operation)) {
+            if (DEACTIVATE.equals(operation)) {
                 if (!isFormConfig(config)) {
-                    throw configError("CONFIG_ACTION_UNSUPPORTED", "DEACTIVATE is supported only for FORM configs");
+                    throw configError(
+                            ConfigConstants.CONFIG_ACTION_INVALID,
+                            ConfigConstants.CONFIG_ACTION_UNSUPPORTED_MESSAGE);
                 }
                 configRepository.setFormActive(config, false);
                 config.setIsActive(false);
                 return config;
             }
 
-            if ("ACTIVATE".equals(operation) || "DEPLOY".equals(operation)) {
+            if (ACTIVATE.equals(operation) || DEPLOY.equals(operation)) {
                 if (isFormConfig(config)) {
                     configRepository.setFormActive(config, true);
                     config.setIsActive(true);
@@ -183,7 +189,7 @@ public class ConfigServiceImpl implements ConfigService {
             return config;
         }
 
-        if (!"APPROVE".equals(operation) && !"REJECT".equals(operation)) {
+        if (!APPROVE.equals(operation) && !REJECT.equals(operation)) {
             throw configError(
                     ConfigConstants.CONFIG_ACTION_INVALID,
                     ConfigConstants.CONFIG_ACTION_UNSUPPORTED);
@@ -194,7 +200,7 @@ public class ConfigServiceImpl implements ConfigService {
                     ConfigConstants.CONFIG_PENDING_REQUIRED_ACTION);
         }
 
-        if ("APPROVE".equals(operation)) {
+        if (APPROVE.equals(operation)) {
             if (isFormConfig(config) || (isThemeConfig(config) && configRepository.isFirstConfig(config.getId()))) {
                 config.setStatus(DEPLOYED);
                 config.setIsActive(true);
@@ -243,18 +249,22 @@ public class ConfigServiceImpl implements ConfigService {
             int limit,
             RequestInfo requestInfo) {
         if (isBlank(tenantId) || isBlank(configType)) {
-            throw configError("CONFIG_SEARCH_SCOPE_REQUIRED", "tenantId and configType are mandatory");
+            throw configError(
+                    ConfigConstants.CONFIG_SEARCH_SCOPE_REQUIRED,
+                    ConfigConstants.CONFIG_SEARCH_SCOPE_REQUIRED_MESSAGE);
         }
         if (offset < 0 || limit < 1 || limit > MAX_SEARCH_LIMIT) {
             throw configError(
-                    "CONFIG_SEARCH_PAGING_INVALID",
+                    ConfigConstants.CONFIG_SEARCH_PAGING_INVALID,
                     "offset must be non-negative and limit must be between 1 and " + MAX_SEARCH_LIMIT);
         }
 
         String safeStatus = status;
         if (!hasConfigAdminRole(requestInfo)) {
             if (!isBlank(status) && !DEPLOYED.equalsIgnoreCase(status)) {
-                throw configError("CONFIG_ADMIN_REQUIRED", "CONFIG_ADMIN role is required to search unpublished configs");
+                throw configError(
+                        ConfigConstants.CONFIG_ADMIN_REQUIRED,
+                        "CONFIG_ADMIN role is required to search unpublished configs");
             }
             safeStatus = DEPLOYED;
         }
@@ -262,7 +272,7 @@ public class ConfigServiceImpl implements ConfigService {
         return configRepository.search(
                 tenantId,
                 configType,
-                isBlank(environment) ? "PROD" : environment.trim().toUpperCase(Locale.ROOT),
+                isBlank(environment) ? DEFAULT_ENVIRONMENT : environment.trim().toUpperCase(Locale.ROOT),
                 themeType,
                 businessService,
                 module,
@@ -428,7 +438,8 @@ public class ConfigServiceImpl implements ConfigService {
      * @param config configuration to update
      */
     private void applyWorkflowDefaults(Config config) {
-        String environment = isBlank(config.getEnvironment()) ? "PROD" : config.getEnvironment();
+        String environment = isBlank(config.getEnvironment())
+                ? DEFAULT_ENVIRONMENT : config.getEnvironment();
         config.setEnvironment(environment.trim().toUpperCase(Locale.ROOT));
         config.setBusinessService(applicationConfig.getConfigBusinessService());
         config.setModule(applicationConfig.getConfigWorkflowModule());
@@ -512,10 +523,10 @@ public class ConfigServiceImpl implements ConfigService {
      * @return true for privileged deployment actions
      */
     private boolean isPrivilegedAction(String action) {
-        return "ACTIVATE".equals(action)
-                || "DEPLOY".equals(action)
-                || "SET_DEFAULT".equals(action)
-                || "DEACTIVATE".equals(action);
+        return ACTIVATE.equals(action)
+                || DEPLOY.equals(action)
+                || SET_DEFAULT.equals(action)
+                || DEACTIVATE.equals(action);
     }
 
     /**

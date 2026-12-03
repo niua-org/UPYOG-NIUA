@@ -7,6 +7,7 @@ import org.egov.infra.mdms.model.Config;
 import org.egov.infra.mdms.model.ConfigResponse;
 import org.egov.infra.mdms.model.ConfigWorkflowRequest;
 import org.egov.infra.mdms.service.ConfigService;
+import org.egov.infra.mdms.config.ApplicationConfig;
 import org.egov.tracer.model.CustomException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -27,6 +28,8 @@ class ConfigControllerTest {
 
     @Mock
     private ConfigService configService;
+    @Mock
+    private ApplicationConfig applicationConfig;
 
     @InjectMocks
     private ConfigController controller;
@@ -73,6 +76,8 @@ class ConfigControllerTest {
 
     @Test
     void search_returnsPagedConfigResponse() {
+        when(applicationConfig.getConfigSearchDefaultOffset()).thenReturn(0);
+        when(applicationConfig.getConfigSearchDefaultLimit()).thenReturn(100);
         Config criteria = Config.builder()
                 .tenantId("pg")
                 .configType("THEME")
