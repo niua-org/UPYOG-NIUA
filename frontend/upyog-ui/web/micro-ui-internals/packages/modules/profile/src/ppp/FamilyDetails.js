@@ -52,25 +52,6 @@ const YES_NO_OPTIONS = [
   { code: "YES", i18nKey: "YES" },
   { code: "NO", i18nKey: "NO" },
 ];
-const MARITAL_STATUS_OPTIONS = [
-  { code: "MARRIED", i18nKey: "FAMILY_MARITAL_MARRIED" },
-  { code: "UNMARRIED", i18nKey: "FAMILY_MARITAL_UNMARRIED" },
-  { code: "WIDOWER", i18nKey: "FAMILY_MARITAL_WIDOWER" },
-  { code: "DIVORCED", i18nKey: "FAMILY_MARITAL_DIVORCED" },
-];
-const ADDRESS_TYPE_OPTIONS = [
-  { code: "CORRESPONDENCE", i18nKey: "COMMON_ADDRESS_TYPE_CORRESPONDENCE" },
-  { code: "PERMANENT", i18nKey: "COMMON_ADDRESS_TYPE_PERMANENT" },
-  { code: "OTHER", i18nKey: "COMMON_ADDRESS_TYPE_OTHER" },
-];
-const PROPERTY_OWNERSHIP_OPTIONS = [
-  { code: "OWNER", i18nKey: "FAMILY_PROPERTY_OWNERSHIP_OWNER" },
-  { code: "RENTED", i18nKey: "FAMILY_PROPERTY_OWNERSHIP_RENTED" },
-];
-const ELECTRICITY_CONSUME_FROM_OPTIONS = [
-  { code: "SELF", i18nKey: "FAMILY_ELECTRICITY_CONSUME_SELF" },
-  { code: "OWNER", i18nKey: "FAMILY_ELECTRICITY_CONSUME_OWNER" },
-];
 
 const RELATIVES = ["father", "mother", "spouse"];
 const RELATIVE_FIELDS = ["Alive", "FirstName", "LastName", "Aadhaar", "DeathDate", "DeathCertificate"];
@@ -83,6 +64,52 @@ const RESET_ON_CHANGE = {
   addressCity: ["addressLocality"],
   propertyOwnership: ["electricityConsumeFrom"],
 };
+
+
+  /**
+   * Fetch all "Family" MDMS dropdown masters in a single request.
+   * Note: `useEnabledMDMS` resolves asynchronously, so destructured lists default to `[]`
+   * to keep dropdowns and effects safe before the API responds.
+   */
+  const { data: familyDetails = {} } = Digit.Hooks.useEnabledMDMS(
+    stateId,
+    "Family",
+    [
+      { name: "MartialStatus" },
+      { name: "PropertyOwnership" },
+      { name: "ElectricityConsumptionFrom" }
+    ],
+    {
+      select: (data) => {
+        const family = data?.["Family"] || {};
+        return {
+          MARITAL_STATUS_OPTIONS: formatMasterOptions(family.MartialStatus),
+          PROPERTY_OWNERSHIP_OPTIONS: formatMasterOptions(family.PropertyOwnership),
+          ELECTRICITY_CONSUME_FROM_OPTIONS: formatMasterOptions(family.ElectricityConsumptionFrom)
+        };
+      },
+    }
+  );
+
+  const {
+    MARITAL_STATUS_OPTIONS = [],
+    PROPERTY_OWNERSHIP_OPTIONS = [],
+    ELECTRICITY_CONSUME_FROM_OPTIONS = []
+  } = familyDetails;
+
+   const { data: ADDRESS_TYPE_OPTIONS = [] } = Digit.Hooks.useEnabledMDMS(
+    stateId,
+    "common-masters",
+    [{ name: "AddressType" }],
+    {
+      select: (data) =>
+        (data?.["common-masters"]?.AddressType || []).map((d) => ({
+          code: d.code,
+          name: d.name,
+          i18nKey: `${d.code}`,
+        })),
+    }
+  );
 
 const ADDRESS_FIELDS_LIST = [
   "addressType", "addressHouseNo", "addressStreetName", "addressLine1",
