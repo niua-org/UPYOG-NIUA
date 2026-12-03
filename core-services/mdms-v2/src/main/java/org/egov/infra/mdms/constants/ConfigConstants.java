@@ -27,6 +27,10 @@ public final class ConfigConstants {
     public static final String DEFAULT = "DEFAULT";
     /** Creates or publishes a configuration. */
     public static final String PUBLISH = "PUBLISH";
+    /** Approves a pending configuration. */
+    public static final String APPROVE = "APPROVE";
+    /** Rejects a pending configuration. */
+    public static final String REJECT = "REJECT";
     /** Activates a configuration. */
     public static final String ACTIVATE = "ACTIVATE";
     /** Deactivates a configuration. */
@@ -39,6 +43,10 @@ public final class ConfigConstants {
     public static final String CONFIG_ADMIN_ROLE = "CONFIG_ADMIN";
     /** Maximum number of configurations returned by one search. */
     public static final int MAX_SEARCH_LIMIT = 500;
+    /** Default zero-based offset for configuration search. */
+    public static final int DEFAULT_SEARCH_OFFSET = 0;
+    /** Default page size for configuration search. */
+    public static final int DEFAULT_SEARCH_LIMIT = 100;
 
     /** Error code for invalid configuration state transitions. */
     public static final String CONFIG_STATE_INVALID = "CONFIG_STATE_INVALID";
@@ -78,4 +86,22 @@ public final class ConfigConstants {
     /** Message requiring draft status before updating. */
     public static final String CONFIG_DRAFT_REQUIRED =
             "Only a DRAFT configuration can be updated";
+    public static final String CONFIG_ID_REQUIRED = "CONFIG_ID_REQUIRED";
+    public static final String CONFIG_ID_REQUIRED_MESSAGE = "Config id is mandatory";
+    public static final String CONFIG_ID_AND_TENANT_REQUIRED = "CONFIG_ID_AND_TENANT_REQUIRED";
+    public static final String CONFIG_ID_AND_TENANT_REQUIRED_MESSAGE =
+            "Config id and tenantId are mandatory";
+    public static final String CONFIG_ACTION_UNSUPPORTED_MESSAGE =
+            "DEACTIVATE is supported only for FORM configs";
+    public static final String CONFIG_SEARCH_CRITERIA_REQUIRED =
+            "CONFIG_SEARCH_CRITERIA_REQUIRED";
+    public static final String CONFIG_SEARCH_CRITERIA_REQUIRED_MESSAGE =
+            "Config search criteria are mandatory";
+    public static final String CONFIG_SEARCH_SCOPE_REQUIRED =
+            "CONFIG_SEARCH_SCOPE_REQUIRED";
+    public static final String CONFIG_SEARCH_SCOPE_REQUIRED_MESSAGE =
+            "tenantId and configType are mandatory";
+    public static final String CONFIG_SEARCH_PAGING_INVALID =
+            "CONFIG_SEARCH_PAGING_INVALID";
+    public static final String CONFIG_ADMIN_REQUIRED = "CONFIG_ADMIN_REQUIRED";
 }
