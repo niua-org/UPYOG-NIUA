@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.egov.infra.mdms.config.ApplicationConfig;
 import org.egov.infra.mdms.model.Config;
 import org.egov.infra.mdms.producer.Producer;
+import org.egov.infra.mdms.repository.querybuilder.ConfigQueryBuilder;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -32,12 +33,15 @@ class ConfigRepositoryImplTest {
     private ApplicationConfig applicationConfig;
     @Mock
     private JdbcTemplate jdbcTemplate;
+    private ConfigQueryBuilder queryBuilder;
 
     private ConfigRepositoryImpl repository;
 
     @BeforeEach
     void setUp() {
-        repository = new ConfigRepositoryImpl(producer, applicationConfig, jdbcTemplate, new ObjectMapper());
+        queryBuilder = new ConfigQueryBuilder();
+        repository = new ConfigRepositoryImpl(
+                producer, applicationConfig, jdbcTemplate, new ObjectMapper(), queryBuilder);
     }
 
     @Test
