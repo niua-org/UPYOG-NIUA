@@ -28,10 +28,11 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
-import { Dropdown, FormStep, TextInput, DatePicker, Toast } from "@nudmcdgnpm/digit-ui-react-components";
+import { Dropdown, FormStep, TextInput, DatePicker, Toast, InfoBannerIcon } from "@nudmcdgnpm/digit-ui-react-components";
 import { FormField, getFamilyMembers, formatMasterOptions } from "../utils";
 import { AADHAAR_LENGTH } from "../utils/constants";
 import DocumentUploadCard from "../utils/DocumentUploadCard";
+import {profileStyles} from "../utils/profileStyles";
 
 const YES_NO_OPTIONS = [
   { code: "YES", i18nKey: "YES" },
@@ -140,9 +141,20 @@ const buildInitialForm = (saved = {}, profile = {}) => {
 
 // ─── SectionHeader ────────────────────────────────────────────────────────────
 
-const SectionHeader = ({ title }) => (
-  <div className="profile-section-header create-profile-section-title" style={{ gridColumn: "1 / -1" }}>
+const SectionHeader = ({ title, tooltip }) => (
+  <div
+    className="profile-section-header create-profile-section-title"
+    style={{ gridColumn: "1 / -1", display: "flex", alignItems: "center", gap: "8px" }}
+  >
     <span>{title}</span>
+    {tooltip && (
+      <div className="tooltip" style={profileStyles.toolTip}>
+        <InfoBannerIcon />
+        <span className="tooltiptext" style={profileStyles.toolTipText}>
+          {tooltip}
+        </span>
+      </div>
+    )}
   </div>
 );
 
@@ -219,6 +231,7 @@ const RelativeFields = ({ prefix, form, errors, setField, t, disabled, maxDate, 
               onChange={(v) => setField(`${prefix}DeathDate`, v)}
               placeholder="DD/MM/YYYY"
               disabled={disabled}
+              style={{ width: "100%" }}
             />
           </FormField>
 
@@ -693,7 +706,7 @@ const FamilyDetails = ({ config, onSelect, formData }) => {
           {/* Address & Electricity: only when the HOF is filling their own details */}
           {!hideAddressElectricity && (
             <>
-              <SectionHeader title={t("FAMILY_ADDRESS_DETAILS_HEADER")} />
+              <SectionHeader title={t("FAMILY_ADDRESS_DETAILS_HEADER")} tooltip={t("FAMILY_ADDRESS_TOOLTIP")} />
               <AddressSection
                 form={form}
                 errors={errors}

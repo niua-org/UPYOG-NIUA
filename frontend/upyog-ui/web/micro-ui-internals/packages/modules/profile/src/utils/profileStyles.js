@@ -202,5 +202,21 @@ export const profileStyles = {
     boxShadow: "0 8px 24px rgba(0, 0, 0, 0.16)",
     boxSizing: "border-box",
     backgroundColor: "#ffffff"
-  }
+  },
+  toolTip:{
+      width: "12px", 
+      height: "5px", 
+      marginLeft: "10px", 
+      display: "inline-flex", 
+      alignItems: "center"
+  },
+
+  toolTipText:{
+      whiteSpace: "pre-wrap", 
+      fontSize: "small", 
+      wordWrap: "break-word", 
+      width: "300px", 
+      marginLeft: "15px", 
+      marginBottom: "-10px"
+  },
 };
