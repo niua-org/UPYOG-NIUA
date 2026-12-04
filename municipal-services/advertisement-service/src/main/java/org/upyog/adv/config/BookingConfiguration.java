@@ -119,6 +119,22 @@ public class BookingConfiguration {
 	@Value("${egov.user.update.path}")
 	private String userUpdateEndpoint;
 
+	/** Endpoint path for creating citizen addresses in {@code egov-user}. */
+	@Value("${egov.user.address.create.path}")
+	private String addressCreateEndpoint;
+
+	/** Endpoint path for searching citizen addresses in {@code egov-user}. */
+	@Value("${egov.user.address.search.path}")
+	private String addressSearchEndpoint;
+
+	/** Default flag controlling whether missing citizen users are auto-created via {@code _createnovalidate}. */
+	@Value("${egov.user.auto.create}")
+	private boolean autoCreateUserDefault;
+
+	/** Default flag controlling whether missing citizen addresses are auto-created via {@code /address/_create}. */
+	@Value("${egov.user.address.auto.create}")
+	private boolean autoCreateAddressDefault;
+
 	@Value("${kafka.topics.receipt.create}")
 	private String receiptCreateTopic;
 
@@ -215,6 +231,18 @@ public class BookingConfiguration {
  	 
     @Value("${egov.usr.events.paynow.link}")
     private String payNowLink;
+
+    @Value("${adv.backfill.max.batch.size}")
+    private int backfillMaxBatchSize;
+
+    @Value("${internal.microservice.user.username}")
+    private String internalMicroserviceUserName;
+
+    @Value("${internal.microservice.user.type}")
+    private String internalMicroserviceUserType;
+
+    @Value("${persister.save.demand.cancel.failure.topic}")
+    private String demandCancelFailureSaveTopic;
 	
 
 }

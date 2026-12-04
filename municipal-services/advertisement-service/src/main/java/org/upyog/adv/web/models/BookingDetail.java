@@ -6,6 +6,7 @@ import java.util.List;
 import org.upyog.adv.validator.CreateApplicationGroup;
 
 import com.fasterxml.jackson.annotation.JsonAlias;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import jakarta.validation.Valid;
@@ -27,6 +28,7 @@ import lombok.ToString;
 @NoArgsConstructor
 @Builder
 @ToString
+@JsonInclude(JsonInclude.Include.NON_NULL)
 public class BookingDetail {
 
 	@JsonProperty("bookingId")
@@ -51,6 +53,20 @@ public class BookingDetail {
 	private String permissionLetterFilestoreId;
 
 	private String paymentReceiptFilestoreId;
+
+	/** UUID of the citizen/applicant in {@code egov-user}. */
+	@JsonProperty("userUuid")
+	private String userUuid;
+
+	/** Numeric ID of the citizen's address in {@code egov-user} ({@code eg_user_address.id}). */
+	@JsonProperty("addressId")
+	private Long addressId;
+
+	/** Creator user type from {@code RequestInfo.userInfo.type} (e.g. {@code CITIZEN} or {@code EMPLOYEE}). */
+	@JsonProperty("createdByType")
+	private String createdByType;
+
+	private String alternateMobileNo;
 
 	@NotNull(groups = CreateApplicationGroup.class)
 	@Valid

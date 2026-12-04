@@ -46,6 +46,11 @@ public class BookingConstants {
 
 	public static final String EMPLOYEE = "EMPLOYEE";
 	public static final String CITIZEN = "CITIZEN";
+	public static final String USER_UUID_REQUIRED = "USER_UUID_REQUIRED";
+	public static final String USER_CREATE_FAILED = "USER_CREATE_FAILED";
+	public static final String ADDRESS_ID_REQUIRED = "ADDRESS_ID_REQUIRED";
+	public static final String ADDRESS_CREATE_FAILED = "ADDRESS_CREATE_FAILED";
+	public static final String ADDRESS_TYPE_OTHER = "OTHER";
 
 	public static final String ADVERTISEMENT_BOOKING_UPDATED = "Your advertisement booking updated successfully";
 
