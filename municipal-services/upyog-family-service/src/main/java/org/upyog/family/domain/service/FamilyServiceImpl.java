@@ -15,6 +15,7 @@ import org.upyog.family.persistence.repository.IdGenRepository;
 import org.upyog.family.persistence.repository.UserClient;
 import org.upyog.family.util.CitizenProfileEnricher;
 import org.upyog.family.util.FamilyConstants;
+import org.upyog.family.util.FamilyDetailEnricher;
 import org.upyog.family.util.KafkaProducer;
 import org.upyog.family.util.MaskUtils;
 import org.upyog.family.web.contract.AuditDetails;
@@ -52,7 +53,7 @@ import java.util.stream.Collectors;
  * and household consolidation (merge). Adheres to transactional boundaries and coordinates asynchronous
  * database indexing via Kafka persister topics.</p>
  *
- * <p><b>Thread Safety & Architecture:</b></p>
+ * <p><b>Thread Safety &amp; Architecture:</b></p>
  * <ul>
  *   <li>Stateless Spring {@link Service} singleton with constructor-injected thread-safe components.</li>
  *   <li>Database write operations are demarcated with {@link Transactional} semantics to maintain local consistency
@@ -80,6 +81,15 @@ public class FamilyServiceImpl implements FamilyService {
      * Constructs a new {@code FamilyServiceImpl} with all required service dependencies,
      * optional workflow service integration, and JSON object mapper (without asset service,
      * preserved for backwards compatibility with unit tests).
+     *
+     * @param familyRepository repository for database persistence
+     * @param familyValidator  domain validator component
+     * @param idGenRepository  ID generation service repository
+     * @param userClient       client for user registry service
+     * @param kafkaProducer    Kafka message producer
+     * @param configuration    family module application configuration
+     * @param workflowService  optional workflow lifecycle integration service
+     * @param objectMapper     optional Jackson object mapper instance
      */
     public FamilyServiceImpl(FamilyRepository familyRepository,
                              FamilyValidator familyValidator,
@@ -138,7 +148,7 @@ public class FamilyServiceImpl implements FamilyService {
      *   <li>Generates a unique sequential {@code applicationNo} using {@link IdGenRepository#generateApplicationNo}
      *       backed by IdGen format template {@code family.application.num}.</li>
      *   <li>Decorates household and all member/document sub-entities with system audit metadata and default {@link FamilyStatus#ACTIVE}.</li>
-     *   <li>Synchronizes declared member assets and demographics to {@code egov-user} prior to persistence.</li>
+     *   <li>Persists declared member assets in {@code upyog-family-service} prior to Kafka persistence.</li>
      *   <li>Transitions workflow state via {@link WorkflowService#updateWorkflowStatus} to establish {@code applicationStatus}
      *       (e.g. {@code PENDING_FOR_APPROVAL}) without mutating the household operational status.</li>
      *   <li>Enqueues the complete creation command to the Kafka topic {@code configuration.getCreateFamilyTopic()}.</li>
@@ -190,6 +200,8 @@ public class FamilyServiceImpl implements FamilyService {
             family.setId(UUID.randomUUID().toString());
         }
 
+        FamilyDetailEnricher.enrichFamilyAddressDetails(family, familyId, auditDetails);
+
         List<FamilyMember> members = family.getMembers();
         if (members != null && !members.isEmpty()) {
             assignMemberIdentifiers(members, requestInfo, family.getTenantId());
@@ -203,73 +215,25 @@ public class FamilyServiceImpl implements FamilyService {
                     member.setEffectiveFrom(now);
                 }
                 member.setAuditDetails(auditDetails);
-
-                // Inherit common tenantId and userUuid across declared assets
-                if (member.getProperties() != null) {
-                    for (UserProperty prop : member.getProperties()) {
-                        prop.setTenantId(family.getTenantId());
-                        if (StringUtils.isBlank(prop.getUserUuid())) {
-                            prop.setUserUuid(member.getUserUuid());
-                        }
-                        prop.setAuditDetails(auditDetails);
-                    }
-                }
-                if (member.getIncome() != null) {
-                    member.getIncome().setTenantId(family.getTenantId());
-                    if (StringUtils.isBlank(member.getIncome().getUserUuid())) {
-                        member.getIncome().setUserUuid(member.getUserUuid());
-                    }
-                    member.getIncome().setAuditDetails(auditDetails);
-                }
-                if (member.getVehicles() != null) {
-                    for (UserVehicleDetail vehicle : member.getVehicles()) {
-                        vehicle.setTenantId(family.getTenantId());
-                        if (StringUtils.isBlank(vehicle.getUserUuid())) {
-                            vehicle.setUserUuid(member.getUserUuid());
-                        }
-                        vehicle.setAuditDetails(auditDetails);
-                    }
-                }
+                FamilyDetailEnricher.enrichMemberChildLists(member, family.getTenantId(), auditDetails);
             }
         }
 
         if (family.getDocuments() != null) {
             for (FamilyDocument doc : family.getDocuments()) {
-                if (StringUtils.isBlank(doc.getId())) {
-                    doc.setId(UUID.randomUUID().toString());
-                }
-                doc.setFamilyId(familyId);
-                doc.setTenantId(family.getTenantId());
-                if (doc.getActive() == null) {
-                    doc.setActive(true);
-                }
-                doc.setAuditDetails(auditDetails);
+                FamilyDetailEnricher.enrichDocument(doc, familyId, FamilyConstants.DOC_OWNER_FAMILY, family.getTenantId(), auditDetails);
             }
         }
 
-        // 3. Fix for PR Comment #10: Synchronize member demographics and declared assets to egov-user BEFORE Kafka push.
-        // If declared asset synchronization fails:
-        // - Records assetSyncStatus = "FAILED" on the family additionalDetails.
-        // - If failOnAssetSyncError is enabled (default true), throws CustomException to abort family creation so the family
-        //   is not created with missing/unattached assets.
+        // 3. Persist declared member assets locally within upyog-family-service BEFORE Kafka push.
         if (members != null && !members.isEmpty()) {
             boolean hasAssets = hasDeclaredAssets(members);
-            log.info("[UPYOG-FAMILY-SERVICE] Synchronizing member assets to egov-user for family: {}, hasDeclaredAssets: {}", familyId, hasAssets);
-            boolean syncSuccess = userClient.syncMemberAssets(members, family.getTenantId(), requestInfo);
-            if (!syncSuccess) {
-                recordAssetSyncStatus(family, FamilyConstants.STATUS_FAILED);
-                log.error("[UPYOG-FAMILY-SERVICE] Member asset synchronization failed for family: {}. Members: {}, hasAssets: {}",
-                        familyId, members.size(), hasAssets);
-                if (hasAssets && configuration != null && Boolean.TRUE.equals(configuration.getFailOnAssetSyncError())) {
-                    throw new CustomException(FamilyConstants.ERROR_MEMBER_ASSET_SYNC_FAILED, FamilyConstants.MSG_MEMBER_ASSET_SYNC_FAILED);
-                }
-            } else {
-                if (memberAssetService != null) {
-                    memberAssetService.persistMemberAssets(members, family.getTenantId(), requestInfo);
-                }
-                recordAssetSyncStatus(family, FamilyConstants.STATUS_SUCCESS);
-                log.info("[UPYOG-FAMILY-SERVICE] Successfully synchronized member assets for family: {}", familyId);
+            if (memberAssetService != null) {
+                memberAssetService.persistMemberAssets(members, family.getTenantId(), requestInfo);
             }
+            recordAssetSyncStatus(family, FamilyConstants.STATUS_SUCCESS);
+            log.info("[UPYOG-FAMILY-SERVICE] Persisted member assets in family service for family: {}, hasDeclaredAssets: {}",
+                    familyId, hasAssets);
         } else {
             recordAssetSyncStatus(family, FamilyConstants.ASSET_SYNC_STATUS_NOT_APPLICABLE);
         }
@@ -339,7 +303,7 @@ public class FamilyServiceImpl implements FamilyService {
      *   <li>Retrieves the existing family record from database and enforces validations via {@link FamilyValidator#validateUpdate}.</li>
      *   <li>Stamps audit attributes (caller UUID and modification epoch timestamp).</li>
      *   <li>Merges modified attributes (category, Head of Family UUID, certificate ID, additionalDetails, members, documents).</li>
-     *   <li>Selectively synchronizes modified/new declared member assets with {@code egov-user}.</li>
+     *   <li>Selectively persists modified/new declared member assets in {@code upyog-family-service}.</li>
      *   <li>Transitions workflow state via {@link WorkflowService#updateWorkflowStatus} updating {@code applicationStatus}
      *       without altering the household operational {@code status}.</li>
      *   <li>If workflow action is {@code APPROVE}, stamps {@code approvedBy} with the approver UUID and {@code approvalDate}
@@ -389,11 +353,18 @@ public class FamilyServiceImpl implements FamilyService {
         if (StringUtils.isNotBlank(updatePayload.getCategory())) {
             existingFamily.setCategory(updatePayload.getCategory());
         }
+        if (StringUtils.isNotBlank(updatePayload.getOccupation())) {
+            existingFamily.setOccupation(updatePayload.getOccupation());
+        }
         if (StringUtils.isNotBlank(updatePayload.getHeadUserUuid())) {
             existingFamily.setHeadUserUuid(updatePayload.getHeadUserUuid());
         }
         if (updatePayload.getAdditionalDetails() != null) {
             existingFamily.setAdditionalDetails(updatePayload.getAdditionalDetails());
+        }
+        if (updatePayload.getAddressDetails() != null) {
+            existingFamily.setAddressDetails(updatePayload.getAddressDetails());
+            FamilyDetailEnricher.enrichFamilyAddressDetails(existingFamily, existingFamily.getFamilyId(), existingFamily.getAuditDetails());
         }
 
         // Fix for PR Comment #11 (FamilyServiceImpl.java:338):
@@ -431,56 +402,36 @@ public class FamilyServiceImpl implements FamilyService {
                 }
             }
             assignMemberIdentifiers(existingFamily.getMembers(), requestInfo, existingFamily.getTenantId());
+            for (FamilyMember m : existingFamily.getMembers()) {
+                FamilyDetailEnricher.enrichMemberChildLists(m, existingFamily.getTenantId(), m.getAuditDetails());
+            }
         }
 
         if (updatePayload.getDocuments() != null) {
             existingFamily.setDocuments(updatePayload.getDocuments());
             for (FamilyDocument d : existingFamily.getDocuments()) {
-                if (StringUtils.isBlank(d.getId())) {
-                    d.setId(UUID.randomUUID().toString());
+                AuditDetails docAudit = d.getAuditDetails() != null ? d.getAuditDetails() : existingFamily.getAuditDetails();
+                if (d.getAuditDetails() != null) {
+                    docAudit.setLastModifiedBy(userUuid);
+                    docAudit.setLastModifiedTime(now);
                 }
-                d.setFamilyId(existingFamily.getFamilyId());
-                d.setTenantId(existingFamily.getTenantId());
-                if (d.getActive() == null) {
-                    d.setActive(true);
-                }
-                if (d.getAuditDetails() == null) {
-                    d.setAuditDetails(existingFamily.getAuditDetails());
-                } else {
-                    d.getAuditDetails().setLastModifiedBy(userUuid);
-                    d.getAuditDetails().setLastModifiedTime(now);
-                }
+                FamilyDetailEnricher.enrichDocument(d, existingFamily.getFamilyId(), FamilyConstants.DOC_OWNER_FAMILY,
+                        existingFamily.getTenantId(), docAudit);
             }
         }
 
-        // Fix for PR Comment #10 & #11:
-        // - Comment #10: Synchronize member demographics and assets BEFORE Kafka persister push.
-        // - Comment #11: Optimize updateFamily to ONLY synchronize newly added members or existing members whose
-        //   asset declarations or demographics were actually modified, rather than triggering a full re-sync
-        //   of every household member on every family update.
+        // Selectively persist modified/new member declared assets locally within upyog-family-service BEFORE Kafka push.
         List<FamilyMember> membersToSync = getMembersRequiringAssetSync(updatePayload.getMembers(), previousMembers);
         if (!membersToSync.isEmpty()) {
-            log.info("[UPYOG-FAMILY-SERVICE] Synchronizing {} modified/new member(s) with declared assets to egov-user for family: {}",
-                    membersToSync.size(), existingFamily.getFamilyId());
-            boolean syncSuccess = userClient.syncMemberAssets(membersToSync, existingFamily.getTenantId(), requestInfo);
-            if (!syncSuccess) {
-                recordAssetSyncStatus(existingFamily, FamilyConstants.STATUS_FAILED);
-                log.error("[UPYOG-FAMILY-SERVICE] Member asset update synchronization failed for family: {}. Modified members: {}",
-                        existingFamily.getFamilyId(), membersToSync.size());
-                if (configuration != null && Boolean.TRUE.equals(configuration.getFailOnAssetSyncError())) {
-                    throw new CustomException(FamilyConstants.ERROR_MEMBER_ASSET_SYNC_FAILED, FamilyConstants.MSG_MEMBER_ASSET_SYNC_FAILED);
-                }
-            } else {
-                if (memberAssetService != null) {
-                    memberAssetService.persistMemberAssets(membersToSync, existingFamily.getTenantId(), requestInfo);
-                }
-                recordAssetSyncStatus(existingFamily, FamilyConstants.STATUS_SUCCESS);
-                log.info("[UPYOG-FAMILY-SERVICE] Successfully synchronized {} modified member(s) declared assets for family: {}",
-                        membersToSync.size(), existingFamily.getFamilyId());
+            if (memberAssetService != null) {
+                memberAssetService.persistMemberAssets(membersToSync, existingFamily.getTenantId(), requestInfo);
             }
+            recordAssetSyncStatus(existingFamily, FamilyConstants.STATUS_SUCCESS);
+            log.info("[UPYOG-FAMILY-SERVICE] Successfully persisted {} modified/new member(s) declared assets for family: {}",
+                    membersToSync.size(), existingFamily.getFamilyId());
         } else {
             recordAssetSyncStatus(existingFamily, FamilyConstants.ASSET_SYNC_STATUS_NOT_APPLICABLE);
-            log.debug("[UPYOG-FAMILY-SERVICE] No modified members with declared assets to synchronize for family update: {}",
+            log.debug("[UPYOG-FAMILY-SERVICE] No modified members with declared assets to persist for family update: {}",
                     existingFamily.getFamilyId());
         }
 
@@ -811,6 +762,7 @@ public class FamilyServiceImpl implements FamilyService {
 
     private void stripDetailedFieldsForBasicSearch(Family family) {
         family.setDocuments(Collections.emptyList());
+        family.setAddressDetails(Collections.emptyList());
         family.setAdditionalDetails(null);
         if (family.getMembers() == null) {
             return;
@@ -818,8 +770,14 @@ public class FamilyServiceImpl implements FamilyService {
         for (FamilyMember member : family.getMembers()) {
             member.setCitizenDetails(null);
             member.setProperties(Collections.emptyList());
-            member.setIncome(null);
+            member.setIncomes(Collections.emptyList());
             member.setVehicles(Collections.emptyList());
+            member.setBankDetails(Collections.emptyList());
+            member.setAgricultureLandDetails(Collections.emptyList());
+            member.setEducationalDetails(Collections.emptyList());
+            member.setPobDetails(Collections.emptyList());
+            member.setRelationDetails(Collections.emptyList());
+            member.setDocuments(Collections.emptyList());
             member.setConsentToken(null);
             member.setAdditionalDetails(null);
         }
@@ -861,7 +819,7 @@ public class FamilyServiceImpl implements FamilyService {
             if (m.getCitizenDetails().getIsSpeciallyAbled() != null) return true;
         }
         if (m.getProperties() != null && !m.getProperties().isEmpty()) return true;
-        if (m.getIncome() != null) return true;
+        if (m.getIncomes() != null && !m.getIncomes().isEmpty()) return true;
         if (m.getVehicles() != null && !m.getVehicles().isEmpty()) return true;
         return false;
     }
@@ -952,13 +910,13 @@ public class FamilyServiceImpl implements FamilyService {
                 return true;
             }
 
-            // Check income
-            boolean incomingHasIncome = incoming.getIncome() != null;
-            boolean existingHasIncome = existing.getIncome() != null;
-            if (incomingHasIncome != existingHasIncome) {
+            // Check incomes
+            boolean incomingHasIncomes = incoming.getIncomes() != null && !incoming.getIncomes().isEmpty();
+            boolean existingHasIncomes = existing.getIncomes() != null && !existing.getIncomes().isEmpty();
+            if (incomingHasIncomes != existingHasIncomes) {
                 return true;
             }
-            if (incomingHasIncome && !objectMapper.valueToTree(incoming.getIncome()).equals(objectMapper.valueToTree(existing.getIncome()))) {
+            if (incomingHasIncomes && !objectMapper.valueToTree(incoming.getIncomes()).equals(objectMapper.valueToTree(existing.getIncomes()))) {
                 return true;
             }
 

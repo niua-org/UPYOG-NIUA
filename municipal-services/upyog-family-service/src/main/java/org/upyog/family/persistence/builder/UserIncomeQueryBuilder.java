@@ -44,6 +44,11 @@ public class UserIncomeQueryBuilder {
         this(null);
     }
 
+    /**
+     * Returns the configured default page size limit for asset/income search queries.
+     *
+     * @return configured default search limit
+     */
     public int getDefaultSearchLimit() {
         if (familyConfiguration == null || familyConfiguration.getAssetSearchDefaultLimit() == null) {
             throw new CustomException(AssetConstants.ERROR_INVALID_REQUEST,
@@ -52,6 +57,11 @@ public class UserIncomeQueryBuilder {
         return familyConfiguration.getAssetSearchDefaultLimit();
     }
 
+    /**
+     * Returns the configured maximum page size limit for asset/income search queries.
+     *
+     * @return configured maximum search limit
+     */
     public int getMaxSearchLimit() {
         if (familyConfiguration == null || familyConfiguration.getAssetSearchMaxLimit() == null) {
             throw new CustomException(AssetConstants.ERROR_INVALID_REQUEST,
@@ -60,6 +70,11 @@ public class UserIncomeQueryBuilder {
         return familyConfiguration.getAssetSearchMaxLimit();
     }
 
+    /**
+     * Returns the configured default offset for asset/income search queries.
+     *
+     * @return configured default search offset
+     */
     public int getDefaultSearchOffset() {
         if (familyConfiguration == null || familyConfiguration.getAssetSearchDefaultOffset() == null) {
             throw new CustomException(AssetConstants.ERROR_INVALID_REQUEST,
@@ -71,9 +86,9 @@ public class UserIncomeQueryBuilder {
     public static final String SELECT_INCOME_USER_UUID_BY_ID_SQL =
             "SELECT user_uuid FROM ug_user_income WHERE id = :id";
 
-    public static final String SELECT_INCOME_BY_ID_SQL =
+    private static final String INCOME_SELECT_COLUMNS =
             "SELECT i.id as i_id, i.user_uuid as i_user_uuid, i.tenant_id as i_tenant_id, " +
-            "i.occupation as i_occupation, i.annual_income as i_annual_income, " +
+            "i.source_of_income as i_source_of_income, i.has_pan_card as i_has_pan_card, i.annual_income as i_annual_income, " +
             "i.identifier_type as i_identifier_type, i.identifier_value as i_identifier_value, " +
             "i.is_verified as i_is_verified, i.verification_source as i_verification_source, " +
             "i.verification_date as i_verification_date, i.otp_verified as i_otp_verified, " +
@@ -81,21 +96,13 @@ public class UserIncomeQueryBuilder {
             "i.status as i_status, i.additional_details as i_additional_details, " +
             "i.created_by as i_created_by, i.created_time as i_created_time, " +
             "i.last_modified_by as i_last_modified_by, i.last_modified_time as i_last_modified_time " +
-            "FROM ug_user_income i " +
-            "WHERE i.id = :id";
+            "FROM ug_user_income i ";
+
+    public static final String SELECT_INCOME_BY_ID_SQL =
+            INCOME_SELECT_COLUMNS + "WHERE i.id = :id";
 
     public static final String SELECT_INCOME_BY_USER_BASE_SQL =
-            "SELECT i.id as i_id, i.user_uuid as i_user_uuid, i.tenant_id as i_tenant_id, " +
-            "i.occupation as i_occupation, i.annual_income as i_annual_income, " +
-            "i.identifier_type as i_identifier_type, i.identifier_value as i_identifier_value, " +
-            "i.is_verified as i_is_verified, i.verification_source as i_verification_source, " +
-            "i.verification_date as i_verification_date, i.otp_verified as i_otp_verified, " +
-            "i.salary_proof_doc_id as i_salary_proof_doc_id, i.tax_proof_doc_id as i_tax_proof_doc_id, " +
-            "i.status as i_status, i.additional_details as i_additional_details, " +
-            "i.created_by as i_created_by, i.created_time as i_created_time, " +
-            "i.last_modified_by as i_last_modified_by, i.last_modified_time as i_last_modified_time " +
-            "FROM ug_user_income i " +
-            "WHERE i.user_uuid = :user_uuid";
+            INCOME_SELECT_COLUMNS + "WHERE i.user_uuid = :user_uuid";
 
 
 
@@ -123,19 +130,8 @@ public class UserIncomeQueryBuilder {
      * @return SQL query string
      */
     public String buildIncomeByUserUuidsQuery(Boolean active) {
-        StringBuilder query = new StringBuilder(
-                "SELECT i.id as i_id, i.user_uuid as i_user_uuid, i.tenant_id as i_tenant_id, " +
-                "i.occupation as i_occupation, i.annual_income as i_annual_income, " +
-                "i.identifier_type as i_identifier_type, i.identifier_value as i_identifier_value, " +
-                "i.is_verified as i_is_verified, i.verification_source as i_verification_source, " +
-                "i.verification_date as i_verification_date, i.otp_verified as i_otp_verified, " +
-                "i.salary_proof_doc_id as i_salary_proof_doc_id, i.tax_proof_doc_id as i_tax_proof_doc_id, " +
-                "i.status as i_status, i.additional_details as i_additional_details, " +
-                "i.created_by as i_created_by, i.created_time as i_created_time, " +
-                "i.last_modified_by as i_last_modified_by, i.last_modified_time as i_last_modified_time " +
-                "FROM ug_user_income i " +
-                "WHERE i.user_uuid IN (:user_uuids)"
-        );
+        StringBuilder query = new StringBuilder(INCOME_SELECT_COLUMNS)
+                .append("WHERE i.user_uuid IN (:user_uuids)");
         if (Boolean.TRUE.equals(active)) {
             query.append(" AND i.status = 'ACTIVE'");
         } else if (Boolean.FALSE.equals(active)) {
@@ -153,19 +149,7 @@ public class UserIncomeQueryBuilder {
      * @return SQL query string
      */
     public String buildSearchQuery(IncomeSearchCriteria criteria, Map<String, Object> params) {
-        StringBuilder query = new StringBuilder(
-                "SELECT i.id as i_id, i.user_uuid as i_user_uuid, i.tenant_id as i_tenant_id, " +
-                "i.occupation as i_occupation, i.annual_income as i_annual_income, " +
-                "i.identifier_type as i_identifier_type, i.identifier_value as i_identifier_value, " +
-                "i.is_verified as i_is_verified, i.verification_source as i_verification_source, " +
-                "i.verification_date as i_verification_date, i.otp_verified as i_otp_verified, " +
-                "i.salary_proof_doc_id as i_salary_proof_doc_id, i.tax_proof_doc_id as i_tax_proof_doc_id, " +
-                "i.status as i_status, i.additional_details as i_additional_details, " +
-                "i.created_by as i_created_by, i.created_time as i_created_time, " +
-                "i.last_modified_by as i_last_modified_by, i.last_modified_time as i_last_modified_time " +
-                "FROM ug_user_income i " +
-                "WHERE 1=1"
-        );
+        StringBuilder query = new StringBuilder(INCOME_SELECT_COLUMNS).append("WHERE 1=1");
 
         if (criteria != null) {
             if (StringUtils.isNotBlank(criteria.getUserUuid())) {
@@ -190,9 +174,9 @@ public class UserIncomeQueryBuilder {
                 params.put("tenant_id", criteria.getTenantId().trim());
             }
 
-            if (StringUtils.isNotBlank(criteria.getOccupation())) {
-                query.append(" AND i.occupation = :occupation");
-                params.put("occupation", criteria.getOccupation().trim());
+            if (StringUtils.isNotBlank(criteria.getSourceOfIncome())) {
+                query.append(" AND i.source_of_income = :source_of_income");
+                params.put("source_of_income", criteria.getSourceOfIncome().trim());
             }
 
             if (StringUtils.isNotBlank(criteria.getIdentifierType())) {

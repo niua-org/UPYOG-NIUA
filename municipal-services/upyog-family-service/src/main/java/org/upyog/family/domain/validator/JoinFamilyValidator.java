@@ -45,6 +45,7 @@ public class JoinFamilyValidator {
     private final UserClient userClient;
     private final FamilyConfigurationService familyConfigurationService;
     private final FileStoreClient fileStoreClient;
+    private final FamilyDetailValidatorSupport detailValidatorSupport;
 
     /**
      * Constructs a JoinFamilyValidator with required repository, master data, DX requester, user client, configuration service, and filestore client.
@@ -62,13 +63,14 @@ public class JoinFamilyValidator {
                                RequesterDxClient requesterDxClient,
                                UserClient userClient,
                                @Autowired(required = false) FamilyConfigurationService familyConfigurationService,
-                               @Autowired(required = false) FileStoreClient fileStoreClient) {
+                               FileStoreClient fileStoreClient) {
         this.familyRepository = familyRepository;
         this.masterDataService = masterDataService;
         this.requesterDxClient = requesterDxClient;
         this.userClient = userClient;
         this.familyConfigurationService = familyConfigurationService;
         this.fileStoreClient = fileStoreClient;
+        this.detailValidatorSupport = new FamilyDetailValidatorSupport(masterDataService, fileStoreClient);
     }
 
     /**
@@ -250,6 +252,8 @@ public class JoinFamilyValidator {
                 if (StringUtils.isBlank(rural.getGramPanchayat()) || StringUtils.isBlank(rural.getVillageName())) {
                     throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_RURAL_GRAM_PANCHAYAT_VILLAGE_MANDATORY);
                 }
+                masterDataService.validatePropertyType(request.getRequestInfo(), tenantId, rural.getPropertyType());
+                masterDataService.validatePropertyUsage(request.getRequestInfo(), tenantId, rural.getPropertyUsage());
             } else if (FamilyConstants.LOCALITY_TYPE_URBAN.equals(locality)) {
                 if (prop.getUrbanPropertyDetail() == null) {
                     throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_URBAN_PROPERTY_DETAIL_REQUIRED);
@@ -292,21 +296,9 @@ public class JoinFamilyValidator {
      * @throws CustomException if occupation is invalid in MDMS or attached proofs do not exist
      */
     private void validateIncome(JoinFamilyRequest request, String tenantId) {
-        UserIncomeDetail income = request.getIncome();
-        if (income == null) {
-            return;
-        }
-        if (income.getAnnualIncome() != null && income.getAnnualIncome().compareTo(BigDecimal.ZERO) < 0) {
-            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, "Annual income cannot be negative.");
-        }
-        if (StringUtils.isNotBlank(income.getOccupation())) {
-            masterDataService.validateOccupation(request.getRequestInfo(), tenantId, income.getOccupation());
-        }
-        if (income.getSalaryProofDocument() != null) {
-            validateUserDocument(tenantId, income.getSalaryProofDocument());
-        }
-        if (income.getTaxProofDocument() != null) {
-            validateUserDocument(tenantId, income.getTaxProofDocument());
+        detailValidatorSupport.validateIncomes(request.getIncomes(), request.getRequestInfo(), tenantId);
+        if (request.getMember() != null) {
+            detailValidatorSupport.validateMemberDetailsAndDocuments(request.getMember(), tenantId, request.getRequestInfo());
         }
     }
 
@@ -326,6 +318,8 @@ public class JoinFamilyValidator {
             if (StringUtils.isBlank(vehicle.getVehicleNumber())) {
                 throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_VEHICLE_NUMBER_MANDATORY);
             }
+            masterDataService.validateVehicleType(request.getRequestInfo(), tenantId, vehicle.getVehicleType());
+            masterDataService.validateFuelType(request.getRequestInfo(), tenantId, vehicle.getFuelType());
             if (vehicle.getRcDocument() != null) {
                 validateUserDocument(tenantId, vehicle.getRcDocument());
             }

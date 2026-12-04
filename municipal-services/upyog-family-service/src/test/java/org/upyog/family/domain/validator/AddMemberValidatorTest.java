@@ -170,7 +170,7 @@ class AddMemberValidatorTest {
                 .build();
 
         UserIncomeDetail income = UserIncomeDetail.builder()
-                .occupation("SALARIED_PRIVATE")
+                .sourceOfIncome("SALARIED_PRIVATE")
                 .annualIncome(BigDecimal.valueOf(600000))
                 .build();
 
@@ -183,7 +183,7 @@ class AddMemberValidatorTest {
                 .build();
 
         validRequest.getMember().setProperties(Collections.singletonList(urbanProp));
-        validRequest.getMember().setIncome(income);
+        validRequest.getMember().setIncomes(Collections.singletonList(income));
         validRequest.getMember().setVehicles(Collections.singletonList(vehicle));
         validRequest.getMember().setCitizenDetails(citizenDetails);
 
@@ -244,7 +244,7 @@ class AddMemberValidatorTest {
                 .annualIncome(BigDecimal.valueOf(-500))
                 .build();
 
-        validRequest.getMember().setIncome(income);
+        validRequest.getMember().setIncomes(Collections.singletonList(income));
 
         when(familyRepository.findActiveFamilyIdsByMemberUuid("member-uuid-2")).thenReturn(Collections.emptyList());
         when(requesterDxClient.verifyConsentToken(eq("CONSENT-VERIFIED-12345"), eq("member-uuid-2"), eq("FAM-2026-0001"), eq("pg.citya"), any())).thenReturn(true);
@@ -303,7 +303,7 @@ class AddMemberValidatorTest {
 
         UserIncomeDetail rootIncome = UserIncomeDetail.builder()
                 .annualIncome(BigDecimal.valueOf(500000))
-                .occupation("SALARIED")
+                .sourceOfIncome("SALARIED")
                 .build();
 
         UserVehicleDetail rootVehicle = UserVehicleDetail.builder()
@@ -323,7 +323,7 @@ class AddMemberValidatorTest {
                 .consentToken("CONSENT-VERIFIED-12345")
                 .citizenDetails(rootCitizen)
                 .properties(Collections.singletonList(rootProp))
-                .income(rootIncome)
+                .incomes(Collections.singletonList(rootIncome))
                 .vehicles(Collections.singletonList(rootVehicle))
                 .build();
 
@@ -335,7 +335,7 @@ class AddMemberValidatorTest {
         assertNotNull(rootPayloadRequest.getMember());
         assertEquals("Root Citizen", rootPayloadRequest.getMember().getName());
         assertEquals(1, rootPayloadRequest.getMember().getProperties().size());
-        assertEquals(rootIncome, rootPayloadRequest.getMember().getIncome());
+        assertEquals(rootIncome, rootPayloadRequest.getMember().getIncomes().get(0));
         assertEquals(1, rootPayloadRequest.getMember().getVehicles().size());
     }
 }

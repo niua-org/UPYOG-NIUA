@@ -14,6 +14,8 @@ import org.upyog.family.domain.model.asset.UrbanPropertyDetail;
 import org.upyog.family.domain.model.asset.UserIncome;
 import org.upyog.family.domain.model.asset.UserProperty;
 import org.upyog.family.domain.model.asset.UserVehicle;
+import org.upyog.family.persistence.repository.FamilyDocumentRepository;
+import org.upyog.family.persistence.repository.FamilyMemberDetailRepository;
 import org.upyog.family.persistence.repository.FamilyRepository;
 import org.upyog.family.persistence.repository.IdGenRepository;
 import org.upyog.family.persistence.repository.UserClient;
@@ -71,12 +73,18 @@ class FamilyMemberAssetServiceTest {
     @Mock
     private FamilyRepository familyRepository;
 
+    @Mock
+    private FamilyMemberDetailRepository memberDetailRepository;
+
+    @Mock
+    private FamilyDocumentRepository familyDocumentRepository;
+
     private FamilyMemberAssetService service;
     private RequestInfo requestInfo;
 
     @BeforeEach
     void setUp() {
-        AssetAuthorizationService authService = new AssetAuthorizationService(userClient, familyRepository);
+        AssetAuthorizationService authService = new AssetAuthorizationService(userClient, familyRepository, null, familyDocumentRepository);
         service = new FamilyMemberAssetService(
                 propertyRepository,
                 incomeRepository,
@@ -84,7 +92,8 @@ class FamilyMemberAssetServiceTest {
                 authService,
                 idGenRepository,
                 urbanPropertyService,
-                userClient
+                userClient,
+                memberDetailRepository
         );
         requestInfo = RequestInfo.builder()
                 .userInfo(User.builder().uuid("actor-uuid-1").type("EMPLOYEE").build())
@@ -95,10 +104,7 @@ class FamilyMemberAssetServiceTest {
     @DisplayName("persistMemberAssets should save rural property, income, and vehicle declarations locally")
     void persistMemberAssets_Success() {
         when(idGenRepository.generateRuralPropertyId(any(), eq("pg.citya"))).thenReturn("RP-2026-0001");
-        when(incomeRepository.findActiveIncomeIdByUserUuid("member-uuid-1")).thenReturn(null);
         when(vehicleRepository.findVehicleIdByUserAndNumber("member-uuid-1", "DL01AB1234")).thenReturn(null);
-        when(userClient.createDocument(any(UserDocument.class), anyString(), anyString(), any()))
-                .thenAnswer(inv -> inv.getArgument(0));
 
         org.upyog.family.web.contract.UserProperty ruralProp = org.upyog.family.web.contract.UserProperty.builder()
                 .localityType(AssetConstants.LOCALITY_TYPE_RURAL)
@@ -115,7 +121,7 @@ class FamilyMemberAssetServiceTest {
                 .build();
 
         UserIncomeDetail income = UserIncomeDetail.builder()
-                .occupation("FARMER")
+                .sourceOfIncome("FARMER")
                 .annualIncome(new BigDecimal("180000"))
                 .identifierType("PAN")
                 .identifierValue("ABCDE1234F")
@@ -131,7 +137,7 @@ class FamilyMemberAssetServiceTest {
                 .userUuid("member-uuid-1")
                 .tenantId("pg.citya")
                 .properties(Collections.singletonList(ruralProp))
-                .income(income)
+                .incomes(Collections.singletonList(income))
                 .vehicles(Collections.singletonList(vehicle))
                 .build();
 
@@ -143,7 +149,10 @@ class FamilyMemberAssetServiceTest {
         assertEquals(1, propCaptor.getValue().getOwners().size());
         verify(incomeRepository).saveIncome(any(UserIncome.class));
         verify(vehicleRepository).saveVehicle(any(UserVehicle.class));
-        verify(userClient).createDocument(any(UserDocument.class), eq("member-uuid-1"), eq("pg.citya"), eq(requestInfo));
+        assertNotNull(propCaptor.getValue().getDocumentId());
+        assertEquals(AssetConstants.DOC_REF_TYPE_PROPERTY, propCaptor.getValue().getDocument().getReferenceType());
+        assertEquals(propCaptor.getValue().getId(), propCaptor.getValue().getDocument().getReferenceId());
+        verifyNoInteractions(userClient);
     }
 
     @Test
@@ -167,7 +176,7 @@ class FamilyMemberAssetServiceTest {
                 .id("inc-1")
                 .userUuid("member-uuid-1")
                 .tenantId("pg.citya")
-                .occupation("ENGINEER")
+                .sourceOfIncome("ENGINEER")
                 .annualIncome(new BigDecimal("750000"))
                 .identifierType("PAN")
                 .identifierValue("ABCDE1234F")
@@ -183,8 +192,8 @@ class FamilyMemberAssetServiceTest {
 
         when(propertyRepository.findPropertiesByUserUuids(anyList(), anyBoolean()))
                 .thenReturn(Collections.singletonMap("member-uuid-1", Collections.singletonList(prop)));
-        when(incomeRepository.findActiveIncomesByUserUuids(anyList(), anyBoolean()))
-                .thenReturn(Collections.singletonMap("member-uuid-1", income));
+        when(incomeRepository.findActiveIncomeListsByUserUuids(anyList(), anyBoolean()))
+                .thenReturn(Collections.singletonMap("member-uuid-1", Collections.singletonList(income)));
         when(vehicleRepository.findVehiclesByUserUuids(anyList(), anyBoolean()))
                 .thenReturn(Collections.singletonMap("member-uuid-1", Collections.singletonList(vehicle)));
 
@@ -193,10 +202,10 @@ class FamilyMemberAssetServiceTest {
                 .filestoreId("fs-1")
                 .documentType("SALE_DEED")
                 .build();
-        when(userClient.searchDocumentsByIds(anyList(), eq("pg.citya"), eq(requestInfo)))
+        when(familyDocumentRepository.findDocumentsByIds(anyList()))
                 .thenReturn(Map.of("doc-1", hydratedDoc));
 
-        FamilyMember member = FamilyMember.builder().userUuid("member-uuid-1").build();
+        FamilyMember member = FamilyMember.builder().id("m-1").memberId("MEM-1").userUuid("member-uuid-1").build();
         Family family = Family.builder()
                 .familyId("FAM-1")
                 .tenantId("pg.citya")
@@ -210,8 +219,9 @@ class FamilyMemberAssetServiceTest {
         assertEquals("PT-101", member.getProperties().get(0).getUrbanPropertyDetail().getUpyogPropertyId());
         assertEquals("fs-1", member.getProperties().get(0).getDocument().getFilestoreId());
 
-        assertNotNull(member.getIncome());
-        assertEquals("ENGINEER", member.getIncome().getOccupation());
+        assertNotNull(member.getIncomes());
+        assertEquals(1, member.getIncomes().size());
+        assertEquals("ENGINEER", member.getIncomes().get(0).getSourceOfIncome());
 
         assertNotNull(member.getVehicles());
         assertEquals(1, member.getVehicles().size());

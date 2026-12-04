@@ -289,7 +289,7 @@ class FamilyValidatorTest {
                 .build();
 
         UserIncomeDetail income = UserIncomeDetail.builder()
-                .occupation("SALARIED")
+                .sourceOfIncome("SALARIED")
                 .annualIncome(new BigDecimal("850000.00"))
                 .identifierType("PAN")
                 .identifierValue("AFZPK7190K")
@@ -301,7 +301,7 @@ class FamilyValidatorTest {
                 .build();
 
         family.getMembers().get(0).setProperties(Collections.singletonList(ruralProp));
-        family.getMembers().get(0).setIncome(income);
+        family.getMembers().get(0).setIncomes(Collections.singletonList(income));
         family.getMembers().get(0).setVehicles(Collections.singletonList(vehicle));
         family.setFamilyAddressPropertyId("KHASRA-842/1");
 

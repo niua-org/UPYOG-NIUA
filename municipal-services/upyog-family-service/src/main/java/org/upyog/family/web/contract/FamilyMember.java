@@ -14,6 +14,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.upyog.family.domain.model.ExitReason;
 import org.upyog.family.domain.model.MemberStatus;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -184,11 +185,12 @@ public class FamilyMember {
     private List<UserProperty> properties = new ArrayList<>();
 
     /**
-     * Income declaration and employment verification details for this member.
+     * Income declarations and employment verification details for this member.
      */
     @Valid
-    @JsonProperty("income")
-    private UserIncomeDetail income;
+    @JsonProperty("incomes")
+    @Builder.Default
+    private List<UserIncomeDetail> incomes = new ArrayList<>();
 
     /**
      * Vehicle ownership declarations for this member.
@@ -197,6 +199,95 @@ public class FamilyMember {
     @JsonProperty("vehicles")
     @Builder.Default
     private List<UserVehicleDetail> vehicles = new ArrayList<>();
+
+    /**
+     * Whether the citizen is currently residing in India.
+     */
+    @JsonProperty("residingInIndia")
+    private Boolean residingInIndia;
+
+    /**
+     * Marital status (e.g. {@code MARRIED}, {@code UNMARRIED}, {@code SEPARATED}, {@code WIDOWER}, {@code DIVORCED}).
+     */
+    @JsonProperty("maritalStatus")
+    private String maritalStatus;
+
+    @JsonProperty("isVoterInState")
+    private Boolean isVoterInState;
+
+    @JsonProperty("voterIdNumber")
+    private String voterIdNumber;
+
+    @JsonProperty("voterIdDocFilestoreId")
+    private String voterIdDocFilestoreId;
+
+    /** Voter ID certificate issue date ({@code YYYY-MM-DD}). */
+    @JsonProperty("voterIdIssueDate")
+    private String voterIdIssueDate;
+
+    /** Name or designation of the Electoral Registration Officer of State. */
+    @JsonProperty("voterElectoralRegistrationOfficer")
+    private String voterElectoralRegistrationOfficer;
+
+    /** Flag indicating whether the member is Divyang (person with disability). */
+    @JsonProperty("isDivyang")
+    private Boolean isDivyang;
+
+    /** Divyang classification ({@code PERMANENT}, {@code TEMPORARY}, {@code PARTIAL}). */
+    @JsonProperty("divyangType")
+    private String divyangType;
+
+    /** Certified disability percentage. */
+    @JsonProperty("divyangPercentage")
+    private BigDecimal divyangPercentage;
+
+    /** Divyang certificate FileStore ID (persisted in {@code ug_family_document}). */
+    @JsonProperty("divyangDocFilestoreId")
+    private String divyangDocFilestoreId;
+
+    /** Issuing authority name for the Divyang certificate. */
+    @JsonProperty("divyangCertificateIssuedBy")
+    private String divyangCertificateIssuedBy;
+
+    /** Divyang certificate validity date ({@code YYYY-MM-DD}) for temporary certificates. */
+    @JsonProperty("divyangCertificateValidity")
+    private String divyangCertificateValidity;
+
+    /** Bank account detail declarations owned by this member. */
+    @Valid
+    @JsonProperty("bankDetails")
+    @Builder.Default
+    private List<FamilyMemberBankDetail> bankDetails = new ArrayList<>();
+
+    /** Agricultural landholding declarations owned by this member. */
+    @Valid
+    @JsonProperty("agricultureLandDetails")
+    @Builder.Default
+    private List<FamilyMemberAgricultureLandDetail> agricultureLandDetails = new ArrayList<>();
+
+    /** Educational qualification records for this member. */
+    @Valid
+    @JsonProperty("educationalDetails")
+    @Builder.Default
+    private List<FamilyMemberEducationalDetail> educationalDetails = new ArrayList<>();
+
+    /** Place-of-birth and state residency records for this member. */
+    @Valid
+    @JsonProperty("pobDetails")
+    @Builder.Default
+    private List<FamilyMemberPobDetail> pobDetails = new ArrayList<>();
+
+    /** Parent and spouse relation declarations for this member. */
+    @Valid
+    @JsonProperty("relationDetails")
+    @Builder.Default
+    private List<FamilyMemberRelationDetail> relationDetails = new ArrayList<>();
+
+    /** Member-level proof documents persisted in {@code ug_family_document}. */
+    @Valid
+    @JsonProperty("documents")
+    @Builder.Default
+    private List<FamilyDocument> documents = new ArrayList<>();
 
     /**
      * Standard UPYOG audit metadata recording actor UUIDs and epoch creation/modification timestamps.

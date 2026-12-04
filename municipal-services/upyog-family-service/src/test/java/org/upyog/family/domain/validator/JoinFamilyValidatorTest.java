@@ -144,7 +144,7 @@ class JoinFamilyValidatorTest {
                 .build();
 
         UserIncomeDetail income = UserIncomeDetail.builder()
-                .occupation("SALARIED_PRIVATE")
+                .sourceOfIncome("SALARIED_PRIVATE")
                 .annualIncome(BigDecimal.valueOf(500000))
                 .build();
 
@@ -165,7 +165,7 @@ class JoinFamilyValidatorTest {
                 .txnId("OTP-1234")
                 .citizenDetails(citizenDetails)
                 .properties(Collections.singletonList(urbanProp))
-                .income(income)
+                .incomes(Collections.singletonList(income))
                 .vehicles(Collections.singletonList(vehicle))
                 .build();
 
@@ -321,7 +321,7 @@ class JoinFamilyValidatorTest {
                 .applicantUserUuid("applicant-uuid-5")
                 .relationshipWithHead("SON")
                 .txnId("OTP-1234")
-                .income(income)
+                .incomes(Collections.singletonList(income))
                 .build();
 
         when(familyRepository.findActiveFamilyIdsByMemberUuid("applicant-uuid-5")).thenReturn(Collections.emptyList());

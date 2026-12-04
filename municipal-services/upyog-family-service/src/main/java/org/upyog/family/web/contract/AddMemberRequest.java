@@ -92,11 +92,12 @@ public class AddMemberRequest {
     private List<UserProperty> properties = new ArrayList<>();
 
     /**
-     * Declared income, employment taxonomy, and salary/tax proof documents.
+     * Declared income records, employment taxonomy, and salary/tax proof documents.
      */
     @Valid
-    @JsonProperty("income")
-    private UserIncomeDetail income;
+    @JsonProperty("incomes")
+    @Builder.Default
+    private List<UserIncomeDetail> incomes = new ArrayList<>();
 
     /**
      * Declared motor vehicles, VAHAN classifications, and RC documents.
@@ -163,15 +164,17 @@ public class AddMemberRequest {
     }
 
     /**
-     * Resolves declared income, preferring top-level declaration if present.
+     * Resolves declared incomes, preferring top-level list if present and non-empty.
      *
-     * @return declared income model
+     * @return declared income list
      */
-    public UserIncomeDetail getIncome() {
-        if (income != null) {
-            return income;
+    public List<UserIncomeDetail> getIncomes() {
+        if (incomes != null && !incomes.isEmpty()) {
+            return incomes;
         }
-        return member != null ? member.getIncome() : null;
+        return member != null && member.getIncomes() != null
+                ? member.getIncomes()
+                : Collections.emptyList();
     }
 
     /**
@@ -202,7 +205,7 @@ public class AddMemberRequest {
                 .relationshipWithHead(relationshipWithHead)
                 .citizenDetails(citizenDetails)
                 .properties(properties != null ? properties : new ArrayList<>())
-                .income(income)
+                .incomes(incomes != null ? incomes : new ArrayList<>())
                 .vehicles(vehicles != null ? vehicles : new ArrayList<>())
                 .consentToken(consentToken)
                 .build();

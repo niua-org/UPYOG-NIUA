@@ -58,6 +58,7 @@ public final class AssetConstants {
     public static final String MSG_VEHICLE_DEACTIVATED_SUCCESS = "Vehicle marked as inactive successfully";
 
     // Income
+    public static final String SOURCE_UNEMPLOYED = "UNEMPLOYED";
     public static final String ERROR_INCOME_NOT_FOUND = "INCOME_NOT_FOUND";
     public static final String ERROR_INVALID_INCOME_REQUEST = "INVALID_INCOME_REQUEST";
     public static final String ERROR_INCOME_MANDATORY_FIELDS = "INCOME_MANDATORY_FIELDS";
@@ -65,6 +66,9 @@ public final class AssetConstants {
     public static final String MSG_INCOME_NOT_FOUND = "Income record not found with ID: ";
     public static final String MSG_INCOME_ACCESS_DENIED = "Unauthorized access: Income record does not belong to specified citizen";
     public static final String MSG_INCOME_DEACTIVATED_SUCCESS = "Income declaration marked as inactive successfully";
+    public static final String MSG_ANNUAL_INCOME_GREATER_THAN_ZERO = "Annual income must be greater than zero";
+    public static final String MSG_INVALID_IDENTIFIER_TYPE_PREFIX = "Invalid identifierType: ";
+    public static final String MSG_ALLOWABLE_TYPES_SUFFIX = ". Allowable types are ";
 
     // Urban Property OTP & Consent
     public static final String MSG_PROPERTY_SEARCH_MANDATORY_FIELDS = "tenantId and propertyId are mandatory.";
