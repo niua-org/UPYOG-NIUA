@@ -25,6 +25,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+/** Covers workflow creation and transitions, including invalid responses and service failures. */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class WorkflowServiceImplTest {
@@ -46,6 +47,7 @@ class WorkflowServiceImplTest {
         when(applicationConfig.getConfigWorkflowModule()).thenReturn("MDMS");
     }
 
+    /** Verifies successful workflow creation returns the workflow identifier. */
     @Test
     void createWorkflow_success_returnsWorkflowId() {
         Map<String, Object> response = Map.of(
@@ -61,6 +63,7 @@ class WorkflowServiceImplTest {
         assertThat(requestCaptor.getValue()).isNotNull();
     }
 
+    /** Verifies workflow creation fails when the response has no process instance. */
     @Test
     void createWorkflow_emptyResponse_throwsException() {
         when(restTemplate.postForObject(any(), any(), eq(Map.class))).thenReturn(new HashMap<>());
@@ -71,6 +74,7 @@ class WorkflowServiceImplTest {
                 .hasMessageContaining("did not return a workflow identifier");
     }
 
+    /** Verifies workflow service errors are converted to configuration workflow exceptions. */
     @Test
     void createWorkflow_restFailure_throwsException() {
         when(restTemplate.postForObject(eq("http://workflow/transition"), any(), eq(Map.class)))
@@ -82,6 +86,7 @@ class WorkflowServiceImplTest {
                 .hasMessageContaining("Unable to process the configuration workflow action");
     }
 
+    /** Verifies successful workflow transitions return the resulting workflow identifier. */
     @Test
     void transitionWorkflow_success_returnsWorkflowId() {
         Map<String, Object> instance = new HashMap<>();
@@ -97,6 +102,7 @@ class WorkflowServiceImplTest {
         assertThat(workflowId).isEqualTo("wf-transition");
     }
 
+    /** Verifies transitions fail when the response omits process instances. */
     @Test
     void transitionWorkflow_missingProcessInstances_throwsException() {
         when(restTemplate.postForObject(any(), any(), eq(Map.class))).thenReturn(Map.of("status", "ok"));

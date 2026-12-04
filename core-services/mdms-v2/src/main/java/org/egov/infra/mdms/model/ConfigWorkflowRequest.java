@@ -1,6 +1,5 @@
 package org.egov.infra.mdms.model;
 
-import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Data;
 import org.egov.common.contract.request.RequestInfo;
@@ -15,7 +14,6 @@ public class ConfigWorkflowRequest {
     /**
      * Configuration on which the operation is performed.
      */
-    @JsonAlias({"configStaging", "config"})
     private Config config;
 
     /** Operation requested for the configuration. */

@@ -24,6 +24,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+/** Covers configuration lifecycle, workflow authorization, and search filtering. */
 @ExtendWith(MockitoExtension.class)
 class ConfigServiceImplTest {
 
@@ -44,6 +45,7 @@ class ConfigServiceImplTest {
         service = new ConfigServiceImpl(configRepository, workflowService, applicationConfig);
     }
 
+    /** Verifies the first theme receives defaults and is staged for workflow approval. */
     @Test
     void create_firstThemeForTenant_setsSystemDefaultAndPersists() {
         stubWorkflowDefaults();
@@ -67,6 +69,7 @@ class ConfigServiceImplTest {
         verify(configRepository).createStaging(created);
     }
 
+    /** Verifies duplicate theme names are rejected. */
     @Test
     void create_duplicateThemeName_throwsCustomException() {
         stubWorkflowDefaults();
@@ -85,6 +88,7 @@ class ConfigServiceImplTest {
                 .hasMessageContaining("Theme name already exists");
     }
 
+    /** Verifies non-draft configurations cannot be edited or sent to workflow. */
     @Test
     void update_nonDraftRecordIsRejectedBeforeWorkflow() {
         Config request = Config.builder()
@@ -110,6 +114,7 @@ class ConfigServiceImplTest {
         verify(workflowService, never()).createWorkflow(any(), any());
     }
 
+    /** Verifies draft edits retain creator metadata and start the requested workflow. */
     @Test
     void update_existingDraftChecksScopeBeforeStartingWorkflow() {
         Config stored = Config.builder()
@@ -140,6 +145,7 @@ class ConfigServiceImplTest {
         verify(configRepository).updateDraft(updated);
     }
 
+    /** Verifies workflow transitions use persisted configuration fields, not client values. */
     @Test
     void updateWorkflowStatus_usesStoredConfigInsteadOfRequestFields() {
         Config stored = Config.builder()
@@ -176,6 +182,7 @@ class ConfigServiceImplTest {
         verify(configRepository).update(result, "APPROVE");
     }
 
+    /** Verifies workflow actions are rejected unless the configuration is pending. */
     @Test
     void updateWorkflowStatus_rejectsNonPendingWorkflowActions() {
         when(configRepository.findByIdAndTenantId(THEME_ID, "pg.citya"))
@@ -195,6 +202,7 @@ class ConfigServiceImplTest {
         verify(workflowService, never()).transitionWorkflow(any(), any(), any());
     }
 
+    /** Verifies deployment is restricted to users with the configuration-admin role. */
     @Test
     void updateWorkflowStatus_requiresConfigAdminForDeployment() {
         when(configRepository.findByIdAndTenantId(THEME_ID, "pg.citya"))
@@ -214,6 +222,7 @@ class ConfigServiceImplTest {
         verify(configRepository, never()).deployConfig(any());
     }
 
+    /** Verifies non-admin searches are restricted to deployed configurations. */
     @Test
     void search_appliesDeployedOnlyFilterForNonAdmins() {
         service.search(
@@ -225,6 +234,7 @@ class ConfigServiceImplTest {
                 "DEPLOYED", false, 0, 25);
     }
 
+    /** Verifies configuration administrators can search across all statuses. */
     @Test
     void search_allowsConfigAdminToSearchAllStatuses() {
         service.search(
