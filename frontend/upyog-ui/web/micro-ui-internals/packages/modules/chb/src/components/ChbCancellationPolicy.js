@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import React, { useState,useEffect } from 'react';
 import { CardLabel, CardText, CardLabelDesc, CardSubHeader, Modal } from "@nudmcdgnpm/digit-ui-react-components";
 import { useTranslation } from "react-i18next";
@@ -54,7 +55,7 @@ const CloseBtn = (props) => {
  * - A component that displays modals for cancellation policy, price breakup, and demand estimation.
  * - Includes a close button to hide the modals.
  */
-const ChbCancellationPolicy = ({ slotDetail, SlotSearchData }) => {
+const ChbCancellationPolicy = ({ slotDetail, SlotSearchData, priceTarget }) => {
   const [showCancellationPolicy, setShowCancellationPolicy] = useState(false);
   const [showPriceBreakup, setShowPriceBreakup] = useState(false);
   const [showdemandEstimation,setShowDemandEstimation]=useState(false);
@@ -124,20 +125,42 @@ const ChbCancellationPolicy = ({ slotDetail, SlotSearchData }) => {
 
 
 
-  const calculateTotalAmount = (CalculationType) => {
-    return CalculationType.reduce((total, item) => total + item.taxAmount, 0);
-  };
+  // The sidebar and inline Summary panel share the same demand estimate.
+  const charges = mutation.data?.demands?.[0]?.demandDetails;
+  // Calculate the total once for both the original modal and the wizard panels.
+  const totalAmount = charges?.reduce((total, item) => total + item.taxAmount, 0);
+  const formatAmount = (amount) => new Intl.NumberFormat("en-IN", {
+    style: "currency", currency: "INR", maximumFractionDigits: 2, minimumFractionDigits: 0,
+  }).format(amount);
   return (
     <div>
+      {priceTarget && createPortal(<div className="chb-flow-charges" id="chb-flow-price-breakup">
+        <div className="chb-flow-actions">
+          <h3>Price Breakups</h3>
+          <button type="button" className="chb-flow-link" onClick={handlePriceBreakupClick} aria-expanded={showPriceBreakup}>
+            {showPriceBreakup ? "Hide details ↑" : "View charge details ↓"}
+          </button>
+        </div>
+        {showPriceBreakup && <ul>{charges?.map((charge, index) =>
+          <li className="chb-flow-actions" key={index}><span>{t(charge.taxHeadMasterCode)}</span><span>{formatAmount(charge.taxAmount)}</span></li>
+        )}</ul>}
+        <div className="chb-flow-actions chb-flow-estimate"><strong>Grand total · estimate</strong>
+          <strong>{charges ? formatAmount(totalAmount) : "—"}</strong></div>
+      </div>, priceTarget)}
       <CardSubHeader className="chb-chb-cancellation-policy-header">
         {t("CHB_TOTAL_BOOKING_AMOUNT")}
       </CardSubHeader>
       <div className="chb-chb-cancellation-policy-flex-row">
         <div className="chb-chb-cancellation-policy-spacing-2">
-          Rs {mutation.data?.demands[0]?.demandDetails ? calculateTotalAmount(mutation.data?.demands[0]?.demandDetails) : 'Loading...'} /-
+          Rs {totalAmount ?? 'Loading...'} /-
         </div>
         <div 
-          onClick={handlePriceBreakupClick} 
+          onClick={() => {
+            if (priceTarget) {
+              setShowPriceBreakup(true);
+              priceTarget.scrollIntoView({ block: "center" });
+            } else handlePriceBreakupClick();
+          }}
           className="chb-chb-cancellation-policy-clickable"
         >
           {t("CHB_PRICE_BREAKUP")}
@@ -185,7 +208,7 @@ const ChbCancellationPolicy = ({ slotDetail, SlotSearchData }) => {
           onClose={handleCancellationPolicyClick}  // Pass onClose prop
         />
       )}
-      {showPriceBreakup && (
+      {showPriceBreakup && !priceTarget && (
         <Modal
           headerBarMain={<CardSubHeader className="chb-chb-cancellation-policy-header-2">{t('CHB_PRICE_BREAKUP')}</CardSubHeader>}
           headerBarEnd={<CloseBtn onClick={handlePriceBreakupClick} />}
@@ -194,7 +217,7 @@ const ChbCancellationPolicy = ({ slotDetail, SlotSearchData }) => {
             <div>
               <CardLabelDesc className="chb-chb-cancellation-policy-card-2">{t("CHB_ESTIMATE_PRICE_DETAILS)")}</CardLabelDesc>
               <ul>
-                {mutation.data?.demands[0]?.demandDetails && mutation.data?.demands[0]?.demandDetails.map((demands, index) => (
+                {charges?.map((demands, index) => (
                   <li key={index} className="chb-chb-cancellation-policy-flex-row-2">
                     <CardText>{t(`${demands.taxHeadMasterCode}`)}</CardText>
                     <CardText>Rs {demands.taxAmount}</CardText>
@@ -204,7 +227,7 @@ const ChbCancellationPolicy = ({ slotDetail, SlotSearchData }) => {
               <hr />
               <div className="chb-chb-cancellation-policy-flex-row-3">
                 <CardLabelDesc>{t("CHB_TOTAL")}</CardLabelDesc>
-                <CardLabelDesc>Rs {mutation.data?.demands[0]?.demandDetails && calculateTotalAmount(mutation.data?.demands[0]?.demandDetails)}</CardLabelDesc>
+                <CardLabelDesc>Rs {totalAmount}</CardLabelDesc>
               </div>
             </div>
           }

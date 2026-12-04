@@ -1,5 +1,6 @@
+import CHBSectionForm from "../components/CHBSectionForm";
 import React, { useEffect, useState } from "react";
-import { CardLabel, Dropdown, UploadFile, Toast, Loader, FormStep, LabelFieldPair,Card,CardSubHeader,CardLabelDesc} from "@nudmcdgnpm/digit-ui-react-components";
+import { CardLabel, Dropdown, UploadFile, Toast, Loader, LabelFieldPair,Card,CardSubHeader,CardLabelDesc} from "@nudmcdgnpm/digit-ui-react-components";
 import ChbCancellationPolicy from "../components/ChbCancellationPolicy";
 import Timeline from "../components/CHBTimeline";
 import { TimerValues } from "../components/TimerValues";
@@ -43,17 +44,15 @@ import { TimerValues } from "../components/TimerValues";
  * - `onAdd`: Placeholder function for adding additional logic (currently empty).
  * 
  * Effects:
- * - `useEffect`: Iterates over the fetched document list and sets additional properties like `hasDropdown` and `isRequired` for each document.
+ * - Uses the configured document groups to determine whether uploads are complete.
  * 
  * Returns:
  * - A form step component that allows users to upload and manage documents, with validation and error handling.
  */
-const CHBDocumentDetails = ({ t, config, onSelect, userType, formData, setError: setFormError, clearErrors: clearFormErrors, formState,value=formData.slotlist}) => {
+const CHBDocumentDetails = ({ embedded = false, t, config, onSelect, userType, formData, setError: setFormError, clearErrors: clearFormErrors, formState,value=formData.slotlist}) => {
   const tenantId = Digit.ULBService.getStateId();
   const [documents, setDocuments] = useState(formData?.documents?.documents || value?.existingDataSet?.documents?.documents  || []);
   const [error, setError] = useState(null);
-  const [enableSubmit, setEnableSubmit] = useState(true);
-  const [checkRequiredFields, setCheckRequiredFields] = useState(false);
 
   // const tenantId = Digit.ULBService.getCurrentTenantId();
     const stateId = Digit.ULBService.getStateId();
@@ -71,20 +70,13 @@ const CHBDocumentDetails = ({ t, config, onSelect, userType, formData, setError:
   const onSkip = () => onSelect();
   function onAdd() {}
 
-  useEffect(() => {
-    let count = 0;
-    data?.CHB?.Documents.map((doc) => {
-      doc.hasDropdown = true;
-      
-      let isRequired = false;
-      documents.map((data) => {
-        if (doc.required && data?.documentType.includes(doc.code)) isRequired = true;
-      });
-      if (!isRequired && doc.required) count = count + 1;
-    });
-    if ((count == "0" || count == 0) && documents.length > 0) setEnableSubmit(false);
-    else setEnableSubmit(true);
-  }, [documents, checkRequiredFields]);
+  const documentGroups = data?.CHB?.Documents || [];
+  // Track required proofs by document group using the uploaded document records.
+  const missingRequiredDocument = documentGroups.some((group) =>
+    group.required && !documents.some((document) => document.documentType?.includes(group.code))
+  );
+  // Compute readiness from current uploads so removing a required file immediately blocks review.
+  const isIncomplete = documents.length === 0 || missingRequiredDocument;
 
   const formatSlotDetails = (slots) => {
     const sortedSlots = slots.sort((a, b) => new Date(a.bookingDate) - new Date(b.bookingDate));
@@ -100,7 +92,9 @@ const CHBDocumentDetails = ({ t, config, onSelect, userType, formData, setError:
 
   return (
     <div>
-      <Timeline currentStep={5} />
+      {/* Only the standalone upload screen owns its timeline and reservation header. */}
+      {!embedded && <>
+<Timeline currentStep={5} />
       <Card>
         <CardSubHeader>
           <div className="chb-chbaddress-details-fullwidth">
@@ -112,27 +106,19 @@ const CHBDocumentDetails = ({ t, config, onSelect, userType, formData, setError:
         </CardSubHeader>
         <ChbCancellationPolicy slotDetail={value?.bookingSlotDetails} SlotSearchData={value}/>
       </Card>
+      </>}
       {!isLoading ? (
-        <FormStep t={t} config={config} onSelect={handleSubmit} onSkip={onSkip} isDisabled={enableSubmit} onAdd={onAdd}>
+        <CHBSectionForm embedded={embedded} t={t} config={config} onSelect={handleSubmit} onSkip={onSkip} isDisabled={isIncomplete} onAdd={onAdd}>
           <CardSubHeader>{t(`CHB_PROOF_OF_DOCUMENTS`)}</CardSubHeader>
           <CardLabelDesc>{t(`CHB_UPLOAD_RESTRICTIONS_TYPES`)}</CardLabelDesc>
           <CardLabelDesc>{t(`CHB_UPLOAD_RESTRICTIONS_SIZE`)}</CardLabelDesc>
-          {data?.CHB?.Documents?.map((document, index) => {
-            return (
-              <CHBSelectDocument
-                key={index}
-                document={document}
-                t={t}
-                error={error}
-                setError={setError}
-                setDocuments={setDocuments}
-                documents={documents}
-                setCheckRequiredFields={setCheckRequiredFields}
-              />
-            );
-          })}
+          {/* Render each configured upload group directly with its own document code. */}
+          {documentGroups.map((document) => (
+            <CHBSelectDocument key={document.code} document={document} t={t} setError={setError}
+              setDocuments={setDocuments} documents={documents} />
+          ))}
           {error && <Toast label={error} onClose={() => setError(null)} error />}
-        </FormStep>
+        </CHBSectionForm>
       ) : (
         <Loader />
       )}
@@ -249,8 +235,7 @@ function CHBSelectDocument({
 
   return (
     <div className="chb-chbdocument-details-bottom-spacing">
-      {doc?.hasDropdown ? (
-        <LabelFieldPair>
+      <LabelFieldPair>
           <CardLabel className="card-label-smaller">{t("CHB_"+(doc?.code.replaceAll(".", "_"))) } <span className="check-page-link-button">*</span></CardLabel>
           <Dropdown
             className={`form-field ${user?.type === "EMPLOYEE" ? "field-width--employee-50" : "field-width--full"}`}
@@ -261,8 +246,7 @@ function CHBSelectDocument({
             optionKey="i18nKey"
             t={t}
           />
-        </LabelFieldPair>
-      ) : null}
+      </LabelFieldPair>
       <LabelFieldPair>
         <CardLabel className="card-label-smaller"></CardLabel>
         <div className="field">

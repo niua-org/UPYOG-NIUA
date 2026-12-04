@@ -1,5 +1,6 @@
+import CHBSectionForm from "../components/CHBSectionForm";
 import React, { useEffect, useState } from "react";
-import { FormStep, CardLabel, TextInput,Dropdown, TextArea,Card,CardSubHeader} from "@nudmcdgnpm/digit-ui-react-components";
+import { CardLabel, TextInput,Dropdown, TextArea,Card,CardSubHeader} from "@nudmcdgnpm/digit-ui-react-components";
 import { useLocation } from "react-router-dom";
 import Timeline from "../components/CHBTimeline";
 import { Controller, useForm } from "react-hook-form";
@@ -43,8 +44,9 @@ import { TimerValues } from "../components/TimerValues";
  * Returns:
  * - A form step component that allows users to input and manage slot details, with dropdowns for special category and purpose, and a text area for purpose description.
  */
+// The event panel groups the existing category, purpose, and description inputs without changing their values.
 const CHBSlotDetails
-  = ({ t, config, onSelect, userType, formData,value=formData.slotlist}) => {
+  = ({ embedded = false, t, config, onSelect, userType, formData,value=formData.slotlist}) => {
     const { pathname: url } = useLocation();
     let index = window.location.href.charAt(window.location.href.length - 1);
     const [specialCategory, setspecialcategory] = useState((formData.slots && formData.slots[index] && formData.slots[index].specialCategory) || formData?.slots?.specialCategory || value?.existingDataSet?.slots?.specialCategory || "");
@@ -130,7 +132,9 @@ const CHBSlotDetails
 
     return (
       <React.Fragment>
-        {
+        {/* Keep step headers and reservation controls on the standalone form path. */}
+        {!embedded && <>
+{
           window.location.href.includes("/citizen") ?
             <Timeline currentStep={2} />
             :<Timeline currentStep={2} />
@@ -146,15 +150,18 @@ const CHBSlotDetails
         </CardSubHeader>
         <ChbCancellationPolicy slotDetail={value?.bookingSlotDetails} SlotSearchData={value}/>
       </Card>
-        <FormStep
+      </>}
+        <CHBSectionForm embedded={embedded}
           config={config}
           onSelect={goNext}
           onSkip={onSkip}
           t={t}
           isDisabled={!specialCategory || !purpose || !purposeDescription}
         >
-          <div>
+          <div className={embedded ? "chb-detail-fields" : undefined}>
 
+        <div>
+            {/* The category dropdown starts the two-column event row. */}
             <CardLabel>{`${t("CHB_SPECIAL_CATEGORY")}`} <span className="check-page-link-button">*</span></CardLabel>
             <Controller
               control={control}
@@ -174,7 +181,10 @@ const CHBSlotDetails
               )}
 
             />
+        </div>
 
+        <div>
+            {/* The purpose dropdown sits beside the category. */}
             <CardLabel>{`${t("CHB_PURPOSE")}`} <span className="check-page-link-button">*</span></CardLabel>
             <Controller
               control={control}
@@ -193,7 +203,10 @@ const CHBSlotDetails
                 />
               )}
                 />
+        </div>
 
+        <div className="chb-flow-wide">
+          {/* The description uses the full row for longer text. */}
           <CardLabel>{`${t("CHB_PURPOSE_DESCRIPTION")}`} <span className="check-page-link-button">*</span></CardLabel>
           <TextArea
             t={t}
@@ -213,8 +226,9 @@ const CHBSlotDetails
               title: t("PURPOSE_DESCRIPTION_ERROR_MESSAGE"),
             })}
           />
-          </div>
-        </FormStep>
+        </div>
+      </div>
+        </CHBSectionForm>
       </React.Fragment>
     );
   };

@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from "react";
-import { Header, Loader, TextInput, Dropdown, SubmitBar, CardLabel, Card } from "@nudmcdgnpm/digit-ui-react-components";
+import { Loader, TextInput, Dropdown, SectionAccordion } from "@nudmcdgnpm/digit-ui-react-components";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import ChbApplication from "./chb-application";
 import { getStatusOptions } from "../../../utils";
+import "../Create/venue-booking.css";
 
 
 /**
@@ -68,7 +69,7 @@ export const CHBMyApplications = () => {
   }, [filter]);
 
   // Use the search hook with dynamic filters
-  const { isLoading, data } = Digit.Hooks.chb.useChbSearch({ filters });
+  const { isLoading, isError, data } = Digit.Hooks.chb.useChbSearch({ filters });
 
   const handleSearch = () => {
     const trimmedSearchTerm = searchTerm.trim();
@@ -82,88 +83,80 @@ export const CHBMyApplications = () => {
     setFilters(searchFilters);
   };
 
-  if (isLoading) {
-    return <Loader />;
-  }
-
   const statusOptions = getStatusOptions(t);
 
   const filteredApplications = data?.hallsBookingApplication || [];
 
   return (
-    <React.Fragment>
-      <Header>{`${t("CHB_MY_APPLICATION_HEADER")} (${filteredApplications.length})`}</Header>
-      <Card>
-        <div className="chb-myapps-container">
-          <div className="chb-myapps-search-row">
-            <div className="chb-myapps-field-col">
-              <div className="chb-myapps-field-inner">
-                <CardLabel>{t("CHB_BOOKING_NO")}</CardLabel>
-                <TextInput
-                  placeholder={t("Enter Booking No.")}
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="chb-myapps-text-input"
-                />
-              </div>
-            </div>
-            <div className="chb-myapps-field-col">
-              <div className="chb-myapps-field-inner">
-                <CardLabel>{t("PT_COMMON_TABLE_COL_STATUS_LABEL")}</CardLabel>
-                <Dropdown
-                  className="form-field"
-                  selected={status}
-                  select={setStatus}
-                  option={statusOptions}
-                  placeholder={t("Select Status")}
-                  optionKey="value"
-                  t={t}
-                />
-              </div>
+    <div className="chb-booking-flow chb-my-bookings">
+      <div className="chb-flow-actions chb-flow-heading">
+        <h1>{t("CHB_MY_APPLICATION_HEADER")}</h1>
+        <Link className="chb-flow-button chb-flow-primary" to="/upyog-ui/citizen/chb/bookHall/searchvenue">
+          + {t("CHB_NEW_BOOKING")}
+        </Link>
+      </div>
+
+      {/* The filter panel uses the wizard's card styles and stays open. */}
+      <SectionAccordion collapsible={false} className="chb-flow-card" headerClassName="chb-flow-card-heading"
+        summary={<h2>{t("CHB_BOOKING_FILTERS", { defaultValue: "Booking filters" })}</h2>}>
+        <form className="chb-flow-panel" onSubmit={(event) => { event.preventDefault(); handleSearch(); }}>
+          <div className="chb-search-fields">
+            <div>
+              <label className="card-label" htmlFor="chb-booking-number">{t("CHB_BOOKING_NO")}</label>
+              <TextInput
+                id="chb-booking-number"
+                placeholder={t("Enter Booking No.")}
+                value={searchTerm}
+                onChange={(event) => setSearchTerm(event.target.value)}
+              />
             </div>
             <div>
-              <div className="chb-myapps-search-btn-wrap">
-                <SubmitBar label={t("ES_COMMON_SEARCH")} onSubmit={handleSearch} />
-                <p className="link chb-myapps-clear-link"
-                  onClick={() => { setSearchTerm(""), setStatus("") }}>{t(`ES_COMMON_CLEAR_ALL`)}
-                </p>
+              <div className="card-label" id="chb-booking-status-label">{t("PT_COMMON_TABLE_COL_STATUS_LABEL")}</div>
+              <div role="group" aria-labelledby="chb-booking-status-label">
+                <Dropdown className="form-field" selected={status} select={setStatus}
+                  option={statusOptions} placeholder={t("Select Status")} optionKey="value" t={t} />
               </div>
             </div>
           </div>
-          <Link to="/upyog-ui/citizen/chb/bookHall/searchhall">
-            <SubmitBar className="chb-new-booking-btn" label={t("CHB_NEW_BOOKING") + " +"} />
-          </Link>
+          <div className="chb-flow-actions chb-flow-form-actions">
+            <button type="button" onClick={() => { setSearchTerm(""); setStatus(null); }}>
+              {t("ES_COMMON_CLEAR_ALL")}
+            </button>
+            <button className="chb-flow-primary" type="submit">{t("ES_COMMON_SEARCH")}</button>
+          </div>
+        </form>
+      </SectionAccordion>
+
+      <section aria-labelledby="chb-bookings-results">
+        <div className="chb-flow-actions chb-flow-results">
+          <h2 id="chb-bookings-results">{t("CHB_BOOKING_RESULTS", { defaultValue: "Booking results" })}</h2>
+          {!isLoading && !isError && <small aria-live="polite">{filteredApplications.length} {t("CHB_BOOKINGS_SHOWN", { defaultValue: "shown" })}</small>}
         </div>
-      </Card>
-      <div>
-        {filteredApplications.length > 0 &&
-          filteredApplications.map((application, index) => (
-            <div key={index}>
+        {isLoading ? <Loader /> : isError ? (
+          <p className="chb-flow-notice chb-flow-error" role="alert">{t("CS_SOMETHING_WENT_WRONG")}</p>
+        ) : filteredApplications.length ? (
+          <div className="chb-booking-results-grid">
+            {filteredApplications.map((application) => (
               <ChbApplication
+                key={application.bookingId || application.bookingNo}
                 application={application}
                 tenantId={user?.permanentCity}
                 buttonLabel={t("CHB_SUMMARY")}
               />
-            </div>
-          ))}
-        {filteredApplications.length === 0 && !isLoading && (
-          <p className="chb-myapps-msg">
-            {t("CHB_NO_APPLICATION_FOUND_MSG")}
-          </p>
+            ))}
+          </div>
+        ) : (
+          <div className="chb-flow-card chb-flow-empty"><p>{t("CHB_NO_APPLICATION_FOUND_MSG")}</p></div>
         )}
 
-        {filteredApplications.length !== 0 && data?.count > t1 && (
-          <div>
-            <p className="chb-myapps-msg">
-              <span className="link">
-                <Link to={`/upyog-ui/citizen/chb/myBookings/${t1}`}>
-                  {t("CHB_LOAD_MORE_MSG")}
-                </Link>
-              </span>
-            </p>
+        {!isLoading && !isError && filteredApplications.length > 0 && data?.count > t1 && (
+          <div className="chb-flow-actions chb-flow-form-actions">
+            <Link className="chb-flow-button" to={`/upyog-ui/citizen/chb/myBookings/${t1}`}>
+              {t("CHB_LOAD_MORE_MSG")}
+            </Link>
           </div>
         )}
-      </div>
-    </React.Fragment>
+      </section>
+    </div>
   );
 };

@@ -1,3 +1,4 @@
+import BookingSidebar from "./BookingSidebar";
 import {
   Card,
   CardHeader,
@@ -74,7 +75,7 @@ const ActionButton = ({ jumpTo }) => {
  * Returns:
  * - A review page displaying the application details, with an action button for editing and a submit button for final submission.
  */
-const CheckPage = ({ onSubmit, value = {} }) => {
+const CheckPage = ({ embedded = false, onEdit, onBack, pending, onSubmit, value = {} }) => {
   const { t } = useTranslation();
   const navigate = Digit.Hooks.useCustomNavigate();
   
@@ -114,6 +115,61 @@ const CheckPage = ({ onSubmit, value = {} }) => {
     setAgree(!agree);
   };
  
+  // The selected-venue sidebar renders its existing estimate into this Summary panel.
+  const [priceTarget, setPriceTarget] = useState(null);
+  // The wizard groups saved values into cards and uses the same final declaration.
+  if (embedded) {
+    const mask = (number) => number ? "••••" + String(number).slice(-4) : "";
+    const cards = [
+      ["Applicant Details", "applicant-details", <><p>{ownerss?.applicantName} · {mask(ownerss?.mobileNumber)}</p><p>{ownerss?.emailId}</p></>],
+      ["Event Details", "event-details", <><p>{slots?.specialCategory?.value} · {slots?.purpose?.value}</p><p>{slots?.purposeDescription}</p></>],
+      ["Address Details", "address-details", <><p>{[address?.houseNo, address?.streetName, address?.locality?.name, address?.city?.city?.name, address?.pincode].filter(Boolean).join(", ")}</p><p>{address?.landmark}</p></>],
+      ["Bank Details", "bank-details", <><p>{bankdetails?.accountHolderName} · {mask(bankdetails?.accountNumber)}</p><p>{bankdetails?.bankName} · {bankdetails?.bankBranchName} · {bankdetails?.ifscCode}</p></>],
+      ["Upload Documents", "documents", documents?.documents?.map((doc, index) =>
+        <div className="chb-flow-actions chb-flow-proof" key={doc.fileStoreId}>
+          <span>{t("CHB_" + doc.documentType?.split(".").slice(0, 2).join("_"))}</span>
+          <CHBDocument value={value} Code={doc.documentType} index={index} />
+        </div>)],
+    ];
+    return <>
+      <div className="chb-flow-heading chb-flow-actions">
+        <div><h1>Review your booking application</h1><p>Check your details and estimated charges before submitting.</p></div>
+        <div className="chb-flow-timer"><small>Time Remaining</small><TimerValues
+          timerValues={slotlist?.existingDataSet?.timervalue?.timervalue} SlotSearchData={slotlist?.searchData}
+          draftId={slotlist?.existingDataSet?.draftId} /></div>
+      </div>
+      <div className="chb-flow-notice chb-flow-success"><strong>Ready for your review</strong>
+        <div>Review your details before submitting the application.</div></div>
+      <div className="chb-flow-columns">
+        <div>
+          {cards.map(([title, route, body], index) => <section className="chb-flow-card" key={route}>
+            <div className="chb-flow-card-heading chb-flow-actions">
+              <h2><span className="chb-flow-number">{index + 1}</span>{title}</h2>
+              <button type="button" className="chb-flow-link" disabled={pending} onClick={() => onEdit(route)}>Edit</button>
+            </div>
+            <div className="chb-flow-panel">{body}</div>
+          </section>)}
+          <section className="chb-flow-card">
+            <div className="chb-flow-card-heading"><h2><span className="chb-flow-number">6</span>Summary</h2></div>
+            <div className="chb-flow-panel">
+              <div className="chb-flow-table"><ApplicationTable t={t} data={slotlistRows} columns={columns}
+                isPaginationRequired={false} totalRecords={slotlistRows.length} /></div>
+              <div ref={setPriceTarget} />
+              <CheckBox label={t("CHB_FINAL_DECLARATION_MESSAGE")} onChange={setdeclarationhandler}
+                className="chb-check-box height override for declaration checkbox-auto-height" />
+            </div>
+          </section>
+          <div className="chb-flow-actions chb-flow-form-actions">
+            <button type="button" className="chb-flow-primary" onClick={onSubmit} disabled={!agree || pending}>
+              {pending ? "Submitting…" : "Submit Booking →"}
+            </button>
+          </div>
+        </div>
+        <BookingSidebar venue={slotlist} t={t} onSearch={onBack} priceTarget={priceTarget} />
+      </div>
+    </>;
+  }
+
   return (
     <React.Fragment>
      {window.location.href.includes("/citizen") ? <Timeline currentStep={6}/> : null}
