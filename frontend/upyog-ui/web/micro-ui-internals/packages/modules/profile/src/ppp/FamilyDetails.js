@@ -148,7 +148,7 @@ const SectionHeader = ({ title }) => (
 
 // ─── RelativeFields ───────────────────────────────────────────────────────────
 
-const RelativeFields = ({ prefix, form, errors, setField, t, disabled, maxDate, stateId, deathCertOptions }) => {
+const RelativeFields = ({ prefix, form, errors, setField, t, disabled, maxDate, stateId }) => {
   const P = prefix.toUpperCase();
   const alive = form[`${prefix}Alive`];
 
@@ -224,16 +224,14 @@ const RelativeFields = ({ prefix, form, errors, setField, t, disabled, maxDate, 
 
           <DocumentUploadCard
             label={t(`FAMILY_${P}_DEATH_CERTIFICATE`)}
-            options={deathCertOptions}
-            selectedType={deathCertOptions[0]}
-            onSelectType={() => {}}
-            typePlaceholder={t("CHOOSE_DOCUMENT_TYPE")}
+            showTypeSelector={false}
             file={form[`${prefix}DeathCertificate`]}
             onFileChange={(f) => setField(`${prefix}DeathCertificate`, f)}
             error={errors[`${prefix}DeathCertificate`]}
             t={t}
             stateId={stateId}
             disabled={disabled}
+            required
           />
         </>
       )}
@@ -242,7 +240,7 @@ const RelativeFields = ({ prefix, form, errors, setField, t, disabled, maxDate, 
 };
 
 // ─── AddressSection ───────────────────────────────────────────────────────────
-const AddressSection = ({ form, errors, setField, t, disabled, allCities, structuredLocalities, addressProofOptions, stateId }) => (
+const AddressSection = ({ form, errors, setField, t, disabled, allCities, structuredLocalities, stateId }) => (
   <>
     <FormField label={t("HOUSE_NO")} required error={errors.addressHouseNo} t={t}>
       <TextInput
@@ -358,10 +356,8 @@ const AddressSection = ({ form, errors, setField, t, disabled, allCities, struct
     </FormField>
     <DocumentUploadCard
       label={t("FAMILY_ADDRESS_PROOF")}
-      options={addressProofOptions}
-      selectedType={addressProofOptions[0]}
-      onSelectType={() => {}}
-      typePlaceholder={t("CHOOSE_DOCUMENT_TYPE")}
+      required
+      showTypeSelector={false}
       file={form.addressProof}
       onFileChange={(f) => setField("addressProof", f)}
       error={errors.addressProof}
@@ -374,7 +370,7 @@ const AddressSection = ({ form, errors, setField, t, disabled, allCities, struct
 
 // ─── ElectricitySection ───────────────────────────────────────────────────────
 
-const ElectricitySection = ({ form, errors, setField, t, disabled, ownerShipOptions, consumptionForm, electricityBillOptions, stateId }) => (
+const ElectricitySection = ({ form, errors, setField, t, disabled, ownerShipOptions, consumptionForm, stateId }) => (
   <>
     <FormField label={t("FAMILY_ELECTRICITY_CONSUMER_NO")} required error={errors.electricityConsumerNo} t={t}>
       <TextInput
@@ -428,10 +424,7 @@ const ElectricitySection = ({ form, errors, setField, t, disabled, ownerShipOpti
     )}
     <DocumentUploadCard
       label={t("FAMILY_ELECTRICITY_BILL_PROOF")}
-      options={electricityBillOptions}
-      selectedType={electricityBillOptions[0]}
-      onSelectType={() => {}}
-      typePlaceholder={t("CHOOSE_DOCUMENT_TYPE")}
+      showTypeSelector={false}
       file={form.electricityBillProof}
       onFileChange={(f) => setField("electricityBillProof", f)}
       error={errors.electricityBillProof}
@@ -473,33 +466,12 @@ const FamilyDetails = ({ config, onSelect, formData }) => {
 
   const [searchParams] = useSearchParams();
   const isViewMode = searchParams.get("mode") === "view" || !!config?.isViewMode;
-
   const saved = formData?.[config?.key] || {};
   const profileStep = formData?.profileDetails || {};
-
   const [form, setFormState] = useState(() => buildInitialForm(saved, profileStep));
   const [errors, setErrors] = useState({});
   const [toast, setToast] = useState(null);
-
   const maxDate = todayISO();
-
-  const deathCertOptions = useMemo(
-    () => [{ code: "DEATH_CERTIFICATE", i18nKey: "FAMILY_DEATH_CERTIFICATE", name: t("FAMILY_DEATH_CERTIFICATE") }],
-    [t],
-  );
-
-  const divorceCertOptions = useMemo(
-    () => [{ code: "DIVORCE_CERTIFICATE", i18nKey: "FAMILY_DIVORCE_CERTIFICATE", name: t("FAMILY_DIVORCE_CERTIFICATE") }],
-    [t],
-  );
-  const addressProofOptions = useMemo(
-    () => [{ code: "ADDRESS_PROOF", i18nKey: "FAMILY_ADDRESS_PROOF", name: t("FAMILY_ADDRESS_PROOF") }],
-    [t],
-  );
-  const electricityBillOptions = useMemo(
-    () => [{ code: "ELECTRICITY_BILL", i18nKey: "FAMILY_ELECTRICITY_BILL_PROOF", name: t("FAMILY_ELECTRICITY_BILL_PROOF") }],
-    [t],
-  );
 
   // ── HOF detection ──────────────────────────────────────────────────────────
   const currentMemberUuid = searchParams.get("member");
@@ -580,6 +552,7 @@ const FamilyDetails = ({ config, onSelect, formData }) => {
         const death = form[`${p}DeathDate`];
         if (!death) e[`${p}DeathDate`] = "FAMILY_DEATH_DATE_REQUIRED";
         else if (death > maxDate) e[`${p}DeathDate`] = "FAMILY_DEATH_DATE_FUTURE";
+        if (!form[`${p}DeathCertificate`]) e[`${p}DeathCertificate`] = "FAMILY_DEATH_CERTIFICATE_REQUIRED";
       }
     });
 
@@ -609,7 +582,6 @@ const FamilyDetails = ({ config, onSelect, formData }) => {
       if (isRented(form.propertyOwnership) && !form.electricityConsumeFrom) {
         e.electricityConsumeFrom = "FAMILY_CONSUME_FROM_REQUIRED";
       }
-      if (!form.electricityBillProof) e.electricityBillProof = "FAMILY_ELECTRICITY_BILL_REQUIRED";
     }
 
     return e;
@@ -669,7 +641,7 @@ const FamilyDetails = ({ config, onSelect, formData }) => {
     onSelect(config.key, compilePayload());
   };
 
-  const relativeProps = { form, errors, setField, t, disabled: isViewMode, maxDate, stateId, deathCertOptions };
+  const relativeProps = { form, errors, setField, t, disabled: isViewMode, maxDate, stateId };
 
   return (
     <React.Fragment>
@@ -705,10 +677,8 @@ const FamilyDetails = ({ config, onSelect, formData }) => {
           {isDivorced(form.maritalStatus) && (
             <DocumentUploadCard
               label={t("FAMILY_DIVORCE_CERTIFICATE")}
-              options={divorceCertOptions}
-              selectedType={divorceCertOptions[0]}
-              onSelectType={() => {}}
-              typePlaceholder={t("CHOOSE_DOCUMENT_TYPE")}
+              required
+              showTypeSelector={false}
               file={form.divorceCertificate}
               onFileChange={(f) => setField("divorceCertificate", f)}
               error={errors.divorceCertificate}
@@ -732,7 +702,6 @@ const FamilyDetails = ({ config, onSelect, formData }) => {
                 disabled={isViewMode}
                 allCities={allCities}
                 structuredLocalities={structuredLocalities}
-                addressProofOptions={addressProofOptions}
                 stateId={stateId}
               />
 
@@ -745,7 +714,6 @@ const FamilyDetails = ({ config, onSelect, formData }) => {
                 disabled={isViewMode}
                 ownerShipOptions={PROPERTY_OWNERSHIP_OPTIONS}
                 consumptionForm={ELECTRICITY_CONSUME_FROM_OPTIONS}
-                electricityBillOptions={electricityBillOptions}
                 stateId={stateId}
               />
             </>

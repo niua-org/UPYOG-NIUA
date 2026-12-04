@@ -921,7 +921,7 @@ export const buildJoinFamilyPayload = ({
     ? [
         {
           educationQualification: otherDetails.highestEducation?.code,
-          passingYear: otherDetails.passingYear?.code || otherDetails.passingYear || undefined,
+          passingYear: otherDetails.passingYear?.code || undefined,
         },
       ]
     : undefined;
