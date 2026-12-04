@@ -506,14 +506,22 @@ const agricultureLandDetails =
             }),
       });
     }
-    if (allFamilyDetails.maritalStatus?.code === "MARRIED" && allFamilyDetails.spouseAlive !== null) {
+    if (allFamilyDetails.maritalStatus?.code === "MARRIED" && allFamilyDetails.spouseAlive != null) {
       const spouseAlive = allFamilyDetails.spouseAlive?.code === "YES";
       relationDetails.push({
         relationType: "SPOUSE",
         isAlive: spouseAlive,
         firstName: allFamilyDetails.spouseFirstName || undefined,
         lastName: allFamilyDetails.spouseLastName || undefined,
-        ...(spouseAlive && { aadhaarNumber: allFamilyDetails.spouseAadhaar || undefined }),
+        ...(spouseAlive
+          ? { aadhaarNumber: allFamilyDetails.spouseAadhaar || undefined }
+          : {
+              deathDate: allFamilyDetails.spouseDeathDate || undefined,
+              deathCertificateFilestoreId:
+                allFamilyDetails.spouseDeathCertificate?.fileStoreId ||
+                allFamilyDetails.spouseDeathCertificate ||
+                undefined,
+            }),
       });
     }
 
@@ -955,7 +963,15 @@ export const buildJoinFamilyPayload = ({
       isAlive: spouseAlive,
       firstName: allFamilyDetails.spouseFirstName || undefined,
       lastName: allFamilyDetails.spouseLastName || undefined,
-      ...(spouseAlive && { aadhaarNumber: allFamilyDetails.spouseAadhaar || undefined }),
+      ...(spouseAlive
+        ? { aadhaarNumber: allFamilyDetails.spouseAadhaar || undefined }
+        : {
+            deathDate: allFamilyDetails.spouseDeathDate || undefined,
+            deathCertificateFilestoreId:
+              allFamilyDetails.spouseDeathCertificate?.fileStoreId ||
+              allFamilyDetails.spouseDeathCertificate ||
+              undefined,
+          }),
     });
   }
 

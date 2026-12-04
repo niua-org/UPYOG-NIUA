@@ -193,11 +193,11 @@ const FamilyMemberAdded = () => {
       },
     },
     {
-      Header: t("PROFILE_RELATIONSHIP_WITH_HOF", "Relationship with HOF"),
+      Header: t("PROFILE_RELATIONSHIP_WITH_HOF"),
       accessor: "relationshipWithHead",
       Cell: ({ row }) => (
         <span className="family-member-relationship-text">
-          {row.original.relationshipWithHead || "-"}
+          {t(row.original.relationshipWithHead) || "-"}
         </span>
       ),
     },
@@ -351,7 +351,7 @@ const FamilyMemberAdded = () => {
       // 5. Fallback string is now localized via t(...)
       showToast(
         "error",
-        err?.response?.data?.Errors?.[0]?.message || err?.message || t("ERR_FAILED_TO_CREATE_FAMILY_ID", "Failed to create Family ID.")
+        err?.response?.data?.Errors?.[0]?.message || err?.message || t("ERR_FAILED_TO_CREATE_FAMILY_ID")
       );
     } finally {
       setSubmitting(false);
