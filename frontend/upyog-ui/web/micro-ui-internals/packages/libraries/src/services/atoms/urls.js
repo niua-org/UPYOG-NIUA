@@ -406,6 +406,7 @@ const Urls = {
     checkAadhaarHof: "/family/v1/family/aadhaar/_checkHof",
     sendUrbanPropertyOtp: "/family/v1/urban-property/otp/_send",
     verifyUrbanPropertyOtp: "/family/v1/urban-property/otp/_verify",
+    createRuralProperty: "/family/v1/rural-property/_generateId"
   }
 };
 

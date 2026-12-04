@@ -167,7 +167,7 @@ const SearchApp = ({ parentRoute }) => {
       if (mobileNumber) params.mobileNumber = mobileNumber;
       if (statusCode) params.applicationStatus = statusCode;
 
-      const response = await Digit.UserService.familySearch(tenantId, params);
+      const response = await Digit.FamilyService.familySearch(tenantId, params);
       const families = response?.Families || [];
 
       setData(families);

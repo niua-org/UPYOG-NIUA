@@ -51,7 +51,7 @@ const ApplicationDetails = ({ parentRoute }) => {
         setShowToast(null);
       }
 
-      const response = await Digit.UserService.familySearch(tenantId, { familyId });
+      const response = await Digit.FamilyService.familySearch(tenantId, { familyId });
       if (isCancelledRef?.current) return;
 
       const found = response?.Families?.[0];
@@ -165,7 +165,7 @@ const ApplicationDetails = ({ parentRoute }) => {
         throw new Error(t("ES_FAMILY_INVALID_ACTION"));
       }
 
-      await Digit.UserService.updateFamily(formData, {});
+      await Digit.FamilyService.updateFamily(formData, {});
 
       setShowToast({
         key: "success",

@@ -291,7 +291,7 @@ const FamilyMemberAdded = () => {
       });
 
       // API Call: Create Family
-      const res = await Digit.UserService.createFamily(payload, tenantId);
+      const res = await Digit.FamilyService.createFamily(payload, tenantId);
       const createdFamilyId = res?.Families?.[0]?.familyId;
 
       // 4. Handle missing familyId explicitly

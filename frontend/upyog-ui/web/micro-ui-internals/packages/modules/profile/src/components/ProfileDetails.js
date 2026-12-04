@@ -55,7 +55,7 @@ const useProfileUser = () => {
         setUser(response?.user?.[0] || null);
         setError(false);
       }
-      const familyResponse = await Digit.UserService.familySearch(tenantId, { memberUserUuid:uuid });
+      const familyResponse = await Digit.FamilyService.familySearch(tenantId, { memberUserUuid:uuid });
       if (isMountedRef.current && currentRequestId === requestIdRef.current) {
         setFamilyData(familyResponse);  // ← state mein store karo
       }
@@ -103,7 +103,7 @@ const ProfileDetails = () => {
     const checkHofStatus = async () => {
       if (familyData?.Families?.[0]?.familyId && tenantId) {
         try {
-          const res = await Digit.UserService.isHof(
+          const res = await Digit.FamilyService.isHof(
             { familyId: familyData?.Families?.[0]?.familyId, tenantId },
             { tenantId }
           );

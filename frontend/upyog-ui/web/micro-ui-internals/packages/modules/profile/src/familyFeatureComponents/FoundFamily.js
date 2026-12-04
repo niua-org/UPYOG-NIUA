@@ -207,7 +207,7 @@ const FoundFamily = () => {
         user,
       });
 
-      const res = await Digit.UserService.joinFamily(payload);
+      const res = await Digit.FamilyService.joinFamily(payload);
 
       if (res?.JoinRequest?.status !== "JOINED") throw new Error("JOIN_FAILED");
 

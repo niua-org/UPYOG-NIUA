@@ -166,7 +166,7 @@ const AadhaarVerificationModal = ({
     setError(null);
     try {
       const requestData = { aadhaarNumber: cleanAadhaar };
-      const res = await Digit.UserService.sendAadhaarOtp(requestData);
+      const res = await Digit.FamilyService.sendAadhaarOtp(requestData);
 
       if (res?.status === "OTP_SENT" || res?.referenceId || res?.txnId) {
         setTxnId(res?.txnId || null);
@@ -234,7 +234,7 @@ const AadhaarVerificationModal = ({
     try {
       if (mode === "profile") {
         // Mode 1: Citizen self-profile verification
-        const res = await Digit.UserService.verifyProfile({
+        const res = await Digit.FamilyService.verifyProfile({
           referenceId,
           otp,
           aadhaarNumber: cleanAadhaar,
@@ -294,7 +294,7 @@ const AadhaarVerificationModal = ({
           tenantId,
         };
 
-        const response = await Digit.UserService.verifyAadhaarOtp(requestData);
+        const response = await Digit.FamilyService.verifyAadhaarOtp(requestData);
         const aadhaarLast4 = cleanAadhaar ? cleanAadhaar.slice(-4) : "";
         const verifiedMember = buildVerifiedMemberInfo({ response, aadhaarLast4 });
         if (!verifiedMember.mobileNumber && linkedMobile) {

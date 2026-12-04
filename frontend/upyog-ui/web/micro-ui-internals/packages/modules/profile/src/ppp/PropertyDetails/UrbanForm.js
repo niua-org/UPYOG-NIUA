@@ -166,7 +166,7 @@ const UrbanPropertyForm = ({ data = {}, onChange, disabled = false, existingProp
     setIsLoading(true);
     setVerificationError("");
     try {
-      const response = await Digit.UserService.sendUrbanPropertyOtp({
+      const response = await Digit.FamilyService.sendUrbanPropertyOtp({
         tenantId: property.tenantId || Digit.ULBService.getCurrentTenantId(),
         propertyId: property.propertyId,
         ...(ownerMobileNumber && { ownerMobileNumber }),
@@ -281,7 +281,7 @@ const UrbanPropertyForm = ({ data = {}, onChange, disabled = false, existingProp
     setIsVerifying(true);
     setVerificationError("");
     try {
-      const response = await Digit.UserService.verifyUrbanPropertyOtp({
+      const response = await Digit.FamilyService.verifyUrbanPropertyOtp({
         tenantId: candidate.tenantId || Digit.ULBService.getCurrentTenantId(),
         propertyId: candidate.propertyId,
         referenceId: otpReference,
