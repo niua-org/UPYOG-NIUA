@@ -492,6 +492,10 @@ public class IncomeServiceImplTest {
         assertEquals(TEST_MEMBER_UUID, result.getUserUuid());
     }
 
+    /**
+     * Verifies that income creation fails with {@code INVALID_INCOME_REQUEST} when {@code annualIncome}
+     * is zero or less, ensuring strictly positive declared income figures.
+     */
     @Test
     @DisplayName("Should reject income creation when annualIncome is zero or negative")
     public void testCreateIncome_ZeroAnnualIncome_ThrowsException() {

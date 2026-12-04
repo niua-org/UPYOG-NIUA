@@ -97,9 +97,8 @@ public class FamilyDetailValidatorSupport {
             if (addr == null) {
                 continue;
             }
-            RequestInfo effectiveReq = requestInfo != null ? requestInfo : new RequestInfo();
-            masterDataService.validateHouseholdPropertyOwnership(effectiveReq, tenantId, addr.getPropertyOwnership());
-            masterDataService.validateElectricityConsumerSource(effectiveReq, tenantId, addr.getElectricityConsumerSource());
+            masterDataService.validateHouseholdPropertyOwnership(requestInfo, tenantId, addr.getPropertyOwnership());
+            masterDataService.validateElectricityConsumerSource(requestInfo, tenantId, addr.getElectricityConsumerSource());
             validateFileStoreId(tenantId, addr.getElectricityBillFilestoreId());
             validateFileStoreId(tenantId, addr.getAddressProofFilestoreId());
         }
@@ -138,17 +137,6 @@ public class FamilyDetailValidatorSupport {
 
     /**
      * Validates structured member detail lists, formats (Voter ID / Aadhaar), MDMS codes,
-     * divorced spouse edge cases, and attached proof documents.
-     *
-     * @param member   family member contract
-     * @param tenantId tenant identifier
-     */
-    public void validateMemberDetailsAndDocuments(FamilyMember member, String tenantId) {
-        validateMemberDetailsAndDocuments(member, tenantId, new RequestInfo());
-    }
-
-    /**
-     * Validates structured member detail lists, formats (Voter ID / Aadhaar), MDMS codes,
      * divorced spouse edge cases, and attached proof documents against UPYOG MDMS.
      *
      * @param member      family member contract
@@ -159,10 +147,9 @@ public class FamilyDetailValidatorSupport {
         if (member == null) {
             return;
         }
-        RequestInfo effectiveReq = requestInfo != null ? requestInfo : new RequestInfo();
         validateVoterIdFormat(member);
-        masterDataService.validateMaritalStatus(effectiveReq, tenantId, member.getMaritalStatus());
-        masterDataService.validateDisabilityType(effectiveReq, tenantId, member.getDivyangType());
+        masterDataService.validateMaritalStatus(requestInfo, tenantId, member.getMaritalStatus());
+        masterDataService.validateDisabilityType(requestInfo, tenantId, member.getDivyangType());
 
         validateFamilyDocuments(member.getDocuments(), tenantId);
         validateFileStoreId(tenantId, member.getVoterIdDocFilestoreId());
@@ -177,7 +164,7 @@ public class FamilyDetailValidatorSupport {
                     throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
                             FamilyConstants.MSG_EDUCATION_QUALIFICATION_MANDATORY);
                 }
-                masterDataService.validateEducationQualification(effectiveReq, tenantId, ed.getEducationQualification());
+                masterDataService.validateEducationQualification(requestInfo, tenantId, ed.getEducationQualification());
             }
         }
         if (member.getAgricultureLandDetails() != null) {
@@ -185,8 +172,8 @@ public class FamilyDetailValidatorSupport {
                 if (ag == null) {
                     continue;
                 }
-                masterDataService.validateLandUnit(effectiveReq, tenantId, ag.getLandUnit());
-                masterDataService.validateDistrict(effectiveReq, tenantId, ag.getDistrict());
+                masterDataService.validateLandUnit(requestInfo, tenantId, ag.getLandUnit());
+                masterDataService.validateDistrict(requestInfo, tenantId, ag.getDistrict());
             }
         }
         if (member.getPobDetails() != null) {
@@ -199,7 +186,7 @@ public class FamilyDetailValidatorSupport {
                     throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
                             FamilyConstants.MSG_POB_AREA_TYPE_INVALID);
                 }
-                masterDataService.validateDistrict(effectiveReq, tenantId, pob.getDistrict());
+                masterDataService.validateDistrict(requestInfo, tenantId, pob.getDistrict());
             }
         }
         validateRelationDetails(member, tenantId);

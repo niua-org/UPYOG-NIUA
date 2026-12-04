@@ -161,7 +161,9 @@ public class FamilyMasterDataServiceImpl implements FamilyMasterDataService {
     public Set<String> getAllowedCategories(RequestInfo requestInfo, String tenantId) {
         return getAllowedMasterCodes(requestInfo, tenantId,
                 FamilyConstants.MDMS_MODULE_FAMILY, FamilyConstants.MDMS_MASTER_FAMILY_CATEGORY,
-                DEFAULT_ACTIVE_FILTER, false, null);
+                DEFAULT_ACTIVE_FILTER, true,
+                FamilyConstants.MSG_MDMS_MASTER_PREFIX + FamilyConstants.MDMS_MODULE_FAMILY + "."
+                        + FamilyConstants.MDMS_MASTER_FAMILY_CATEGORY + FamilyConstants.MSG_MDMS_MASTER_UNAVAILABLE_SUFFIX);
     }
 
     /**
@@ -196,7 +198,9 @@ public class FamilyMasterDataServiceImpl implements FamilyMasterDataService {
     public Set<String> getAllowedOccupations(RequestInfo requestInfo, String tenantId) {
         return getAllowedMasterCodes(requestInfo, tenantId,
                 FamilyConstants.MDMS_MODULE_FAMILY, FamilyConstants.MDMS_MASTER_OCCUPATION,
-                DEFAULT_ACTIVE_FILTER, false, null);
+                DEFAULT_ACTIVE_FILTER, true,
+                FamilyConstants.MSG_MDMS_MASTER_PREFIX + FamilyConstants.MDMS_MODULE_FAMILY + "."
+                        + FamilyConstants.MDMS_MASTER_OCCUPATION + FamilyConstants.MSG_MDMS_MASTER_UNAVAILABLE_SUFFIX);
     }
 
     /**

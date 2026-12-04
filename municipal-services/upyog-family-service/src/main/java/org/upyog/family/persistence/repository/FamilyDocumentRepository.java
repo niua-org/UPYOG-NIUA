@@ -82,7 +82,7 @@ public class FamilyDocumentRepository {
         } catch (DataAccessException ex) {
             log.error("[UPYOG-FAMILY-DOC-REPO] Failed to batch-fetch documents from ug_family_document", ex);
             throw new CustomException(FamilyConstants.ERROR_DB_FETCH_FAILED,
-                    "Failed to fetch family document records: " + ex.getMessage());
+                    FamilyConstants.MSG_FAMILY_DOCUMENTS_FETCH_FAILED);
         }
     }
 }

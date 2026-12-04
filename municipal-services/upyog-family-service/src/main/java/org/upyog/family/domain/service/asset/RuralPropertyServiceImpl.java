@@ -438,9 +438,7 @@ public class RuralPropertyServiceImpl implements RuralPropertyService {
      */
     @Override
     public String generateRuralPropertyId(RequestInfo requestInfo, String tenantId) {
-        if (requestInfo != null && requestInfo.getUserInfo() != null) {
-            assetAuthorizationService.resolveCallerUuid(requestInfo);
-        }
+        assetAuthorizationService.resolveCallerUuid(requestInfo);
         if (StringUtils.isBlank(tenantId)) {
             throw new CustomException(AssetConstants.ERROR_INVALID_PROPERTY_REQUEST, "tenantId is mandatory for rural property ID generation");
         }

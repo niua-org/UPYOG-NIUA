@@ -15,6 +15,7 @@ import org.egov.user.web.contract.OtpValidateRequest;
 import org.egov.user.web.contract.multiauth.AuthType;
 import org.egov.user.web.contract.multiauth.LoginV2Request;
 import org.egov.common.contract.request.RequestInfo;
+import org.egov.user.config.UserConfiguration;
 import org.egov.user.domain.service.utils.EncryptionDecryptionUtil;
 import org.egov.user.domain.service.utils.UserConstants;
 import org.egov.user.util.MaskUtils;
@@ -22,9 +23,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
-
-import org.springframework.web.client.RestTemplate;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -51,9 +49,7 @@ public class FamilyIdAuthStrategy implements MultiAuthStrategy {
     private final UserRepository userRepository;
     private final OtpRepository otpRepository;
     private final EncryptionDecryptionUtil encryptionDecryptionUtil;
-    private final RestTemplate restTemplate;
-
-    private final org.egov.user.config.UserConfiguration userConfiguration;
+    private final UserConfiguration userConfiguration;
     private final Map<String, Integer> invalidOtpAttempts = new ConcurrentHashMap<>();
 
     /**
@@ -63,7 +59,6 @@ public class FamilyIdAuthStrategy implements MultiAuthStrategy {
      * @param userRepository           user repository for persistence lookups
      * @param otpRepository            OTP repository for OTP validation
      * @param encryptionDecryptionUtil utility for encrypted criteria and decryption
-     * @param restTemplate             HTTP client for invoking state JIT family provisioning
      * @param userConfiguration        application configuration properties
      */
     @Autowired
@@ -71,31 +66,12 @@ public class FamilyIdAuthStrategy implements MultiAuthStrategy {
                                 UserRepository userRepository,
                                 OtpRepository otpRepository,
                                 EncryptionDecryptionUtil encryptionDecryptionUtil,
-                                @Autowired(required = false) RestTemplate restTemplate,
-                                @Autowired(required = false) org.egov.user.config.UserConfiguration userConfiguration) {
+                                @Autowired(required = false) UserConfiguration userConfiguration) {
         this.userService = userService;
         this.userRepository = userRepository;
         this.otpRepository = otpRepository;
         this.encryptionDecryptionUtil = encryptionDecryptionUtil;
-        this.restTemplate = restTemplate;
         this.userConfiguration = userConfiguration;
-    }
-
-    /**
-     * Constructor without RestTemplate for testing scenarios.
-     *
-     * @param userService              user domain service for provisioning
-     * @param userRepository           user repository for persistence lookups
-     * @param otpRepository            OTP repository for OTP validation
-     * @param encryptionDecryptionUtil utility for encrypted criteria and decryption
-     * @param userConfiguration        application configuration properties
-     */
-    public FamilyIdAuthStrategy(UserService userService,
-                                UserRepository userRepository,
-                                OtpRepository otpRepository,
-                                EncryptionDecryptionUtil encryptionDecryptionUtil,
-                                org.egov.user.config.UserConfiguration userConfiguration) {
-        this(userService, userRepository, otpRepository, encryptionDecryptionUtil, null, userConfiguration);
     }
 
     /**
@@ -110,7 +86,7 @@ public class FamilyIdAuthStrategy implements MultiAuthStrategy {
                                 UserRepository userRepository,
                                 OtpRepository otpRepository,
                                 EncryptionDecryptionUtil encryptionDecryptionUtil) {
-        this(userService, userRepository, otpRepository, encryptionDecryptionUtil, null, null);
+        this(userService, userRepository, otpRepository, encryptionDecryptionUtil, null);
     }
 
     private boolean isFixedOTPEnabled() {

@@ -45,9 +45,9 @@ public class UserDocumentRowMapper implements RowMapper<UserDocument> {
         JsonNode meta = parsedAdditional instanceof JsonNode node ? node : null;
 
         String userUuid = readText(meta, FamilyConstants.JSON_KEY_USER_UUID);
-        Long userId = meta != null && meta.hasNonNull("userId") ? meta.get("userId").asLong() : null;
-        String documentUid = readText(meta, "documentUid");
-        String fileName = readText(meta, "fileName");
+        Long userId = readLong(meta, FamilyConstants.JSON_KEY_USER_ID);
+        String documentUid = readText(meta, FamilyConstants.JSON_KEY_DOCUMENT_UID);
+        String fileName = readText(meta, FamilyConstants.JSON_KEY_FILE_NAME);
         Boolean isVerified = meta != null && meta.hasNonNull(FamilyConstants.JSON_KEY_IS_VERIFIED)
                 ? meta.get(FamilyConstants.JSON_KEY_IS_VERIFIED).asBoolean()
                 : null;
@@ -79,5 +79,26 @@ public class UserDocumentRowMapper implements RowMapper<UserDocument> {
         }
         String value = node.get(fieldName).asText();
         return StringUtils.isNotBlank(value) ? value : null;
+    }
+
+    private Long readLong(JsonNode node, String fieldName) {
+        if (node == null || !node.hasNonNull(fieldName)) {
+            return null;
+        }
+        JsonNode field = node.get(fieldName);
+        if (field.isIntegralNumber() && field.canConvertToLong()) {
+            return field.asLong();
+        }
+        if (field.isTextual()) {
+            String raw = field.asText().trim();
+            if (raw.matches("^-?[0-9]+$")) {
+                try {
+                    return Long.parseLong(raw);
+                } catch (NumberFormatException ignored) {
+                    return null;
+                }
+            }
+        }
+        return null;
     }
 }

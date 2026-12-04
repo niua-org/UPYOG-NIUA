@@ -7,8 +7,6 @@ import org.apache.commons.lang3.StringUtils;
  */
 public final class AadhaarNumberUtils {
 
-    private static final String UIDAI_AADHAAR_REGEX = "^[2-9][0-9]{11}$";
-
     private static final int[][] VERHOEFF_D = {
             {0, 1, 2, 3, 4, 5, 6, 7, 8, 9},
             {1, 2, 3, 4, 0, 6, 7, 8, 9, 5},
@@ -48,11 +46,11 @@ public final class AadhaarNumberUtils {
             return null;
         }
         String trimmed = value.trim();
-        if (trimmed.toUpperCase().startsWith("XXXXXXXX") && trimmed.length() == 12) {
+        if (trimmed.toUpperCase().startsWith(FamilyConstants.AADHAAR_MASKED_PREFIX) && trimmed.length() == 12) {
             return null;
         }
-        String digitsOnly = trimmed.matches("^[0-9]{12}$") ? trimmed : trimmed.replaceAll("[\\s-]", "");
-        if (!digitsOnly.matches(UIDAI_AADHAAR_REGEX) || !isValidVerhoeff(digitsOnly)) {
+        String digitsOnly = trimmed.matches(FamilyConstants.AADHAAR_TWELVE_DIGIT_REGEX) ? trimmed : trimmed.replaceAll("[\\s-]", "");
+        if (!digitsOnly.matches(FamilyConstants.AADHAAR_UIDAI_REGEX) || !isValidVerhoeff(digitsOnly)) {
             return null;
         }
         return digitsOnly;

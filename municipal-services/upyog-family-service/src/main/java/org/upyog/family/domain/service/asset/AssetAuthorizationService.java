@@ -22,6 +22,7 @@ import org.upyog.family.web.contract.FamilySearchCriteria;
 import org.upyog.family.web.contract.UserDocument;
 
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -47,7 +48,7 @@ public class AssetAuthorizationService {
      * @param userClient               client communicating with {@code egov-user}
      * @param familyRepository         local repository for verifying Head of Family household membership
      * @param configuration            centralized family service configuration
-     * @param familyDocumentRepository local repository for persisting proof documents in {@code ug_family_document}
+     * @param familyDocumentRepository local read-only repository for reading and hydrating proof documents from {@code ug_family_document}
      */
     @Autowired
     public AssetAuthorizationService(@Autowired(required = false) UserClient userClient,
@@ -304,9 +305,8 @@ public class AssetAuthorizationService {
         if (doc == null || StringUtils.isBlank(doc.getFilestoreId())) {
             return null;
         }
-        if (StringUtils.isBlank(doc.getId())) {
-            doc.setId(UUID.randomUUID().toString());
-        }
+        // Always generate server-side UUID and audit metadata so callers cannot overwrite foreign ug_family_document rows.
+        doc.setId(UUID.randomUUID().toString());
         long now = System.currentTimeMillis();
         String effectiveRefId = StringUtils.isNotBlank(referenceId) ? referenceId.trim() : userUuid;
         String effectiveDocType = StringUtils.isNotBlank(doc.getDocumentType())
@@ -320,12 +320,8 @@ public class AssetAuthorizationService {
         if (doc.getActive() == null) {
             doc.setActive(true);
         }
-        if (StringUtils.isBlank(doc.getCreatedBy())) {
-            doc.setCreatedBy(actorUuid);
-        }
-        if (doc.getCreatedTime() == null) {
-            doc.setCreatedTime(now);
-        }
+        doc.setCreatedBy(actorUuid);
+        doc.setCreatedTime(now);
         doc.setLastModifiedBy(actorUuid);
         doc.setLastModifiedTime(now);
         enrichDocumentAdditionalDetails(doc);
@@ -334,20 +330,20 @@ public class AssetAuthorizationService {
 
     @SuppressWarnings("unchecked")
     private void enrichDocumentAdditionalDetails(UserDocument doc) {
-        java.util.Map<String, Object> details = doc.getAdditionalDetails() instanceof java.util.Map<?, ?> existing
-                ? new java.util.LinkedHashMap<>((java.util.Map<String, Object>) existing)
-                : new java.util.LinkedHashMap<>();
+        Map<String, Object> details = doc.getAdditionalDetails() instanceof Map<?, ?> existing
+                ? new LinkedHashMap<>((Map<String, Object>) existing)
+                : new LinkedHashMap<>();
         if (StringUtils.isNotBlank(doc.getUserUuid())) {
             details.putIfAbsent(FamilyConstants.JSON_KEY_USER_UUID, doc.getUserUuid().trim());
         }
         if (doc.getUserId() != null) {
-            details.putIfAbsent("userId", doc.getUserId());
+            details.putIfAbsent(FamilyConstants.JSON_KEY_USER_ID, doc.getUserId());
         }
         if (StringUtils.isNotBlank(doc.getDocumentUid())) {
-            details.putIfAbsent("documentUid", doc.getDocumentUid().trim());
+            details.putIfAbsent(FamilyConstants.JSON_KEY_DOCUMENT_UID, doc.getDocumentUid().trim());
         }
         if (StringUtils.isNotBlank(doc.getFileName())) {
-            details.putIfAbsent("fileName", doc.getFileName().trim());
+            details.putIfAbsent(FamilyConstants.JSON_KEY_FILE_NAME, doc.getFileName().trim());
         }
         if (doc.getIsVerified() != null) {
             details.putIfAbsent(FamilyConstants.JSON_KEY_IS_VERIFIED, doc.getIsVerified());

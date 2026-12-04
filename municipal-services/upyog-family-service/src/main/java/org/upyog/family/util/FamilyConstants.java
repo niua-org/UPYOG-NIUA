@@ -117,6 +117,9 @@ public final class FamilyConstants {
     public static final String MDMS_MASTER_FUEL_TYPE = "FuelType";
 
     public static final String VOTER_ID_REGEX = "^[A-Z]{3}[0-9]{7}$";
+    public static final String AADHAAR_UIDAI_REGEX = "^[2-9][0-9]{11}$";
+    public static final String AADHAAR_TWELVE_DIGIT_REGEX = "^[0-9]{12}$";
+    public static final String AADHAAR_MASKED_PREFIX = "XXXXXXXX";
     public static final String MARITAL_STATUS_DIVORCED = "DIVORCED";
     public static final String MARITAL_STATUS_UNMARRIED = "UNMARRIED";
     public static final String RELATION_FATHER = "FATHER";
@@ -245,6 +248,9 @@ public final class FamilyConstants {
     public static final String JSON_KEY_ELECTRICITY_CONSUMER_SOURCE = "electricityConsumerSource";
     public static final String JSON_KEY_VEHICLE_TYPE = "vehicleType";
     public static final String JSON_KEY_FUEL_TYPE = "fuelType";
+    public static final String JSON_KEY_USER_ID = "userId";
+    public static final String JSON_KEY_DOCUMENT_UID = "documentUid";
+    public static final String JSON_KEY_FILE_NAME = "fileName";
 
     public static final String USER_TYPE_CITIZEN = "CITIZEN";
     public static final String USER_TYPE_EMPLOYEE = "EMPLOYEE";
@@ -357,6 +363,7 @@ public final class FamilyConstants {
     public static final String MSG_INVALID_RELATION_TYPE_PREFIX = "Invalid relationType: ";
     public static final String MSG_ALLOWED_RELATION_TYPES_SUFFIX = ". Allowed: FATHER, MOTHER, SPOUSE";
     public static final String MSG_INVALID_RELATION_AADHAAR_FORMAT = "Invalid Aadhaar number format in relationDetails. Expected a valid 12-digit UIDAI Aadhaar number.";
+    public static final String MSG_FAMILY_DOCUMENTS_FETCH_FAILED = "Failed to fetch family document records";
 
     // ==========================================
     // IdGen Configuration & Execution Messages

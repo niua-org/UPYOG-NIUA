@@ -77,11 +77,12 @@ class ValidationAndEnhancementChangesTest {
     @DisplayName("Voter ID validation: normalizes valid EPIC ABC1234567 and rejects invalid formats")
     void voterIdValidation() {
         FamilyMember valid = FamilyMember.builder().voterIdNumber(" abc1234567 ").build();
-        support.validateMemberDetailsAndDocuments(valid, "pg.citya");
+        support.validateMemberDetailsAndDocuments(valid, "pg.citya", new RequestInfo());
         assertEquals("ABC1234567", valid.getVoterIdNumber());
 
         FamilyMember invalid = FamilyMember.builder().voterIdNumber("INVALID123").build();
-        assertThrows(CustomException.class, () -> support.validateMemberDetailsAndDocuments(invalid, "pg.citya"));
+        assertThrows(CustomException.class,
+                () -> support.validateMemberDetailsAndDocuments(invalid, "pg.citya", new RequestInfo()));
     }
 
     @Test
@@ -101,7 +102,8 @@ class ValidationAndEnhancementChangesTest {
                         .aadhaarNumber("234567890123")
                         .build()))
                 .build();
-        assertThrows(CustomException.class, () -> support.validateMemberDetailsAndDocuments(invalidRelAadhaar, "pg.citya"));
+        assertThrows(CustomException.class,
+                () -> support.validateMemberDetailsAndDocuments(invalidRelAadhaar, "pg.citya", new RequestInfo()));
     }
 
     @Test
@@ -130,7 +132,7 @@ class ValidationAndEnhancementChangesTest {
                 .relationDetails(rels)
                 .build();
 
-        support.validateMemberDetailsAndDocuments(divorced, "pg.citya");
+        support.validateMemberDetailsAndDocuments(divorced, "pg.citya", new RequestInfo());
         assertEquals(1, divorced.getRelationDetails().size());
         assertEquals("FATHER", divorced.getRelationDetails().get(0).getRelationType());
 
@@ -146,7 +148,7 @@ class ValidationAndEnhancementChangesTest {
                         .build()))
                 .build();
 
-        support.validateMemberDetailsAndDocuments(widowedWithSpouseCert, "pg.citya");
+        support.validateMemberDetailsAndDocuments(widowedWithSpouseCert, "pg.citya", new RequestInfo());
         assertEquals("SPOUSE", widowedWithSpouseCert.getRelationDetails().get(0).getRelationType());
         verify(fileStoreClient).validateFileExists("pg.citya", "fs-spouse-death");
     }
