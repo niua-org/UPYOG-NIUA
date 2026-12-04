@@ -56,6 +56,63 @@ async function fetchAllTradeLicensesForMobile(tenantId, mobileNumber, pageSize =
 }
 
 /**
+ * Resolves the active bill for a PT, WS, SW, or TL consumer code via `Digit.PaymentService.fetchBill`.
+ * For TL license numbers with no direct bill result, resolves `applicationNumber` via `Digit.TLService.TLsearch`
+ * and retries bill lookup. Returns `{ totalAmount: 0 }` when no open bill exists.
+ *
+ * @param {string} tenantId - Tenant ID for billing lookup.
+ * @param {"PT"|"WS"|"SW"|"TL"} bussinessService - Service identifier.
+ * @param {string} consumercodes - Consumer code or TL application/license number.
+ * @returns {Promise<Object>} Resolved bill object or `{ totalAmount: 0 }`.
+ */
+async function resolveServiceBill(tenantId, bussinessService, consumercodes) {
+  const trimmedCode = String(consumercodes || "").trim();
+  const servicesToCheck =
+    bussinessService === "WS"
+      ? trimmedCode.startsWith("WS_AP")
+        ? ["WS.ONE_TIME_FEE", "WS"]
+        : ["WS", "WS.ONE_TIME_FEE"]
+      : bussinessService === "SW"
+      ? trimmedCode.startsWith("SW_AP")
+        ? ["SW.ONE_TIME_FEE", "SW"]
+        : ["SW", "SW.ONE_TIME_FEE"]
+      : [bussinessService];
+
+  let result = null;
+  for (const svc of servicesToCheck) {
+    const res = await Digit.PaymentService.fetchBill(tenantId, {
+      businessService: svc,
+      consumerCode: trimmedCode,
+    });
+    result = res;
+    if (res?.Bill?.length > 0) {
+      break;
+    }
+  }
+
+  // If checking TL with a manually entered licenseNumber returns no bill, resolve its applicationNumber
+  if (bussinessService === "TL" && !(result?.Bill?.length > 0) && trimmedCode) {
+    try {
+      const tlRes = await Digit.TLService.TLsearch({
+        tenantId,
+        filters: { licenseNumbers: trimmedCode },
+      });
+      const appNo = tlRes?.Licenses?.[0]?.applicationNumber;
+      if (appNo && appNo !== trimmedCode) {
+        result = await Digit.PaymentService.fetchBill(tenantId, {
+          businessService: "TL",
+          consumerCode: appNo,
+        });
+      }
+    } catch (tlErr) {
+      console.error("Error resolving TL applicationNumber for bill lookup:", tlErr);
+    }
+  }
+
+  return result?.Bill?.[0] || { totalAmount: 0 };
+}
+
+/**
  * Form step component for viewing, adding, and verifying dues across Water (`WS`), Sewerage (`SW`),
  * and Trade License (`TL`) records associated with the selected property, as well as selecting and
  * validating applicant/owner contact details.
@@ -475,7 +532,9 @@ export const PropertyDetailsForm = ({ config, onSelect, userType, formData, form
   }, [sewerageConnectionData, sewerageApplicationData, apiDataCheck]);
 
   useEffect(() => {
+    let cancelled = false;
     let tradeLicense = [];
+    const shouldAutoCheckBills = !apiDataCheck?.[0]?.NdcDetails;
 
     if (apiDataCheck?.[0]?.NdcDetails) {
       tradeLicense =
@@ -541,7 +600,7 @@ export const PropertyDetailsForm = ({ config, onSelect, userType, formData, form
           billConsumerCode: item?.applicationNumber || item?.licenseNumber || "",
           isEdit: false,
           billData: {},
-          isLoading: false,
+          isLoading: Boolean(shouldAutoCheckBills && tenantId),
         }))
         .filter((item) => !!item.connectionNo);
     }
@@ -556,7 +615,41 @@ export const PropertyDetailsForm = ({ config, onSelect, userType, formData, form
         tlNumber: combined?.[0]?.connectionNo || "",
       };
     });
-  }, [tradeLicenseData, apiDataCheck, propertyId]);
+
+    if (shouldAutoCheckBills && tradeLicense.length > 0 && tenantId) {
+      (async () => {
+        const settledBills = await Promise.allSettled(
+          tradeLicense.map((tl) => resolveServiceBill(tenantId, "TL", tl.billConsumerCode || tl.connectionNo))
+        );
+        if (cancelled) return;
+
+        const billByCode = new Map();
+        tradeLicense.forEach((tl, idx) => {
+          const outcome = settledBills[idx];
+          billByCode.set(tl.connectionNo, outcome.status === "fulfilled" ? outcome.value : null);
+        });
+
+        setPropertyDetails((prev) => ({
+          ...prev,
+          tradeLicense: (prev?.tradeLicense || []).map((row) => {
+            if (row?.isEdit || !billByCode.has(row?.connectionNo)) {
+              return row;
+            }
+            const resolvedBill = billByCode.get(row.connectionNo);
+            return {
+              ...row,
+              billData: resolvedBill || {},
+              isLoading: false,
+            };
+          }),
+        }));
+      })();
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [tradeLicenseData, apiDataCheck, propertyId, tenantId]);
 
   useEffect(() => {
     if (typeof onSelect === "function") {
@@ -690,78 +783,17 @@ export const PropertyDetailsForm = ({ config, onSelect, userType, formData, form
         setPropertyLoader(true);
       }
 
-      let result = null;
-      const trimmedCode = String(consumercodes || "").trim();
-      const servicesToCheck =
-        bussinessService === "WS"
-          ? trimmedCode.startsWith("WS_AP")
-            ? ["WS.ONE_TIME_FEE", "WS"]
-            : ["WS", "WS.ONE_TIME_FEE"]
-          : bussinessService === "SW"
-          ? trimmedCode.startsWith("SW_AP")
-            ? ["SW.ONE_TIME_FEE", "SW"]
-            : ["SW", "SW.ONE_TIME_FEE"]
-          : [bussinessService];
-
-      for (const svc of servicesToCheck) {
-        const res = await Digit.PaymentService.fetchBill(tenantId, {
-          businessService: svc,
-          consumerCode: trimmedCode,
-        });
-        result = res;
-        if (res?.Bill?.length > 0) {
-          break;
-        }
-      }
-
-      // If checking TL with a manually entered licenseNumber returns no bill, resolve its applicationNumber
-      if (bussinessService === "TL" && !(result?.Bill?.length > 0) && trimmedCode) {
-        try {
-          const tlRes = await Digit.TLService.TLsearch({
-            tenantId,
-            filters: { licenseNumbers: trimmedCode },
-          });
-          const appNo = tlRes?.Licenses?.[0]?.applicationNumber;
-          if (appNo && appNo !== trimmedCode) {
-            result = await Digit.PaymentService.fetchBill(tenantId, {
-              businessService: "TL",
-              consumerCode: appNo,
-            });
-          }
-        } catch (tlErr) {
-          console.error("Error resolving TL applicationNumber for bill lookup:", tlErr);
-        }
-      }
-
-      if (result?.Bill?.length > 0) {
-        const bill = result.Bill[0];
-
-        if (listKey) {
-          updateServiceItem(bussinessService, index, { billData: bill, isLoading: false });
-        } else if (bussinessService === "PT") {
-          setPropertyDetails((prev) => ({
-            ...prev,
-            propertyBillData: {
-              ...(prev.propertyBillData || {}),
-              billData: bill,
-              isLoading: false,
-            },
-          }));
-          setPropertyLoader(false);
-        }
-
-        return;
-      }
+      const bill = await resolveServiceBill(tenantId, bussinessService, consumercodes);
 
       if (listKey) {
-        updateServiceItem(bussinessService, index, { billData: { totalAmount: 0 }, isLoading: false });
+        updateServiceItem(bussinessService, index, { billData: bill, isLoading: false });
       } else if (bussinessService === "PT") {
         setPropertyDetails((prev) => ({
           ...prev,
           propertyBillData: {
             ...(prev.propertyBillData || {}),
+            billData: bill,
             isLoading: false,
-            billData: { totalAmount: 0 },
           },
         }));
         setPropertyLoader(false);
@@ -809,6 +841,19 @@ export const PropertyDetailsForm = ({ config, onSelect, userType, formData, form
 
   const isCitizen = window.location.href.includes("/citizen");
 
+  /**
+   * Renders a connection/license group section (`waterConnection`, `sewerageConnection`, or
+   * `tradeLicense`) with status/bill action controls (`Check Status`, `Dues Pending` + `Pay Dues`,
+   * or `No Dues`) and an "Add" row button.
+   *
+   * @param {"waterConnection"|"sewerageConnection"|"tradeLicense"} connectionType - PropertyDetails array key.
+   * @param {Array<Object>} connections - List of connection/license row objects.
+   * @param {boolean} loading - Section-level loading flag.
+   * @param {string} labelKey - Localization key for the section label.
+   * @param {string} checkStatusKey - Localization key for the Check Status action label.
+   * @param {Function} addHandler - Click handler for adding a new manual row.
+   * @returns {JSX.Element} Rendered service connection/license section.
+   */
   const renderConnectionRows = (connectionType, connections, loading, labelKey, checkStatusKey, addHandler) => {
     const serviceCode = connectionType === "waterConnection" ? "WS" : connectionType === "tradeLicense" ? "TL" : "SW";
     const sectionClass =

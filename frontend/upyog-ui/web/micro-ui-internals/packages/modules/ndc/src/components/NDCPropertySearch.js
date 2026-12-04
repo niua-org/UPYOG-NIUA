@@ -58,6 +58,7 @@ const maskMobileNumber = (mobile) => {
  * - Calls `onSelect(config.key, ...)` and dispatches `updateNDCForm(config.key, ...)` to sync selected property and dues into Redux.
  * - Calls `onSelect("PropertyDetails", ...)` to populate or reset `PropertyDetails` (owner contact details, `propertyBillData`, and `waterConnection`, `sewerageConnection`, `tradeLicense` arrays).
  * - In the citizen flow, restricts search results to the logged-in user's properties unless an exact Property ID is queried, and masks owner mobile numbers in search results.
+ * - Requires explicit City dropdown selection before searching on a new application; restores saved city/property when returning from payment redirection or editing an existing application.
  * - Reads and consumes the user-scoped `NDC_LAST_PROPERTY_ID_<uuid>` session key when pre-filling from payment redirection.
  *
  * @param {Object} props - Component props.
@@ -202,14 +203,7 @@ export const PropertySearchNSummary = ({ config, onSelect, formData }) => {
   });
   const [showToast, setShowToast] = useState(null);
   const hasFetchedInitialRef = useRef(false);
-
-  // Auto-select city matching current tenant
-  useEffect(() => {
-    if (allCities && allCities.length > 0 && !selectedCity) {
-      const match = allCities.find((c) => c.code === defaultTenantId);
-      setSelectedCity(match || allCities[0]);
-    }
-  }, [allCities, defaultTenantId, selectedCity]);
+  const hasRestoredCityRef = useRef(false);
 
   // Auto-close toast
   useEffect(() => {
@@ -230,31 +224,46 @@ export const PropertySearchNSummary = ({ config, onSelect, formData }) => {
     }
   }, [propertyDues]);
 
-  // Initial fetch if coming from edit or URL
+  // Initial fetch & city restore only when coming from saved draft, edit, or payment-return URL
   useEffect(() => {
+    const existing = formData?.cpt?.details;
+    const prefillTenant = existing?.tenantId || apiDataCheck?.[0]?.tenantId || defaultTenantId;
+
+    if (
+      !hasRestoredCityRef.current &&
+      !selectedCity &&
+      allCities?.length > 0 &&
+      ((existing && Object.keys(existing).length > 0) ||
+        ptFromApi?.consumerCode ||
+        (urlPropertyId && urlPropertyId !== "null" && urlPropertyId !== "undefined"))
+    ) {
+      const matchedCity = allCities.find((c) => c.code === prefillTenant);
+      if (matchedCity) {
+        setSelectedCity(matchedCity);
+        hasRestoredCityRef.current = true;
+      }
+    }
+
     if (hasFetchedInitialRef.current) return;
 
-    const existing = formData?.cpt?.details;
     if (existing && Object.keys(existing).length > 0) {
       setSelectedProperty(existing);
       hasFetchedInitialRef.current = true;
       return;
     }
 
-    // Wait until selectedCity is ready before fetching initial property
-    const currentCityCode = selectedCity?.code;
-    if (!currentCityCode) return;
+    if (!prefillTenant) return;
 
     if (ptFromApi?.consumerCode) {
       hasFetchedInitialRef.current = true;
       setPropertyIdSearch(ptFromApi.consumerCode);
-      fetchInitialProperty(ptFromApi.consumerCode, currentCityCode);
+      fetchInitialProperty(ptFromApi.consumerCode, prefillTenant);
     } else if (urlPropertyId && urlPropertyId !== "null" && urlPropertyId !== "undefined") {
       hasFetchedInitialRef.current = true;
       setPropertyIdSearch(urlPropertyId);
-      fetchInitialProperty(urlPropertyId, currentCityCode);
+      fetchInitialProperty(urlPropertyId, prefillTenant);
     }
-  }, [urlPropertyId, selectedCity?.code, ptFromApi?.consumerCode]);
+  }, [urlPropertyId, defaultTenantId, ptFromApi?.consumerCode, allCities, selectedCity]);
 
   /**
    * Fetches and auto-selects an initial property by Property ID when pre-filling
@@ -363,9 +372,9 @@ export const PropertySearchNSummary = ({ config, onSelect, formData }) => {
    * @returns {Promise<void>}
    */
   const handleSearch = async () => {
-    const currentCityCode = selectedCity?.code || defaultTenantId;
+    const currentCityCode = selectedCity?.code;
     if (!currentCityCode) {
-      setShowToast({ error: true, label: tr("PT_SELECT_CITY", "Please select city") });
+      setShowToast({ error: true, label: tr("NDC_PLEASE_SELECT_CITY", "Please select city") });
       return;
     }
 
@@ -633,11 +642,13 @@ export const PropertySearchNSummary = ({ config, onSelect, formData }) => {
               <Dropdown
                 selected={selectedCity}
                 select={(d) => {
+                  hasRestoredCityRef.current = true;
                   setSelectedCity(d);
                   setSelectedLocality(null);
                 }}
                 option={allCities || []}
                 optionKey="i18nKey"
+                placeholder={tr("NDC_SELECT_CITY_PLACEHOLDER", "Select City")}
                 t={t}
               />
             </div>
@@ -694,12 +705,12 @@ export const PropertySearchNSummary = ({ config, onSelect, formData }) => {
                     </label>
                     <Localities
                       selectLocality={(d) => setSelectedLocality(d)}
-                      tenantId={selectedCity?.code || defaultTenantId}
+                      tenantId={selectedCity?.code}
                       boundaryType="revenue"
                       keepNull={false}
                       optionCardStyles={{ height: "250px", overflow: "auto", zIndex: "100", maxHeight: "250px" }}
                       selected={selectedLocality}
-                      disable={!(selectedCity?.code || defaultTenantId)}
+                      disable={!selectedCity?.code}
                       disableLoader={true}
                     />
                   </div>

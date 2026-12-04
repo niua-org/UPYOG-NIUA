@@ -160,3 +160,35 @@ export const dedupeNdcDetails = (list = []) => {
   });
   return Array.from(map.values());
 };
+
+/**
+ * Formats an NDC workflow/application status code for display, translating via `t`
+ * when an i18n entry exists and falling back to `"PT-verification pending"` for `PT-VERIFICATION`.
+ *
+ * @param {string} status - Raw workflow application status code.
+ * @param {Function} t - i18next translation function.
+ * @returns {string} Human-readable status label.
+ */
+export const getNDCStatusLabel = (status, t) => {
+  if (!status) return "";
+  const translated = typeof t === "function" ? t(status) : status;
+  if (translated && translated !== status) return translated;
+  if (status === "PT-VERIFICATION") return "PT-verification pending";
+  return status;
+};
+
+/**
+ * Checks whether the current user holds both Property Tax access and the `NDC_PT_VERIFIER` role,
+ * preventing `NDC_CEMP` users (who only carry NDC roles) from acting on or seeing PT-only queues.
+ *
+ * @param {string[]} [userRoles=[]] - Optional precomputed role codes array.
+ * @returns {boolean} `true` when user is authorized as a PT-side NDC verifier.
+ */
+export const hasNdcPtVerifierAccess = (userRoles = []) => {
+  const roles =
+    Array.isArray(userRoles) && userRoles.length > 0
+      ? userRoles
+      : (typeof Digit !== "undefined" ? Digit?.UserService?.getUser()?.info?.roles?.map((r) => r?.code) : []) || [];
+  const hasPtAccess = typeof Digit !== "undefined" && typeof Digit?.Utils?.ptAccess === "function" ? Digit.Utils.ptAccess() : false;
+  return Boolean(hasPtAccess && roles.includes("NDC_PT_VERIFIER"));
+};
