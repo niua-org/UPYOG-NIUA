@@ -31,7 +31,7 @@ export const convertEpochToDate = (dateEpoch) => {
  * @returns {string} String with all matches replaced.
  */
 export const stringReplaceAll = (str = "", searcher = "", replaceWith = "") => {
-    if (searcher == "") return str;
+    if (searcher === "") return str;
     while (str.includes(searcher)) {
       str = str.replace(searcher, replaceWith);
     }
@@ -179,7 +179,7 @@ export const downloadNDCReceipt = async (tenantId, payments, application) => {
     );
   }
   const fileStore = await Digit.PaymentService.printReciept(tenantId, { fileStoreIds: response.filestoreIds[0] });
-  window.open(fileStore[response.filestoreIds[0]], "_blank");
+  window.open(fileStore[response.filestoreIds[0]], "_blank", "noopener,noreferrer");
 };
 
 /**

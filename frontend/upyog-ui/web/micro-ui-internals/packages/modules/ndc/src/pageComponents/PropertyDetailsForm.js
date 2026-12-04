@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { CardLabel, LabelFieldPair, TextInput, Loader, DeleteIcon, Table, Toast } from "@nudmcdgnpm/digit-ui-react-components";
+import { CardLabel, TextInput, Loader, DeleteIcon, Table, Toast } from "@nudmcdgnpm/digit-ui-react-components";
 import { useForm, Controller } from "react-hook-form";
 import { useSelector } from "react-redux";
 import { useTranslation } from "react-i18next";

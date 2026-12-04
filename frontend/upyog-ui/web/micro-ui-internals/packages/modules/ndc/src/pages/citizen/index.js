@@ -23,11 +23,6 @@ const NDCBreadCrumbs = ({ location }) => {
       content: `${t("NDC")} Home`,
       show: location.pathname.includes("ndc/") ? true : false,
     },
-    {
-      path: "/upyog-ui/citizen/ptr-home",
-      content: t("PET_NDCSERVICE"),
-      show: location.pathname.includes("ptr/petservice/test") ? true : false,
-    },
   ];
   return <BreadCrumb crumbs={crumbs} />;
 };

@@ -89,7 +89,7 @@ export const PayWSBillModal = ({ setShowToast, billData }) => {
     const payPath = isEmployee
       ? `/upyog-ui/employee/payment/collect/${businessService}/${pathConsumerCode}/${encodedTenantId}${queryParams}`
       : `/upyog-ui/citizen/payment/collect/${businessService}/${pathConsumerCode}${queryParams}`;
-    window.open(`${window.location.origin}${payPath}`, "_blank");
+    window.open(`${window.location.origin}${payPath}`, "_blank", "noopener,noreferrer");
   };
 
   const Heading = ({ label }) => <h1 className="heading-m">{label}</h1>;

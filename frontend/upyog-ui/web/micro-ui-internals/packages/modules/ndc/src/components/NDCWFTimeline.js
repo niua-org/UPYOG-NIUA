@@ -1,4 +1,4 @@
-import React, { Fragment, useState, useMemo } from "react";
+import React, { useState, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Card,
@@ -198,7 +198,7 @@ const NDCWFTimeline = ({
       thumbnailsToShow?.fullImage?.[index] ||
       imageSource;
     if (url) {
-      window.open(url, "_blank");
+      window.open(url, "_blank", "noopener,noreferrer");
     }
   };
 

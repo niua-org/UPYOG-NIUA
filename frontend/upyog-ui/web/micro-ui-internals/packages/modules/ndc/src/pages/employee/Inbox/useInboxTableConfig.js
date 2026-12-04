@@ -1,5 +1,5 @@
 import "../../../../css/ndc.css";
-import React, { Fragment, useMemo } from "react";
+import React, { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { format } from "date-fns";
 import { useTranslation } from "react-i18next";
@@ -95,12 +95,12 @@ const useInboxTableConfig = ({ parentRoute, inboxSubPath = "inbox", onPageSizeCh
     onNextPage: () =>
       dispatch({
         action: "mutateTableForm",
-        data: { ...formState.tableForm, offset: parseInt(formState.tableForm?.offset) + parseInt(formState.tableForm?.limit) },
+        data: { ...formState.tableForm, offset: parseInt(formState.tableForm?.offset, 10) + parseInt(formState.tableForm?.limit, 10) },
       }),
     onPrevPage: () =>
       dispatch({
         action: "mutateTableForm",
-        data: { ...formState.tableForm, offset: parseInt(formState.tableForm?.offset) - parseInt(formState.tableForm?.limit) },
+        data: { ...formState.tableForm, offset: parseInt(formState.tableForm?.offset, 10) - parseInt(formState.tableForm?.limit, 10) },
       }),
     pageSizeLimit: formState.tableForm?.limit,
     onSort: onSortingByData,
@@ -110,7 +110,7 @@ const useInboxTableConfig = ({ parentRoute, inboxSubPath = "inbox", onPageSizeCh
     onLastPage: () =>
       dispatch({
         action: "mutateTableForm",
-        data: { ...formState.tableForm, offset: Math.ceil(totalCount / 10) * 10 - parseInt(formState.tableForm?.limit) },
+        data: { ...formState.tableForm, offset: Math.ceil(totalCount / 10) * 10 - parseInt(formState.tableForm?.limit, 10) },
       }),
     onFirstPage: () => dispatch({ action: "mutateTableForm", data: { ...formState.tableForm, offset: 0 } }),
     // globalSearch: {searchForItemsInTable},

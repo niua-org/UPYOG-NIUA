@@ -103,7 +103,7 @@ const CitizenApplicationOverview = () => {
       const fileStore = await Digit.PaymentService.printReciept(tenantId, {
         fileStoreIds: response.filestoreIds[0],
       });
-      window.open(fileStore[response?.filestoreIds[0]], "_blank");
+      window.open(fileStore[response?.filestoreIds[0]], "_blank", "noopener,noreferrer");
       setLoader(false);
     } catch (error) {
       console.error(error);
@@ -230,7 +230,7 @@ const CitizenApplicationOverview = () => {
 
   useEffect(() => {
     if (displayData) {
-      const checkProperty = displayData?.NdcDetails?.filter((item) => item?.businessService == "NDC_PROPERTY_TAX");
+      const checkProperty = displayData?.NdcDetails?.filter((item) => item?.businessService === "NDC_PROPERTY_TAX");
       setPropertyId(checkProperty?.[0]?.consumerCode);
     }
   }, [displayData]);
@@ -293,8 +293,8 @@ const CitizenApplicationOverview = () => {
           </div>
         </div>
 
-        {(applicationDetails?.Applications?.[0]?.applicationStatus == "INITIATED" ||
-          applicationDetails?.Applications?.[0]?.applicationStatus == "CITIZENACTIONREQUIRED") && (
+        {(applicationDetails?.Applications?.[0]?.applicationStatus === "INITIATED" ||
+          applicationDetails?.Applications?.[0]?.applicationStatus === "CITIZENACTIONREQUIRED") && (
             <ActionBar>
               <SubmitBar
                 label={t("COMMON_EDIT")}
@@ -345,7 +345,7 @@ const CitizenApplicationOverview = () => {
                   <Row label={t("NDC_DUE_AMOUNT")} text={detail.dueAmount?.toString() || "0"} />
                 </div>
                 <Row label={t("NDC_PROPERTY_TYPE")} text={t(detail.propertyType) || detail.propertyType} />
-                {detail?.businessService == "NDC_PROPERTY_TAX" && propertyDetailsFetch?.Properties && (
+                {detail?.businessService === "NDC_PROPERTY_TAX" && propertyDetailsFetch?.Properties && (
                   <>
                     <Row
                       label={t("CHB_DISCOUNT_REASON")}

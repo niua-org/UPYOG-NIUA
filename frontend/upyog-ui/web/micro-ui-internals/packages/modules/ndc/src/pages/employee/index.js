@@ -1,7 +1,6 @@
 import { BreadCrumb, PrivateRoute, BackButton } from "@nudmcdgnpm/digit-ui-react-components";
 import React, { Fragment } from "react";
 import { useTranslation } from "react-i18next";
-import SearchApplication from "./SearchApplication";
 import { Routes, Route, useLocation } from "react-router-dom";
 import Response from "./Response";
 

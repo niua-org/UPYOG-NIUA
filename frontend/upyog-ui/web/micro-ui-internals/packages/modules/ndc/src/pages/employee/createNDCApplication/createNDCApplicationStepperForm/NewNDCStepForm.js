@@ -2,7 +2,6 @@ import "../../../../../css/ndc.css";
 import React, { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useTranslation } from "react-i18next";
-import { useParams } from "react-router-dom";
 import { useLocation } from "react-router-dom";
 //
 import {Stepper} from "@nudmcdgnpm/digit-ui-react-components";

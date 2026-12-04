@@ -16,7 +16,7 @@ import {
   MultiLink,
 } from "@nudmcdgnpm/digit-ui-react-components";
 import { Controller, useForm } from "react-hook-form";
-import React, { Fragment, useEffect, useState, useRef } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useParams } from "react-router-dom";
 import NDCDocument from "../../../pageComponents/NDCDocument";
@@ -181,7 +181,7 @@ const ApplicationOverview = () => {
       const fileStore = await Digit.PaymentService.printReciept(tenantId, {
         fileStoreIds: response.filestoreIds[0],
       });
-      window.open(fileStore[response?.filestoreIds[0]], "_blank");
+      window.open(fileStore[response?.filestoreIds[0]], "_blank", "noopener,noreferrer");
       setLoader(false);
     } catch (error) {
       console.error(error);
@@ -369,9 +369,9 @@ const ApplicationOverview = () => {
   function onActionSelect(action) {
     const ndcDetails = applicationDetails?.Applications?.[0]?.NdcDetails || [];
     const hasDuePending = ndcDetails?.some((item) => item.isDuePending === true);
-    const filterNexState = action?.state?.actions?.filter((item) => item.action == action?.action);
-    const filterRoles = getWorkflowService?.filter((item) => item?.uuid == filterNexState[0]?.nextState);
-    const checkactionApp = action?.action == "APPROVE";
+    const filterNexState = action?.state?.actions?.filter((item) => item.action === action?.action);
+    const filterRoles = getWorkflowService?.filter((item) => item?.uuid === filterNexState[0]?.nextState);
+    const checkactionApp = action?.action === "APPROVE";
 
     if (hasDuePending && checkactionApp) {
       setLable("You Can Not Approve This Application, Because It Has Pending Dues. Please Send It To Required Department");
@@ -387,11 +387,11 @@ const ApplicationOverview = () => {
       Licenses: [action],
     };
     const appNo = displayData?.applicantData?.applicationNo;
-    if (action?.action == "APPLY") {
+    if (action?.action === "APPLY") {
       submitAction(payload);
-    } else if (action?.action == "PAY") {
+    } else if (action?.action === "PAY") {
       navigate(`/upyog-ui/employee/payment/collect/NDC/${appNo}/${tenantId}?tenantId=${tenantId}`);
-    } else if (action?.action == "EDIT") {
+    } else if (action?.action === "EDIT") {
       navigate(`/upyog-ui/employee/ndc/create/${appNo}`);
     } else {
       setShowModal(true);
@@ -434,7 +434,7 @@ const ApplicationOverview = () => {
     const filtData = data?.Licenses?.[0];
 
     let checkAssigne;
-    if (filtData.action == "SENDBACKTOCITIZEN") {
+    if (filtData.action === "SENDBACKTOCITIZEN") {
       checkAssigne = [payloadData?.owners?.[0]?.uuid];
     }
 
@@ -516,7 +516,7 @@ const ApplicationOverview = () => {
 
   useEffect(() => {
     if (displayData) {
-      const checkProperty = displayData?.NdcDetails?.filter((item) => item?.businessService == "NDC_PROPERTY_TAX");
+      const checkProperty = displayData?.NdcDetails?.filter((item) => item?.businessService === "NDC_PROPERTY_TAX");
       setPropertyId(checkProperty?.[0]?.consumerCode);
     }
   }, [displayData]);
@@ -681,7 +681,7 @@ const ApplicationOverview = () => {
                     <Row
                       label={t("CHB_DISCOUNT_REASON")}
                       text={t(
-                        `${applicationDetails?.Applications?.[0]?.reason == "OTHERS"
+                        `${applicationDetails?.Applications?.[0]?.reason === "OTHERS"
                           ? applicationDetails?.Applications?.[0]?.NdcDetails?.find((item) => item?.businessService === "PT")?.additionalDetails
                             ?.reason
                           : applicationDetails?.Applications?.[0]?.reason
@@ -748,7 +748,7 @@ const ApplicationOverview = () => {
         </ActionBar>
       )}
 
-      {applicationDetails?.Applications?.[0]?.applicationStatus == "INITIATED" && (
+      {applicationDetails?.Applications?.[0]?.applicationStatus === "INITIATED" && (
         <ActionBar>
           <SubmitBar
             label={t("COMMON_EDIT")}

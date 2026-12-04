@@ -1,5 +1,5 @@
-import React, { useState, Fragment, useEffect } from "react";
-import { FilterFormField, Loader, RadioButtons, Localities, RemoveableTag, Dropdown, CheckBox } from "@nudmcdgnpm/digit-ui-react-components";
+import React, { useState, useEffect } from "react";
+import { FilterFormField, CheckBox } from "@nudmcdgnpm/digit-ui-react-components";
 import { Controller } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { getNDCStatusLabel } from "../../../utils";
