@@ -1,8 +1,5 @@
 /**
- * @file FamilyDetails.js
- * @module ppp/FamilyDetails
  *
- * @description
  * Step component for the "Family Details" step of the Create Family / Join Family flow (PPP).
  * Rendered by the multi-step wizard when `config.key === "allFamilyDetails"`.
  *
@@ -10,24 +7,18 @@
  *  1. Father Details  — Alive?, First/Last Name, Aadhaar (alive) or Death Date + Certificate (deceased)
  *  2. Mother Details  — same shape as Father
  *  3. Marital Status  — drives visibility of Spouse section
- *  4. Spouse Details  — same shape as Father (no death certificate)
+ *  4. Spouse Details  — same shape as Father (Death Date + Certificate when deceased)
  *  5. Address Details — Type, House No, Street, Line1, Line2, Landmark, City, Locality, Pincode,
  *                       "Do you own the property?" (Yes/No). No address-proof upload.
  *  6. Electricity Details — Consumer No, Provider, Property Ownership (Owner/Rented),
- *                           [Rented only] Electricity Consume from where (ference-tracker>12 reference-tracker>8 referark marker-index=17 reference-tracker>x=13 reference-tracker>ence-trark marker-index=15 reference-tracker>r-index=14 reference-tracker>acker>Self/Ow<mark marker-index=9 reference-tracker>ner)
+ *                           [Rented only] Electricity Consume from (Self/Owner)
  *
- * "Same dex=10 reference-tracker>as HOF" checkbox:
- *  - Shown in Address and Electricity section headers ONLY w>-index=2 reference-tracker>arker-index=0 ker-index=4 reference-tracker>reference-tracker>hen the current user is NOT the HOF.
+ * Address & Electricity visibility:
+ *  - Rendered (and validated) only when the current member is the HOF (or no HOF is identified yet).
+ *  - When the HOF fills another member's details, both sections are hidden and sent blank in the payload.
  *  - HOF is detected via getFamilyMembers().find(m => m.isHead === true).
- *  - On tick: prefills all address / electricity fields from
- *             sessionStorage["Family_Details"][hofUuid].allFamilyDetails and locks the section.
- *             `ownProperty` is prefilled but remains editable.
- *  - On untick: clears the section fields and restores editable mode.
- *  - Checkbox states are persisted in the payload as `_sameAddressAsHof` / `_sameElectricityAsHof`
- *    so back-navigation can restore the locked state.
  *
- * All collected data is stored under `formData.allFamilyDetails`
- * (config key confirmed in createfamilyconfig.js).
+ * All collected data is stored under `formData.allFamilyDetails`.
  *
  * @param {Object}   props.config    - Step config from the wizard (key, texts, isViewMode, …)
  * @param {Function} props.onSelect  - Wizard callback: onSelect(config.key, payload)
@@ -54,7 +45,7 @@ const RESET_ON_CHANGE = {
   fatherAlive: ["fatherAadhaar", "fatherDeathDate", "fatherDeathCertificate"],
   motherAlive: ["motherAadhaar", "motherDeathDate", "motherDeathCertificate"],
   spouseAlive: ["spouseAadhaar", "spouseDeathDate", "spouseDeathCertificate"],
-  maritalStatus: ["spouseAlive", "spouseFirstName", "spouseLastName", "spouseAadhaar", "spouseDeathDate", "spouseDeathCertificate"],
+  maritalStatus: ["spouseAlive", "spouseFirstName", "spouseLastName", "spouseAadhaar", "spouseDeathDate", "spouseDeathCertificate", "divorceCertificate"],
   addressCity: ["addressLocality"],
   propertyOwnership: ["electricityConsumeFrom"],
 };
@@ -69,9 +60,10 @@ const ADDRESS_FIELDS_LIST = [
   "addressLocality",
   "addressPincode",
   "ownProperty",
+  "addressProof"
 ];
 
-const ELECTRICITY_FIELDS_LIST = ["electricityConsumerNo", "electricityProvider", "propertyOwnership", "electricityConsumeFrom"];
+const ELECTRICITY_FIELDS_LIST = ["electricityConsumerNo", "electricityProvider", "propertyOwnership", "electricityConsumeFrom", "electricityBillProof"];
 
 const NAME_MAX_LENGTH = 50;
 const NAME_REGEX = /^[A-Za-z\u0900-\u097F][A-Za-z\u0900-\u097F .'-]*$/;
@@ -84,10 +76,11 @@ const CONSUMER_NO_REGEX = /^[A-Za-z0-9\-/]{1,20}$/;
 const isYes = (opt) => opt?.code === "YES";
 const isNo = (opt) => opt?.code === "NO";
 const isMarried = (opt) => opt?.code === "MARRIED";
+const isDivorced = (opt) => opt?.code === "DIVORCED";
 const isRented = (opt) => opt?.code === "RENTED";
 
 const blankFor = (key) =>
-  /Alive$|DeathCertificate$|^maritalStatus$|City$|Locality$|Type$|Ownership$|ConsumeFrom$|ownProperty$/.test(key) ? null : "";
+  /Alive$|Certificate$|Proof$|^maritalStatus$|City$|Locality$|Type$|Ownership$|ConsumeFrom$|ownProperty$/.test(key) ? null : "";
 
 const todayISO = () => {
   const d = new Date();
@@ -130,6 +123,9 @@ const buildInitialForm = (saved = {}, profile = {}) => {
     electricityProvider: "",
     propertyOwnership: null,
     electricityConsumeFrom: null,
+    divorceCertificate: null,
+    addressProof: null,
+    electricityBillProof: null,
   };
   RELATIVES.forEach((p) => {
     form[`${p}Alive`] = null;
@@ -246,7 +242,7 @@ const RelativeFields = ({ prefix, form, errors, setField, t, disabled, maxDate, 
 };
 
 // ─── AddressSection ───────────────────────────────────────────────────────────
-const AddressSection = ({ form, errors, setField, t, disabled, allCities, structuredLocalities }) => (
+const AddressSection = ({ form, errors, setField, t, disabled, allCities, structuredLocalities, addressProofOptions, stateId }) => (
   <>
     <FormField label={t("HOUSE_NO")} required error={errors.addressHouseNo} t={t}>
       <TextInput
@@ -360,12 +356,25 @@ const AddressSection = ({ form, errors, setField, t, disabled, allCities, struct
         disable={disabled}
       />
     </FormField>
+    <DocumentUploadCard
+      label={t("FAMILY_ADDRESS_PROOF")}
+      options={addressProofOptions}
+      selectedType={addressProofOptions[0]}
+      onSelectType={() => {}}
+      typePlaceholder={t("CHOOSE_DOCUMENT_TYPE")}
+      file={form.addressProof}
+      onFileChange={(f) => setField("addressProof", f)}
+      error={errors.addressProof}
+      t={t}
+      stateId={stateId}
+      disabled={disabled}
+    />
   </>
 );
 
 // ─── ElectricitySection ───────────────────────────────────────────────────────
 
-const ElectricitySection = ({ form, errors, setField, t, disabled, ownerShipOptions, consumptionForm }) => (
+const ElectricitySection = ({ form, errors, setField, t, disabled, ownerShipOptions, consumptionForm, electricityBillOptions, stateId }) => (
   <>
     <FormField label={t("FAMILY_ELECTRICITY_CONSUMER_NO")} required error={errors.electricityConsumerNo} t={t}>
       <TextInput
@@ -415,7 +424,21 @@ const ElectricitySection = ({ form, errors, setField, t, disabled, ownerShipOpti
           disable={disabled}
         />
       </FormField>
+      
     )}
+    <DocumentUploadCard
+      label={t("FAMILY_ELECTRICITY_BILL_PROOF")}
+      options={electricityBillOptions}
+      selectedType={electricityBillOptions[0]}
+      onSelectType={() => {}}
+      typePlaceholder={t("CHOOSE_DOCUMENT_TYPE")}
+      file={form.electricityBillProof}
+      onFileChange={(f) => setField("electricityBillProof", f)}
+      error={errors.electricityBillProof}
+      t={t}
+      stateId={stateId}
+      disabled={disabled}
+    />
   </>
 );
 
@@ -462,6 +485,19 @@ const FamilyDetails = ({ config, onSelect, formData }) => {
 
   const deathCertOptions = useMemo(
     () => [{ code: "DEATH_CERTIFICATE", i18nKey: "FAMILY_DEATH_CERTIFICATE", name: t("FAMILY_DEATH_CERTIFICATE") }],
+    [t],
+  );
+
+  const divorceCertOptions = useMemo(
+    () => [{ code: "DIVORCE_CERTIFICATE", i18nKey: "FAMILY_DIVORCE_CERTIFICATE", name: t("FAMILY_DIVORCE_CERTIFICATE") }],
+    [t],
+  );
+  const addressProofOptions = useMemo(
+    () => [{ code: "ADDRESS_PROOF", i18nKey: "FAMILY_ADDRESS_PROOF", name: t("FAMILY_ADDRESS_PROOF") }],
+    [t],
+  );
+  const electricityBillOptions = useMemo(
+    () => [{ code: "ELECTRICITY_BILL", i18nKey: "FAMILY_ELECTRICITY_BILL_PROOF", name: t("FAMILY_ELECTRICITY_BILL_PROOF") }],
     [t],
   );
 
@@ -519,6 +555,7 @@ const FamilyDetails = ({ config, onSelect, formData }) => {
     const aadhaarOwners = {};
 
     if (!form.maritalStatus) e.maritalStatus = "FAMILY_MARITAL_STATUS_REQUIRED";
+    if (isDivorced(form.maritalStatus) && !form.divorceCertificate) e.divorceCertificate = "FAMILY_DIVORCE_CERTIFICATE_REQUIRED";
 
     RELATIVES.forEach((p) => {
       if (!isRelativeVisible(p, form)) return;
@@ -562,6 +599,7 @@ const FamilyDetails = ({ config, onSelect, formData }) => {
       if (!form.addressPincode) e.addressPincode = "FAMILY_PINCODE_REQUIRED";
       else if (!PINCODE_REGEX.test(form.addressPincode)) e.addressPincode = "FAMILY_PINCODE_INVALID";
       if (!form.ownProperty) e.ownProperty = "FAMILY_OWN_PROPERTY_REQUIRED";
+      if (!form.addressProof) e.addressProof = "FAMILY_ADDRESS_PROOF_REQUIRED";
 
       // Electricity validations
       if (!form.electricityConsumerNo?.trim()) e.electricityConsumerNo = "FAMILY_CONSUMER_NO_REQUIRED";
@@ -571,6 +609,7 @@ const FamilyDetails = ({ config, onSelect, formData }) => {
       if (isRented(form.propertyOwnership) && !form.electricityConsumeFrom) {
         e.electricityConsumeFrom = "FAMILY_CONSUME_FROM_REQUIRED";
       }
+      if (!form.electricityBillProof) e.electricityBillProof = "FAMILY_ELECTRICITY_BILL_REQUIRED";
     }
 
     return e;
@@ -607,6 +646,7 @@ const FamilyDetails = ({ config, onSelect, formData }) => {
     });
 
     if (!isRented(form.propertyOwnership)) payload.electricityConsumeFrom = null;
+    if (!isDivorced(form.maritalStatus)) payload.divorceCertificate = null;
 
     if (hideAddressElectricity) {
       [...ADDRESS_FIELDS_LIST, ...ELECTRICITY_FIELDS_LIST].forEach((k) => {
@@ -662,6 +702,21 @@ const FamilyDetails = ({ config, onSelect, formData }) => {
               disable={isViewMode}
             />
           </FormField>
+          {isDivorced(form.maritalStatus) && (
+            <DocumentUploadCard
+              label={t("FAMILY_DIVORCE_CERTIFICATE")}
+              options={divorceCertOptions}
+              selectedType={divorceCertOptions[0]}
+              onSelectType={() => {}}
+              typePlaceholder={t("CHOOSE_DOCUMENT_TYPE")}
+              file={form.divorceCertificate}
+              onFileChange={(f) => setField("divorceCertificate", f)}
+              error={errors.divorceCertificate}
+              t={t}
+              stateId={stateId}
+              disabled={isViewMode}
+            />
+          )}
 
           {isRelativeVisible("spouse", form) && <RelativeFields prefix="spouse" {...relativeProps} />}
 
@@ -677,6 +732,8 @@ const FamilyDetails = ({ config, onSelect, formData }) => {
                 disabled={isViewMode}
                 allCities={allCities}
                 structuredLocalities={structuredLocalities}
+                addressProofOptions={addressProofOptions}
+                stateId={stateId}
               />
 
               <SectionHeader title={t("FAMILY_ELECTRICITY_DETAILS_HEADER")} />
@@ -688,6 +745,8 @@ const FamilyDetails = ({ config, onSelect, formData }) => {
                 disabled={isViewMode}
                 ownerShipOptions={PROPERTY_OWNERSHIP_OPTIONS}
                 consumptionForm={ELECTRICITY_CONSUME_FROM_OPTIONS}
+                electricityBillOptions={electricityBillOptions}
+                stateId={stateId}
               />
             </>
           )}

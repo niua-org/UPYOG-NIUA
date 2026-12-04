@@ -209,6 +209,22 @@ export const buildCreateFamilyPayload = ({ membersList, tenantId, selectedHeadUu
   const familyAddressDetails = (() => {
     const a = headFamilyDetails;
     if (!a.addressType && !a.addressHouseNo && !a.addressLine1) return undefined;
+    const addressDocuments = [
+      a.addressProof?.fileStoreId && {
+        documentType: "ADDRESS_PROOF",
+        filestoreId: a.addressProof.fileStoreId,
+        fileName: a.addressProof.name,
+        referenceType: "ADDRESS",
+        active: true,
+      },
+      a.electricityBillProof?.fileStoreId && {
+        documentType: "ELECTRICITY_BILL",
+        filestoreId: a.electricityBillProof.fileStoreId,
+        fileName: a.electricityBillProof.name,
+        referenceType: "ADDRESS",
+        active: true,
+      },
+    ].filter(Boolean);
     return [
       {
         addressType: a.addressType?.code || a.addressType || "RESIDENCE",
@@ -227,6 +243,7 @@ export const buildCreateFamilyPayload = ({ membersList, tenantId, selectedHeadUu
         electricityProvider: a.electricityProvider || undefined,
         propertyOwnership: a.propertyOwnership?.code || a.propertyOwnership || undefined,
         electricityConsumerSource: a.electricityConsumeFrom?.code || a.electricityConsumeFrom || undefined,
+        ...(addressDocuments.length > 0 && { documents: addressDocuments }),
       },
     ];
   })();
@@ -331,6 +348,12 @@ export const buildCreateFamilyPayload = ({ membersList, tenantId, selectedHeadUu
         ownerType: "VOTER_PROOF",
         documentType: profileDetails.voterProofType?.code,
         filestoreId: profileDetails.voterProofFile.fileStoreId,
+        active: true,
+      },
+      allFamilyDetails.divorceCertificate?.fileStoreId && {
+        ownerType: "DIVORCE_CERTIFICATE",
+        documentType: "DIVORCE_CERTIFICATE",
+        filestoreId: allFamilyDetails.divorceCertificate.fileStoreId,
         active: true,
       },
     ].filter(Boolean);
@@ -451,7 +474,7 @@ const agricultureLandDetails =
               bankName: otherDetails.bankName || undefined,
               ifscCode: otherDetails.ifscCode || undefined,
               bankBranchName: otherDetails.branchName || undefined,
-              accountHolderName: otherDetails.accountHolderName||memberName || undefined,
+              accountHolderName: otherDetails.accountHolderName|| undefined,
             },
           ]
         : undefined;
@@ -898,7 +921,6 @@ export const buildJoinFamilyPayload = ({
     ? [
         {
           educationQualification: otherDetails.highestEducation?.code,
-          institutionName: otherDetails.institutionName || undefined,
           passingYear: otherDetails.passingYear?.code || otherDetails.passingYear || undefined,
         },
       ]
@@ -1006,6 +1028,12 @@ export const buildJoinFamilyPayload = ({
       ownerType: "VOTER_PROOF",
       documentType: profileDetails.voterProofType?.code,
       filestoreId: profileDetails.voterProofFile.fileStoreId,
+      active: true,
+    },
+    allFamilyDetails.divorceCertificate?.fileStoreId && {
+      ownerType: "DIVORCE_CERTIFICATE",
+      documentType: "DIVORCE_CERTIFICATE",
+      filestoreId: allFamilyDetails.divorceCertificate.fileStoreId,
       active: true,
     },
   ].filter(Boolean);

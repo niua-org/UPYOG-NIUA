@@ -89,54 +89,35 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
     setErrors((previous) => ({ ...previous, [field]: null }));
   };
 
-  const { data: districtOptions = [] } = Digit.Hooks.useEnabledMDMS(
-    stateId,
-    "Family",
-    [{ name: "Districts" }],
-    {
-      select: (data) =>
-        (data?.["Family"]?.Districts || []).map((d) => ({
-          code: d.code,
-          name: d.name,
-          i18nKey: `COMMON_MASTERS_DISTRICT_${d.code}`,
-        })),
-    }
-  );
-
-  const { data: LandUnits = [] } = Digit.Hooks.useEnabledMDMS(
-    stateId,
-    "Family",
-    [{ name: "LandUnits" }],
-    {
-      select: (data) =>
-        (data?.["Family"]?.LandUnits || []).map((d) => ({
-          code: d.code,
-          name: d.name,
-          i18nKey: `${d.i18nKey}`,
-        })),
-    }
-  );
-
     const { data: familyDetails = {} } = Digit.Hooks.useEnabledMDMS(
       stateId,
       "Family",
-      [{ name: "EducationDetails" }, { name: "Village" }],
+      [{ name: "EducationDetails" }, { name: "Districts" }, { name: "Village" }, { name: "LandUnits" }],
       {
         select: (data) => {
           const family = data?.["Family"] || {};
           return {
             EducationDetails: formatMasterOptions(family.EducationDetails),
             Village: formatMasterOptions(family.Village),
+            Districts: formatMasterOptions(family.Districts),
+            LandUnits: formatMasterOptions(family.LandUnits),
           };
         },
       }
     );
-    const { EducationDetails: EDUCATION_OPTIONS = [], Village: VILLAGE_OPTIONS = [] } = familyDetails;
+    const { EducationDetails: EDUCATION_OPTIONS = [], Village: VILLAGE_OPTIONS = [], Districts: districtOptions = [], LandUnits: LandUnits = [] } = familyDetails;
 
   const showAgriculturalDetails = form.ownsAgriculturalLand?.code === "YES";
   const showLandLocation = showAgriculturalDetails && !!form.landLocatedInState;
   const showBankDetails = form.hasBankAccount?.code === "YES";
   const isBelow10th = form.highestEducation?.code === "BELOW_10TH";
+
+  // filter village options based on selected district, if any
+  const filteredVillageOptions = form.district
+  ? VILLAGE_OPTIONS.filter(
+      (village) => village.Districts === form.district.code
+    )
+  : [];
 
   // Auto-fill Branch Name as soon as a valid 11-character IFSC is entered
   useEffect(() => {
@@ -291,7 +272,19 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
               <FormField label={t("PROFILE_DISTRICT")} required error={errors.district} t={t}>
                 <Dropdown
                   selected={form.district}
-                  select={(value) => updateField("district", value)}
+                  select={(value) => {
+                    setForm((previous) => ({
+                      ...previous,
+                      district: value,
+                      wardVillage: null,
+                    }));
+
+                    setErrors((previous) => ({
+                      ...previous,
+                      district: null,
+                      wardVillage: null,
+                    }));
+                  }}
                   option={districtOptions}
                   optionKey="name"
                   t={t}
@@ -303,11 +296,11 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
                 <Dropdown
                   selected={form.wardVillage}
                   select={(value) => updateField("wardVillage", value)}
-                  option={VILLAGE_OPTIONS}
+                  option={filteredVillageOptions}
                   optionKey="name"
                   t={t}
                   placeholder={t("SELECT")}
-                  disable={isViewMode}
+                  disable={isViewMode || !form.district}
                 />
               </FormField>
               <FormField label={t("PROFILE_UNIT_OF_LAND")} required error={errors.landUnit} t={t}>
