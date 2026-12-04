@@ -233,7 +233,7 @@ public class MdmsFamilyConfigurationServiceImpl implements FamilyConfigurationSe
                 : FamilyConstants.MDMS_MASTER_FAMILY_CONFIGURATION;
         String filter = StringUtils.isNotBlank(configuration.getMdmsConfigurationFilter())
                 ? configuration.getMdmsConfigurationFilter()
-                : "[?(@.active==true)]";
+                : FamilyConstants.MDMS_ACTIVE_FILTER;
 
         String url = configuration.getMdmsHost() + configuration.getMdmsSearchPath();
         MdmsCriteriaReq request = buildMdmsRequest(requestInfo, stateTenant, moduleName, masterName, filter);

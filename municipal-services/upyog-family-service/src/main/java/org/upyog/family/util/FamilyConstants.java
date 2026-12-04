@@ -115,6 +115,7 @@ public final class FamilyConstants {
     public static final String MDMS_MASTER_ELECTRICITY_CONSUMPTION_FROM = "ElectricityConsumptionFrom";
     public static final String MDMS_MASTER_VEHICLE_TYPES = "VehicleTypes";
     public static final String MDMS_MASTER_FUEL_TYPE = "FuelType";
+    public static final String MDMS_ACTIVE_FILTER = "[?(@.active==true)]";
 
     public static final String VOTER_ID_REGEX = "^[A-Z]{3}[0-9]{7}$";
     public static final String AADHAAR_UIDAI_REGEX = "^[2-9][0-9]{11}$";

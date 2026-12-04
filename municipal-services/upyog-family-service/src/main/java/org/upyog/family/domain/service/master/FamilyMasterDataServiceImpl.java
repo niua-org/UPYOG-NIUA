@@ -36,8 +36,6 @@ import java.util.stream.Collectors;
 @Slf4j
 public class FamilyMasterDataServiceImpl implements FamilyMasterDataService {
 
-    private static final String DEFAULT_ACTIVE_FILTER = "[?(@.active==true)]";
-
     private final RestTemplate restTemplate;
     private final FamilyConfiguration configuration;
 
@@ -161,7 +159,7 @@ public class FamilyMasterDataServiceImpl implements FamilyMasterDataService {
     public Set<String> getAllowedCategories(RequestInfo requestInfo, String tenantId) {
         return getAllowedMasterCodes(requestInfo, tenantId,
                 FamilyConstants.MDMS_MODULE_FAMILY, FamilyConstants.MDMS_MASTER_FAMILY_CATEGORY,
-                DEFAULT_ACTIVE_FILTER, true,
+                FamilyConstants.MDMS_ACTIVE_FILTER, true,
                 FamilyConstants.MSG_MDMS_MASTER_PREFIX + FamilyConstants.MDMS_MODULE_FAMILY + "."
                         + FamilyConstants.MDMS_MASTER_FAMILY_CATEGORY + FamilyConstants.MSG_MDMS_MASTER_UNAVAILABLE_SUFFIX);
     }
@@ -198,7 +196,7 @@ public class FamilyMasterDataServiceImpl implements FamilyMasterDataService {
     public Set<String> getAllowedOccupations(RequestInfo requestInfo, String tenantId) {
         return getAllowedMasterCodes(requestInfo, tenantId,
                 FamilyConstants.MDMS_MODULE_FAMILY, FamilyConstants.MDMS_MASTER_OCCUPATION,
-                DEFAULT_ACTIVE_FILTER, true,
+                FamilyConstants.MDMS_ACTIVE_FILTER, true,
                 FamilyConstants.MSG_MDMS_MASTER_PREFIX + FamilyConstants.MDMS_MODULE_FAMILY + "."
                         + FamilyConstants.MDMS_MASTER_OCCUPATION + FamilyConstants.MSG_MDMS_MASTER_UNAVAILABLE_SUFFIX);
     }
@@ -235,7 +233,7 @@ public class FamilyMasterDataServiceImpl implements FamilyMasterDataService {
     public Set<String> getAllowedPropertyTypes(RequestInfo requestInfo, String tenantId) {
         return getAllowedMasterCodes(requestInfo, tenantId,
                 FamilyConstants.MDMS_MODULE_PROPERTY_TAX, FamilyConstants.MDMS_MASTER_PROPERTY_TYPE,
-                DEFAULT_ACTIVE_FILTER, false, null);
+                FamilyConstants.MDMS_ACTIVE_FILTER, false, null);
     }
 
     /**
@@ -270,7 +268,7 @@ public class FamilyMasterDataServiceImpl implements FamilyMasterDataService {
     public Set<String> getAllowedPropertyUsages(RequestInfo requestInfo, String tenantId) {
         return getAllowedMasterCodes(requestInfo, tenantId,
                 FamilyConstants.MDMS_MODULE_PROPERTY_TAX, FamilyConstants.MDMS_MASTER_USAGE_CATEGORY,
-                DEFAULT_ACTIVE_FILTER, false, null);
+                FamilyConstants.MDMS_ACTIVE_FILTER, false, null);
     }
 
     /**
@@ -305,7 +303,7 @@ public class FamilyMasterDataServiceImpl implements FamilyMasterDataService {
     public Set<String> getAllowedOwnershipTypes(RequestInfo requestInfo, String tenantId) {
         return getAllowedMasterCodes(requestInfo, tenantId,
                 FamilyConstants.MDMS_MODULE_FAMILY, FamilyConstants.MDMS_MASTER_PROPERTY_OWNERSHIP_TYPE,
-                DEFAULT_ACTIVE_FILTER, true, FamilyConstants.MSG_PROPERTY_OWNERSHIP_TYPE_NOT_CONFIGURED);
+                FamilyConstants.MDMS_ACTIVE_FILTER, true, FamilyConstants.MSG_PROPERTY_OWNERSHIP_TYPE_NOT_CONFIGURED);
     }
 
     /**
@@ -474,7 +472,7 @@ public class FamilyMasterDataServiceImpl implements FamilyMasterDataService {
             return;
         }
         Set<String> allowed = getAllowedMasterCodes(requestInfo, tenantId,
-                FamilyConstants.MDMS_MODULE_FAMILY, masterName, DEFAULT_ACTIVE_FILTER,
+                FamilyConstants.MDMS_MODULE_FAMILY, masterName, FamilyConstants.MDMS_ACTIVE_FILTER,
                 true, FamilyConstants.MSG_MDMS_MASTER_PREFIX + FamilyConstants.MDMS_MODULE_FAMILY + "." + masterName
                         + FamilyConstants.MSG_MDMS_MASTER_UNAVAILABLE_SUFFIX);
         if (!allowed.contains(value.trim().toUpperCase())) {
@@ -615,7 +613,7 @@ public class FamilyMasterDataServiceImpl implements FamilyMasterDataService {
             throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_MDMS_SEARCH_PATH_NOT_CONFIGURED);
         }
         String url = configuration.getMdmsHost() + configuration.getMdmsSearchPath();
-        String effectiveFilter = StringUtils.isNotBlank(filter) ? filter : DEFAULT_ACTIVE_FILTER;
+        String effectiveFilter = StringUtils.isNotBlank(filter) ? filter : FamilyConstants.MDMS_ACTIVE_FILTER;
 
         MasterDetail masterDetail = MasterDetail.builder()
                 .name(masterName)
