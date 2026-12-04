@@ -121,11 +121,9 @@ const FamilyMemberCard = ({ member, index, defaultExpanded = false }) => {
       : []),
   ];
 
-    const incomes = Array.isArray(member?.income)
-    ? member.income
-    : member?.income
-      ? [member.income]
-      : [];
+  const incomes = Array.isArray(member?.incomes) ? member.incomes : [];
+
+
 
   const vehicles = Array.isArray(member?.vehicles) ? member.vehicles : [];
   const properties = Array.isArray(member?.properties) ? member.properties : [];
@@ -252,7 +250,7 @@ const FamilyMemberCard = ({ member, index, defaultExpanded = false }) => {
                   <tbody>
                     {incomes.map((inc, iIdx) => (
                       <tr key={inc?.id ? inc.id : iIdx}>
-                        <td>{inc?.occupation ? t(inc.occupation) : t("CS_NA")}</td>
+                        <td>{inc?.sourceOfIncome ? t(inc.sourceOfIncome) : t("CS_NA")}</td>
                         <td>{formatFamilyCurrency(inc?.annualIncome, t)}</td>
                         <td>
                           {inc?.identifierType && inc?.identifierValue
