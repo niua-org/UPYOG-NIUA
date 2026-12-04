@@ -86,11 +86,15 @@ j) `POST /_logout`
 
 Endpoint to logout session
 
-k) `POST /user/oauth/token`
+k) `POST /user/oauth/token`, `POST /user/oauth/introspect`, `POST /user/oauth/revoke`
 
-Endpoint for login. If the user is citizen the login is otp based else it is password based.
+Endpoints for OAuth2 login, token introspection, and token revocation. If the user is a citizen, login is OTP-based; otherwise it is password-based.
 
-l) `POST /user/users/v2/_login`
+l) `POST /user/users/v2/_create`, `POST /user/users/v2/_update`, `POST /user/users/v2/_search`
+
+V2 user management endpoints.
+
+m) `POST /user/users/v2/_login`
 
 **Multi-Auth Orchestration (`/users/v2/_login`):**
 Supports seamless citizen authentication across 3 distinct channels with automated OTP verification and account provisioning:
@@ -108,10 +112,19 @@ Supports seamless citizen authentication across 3 distinct channels with automat
    - Sets `is_identity_verified = true`, `identity_verified_date = NOW()`, `last_resync_date = NOW()`, `last_login_method = AADHAAR`.
    - Proactively auto-provisions or links verified citizen profile.
 3. **`FAMILY_ID` Channel:**
-   - Authenticates using Household Family ID + Member Mobile Number + OTP.
-   - Links individual citizen profile with the family construct.
+   - Authenticates via `FamilyIdAuthStrategy` using Household Family ID / member OTP validation (`egov-otp` or configurable fixed OTP in dev).
+   - Resolves the associated citizen profile via `UserRepository` / `UserService` and provisions a lightweight citizen account if needed (family policy and MDMS `FamilyConfiguration` governance are handled by `upyog-family-service`).
 
 Returns unified OAuth2/JWT token, refresh token, Redis-persisted session data, and comprehensive `UserRequest` contract.
+
+n) **Profile Management (`/user/profile/*`)**
+- `POST /profile/_create` / `POST /profile/_init` / `POST /profile/_update` / `POST /profile/_search`: Citizen profile creation, initialization, Section 8 guarded update, and search.
+- `POST /profile/_resync`: Authenticated Aadhaar e-KYC demographic re-sync.
+- `POST /profile/aadhaar/_verify`, `POST /profile/aadhaar/_markVerifiedAfterEkyc`, `POST /profile/aadhaar/_verifyProfile`, `POST /profile/aadhaar/_search`: Aadhaar verification and citizen lookup APIs (family profile and Aadhaar HoF checks live in `upyog-family-service`).
+
+o) **Address & User Document Management (`/user/address/*`, `/user/document/*`)**
+- `POST /address/_create`, `POST /address/_update`, `POST /address/_search`, `POST /address/_delete`, `POST /address/_refreshCache`: Citizen address CRUD with SCD Type 2 versioning and cache refresh.
+- `POST /document/_create`, `POST /document/_update`, `POST /document/_search`, `POST /document/_delete`: Citizen user document CRUD (`ug_user_document`, soft-versioned). Declared family member asset proof documents are stored directly in `upyog-family-service` (`ug_family_document`).
 
 ---
 
@@ -141,7 +154,7 @@ The profile management APIs strictly enforce the Section 8 Business Rules defini
 | **Pin Code\*** | Mandatory | Non-Editable | Postal code is non-editable. |
 | **Latitude / Longitude** | Non-Mandatory | **Editable** | Geographic coordinates can be updated. |
 | **Address Type\*** | Mandatory | **Editable** | e.g., `PERMANENT`, `CORRESPONDENCE`, `OTHER`. |
-| **Upload Address Proof\*** | Mandatory | **Editable** | Mandatory on profile creation; proof document can be updated. |
+| **Upload Address Proof** | Non-Mandatory (Optional) | **Editable** | Optional on profile and address creation (`AddressServiceImpl` / `ProfileValidatorImpl`); proof document can be attached and updated. |
 | **Upload Identity Proof\*** | Mandatory | **Editable** | Mandatory on profile creation; proof document can be updated. |
 | **Upload D.O.B. Proof\*** | Mandatory | **Editable** | Mandatory on profile creation; proof document can be updated. |
 
@@ -166,7 +179,7 @@ To avoid data loss and preserve an immutable historical audit trail without need
 - **Document Updates (`updateDocument`)**: Previous document versions are soft-deactivated (`active = false`), and the updated document is inserted as a new active record (`active = true`).
 
 #### 4. FileStore Verification
-- Document attachments and address proof uploads validate `filestoreId` against `egov-filestore` service before persistence. Non-existent or inaccessible files throw `ERROR_FILESTORE_NOT_FOUND`.
+- When provided, document attachments and address proof uploads validate `filestoreId` against `egov-filestore` service before persistence. Non-existent or inaccessible files throw `ERROR_FILESTORE_NOT_FOUND`.
 
 #### 5. Configurable OTP Rate Limiting & Lockout
 - **Rate Limit Threshold**: Configurable via `aadhaar.otp.max.attempts: 3` and `otp.max.invalid.attempts: 3` in `application.properties`.
@@ -177,7 +190,7 @@ To avoid data loss and preserve an immutable historical audit trail without need
 - **Transparent Encryption**: PII data fields are encrypted at rest using `egov-enc-service` with dedicated keys (`USER_ENCRYPTION_KEY`, `USER_ADDRESS_ENCRYPTION_KEY`, `USER_DOCUMENT_ENCRYPTION_KEY`).
 
 #### 7. Centralized Constants Architecture (`UserConstants`)
-- All hardcoded strings, error codes, validation messages, encryption keys, and external endpoints are centralized in [`UserConstants.java`](file:///Users/goutamgupta/Desktop/project-fork/UPYOG-NIUA-Goutam/core-services/egov-user/src/main/java/org/egov/user/domain/service/utils/UserConstants.java).
+- All hardcoded strings, error codes, validation messages, encryption keys, and external endpoints are centralized in [`UserConstants.java`](src/main/java/org/egov/user/domain/service/utils/UserConstants.java).
 
 #### 8. Citizen Profile Completeness UX Governance (`isProfileCompleted`)
 - Evaluates citizen profile completeness across Section 8 mandatory fields (`name`, `fatherName`, `motherName`, `mobileNumber`, `dob`, `emailId`, `gender`).
