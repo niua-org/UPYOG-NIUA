@@ -315,7 +315,9 @@ const IncomeDetails = ({ t, config, onSelect, formData }) => {
                 <div key={inc.id} className="income-details-card">
                   <div className="income-details-card-header">
                     <div className="income-details-card-title">
-                      {t("PROFILE_INCOME")} {index + 1}
+                      {inc.incomeSource?.name
+                        ? `${inc.incomeSource.name} ${t("PROFILE_INCOME")}`
+                        : `${t("PROFILE_INCOME")} ${index + 1}`}
                     </div>
                     {incomeList.length > 1 && !isViewMode && (
                       <button
@@ -348,7 +350,9 @@ const IncomeDetails = ({ t, config, onSelect, formData }) => {
                       label={t("PROFILE_ANNUAL_INCOME")}
                       required
                       error={
-                        inc.annualIncome !== "" && Number(inc.annualIncome) === 0
+                        inc.annualIncome !== "" &&
+                        (!Number.isFinite(Number(inc.annualIncome)) ||
+                          Number(inc.annualIncome) <= 0)
                           ? t("PROFILE_ANNUAL_INCOME_ERROR")
                           : null
                       }
@@ -359,7 +363,11 @@ const IncomeDetails = ({ t, config, onSelect, formData }) => {
                         type="number"
                         name={`annualIncome_${inc.id}`}
                         value={inc.annualIncome}
-                        onChange={(e) => updateIncomeById(inc.id, { annualIncome: e.target.value })}
+                        onChange={(e) => {
+                          const value = e.target.value;
+                          if (Number(value) < 0) return;
+                          updateIncomeById(inc.id, { annualIncome: value });
+                        }}
                         placeholder="0"
                         style={fullWidth}
                         disable={isViewMode}

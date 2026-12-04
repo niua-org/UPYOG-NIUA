@@ -49,13 +49,19 @@ const YEAR_OPTIONS = Array.from({ length: new Date().getFullYear() - MIN_PASSING
  * Returns the branch name, or null when the IFSC does not exist (404). Throws on network / server errors.
  */
 const fetchBranchByIfsc = async (ifsc, signal) => {
-  if (!IFSC_REGEX.test(ifsc)) throw new Error("INVALID_IFSC");
-  // amazonq-ignore-next-line
+  if (!IFSC_REGEX.test(ifsc)) {
+    throw new Error("INVALID_IFSC");
+  }
   const res = await fetch(`https://ifsc.razorpay.com/${ifsc}`, { signal });
   if (res.status === 404) return null;
-  if (!res.ok) throw new Error("IFSC_LOOKUP_FAILED");
+  if (!res.ok) {
+    throw new Error("IFSC_LOOKUP_FAILED");
+  }
   const data = await res.json();
-  return data?.BRANCH || "";
+  return {
+    branchName: data?.BRANCH || "",
+    bankName: data?.BANK || "",
+  };
 };
 
 const OtherDetails = ({ t, config, onSelect, formData }) => {
@@ -76,7 +82,7 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
     hasBankAccount: saved.hasBankAccount || null,
     bankAccountNumber: saved.bankAccountNumber || "",
     accountHolderName: saved.accountHolderName || "",
-    bankName: saved.bankName || "",   
+    bankName: saved.bankName || "",
     ifscCode: saved.ifscCode || "",
     branchName: saved.branchName || "",
   });
@@ -89,23 +95,28 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
     setErrors((previous) => ({ ...previous, [field]: null }));
   };
 
-    const { data: familyDetails = {} } = Digit.Hooks.useEnabledMDMS(
-      stateId,
-      "Family",
-      [{ name: "EducationDetails" }, { name: "Districts" }, { name: "Village" }, { name: "LandUnits" }],
-      {
-        select: (data) => {
-          const family = data?.["Family"] || {};
-          return {
-            EducationDetails: formatMasterOptions(family.EducationDetails),
-            Village: formatMasterOptions(family.Village),
-            Districts: formatMasterOptions(family.Districts),
-            LandUnits: formatMasterOptions(family.LandUnits),
-          };
-        },
-      }
-    );
-    const { EducationDetails: EDUCATION_OPTIONS = [], Village: VILLAGE_OPTIONS = [], Districts: districtOptions = [], LandUnits: LandUnits = [] } = familyDetails;
+  const { data: familyDetails = {} } = Digit.Hooks.useEnabledMDMS(
+    stateId,
+    "Family",
+    [{ name: "EducationDetails" }, { name: "Districts" }, { name: "Village" }, { name: "LandUnits" }],
+    {
+      select: (data) => {
+        const family = data?.["Family"] || {};
+        return {
+          EducationDetails: formatMasterOptions(family.EducationDetails),
+          Village: formatMasterOptions(family.Village),
+          Districts: formatMasterOptions(family.Districts),
+          LandUnits: formatMasterOptions(family.LandUnits),
+        };
+      },
+    },
+  );
+  const {
+    EducationDetails: EDUCATION_OPTIONS = [],
+    Village: VILLAGE_OPTIONS = [],
+    Districts: districtOptions = [],
+    LandUnits: LandUnits = [],
+  } = familyDetails;
 
   const showAgriculturalDetails = form.ownsAgriculturalLand?.code === "YES";
   const showLandLocation = showAgriculturalDetails && !!form.landLocatedInState;
@@ -113,11 +124,7 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
   const isBelow10th = form.highestEducation?.code === "BELOW_10TH";
 
   // filter village options based on selected district, if any
-  const filteredVillageOptions = form.district
-  ? VILLAGE_OPTIONS.filter(
-      (village) => village.Districts === form.district.code
-    )
-  : [];
+  const filteredVillageOptions = form.district ? VILLAGE_OPTIONS.filter((village) => village.Districts === form.district.code) : [];
 
   // Auto-fill Branch Name as soon as a valid 11-character IFSC is entered
   useEffect(() => {
@@ -128,17 +135,19 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
     const controller = new AbortController();
     setIfscStatus("LOADING");
     fetchBranchByIfsc(form.ifscCode, controller.signal)
-      .then((branch) => {
-        if (branch === null) {
+      .then((result) => {
+        if (result === null) {
           setIfscStatus("NOT_FOUND");
-          setForm((previous) => ({ ...previous, branchName: "" }));
+          setForm((previous) => ({...previous, branchName: "", bankName: ""}));
         } else {
           setIfscStatus("FOUND");
-          setForm((previous) => ({ ...previous, branchName: branch }));
+          setForm((previous) => ({...previous, branchName: result.branchName, bankName: result.bankName}));
         }
       })
       .catch((err) => {
-        if (err?.name !== "AbortError") setIfscStatus("ERROR");
+        if (err?.name !== "AbortError") {
+          setIfscStatus("ERROR");
+        }
       });
     return () => controller.abort();
   }, [form.ifscCode, showBankDetails]);
@@ -246,7 +255,7 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
                     // blockTown: null,
                     wardVillage: null,
                     landUnit: null,
-                    landArea: ""
+                    landArea: "",
                   }));
                   setErrors((previous) => ({
                     ...previous,
@@ -255,7 +264,7 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
                     // blockTown: null,
                     wardVillage: null,
                     landUnit: null,
-                    landArea: null
+                    landArea: null,
                   }));
                 }}
                 option={YES_NO_OPTIONS}
@@ -315,23 +324,23 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
                 />
               </FormField>
               <FormField label={t("PROFILE_LAND_AREA")} required error={errors.landArea} t={t}>
-              <TextInput
-                t={t}
-                type="text"
-                inputmode="numeric"
-                name="landArea"
-                value={form.landArea}
-                placeholder={t("PROFILE_LAND_AREA")}
-                inputMode="decimal"
-                maxLength={10}
-                onChange={(e) => {
-                  const cleaned = e.target.value.replace(/[^\d.]/g, "");
-                  const [whole, ...rest] = cleaned.split(".");
-                  updateField("landArea", rest.length ? `${whole}.${rest.join("").slice(0, 2)}` : whole);
-                }}
-                disable={isViewMode}
-              />
-            </FormField>
+                <TextInput
+                  t={t}
+                  type="text"
+                  inputmode="numeric"
+                  name="landArea"
+                  value={form.landArea}
+                  placeholder={t("PROFILE_LAND_AREA")}
+                  inputMode="decimal"
+                  maxLength={10}
+                  onChange={(e) => {
+                    const cleaned = e.target.value.replace(/[^\d.]/g, "");
+                    const [whole, ...rest] = cleaned.split(".");
+                    updateField("landArea", rest.length ? `${whole}.${rest.join("").slice(0, 2)}` : whole);
+                  }}
+                  disable={isViewMode}
+                />
+              </FormField>
             </>
           )}
         </div>
@@ -460,30 +469,30 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
                 />
               </FormField>
               <FormField label={t("PROFILE_ACCOUNT_HOLDER_NAME")} required error={errors.accountHolderName} t={t}>
-              <TextInput
-                t={t}
-                type="text"
-                name="accountHolderName"
-                value={form.accountHolderName}
-                placeholder={t("PROFILE_ACCOUNT_HOLDER_NAME")}
-                maxLength={60}
-                onChange={(e) => updateField("accountHolderName", e.target.value.replace(/[^A-Za-z .'-]/g, ""))}
-                disable={isViewMode}
-              />
-            </FormField>
+                <TextInput
+                  t={t}
+                  type="text"
+                  name="accountHolderName"
+                  value={form.accountHolderName}
+                  placeholder={t("PROFILE_ACCOUNT_HOLDER_NAME")}
+                  maxLength={60}
+                  onChange={(e) => updateField("accountHolderName", e.target.value.replace(/[^A-Za-z .'-]/g, ""))}
+                  disable={isViewMode}
+                />
+              </FormField>
 
-            <FormField label={t("PROFILE_BANK_NAME")} required error={errors.bankName} t={t}>
-              <TextInput
-                t={t}
-                type="text"
-                name="bankName"
-                value={form.bankName}
-                placeholder={t("PROFILE_BANK_NAME")}
-                maxLength={100}
-                onChange={(e) => updateField("bankName", e.target.value)}
-                disable={isViewMode}
-              />
-            </FormField>
+              <FormField label={t("PROFILE_BANK_NAME")} required error={errors.bankName} t={t}>
+                <TextInput
+                  t={t}
+                  type="text"
+                  name="bankName"
+                  value={form.bankName}
+                  placeholder={t("PROFILE_BANK_NAME")}
+                  maxLength={100}
+                  onChange={(e) => updateField("bankName", e.target.value)}
+                  disable={isViewMode}
+                />
+              </FormField>
             </>
           )}
         </div>

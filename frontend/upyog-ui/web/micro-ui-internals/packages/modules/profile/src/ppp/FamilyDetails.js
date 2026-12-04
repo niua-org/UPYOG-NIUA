@@ -489,7 +489,8 @@ const FamilyDetails = ({ config, onSelect, formData }) => {
   // ── HOF detection ──────────────────────────────────────────────────────────
   const currentMemberUuid = searchParams.get("member");
   const hofMember = useMemo(() => getFamilyMembers().find((m) => m.isHead === true), []);
-  const hideAddressElectricity = !!(hofMember && hofMember.userUuid !== currentMemberUuid);
+  // Hide only when a specific non-HOF member's form is open; no `member` param = own (HOF) details
+  const hideAddressElectricity = !!(hofMember && currentMemberUuid && hofMember.userUuid !== currentMemberUuid);
 
   // ── City / Locality hooks ──────────────────────────────────────────────────
   const { data: allCities } = Digit.Hooks.useTenants();

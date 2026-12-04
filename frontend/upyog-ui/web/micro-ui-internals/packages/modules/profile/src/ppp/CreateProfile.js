@@ -148,7 +148,9 @@ const CreateProfile = ({ config, onSelect, formData }) => {
       { name: "CertificateIssuer" },
       { name: "Village" },
       { name: "RegistrationOfficerDesignation" },
-      { name: "LocalityType" }
+      { name: "LocalityType" },
+      { name: "Occupation" },
+      { name: "Districts" }
     ],
     {
       select: (data) => {
@@ -165,6 +167,8 @@ const CreateProfile = ({ config, onSelect, formData }) => {
           villageOptions: formatMasterOptions(family.Village),
           registrationOfficerDesignationOptions: formatMasterOptions(family.RegistrationOfficerDesignation),
           localityTypeOptions: formatMasterOptions(family.LocalityType),
+          occupationData: formatMasterOptions(family.Occupation),
+          districtOptions: formatMasterOptions(family.Districts)
         };
       },
     }
@@ -182,37 +186,16 @@ const CreateProfile = ({ config, onSelect, formData }) => {
     villageOptions = [],
     registrationOfficerDesignationOptions = [],
     localityTypeOptions = [],
+    occupationData = [],
+    districtOptions = []
   } = familyMdms;
-  const { data: occupationData = [] } = Digit.Hooks.useEnabledMDMS(
-    stateId,
-    "Family",
-    [{ name: "Occupation" }],
-    {
-      select: (data) => data?.["Family"]?.Occupation || [],
-    }
-  );
+
+
   const occupationOptions = occupationData.map((occupation) => ({
     i18nKey: `PROFILE_OCCUPATION_${occupation.code}`,
     code: `${occupation.code}`,
     value: `${occupation.name}`,
   }));
-
-  const { data: districtOptions = [] } = Digit.Hooks.useEnabledMDMS(
-    stateId,
-    "Family",
-    [{ name: "Districts" }],
-    {
-      select: (data) =>
-        (data?.["Family"]?.Districts || []).map((d) => ({
-          code: d.code,
-          name: d.name,
-          i18nKey: `COMMON_MASTERS_DISTRICT_${d.code}`,
-        })),
-    }
-  );
-
-
-
 
   const user = useMemo(() => {
     if (isSelf) return loggedInUser;
@@ -937,10 +920,10 @@ const CreateProfile = ({ config, onSelect, formData }) => {
           </FormField>
 
           <div className="create-profile-section-title">
-            {t("PROFILE_ADDITIONAL_DETAILS", "Additional Details")}
+            {t("PROFILE_ADDITIONAL_DETAILS")}
           </div>
 
-          <FormField label={t("PROFILE_BIRTH_LOCATION", "Place of Birth")} required error={errors.birthLocation} t={t}>
+          <FormField label={t("PROFILE_BIRTH_LOCATION")} required error={errors.birthLocation} t={t}>
             <Dropdown
               selected={form.birthLocation}
               select={(value) => {
@@ -969,7 +952,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
 
           {form.birthLocation && (
             <>
-            <FormField label={t("PROFILE_BIRTH_DISTRICT", "District")} required error={errors.birthDistrict} t={t}>
+            <FormField label={t("PROFILE_BIRTH_DISTRICT")} required error={errors.birthDistrict} t={t}>
               <Dropdown
                 selected={district}
                 select={(value) => {
@@ -985,7 +968,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
                 optionCardStyles={{ maxHeight: "220px", overflowY: "auto" }}
               />
             </FormField>
-              <FormField label={t("PROFILE_BIRTH_CITY", "Place of Birth City")} required error={errors.birthCity} t={t}>
+              <FormField label={t("PROFILE_BIRTH_CITY")} required error={errors.birthCity} t={t}>
                 <Dropdown
                   selected={selectedBirthCity}
                   select={(value) => {
@@ -1011,7 +994,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
                 />
               </FormField>
 
-              <FormField label={t("PROFILE_BIRTH_LOCALITY", "Place of Birth Locality")} required error={errors.birthLocality} t={t}>
+              <FormField label={t("PROFILE_BIRTH_LOCALITY")} required error={errors.birthLocality} t={t}>
                 <Dropdown
                   selected={selectedBirthLocality}
                   select={(value) => setDropdownValue("birthLocality", value)}
@@ -1025,7 +1008,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
               </FormField>
 
               {isRuralBirth && (
-                <FormField label={t("PROFILE_BIRTH_VILLAGE", "Place of Birth Village")} required error={errors.birthVillage} t={t}>
+                <FormField label={t("PROFILE_BIRTH_VILLAGE")} required error={errors.birthVillage} t={t}>
                   <Dropdown
                     selected={form.birthVillage}
                     select={(value) => setDropdownValue("birthVillage", value)}
@@ -1040,7 +1023,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
             </>
           )}
 
-          <FormField label={t("PROFILE_VOTER_ENROLLED", "Voter Enrolment")} required error={errors.voterEnrolled} t={t}>
+          <FormField label={t("PROFILE_VOTER_ENROLLED")} required error={errors.voterEnrolled} t={t}>
             <Dropdown
               selected={form.voterEnrolled}
               select={(value) => setDropdownValue("voterEnrolled", value)}
@@ -1053,7 +1036,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
           </FormField>
           {isVoterEnrolled && (
             <>
-              <FormField label={t("PROFILE_VOTER_ID_NUMBER", "Voter ID Number")} required error={errors.voterIdNumber} t={t}>
+              <FormField label={t("PROFILE_VOTER_ID_NUMBER")} required error={errors.voterIdNumber} t={t}>
                 <TextInput
                   t={t}
                   type="text"
@@ -1073,19 +1056,19 @@ const CreateProfile = ({ config, onSelect, formData }) => {
                   disable={isViewMode}
                 />
               </FormField>
-              <FormField label={t("PROFILE_VOTER_ERO", "Electoral Registration Officer (ERO)")} required error={errors.voterEro} t={t}>
+              <FormField label={t("PROFILE_VOTER_ERO")} required error={errors.voterEro} t={t}>
                 <TextInput
                   t={t}
                   type="text"
                   name="voterEro"
                   value={form.voterEro}
-                  placeholder={t("PROFILE_VOTER_ERO", "Electoral Registration Officer")}
+                  placeholder={t("PROFILE_VOTER_ERO")}
                   onChange={(e) => setFieldValue("voterEro", e.target.value)}
                   disable={isViewMode}
                 />
               </FormField>
               <DocumentUploadCard
-                label={t("PROFILE_VOTER_PROOF", "Voter ID Proof")}
+                label={t("PROFILE_VOTER_PROOF")}
                 required={true}
                 showTypeSelector={false}
                 file={voterProofFile}
@@ -1102,7 +1085,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
           )}
 
           {/* Divyang (appears right after Relationship with HOF) */}
-          <FormField label={t("PROFILE_IS_SPECIALLY_ABLED", "Is Divyang / Handicapped")} required error={errors.speciallyAbled} t={t}>
+          <FormField label={t("PROFILE_IS_SPECIALLY_ABLED")} required error={errors.speciallyAbled} t={t}>
             <Dropdown
               selected={speciallyAbled}
               select={handleSpeciallyAbledChange}
@@ -1117,7 +1100,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
           {/* Divyang Proof appears in the next column dynamically when Divyang is Yes */}
           {isSpeciallyAbled && (
             <>
-              <FormField label={t("PROFILE_DISABILITY_TYPE", "Divyang Type")} required error={errors.disabilityType} t={t}>
+              <FormField label={t("PROFILE_DISABILITY_TYPE")} required error={errors.disabilityType} t={t}>
                 <Dropdown
                   selected={form.disabilityType}
                   select={(value) => setDropdownValue("disabilityType", value)}
@@ -1128,18 +1111,18 @@ const CreateProfile = ({ config, onSelect, formData }) => {
                   disable={isViewMode}
                 />
               </FormField>
-              <FormField label={t("PROFILE_DISABILITY_PERCENTAGE", "Disability Percentage")} required error={errors.disabilityPercentage} t={t}>
+              <FormField label={t("PROFILE_DISABILITY_PERCENTAGE")} required error={errors.disabilityPercentage} t={t}>
                 <TextInput
                   t={t}
                   type="number"
                   name="disabilityPercentage"
                   value={form.disabilityPercentage}
-                  placeholder={t("PROFILE_DISABILITY_PERCENTAGE", "Disability Percentage")}
+                  placeholder={t("PROFILE_DISABILITY_PERCENTAGE")}
                   onChange={(e) => setFieldValue("disabilityPercentage", e.target.value)}
                   disable={isViewMode}
                 />
               </FormField>
-              <FormField label={t("PROFILE_DISABILITY_ISSUER", "Certificate Issuer")} required error={errors.disabilityIssuer} t={t}>
+              <FormField label={t("PROFILE_DISABILITY_ISSUER")} required error={errors.disabilityIssuer} t={t}>
                 <Dropdown
                   t={t}
                   name="disabilityIssuer"
@@ -1151,7 +1134,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
                   disable={isViewMode}
                 />
               </FormField>
-              <FormField label={t("PROFILE_DISABILITY_VALID_UNTIL", "Certificate Valid Until")} required error={errors.disabilityValidUntil} t={t}>
+              <FormField label={t("PROFILE_DISABILITY_VALID_UNTIL")} required error={errors.disabilityValidUntil} t={t}>
                 <DatePicker
                   date={form.disabilityValidUntil}
                   onChange={(value) => setFieldValue("disabilityValidUntil", value)}
@@ -1198,7 +1181,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
           {/* Caste Certificate appears in the next column dynamically when Caste is not General */}
           {needsCasteProof && (
             <DocumentUploadCard
-              label={t("PROFILE_CATEGORY_CERTIFICATE", "Category Certificate")}
+              label={t("PROFILE_CATEGORY_CERTIFICATE")}
               required={true}
               options={casteDocumentOptions}
               selectedType={casteProofType}
@@ -1265,13 +1248,13 @@ const CreateProfile = ({ config, onSelect, formData }) => {
           />
           {isBirthCertificate && (
             <>
-              <FormField label={t("PROFILE_BIRTH_REGISTRATION_DATE", "Date of Registration")} required error={errors["birthProofMetadata.registrationDate"]} t={t}>
+              <FormField label={t("PROFILE_BIRTH_REGISTRATION_DATE")} required error={errors["birthProofMetadata.registrationDate"]} t={t}>
                 <DatePicker date={form.birthProofMetadata.registrationDate || ""} onChange={(value) => setBirthProofMetadata("registrationDate", value)} placeholder="DD/MM/YYYY" disabled={isViewMode} />
               </FormField>
-              <FormField label={t("PROFILE_BIRTH_REGISTRATION_NUMBER", "Registration Number")} required error={errors["birthProofMetadata.registrationNumber"]} t={t}>
+              <FormField label={t("PROFILE_BIRTH_REGISTRATION_NUMBER")} required error={errors["birthProofMetadata.registrationNumber"]} t={t}>
                 <TextInput t={t} type="text" value={form.birthProofMetadata.registrationNumber || ""} onChange={(e) => setBirthProofMetadata("registrationNumber", e.target.value)} disable={isViewMode} />
               </FormField>
-              <FormField label={t("PROFILE_REGISTERED_FROM_State", "Registered from State")} required error={errors["birthProofMetadata.registeredFromState"]} t={t}>
+              <FormField label={t("PROFILE_REGISTERED_FROM_State")} required error={errors["birthProofMetadata.registeredFromState"]} t={t}>
                 <Dropdown
                   selected={form.birthProofMetadata.registeredFromState}
                   select={(value) => setBirthProofMetadata("registeredFromState", value)}
@@ -1283,7 +1266,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
                 />
               </FormField>
               {form.birthProofMetadata.registeredFromState?.code === "YES" && (
-                <FormField label={t("PROFILE_REGISTRATION_OFFICER_DESIGNATION", "Designation of Registration Officer")} required error={errors["birthProofMetadata.registrationOfficer"]} t={t}>
+                <FormField label={t("PROFILE_REGISTRATION_OFFICER_DESIGNATION")} required error={errors["birthProofMetadata.registrationOfficer"]} t={t}>
                   <Dropdown
                     selected={form.birthProofMetadata.registrationOfficer}
                     select={(value) => setBirthProofMetadata("registrationOfficer", value)}
@@ -1299,55 +1282,55 @@ const CreateProfile = ({ config, onSelect, formData }) => {
           )}
           {isMatricProof && (
             <>
-              <FormField label={t("PROFILE_DATE_OF_ISSUE", "Date of Issue")} required error={errors["birthProofMetadata.issueDate"]} t={t}>
+              <FormField label={t("PROFILE_DATE_OF_ISSUE")} required error={errors["birthProofMetadata.issueDate"]} t={t}>
                 <DatePicker date={form.birthProofMetadata.issueDate || ""} onChange={(value) => setBirthProofMetadata("issueDate", value)} placeholder="DD/MM/YYYY" disabled={isViewMode} />
               </FormField>
-              <FormField label={t("PROFILE_CERTIFICATE_NUMBER", "Certificate No.")} required error={errors["birthProofMetadata.certificateNumber"]} t={t}>
+              <FormField label={t("PROFILE_CERTIFICATE_NUMBER")} required error={errors["birthProofMetadata.certificateNumber"]} t={t}>
                 <TextInput t={t} type="text" value={form.birthProofMetadata.certificateNumber || ""} onChange={(e) => setBirthProofMetadata("certificateNumber", e.target.value)} disable={isViewMode} />
               </FormField>
-              <FormField label={t("PROFILE_SCHOOL_EDUCATION_BOARD", "Name of School Education Board")} required error={errors["birthProofMetadata.board"]} t={t}>
+              <FormField label={t("PROFILE_SCHOOL_EDUCATION_BOARD")} required error={errors["birthProofMetadata.board"]} t={t}>
                 <TextInput t={t} type="text" value={form.birthProofMetadata.board || ""} onChange={(e) => setBirthProofMetadata("board", e.target.value)} disable={isViewMode} />
               </FormField>
             </>
           )}
           {isSchoolProof && (
             <>
-              <FormField label={t("PROFILE_DATE_OF_ISSUE", "Date of Issue")} required error={errors["birthProofMetadata.issueDate"]} t={t}>
+              <FormField label={t("PROFILE_DATE_OF_ISSUE")} required error={errors["birthProofMetadata.issueDate"]} t={t}>
                 <DatePicker date={form.birthProofMetadata.issueDate || ""} onChange={(value) => setBirthProofMetadata("issueDate", value)} placeholder="DD/MM/YYYY" disabled={isViewMode} />
               </FormField>
-              <FormField label={t("PROFILE_SCHOOL_EDUCATION_BOARD", "Name of School Education Board")} required error={errors["birthProofMetadata.board"]} t={t}>
+              <FormField label={t("PROFILE_SCHOOL_EDUCATION_BOARD")} required error={errors["birthProofMetadata.board"]} t={t}>
                 <TextInput t={t} type="text" value={form.birthProofMetadata.board || ""} onChange={(e) => setBirthProofMetadata("board", e.target.value)} disable={isViewMode} />
               </FormField>
-              <FormField label={t("PROFILE_SCHOOL_NAME", "School Name")} required error={errors["birthProofMetadata.schoolName"]} t={t}>
+              <FormField label={t("PROFILE_SCHOOL_NAME")} required error={errors["birthProofMetadata.schoolName"]} t={t}>
                 <TextInput t={t} type="text" value={form.birthProofMetadata.schoolName || ""} onChange={(e) => setBirthProofMetadata("schoolName", e.target.value)} disable={isViewMode} />
               </FormField>
-              <FormField label={t("PROFILE_SCHOOL_STATE", "School State")} required error={errors["birthProofMetadata.schoolState"]} t={t}>
+              <FormField label={t("PROFILE_SCHOOL_STATE")} required error={errors["birthProofMetadata.schoolState"]} t={t}>
                 <TextInput t={t} type="text" value={form.birthProofMetadata.schoolState || ""} onChange={(e) => setBirthProofMetadata("schoolState", e.target.value)} disable={isViewMode} />
               </FormField>
             </>
           )}
           {isPassportProof && (
             <>
-              <FormField label={t("PROFILE_PASSPORT_ISSUE_DATE", "Passport Issue Date")} required error={errors["birthProofMetadata.issueDate"]} t={t}>
+              <FormField label={t("PROFILE_PASSPORT_ISSUE_DATE")} required error={errors["birthProofMetadata.issueDate"]} t={t}>
                 <DatePicker date={form.birthProofMetadata.issueDate || ""} onChange={(value) => setBirthProofMetadata("issueDate", value)} placeholder="DD/MM/YYYY" disabled={isViewMode} />
               </FormField>
-              <FormField label={t("PROFILE_PASSPORT_EXPIRY_DATE", "Passport Expiry Date")} required error={errors["birthProofMetadata.expiryDate"]} t={t}>
+              <FormField label={t("PROFILE_PASSPORT_EXPIRY_DATE")} required error={errors["birthProofMetadata.expiryDate"]} t={t}>
                 <DatePicker date={form.birthProofMetadata.expiryDate || ""} onChange={(value) => setBirthProofMetadata("expiryDate", value)} placeholder="DD/MM/YYYY" disabled={isViewMode} />
               </FormField>
-              <FormField label={t("PROFILE_PASSPORT_PLACE_OF_ISSUE", "Passport Place of Issue")} required error={errors["birthProofMetadata.placeOfIssue"]} t={t}>
+              <FormField label={t("PROFILE_PASSPORT_PLACE_OF_ISSUE")} required error={errors["birthProofMetadata.placeOfIssue"]} t={t}>
                 <TextInput t={t} type="text" value={form.birthProofMetadata.placeOfIssue || ""} onChange={(e) => setBirthProofMetadata("placeOfIssue", e.target.value)} disable={isViewMode} />
               </FormField>
-              <FormField label={t("PROFILE_PASSPORT_NUMBER", "Passport No.")} required error={errors["birthProofMetadata.passportNumber"]} t={t}>
+              <FormField label={t("PROFILE_PASSPORT_NUMBER")} required error={errors["birthProofMetadata.passportNumber"]} t={t}>
                 <TextInput t={t} type="text" value={form.birthProofMetadata.passportNumber || ""} onChange={(e) => setBirthProofMetadata("passportNumber", e.target.value)} disable={isViewMode} />
               </FormField>
             </>
           )}
           {isElectoralProof && (
             <>
-              <FormField label={t("PROFILE_DATE_OF_ISSUE", "Date of Issue")} required error={errors["birthProofMetadata.issueDate"]} t={t}>
+              <FormField label={t("PROFILE_DATE_OF_ISSUE")} required error={errors["birthProofMetadata.issueDate"]} t={t}>
                 <DatePicker date={form.birthProofMetadata.issueDate || ""} onChange={(value) => setBirthProofMetadata("issueDate", value)} placeholder="DD/MM/YYYY" disabled={isViewMode} />
               </FormField>
-              <FormField label={t("PROFILE_ELECTORAL_REGISTRATION_OFFICER_State", "Electoral Registration Officer of State")} required error={errors["birthProofMetadata.electoralOfficer"]} t={t}>
+              <FormField label={t("PROFILE_ELECTORAL_REGISTRATION_OFFICER_STATE")} required error={errors["birthProofMetadata.electoralOfficer"]} t={t}>
                 <TextInput t={t} type="text" value={form.birthProofMetadata.electoralOfficer || ""} onChange={(e) => setBirthProofMetadata("electoralOfficer", e.target.value)} disable={isViewMode} />
               </FormField>
             </>

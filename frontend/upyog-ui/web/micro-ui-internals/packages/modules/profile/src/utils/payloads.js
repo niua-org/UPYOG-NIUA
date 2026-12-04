@@ -580,7 +580,7 @@ const agricultureLandDetails =
       }),
       isDivyang,
       ...(isDivyang && {
-        divyangType: profileDetails.disabilityType?.name || profileDetails.disabilityType?.code || undefined,
+        divyangType: profileDetails.disabilityType?.code  || undefined,
         divyangPercentage: profileDetails.disabilityPercentage ? Number(profileDetails.disabilityPercentage) : undefined,
         divyangDocFilestoreId: profileDetails.disabilityProof?.fileStoreId || undefined,
         divyangCertificateIssuedBy: profileDetails.disabilityIssuer || undefined,
