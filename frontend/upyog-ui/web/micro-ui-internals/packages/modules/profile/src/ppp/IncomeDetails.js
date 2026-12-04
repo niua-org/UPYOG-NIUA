@@ -18,6 +18,11 @@ import DocumentUploadCard from "../utils/DocumentUploadCard";
 
 const fullWidth = { width: "100%" };
 
+const hasValidAnnualIncome = (value) => {
+  const amount = Number(value);
+  return value !== "" && Number.isFinite(amount) && amount > 0;
+};
+
 const createBlankIncome = () => ({
   id: `inc-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
   incomeSource: null,
@@ -221,7 +226,7 @@ const IncomeDetails = ({ t, config, onSelect, formData }) => {
           })();
 
     return Boolean(
-      inc.annualIncome &&
+      hasValidAnnualIncome(inc.annualIncome) &&
       inc.incomeSource &&
       taxSectionSatisfied
     );
@@ -339,7 +344,16 @@ const IncomeDetails = ({ t, config, onSelect, formData }) => {
                       />
                     </FormField>
 
-                    <FormField label={t("PROFILE_ANNUAL_INCOME")} required t={t}>
+                    <FormField
+                      label={t("PROFILE_ANNUAL_INCOME")}
+                      required
+                      error={
+                        inc.annualIncome !== "" && Number(inc.annualIncome) === 0
+                          ? t("PROFILE_ANNUAL_INCOME_ERROR")
+                          : null
+                      }
+                      t={t}
+                    >
                       <TextInput
                         t={t}
                         type="number"

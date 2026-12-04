@@ -319,13 +319,6 @@ const CreateProfile = ({ config, onSelect, formData }) => {
     }
   ]
 
-  // Default `speciallyAbled` to "No" once MDMS SpeciallyAbledOptions finishes loading
-  useEffect(() => {
-    if (!speciallyAbled && Array.isArray(speciallyAbledOptions) && speciallyAbledOptions.length > 0) {
-      setSpeciallyAbled(speciallyAbledOptions.find((o) => o.code === "No") || speciallyAbledOptions[1] || speciallyAbledOptions[0]);
-    }
-  }, [speciallyAbledOptions, speciallyAbled]);
-
   // Document Proofs State
   const [identityProofType, setIdentityProofType] = useState(saved.identityProofType || null);
   const [identityProofFile, setIdentityProofFile] = useState(saved.identityProofFile || null);

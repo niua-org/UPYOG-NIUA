@@ -213,7 +213,7 @@ const PropertyDetails = ({ t, config, onSelect, onUpdate, formData }) => {
           );
 
           if (existingIndex !== -1) {
-            setToast({ error: true, label: t("PROFILE_PROPERTY_ALREADY_ADDED", "This property has already been added.") });
+            setToast({ error: true, label: t("PROFILE_PROPERTY_ALREADY_ADDED") });
             return null;
           }
 
@@ -276,9 +276,7 @@ const PropertyDetails = ({ t, config, onSelect, onUpdate, formData }) => {
     if (!mobileNumber) {
       setToast({
         error: true,
-        label: t("PROFILE_PROPERTY_FETCH_MISSING_MOBILE_NUMBER", {
-          defaultValue: "We could not identify your profile to search for linked properties.",
-        }),
+        label: t("PROFILE_PROPERTY_FETCH_MISSING_MOBILE_NUMBER"),
       });
       return;
     }
@@ -320,9 +318,7 @@ const PropertyDetails = ({ t, config, onSelect, onUpdate, formData }) => {
       if (!linkedProperties.length) {
         setToast({
           error: true,
-          label: t("PROFILE_NO_LINKED_PROPERTIES_FOUND", {
-            defaultValue: "No properties linked to your profile were found. You can add a property manually.",
-          }),
+          label: t("PROFILE_NO_LINKED_PROPERTIES_FOUND"),
         });
         return;
       }
@@ -330,18 +326,15 @@ const PropertyDetails = ({ t, config, onSelect, onUpdate, formData }) => {
       persistProperties(linkedProperties);
       setToast({
         error: false,
-        label: t("PROFILE_LINKED_PROPERTIES_FOUND", {
+        label: t("PROFILE_LINKED_ALL_PROPERTIES_FOUND", {
           count: linkedProperties.length,
-          defaultValue: "Found {{count}} linked properties.",
         }),
       });
     } catch (error) {
       console.error("Failed to fetch properties linked to the user's profile:", error);
       setToast({
         error: true,
-        label: t("PROFILE_PROPERTY_FETCH_FAILED", {
-          defaultValue: "We could not fetch linked properties. Please try again or add a property manually.",
-        }),
+        label: t("PROFILE_PROPERTY_FETCH_FAILED"),
       });
     } finally {
       setIsFetchingLinkedProperties(false);
@@ -380,7 +373,7 @@ const PropertyDetails = ({ t, config, onSelect, onUpdate, formData }) => {
     if (!hasUnexpiredUrbanConsents) {
       setToast({
         error: true,
-        label: t("PROFILE_PROPERTY_REVERIFY_REQUIRED", "Verify ownership by OTP before saving this property."),
+        label: t("PROFILE_PROPERTY_REVERIFY_REQUIRED")
       });
       return;
     }
@@ -417,24 +410,31 @@ const PropertyDetails = ({ t, config, onSelect, onUpdate, formData }) => {
         </div>
 
         {!isViewMode && !noProperty && (
-          <div className="property-details-action-row">
-            {autoFetchPropertiesEnabled && properties.length === 0 && (
-              <div className="property-details-fetch-consent">
-                <button
-                  type="button"
-                  className="profile-btn-primary"
-                  onClick={handleFetchLinkedProperties}
-                  disabled={isFetchingLinkedProperties}
-                >
-                  {t("PROFILE_FETCH_PROPERTIES", "Fetch Properties")}
-                </button>
-                {isFetchingLinkedProperties && <Loader />}
-              </div>
+          <>
+            <div className="property-details-action-row">
+              {autoFetchPropertiesEnabled && properties.length === 0 && (
+                <div className="property-details-fetch-consent">
+                  <button
+                    type="button"
+                    className="property-details-add-btn"
+                    onClick={handleFetchLinkedProperties}
+                    disabled={isFetchingLinkedProperties}
+                  >
+                    {t("PROFILE_FETCH_PROPERTIES")}
+                  </button>
+                  {isFetchingLinkedProperties && <Loader />}
+                </div>
+              )}
+              <button type="button" className="property-details-add-btn" onClick={openAddProperty}>
+                + Add Property
+              </button>
+            </div>
+            {properties.length === 0 && (
+              <p className="property-details-service-remark">
+                {t("PROFILE_FETCH_PROPERTIES_UPYOG")}
+              </p>
             )}
-            <button type="button" className="property-details-add-btn" onClick={openAddProperty}>
-              + Add Property
-            </button>
-          </div>
+          </>
         )}
 
         {noProperty ? (
@@ -455,7 +455,7 @@ const PropertyDetails = ({ t, config, onSelect, onUpdate, formData }) => {
                     !property.fetchedByMobileSearch &&
                     (!property.consentToken || Number(property.consentExpiresAt) <= Date.now()) && (
                       <div className="property-details-summary-meta" role="alert">
-                        {t("PROFILE_PROPERTY_REVERIFY_REQUIRED", "Verify ownership by OTP before saving this property.")}
+                        {t("PROFILE_PROPERTY_REVERIFY_REQUIRED")}
                       </div>
                     )}
                   <div className="property-details-summary-location">Location: {getPropertyLocation(property)}</div>

@@ -31,11 +31,11 @@ const RuralPropertyForm = ({
   const allowedFileExtensions = [".jpg", ".jpeg", ".png", ".pdf"];
   const { data: ownershipOptions = [] } = Digit.Hooks.useEnabledMDMS(
     stateId,
-    "common-masters",
+    "Family",
     [{ name: "PropertyOwnershipType" }],
     {
       select: (mdmsData) => {
-        const options = mdmsData?.["common-masters"]?.PropertyOwnershipType;
+        const options = mdmsData?.["Family"]?.PropertyOwnershipType;
         return options
           ?.filter((option) => option.active !== false)
           .map((option) => ({
@@ -440,7 +440,7 @@ const RuralPropertyForm = ({
           {t("PROFILE_DOCUMENT_UPLOAD")}
         </div>
         <label className="profile-form-label">
-          {t("PROFILE_ADDRESS_PROOF")}{" "}
+          {t("PROFILE_PROPERTY_PROOF")}{" "}
           <span className="profile-form-required">*</span>
         </label>
         <Dropdown

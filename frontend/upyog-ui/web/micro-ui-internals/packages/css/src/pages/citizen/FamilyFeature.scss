@@ -1199,12 +1199,12 @@
 
   .property-details-add-btn {
     margin: 0;
-    min-height: 40px;
-    border: 1px solid #00703c;
-    border-radius: 22px;
-    background: linear-gradient(90deg, #00703c 0%, #005a30 100%);
+    min-height: 30px;
+    background: var(--app-btn-primary-gradient, linear-gradient(90deg, #6a4a91 0%, #3e285f 100%));
     color: #ffffff;
-    padding: 8px 16px;
+    padding: 5px 30px;
+    border-radius: 5px;
+    font-size: 16px;
     cursor: pointer;
   }
 
@@ -1219,6 +1219,12 @@
     width: max-content;
     padding: 8px 0;
     background-color: #ffffff;
+  }
+
+  .property-details-service-remark {
+    margin: 0 0 8px;
+    color: #d4353a;
+    font-size: 14px;
   }
 
   .property-details-fetch-consent {

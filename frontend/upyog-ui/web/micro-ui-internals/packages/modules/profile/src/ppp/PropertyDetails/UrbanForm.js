@@ -158,7 +158,7 @@ const UrbanPropertyForm = ({ data = {}, onChange, disabled = false, existingProp
     const rawOwnerMobile = owner ? getOwnerMobile(owner) : "";
     const ownerMobileNumber = String(rawOwnerMobile).replace(/\D/g, "").slice(-10);
     if (owner && !/^\d{10}$/.test(ownerMobileNumber)) {
-      setVerificationError(t("PROFILE_PROPERTY_OWNER_MOBILE_MISSING", "The selected owner does not have a valid registered mobile number."));
+      setVerificationError(t("PROFILE_PROPERTY_OWNER_MOBILE_MISSING"));
       return;
     }
 
@@ -171,7 +171,7 @@ const UrbanPropertyForm = ({ data = {}, onChange, disabled = false, existingProp
         ...(ownerMobileNumber && { ownerMobileNumber }),
       });
       const reference = response?.referenceId || response?.otpReference;
-      if (!reference) throw new Error("OTP_REFERENCE_MISSING");
+      if (!reference) throw new Error(t("OTP_REFERENCE_MISSING"));
       setOtpReference(reference);
       setMaskedMobile(response?.maskedMobileNumber || maskMobile(ownerMobileNumber));
       setOtp("");
@@ -256,7 +256,7 @@ const UrbanPropertyForm = ({ data = {}, onChange, disabled = false, existingProp
       const options = activeOwners.map((owner, index) => ({
         ...owner,
         code: String(index),
-        name: `${owner.name || t("PROFILE_PROPERTY_OWNER", "Property owner")} (${maskMobile(getOwnerMobile(owner))})`,
+        name: `${owner.name || "PROFILE_PROPERTY_OWNER"} (${maskMobile(getOwnerMobile(owner))})`,
       }));
       setOwnerOptions(options);
       setSelectedOwner(options.length === 1 ? options[0] : null);
@@ -287,7 +287,7 @@ const UrbanPropertyForm = ({ data = {}, onChange, disabled = false, existingProp
         otp,
       });
       if (response?.verified !== true || !response?.propertyConsentToken) {
-        throw new Error("PROPERTY_CONSENT_TOKEN_MISSING");
+        throw new Error(t("PROPERTY_CONSENT_TOKEN_MISSING"));
       }
 
       const verifiedProperty = {
@@ -373,7 +373,7 @@ const UrbanPropertyForm = ({ data = {}, onChange, disabled = false, existingProp
           )}
           {duplicateProperty && (
             <div className="urban-property-duplicate-error" role="alert">
-              {t("PROFILE_PROPERTY_ALREADY_ADDED", "This property has already been added.")}
+              {t("PROFILE_PROPERTY_ALREADY_ADDED")}
             </div>
           )}
         </div>
@@ -383,30 +383,30 @@ const UrbanPropertyForm = ({ data = {}, onChange, disabled = false, existingProp
         <Card className="profile-property-urban-card">
           <div className="urban-property-card-details">
             <div className="urban-property-card-field">
-              <div className="urban-property-card-label">{t("PROFILE_PROPERTY_ID", "Property ID")}</div>
+              <div className="urban-property-card-label">{t("PROFILE_PROPERTY_ID")}</div>
               <div className="urban-property-card-value">{candidate.propertyId}</div>
             </div>
             <div className="urban-property-card-field">
-              <div className="urban-property-card-label">{t("PROFILE_PROPERTY_ADDRESS", "Address")}</div>
+              <div className="urban-property-card-label">{t("PROFILE_PROPERTY_ADDRESS")}</div>
               <div className="urban-property-card-value">{candidate.propertyAddress || "NA"}</div>
             </div>
             <div className="urban-property-card-field">
-              <div className="urban-property-card-label">{t("PROFILE_OWNER_NAME", "Owner")}</div>
+              <div className="urban-property-card-label">{t("PROFILE_OWNER_NAME")}</div>
               <div className="urban-property-card-value">{candidate.ownerName || "NA"}</div>
             </div>
           </div>
           {(ownerOptions.length > 1 || ownerSelectionRequired) && !otpReference && (
             <div className="urban-property-form-field">
-              <CardLabel>{t("PROFILE_SELECT_PROPERTY_OWNER", "Select the registered owner to receive the OTP")}</CardLabel>
+              <CardLabel>{t("PROFILE_SELECT_PROPERTY_OWNER")}</CardLabel>
               <Dropdown
                 selected={selectedOwner}
                 select={handleOwnerChange}
                 option={ownerOptions}
                 optionKey="name"
-                placeholder={t("PROFILE_SELECT_PROPERTY_OWNER", "Select property owner")}
+                placeholder={t("PROFILE_SELECT_PROPERTY_OWNER")}
               />
               <SubmitBar
-                label={t("PROFILE_SEND_PROPERTY_OTP", "Send OTP")}
+                label={t("PROFILE_SEND_PROPERTY_OTP")}
                 onSubmit={() => sendOtp(candidate, selectedOwner)}
                 disabled={!selectedOwner || isLoading}
               />
@@ -414,7 +414,7 @@ const UrbanPropertyForm = ({ data = {}, onChange, disabled = false, existingProp
           )}
           {ownerOptions.length <= 1 && !ownerSelectionRequired && !otpReference && !isLoading && (
             <SubmitBar
-              label={t("PROFILE_SEND_PROPERTY_OTP", "Send OTP")}
+              label={t("PROFILE_SEND_PROPERTY_OTP") }
               onSubmit={() => sendOtp(candidate, selectedOwner || (ownerOptions.length === 1 ? ownerOptions[0] : undefined))}
             />
           )}
@@ -428,19 +428,19 @@ const UrbanPropertyForm = ({ data = {}, onChange, disabled = false, existingProp
               </CardLabel>
               <OTPInput length={OTP_LENGTH} onChange={setOtp} value={otp} />
               <SubmitBar
-                label={t("CORE_COMMON_VERIFY_OTP", "Verify OTP")}
+                label={t("CORE_COMMON_VERIFY_OTP")}
                 onSubmit={handleVerifyOtp}
                 disabled={otp.length !== OTP_LENGTH || isVerifying}
               />
               <div className="urban-property-resend-prompt">
-                {t("CS_RESEND_OTP_PROMPT", "Didn't receive a code?")}{" "}
+                {t("CS_RESEND_OTP_PROMPT")}{" "}
                 <button
                   type="button"
                   className="card-text-button cp urban-property-resend-button"
                   onClick={() => sendOtp(candidate, selectedOwner || (ownerOptions.length === 1 ? ownerOptions[0] : undefined))}
                   disabled={isLoading || isVerifying}
                 >
-                  {t("CS_RESEND_OTP", "Resend")}
+                  {t("CS_RESEND_OTP")}
                 </button>
               </div>
             </div>
@@ -480,10 +480,10 @@ const UrbanPropertyForm = ({ data = {}, onChange, disabled = false, existingProp
                   ))}
                 </div>
                 {property.consentToken && Number(property.consentExpiresAt) > Date.now() ? (
-                  <div className="urban-property-default-btn">{t("PROFILE_PROPERTY_OWNERSHIP_VERIFIED", "Ownership verified")}</div>
+                  <div className="urban-property-default-btn">{t("PROFILE_PROPERTY_OWNERSHIP_VERIFIED")}</div>
                 ) : (
                   <div className="urban-property-no-property" role="alert">
-                    {t("PROFILE_PROPERTY_REVERIFY_REQUIRED", "Verify ownership by OTP before saving this property.")}
+                    {t("PROFILE_PROPERTY_REVERIFY_REQUIRED")}
                     {!disabled && (
                       <button
                         type="button"
@@ -497,7 +497,7 @@ const UrbanPropertyForm = ({ data = {}, onChange, disabled = false, existingProp
                           handleSearch(propertyIdValue);
                         }}
                       >
-                        {t("PROFILE_VERIFY_PROPERTY_OWNERSHIP", "Verify ownership")}
+                        {t("PROFILE_VERIFY_PROPERTY_OWNERSHIP")}
                       </button>
                     )}
                   </div>
