@@ -1094,6 +1094,24 @@
   }
 
 
+  .agriculture-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    margin-bottom: 12px;
+  }
+
+  .agriculture-card-title {
+    font-weight: 600;
+  }
+
+  .agriculture-delete-icon {
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+  }
+
   /* ==========================================================================
      9. PROPERTY DETAILS (PropertyDetails.js, Urban & Rural Forms)
      ========================================================================== */

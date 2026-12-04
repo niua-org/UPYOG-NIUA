@@ -113,6 +113,7 @@ const PropertyDetails = ({ t, config, onSelect, onUpdate, formData }) => {
   const [draft, setDraft] = useState({});
   const [toast, setToast] = useState(null);
   const [isFetchingLinkedProperties, setIsFetchingLinkedProperties] = useState(false);
+  const [isSavingProperty, setIsSavingProperty] = useState(false);
   const autoFetchPropertiesEnabled = config?.autoFetchProperties === true;
   const mobileNumber =
     formData?.profileDetails?.mobileNumber || Digit.UserService.getUser()?.info?.mobileNumber;
@@ -199,50 +200,70 @@ const PropertyDetails = ({ t, config, onSelect, onUpdate, formData }) => {
     localityType?.code === "URBAN" ? isUrbanValid() :
     localityType?.code === "RURAL" ? isRuralValid() : false;
 
-  const saveProperty = () => {
-    if (!canSaveProperty) return;
-    const savedProperties = localityType.code === "URBAN"
-      ? (() => {
-        const urbanProperty = draft.properties?.[0] || draft;
-        const propertyId = urbanProperty.propertyId || draft.propertyId;
-        const existingIndex = properties.findIndex(
-            (property, index) =>
-              index !== editingIndex &&
-              property.localityType === "URBAN" &&
-              property.propertyId?.toLowerCase() === propertyId?.toLowerCase()
-          );
+  const saveProperty = async () => {
+    if (!canSaveProperty || isSavingProperty) return;
 
-          if (existingIndex !== -1) {
-            setToast({ error: true, label: t("PROFILE_PROPERTY_ALREADY_ADDED") });
-            return null;
-          }
-
-          return [{
-            ...urbanProperty,
-            localityType: "URBAN",
-            propertyId,
-            portfolioId: editingIndex !== null
-              ? properties[editingIndex].portfolioId
-              : `property-${Date.now()}`,
-          }];
-        })()
-      : [{
+    if (localityType.code === "RURAL") {
+      setIsSavingProperty(true);
+      try {
+        const tenantId = Digit.ULBService.getCitizenCurrentTenant(true) || Digit.ULBService.getCurrentTenantId();
+        const response = await Digit.FamilyService.generateRuralPropertyId(tenantId);
+        const ruralPropertyId = response?.ruralPropertyId || response?.propertyId || "";
+        const savedProperties = [{
           ...draft,
-          localityType: localityType.code,
+          localityType: "RURAL",
+          ruralPropertyId,
           portfolioId: editingIndex !== null
             ? properties[editingIndex].portfolioId
             : `property-${Date.now()}`,
         }];
+        const nextProperties = [...properties];
+        if (editingIndex !== null) {
+          nextProperties.splice(editingIndex, 1, ...savedProperties);
+        } else {
+          nextProperties.push(...savedProperties);
+        }
+        persistProperties(nextProperties);
+        closeDrawer();
+      } catch {
+        setToast({ error: true, label: t("PROFILE_RURAL_PROPERTY_ID_FAILED") });
+      } finally {
+        setIsSavingProperty(false);
+      }
+      return;
+    }
+
+    // URBAN — existing logic unchanged
+    const savedProperties = (() => {
+      const urbanProperty = draft.properties?.[0] || draft;
+      const propertyId = urbanProperty.propertyId || draft.propertyId;
+      const existingIndex = properties.findIndex(
+        (property, index) =>
+          index !== editingIndex &&
+          property.localityType === "URBAN" &&
+          property.propertyId?.toLowerCase() === propertyId?.toLowerCase()
+      );
+      if (existingIndex !== -1) {
+        setToast({ error: true, label: t("PROFILE_PROPERTY_ALREADY_ADDED") });
+        return null;
+      }
+      return [{
+        ...urbanProperty,
+        localityType: "URBAN",
+        propertyId,
+        portfolioId: editingIndex !== null
+          ? properties[editingIndex].portfolioId
+          : `property-${Date.now()}`,
+      }];
+    })();
 
     if (!savedProperties) return;
     const nextProperties = [...properties];
-
     if (editingIndex !== null) {
       nextProperties.splice(editingIndex, 1, ...savedProperties);
     } else {
       nextProperties.push(...savedProperties);
     }
-
     persistProperties(nextProperties);
     closeDrawer();
   };
@@ -343,9 +364,11 @@ const PropertyDetails = ({ t, config, onSelect, onUpdate, formData }) => {
 
   const getPropertyTitle = (property) => {
     if (property.localityType === "RURAL") {
-      return property.village?.name || property.village || "Rural property";
+      return property.ruralPropertyId
+        ? `${t("PROFILE_RURAL_PROPERTY_ID")}: ${property.ruralPropertyId}`
+        : property.village?.name || property.village;
     }
-    return `Property ID: ${property.propertyId || "Urban property"}`;
+    return `Property ID: ${property.propertyId}`;
   };
 
   const getPropertyLocation = (property) => {
@@ -462,11 +485,11 @@ const PropertyDetails = ({ t, config, onSelect, onUpdate, formData }) => {
                   <div className="property-details-summary-type">
                     <span>Type:</span>{" "}
                     <span className={property.localityType === "RURAL" ? "property-details-rural-badge" : "property-details-urban-badge"}>
-                      {property.localityType === "RURAL" ? "🌾 Rural" : "🏢 Urban"}
+                      {property.localityType === "RURAL" ? t("PROFILE_RURAL") : t("PROFILE_URBAN")}
                     </span>
                   </div>
                   {property.localityType === "RURAL" && property.ownershipType && (
-                    <div className="property-details-summary-meta">Ownership: {property.ownershipType === "JOINT" ? "Joint" : property.ownershipType}</div>
+                    <div className="property-details-summary-meta">Ownership: {property.ownershipType === "JOINT" ? t("PROFILE_JOINT") : t(property.ownershipType)}</div>
                   )}
                 </div>
                 {!isViewMode && (
@@ -526,7 +549,7 @@ const PropertyDetails = ({ t, config, onSelect, onUpdate, formData }) => {
                 <button type="button" className="property-details-drawer-cancel-btn" onClick={closeDrawer}>
                   {t(("CORE_COMMON_CANCEL"))}
                 </button>
-                <SubmitBar label={t(("PROFILE_SAVE_PROPERTY"))} onSubmit={saveProperty} disabled={!canSaveProperty} />
+                <SubmitBar label={isSavingProperty ? t("PROFILE_SAVING") : t("PROFILE_SAVE_PROPERTY")} onSubmit={saveProperty} disabled={!canSaveProperty || isSavingProperty} />
               </div>
             </div>
           </div>

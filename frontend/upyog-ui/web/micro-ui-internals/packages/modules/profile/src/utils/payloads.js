@@ -172,6 +172,33 @@ const buildIncomePayloadList = (incomeDetails = {}, { uppercaseValues = false, d
 
 
 /**
+ * Builds agricultureLandDetails array from otherDetails.
+ * Handles both new multi-entry agricultureList and old flat fields (backward-compat).
+ */
+const buildAgricultureLandDetails = (otherDetails = {}) => {
+  if (otherDetails.ownsAgriculturalLand?.code !== "YES") return undefined;
+
+  const list = Array.isArray(otherDetails.agricultureList) && otherDetails.agricultureList.length > 0
+    ? otherDetails.agricultureList
+    : otherDetails.landLocatedInState || otherDetails.district
+      ? [otherDetails]  // old flat fields fallback
+      : [];
+
+  if (list.length === 0) return undefined;
+
+  return list.map((land) => ({
+    ownsAgriculturalLand: true,
+    locatedInState: land.landLocatedInState?.code === "YES",
+    district: land.district?.code || land.district?.name || undefined,
+    wardVillage: land.wardVillage?.code || land.wardVillage?.name || undefined,
+    landUnit: land.landUnit?.code || undefined,
+    landValue: land.landArea ? Number(land.landArea) : undefined,
+  }));
+};
+
+
+
+/**
  * Builds the Family Create API payload from familyDetails session data + staged members list.
  *
  * Session key mapping:
@@ -441,19 +468,7 @@ export const buildCreateFamilyPayload = ({ membersList, tenantId, selectedHeadUu
     }
 
     // --- agricultureLandDetails (locatedInState — correct Swagger key) ---
-const agricultureLandDetails =
-  otherDetails.ownsAgriculturalLand?.code === "YES"
-    ? [
-        {
-          ownsAgriculturalLand: true,
-          locatedInState: otherDetails.landLocatedInState?.code === "YES",
-          district: otherDetails.district?.code || otherDetails.district?.name || undefined,
-          wardVillage: otherDetails.wardVillage?.code || otherDetails.wardVillage?.name || undefined,
-          landUnit: otherDetails.landUnit?.code || undefined,
-          landValue: otherDetails.landArea ? Number(otherDetails.landArea) : undefined,
-        },
-      ]
-    : undefined;
+    const agricultureLandDetails = buildAgricultureLandDetails(otherDetails);
 
     // --- educationalDetails ---
     const educationalDetails = otherDetails.highestEducation
@@ -901,20 +916,7 @@ export const buildJoinFamilyPayload = ({
       : undefined;
 
   // 7. Agriculture Land Details
-  const agricultureLandDetails =
-    otherDetails.ownsAgriculturalLand?.code === "YES"
-      ? [
-          {
-            ownsAgriculturalLand: true,
-            locatedInState: otherDetails.landLocatedInState?.code === "YES",
-            district: otherDetails.district?.code || otherDetails.district?.name || undefined,
-            blockTown: otherDetails.blockTown?.code || otherDetails.blockTown?.name || undefined,
-            wardVillage: otherDetails.wardVillage?.code || otherDetails.wardVillage?.name || undefined,
-            landUnit: otherDetails.landUnit?.code || undefined,
-            landValue: otherDetails.landArea || undefined
-          },
-        ]
-      : undefined;
+  const agricultureLandDetails = buildAgricultureLandDetails(otherDetails);
 
   // 8. Educational Details
   const educationalDetails = otherDetails.highestEducation

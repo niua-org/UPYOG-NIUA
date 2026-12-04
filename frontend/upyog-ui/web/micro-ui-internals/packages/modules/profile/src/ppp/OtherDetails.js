@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Dropdown, FormStep, TextInput } from "@nudmcdgnpm/digit-ui-react-components";
+import { Dropdown, FormStep, TextInput, DeleteIcon } from "@nudmcdgnpm/digit-ui-react-components";
 import { FormField } from "../utils";
 import { formatMasterOptions } from "../utils";
 
@@ -9,23 +9,24 @@ import { formatMasterOptions } from "../utils";
  *
  * Sections:
  *  1. Agriculture Property Details
- *       Do you own agricultural land?* -> Yes -> Is land located in State?* -> District*, Block/Town*,
- *       Ward/Village*, Unit of land* (shown only after the state question is answered; No clears everything)
+ *       Do you own agricultural land?* -> Yes -> multi-entry list of land parcels.
+ *       Each entry: Is land located in State?* -> District*, Ward/Village*, Unit of land*, Land Area*
+ *       "+ Add More Agriculture Land" button adds a new blank entry (no max limit).
+ *       Delete button on each card (first card cannot be deleted when list has only 1 entry).
  *  2. Education Details
- *       Highest Education Qualification*, Passing Year (optional, year dropdown),
- *       Bank Account?* -> Yes -> Bank Account Number*, IFSC Code*, Branch Name*
+ *       Highest Education Qualification*, Passing Year (optional when BELOW_10TH),
+ *       Bank Account?* -> Yes -> Bank Account Number*, IFSC Code*, Branch Name*, Account Holder Name*, Bank Name*
  *
  * How it works:
- *  - Same step contract as CreateProfile: props `{ t, config, onSelect, formData }`,
- *    prefills from `formData[config.key]` and returns everything as ONE object via `onSelect(config.key, form)`.
- *  - Dropdown values are stored as option objects ({ code, name | i18nKey }), so payload builders should read `.code`.
- *  - Bank fields are cleared when "Bank Account" is No; land fields are cleared when the parent answer changes.
+ *  - Same step contract as CreateProfile: props `{arker-index=4 reference-tracker> t, config, onSelect, formData }`,
+ *    prefills from `formData[config.key]`acker> and returns everything as ONE object via `onSelect(config.key, ...)`.
+ *  - Agriculture land stored as `agricultureList` array (same pattern as VehicleDetails vehicleList).
+ *  - Dropdown values stored as option objects ({ code, name | i18nKey }); payload builders read `.code`.
+ *  - Bank fields cleared when "Bank Account" is No; land list reset when ownsAgriculturalLand → No.
  *  - Account number: 9–18 digits. IFSC: 11 chars (AAAA0XXXXXX), auto-uppercased.
- *  - Branch Name is auto-filled from the IFSC (public ifsc.razorpay.com lookup, aborted on re-type) and read-only;
- *    it becomes editable only if the lookup service is unreachable. An unknown IFSC shows an inline error.
- *  - "Save & Next" stays disabled until all mandatory visible fields are valid (collectErrors).
+ *  - Branch Name auto-filled from IFSC (ifsc.razorpay.com); editable only if lookup unreachable.
+ *  - "Save & Next" disabled until all mandatory visible fields are valid.
  *  - `?mode=view` or `config.isViewMode` renders everything read-only.
- *
  */
 
 const YES_NO_OPTIONS = [
@@ -38,7 +39,7 @@ const ACCOUNT_NUMBER_REGEX = /^\d{9,18}$/;
 const MIN_PASSING_YEAR = 1950;
 const LAND_AREA_REGEX = /^\d+(\.\d{1,2})?$/;
 const ACCOUNT_HOLDER_NAME_REGEX = /^[A-Za-z][A-Za-z .'-]{1,59}$/;
-// Current year down to MIN_PASSING_YEAR, newest first
+
 const YEAR_OPTIONS = Array.from({ length: new Date().getFullYear() - MIN_PASSING_YEAR + 1 }, (_, i) => {
   const year = String(new Date().getFullYear() - i);
   return { code: year, name: year };
@@ -49,34 +50,33 @@ const YEAR_OPTIONS = Array.from({ length: new Date().getFullYear() - MIN_PASSING
  * Returns the branch name, or null when the IFSC does not exist (404). Throws on network / server errors.
  */
 const fetchBranchByIfsc = async (ifsc, signal) => {
-  if (!IFSC_REGEX.test(ifsc)) {
-    throw new Error("INVALID_IFSC");
-  }
+  if (!IFSC_REGEX.test(ifsc)) throw new Error("INVALID_IFSC");
   const res = await fetch(`https://ifsc.razorpay.com/${ifsc}`, { signal });
   if (res.status === 404) return null;
-  if (!res.ok) {
-    throw new Error("IFSC_LOOKUP_FAILED");
-  }
+  if (!res.ok) throw new Error("IFSC_LOOKUP_FAILED");
   const data = await res.json();
-  return {
-    branchName: data?.BRANCH || "",
-    bankName: data?.BANK || "",
-  };
+  return { branchName: data?.BRANCH || "", bankName: data?.BANK || "" };
 };
+
+// Helper to create a blank agriculture land entry
+const createBlankLand = () => ({
+  id: `land-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
+  landLocatedInState: null,
+  district: null,
+  wardVillage: null,
+  landUnit: null,
+  landArea: "",
+});
 
 const OtherDetails = ({ t, config, onSelect, formData }) => {
   const [searchParams] = useSearchParams();
   const stateId = Digit.ULBService.getStateId();
   const isViewMode = searchParams.get("mode") === "view" || !!config?.isViewMode;
   const saved = formData?.[config?.key] || {};
+
+  // Non-agriculture form fields
   const [form, setForm] = useState({
     ownsAgriculturalLand: saved.ownsAgriculturalLand || null,
-    landLocatedInState: saved.landLocatedInState || null,
-    district: saved.district || null,
-    // blockTown: saved.blockTown || null,
-    wardVillage: saved.wardVillage || null,
-    landUnit: saved.landUnit || null,
-    landArea: saved.landArea || "",
     highestEducation: saved.highestEducation || null,
     passingYear: saved.passingYear || null,
     hasBankAccount: saved.hasBankAccount || null,
@@ -86,13 +86,54 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
     ifscCode: saved.ifscCode || "",
     branchName: saved.branchName || "",
   });
+
+  // Agriculture land list — restore from saved.agricultureList or migrate from old flat fields
+  const [agricultureList, setAgricultureList] = useState(() => {
+    if (Array.isArray(saved.agricultureList) && saved.agricultureList.length > 0) {
+      return saved.agricultureList;
+    }
+    // backward-compat: old flat fields → single entry
+    if (saved.landLocatedInState || saved.district || saved.wardVillage) {
+      return [{
+        id: "land-initial",
+        landLocatedInState: saved.landLocatedInState || null,
+        district: saved.district || null,
+        wardVillage: saved.wardVillage || null,
+        landUnit: saved.landUnit || null,
+        landArea: saved.landArea || "",
+      }];
+    }
+    return [createBlankLand()];
+  });
+
+  const [landErrors, setLandErrors] = useState({});
   const [errors, setErrors] = useState({});
-  // IDLE | LOADING | FOUND | NOT_FOUND | ERROR (ERROR = lookup service unreachable, branch name becomes editable)
   const [ifscStatus, setIfscStatus] = useState("IDLE");
 
   const updateField = (field, value) => {
-    setForm((previous) => ({ ...previous, [field]: value }));
-    setErrors((previous) => ({ ...previous, [field]: null }));
+    setForm((prev) => ({ ...prev, [field]: value }));
+    setErrors((prev) => ({ ...prev, [field]: null }));
+  };
+
+  // Update a single land entry by stable id
+  const updateLandById = (id, patch) => {
+    if (isViewMode) return;
+    setAgricultureList((prev) => prev.map((l) => (l.id === id ? { ...l, ...patch } : l)));
+  };
+
+  const handleAddLand = () => {
+    if (isViewMode) return;
+    setAgricultureList((prev) => [...prev, createBlankLand()]);
+  };
+
+  const handleRemoveLand = (id) => {
+    if (isViewMode || agricultureList.length <= 1) return;
+    setAgricultureList((prev) => prev.filter((l) => l.id !== id));
+    setLandErrors((prev) => {
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
   };
 
   const { data: familyDetails = {} } = Digit.Hooks.useEnabledMDMS(
@@ -119,14 +160,10 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
   } = familyDetails;
 
   const showAgriculturalDetails = form.ownsAgriculturalLand?.code === "YES";
-  const showLandLocation = showAgriculturalDetails && !!form.landLocatedInState;
   const showBankDetails = form.hasBankAccount?.code === "YES";
   const isBelow10th = form.highestEducation?.code === "BELOW_10TH";
 
-  // filter village options based on selected district, if any
-  const filteredVillageOptions = form.district ? VILLAGE_OPTIONS.filter((village) => village.Districts === form.district.code) : [];
-
-  // Auto-fill Branch Name as soon as a valid 11-character IFSC is entered
+  // IFSC auto-fill
   useEffect(() => {
     if (!showBankDetails || !IFSC_REGEX.test(form.ifscCode)) {
       setIfscStatus("IDLE");
@@ -138,35 +175,33 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
       .then((result) => {
         if (result === null) {
           setIfscStatus("NOT_FOUND");
-          setForm((previous) => ({...previous, branchName: "", bankName: ""}));
+          setForm((prev) => ({ ...prev, branchName: "", bankName: "" }));
         } else {
           setIfscStatus("FOUND");
-          setForm((previous) => ({...previous, branchName: result.branchName, bankName: result.bankName}));
+          setForm((prev) => ({ ...prev, branchName: result.branchName, bankName: result.bankName }));
         }
       })
-      .catch((err) => {
-        if (err?.name !== "AbortError") {
-          setIfscStatus("ERROR");
-        }
-      });
+      .catch((err) => { if (err?.name !== "AbortError") setIfscStatus("ERROR"); });
     return () => controller.abort();
   }, [form.ifscCode, showBankDetails]);
 
-  // Pure: collects every validation error for the current values (does not touch state)
+  // Validate a single land entry — returns error map for that entry
+  const collectLandErrors = (land) => {
+    const e = {};
+    if (!land.landLocatedInState) e.landLocatedInState = "CORE_COMMON_REQUIRED_ERRMSG";
+    if (land.landLocatedInState) {
+      if (!land.district) e.district = "CORE_COMMON_REQUIRED_ERRMSG";
+      if (!land.wardVillage) e.wardVillage = "CORE_COMMON_REQUIRED_ERRMSG";
+      if (!land.landUnit) e.landUnit = "CORE_COMMON_REQUIRED_ERRMSG";
+      if (!land.landArea) e.landArea = "CORE_COMMON_REQUIRED_ERRMSG";
+      else if (!LAND_AREA_REGEX.test(land.landArea) || Number(land.landArea) <= 0) e.landArea = "PROFILE_INVALID_LAND_AREA";
+    }
+    return e;
+  };
+
   const collectErrors = () => {
     const nextErrors = {};
     if (!form.ownsAgriculturalLand) nextErrors.ownsAgriculturalLand = "CORE_COMMON_REQUIRED_ERRMSG";
-    if (showAgriculturalDetails) {
-      if (!form.landLocatedInState) nextErrors.landLocatedInState = "CORE_COMMON_REQUIRED_ERRMSG";
-      if (showLandLocation) {
-        if (!form.district) nextErrors.district = "CORE_COMMON_REQUIRED_ERRMSG";
-        // if (!form.blockTown) nextErrors.blockTown = "CORE_COMMON_REQUIRED_ERRMSG";
-        if (!form.wardVillage) nextErrors.wardVillage = "CORE_COMMON_REQUIRED_ERRMSG";
-        if (!form.landUnit) nextErrors.landUnit = "CORE_COMMON_REQUIRED_ERRMSG";
-        if (!form.landArea) nextErrors.landArea = "CORE_COMMON_REQUIRED_ERRMSG";
-        else if (!LAND_AREA_REGEX.test(form.landArea) || Number(form.landArea) <= 0) nextErrors.landArea = "PROFILE_INVALID_LAND_AREA";
-      }
-    }
     if (!form.highestEducation) nextErrors.highestEducation = "CORE_COMMON_REQUIRED_ERRMSG";
     if (form.highestEducation && !isBelow10th && !form.passingYear) nextErrors.passingYear = "CORE_COMMON_REQUIRED_ERRMSG";
     if (!form.hasBankAccount) nextErrors.hasBankAccount = "CORE_COMMON_REQUIRED_ERRMSG";
@@ -176,28 +211,41 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
       else if (!ACCOUNT_HOLDER_NAME_REGEX.test(form.accountHolderName.trim())) nextErrors.accountHolderName = "PROFILE_INVALID_ACCOUNT_HOLDER_NAME";
       if (!form.bankAccountNumber) nextErrors.bankAccountNumber = "CORE_COMMON_REQUIRED_ERRMSG";
       else if (!ACCOUNT_NUMBER_REGEX.test(form.bankAccountNumber)) nextErrors.bankAccountNumber = "PROFILE_INVALID_ACCOUNT_NUMBER";
-
       if (!form.ifscCode) nextErrors.ifscCode = "CORE_COMMON_REQUIRED_ERRMSG";
       else if (!IFSC_REGEX.test(form.ifscCode)) nextErrors.ifscCode = "PROFILE_INVALID_IFSC";
       else if (ifscStatus === "NOT_FOUND") nextErrors.ifscCode = "PROFILE_IFSC_NOT_FOUND";
-
-      // Empty while the lookup is running (or after a failed lookup until typed manually)
       if (!form.branchName?.trim()) nextErrors.branchName = "CORE_COMMON_REQUIRED_ERRMSG";
     }
     return nextErrors;
   };
 
-  const isFormComplete = Object.keys(collectErrors()).length === 0;
+  // All land entries valid?
+  const allLandValid = useMemo(() => {
+    if (!showAgriculturalDetails) return true;
+    return agricultureList.every((land) => Object.keys(collectLandErrors(land)).length === 0);
+  }, [agricultureList, showAgriculturalDetails]);
+
+  const isFormComplete = Object.keys(collectErrors()).length === 0 && allLandValid;
 
   const validate = () => {
     const nextErrors = collectErrors();
     setErrors(nextErrors);
-    return Object.keys(nextErrors).length === 0;
+    // Validate each land entry and collect per-id errors
+    const nextLandErrors = {};
+    agricultureList.forEach((land) => {
+      const e = collectLandErrors(land);
+      if (Object.keys(e).length > 0) nextLandErrors[land.id] = e;
+    });
+    setLandErrors(nextLandErrors);
+    return Object.keys(nextErrors).length === 0 && Object.keys(nextLandErrors).length === 0;
   };
 
   const handleNext = () => {
     if (isViewMode || validate()) {
-      onSelect(config.key, form);
+      onSelect(config.key, {
+        ...form,
+        agricultureList: showAgriculturalDetails ? agricultureList : [],
+      });
     }
   };
 
@@ -221,18 +269,14 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
             <Dropdown
               selected={form.ownsAgriculturalLand}
               select={(value) => {
-                updateField("ownsAgriculturalLand", value);
+                setForm((prev) => ({
+                  ...prev,
+                  ownsAgriculturalLand: value,
+                }));
+                setErrors((prev) => ({ ...prev, ownsAgriculturalLand: null }));
                 if (value?.code === "NO") {
-                  setForm((previous) => ({
-                    ...previous,
-                    ownsAgriculturalLand: value,
-                    landLocatedInState: null,
-                    district: null,
-                    // blockTown: null,
-                    wardVillage: null,
-                    landUnit: null,
-                    landArea: "",
-                  }));
+                  setAgricultureList([createBlankLand()]);
+                  setLandErrors({});
                 }
               }}
               option={YES_NO_OPTIONS}
@@ -242,56 +286,71 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
               disable={isViewMode}
             />
           </FormField>
+        </div>
 
-          {showAgriculturalDetails && (
-            <FormField label={t("PROFILE_AGRICULTURAL_LAND_IN_STATE")} required error={errors.landLocatedInState} t={t}>
-              <Dropdown
-                selected={form.landLocatedInState}
-                select={(value) => {
-                  setForm((previous) => ({
-                    ...previous,
-                    landLocatedInState: value,
-                    district: null,
-                    // blockTown: null,
-                    wardVillage: null,
-                    landUnit: null,
-                    landArea: "",
-                  }));
-                  setErrors((previous) => ({
-                    ...previous,
-                    landLocatedInState: null,
-                    district: null,
-                    // blockTown: null,
-                    wardVillage: null,
-                    landUnit: null,
-                    landArea: null,
-                  }));
-                }}
-                option={YES_NO_OPTIONS}
-                optionKey="name"
-                t={t}
-                placeholder={t("SELECT")}
-                disable={isViewMode}
-              />
-            </FormField>
-          )}
+        {/* Multi-entry land cards */}
+        {showAgriculturalDetails && agricultureList.map((land, idx) => {
+          const entryErrors = landErrors[land.id] || {};
+          const filteredVillageOptions = land.district
+            ? VILLAGE_OPTIONS.filter((v) => v.Districts === land.district.code)
+            : [];
+          const showLandLocation = !!land.landLocatedInState;
+
+          return (
+            <div key={land.id} className="agriculture-card-container">
+              {agricultureList.length > 1 && (
+                <div className="agriculture-card-header">
+                  <span className="agriculture-card-title">
+                    {t("PROFILE_AGRICULTURE_LAND")} {idx + 1}
+                  </span>
+                  {!isViewMode && (
+                    <span
+                      className="agriculture-delete-icon"
+                      onClick={() => handleRemoveLand(land.id)}
+                      role="button"
+                      tabIndex={0}
+                    >
+                      <DeleteIcon fill="#a82227" />
+                    </span>
+                  )}
+                </div>
+              )}
+
+        <div className="profile-grid-3col">
+          <FormField label={t("PROFILE_AGRICULTURAL_LAND_IN_STATE")} required error={entryErrors.landLocatedInState} t={t}>
+            <Dropdown
+              selected={land.landLocatedInState}
+              select={(value) => {
+                updateLandById(land.id, {
+                  landLocatedInState: value,
+                  district: null,
+                  wardVillage: null,
+                  landUnit: null,
+                  landArea: "",
+                });
+                setLandErrors((prev) => ({
+                  ...prev,
+                  [land.id]: { ...(prev[land.id] || {}), landLocatedInState: null, district: null, wardVillage: null, landUnit: null, landArea: null },
+                }));
+              }}
+              option={YES_NO_OPTIONS}
+              optionKey="name"
+              t={t}
+              placeholder={t("SELECT")}
+              disable={isViewMode}
+            />
+          </FormField>
 
           {showLandLocation && (
             <>
-              <FormField label={t("PROFILE_DISTRICT")} required error={errors.district} t={t}>
+              <FormField label={t("PROFILE_DISTRICT")} required error={entryErrors.district} t={t}>
                 <Dropdown
-                  selected={form.district}
+                  selected={land.district}
                   select={(value) => {
-                    setForm((previous) => ({
-                      ...previous,
-                      district: value,
-                      wardVillage: null,
-                    }));
-
-                    setErrors((previous) => ({
-                      ...previous,
-                      district: null,
-                      wardVillage: null,
+                    updateLandById(land.id, { district: value, wardVillage: null });
+                    setLandErrors((prev) => ({
+                      ...prev,
+                      [land.id]: { ...(prev[land.id] || {}), district: null, wardVillage: null },
                     }));
                   }}
                   option={districtOptions}
@@ -301,21 +360,29 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
                   disable={isViewMode}
                 />
               </FormField>
-              <FormField label={t("PROFILE_WARD_VILLAGE")} required error={errors.wardVillage} t={t}>
+
+              <FormField label={t("PROFILE_WARD_VILLAGE")} required error={entryErrors.wardVillage} t={t}>
                 <Dropdown
-                  selected={form.wardVillage}
-                  select={(value) => updateField("wardVillage", value)}
+                  selected={land.wardVillage}
+                  select={(value) => {
+                    updateLandById(land.id, { wardVillage: value });
+                    setLandErrors((prev) => ({ ...prev, [land.id]: { ...(prev[land.id] || {}), wardVillage: null } }));
+                  }}
                   option={filteredVillageOptions}
                   optionKey="name"
                   t={t}
                   placeholder={t("SELECT")}
-                  disable={isViewMode || !form.district}
+                  disable={isViewMode || !land.district}
                 />
               </FormField>
-              <FormField label={t("PROFILE_UNIT_OF_LAND")} required error={errors.landUnit} t={t}>
+
+              <FormField label={t("PROFILE_UNIT_OF_LAND")} required error={entryErrors.landUnit} t={t}>
                 <Dropdown
-                  selected={form.landUnit}
-                  select={(value) => updateField("landUnit", value)}
+                  selected={land.landUnit}
+                  select={(value) => {
+                    updateLandById(land.id, { landUnit: value });
+                    setLandErrors((prev) => ({ ...prev, [land.id]: { ...(prev[land.id] || {}), landUnit: null } }));
+                  }}
                   option={LandUnits}
                   optionKey="i18nKey"
                   t={t}
@@ -323,20 +390,22 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
                   disable={isViewMode}
                 />
               </FormField>
-              <FormField label={t("PROFILE_LAND_AREA")} required error={errors.landArea} t={t}>
+
+              <FormField label={t("PROFILE_LAND_AREA")} required error={entryErrors.landArea} t={t}>
                 <TextInput
                   t={t}
                   type="text"
-                  inputmode="numeric"
-                  name="landArea"
-                  value={form.landArea}
+                  name={`landArea-${land.id}`}
+                  value={land.landArea}
                   placeholder={t("PROFILE_LAND_AREA")}
                   inputMode="decimal"
                   maxLength={10}
                   onChange={(e) => {
                     const cleaned = e.target.value.replace(/[^\d.]/g, "");
                     const [whole, ...rest] = cleaned.split(".");
-                    updateField("landArea", rest.length ? `${whole}.${rest.join("").slice(0, 2)}` : whole);
+                    const val = rest.length ? `${whole}.${rest.join("").slice(0, 2)}` : whole;
+                    updateLandById(land.id, { landArea: val });
+                    setLandErrors((prev) => ({ ...prev, [land.id]: { ...(prev[land.id] || {}), landArea: null } }));
                   }}
                   disable={isViewMode}
                 />
@@ -345,7 +414,22 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
           )}
         </div>
       </div>
+    );
+  })}
 
+        {/* Add More button — same pattern as VehicleDetails */}
+        {showAgriculturalDetails && !isViewMode && (
+          <button
+            type="button"
+            className="profile-tab profile-tab-active"
+            onClick={handleAddLand}
+          >
+          {t("PROFILE_ADD_MORE_AGRICULTURE_LAND")}
+          </button>
+        )}
+      </div>
+
+      {/* ── Education & Bank Section ── */}
       <div className="rural-property-section">
         <div className="rural-property-section-title">{t("PROFILE_EDUCATION_DETAILS")}</div>
         <div className="profile-grid-3col">
@@ -354,13 +438,13 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
               selected={form.highestEducation}
               select={(value) => {
                 const below10th = value?.code === "BELOW_10TH";
-                setForm((previous) => ({
-                  ...previous,
+                setForm((prev) => ({
+                  ...prev,
                   highestEducation: value,
                   ...(below10th && { passingYear: null }),
                 }));
-                setErrors((previous) => ({
-                  ...previous,
+                setErrors((prev) => ({
+                  ...prev,
                   highestEducation: null,
                   ...(below10th && { passingYear: null }),
                 }));
@@ -391,13 +475,13 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
             <Dropdown
               selected={form.hasBankAccount}
               select={(value) => {
-                setForm((previous) => ({
-                  ...previous,
+                setForm((prev) => ({
+                  ...prev,
                   hasBankAccount: value,
                   ...(value?.code === "NO" && { bankAccountNumber: "", accountHolderName: "", bankName: "", ifscCode: "", branchName: "" }),
                 }));
-                setErrors((previous) => ({
-                  ...previous,
+                setErrors((prev) => ({
+                  ...prev,
                   hasBankAccount: null,
                   accountHolderName: null,
                   bankName: null,
@@ -444,13 +528,9 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
                   placeholder="ABCD0123456"
                   maxLength={11}
                   onChange={(e) => {
-                    const ifscCode = e.target.value
-                      .toUpperCase()
-                      .replace(/[^A-Z0-9]/g, "")
-                      .slice(0, 11);
-                    // Branch name belongs to the previous IFSC, so clear it; the effect refills it once the IFSC is valid
-                    setForm((previous) => ({ ...previous, ifscCode, branchName: "" }));
-                    setErrors((previous) => ({ ...previous, ifscCode: null, branchName: null }));
+                    const ifscCode = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 11);
+                    setForm((prev) => ({ ...prev, ifscCode, branchName: "" }));
+                    setErrors((prev) => ({ ...prev, ifscCode: null, branchName: null }));
                   }}
                   disable={isViewMode}
                 />
@@ -464,10 +544,10 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
                   value={form.branchName}
                   placeholder={t("PROFILE_BRANCH_NAME")}
                   onChange={(e) => updateField("branchName", e.target.value)}
-                  // Pre-filled from IFSC; editable only if the lookup service could not be reached
                   disable={isViewMode || ifscStatus !== "ERROR"}
                 />
               </FormField>
+
               <FormField label={t("PROFILE_ACCOUNT_HOLDER_NAME")} required error={errors.accountHolderName} t={t}>
                 <TextInput
                   t={t}

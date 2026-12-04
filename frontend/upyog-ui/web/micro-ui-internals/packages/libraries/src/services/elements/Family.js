@@ -1,5 +1,5 @@
 import Urls from "../atoms/urls";
-import { Request } from "../atoms/Utils/Request";
+import { Request, ServiceRequest } from "../atoms/Utils/Request";
 
 export const FamilyService = {
   addFamilyMember: (details) =>
@@ -153,6 +153,16 @@ export const FamilyService = {
       data: details,
       auth: true,
       method: "POST",
+    }),
+  
+  generateRuralPropertyId: (tenantId) =>
+    ServiceRequest({
+      serviceName: "generateRuralPropertyId",
+      url: Urls.profile.createRuralProperty,
+      data: { tenantId },
+      auth: true,
+      method: "POST",
+      userService: true,
     }),
 
   /**
