@@ -53,21 +53,18 @@ public class DemandService {
 	private final MdmsUtil mdmsUtil;
 	private final UserIdentityResolutionService userIdentityResolutionService;
 
+	/**
+	 * Constructs a {@link DemandService} with all required dependencies.
+	 */
 	@Autowired
 	public DemandService(BookingConfiguration config, CalculationService calculationService,
 			DemandRepository demandRepository, MdmsUtil mdmsUtil,
-			@Autowired(required = false) UserIdentityResolutionService userIdentityResolutionService) {
+			UserIdentityResolutionService userIdentityResolutionService) {
 		this.config = config;
 		this.calculationService = calculationService;
 		this.demandRepository = demandRepository;
 		this.mdmsUtil = mdmsUtil;
 		this.userIdentityResolutionService = userIdentityResolutionService;
-	}
-
-	/** Backward-compatible constructor without {@link UserIdentityResolutionService}. */
-	public DemandService(BookingConfiguration config, CalculationService calculationService,
-			DemandRepository demandRepository, MdmsUtil mdmsUtil) {
-		this(config, calculationService, demandRepository, mdmsUtil, null);
 	}
 
 	/**

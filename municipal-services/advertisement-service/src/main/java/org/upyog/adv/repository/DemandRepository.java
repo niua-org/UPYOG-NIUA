@@ -3,6 +3,12 @@ package org.upyog.adv.repository;
 import java.util.List;
 
 import org.egov.common.contract.request.RequestInfo;
+import org.upyog.adv.constants.BookingConstants;
+import org.upyog.adv.util.UserUtil;
+
+import digit.models.coremodels.UserDetailResponse;
+import digit.models.coremodels.UserSearchRequest;
+import org.egov.common.contract.request.User;
 import org.egov.tracer.model.CustomException;
 import org.springframework.stereotype.Repository;
 import org.springframework.util.CollectionUtils;
@@ -26,11 +32,14 @@ public class DemandRepository {
 
 	private final ObjectMapper mapper;
 
+	private final UserUtil userUtil;
+
 	public DemandRepository(ServiceRequestRepository serviceRequestRepository, BookingConfiguration config,
-			ObjectMapper mapper) {
+			ObjectMapper mapper, UserUtil userUtil) {
 		this.serviceRequestRepository = serviceRequestRepository;
 		this.config = config;
 		this.mapper = mapper;
+		this.userUtil = userUtil;
 	}
 
 	/**
@@ -114,7 +123,16 @@ public class DemandRepository {
 		if (tenantId == null || consumerCode == null) {
 			return;
 		}
-		RequestInfo requestInfo = RequestInfo.builder().build();
+		UserSearchRequest userSearchRequest = new UserSearchRequest();
+		userSearchRequest.setUserType(config.getInternalMicroserviceUserType());
+		userSearchRequest.setUserName(config.getInternalMicroserviceUserName());
+		userSearchRequest.setTenantId(userUtil.getStateLevelTenant(tenantId));
+		UserDetailResponse systemUser = userUtil.userCall(userSearchRequest,
+				new StringBuilder(config.getUserHost()).append(config.getUserSearchEndpoint()));
+		if (systemUser == null || CollectionUtils.isEmpty(systemUser.getUser())) {
+			throw new IllegalStateException("System user not found: " + config.getInternalMicroserviceUserName());
+		}
+		RequestInfo requestInfo = RequestInfo.builder().userInfo(systemUser.getUser().get(0)).build();
 		List<Demand> demands = searchDemand(requestInfo, tenantId, consumerCode, config.getBusinessServiceName());
 		if (CollectionUtils.isEmpty(demands)) {
 			return;

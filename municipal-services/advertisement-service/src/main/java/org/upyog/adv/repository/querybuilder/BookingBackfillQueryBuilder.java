@@ -53,6 +53,8 @@ public class BookingBackfillQueryBuilder {
             LEFT JOIN public.eg_adv_address_detail addr
                 ON a.applicant_detail_id = addr.applicant_detail_id
             WHERE b.user_uuid IS NULL
+              AND b.booking_id > ?
+            ORDER BY b.booking_id
             LIMIT ?
             """;
 
@@ -98,7 +100,9 @@ public class BookingBackfillQueryBuilder {
      */
     public static final String COUNT_REMAINING = """
             SELECT COUNT(*)
-            FROM public.eg_adv_booking_detail
-            WHERE user_uuid IS NULL
+            FROM public.eg_adv_booking_detail b
+            JOIN public.eg_adv_applicant_detail a
+                ON b.booking_id = a.booking_id
+            WHERE b.user_uuid IS NULL
             """;
 }

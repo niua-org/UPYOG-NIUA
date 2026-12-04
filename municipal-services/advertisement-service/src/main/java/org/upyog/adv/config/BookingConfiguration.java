@@ -231,6 +231,18 @@ public class BookingConfiguration {
  	 
     @Value("${egov.usr.events.paynow.link}")
     private String payNowLink;
+
+    @Value("${adv.backfill.max.batch.size}")
+    private int backfillMaxBatchSize;
+
+    @Value("${internal.microservice.user.username}")
+    private String internalMicroserviceUserName;
+
+    @Value("${internal.microservice.user.type}")
+    private String internalMicroserviceUserType;
+
+    @Value("${persister.save.demand.cancel.failure.topic}")
+    private String demandCancelFailureSaveTopic;
 	
 
 }

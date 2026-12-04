@@ -55,6 +55,9 @@ public class ADVNotificationService {
 	private final UserIdentityResolutionService userIdentityResolutionService;
 	private final UserAddressMapper userAddressMapper;
 
+	/**
+	 * Constructs an {@link ADVNotificationService} with all required dependencies.
+	 */
 	public ADVNotificationService(BookingConfiguration config, NotificationUtil util,
 			ServiceRequestRepository serviceRequestRepository,
 			UserIdentityResolutionService userIdentityResolutionService,
@@ -66,6 +69,12 @@ public class ADVNotificationService {
 		this.userAddressMapper = userAddressMapper;
 	}
 
+	/**
+	 * Sends SMS, email, and user-event notifications for the given booking status.
+	 *
+	 * @param bookingRequest booking request containing booking details and request metadata
+	 * @param status         current booking status / notification action
+	 */
 	public void process(BookingRequest bookingRequest, String status) {
 		BookingDetail bookingDetail = bookingRequest.getBookingApplication();
 		RequestInfo requestInfo = bookingRequest.getRequestInfo();

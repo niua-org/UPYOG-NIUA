@@ -15,6 +15,7 @@ import java.util.stream.Collectors;
 import org.apache.commons.lang.StringUtils;
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.common.contract.request.User;
+import org.egov.common.contract.request.User;
 import org.egov.tracer.model.CustomException;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
@@ -42,6 +43,7 @@ import org.upyog.adv.web.models.AdvertisementSlotSearchCriteria;
 import org.upyog.adv.web.models.ApplicantDetail;
 import org.upyog.adv.web.models.BookingDetail;
 import org.upyog.adv.web.models.BookingRequest;
+import org.upyog.adv.web.models.CartDetail;
 
 import digit.models.coremodels.PaymentDetail;
 import lombok.NonNull;
@@ -71,6 +73,9 @@ public class BookingServiceImpl implements BookingService {
 	private final BookingConfiguration bookingConfiguration;
 	private final UserAddressMapper userAddressMapper;
 
+	/**
+	 * Constructs a {@link BookingServiceImpl} with all required dependencies.
+	 */
 	public BookingServiceImpl(MdmsUtil mdmsUtil, @Lazy BookingRepository bookingRepository,
 			BookingValidator bookingValidator, EnrichmentService enrichmentService, DemandService demandService,
 			PaymentTimerService paymentTimerService,
@@ -115,13 +120,22 @@ public class BookingServiceImpl implements BookingService {
 
 		// 2. Resolve or conditionally create citizen userUuid and addressId in egov-user
 		BookingDetail bookingApplication = bookingRequest.getBookingApplication();
+		if (bookingApplication.getApplicantDetail() != null) {
+			bookingApplication.setAlternateMobileNo(
+					bookingApplication.getApplicantDetail().getApplicantAlternateMobileNo());
+		}
+		enforceUserUuidAccess(bookingRequest.getRequestInfo(), bookingApplication);
 		boolean autoCreateUser = bookingConfiguration.isAutoCreateUserDefault();
 		boolean autoCreateAddress = bookingConfiguration.isAutoCreateAddressDefault();
+
+		AddressV2 addressInput = userAddressMapper.toAddressV2Input(
+				bookingApplication.getAddress(), bookingApplication.getTenantId());
 
 		String resolvedUserUuid = userIdentityResolutionService.resolveOrCreateUserUuid(
 				bookingRequest.getRequestInfo(),
 				bookingApplication.getUserUuid(),
 				userAddressMapper.toUserInput(bookingApplication.getApplicantDetail()),
+				addressInput,
 				bookingApplication.getTenantId(),
 				autoCreateUser);
 		bookingApplication.setUserUuid(resolvedUserUuid);
@@ -130,7 +144,7 @@ public class BookingServiceImpl implements BookingService {
 				bookingRequest.getRequestInfo(),
 				bookingApplication.getAddressId(),
 				resolvedUserUuid,
-				userAddressMapper.toAddressV2Input(bookingApplication.getAddress(), bookingApplication.getTenantId()),
+				addressInput,
 				bookingApplication.getTenantId(),
 				autoCreateAddress);
 		bookingApplication.setAddressId(resolvedAddressId);
@@ -177,6 +191,9 @@ public class BookingServiceImpl implements BookingService {
 			RequestInfo info) {
 		log.info("loading data based on criteria" + advertisementSearchCriteria);
 
+		scopeCitizenSearchCriteria(advertisementSearchCriteria, info);
+		bookingValidator.validateSearch(info, advertisementSearchCriteria);
+
 		if (!resolveUserUuidFilter(advertisementSearchCriteria, info)) {
 			return Collections.emptyList();
 		}
@@ -186,9 +203,41 @@ public class BookingServiceImpl implements BookingService {
 		if (CollectionUtils.isEmpty(bookingDetails)) {
 			return bookingDetails;
 		}
-		enrichBookingUsersAndAddresses(bookingDetails, info);
+		enrichBookingUsersAndAddresses(bookingDetails, info, false);
 
 		return bookingDetails;
+	}
+
+	/**
+	 * Searches advertisement bookings and returns a lightweight summary projection
+	 * containing only core booking fields, applicant name, and cart location/date.
+	 *
+	 * @param advertisementSearchCriteria search criteria
+	 * @param info                        request metadata
+	 * @return list of summary {@link BookingDetail} records
+	 */
+	@Override
+	public List<BookingDetail> getBookingSummary(AdvertisementSearchCriteria advertisementSearchCriteria,
+			RequestInfo info) {
+		log.info("loading summary data based on criteria" + advertisementSearchCriteria);
+
+		scopeCitizenSearchCriteria(advertisementSearchCriteria, info);
+		bookingValidator.validateSearch(info, advertisementSearchCriteria);
+
+		if (!resolveUserUuidFilter(advertisementSearchCriteria, info)) {
+			return Collections.emptyList();
+		}
+
+		List<BookingDetail> bookingDetails = bookingRepository.getBookingDetails(advertisementSearchCriteria);
+
+		if (CollectionUtils.isEmpty(bookingDetails)) {
+			return bookingDetails;
+		}
+		enrichBookingUsersAndAddresses(bookingDetails, info, true);
+
+		return bookingDetails.stream()
+				.map(this::toSummaryBookingDetail)
+				.collect(Collectors.toList());
 	}
 
 	@Override
@@ -225,7 +274,8 @@ public class BookingServiceImpl implements BookingService {
 	 * Enriches fetched bookings with citizen details (batched {@code /user/_search})
 	 * and address details ({@code /address/_search} by {@code addressId}).
 	 */
-	private void enrichBookingUsersAndAddresses(List<BookingDetail> bookingDetails, RequestInfo info) {
+	private void enrichBookingUsersAndAddresses(List<BookingDetail> bookingDetails, RequestInfo info,
+			boolean summaryOnly) {
 		List<String> userUuids = bookingDetails.stream()
 				.map(BookingDetail::getUserUuid)
 				.filter(StringUtils::isNotBlank)
@@ -233,16 +283,25 @@ public class BookingServiceImpl implements BookingService {
 				.collect(Collectors.toList());
 
 		Map<String, User> usersMap = userIdentityResolutionService.fetchUsersMap(info, userUuids);
+		Map<Long, AddressV2> addressesMap = summaryOnly
+				? Collections.emptyMap()
+				: userIdentityResolutionService.fetchAddressesMap(info, userUuids);
 
 		for (BookingDetail booking : bookingDetails) {
 			if (StringUtils.isNotBlank(booking.getUserUuid())) {
 				User user = usersMap.get(booking.getUserUuid());
 				if (user != null) {
 					booking.setApplicantDetail(userAddressMapper.toApplicantDetail(booking.getBookingId(), user));
+					if (!summaryOnly && StringUtils.isNotBlank(booking.getAlternateMobileNo())) {
+						booking.getApplicantDetail().setApplicantAlternateMobileNo(booking.getAlternateMobileNo());
+					}
 				}
 			}
-			if (booking.getAddressId() != null) {
-				AddressV2 addr = userIdentityResolutionService.fetchAddressById(info, booking.getAddressId());
+			if (!summaryOnly && booking.getAddressId() != null) {
+				AddressV2 addr = addressesMap.get(booking.getAddressId());
+				if (addr == null) {
+					addr = userIdentityResolutionService.fetchAddressById(info, booking.getAddressId());
+				}
 				if (addr != null) {
 					booking.setAddress(userAddressMapper.toAdvAddress(addr));
 				}
@@ -610,6 +669,76 @@ public class BookingServiceImpl implements BookingService {
 			bookingRepository.deleteDraftApplication(draftId);
 		}
 		return BookingConstants.DRAFT_DISCARDED;
+	}
+
+	/**
+	 * Projects a full {@link BookingDetail} into a summary view with only core fields.
+	 */
+	private BookingDetail toSummaryBookingDetail(BookingDetail bookingDetail) {
+		ApplicantDetail summaryApplicant = null;
+		if (bookingDetail.getApplicantDetail() != null) {
+			summaryApplicant = ApplicantDetail.builder()
+					.applicantName(bookingDetail.getApplicantDetail().getApplicantName())
+					.build();
+		}
+		List<CartDetail> summaryCart = null;
+		if (bookingDetail.getCartDetails() != null) {
+			summaryCart = bookingDetail.getCartDetails().stream()
+					.map(cartDetail -> CartDetail.builder()
+							.location(cartDetail.getLocation())
+							.bookingDate(cartDetail.getBookingDate())
+							.build())
+					.collect(Collectors.toList());
+		}
+		return BookingDetail.builder()
+				.bookingId(bookingDetail.getBookingId())
+				.bookingNo(bookingDetail.getBookingNo())
+				.userUuid(bookingDetail.getUserUuid())
+				.bookingStatus(bookingDetail.getBookingStatus())
+				.applicationDate(bookingDetail.getApplicationDate())
+				.applicantDetail(summaryApplicant)
+				.cartDetails(summaryCart)
+				.build();
+	}
+
+	/**
+	 * Restricts search criteria for {@code CITIZEN} callers to their own {@code userUuid}
+	 * and clears {@code mobileNumber} and {@code applicantName} filters.
+	 */
+	private void scopeCitizenSearchCriteria(AdvertisementSearchCriteria criteria, RequestInfo info) {
+		User caller = info != null ? info.getUserInfo() : null;
+		if (caller != null && BookingConstants.CITIZEN.equalsIgnoreCase(caller.getType())
+				&& StringUtils.isNotBlank(caller.getUuid())) {
+			criteria.setUserUuids(Collections.singletonList(caller.getUuid()));
+			criteria.setMobileNumber(null);
+			criteria.setApplicantName(null);
+		}
+	}
+
+	/**
+	 * Enforces caller authorization on {@code bookingApplication.userUuid}:
+	 * citizens may only book for themselves; employees with roles may specify another {@code userUuid}.
+	 */
+	private void enforceUserUuidAccess(RequestInfo requestInfo, BookingDetail bookingApplication) {
+		User caller = requestInfo != null ? requestInfo.getUserInfo() : null;
+		if (caller == null) {
+			return;
+		}
+		String requestedUuid = bookingApplication.getUserUuid();
+		if (BookingConstants.CITIZEN.equalsIgnoreCase(caller.getType())) {
+			if (StringUtils.isNotBlank(requestedUuid) && !requestedUuid.trim().equals(caller.getUuid())) {
+				throw new CustomException("INVALID_USER_UUID",
+						"Citizen caller cannot specify another user's userUuid");
+			}
+			bookingApplication.setUserUuid(caller.getUuid());
+		} else if (StringUtils.isNotBlank(requestedUuid)) {
+			boolean hasEmployeeRole = BookingConstants.EMPLOYEE.equalsIgnoreCase(caller.getType())
+					&& !CollectionUtils.isEmpty(caller.getRoles());
+			if (!hasEmployeeRole) {
+				throw new CustomException("UNAUTHORIZED_USER_UUID",
+						"Caller is not authorized to specify userUuid");
+			}
+		}
 	}
 
 }

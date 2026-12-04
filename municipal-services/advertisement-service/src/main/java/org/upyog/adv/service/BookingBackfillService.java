@@ -97,8 +97,9 @@ public class BookingBackfillService {
             throw new IllegalArgumentException("Batch size must be greater than zero");
         }
 
+        String lastBookingId = "";
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(
-                BookingBackfillQueryBuilder.SELECT_LEGACY_ROWS, batchSize);
+                BookingBackfillQueryBuilder.SELECT_LEGACY_ROWS, lastBookingId, batchSize);
 
         int updated = 0;
         List<String> failedBookingIds = new ArrayList<>();
@@ -106,6 +107,9 @@ public class BookingBackfillService {
         for (Map<String, Object> row : rows) {
 
             String bookingId = getString(row, "booking_id");
+            if (bookingId != null) {
+                lastBookingId = bookingId;
+            }
             String tenantId = getString(row, "tenant_id");
 
             try {
@@ -131,6 +135,7 @@ public class BookingBackfillService {
         summary.put("processed", rows.size());
         summary.put("updated", updated);
         summary.put("failedBookingIds", failedBookingIds);
+        summary.put("lastBookingId", lastBookingId);
         summary.put("remainingNullCount", remaining != null ? remaining : 0);
 
         log.info(
@@ -188,8 +193,8 @@ public class BookingBackfillService {
                 .addressLine1(getString(row, "address_line_1"))
                 .addressLine2(getString(row, "address_line_2"))
                 .landmark(getString(row, "landmark"))
-                .locality(getString(row, "locality"))
-                .city(getString(row, "city"))
+                .localityCode(getString(row, "locality"))
+                .cityCode(getString(row, "city"))
                 .pincode(getString(row, "pincode"))
                 .build();
 
@@ -205,19 +210,30 @@ public class BookingBackfillService {
                     "Unable to resolve user UUID for booking: " + bookingId);
         }
 
-        Long addressId = userIdentityResolutionService.resolveOrCreateAddressId(
-                requestInfo,
-                null,
-                userUuid,
-                userAddressMapper.toAddressV2Input(legacyAddress, tenantId),
-                tenantId,
-                true);
+        // Partial legacy addresses may lack mandatory egov-user fields; leave address_id NULL
+        // rather than failing the user_uuid backfill. Note: egov-user does not currently require
+        // filestoreId on /address/_create, though if it becomes mandatory in the future, address
+        // creation will fall back to NULL here as well.
+        Long addressId = null;
+        try {
+            addressId = userIdentityResolutionService.resolveOrCreateAddressId(
+                    requestInfo,
+                    null,
+                    userUuid,
+                    userAddressMapper.toAddressV2Input(legacyAddress, tenantId),
+                    tenantId,
+                    true);
+        } catch (Exception ex) {
+            log.warn("Could not create address for legacy bookingId: {}; leaving address_id NULL. Reason: {}",
+                    bookingId, ex.getMessage());
+        }
 
+        final Long resolvedAddressId = addressId;
         transactionTemplate.executeWithoutResult(status -> {
 
             int bookingUpdated = jdbcTemplate.update(
                     BookingBackfillQueryBuilder.UPDATE_BOOKING,
-                    userUuid, addressId, bookingId);
+                    userUuid, resolvedAddressId, bookingId);
 
             if (bookingUpdated != 1) {
                 throw new IllegalStateException(
@@ -227,7 +243,7 @@ public class BookingBackfillService {
 
             jdbcTemplate.update(
                     BookingBackfillQueryBuilder.UPDATE_BOOKING_AUDIT,
-                    userUuid, addressId, bookingId);
+                    userUuid, resolvedAddressId, bookingId);
         });
     }
 

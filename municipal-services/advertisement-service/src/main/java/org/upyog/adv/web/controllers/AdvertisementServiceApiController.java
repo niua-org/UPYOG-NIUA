@@ -4,7 +4,9 @@ import java.util.List;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import java.util.Optional;
+import org.egov.tracer.model.CustomException;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.upyog.adv.config.BookingConfiguration;
 import java.util.Map;
 
 import org.springframework.http.HttpStatus;
@@ -51,7 +53,8 @@ public class AdvertisementServiceApiController {
 	private final AdvertisementValidationService validationService;
 	private final BookingService bookingService;
 	private final DemandService demandService;
-	private final Optional<BookingBackfillService> bookingBackfillService;
+	private final BookingBackfillService bookingBackfillService;
+	private final BookingConfiguration bookingConfiguration;
 
 	@Operation(summary = "Create Advertisement Booking", description = "Creates a new advertisement booking with all the required details")
 	@RequestMapping(value = "/v1/_create", method = RequestMethod.POST)
@@ -114,7 +117,33 @@ public class AdvertisementServiceApiController {
 	        return new ResponseEntity<>(advResponse, HttpStatus.OK);
 	    }
 
+	/**
+	 * Searches advertisement bookings returning only summary fields
+	 * (bookingNo, applicantName, bookingStatus, applicationDate, ads locality, bookingId, userUuid).
+	 * Citizen callers are restricted to their own bookings.
+	 */
+	@Operation(summary = "Search Advertisement Bookings (Summary)", description = "Searches advertisement bookings with limited summary fields")
 	@RequestMapping(value = "/v1/_search", method = RequestMethod.POST)
+	public ResponseEntity<AdvertisementResponse> searchSummary(
+			@RequestBody RequestInfoWrapper requestInfoWrapper,
+			@ModelAttribute AdvertisementSearchCriteria advertisementSearchCriteria) {
+
+		List<BookingDetail> applications = bookingService.getBookingSummary(
+				advertisementSearchCriteria, requestInfoWrapper.getRequestInfo());
+		Integer count = bookingService.getBookingCount(
+				advertisementSearchCriteria, requestInfoWrapper.getRequestInfo());
+
+		ResponseInfo info = BookingUtil.createReponseInfo(requestInfoWrapper.getRequestInfo(),
+				BookingConstants.ADVERTISEMENT_BOOKING_LIST, StatusEnum.SUCCESSFUL);
+		AdvertisementResponse response = AdvertisementResponse.builder()
+				.bookingApplication(applications)
+				.count(count)
+				.responseInfo(info)
+				.build();
+		return new ResponseEntity<>(response, HttpStatus.OK);
+	}
+
+	@RequestMapping(value = "/v1/_detailsearch", method = RequestMethod.POST)
 	public ResponseEntity<AdvertisementResponse> v1SearchAdvertisement(@Valid @RequestBody RequestInfoWrapper requestInfoWrapper,
 	        @Valid @ModelAttribute AdvertisementSearchCriteria criteria) {
 		
@@ -175,7 +204,7 @@ public class AdvertisementServiceApiController {
 	 * @param requestInfoWrapper request metadata required for downstream user
 	 *                           and encryption service calls
 	 * @param batchSize maximum number of booking records to process
-	 *                   (default: 500)
+	 *                   (default: 500, max: 5000)
 	 * @return HTTP response containing the backfill execution summary
 	 */
 	@Operation(
@@ -187,11 +216,13 @@ public class AdvertisementServiceApiController {
 			@RequestBody RequestInfoWrapper requestInfoWrapper,
 			@RequestParam(value = "batchSize", defaultValue = "500") int batchSize) {
 
-		if (bookingBackfillService.isEmpty()) {
-			throw new IllegalStateException("Booking backfill service is not available");
+		int maxBatchSize = bookingConfiguration.getBackfillMaxBatchSize();
+		if (batchSize <= 0 || batchSize > maxBatchSize) {
+			throw new CustomException("INVALID_BATCH_SIZE",
+					"batchSize must be between 1 and " + maxBatchSize);
 		}
 
-		Map<String, Object> response = bookingBackfillService.get()
+		Map<String, Object> response = bookingBackfillService
 				.backfill(requestInfoWrapper.getRequestInfo(), batchSize);
 
 		return ResponseEntity.ok(response);

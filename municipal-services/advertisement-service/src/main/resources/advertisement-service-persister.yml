@@ -7,7 +7,7 @@ serviceMaps:
    isTransaction: true
    queryMaps:
 
-       - query: INSERT INTO public.eg_adv_booking_detail(booking_id, booking_no, payment_date, application_date, tenant_id, booking_status, receipt_no, createdby, createdtime, lastmodifiedby, lastmodifiedtime, user_uuid, address_id, created_by_type) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+       - query: INSERT INTO public.eg_adv_booking_detail(booking_id, booking_no, payment_date, application_date, tenant_id, booking_status, receipt_no, createdby, createdtime, lastmodifiedby, lastmodifiedtime, user_uuid, address_id, created_by_type, alternate_mobile_no) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
          basePath: bookingApplication
          jsonMaps:
           - jsonPath: $.bookingApplication.bookingId
@@ -37,6 +37,8 @@ serviceMaps:
           - jsonPath: $.bookingApplication.addressId
 
           - jsonPath: $.bookingApplication.createdByType
+
+          - jsonPath: $.bookingApplication.alternateMobileNo
           
        - query: INSERT INTO public.eg_adv_cart_detail(cart_id, booking_id, add_type, location, face_area, night_light, booking_date, booking_from_time, booking_to_time, status, 
                createdby, createdtime, lastmodifiedby, lastmodifiedtime) VALUES (?, ?, ?, ?, ?, ?, ?::DATE, ?::TIME, ?::TIME, ?, ?, ?, ?, ?);
@@ -99,5 +101,95 @@ serviceMaps:
          basePath: bookingApplication.cartDetails.*
          jsonMaps:
             - jsonPath: $.bookingApplication.cartDetails.*.cartId
+
+ - version: 1.0
+   description: Update advertisement booking details after application is changed
+   fromTopic: update-advertisement-booking
+   isTransaction: true
+   queryMaps:
+       - query: UPDATE public.eg_adv_booking_detail SET booking_status = ?, payment_date = ?, lastmodifiedby = ?, lastmodifiedtime = ?, permission_letter_filestore_id = ?, payment_receipt_filestore_id = ? WHERE booking_id = ?;
+         basePath: bookingApplication
+         jsonMaps:
+          - jsonPath: $.bookingApplication.bookingStatus
+          - jsonPath: $.bookingApplication.paymentDate
+          - jsonPath: $.bookingApplication.auditDetails.lastModifiedBy
+          - jsonPath: $.bookingApplication.auditDetails.lastModifiedTime
+          - jsonPath: $.bookingApplication.permissionLetterFilestoreId
+          - jsonPath: $.bookingApplication.paymentReceiptFilestoreId
+          - jsonPath: $.bookingApplication.bookingId
+
+       - query: UPDATE public.eg_adv_cart_detail SET status = ?, lastmodifiedby = ?, lastmodifiedtime = ? WHERE cart_id = ?;
+         basePath: bookingApplication.cartDetails.*
+         jsonMaps:
+          - jsonPath: $.bookingApplication.cartDetails.*.status
+          - jsonPath: $.bookingApplication.auditDetails.lastModifiedBy
+          - jsonPath: $.bookingApplication.auditDetails.lastModifiedTime
+          - jsonPath: $.bookingApplication.cartDetails.*.cartId
+
+       - query: INSERT INTO public.eg_adv_booking_detail_audit SELECT * FROM public.eg_adv_booking_detail WHERE booking_id = ?;
+         basePath: bookingApplication
+         jsonMaps:
+          - jsonPath: $.bookingApplication.bookingId
+
+       - query: INSERT INTO public.eg_adv_cart_detail_audit SELECT cart_id, booking_id, booking_date::date, booking_from_time, booking_to_time, add_type, location, face_area, night_light, status, createdby, createdtime, lastmodifiedby, lastmodifiedtime FROM public.eg_adv_cart_detail WHERE cart_id = ?;
+         basePath: bookingApplication.cartDetails.*
+         jsonMaps:
+          - jsonPath: $.bookingApplication.cartDetails.*.cartId
+
+ - version: 1.0
+   description: Create Advertisement incomplete draft application
+   fromTopic: create-draft-advertisement
+   isTransaction: true
+   queryMaps:
+       - query: INSERT INTO eg_adv_draft_detail(draft_id, tenant_id, user_uuid, draft_application_data, createdby, lastmodifiedby, createdtime, lastmodifiedtime) VALUES (?, ?, ?, cast(? as jsonb), ?, ?, ?, ?);
+         basePath: advertisementDraftDetail
+         jsonMaps:
+          - jsonPath: $.advertisementDraftDetail.draftId
+          - jsonPath: $.advertisementDraftDetail.tenantId
+          - jsonPath: $.advertisementDraftDetail.auditDetails.createdBy
+          - jsonPath: $.advertisementDraftDetail.draftApplicationData
+          - jsonPath: $.advertisementDraftDetail.auditDetails.createdBy
+          - jsonPath: $.advertisementDraftDetail.auditDetails.lastModifiedBy
+          - jsonPath: $.advertisementDraftDetail.auditDetails.createdTime
+          - jsonPath: $.advertisementDraftDetail.auditDetails.lastModifiedTime
+
+ - version: 1.0
+   description: Update Advertisement incomplete draft application
+   fromTopic: update-draft-advertisement
+   isTransaction: true
+   queryMaps:
+       - query: UPDATE eg_adv_draft_detail SET draft_application_data = cast(? as jsonb), lastmodifiedby = ?, lastmodifiedtime = ? WHERE draft_id = ?;
+         basePath: advertisementDraftDetail
+         jsonMaps:
+          - jsonPath: $.advertisementDraftDetail.draftApplicationData
+          - jsonPath: $.advertisementDraftDetail.auditDetails.lastModifiedBy
+          - jsonPath: $.advertisementDraftDetail.auditDetails.lastModifiedTime
+          - jsonPath: $.advertisementDraftDetail.draftId
+
+ - version: 1.0
+   description: Delete Advertisement incomplete draft application
+   fromTopic: delete-draft-advertisement
+   isTransaction: true
+   queryMaps:
+       - query: delete from eg_adv_draft_detail where draft_id = ?
+         basePath: advertisementDraftDetail
+         jsonMaps:
+          - jsonPath: $.advertisementDraftDetail.draftId
+
+ - version: 1.0
+   name: save-adv-demand-cancel-failure
+   fromTopic: save-adv-demand-cancel-failure
+   isTransaction: true
+   queryMaps:
+       - query: INSERT INTO public.eg_adv_demand_cancel_failure (booking_id, tenant_id, booking_no, error_message, status, created_time, last_modified_time) VALUES (?, ?, ?, ?, ?, ?, ?);
+         basePath: demandCancelFailure
+         jsonMaps:
+          - jsonPath: $.demandCancelFailure.bookingId
+          - jsonPath: $.demandCancelFailure.tenantId
+          - jsonPath: $.demandCancelFailure.bookingNo
+          - jsonPath: $.demandCancelFailure.errorMessage
+          - jsonPath: $.demandCancelFailure.status
+          - jsonPath: $.demandCancelFailure.createdTime
+          - jsonPath: $.demandCancelFailure.lastModifiedTime
 
  

@@ -136,8 +136,9 @@ public class BookingValidator {
 			throw new CustomException(BookingConstants.INVALID_SEARCH, "TenantId is mandatory in search");
 
 		String allowedParamStr = BookingConstants.EMPLOYEE.equalsIgnoreCase(userType)
-				? config.getAllowedEmployeeSearchParameters()
-				: null;
+				|| BookingConstants.CITIZEN.equalsIgnoreCase(userType)
+						? config.getAllowedEmployeeSearchParameters()
+						: null;
 
 		if (allowedParamStr == null) {
 			throw new CustomException(BookingConstants.INVALID_SEARCH,

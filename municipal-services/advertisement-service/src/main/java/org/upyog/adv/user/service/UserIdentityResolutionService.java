@@ -74,6 +74,21 @@ public class UserIdentityResolutionService {
                                           User userInput,
                                           String tenantId,
                                           boolean autoCreateFlag) {
+        return resolveOrCreateUserUuid(requestInfo, existingUserUuid, userInput, null, tenantId, autoCreateFlag);
+    }
+
+    /**
+     * Resolves an existing {@code userUuid} or, when {@code autoCreateFlag} is {@code true}
+     * and user details are provided, searches by mobile and creates via {@code v2/_create}
+     * (including {@code correspondenceAddress} when {@code addressInput} is provided).
+     */
+    @SuppressWarnings("unchecked")
+    public String resolveOrCreateUserUuid(RequestInfo requestInfo,
+                                          String existingUserUuid,
+                                          User userInput,
+                                          AddressV2 addressInput,
+                                          String tenantId,
+                                          boolean autoCreateFlag) {
         if (StringUtils.isNotBlank(existingUserUuid)) {
             return existingUserUuid.trim();
         }
@@ -95,7 +110,21 @@ public class UserIdentityResolutionService {
         StringBuilder createUri = new StringBuilder(properties.getUserHost())
                 .append(properties.getUserContextPath())
                 .append(properties.getUserCreateEndpoint());
-        UserDetailResponse response = userUtil.userCall(new CreateUserRequest(requestInfo, userInput), createUri);
+        Object createPayload;
+        if (addressInput != null) {
+            if (StringUtils.isBlank(addressInput.getTenantId())) {
+                addressInput.setTenantId(tenantId);
+            }
+            Map<String, Object> userMap = objectMapper.convertValue(userInput, Map.class);
+            userMap.put("correspondenceAddress", addressInput);
+            Map<String, Object> requestMap = new LinkedHashMap<>();
+            requestMap.put("RequestInfo", requestInfo);
+            requestMap.put("user", userMap);
+            createPayload = requestMap;
+        } else {
+            createPayload = new CreateUserRequest(requestInfo, userInput);
+        }
+        UserDetailResponse response = userUtil.userCall(createPayload, createUri);
         if (response == null || CollectionUtils.isEmpty(response.getUser())
                 || StringUtils.isBlank(response.getUser().get(0).getUuid())) {
             throw new CustomException(BookingConstants.USER_CREATE_FAILED, "Failed to create citizen user in egov-user");
@@ -114,6 +143,7 @@ public class UserIdentityResolutionService {
                                          String tenantId,
                                          boolean autoCreateFlag) {
         if (existingAddressId != null) {
+            verifyAddressOwnership(requestInfo, userUuid, tenantId, existingAddressId);
             return existingAddressId;
         }
         if (!autoCreateFlag || addressInput == null || StringUtils.isBlank(userUuid)) {
@@ -164,6 +194,30 @@ public class UserIdentityResolutionService {
         return response.getAddress().get(0).getId();
     }
 
+    private void verifyAddressOwnership(RequestInfo requestInfo,
+                                        String userUuid,
+                                        String tenantId,
+                                        Long addressId) {
+        if (StringUtils.isBlank(userUuid)) {
+            return;
+        }
+        StringBuilder uri = new StringBuilder(properties.getUserHost())
+                .append(properties.getAddressSearchEndpoint());
+        AddressSearchRequest searchRequest = AddressSearchRequest.builder()
+                .requestInfo(requestInfo)
+                .uuid(userUuid)
+                .tenantId(tenantId)
+                .build();
+        Object raw = serviceRequestRepository.fetchResult(uri, searchRequest);
+        AddressResponse response = raw != null ? objectMapper.convertValue(raw, AddressResponse.class) : null;
+        boolean owned = response != null && !CollectionUtils.isEmpty(response.getAddress())
+                && response.getAddress().stream().anyMatch(addr -> addressId.equals(addr.getId()));
+        if (!owned) {
+            throw new CustomException("INVALID_ADDRESS_ID",
+                    "addressId does not belong to the resolved user");
+        }
+    }
+
     /**
      * Looks up an existing active address for {@code userUuid} when {@code /address/_create}
      * reports {@code DUPLICATE_ADDRESS}.
@@ -198,7 +252,7 @@ public class UserIdentityResolutionService {
                 return existing.getId();
             }
         }
-        return response.getAddress().get(0).getId();
+        return null;
     }
 
     /**
@@ -259,14 +313,55 @@ public class UserIdentityResolutionService {
                 .id(addressId)
                 .build();
         Object raw = serviceRequestRepository.fetchResult(uri, request);
-        if (raw == null) {
-            return null;
+        AddressResponse response = raw != null ? objectMapper.convertValue(raw, AddressResponse.class) : null;
+        if (response == null || CollectionUtils.isEmpty(response.getAddress())) {
+            AddressSearchRequest inactiveRequest = AddressSearchRequest.builder()
+                    .requestInfo(requestInfo)
+                    .id(addressId)
+                    .status("INACTIVE")
+                    .build();
+            Object inactiveRaw = serviceRequestRepository.fetchResult(uri, inactiveRequest);
+            response = inactiveRaw != null ? objectMapper.convertValue(inactiveRaw, AddressResponse.class) : null;
         }
-        AddressResponse response = objectMapper.convertValue(raw, AddressResponse.class);
         if (response == null || CollectionUtils.isEmpty(response.getAddress())) {
             return null;
         }
         return response.getAddress().get(0);
+    }
+
+    /**
+     * Fetches addresses for all distinct {@code userUuids} (including inactive SCD Type 2 versions)
+     * and indexes them by {@code addressId}.
+     */
+    public Map<Long, AddressV2> fetchAddressesMap(RequestInfo requestInfo, List<String> userUuids) {
+        Map<Long, AddressV2> addressesMap = new LinkedHashMap<>();
+        if (CollectionUtils.isEmpty(userUuids)) {
+            return addressesMap;
+        }
+        StringBuilder uri = new StringBuilder(properties.getUserHost())
+                .append(properties.getAddressSearchEndpoint());
+        for (String userUuid : userUuids) {
+            if (StringUtils.isBlank(userUuid)) {
+                continue;
+            }
+            AddressSearchRequest request = AddressSearchRequest.builder()
+                    .requestInfo(requestInfo)
+                    .uuid(userUuid)
+                    .build();
+            Object raw = serviceRequestRepository.fetchResult(uri, request);
+            if (raw == null) {
+                continue;
+            }
+            AddressResponse response = objectMapper.convertValue(raw, AddressResponse.class);
+            if (response != null && !CollectionUtils.isEmpty(response.getAddress())) {
+                for (AddressV2 addr : response.getAddress()) {
+                    if (addr != null && addr.getId() != null) {
+                        addressesMap.putIfAbsent(addr.getId(), addr);
+                    }
+                }
+            }
+        }
+        return addressesMap;
     }
 
     /**
@@ -295,6 +390,10 @@ public class UserIdentityResolutionService {
 
     /**
      * Selects the best matching user from mobile-search candidates using normalized name comparison.
+     *
+     * <p>Mobile number is treated as the primary citizen identity in {@code egov-user}; if no
+     * candidate name matches {@code requestedName}, this method logs the mismatch and falls back
+     * to the first candidate on that mobile number.
      */
     private User pickMatchingUser(List<User> candidates, String requestedName) {
         if (StringUtils.isBlank(requestedName)) {
@@ -306,7 +405,10 @@ public class UserIdentityResolutionService {
                 return candidate;
             }
         }
-        return candidates.get(0);
+        User fallback = candidates.get(0);
+        log.warn("No candidate name matched requested user; falling back to existing userUuid={} on mobile",
+                fallback.getUuid());
+        return fallback;
     }
 
     /**

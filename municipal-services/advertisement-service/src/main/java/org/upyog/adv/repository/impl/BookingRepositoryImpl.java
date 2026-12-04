@@ -103,6 +103,9 @@ public class BookingRepositoryImpl implements BookingRepository {
 	private final DemandRepository demandRepository;
 
 	@org.springframework.beans.factory.annotation.Autowired
+	/**
+	 * Constructs a {@link BookingRepositoryImpl} with all required dependencies.
+	 */
 	public BookingRepositoryImpl(Producer producer, BookingConfiguration bookingConfiguration,
 			BookingDetailRowmapper bookingRowmapper, BookingCartDetailRowmapper cartDetailRowmapper,
 			DocumentDetailsRowMapper detailsRowMapper, JdbcTemplate jdbcTemplate,
@@ -112,7 +115,7 @@ public class BookingRepositoryImpl implements BookingRepository {
 			AdvertisementDraftApplicationRowMapper draftApplicationRowMapper,
 			BookingPaymentTimerRowMapper bookingPaymentTimerRowMapper, ObjectMapper objectMapper,
 			@Lazy BookingRepository self,
-			@org.springframework.beans.factory.annotation.Autowired(required = false) DemandRepository demandRepository) {
+			DemandRepository demandRepository) {
 		this.producer = producer;
 		this.bookingConfiguration = bookingConfiguration;
 		this.bookingRowmapper = bookingRowmapper;
@@ -127,21 +130,6 @@ public class BookingRepositoryImpl implements BookingRepository {
 		this.objectMapper = objectMapper;
 		this.self = self;
 		this.demandRepository = demandRepository;
-	}
-
-	/** Backward-compatible constructor without {@link DemandRepository}. */
-	public BookingRepositoryImpl(Producer producer, BookingConfiguration bookingConfiguration,
-			BookingDetailRowmapper bookingRowmapper, BookingCartDetailRowmapper cartDetailRowmapper,
-			DocumentDetailsRowMapper detailsRowMapper, JdbcTemplate jdbcTemplate,
-			AdvertisementBookingQueryBuilder queryBuilder,
-			AdvertisementSlotAvailabilityRowMapper availabilityRowMapper,
-			AdvertisementUpdateSlotAvailabilityRowMapper availabilityUpdateRowMapper,
-			AdvertisementDraftApplicationRowMapper draftApplicationRowMapper,
-			BookingPaymentTimerRowMapper bookingPaymentTimerRowMapper, ObjectMapper objectMapper,
-			@Lazy BookingRepository self) {
-		this(producer, bookingConfiguration, bookingRowmapper, cartDetailRowmapper, detailsRowMapper, jdbcTemplate,
-				queryBuilder, availabilityRowMapper, availabilityUpdateRowMapper, draftApplicationRowMapper,
-				bookingPaymentTimerRowMapper, objectMapper, self, null);
 	}
 
 	@Override
@@ -730,15 +718,32 @@ public class BookingRepositoryImpl implements BookingRepository {
 		if (demandRepository == null || StringUtils.isBlank(bookingId)) {
 			return;
 		}
+		BookingDetail expired = null;
 		try {
 			List<BookingDetail> bookings = getBookingDetails(
 					AdvertisementSearchCriteria.builder().bookingIds(List.of(bookingId)).build());
 			if (!bookings.isEmpty()) {
-				BookingDetail expired = bookings.get(0);
+				expired = bookings.get(0);
 				demandRepository.cancelDemand(expired.getTenantId(), expired.getBookingNo());
 			}
 		} catch (Exception e) {
-			log.error("Failed to cancel demand for expired bookingId: {}", bookingId, e);
+			log.error("ALERT: Failed to cancel demand for expired bookingId: {}. Recording failure via persister.",
+					bookingId, e);
+			try {
+				long now = System.currentTimeMillis();
+				Map<String, Object> failureRecord = new HashMap<>();
+				failureRecord.put("bookingId", bookingId);
+				failureRecord.put("tenantId", expired != null ? expired.getTenantId() : null);
+				failureRecord.put("bookingNo", expired != null ? expired.getBookingNo() : null);
+				failureRecord.put("errorMessage", e.getMessage());
+				failureRecord.put("status", "PENDING");
+				failureRecord.put("createdTime", now);
+				failureRecord.put("lastModifiedTime", now);
+				producer.push(bookingConfiguration.getDemandCancelFailureSaveTopic(),
+						Map.of("demandCancelFailure", failureRecord));
+			} catch (Exception pushEx) {
+				log.error("ALERT: Failed to publish demand-cancel failure for bookingId: {}", bookingId, pushEx);
+			}
 		}
 	}
 

@@ -25,6 +25,7 @@ import lombok.Setter;
 /**
  * Keeping cart details separately because it will be treated as booking item in booking
  */
+@com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
 public class CartDetail {
 
 	@JsonProperty("cartId")

@@ -838,6 +838,13 @@ public class UserRepository {
         if (!user.getRoles().isEmpty()) {
             saveUserRoles(user);
         }
+
+        if (user.getAddresses() != null && !user.getAddresses().isEmpty()) {
+            log.info("Processing {} addresses for user: {}", user.getAddresses().size(), user.getUsername());
+            for (Address address : user.getAddresses()) {
+                saveAddressV2IfValid(address, savedUser);
+            }
+        }
         return savedUser;
     }
 
