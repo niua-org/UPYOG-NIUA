@@ -3,6 +3,13 @@ import React from "react";
 import { Routes, Route, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
+/**
+ * Renders breadcrumb navigation links for the citizen NDC module routes.
+ *
+ * @param {Object} props - Component props.
+ * @param {Object} props.location - Current router location object.
+ * @returns {JSX.Element} BreadCrumb component for citizen NDC pages.
+ */
 const NDCBreadCrumbs = ({ location }) => {
   const { t } = useTranslation();
   const crumbs = [
@@ -25,6 +32,14 @@ const NDCBreadCrumbs = ({ location }) => {
   return <BreadCrumb crumbs={crumbs} />;
 };
 
+/**
+ * Root router component for the citizen NDC module.
+ *
+ * Mounts citizen NDC routes (`new-application`, `my-application`, `response`, and
+ * `search/application-overview`) inside `AppContainer` with back navigation and breadcrumbs.
+ *
+ * @returns {JSX.Element} Citizen NDC application router.
+ */
 const App = () => {
   const { t } = useTranslation();
   const location = useLocation();

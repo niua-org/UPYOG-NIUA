@@ -9,6 +9,14 @@ import { config } from "../../../config/citizen/CitizenNDCApplicationConfig";
 import { setNDCStep, updateNDCForm, resetNDCForm } from "../../../redux/actions/NDCFormActions";
 import { ROUTE_TO_STEP, getRouteInfo, getApplicationNumber, navigateToStep } from "../../../utils/stepNavigation";
 
+/**
+ * Translates an i18n key and falls back to `fallback` if missing or untranslated.
+ *
+ * @param {Function} t - `i18next` translation function.
+ * @param {string} key - Translation key.
+ * @param {string} fallback - Fallback display label.
+ * @returns {string} Resolved label string.
+ */
 const getLocalLabel = (t, key, fallback) => {
   if (!key) return fallback;
   const translated = t(key);
@@ -67,6 +75,14 @@ const updatedCreateEmployeeconfig = createEmployeeConfig.map((item) => {
   };
 });
 
+/**
+ * Multi-step wizard container for creating or resuming a citizen NDC application.
+ *
+ * Keeps the URL sub-route and Redux step state synchronized, loads existing application data
+ * when editing a draft/application, and prevents jumping to step 2 or 3 without step-1 state.
+ *
+ * @returns {JSX.Element} Citizen NDC stepper form container.
+ */
 export const NewNDCStepForm = () => {
   const navigate = Digit.Hooks.useCustomNavigate();
   const { t } = useTranslation();

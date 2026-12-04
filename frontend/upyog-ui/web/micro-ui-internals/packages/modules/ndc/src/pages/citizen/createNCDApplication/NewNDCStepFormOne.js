@@ -8,6 +8,20 @@ import { Loader } from "../../../components/Loader";
 import { isBillChecked } from "../../../utils";
 import _ from "lodash";
 
+/**
+ * Step 1 component of the citizen NDC creation/edit wizard.
+ *
+ * Renders the Property Search, Property Details (Water, Sewerage, Trade License due checks),
+ * and NDC Reason form sections via `FormComposer`, validates zero-due prerequisites before
+ * proceeding, and creates or updates the draft NDC application before advancing to Step 2.
+ *
+ * @param {Object} props - Stepper step props.
+ * @param {Object} props.config - Step configuration descriptor (`key`, `currStepConfig`, `texts`).
+ * @param {Function} props.onGoNext - Handler invoked after draft creation/update succeeds.
+ * @param {Function} props.onBackClick - Handler invoked when navigating back.
+ * @param {Function} props.t - `i18next` translation function.
+ * @returns {JSX.Element} Citizen NDC Step 1 form.
+ */
 export const NewNDCStepFormOne = ({ config, onGoNext, onBackClick, t }) => {
   const dispatch = useDispatch();
 
@@ -57,6 +71,12 @@ export const NewNDCStepFormOne = ({ config, onGoNext, onBackClick, t }) => {
    * may update only part of the step data.
    */
 
+  /**
+   * Validates Step 1 fields and due checks, then creates or updates the draft NDC application.
+   *
+   * @param {Object} data - Latest form values submitted by `FormComposer`.
+   * @returns {void}
+   */
   function goNext(data) {
     const stepData = {
       ...currentStepData,
@@ -91,6 +111,12 @@ export const NewNDCStepFormOne = ({ config, onGoNext, onBackClick, t }) => {
    * =========================================================
    */
 
+  /**
+   * Creates a new NDC application draft (`INITIATE` action) and advances to Step 2 on success.
+   *
+   * @param {Object} data - Validated Step 1 form data.
+   * @returns {Promise<{isSuccess: boolean, response: Object}|undefined>} Creation result payload.
+   */
   const createApplication = async (data) => {
     const applicant = Digit.UserService.getUser()?.info || {};
 
@@ -317,6 +343,13 @@ export const NewNDCStepFormOne = ({ config, onGoNext, onBackClick, t }) => {
    * =========================================================
    */
 
+  /**
+   * Updates an existing citizen NDC draft application (`INITIATE` action) with edited Step 1
+   * property/service details and advances to Step 2 on success.
+   *
+   * @param {Object} data - Validated Step 1 form data.
+   * @returns {Promise<{isSuccess: boolean, response: Object}|undefined>} Update result payload.
+   */
   const updateApplication = async (data) => {
     const applicant = Digit.UserService.getUser()?.info || {};
 
@@ -569,6 +602,13 @@ export const NewNDCStepFormOne = ({ config, onGoNext, onBackClick, t }) => {
    * 2. Trade License Number
    */
 
+  /**
+   * Validates Property Tax, Water, Sewerage, Trade License dues/checks, mandatory
+   * applicant fields, and format constraints before allowing Step 1 submission.
+   *
+   * @param {Object} data - Merged Step 1 form values.
+   * @returns {Array<string>} List of localized validation error messages.
+   */
   function validateStepData(data) {
     const missingFields = [];
     const invalidFields = [];
@@ -804,6 +844,12 @@ export const NewNDCStepFormOne = ({ config, onGoNext, onBackClick, t }) => {
    * =========================================================
    */
 
+  /**
+   * Navigates back to the previous wizard step.
+   *
+   * @param {Object} data - Current Step 1 form data.
+   * @returns {void}
+   */
   function onGoBack(data) {
     onBackClick(config.key, data);
   }
@@ -814,6 +860,13 @@ export const NewNDCStepFormOne = ({ config, onGoNext, onBackClick, t }) => {
    * =========================================================
    */
 
+  /**
+   * Persists Step 1 field changes into Redux when form values differ from the stored slice.
+   *
+   * @param {boolean} [setValue=true] - Flag emitted by `FormComposer`.
+   * @param {Object} data - Current Step 1 form values.
+   * @returns {void}
+   */
   const onFormValueChange = (setValue = true, data) => {
     if (!_.isEqual(data, currentStepData)) {
       dispatch(updateNDCForm(config.key, data));
@@ -826,6 +879,11 @@ export const NewNDCStepFormOne = ({ config, onGoNext, onBackClick, t }) => {
    * =========================================================
    */
 
+  /**
+   * Dismisses the validation error toast banner.
+   *
+   * @returns {void}
+   */
   const closeToast = () => {
     setShowToast(false);
     setError("");

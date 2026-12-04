@@ -4,6 +4,17 @@ import { SubmitBar, CheckBox } from "@nudmcdgnpm/digit-ui-react-components";
 import { useTranslation } from "react-i18next";
 import NDCDocument from "../components/NDCDocument";
 
+/**
+ * Renders the Step 3 NDC application summary screen with inline edit triggers
+ * for Applicant/Application Details and Supporting Documents.
+ *
+ * @param {Object} props - Component props.
+ * @param {Object} props.formData - Accumulated Redux form data across all NDC steps.
+ * @param {Function} props.goNext - Callback invoked to submit the application from the summary step.
+ * @param {Function} props.onGoBack - Fallback callback to navigate to the previous step.
+ * @param {Function} [props.onEditStep] - Direct step-jump handler invoked by section edit buttons.
+ * @returns {JSX.Element} Summary view and confirmation actions.
+ */
 const NDCSummary = ({ formData, goNext, onGoBack, onEditStep }) => {
   const { t } = useTranslation();
 

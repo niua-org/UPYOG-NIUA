@@ -57,9 +57,9 @@ const maskMobileNumber = (mobile) => {
  * Side effects:
  * - Calls `onSelect(config.key, ...)` and dispatches `updateNDCForm(config.key, ...)` to sync selected property and dues into Redux.
  * - Calls `onSelect("PropertyDetails", ...)` to populate or reset `PropertyDetails` (owner contact details, `propertyBillData`, and `waterConnection`, `sewerageConnection`, `tradeLicense` arrays).
- * - In the citizen flow, restricts search results to the logged-in user's properties unless an exact Property ID is queried, and masks owner mobile numbers in search results.
+ * - In the citizen flow, restricts search results to the logged-in user's properties (scoping non-`propertyIds` server queries with `mobileNumber`) and masks owner mobile numbers in search results.
  * - Requires explicit City dropdown selection before searching on a new application; restores saved city/property when returning from payment redirection or editing an existing application.
- * - Reads and consumes the user-scoped `NDC_LAST_PROPERTY_ID_<uuid>` session key when pre-filling from payment redirection.
+ * - Reads and consumes the user-scoped `NDC_LAST_PROPERTY_ID_<uuid>` session key when pre-filling from payment redirection (skipping storage access when `uuid` is absent).
  *
  * @param {Object} props - Component props.
  * @param {Object} props.config - Form step configuration containing `config.key` (e.g., `"cpt"`).
@@ -128,12 +128,12 @@ export const PropertySearchNSummary = ({ config, onSelect, formData }) => {
   // URL / API data for pre-fill
   const search = useLocation().search;
   const userUuid = userInfo?.uuid;
-  const sessionKey = userUuid ? `NDC_LAST_PROPERTY_ID_${userUuid}` : "NDC_LAST_PROPERTY_ID";
+  const sessionKey = userUuid ? `NDC_LAST_PROPERTY_ID_${userUuid}` : null;
 
   const [urlPropertyId] = useState(() => {
     const fromQuery = new URLSearchParams(search).get("propertyId");
     if (fromQuery) return fromQuery;
-    if (typeof sessionStorage !== "undefined") {
+    if (sessionKey && typeof sessionStorage !== "undefined") {
       const fromSession = sessionStorage.getItem(sessionKey);
       if (fromSession) {
         sessionStorage.removeItem(sessionKey);
@@ -263,7 +263,7 @@ export const PropertySearchNSummary = ({ config, onSelect, formData }) => {
       setPropertyIdSearch(urlPropertyId);
       fetchInitialProperty(urlPropertyId, prefillTenant);
     }
-  }, [urlPropertyId, defaultTenantId, ptFromApi?.consumerCode, allCities, selectedCity]);
+  }, [urlPropertyId, defaultTenantId, ptFromApi?.consumerCode, allCities, selectedCity?.code]);
 
   /**
    * Fetches and auto-selects an initial property by Property ID when pre-filling
@@ -366,8 +366,8 @@ export const PropertySearchNSummary = ({ config, onSelect, formData }) => {
 
   /**
    * Validates inputs for the active search mode (`"0"` ID/mobile search or `"1"` locality/door/name search),
-   * queries properties via `Digit.PTService.search`, restricts citizen results to properties owned by the
-   * logged-in user unless searching by exact `propertyIds`, and populates `searchResults`.
+   * enforces server-side `mobileNumber` scoping in the citizen flow unless querying by exact `propertyIds`,
+   * queries properties via `Digit.PTService.search`, and populates `searchResults`.
    *
    * @returns {Promise<void>}
    */
@@ -395,6 +395,22 @@ export const PropertySearchNSummary = ({ config, onSelect, formData }) => {
       if (selectedLocality?.code) filters.locality = selectedLocality.code;
       if (doorNumber?.trim()) filters.doorNo = doorNumber.trim();
       if (ownerName?.trim()) filters.name = ownerName.trim();
+    }
+
+    // Scope non-propertyId citizen searches on the server using the logged-in user's mobile
+    // so other owners' PII is never fetched into the browser
+    if (isCitizen && !filters.propertyIds) {
+      const loggedInMobile = userInfo?.mobileNumber ? String(userInfo.mobileNumber).trim() : "";
+      if (!loggedInMobile || (filters.mobileNumber && filters.mobileNumber !== loggedInMobile)) {
+        setHasSearched(true);
+        setSearchResults([]);
+        setShowToast({
+          error: true,
+          label: tr("CS_PT_NO_PROPERTIES_FOUND", "No properties found for the given criteria"),
+        });
+        return;
+      }
+      filters.mobileNumber = loggedInMobile;
     }
 
     setIsSearching(true);

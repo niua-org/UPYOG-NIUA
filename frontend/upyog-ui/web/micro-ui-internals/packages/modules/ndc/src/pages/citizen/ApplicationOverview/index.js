@@ -8,11 +8,13 @@ import NDCWFTimeline from "../../../components/NDCWFTimeline";
 import { EmployeeData, downloadNDCAcknowledgement, dedupeNdcDetails } from "../../../utils";
 import { Loader } from "../../../components/Loader";
 
-// This component is the overview page for the NDC application.
-// It displays the details of the application along with the workflow status and timeline.
-// It also provides options to download the application details and receipt if available.
-// The user can also edit the application if it is in the initiated or citizen action required state.
-// The component also handles the download of the receipt and certificate.
+/**
+ * Citizen application overview page displaying NDC application details, workflow
+ * status/timeline, property & service dues summary, and PDF download actions
+ * (acknowledgement, receipt, and certificate).
+ *
+ * @returns {JSX.Element} Citizen NDC application overview view.
+ */
 const CitizenApplicationOverview = () => {
   const { id } = useParams();
   const { t } = useTranslation();
@@ -69,6 +71,14 @@ const CitizenApplicationOverview = () => {
     { enabled: id ? true : false },
   );
 
+  /**
+   * Generates (if needed) and opens the NDC fee payment receipt PDF in a new browser tab.
+   *
+   * @param {Object} params - Receipt request parameters.
+   * @param {string} params.tenantId - ULB tenant ID.
+   * @param {Object} params.payments - Payment record associated with the NDC application.
+   * @returns {Promise<void>} Resolves after opening the receipt URL or resetting loader on failure.
+   */
   async function getRecieptSearch({ tenantId, payments, ...params }) {
     setLoader(true);
     try {
@@ -125,6 +135,12 @@ const CitizenApplicationOverview = () => {
     });
   }
 
+  /**
+   * Deduplicates an array of application document records by their `uuid` field.
+   *
+   * @param {Array<Object>} arr - Raw documents array from the NDC application.
+   * @returns {Array<Object>} Deduplicated document entries preserving first occurrence order.
+   */
   const removeDuplicatesByUUID = (arr) => {
     const seen = new Set();
     return arr.filter((item) => {
@@ -179,6 +195,11 @@ const CitizenApplicationOverview = () => {
     }
   }, [applicationDetails]);
 
+  /**
+   * Builds and triggers download of the approved/rejected NDC certificate PDF.
+   *
+   * @returns {Promise<void>} Resolves once PDF generation is scheduled.
+   */
   const handleDownloadPdf = async () => {
     try {
       setLoader(true);

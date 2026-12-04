@@ -57,6 +57,15 @@ const updatedCreateEmployeeconfig = createEmployeeConfig.map((item) => {
   return { ...item, currStepConfig: config.filter((newConfigItem) => newConfigItem.stepNumber === item.stepNumber) };
 });
 
+/**
+ * Multi-step wizard container for creating or resuming an employee NDC application.
+ *
+ * Synchronizes URL sub-routes (`application-details`, `documents`, `summary`) with Redux
+ * step state, loads existing applications when an application number is present, and guards
+ * against jumping ahead to later steps without step-1 data.
+ *
+ * @returns {JSX.Element} Employee NDC stepper form container.
+ */
 export const NewNDCStepForm = () => {
   const navigate = Digit.Hooks.useCustomNavigate();
   const location = useLocation();

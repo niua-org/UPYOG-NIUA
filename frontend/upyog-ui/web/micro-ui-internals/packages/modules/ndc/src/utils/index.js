@@ -1,7 +1,12 @@
 import React from "react";
 import getNdcAcknowledgementData from "../getNdcAcknowledgementData";
 
-/* methid to get date from epoch */
+/**
+ * Converts a millisecond epoch timestamp to a `dd/MM/yyyy` formatted date string.
+ *
+ * @param {number|string|null|undefined} dateEpoch - Epoch timestamp in milliseconds.
+ * @returns {string|null} Formatted `dd/MM/yyyy` string, or `null` when falsy.
+ */
 export const convertEpochToDate = (dateEpoch) => {
     // Returning null in else case because new Date(null) returns initial date from calender
     if (dateEpoch) {
@@ -17,6 +22,14 @@ export const convertEpochToDate = (dateEpoch) => {
     }
 };
 
+/**
+ * Replaces every occurrence of `searcher` inside `str` with `replaceWith`.
+ *
+ * @param {string} [str=""] - Source string.
+ * @param {string} [searcher=""] - Substring to search for.
+ * @param {string} [replaceWith=""] - Replacement string.
+ * @returns {string} String with all matches replaced.
+ */
 export const stringReplaceAll = (str = "", searcher = "", replaceWith = "") => {
     if (searcher == "") return str;
     while (str.includes(searcher)) {
@@ -25,6 +38,12 @@ export const stringReplaceAll = (str = "", searcher = "", replaceWith = "") => {
     return str;
   };
 
+/**
+ * Returns the active business services available to the logged-in user's roles.
+ *
+ * @param {boolean} [isCode=false] - When `true`, returns only service code strings instead of full descriptors.
+ * @returns {Array<string|Object>} Matching business service codes or descriptor objects.
+ */
 export const businessServiceList = (isCode= false) => {
     let isSearchScreen = window.location.href.includes("/search");
     const availableBusinessServices = [{
@@ -54,6 +73,14 @@ export const businessServiceList = (isCode= false) => {
     return newAvailableBusinessServices;
 }
 
+/**
+ * Extracts the original (non-thumbnail) file download URL from a filestore URL map.
+ *
+ * @param {Object} [documents={}] - Map of `fileStoreId` to comma-separated URL variants.
+ * @param {string} [fileStoreId=""] - Target filestore ID key.
+ * @param {string} [format=""] - Optional requested size/format identifier (reserved).
+ * @returns {string} Primary download URL or empty string.
+ */
 export const pdfDownloadLink = (documents = {}, fileStoreId = "", format = "") => {
     /* Need to enhance this util to return required format*/
   
@@ -69,11 +96,26 @@ export const pdfDownloadLink = (documents = {}, fileStoreId = "", format = "") =
     return fileURL;
   };
 
+/**
+ * Extracts a human-readable filename from a filestore URL, falling back to `Document - N`.
+ *
+ * @param {string} [documentLink=""] - Presigned filestore URL.
+ * @param {number} [index=0] - Zero-based document index used in the fallback name.
+ * @returns {string} Decoded document display name.
+ */
   export const pdfDocumentName = (documentLink = "", index = 0) => {
     let documentName = decodeURIComponent(documentLink.split("?")[0].split("/").pop().slice(13)) || `Document - ${index + 1}`;
     return documentName;
   };
 
+/**
+ * Hook helper that resolves an employee's details (code, id, name, department, designation)
+ * by employee code or name fallback.
+ *
+ * @param {string} tenantId - ULB tenant ID.
+ * @param {string} approver - Employee code or name of the approver/assigner.
+ * @returns {{officer: {code: string, id: number, name: string, department: string, designation: string}|null}} Resolved officer metadata.
+ */
   export const EmployeeData = (tenantId, approver) => {
   const employeeDataByCode = Digit.Hooks.useEmployeeSearch(tenantId, { codes: approver, isActive: true }, { enabled: !!approver });
   const employeeDataByName = Digit.Hooks.useEmployeeSearch( tenantId, { names: approver, isActive: true }, { enabled: !!approver && !employeeDataByCode?.data?.Employees?.length } );
@@ -94,6 +136,14 @@ export const pdfDownloadLink = (documents = {}, fileStoreId = "", format = "") =
   return { officer };
 };
 
+/**
+ * Generates and downloads the client-side NDC acknowledgement PDF for an application.
+ *
+ * @param {Object} application - NDC application payload or search response wrapper.
+ * @param {Array<Object>} tenants - Tenant metadata list from init store.
+ * @param {Function} t - `i18next` translation function.
+ * @returns {Promise<void>} Resolves once PDF generation is triggered.
+ */
 export const downloadNDCAcknowledgement = async (application, tenants, t) => {
   const appData = application?.Applications?.[0] || application?.data?.Applications?.[0] || application;
   const tenantInfo = tenants?.find((tenant) => tenant.code === appData?.tenantId);
@@ -101,6 +151,14 @@ export const downloadNDCAcknowledgement = async (application, tenants, t) => {
   Digit.Utils.pdf.generate(ackData);
 };
 
+/**
+ * Generates (when `fileStoreId` is absent) and opens the NDC payment receipt PDF in a new tab.
+ *
+ * @param {string} tenantId - ULB tenant ID.
+ * @param {Object|Array<Object>} payments - Payment record or array of payment records.
+ * @param {Object} application - Associated NDC application object or response wrapper.
+ * @returns {Promise<void>} Resolves after opening the printed receipt URL.
+ */
 export const downloadNDCReceipt = async (tenantId, payments, application) => {
   const paymentList = Array.isArray(payments) ? payments : [payments];
   let response;

@@ -7,6 +7,16 @@ import { resetNDCForm, setNDCStep } from "../../../../redux/actions/NDCFormActio
 import { dedupeNdcDetails } from "../../../../utils";
 import { getRouteInfo, navigateToStep } from "../../../../utils/stepNavigation";
 
+/**
+ * Step 3 summary and final workflow submission wrapper for the employee NDC wizard.
+ *
+ * @param {Object} props - Stepper step props.
+ * @param {Object} props.config - Step configuration descriptor.
+ * @param {Function} props.onGoNext - Handler invoked after successful final submission.
+ * @param {Function} props.onBackClick - Handler invoked to navigate back.
+ * @param {Function} props.t - `i18next` translation function.
+ * @returns {JSX.Element} Employee NDC summary step.
+ */
 const NDCNewFormSummaryStepThreeEmployee = ({ config, onGoNext, onBackClick, t }) => {
   const dispatch = useDispatch();
   const location = useLocation();

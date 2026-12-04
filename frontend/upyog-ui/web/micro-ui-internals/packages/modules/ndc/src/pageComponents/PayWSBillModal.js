@@ -43,21 +43,21 @@ export const PayWSBillModal = ({ setShowToast, billData }) => {
 
   /**
    * Resolves the associated property ID (from `billData` or the user-scoped `sessionStorage` key),
-   * persists it in `sessionStorage` for the current user, builds the employee or citizen payment
-   * collection URL with URL-encoded query parameters, and opens it in a new browser tab.
+   * persists it in `sessionStorage` for the current user when `uuid` is available, builds the employee
+   * or citizen payment collection URL with URL-encoded query parameters, and opens it in a new browser tab.
    *
    * @returns {void}
    */
   const openPayment = () => {
     const isEmployee = window.location.href.includes("/employee");
     const userUuid = Digit.UserService.getUser()?.info?.uuid;
-    const sessionKey = userUuid ? `NDC_LAST_PROPERTY_ID_${userUuid}` : "NDC_LAST_PROPERTY_ID";
+    const sessionKey = userUuid ? `NDC_LAST_PROPERTY_ID_${userUuid}` : null;
     const actualPropertyId =
       billData?.propertyId ||
-      (typeof sessionStorage !== "undefined" && sessionStorage.getItem(sessionKey)) ||
+      (sessionKey && typeof sessionStorage !== "undefined" && sessionStorage.getItem(sessionKey)) ||
       "";
 
-    if (actualPropertyId && typeof sessionStorage !== "undefined") {
+    if (actualPropertyId && sessionKey && typeof sessionStorage !== "undefined") {
       sessionStorage.setItem(sessionKey, actualPropertyId);
     }
 

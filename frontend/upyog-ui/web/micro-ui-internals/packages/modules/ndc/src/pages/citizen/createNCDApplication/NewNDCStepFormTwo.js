@@ -5,6 +5,17 @@ import { FormComposer, Toast } from "@nudmcdgnpm/digit-ui-react-components";
 import { updateNDCForm } from "../../../redux/actions/NDCFormActions";
 import _ from "lodash";
 
+/**
+ * Step 2 component of the citizen NDC creation wizard for uploading supporting documents
+ * and advancing the draft application.
+ *
+ * @param {Object} props - Stepper step props.
+ * @param {Object} props.config - Step configuration descriptor.
+ * @param {Function} props.onGoNext - Handler called when progressing to the next step.
+ * @param {Function} props.onBackClick - Handler called when returning to the previous step.
+ * @param {Function} props.t - `i18next` translation function.
+ * @returns {JSX.Element} Document upload form step.
+ */
 const NewNDCStepFormTwo = ({ config, onGoNext, onBackClick, t }) => {
   const currentStepData = useSelector((state) =>
     state.ndc.NDCForm.formData && state.ndc.NDCForm.formData[config.key] ? state.ndc.NDCForm.formData[config.key] : {},
