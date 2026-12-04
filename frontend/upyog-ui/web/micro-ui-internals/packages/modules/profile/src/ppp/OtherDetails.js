@@ -91,11 +91,11 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
 
   const { data: districtOptions = [] } = Digit.Hooks.useEnabledMDMS(
     stateId,
-    "common-masters",
+    "Family",
     [{ name: "Districts" }],
     {
       select: (data) =>
-        (data?.["common-masters"]?.Districts || []).map((d) => ({
+        (data?.["Family"]?.Districts || []).map((d) => ({
           code: d.code,
           name: d.name,
           i18nKey: `COMMON_MASTERS_DISTRICT_${d.code}`,
@@ -105,11 +105,11 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
 
   const { data: LandUnits = [] } = Digit.Hooks.useEnabledMDMS(
     stateId,
-    "common-masters",
+    "Family",
     [{ name: "LandUnits" }],
     {
       select: (data) =>
-        (data?.["common-masters"]?.LandUnits || []).map((d) => ({
+        (data?.["Family"]?.LandUnits || []).map((d) => ({
           code: d.code,
           name: d.name,
           i18nKey: `${d.i18nKey}`,

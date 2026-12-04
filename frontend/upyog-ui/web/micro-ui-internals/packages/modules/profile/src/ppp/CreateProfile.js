@@ -185,10 +185,10 @@ const CreateProfile = ({ config, onSelect, formData }) => {
   } = familyMdms;
   const { data: occupationData = [] } = Digit.Hooks.useEnabledMDMS(
     stateId,
-    "common-masters",
+    "Family",
     [{ name: "Occupation" }],
     {
-      select: (data) => data?.["common-masters"]?.Occupation || [],
+      select: (data) => data?.["Family"]?.Occupation || [],
     }
   );
   const occupationOptions = occupationData.map((occupation) => ({
@@ -199,11 +199,11 @@ const CreateProfile = ({ config, onSelect, formData }) => {
 
   const { data: districtOptions = [] } = Digit.Hooks.useEnabledMDMS(
     stateId,
-    "common-masters",
+    "Family",
     [{ name: "Districts" }],
     {
       select: (data) =>
-        (data?.["common-masters"]?.Districts || []).map((d) => ({
+        (data?.["Family"]?.Districts || []).map((d) => ({
           code: d.code,
           name: d.name,
           i18nKey: `COMMON_MASTERS_DISTRICT_${d.code}`,
