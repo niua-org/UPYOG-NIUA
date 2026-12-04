@@ -54,7 +54,7 @@ const GetStatusBadge = (status, t) => {
  */
 const SearchApp = ({ parentRoute }) => {
   const { t } = useTranslation();
-  const tenantId = Digit.ULBService.getCurrentTenantId();
+  const tenantId = Digit.ULBService.getCitizenCurrentTenant(true) ||Digit.ULBService.getCurrentTenantId();
   const isMobile = window.Digit.Utils.browser.isMobile();
 
   const { register, control, handleSubmit, setValue, getValues, reset } = useForm({

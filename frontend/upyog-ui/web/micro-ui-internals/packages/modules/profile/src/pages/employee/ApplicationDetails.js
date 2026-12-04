@@ -17,7 +17,7 @@ import FamilyMemberCard from "../../components/FamilyMemberCard";
 const ApplicationDetails = ({ parentRoute }) => {
   const { t } = useTranslation();
   const { id: familyId } = useParams();
-  const tenantId = Digit.ULBService.getCurrentTenantId();
+  const tenantId = Digit.ULBService.getCitizenCurrentTenant(true) || Digit.ULBService.getCurrentTenantId();
 
   const [isLoading, setIsLoading] = useState(true);
   const [familyData, setFamilyData] = useState(null);

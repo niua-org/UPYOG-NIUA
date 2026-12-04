@@ -127,7 +127,18 @@ const FamilyDashboard = () => {
       <Card className="family-dashboard-page-card">
         <div className="family-dashboard-header-row">
           <div className="family-dashboard-page-title">{t("PROFILE_MY_FAMILY")}</div>
-          <div className="family-dashboard-family-id-badge">{dashboard.familyId}</div>
+          <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+            <div className="family-dashboard-family-id-badge">{dashboard.familyId}</div>
+            {dashboard.familyId && (
+              <button
+                type="button"
+                className="profile-tab profile-tab-active"
+                onClick={() => navigate(`${PROFILE_ROUTES.FAMILY_SUMMARY}/${dashboard.familyId}`)}
+              >
+                {t("PROFILE_SEE_ALL_DETAILS")}
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="family-dashboard-summary">

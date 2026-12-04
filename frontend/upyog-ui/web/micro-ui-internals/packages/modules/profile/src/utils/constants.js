@@ -12,7 +12,6 @@ export const PROFILE_ROUTES = {
   FAMILY_JOINED: "/upyog-ui/citizen/profile/family-joined",
   FOUND_FAMILY: "/upyog-ui/citizen/profile/found-family",
   PROFILE_JOIN_EXISTING_FAMILY: "/upyog-ui/citizen/profile/join-family",
-  // PROFILE_CREATE_FAMILY: "/upyog-ui/citizen/profile/family-member-added",
   PROFILE_CREATE_FAMILY: "/upyog-ui/citizen/profile/create-family",
   PROFILE_FAMILY_DASHBOARD: "/upyog-ui/citizen/profile/family-dashboard",
   FAMILY_MEMBER_ADDED: "/upyog-ui/citizen/profile/family-member-added",
@@ -22,6 +21,7 @@ export const PROFILE_ROUTES = {
   FAMILY_CREATED: "/upyog-ui/citizen/profile/family-created",
   FAMILY_CREATED_ACKNOWLEDGEMENT: "/upyog-ui/citizen/profile/family-created",
   FAMILY_JOINED_ACKNOWLEDGEMENT: "/upyog-ui/citizen/profile/family-joined",
+  FAMILY_SUMMARY: "/upyog-ui/citizen/profile/family-summary",
 };
 
 // Create Family → Profile step: option codes (see casteOptions / speciallyAbledOptions in CreateProfile) that decide whether a proof upload is shown

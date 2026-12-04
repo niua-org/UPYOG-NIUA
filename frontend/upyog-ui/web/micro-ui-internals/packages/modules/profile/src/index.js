@@ -3,6 +3,7 @@ import React from "react";
 import { Route, Routes, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import ProfileBreadCrumb from "./components/ProfileBreadCrumb";
+import ApplicationDetails from "./pages/employee/ApplicationDetails";
 
 const App = () => {
   const { t } = useTranslation();
@@ -68,6 +69,7 @@ const App = () => {
           <Route path="family-create-acknowledgement" element={<PrivateRoute><FamilyCreatedResponse /></PrivateRoute>} />
           <Route path="family-dashboard" element={<PrivateRoute><FamilyDashboard /></PrivateRoute>} />
           <Route path="create-family/*" element={<PrivateRoute><FamilyCreate /></PrivateRoute>} />
+          <Route path="family-summary/:id" element={<PrivateRoute><ApplicationDetails isCitizenView /></PrivateRoute>} />
         </Routes>
       </AppContainer>
     </span>
