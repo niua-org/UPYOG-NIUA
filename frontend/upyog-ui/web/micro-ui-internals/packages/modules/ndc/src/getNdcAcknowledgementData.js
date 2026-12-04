@@ -1,5 +1,18 @@
+/**
+ * Capitalizes the first character of a string.
+ *
+ * @param {string} [text=""] - Input string.
+ * @returns {string} Capitalized string.
+ */
 const capitalize = (text = "") => text.charAt(0).toUpperCase() + text.slice(1);
 
+/**
+ * Formats the ULB tenant display name with its translated, title-cased ULB grade.
+ *
+ * @param {Object} tenantInfo - Tenant metadata object from MDMS/common store.
+ * @param {Function} t - `i18next` translation function.
+ * @returns {string} Formatted tenant header name.
+ */
 const getTenantName = (tenantInfo, t) => {
   const ulbName = tenantInfo?.i18nKey ? t(tenantInfo.i18nKey) : "";
   const ulbGrade = tenantInfo?.city?.ulbGrade;
@@ -11,6 +24,13 @@ const getTenantName = (tenantInfo, t) => {
   return `${ulbName} ${formattedGrade}`.trim();
 };
 
+/**
+ * Resolves and translates a printable field value, falling back to `CS_NA` when empty.
+ *
+ * @param {*} value - Primitive or `{ i18nKey, code, value, name }` descriptor object.
+ * @param {Function} t - `i18next` translation function.
+ * @returns {string} Translated display string.
+ */
 const getValue = (value, t) => {
   if (value === null || value === undefined || value === "") return t("CS_NA");
 
@@ -25,6 +45,11 @@ const getValue = (value, t) => {
 /**
  * Shapes an NDC (No Dues Certificate) application into the common acknowledgement-PDF format.
  * Supports the NDC update/create payload, Redux form data, and the persisted Applications response.
+ *
+ * @param {Object} [application={}] - NDC application payload or search response object.
+ * @param {Object} tenantInfo - Tenant metadata for PDF header branding and contact details.
+ * @param {Function} t - `i18next` translation function.
+ * @returns {Promise<Object>} Structured PDF acknowledgement payload for `pdfmake`.
  */
 const getNdcAcknowledgementData = async (application = {}, tenantInfo, t) => {
   const appData =
@@ -50,6 +75,9 @@ const getNdcAcknowledgementData = async (application = {}, tenantInfo, t) => {
   );
   const swObjs = (appData?.NdcDetails || []).filter(
     (item) => item?.businessService === "SW" || item?.businessService === "NDC_SEWERAGE_SERVICE_CONNECTION"
+  );
+  const tlObjs = (appData?.NdcDetails || []).filter(
+    (item) => item?.businessService === "TL" || item?.businessService === "NDC_TRADE_LICENSE"
   );
 
   const propertyId =
@@ -96,6 +124,14 @@ const getNdcAcknowledgementData = async (application = {}, tenantInfo, t) => {
       ? swObjs.map((s) => s?.consumerCode).filter(Boolean).join(", ")
       : (application?.NDCDetails?.PropertyDetails?.sewerageConnection || []).map((s) => s?.connectionNo).filter(Boolean).join(", ");
 
+  const tradeLicenseNos =
+    tlObjs?.length > 0
+      ? tlObjs.map((tl) => tl?.consumerCode).filter(Boolean).join(", ")
+      : (application?.NDCDetails?.PropertyDetails?.tradeLicense || [])
+          .map((tl) => tl?.connectionNo)
+          .filter(Boolean)
+          .join(", ") || application?.NDCDetails?.PropertyDetails?.tlNumber || "";
+
   const applicationNo =
     appData?.applicationNo ||
     appData?.applicationNumber ||
@@ -140,6 +176,7 @@ const getNdcAcknowledgementData = async (application = {}, tenantInfo, t) => {
           { title: t("NDC_REASON"), value: getValue(ndcReason, t) },
           { title: t("NDC_WATER_CONNECTION_NO"), value: getValue(waterConnectionNos, t) },
           { title: t("NDC_SEWERAGE_CONNECTION_NO"), value: getValue(sewerageConnectionNos, t) },
+          { title: t("NDC_TRADE_LICENSE_NO") !== "NDC_TRADE_LICENSE_NO" ? t("NDC_TRADE_LICENSE_NO") : "Trade License No.", value: getValue(tradeLicenseNos, t) },
           { title: t("NDC_REMARKS"), value: getValue(remarks, t) },
           { title: t("CS_APPLICATION_DETAILS_APPLICATION_DATE"), value: getValue(applicationDate, t) },
           { title: t("CS_APPLICATION_DETAILS_APPLICATION_STATUS"), value: getValue(appData?.applicationStatus, t) },

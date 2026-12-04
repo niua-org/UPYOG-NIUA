@@ -22,14 +22,23 @@ import { useParams } from "react-router-dom";
 import NDCDocument from "../../../pageComponents/NDCDocument";
 import NDCModal from "../../../pageComponents/NDCModal";
 import { Loader } from "../../../components/Loader";
-import NewApplicationTimeline from "../../../../../templates/ApplicationDetails/components/NewApplicationTimeline";
+import NDCWFTimeline from "../../../components/NDCWFTimeline";
 import getAcknowledgementData from "../../../getAcknowlegment";
-import { EmployeeData, downloadNDCAcknowledgement } from "../../../utils";
+import { EmployeeData, downloadNDCAcknowledgement, dedupeNdcDetails, hasNdcPtVerifierAccess } from "../../../utils";
 const availableOptions = [
   { code: "yes", name: "Yes" },
   { code: "no", name: "No" },
 ];
 
+/**
+ * Employee NDC Application Overview screen.
+ *
+ * Displays applicant details, deduplicated `NdcDetails` records, uploaded documents, workflow timeline,
+ * downloadable acknowledgement/certificate/receipt options, and role-filtered workflow actions
+ * (`DOCUMENTVERIFY`, `PT-VERIFICATION` restricted to PT verifiers, `PENDINGAPPROVAL`, etc.).
+ *
+ * @returns {JSX.Element} Employee application overview page.
+ */
 const ApplicationOverview = () => {
   const { id } = useParams();
   const { t } = useTranslation();
@@ -37,6 +46,8 @@ const ApplicationOverview = () => {
   const toastRef = useRef(null);
   const tenantId = window.localStorage.getItem("Employee.tenant-id");
   const state = tenantId?.split(".")[0];
+  const { data: storeData } = Digit.Hooks.useStore.getInitData();
+  const { tenants } = storeData || {};
   const [showToast, setShowToast] = useState(null);
   const [error, setError] = useState(null);
   const [getLable, setLable] = useState(false);
@@ -211,13 +222,46 @@ const ApplicationOverview = () => {
   const userRoles = user?.info?.roles?.map((e) => e.code);
   const isCemp = user?.info?.roles.find((role) => role.code === "CEMP")?.code;
 
-  let actions =
+  const ndcDetailsList = applicationDetails?.Applications?.[0]?.NdcDetails || [];
+
+  const hasTL = ndcDetailsList.some(
+    (item) =>
+      item?.businessService === "TL"
+  );
+
+  const hasWS_SW = ndcDetailsList.some(
+    (item) =>
+      item?.businessService === "WS" ||
+      item?.businessService === "SW" 
+  );
+
+  const appStatus = applicationDetails?.Applications?.[0]?.applicationStatus;
+  const isPtVerifier = hasNdcPtVerifierAccess(userRoles);
+  const isFromPtInbox = window.location.pathname.includes("/pt-inbox");
+
+  let rawActions =
     workflowDetails?.data?.actionState?.nextActions?.filter((e) => {
       return userRoles?.some((role) => e.roles?.includes(role)) || !e.roles;
     }) ||
     workflowDetailsTemp?.data?.nextActions?.filter((e) => {
       return userRoles?.some((role) => e.roles?.includes(role)) || !e.roles;
-    });
+    }) || [];
+
+  let actions =
+    appStatus === "PT-VERIFICATION"
+      ? isPtVerifier
+        ? rawActions.filter((item) => item?.action === "APPROVE")
+        : []
+      : rawActions.filter((item) => {
+          const act = item?.action;
+          if (act === "FORWARD_TL") return hasTL;
+          if (act === "FORWARD_WS_SW") return hasWS_SW;
+          // Hide FORWARD_BPA since the NDC application flow does not collect BPA details
+          if (act === "FORWARD_BPA") return false;
+          // Hide FORWARD_PT since PT verification already runs via PT_NDC_EMP before PENDINGAPPROVAL
+          if (act === "FORWARD_PT") return false;
+          return true;
+        });
 
   const closeMenu = () => {
     setDisplayMenu(false);
@@ -257,7 +301,7 @@ const ApplicationOverview = () => {
         applicationNo: ndcObject?.applicationNo,
       };
       const Documents = removeDuplicatesByUUID(ndcObject?.Documents || []);
-      const NdcDetails = removeDuplicatesByUUID(ndcObject?.NdcDetails || [])?.map((item) => ({
+      const NdcDetails = dedupeNdcDetails(ndcObject?.NdcDetails || [])?.map((item) => ({
         businessService:
           item?.businessService === "WS"
             ? "NDC_WATER_SERVICE_CONNECTION"
@@ -285,6 +329,12 @@ const ApplicationOverview = () => {
     }
   }, [applicationDetails]);
 
+  /**
+   * Generates and opens the final NDC approval certificate PDF using resolved property owner
+   * and final approver details.
+   *
+   * @returns {Promise<void>}
+   */
   const handleDownloadPdf = async () => {
     try {
       setLoader(true);
@@ -309,6 +359,13 @@ const ApplicationOverview = () => {
       setLoader(false);
     }
   };
+  /**
+   * Handles workflow menu action selection, guarding `APPROVE` when any `NdcDetails` item is
+   * flagged `isDuePending`, routing `PAY`/`EDIT` directly, or opening the `NDCModal`.
+   *
+   * @param {Object} action - Selected workflow `nextAction` descriptor.
+   * @returns {void}
+   */
   function onActionSelect(action) {
     const ndcDetails = applicationDetails?.Applications?.[0]?.NdcDetails || [];
     const hasDuePending = ndcDetails?.some((item) => item.isDuePending === true);
@@ -342,6 +399,13 @@ const ApplicationOverview = () => {
     }
   }
 
+  /**
+   * Submits a workflow transition (`Digit.NDCService.NDCUpdate`) with updated due flags, comment,
+   * optional assignee/documents, and redirects back to `/pt-inbox` or `/inbox` on success.
+   *
+   * @param {Object} data - Modal payload wrapper containing `{ Licenses: [actionData] }`.
+   * @returns {Promise<void>}
+   */
   const submitAction = async (data) => {
     // setShowModal(false);
     // setSelectedAction(null);
@@ -417,7 +481,7 @@ const ApplicationOverview = () => {
 
       //  Delay navigation so toast shows
       setTimeout(() => {
-        navigate("/upyog-ui/employee/ndc/inbox");
+        navigate(isFromPtInbox ? "/upyog-ui/employee/ndc/pt-inbox" : "/upyog-ui/employee/ndc/inbox");
         window.location.reload();
       }, 2000);
 
@@ -438,7 +502,10 @@ const ApplicationOverview = () => {
 
   useEffect(() => {
     if (workflowDetails) {
-      const approveInstance = workflowDetails?.data?.processInstances?.find((pi) => pi?.action === "APPROVE" || pi?.action === "REJECT");
+      const instances = workflowDetails?.data?.processInstances || [];
+      const approveInstance =
+        instances.find((pi) => (pi?.action === "APPROVE" && pi?.state?.applicationStatus === "APPROVED") || pi?.action === "REJECT") ||
+        instances.find((pi) => pi?.action === "APPROVE" || pi?.action === "REJECT");
 
       const name = approveInstance?.assigner?.name || "NA";
       const status = applicationDetails?.Applications?.[0]?.applicationStatus;
@@ -446,8 +513,7 @@ const ApplicationOverview = () => {
       setApprover(name);
     }
   }, [workflowDetails]);
-  const { data: storeData } = Digit.Hooks.useStore.getInitData();
-  const { tenants } = storeData || {};
+
   useEffect(() => {
     if (displayData) {
       const checkProperty = displayData?.NdcDetails?.filter((item) => item?.businessService == "NDC_PROPERTY_TAX");
@@ -659,9 +725,14 @@ const ApplicationOverview = () => {
           )}
         </div>
       </Card>
-      <NewApplicationTimeline workflowDetails={workflowDetails} t={t} />
+      <NDCWFTimeline
+        workflowDetails={workflowDetails}
+        application={applicationDetails?.Applications?.[0]}
+        userType="employee"
+        t={t}
+      />
 
-      {applicationDetails?.Applications?.[0]?.applicationStatus !== "INITIATED" && actions?.length && (
+      {applicationDetails?.Applications?.[0]?.applicationStatus !== "INITIATED" && actions?.length > 0 && (
         <ActionBar>
           {displayMenu && (workflowDetails?.data?.actionState?.nextActions || workflowDetails?.data?.nextActions) ? (
             <Menu
