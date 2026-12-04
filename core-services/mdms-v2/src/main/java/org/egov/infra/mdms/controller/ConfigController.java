@@ -8,6 +8,7 @@ import org.egov.common.utils.ResponseInfoUtil;
 import org.egov.infra.mdms.model.Config;
 import org.egov.infra.mdms.model.ConfigResponse;
 import org.egov.infra.mdms.model.ConfigWorkflowRequest;
+import org.egov.infra.mdms.config.ApplicationConfig;
 import org.egov.infra.mdms.service.ConfigService;
 import org.egov.infra.mdms.constants.ConfigConstants;
 import org.egov.tracer.model.CustomException;
@@ -25,7 +26,7 @@ import java.util.List;
 public class ConfigController {
 
     private final ConfigService configService;
-    private final org.egov.infra.mdms.config.ApplicationConfig applicationConfig;
+    private final ApplicationConfig applicationConfig;
 
     /**
      * Creates a configuration draft or starts its approval workflow.
