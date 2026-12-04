@@ -23,6 +23,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+/** Covers configuration persistence, message publishing, query scoping, and auditing. */
 @ExtendWith(MockitoExtension.class)
 class ConfigRepositoryImplTest {
 
@@ -40,6 +41,7 @@ class ConfigRepositoryImplTest {
                 producer, applicationConfig, jdbcTemplate, new ObjectMapper());
     }
 
+    /** Verifies create publishes to the configured topic without logging the payload. */
     @Test
     void create_pushesSaveTopicWithoutLoggingPayload() {
         when(applicationConfig.getSaveConfigTopicName()).thenReturn("save-config");
@@ -50,6 +52,7 @@ class ConfigRepositoryImplTest {
         verify(producer).push("save-config", config);
     }
 
+    /** Verifies status updates persist workflow state and write an audit record. */
     @Test
     void update_persistsStatusBeforeReturningAndAudits() {
         Config config = Config.builder()
@@ -76,6 +79,7 @@ class ConfigRepositoryImplTest {
         org.mockito.Mockito.verifyNoInteractions(producer);
     }
 
+    /** Verifies staging creation publishes to the staging topic. */
     @Test
     void createStaging_pushesStagingTopic() {
         when(applicationConfig.getSaveConfigStagingTopicName()).thenReturn("staging-config");
@@ -86,6 +90,7 @@ class ConfigRepositoryImplTest {
         verify(producer).push("staging-config", config);
     }
 
+    /** Verifies draft updates publish to the configured draft topic. */
     @Test
     void updateDraft_pushesDraftTopic() {
         when(applicationConfig.getUpdateConfigDraftTopicName()).thenReturn("update-draft");
@@ -96,6 +101,7 @@ class ConfigRepositoryImplTest {
         verify(producer).push("update-draft", config);
     }
 
+    /** Verifies lookup returns {@code null} when no configuration matches the id and tenant. */
     @Test
     void findByIdAndTenantId_returnsNullWhenMissing() {
         when(jdbcTemplate.query(anyString(), any(RowMapper.class), any(Object[].class)))
@@ -104,6 +110,7 @@ class ConfigRepositoryImplTest {
         assertThat(repository.findByIdAndTenantId("id-1", "pg")).isNull();
     }
 
+    /** Verifies pending configuration checks are scoped by workflow and configuration type. */
     @Test
     void existsPendingConfigScopesByTypeAndWorkflow() {
         when(jdbcTemplate.queryForObject(anyString(), eq(Integer.class), any(Object[].class))).thenReturn(1);
@@ -118,6 +125,7 @@ class ConfigRepositoryImplTest {
         assertThat(repository.existsPendingConfig(config)).isTrue();
     }
 
+    /** Verifies default configuration changes are persisted and audited. */
     @Test
     void setDefaultConfigUpdatesAndAuditsConfiguration() {
         Config config = Config.builder()
@@ -141,6 +149,7 @@ class ConfigRepositoryImplTest {
         assertThat(sqlCaptor.getAllValues().get(2)).contains("ug_configs_audit");
     }
 
+    /** Verifies search applies workflow scope, inactive filters, and pagination parameters. */
     @Test
     void searchAppliesScopeAndFalseActiveFilterWithPaging() {
         when(jdbcTemplate.query(anyString(), any(RowMapper.class), any(Object[].class)))

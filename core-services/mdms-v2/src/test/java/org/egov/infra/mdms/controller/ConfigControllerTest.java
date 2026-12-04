@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
 
+/** Covers configuration controller response, validation, and search behavior. */
 @ExtendWith(MockitoExtension.class)
 class ConfigControllerTest {
 
@@ -41,6 +42,7 @@ class ConfigControllerTest {
         return request;
     }
 
+    /** Verifies creation returns the standard response envelope and configuration fields. */
     @Test
     void create_success_returnsStandardAndLegacyConfigFields() {
         Config config = Config.builder().tenantId("pg").configType("THEME").themeType("LOGIN").build();
@@ -62,6 +64,7 @@ class ConfigControllerTest {
         assertThat(json.get("Status").asText()).isEqualTo("Config created successfully");
     }
 
+    /** Verifies create validation errors propagate through the controller's tracer handling. */
     @Test
     void create_validationFailureIsHandledByTracer() {
         Config config = Config.builder().tenantId("pg").configType("THEME").themeType("LOGIN").build();
@@ -74,6 +77,7 @@ class ConfigControllerTest {
                 .hasMessageContaining("invalid");
     }
 
+    /** Verifies configuration search returns a paged response using configured defaults. */
     @Test
     void search_returnsPagedConfigResponse() {
         when(applicationConfig.getConfigSearchDefaultOffset()).thenReturn(0);
