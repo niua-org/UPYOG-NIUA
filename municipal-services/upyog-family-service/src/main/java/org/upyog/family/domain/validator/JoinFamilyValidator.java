@@ -252,6 +252,8 @@ public class JoinFamilyValidator {
                 if (StringUtils.isBlank(rural.getGramPanchayat()) || StringUtils.isBlank(rural.getVillageName())) {
                     throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_RURAL_GRAM_PANCHAYAT_VILLAGE_MANDATORY);
                 }
+                masterDataService.validatePropertyType(request.getRequestInfo(), tenantId, rural.getPropertyType());
+                masterDataService.validatePropertyUsage(request.getRequestInfo(), tenantId, rural.getPropertyUsage());
             } else if (FamilyConstants.LOCALITY_TYPE_URBAN.equals(locality)) {
                 if (prop.getUrbanPropertyDetail() == null) {
                     throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_URBAN_PROPERTY_DETAIL_REQUIRED);
@@ -296,7 +298,7 @@ public class JoinFamilyValidator {
     private void validateIncome(JoinFamilyRequest request, String tenantId) {
         detailValidatorSupport.validateIncomes(request.getIncomes(), request.getRequestInfo(), tenantId);
         if (request.getMember() != null) {
-            detailValidatorSupport.validateMemberDetailsAndDocuments(request.getMember(), tenantId);
+            detailValidatorSupport.validateMemberDetailsAndDocuments(request.getMember(), tenantId, request.getRequestInfo());
         }
     }
 
@@ -316,6 +318,8 @@ public class JoinFamilyValidator {
             if (StringUtils.isBlank(vehicle.getVehicleNumber())) {
                 throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_VEHICLE_NUMBER_MANDATORY);
             }
+            masterDataService.validateVehicleType(request.getRequestInfo(), tenantId, vehicle.getVehicleType());
+            masterDataService.validateFuelType(request.getRequestInfo(), tenantId, vehicle.getFuelType());
             if (vehicle.getRcDocument() != null) {
                 validateUserDocument(tenantId, vehicle.getRcDocument());
             }

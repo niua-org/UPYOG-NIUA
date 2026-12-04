@@ -12,6 +12,8 @@ import org.egov.common.contract.response.ResponseInfo;
 import org.upyog.family.domain.model.asset.UserProperty;
 import org.upyog.family.domain.service.asset.RuralPropertyService;
 import org.upyog.family.util.AssetConstants;
+import org.upyog.family.web.contract.asset.RuralPropertyIdRequest;
+import org.upyog.family.web.contract.asset.RuralPropertyIdResponse;
 import org.upyog.family.web.contract.asset.RuralPropertyRequest;
 import org.upyog.family.web.contract.asset.RuralPropertyResponse;
 import org.upyog.family.web.contract.asset.RuralPropertySearchCriteria;
@@ -192,5 +194,38 @@ public class RuralPropertyController {
         UserProperty deactivated = ruralPropertyService.deleteRuralProperty(request);
         ResponseInfo responseInfo = ResponseInfo.builder().status(AssetConstants.STATUS_SUCCESS).build();
         return ResponseEntity.ok(new RuralPropertyResponse(responseInfo, deactivated));
+    }
+
+    /**
+     * Generates a unique formatted Rural Property ID ({@code PG-RPT-000000}) for the specified tenant.
+     *
+     * @param request request envelope containing {@code RequestInfo} and {@code tenantId}
+     * @return response containing generated {@code ruralPropertyId}
+     */
+    @Operation(
+            summary = "Generate Rural Property ID",
+            description = "Generates a unique sequential Rural Property ID (PG-RPT-000000) via IdGen for the supplied tenant."
+    )
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Rural property ID generated successfully",
+                    content = @Content(schema = @Schema(implementation = RuralPropertyIdResponse.class))),
+            @ApiResponse(responseCode = "400", description = "Invalid tenantId or IdGen failure")
+    })
+    @PostMapping("/_generateId")
+    public ResponseEntity<RuralPropertyIdResponse> generateRuralPropertyId(
+            @RequestBody @Valid RuralPropertyIdRequest request) {
+        log.info("[RURAL-PROP-CONTROLLER] Generating rural property ID for tenant: {}",
+                request != null ? request.getTenantId() : null);
+
+        String generatedId = ruralPropertyService.generateRuralPropertyId(
+                request != null ? request.getRequestInfo() : null,
+                request != null ? request.getTenantId() : null);
+        ResponseInfo responseInfo = ResponseInfo.builder().status(AssetConstants.STATUS_SUCCESS).build();
+        RuralPropertyIdResponse response = RuralPropertyIdResponse.builder()
+                .responseInfo(responseInfo)
+                .ruralPropertyId(generatedId)
+                .propertyId(generatedId)
+                .build();
+        return ResponseEntity.ok(response);
     }
 }

@@ -48,7 +48,7 @@ class MdmsFamilyConfigurationServiceImplTest {
         objectMapper = new ObjectMapper();
         org.mockito.Mockito.lenient().when(configuration.getMdmsHost()).thenReturn("http://localhost:8080");
         org.mockito.Mockito.lenient().when(configuration.getMdmsSearchPath()).thenReturn("/egov-mdms-service/v1/_search");
-        org.mockito.Mockito.lenient().when(configuration.getMdmsFamilyModule()).thenReturn("common-masters");
+        org.mockito.Mockito.lenient().when(configuration.getMdmsFamilyModule()).thenReturn("Family");
         org.mockito.Mockito.lenient().when(configuration.getMdmsConfigurationMaster()).thenReturn("FamilyConfiguration");
         org.mockito.Mockito.lenient().when(configuration.getMdmsConfigurationFilter()).thenReturn("[?(@.active==true)]");
         org.mockito.Mockito.lenient().when(configuration.getConfigurationCacheTtl()).thenReturn(86400000L);
@@ -73,7 +73,7 @@ class MdmsFamilyConfigurationServiceImplTest {
 
         configList.add(pppConfig);
         commonMasters.put("FamilyConfiguration", configList);
-        mdmsRes.put("common-masters", commonMasters);
+        mdmsRes.put("Family", commonMasters);
         response.put("MdmsRes", mdmsRes);
 
         when(restTemplate.postForObject(anyString(), any(), eq(Map.class))).thenReturn(response);
@@ -136,7 +136,7 @@ class MdmsFamilyConfigurationServiceImplTest {
 
         configList.add(pppConfig);
         commonMasters.put("FamilyConfiguration", configList);
-        mdmsRes.put("common-masters", commonMasters);
+        mdmsRes.put("Family", commonMasters);
         response.put("MdmsRes", mdmsRes);
 
         when(restTemplate.postForObject(anyString(), any(), eq(Map.class))).thenReturn(response);
@@ -167,7 +167,7 @@ class MdmsFamilyConfigurationServiceImplTest {
 
         configList.add(noneConfig);
         commonMasters.put("FamilyConfiguration", configList);
-        mdmsRes.put("common-masters", commonMasters);
+        mdmsRes.put("Family", commonMasters);
         response.put("MdmsRes", mdmsRes);
 
         when(restTemplate.postForObject(anyString(), any(), eq(Map.class))).thenReturn(response);

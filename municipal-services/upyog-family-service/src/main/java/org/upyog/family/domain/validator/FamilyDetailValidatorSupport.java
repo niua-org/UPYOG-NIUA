@@ -7,11 +7,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.upyog.family.domain.service.master.FamilyMasterDataService;
 import org.upyog.family.persistence.repository.FileStoreClient;
+import org.upyog.family.util.AadhaarNumberUtils;
 import org.upyog.family.util.AssetConstants;
 import org.upyog.family.util.FamilyConstants;
 import org.upyog.family.web.contract.FamilyAddressDetail;
 import org.upyog.family.web.contract.FamilyDocument;
 import org.upyog.family.web.contract.FamilyMember;
+import org.upyog.family.web.contract.FamilyMemberAgricultureLandDetail;
 import org.upyog.family.web.contract.FamilyMemberEducationalDetail;
 import org.upyog.family.web.contract.FamilyMemberPobDetail;
 import org.upyog.family.web.contract.FamilyMemberRelationDetail;
@@ -19,8 +21,10 @@ import org.upyog.family.web.contract.UserDocument;
 import org.upyog.family.web.contract.UserIncomeDetail;
 
 import java.math.BigDecimal;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Shared validation component for household address details, member income lists,
@@ -28,6 +32,12 @@ import java.util.Objects;
  */
 @Component
 public class FamilyDetailValidatorSupport {
+
+    private static final Set<String> VALID_RELATION_TYPES = Set.of(
+            FamilyConstants.RELATION_FATHER,
+            FamilyConstants.RELATION_MOTHER,
+            FamilyConstants.RELATION_SPOUSE
+    );
 
     private final FamilyMasterDataService masterDataService;
     private final FileStoreClient fileStoreClient;
@@ -62,13 +72,40 @@ public class FamilyDetailValidatorSupport {
                     || StringUtils.isBlank(addr.getCity()) || StringUtils.isBlank(addr.getLocality())
                     || StringUtils.isBlank(addr.getPincode())) {
                 throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
-                        "houseNo, addressLine1, city, locality, and pincode are mandatory in addressDetails");
+                        FamilyConstants.MSG_ADDRESS_MANDATORY_FIELDS);
             }
         }
     }
 
     /**
-     * Validates member income entries, non-negative income figures, MDMS occupation codes,
+     * Validates mandatory address attributes, MDMS ownership/electricity consumption codes,
+     * and optional FileStore document references (electricity bill and address proof) when provided.
+     * Electricity bill upload is explicitly non-mandatory.
+     *
+     * @param addressDetails list of family address detail records
+     * @param requestInfo    request context envelope
+     * @param tenantId       tenant identifier
+     */
+    public void validateAddressDetails(List<FamilyAddressDetail> addressDetails,
+                                       RequestInfo requestInfo,
+                                       String tenantId) {
+        validateAddressDetails(addressDetails);
+        if (addressDetails == null || addressDetails.isEmpty()) {
+            return;
+        }
+        for (FamilyAddressDetail addr : addressDetails) {
+            if (addr == null) {
+                continue;
+            }
+            masterDataService.validateHouseholdPropertyOwnership(requestInfo, tenantId, addr.getPropertyOwnership());
+            masterDataService.validateElectricityConsumerSource(requestInfo, tenantId, addr.getElectricityConsumerSource());
+            validateFileStoreId(tenantId, addr.getElectricityBillFilestoreId());
+            validateFileStoreId(tenantId, addr.getAddressProofFilestoreId());
+        }
+    }
+
+    /**
+     * Validates member income entries, strictly positive income figures (> 0), MDMS occupation codes,
      * and attached income/tax proof documents.
      *
      * @param incomes     list of income declarations
@@ -85,8 +122,9 @@ public class FamilyDetailValidatorSupport {
             if (income == null) {
                 continue;
             }
-            if (income.getAnnualIncome() != null && income.getAnnualIncome().compareTo(BigDecimal.ZERO) < 0) {
-                throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, "Annual income cannot be negative.");
+            if (income.getAnnualIncome() != null && income.getAnnualIncome().compareTo(BigDecimal.ZERO) <= 0) {
+                throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
+                        FamilyConstants.MSG_ANNUAL_INCOME_GREATER_THAN_ZERO);
             }
             if (StringUtils.isNotBlank(income.getSourceOfIncome())
                     && !AssetConstants.SOURCE_UNEMPLOYED.equalsIgnoreCase(income.getSourceOfIncome().trim())) {
@@ -98,25 +136,44 @@ public class FamilyDetailValidatorSupport {
     }
 
     /**
-     * Validates structured member detail lists (education, place of birth, relations) and attached proof documents.
+     * Validates structured member detail lists, formats (Voter ID / Aadhaar), MDMS codes,
+     * divorced spouse edge cases, and attached proof documents against UPYOG MDMS.
      *
-     * @param member   family member contract
-     * @param tenantId tenant identifier
+     * @param member      family member contract
+     * @param tenantId    tenant identifier
+     * @param requestInfo request context envelope
      */
-    public void validateMemberDetailsAndDocuments(FamilyMember member, String tenantId) {
+    public void validateMemberDetailsAndDocuments(FamilyMember member, String tenantId, RequestInfo requestInfo) {
         if (member == null) {
             return;
         }
+        validateVoterIdFormat(member);
+        masterDataService.validateMaritalStatus(requestInfo, tenantId, member.getMaritalStatus());
+        masterDataService.validateDisabilityType(requestInfo, tenantId, member.getDivyangType());
+
         validateFamilyDocuments(member.getDocuments(), tenantId);
         validateFileStoreId(tenantId, member.getVoterIdDocFilestoreId());
         validateFileStoreId(tenantId, member.getDivyangDocFilestoreId());
 
         if (member.getEducationalDetails() != null) {
             for (FamilyMemberEducationalDetail ed : member.getEducationalDetails()) {
-                if (ed != null && StringUtils.isBlank(ed.getEducationQualification())) {
-                    throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
-                            "educationQualification is mandatory in educationalDetails");
+                if (ed == null) {
+                    continue;
                 }
+                if (StringUtils.isBlank(ed.getEducationQualification())) {
+                    throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
+                            FamilyConstants.MSG_EDUCATION_QUALIFICATION_MANDATORY);
+                }
+                masterDataService.validateEducationQualification(requestInfo, tenantId, ed.getEducationQualification());
+            }
+        }
+        if (member.getAgricultureLandDetails() != null) {
+            for (FamilyMemberAgricultureLandDetail ag : member.getAgricultureLandDetails()) {
+                if (ag == null) {
+                    continue;
+                }
+                masterDataService.validateLandUnit(requestInfo, tenantId, ag.getLandUnit());
+                masterDataService.validateDistrict(requestInfo, tenantId, ag.getDistrict());
             }
         }
         if (member.getPobDetails() != null) {
@@ -127,23 +184,94 @@ public class FamilyDetailValidatorSupport {
                 String area = StringUtils.trimToEmpty(pob.getAreaType()).toUpperCase();
                 if (!FamilyConstants.LOCALITY_TYPE_URBAN.equals(area) && !FamilyConstants.LOCALITY_TYPE_RURAL.equals(area)) {
                     throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
-                            "areaType in pobDetails must be URBAN or RURAL");
+                            FamilyConstants.MSG_POB_AREA_TYPE_INVALID);
                 }
+                masterDataService.validateDistrict(requestInfo, tenantId, pob.getDistrict());
             }
         }
-        if (member.getRelationDetails() != null) {
-            for (FamilyMemberRelationDetail rel : member.getRelationDetails()) {
-                if (rel == null) {
-                    continue;
-                }
-                if (StringUtils.isBlank(rel.getRelationType()) || rel.getIsAlive() == null
-                        || StringUtils.isBlank(rel.getFirstName())) {
+        validateRelationDetails(member, tenantId);
+    }
+
+    /**
+     * Validates and normalizes {@code voterIdNumber} to uppercase Indian EPIC format ({@code ^[A-Z]{3}[0-9]{7}$}).
+     *
+     * @param member family member contract
+     */
+    private void validateVoterIdFormat(FamilyMember member) {
+        if (StringUtils.isBlank(member.getVoterIdNumber())) {
+            return;
+        }
+        String normalized = member.getVoterIdNumber().trim().toUpperCase();
+        if (!normalized.matches(FamilyConstants.VOTER_ID_REGEX)) {
+            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
+                    FamilyConstants.MSG_INVALID_VOTER_ID_FORMAT);
+        }
+        member.setVoterIdNumber(normalized);
+    }
+
+    /**
+     * Validates parental and spouse relation records, enforcing UIDAI Aadhaar format on relations,
+     * verifying death certificate FileStore IDs, and stripping empty {@code SPOUSE} stubs when
+     * {@code maritalStatus} is {@code DIVORCED} or {@code UNMARRIED}.
+     *
+     * @param member   family member contract
+     * @param tenantId tenant identifier
+     */
+    private void validateRelationDetails(FamilyMember member, String tenantId) {
+        if (member.getRelationDetails() == null) {
+            return;
+        }
+        String maritalStatus = StringUtils.trimToEmpty(member.getMaritalStatus()).toUpperCase();
+        boolean spouseNotApplicable = FamilyConstants.MARITAL_STATUS_DIVORCED.equals(maritalStatus)
+                || FamilyConstants.MARITAL_STATUS_UNMARRIED.equals(maritalStatus);
+
+        Iterator<FamilyMemberRelationDetail> iterator = member.getRelationDetails().iterator();
+        while (iterator.hasNext()) {
+            FamilyMemberRelationDetail rel = iterator.next();
+            if (rel == null) {
+                continue;
+            }
+            String relType = StringUtils.trimToEmpty(rel.getRelationType()).toUpperCase();
+            if (spouseNotApplicable && FamilyConstants.RELATION_SPOUSE.equals(relType) && isEmptySpouseStub(rel)) {
+                iterator.remove();
+                continue;
+            }
+            if (StringUtils.isBlank(relType) || rel.getIsAlive() == null
+                    || StringUtils.isBlank(rel.getFirstName())) {
+                throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
+                        FamilyConstants.MSG_RELATION_MANDATORY_FIELDS);
+            }
+            if (!VALID_RELATION_TYPES.contains(relType)) {
+                throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
+                        FamilyConstants.MSG_INVALID_RELATION_TYPE_PREFIX + rel.getRelationType()
+                                + FamilyConstants.MSG_ALLOWED_RELATION_TYPES_SUFFIX);
+            }
+            rel.setRelationType(relType);
+            if (StringUtils.isNotBlank(rel.getAadhaarNumber())) {
+                String normalizedAadhaar = AadhaarNumberUtils.normalizeToTwelveDigits(rel.getAadhaarNumber());
+                if (normalizedAadhaar == null) {
                     throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
-                            "relationType, isAlive, and firstName are mandatory in relationDetails");
+                            FamilyConstants.MSG_INVALID_RELATION_AADHAAR_FORMAT);
                 }
-                validateFileStoreId(tenantId, rel.getDeathCertificateFilestoreId());
+                rel.setAadhaarNumber(normalizedAadhaar);
             }
+            validateFileStoreId(tenantId, rel.getDeathCertificateFilestoreId());
         }
+    }
+
+    /**
+     * Checks whether a {@link FamilyMemberRelationDetail} entry carries no populated relation data.
+     *
+     * @param rel relation entry
+     * @return true when all descriptive fields are unset or blank
+     */
+    private boolean isEmptySpouseStub(FamilyMemberRelationDetail rel) {
+        return rel.getIsAlive() == null
+                && StringUtils.isBlank(rel.getFirstName())
+                && StringUtils.isBlank(rel.getLastName())
+                && StringUtils.isBlank(rel.getAadhaarNumber())
+                && StringUtils.isBlank(rel.getDeathDate())
+                && StringUtils.isBlank(rel.getDeathCertificateFilestoreId());
     }
 
     /**

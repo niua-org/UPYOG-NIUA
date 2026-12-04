@@ -279,7 +279,7 @@ public class AddMemberValidator {
         validateMemberIncome(member, request.getRequestInfo(), request.getTenantId());
 
         // 9. Validate declared vehicles for member
-        validateMemberVehicles(member, request.getTenantId());
+        validateMemberVehicles(member, request.getRequestInfo(), request.getTenantId());
 
         log.info("[UPYOG-ADD-MEMBER-VALIDATOR] Successfully validated add member request for citizen: {}", member.getUserUuid());
     }
@@ -335,6 +335,8 @@ public class AddMemberValidator {
                 if (StringUtils.isBlank(rural.getGramPanchayat()) || StringUtils.isBlank(rural.getVillageName())) {
                     throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_RURAL_GRAM_PANCHAYAT_VILLAGE_MANDATORY);
                 }
+                masterDataService.validatePropertyType(requestInfo, tenantId, rural.getPropertyType());
+                masterDataService.validatePropertyUsage(requestInfo, tenantId, rural.getPropertyUsage());
             } else if (FamilyConstants.LOCALITY_TYPE_URBAN.equals(locality)) {
                 if (prop.getUrbanPropertyDetail() == null) {
                     throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_URBAN_PROPERTY_DETAIL_REQUIRED);
@@ -379,17 +381,18 @@ public class AddMemberValidator {
      */
     private void validateMemberIncome(FamilyMember member, RequestInfo requestInfo, String tenantId) {
         detailValidatorSupport.validateIncomes(member.getIncomes(), requestInfo, tenantId);
-        detailValidatorSupport.validateMemberDetailsAndDocuments(member, tenantId);
+        detailValidatorSupport.validateMemberDetailsAndDocuments(member, tenantId, requestInfo);
     }
 
     /**
      * Validates declared vehicle ownership and verifies Registration Certificate (RC) proofs.
      *
      * @param member family member declaring vehicles
+     * @param requestInfo platform request metadata
      * @param tenantId common tenant identifier
      * @throws CustomException if vehicle number is missing or RC document does not exist in FileStore
      */
-    private void validateMemberVehicles(FamilyMember member, String tenantId) {
+    private void validateMemberVehicles(FamilyMember member, RequestInfo requestInfo, String tenantId) {
         List<UserVehicleDetail> vehicles = member.getVehicles();
         if (vehicles == null || vehicles.isEmpty()) {
             return;
@@ -398,6 +401,8 @@ public class AddMemberValidator {
             if (StringUtils.isBlank(vehicle.getVehicleNumber())) {
                 throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_VEHICLE_NUMBER_MANDATORY);
             }
+            masterDataService.validateVehicleType(requestInfo, tenantId, vehicle.getVehicleType());
+            masterDataService.validateFuelType(requestInfo, tenantId, vehicle.getFuelType());
             if (vehicle.getRcDocument() != null) {
                 validateUserDocument(tenantId, vehicle.getRcDocument());
             }

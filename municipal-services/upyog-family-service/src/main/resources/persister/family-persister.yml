@@ -37,7 +37,7 @@ serviceMaps:
           jsonMaps:
             - jsonPath: $.Family.familyId
 
-        - query: INSERT INTO ug_family_address_details (id, family_id, address_type, house_no, address_line_1, address_line_2, street_name, landmark, city, city_code, locality, locality_code, pincode, owns_residence_property, electricity_consumer_no, electricity_provider, property_ownership, electricity_consumer_source, additional_details, created_by, created_time, last_modified_by, last_modified_time) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING;
+        - query: INSERT INTO ug_family_address_details (id, family_id, address_type, house_no, address_line_1, address_line_2, street_name, landmark, city, city_code, locality, locality_code, pincode, owns_residence_property, electricity_consumer_no, electricity_provider, property_ownership, electricity_consumer_source, electricity_bill_filestore_id, address_proof_filestore_id, additional_details, created_by, created_time, last_modified_by, last_modified_time) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING;
           basePath: Family.addressDetails.*
           jsonMaps:
             - jsonPath: $.Family.addressDetails.*.id
@@ -58,6 +58,8 @@ serviceMaps:
             - jsonPath: $.Family.addressDetails.*.electricityProvider
             - jsonPath: $.Family.addressDetails.*.propertyOwnership
             - jsonPath: $.Family.addressDetails.*.electricityConsumerSource
+            - jsonPath: $.Family.addressDetails.*.electricityBillFilestoreId
+            - jsonPath: $.Family.addressDetails.*.addressProofFilestoreId
             - jsonPath: $.Family.addressDetails.*.additionalDetails
               type: JSON
               dbType: JSONB
@@ -264,7 +266,7 @@ serviceMaps:
           jsonMaps:
             - jsonPath: $.Family.familyId
 
-        - query: INSERT INTO ug_family_address_details (id, family_id, address_type, house_no, address_line_1, address_line_2, street_name, landmark, city, city_code, locality, locality_code, pincode, owns_residence_property, electricity_consumer_no, electricity_provider, property_ownership, electricity_consumer_source, additional_details, created_by, created_time, last_modified_by, last_modified_time) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET address_type = EXCLUDED.address_type, house_no = EXCLUDED.house_no, address_line_1 = EXCLUDED.address_line_1, address_line_2 = EXCLUDED.address_line_2, street_name = EXCLUDED.street_name, landmark = EXCLUDED.landmark, city = EXCLUDED.city, city_code = EXCLUDED.city_code, locality = EXCLUDED.locality, locality_code = EXCLUDED.locality_code, pincode = EXCLUDED.pincode, owns_residence_property = EXCLUDED.owns_residence_property, electricity_consumer_no = EXCLUDED.electricity_consumer_no, electricity_provider = EXCLUDED.electricity_provider, property_ownership = EXCLUDED.property_ownership, electricity_consumer_source = EXCLUDED.electricity_consumer_source, additional_details = EXCLUDED.additional_details, last_modified_by = EXCLUDED.last_modified_by, last_modified_time = EXCLUDED.last_modified_time WHERE ug_family_address_details.family_id = EXCLUDED.family_id;
+        - query: INSERT INTO ug_family_address_details (id, family_id, address_type, house_no, address_line_1, address_line_2, street_name, landmark, city, city_code, locality, locality_code, pincode, owns_residence_property, electricity_consumer_no, electricity_provider, property_ownership, electricity_consumer_source, electricity_bill_filestore_id, address_proof_filestore_id, additional_details, created_by, created_time, last_modified_by, last_modified_time) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET address_type = EXCLUDED.address_type, house_no = EXCLUDED.house_no, address_line_1 = EXCLUDED.address_line_1, address_line_2 = EXCLUDED.address_line_2, street_name = EXCLUDED.street_name, landmark = EXCLUDED.landmark, city = EXCLUDED.city, city_code = EXCLUDED.city_code, locality = EXCLUDED.locality, locality_code = EXCLUDED.locality_code, pincode = EXCLUDED.pincode, owns_residence_property = EXCLUDED.owns_residence_property, electricity_consumer_no = EXCLUDED.electricity_consumer_no, electricity_provider = EXCLUDED.electricity_provider, property_ownership = EXCLUDED.property_ownership, electricity_consumer_source = EXCLUDED.electricity_consumer_source, electricity_bill_filestore_id = EXCLUDED.electricity_bill_filestore_id, address_proof_filestore_id = EXCLUDED.address_proof_filestore_id, additional_details = EXCLUDED.additional_details, last_modified_by = EXCLUDED.last_modified_by, last_modified_time = EXCLUDED.last_modified_time WHERE ug_family_address_details.family_id = EXCLUDED.family_id;
           basePath: Family.addressDetails.*
           jsonMaps:
             - jsonPath: $.Family.addressDetails.*.id
@@ -285,6 +287,8 @@ serviceMaps:
             - jsonPath: $.Family.addressDetails.*.electricityProvider
             - jsonPath: $.Family.addressDetails.*.propertyOwnership
             - jsonPath: $.Family.addressDetails.*.electricityConsumerSource
+            - jsonPath: $.Family.addressDetails.*.electricityBillFilestoreId
+            - jsonPath: $.Family.addressDetails.*.addressProofFilestoreId
             - jsonPath: $.Family.addressDetails.*.additionalDetails
               type: JSON
               dbType: JSONB
@@ -489,6 +493,26 @@ serviceMaps:
             - jsonPath: $.auditId
             - jsonPath: $.Property.id
 
+        - query: INSERT INTO ug_family_document (id, owner_id, owner_type, tenant_id, document_type, filestore_id, active, additional_details, created_by, created_time, last_modified_by, last_modified_time) SELECT ?, ?, ?, ?, ?, ?, COALESCE(?, true), ?::jsonb, ?, ?, ?, ? WHERE NULLIF(?::varchar, '') IS NOT NULL AND NULLIF(?::varchar, '') IS NOT NULL ON CONFLICT (id) DO UPDATE SET owner_id = EXCLUDED.owner_id, owner_type = EXCLUDED.owner_type, tenant_id = EXCLUDED.tenant_id, document_type = EXCLUDED.document_type, filestore_id = EXCLUDED.filestore_id, active = EXCLUDED.active, additional_details = EXCLUDED.additional_details, last_modified_by = EXCLUDED.last_modified_by, last_modified_time = EXCLUDED.last_modified_time WHERE ug_family_document.owner_id = EXCLUDED.owner_id AND ug_family_document.owner_type = EXCLUDED.owner_type;
+          basePath: Property.document
+          jsonMaps:
+            - jsonPath: $.Property.document.id
+            - jsonPath: $.Property.document.referenceId
+            - jsonPath: $.Property.document.referenceType
+            - jsonPath: $.Property.document.tenantId
+            - jsonPath: $.Property.document.documentType
+            - jsonPath: $.Property.document.filestoreId
+            - jsonPath: $.Property.document.active
+            - jsonPath: $.Property.document.additionalDetails
+              type: JSON
+              dbType: JSONB
+            - jsonPath: $.Property.document.createdBy
+            - jsonPath: $.Property.document.createdTime
+            - jsonPath: $.Property.document.lastModifiedBy
+            - jsonPath: $.Property.document.lastModifiedTime
+            - jsonPath: $.Property.document.id
+            - jsonPath: $.Property.document.filestoreId
+
         - query: INSERT INTO ug_user_urban_property (property_record_id, tenant_id, upyog_property_id, property_tax_amount, urban_address, created_by, created_time, last_modified_by, last_modified_time) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (property_record_id) DO UPDATE SET upyog_property_id = EXCLUDED.upyog_property_id, property_tax_amount = EXCLUDED.property_tax_amount, urban_address = EXCLUDED.urban_address, last_modified_by = EXCLUDED.last_modified_by, last_modified_time = EXCLUDED.last_modified_time WHERE EXISTS (SELECT 1 FROM ug_user_property p WHERE p.id = EXCLUDED.property_record_id AND (?::varchar IS NULL OR p.user_uuid = ?));
           basePath: Property.urbanPropertyDetail
           jsonMaps:
@@ -596,6 +620,46 @@ serviceMaps:
             - jsonPath: $.auditId
             - jsonPath: $.Income.id
 
+        - query: INSERT INTO ug_family_document (id, owner_id, owner_type, tenant_id, document_type, filestore_id, active, additional_details, created_by, created_time, last_modified_by, last_modified_time) SELECT ?, ?, ?, ?, ?, ?, COALESCE(?, true), ?::jsonb, ?, ?, ?, ? WHERE NULLIF(?::varchar, '') IS NOT NULL AND NULLIF(?::varchar, '') IS NOT NULL ON CONFLICT (id) DO UPDATE SET owner_id = EXCLUDED.owner_id, owner_type = EXCLUDED.owner_type, tenant_id = EXCLUDED.tenant_id, document_type = EXCLUDED.document_type, filestore_id = EXCLUDED.filestore_id, active = EXCLUDED.active, additional_details = EXCLUDED.additional_details, last_modified_by = EXCLUDED.last_modified_by, last_modified_time = EXCLUDED.last_modified_time WHERE ug_family_document.owner_id = EXCLUDED.owner_id AND ug_family_document.owner_type = EXCLUDED.owner_type;
+          basePath: Income.salaryProofDocument
+          jsonMaps:
+            - jsonPath: $.Income.salaryProofDocument.id
+            - jsonPath: $.Income.salaryProofDocument.referenceId
+            - jsonPath: $.Income.salaryProofDocument.referenceType
+            - jsonPath: $.Income.salaryProofDocument.tenantId
+            - jsonPath: $.Income.salaryProofDocument.documentType
+            - jsonPath: $.Income.salaryProofDocument.filestoreId
+            - jsonPath: $.Income.salaryProofDocument.active
+            - jsonPath: $.Income.salaryProofDocument.additionalDetails
+              type: JSON
+              dbType: JSONB
+            - jsonPath: $.Income.salaryProofDocument.createdBy
+            - jsonPath: $.Income.salaryProofDocument.createdTime
+            - jsonPath: $.Income.salaryProofDocument.lastModifiedBy
+            - jsonPath: $.Income.salaryProofDocument.lastModifiedTime
+            - jsonPath: $.Income.salaryProofDocument.id
+            - jsonPath: $.Income.salaryProofDocument.filestoreId
+
+        - query: INSERT INTO ug_family_document (id, owner_id, owner_type, tenant_id, document_type, filestore_id, active, additional_details, created_by, created_time, last_modified_by, last_modified_time) SELECT ?, ?, ?, ?, ?, ?, COALESCE(?, true), ?::jsonb, ?, ?, ?, ? WHERE NULLIF(?::varchar, '') IS NOT NULL AND NULLIF(?::varchar, '') IS NOT NULL ON CONFLICT (id) DO UPDATE SET owner_id = EXCLUDED.owner_id, owner_type = EXCLUDED.owner_type, tenant_id = EXCLUDED.tenant_id, document_type = EXCLUDED.document_type, filestore_id = EXCLUDED.filestore_id, active = EXCLUDED.active, additional_details = EXCLUDED.additional_details, last_modified_by = EXCLUDED.last_modified_by, last_modified_time = EXCLUDED.last_modified_time WHERE ug_family_document.owner_id = EXCLUDED.owner_id AND ug_family_document.owner_type = EXCLUDED.owner_type;
+          basePath: Income.taxProofDocument
+          jsonMaps:
+            - jsonPath: $.Income.taxProofDocument.id
+            - jsonPath: $.Income.taxProofDocument.referenceId
+            - jsonPath: $.Income.taxProofDocument.referenceType
+            - jsonPath: $.Income.taxProofDocument.tenantId
+            - jsonPath: $.Income.taxProofDocument.documentType
+            - jsonPath: $.Income.taxProofDocument.filestoreId
+            - jsonPath: $.Income.taxProofDocument.active
+            - jsonPath: $.Income.taxProofDocument.additionalDetails
+              type: JSON
+              dbType: JSONB
+            - jsonPath: $.Income.taxProofDocument.createdBy
+            - jsonPath: $.Income.taxProofDocument.createdTime
+            - jsonPath: $.Income.taxProofDocument.lastModifiedBy
+            - jsonPath: $.Income.taxProofDocument.lastModifiedTime
+            - jsonPath: $.Income.taxProofDocument.id
+            - jsonPath: $.Income.taxProofDocument.filestoreId
+
     - version: 1.0.0
       description: Persists citizen vehicle declaration and audit snapshot into ug_user_vehicle and ug_user_vehicle_audit
       fromTopic: save-ug-user-vehicle
@@ -630,3 +694,23 @@ serviceMaps:
           jsonMaps:
             - jsonPath: $.auditId
             - jsonPath: $.Vehicle.id
+
+        - query: INSERT INTO ug_family_document (id, owner_id, owner_type, tenant_id, document_type, filestore_id, active, additional_details, created_by, created_time, last_modified_by, last_modified_time) SELECT ?, ?, ?, ?, ?, ?, COALESCE(?, true), ?::jsonb, ?, ?, ?, ? WHERE NULLIF(?::varchar, '') IS NOT NULL AND NULLIF(?::varchar, '') IS NOT NULL ON CONFLICT (id) DO UPDATE SET owner_id = EXCLUDED.owner_id, owner_type = EXCLUDED.owner_type, tenant_id = EXCLUDED.tenant_id, document_type = EXCLUDED.document_type, filestore_id = EXCLUDED.filestore_id, active = EXCLUDED.active, additional_details = EXCLUDED.additional_details, last_modified_by = EXCLUDED.last_modified_by, last_modified_time = EXCLUDED.last_modified_time WHERE ug_family_document.owner_id = EXCLUDED.owner_id AND ug_family_document.owner_type = EXCLUDED.owner_type;
+          basePath: Vehicle.rcDocument
+          jsonMaps:
+            - jsonPath: $.Vehicle.rcDocument.id
+            - jsonPath: $.Vehicle.rcDocument.referenceId
+            - jsonPath: $.Vehicle.rcDocument.referenceType
+            - jsonPath: $.Vehicle.rcDocument.tenantId
+            - jsonPath: $.Vehicle.rcDocument.documentType
+            - jsonPath: $.Vehicle.rcDocument.filestoreId
+            - jsonPath: $.Vehicle.rcDocument.active
+            - jsonPath: $.Vehicle.rcDocument.additionalDetails
+              type: JSON
+              dbType: JSONB
+            - jsonPath: $.Vehicle.rcDocument.createdBy
+            - jsonPath: $.Vehicle.rcDocument.createdTime
+            - jsonPath: $.Vehicle.rcDocument.lastModifiedBy
+            - jsonPath: $.Vehicle.rcDocument.lastModifiedTime
+            - jsonPath: $.Vehicle.rcDocument.id
+            - jsonPath: $.Vehicle.rcDocument.filestoreId

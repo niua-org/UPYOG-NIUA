@@ -47,8 +47,8 @@ class FamilyMasterDataServiceImplTest {
     void setUp() {
         lenient().when(configuration.getMdmsHost()).thenReturn("https://upyog.niua.org");
         lenient().when(configuration.getMdmsSearchPath()).thenReturn("/egov-mdms-service/v1/_search");
-        lenient().when(configuration.getMdmsFamilyModule()).thenReturn("common-masters");
-        lenient().when(configuration.getMdmsRelationshipMaster()).thenReturn("FamilyRelationship");
+        lenient().when(configuration.getMdmsFamilyModule()).thenReturn("Family");
+        lenient().when(configuration.getMdmsRelationshipMaster()).thenReturn("Relationship");
         lenient().when(configuration.getMdmsRelationshipFilter()).thenReturn("[?(@.active==true)]");
         lenient().when(configuration.getRelationshipCacheTtl()).thenReturn(86400000L);
     }
@@ -72,8 +72,8 @@ class FamilyMasterDataServiceImplTest {
         relList.add(r2);
         relList.add(r3);
 
-        commonMasters.put("FamilyRelationship", relList);
-        mdmsRes.put("common-masters", commonMasters);
+        commonMasters.put("Relationship", relList);
+        mdmsRes.put("Family", commonMasters);
         response.put("MdmsRes", mdmsRes);
 
         when(restTemplate.postForObject(anyString(), any(), eq(Map.class))).thenReturn(response);
@@ -99,8 +99,8 @@ class FamilyMasterDataServiceImplTest {
         r1.put("code", "HEAD");
         relList.add(r1);
 
-        commonMasters.put("FamilyRelationship", relList);
-        mdmsRes.put("common-masters", commonMasters);
+        commonMasters.put("Relationship", relList);
+        mdmsRes.put("Family", commonMasters);
         response.put("MdmsRes", mdmsRes);
 
         when(restTemplate.postForObject(anyString(), any(), eq(Map.class))).thenReturn(response);
@@ -120,8 +120,8 @@ class FamilyMasterDataServiceImplTest {
         r1.put("code", "HEAD");
         relList.add(r1);
 
-        commonMasters.put("FamilyRelationship", relList);
-        mdmsRes.put("common-masters", commonMasters);
+        commonMasters.put("Relationship", relList);
+        mdmsRes.put("Family", commonMasters);
         response.put("MdmsRes", mdmsRes);
 
         when(restTemplate.postForObject(anyString(), any(), eq(Map.class))).thenReturn(response);
@@ -158,8 +158,8 @@ class FamilyMasterDataServiceImplTest {
         c2.put("code", "OBC");
         catList.add(c2);
 
-        commonMasters.put("FamilyCategory", catList);
-        mdmsRes.put("common-masters", commonMasters);
+        commonMasters.put("ProfileCast", catList);
+        mdmsRes.put("Family", commonMasters);
         response.put("MdmsRes", mdmsRes);
 
         when(restTemplate.postForObject(anyString(), any(), eq(Map.class))).thenReturn(response);
@@ -189,7 +189,7 @@ class FamilyMasterDataServiceImplTest {
         occList.add(o2);
 
         commonMasters.put("Occupation", occList);
-        mdmsRes.put("common-masters", commonMasters);
+        mdmsRes.put("Family", commonMasters);
         response.put("MdmsRes", mdmsRes);
 
         when(restTemplate.postForObject(anyString(), any(), eq(Map.class))).thenReturn(response);
@@ -331,7 +331,7 @@ class FamilyMasterDataServiceImplTest {
         ownList.add(o3);
 
         commonMasters.put("PropertyOwnershipType", ownList);
-        mdmsRes.put("common-masters", commonMasters);
+        mdmsRes.put("Family", commonMasters);
         response.put("MdmsRes", mdmsRes);
 
         when(restTemplate.postForObject(anyString(), any(), eq(Map.class))).thenReturn(response);
@@ -364,7 +364,7 @@ class FamilyMasterDataServiceImplTest {
         ownList.add(o3);
 
         commonMasters.put("PropertyOwnershipType", ownList);
-        mdmsRes.put("common-masters", commonMasters);
+        mdmsRes.put("Family", commonMasters);
         response.put("MdmsRes", mdmsRes);
 
         when(restTemplate.postForObject(anyString(), any(), eq(Map.class))).thenReturn(response);
@@ -387,7 +387,7 @@ class FamilyMasterDataServiceImplTest {
         ownList.add(o1);
 
         commonMasters.put("PropertyOwnershipType", ownList);
-        mdmsRes.put("common-masters", commonMasters);
+        mdmsRes.put("Family", commonMasters);
         response.put("MdmsRes", mdmsRes);
 
         when(restTemplate.postForObject(anyString(), any(), eq(Map.class))).thenReturn(response);
@@ -410,7 +410,7 @@ class FamilyMasterDataServiceImplTest {
         ownList.add(o1);
 
         commonMasters.put("PropertyOwnershipType", ownList);
-        mdmsRes.put("common-masters", commonMasters);
+        mdmsRes.put("Family", commonMasters);
         response.put("MdmsRes", mdmsRes);
 
         when(restTemplate.postForObject(anyString(), any(), eq(Map.class))).thenReturn(response);
@@ -503,8 +503,8 @@ class FamilyMasterDataServiceImplTest {
             relList.add(r);
         }
 
-        commonMasters.put("FamilyRelationship", relList);
-        mdmsRes.put("common-masters", commonMasters);
+        commonMasters.put("Relationship", relList);
+        mdmsRes.put("Family", commonMasters);
         response.put("MdmsRes", mdmsRes);
         return response;
     }

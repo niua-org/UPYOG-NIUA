@@ -289,6 +289,7 @@ public class RuralPropertyServiceImpl implements RuralPropertyService {
                     incoming.getDocument(), existing.getUserUuid(), existing.getTenantId(),
                     AssetConstants.DOC_REF_TYPE_PROPERTY, existing.getId(), actorUuid, request.getRequestInfo());
             existing.setDocumentId(docId);
+            existing.setDocument(incoming.getDocument());
         }
 
         // Update or add co-owners if provided
@@ -435,7 +436,12 @@ public class RuralPropertyServiceImpl implements RuralPropertyService {
      * @param tenantId    tenant identifier for scoping ID sequence
      * @return generated rural property identifier from IdGen
      */
-    private String generateRuralPropertyId(RequestInfo requestInfo, String tenantId) {
+    @Override
+    public String generateRuralPropertyId(RequestInfo requestInfo, String tenantId) {
+        assetAuthorizationService.resolveCallerUuid(requestInfo);
+        if (StringUtils.isBlank(tenantId)) {
+            throw new CustomException(AssetConstants.ERROR_INVALID_PROPERTY_REQUEST, "tenantId is mandatory for rural property ID generation");
+        }
         if (idGenRepository != null) {
             String generatedId = idGenRepository.generateRuralPropertyId(requestInfo, tenantId);
             if (StringUtils.isNotBlank(generatedId)) {

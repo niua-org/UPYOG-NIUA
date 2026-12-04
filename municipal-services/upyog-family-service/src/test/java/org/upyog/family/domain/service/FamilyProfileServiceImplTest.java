@@ -312,7 +312,7 @@ class FamilyProfileServiceImplTest {
                 .userInfo(User.builder().uuid("head-uuid-1").build())
                 .build();
 
-        when(userClient.searchUserByAadhaar("123456789012", "pg.citya", selfReq))
+        when(userClient.searchUserByAadhaar("234567890124", "pg.citya", selfReq))
                 .thenReturn(CitizenProfile.builder()
                         .uuid("head-uuid-1")
                         .name("Ramesh Kumar")
@@ -335,7 +335,7 @@ class FamilyProfileServiceImplTest {
 
         AadhaarHofCheckResponse response = familyProfileService.checkAadhaarHof(AadhaarHofCheckRequest.builder()
                 .requestInfo(selfReq)
-                .aadhaarNumber("123456789012")
+                .aadhaarNumber("234567890124")
                 .tenantId("pg.citya")
                 .build());
 
@@ -343,7 +343,7 @@ class FamilyProfileServiceImplTest {
         assertEquals("head-uuid-1", response.getUserUuid());
         assertEquals("Ramesh Kumar", response.getUserName());
         assertEquals("FAM-2026-0001", response.getFamilyId());
-        assertEquals("XXXXXXXX9012", response.getMaskedAadhaar());
+        assertEquals("XXXXXXXX0124", response.getMaskedAadhaar());
     }
 
     @Test
@@ -353,7 +353,7 @@ class FamilyProfileServiceImplTest {
                 .userInfo(User.builder().uuid("admin-uuid").type("EMPLOYEE").build())
                 .build();
 
-        when(userClient.searchUserByAadhaar("123456789012", "pg.citya", empReq))
+        when(userClient.searchUserByAadhaar("234567890124", "pg.citya", empReq))
                 .thenReturn(CitizenProfile.builder()
                         .uuid("head-uuid-1")
                         .name("Ramesh Kumar")
@@ -371,7 +371,7 @@ class FamilyProfileServiceImplTest {
 
         AadhaarHofCheckResponse response = familyProfileService.checkAadhaarHof(AadhaarHofCheckRequest.builder()
                 .requestInfo(empReq)
-                .aadhaarNumber("1234-5678-9012")
+                .aadhaarNumber("2345-6789-0124")
                 .tenantId("pg.citya")
                 .build());
 
@@ -379,13 +379,13 @@ class FamilyProfileServiceImplTest {
         assertNull(response.getUserUuid());
         assertNull(response.getUserName());
         assertNull(response.getFamilyId());
-        assertEquals("XXXXXXXX9012", response.getMaskedAadhaar());
+        assertEquals("XXXXXXXX0124", response.getMaskedAadhaar());
     }
 
     @Test
     @DisplayName("checkAadhaarHof: Throws NOT_HEAD_OF_FAMILY when citizen is not HoF or inactive")
     void checkAadhaarHof_NotHof_ThrowsNotHeadOfFamily() {
-        when(userClient.searchUserByAadhaar("123456789012", "pg.citya", citizenRequestInfo))
+        when(userClient.searchUserByAadhaar("234567890124", "pg.citya", citizenRequestInfo))
                 .thenReturn(CitizenProfile.builder()
                         .uuid("member-uuid")
                         .name("Member")
@@ -408,7 +408,7 @@ class FamilyProfileServiceImplTest {
         CustomException ex = assertThrows(CustomException.class, () ->
                 familyProfileService.checkAadhaarHof(AadhaarHofCheckRequest.builder()
                         .requestInfo(citizenRequestInfo)
-                        .aadhaarNumber("123456789012")
+                        .aadhaarNumber("234567890124")
                         .tenantId("pg.citya")
                         .build()));
 

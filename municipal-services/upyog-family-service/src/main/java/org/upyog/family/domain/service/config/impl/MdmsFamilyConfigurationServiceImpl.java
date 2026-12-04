@@ -223,15 +223,17 @@ public class MdmsFamilyConfigurationServiceImpl implements FamilyConfigurationSe
             return null;
         }
 
-        String moduleName = StringUtils.isNotBlank(configuration.getMdmsFamilyModule())
-                ? configuration.getMdmsFamilyModule()
-                : FamilyConstants.MDMS_MODULE_COMMON_MASTERS;
+        String moduleName = configuration.getMdmsFamilyModule();
+        if (StringUtils.isBlank(moduleName)) {
+            log.warn("[FAMILY-CONFIG-MDMS] family.mdms.module is not configured. Falling back to default.");
+            return null;
+        }
         String masterName = StringUtils.isNotBlank(configuration.getMdmsConfigurationMaster())
                 ? configuration.getMdmsConfigurationMaster()
                 : FamilyConstants.MDMS_MASTER_FAMILY_CONFIGURATION;
         String filter = StringUtils.isNotBlank(configuration.getMdmsConfigurationFilter())
                 ? configuration.getMdmsConfigurationFilter()
-                : "[?(@.active==true)]";
+                : FamilyConstants.MDMS_ACTIVE_FILTER;
 
         String url = configuration.getMdmsHost() + configuration.getMdmsSearchPath();
         MdmsCriteriaReq request = buildMdmsRequest(requestInfo, stateTenant, moduleName, masterName, filter);

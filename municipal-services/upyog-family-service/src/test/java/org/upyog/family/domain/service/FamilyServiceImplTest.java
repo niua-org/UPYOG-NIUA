@@ -149,42 +149,13 @@ class FamilyServiceImplTest {
         assertTrue(!result.getMembers().get(1).getId().startsWith("MEM-"));
         assertEquals("MEM-2026-0002", result.getMembers().get(1).getMemberId());
         verify(kafkaProducer).push(eq("save-ug-family"), eq(request));
-        verify(userClient).syncMemberAssets(eq(family.getMembers()), eq("pg.citya"), eq(requestInfo));
     }
 
     /**
-     * Fix for PR Comment #10:
-     * When members declare assets and sync to egov-user fails while failOnAssetSyncError is true (default),
-     * createFamily must throw CustomException and must NOT dispatch family creation to Kafka.
+     * When members declare assets, createFamily persists them in family service, records SUCCESS, and pushes to Kafka.
      */
     @Test
-    @DisplayName("createFamily should throw CustomException and abort Kafka push when asset sync fails and failOnAssetSyncError is true")
-    void createFamily_MemberAssetSyncFailure_ThrowsException() {
-        when(idGenRepository.generateFamilyId(any(), eq("pg.citya"))).thenReturn("FAM-2026-0001");
-        when(idGenRepository.generateApplicationNo(any(), eq("pg.citya"))).thenReturn("APP-2026-0001");
-        when(configuration.getFailOnAssetSyncError()).thenReturn(true);
-
-        // Member declares a vehicle
-        family.getMembers().get(0).setVehicles(Collections.singletonList(
-                UserVehicleDetail.builder().vehicleNumber("KA01AB1234").build()
-        ));
-
-        // Asset sync fails
-        when(userClient.syncMemberAssets(anyList(), eq("pg.citya"), any())).thenReturn(false);
-
-        CustomException ex = assertThrows(CustomException.class, () -> familyService.createFamily(request));
-        assertEquals(FamilyConstants.ERROR_MEMBER_ASSET_SYNC_FAILED, ex.getCode());
-
-        // Verify Kafka producer is never called when sync fails with failOnAssetSyncError enabled
-        verify(kafkaProducer, never()).push(any(), any());
-    }
-
-    /**
-     * Fix for PR Comment #10:
-     * When members declare assets and sync succeeds, status should be recorded as SUCCESS and Kafka push occurs.
-     */
-    @Test
-    @DisplayName("createFamily should record SUCCESS status and push to Kafka when asset sync succeeds")
+    @DisplayName("createFamily should record SUCCESS status and push to Kafka when member declares assets")
     void createFamily_MemberAssetSyncSuccess_UpdatesStatus() {
         when(idGenRepository.generateFamilyId(any(), eq("pg.citya"))).thenReturn("FAM-2026-0001");
         when(idGenRepository.generateApplicationNo(any(), eq("pg.citya"))).thenReturn("APP-2026-0001");
@@ -202,16 +173,10 @@ class FamilyServiceImplTest {
                         .build()
         ));
 
-        when(userClient.syncMemberAssets(anyList(), eq("pg.citya"), any())).thenReturn(true);
-
         Family result = familyService.createFamily(request);
 
         assertNotNull(result);
         verify(kafkaProducer).push(eq("save-ug-family"), eq(request));
-        verify(userClient).syncMemberAssets(argThat(members ->
-                members.get(0).getVehicles().get(0).getFuelType().equals("PETROL") &&
-                members.get(0).getVehicles().get(0).getCategory().equals("4_WHEELER")
-        ), eq("pg.citya"), any());
         Map<String, Object> details = (Map<String, Object>) result.getAdditionalDetails();
         assertNotNull(details);
         assertEquals(FamilyConstants.STATUS_SUCCESS, details.get(FamilyConstants.KEY_MEMBER_ASSET_SYNC_STATUS));
@@ -379,26 +344,21 @@ class FamilyServiceImplTest {
 
         family.setMembers(new ArrayList<>(Arrays.asList(updatedHead, updatedSon)));
 
-        when(userClient.syncMemberAssets(anyList(), eq("pg.citya"), any())).thenReturn(true);
-
         Family result = familyService.updateFamily(request);
 
         assertNotNull(result);
-        // Verify only the Son was passed to syncMemberAssets (Head was excluded because no assets were declared/modified)
-        verify(userClient).syncMemberAssets(
-                argThat(list -> list.size() == 1 && "user-uuid-son".equals(list.get(0).getUserUuid())),
-                eq("pg.citya"),
-                eq(requestInfo)
-        );
+        Map<String, Object> details = (Map<String, Object>) result.getAdditionalDetails();
+        assertNotNull(details);
+        assertEquals(FamilyConstants.STATUS_SUCCESS, details.get(FamilyConstants.KEY_MEMBER_ASSET_SYNC_STATUS));
         verify(kafkaProducer).push(eq("update-ug-family"), any());
     }
 
     /**
      * Fix for PR Comment #11 (FamilyServiceImpl.java:338):
-     * Verifies that updateFamily completely skips asset synchronization when no members declare or modify assets.
+     * Verifies that updateFamily marks asset sync as NOT_APPLICABLE when no members declare or modify assets.
      */
     @Test
-    @DisplayName("updateFamily should skip asset synchronization when no members have declared assets")
+    @DisplayName("updateFamily should mark asset status NOT_APPLICABLE when no members have declared assets")
     void updateFamily_SkipsSyncWhenNoMemberAssetsModified() {
         family.setFamilyId("FAM-2026-0001");
         family.setCategory("OBC");
@@ -424,52 +384,10 @@ class FamilyServiceImplTest {
 
         assertNotNull(result);
         assertEquals("OBC", result.getCategory());
-        // Verify syncMemberAssets was NEVER called because no members declared assets
-        verify(userClient, never()).syncMemberAssets(anyList(), any(), any());
+        Map<String, Object> details = (Map<String, Object>) result.getAdditionalDetails();
+        assertNotNull(details);
+        assertEquals(FamilyConstants.ASSET_SYNC_STATUS_NOT_APPLICABLE, details.get(FamilyConstants.KEY_MEMBER_ASSET_SYNC_STATUS));
         verify(kafkaProducer).push(eq("update-ug-family"), any());
-    }
-
-    /**
-     * Fix for PR Comment #10 & #11:
-     * When a modified member's asset sync fails and failOnAssetSyncError is true, updateFamily must throw CustomException
-     * and must NOT dispatch family update to Kafka persister.
-     */
-    @Test
-    @DisplayName("updateFamily should throw CustomException and abort Kafka push when modified member asset sync fails")
-    void updateFamily_ThrowsExceptionWhenModifiedAssetSyncFails() {
-        family.setFamilyId("FAM-2026-0001");
-        family.setAuditDetails(AuditDetails.builder().createdBy("sys").createdTime(100L).lastModifiedTime(100L).build());
-
-        Family existingFamily = Family.builder()
-                .familyId("FAM-2026-0001")
-                .tenantId("pg.citya")
-                .headUserUuid("user-uuid-head")
-                .status(FamilyStatus.ACTIVE)
-                .members(new ArrayList<>(Arrays.asList(
-                        FamilyMember.builder().userUuid("user-uuid-head").relationshipWithHead("HEAD").isHead(true).active(true).build(),
-                        FamilyMember.builder().userUuid("user-uuid-son").relationshipWithHead("SON").isHead(false).active(true).build()
-                )))
-                .auditDetails(AuditDetails.builder().createdBy("sys").createdTime(100L).lastModifiedTime(100L).build())
-                .build();
-
-        when(familyRepository.search(any())).thenReturn(Collections.singletonList(existingFamily));
-        when(configuration.getFailOnAssetSyncError()).thenReturn(true);
-
-        FamilyMember updatedSon = FamilyMember.builder()
-                .userUuid("user-uuid-son")
-                .relationshipWithHead("SON")
-                .isHead(false)
-                .active(true)
-                .vehicles(Collections.singletonList(UserVehicleDetail.builder().vehicleNumber("DL01XY9999").build()))
-                .build();
-        family.setMembers(new ArrayList<>(Collections.singletonList(updatedSon)));
-
-        when(userClient.syncMemberAssets(anyList(), eq("pg.citya"), any())).thenReturn(false);
-
-        CustomException ex = assertThrows(CustomException.class, () -> familyService.updateFamily(request));
-        assertEquals(FamilyConstants.ERROR_MEMBER_ASSET_SYNC_FAILED, ex.getCode());
-
-        verify(kafkaProducer, never()).push(any(), any());
     }
 
     @Test
