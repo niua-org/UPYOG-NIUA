@@ -1,7 +1,7 @@
 package org.egov.infra.mdms.service;
 
 import org.egov.common.contract.request.RequestInfo;
-import org.egov.infra.mdms.model.ThemeConfig;
+import org.egov.infra.mdms.model.Config;
 
 public interface WorkflowService {
 
@@ -10,7 +10,7 @@ public interface WorkflowService {
      * Creates workflow instance for theme configuration update.
      */
     String createWorkflow(
-            ThemeConfig themeConfig,
+            Config config,
             RequestInfo requestInfo
     );
 
@@ -19,7 +19,7 @@ public interface WorkflowService {
      * Transitions workflow state for approve/reject action.
      */
     String transitionWorkflow(
-            ThemeConfig themeConfig,
+            Config config,
             RequestInfo requestInfo,
             String action
     );
