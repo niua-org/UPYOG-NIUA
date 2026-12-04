@@ -14,6 +14,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -39,6 +40,10 @@ public class UserIncomeRepository {
 
     /**
      * Constructs a {@code UserIncomeRepository} for read-only tests without Kafka/configuration.
+     *
+     * @param namedParameterJdbcTemplate named parameter JDBC operations template
+     * @param objectMapper               Jackson JSON mapper for serialization
+     * @param queryBuilder               SQL query builder for income lookups
      */
     public UserIncomeRepository(NamedParameterJdbcTemplate namedParameterJdbcTemplate,
                                 ObjectMapper objectMapper,
@@ -76,14 +81,8 @@ public class UserIncomeRepository {
      * @param income income declaration entity
      */
     public void saveIncome(UserIncome income) {
-        // Natural key deduplication: if id is blank, reuse existing active income record ID for this citizen
         if (StringUtils.isBlank(income.getId())) {
-            String existingId = findActiveIncomeIdByUserUuid(income.getUserUuid());
-            if (existingId != null) {
-                income.setId(existingId);
-            } else {
-                income.setId(UUID.randomUUID().toString());
-            }
+            income.setId(UUID.randomUUID().toString());
         } else {
             // Ownership boundary check: verify client-supplied id does not belong to another citizen
             String existingOwner = findUserUuidByIncomeId(income.getId());
@@ -283,6 +282,27 @@ public class UserIncomeRepository {
      * @return map associating each citizen user UUID to their corresponding active income declaration
      */
     public Map<String, UserIncome> findActiveIncomesByUserUuids(List<String> userUuids, Boolean active) {
+        Map<String, List<UserIncome>> grouped = findActiveIncomeListsByUserUuids(userUuids, active);
+        if (grouped.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        Map<String, UserIncome> result = new HashMap<>();
+        grouped.forEach((k, v) -> {
+            if (v != null && !v.isEmpty()) {
+                result.put(k, v.get(0));
+            }
+        });
+        return result;
+    }
+
+    /**
+     * Batch retrieves all matching income declarations grouped as a list per citizen {@code userUuid}.
+     *
+     * @param userUuids list of citizen user UUIDs to query
+     * @param active    optional active flag filter ({@code null} to return both active and inactive rows)
+     * @return map keyed by citizen {@code userUuid} to their matching {@link UserIncome} records
+     */
+    public Map<String, List<UserIncome>> findActiveIncomeListsByUserUuids(List<String> userUuids, Boolean active) {
         if (userUuids == null || userUuids.isEmpty()) {
             return Collections.emptyMap();
         }
@@ -290,17 +310,17 @@ public class UserIncomeRepository {
             Map<String, Object> params = Collections.singletonMap("user_uuids", userUuids);
             String sql = queryBuilder.buildIncomeByUserUuidsQuery(active);
             List<UserIncome> list = namedParameterJdbcTemplate.query(sql, params, (rs, rowNum) -> mapRowToUserIncome(rs));
-            Map<String, UserIncome> result = new HashMap<>();
+            Map<String, List<UserIncome>> result = new HashMap<>();
             if (list != null) {
                 for (UserIncome inc : list) {
                     if (inc != null && StringUtils.isNotBlank(inc.getUserUuid())) {
-                        result.putIfAbsent(inc.getUserUuid(), inc);
+                        result.computeIfAbsent(inc.getUserUuid(), k -> new ArrayList<>()).add(inc);
                     }
                 }
             }
             return result;
         } catch (Exception e) {
-            log.error("[USER-INCOME-REPO] Failed to batch lookup income by user UUIDs: {}", e.getMessage(), e);
+            log.error("[USER-INCOME-REPO] Failed to batch lookup income lists by user UUIDs: {}", e.getMessage(), e);
             return Collections.emptyMap();
         }
     }
@@ -333,11 +353,20 @@ public class UserIncomeRepository {
             }
         }
 
+        Boolean hasPanCard = null;
+        try {
+            if (rs.getObject("i_has_pan_card") != null) {
+                hasPanCard = rs.getBoolean("i_has_pan_card");
+            }
+        } catch (java.sql.SQLException ignored) {
+        }
+
         return UserIncome.builder()
                 .id(rs.getString("i_id"))
                 .userUuid(rs.getString("i_user_uuid"))
                 .tenantId(rs.getString("i_tenant_id"))
-                .occupation(rs.getString("i_occupation"))
+                .sourceOfIncome(rs.getString("i_source_of_income"))
+                .hasPanCard(hasPanCard)
                 .annualIncome(rs.getBigDecimal("i_annual_income"))
                 .identifierType(rs.getString("i_identifier_type"))
                 .identifierValue(rs.getString("i_identifier_value"))

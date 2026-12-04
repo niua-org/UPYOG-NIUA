@@ -9,6 +9,8 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
 import org.upyog.family.web.contract.AuditDetails;
+import org.upyog.family.web.contract.FamilyAddressDetail;
+import org.upyog.family.web.contract.FamilyDocument;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -57,6 +59,17 @@ public class FamilyDetail {
 
     @JsonProperty("familySource")
     private String familySource;
+
+    @JsonProperty("occupation")
+    private String occupation;
+
+    @JsonProperty("addressDetails")
+    @Builder.Default
+    private List<FamilyAddressDetail> addressDetails = new ArrayList<>();
+
+    @JsonProperty("documents")
+    @Builder.Default
+    private List<FamilyDocument> documents = new ArrayList<>();
 
     @JsonProperty("members")
     @Builder.Default
