@@ -64,6 +64,7 @@ const getPropertyApiError = (error, t) =>
 const UrbanPropertyForm = ({ data = {}, onChange, disabled = false, existingPropertyIds = [] }) => {
   const { t } = useTranslation();
   const [propertyId, setPropertyId] = useState("");
+  const navigate = Digit.Hooks.useCustomNavigate();
   const [searched, setSearched] = useState(false);
   const [searchError, setSearchError] = useState(false);
   const [resultsCount, setResultsCount] = useState(0);
@@ -352,15 +353,14 @@ const UrbanPropertyForm = ({ data = {}, onChange, disabled = false, existingProp
             </button>
           </div>
           <div className="urban-property-create-wrap">
-            <span>Not able to find the property?</span>{" "}
-            <a
-              href="http://localhost:3000/upyog-ui/citizen/pt/property/new-application/info"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="urban-property-register-link"
+            <span>{t("PROFILE_NOT_ABLE_TO_FIND_PROPERTY")}</span>{" "}
+            <button
+              type="button"
+              className="card-text-button cp urban-property-register-link"
+              onClick={() => navigate("/upyog-ui/citizen/pt/property/new-application/info")}
             >
-              Click here to Register New Property
-            </a>
+              {t("PROFILE_CLICK_HERE_TO_REGISTER_PROPERTY")}
+            </button>
           </div>
           {isLoading && <Loader />}
           {searchError && (

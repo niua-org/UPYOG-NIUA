@@ -576,7 +576,7 @@ const agricultureLandDetails =
       ...(isVoterEnrolled && {
         voterIdNumber: profileDetails.voterIdNumber || undefined,
         voterIdDocFilestoreId: profileDetails.voterProofFile?.fileStoreId || undefined,
-        voterEroState: profileDetails.voterEro || undefined,
+        voterElectoralRegistrationOfficer: profileDetails.voterEro || undefined,
       }),
       isDivyang,
       ...(isDivyang && {
