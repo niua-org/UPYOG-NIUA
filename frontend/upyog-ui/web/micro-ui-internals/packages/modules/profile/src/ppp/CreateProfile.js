@@ -97,6 +97,13 @@ const getSelectedOption = (value, options = []) => {
   );
 };
 
+const isHeadOfFamilyRelationship = (relationship) => {
+  const code = String(relationship?.code || relationship?.name || relationship || "")
+    .toUpperCase()
+    .replace(/[\s-]+/g, "_");
+  return code === "HOF";
+};
+
 // calculate age from date of birth
 const getAge = (dob) => {
   if (!dob) return "";
@@ -127,6 +134,8 @@ const CreateProfile = ({ config, onSelect, formData }) => {
   const memberParam = searchParams.get("member");
   const isViewMode = searchParams.get("mode") === "view" || !!config?.isViewMode;
   const isSelf = !memberParam || memberParam === Digit.UserService.getUser()?.info?.uuid;
+  const isJoinFlow = searchParams.get("flow") === "join";
+  const isInitialFamilyHead = isSelf && !isJoinFlow;
   const routerVerifiedMember = location?.state?.verifiedMember;
 
   /**
@@ -260,6 +269,28 @@ const CreateProfile = ({ config, onSelect, formData }) => {
   const [caste, setCaste] = useState(getSelectedOption(saved.caste, CASTE_CATEGORY_OPTIONS));
   const [district, setDistrict] = useState(saved.birthDistrict || null);
 
+  const headRelationshipOption = relationshipData.find(isHeadOfFamilyRelationship);
+  const selectableRelationshipData = isInitialFamilyHead
+    ? headRelationshipOption
+      ? [headRelationshipOption]
+      : []
+    : relationshipData.filter((relationship) => !isHeadOfFamilyRelationship(relationship));
+
+  useEffect(() => {
+    if (isInitialFamilyHead && headRelationshipOption) {
+      const selectedCode = String(relationshipWithHof?.code || relationshipWithHof?.name || relationshipWithHof || "")
+        .toUpperCase()
+        .replace(/[\s-]+/g, "_");
+      const headCode = String(headRelationshipOption.code || headRelationshipOption.name || "")
+        .toUpperCase()
+        .replace(/[\s-]+/g, "_");
+      if (selectedCode !== headCode) {
+        setRelationshipWithHof(headRelationshipOption);
+      }
+    } else if (!isInitialFamilyHead && isHeadOfFamilyRelationship(relationshipWithHof)) {
+      setRelationshipWithHof(null);
+    }
+  }, [isInitialFamilyHead, headRelationshipOption, relationshipWithHof]);
 
   const [speciallyAbled, setSpeciallyAbled] = useState(saved.speciallyAbled || null);
   // Prefill Birth Location after LocalityType MDMS options are loaded
@@ -901,11 +932,11 @@ const CreateProfile = ({ config, onSelect, formData }) => {
                 setRelationshipWithHof(v);
                 setErrors((prev) => ({ ...prev, relationshipWithHof: null }));
               }}
-              option={relationshipData}
+              option={selectableRelationshipData}
               optionKey="name"
               t={t}
               placeholder={t("SELECT")}
-              disable={isViewMode}
+              disable={isViewMode || isInitialFamilyHead}
               optionCardStyles={{ maxHeight: "220px", overflowY: "auto" }}
             />
           </FormField>

@@ -49,7 +49,7 @@ const getPropertyApiError = (error, t) =>
   error?.response?.data?.Errors?.[0]?.message ||
   error?.response?.data?.message ||
   error?.message ||
-  t("PROFILE_PROPERTY_VERIFICATION_FAILED", "Property verification failed. Please try again.");
+  t("PROFILE_PROPERTY_VERIFICATION_FAILED");
 
 /**
  * Searches Property Tax records and lets the user add and manage urban properties.
