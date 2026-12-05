@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useParams } from "react-router-dom";
 import { Header } from "@nudmcdgnpm/digit-ui-react-components";
 import ApplicationDetailsTemplate from "../../../../templates/ApplicationDetails";
-import FamilyMemberCard from "../../components/FamilyMemberCard";
+import FamilyMemberCard, { formatFamilyDate, formatFamilyBoolean } from "../../components/FamilyMemberCard";
 
 /**
  * ApplicationDetails component for the Family Service application details page.
@@ -72,15 +72,42 @@ const ApplicationDetails = ({ parentRoute }) => {
             }))
           : [];
 
-        const familyDocValues = Array.isArray(found?.documents)
-          ? found.documents
-              .filter((doc) => doc?.filestoreId)
-              .map((doc) => ({
-                title: doc?.documentType ? t(doc.documentType) : t("ES_DOCUMENT"),
-                fileStoreId: doc.filestoreId,
-                documentType: doc?.documentType,
-              }))
-          : [];
+        // Family-level address sections (one per address) - native template section styling
+        const addressSections = (Array.isArray(found?.addressDetails) ? found.addressDetails : []).map((addr, aIdx) => ({
+          title: aIdx === 0 ? "ES_FAMILY_ADDRESS_DETAILS" : `${t("ES_FAMILY_ADDRESS_DETAILS")} ${aIdx + 1}`,
+          asSectionHeader: true,
+          values: [
+            { title: "ES_ADDRESS_TYPE", value: addr?.addressType },
+            { title: "ES_HOUSE_NO", value: addr?.houseNo },
+            { title: "ES_ADDRESS_LINE_1", value: addr?.addressLine1 },
+            { title: "ES_ADDRESS_LINE_2", value: addr?.addressLine2 },
+            { title: "ES_STREET_NAME", value: addr?.streetName },
+            { title: "ES_LANDMARK", value: addr?.landmark },
+            { title: "ES_LOCALITY", value: addr?.locality },
+            { title: "ES_CITY", value: addr?.city },
+            { title: "ES_PINCODE", value: addr?.pincode },
+            { title: "ES_OWNS_RESIDENCE_PROPERTY", value: formatFamilyBoolean(addr?.ownsResidenceProperty, t) },
+            { title: "ES_PROPERTY_OWNERSHIP", value: addr?.propertyOwnership },
+            { title: "ES_ELECTRICITY_CONSUMER_NO", value: addr?.electricityConsumerNo },
+            { title: "ES_ELECTRICITY_PROVIDER", value: addr?.electricityProvider },
+          ],
+        }));
+
+        // Family-level documents: root documents + address proof / electricity bill
+        const familyDocValues = [];
+        const seenFileStoreIds = new Set();
+        const pushFamilyDoc = (title, fileStoreId, documentType) => {
+          if (!fileStoreId || seenFileStoreIds.has(fileStoreId)) return;
+          seenFileStoreIds.add(fileStoreId);
+          familyDocValues.push({ title, fileStoreId, documentType });
+        };
+        (Array.isArray(found?.documents) ? found.documents : []).forEach((doc) =>
+          pushFamilyDoc(doc?.documentType ? t(doc.documentType) : t("ES_DOCUMENT"), doc?.filestoreId, doc?.documentType)
+        );
+        (Array.isArray(found?.addressDetails) ? found.addressDetails : []).forEach((addr) => {
+          pushFamilyDoc(t("ES_ADDRESS_PROOF"), addr?.addressProofFilestoreId, "ADDRESS_PROOF");
+          pushFamilyDoc(t("ES_ELECTRICITY_BILL"), addr?.electricityBillFilestoreId, "ELECTRICITY_BILL");
+        });
 
         const extraSections = [];
         if (familyDocValues.length > 0) {
@@ -109,9 +136,14 @@ const ApplicationDetails = ({ parentRoute }) => {
                 { title: "HEAD_OF_FAMILY", value: found.headName },
                 { title: "ES_FAMILY_CATEGORY", value: found.category },
                 { title: "CS_INBOX_STATUS_FILTER", value: found.status },
-                { title: "ES_FAMILY_SOURCE", value: found.familySource },
+                { title: "ES_OCCUPATION", value: found.occupation },
+                { title: "ES_FAMILY_ADDRESS_PROPERTY_ID", value: found.familyAddressPropertyId },
+                { title: "ES_APPROVED_BY", value: found.approvedBy },
+                { title: "ES_APPROVAL_DATE", value: found.approvalDate ? formatFamilyDate(found.approvalDate, t) : null },
+                { title: "ES_FAMILY_CERTIFICATE_ID", value: found.familyCertificateId },
               ],
             },
+            ...addressSections,
             ...memberSections,
             ...extraSections,
           ],
