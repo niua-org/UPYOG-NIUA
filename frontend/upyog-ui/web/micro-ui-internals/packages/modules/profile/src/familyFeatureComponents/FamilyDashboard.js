@@ -199,7 +199,7 @@ const FamilyDashboard = () => {
                     <div className="family-dashboard-member-relationship">
                       <span className="family-dashboard-bullet">•</span>
                       <span>
-                        {relationship}
+                        {t(relationship)}
                         {isCurrentUser && <span className="family-dashboard-you-text"> {t("CORE_COMMON_YOU")}</span>}
                       </span>
                     </div>
