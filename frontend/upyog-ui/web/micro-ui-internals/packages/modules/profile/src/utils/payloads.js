@@ -458,6 +458,7 @@ export const buildCreateFamilyPayload = ({ membersList, tenantId, selectedHeadUu
           localityType: "URBAN",
           ownershipType: "INDIVIDUAL",
           declarationConfirmed: true,
+          ...(entry.consentToken && { consentToken: entry.consentToken }),
           urbanPropertyDetail: {
             upyogPropertyId: entry.propertyId,
             propertyTaxAmount: entry.propertyTaxAmount || 0,
