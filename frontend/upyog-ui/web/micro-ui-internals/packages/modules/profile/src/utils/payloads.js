@@ -866,7 +866,7 @@ export const buildJoinFamilyPayload = ({
   }
 
   // 4. Incomes
-  const incomes = buildIncomePayloadList(incomeDetails, { uppercaseValues: true, defaultVerified: true });
+  const incomes = buildIncomePayloadList(incomeDetails, { uppercaseValues: true, defaultVerified: false });
 
   // 5. Vehicles
   let vehicles = [];

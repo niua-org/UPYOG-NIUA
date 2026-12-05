@@ -368,16 +368,16 @@ const PropertyDetails = ({ t, config, onSelect, onUpdate, formData }) => {
         ? `${t("PROFILE_RURAL_PROPERTY_ID")}: ${property.ruralPropertyId}`
         : property.village?.name || property.village;
     }
-    return `Property ID: ${property.propertyId}`;
+    return `${t("PROFILE_PROPERTY_ID_LABEL")}: ${property.propertyId}`;
   };
 
   const getPropertyLocation = (property) => {
     if (property.localityType === "RURAL") {
       const gramPanchayat = property.gramPanchayat?.name || property.gramPanchayat;
       const village = property.village?.name || property.village;
-      return [village, gramPanchayat].filter(Boolean).join(", ") || "Rural locality";
+      return [village, gramPanchayat].filter(Boolean).join(", ") || t("PROFILE_RURAL_LOCALITY_FALLBACK");
     }
-    return property.propertyAddress || "Urban locality";
+    return property.propertyAddress || t("PROFILE_URBAN_LOCALITY_FALLBACK");
   };
 
   const goNext = () => {
@@ -396,7 +396,7 @@ const PropertyDetails = ({ t, config, onSelect, onUpdate, formData }) => {
     if (!hasUnexpiredUrbanConsents) {
       setToast({
         error: true,
-        label: t("PROFILE_PROPERTY_REVERIFY_REQUIRED")
+        label: t("PROFILE_PROPERTY_REVERIFY_REQUIRED"),
       });
       return;
     }
@@ -414,19 +414,19 @@ const PropertyDetails = ({ t, config, onSelect, onUpdate, formData }) => {
     allUrbanPropertiesVerified
   );
   const propertyOwnershipOptions = [
-    { code: "YES", name: t(("PROFILE_PROPERTY_OWNED_YES"))},
-    { code: "NO", name: t(("PROFILE_PROPERTY_OWNED_NO"))},
+    { code: "YES", name: t("PROFILE_PROPERTY_OWNED_YES") },
+    { code: "NO", name: t("PROFILE_PROPERTY_OWNED_NO") },
   ];
 
   return (
     <React.Fragment>
       <Card className="property-details-container">
-        <CardHeader>{t(("ES_TITILE_PROPERTY_DETAILS"))}</CardHeader>
-        <p>{t(("PROFILE_PROPERTY_PORTFOLIO_SUBTITLE"))}</p>
+        <CardHeader>{t("ES_TITILE_PROPERTY_DETAILS")}</CardHeader>
+        <p>{t("PROFILE_PROPERTY_PORTFOLIO_SUBTITLE")}</p>
 
         <div className="property-details-ownership-question">
-          <CardLabel>{t(("PROFILE_DO_YOU_OWN_PROPERTY"))}</CardLabel>
-          <RadioButtons  name="ppp-property-ownership" options={propertyOwnershipOptions} optionsKey="name"
+          <CardLabel>{t("PROFILE_DO_YOU_OWN_PROPERTY")}</CardLabel>
+          <RadioButtons name="ppp-property-ownership" options={propertyOwnershipOptions} optionsKey="name"
             selectedOption={propertyOwnershipOptions.find((option) => option.code === (noProperty ? "NO" : "YES"))}
             onSelect={handlePropertyOwnershipChange} disabled={isViewMode} innerStyles={{ display: "flex", alignItems: "center" }}
           />
@@ -449,7 +449,7 @@ const PropertyDetails = ({ t, config, onSelect, onUpdate, formData }) => {
                 </div>
               )}
               <button type="button" className="property-details-add-btn" onClick={openAddProperty}>
-                + Add Property
+                {t("PROFILE_ADD_PROPERTY")}
               </button>
             </div>
             {properties.length === 0 && (
@@ -461,10 +461,10 @@ const PropertyDetails = ({ t, config, onSelect, onUpdate, formData }) => {
         )}
 
         {noProperty ? (
-          <div className="property-details-empty-state">{t(("PROFILE_NO_PROPERTY_DECLARED"))} </div>
+          <div className="property-details-empty-state">{t("PROFILE_NO_PROPERTY_DECLARED")}</div>
         ) : properties.length === 0 ? (
           <div className="property-details-empty-state">
-            {t(("PROFILE_NO_PROPERTIES_ADDED"))}
+            {t("PROFILE_NO_PROPERTIES_ADDED")}
           </div>
         ) : (
           <div className="profile-property-summary-list property-details-list">
@@ -481,23 +481,27 @@ const PropertyDetails = ({ t, config, onSelect, onUpdate, formData }) => {
                         {t("PROFILE_PROPERTY_REVERIFY_REQUIRED")}
                       </div>
                     )}
-                  <div className="property-details-summary-location">Location: {getPropertyLocation(property)}</div>
+                  <div className="property-details-summary-location">
+                    {t("PROFILE_LOCATION_LABEL")}: {getPropertyLocation(property)}
+                  </div>
                   <div className="property-details-summary-type">
-                    <span>Type:</span>{" "}
+                    <span>{t("PROFILE_TYPE_LABEL")}:</span>{" "}
                     <span className={property.localityType === "RURAL" ? "property-details-rural-badge" : "property-details-urban-badge"}>
                       {property.localityType === "RURAL" ? t("PROFILE_RURAL") : t("PROFILE_URBAN")}
                     </span>
                   </div>
                   {property.localityType === "RURAL" && property.ownershipType && (
-                    <div className="property-details-summary-meta">Ownership: {property.ownershipType === "JOINT" ? t("PROFILE_JOINT") : t(property.ownershipType)}</div>
+                    <div className="property-details-summary-meta">
+                      {t("PROFILE_OWNERSHIP_LABEL")}: {property.ownershipType === "JOINT" ? t("PROFILE_JOINT") : t(property.ownershipType)}
+                    </div>
                   )}
                 </div>
                 {!isViewMode && (
                   <div className="profile-property-summary-actions property-details-card-actions">
-                    <button type="button" className="property-details-icon-btn" onClick={() => openEditProperty(index)} aria-label="Edit property">
+                    <button type="button" className="property-details-icon-btn" onClick={() => openEditProperty(index)} aria-label={t("PROFILE_EDIT_PROPERTY_ARIA")}>
                       <EditIcon />
                     </button>
-                    <button type="button" className="property-details-icon-btn" onClick={() => deleteProperty(index)} aria-label="Delete property">
+                    <button type="button" className="property-details-icon-btn" onClick={() => deleteProperty(index)} aria-label={t("PROFILE_DELETE_PROPERTY_ARIA")}>
                       <DeleteIcon fill="#D4353A" />
                     </button>
                   </div>
@@ -513,22 +517,24 @@ const PropertyDetails = ({ t, config, onSelect, onUpdate, formData }) => {
         </div>
       </Card>
 
-      {toast && (<Toast error={toast.error} label={toast.label}  onClose={() => setToast(null)}/> )}
+      {toast && (<Toast error={toast.error} label={toast.label} onClose={() => setToast(null)} />)}
       {drawerOpen && createPortal(
         <div className="profile-citizen">
-          <div className="property-details-drawer-overlay" role="dialog" aria-modal="true" aria-label="Add Property">
+          <div className="property-details-drawer-overlay" role="dialog" aria-modal="true" aria-label={t("PROFILE_ADD_PROPERTY_DRAWER_ARIA")}>
             <div className="profile-property-drawer property-details-drawer">
               <div className="property-details-drawer-header">
-                <h2 style={{ margin: 0 }}>{editingIndex !== null ? "Edit Property" : "Add Property"}</h2>
-                <button type="button" className="property-details-drawer-close-btn" onClick={closeDrawer} aria-label="Close">×</button>
+                <h2 style={{ margin: 0 }}>{editingIndex !== null ? t("PROFILE_EDIT_PROPERTY") : t("PROFILE_ADD_PROPERTY")}</h2>
+                <button type="button" className="property-details-drawer-close-btn" onClick={closeDrawer} aria-label={t("PROFILE_CLOSE_DRAWER_ARIA")}>×</button>
               </div>
 
               <div className="profile-property-drawer-body property-details-drawer-body">
-                <CardLabel>Locality Type <span className="astericColor">*</span></CardLabel>
+                <CardLabel>{t("PROFILE_LOCALITY_TYPE")} <span className="astericColor">*</span></CardLabel>
                 <Dropdown selected={localityType} select={handleLocalityTypeChange} option={localityTypeOptions}
-                  optionKey="name" placeholder="Urban/Rural" />
-                {localityType?.code === "URBAN" && (<UrbanPropertyForm t={t} data={draft} onChange={updateDraft}
-                    existingPropertyIds={properties.filter((property, index) => index !== editingIndex && property.localityType === "URBAN")
+                  optionKey="name" placeholder={t("PROFILE_LOCALITY_TYPE_PLACEHOLDER")} />
+                {localityType?.code === "URBAN" && (
+                  <UrbanPropertyForm t={t} data={draft} onChange={updateDraft}
+                    existingPropertyIds={properties
+                      .filter((property, index) => index !== editingIndex && property.localityType === "URBAN")
                       .map((property) => property.propertyId)}
                   />
                 )}
@@ -547,7 +553,7 @@ const PropertyDetails = ({ t, config, onSelect, onUpdate, formData }) => {
 
               <div className="profile-property-drawer-footer property-details-drawer-footer">
                 <button type="button" className="property-details-drawer-cancel-btn" onClick={closeDrawer}>
-                  {t(("CORE_COMMON_CANCEL"))}
+                  {t("CORE_COMMON_CANCEL")}
                 </button>
                 <SubmitBar label={isSavingProperty ? t("PROFILE_SAVING") : t("PROFILE_SAVE_PROPERTY")} onSubmit={saveProperty} disabled={!canSaveProperty || isSavingProperty} />
               </div>

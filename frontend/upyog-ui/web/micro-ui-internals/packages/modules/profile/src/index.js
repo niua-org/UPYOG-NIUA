@@ -69,7 +69,7 @@ const App = () => {
           <Route path="family-create-acknowledgement" element={<PrivateRoute><FamilyCreatedResponse /></PrivateRoute>} />
           <Route path="family-dashboard" element={<PrivateRoute><FamilyDashboard /></PrivateRoute>} />
           <Route path="create-family/*" element={<PrivateRoute><FamilyCreate /></PrivateRoute>} />
-          <Route path="family-summary/:id" element={<PrivateRoute><ApplicationDetails isCitizenView /></PrivateRoute>} />
+          <Route path="family-summary/:id" element={<PrivateRoute><ApplicationDetails /></PrivateRoute>} />
         </Routes>
       </AppContainer>
     </span>

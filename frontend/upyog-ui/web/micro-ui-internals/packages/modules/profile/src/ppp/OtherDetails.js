@@ -189,7 +189,7 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
   const collectLandErrors = (land) => {
     const e = {};
     if (!land.landLocatedInState) e.landLocatedInState = "CORE_COMMON_REQUIRED_ERRMSG";
-    if (land.landLocatedInState) {
+    if (land.landLocatedInState?.code === "YES") {
       if (!land.district) e.district = "CORE_COMMON_REQUIRED_ERRMSG";
       if (!land.wardVillage) e.wardVillage = "CORE_COMMON_REQUIRED_ERRMSG";
       if (!land.landUnit) e.landUnit = "CORE_COMMON_REQUIRED_ERRMSG";
@@ -294,7 +294,8 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
           const filteredVillageOptions = land.district
             ? VILLAGE_OPTIONS.filter((v) => v.Districts === land.district.code)
             : [];
-          const showLandLocation = !!land.landLocatedInState;
+
+        const showLandLocation = land.landLocatedInState?.code === "YES";
 
           return (
             <div key={land.id} className="agriculture-card-container">
