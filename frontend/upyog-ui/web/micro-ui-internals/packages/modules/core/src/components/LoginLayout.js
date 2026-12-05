@@ -261,7 +261,7 @@ const LoginLayout = ({ children, heroContent, footer, layout }) => {
 								))}
 							</div>
 						)}
-					</div> */}
+					</div>
 				</aside>
 				<div className={`login-app-container ${isFormCentered ? "login-app-containerv2" : ""} `}>
 					{isTopIconReq && (

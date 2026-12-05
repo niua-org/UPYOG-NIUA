@@ -209,7 +209,7 @@ export const useAssetQrCode = ({ tenantId, ...params }, config = {}) => {
 export const useFamilyQrCode = ({ tenantId, ...params }, config = {}) => {
   return queryTemplate({
     queryKey: ["family_Qr_Search", { tenantId, params }, config],
-    queryFn: () => (Digit.UserService?.familySearch ? Digit.UserService.familySearch(tenantId, params) : Digit.PaymentService.useFamilyQrCodeService(tenantId, params)),
+    queryFn: () => (Digit.FamilyService?.familySearch ? Digit.FamilyService.familySearch(tenantId, params) : Digit.PaymentService.useFamilyQrCodeService(tenantId, params)),
     config: {
       enabled: Boolean(tenantId && params?.familyId),
       refetchOnMount: false,

@@ -13,7 +13,7 @@ import { queryTemplate } from "../../common/queryTemplate";
 export const useFamilyQrCode = ({ tenantId, ...params }, config = {}) => {
   return queryTemplate({
     queryKey: ["family_Qr_Search", { tenantId, params }, config],
-    queryFn: () => Digit.UserService.familySearch(tenantId, params),
+    queryFn: () => Digit.FamilyService.familySearch(tenantId, params),
     config: {
       enabled: Boolean(tenantId && params?.familyId),
       refetchOnMount: false,

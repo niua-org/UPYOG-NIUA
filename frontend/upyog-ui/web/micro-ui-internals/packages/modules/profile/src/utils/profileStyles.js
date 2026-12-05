@@ -87,15 +87,26 @@ export const profileStyles = {
       display: "flex",
       flexDirection: "column",
       width: "100%",
+      minWidth: 0,
+      maxWidth: "100%",
+      boxSizing: "border-box",
     },
+
     dropdownMargin: {
       width: "100%",
+      minWidth: 0,
+      maxWidth: "100%",
       marginBottom: "8px",
+      boxSizing: "border-box",
     },
+
     fileBox: {
       display: "flex",
       alignItems: "center",
       justifyContent: "space-between",
+      width: "100%",
+      minWidth: 0,
+      maxWidth: "100%",
       border: "1px solid #D6D5D5",
       borderRadius: "6px",
       padding: "6px 10px",
@@ -103,19 +114,24 @@ export const profileStyles = {
       minHeight: "44px",
       boxSizing: "border-box",
     },
+
     fileBoxError: {
       border: "1px solid #D4351C",
     },
+
     fileBoxDisabled: {
       background: "#F4F5F7",
     },
+
     fileInner: {
       display: "flex",
       alignItems: "center",
       gap: "10px",
       overflow: "hidden",
       flex: 1,
+      minWidth: 0,
     },
+
     chooseBtn: {
       background: "#D1D1D6",
       color: "#0B0C0C",
@@ -128,20 +144,27 @@ export const profileStyles = {
       whiteSpace: "nowrap",
       flexShrink: 0,
     },
+
     chooseBtnDisabled: {
       background: "#E0E0E0",
       cursor: "not-allowed",
     },
+
     fileName: {
+      display: "block",
+      flex: 1,
+      minWidth: 0,
       fontSize: "13px",
       color: "#7C7E80",
       overflow: "hidden",
       textOverflow: "ellipsis",
       whiteSpace: "nowrap",
     },
+
     fileNameUploaded: {
       color: "#0B0C0C",
     },
+
     deleteBtn: {
       background: "transparent",
       border: "none",
@@ -151,16 +174,22 @@ export const profileStyles = {
       fontSize: "16px",
       fontWeight: "bold",
       lineHeight: 1,
+      flexShrink: 0,
     },
+
     errorMargin: {
       marginTop: "4px",
     },
+
     fileRestrictionText: {
+      width: "100%",
+      minWidth: 0,
       fontSize: "12px",
       color: "#64748b",
       marginTop: "4px",
       lineHeight: "1.3",
-    }
+      boxSizing: "border-box",
+    },
   },
 
   addressPopUp: { width: "min(900px, 95vw)",
@@ -173,5 +202,21 @@ export const profileStyles = {
     boxShadow: "0 8px 24px rgba(0, 0, 0, 0.16)",
     boxSizing: "border-box",
     backgroundColor: "#ffffff"
-  }
+  },
+  toolTip:{
+      width: "12px", 
+      height: "5px", 
+      marginLeft: "10px", 
+      display: "inline-flex", 
+      alignItems: "center"
+  },
+
+  toolTipText:{
+      whiteSpace: "pre-wrap", 
+      fontSize: "small", 
+      wordWrap: "break-word", 
+      width: "300px", 
+      marginLeft: "15px", 
+      marginBottom: "-10px"
+  },
 };

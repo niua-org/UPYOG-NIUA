@@ -106,38 +106,50 @@ const FoundFamily = () => {
     const pairs = [
       ["PROFILE_LOCALITY_TYPE", propertyDetails.localityType ? t(`${propertyDetails.localityType}`) : null],
       isUrban
-        ? ["PROFILE_PROPERTY_ID", propertyDetails.primaryPropertyId || propertyDetails.propertyId]
-        : ["PROFILE_GRAM_PANCHAYAT", propertyDetails.gramPanchayat?.name || propertyDetails.gramPanchayat],
+        ? ["PROFILE_PROPERTY_ID", propertyDetails?.propertiesPortfolio?.[0]?.propertyId]
+        : ["PROFILE_GRAM_PANCHAYAT", propertyDetails?.propertiesPortfolio?.[0]?.gramPanchayat?.name || propertyDetails?.propertiesPortfolio?.[0]?.gramPanchayat],
       isUrban
-        ? ["PROFILE_PROPERTY_LOCATION", propertyDetails.propertyAddress]
-        : ["PROFILE_VILLAGE", propertyDetails.village?.name || propertyDetails.village],
+        ? ["PROFILE_PROPERTY_LOCATION", propertyDetails?.propertiesPortfolio?.[0]?.propertyAddress]
+        : ["PROFILE_VILLAGE", propertyDetails?.propertiesPortfolio?.[0]?.village?.name || propertyDetails?.propertiesPortfolio?.[0]?.village],
       !isUrban
-        ? ["PROFILE_PROPERTY_TYPE", propertyDetails.propertyType?.code || propertyDetails.propertyType?.name || propertyDetails.propertyType]
+        ? ["PROFILE_PROPERTY_TYPE", propertyDetails?.propertiesPortfolio?.[0]?.propertyType?.code || propertyDetails?.propertiesPortfolio?.[0]?.propertyType?.name || propertyDetails?.propertiesPortfolio?.[0]?.propertyType]
         : null,
       !isUrban
-        ? ["COMMON_ADDRESS", propertyDetails.propertyAddress]
+        ? ["COMMON_ADDRESS", propertyDetails?.propertiesPortfolio?.[0]?.propertyAddress]
         : null,
     ].filter(Boolean);
 
     return withValues(pairs);
   }, [propertyDetails, t]);
 
-  // Minimal Income details summary
-  const incomeFields = useMemo(() => {
-    if (!incomeDetails || Object.keys(incomeDetails).length === 0) return [];
-    const pairs = [
-      [
-        "PROFILE_OCCUPATION",
-        incomeDetails.occupation
-          ? t(incomeDetails.occupation?.i18nKey || incomeDetails.occupation?.code || incomeDetails.occupation?.name || incomeDetails.occupation)
-          : null,
-      ],
-      ["PROFILE_ANNUAL_INCOME", incomeDetails.annualIncome ? `₹ ${incomeDetails.annualIncome}` : null],
-      ["PROFILE_TAX_ID_TYPE", incomeDetails.taxIdType?.code || incomeDetails.taxIdType?.name || incomeDetails.taxIdType],
-      ["PROFILE_TAX_ID_NUMBER", incomeDetails.taxIdNumber],
-    ].filter(Boolean);
+  // Minimal Income details summary (supports multiple income entries)
+  const incomeItems = useMemo(() => {
+    if (!incomeDetails || incomeDetails.hasIncomeSource === "No") return [];
+    const list =
+      Array.isArray(incomeDetails.incomeList) && incomeDetails.incomeList.length > 0
+        ? incomeDetails.incomeList
+        : incomeDetails.annualIncome || incomeDetails.occupation
+          ? [incomeDetails]
+          : [];
 
-    return withValues(pairs);
+    return list.map((inc, index) => {
+      const pairs = [
+        [
+          "PROFILE_OCCUPATION",
+          inc.occupation
+            ? t(inc.occupation?.i18nKey || inc.occupation?.code || inc.occupation?.name || inc.occupation)
+            : null,
+        ],
+        ["PROFILE_ANNUAL_INCOME", inc.annualIncome ? `₹ ${inc.annualIncome}` : null],
+        ["PROFILE_TAX_ID_TYPE", inc.taxIdType?.code || inc.taxIdType?.name || inc.taxIdType],
+        ["PROFILE_TAX_ID_NUMBER", inc.taxIdNumber],
+      ].filter(Boolean);
+
+      return {
+        title: `${t("PROFILE_INCOME")} ${index + 1}`,
+        fields: withValues(pairs),
+      };
+    });
   }, [incomeDetails, t]);
 
   // Minimal Vehicle details summary
@@ -195,7 +207,7 @@ const FoundFamily = () => {
         user,
       });
 
-      const res = await Digit.UserService.joinFamily(payload);
+      const res = await Digit.FamilyService.joinFamily(payload);
 
       if (res?.JoinRequest?.status !== "JOINED") throw new Error("JOIN_FAILED");
 
@@ -297,16 +309,25 @@ const FoundFamily = () => {
         )}
 
         {/* Section C: Income Details */}
-        {incomeFields.length > 0 && (
+        {incomeItems.length > 0 && (
           <div className="found-family-section-box">
             <div className="found-family-section-title">
               <span>{t("ES_TITLE_INCOME_DETAILS")}</span>
             </div>
-            <StatusTable>
-              {incomeFields.map(([key, val], idx) => (
-                <Row key={idx} label={t(key)} text={val || "NA"} />
-              ))}
-            </StatusTable>
+            {incomeItems.map((inc, index) => (
+              <div key={index} style={{ marginBottom: index < incomeItems.length - 1 ? "16px" : 0 }}>
+                {incomeItems.length > 1 && (
+                  <div style={{ fontSize: "15px", fontWeight: "600", marginBottom: "8px", color: "#505A5F" }}>
+                    {inc.title}
+                  </div>
+                )}
+                <StatusTable>
+                  {inc.fields.map(([key, val], idx) => (
+                    <Row key={idx} label={t(key)} text={val || "NA"} />
+                  ))}
+                </StatusTable>
+              </div>
+            ))}
           </div>
         )}
 

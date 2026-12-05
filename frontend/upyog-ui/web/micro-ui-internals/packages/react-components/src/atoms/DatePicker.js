@@ -28,7 +28,7 @@ const DatePicker = (props) => {
     addStyle = { maxWidth: "540px" };
   }
   return (
-    <div className="pos-relative width-full cursor-pointer" style={addStyle || props?.style}>
+    <div className="pos-relative width-full cursor-pointer" style={{ ...addStyle, ...props?.style }}>
       <React.Fragment>
         {/* <input
           type="text"

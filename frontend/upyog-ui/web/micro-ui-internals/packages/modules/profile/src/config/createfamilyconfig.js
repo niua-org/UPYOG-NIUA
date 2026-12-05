@@ -19,14 +19,42 @@ export const createfamilyconfig =
                     "withoutLabel": true,
                     "key": "profileDetails",
                     "type": "component",
-                    "nextStep": "propertyDetails",
+                    "nextStep": "familyDetails",
                     "hideInEmployee": true,
                     "isMandatory": true,
                     "texts": {
                         "submitBarLabel": "COMMON_SAVE_NEXT",
                         "header": "ES_TITLE_PROFILE_DETAILS",
                         "cardText": "",
-                    }
+                    },
+                    "timeLine":[{
+                        "currentStep":1,
+                        "actions":"ES_TITLE_PROFILE_DETAILS"
+                    }]
+                },
+            ],
+        },
+        {
+            "head": "ES_TITLE_FAMILY_DETAILS",
+            "body": [
+                {
+                    "route": "familyDetails",
+                    "component": "FamilyDetails",
+                    "withoutLabel": true,
+                    "key": "allFamilyDetails",
+                    "type": "component",
+                    "nextStep": "propertyDetails",
+                    "hideInEmployee": true,
+                    "isMandatory": true,
+                    "texts": {
+                        "submitBarLabel": "COMMON_SAVE_NEXT",
+                        "header": "ES_TITLE_FAMILY_DETAILS",
+                        "cardText": "",
+                    },
+                    "timeLine":[{
+                        "currentStep":2,
+                        "actions":"ES_TITLE_FAMILY_DETAILS"
+                    }]
                 },
             ],
         },
@@ -41,12 +69,17 @@ export const createfamilyconfig =
                     "type": "component",
                     "isMandatory": true,
                     "hideInEmployee": true,
+                    "autoFetchProperties": true,
                     "nextStep": "incomeDetails",
                     "texts": {
                         "submitBarLabel": "COMMON_SAVE_NEXT",
                         "header": "ES_TITILE_PROPERTY_DETAILS",
                         "cardText": "",
-                    }
+                    },
+                    "timeLine":[{
+                        "currentStep":3,
+                        "actions":"ES_TITILE_PROPERTY_DETAILS"
+                    }]
                 },
             ],
         },
@@ -66,7 +99,11 @@ export const createfamilyconfig =
                         "submitBarLabel": "COMMON_SAVE_NEXT",
                         "header": "ES_TITLE_INCOME_DETAILS",
                         "cardText": "",
-                    }
+                    },
+                    "timeLine":[{
+                        "currentStep":4,
+                        "actions":"ES_TITLE_INCOME_DETAILS"
+                    }]
                 },
             ],
         },
@@ -83,10 +120,37 @@ export const createfamilyconfig =
                             "header": "ES_TITLE_VEHICLE_DETAILS",
                         },
                         "key": "vehicles",
-                        "nextStep": null,
+                        "nextStep": "otherDetails",
                         "isMandatory": true,
                         "type": "component",
+                        "timeLine":[{
+                            "currentStep":5,
+                            "actions":"ES_TITLE_VEHICLE_DETAILS"
+                        }]
                     },
                 ],
+        },
+        {
+            "head": "ES_TITLE_OTHER_DETAILS",
+            "body": [
+                {
+                    "route": "otherDetails",
+                    "component": "OtherDetails",
+                    "withoutLabel": true,
+                    "key": "otherDetails",
+                    "nextStep": null,
+                    "isMandatory": true,
+                    "type": "component",
+                    "hideInEmployee": true,
+                    "texts": {
+                        "submitBarLabel": "COMMON_SAVE_NEXT",
+                        "header": "ES_TITLE_OTHER_DETAILS",
+                    },
+                    "timeLine":[{
+                        "currentStep":6,
+                        "actions":"ES_TITLE_OTHER_DETAILS"
+                    }]
+                },
+            ],
         },
     ];

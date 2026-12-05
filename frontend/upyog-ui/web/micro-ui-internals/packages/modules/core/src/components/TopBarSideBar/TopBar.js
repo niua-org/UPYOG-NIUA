@@ -35,7 +35,7 @@ const TopBar = ({
       const uuid = userDetails?.info?.uuid;
       if (uuid && uuid !== "asdf" && !profilePic) {
         try {
-          const usersResponse = await Digit.UserService.userSearch(tenant, { uuid: uuid }, {});
+          const usersResponse = await Digit.UserService.userSearch(tenant, { uuid: [uuid] }, {});
           if (usersResponse?.user?.[0]?.photo) {
             const file = await Digit.UploadServices.Filefetch([usersResponse?.user?.[0]?.photo], "pg");
             if (file?.data?.fileStoreIds?.[0]?.url) {

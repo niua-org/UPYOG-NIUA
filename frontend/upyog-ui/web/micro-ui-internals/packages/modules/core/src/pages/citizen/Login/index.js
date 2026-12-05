@@ -316,7 +316,7 @@ const Login = ({ stateCode, isUserRegistered = true, layout }) => {
 
   const sendAadhaarOtp = async (data) => {
     try {
-      const res = await Digit.UserService.sendAadhaarOtp(data);
+      const res = await Digit.FamilyService.sendAadhaarOtp(data);
       return [res, null];
     } catch (err) {
       return [null, err];

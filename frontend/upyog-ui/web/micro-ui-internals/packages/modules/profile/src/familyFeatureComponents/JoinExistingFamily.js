@@ -63,7 +63,7 @@ const JoinExistingFamily = () => {
   const sendAadhaarOtp = async () => {
     setLoading(true);
     try {
-      const res = await Digit.UserService.sendAadhaarOtp({ aadhaarNumber: aadhaar });
+      const res = await Digit.FamilyService.sendAadhaarOtp({ aadhaarNumber: aadhaar });
       if (res?.status !== "OTP_SENT" || !res?.referenceId) throw new Error("OTP_NOT_SENT");
       setReferenceId(res.referenceId);
       setOtpType("AADHAAR");
@@ -82,7 +82,7 @@ const JoinExistingFamily = () => {
   const handleAadhaarSearch = async () => {
     setLoading(true);
     try {
-      const res = await Digit.UserService.checkAadhaarHof({ aadhaarNumber: aadhaar, tenantId });
+      const res = await Digit.FamilyService.checkAadhaarHof({ aadhaarNumber: aadhaar, tenantId });
       if (res?.isHof) {
         await sendAadhaarOtp();
       } else {
@@ -105,7 +105,7 @@ const JoinExistingFamily = () => {
   const searchFamilyById = async (familyId, tenantId) => {
     setLoading(true);
     try {
-      const res = await Digit.UserService.sendFamilyOtp({ familyId, tenantId });
+      const res = await Digit.FamilyService.sendFamilyOtp({ familyId, tenantId });
       if (!res?.isSent) throw new Error("FAMILY_NOT_FOUND");
       setReferenceId(res.referenceId);
       setOtpType("FAMILY_ID");

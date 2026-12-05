@@ -63,7 +63,6 @@ profile/
     │
     ├── config/
     │   ├── createfamilyconfig.js    ← Step config for Create Family flow
-    │   └── FamilyCreateTabs.js      ← Tab navigator (auto-derived from config)
     │
     └── utils/
         ├── index.js                 ← Shared utilities, hooks, presentational components
@@ -159,15 +158,21 @@ Step 4: vehicles         →  VehicleDetails.js
 
 ### `PropertyDetails` (Step 2)
 - Citizen selects **Urban** or **Rural** locality type.
-- **Urban** (`UrbanForm`): Search and link an existing Property ID from the PT module. Supports multiple properties with one marked as primary address.
+- **Urban** (`UrbanForm`): Search and link existing Property IDs from the PT module. Supports multiple properties.
 - **Rural** (`RuralForm`): Collects Gram Panchayat, Village, Ward, Property Type, Usage, Survey Number, Ownership Type, and Address Proof document upload.
-- Saves `propertiesPortfolio` entries alongside `localityType`, `primaryPropertyId`, and `noProperty`. Each portfolio entry holds the fields for one urban or rural property; urban entries can be marked with `isPrimaryAddress`.
+- Saves `propertiesPortfolio` entries alongside `localityType` and `noProperty`. Each portfolio entry holds the fields for one urban or rural property.
+- The `autoFetchProperties` step-config flag shows a Fetch Properties button that looks up active Property Tax records linked to the member UUID. Suggested properties are shown in the portfolio but remain unverified until OTP is sent to a registered owner (with owner selection for joint properties) and verified. If no linked properties are found, the UI shows an error and manual Property ID search remains available. The returned consent token and expiry are included in the family payload; expired or unverified urban-property consent cannot be submitted.
+- The citizen role must have MDMS action mappings `4831` (send property OTP) and `4832` (verify property OTP) for the corresponding user-service APIs.
 
 ### `IncomeDetails` (Step 3)
 - Collects Occupation, Annual Income, Tax ID Type (PAN/TAN/GST), Tax ID Number with inline validation, Income Proof upload, and Tax Proof upload (shown only if Tax ID validation fails).
 
 ### `VehicleDetails` (Step 4)
 - Collects Vehicle Type, Category, Fuel Type, Vehicle Number (with regex validation + validate button), Purchase Year, and RC document upload.
+
+### `OtherDetails` (Step 6)
+- Collects agricultural land ownership and location details; District, Block/Town, Ward/Village options are temporary dummy values.
+- Includes an Education Details heading for future fields.
 
 ### Family acknowledgements
 - `FamilyCreatedResponse` and `FamilyJoinedResponse` share `PPPAcknowledgement`.
@@ -215,7 +220,7 @@ Step 4: vehicles         →  VehicleDetails.js
 |---|---|
 | `buildUpdateUserPayload` | `EditProfileForm`, `CreateProfile` |
 | `buildSessionUser` | Updates localStorage session after profile save |
-| `buildCreateFamilyPayload` | `FamilyMemberAdded` — maps each member's `property.propertiesPortfolio` entry to an API `properties[]` item, and sets the selected urban or rural primary address in `Family.familyAddressPropertyId` (rural uses its survey/khasra number when no property ID exists) |
+| `buildCreateFamilyPayload` | `FamilyMemberAdded` — maps each member's `property.propertiesPortfolio` entry to an API `properties[]` item; the first property supplies `Family.familyAddressPropertyId` (rural uses its survey/khasra number when no property ID exists) |
 | `buildVerifiedMemberInfo` | `AadhaarVerification` — normalizes OTP verify response |
 | `buildUpdateDocumentPayload` | `EditDocuments` |
 | `buildCreateDocumentPayload` | `EditDocuments` |

@@ -48,7 +48,7 @@ const Timeline = ({ config }) => {
   const currentRouteStep = currentStepObj ? currentStepObj.step : 1;
 
   return (
-    <div className="timeline-container" style={isMobile ? {} : user?.type === "EMPLOYEE"? { maxWidth: "960px", minWidth: "640px", margin: "0 auto", display: "flex", justifyContent: "center" } : { maxWidth: "960px", minWidth: "640px", marginRight: "auto", display: "flex", justifyContent: "center" }}>
+    <div className="timeline-container" style={isMobile ? {} : user?.type === "EMPLOYEE" ? { maxWidth: "960px", minWidth: "640px", margin: "0 auto", display: "flex", justifyContent: "center" } : { maxWidth: "960px", minWidth: "640px", marginRight: "auto", display: "flex", justifyContent: "center" }}>
       {stepGroups.map((stepObj, index, arr) => (
         <div className="timeline-checkpoint" key={index}>
           <div className="timeline-content">

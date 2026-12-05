@@ -9,20 +9,33 @@ import {Dropdown, TextInput, RadioButtons, UploadFile} from "@nudmcdgnpm/digit-u
  * @param {Function} props.onChange Callback invoked when a property field changes.
  * @param {Function} props.t Translation function.
  * @param {boolean} [props.disabled=false] Whether editing is disabled.
+ * @param {object[]} [props.gramPanchayatOptions=[]] Gram Panchayat options from MDMS.
+ * @param {object[]} [props.villageOptions=[]] Village options from MDMS.
+ * @param {object[]} [props.wardOptions=[]] Ward options from MDMS.
+ * @param {object[]} [props.documentTypeOptions=[]] Property document options from MDMS.
  * @returns {JSX.Element} The rural property form.
  */
 
-const RuralPropertyForm = ({ data = {}, onChange, t, disabled = false }) => {
+const RuralPropertyForm = ({
+  data = {},
+  onChange,
+  t,
+  disabled = false,
+  gramPanchayatOptions = [],
+  villageOptions = [],
+  wardOptions = [],
+  documentTypeOptions = [],
+}) => {
   const stateId = Digit.ULBService.getStateId() || Digit.ULBService.getCurrentTenantId() || "pg";
   const maxUploadSize = 5 * 1024 * 1024;
   const allowedFileExtensions = [".jpg", ".jpeg", ".png", ".pdf"];
   const { data: ownershipOptions = [] } = Digit.Hooks.useEnabledMDMS(
     stateId,
-    "common-masters",
+    "Family",
     [{ name: "PropertyOwnershipType" }],
     {
       select: (mdmsData) => {
-        const options = mdmsData?.["common-masters"]?.PropertyOwnershipType;
+        const options = mdmsData?.["Family"]?.PropertyOwnershipType;
         return options
           ?.filter((option) => option.active !== false)
           .map((option) => ({
@@ -87,62 +100,6 @@ const RuralPropertyForm = ({ data = {}, onChange, t, disabled = false }) => {
   const ownershipType = ownershipOptions.find((option) => option.code === savedOwnershipCode) || null;
   const [ownerName, setOwnerName] = useState(data.ownerName || "");
   const [ownerMobile, setOwnerMobile] = useState(data.ownerMobile || "");
-
-  const gramPanchayatOptions = [
-    {
-      name: "Select Gram Panchayat 1",
-      code: "Select Gram Panchayat 1",
-    },
-     {
-      name: "Select Gram Panchayat 2",
-      code: "Select Gram Panchayat 2",
-    },
-     {
-      name: "Select Gram Panchayat 3",
-      code: "Select Gram Panchayat 3",
-    },
-  ];
-
-  const villageOptions = [
-    {
-      name: "Select Village 1",
-      code: "Select Village 1",
-    },
-     {
-      name: "Select Village 2",
-      code: "Select Village 2",
-    },
-     {
-      name: "Select Village 3",
-      code: "Select Village 3",
-    },
-  ];
-
-  const wardOptions = [
-    {
-      name: "Select Ward 1",
-      code: "Select Ward 1",
-    },
-     {
-      name: "Select Ward 2",
-      code: "Select Ward 2",
-    },
-     {
-      name: "Select Ward 3",
-      code: "Select Ward 3",
-    },
-  ];  
-
-  const documentTypeOptions = [
-    {
-      code: "Electricity Bill",
-      name: "Electricity Bill",
-    },
-    {
-      code: "VoterID",
-      name: "Voter ID",
-    },
-  ];
 
   const updateField = (key, value) => {
     onChange({
@@ -483,7 +440,7 @@ const RuralPropertyForm = ({ data = {}, onChange, t, disabled = false }) => {
           {t("PROFILE_DOCUMENT_UPLOAD")}
         </div>
         <label className="profile-form-label">
-          {t("PROFILE_ADDRESS_PROOF")}{" "}
+          {t("PROFILE_PROPERTY_PROOF")}{" "}
           <span className="profile-form-required">*</span>
         </label>
         <Dropdown

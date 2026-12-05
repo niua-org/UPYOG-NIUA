@@ -1,4 +1,5 @@
 import React from "react";
+import { Loader } from "@nudmcdgnpm/digit-ui-react-components";
 import ProfileDetails from "./components/ProfileDetails";
 import CitizenApp from "./index";
 import EmployeeApp from "./pages/employee";
@@ -27,8 +28,10 @@ import FamilyCreate from "./ppp";
 import CreateProfile from "./ppp/CreateProfile";
 import IncomeDetails from "./ppp/IncomeDetails";
 import VehicleDetails from "./ppp/VehicleDetails";
+import OtherDetails from "./ppp/OtherDetails";
 import PropertyDetails from "./ppp/PropertyDetails/PropertyDetails";
 import DocumentDetails from "./ppp/DocumentDetails";
+import FamilyDetails from "./ppp/FamilyDetails";
 
 
 
@@ -45,10 +48,32 @@ import DocumentDetails from "./ppp/DocumentDetails";
  */
 export const PROFILEModule = ({ stateCode, userType, tenants }) => {
   const { path, url } = Digit.Hooks.useModuleBasePath();
+  const moduleCode = "PROFILE";
+  const language = Digit.StoreData.getCurrentLanguage();
+  const { isLoading, data: store } = Digit.Services.useStore({ stateCode, moduleCode, language });
+
   Digit.SessionStorage.set("PROFILE_TENANTS", tenants);
+
+  // Employee tenant specific localization
+  React.useEffect(() => {
+    if (userType === "employee") {
+      Digit.LocalizationService.getLocale({
+        modules: [`rainmaker-${Digit.ULBService.getCurrentTenantId()}`],
+        locale: Digit.StoreData.getCurrentLanguage(),
+        tenantId: Digit.ULBService.getCurrentTenantId(),
+      });
+    }
+  }, [userType]);
+
+  if (isLoading) {
+    return <Loader />;
+  }
+
   if (userType === "employee") {
     return <EmployeeApp path={path} url={url} userType={userType} />;
-  } else return <CitizenApp />;
+  } else {
+    return <CitizenApp />;
+  }
 };
 
 // Registering all components to be used in the module
@@ -74,6 +99,7 @@ FamilyCreate,
 CreateProfile,
 IncomeDetails,
 VehicleDetails,
+OtherDetails,
 PropertyDetails,
 DocumentDetails,
 EmployeeApp,
@@ -83,6 +109,7 @@ ProfileApplicationDetails,
 ProfileSearchApp: SearchApp,
 FamilyDesktopInbox,
 FamilyInboxTableConfig,
+FamilyDetails
 };
 
 export const initPROFILEComponents = () => {

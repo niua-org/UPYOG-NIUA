@@ -53,7 +53,7 @@ const PPPAcknowledgement = ({ mode = "create", familyId, acknowledgement, error,
         acknowledgement?.tenantId ||
         Digit.ULBService.getCitizenCurrentTenant(true) ||
         Digit.ULBService.getCurrentTenantId();
-      const familyResponse = await Digit.UserService.familySearch(tenantId, { familyId });
+      const familyResponse = await Digit.FamilyService.familySearch(tenantId, { familyId });
       const family = familyResponse?.Families?.find((item) => item.familyId === familyId);
       if (!family) {
         throw new Error(t("PROFILE_FAMILY_NOT_FOUND"));

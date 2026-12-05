@@ -102,7 +102,7 @@ const UserProfile = ({ stateCode, userType, cityDetails }) => {
   const getUserInfo = async () => {
     const uuid = userInfo?.uuid;
     if (uuid) {
-      const usersResponse = await Digit.UserService.userSearch(tenant, { uuid: uuid }, {});
+      const usersResponse = await Digit.UserService.userSearch(tenant, { uuid: [uuid] }, {});
       setAltMobileNo(usersResponse?.user?.[0]?.altContactNumber)
       if (usersResponse?.user?.[0]?.photo) {
         try {
