@@ -1,5 +1,5 @@
 import React, {useEffect, useState} from "react";
-import { FormStep, CardHeader, CardLabel, Dropdown, SubmitBar, Calender, Toast, InfoIcon, Card} from "@nudmcdgnpm/digit-ui-react-components";
+import { Card, CardLabel, Dropdown, Toast, InfoIcon, SectionAccordion } from "@nudmcdgnpm/digit-ui-react-components";
 import BookingPopup from "../components/BookingPopup";
 import VenueDetails from "../components/VenueDetails";
 import DateRangeFilter from "../components/DateRangeFilter";
@@ -47,24 +47,27 @@ import { useLocation } from "react-router-dom";
  */
 
 const VenueSearch = ({ t, config, onSelect, userType, formData }) => {
-    const location = useLocation();
-    const { selectedVenueType, selectedCommunityHall } = location.state || {};
+  const { state } = useLocation();
+  const { selectedVenueType, selectedCommunityHall } = state || {};
+  // The wizard supplies saved search values only for the document-screen Back exception.
+  const previous = formData?.slotlist;
+  // Empty-result actions return users to the existing date and slot controls.
+  const dateControl = React.useRef(null);
+  const slotControl = React.useRef(null);
     const isMobile = window.Digit.Utils.browser.isMobile();
     const tenantId = Digit.ULBService.getCitizenCurrentTenant(true) || Digit.ULBService.getCurrentTenantId();
-    const [venueTypes, setVenueTypes] = useState(selectedVenueType || formData?.slotlist?.venueTypes || "");
-    const [venueName, setVenueNames] = useState(selectedCommunityHall || formData?.slotlist?.venueName || "");
-    const [venueCode, setVenueCode] = useState(formData?.slotlist?.venueCode || "");
-    const [bookingDate, setBookingDate] = useState(formData?.slotlist?.bookingDate || null);
-    const [searchData, setSearchData] = useState(formData?.slotlist?.searchData || {})
-    const [bookingSlotDetails, setBookingSlotDetails] = useState(formData?.slotlist?.bookingSlotDetails || []);
+  const [venueTypes, setVenueTypes] = useState(selectedVenueType || previous?.venueTypes || "");
+  const [venueName, setVenueNames] = useState(selectedCommunityHall || previous?.venueName || "");
+  const [venueCode, setVenueCode] = useState(previous?.venueCode || "");
+  const [bookingDate, setBookingDate] = useState(previous?.bookingDate || null);
+  const [searchData, setSearchData] = useState(previous?.searchData || {});
+  const [bookingSlotDetails, setBookingSlotDetails] = useState(previous?.bookingSlotDetails || []);
     const [existingDataSet, setExistingDataSet] = useState("");
-    const [slots, setSlots] = useState(formData?.slotlist?.slots ||"")
-    const [isExistingPopupRequired,setIsExistingPopupRequired] = useState(true);
+  const [slots, setSlots] = useState(previous?.slots || "");
     const [showModal,setShowModal] = useState(null);
     const [showToast, setShowToast] = useState(null);
     const [showTable, setShowTable] = useState(false);
-    const [showDetails, setShowDetails] = useState(false);
-    const [isCheckboxSelected, setIsCheckboxSelected] = useState(false);
+  const [showDetails, setShowDetails] = useState(false);
     const [data, setData] = useState([]);
 
     const { data: venueLists } = Digit.Hooks.useEnabledMDMS(tenantId, "CHB", [{ name: "Venues" }],
@@ -161,19 +164,16 @@ const VenueSearch = ({ t, config, onSelect, userType, formData }) => {
       const updatedSelectedRows = prevSelectedRows.some(row => row.slotId === data[rowIndex].slotId) ?
         prevSelectedRows.filter(row => row.slotId !== data[rowIndex].slotId) :
         [...prevSelectedRows, data[rowIndex]];
-        const sortedSelectedRows = updatedSelectedRows.sort((a, b) => a.slotId - b.slotId);
-
-        setIsCheckboxSelected(sortedSelectedRows.length > 0);
-        return sortedSelectedRows;
+      return updatedSelectedRows.sort((a, b) => a.slotId - b.slotId);
     });
   };
 
   const goNext = (searchDataToUse = searchData) => {
-      let allVenueDetails = formData.slotlist;
-      let venueDetails;
-        venueDetails = { ...allVenueDetails, bookingSlotDetails, venueTypes, venueName, venueCode, bookingDate,searchData: searchDataToUse,existingDataSet };
-        onSelect(config.key, venueDetails, false);
-    };
+    onSelect(config.key, {
+      bookingSlotDetails, venueTypes, venueName, venueCode, bookingDate, slots,
+      searchData: searchDataToUse, existingDataSet,
+    }, false);
+  };
 
     useEffect(() => {
       if (userType === "citizen") {
@@ -181,77 +181,21 @@ const VenueSearch = ({ t, config, onSelect, userType, formData }) => {
       }
     }, [bookingSlotDetails, venueTypes, venueName, venueCode, bookingDate, searchData]);
 
-   const handleBookClick = () => {
-    if (bookingSlotDetails.length > 0) {
-      // Sort selected slots
-      const sortedSlots = [...bookingSlotDetails].sort(
-        (a, b) => a.slotId - b.slotId
-      );
-
-      // Check consecutive slots
-      let isConsecutive = true;
-      for (let i = 1; i < sortedSlots.length; i++) {
-        if (sortedSlots[i].slotId !== sortedSlots[i - 1].slotId + 1) {
-          isConsecutive = false;
-          break;
-        }
-      }
-
-      if (isConsecutive) {
-        // Selected booking dates
-        const selectedDates = sortedSlots
-          .map((slot) => slot.bookingDate)
-          .sort(
-            (a, b) =>
-              new Date(a.split("-").reverse().join("-")) -
-              new Date(b.split("-").reverse().join("-"))
-          );
-
-        // Build updated search data (NO state update)
-        const updatedSearchData = {
-          ...searchData,
-          bookingStartDate: format(
-            new Date(selectedDates[0].split("-").reverse().join("-")),
-            "yyyy-MM-dd"
-          ),
-          bookingEndDate: format(
-            new Date(
-              selectedDates[selectedDates.length - 1]
-                .split("-")
-                .reverse()
-                .join("-")
-            ),
-            "yyyy-MM-dd"
-          ),
-        };
-
-        if (isExistingPopupRequired) {
-          setShowModal(updatedSearchData);
-        } else {
-          goNext(updatedSearchData);
-        }
-      } else {
-        setShowToast({
-          error: true,
-          label: t("CHB_SELECT_CONSECUTIVE_SLOT"),
-        });
-      }
-    } else {
-      if (!isCheckboxSelected) {
-        setShowToast({
-          error: true,
-          label: t("CHB_SELECT_AT_LEAST_ONE_SLOT"),
-        });
-      } else {
-        if (isExistingPopupRequired) {
-          setShowModal(searchData);
-        } else {
-          goNext(searchData);
-        }
-      }
+  const handleBookClick = () => {
+    const sortedSlots = [...bookingSlotDetails].sort((a, b) => a.slotId - b.slotId);
+    if (!sortedSlots.length) {
+      setShowToast({ error: true, label: t("CHB_SELECT_AT_LEAST_ONE_SLOT") });
+      return;
     }
-  };
+    if (sortedSlots.some((slot, index) => index > 0 && slot.slotId !== sortedSlots[index - 1].slotId + 1)) {
+      setShowToast({ error: true, label: t("CHB_SELECT_CONSECUTIVE_SLOT") });
+      return;
+    }
 
+    // Reserve the selected dates within the search window.
+    const dates = sortedSlots.map(({ bookingDate }) => bookingDate.split("-").reverse().join("-")).sort();
+    setShowModal({ ...searchData, bookingStartDate: dates[0], bookingEndDate: dates[dates.length - 1] });
+  };
 
   const handleSearch = () => {
     const selectedVenueName = venueName?.code || "";
@@ -289,7 +233,8 @@ const VenueSearch = ({ t, config, onSelect, userType, formData }) => {
   });
 
     useEffect(() => {
-      if (slotSearchData?.hallSlotAvailabiltityDetails) {
+      console.log(slotSearchData, 'slotSearchData', slotSearchData?.hallSlotAvailabiltityDetails)
+      if (searchData?.venueCode && slotSearchData?.hallSlotAvailabiltityDetails) {
           const newData =
             slotSearchData.hallSlotAvailabiltityDetails.map(
               (slot, index) => ({
@@ -314,19 +259,18 @@ const VenueSearch = ({ t, config, onSelect, userType, formData }) => {
           setData(newData);
           setShowTable(true);
         }
-      }, [slotSearchData]);
+    }, [slotSearchData, searchData?.venueCode]);
 
     useEffect(() => {
       if (searchData?.venueCode) {
         refetch();
         setBookingSlotDetails([]);
-        setIsCheckboxSelected(false);
       }
     }, [searchData]);
 
   const checkboxColumn = {
     id: "selection",
-    Header: ({ getToggleAllRowsSelectedProps }) => (
+    Header: () => (
       <div className="chb-chbsearch-hall-spacing">
         <input
           type="checkbox"
@@ -335,13 +279,9 @@ const VenueSearch = ({ t, config, onSelect, userType, formData }) => {
           onChange={() => {
             if (bookingSlotDetails.length === data.length) {
               setBookingSlotDetails([]);
-              setIsCheckboxSelected(false);
             } else {
               const allRows = data.filter(row => row.status.props.children === "Available");
               setBookingSlotDetails(allRows);
-              if(data.length>0){
-              setIsCheckboxSelected(true);
-              }
             }
           }}
         />
@@ -363,14 +303,23 @@ const VenueSearch = ({ t, config, onSelect, userType, formData }) => {
 
     return(
     <React.Fragment>
-        <FormStep 
-        t={t} 
-        config={config} 
-        onSelect={onSelect} 
-        isDisabled={!venueTypes || !venueName || !venueCode || !bookingDate}>
-                <CardHeader>{t("CHB_VENUE_SEARCH")}</CardHeader>
-                <div>
-                <CardLabel>{t("CHB_VENUE_TYPE_LABEL")}<span className="astericColor"> *</span></CardLabel>
+        <h1>Search Venue</h1>
+        <p className="chb-flow-intro">Find an available community hall and choose a date for your booking.</p>
+        {/* Venue & Availability shares the panel styling and stays open. */}
+        <SectionAccordion
+          collapsible={false}
+          className="chb-flow-card"
+          headerClassName="chb-flow-card-heading chb-flow-actions"
+          aria-labelledby="chb-venue-availability"
+          summary={<>
+            <h2 id="chb-venue-availability">Venue &amp; Availability</h2>
+            <small>Fields marked * are mandatory</small>
+          </>}
+        >
+          <div className="chb-flow-panel">
+            {/* Group venue type, name, and code on one row. */}
+            <div className="chb-search-fields chb-search-three">
+              <div><CardLabel>{t("CHB_VENUE_TYPE_LABEL")}<span className="astericColor"> *</span></CardLabel>
                 <Dropdown
                     t={t}
                     option={venues}
@@ -384,8 +333,15 @@ const VenueSearch = ({ t, config, onSelect, userType, formData }) => {
                     }}
                     placeholder={t("CHB_VENUE_TYPE_PLACEHOLDER")}
                     optionKey="i18nKey"
-                />
-                <CardLabel>{t("CHB_VENUE_NAME_LABEL")}<span className="astericColor"> *</span></CardLabel>
+                /></div>
+              <div>
+                <CardLabel>
+                  {t("CHB_VENUE_NAME_LABEL")}
+                  <span className="astericColor"> *</span>
+                  <div onClick={handleViewReportClick} className={`chb-venue-report-btn ${isMobile ? "mobile-pos" : ""}`}>
+                    <InfoIcon />
+                  </div>
+                </CardLabel>
                 <div className="chb-date-range-filter-wrapper">
                 <Dropdown
                     t={t}
@@ -399,15 +355,12 @@ const VenueSearch = ({ t, config, onSelect, userType, formData }) => {
                     }}
                     placeholder={t("CHB_VENUE_NAME_PLACEHOLDER")}
                     optionKey="i18nKey"
-                />
-                <div onClick={handleViewReportClick} className={`chb-venue-report-btn ${isMobile ? "mobile-pos" : ""}`}>
-                    <InfoIcon/>
-                </div>
+                  />
                 {showDetails &&(
                 <VenueDetails venueData={venueName} setShowDetails={setShowDetails} t={t}/>
                 )}
-                </div>
-                <CardLabel>{t("CHB_HALL_CODE_LABEL")}<span className="astericColor"> *</span></CardLabel>
+                </div></div>
+              <div><CardLabel>{t("CHB_HALL_CODE_LABEL")}<span className="astericColor"> *</span></CardLabel>
                 <Dropdown
                     t={t}
                     option={venuecode}
@@ -416,8 +369,11 @@ const VenueSearch = ({ t, config, onSelect, userType, formData }) => {
                     select={setVenueCode}
                     placeholder={t("CHB_HALL_CODE_PLACEHOLDER")}
                     optionKey="i18nKey"
-                />
-                <CardLabel>{t("CHB_VENUE_DATE_LABEL")}<span className="astericColor"> *</span></CardLabel>
+                /></div>
+            </div>
+            {/* Keep booking dates and time slots together. */}
+            <div className="chb-search-fields">
+              <div ref={dateControl}><CardLabel>{t("CHB_VENUE_DATE_LABEL")}<span className="astericColor"> *</span></CardLabel>
                 <DateRangeFilter
                   t={t}
                   value={bookingDate}
@@ -426,8 +382,8 @@ const VenueSearch = ({ t, config, onSelect, userType, formData }) => {
                   onChange={(range) => {
                     setBookingDate(range);
                   }}
-                />
-                <CardLabel>{t("CHB_VENUE_SLOTS")}<span className="astericColor"> *</span></CardLabel>
+                /></div>
+              <div ref={slotControl}><CardLabel>{t("CHB_VENUE_SLOTS")}<span className="astericColor"> *</span></CardLabel>
                 <Dropdown
                     t={t}
                     option={timeSlotOptions}
@@ -436,31 +392,45 @@ const VenueSearch = ({ t, config, onSelect, userType, formData }) => {
                     select={setSlots}
                     placeholder={t("CHB_VENUE_SLOTS_PLACEHOLDER")}
                     optionKey="i18nKey"
-                />
-                </div>
-                <div>
-                  <SubmitBar label={t("ES_COMMON_SEARCH")} onSubmit={handleSearch} />
-                  <SubmitBar label={t("VENUE_BOOK")} onSubmit={handleBookClick} className="chb-chbsearch-hall-spacing-2" disabled={!isCheckboxSelected} />
-                </div>
-        </FormStep>
-            {showTable && ( // Only show table when showTable is true
-        <Card className="chb-chbsearch-hall-card">
-            <ApplicationTable
-            t={t}
-            data={data}
-            columns={enhancedColumns}
-            getCellProps={(cellInfo) => ({
-                style: {
-                minWidth: "140px",
-                padding: "20px",
-                fontSize: "16px",
-                },
-            })}
-            isPaginationRequired={false}
-            totalRecords={data.length}
-            />
+                /></div>
+            </div>
+            <div className="chb-flow-actions">
+              <small>Select your preferred date from the available results below.</small>
+              <button type="button" className="chb-flow-primary" onClick={handleSearch}>{t("ES_COMMON_SEARCH")} ⌕</button>
+            </div>
+          </div>
+        </SectionAccordion>
+        {/* Display the results heading only after a search response. */}
+        {showTable && <>
+          <div className="chb-flow-actions chb-flow-results"><h2>Available Bookings</h2>
+            <small>{data.filter((row) => row.status.props.children === "Available").length} available dates</small>
+          </div>
+          {/* Keep the original bookings table, including booked rows, whenever the service returns results. */}
+          {data.length ? <>
+            <Card className="chb-chbsearch-hall-card">
+              <ApplicationTable
+                t={t}
+                data={data}
+                columns={enhancedColumns}
+                getCellProps={() => ({ style: { minWidth: "140px", padding: "20px", fontSize: "16px" } })}
+                isPaginationRequired={false}
+                totalRecords={data.length}
+              />
             </Card>
-            )}
+            <div className="chb-flow-actions chb-flow-panel">
+              <div><strong>{bookingSlotDetails.length} selected</strong>
+                <small>{bookingSlotDetails.map((row) => row.bookingDate).join(", ")}</small></div>
+              <button type="button" className="chb-flow-primary" onClick={handleBookClick} disabled={!bookingSlotDetails.length}>{t("VENUE_BOOK")} →</button>
+            </div>
+            {/* Reserve the empty state for a response with zero rows. */}
+          </> : <section className="chb-flow-card chb-flow-empty">
+            <span className="chb-flow-number" aria-hidden="true">×</span>
+            <h2>No Availability For Your Selected Dates &amp; Slot</h2>
+            <p>Try another date or time slot.</p>
+            <button type="button" className="chb-flow-primary" onClick={() => dateControl.current?.querySelector(".select")?.click()}>Change Date</button>
+            <button type="button" onClick={() => slotControl.current?.querySelector("input, button, [tabindex]")?.focus()}>Change Slot</button>
+          </section>}
+        </>}
             {showToast && (
                 <Toast
                 error={showToast.error}

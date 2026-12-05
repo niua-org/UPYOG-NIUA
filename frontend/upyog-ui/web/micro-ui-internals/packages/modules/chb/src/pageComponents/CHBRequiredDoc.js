@@ -37,19 +37,27 @@ import { TimerValues } from "../components/TimerValues";
  * Returns:
  * - A React fragment containing a card component that displays the required document details, upload restrictions, and additional information.
  */
-const CHBRequiredDoc = ({ t, config, onSelect, userType, formData, value = formData.slotlist }) => {
-  const tenantId = Digit.ULBService.getCurrentTenantId();
+const CHBRequiredDoc = ({ embedded = false, t, onSelect, formData, value = formData.slotlist }) => {
   const stateId = Digit.ULBService.getStateId();
-  sessionStorage.removeItem("docReqScreenByBack");
+  // Only visiting the standalone document step resets the legacy Back flag.
+  if (!embedded) sessionStorage.removeItem("docReqScreenByBack");
   
  
   const { isLoading, data: Documentsob = {}  } = Digit.Hooks.chb.useChbDocumentsMDMS(stateId, "CHB", "Documents");
 
-  let docs = Documentsob?.CHB?.Documents;
-  function onSave() {}
-  function goNext() {
-    onSelect();
-  }
+  const docs = Documentsob?.CHB?.Documents;
+
+  // The sidebar uses the same document requirements as the timed wizard step.
+  if (embedded) return <section className="chb-flow-card chb-flow-panel">
+    <h3>Required Documents</h3>
+    <p>{t("CHB_REQ_SCREEN_LABEL_TEXT")}</p>
+    <div className="chb-flow-notice">{t("CHB_UPLOAD_RESTRICTIONS_TYPES")}<br />{t("CHB_UPLOAD_RESTRICTIONS_SIZE")}</div>
+    {isLoading && <Loader />}
+    {docs?.map(({ code, dropdownData }, index) => <div className="chb-flow-proof" key={code}>
+      <strong>{index + 1}. {t("CHB_" + stringReplaceAll(code, ".", "_"))}</strong>
+      <p>{dropdownData?.map((option) => t("CHB_" + stringReplaceAll(option.code, ".", "_"))).join(" · ")}</p>
+    </div>)}
+  </section>;
 
   return (
     <React.Fragment>

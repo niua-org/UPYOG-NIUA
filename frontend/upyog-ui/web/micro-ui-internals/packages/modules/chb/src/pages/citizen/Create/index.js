@@ -1,195 +1,207 @@
-import { Loader } from "@nudmcdgnpm/digit-ui-react-components";
-import React ,{Fragment}from "react";
+import { BackButton, SectionAccordion } from "@nudmcdgnpm/digit-ui-react-components";
+import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
-import { Route, useLocation,  Routes, Navigate } from "react-router-dom";
-import { citizenConfig } from "../../../config/Create/citizenconfig";
-import { data } from "jquery";
+import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { bookingSections, bookingSteps } from "../../../config/Create/citizenconfig";
 import { CHBDataConvert } from "../../../utils";
-/**
- * CHBCreate Component
- * 
- * This component is responsible for rendering the citizen-facing "Create Application" workflow for the CHB module.
- * It manages the navigation between different steps of the application process and handles session storage for form data.
- * 
- * Props:
- * - `parentRoute`: The base route for the application workflow.
- * 
- * Hooks:
- * - `useQueryClient`: Provides access to the React Query client for managing cached data.
- * - `useRouteMatch`: Provides information about the current route.
- * - `useTranslation`: Provides the `t` function for internationalization.
- * - `useLocation`: Provides access to the current location object, including the `pathname`.
- * - `useHistory`: Provides navigation functionality within the application.
- * - `Digit.Hooks.useSessionStorage`: Custom hook to manage session storage for the application data.
- * 
- * Variables:
- * - `queryClient`: Instance of the React Query client for managing cached data.
- * - `match`: Object containing information about the current route.
- * - `t`: Translation function for internationalization.
- * - `pathname`: The current URL path.
- * - `history`: Object for navigating between routes.
- * - `stateId`: The state ID fetched using the `Digit.ULBService.getStateId` function.
- * - `config`: Array to store the configuration for the application workflow steps.
- * - `params`: Object containing the current session data for the application.
- * - `setParams`: Function to update the session data.
- * - `clearParams`: Function to clear the session data.
- * - `commonFields`: Fetched MDMS configuration for common fields in the property tax module.
- * - `isLoading`: Boolean indicating whether the MDMS data is being loaded.
- * 
- * Functions:
- * - `goNext`: Handles navigation to the next step in the application workflow.
- *    - Determines the current step based on the `pathname`.
- *    - Handles special cases for multiple entries (e.g., "-1" or "-2").
- *    - Updates the route to the next step in the workflow.
- * 
- * Logic:
- * - Fetches MDMS configurations for common fields using the `useMDMS` hook.
- * - Manages session storage for the application data using the `useSessionStorage` hook.
- * - Dynamically determines the next step in the workflow based on the current route and application state.
- * 
- * Returns:
- * - A component that renders the "Create Application" workflow for citizens, with navigation between steps and session data management.
- */
-const CHBCreate = ({ parentRoute }) => {
+import { TimerValues } from "../../../components/TimerValues";
+import CHBRequiredDoc from "../../../pageComponents/CHBRequiredDoc";
+import BookingSidebar from "./BookingSidebar";
+import "./venue-booking.css";
 
+const bookingHome = "/upyog-ui/citizen/chb/bookHall";
+const bookingPath = (route = "searchvenue") => `${bookingHome}/${route}`;
+
+function BookingDetails({ params, update, navigate, t }) {
+  const container = useRef(null);
+  const capture = useRef(null);
+  const [message, setMessage] = useState(null);
+  const [canReview, setCanReview] = useState(false);
+  const { search } = useLocation();
+  const editSection = new URLSearchParams(search).get("section");
+  const venue = params.slotlist;
+
+  useEffect(() => {
+    if (editSection) document.getElementById(`chb-section-${editSection}`)?.scrollIntoView({ block: "center" });
+  }, [editSection]);
+
+  useEffect(() => {
+    const element = container.current;
+    function updateReadiness() {
+      const forms = [...element.querySelectorAll(".chb-section-form")];
+      setCanReview(forms.length === bookingSections.length &&
+        forms.every((form) => form.matches('[data-chb-incomplete="false"]:valid')));
+    }
+
+    // Section readiness can change without input events, such as after a document upload.
+    const observer = new MutationObserver(updateReadiness);
+    observer.observe(element, {
+      subtree: true,
+      childList: true,
+      attributeFilter: ["data-chb-incomplete", "value", "required", "disabled", "pattern"],
+    });
+    element.addEventListener("input", updateReadiness);
+    element.addEventListener("change", updateReadiness);
+    updateReadiness();
+
+    return () => {
+      observer.disconnect();
+      element.removeEventListener("input", updateReadiness);
+      element.removeEventListener("change", updateReadiness);
+    };
+  }, []);
+
+  function review() {
+    const forms = [...container.current.querySelectorAll(".chb-section-form")];
+    container.current.querySelectorAll("details").forEach((section) => { section.open = true; });
+    if (forms.length !== bookingSections.length || !forms.every((form) => form.reportValidity())) {
+      setMessage("Complete the highlighted booking details.");
+      return;
+    }
+
+    // Collect values through the existing section submit handlers after browser validation.
+    capture.current = {};
+    forms.forEach((form) => form.requestSubmit());
+    const collected = capture.current;
+    capture.current = null;
+    const missing = bookingSections.filter(({ key }) => !collected[key]).map(({ title }) => title);
+    if (missing.length) {
+      setMessage(`Review these sections: ${missing.join(", ")}.`);
+      return;
+    }
+
+    update({ ...params, ...collected });
+    navigate(bookingPath("check"));
+  }
+
+  return <>
+    <div className="chb-flow-actions chb-flow-heading">
+      <div><h1>Community Hall Booking</h1><p>Complete your details and upload the required documents.</p></div>
+      <div className="chb-flow-timer"><small>Time Remaining</small>
+        <TimerValues timerValues={venue.existingDataSet?.timervalue?.timervalue} SlotSearchData={venue.searchData}
+          draftId={venue.existingDataSet?.draftId} /></div>
+    </div>
+    {message && <div role="alert" className="chb-flow-notice chb-flow-error">{message}</div>}
+    <div className="chb-flow-columns">
+      <div ref={container}>
+        {bookingSections.map(({ component, title, description, key, route }, index) => {
+          const Component = Digit.ComponentRegistryService.getComponent(component);
+          return (
+            <SectionAccordion
+              key={key}
+              id={`chb-section-${route}`}
+              className="chb-flow-card"
+              open={!editSection || editSection === route}
+              summary={<>
+                <span className="chb-flow-number">{index + 1}</span>
+                <span><strong>{title}</strong><small>{description}</small></span>
+              </>}
+            >
+              <Component embedded t={t} config={{ key }} formData={params}
+                onSelect={(field, data) => { if (capture.current) capture.current[field] = { ...params[field], ...data }; }} />
+            </SectionAccordion>
+          );
+        })}
+        <div className="chb-flow-actions chb-flow-form-actions">
+          <button type="button" className="chb-flow-primary" onClick={review} disabled={!canReview}>Review application →</button>
+        </div>
+      </div>
+      <BookingSidebar venue={venue} t={t} onSearch={() => navigate(bookingPath())} />
+    </div>
+  </>;
+}
+
+export default function CHBCreate() {
   const queryClient = useQueryClient();
-  const match = Digit.Hooks.useModuleBasePath();
   const { t } = useTranslation();
-  const { pathname } = useLocation();
-  const navigate = Digit.Hooks.useCustomNavigate();
-  const stateId = Digit.ULBService.getStateId();
-  let config = [];
+  const { pathname, state, search, key: locationKey } = useLocation();
+  const navigate = useNavigate();
   const [params, setParams, clearParams] = Digit.Hooks.useSessionStorage("CHB_CREATE", {});
   const tenantId = Digit.ULBService.getCitizenCurrentTenant(true) || Digit.ULBService.getCurrentTenantId();
   const mutation = Digit.Hooks.chb.useChbCreateAPI(tenantId);
-  const goNext = (skipStep, index, isAddMultiple, key) => {
+  const [submittedVenue, setSubmittedVenue] = useState();
+  const VenueSearch = Digit.ComponentRegistryService.getComponent("VenueSearch");
+  const CheckPage = Digit.ComponentRegistryService.getComponent("CHBCheckPage");
+  const Acknowledgement = Digit.ComponentRegistryService.getComponent("CHBAcknowledgement");
+  const leaf = pathname.replace(/\/$/, "").split("/").pop();
+  // Derive the active step from the URL so browser navigation updates the indicator.
+  const step = bookingSteps.findIndex(({ route }) => route === leaf);
+  const hasVenue = !!params.slotlist?.bookingSlotDetails?.length;
+  // Preserve the original document-screen Back exception to the fresh-search reset.
+  const returningFromDocuments = leaf === "searchvenue" && sessionStorage.getItem("docReqScreenByBack") === "true";
 
-    
-    
-    let currentPath = pathname.split("/").pop(),
-      lastchar = currentPath.charAt(currentPath.length - 1),
-      isMultiple = false,
-      nextPage;
-    if (Number(parseInt(currentPath)) || currentPath == "0" || currentPath == "-1") {
-      if (currentPath == "-1" || currentPath == "-2") {
-        currentPath = pathname.slice(0, -3);
-        currentPath = currentPath.split("/").pop();
-        isMultiple = true;
-      } else {
-        currentPath = pathname.slice(0, -2);
-        currentPath = currentPath.split("/").pop();
-        isMultiple = true;
-      }
-    } else {
-      isMultiple = false;
-    }
-    if (!isNaN(lastchar)) {
-      isMultiple = true;
-    }
-    // let { nextStep = {} } = config.find((routeObj) => routeObj.route === currentPath);
-    let { nextStep = {} } = config.find((routeObj) => routeObj.route === (currentPath || '0'));
+  useEffect(() => {
+    if (leaf !== "searchvenue" || returningFromDocuments || !Object.keys(params).length) return;
+    clearParams();
+    queryClient.invalidateQueries({ queryKey: ["CHB_CREATE"] });
+  }, [leaf, locationKey, returningFromDocuments, params, clearParams, queryClient]);
 
-
-    
-    let redirectWithHistory = (to, state) => navigate(to, state != null ? { state } : undefined);
-    if (skipStep) {
-      redirectWithHistory = (to, state) => navigate(to, state != null ? { replace: true, state } : { replace: true });
-    }
-    if (isAddMultiple) {
-      nextStep = key;
-    }
-    if (nextStep === null) {
-      return redirectWithHistory(`check`);
-    }
-    if (!isNaN(nextStep.split("/").pop())) {
-      nextPage = `${nextStep}`;
-    }
-     else {
-      nextPage = isMultiple && nextStep !== "map" ? `${nextStep}/${index}` : `${nextStep}`;
-    }
-
-    redirectWithHistory(nextPage);
-  };
-
-
-  if(params && Object.keys(params).length>0 && window.location.href.includes("/searchvenue") && sessionStorage.getItem("docReqScreenByBack") !== "true")
-    {
-      clearParams();
-      queryClient.invalidateQueries("CHB_CREATE");
-    }
-
-    const handleSubmit = () => {
-
-    let formdata = CHBDataConvert(params);; 
-    formdata.venueBookingApplication.tenantId = tenantId;
-    mutation.mutate(formdata, {
+  function submit() {
+    if (mutation.isPending) return;
+    const payload = CHBDataConvert(params);
+    payload.venueBookingApplication.tenantId = tenantId;
+    // Keep the selected venue available for the outcome screen after successful submission clears the form.
+    setSubmittedVenue(params.slotlist);
+    mutation.mutate(payload, {
       onSuccess: () => {
         clearParams();
-        queryClient.invalidateQueries("CHB_CREATE");
-        navigate("acknowledgement", { replace: true });
+        queryClient.invalidateQueries({ queryKey: ["CHB_CREATE"] });
+        navigate(bookingPath("acknowledgement"), { replace: true });
       },
+      onError: () => navigate(bookingPath("acknowledgement"), { replace: true }),
     });
-  };
-
-  function handleSelect(key, data, skipStep, index, isAddMultiple = false) {
-    if (key === "owners") {
-      let owners = params.owners || [];
-      owners[index] = data;
-      setParams({ ...params, ...{ [key]: [...owners] } });
-    } else if (key === "units") {
-      let units = params.units || [];
-      // if(index){units[index] = data;}else{
-      units = data;
-
-      setParams({ ...params, units });
-    } else {
-      setParams({ ...params, ...{ [key]: { ...params[key], ...data } } });
-    }
-    goNext(skipStep, index, isAddMultiple, key);
   }
 
-  const handleSkip = () => {};
-  const handleMultiple = () => {};
-
-  const onSuccess = () => {
-    clearParams();
-    queryClient.invalidateQueries("CHB_CREATE");
-  };
-  /* use newConfig instead of commonFields for local development in case needed */
-  let commonFields = citizenConfig;
-  commonFields.forEach((obj) => {
-    config = config.concat(obj.body.filter((a) => !a.hideInCitizen));
-  });
-  
-  config.indexRoute = "searchvenue";
-
-  const CheckPage = Digit?.ComponentRegistryService?.getComponent("CHBCheckPage");
-  const CHBAcknowledgement = Digit?.ComponentRegistryService?.getComponent("CHBAcknowledgement");
-
-  
-  
-  return (
-    <Routes>
-      {config.map((routeObj, index) => {
-        const { component, texts, inputs, key } = routeObj;
-        const Component = typeof component === "string" ? Digit.ComponentRegistryService.getComponent(component) : component;
-        return (
-          <Route
-            path={`${routeObj.route}`}
-            key={index}
-            element={
-              <Component config={{ texts, inputs, key }} onSelect={handleSelect} onSkip={handleSkip} t={t} formData={params} onAdd={handleMultiple} />
-            }
-          />
-        );
-      })}
-
-      <Route path={`check`} element={<CheckPage onSubmit={handleSubmit} value={params} />} />
-      <Route path={`acknowledgement`} element={<CHBAcknowledgement mutation={mutation} />} />
-      <Route path="*" element={<Navigate to={`${config.indexRoute}`} replace />} />
-    </Routes>
+  const searchScreen = (
+    <VenueSearch key={locationKey} t={t} config={{ key: "slotlist" }} formData={returningFromDocuments ? params : undefined} onSelect={(key, value) => {
+      const next = { [key]: value };
+      if (value.existingDataSet && typeof value.existingDataSet === "object") {
+        bookingSections.forEach((section) => {
+          if (value.existingDataSet[section.key]) next[section.key] = value.existingDataSet[section.key];
+        });
+      }
+      // Both booking-popup choices enter Required Documents with the selected slot reservation.
+      setParams(next);
+      navigate(bookingPath("info"));
+      window.scrollTo(0, 0);
+    }} />
   );
-};
 
-export default CHBCreate;
+  return <div className="chb-booking-flow">
+    {/* Use the shared Back button throughout the wizard and leave the outcome screen to its own actions. */}
+    {leaf !== "acknowledgement" && <BackButton className="chb-flow-back" />}
+    {step >= 0 && <ol className="chb-flow-steps" style={{ "--chb-step-count": bookingSteps.length }} aria-label="Booking progress">
+      {bookingSteps.map(({ route, title }, index) => <li key={route} aria-current={step === index ? "step" : undefined}>
+        <span className="chb-flow-number">{index + 1}</span>{title}
+      </li>)}
+    </ol>}
+    <Routes>
+      {/* Older links to the booking root resolve to the canonical Search Venue URL. */}
+      <Route index element={<Navigate to={bookingPath() + search} state={state} replace />} />
+      <Route path="searchvenue" element={searchScreen} />
+      {/* Booking Details requires a venue selected through Search Venue. */}
+      <Route path="booking-details" element={hasVenue ? <BookingDetails params={params} t={t} update={setParams} navigate={navigate} />
+        : <Navigate to={bookingPath()} replace />} />
+      {/* Older section links open the matching panel within Booking Details. */}
+      {bookingSections.map(({ route }) => <Route key={route} path={route}
+        element={<Navigate to={bookingPath(`booking-details?section=${route}`)} replace />} />)}
+      {/* The reservation countdown starts on Required Documents, after the booking popup. */}
+      <Route path="info" element={hasVenue ?
+        <CHBRequiredDoc t={t} formData={params} onSelect={() => {
+          navigate(bookingPath("booking-details"));
+          window.scrollTo(0, 0);
+        }} /> : <Navigate to={bookingPath() + search} state={state} replace />
+      } />
+      {/* Summary requires submitted values for every booking section. */}
+      <Route path="check" element={hasVenue && bookingSections.every(({ key }) => params[key]) ?
+        <CheckPage embedded value={params} onSubmit={submit} onEdit={(route) => navigate(bookingPath(`booking-details?section=${route}`))}
+          onBack={() => navigate(bookingPath())} pending={mutation.isPending} />
+        : <Navigate to={bookingPath("booking-details")} replace />} />
+      {/* Show an outcome only when a submission has been attempted in this flow. */}
+      <Route path="acknowledgement" element={mutation.isIdle ? <Navigate to={bookingPath()} replace /> :
+        <Acknowledgement venue={submittedVenue} mutation={mutation} onRetry={() => navigate(bookingPath("check"), { replace: true })} />} />
+      <Route path="*" element={<Navigate to={bookingPath()} replace />} />
+    </Routes>
+  </div>;
+}
