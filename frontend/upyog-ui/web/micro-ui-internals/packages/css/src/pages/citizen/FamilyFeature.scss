@@ -462,6 +462,13 @@
     }
   }
 
+  .profile-grid-3col 
+  .rc-date-picker-wrapper {
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box;
+  }
+
   .create-profile-section-title {
     grid-column: 1 / -1;
     margin-bottom: -8px;

@@ -440,6 +440,7 @@ export const buildCreateFamilyPayload = ({ membersList, tenantId, selectedHeadUu
               propertyType: entry.propertyType?.code || entry.propertyType,
               propertyUsage: entry.propertyUsage?.code || entry.propertyUsage,
               surveyNumber: entry.surveyNumber,
+              ruralPropertyId: entry.ruralPropertyId || undefined,
             },
             owners: propertyOwners,
             ...(entry.propertyDocument?.fileStoreId && {
@@ -789,6 +790,7 @@ export const buildJoinFamilyPayload = ({
             propertyType: entry.propertyType?.code || entry.propertyType,
             propertyUsage: entry.propertyUsage?.code || entry.propertyUsage,
             surveyNumber: entry.surveyNumber || entry.khasraNumber || undefined,
+            ruralPropertyId: entry.ruralPropertyId || undefined,
             userUuid: effectiveUuid,
             tenantId,
           },
@@ -840,6 +842,7 @@ export const buildJoinFamilyPayload = ({
           propertyType: propertyDetails.propertyType?.code || propertyDetails.propertyType,
           propertyUsage: propertyDetails.propertyUsage?.code || propertyDetails.propertyUsage,
           surveyNumber: propertyDetails.surveyNumber || propertyDetails.khasraNumber || undefined,
+          ruralPropertyId: propertyDetails.ruralPropertyId || undefined,
           userUuid: effectiveUuid,
           tenantId,
         },
