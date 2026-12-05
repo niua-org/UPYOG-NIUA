@@ -268,7 +268,6 @@ const CreateProfile = ({ config, onSelect, formData }) => {
 
     setForm((prev) => {
       if (prev.birthLocation) return prev;
-
       return {
         ...prev,
         birthLocation: getSelectedOption(
@@ -287,6 +286,15 @@ const CreateProfile = ({ config, onSelect, formData }) => {
       return getSelectedOption(saved.caste, CASTE_CATEGORY_OPTIONS);
     });
   }, [saved.caste, CASTE_CATEGORY_OPTIONS]);
+
+  useEffect(() => {
+    if (!saved.birthVillage || !villageOptions.length) return;
+    setForm((prev) => {
+      if (prev.birthVillage) return prev;
+      return { ...prev, birthVillage: getSelectedOption(saved.birthVillage, villageOptions) };
+    });
+  }, [saved.birthVillage, villageOptions]);
+
 
   // Speacially able dropdown options
   const speciallyAbledOptions = [
@@ -563,7 +571,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
       if (form.disabilityPercentage === "" || Number(form.disabilityPercentage) < 0 || Number(form.disabilityPercentage) > 100) {
         nextErrors.disabilityPercentage = "PROFILE_DISABILITY_PERCENTAGE_REQUIRED";
       }
-      if (!form.disabilityIssuer?.trim()) nextErrors.disabilityIssuer = "PROFILE_DISABILITY_ISSUER_REQUIRED";
+      if (!form.disabilityIssuer) nextErrors.disabilityIssuer = "PROFILE_DISABILITY_ISSUER_REQUIRED";
       if (!form.disabilityValidUntil) nextErrors.disabilityValidUntil = "PROFILE_DISABILITY_VALIDITY_REQUIRED";
       if (!disabilityProofType) nextErrors.disabilityProofType = "PROFILE_SELECT_DOC_TYPE";
     }
@@ -1114,11 +1122,16 @@ const CreateProfile = ({ config, onSelect, formData }) => {
               <FormField label={t("PROFILE_DISABILITY_PERCENTAGE")} required error={errors.disabilityPercentage} t={t}>
                 <TextInput
                   t={t}
-                  type="number"
+                  type="text"
+                  inputMode="numeric"
                   name="disabilityPercentage"
                   value={form.disabilityPercentage}
                   placeholder={t("PROFILE_DISABILITY_PERCENTAGE")}
-                  onChange={(e) => setFieldValue("disabilityPercentage", e.target.value)}
+                  onChange={(e) => {
+                    const raw = e.target.value.replace(/\D/g, "").slice(0, 3);
+                    const clamped = raw === "" ? "" : String(Math.min(Number(raw), 100));
+                    setFieldValue("disabilityPercentage", clamped);
+                  }}
                   disable={isViewMode}
                 />
               </FormField>
@@ -1126,8 +1139,8 @@ const CreateProfile = ({ config, onSelect, formData }) => {
                 <Dropdown
                   t={t}
                   name="disabilityIssuer"
-                  selected={form.disabilityIssuer}
-                  select={(value) => setFieldValue("disabilityIssuer", value?.name || "")}
+                  selected={getSelectedOption(form.disabilityIssuer, certificateIssuerOptions)}  // ← resolve string → object
+                  select={(value) => setFieldValue("disabilityIssuer", value)}                   // ← save full object
                   option={certificateIssuerOptions}
                   optionKey="name"
                   placeholder={t("SELECT")}

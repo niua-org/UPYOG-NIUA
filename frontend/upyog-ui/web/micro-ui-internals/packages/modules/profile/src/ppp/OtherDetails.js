@@ -232,13 +232,16 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
     setErrors(nextErrors);
     // Validate each land entry and collect per-id errors
     const nextLandErrors = {};
+  if (showAgriculturalDetails) {                    // ← add this guard
     agricultureList.forEach((land) => {
       const e = collectLandErrors(land);
       if (Object.keys(e).length > 0) nextLandErrors[land.id] = e;
     });
+  }
     setLandErrors(nextLandErrors);
     return Object.keys(nextErrors).length === 0 && Object.keys(nextLandErrors).length === 0;
   };
+
 
   const handleNext = () => {
     if (isViewMode || validate()) {
