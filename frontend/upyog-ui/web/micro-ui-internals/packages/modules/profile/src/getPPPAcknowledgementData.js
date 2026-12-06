@@ -29,6 +29,22 @@ const formatDateOfBirth = (value) => {
   return dateValue;
 };
 
+// Reuse the same date logic for vehicle purchase date
+const formatDate = formatDateOfBirth;
+
+const formatAmount = (value) => {
+  if (!hasValue(value)) return "";
+  const amount = Number(value);
+  if (Number.isFinite(amount)) return `Rs. ${amount.toLocaleString("en-IN")}`;
+  return String(value);
+};
+
+const formatYesNo = (value, t) => {
+  if (value === true) return t("CORE_COMMON_YES", { defaultValue: "Yes" });
+  if (value === false) return t("CORE_COMMON_NO", { defaultValue: "No" });
+  return "";
+};
+
 const getProfileValues = (member, t) => {
   const profile = member?.profileDetails || {};
   const citizen = member?.citizenDetails || {};
@@ -46,6 +62,56 @@ const getProfileValues = (member, t) => {
     { title: t("CORE_COMMON_PROFILE_EMAIL"), value: profile.emailId || member?.emailId || citizen.emailId },
     { title: t("CORE_COMMON_FATHER_NAME"), value: profile.fatherName || citizen.fatherName },
   ].filter((item) => hasValue(item.value));
+};
+
+// Income rows for one member. Handles multiple incomes with Income 1, Income 2 prefix.
+const getIncomeRows = (incomes, t) => {
+  const rows = [];
+  (Array.isArray(incomes) ? incomes : []).forEach((income, index) => {
+    const prefix =
+      incomes.length > 1
+        ? `${t("CORE_COMMON_INCOME", { defaultValue: "Income" })} ${index + 1} - `
+        : "";
+    rows.push(
+      [`${prefix}${t("CORE_COMMON_SOURCE_OF_INCOME", { defaultValue: "Source of Income" })}`, getTranslatedValue(income?.sourceOfIncome, t)],
+      [`${prefix}${t("CORE_COMMON_ANNUAL_INCOME", { defaultValue: "Annual Income" })}`, formatAmount(income?.annualIncome)],
+      [`${prefix}${t("CORE_COMMON_IDENTIFIER_TYPE", { defaultValue: "Identifier Type" })}`, getTranslatedValue(income?.identifierType, t)],
+      [
+        `${prefix}${
+          income?.identifierType === "PAN"
+            ? t("CORE_COMMON_PAN_NUMBER", { defaultValue: "PAN Number" })
+            : t("CORE_COMMON_IDENTIFIER_VALUE", { defaultValue: "Identifier Number" })
+        }`,
+        income?.identifierValue,
+      ],
+      [`${prefix}${t("CORE_COMMON_PAN_CARD", { defaultValue: "PAN Card Available" })}`, formatYesNo(income?.hasPanCard, t)],
+      [`${prefix}${t("CORE_COMMON_VERIFIED", { defaultValue: "Verified" })}`, formatYesNo(income?.isVerified, t)],
+      [`${prefix}${t("CORE_COMMON_VERIFICATION_SOURCE", { defaultValue: "Verification Source" })}`, getTranslatedValue(income?.verificationSource, t)]
+    );
+  });
+  return rows.filter((row) => hasValue(row[1]));
+};
+
+// Vehicle rows for one member. Handles multiple vehicles with Vehicle 1, Vehicle 2 prefix.
+const getVehicleRows = (vehicles, t) => {
+  const rows = [];
+  (Array.isArray(vehicles) ? vehicles : []).forEach((vehicle, index) => {
+    const prefix =
+      vehicles.length > 1
+        ? `${t("CORE_COMMON_VEHICLE", { defaultValue: "Vehicle" })} ${index + 1} - `
+        : "";
+    rows.push(
+      [`${prefix}${t("CORE_COMMON_VEHICLE_NUMBER", { defaultValue: "Vehicle Number" })}`, vehicle?.vehicleNumber],
+      [`${prefix}${t("CORE_COMMON_VEHICLE_TYPE", { defaultValue: "Vehicle Type" })}`, getTranslatedValue(vehicle?.vehicleType, t)],
+      [`${prefix}${t("CORE_COMMON_FUEL_TYPE", { defaultValue: "Fuel Type" })}`, getTranslatedValue(vehicle?.fuelType, t)],
+      [`${prefix}${t("CORE_COMMON_VEHICLE_CATEGORY", { defaultValue: "Category" })}`, getTranslatedValue(vehicle?.category, t)],
+      [`${prefix}${t("CORE_COMMON_MAKER_MODEL", { defaultValue: "Maker / Model" })}`, vehicle?.makerModel],
+      [`${prefix}${t("CORE_COMMON_PURCHASE_DATE", { defaultValue: "Purchase Date" })}`, formatDate(vehicle?.purchaseDate)],
+      [`${prefix}${t("CORE_COMMON_VALIDATION_SOURCE", { defaultValue: "Validation Source" })}`, getTranslatedValue(vehicle?.validationSource, t)],
+      [`${prefix}${t("CORE_COMMON_VERIFIED", { defaultValue: "Verified" })}`, formatYesNo(vehicle?.isVerified, t)]
+    );
+  });
+  return rows.filter((row) => hasValue(row[1]));
 };
 
 /**
@@ -89,9 +155,12 @@ const getPPPAcknowledgementData = (acknowledgement, tenantInfo, t) => {
 
   if (members.length) {
     members.forEach((member, index) => {
+      const memberTitle = `${t("PROFILE_FAMILY_MEMBER")} ${index + 1}`;
+
+      // 1. Member profile table (existing)
       details.push(
         asTable(
-          `${t("PROFILE_FAMILY_MEMBER")} ${index + 1}`,
+          memberTitle,
           [fieldLabel, valueLabel],
           [
             [nameLabel, getMemberName(member) || t("CS_NA")],
@@ -101,6 +170,32 @@ const getPPPAcknowledgementData = (acknowledgement, tenantInfo, t) => {
           true
         )
       );
+
+      // 2. Income details table for this member
+      const incomeRows = getIncomeRows(member?.incomes, t);
+      if (incomeRows.length) {
+        details.push(
+          asTable(
+            `${memberTitle} - ${t("CORE_COMMON_INCOME_DETAILS", { defaultValue: "Income Details" })}`,
+            [fieldLabel, valueLabel],
+            incomeRows,
+            true
+          )
+        );
+      }
+
+      // 3. Vehicle details table for this member
+      const vehicleRows = getVehicleRows(member?.vehicles, t);
+      if (vehicleRows.length) {
+        details.push(
+          asTable(
+            `${memberTitle} - ${t("CORE_COMMON_VEHICLE_DETAILS", { defaultValue: "Vehicle Details" })}`,
+            [fieldLabel, valueLabel],
+            vehicleRows,
+            true
+          )
+        );
+      }
     });
   } else {
     details.push(
