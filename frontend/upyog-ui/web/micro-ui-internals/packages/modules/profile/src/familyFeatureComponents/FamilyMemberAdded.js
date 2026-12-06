@@ -168,7 +168,7 @@ const FamilyMemberAdded = () => {
 
   // Edit re-opens the Create Family steps for that member; their saved details are prefilled from the flow data
   const handleEditMember = (member, isApplicant) =>
-    navigate(isApplicant ? PROFILE_ROUTES.PROFILE_CREATE_FAMILY : `${PROFILE_ROUTES.PROFILE_CREATE_FAMILY}/profileDetails?member=${member.userUuid}`);
+    navigate(isApplicant ? `${PROFILE_ROUTES.PROFILE_CREATE_FAMILY}/profileDetails` : `${PROFILE_ROUTES.PROFILE_CREATE_FAMILY}/profileDetails?member=${member.userUuid}`);
 
   // Table column specifications conforming to Digit UI <Table>
   const columns = useMemo(() => [

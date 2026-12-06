@@ -32,6 +32,8 @@ import OtherDetails from "./ppp/OtherDetails";
 import PropertyDetails from "./ppp/PropertyDetails/PropertyDetails";
 import DocumentDetails from "./ppp/DocumentDetails";
 import FamilyDetails from "./ppp/FamilyDetails";
+import FamilyCheckPage from "./ppp/FamilyCheckPage";
+import FamilyInfoPage from "./ppp/FamilyInfoPage";
 
 
 
@@ -109,7 +111,9 @@ ProfileApplicationDetails,
 ProfileSearchApp: SearchApp,
 FamilyDesktopInbox,
 FamilyInboxTableConfig,
-FamilyDetails
+FamilyDetails,
+FamilyCheckPage,
+FamilyInfoPage
 };
 
 export const initPROFILEComponents = () => {

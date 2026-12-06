@@ -11,6 +11,28 @@
 export const createfamilyconfig =
     [
         {
+            "head": "FAMILY_INFO_PAGE_HEADER",
+            "body": [
+                {
+                    "route": "info",
+                    "component": "FamilyInfoPage",
+                    "withoutLabel": true,
+                    "key": "info",
+                    "type": "component",
+                    "nextStep": "profileDetails",
+                    "texts": {
+                        "submitBarLabel": "COMMON_NEXT",
+                        "header": "FAMILY_INFO_PAGE_HEADER",
+                        "cardText": "",
+                    },
+                    "timeLine":[{
+                        "currentStep":1,
+                        "actions":"ES_TITLE_INFO"
+                    }]
+                },
+            ],
+        },
+        {
             "head": "ES_TITLE_PROFILE_DETAILS",
             "body": [
                 {
@@ -28,7 +50,7 @@ export const createfamilyconfig =
                         "cardText": "",
                     },
                     "timeLine":[{
-                        "currentStep":1,
+                        "currentStep":2,
                         "actions":"ES_TITLE_PROFILE_DETAILS"
                     }]
                 },
@@ -52,7 +74,7 @@ export const createfamilyconfig =
                         "cardText": "",
                     },
                     "timeLine":[{
-                        "currentStep":2,
+                        "currentStep":3,
                         "actions":"ES_TITLE_FAMILY_DETAILS"
                     }]
                 },
@@ -77,7 +99,7 @@ export const createfamilyconfig =
                         "cardText": "",
                     },
                     "timeLine":[{
-                        "currentStep":3,
+                        "currentStep":4,
                         "actions":"ES_TITILE_PROPERTY_DETAILS"
                     }]
                 },
@@ -101,7 +123,7 @@ export const createfamilyconfig =
                         "cardText": "",
                     },
                     "timeLine":[{
-                        "currentStep":4,
+                        "currentStep":5,
                         "actions":"ES_TITLE_INCOME_DETAILS"
                     }]
                 },
@@ -124,7 +146,7 @@ export const createfamilyconfig =
                         "isMandatory": true,
                         "type": "component",
                         "timeLine":[{
-                            "currentStep":5,
+                            "currentStep":6,
                             "actions":"ES_TITLE_VEHICLE_DETAILS"
                         }]
                     },
@@ -138,7 +160,7 @@ export const createfamilyconfig =
                     "component": "OtherDetails",
                     "withoutLabel": true,
                     "key": "otherDetails",
-                    "nextStep": null,
+                    "nextStep": "checkPage",
                     "isMandatory": true,
                     "type": "component",
                     "hideInEmployee": true,
@@ -147,10 +169,30 @@ export const createfamilyconfig =
                         "header": "ES_TITLE_OTHER_DETAILS",
                     },
                     "timeLine":[{
-                        "currentStep":6,
+                        "currentStep":7,
                         "actions":"ES_TITLE_OTHER_DETAILS"
                     }]
                 },
             ],
         },
+        {
+            "head": "ES_TITLE_CHECK_YOUR_DETAILS",
+            "body": [{
+                "route": "checkPage",
+                "component": "FamilyCheckPage",
+                "key": "checkPage",
+                "nextStep": null,
+                "isMandatory": true,
+                "type": "component",
+                "timeLine": [{ 
+                    "currentStep": 8, 
+                    "actions": "ES_TITLE_CHECK_YOUR_DETAILS" 
+                }],
+                "texts": { 
+                    "submitBarLabel": "COMMON_NEXT", 
+                    "header": "ES_TITLE_CHECK_YOUR_DETAILS" 
+                }
+            }]
+        }
+
     ];

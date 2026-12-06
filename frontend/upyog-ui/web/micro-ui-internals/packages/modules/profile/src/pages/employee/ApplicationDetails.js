@@ -77,7 +77,6 @@ const ApplicationDetails = ({ parentRoute }) => {
           title: aIdx === 0 ? "ES_FAMILY_ADDRESS_DETAILS" : `${t("ES_FAMILY_ADDRESS_DETAILS")} ${aIdx + 1}`,
           asSectionHeader: true,
           values: [
-            { title: "ES_ADDRESS_TYPE", value: addr?.addressType },
             { title: "ES_HOUSE_NO", value: addr?.houseNo },
             { title: "ES_ADDRESS_LINE_1", value: addr?.addressLine1 },
             { title: "ES_ADDRESS_LINE_2", value: addr?.addressLine2 },
@@ -137,10 +136,7 @@ const ApplicationDetails = ({ parentRoute }) => {
                 { title: "ES_FAMILY_CATEGORY", value: found.category },
                 { title: "CS_INBOX_STATUS_FILTER", value: found.status },
                 { title: "ES_OCCUPATION", value: found.occupation },
-                { title: "ES_FAMILY_ADDRESS_PROPERTY_ID", value: found.familyAddressPropertyId },
-                { title: "ES_APPROVED_BY", value: found.approvedBy },
-                { title: "ES_APPROVAL_DATE", value: found.approvalDate ? formatFamilyDate(found.approvalDate, t) : null },
-                { title: "ES_FAMILY_CERTIFICATE_ID", value: found.familyCertificateId },
+                { title: "ES_APPROVAL_DATE", value: found.approvalDate ? formatFamilyDate(found.approvalDate, t) : null }
               ],
             },
             ...addressSections,
