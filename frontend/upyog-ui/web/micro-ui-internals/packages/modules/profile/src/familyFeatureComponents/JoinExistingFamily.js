@@ -137,7 +137,7 @@ const JoinExistingFamily = () => {
     sessionStorage.setItem("Digit.family.joinData", JSON.stringify(joinData));
 
     // Redirect to Create Family multi-step flow starting at profileDetails
-    navigate(`${PROFILE_ROUTES.PROFILE_CREATE_FAMILY}/profileDetails?flow=join`);
+    navigate(`${PROFILE_ROUTES.PROFILE_CREATE_FAMILY}/info?flow=join`);
   };
 
   const canSearch = aadhaar.length === AADHAAR_LENGTH || getFamilyIdLength(familyId) === FAMILY_ID_LENGTH;

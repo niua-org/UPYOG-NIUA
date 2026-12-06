@@ -158,7 +158,7 @@ const FamilyCreate = ({ parentRoute }) => {
     config = config.concat(obj.body.filter((a) => !a.hideInCitizen));
   });
 
-  config.indexRoute = "profileDetails";
+  config.indexRoute = "info";
 
   return (
     <React.Fragment>
