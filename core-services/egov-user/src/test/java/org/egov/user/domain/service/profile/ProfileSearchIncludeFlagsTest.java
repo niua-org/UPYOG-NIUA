@@ -28,6 +28,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -272,6 +273,32 @@ public class ProfileSearchIncludeFlagsTest {
         CustomException ex = assertThrows(CustomException.class, () -> validator.validateSearch(req));
         assertEquals(UserConstants.ERROR_INVALID_SEARCH_CRITERIA, ex.getCode());
         assertEquals(UserConstants.MSG_MULTIPLE_USERS_SEARCH_NOT_SUPPORTED, ex.getMessage());
+    }
+
+    @Test
+    @DisplayName("Should support searching multiple UUIDs via 'uuids' field in ProfileSearchRequest")
+    public void testProfileSearchRequestDeserialization_UuidsFieldSucceeds() throws Exception {
+        String jsonMultipleUuids = "{\"tenantId\":\"pg.citya\",\"uuids\":[\"uuid-1\",\"uuid-2\"]}";
+        ProfileSearchRequest req = objectMapper.readValue(jsonMultipleUuids, ProfileSearchRequest.class);
+        assertEquals(Arrays.asList("uuid-1", "uuid-2"), req.getUuids());
+        assertFalse(req.isMultipleUuidsProvided());
+
+        ProfileValidatorImpl validator = new ProfileValidatorImpl(null);
+        assertDoesNotThrow(() -> validator.validateSearch(req));
+
+        User u1 = createSampleUser("uuid-1");
+        User u2 = createSampleUser("uuid-2");
+        when(userRepository.findAll(any(UserSearchCriteria.class))).thenReturn(Arrays.asList(u1, u2));
+
+        List<User> results = profileService.searchProfile(req);
+        assertNotNull(results);
+        assertEquals(2, results.size());
+        assertEquals("uuid-1", results.get(0).getUuid());
+        assertEquals("uuid-2", results.get(1).getUuid());
+
+        ArgumentCaptor<UserSearchCriteria> criteriaCaptor = ArgumentCaptor.forClass(UserSearchCriteria.class);
+        verify(userRepository, times(1)).findAll(criteriaCaptor.capture());
+        assertEquals(Arrays.asList("uuid-1", "uuid-2"), criteriaCaptor.getValue().getUuid());
     }
 
     @Test

@@ -7,7 +7,6 @@ import org.upyog.family.util.AssetConstants;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.springframework.web.client.RestTemplate;
 
 import java.util.Collections;
 import java.util.HashMap;
@@ -29,14 +28,14 @@ import static org.mockito.Mockito.when;
 class PropertyOtpClientImplTest {
 
     private FamilyConfiguration userConfiguration;
-    private RestTemplate restTemplate;
+    private ServiceRequestRepository serviceRequestRepository;
     private PropertyOtpClientImpl client;
 
     @BeforeEach
     void setUp() {
         userConfiguration = mock(FamilyConfiguration.class);
-        restTemplate = mock(RestTemplate.class);
-        client = new PropertyOtpClientImpl(userConfiguration, restTemplate, null);
+        serviceRequestRepository = mock(ServiceRequestRepository.class);
+        client = new PropertyOtpClientImpl(userConfiguration, serviceRequestRepository, null);
     }
 
     /**
@@ -53,12 +52,12 @@ class PropertyOtpClientImplTest {
     }
 
     @Test
-    @DisplayName("sendOtp when fixed OTP enabled does not invoke RestTemplate")
+    @DisplayName("sendOtp when fixed OTP enabled does not invoke ServiceRequestRepository")
     void testSendOtp_FixedEnabled_NoHttpCall() {
         when(userConfiguration.getPropertyOtpFixedEnabled()).thenReturn(true);
 
         client.sendOtp("9876543210", "pb.amritsar", new RequestInfo());
-        verifyNoInteractions(restTemplate);
+        verifyNoInteractions(serviceRequestRepository);
     }
 
     @Test
@@ -67,7 +66,7 @@ class PropertyOtpClientImplTest {
         when(userConfiguration.getPropertyOtpFixedEnabled()).thenReturn(false);
         when(userConfiguration.getOtpHost()).thenReturn("http://egov-otp:8080");
         when(userConfiguration.getOtpCreatePath()).thenReturn("/otp/v1/_create");
-        when(restTemplate.postForObject(anyString(), any(), any())).thenThrow(new RuntimeException("Connection refused"));
+        when(serviceRequestRepository.fetchResult(anyString(), any())).thenThrow(new RuntimeException("Connection refused"));
 
         CustomException ex = assertThrows(CustomException.class, () ->
                 client.sendOtp("9876543210", "pb.amritsar", new RequestInfo()));
@@ -80,7 +79,7 @@ class PropertyOtpClientImplTest {
         when(userConfiguration.getPropertyOtpFixedEnabled()).thenReturn(false);
         when(userConfiguration.getOtpHost()).thenReturn("http://egov-otp:8080");
         when(userConfiguration.getOtpCreatePath()).thenReturn("/otp/v1/_create");
-        when(restTemplate.postForObject(anyString(), any(), any())).thenReturn(Collections.emptyMap());
+        when(serviceRequestRepository.fetchResult(anyString(), any())).thenReturn(Collections.emptyMap());
 
         CustomException ex = assertThrows(CustomException.class, () ->
                 client.sendOtp("9876543210", "pb.amritsar", new RequestInfo()));

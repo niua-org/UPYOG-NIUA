@@ -13,7 +13,6 @@ import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Repository;
-import org.springframework.web.client.RestTemplate;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -33,33 +32,33 @@ import java.util.Map;
 public class PropertyOtpClientImpl implements PropertyOtpClient {
 
     private final FamilyConfiguration familyConfiguration;
-    private final RestTemplate restTemplate;
+    private final ServiceRequestRepository serviceRequestRepository;
     private final KafkaProducer kafkaProducer;
 
     /**
      * Constructs {@link PropertyOtpClientImpl} with required configuration and optional communication templates.
      *
-     * @param familyConfiguration application configuration
-     * @param restTemplate HTTP rest template
-     * @param kafkaProducer Kafka message publisher
+     * @param familyConfiguration      application configuration
+     * @param serviceRequestRepository HTTP request repository
+     * @param kafkaProducer            Kafka message publisher
      */
     @Autowired
     public PropertyOtpClientImpl(FamilyConfiguration familyConfiguration,
-                                 @Autowired(required = false) RestTemplate restTemplate,
+                                 ServiceRequestRepository serviceRequestRepository,
                                  @Autowired(required = false) KafkaProducer kafkaProducer) {
         this.familyConfiguration = familyConfiguration;
-        this.restTemplate = restTemplate != null ? restTemplate : new RestTemplate();
+        this.serviceRequestRepository = serviceRequestRepository;
         this.kafkaProducer = kafkaProducer;
     }
 
     /**
      * Convenience constructor without Kafka producer.
      *
-     * @param familyConfiguration application configuration
-     * @param restTemplate HTTP rest template
+     * @param familyConfiguration      application configuration
+     * @param serviceRequestRepository HTTP request repository
      */
-    public PropertyOtpClientImpl(FamilyConfiguration familyConfiguration, RestTemplate restTemplate) {
-        this(familyConfiguration, restTemplate, null);
+    public PropertyOtpClientImpl(FamilyConfiguration familyConfiguration, ServiceRequestRepository serviceRequestRepository) {
+        this(familyConfiguration, serviceRequestRepository, null);
     }
 
     /**
@@ -102,7 +101,7 @@ public class PropertyOtpClientImpl implements PropertyOtpClient {
         HttpEntity<Map<String, Object>> entity = new HttpEntity<>(requestBody, headers);
 
         try {
-            Map<String, Object> response = restTemplate.postForObject(url, entity, Map.class);
+            Map<String, Object> response = (Map<String, Object>) serviceRequestRepository.fetchResult(url, entity);
             if (response == null || !response.containsKey(AssetConstants.OTP_JSON_OTP)) {
                 log.error("[PROPERTY-OTP-CLIENT] OTP service returned null or missing OTP response object at {}", url);
                 throw new CustomException(AssetConstants.ERROR_OTP_DISPATCH_FAILED, AssetConstants.MSG_OTP_DISPATCH_FAILED);
@@ -167,7 +166,7 @@ public class PropertyOtpClientImpl implements PropertyOtpClient {
         HttpEntity<Map<String, Object>> entity = new HttpEntity<>(requestBody, headers);
 
         try {
-            Map<String, Object> response = restTemplate.postForObject(url, entity, Map.class);
+            Map<String, Object> response = (Map<String, Object>) serviceRequestRepository.fetchResult(url, entity);
             if (response != null && response.containsKey(AssetConstants.OTP_JSON_OTP)) {
                 Object otpObj = response.get(AssetConstants.OTP_JSON_OTP);
                 if (otpObj instanceof Map) {

@@ -391,12 +391,6 @@ public final class UserConstants {
     public static final String JSON_PROPERTY_FATHER_OR_HUSBAND_NAME = "fatherOrHusbandName";
     public static final String JSON_PROPERTY_RELATIONSHIP = "relationship";
 
-    // =========================================================================
-    // 11. Member Synchronization & Document Reference Types
-    // =========================================================================
-    public static final String DOC_REF_TYPE_CITIZEN_PROFILE = "CITIZEN_PROFILE";
-
-    public static final String UNKNOWN_USER_UUID = "UNKNOWN";
     public static final String DEFAULT_TENANT_ID = "pg.citya";
     public static final String DEFAULT_CITIZEN_NAME = "Citizen";
 
@@ -410,18 +404,10 @@ public final class UserConstants {
     public static final String JSON_KEY_IS_RESYNC = "isResync";
     public static final String JSON_KEY_IS_VERIFIED = "isVerified";
 
-    public static final String ERROR_SERVICE_UNAVAILABLE = "SERVICE_UNAVAILABLE";
-    public static final String MSG_SERVICE_UNAVAILABLE_MEMBER_ASSET = "MemberAssetService is not configured";
     public static final String MSG_INTER_SERVICE_REQUIRED = "Inter-service call required";
     public static final String MSG_SEARCH_CITIZEN_BY_AADHAAR_RESTRICTED = "Searching citizen by Aadhaar is restricted to trusted internal services";
     public static final String MSG_TENANT_ID_UNDETERMINED = "Tenant ID cannot be determined: state-level tenant ID is not configured";
 
-    public static final String MSG_MEMBER_ASSET_SYNC_PAYLOAD_NULL = "MemberAssetSyncRequest payload cannot be null";
-    public static final String MSG_CITIZEN_USER_UUID_REQUIRED = "Citizen userUuid is required for asset synchronization";
-    public static final String MSG_MEMBER_ASSETS_SYNC_SUCCESS = "Member demographics and assets synchronized successfully";
-    public static final String MSG_USER_RECORD_NOT_FOUND_PREFIX = "User record with UUID ";
-    public static final String MSG_USER_RECORD_NOT_FOUND_SUFFIX = " does not exist in eg_user";
-    public static final String MSG_SYNC_ERROR_PREFIX = "Synchronization error: ";
     public static final String MSG_DOCUMENT_NOT_FOUND_PREFIX = "Document not found with ID: ";
     public static final String MSG_REQUESTER_HOST_NOT_CONFIGURED = "requester.service.host is not configured";
     public static final String MSG_REQUESTER_VERIFY_ENDPOINT_NOT_CONFIGURED = "requester.aadhaar.verify.endpoint is not configured";

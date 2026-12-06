@@ -9,8 +9,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.web.client.RestTemplate;
 import org.upyog.family.config.FamilyConfiguration;
+import org.upyog.family.persistence.repository.ServiceRequestRepository;
 import org.upyog.family.util.FamilyConstants;
 
 import java.util.ArrayList;
@@ -35,7 +35,7 @@ import static org.mockito.Mockito.when;
 class FamilyMasterDataServiceImplTest {
 
     @Mock
-    private RestTemplate restTemplate;
+    private ServiceRequestRepository serviceRequestRepository;
 
     @Mock
     private FamilyConfiguration configuration;
@@ -76,7 +76,7 @@ class FamilyMasterDataServiceImplTest {
         mdmsRes.put("Family", commonMasters);
         response.put("MdmsRes", mdmsRes);
 
-        when(restTemplate.postForObject(anyString(), any(), eq(Map.class))).thenReturn(response);
+        when(serviceRequestRepository.fetchResult(anyString(), any())).thenReturn(response);
 
         Set<String> result = masterDataService.getAllowedRelationships(new RequestInfo(), "pg.citya");
 
@@ -103,7 +103,7 @@ class FamilyMasterDataServiceImplTest {
         mdmsRes.put("Family", commonMasters);
         response.put("MdmsRes", mdmsRes);
 
-        when(restTemplate.postForObject(anyString(), any(), eq(Map.class))).thenReturn(response);
+        when(serviceRequestRepository.fetchResult(anyString(), any())).thenReturn(response);
 
         assertDoesNotThrow(() -> masterDataService.validateRelationship(new RequestInfo(), "pg.citya", "HEAD"));
     }
@@ -124,7 +124,7 @@ class FamilyMasterDataServiceImplTest {
         mdmsRes.put("Family", commonMasters);
         response.put("MdmsRes", mdmsRes);
 
-        when(restTemplate.postForObject(anyString(), any(), eq(Map.class))).thenReturn(response);
+        when(serviceRequestRepository.fetchResult(anyString(), any())).thenReturn(response);
 
         CustomException ex = assertThrows(CustomException.class, () ->
                 masterDataService.validateRelationship(new RequestInfo(), "pg.citya", "NEIGHBOR"));
@@ -134,7 +134,7 @@ class FamilyMasterDataServiceImplTest {
     @Test
     @DisplayName("getAllowedRelationships should return empty set when MDMS call fails")
     void getAllowedRelationships_FallbackOnException() {
-        when(restTemplate.postForObject(anyString(), any(), eq(Map.class))).thenThrow(new RuntimeException("Connection timed out"));
+        when(serviceRequestRepository.fetchResult(anyString(), any())).thenThrow(new RuntimeException("Connection timed out"));
 
         Set<String> result = masterDataService.getAllowedRelationships(new RequestInfo(), "pg.citya");
 
@@ -162,7 +162,7 @@ class FamilyMasterDataServiceImplTest {
         mdmsRes.put("Family", commonMasters);
         response.put("MdmsRes", mdmsRes);
 
-        when(restTemplate.postForObject(anyString(), any(), eq(Map.class))).thenReturn(response);
+        when(serviceRequestRepository.fetchResult(anyString(), any())).thenReturn(response);
 
         assertDoesNotThrow(() -> masterDataService.validateCategory(new RequestInfo(), "pg.citya", "GENERAL"));
         assertDoesNotThrow(() -> masterDataService.validateCategory(new RequestInfo(), "pg.citya", "OBC"));
@@ -192,7 +192,7 @@ class FamilyMasterDataServiceImplTest {
         mdmsRes.put("Family", commonMasters);
         response.put("MdmsRes", mdmsRes);
 
-        when(restTemplate.postForObject(anyString(), any(), eq(Map.class))).thenReturn(response);
+        when(serviceRequestRepository.fetchResult(anyString(), any())).thenReturn(response);
 
         assertDoesNotThrow(() -> masterDataService.validateOccupation(new RequestInfo(), "pg.citya", "SALARIED"));
         assertDoesNotThrow(() -> masterDataService.validateOccupation(new RequestInfo(), "pg.citya", "BUSINESS"));
@@ -220,7 +220,7 @@ class FamilyMasterDataServiceImplTest {
         mdmsRes.put("Family", familyMasters);
         response.put("MdmsRes", mdmsRes);
 
-        when(restTemplate.postForObject(anyString(), any(), eq(Map.class))).thenReturn(response);
+        when(serviceRequestRepository.fetchResult(anyString(), any())).thenReturn(response);
 
         assertDoesNotThrow(() -> masterDataService.validateIncomeSource(new RequestInfo(), "pg.citya", "SALARIED"));
         assertDoesNotThrow(() -> masterDataService.validateIncomeSource(new RequestInfo(), "pg.citya", "AGRICULTURE"));
@@ -255,7 +255,7 @@ class FamilyMasterDataServiceImplTest {
         mdmsRes.put("PropertyTax", ptMasters);
         response.put("MdmsRes", mdmsRes);
 
-        when(restTemplate.postForObject(anyString(), any(), eq(Map.class))).thenReturn(response);
+        when(serviceRequestRepository.fetchResult(anyString(), any())).thenReturn(response);
 
         assertDoesNotThrow(() -> masterDataService.validatePropertyType(new RequestInfo(), "pg.citya", "RESIDENTIAL"));
         assertDoesNotThrow(() -> masterDataService.validatePropertyType(new RequestInfo(), "pg.citya", "BUILTUP.SHAREDPROPERTY"));
@@ -285,7 +285,7 @@ class FamilyMasterDataServiceImplTest {
         mdmsRes.put("PropertyTax", ptMasters);
         response.put("MdmsRes", mdmsRes);
 
-        when(restTemplate.postForObject(anyString(), any(), eq(Map.class))).thenReturn(response);
+        when(serviceRequestRepository.fetchResult(anyString(), any())).thenReturn(response);
 
         assertDoesNotThrow(() -> masterDataService.validatePropertyUsage(new RequestInfo(), "pg.citya", "SELF_OCCUPIED"));
         assertDoesNotThrow(() -> masterDataService.validatePropertyUsage(new RequestInfo(), "pg.citya", "RENTED"));
@@ -304,7 +304,7 @@ class FamilyMasterDataServiceImplTest {
     @DisplayName("getAllowedRelationships should not cache empty results when MDMS fails, allowing subsequent recovery")
     void getAllowedRelationships_DoesNotCacheNegativeEmptyResult() {
         // First call fails
-        when(restTemplate.postForObject(anyString(), any(), eq(Map.class)))
+        when(serviceRequestRepository.fetchResult(anyString(), any()))
                 .thenThrow(new RuntimeException("MDMS temporary outage"))
                 .thenReturn(createValidRelationshipResponse("SELF", "SPOUSE"));
 
@@ -327,14 +327,14 @@ class FamilyMasterDataServiceImplTest {
     @DisplayName("refreshCache should retain previous valid cache when MDMS fails")
     void refreshCache_RetainsPreviousValidCacheOnFailure() {
         // Populate cache with valid response
-        when(restTemplate.postForObject(anyString(), any(), eq(Map.class)))
+        when(serviceRequestRepository.fetchResult(anyString(), any()))
                 .thenReturn(createValidRelationshipResponse("SELF", "SON"));
 
         Set<String> initial = masterDataService.getAllowedRelationships(new RequestInfo(), "pg.citya");
         assertEquals(2, initial.size());
 
         // Next refresh fails
-        when(restTemplate.postForObject(anyString(), any(), eq(Map.class)))
+        when(serviceRequestRepository.fetchResult(anyString(), any()))
                 .thenThrow(new RuntimeException("Network timeout"));
 
         Set<String> refreshed = masterDataService.refreshCache(new RequestInfo(), "pg.citya");
@@ -367,7 +367,7 @@ class FamilyMasterDataServiceImplTest {
         mdmsRes.put("Family", commonMasters);
         response.put("MdmsRes", mdmsRes);
 
-        when(restTemplate.postForObject(anyString(), any(), eq(Map.class))).thenReturn(response);
+        when(serviceRequestRepository.fetchResult(anyString(), any())).thenReturn(response);
 
         Set<String> result = masterDataService.getAllowedOwnershipTypes(new RequestInfo(), "pg.citya");
 
@@ -400,7 +400,7 @@ class FamilyMasterDataServiceImplTest {
         mdmsRes.put("Family", commonMasters);
         response.put("MdmsRes", mdmsRes);
 
-        when(restTemplate.postForObject(anyString(), any(), eq(Map.class))).thenReturn(response);
+        when(serviceRequestRepository.fetchResult(anyString(), any())).thenReturn(response);
 
         assertDoesNotThrow(() -> masterDataService.validateOwnershipType(new RequestInfo(), "pg.citya", "INDIVIDUAL"));
         assertDoesNotThrow(() -> masterDataService.validateOwnershipType(new RequestInfo(), "pg.citya", "JOINT"));
@@ -423,7 +423,7 @@ class FamilyMasterDataServiceImplTest {
         mdmsRes.put("Family", commonMasters);
         response.put("MdmsRes", mdmsRes);
 
-        when(restTemplate.postForObject(anyString(), any(), eq(Map.class))).thenReturn(response);
+        when(serviceRequestRepository.fetchResult(anyString(), any())).thenReturn(response);
 
         CustomException ex = assertThrows(CustomException.class, () ->
                 masterDataService.validateOwnershipType(new RequestInfo(), "pg.citya", "INSTITUTION"));
@@ -446,7 +446,7 @@ class FamilyMasterDataServiceImplTest {
         mdmsRes.put("Family", commonMasters);
         response.put("MdmsRes", mdmsRes);
 
-        when(restTemplate.postForObject(anyString(), any(), eq(Map.class))).thenReturn(response);
+        when(serviceRequestRepository.fetchResult(anyString(), any())).thenReturn(response);
 
         CustomException ex = assertThrows(CustomException.class, () ->
                 masterDataService.validateOwnershipType(new RequestInfo(), "pg.citya", "INDIVIDUAL.SINGLEOWNER"));
@@ -460,7 +460,7 @@ class FamilyMasterDataServiceImplTest {
     @Test
     @DisplayName("validateOwnershipType should fail closed when MDMS returns empty or unreachable")
     void validateOwnershipType_FailsClosedWhenMdmsEmpty() {
-        when(restTemplate.postForObject(anyString(), any(), eq(Map.class))).thenReturn(Collections.emptyMap());
+        when(serviceRequestRepository.fetchResult(anyString(), any())).thenReturn(Collections.emptyMap());
 
         CustomException ex = assertThrows(CustomException.class, () ->
                 masterDataService.validateOwnershipType(new RequestInfo(), "pg.cityb", "INDIVIDUAL"));
@@ -471,7 +471,7 @@ class FamilyMasterDataServiceImplTest {
     @Test
     @DisplayName("getAllowedOwnershipTypes should throw CustomException when MDMS returns empty")
     void getAllowedOwnershipTypes_MdmsEmpty_ThrowsCustomException() {
-        when(restTemplate.postForObject(anyString(), any(), eq(Map.class))).thenReturn(Collections.emptyMap());
+        when(serviceRequestRepository.fetchResult(anyString(), any())).thenReturn(Collections.emptyMap());
 
         CustomException ex = assertThrows(CustomException.class, () ->
                 masterDataService.getAllowedOwnershipTypes(new RequestInfo(), "pg.cityc"));

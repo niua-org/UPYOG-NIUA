@@ -527,5 +527,45 @@ public class ProfileSection8ValidationTest {
             assertEquals(UserConstants.UG_USER_PROFILE_NON_EDITABLE_MOBILE, ex.getCode());
             assertTrue(ex.getMessage().contains("Mobile Number"));
         }
+
+        @Test
+        @DisplayName("validateUpdate should reject email change for external call but allow email and parent names for inter-service call")
+        public void shouldAllowDemographicsAndEmailUpdateForInterServiceCall() {
+            User existing = User.builder()
+                    .id(1001L)
+                    .uuid("u-1234")
+                    .mobileNumber("9876543210")
+                    .name("Aarav Sharma")
+                    .fatherName("Old Father")
+                    .motherName("Old Mother")
+                    .emailId("old@example.com")
+                    .dob(createDate(1990, 8, 15))
+                    .gender(Gender.MALE)
+                    .build();
+
+            UserRequest incoming = UserRequest.builder()
+                    .id(1001L)
+                    .uuid("u-1234")
+                    .fatherName("New Father")
+                    .motherName("New Mother")
+                    .emailId("new@example.com")
+                    .build();
+
+            ProfileUpdateRequest updateReq = ProfileUpdateRequest.builder()
+                    .profile(incoming)
+                    .isResync(false)
+                    .build();
+
+            CustomException externalEx = assertThrows(CustomException.class,
+                    () -> profileValidator.validateUpdate(updateReq, existing, false));
+            assertEquals(UserConstants.UG_USER_PROFILE_NON_EDITABLE_FATHER_NAME, externalEx.getCode());
+
+            assertDoesNotThrow(() -> profileValidator.validateUpdate(updateReq, existing, true));
+
+            incoming.setMobileNumber("9999999999");
+            CustomException mobileEx = assertThrows(CustomException.class,
+                    () -> profileValidator.validateUpdate(updateReq, existing, true));
+            assertEquals(UserConstants.UG_USER_PROFILE_NON_EDITABLE_MOBILE, mobileEx.getCode());
+        }
     }
 }
