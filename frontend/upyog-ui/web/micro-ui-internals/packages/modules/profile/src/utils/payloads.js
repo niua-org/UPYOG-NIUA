@@ -587,6 +587,12 @@ export const buildCreateFamilyPayload = ({ membersList, tenantId, selectedHeadUu
       consentToken: member.consentToken || profileDetails.consentToken || undefined,
       consentDate: member.consentDate || profileDetails.consentDate || undefined,
       effectiveFrom: member.effectiveFrom || profileDetails.effectiveFrom || undefined,
+      ...(otherDetails.agricultureLocalityType?.code && {
+        additionalDetails: {
+          ...(member.additionalDetails || {}),
+          agricultureLocalityType: otherDetails.agricultureLocalityType.code,
+        },
+      }),
       residingInIndia: true,
       maritalStatus,
       isVoterInState: isVoterEnrolled,
@@ -1068,6 +1074,12 @@ export const buildJoinFamilyPayload = ({
     consentToken: verifiedData?.consentToken || undefined,
     consentDate: verifiedData?.consentDate || undefined,
     effectiveFrom: verifiedData?.effectiveFrom || undefined,
+    ...(otherDetails.agricultureLocalityType?.code && {
+      additionalDetails: {
+        ...(verifiedData?.additionalDetails || {}),
+        agricultureLocalityType: otherDetails.agricultureLocalityType.code,
+      },
+    }),
     residingInIndia: true,
     maritalStatus,
     isVoterInState: isVoterEnrolled,
@@ -1079,7 +1091,7 @@ export const buildJoinFamilyPayload = ({
     isDivyang,
     ...(isDivyang && {
       divyangStatus: profileDetails.divyangStatus?.code || undefined,
-      divyangType: profileDetails.disabilityType?.name || profileDetails.disabilityType?.code || undefined,
+      divyangType: profileDetails.disabilityType?.code || undefined,
       divyangPercentage: profileDetails.disabilityPercentage ? Number(profileDetails.disabilityPercentage) : undefined,
       divyangDocFilestoreId: profileDetails.disabilityProof?.fileStoreId || undefined,
       divyangCertificateIssuedBy: profileDetails.disabilityIssuer?.code || undefined,

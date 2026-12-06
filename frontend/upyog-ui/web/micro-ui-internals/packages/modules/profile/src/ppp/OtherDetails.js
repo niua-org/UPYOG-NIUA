@@ -9,7 +9,7 @@ import { formatMasterOptions } from "../utils";
  *
  * Sections:
  *  1. Agriculture Property Details
- *       Do you own agricultural land?* -> Yes -> multi-entry list of land parcels.
+ *       Do you own agricultural land?* -> Yes -> locality type -> multi-entry list of land parcels.
  *       Each entry: Is land located in State?* -> District*, Ward/Village*, Unit of land*, Land Area*
  *       "+ Add More Agriculture Land" button adds a new blank entry (no max limit).
  *       Delete button on each card (first card cannot be deleted when list has only 1 entry).
@@ -77,6 +77,9 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
   // Non-agriculture form fields
   const [form, setForm] = useState({
     ownsAgriculturalLand: saved.ownsAgriculturalLand || null,
+    agricultureLocalityType: saved.agricultureLocalityType ||
+      saved.agricultureList?.[0]?.localityType ||
+      null,
     highestEducation: saved.highestEducation || null,
     passingYear: saved.passingYear || null,
     hasBankAccount: saved.hasBankAccount || null,
@@ -139,7 +142,7 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
   const { data: familyDetails = {} } = Digit.Hooks.useEnabledMDMS(
     stateId,
     "Family",
-    [{ name: "EducationDetails" }, { name: "Districts" }, { name: "Village" }, { name: "LandUnits" }],
+    [{ name: "EducationDetails" }, { name: "Districts" }, { name: "Village" }, { name: "LandUnits" }, { name: "LocalityType" }],
     {
       select: (data) => {
         const family = data?.["Family"] || {};
@@ -148,6 +151,7 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
           Village: formatMasterOptions(family.Village),
           Districts: formatMasterOptions(family.Districts),
           LandUnits: formatMasterOptions(family.LandUnits),
+          LocalityType: formatMasterOptions(family.LocalityType).filter((option) => option.active !== "false"),
         };
       },
     },
@@ -157,9 +161,11 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
     Village: VILLAGE_OPTIONS = [],
     Districts: districtOptions = [],
     LandUnits: LandUnits = [],
+    LocalityType: localityTypeOptions = [],
   } = familyDetails;
 
-  const showAgriculturalDetails = form.ownsAgriculturalLand?.code === "YES";
+  const ownsAgriculturalLand = form.ownsAgriculturalLand?.code === "YES";
+  const showAgriculturalDetails = ownsAgriculturalLand && !!form.agricultureLocalityType;
   const showBankDetails = form.hasBankAccount?.code === "YES";
   const isBelow10th = form.highestEducation?.code === "BELOW_10TH";
 
@@ -202,6 +208,9 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
   const collectErrors = () => {
     const nextErrors = {};
     if (!form.ownsAgriculturalLand) nextErrors.ownsAgriculturalLand = "CORE_COMMON_REQUIRED_ERRMSG";
+    if (ownsAgriculturalLand && !form.agricultureLocalityType) {
+      nextErrors.agricultureLocalityType = "CORE_COMMON_REQUIRED_ERRMSG";
+    }
     if (!form.highestEducation) nextErrors.highestEducation = "CORE_COMMON_REQUIRED_ERRMSG";
     if (form.highestEducation && !isBelow10th && !form.passingYear) nextErrors.passingYear = "CORE_COMMON_REQUIRED_ERRMSG";
     if (!form.hasBankAccount) nextErrors.hasBankAccount = "CORE_COMMON_REQUIRED_ERRMSG";
@@ -275,6 +284,7 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
                 setForm((prev) => ({
                   ...prev,
                   ownsAgriculturalLand: value,
+                  ...(value?.code === "NO" && { agricultureLocalityType: null }),
                 }));
                 setErrors((prev) => ({ ...prev, ownsAgriculturalLand: null }));
                 if (value?.code === "NO") {
@@ -289,6 +299,23 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
               disable={isViewMode}
             />
           </FormField>
+          {ownsAgriculturalLand && (
+            <FormField label={t("AGRICULTURE_LAND_PLACE")} required error={errors.agricultureLocalityType} t={t}>
+              <Dropdown
+                selected={form.agricultureLocalityType}
+                select={(value) => {
+                  setForm((prev) => ({ ...prev, agricultureLocalityType: value }));
+                  setErrors((prev) => ({ ...prev, agricultureLocalityType: null }));
+                  setLandErrors({});
+                }}
+                option={localityTypeOptions}
+                optionKey="i18nKey"
+                t={t}
+                placeholder={t("SELECT")}
+                disable={isViewMode}
+              />
+            </FormField>
+          )}
         </div>
 
         {/* Multi-entry land cards */}
