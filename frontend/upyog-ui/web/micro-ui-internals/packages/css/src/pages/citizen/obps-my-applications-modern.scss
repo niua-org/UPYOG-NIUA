@@ -1,7 +1,7 @@
 /* Citizen OBPS My Applications Modern Stylesheet (CSP Compliant) */
 
 .obps-citizen-container {
-  padding: 8px 16px 48px;
+  padding: var(--spacing-sm) var(--spacing-md) 48px;
 
   /* Header Wrap */
   .obps-citizen-header-wrap {
@@ -10,7 +10,7 @@
     align-items: center;
     flex-wrap: wrap;
     gap: 16px;
-    margin-bottom: 24px;
+    margin-bottom: var(--spacing-lg);
 
     .obps-citizen-title-block {
       display: flex;
@@ -20,7 +20,7 @@
 
       .obps-citizen-page-title {
         font-size: 26px !important;
-        font-weight: 700 !important;
+        font-weight: var(--weight-bold) !important;
         color: #1e293b !important;
         margin: 0 !important;
         letter-spacing: -0.02em;
@@ -28,11 +28,11 @@
 
       .obps-citizen-count-badge {
         font-size: 13px;
-        font-weight: 700;
+        font-weight: var(--weight-bold);
         color: #7c3aed;
         background: #f5f3ff;
         border: 1px solid #ddd6fe;
-        padding: 4px 12px;
+        padding: var(--spacing-xs) 12px;
         border-radius: 9999px;
       }
     }
@@ -46,8 +46,8 @@
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        padding: 8px 16px;
-        background: #ffffff;
+        padding: var(--spacing-sm) var(--spacing-md);
+        background: var(--white);
         color: #7c3aed;
         border: 1px solid #ddd6fe;
         border-radius: 9px;
@@ -75,16 +75,16 @@
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
     gap: 20px;
-    margin-top: 16px;
+    margin-top: var(--spacing-md);
     margin-bottom: 28px;
   }
 
   /* Individual Card */
   .obps-citizen-card {
-    background: #ffffff;
+    background: var(--white);
     border: 1px solid #e2e8f0;
     border-radius: 14px;
-    padding: 22px 24px;
+    padding: 22px var(--spacing-lg);
     box-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.04), 0 1px 3px rgba(0, 0, 0, 0.02);
     display: flex;
     flex-direction: column;
@@ -119,7 +119,7 @@
       justify-content: space-between;
       align-items: flex-start;
       gap: 12px;
-      margin-bottom: 16px;
+      margin-bottom: var(--spacing-md);
       padding-bottom: 14px;
       border-bottom: 1px solid #f1f5f9;
 
@@ -131,7 +131,7 @@
         .obps-card-type-badge {
           display: inline-block;
           font-size: 11px;
-          font-weight: 700;
+          font-weight: var(--weight-bold);
           text-transform: uppercase;
           letter-spacing: 0.04em;
           color: #7c3aed;
@@ -148,7 +148,7 @@
 
         .obps-card-id-value {
           font-size: 16px;
-          font-weight: 700;
+          font-weight: var(--weight-bold);
           color: #0f172a;
           letter-spacing: -0.01em;
           word-break: break-all;
@@ -158,8 +158,8 @@
 
       .obps-status-badge {
         font-size: 12px;
-        font-weight: 700;
-        padding: 4px 10px;
+        font-weight: var(--weight-bold);
+        padding: var(--spacing-xs) 10px;
         border-radius: 9999px;
         white-space: nowrap;
         text-transform: capitalize;
@@ -232,7 +232,7 @@
 
           &.highlight-sla {
             color: #d97706;
-            font-weight: 700;
+            font-weight: var(--weight-bold);
           }
         }
       }
@@ -258,7 +258,7 @@
         align-items: center;
         justify-content: center;
         gap: 6px;
-        padding: 9px 16px;
+        padding: 9px var(--spacing-md);
         background: #f8fafc;
         color: #7c3aed;
         border: 1px solid #ddd6fe;
@@ -270,7 +270,7 @@
 
         &:hover {
           background: #7c3aed;
-          color: #ffffff;
+          color: var(--white);
           border-color: #7c3aed;
         }
       }
@@ -281,9 +281,9 @@
         align-items: center;
         justify-content: center;
         gap: 6px;
-        padding: 9px 16px;
+        padding: 9px var(--spacing-md);
         background: #7c3aed;
-        color: #ffffff;
+        color: var(--white);
         border: none;
         border-radius: 9px;
         font-size: 13.5px;
@@ -304,9 +304,9 @@
         align-items: center;
         justify-content: center;
         gap: 6px;
-        padding: 9px 16px;
-        background: #a82227;
-        color: #ffffff;
+        padding: 9px var(--spacing-md);
+        background: var(--primary-main);
+        color: var(--white);
         border: none;
         border-radius: 9px;
         font-size: 13.5px;
@@ -325,11 +325,11 @@
 
   /* Search Footer Banner */
   .obps-search-footer-card {
-    background: #ffffff;
+    background: var(--white);
     border: 1px solid #e2e8f0;
     border-radius: 14px;
-    padding: 18px 24px;
-    margin-top: 24px;
+    padding: 18px var(--spacing-lg);
+    margin-top: var(--spacing-lg);
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -347,7 +347,7 @@
         height: 36px;
         background: #f5f3ff;
         color: #7c3aed;
-        border-radius: 8px;
+        border-radius: var(--border-radius-md);
         display: flex;
         align-items: center;
         justify-content: center;
@@ -373,7 +373,7 @@
       gap: 6px;
       padding: 9px 18px;
       background: #7c3aed;
-      color: #ffffff !important;
+      color: var(--white) !important;
       border-radius: 9px;
       font-size: 13.5px;
       font-weight: 600;
@@ -390,16 +390,16 @@
   /* Empty State */
   .obps-empty-state {
     text-align: center;
-    padding: 48px 24px;
-    background: #ffffff;
+    padding: 48px var(--spacing-lg);
+    background: var(--white);
     border: 1px dashed #cbd5e1;
-    border-radius: 16px;
-    margin: 24px 0;
+    border-radius: var(--border-radius-lg);
+    margin: var(--spacing-lg) 0;
 
     .obps-empty-icon {
       width: 56px;
       height: 56px;
-      margin: 0 auto 16px;
+      margin: 0 auto var(--spacing-md);
       background: #f5f3ff;
       border-radius: 50%;
       display: flex;
@@ -416,7 +416,7 @@
 
     .obps-empty-title {
       font-size: 17px;
-      font-weight: 700;
+      font-weight: var(--weight-bold);
       color: #1e293b;
       margin-bottom: 6px;
     }
@@ -431,7 +431,7 @@
 /* Responsive */
 @media (max-width: 640px) {
   .obps-citizen-container {
-    padding: 4px 8px 36px;
+    padding: var(--spacing-xs) var(--spacing-sm) 36px;
 
     .obps-citizen-grid {
       grid-template-columns: 1fr;
@@ -457,7 +457,7 @@
 
 /* OBPS Citizen Application Details Modern Styles */
 .obps-details-page-container {
-  padding: 8px 16px 48px;
+  padding: var(--spacing-sm) var(--spacing-md) 48px;
 
   .obps-details-header-wrap {
     display: flex;
@@ -465,12 +465,12 @@
     align-items: center;
     flex-wrap: wrap;
     gap: 16px;
-    margin-bottom: 24px;
+    margin-bottom: var(--spacing-lg);
 
     .obps-details-title-block {
       .obps-details-page-title {
         font-size: 26px !important;
-        font-weight: 700 !important;
+        font-weight: var(--weight-bold) !important;
         color: #1e293b !important;
         margin: 0 !important;
         letter-spacing: -0.02em;
@@ -487,11 +487,11 @@
         display: inline-flex !important;
         align-items: center !important;
         gap: 6px;
-        padding: 8px 16px !important;
+        padding: var(--spacing-sm) var(--spacing-md) !important;
         background: #f8fafc !important;
         color: #334155 !important;
         border: 1px solid #cbd5e1 !important;
-        border-radius: 8px !important;
+        border-radius: var(--border-radius-md) !important;
         font-size: 13px !important;
         font-weight: 600 !important;
         cursor: pointer !important;
@@ -512,10 +512,10 @@
         position: relative;
 
         .multiLinkHeader {
-          padding: 8px 16px;
-          border-radius: 8px;
+          padding: var(--spacing-sm) var(--spacing-md);
+          border-radius: var(--border-radius-md);
           background: #7c3aed;
-          color: #ffffff;
+          color: var(--white);
           font-size: 13px;
           font-weight: 600;
           cursor: pointer;
@@ -531,11 +531,11 @@
 
   /* 1. Hero Overview Card */
   .obps-app-hero-card {
-    background: linear-gradient(135deg, #ffffff 0%, #fbfaff 100%);
+    background: linear-gradient(135deg, var(--white) 0%, #fbfaff 100%);
     border: 1px solid #e2e8f0;
-    border-radius: 16px;
-    padding: 24px 28px;
-    margin-bottom: 24px;
+    border-radius: var(--border-radius-lg);
+    padding: var(--spacing-lg) 28px;
+    margin-bottom: var(--spacing-lg);
     box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.05), 0 2px 6px -1px rgba(0, 0, 0, 0.02);
     position: relative;
     overflow: hidden;
@@ -557,17 +557,17 @@
       flex-wrap: wrap;
       gap: 16px;
       margin-bottom: 20px;
-      padding-bottom: 16px;
+      padding-bottom: var(--spacing-md);
       border-bottom: 1px solid #eef2f6;
 
       .obps-app-id-section {
         .obps-app-id-label {
           font-size: 11.5px;
-          font-weight: 700;
+          font-weight: var(--weight-bold);
           text-transform: uppercase;
           letter-spacing: 0.05em;
           color: #64748b;
-          margin-bottom: 4px;
+          margin-bottom: var(--spacing-xs);
         }
 
         .obps-app-id-value {
@@ -582,7 +582,7 @@
           font-size: 13px;
           font-weight: 600;
           color: #64748b;
-          margin-top: 4px;
+          margin-top: var(--spacing-xs);
           display: flex;
           align-items: center;
           gap: 6px;
@@ -591,7 +591,7 @@
 
       .obps-app-status-badge {
         font-size: 13px;
-        font-weight: 700;
+        font-weight: var(--weight-bold);
         padding: 6px 14px;
         border-radius: 9999px;
         display: inline-flex;
@@ -656,7 +656,7 @@
 
         .obps-app-summary-val {
           font-size: 14.5px;
-          font-weight: 700;
+          font-weight: var(--weight-bold);
           color: #1e293b;
           word-break: break-word;
         }
@@ -666,11 +666,11 @@
 
   /* 2. Standard Section Card */
   .obps-details-card {
-    background: #ffffff;
+    background: var(--white);
     border: 1px solid #e2e8f0;
-    border-radius: 16px;
-    padding: 24px 28px;
-    margin-bottom: 24px;
+    border-radius: var(--border-radius-lg);
+    padding: var(--spacing-lg) 28px;
+    margin-bottom: var(--spacing-lg);
     box-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.04), 0 1px 3px rgba(0, 0, 0, 0.02);
 
     .obps-section-header {
@@ -683,7 +683,7 @@
 
       .obps-section-title {
         font-size: 17px;
-        font-weight: 700;
+        font-weight: var(--weight-bold);
         color: #0f172a;
         letter-spacing: -0.01em;
         display: flex;
@@ -765,15 +765,15 @@
       background: #f8fafc;
       border: 1px solid #e2e8f0;
       border-radius: 12px;
-      padding: 16px 20px;
+      padding: var(--spacing-md) 20px;
       margin-bottom: 12px;
 
       .obps-sub-owner-title {
         font-size: 14px;
-        font-weight: 700;
+        font-weight: var(--weight-bold);
         color: #334155;
         margin-bottom: 12px;
-        padding-bottom: 8px;
+        padding-bottom: var(--spacing-sm);
         border-bottom: 1px solid #e2e8f0;
         display: flex;
         align-items: center;
@@ -788,7 +788,7 @@
       border: 1px solid #e2e8f0;
       border-radius: 12px;
       padding: 18px 20px;
-      margin-bottom: 16px;
+      margin-bottom: var(--spacing-md);
 
       .obps-noc-header {
         display: flex;
@@ -800,7 +800,7 @@
 
         .obps-noc-title {
           font-size: 15px;
-          font-weight: 700;
+          font-weight: var(--weight-bold);
           color: #0f172a;
         }
       }
@@ -812,7 +812,7 @@
       flex-wrap: wrap !important;
       gap: 16px !important;
       width: 100% !important;
-      margin-top: 8px !important;
+      margin-top: var(--spacing-sm) !important;
 
       .obps-doc-group-card {
         flex: 1 1 calc(50% - 16px);
@@ -821,7 +821,7 @@
         background: #f8fafc;
         border: 1px solid #e2e8f0;
         border-radius: 12px;
-        padding: 16px 18px;
+        padding: var(--spacing-md) 18px;
         display: flex;
         flex-direction: column;
         justify-content: space-between;
@@ -830,7 +830,7 @@
         box-sizing: border-box;
 
         &:hover {
-          background: #ffffff;
+          background: var(--white);
           border-color: #cbd5e1;
           box-shadow: 0 6px 16px -2px rgba(124, 58, 237, 0.08), 0 2px 6px -1px rgba(0, 0, 0, 0.04);
           transform: translateY(-2px);
@@ -840,12 +840,12 @@
           display: flex;
           align-items: center;
           justify-content: space-between;
-          padding-bottom: 8px;
+          padding-bottom: var(--spacing-sm);
           border-bottom: 1px solid #e2e8f0;
 
           .obps-doc-category-label {
             font-size: 13px;
-            font-weight: 700;
+            font-weight: var(--weight-bold);
             color: #334155;
             text-transform: uppercase;
             letter-spacing: 0.03em;
@@ -863,9 +863,9 @@
             justify-content: space-between !important;
             gap: 12px !important;
             padding: 10px 14px !important;
-            background: #ffffff !important;
+            background: var(--white) !important;
             border: 1px solid #e2e8f0 !important;
-            border-radius: 8px !important;
+            border-radius: var(--border-radius-md) !important;
             text-decoration: none !important;
             transition: all 0.2s ease !important;
 
@@ -877,7 +877,7 @@
             .app-details-doc-icon-wrap {
               width: 36px !important;
               height: 36px !important;
-              border-radius: 8px !important;
+              border-radius: var(--border-radius-md) !important;
               background: #f5f3ff !important;
               color: #7c3aed !important;
               display: flex !important;
@@ -930,11 +930,11 @@
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      padding: 8px 14px;
+      padding: var(--spacing-sm) 14px;
       background: #f5f3ff;
       color: #7c3aed;
       border: 1px solid #ddd6fe;
-      border-radius: 8px;
+      border-radius: var(--border-radius-md);
       font-size: 13px;
       font-weight: 600;
       cursor: pointer;
@@ -952,7 +952,7 @@
     background: #f8fafc;
     border: 1px solid #e2e8f0;
     border-radius: 12px;
-    padding: 16px 20px;
+    padding: var(--spacing-md) 20px;
     margin-top: 20px;
     margin-bottom: 20px;
 
@@ -964,10 +964,10 @@
 
   .obps-action-submit-btn {
     background: #7c3aed !important;
-    color: #ffffff !important;
-    border-radius: 8px !important;
+    color: var(--white) !important;
+    border-radius: var(--border-radius-md) !important;
     font-weight: 600 !important;
-    padding: 12px 24px !important;
+    padding: 12px var(--spacing-lg) !important;
     cursor: pointer !important;
     border: none !important;
     transition: background 0.2s !important;
@@ -985,10 +985,10 @@
 
 @media (max-width: 640px) {
   .obps-details-page-container {
-    padding: 4px 8px 36px;
+    padding: var(--spacing-xs) var(--spacing-sm) 36px;
 
     .obps-details-card {
-      padding: 18px 16px;
+      padding: 18px var(--spacing-md);
 
       .status-table,
       .obps-details-grid {

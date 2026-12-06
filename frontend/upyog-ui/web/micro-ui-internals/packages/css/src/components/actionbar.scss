@@ -6,11 +6,11 @@
   right: 0 !important;
   width: 100% !important;
   height: 64px !important;
-  background: #ffffff !important;
+  background: var(--white) !important;
   display: flex !important;
   align-items: center !important;
   justify-content: flex-end !important;
-  padding: 0 24px !important;
+  padding: 0 var(--spacing-lg) !important;
   box-sizing: border-box !important;
   z-index: 999 !important;
 
@@ -20,10 +20,10 @@
     height: 42px !important;
     min-width: 160px !important;
     width: auto !important;
-    border-radius: 8px !important;
+    border-radius: var(--border-radius-md) !important;
     font-size: 14px !important;
     font-weight: 600 !important;
-    padding: 0 24px !important;
+    padding: 0 var(--spacing-lg) !important;
     display: inline-flex !important;
     align-items: center !important;
     justify-content: center !important;
@@ -34,7 +34,7 @@
     header {
       font-size: 14px !important;
       font-weight: 600 !important;
-      color: #ffffff !important;
+      color: var(--white) !important;
       line-height: normal !important;
       height: auto !important;
     }
@@ -42,7 +42,7 @@
 
   .submit-bar {
     background: linear-gradient(90deg, #6A4A91 0%, #3E285F 100%) !important;
-    color: #ffffff !important;
+    color: var(--white) !important;
     box-shadow: 0 4px 12px rgba(106, 74, 145, 0.3) !important;
 
     &:hover {
@@ -71,7 +71,7 @@
       bottom: 45px;
       top: unset;
       box-shadow: 0 10px 30px rgba(32, 24, 44, 0.12);
-      border-radius: 8px;
+      border-radius: var(--border-radius-md);
       border: 1px solid #e2d9f3;
       @apply absolute h-auto bg-white text-left mb-xs z-30;
       width: 240px;
@@ -116,7 +116,7 @@
   }
 
   .search-add {
-    padding: 12px 16px;
+    padding: 12px var(--spacing-md);
     color: rgb(244, 119, 56);
     display: flex;
     cursor: pointer;

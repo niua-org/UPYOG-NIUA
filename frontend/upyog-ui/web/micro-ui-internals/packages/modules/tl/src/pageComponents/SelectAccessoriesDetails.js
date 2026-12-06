@@ -274,7 +274,7 @@ const SelectAccessoriesDetails = ({
                 </div>
               </div>;
       })}
-          {/* <hr color="#d6d5d4" className="break-line"></hr> */}
+          {/* <hr color="var(--border)" className="break-line"></hr> */}
           <div className="tl-select-accessories-details-flex">
             <button type="button" onClick={() => handleAdd()} className="tl-select-accessories-details-btn">
               {`${t("TL_ADD_MORE_TRADE_ACC")}`}

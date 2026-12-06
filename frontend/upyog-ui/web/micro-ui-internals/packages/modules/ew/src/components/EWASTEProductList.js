@@ -92,7 +92,7 @@ const ProductList = ({ t, prlistName, setPrlistName, prlistQuantity, setPrlistQu
       accessor: "delete",
       Cell: ({ row }) => (
         <button onClick={() => handleDelete(row.index)}>
-          <DeleteIcon className="delete ew-ewasteproduct-list-clickable-3" fill="#a82227" />
+          <DeleteIcon className="delete ew-ewasteproduct-list-clickable-3" fill="var(--primary-main)" />
         </button>
       ),
     },

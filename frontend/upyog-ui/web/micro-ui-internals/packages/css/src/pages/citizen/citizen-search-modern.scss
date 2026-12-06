@@ -1,7 +1,7 @@
 /* Citizen Property Search Modern Styles */
 
 .pt-citizen-search-container {
-  padding: 8px 16px 48px;
+  padding: var(--spacing-sm) var(--spacing-md) 48px;
 
   .pt-citizen-search-header-wrap {
     display: flex;
@@ -9,7 +9,7 @@
     align-items: center;
     flex-wrap: wrap;
     gap: 16px;
-    margin-bottom: 24px;
+    margin-bottom: var(--spacing-lg);
 
     .pt-citizen-search-title-block {
       display: flex;
@@ -19,7 +19,7 @@
 
       .pt-citizen-search-title {
         font-size: 26px !important;
-        font-weight: 700 !important;
+        font-weight: var(--weight-bold) !important;
         color: #1e293b !important;
         margin: 0 !important;
         letter-spacing: -0.02em;
@@ -31,8 +31,8 @@
       align-items: center !important;
       gap: 8px;
       padding: 10px 18px !important;
-      background: #a82227 !important;
-      color: #ffffff !important;
+      background: var(--primary-main) !important;
+      color: var(--white) !important;
       border: none !important;
       border-radius: 10px !important;
       font-size: 13.5px !important;
@@ -49,21 +49,21 @@
       }
 
       svg {
-        stroke: #ffffff;
+        stroke: var(--white);
       }
     }
   }
 
   /* Search Card & FormComposer Overrides */
   .pt-citizen-search-card {
-    background: #ffffff;
+    background: var(--white);
     border: 1px solid #e2e8f0;
-    border-radius: 16px;
-    padding: 28px 32px;
+    border-radius: var(--border-radius-lg);
+    padding: 28px var(--spacing-xl);
     box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.05), 0 2px 6px -1px rgba(0, 0, 0, 0.02);
     position: relative;
     overflow: hidden;
-    margin-bottom: 24px;
+    margin-bottom: var(--spacing-lg);
 
     &::before {
       content: "";
@@ -72,20 +72,20 @@
       left: 0;
       right: 0;
       height: 4px;
-      background: linear-gradient(90deg, #a82227, #f97316);
+      background: linear-gradient(90deg, var(--primary-main), #f97316);
     }
 
     .form-composer-header {
       font-size: 20px !important;
-      font-weight: 700 !important;
+      font-weight: var(--weight-bold) !important;
       color: #0f172a !important;
-      margin-bottom: 8px !important;
+      margin-bottom: var(--spacing-sm) !important;
     }
 
     .form-composer-sub-header {
       font-size: 13.5px !important;
       color: #64748b !important;
-      margin-bottom: 24px !important;
+      margin-bottom: var(--spacing-lg) !important;
       line-height: 1.5 !important;
     }
 
@@ -93,7 +93,7 @@
       display: flex;
       gap: 24px;
       margin-bottom: 20px;
-      padding-bottom: 16px;
+      padding-bottom: var(--spacing-md);
       border-bottom: 1px solid #f1f5f9;
     }
 
@@ -102,11 +102,11 @@
       border: 1px solid #e2e8f0;
       border-radius: 12px;
       padding: 20px;
-      margin: 16px 0;
+      margin: var(--spacing-md) 0;
 
       .section-text {
         font-size: 13.5px;
-        font-weight: 700;
+        font-weight: var(--weight-bold);
         color: #475569;
         text-transform: uppercase;
         letter-spacing: 0.04em;
@@ -120,9 +120,9 @@
         justify-content: center !important;
         text-align: center !important;
         font-size: 12.5px !important;
-        font-weight: 700 !important;
+        font-weight: var(--weight-bold) !important;
         color: #64748b !important;
-        margin: 16px 0 !important;
+        margin: var(--spacing-md) 0 !important;
         line-height: 42px !important;
         text-transform: uppercase !important;
         letter-spacing: 0.08em !important;
@@ -151,8 +151,8 @@
       border-radius: 10px !important;
       font-size: 14.5px !important;
       font-weight: 600 !important;
-      background: #a82227 !important;
-      color: #ffffff !important;
+      background: var(--primary-main) !important;
+      color: var(--white) !important;
       border: none !important;
       cursor: pointer !important;
       transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
@@ -168,10 +168,10 @@
 
   /* Help & CTA Footer Card */
   .pt-citizen-search-help-card {
-    background: #ffffff;
+    background: var(--white);
     border: 1px solid #e2e8f0;
     border-radius: 12px;
-    padding: 16px 20px;
+    padding: var(--spacing-md) 20px;
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -183,7 +183,7 @@
       color: #64748b;
 
       .pt-citizen-help-link {
-        color: #a82227;
+        color: var(--primary-main);
         font-weight: 600;
         text-decoration: none;
         margin-left: 6px;
@@ -196,7 +196,7 @@
   }
 
   @media (max-width: 768px) {
-    padding: 4px 12px 32px;
+    padding: var(--spacing-xs) 12px var(--spacing-xl);
 
     .pt-citizen-search-header-wrap {
       flex-direction: column;

@@ -25,8 +25,8 @@ import MapDrillChart from "../components/mapDrillDownTable";
 import NoData from "../components/NoData";
 // import { ReactComponent as Arrow_Right } from "../images/Arrow_Right.svg";
 // import { ReactComponent as Arrow_Right_White } from "../images/Arrow_Right_white.svg";
-const Arrow_Right = () => <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M8 0L6.59 1.41L12.17 7H0V9H12.17L6.59 14.59L8 16L16 8L8 0Z" fill="#a82227"/></svg>;
-const Arrow_Right_White = () => <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M8 0L6.59 1.41L12.17 7H0V9H12.17L6.59 14.59L8 16L16 8L8 0Z" fill="#ffffff"/></svg>;
+const Arrow_Right = () => <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M8 0L6.59 1.41L12.17 7H0V9H12.17L6.59 14.59L8 16L16 8L8 0Z" fill="var(--primary-main)"/></svg>;
+const Arrow_Right_White = () => <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M8 0L6.59 1.41L12.17 7H0V9H12.17L6.59 14.59L8 16L16 8L8 0Z" fill="var(--white)"/></svg>;
 import { checkCurrentScreen } from "../components/DSSCard";
 import CustomAreaChart from "../components/CustomAreaChart"
 import LineChartWithData from "../components/LineChart";
@@ -299,11 +299,11 @@ const renderLegend = (value) => {
             <CartesianGrid stroke="#f5f5f5" strokeDasharray="3 3" />
             <XAxis dataKey={"name"} type={"category"} tick={{ fontSize: "14px", fill: "#505A5F" }} tickCount={12} />
             <YAxis yAxisId="left"  type={"number"} orientation="left" stroke="#54d140" tickCount={10} domain={[0, 600]}/>
-            <YAxis yAxisId="right" type={"number"} orientation="right" stroke="#a82227" tickCount={10} />
+            <YAxis yAxisId="right" type={"number"} orientation="right" stroke="var(--primary-main)" tickCount={10} />
             <Tooltip cursor={false} formatter={tooltipFormatter}/>
              <Legend formatter={renderLegend} iconType="circle" />
             <Bar yAxisId="left" dataKey="TotalCollection" fill="#54d140" />
-            <Line yAxisId="right" type="monotone" dataKey="liveUlbsCount" stroke="#a82227" />
+            <Line yAxisId="right" type="monotone" dataKey="liveUlbsCount" stroke="var(--primary-main)" />
           </ComposedChart>
       )}
     </ResponsiveContainer>

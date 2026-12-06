@@ -1,14 +1,14 @@
 /* Citizen Bill Details & Payment Modern SCSS */
 
 .cmn-bill-details-container {
-  padding: 8px 16px 48px;
+  padding: var(--spacing-sm) var(--spacing-md) 48px;
 
   .cmn-bill-details-header-wrap {
     margin-bottom: 20px;
 
     .cmn-bill-details-page-title {
       font-size: 26px !important;
-      font-weight: 700 !important;
+      font-weight: var(--weight-bold) !important;
       color: #1e293b !important;
       margin: 0 !important;
       letter-spacing: -0.02em;
@@ -16,10 +16,10 @@
   }
 
   .cmn-bill-details-card {
-    background: #ffffff;
+    background: var(--white);
     border: 1px solid #e2e8f0;
-    border-radius: 16px;
-    padding: 28px 32px;
+    border-radius: var(--border-radius-lg);
+    padding: 28px var(--spacing-xl);
     box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.05), 0 2px 6px -1px rgba(0, 0, 0, 0.02);
     position: relative;
     overflow: hidden;
@@ -31,7 +31,7 @@
       left: 0;
       right: 0;
       height: 4px;
-      background: linear-gradient(90deg, #a82227, #e11d48);
+      background: linear-gradient(90deg, var(--primary-main), #e11d48);
     }
   }
 
@@ -61,7 +61,7 @@
 
       .cmn-bill-consumer-value {
         font-size: 19px;
-        font-weight: 700;
+        font-weight: var(--weight-bold);
         color: #0f172a;
         letter-spacing: -0.01em;
         word-break: break-all;
@@ -87,13 +87,13 @@
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
     gap: 16px;
-    margin-bottom: 24px;
+    margin-bottom: var(--spacing-lg);
 
     .cmn-bill-meta-card {
       background: #f8fafc;
       border: 1px solid #f1f5f9;
       border-radius: 10px;
-      padding: 12px 16px;
+      padding: 12px var(--spacing-md);
       display: flex;
       flex-direction: column;
       gap: 4px;
@@ -122,15 +122,15 @@
 
   /* Bill Breakdown Ledger Box */
   .cmn-bill-breakdown-card {
-    background: #fafafa;
+    background: var(--grey-light);
     border: 1px solid #e5e7eb;
     border-radius: 12px;
     padding: 20px 22px;
-    margin-bottom: 24px;
+    margin-bottom: var(--spacing-lg);
 
     .cmn-bill-breakdown-title {
       font-size: 14px;
-      font-weight: 700;
+      font-weight: var(--weight-bold);
       color: #334155;
       text-transform: uppercase;
       letter-spacing: 0.05em;
@@ -144,7 +144,7 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 8px 0;
+      padding: var(--spacing-sm) 0;
       font-size: 14px;
       color: #475569;
       border-bottom: 1px dashed #f1f5f9;
@@ -154,7 +154,7 @@
       }
 
       .line-label {
-        font-weight: 500;
+        font-weight: var(--weight-medium);
       }
 
       .line-value {
@@ -168,7 +168,7 @@
 
         .line-value {
           color: #c2410c;
-          font-weight: 700;
+          font-weight: var(--weight-bold);
         }
       }
     }
@@ -183,11 +183,11 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding-top: 4px;
+      padding-top: var(--spacing-xs);
 
       .total-label {
         font-size: 15px;
-        font-weight: 700;
+        font-weight: var(--weight-bold);
         color: #0f172a;
       }
 
@@ -203,8 +203,8 @@
 
   /* Arrears Expand Section */
   .cmn-arrears-section {
-    margin-top: 16px;
-    margin-bottom: 24px;
+    margin-top: var(--spacing-md);
+    margin-bottom: var(--spacing-lg);
 
     .cmn-arrears-header-row {
       display: flex;
@@ -214,7 +214,7 @@
 
       .cmn-arrears-title {
         font-size: 15px;
-        font-weight: 700;
+        font-weight: var(--weight-bold);
         color: #1e293b;
       }
 
@@ -224,10 +224,10 @@
         gap: 6px;
         font-size: 13px;
         font-weight: 600;
-        color: #a82227;
+        color: var(--primary-main);
         background: #fdf2f2;
         border: 1px solid #fecaca;
-        border-radius: 8px;
+        border-radius: var(--border-radius-md);
         padding: 6px 14px;
         cursor: pointer;
         transition: all 0.2s ease;
@@ -245,7 +245,7 @@
       overflow-x: auto;
       border: 1px solid #e2e8f0;
       border-radius: 10px;
-      background: #ffffff;
+      background: var(--white);
       box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
       margin-top: 10px;
 
@@ -261,7 +261,7 @@
           th {
             padding: 12px 14px;
             font-size: 12.5px;
-            font-weight: 700;
+            font-weight: var(--weight-bold);
             color: #475569;
             text-transform: uppercase;
             letter-spacing: 0.03em;
@@ -286,7 +286,7 @@
             &:last-child {
               border-bottom: none;
               background: #f8fafc;
-              font-weight: 700;
+              font-weight: var(--weight-bold);
             }
 
             td {
@@ -309,14 +309,14 @@
   /* Payment Options & Amount Section */
   .cmn-bill-payment-section {
     border-top: 1.5px solid #f1f5f9;
-    padding-top: 24px;
+    padding-top: var(--spacing-lg);
     margin-top: 20px;
 
     .cmn-payment-section-title {
       font-size: 16px;
-      font-weight: 700;
+      font-weight: var(--weight-bold);
       color: #0f172a;
-      margin-bottom: 16px;
+      margin-bottom: var(--spacing-md);
     }
 
     .cmn-bill-payment-radios {
@@ -324,7 +324,7 @@
     }
 
     .cmn-bill-amount-input-box {
-      margin-bottom: 24px;
+      margin-bottom: var(--spacing-lg);
       position: relative;
       max-width: 380px;
 
@@ -337,7 +337,7 @@
           position: absolute;
           left: 14px;
           font-size: 16px;
-          font-weight: 700;
+          font-weight: var(--weight-bold);
           color: #64748b;
           pointer-events: none;
           z-index: 10;
@@ -349,13 +349,13 @@
           border-radius: 10px !important;
           border: 1.5px solid #cbd5e1 !important;
           font-size: 17px !important;
-          font-weight: 700 !important;
+          font-weight: var(--weight-bold) !important;
           color: #0f172a !important;
           transition: all 0.2s ease !important;
           width: 100% !important;
 
           &:focus {
-            border-color: #a82227 !important;
+            border-color: var(--primary-main) !important;
             box-shadow: 0 0 0 3px rgba(168, 34, 39, 0.12) !important;
             outline: none !important;
           }
@@ -387,12 +387,12 @@
         align-items: center;
         gap: 10px;
         height: 50px;
-        background: #a82227;
-        color: #ffffff;
+        background: var(--primary-main);
+        color: var(--white);
         border: none;
         border-radius: 12px;
         font-size: 16px;
-        font-weight: 700;
+        font-weight: var(--weight-bold);
         cursor: pointer;
         box-shadow: 0 3px 12px rgba(168, 34, 39, 0.25);
         transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
@@ -425,13 +425,13 @@
   border: 1px solid #e2e8f0;
   border-radius: 12px;
   padding: 18px 20px;
-  margin-bottom: 24px;
+  margin-bottom: var(--spacing-lg);
 
   .cmn-fsm-row {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 8px 0;
+    padding: var(--spacing-sm) 0;
     font-size: 14px;
     color: #475569;
     border-bottom: 1px dashed #e2e8f0;
@@ -441,11 +441,11 @@
     }
 
     .fsm-label {
-      font-weight: 500;
+      font-weight: var(--weight-medium);
     }
 
     .fsm-val {
-      font-weight: 700;
+      font-weight: var(--weight-bold);
       color: #0f172a;
     }
   }
@@ -460,10 +460,10 @@
 /* Responsive styles */
 @media (max-width: 640px) {
   .cmn-bill-details-container {
-    padding: 4px 8px 36px;
+    padding: var(--spacing-xs) var(--spacing-sm) 36px;
 
     .cmn-bill-details-card {
-      padding: 20px 16px;
+      padding: 20px var(--spacing-md);
       border-radius: 12px;
     }
 

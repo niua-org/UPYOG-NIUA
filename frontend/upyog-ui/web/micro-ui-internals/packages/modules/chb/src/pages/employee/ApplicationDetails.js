@@ -303,7 +303,7 @@ const ApplicationDetails = () => {
         timelineStatusPrefix={""}
         forcedActionPrefix={"CHB"}
         statusAttribute={"state"}
-        MenuStyle={{ color: "#FFFFFF", fontSize: "18px" }}
+        MenuStyle={{ color: "var(--white)", fontSize: "18px" }}
       />
       {appDetailsToShow?.applicationData?.applicationData?.bookingStatus === "BOOKED" && (
         <ActionBar>

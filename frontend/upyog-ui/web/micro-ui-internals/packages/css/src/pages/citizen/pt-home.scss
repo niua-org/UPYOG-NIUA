@@ -3,7 +3,7 @@
   width: 100% !important;
   max-width: 100% !important;
   box-sizing: border-box;
-  padding: 0 24px 44px;
+  padding: 0 var(--spacing-lg) 44px;
   background-color: #F8FAFC;
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   color: #0F172A;
@@ -14,7 +14,7 @@
     width: 100%;
     min-height: 200px;
     height: 210px;
-    border-radius: 16px;
+    border-radius: var(--border-radius-lg);
     overflow: hidden;
     margin-top: 14px;
     margin-bottom: 20px;
@@ -60,7 +60,7 @@
           display: inline-flex;
           align-items: center;
           gap: 6px;
-          color: #FFFFFF !important;
+          color: var(--white) !important;
           font-size: 13px !important;
           font-weight: 600 !important;
           background: rgba(15, 23, 42, 0.45);
@@ -72,13 +72,13 @@
           transition: all 0.2s ease;
 
           svg {
-            fill: #FFFFFF !important;
+            fill: var(--white) !important;
             width: 14px;
             height: 14px;
           }
 
           p {
-            color: #FFFFFF !important;
+            color: var(--white) !important;
           }
 
           &:hover {
@@ -93,9 +93,9 @@
           gap: 7px;
           background: rgba(15, 23, 42, 0.5);
           backdrop-filter: blur(10px);
-          color: #FFFFFF;
+          color: var(--white);
           font-size: 11px;
-          font-weight: 700;
+          font-weight: var(--weight-bold);
           padding: 5px 12px;
           border-radius: 20px;
           text-transform: uppercase;
@@ -116,7 +116,7 @@
         .pt-portal-title {
           font-size: 28px;
           font-weight: 800;
-          color: #FFFFFF;
+          color: var(--white);
           margin: 0 0 6px 0;
           letter-spacing: -0.015em;
           line-height: 1.2;
@@ -139,7 +139,7 @@
   .pt-portal-metrics-bar {
     display: flex;
     align-items: center;
-    background: #FFFFFF;
+    background: var(--white);
     border: 1px solid #E2E8F0;
     border-radius: 12px;
     padding: 10px 18px;
@@ -152,8 +152,8 @@
       gap: 12px;
       text-decoration: none;
       color: inherit;
-      padding: 8px 16px;
-      border-radius: 8px;
+      padding: var(--spacing-sm) var(--spacing-md);
+      border-radius: var(--border-radius-md);
       flex: 1;
       justify-content: center;
       transition: background 0.15s ease;
@@ -162,7 +162,7 @@
         background: #F8FAFC;
 
         .pt-metric-text .pt-metric-number {
-          color: #a82227;
+          color: var(--primary-main);
         }
       }
 
@@ -231,7 +231,7 @@
         .pt-metric-label {
           font-size: 12px;
           color: #64748B;
-          font-weight: 500;
+          font-weight: var(--weight-medium);
         }
       }
     }
@@ -246,14 +246,14 @@
 
   /* 3. Non-Card Seamless Services Matrix Container (2 to 3 per row) */
   .pt-portal-matrix-container {
-    background: #FFFFFF;
+    background: var(--white);
     border: 1px solid #E2E8F0;
-    border-radius: 16px;
+    border-radius: var(--border-radius-lg);
     overflow: hidden;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
 
     .pt-matrix-header {
-      padding: 18px 24px;
+      padding: 18px var(--spacing-lg);
       border-bottom: 1px solid #E2E8F0;
       background: #FAFAFC;
       display: flex;
@@ -280,7 +280,7 @@
         font-weight: 600;
         color: #475569;
         background: #F1F5F9;
-        padding: 4px 11px;
+        padding: var(--spacing-xs) 11px;
         border-radius: 20px;
       }
     }
@@ -313,15 +313,15 @@
           background-color: #F8FAFC;
 
           .pt-item-num {
-            color: #a82227;
+            color: var(--primary-main);
           }
 
           .pt-item-text .pt-item-heading .pt-item-title {
-            color: #a82227;
+            color: var(--primary-main);
           }
 
           .pt-item-arrow {
-            color: #a82227;
+            color: var(--primary-main);
             transform: translateX(3px);
           }
         }
@@ -403,12 +403,12 @@
             display: flex;
             align-items: center;
             gap: 8px;
-            margin-bottom: 4px;
+            margin-bottom: var(--spacing-xs);
             flex-wrap: wrap;
 
             .pt-item-title {
               font-size: 14.5px;
-              font-weight: 700;
+              font-weight: var(--weight-bold);
               color: #0F172A;
               line-height: 1.3;
               transition: color 0.18s ease;
@@ -416,9 +416,9 @@
 
             .pt-item-tag {
               font-size: 10px;
-              font-weight: 700;
+              font-weight: var(--weight-bold);
               padding: 2px 7px;
-              border-radius: 4px;
+              border-radius: var(--border-radius-sm);
               text-transform: uppercase;
               letter-spacing: 0.04em;
 
@@ -481,7 +481,7 @@
           color: #94A3B8;
           display: flex;
           align-items: center;
-          margin-top: 4px;
+          margin-top: var(--spacing-xs);
           flex-shrink: 0;
           transition: transform 0.18s ease, color 0.18s ease;
 
@@ -501,11 +501,11 @@
     .pt-portal-hero {
       height: 180px;
       min-height: 180px;
-      margin-top: 8px;
+      margin-top: var(--spacing-sm);
       margin-bottom: 12px;
 
       .pt-portal-hero-content {
-        padding: 16px;
+        padding: var(--spacing-md);
 
         .pt-portal-hero-intro {
           .pt-portal-title {
@@ -523,7 +523,7 @@
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 6px;
-      padding: 8px;
+      padding: var(--spacing-sm);
       margin-bottom: 14px;
 
       .pt-metric-sep {
@@ -531,7 +531,7 @@
       }
 
       .pt-metric-link {
-        padding: 6px 8px;
+        padding: 6px var(--spacing-sm);
         justify-content: flex-start;
 
         .pt-metric-icon {
@@ -561,12 +561,12 @@
       border-radius: 12px;
 
       .pt-matrix-header {
-        padding: 12px 16px;
+        padding: 12px var(--spacing-md);
       }
 
       .pt-portal-matrix {
         .pt-matrix-item {
-          padding: 14px 16px;
+          padding: 14px var(--spacing-md);
           border-right: none;
 
           .pt-item-num {
@@ -576,7 +576,7 @@
           .pt-item-icon {
             width: 32px;
             height: 32px;
-            border-radius: 8px;
+            border-radius: var(--border-radius-md);
 
             svg {
               width: 16px;

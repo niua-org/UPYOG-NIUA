@@ -28,7 +28,7 @@ const LargePdfSvg = ({ size = 48 }) => (
       fontFamily="Arial, sans-serif"
       fontSize="10"
       fontWeight="700"
-      fill="#FFFFFF"
+      fill="var(--white)"
     >
       PDF
     </text>

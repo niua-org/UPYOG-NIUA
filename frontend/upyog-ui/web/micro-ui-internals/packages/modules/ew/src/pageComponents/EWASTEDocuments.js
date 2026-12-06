@@ -153,7 +153,7 @@ const EWASTEDocuments = ({ t, config, onSelect, formData }) => {
               />
               {index > 0 && (
                 <button className="ew-ewastedocuments-action-btn" onClick={() => removeFileField(index)}>
-                  <DeleteIcon className="delete ew-ewasteproduct-list-clickable-3" fill="#a82227" />
+                  <DeleteIcon className="delete ew-ewasteproduct-list-clickable-3" fill="var(--primary-main)" />
                 </button>
               )}
             </div>

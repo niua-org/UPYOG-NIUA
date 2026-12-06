@@ -7,7 +7,7 @@
   width: 100%;
   max-width: 1080px;
   margin: 0 auto !important;
-  padding: 12px 16px 56px !important;
+  padding: 12px var(--spacing-md) 56px !important;
   box-sizing: border-box;
   background: transparent !important;
   box-shadow: none !important;
@@ -32,8 +32,8 @@
       align-items: center;
       gap: 6px;
       padding: 6px 12px;
-      border-radius: 8px;
-      background: #ffffff;
+      border-radius: var(--border-radius-md);
+      background: var(--white);
       border: 1px solid #e2e8f0;
       color: #334155;
       font-weight: 600;
@@ -50,9 +50,9 @@
 
   /* Hero Header Card */
   .citizen-ndc-hero-card {
-    background: #ffffff;
+    background: var(--white);
     border: 1px solid #e2e8f0;
-    border-radius: 16px;
+    border-radius: var(--border-radius-lg);
     padding: 22px 26px;
     margin-bottom: 18px;
     display: flex;
@@ -71,7 +71,7 @@
       left: 0;
       right: 0;
       height: 4px;
-      background: linear-gradient(90deg, #a82227 0%, #ea580c 50%, #10b981 100%);
+      background: linear-gradient(90deg, var(--primary-main) 0%, #ea580c 50%, #10b981 100%);
     }
 
     .citizen-ndc-hero-left {
@@ -107,7 +107,7 @@
         .citizen-ndc-title {
           margin: 0;
           font-size: 22px;
-          font-weight: 700;
+          font-weight: var(--weight-bold);
           color: #0f172a;
           line-height: 1.25;
           letter-spacing: -0.01em;
@@ -124,12 +124,12 @@
 
     .citizen-ndc-step-badge {
       background: #fff1f2;
-      color: #a82227;
+      color: var(--primary-main);
       border: 1px solid #fecdd3;
       padding: 6px 14px;
       border-radius: 9999px;
       font-size: 12.5px;
-      font-weight: 700;
+      font-weight: var(--weight-bold);
       letter-spacing: 0.02em;
       white-space: nowrap;
     }
@@ -137,10 +137,10 @@
 
   /* Unified 3-Step Progress Bar */
   .citizen-ndc-stepper-card {
-    background: #ffffff;
+    background: var(--white);
     border: 1px solid #e2e8f0;
     border-radius: 14px;
-    padding: 16px 24px;
+    padding: var(--spacing-md) var(--spacing-lg);
     margin-bottom: 20px;
     display: flex;
     align-items: center;
@@ -172,7 +172,7 @@
         align-items: center;
         justify-content: center;
         font-size: 14px;
-        font-weight: 700;
+        font-weight: var(--weight-bold);
         background: #f1f5f9;
         color: #64748b;
         border: 2px solid #e2e8f0;
@@ -192,7 +192,7 @@
 
         .citizen-ndc-step-title {
           font-size: 13.5px;
-          font-weight: 700;
+          font-weight: var(--weight-bold);
           color: #475569;
           line-height: 1.2;
         }
@@ -206,9 +206,9 @@
 
       &.is-active {
         .citizen-ndc-step-circle {
-          background: #a82227;
-          color: #ffffff;
-          border-color: #a82227;
+          background: var(--primary-main);
+          color: var(--white);
+          border-color: var(--primary-main);
           box-shadow: 0 0 0 4px rgba(168, 34, 39, 0.14);
         }
 
@@ -224,7 +224,7 @@
       &.is-completed {
         .citizen-ndc-step-circle {
           background: #10b981;
-          color: #ffffff;
+          color: var(--white);
           border-color: #10b981;
         }
 
@@ -251,7 +251,7 @@
       gap: 8px;
 
       .citizen-ndc-step-item {
-        padding: 4px;
+        padding: var(--spacing-xs);
         gap: 8px;
 
         .citizen-ndc-step-desc {
@@ -282,16 +282,16 @@
     .ndc-summary-card {
       width: 100% !important;
       max-width: 100% !important;
-      background: #ffffff !important;
+      background: var(--white) !important;
       border: 1px solid #e2e8f0 !important;
-      border-radius: 16px !important;
-      padding: 28px 32px !important;
+      border-radius: var(--border-radius-lg) !important;
+      padding: 28px var(--spacing-xl) !important;
       margin: 0 !important;
       box-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.05) !important;
       box-sizing: border-box !important;
 
       @media (max-width: 640px) {
-        padding: 18px 16px !important;
+        padding: 18px var(--spacing-md) !important;
       }
     }
   }
@@ -304,17 +304,17 @@
     padding: 14px 18px;
     background: #f8fafc;
     border: 1px solid #e2e8f0;
-    border-left: 4px solid #a82227;
+    border-left: 4px solid var(--primary-main);
     border-radius: 10px;
-    margin-bottom: 24px;
+    margin-bottom: var(--spacing-lg);
 
     .citizen-ndc-section-banner__icon {
       width: 28px;
       height: 28px;
-      border-radius: 8px;
+      border-radius: var(--border-radius-md);
       background: #fff1f2;
-      color: #a82227;
-      font-weight: 700;
+      color: var(--primary-main);
+      font-weight: var(--weight-bold);
       font-size: 13px;
       display: flex;
       align-items: center;
@@ -326,7 +326,7 @@
       h3 {
         margin: 0 0 2px;
         font-size: 15px;
-        font-weight: 700;
+        font-weight: var(--weight-bold);
         color: #1e293b;
       }
 
@@ -381,7 +381,7 @@
     font-size: 13.5px !important;
     font-weight: 600 !important;
     color: #1e293b !important;
-    margin: 0 0 8px 0 !important;
+    margin: 0 0 var(--spacing-sm) 0 !important;
     padding: 0 !important;
     line-height: 1.4 !important;
     text-align: left !important;
@@ -424,7 +424,7 @@
       padding: 0 14px !important;
       font-size: 14px !important;
       color: #0f172a !important;
-      background: #ffffff !important;
+      background: var(--white) !important;
       margin: 0 !important;
       box-sizing: border-box !important;
     }
@@ -477,13 +477,13 @@
       padding: 0 48px 0 14px !important;
       font-size: 14px !important;
       color: #0f172a !important;
-      background: #ffffff !important;
+      background: var(--white) !important;
       margin: 0 !important;
       box-sizing: border-box !important;
       transition: border-color 0.2s ease, box-shadow 0.2s ease !important;
 
       &:focus {
-        border-color: #a82227 !important;
+        border-color: var(--primary-main) !important;
         box-shadow: 0 0 0 3px rgba(168, 34, 39, 0.12) !important;
         outline: none !important;
       }
@@ -493,22 +493,22 @@
       right: 6px !important;
       width: 34px !important;
       height: 34px !important;
-      border-radius: 8px !important;
+      border-radius: var(--border-radius-md) !important;
       background: #fff1f2 !important;
       border: 1px solid #fecdd3 !important;
       transition: all 0.2s ease !important;
 
       svg circle,
       svg path {
-        stroke: #a82227 !important;
+        stroke: var(--primary-main) !important;
       }
 
       &:hover {
-        background: #a82227 !important;
+        background: var(--primary-main) !important;
 
         svg circle,
         svg path {
-          stroke: #ffffff !important;
+          stroke: var(--white) !important;
         }
       }
     }
@@ -525,7 +525,7 @@
       height: 44px !important;
       border-radius: 10px !important;
       border: 1px solid #cbd5e1 !important;
-      background: #ffffff !important;
+      background: var(--white) !important;
     }
   }
 
@@ -539,7 +539,7 @@
     align-items: center !important;
     gap: 12px !important;
     margin-top: 12px !important;
-    margin-bottom: 8px !important;
+    margin-bottom: var(--spacing-sm) !important;
   }
 
   .ndc-action-button,
@@ -553,8 +553,8 @@
     border-radius: 10px !important;
     font-size: 13px !important;
     font-weight: 600 !important;
-    background: linear-gradient(135deg, #a82227 0%, #8f1b20 100%) !important;
-    color: #ffffff !important;
+    background: linear-gradient(135deg, var(--primary-main) 0%, #8f1b20 100%) !important;
+    color: var(--white) !important;
     box-shadow: 0 2px 6px rgba(168, 34, 39, 0.2) !important;
     transition: transform 0.15s ease, box-shadow 0.15s ease !important;
     margin: 0 !important;
@@ -568,11 +568,11 @@
   /* Make "Add Water" and "Add Sewerage" buttons clean secondary outline buttons */
   .ndc-add-connection .ndc-action-button,
   .ndc-add-sewerage .ndc-action-button {
-    background: #ffffff !important;
-    color: #a82227 !important;
+    background: var(--white) !important;
+    color: var(--primary-main) !important;
     border: 1.5px dashed #f43f5e !important;
     box-shadow: none !important;
-    font-weight: 700 !important;
+    font-weight: var(--weight-bold) !important;
 
     &:hover {
       background: #fff1f2 !important;
@@ -591,13 +591,13 @@
     max-width: 100% !important;
     height: 40px !important;
     min-height: 40px !important;
-    padding: 0 16px !important;
+    padding: 0 var(--spacing-md) !important;
     background: #ecfdf5 !important;
     color: #047857 !important;
     border: 1px solid #a7f3d0 !important;
     border-radius: 10px !important;
     font-size: 13px !important;
-    font-weight: 700 !important;
+    font-weight: var(--weight-bold) !important;
 
     span,
     p,
@@ -615,10 +615,10 @@
       height: 18px;
       border-radius: 50%;
       background: #10b981;
-      color: #ffffff;
+      color: var(--white);
       font-size: 11px;
       font-weight: 800;
-      margin-right: 8px;
+      margin-right: var(--spacing-sm);
       flex-shrink: 0;
     }
   }
@@ -631,7 +631,7 @@
     border-radius: 12px;
     padding: 18px 20px;
     margin-top: 20px !important;
-    margin-bottom: 16px !important;
+    margin-bottom: var(--spacing-md) !important;
   }
 
   .ndc-add-connection {
@@ -640,8 +640,8 @@
   }
 
   .ndc-add-sewerage {
-    margin-top: -4px !important;
-    margin-bottom: 24px !important;
+    margin-top: -var(--spacing-xs) !important;
+    margin-bottom: var(--spacing-lg) !important;
   }
 
   .ndc-connection-list {
@@ -685,7 +685,7 @@
   .ndc-owner-selection {
     width: 100% !important;
     max-width: 100% !important;
-    margin: 24px 0 !important;
+    margin: var(--spacing-lg) 0 !important;
     background: #f8fafc;
     border: 1px solid #e2e8f0;
     border-radius: 12px;
@@ -695,7 +695,7 @@
       background: #f0fdf4;
       color: #15803d !important;
       border: 1px solid #bbf7d0;
-      border-radius: 8px;
+      border-radius: var(--border-radius-md);
       padding: 10px 14px !important;
       font-size: 13px !important;
       font-weight: 600;
@@ -720,29 +720,29 @@
       table {
         width: 100% !important;
         border-collapse: collapse !important;
-        background: #ffffff !important;
+        background: var(--white) !important;
 
         th {
           background: #f1f5f9 !important;
           color: #334155 !important;
           font-size: 12.5px !important;
-          font-weight: 700 !important;
+          font-weight: var(--weight-bold) !important;
           text-transform: uppercase !important;
           letter-spacing: 0.03em !important;
-          padding: 12px 16px !important;
+          padding: 12px var(--spacing-md) !important;
         }
 
         td {
-          padding: 12px 16px !important;
+          padding: 12px var(--spacing-md) !important;
           font-size: 14px !important;
-          font-weight: 500 !important;
+          font-weight: var(--weight-medium) !important;
           color: #1e293b !important;
           border-top: 1px solid #f1f5f9 !important;
 
           input[type="radio"] {
             width: 18px;
             height: 18px;
-            accent-color: #a82227;
+            accent-color: var(--primary-main);
             cursor: pointer;
           }
         }
@@ -800,7 +800,7 @@
         padding: 0 14px !important;
         font-size: 14px !important;
         color: #0f172a !important;
-        background: #ffffff !important;
+        background: var(--white) !important;
         border: 1px solid #cbd5e1 !important;
         border-radius: 10px !important;
         margin: 0 !important;
@@ -815,7 +815,7 @@
         }
 
         &:focus:not(:disabled) {
-          border-color: #a82227 !important;
+          border-color: var(--primary-main) !important;
           box-shadow: 0 0 0 3px rgba(168, 34, 39, 0.12) !important;
           outline: none !important;
         }
@@ -826,21 +826,21 @@
   .citizen-ndc-extra-grid {
     padding-top: 20px;
     border-top: 1px solid #f1f5f9;
-    margin-bottom: 24px;
+    margin-bottom: var(--spacing-lg);
   }
 
   /* Step 2: Documents Upload Cards */
   .ndc-documents-header {
     background: #f8fafc;
     border: 1px solid #e2e8f0;
-    border-left: 4px solid #a82227;
+    border-left: 4px solid var(--primary-main);
     border-radius: 12px;
-    padding: 16px 20px;
-    margin-bottom: 24px !important;
+    padding: var(--spacing-md) 20px;
+    margin-bottom: var(--spacing-lg) !important;
 
     .ndc-documents-title {
       font-size: 20px !important;
-      font-weight: 700 !important;
+      font-weight: var(--weight-bold) !important;
       color: #0f172a !important;
       margin: 0 0 6px 0 !important;
     }
@@ -848,13 +848,13 @@
     .ndc-documents-description {
       font-size: 13.5px !important;
       color: #475569 !important;
-      margin-bottom: 4px !important;
+      margin-bottom: var(--spacing-xs) !important;
     }
 
     .ndc-documents-instruction {
       font-size: 12.5px !important;
       font-weight: 600 !important;
-      color: #a82227 !important;
+      color: var(--primary-main) !important;
     }
   }
 
@@ -905,7 +905,7 @@
       padding: 10px 14px !important;
       border: 1.5px dashed #cbd5e1 !important;
       border-radius: 10px !important;
-      background: #ffffff !important;
+      background: var(--white) !important;
       display: flex !important;
       align-items: center !important;
       box-sizing: border-box !important;
@@ -932,9 +932,9 @@
         max-height: none !important;
         padding: 0 18px !important;
         margin: 0 !important;
-        border-radius: 8px !important;
-        background: #a82227 !important;
-        color: #ffffff !important;
+        border-radius: var(--border-radius-md) !important;
+        background: var(--primary-main) !important;
+        color: var(--white) !important;
         border: none !important;
         display: inline-flex !important;
         align-items: center !important;
@@ -957,7 +957,7 @@
           font-size: 13.5px !important;
           font-weight: 600 !important;
           line-height: 1.2 !important;
-          color: #ffffff !important;
+          color: var(--white) !important;
           white-space: nowrap !important;
           text-align: center !important;
           flex-shrink: 0 !important;
@@ -972,7 +972,7 @@
         margin: 0 !important;
         padding: 0 !important;
         font-size: 13px !important;
-        font-weight: 500 !important;
+        font-weight: var(--weight-medium) !important;
         line-height: 1.4 !important;
         color: #64748b !important;
         white-space: normal !important;
@@ -995,7 +995,7 @@
           min-height: 36px !important;
           padding: 6px 12px !important;
           margin: 0 !important;
-          border-radius: 8px !important;
+          border-radius: var(--border-radius-md) !important;
           background: #f1f5f9 !important;
           border: 1px solid #e2e8f0 !important;
           display: inline-flex !important;
@@ -1011,7 +1011,7 @@
             height: auto !important;
             max-height: none !important;
             font-size: 13px !important;
-            font-weight: 500 !important;
+            font-weight: var(--weight-medium) !important;
             line-height: 1.3 !important;
             color: #1e293b !important;
             white-space: nowrap !important;
@@ -1036,15 +1036,15 @@
   /* Step 3: Summary & Review Card */
   .ndc-summary-title {
     font-size: 22px !important;
-    font-weight: 700 !important;
+    font-weight: var(--weight-bold) !important;
     color: #0f172a !important;
-    margin: 0 0 4px 0 !important;
+    margin: 0 0 var(--spacing-xs) 0 !important;
   }
 
   .ndc-summary-subtitle {
     font-size: 13.5px !important;
     color: #64748b !important;
-    margin-bottom: 24px !important;
+    margin-bottom: var(--spacing-lg) !important;
   }
 
   .ndc-summary-section {
@@ -1061,17 +1061,17 @@
 
       .ndc-summary-section-title {
         font-size: 15.5px !important;
-        font-weight: 700 !important;
+        font-weight: var(--weight-bold) !important;
         color: #0f172a !important;
       }
 
       .ndc-summary-edit-button {
         width: 32px;
         height: 32px;
-        border-radius: 8px;
+        border-radius: var(--border-radius-md);
         background: #fff1f2;
         border: 1px solid #fecdd3;
-        color: #a82227;
+        color: var(--primary-main);
         font-size: 15px;
         display: inline-flex;
         align-items: center;
@@ -1079,14 +1079,14 @@
         transition: all 0.2s ease;
 
         &:hover {
-          background: #a82227;
-          color: #ffffff;
+          background: var(--primary-main);
+          color: var(--white);
         }
       }
     }
 
     .ndc-summary-row {
-      padding: 8px 0;
+      padding: var(--spacing-sm) 0;
       border-bottom: 1px dashed #e2e8f0 !important;
 
       &:last-child {
@@ -1122,7 +1122,7 @@
         font-size: 13.5px !important;
         line-height: 1.5 !important;
         color: #1e293b !important;
-        font-weight: 500 !important;
+        font-weight: var(--weight-medium) !important;
       }
     }
   }
@@ -1132,15 +1132,15 @@
     align-items: center !important;
     justify-content: flex-end !important;
     gap: 14px !important;
-    margin-top: 24px !important;
+    margin-top: var(--spacing-lg) !important;
     padding-top: 18px !important;
     border-top: 1px solid #e2e8f0 !important;
 
     .citizen-ndc-back-action-btn {
       height: 44px;
-      padding: 0 24px;
+      padding: 0 var(--spacing-lg);
       border-radius: 10px;
-      background: #ffffff;
+      background: var(--white);
       border: 1px solid #cbd5e1;
       color: #334155;
       font-size: 14px;
@@ -1160,7 +1160,7 @@
       min-width: 180px !important;
       height: 44px !important;
       border-radius: 10px !important;
-      background: linear-gradient(135deg, #a82227 0%, #8f1b20 100%) !important;
+      background: linear-gradient(135deg, var(--primary-main) 0%, #8f1b20 100%) !important;
       box-shadow: 0 4px 12px rgba(168, 34, 39, 0.25) !important;
     }
   }

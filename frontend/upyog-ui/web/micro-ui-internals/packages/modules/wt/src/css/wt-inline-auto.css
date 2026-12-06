@@ -14,8 +14,8 @@
 
 /* components/ExistingBookingDetails.js */
 .wt-existing-booking-details-mt-md-ml-md {
-  margin-left: 16px;
-  margin-top: 16px;
+  margin-left: var(--spacing-md);
+  margin-top: var(--spacing-md);
 }
 
 
@@ -27,11 +27,11 @@
 
 /* components/SearchApplication.js */
 .wt-search-application-card-grey-text {
-  color: #505A5F;
+  color: var(--text-secondary);
 }
 
 .wt-search-application-card-grey-text-mb-sm {
-  color: #505A5F;
+  color: var(--text-secondary);
   margin-bottom: 10px;
 }
 
@@ -81,7 +81,7 @@
 }
 
 .wt-new-inbox-filter-link-font-normal {
-  margin-left: 8px;
+  margin-left: var(--spacing-sm);
   font-weight: normal;
 }
 
@@ -105,9 +105,9 @@
 
 
 .wt-search-link-bold-text-sm {
-  font-weight: 700;
+  font-weight: var(--weight-bold);
   color: rgba(212, 53, 28);
-  padding-left: 8px;
+  padding-left: var(--spacing-sm);
   margin-top: -20px;
   font-size: 12px;
 }
@@ -148,7 +148,7 @@
 .wt-tree-pruning-request-details-icon-action {
   cursor: pointer;
   width: 25px;
-  margin-bottom: 8px;
+  margin-bottom: var(--spacing-sm);
 }
 
 .wt-tree-pruning-request-details-row-center-flex {
@@ -167,8 +167,8 @@
 }
 
 .wt-wf-application-timeline-card {
-  margin-bottom: 16px;
-  margin-top: 32px;
+  margin-bottom: var(--spacing-md);
+  margin-top: var(--spacing-xl);
 }
 
 
@@ -262,7 +262,7 @@
 
 /* pages/citizen/MyApplications/index.js */
 .wt-index-ml-md {
-  margin-left: 16px;
+  margin-left: var(--spacing-md);
 }
 
 .wt-index-row-center-flex {
@@ -309,13 +309,13 @@
 }
 
 .wt-index-mt-md-ml-md {
-  margin-left: 16px;
-  margin-top: 16px;
+  margin-left: var(--spacing-md);
+  margin-top: var(--spacing-md);
 }
 
 .wt-index-mt-md-ml-md {
-  margin-left: 16px;
-  margin-top: 16px;
+  margin-left: var(--spacing-md);
+  margin-top: var(--spacing-md);
 }
 
 
@@ -391,11 +391,11 @@
 }
 
 .wt-tp-application-details-digipin-btn-red {
-  background-color: #a82227;
+  background-color: var(--primary-main);
   color: white;
   border: none;
-  border-radius: 4px;
-  padding: 4px 10px;
+  border-radius: var(--border-radius-sm);
+  padding: var(--spacing-xs) 10px;
   cursor: pointer;
   font-size: 0.85rem;
 }

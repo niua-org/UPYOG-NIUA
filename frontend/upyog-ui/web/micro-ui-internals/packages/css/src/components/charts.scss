@@ -20,7 +20,7 @@
 .signature-img{
   top: 8px;
   right: 8px;
-  fill: #505A5F;
+  fill: var(--text-secondary);
   @apply absolute;
 }
 
@@ -75,7 +75,7 @@
 .no-data {
   @apply flex justify-center items-center;
   height: 90%;
-  margin-bottom: 40px;
+  margin-bottom: var(--spacing-2xl);
   white-space:pre;
 }
 
@@ -107,7 +107,7 @@
 
 .showMore {
   @apply text-right cursor-pointer;
-  color: #a82227;
+  color: var(--primary-main);
 }
 
 @media (max-width: 420px) { 
@@ -164,7 +164,7 @@
                 .signature-img{
                   top: 8px;
                   right: 8px;
-                  fill: #505A5F;
+                  fill: var(--text-secondary);
                   @apply absolute;
                 }
               }
@@ -186,7 +186,7 @@
 }
 
 .astericColor {
-  color: #a82227 !important;
+  color: var(--primary-main) !important;
 }
 
 .SVTableHeader {
@@ -226,11 +226,11 @@
   width: 20px;
   height: 20px !important;
   border: 3px solid #e5e5e5;
-  border-top: 3px solid #000;
+  border-top: 3px solid var(--black);
   border-radius: 50%;
   animation: spin 1s linear infinite;
   display: inline-block;
-  margin-right: 4px;
+  margin-right: var(--spacing-xs);
   transform-origin: center center;
 }
 

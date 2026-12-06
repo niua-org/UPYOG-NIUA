@@ -122,11 +122,11 @@
     object-fit: contain;
     padding-right: 10px;
     margin-right: 10px;
-    border-right: 1px solid #0b0c0c;
+    border-right: 1px solid var(--text-primary);
   }
   .bannerHeader {
     @apply flex justify-center items-center;
-    margin-bottom: 24px;
+    margin-bottom: var(--spacing-lg);
   }
 }
 

@@ -125,7 +125,7 @@ const ApplicationDetails = () => {
         timelineStatusPrefix={"AST_STATUS_"}
         forcedActionPrefix={"AST"}
         statusAttribute={"state"}
-        MenuStyle={{ color: "#FFFFFF", fontSize: "18px" }}
+        MenuStyle={{ color: "var(--white)", fontSize: "18px" }}
       />
 
     </div>

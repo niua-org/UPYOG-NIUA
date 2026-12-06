@@ -37,7 +37,7 @@
   padding: 1em 0em;
 }
 .document_list_searchbar {
-  border: 1px solid #505A5F !important;
+  border: 1px solid var(--text-secondary) !important;
   border-radius: 0px !important;
   margin: 20px 0;
 }
@@ -46,7 +46,7 @@
 }
 .notice_and_circular_main {
   @apply flex bg-white my-md px-md pt-md pb-lg shadow-card relative;
-  border-radius: 4px;
+  border-radius: var(--border-radius-sm);
 }
 .gap-ten {
   @apply gap-10;
@@ -67,7 +67,7 @@
   font-weight: normal;
   font-size: 12px;
   line-height: 24px;
-  color: #505A5F;
+  color: var(--text-secondary);
   padding-right: 5px;
   padding-left: 15px;
   min-width: 80px;
@@ -81,7 +81,7 @@
   font-weight: normal;
   font-size: 12px;
   line-height: 14px;
-  color: #505A5F;
+  color: var(--text-secondary);
 }
 .notice_and_circular_caption {
   margin-top: 10px;
@@ -109,12 +109,12 @@
         font-weight: normal;
         font-size: 16px;
         line-height: 19px;
-        color: #a82227;
+        color: var(--primary-main);
       }
     }
   }
   & .download_views_padding{
-      padding-top: 8px;
+      padding-top: var(--spacing-sm);
   }
 }
 @screen dt{
@@ -129,7 +129,7 @@
           font-weight: normal;
           font-size: 16px;
           line-height: 19px;
-          color: #a82227;
+          color: var(--primary-main);
         }
       }
     }
@@ -146,7 +146,7 @@
     padding-right: 30px;
   }
   .view_download_main span .views p {
-    padding-left: 8px;
+    padding-left: var(--spacing-sm);
     font-size: 16px;
   }
   .notice_and_circular_text p {
@@ -276,7 +276,7 @@
   height: 130px;
   display: flex;
   align-items: center;
-  padding-left: 8px;
+  padding-left: var(--spacing-sm);
   gap: 10px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -284,7 +284,7 @@
 
 .Docs_CardWrapper{
   @apply bg-white m-sm px-md pt-md pb-lg shadow-card;
-  border-radius: 4px;
+  border-radius: var(--border-radius-sm);
 }
 
 .mobileInbox_attachments{

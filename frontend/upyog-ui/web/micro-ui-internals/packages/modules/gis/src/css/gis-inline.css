@@ -31,10 +31,10 @@
 .gis-panel {
   position: absolute;
   z-index: 1000;
-  background: #fff;
+  background: var(--white);
   border-radius: 10px;
   box-shadow: 0 4px 18px rgba(0, 0, 0, 0.18);
-  padding: 12px 16px;
+  padding: 12px var(--spacing-md);
 }
 
 /* Positions the info panel (Property Map title + area dropdown + counts) top-left */
@@ -72,7 +72,7 @@
 .gis-panel__subtitle {
   font-size: 11px;
   color: #888;
-  margin-bottom: 8px;
+  margin-bottom: var(--spacing-sm);
 }
 
 /* "Area" label above the area-switcher dropdown */
@@ -85,7 +85,7 @@
 .gis-panel__select {
   width: 100%;
   padding: 6px;
-  margin: 4px 0 10px;
+  margin: var(--spacing-xs) 0 10px;
   border-radius: 6px;
   border: 1px solid #ccc;
   font-size: 13px;
@@ -114,9 +114,9 @@
 /* Default (inactive) filter chip button */
 .gis-filter-btn {
   border: 1px solid #ddd;
-  background: #fafafa;
+  background: var(--grey-light);
   color: #444;
-  border-radius: 16px;
+  border-radius: var(--border-radius-lg);
   padding: 5px 12px;
   font-size: 12px;
   cursor: pointer;
@@ -128,7 +128,7 @@
 .gis-filter-btn--active {
   border-color: #2b2350;
   background: #2b2350;
-  color: #fff;
+  color: var(--white);
 }
 
 /* Section heading inside the legend panel (e.g. "TAX STATUS") */
@@ -137,7 +137,7 @@
   letter-spacing: 0.5px;
   color: #888;
   text-transform: uppercase;
-  margin-bottom: 8px;
+  margin-bottom: var(--spacing-sm);
 }
 
 /* Flex row inside legend that holds the swatch + label on the left and count on the right */
@@ -152,7 +152,7 @@
   height: 14px;
   border-radius: 3px;
   border: 1px solid rgba(0, 0, 0, 0.25);
-  margin-right: 8px;
+  margin-right: var(--spacing-sm);
   flex-shrink: 0;
 }
 
@@ -190,9 +190,9 @@
 /* Individual status card (one per tax-status category) */
 .gis-status-card {
   border-left: 3px solid var(--status-color, #ccc);
-  padding: 6px 8px;
-  margin-bottom: 8px;
-  background: #fafafa;
+  padding: 6px var(--spacing-sm);
+  margin-bottom: var(--spacing-sm);
+  background: var(--grey-light);
   border-radius: 0 6px 6px 0;
 }
 
@@ -200,20 +200,20 @@
   display: flex;
   justify-content: space-between;
   font-size: 12px;
-  margin-bottom: 4px;
+  margin-bottom: var(--spacing-xs);
 }
 
 .gis-status-card__label {
   color: #333;
-  font-weight: 500;
+  font-weight: var(--weight-medium);
 }
 
 .gis-status-card__count {
-  font-weight: 700;
+  font-weight: var(--weight-bold);
 }
 
 .gis-status-card__pct {
-  font-weight: 400;
+  font-weight: var(--weight-regular);
   font-size: 11px;
   color: #888;
 }
@@ -224,7 +224,7 @@
 
 .gis-status-card__bar-track {
   height: 4px;
-  background: #eee;
+  background: var(--grey-mid);
   border-radius: 3px;
   overflow: hidden;
 }
@@ -239,7 +239,7 @@
   display: flex;
   justify-content: space-between;
   font-size: 11px;
-  margin-top: 4px;
+  margin-top: var(--spacing-xs);
   color: #888;
 }
 
@@ -247,13 +247,13 @@
   display: flex;
   justify-content: space-between;
   font-size: 13px;
-  padding: 8px 4px 0;
-  border-top: 1px solid #eee;
-  margin-top: 4px;
+  padding: var(--spacing-sm) var(--spacing-xs) 0;
+  border-top: 1px solid var(--grey-mid);
+  margin-top: var(--spacing-xs);
 }
 
 .gis-analysis-section--spaced {
-  margin-top: 16px;
+  margin-top: var(--spacing-md);
 }
 
 /* DonutChart SVG canvas — centred block with overflow so hover pop-out isn't clipped */
@@ -279,7 +279,7 @@
 /* Large bold number in the centre hole (count or total) */
 .gis-donut-text--count {
   font-size: 22px;
-  font-weight: 700;
+  font-weight: var(--weight-bold);
   fill: #2b2350;
 }
 
@@ -493,7 +493,7 @@
 /* Modal card containing the header bar and the map */
 .gis-diginpin-popup-card {
   width: 420px;
-  border-radius: 8px;
+  border-radius: var(--border-radius-md);
   overflow: hidden;
   box-shadow: 0 4px 20px rgba(0,0,0,0.3);
 }
@@ -503,13 +503,13 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 10px 16px;
-  background: #a82227;
+  padding: 10px var(--spacing-md);
+  background: var(--primary-main);
 }
 
 /* DIGIPIN text */
 .gis-diginpin-popup-title {
-  color: #fff;
+  color: var(--white);
   font-weight: bold;
   font-size: 14px;
 }
@@ -518,7 +518,7 @@
 .gis-diginpin-popup-close {
   background: none;
   border: none;
-  color: #fff;
+  color: var(--white);
   font-size: 18px;
   cursor: pointer;
   line-height: 1;

@@ -157,7 +157,7 @@ const Address = ({ address, actionCancelOnSubmit, isEdit, refreshAddresses }) =>
     <Modal
       headerBarMain={<Heading t={t} />}
       popupStyles={{
-        backgroundColor: "#fff",
+        backgroundColor: "var(--white)",
         position: "relative",
         maxHeight: "90vh",
         overflowY: "auto",

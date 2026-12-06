@@ -1,7 +1,7 @@
 /* Citizen My Payments Modern Styles */
 
 .pt-citizen-my-payments-container {
-  padding: 8px 16px 48px;
+  padding: var(--spacing-sm) var(--spacing-md) 48px;
 
   .pt-citizen-my-payments-header-wrap {
     display: flex;
@@ -9,7 +9,7 @@
     align-items: center;
     flex-wrap: wrap;
     gap: 16px;
-    margin-bottom: 24px;
+    margin-bottom: var(--spacing-lg);
 
     .pt-citizen-my-payments-title-block {
       display: flex;
@@ -19,7 +19,7 @@
 
       .pt-citizen-my-payments-title {
         font-size: 26px !important;
-        font-weight: 700 !important;
+        font-weight: var(--weight-bold) !important;
         color: #1e293b !important;
         margin: 0 !important;
         letter-spacing: -0.02em;
@@ -27,11 +27,11 @@
 
       .pt-citizen-my-payments-count-badge {
         font-size: 13px;
-        font-weight: 700;
+        font-weight: var(--weight-bold);
         color: #059669;
         background: #ecfdf5;
         border: 1px solid #a7f3d0;
-        padding: 4px 12px;
+        padding: var(--spacing-xs) 12px;
         border-radius: 9999px;
       }
     }
@@ -41,8 +41,8 @@
       align-items: center !important;
       gap: 8px;
       padding: 10px 18px !important;
-      background: #a82227 !important;
-      color: #ffffff !important;
+      background: var(--primary-main) !important;
+      color: var(--white) !important;
       border: none !important;
       border-radius: 10px !important;
       font-size: 13.5px !important;
@@ -59,7 +59,7 @@
       }
 
       svg {
-        stroke: #ffffff;
+        stroke: var(--white);
       }
     }
   }
@@ -74,10 +74,10 @@
 
   /* Individual Payment Card */
   .pt-citizen-payment-card {
-    background: #ffffff;
+    background: var(--white);
     border: 1px solid #e2e8f0;
     border-radius: 14px;
-    padding: 22px 24px;
+    padding: 22px var(--spacing-lg);
     box-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.04), 0 1px 3px rgba(0, 0, 0, 0.02);
     display: flex;
     flex-direction: column;
@@ -109,7 +109,7 @@
       align-items: flex-start;
       gap: 12px;
       padding-bottom: 14px;
-      margin-bottom: 16px;
+      margin-bottom: var(--spacing-md);
       border-bottom: 1px solid #f1f5f9;
 
       .pt-citizen-payment-id-wrap {
@@ -140,7 +140,7 @@
 
           .pt-citizen-payment-id-label {
             font-size: 11px;
-            font-weight: 700;
+            font-weight: var(--weight-bold);
             text-transform: uppercase;
             letter-spacing: 0.05em;
             color: #64748b;
@@ -148,7 +148,7 @@
 
           .pt-citizen-payment-id-value {
             font-size: 14.5px;
-            font-weight: 700;
+            font-weight: var(--weight-bold);
             color: #0f172a;
             font-family: monospace, sans-serif;
             letter-spacing: -0.01em;
@@ -171,13 +171,13 @@
 
         .pt-citizen-payment-status-pill {
           font-size: 11px;
-          font-weight: 700;
+          font-weight: var(--weight-bold);
           text-transform: uppercase;
           letter-spacing: 0.04em;
           color: #059669;
           background: #ecfdf5;
-          padding: 2px 8px;
-          border-radius: 4px;
+          padding: 2px var(--spacing-sm);
+          border-radius: var(--border-radius-sm);
           border: 1px solid #a7f3d0;
         }
       }
@@ -235,7 +235,7 @@
         justify-content: center !important;
         gap: 8px;
         padding: 9px 14px !important;
-        border-radius: 8px !important;
+        border-radius: var(--border-radius-md) !important;
         font-size: 13px !important;
         font-weight: 600 !important;
         text-decoration: none !important;
@@ -246,7 +246,7 @@
 
         &.btn-download-receipt {
           background: #059669 !important;
-          color: #ffffff !important;
+          color: var(--white) !important;
           box-shadow: 0 2px 6px rgba(5, 150, 105, 0.2) !important;
 
           &:hover {
@@ -256,14 +256,14 @@
           }
 
           svg {
-            stroke: #ffffff;
+            stroke: var(--white);
           }
         }
 
         &.btn-view-prop {
-          background: #ffffff !important;
-          color: #a82227 !important;
-          border: 1.5px solid #a82227 !important;
+          background: var(--white) !important;
+          color: var(--primary-main) !important;
+          border: 1.5px solid var(--primary-main) !important;
 
           &:hover {
             background: #fff1f2 !important;
@@ -276,16 +276,16 @@
 
   /* Empty State */
   .pt-citizen-empty-payments-card {
-    background: #ffffff;
+    background: var(--white);
     border: 1px dashed #cbd5e1;
-    border-radius: 16px;
-    padding: 48px 24px;
+    border-radius: var(--border-radius-lg);
+    padding: 48px var(--spacing-lg);
     text-align: center;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    margin-bottom: 24px;
+    margin-bottom: var(--spacing-lg);
 
     .pt-citizen-empty-icon-wrap {
       width: 72px;
@@ -295,14 +295,14 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      margin-bottom: 16px;
+      margin-bottom: var(--spacing-md);
     }
 
     .pt-citizen-empty-title {
       font-size: 18px;
-      font-weight: 700;
+      font-weight: var(--weight-bold);
       color: #1e293b;
-      margin: 0 0 8px 0;
+      margin: 0 0 var(--spacing-sm) 0;
     }
 
     .pt-citizen-empty-subtitle {
@@ -315,7 +315,7 @@
   }
 
   @media (max-width: 768px) {
-    padding: 4px 12px 32px;
+    padding: var(--spacing-xs) 12px var(--spacing-xl);
 
     .pt-citizen-payments-grid {
       grid-template-columns: 1fr;

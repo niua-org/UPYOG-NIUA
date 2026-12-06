@@ -8,7 +8,7 @@
 
 .employee-card-input {
   @apply mb-lg pl-sm outline-none block border w-full h-10 border-input-border border-solid bg-white leading-10 text-form-field text-text-primary;
-  margin-bottom: 16px !important;
+  margin-bottom: var(--spacing-md) !important;
   height: 40px !important;
 }
 .employee-card-input:disabled {
@@ -23,7 +23,7 @@
   width: fit-content !important;
   display: flex;
   align-items: center;
-  background: #eeeeee;
+  background: var(--grey-mid);
   border-right: 0;
   padding-right: 5px;
 }
@@ -45,7 +45,7 @@
   }
 
   span {
-    margin-top: 16px;
+    margin-top: var(--spacing-md);
     margin-left: 10%;
     margin-right: 10%;
   }
@@ -93,7 +93,7 @@
 
 .citizen-card-input {
   height: 40px !important;
-  margin-bottom: 16px !important;
+  margin-bottom: var(--spacing-md) !important;
   line-height: 40px !important;
   border-radius: 6px;
   border: 1px solid #d4cde2;
@@ -141,7 +141,7 @@ span.employee-card-input--front {
   flex-wrap: nowrap !important;
   box-sizing: border-box !important;
   width: 100%;
-  margin-bottom: 16px !important;
+  margin-bottom: var(--spacing-md) !important;
 
   .employee-card-input--front,
   .citizen-card-input--front,
@@ -209,7 +209,7 @@ span.employee-card-input--front {
       padding: 0 12px !important;
       box-sizing: border-box !important;
       width: 100% !important;
-      background: #ffffff !important;
+      background: var(--white) !important;
 
       &:focus {
         border-color: #6A4A91 !important;
@@ -239,7 +239,7 @@ span.employee-card-input--front {
     padding: 0 12px !important;
     box-sizing: border-box !important;
     width: 100% !important;
-    background: #ffffff !important;
+    background: var(--white) !important;
 
     &:focus {
       border-color: #6A4A91 !important;
@@ -257,7 +257,7 @@ span.employee-card-input--front {
   background-color: rgb(255, 255, 255);
   font-size: 16px;
   line-height: 20px;
-  margin-bottom: 16px;
+  margin-bottom: var(--spacing-md);
   border-radius: 6px;
   border: 1px solid #cccccc87;
 

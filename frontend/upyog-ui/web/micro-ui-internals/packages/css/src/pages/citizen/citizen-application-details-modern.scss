@@ -1,7 +1,7 @@
 /* Citizen Application Details Modern Styles */
 
 .pt-citizen-application-details-wrapper {
-  padding: 8px 16px 48px;
+  padding: var(--spacing-sm) var(--spacing-md) 48px;
 
   .pt-app-page-header-wrap {
     display: flex;
@@ -9,11 +9,11 @@
     align-items: center;
     flex-wrap: wrap;
     gap: 16px;
-    margin-bottom: 24px;
+    margin-bottom: var(--spacing-lg);
 
     .pt-app-page-title {
       font-size: 26px !important;
-      font-weight: 700 !important;
+      font-weight: var(--weight-bold) !important;
       color: #1e293b !important;
       margin: 0 !important;
       letter-spacing: -0.02em;
@@ -29,11 +29,11 @@
         display: inline-flex !important;
         align-items: center !important;
         gap: 6px;
-        padding: 8px 16px !important;
+        padding: var(--spacing-sm) var(--spacing-md) !important;
         background: #f8fafc !important;
         color: #334155 !important;
         border: 1px solid #cbd5e1 !important;
-        border-radius: 8px !important;
+        border-radius: var(--border-radius-md) !important;
         font-size: 13px !important;
         font-weight: 600 !important;
         cursor: pointer !important;
@@ -50,10 +50,10 @@
         position: relative;
 
         .multiLinkHeader {
-          padding: 8px 16px;
-          border-radius: 8px;
-          background: #a82227;
-          color: #ffffff;
+          padding: var(--spacing-sm) var(--spacing-md);
+          border-radius: var(--border-radius-md);
+          background: var(--primary-main);
+          color: var(--white);
           font-size: 13px;
           font-weight: 600;
           cursor: pointer;
@@ -69,11 +69,11 @@
 
   /* 1. Hero Overview Card */
   .pt-app-hero-card {
-    background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%) !important;
+    background: linear-gradient(135deg, var(--white) 0%, #f8fafc 100%) !important;
     border: 1px solid #e2e8f0 !important;
-    border-radius: 16px !important;
-    padding: 24px 28px !important;
-    margin-bottom: 24px !important;
+    border-radius: var(--border-radius-lg) !important;
+    padding: var(--spacing-lg) 28px !important;
+    margin-bottom: var(--spacing-lg) !important;
     box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.05), 0 2px 6px -1px rgba(0, 0, 0, 0.02) !important;
     position: relative;
     overflow: hidden;
@@ -85,7 +85,7 @@
       left: 0;
       right: 0;
       height: 4px;
-      background: linear-gradient(90deg, #a82227, #f97316);
+      background: linear-gradient(90deg, var(--primary-main), #f97316);
     }
 
     .pt-app-hero-header {
@@ -95,17 +95,17 @@
       flex-wrap: wrap;
       gap: 16px;
       margin-bottom: 20px;
-      padding-bottom: 16px;
+      padding-bottom: var(--spacing-md);
       border-bottom: 1px solid #eef2f6;
 
       .pt-app-id-section {
         .pt-app-id-label {
           font-size: 11.5px;
-          font-weight: 700;
+          font-weight: var(--weight-bold);
           text-transform: uppercase;
           letter-spacing: 0.05em;
           color: #64748b;
-          margin-bottom: 4px;
+          margin-bottom: var(--spacing-xs);
         }
 
         .pt-app-id-value {
@@ -119,7 +119,7 @@
         .pt-app-sub-id {
           font-size: 13px;
           color: #475569;
-          margin-top: 4px;
+          margin-top: var(--spacing-xs);
 
           strong {
             color: #0f172a;
@@ -139,7 +139,7 @@
           padding: 6px 14px;
           border-radius: 9999px;
           font-size: 12.5px;
-          font-weight: 700;
+          font-weight: var(--weight-bold);
           text-transform: uppercase;
           letter-spacing: 0.03em;
           white-space: nowrap;
@@ -179,7 +179,7 @@
       gap: 16px;
 
       .pt-app-kpi-item {
-        background: #ffffff;
+        background: var(--white);
         border: 1px solid #e2e8f0;
         border-radius: 12px;
         padding: 14px 18px;
@@ -191,16 +191,16 @@
           color: #64748b;
           text-transform: uppercase;
           letter-spacing: 0.03em;
-          margin-bottom: 4px;
+          margin-bottom: var(--spacing-xs);
         }
 
         .pt-app-kpi-val {
           font-size: 16px;
-          font-weight: 700;
+          font-weight: var(--weight-bold);
           color: #1e293b;
 
           &.val-fee {
-            color: #a82227;
+            color: var(--primary-main);
             font-size: 18px;
           }
 
@@ -214,10 +214,10 @@
 
   /* 2. Structured Section Cards */
   .pt-app-section-card {
-    background: #ffffff !important;
+    background: var(--white) !important;
     border: 1px solid #e2e8f0 !important;
     border-radius: 14px !important;
-    padding: 24px 28px !important;
+    padding: var(--spacing-lg) 28px !important;
     margin-bottom: 20px !important;
     box-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.04), 0 1px 3px rgba(0, 0, 0, 0.02) !important;
     transition: box-shadow 0.2s ease;
@@ -243,14 +243,14 @@
         .pt-app-section-accent-bar {
           width: 4px;
           height: 18px;
-          background: #a82227;
-          border-radius: 4px;
+          background: var(--primary-main);
+          border-radius: var(--border-radius-sm);
           display: inline-block;
         }
 
         .pt-app-section-title {
           font-size: 17px !important;
-          font-weight: 700 !important;
+          font-weight: var(--weight-bold) !important;
           color: #1e293b !important;
           margin: 0 !important;
           letter-spacing: -0.01em;
@@ -293,7 +293,7 @@
     border: 1px solid #e2e8f0;
     border-radius: 12px;
     padding: 20px;
-    margin-bottom: 16px;
+    margin-bottom: var(--spacing-md);
 
     &:last-child {
       margin-bottom: 0;
@@ -309,10 +309,10 @@
 
       .pt-app-owner-badge {
         font-size: 13px;
-        font-weight: 700;
+        font-weight: var(--weight-bold);
         color: #1e293b;
         background: #e2e8f0;
-        padding: 4px 12px;
+        padding: var(--spacing-xs) 12px;
         border-radius: 6px;
 
         &.badge-transferor {
@@ -338,11 +338,11 @@
 
     .pt-app-floor-title {
       font-size: 14.5px;
-      font-weight: 700;
+      font-weight: var(--weight-bold);
       color: #334155;
       background: #f8fafc;
-      padding: 8px 14px;
-      border-radius: 8px;
+      padding: var(--spacing-sm) 14px;
+      border-radius: var(--border-radius-md);
       border-left: 3px solid #f97316;
       margin-bottom: 12px;
       display: inline-block;
@@ -352,12 +352,12 @@
       background: #f8fafc;
       border: 1px solid #e2e8f0;
       border-radius: 10px;
-      padding: 16px 20px;
+      padding: var(--spacing-md) 20px;
       margin-bottom: 12px;
 
       .pt-app-unit-title {
         font-size: 13.5px;
-        font-weight: 700;
+        font-weight: var(--weight-bold);
         color: #475569;
         margin-bottom: 12px;
         text-transform: uppercase;
@@ -380,7 +380,7 @@
         flex-direction: column;
         align-items: center;
         text-decoration: none;
-        padding: 16px 20px;
+        padding: var(--spacing-md) 20px;
         background: #f8fafc;
         border: 1px solid #e2e8f0;
         border-radius: 12px;
@@ -389,7 +389,7 @@
         max-width: 180px;
 
         &:hover {
-          background: #ffffff;
+          background: var(--white);
           border-color: #cbd5e1;
           transform: translateY(-2px);
           box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
@@ -421,15 +421,15 @@
 
   /* 6. Timeline Card */
   .pt-app-timeline-card {
-    background: #ffffff;
+    background: var(--white);
     border: 1px solid #e2e8f0;
     border-radius: 14px;
-    padding: 24px 28px;
+    padding: var(--spacing-lg) 28px;
     box-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.04);
   }
 
   @media (max-width: 768px) {
-    padding: 4px 12px 32px;
+    padding: var(--spacing-xs) 12px var(--spacing-xl);
 
     .pt-app-page-header-wrap {
       flex-direction: column;

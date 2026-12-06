@@ -1,6 +1,6 @@
 const styles = {
   popup: {
-    backgroundColor: '#fff',
+    backgroundColor: 'var(--white)',
     position: 'relative',
     width: '90%',
     maxWidth: '1200px',
@@ -13,7 +13,7 @@ const styles = {
     backgroundColor: '#f5f5f5',
   },
   headerTitle: {
-    color: '#a82227',
+    color: 'var(--primary-main)',
     margin: '35px',
   }
 };

@@ -87,7 +87,7 @@ class ImageUpload extends Component {
                 <div key={index} className="upload-image-cont">
                   <Image source={image.imageUri} className="core-index-wrapper" />
                   <div className="image-remove" onClick={() => removeImage(index)}>
-                    <Icon id="image-close-icon" action="navigation" name="close" color="#ffffff" className="core-index-icon-2" />
+                    <Icon id="image-close-icon" action="navigation" name="close" color="var(--white)" className="core-index-icon-2" />
                   </div>
                 </div>
               );

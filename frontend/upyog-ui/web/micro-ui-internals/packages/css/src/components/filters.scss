@@ -20,8 +20,8 @@
       display: none;
 
       &:checked ~ label {
-        border-color: #a82227;
-        color: #a82227;
+        border-color: var(--primary-main);
+        color: var(--primary-main);
       }
     }
 
@@ -52,7 +52,7 @@
     font-weight: bold;
     font-size: 24px;
     line-height: 1;
-    margin: 0 12px 20px 8px;
+    margin: 0 12px 20px var(--spacing-sm);
   }
 }
 
@@ -73,7 +73,7 @@
   .clearText {
     display: block;
     text-align: right;
-    color: #a82227;
+    color: var(--primary-main);
     margin-top: 20px;
     margin-left: 10px;
   }
@@ -87,8 +87,8 @@
     height: 100vh;
     left: 0;
     top: 130px;
-    padding: 16px;
-    background-color: #fff;
+    padding: var(--spacing-md);
+    background-color: var(--white);
     z-index: 99;
   }
 

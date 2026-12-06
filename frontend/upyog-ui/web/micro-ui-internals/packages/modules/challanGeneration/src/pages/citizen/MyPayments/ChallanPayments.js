@@ -72,9 +72,9 @@ const ChallanPayments = ({ payment, receiptData }) => {
   const date = convertEpochToDate(payment?.auditDetails?.createdTime) || t("CS_NA");
 
   return (
-    <Card style={{ marginBottom: "16px" }}>
+    <Card className="mb-md">
       <KeyNote
-        noteStyle={{ fontSize: "24px", fontWeight: "700", color: "#0B0C0C" }}
+        noteStyle={{ fontSize: "24px", fontWeight: "700", color: "var(--text-primary)" }}
         keyValue={t("CHALLAN_AMOUNT")}
         note={`₹ ${amount}`}
       />
@@ -83,7 +83,7 @@ const ChallanPayments = ({ payment, receiptData }) => {
       <KeyNote keyValue={t("CHALLAN_CREATED_DATE")} note={date} />
       <KeyNote keyValue={t("CHALLAN_STATUS")} note={t(`CHALLAN_STATUS_${status}`, status)} />
 
-      <div style={{ display: "flex", gap: "16px", marginTop: "16px" }}>
+      <div className="flex gap-md mt-md">
         <SubmitBar
           label={t("CHALLAN_SUMMARY")}
           onSubmit={handleViewDetails}

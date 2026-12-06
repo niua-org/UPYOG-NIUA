@@ -426,7 +426,7 @@ const SelectOwnerDetails = ({
             </div>;
       })}
         {typeOfOwner === "MULTIOWNER" && <div>
-            {/* <hr color="#d6d5d4" className="break-line"></hr> */}
+            {/* <hr color="var(--border)" className="break-line"></hr> */}
             <div className="tl-select-owner-details-flex">
               <button type="button" onClick={() => dispatch({
             type: "ADD_NEW_OWNER"

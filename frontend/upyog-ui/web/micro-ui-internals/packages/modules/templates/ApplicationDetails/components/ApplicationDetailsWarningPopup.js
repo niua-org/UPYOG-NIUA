@@ -63,14 +63,14 @@ function ApplicationDetailsWarningPopup({ action, workflowDetails, businessServi
       headerBarMainStyle={{
         padding: "18px 22px 14px 22px",
         borderBottom: "1px solid #F1F5F9",
-        backgroundColor: "#FFFFFF",
+        backgroundColor: "var(--white)",
         display: "flex",
         alignItems: "center",
         justifyContent: "space-between",
       }}
       popupModuleMianStyles={{
         padding: isMobile ? "16px 16px 20px 16px" : "20px 24px 24px 24px",
-        backgroundColor: "#FFFFFF",
+        backgroundColor: "var(--white)",
       }}
       hideSubmit={true}
       isDisabled={false}

@@ -3,7 +3,7 @@ import { CardLabel, CardText, CardLabelDesc, CardSubHeader, Modal } from "@nudmc
 import { useTranslation } from "react-i18next";
 // Close button component
 const Close = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#FFFFFF">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="var(--white)">
     <path d="M0 0h24v24H0V0z" fill="none" />
     <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12 19 6.41z" />
   </svg>
@@ -154,7 +154,7 @@ const ChbCancellationPolicy = ({ slotDetail, SlotSearchData }) => {
         <Modal
           headerBarMain={<CardSubHeader className="chb-chb-cancellation-policy-header-2">{t('CHB_TERMS_AND_CONDITIONS')}</CardSubHeader>}
           headerBarEnd={<CloseBtn onClick={handleCancellationPolicyClick} />}
-          popupStyles={{ backgroundColor: "#fff", position: 'relative', maxHeight: '90vh', width: '80%', overflowY: 'auto' }}
+          popupStyles={{ backgroundColor: "var(--white)", position: 'relative', maxHeight: '90vh', width: '80%', overflowY: 'auto' }}
           children={
             <div>
               {cancelpolicyData ? (
@@ -189,7 +189,7 @@ const ChbCancellationPolicy = ({ slotDetail, SlotSearchData }) => {
         <Modal
           headerBarMain={<CardSubHeader className="chb-chb-cancellation-policy-header-2">{t('CHB_PRICE_BREAKUP')}</CardSubHeader>}
           headerBarEnd={<CloseBtn onClick={handlePriceBreakupClick} />}
-          popupStyles={{ backgroundColor: "#fff", position: 'relative', maxHeight: '60vh', width: '60%', overflowY: 'auto' }}
+          popupStyles={{ backgroundColor: "var(--white)", position: 'relative', maxHeight: '60vh', width: '60%', overflowY: 'auto' }}
           children={
             <div>
               <CardLabelDesc className="chb-chb-cancellation-policy-card-2">{t("CHB_ESTIMATE_PRICE_DETAILS)")}</CardLabelDesc>

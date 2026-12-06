@@ -21,9 +21,9 @@
     height: 22px;
     min-width: 22px;
     border-radius: 50%;
-    background-color: #a82227;
+    background-color: var(--primary-main);
     border: 3px solid #fee2e2;
-    box-shadow: 0 0 0 1px #a82227;
+    box-shadow: 0 0 0 1px var(--primary-main);
     flex-shrink: 0;
     margin: 2px 0 0 0;
     box-sizing: border-box;
@@ -33,14 +33,14 @@
     margin-left: 14px;
     flex: 1;
     font-size: 15px;
-    font-weight: 700;
+    font-weight: var(--weight-bold);
     color: #0f172a;
     line-height: 1.35;
 
     p {
-      margin-top: 4px;
+      margin-top: var(--spacing-xs);
       font-size: 13px;
-      font-weight: 500;
+      font-weight: var(--weight-medium);
       color: #64748b;
     }
   }
@@ -57,7 +57,7 @@
     height: 22px;
     min-width: 22px;
     border-radius: 50%;
-    background-color: #ffffff;
+    background-color: var(--white);
     border: 2px solid #cbd5e1;
     flex-shrink: 0;
     margin: 2px 0 0 0;
@@ -68,14 +68,14 @@
     margin-left: 14px;
     flex: 1;
     font-size: 15px;
-    font-weight: 700;
+    font-weight: var(--weight-bold);
     color: #64748b;
     line-height: 1.35;
 
     p {
-      margin-top: 4px;
+      margin-top: var(--spacing-xs);
       font-size: 13px;
-      font-weight: 500;
+      font-weight: var(--weight-medium);
       color: #94a3b8;
     }
   }
@@ -96,18 +96,18 @@
 .checkpoint-comments-wrap {
   max-width: 560px;
   padding: 10px 14px;
-  margin-top: 8px;
+  margin-top: var(--spacing-sm);
   background-color: #f8fafc;
   border: 1px solid #e2e8f0;
-  border-radius: 8px;
+  border-radius: var(--border-radius-md);
 
   h4 {
     font-size: 11px;
-    font-weight: 700;
+    font-weight: var(--weight-bold);
     text-transform: uppercase;
     letter-spacing: 0.04em;
     color: #64748b;
-    margin: 0 0 4px 0;
+    margin: 0 0 var(--spacing-xs) 0;
   }
 
   p {

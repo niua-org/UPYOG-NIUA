@@ -761,7 +761,7 @@ export const PropertyDetailsForm = ({ config, onSelect, userType, formData, form
                             }));
                           }}
                         >
-                          <DeleteIcon className="delete" fill="#a82227" />
+                          <DeleteIcon className="delete" fill="var(--primary-main)" />
                         </button>
                       )}
                     </div>
@@ -875,7 +875,7 @@ export const PropertyDetailsForm = ({ config, onSelect, userType, formData, form
                                 }));
                               }}
                             >
-                              <DeleteIcon className="delete" fill="#a82227" />
+                              <DeleteIcon className="delete" fill="var(--primary-main)" />
                             </button>
                           )}
                         </div>

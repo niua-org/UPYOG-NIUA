@@ -3,7 +3,7 @@
 .employee .topbar .ulb,
 .topbar .ulb {
     font-size: 14px !important;
-    font-weight: 700;
+    font-weight: var(--weight-bold);
     display: inline-block;
 }
 
@@ -30,9 +30,9 @@
     margin: 0 !important;
     padding: 0 !important;
     overflow: hidden;
-    background: #ffffff;
+    background: var(--white);
     border: 1px solid #dcdfe4;
-    border-radius: 8px;
+    border-radius: var(--border-radius-md);
     box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
     transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
     box-sizing: border-box;
@@ -56,13 +56,13 @@
 .employeeCard.employeeCard-override,
 .employeeCard-override {
     padding: 15px !important;
-    background: #ffffff !important;
+    background: var(--white) !important;
     margin-left: 0px !important;
 }
 
 .employee .ground-container:not(.employee-workspace-layout .ground-container) {
     width: calc(100% - 32px);
-    margin-left: 16px;
+    margin-left: var(--spacing-md);
 }
 
 .employee-workspace-layout .ground-container,
@@ -103,7 +103,7 @@
     width: 100%;
     height: 100%;
     min-height: 195px;
-    border-radius: 8px;
+    border-radius: var(--border-radius-md);
     overflow: hidden;
     background: transparent !important;
     background-image: none !important;
@@ -116,7 +116,7 @@
     gap: 10px;
     padding: 12px 14px 14px;
     background-color: #1d4ed8;
-    color: #ffffff;
+    color: var(--white);
     flex: 1 1 auto;
 }
 
@@ -205,9 +205,9 @@
     width: 32px;
     border-radius: 6px;
     background: rgba(0, 0, 0, 0.22);
-    color: #ffffff;
+    color: var(--white);
     font-size: 12px;
-    font-weight: 700;
+    font-weight: var(--weight-bold);
     letter-spacing: 0.02em;
     line-height: 1;
     flex-shrink: 0;
@@ -226,9 +226,9 @@
     position: static !important;
     top: auto !important;
     width: auto !important;
-    color: #ffffff !important;
+    color: var(--white) !important;
     font-size: 14.5px !important;
-    font-weight: 700;
+    font-weight: var(--weight-bold);
     line-height: 1.25;
     font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu,
         Cantarell, "Open Sans", "Helvetica Neue", sans-serif;
@@ -261,23 +261,23 @@
     justify-content: center;
     gap: 1px;
     min-height: 48px;
-    padding: 6px 4px;
+    padding: 6px var(--spacing-xs);
     border-radius: 6px;
     background: rgba(0, 0, 0, 0.2);
-    color: #ffffff !important;
+    color: var(--white) !important;
     text-decoration: none !important;
     transition: background 0.15s ease;
 }
 
 .employee-card-kpi-link:hover {
     background: rgba(0, 0, 0, 0.32);
-    color: #ffffff !important;
+    color: var(--white) !important;
 }
 
 .employee-card-kpi-count {
-    color: #ffffff !important;
+    color: var(--white) !important;
     font-size: 17px;
-    font-weight: 700;
+    font-weight: var(--weight-bold);
     line-height: 1.1;
     font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
@@ -286,7 +286,7 @@
 .employee-card-kpi-link .employeeTotalLink {
     color: rgba(255, 255, 255, 0.92) !important;
     font-size: 11px !important;
-    font-weight: 500;
+    font-weight: var(--weight-medium);
     line-height: 1.2;
     text-decoration: none !important;
 }
@@ -299,7 +299,7 @@
     left: auto !important;
     bottom: auto !important;
     padding: 10px 14px 12px;
-    background: #ffffff;
+    background: var(--white);
     border-top: 1px solid #edf2f7;
     border-radius: 0 0 8px 8px;
     box-shadow: none !important;
@@ -341,7 +341,7 @@
 .employee-card-link-sep {
     margin: 0 6px;
     color: #cbd5e1;
-    font-weight: 400;
+    font-weight: var(--weight-regular);
     user-select: none;
 }
 
@@ -363,7 +363,7 @@
 .employee-workspace-layout {
     width: 100%;
     margin: 0;
-    padding: 18px 24px 36px;
+    padding: 18px var(--spacing-lg) 36px;
     font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, "Open Sans", "Helvetica Neue", sans-serif;
     color: #1e293b;
     box-sizing: border-box;
@@ -382,13 +382,13 @@
     margin: 0;
     padding: 0;
     font-size: 22px;
-    font-weight: 700;
+    font-weight: var(--weight-bold);
     color: #0f172a;
     line-height: 1.2;
 }
 
 .employee-greeting-sub {
-    margin: 4px 0 0 0;
+    margin: var(--spacing-xs) 0 0 0;
     padding: 0;
     font-size: 13px;
     color: #64748b;
@@ -404,10 +404,10 @@
     align-items: center;
     gap: 6px;
     background: #1e40af;
-    color: #ffffff;
+    color: var(--white);
     border: none;
     border-radius: 6px;
-    padding: 7px 16px;
+    padding: 7px var(--spacing-md);
     font-size: 13px;
     font-weight: 600;
     cursor: pointer;
@@ -435,8 +435,8 @@
     right: 0;
     top: calc(100% + 6px);
     width: 290px;
-    background: #ffffff;
-    border-radius: 8px;
+    background: var(--white);
+    border-radius: var(--border-radius-md);
     box-shadow: 0 10px 30px -5px rgba(15, 23, 42, 0.18);
     border: 1px solid #e2e8f0;
     z-index: 50;
@@ -462,13 +462,13 @@
 
 .quick-action-icon {
     font-size: 14px;
-    margin-right: 8px;
+    margin-right: var(--spacing-sm);
     color: #1e40af;
 }
 
 .quick-action-label {
     flex: 1;
-    font-weight: 500;
+    font-weight: var(--weight-medium);
 }
 
 .quick-action-shortcut {
@@ -477,18 +477,18 @@
     color: #94a3b8;
     background: #f1f5f9;
     border: 1px solid #e2e8f0;
-    border-radius: 4px;
+    border-radius: var(--border-radius-sm);
     padding: 2px 6px;
-    margin-left: 8px;
+    margin-left: var(--spacing-sm);
 }
 
 /* 2. "ACT NOW" HERO SLA RISK BANNER */
 .hero-act-now-banner {
     background: #0b2228;
     background-image: linear-gradient(135deg, #091e23 0%, #0d2f38 100%);
-    color: #ffffff;
+    color: var(--white);
     border-radius: 12px;
-    padding: 16px 20px 14px;
+    padding: var(--spacing-md) 20px 14px;
     margin-bottom: 22px;
     box-shadow: 0 4px 16px rgba(11, 34, 40, 0.2);
 }
@@ -517,8 +517,8 @@
 }
 
 .act-now-title {
-    font-weight: 700;
-    color: #ffffff;
+    font-weight: var(--weight-bold);
+    color: var(--white);
     font-size: 12.5px;
 }
 
@@ -535,10 +535,10 @@
 .act-now-view-all-btn {
     background: rgba(255, 255, 255, 0.12);
     border: 1px solid rgba(255, 255, 255, 0.28);
-    color: #ffffff;
+    color: var(--white);
     font-size: 11.5px;
     font-weight: 600;
-    padding: 4px 12px;
+    padding: var(--spacing-xs) 12px;
     border-radius: 6px;
     cursor: pointer;
     transition: all 0.2s ease;
@@ -561,7 +561,7 @@
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
     gap: 14px;
-    margin-bottom: 16px;
+    margin-bottom: var(--spacing-md);
 
     &.count-1 {
         grid-template-columns: 1fr;
@@ -599,8 +599,8 @@
 .act-now-queue-card {
     background: rgba(255, 255, 255, 0.05);
     border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 8px;
-    padding: 14px 16px;
+    border-radius: var(--border-radius-md);
+    padding: 14px var(--spacing-md);
     display: flex;
     flex-direction: column;
     justify-content: space-between;
@@ -616,12 +616,12 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 8px;
+    margin-bottom: var(--spacing-sm);
 }
 
 .queue-module-badge {
     font-size: 11px;
-    font-weight: 700;
+    font-weight: var(--weight-bold);
     color: rgba(255, 255, 255, 0.75);
 }
 
@@ -629,7 +629,7 @@
     font-size: 10px;
     font-weight: 600;
     padding: 2px 7px;
-    border-radius: 4px;
+    border-radius: var(--border-radius-sm);
 }
 
 .queue-sla-tag--danger {
@@ -653,8 +653,8 @@
 .queue-card-title {
     font-size: 13.5px;
     font-weight: 600;
-    color: #ffffff;
-    margin: 0 0 4px 0;
+    color: var(--white);
+    margin: 0 0 var(--spacing-xs) 0;
     line-height: 1.3;
 }
 
@@ -666,10 +666,10 @@
 
 .queue-card-action-btn {
     background: #1e40af;
-    color: #ffffff;
+    color: var(--white);
     border: none;
     border-radius: 5px;
-    padding: 8px 12px;
+    padding: var(--spacing-sm) 12px;
     font-size: 12px;
     font-weight: 600;
     cursor: pointer;
@@ -703,7 +703,7 @@
 
 .shift-stat-label {
     font-size: 10px;
-    font-weight: 700;
+    font-weight: var(--weight-bold);
     color: rgba(255, 255, 255, 0.5);
     letter-spacing: 0.05em;
 }
@@ -715,8 +715,8 @@
 
 .shift-stat-val strong {
     font-size: 13.5px;
-    font-weight: 700;
-    color: #ffffff;
+    font-weight: var(--weight-bold);
+    color: var(--white);
 }
 
 /* 3. 5 KPI METRIC CARDS ROW */
@@ -746,10 +746,10 @@
 }
 
 .dashboard-metric-tile {
-    background: #ffffff;
+    background: var(--white);
     border: 1px solid #e2e8f0;
     border-radius: 10px;
-    padding: 14px 16px 12px;
+    padding: 14px var(--spacing-md) 12px;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
@@ -772,7 +772,7 @@
 
 .metric-tile-label {
     font-size: 10px;
-    font-weight: 700;
+    font-weight: var(--weight-bold);
     color: #64748b;
     letter-spacing: 0.04em;
     text-transform: uppercase;
@@ -782,7 +782,7 @@
     display: flex;
     align-items: baseline;
     gap: 6px;
-    margin-bottom: 8px;
+    margin-bottom: var(--spacing-sm);
 }
 
 .metric-tile-number {
@@ -796,9 +796,9 @@
 
 .metric-tile-chip {
     font-size: 11px;
-    font-weight: 700;
+    font-weight: var(--weight-bold);
     padding: 1px 6px;
-    border-radius: 4px;
+    border-radius: var(--border-radius-sm);
     line-height: 1.3;
 }
 
@@ -827,7 +827,7 @@
     align-items: flex-end;
     gap: 4px;
     height: 20px;
-    margin-bottom: 8px;
+    margin-bottom: var(--spacing-sm);
 }
 
 .metric-tile-bars .bar {
@@ -868,7 +868,7 @@
     width: 100% !important;
     max-width: 100% !important;
     margin: 0 !important;
-    padding: 16px 20px 36px;
+    padding: var(--spacing-md) 20px 36px;
     font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, "Open Sans", "Helvetica Neue", sans-serif;
     color: #1e293b;
     box-sizing: border-box;
@@ -939,7 +939,7 @@
 }
 
 .module-breakdown-card {
-    background: #ffffff;
+    background: var(--white);
     border: 1px solid #e2e8f0;
     border-radius: 12px;
     padding: 18px 20px 20px;
@@ -954,7 +954,7 @@
 
 .module-breakdown-card.is-fullwidth-card {
     width: 100% !important;
-    padding: 20px 24px 22px;
+    padding: 20px var(--spacing-lg) 22px;
 }
 
 .module-breakdown-card:hover {
@@ -967,7 +967,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-bottom: 16px;
+    margin-bottom: var(--spacing-md);
     padding-bottom: 12px;
     border-bottom: 1px solid #f1f5f9;
 }
@@ -984,7 +984,7 @@
     justify-content: center;
     min-width: 38px;
     height: 30px;
-    padding: 0 8px;
+    padding: 0 var(--spacing-sm);
     border-radius: 6px;
     font-size: 11.5px;
     font-weight: 800;
@@ -1057,7 +1057,7 @@
     margin: 0;
     padding: 0;
     font-size: 15px;
-    font-weight: 700;
+    font-weight: var(--weight-bold);
     color: #0f172a;
     line-height: 1.25;
 }
@@ -1084,7 +1084,7 @@
 
 .module-inbox-link-btn:hover {
     background: var(--module-accent, #1e40af);
-    color: #ffffff;
+    color: var(--white);
     border-color: var(--module-accent, #1e40af);
 }
 
@@ -1108,9 +1108,9 @@
     justify-content: space-between;
     min-height: 76px;
     padding: 10px 14px;
-    border-radius: 8px;
+    border-radius: var(--border-radius-md);
     border: 1px solid #e2e8f0;
-    background: #ffffff;
+    background: var(--white);
     transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
@@ -1121,22 +1121,22 @@
 
 .breakdown-kpi.kpi-received {
     border-left: 3px solid #2563eb;
-    background: linear-gradient(135deg, #ffffff 0%, #f0f7ff 100%);
+    background: linear-gradient(135deg, var(--white) 0%, #f0f7ff 100%);
 }
 
 .breakdown-kpi.kpi-amount {
     border-left: 3px solid #0d7377;
-    background: linear-gradient(135deg, #ffffff 0%, #f0fdfa 100%);
+    background: linear-gradient(135deg, var(--white) 0%, #f0fdfa 100%);
 }
 
 .breakdown-kpi.kpi-pending {
     border-left: 3px solid #d97706;
-    background: linear-gradient(135deg, #ffffff 0%, #fffbeb 100%);
+    background: linear-gradient(135deg, var(--white) 0%, #fffbeb 100%);
 }
 
 .breakdown-kpi.kpi-approved {
     border-left: 3px solid #16a34a;
-    background: linear-gradient(135deg, #ffffff 0%, #f0fdf4 100%);
+    background: linear-gradient(135deg, var(--white) 0%, #f0fdf4 100%);
 }
 
 .kpi-head {
@@ -1147,7 +1147,7 @@
 
 .breakdown-kpi-label {
     font-size: 10px;
-    font-weight: 700;
+    font-weight: var(--weight-bold);
     color: #64748b;
     text-transform: uppercase;
     letter-spacing: 0.04em;
@@ -1242,7 +1242,7 @@
     }
 
     .skeleton-kpi {
-        background: #fafafa;
+        background: var(--grey-light);
         border-color: #e2e8f0;
         border-left: 3px solid #cbd5e1;
         display: flex;
@@ -1289,9 +1289,9 @@
     }
 
     .skeleton-act-card {
-        background: #ffffff;
+        background: var(--white);
         border: 1px solid #e2e8f0;
-        border-radius: 8px;
+        border-radius: var(--border-radius-md);
         padding: 12px 14px;
         display: flex;
         flex-direction: column;
@@ -1364,7 +1364,7 @@
 .pinned-services-count-badge {
     display: inline-flex;
     align-items: center;
-    padding: 2px 8px;
+    padding: 2px var(--spacing-sm);
     background: #f1f5f9;
     color: #475569;
     font-size: 11px;
@@ -1378,7 +1378,7 @@
     align-items: center;
     gap: 4px;
     padding: 5px 12px;
-    background: #ffffff;
+    background: var(--white);
     border: 1px solid #e2e8f0;
     border-radius: 6px;
     color: #1e40af;
@@ -1410,9 +1410,9 @@
     width: 100%;
     max-width: 480px;
     padding: 10px 18px;
-    background: #ffffff;
+    background: var(--white);
     border: 1px dashed #cbd5e1;
-    border-radius: 8px;
+    border-radius: var(--border-radius-md);
     color: #1e40af;
     font-size: 13px;
     font-weight: 600;
@@ -1452,10 +1452,10 @@
 }
 
 .ward-collections-card {
-    background: #ffffff;
+    background: var(--white);
     border: 1px solid #e2e8f0;
     border-radius: 10px;
-    padding: 20px 24px;
+    padding: 20px var(--spacing-lg);
     display: flex;
     flex-direction: column;
     gap: 15px;
@@ -1487,19 +1487,19 @@
 .ward-bar-track {
     height: 7px;
     background: #f1f5f9;
-    border-radius: 4px;
+    border-radius: var(--border-radius-sm);
     overflow: hidden;
 }
 
 .ward-bar-fill {
     height: 100%;
     background: #1e40af;
-    border-radius: 4px;
+    border-radius: var(--border-radius-sm);
     transition: width 0.5s ease;
 }
 
 .ward-amount {
-    font-weight: 700;
+    font-weight: var(--weight-bold);
     color: #0f172a;
     text-align: right;
     font-variant-numeric: tabular-nums;
@@ -1527,7 +1527,7 @@
 .footer-links a {
     color: #64748b;
     text-decoration: none;
-    font-weight: 500;
+    font-weight: var(--weight-medium);
     transition: color 0.15s ease;
 }
 
@@ -1537,7 +1537,7 @@
 }
 
 .footer-sep {
-    margin: 0 4px;
+    margin: 0 var(--spacing-xs);
     color: #cbd5e1;
 }
 

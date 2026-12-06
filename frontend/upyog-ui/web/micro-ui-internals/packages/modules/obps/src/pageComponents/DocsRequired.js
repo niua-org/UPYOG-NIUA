@@ -105,7 +105,7 @@ const DocsRequired = ({ onSelect, onSkip, config }) => {
       <Card>
         <CardHeader>{checkingUrl ? t(`BPA_OOCUPANCY_CERTIFICATE_APP_LABEL`) : t(`OBPS_NEW_BUILDING_PERMIT`)}</CardHeader>
         {/* TODO: Change text styles */}
-        {/* <CitizenInfoLabel className="custom-style" textStyle={{color:"#0B0C0C"}} text={t(`OBPS_DOCS_REQUIRED_TIME`)} showInfo={false} /> */}
+        {/* <CitizenInfoLabel className="custom-style" textStyle={{color:"var(--text-primary)"}} text={t(`OBPS_DOCS_REQUIRED_TIME`)} showInfo={false} /> */}
         <CardText className="obps-docs-required-card">{t(`OBPS_NEW_BUILDING_PERMIT_DESCRIPTION`)}</CardText>
         {isLoading ?
           <Loader /> :

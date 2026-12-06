@@ -1,12 +1,12 @@
 /* Modern Property Search UX */
 
 .pt-search-page-wrapper {
-  padding: 0 4px;
+  padding: 0 var(--spacing-xs);
   
   .pt-search-header,
   .heading-xl {
     font-size: 24px !important;
-    font-weight: 700 !important;
+    font-weight: var(--weight-bold) !important;
     color: #1e293b !important;
     margin-bottom: 20px !important;
     display: flex;
@@ -18,10 +18,10 @@
   .card-search-heading {
     margin-left: 0 !important;
     margin-right: 0 !important;
-    margin-bottom: 16px !important;
-    border-radius: 8px !important;
+    margin-bottom: var(--spacing-md) !important;
+    border-radius: var(--border-radius-md) !important;
     border: 1px solid #e2e8f0 !important;
-    background: #ffffff !important;
+    background: var(--white) !important;
     padding: 14px 20px !important;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04) !important;
     max-width: 100% !important;
@@ -29,18 +29,18 @@
     .pt-search-application-card-grey-text {
       color: #64748b !important;
       font-size: 14px !important;
-      font-weight: 500 !important;
+      font-weight: var(--weight-medium) !important;
     }
   }
 }
 
 .PropertySearchForm {
-  background: #ffffff !important;
+  background: var(--white) !important;
   border-radius: 12px !important;
   border: 1px solid #e2e8f0 !important;
   box-shadow: 0 2px 10px -2px rgba(0, 0, 0, 0.05), 0 1px 3px rgba(0, 0, 0, 0.03) !important;
-  padding: 24px 28px !important;
-  margin-bottom: 24px !important;
+  padding: var(--spacing-lg) 28px !important;
+  margin-bottom: var(--spacing-lg) !important;
   box-sizing: border-box;
   transition: box-shadow 0.2s ease, border-color 0.2s ease;
 
@@ -53,19 +53,19 @@
     flex-wrap: wrap;
     align-items: center;
     background: #f1f5f9 !important;
-    padding: 4px !important;
+    padding: var(--spacing-xs) !important;
     border-radius: 10px !important;
     border: 1px solid #e2e8f0 !important;
-    margin-bottom: 24px !important;
+    margin-bottom: var(--spacing-lg) !important;
     gap: 4px !important;
     width: fit-content !important;
     max-width: 100% !important;
 
     span {
-      padding: 8px 18px !important;
-      border-radius: 8px !important;
+      padding: var(--spacing-sm) 18px !important;
+      border-radius: var(--border-radius-md) !important;
       font-size: 13.5px !important;
-      font-weight: 500 !important;
+      font-weight: var(--weight-medium) !important;
       cursor: pointer !important;
       transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
       margin-right: 0 !important;
@@ -87,12 +87,12 @@
       }
 
       &.selected {
-        background: #a82227 !important;
-        color: #ffffff !important;
+        background: var(--primary-main) !important;
+        color: var(--white) !important;
         font-weight: 600 !important;
         box-shadow: 0 2px 6px rgba(168, 34, 39, 0.28) !important;
         border-bottom: none !important;
-        padding-bottom: 8px !important;
+        padding-bottom: var(--spacing-sm) !important;
       }
     }
   }
@@ -111,7 +111,7 @@
 
     .PropertySearchFormSwitcher {
       grid-column: 1 / -1 !important;
-      margin-bottom: 8px !important;
+      margin-bottom: var(--spacing-sm) !important;
     }
 
     .form-field,
@@ -144,9 +144,9 @@
         width: 100% !important;
         height: 42px !important;
         min-height: 42px !important;
-        border-radius: 8px !important;
+        border-radius: var(--border-radius-md) !important;
         border: 1px solid #cbd5e1 !important;
-        background-color: #ffffff !important;
+        background-color: var(--white) !important;
         box-sizing: border-box !important;
         font-size: 14px !important;
         color: #0f172a !important;
@@ -154,7 +154,7 @@
 
         &:focus,
         &:focus-within {
-          border-color: #a82227 !important;
+          border-color: var(--primary-main) !important;
           box-shadow: 0 0 0 3px rgba(168, 34, 39, 0.1) !important;
           outline: none !important;
         }
@@ -165,7 +165,7 @@
           padding: 0 12px !important;
           font-size: 14px !important;
           color: #0f172a !important;
-          border-radius: 8px !important;
+          border-radius: var(--border-radius-md) !important;
           width: 100% !important;
           background: transparent !important;
 
@@ -187,16 +187,16 @@
           width: 100% !important;
           height: 42px !important;
           min-height: 42px !important;
-          border-radius: 8px !important;
+          border-radius: var(--border-radius-md) !important;
           border: 1px solid #cbd5e1 !important;
-          background-color: #ffffff !important;
+          background-color: var(--white) !important;
           padding: 0 12px !important;
           font-size: 14px !important;
           color: #0f172a !important;
           box-sizing: border-box !important;
 
           &:focus {
-            border-color: #a82227 !important;
+            border-color: var(--primary-main) !important;
             box-shadow: 0 0 0 3px rgba(168, 34, 39, 0.1) !important;
             outline: none !important;
           }
@@ -247,8 +247,8 @@
       .pt-property-search-form-label-mt-neg {
         color: #ef4444 !important;
         font-size: 12px !important;
-        font-weight: 500 !important;
-        margin-top: 4px !important;
+        font-weight: var(--weight-medium) !important;
+        margin-top: var(--spacing-xs) !important;
         line-height: 1.3 !important;
       }
     }
@@ -276,9 +276,9 @@
           align-items: center !important;
           justify-content: center !important;
           padding: 9px 20px !important;
-          border-radius: 8px !important;
+          border-radius: var(--border-radius-md) !important;
           border: 1px solid #e2e8f0 !important;
-          background: #ffffff !important;
+          background: var(--white) !important;
           color: #64748b !important;
           font-size: 13.5px !important;
           font-weight: 600 !important;
@@ -307,10 +307,10 @@
           justify-content: center !important;
           min-width: 140px !important;
           height: 42px !important;
-          padding: 0 24px !important;
-          border-radius: 8px !important;
-          background: #a82227 !important;
-          color: #ffffff !important;
+          padding: 0 var(--spacing-lg) !important;
+          border-radius: var(--border-radius-md) !important;
+          background: var(--primary-main) !important;
+          color: var(--white) !important;
           font-size: 14px !important;
           font-weight: 600 !important;
           border: none !important;
@@ -349,15 +349,15 @@
   }
 
   @media (max-width: 640px) {
-    padding: 16px !important;
-    border-radius: 8px !important;
+    padding: var(--spacing-md) !important;
+    border-radius: var(--border-radius-md) !important;
 
     .PropertySearchFormSwitcher {
       width: 100% !important;
       span {
         flex: 1;
         text-align: center;
-        padding: 8px 12px !important;
+        padding: var(--spacing-sm) 12px !important;
         font-size: 12.5px !important;
       }
     }
@@ -386,13 +386,13 @@
 
 /* Modern Results Container & Table */
 .pt-search-results-container {
-  background: #ffffff !important;
+  background: var(--white) !important;
   border-radius: 12px !important;
   border: 1px solid #e2e8f0 !important;
   box-shadow: 0 2px 10px -2px rgba(0, 0, 0, 0.05), 0 1px 3px rgba(0, 0, 0, 0.03) !important;
   overflow: hidden !important;
-  margin-top: 24px !important;
-  margin-bottom: 32px !important;
+  margin-top: var(--spacing-lg) !important;
+  margin-bottom: var(--spacing-xl) !important;
 
   .table,
   table {
@@ -408,7 +408,7 @@
         th {
           padding: 14px 18px !important;
           font-size: 12px !important;
-          font-weight: 700 !important;
+          font-weight: var(--weight-bold) !important;
           text-transform: uppercase !important;
           letter-spacing: 0.05em !important;
           color: #475569 !important;
@@ -434,7 +434,7 @@
         }
 
         td {
-          padding: 16px 18px !important;
+          padding: var(--spacing-md) 18px !important;
           font-size: 14px !important;
           color: #1e293b !important;
           border-bottom: 1px solid #f1f5f9 !important;
@@ -447,7 +447,7 @@
           }
 
           .link a {
-            color: #a82227 !important;
+            color: var(--primary-main) !important;
             font-weight: 600 !important;
             text-decoration: none !important;
             transition: color 0.15s ease !important;
@@ -466,7 +466,7 @@
   .pt-status-badge {
     display: inline-flex !important;
     align-items: center !important;
-    padding: 4px 10px !important;
+    padding: var(--spacing-xs) 10px !important;
     border-radius: 9999px !important;
     font-size: 12px !important;
     font-weight: 600 !important;
@@ -511,7 +511,7 @@
     justify-content: center !important;
     padding: 6px 14px !important;
     background: #fff1f2 !important;
-    color: #a82227 !important;
+    color: var(--primary-main) !important;
     border: 1px solid #ffe4e6 !important;
     border-radius: 6px !important;
     font-weight: 600 !important;
@@ -521,9 +521,9 @@
     transition: all 0.2s ease !important;
 
     &:hover {
-      background: #a82227 !important;
-      color: #ffffff !important;
-      border-color: #a82227 !important;
+      background: var(--primary-main) !important;
+      color: var(--white) !important;
+      border-color: var(--primary-main) !important;
       box-shadow: 0 2px 6px rgba(168, 34, 39, 0.25) !important;
     }
   }
@@ -533,18 +533,18 @@
 .pt-search-defaulter-card {
   background: #eff6ff !important;
   border: 1px solid #bfdbfe !important;
-  border-radius: 8px !important;
-  padding: 16px !important;
-  margin-bottom: 16px !important;
+  border-radius: var(--border-radius-md) !important;
+  padding: var(--spacing-md) !important;
+  margin-bottom: var(--spacing-md) !important;
   color: #1e40af !important;
 }
 
 .pt-search-defaulter-card-green {
   background: #ecfdf5 !important;
   border: 1px solid #a7f3d0 !important;
-  border-radius: 8px !important;
-  padding: 16px !important;
-  margin-bottom: 16px !important;
+  border-radius: var(--border-radius-md) !important;
+  padding: var(--spacing-md) !important;
+  margin-bottom: var(--spacing-md) !important;
   color: #065f46 !important;
 }
 
@@ -556,8 +556,8 @@
   display: flex !important;
   justify-content: flex-end !important;
   gap: 12px !important;
-  margin-top: 16px !important;
-  margin-bottom: 16px !important;
+  margin-top: var(--spacing-md) !important;
+  margin-bottom: var(--spacing-md) !important;
 }
 
 .pt-search-defaulter-link-2 {
@@ -569,7 +569,7 @@
       justify-content: center !important;
       padding: 0 20px !important;
       height: 40px !important;
-      border-radius: 8px !important;
+      border-radius: var(--border-radius-md) !important;
       font-size: 13.5px !important;
       font-weight: 600 !important;
     }

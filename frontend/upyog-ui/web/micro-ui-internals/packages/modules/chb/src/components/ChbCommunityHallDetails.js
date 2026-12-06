@@ -3,7 +3,7 @@ import { Modal, CardLabel, CardLabelDesc, CardSubHeader } from "@nudmcdgnpm/digi
 
 // Close button component
 const Close = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#FFFFFF">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="var(--white)">
     <path d="M0 0h24v24H0V0z" fill="none" />
     <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12 19 6.41z" />
   </svg>
@@ -96,7 +96,7 @@ const ChbCommunityHallDetails = ({ hallId, setShowDetails }) => {
         <Modal
           headerBarMain={<CardSubHeader className="chb-chb-community-hall-details-header">Community Hall Details</CardSubHeader>}
           headerBarEnd={<CloseBtn onClick={handleClosePopup} />}
-          popupStyles={{ backgroundColor: "#fff", position: 'relative', width: '90%', maxWidth: '1200px', maxHeight: '90vh', overflowY: 'auto' }}
+          popupStyles={{ backgroundColor: "var(--white)", position: 'relative', width: '90%', maxWidth: '1200px', maxHeight: '90vh', overflowY: 'auto' }}
           children={
             <div className="chb-chb-community-hall-details-container-padding">
               <div className="chb-chb-community-hall-details-flex-container">

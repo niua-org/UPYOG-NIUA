@@ -3,7 +3,7 @@
     width: 100% !important;
     max-width: 100% !important;
     box-sizing: border-box;
-    padding: 16px 28px 40px;
+    padding: var(--spacing-md) 28px var(--spacing-2xl);
     flex: 1 0 auto;
     min-height: unset;
     background-color: #F8FAFC;
@@ -11,10 +11,10 @@
 
     /* 1. Header Card */
     .services-header-card {
-        background: #FFFFFF;
+        background: var(--white);
         border: 1px solid #E2E8F0;
         border-radius: 14px;
-        padding: 20px 24px;
+        padding: 20px var(--spacing-lg);
         margin-bottom: 18px;
         box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
 
@@ -24,7 +24,7 @@
             align-items: center;
             gap: 20px;
             flex-wrap: wrap;
-            margin-bottom: 16px;
+            margin-bottom: var(--spacing-md);
 
             .header-left {
                 display: flex;
@@ -56,7 +56,7 @@
                         font-size: 24px;
                         font-weight: 800;
                         color: #0F172A;
-                        margin: 0 0 4px 0;
+                        margin: 0 0 var(--spacing-xs) 0;
                         line-height: 1.2;
                         letter-spacing: -0.015em;
                     }
@@ -107,7 +107,7 @@
                         }
 
                         &:focus {
-                            background: #FFFFFF;
+                            background: var(--white);
                             border-color: #F47738;
                             box-shadow: 0 0 0 3px rgba(244, 119, 56, 0.15);
                         }
@@ -165,7 +165,7 @@
                     background: rgba(0, 0, 0, 0.06);
                     color: #475569;
                     font-size: 11px;
-                    font-weight: 700;
+                    font-weight: var(--weight-bold);
                     padding: 1px 6px;
                     border-radius: 10px;
                     line-height: 1.2;
@@ -179,12 +179,12 @@
 
                 &.cat-pill-btn--active {
                     background: #0F172A;
-                    color: #FFFFFF;
+                    color: var(--white);
                     border-color: #0F172A;
 
                     .pill-counter {
                         background: rgba(255, 255, 255, 0.25);
-                        color: #FFFFFF;
+                        color: var(--white);
                     }
                 }
             }
@@ -199,7 +199,7 @@
         gap: 16px;
         flex-wrap: wrap;
         margin-bottom: 18px;
-        padding: 0 4px;
+        padding: 0 var(--spacing-xs);
 
         .meta-left {
             display: flex;
@@ -213,7 +213,7 @@
 
                 .meta-highlight {
                     color: #0F172A;
-                    font-weight: 700;
+                    font-weight: var(--weight-bold);
                 }
             }
 
@@ -283,7 +283,7 @@
         }
 
         .module-service-card {
-            background: #FFFFFF;
+            background: var(--white);
             border: 1px solid #E2E8F0;
             border-radius: 12px;
             display: flex;
@@ -303,7 +303,7 @@
                 display: flex;
                 align-items: center;
                 gap: 12px;
-                padding: 16px 18px 14px;
+                padding: var(--spacing-md) 18px 14px;
                 border-bottom: 1px solid #F1F5F9;
 
                 .module-card-icon {
@@ -340,7 +340,7 @@
 
                     .module-card-title {
                         font-size: 15.5px;
-                        font-weight: 700;
+                        font-weight: var(--weight-bold);
                         color: #0F172A;
                         margin: 0 0 2px 0;
                         line-height: 1.25;
@@ -352,7 +352,7 @@
                     .module-card-count {
                         font-size: 12px;
                         color: #64748B;
-                        font-weight: 500;
+                        font-weight: var(--weight-medium);
                     }
                 }
             }
@@ -371,11 +371,11 @@
                         justify-content: space-between;
                         gap: 10px;
                         padding: 9px 12px;
-                        border-radius: 8px;
+                        border-radius: var(--border-radius-md);
                         color: #334155;
                         text-decoration: none;
                         font-size: 13.5px;
-                        font-weight: 500;
+                        font-weight: var(--weight-medium);
                         line-height: 1.35;
                         transition: all 0.15s ease;
                         background: transparent;
@@ -452,10 +452,10 @@
 
     /* 4. Empty View */
     .services-empty-view {
-        background: #FFFFFF;
+        background: var(--white);
         border: 1px dashed #CBD5E1;
         border-radius: 14px;
-        padding: 60px 24px;
+        padding: 60px var(--spacing-lg);
         text-align: center;
         display: flex;
         flex-direction: column;
@@ -471,7 +471,7 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            margin-bottom: 16px;
+            margin-bottom: var(--spacing-md);
 
             .empty-icon-svg {
                 width: 26px;
@@ -482,7 +482,7 @@
 
         .empty-title {
             font-size: 18px;
-            font-weight: 700;
+            font-weight: var(--weight-bold);
             color: #0F172A;
             margin: 0 0 6px 0;
         }
@@ -497,9 +497,9 @@
 
         .empty-reset-btn {
             background: #0F172A;
-            color: #FFFFFF;
+            color: var(--white);
             border: none;
-            border-radius: 8px;
+            border-radius: var(--border-radius-md);
             padding: 9px 22px;
             font-size: 13.5px;
             font-weight: 600;
@@ -513,10 +513,10 @@
     }
 
     @media (max-width: 768px) {
-        padding: 14px 16px 40px;
+        padding: 14px var(--spacing-md) var(--spacing-2xl);
 
         .services-header-card {
-            padding: 16px 16px 14px;
+            padding: var(--spacing-md) var(--spacing-md) 14px;
 
             .header-top-row {
                 flex-direction: column;

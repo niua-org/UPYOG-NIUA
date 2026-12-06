@@ -4,7 +4,7 @@
 
 .upyog-app-footer {
   width: 100%;
-  background-color: #ffffff;
+  background-color: var(--white);
   border-top: 1px solid #e2e8f0;
   padding: 14px 20px;
   box-sizing: border-box;
@@ -30,7 +30,7 @@
     flex-wrap: wrap;
     color: #475569;
     font-size: 13px;
-    font-weight: 400;
+    font-weight: var(--weight-regular);
     line-height: 1.5;
   }
 
@@ -38,7 +38,7 @@
     color: #475569;
     text-decoration: none;
     font-size: 13px;
-    font-weight: 500;
+    font-weight: var(--weight-medium);
     cursor: pointer;
     transition: color 0.15s ease-in-out, text-decoration 0.15s ease-in-out;
     display: inline-flex;
@@ -61,14 +61,14 @@
 
   /* Employee context adjustments */
   &.upyog-app-footer--employee {
-    background-color: #ffffff;
+    background-color: var(--white);
     border-top: 1px solid #e2e8f0;
     box-shadow: 0 -2px 6px rgba(0, 0, 0, 0.02);
   }
 
   /* Citizen context adjustments */
   &.upyog-app-footer--citizen {
-    background-color: #ffffff;
+    background-color: var(--white);
     border-top: 1px solid #e2e8f0;
   }
 }
@@ -92,7 +92,7 @@
   .main-body {
     flex: 1 0 auto !important;
     min-height: auto !important;
-    padding-bottom: 24px !important;
+    padding-bottom: var(--spacing-lg) !important;
   }
 }
 
@@ -103,7 +103,7 @@ body:has(.action-bar-wrap) .upyog-app-footer {
 
 @media (max-width: 768px) {
   .upyog-app-footer {
-    padding: 12px 16px;
+    padding: 12px var(--spacing-md);
 
     .upyog-footer-links {
       font-size: 12px;
