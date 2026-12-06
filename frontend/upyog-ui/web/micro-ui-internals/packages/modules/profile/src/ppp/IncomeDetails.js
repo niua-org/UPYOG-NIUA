@@ -40,17 +40,6 @@ const createBlankIncome = () => ({
   incomeProofFile: null,
 });
 
-//TODO: Move these to MDMS in future
-const INCOME_SOURCE_OPTIONS = [
-  { i18nKey: "PROFILE_INCOME_SOURCE_SALARIED", code: "SALARIED", name: "Salaried" },
-  { i18nKey: "PROFILE_INCOME_SOURCE_AGRICULTURE", code: "AGRICULTURE", name: "Agriculture" },
-  { i18nKey: "PROFILE_INCOME_SOURCE_DAILY_WAGER", code: "DAILY_WAGER", name: "Daily Wager" },
-  { i18nKey: "PROFILE_INCOME_SOURCE_CATTLE", code: "CATTLE", name: "Cattle" },
-  { i18nKey: "PROFILE_INCOME_SOURCE_GOVT_PENSION", code: "GOVT_PENSION", name: "Govt Pension" },
-  { i18nKey: "PROFILE_INCOME_SOURCE_HONORARIUM", code: "HONORARIUM", name: "Honorarium" },
-  { i18nKey: "PROFILE_INCOME_SOURCE_INTEREST", code: "INTEREST", name: "Interest" },
-];
-
 const IncomeDetails = ({ t, config, onSelect, formData }) => {
   const [searchParams] = useSearchParams();
   const isViewMode = searchParams.get("mode") === "view" || !!config?.isViewMode;
@@ -87,22 +76,23 @@ const IncomeDetails = ({ t, config, onSelect, formData }) => {
   });
 
 
-  // MDMS: Tax ID Types & Income Proof Types
+  // MDMS: Tax ID Types Income Proof Types & Income Source
   const { data: incomeMdms = {} } = Digit.Hooks.useEnabledMDMS(
     stateId,
     "Family",
-    [{ name: "TaxIdTypes" }, { name: "IncomeProof" }],
+    [{ name: "TaxIdTypes" }, { name: "IncomeProof" }, {name: "IncomeSource"}],
     {
       select: (data) => {
         const family = data?.["Family"] || {};
         return {
           taxIdTypes: formatMasterOptions(family.TaxIdTypes),
           incomeProof: formatMasterOptions(family.IncomeProof),
+          incomeSources: formatMasterOptions(family.IncomeSource),
         };
       },
     }
   );
-  const { taxIdTypes: TAX_ID_OPTIONS = [], incomeProof: INCOME_PROOF_OPTIONS = [] } = incomeMdms;
+  const { taxIdTypes: TAX_ID_OPTIONS = [], incomeProof: INCOME_PROOF_OPTIONS = [], incomeSources: INCOME_SOURCE_OPTIONS=[] } = incomeMdms;
 
 
   /* 
