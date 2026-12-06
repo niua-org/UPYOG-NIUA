@@ -69,8 +69,6 @@ const FamilyCreate = ({ parentRoute }) => {
 
   const goNext = (skipStep, index, isAddMultiple, key) => {
     const currentPath = pathname.split("/").pop();
-
-    // Find current step by route or by key as fallback
     const currentRoute = config.find((r) => r.route === currentPath) || config.find((r) => r.key === key);
 
     if (!currentRoute) {
@@ -80,19 +78,26 @@ const FamilyCreate = ({ parentRoute }) => {
 
     let nextStep = isAddMultiple ? key : currentRoute.nextStep;
 
-    // Preserve ?member= query param on relative navigations
     const withMember = (to) => (to.startsWith("/") ? to : `${to}${search}`);
+    const redirect = (to, state) =>
+      navigate(withMember(to), skipStep ? { replace: true, ...(state != null && { state }) } : state != null ? { state } : undefined);
 
-    const redirect = (to, state) => navigate(withMember(to), skipStep ? { replace: true, ...(state != null && { state }) } : state != null ? { state } : undefined);
+    // ── returnTo=checkPage: after editing a step, jump straight back ──────────
+    const returnTo = searchParams.get("returnTo");
+    if (returnTo === "checkPage" && nextStep !== null) {
+      // Preserve ?member= and ?flow= when returning
+      const params = new URLSearchParams(search);
+      params.delete("returnTo");
+      const suffix = params.toString() ? `?${params.toString()}` : "";
+      return navigate(`checkPage${suffix}`);
+    }
 
     // Final step completed
     if (nextStep === null) {
-      // If Join Family flow, navigate to Found Family review screen
       if (isJoinFlow) {
         return navigate(PROFILE_ROUTES.FOUND_FAMILY);
       }
 
-      // Default Create Family flow
       if (!isViewMode) {
         const rel = params.profileDetails?.relationshipWithHof;
         const relCode = String(rel?.code || rel?.name || rel || "").toUpperCase().replace(/\s+/g, "_");

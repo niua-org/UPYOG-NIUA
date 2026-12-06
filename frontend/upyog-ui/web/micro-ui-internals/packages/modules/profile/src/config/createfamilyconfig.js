@@ -138,7 +138,7 @@ export const createfamilyconfig =
                     "component": "OtherDetails",
                     "withoutLabel": true,
                     "key": "otherDetails",
-                    "nextStep": null,
+                    "nextStep": "checkPage",
                     "isMandatory": true,
                     "type": "component",
                     "hideInEmployee": true,
@@ -153,4 +153,24 @@ export const createfamilyconfig =
                 },
             ],
         },
+        {
+            "head": "ES_TITLE_CHECK_YOUR_DETAILS",
+            "body": [{
+                "route": "checkPage",
+                "component": "FamilyCheckPage",
+                "key": "checkPage",
+                "nextStep": null,
+                "isMandatory": true,
+                "type": "component",
+                "timeLine": [{ 
+                    "currentStep": 7, 
+                    "actions": "ES_TITLE_CHECK_YOUR_DETAILS" 
+                }],
+                "texts": { 
+                    "submitBarLabel": "COMMON_NEXT", 
+                    "header": "ES_TITLE_CHECK_YOUR_DETAILS" 
+                }
+            }]
+        }
+
     ];
