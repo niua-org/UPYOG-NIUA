@@ -12,6 +12,7 @@ import org.egov.tracer.model.CustomException;
 import org.upyog.family.config.FamilyConfiguration;
 import org.upyog.family.domain.model.asset.UserIncome;
 import org.upyog.family.domain.service.master.FamilyMasterDataService;
+import org.upyog.family.persistence.repository.ServiceRequestRepository;
 import org.upyog.family.persistence.repository.UserIncomeRepository;
 import org.upyog.family.util.AssetConstants;
 import org.upyog.family.web.contract.asset.IncomeRequest;
@@ -20,7 +21,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
-import org.springframework.web.client.RestTemplate;
 
 import java.math.BigDecimal;
 import java.util.Arrays;
@@ -56,31 +56,31 @@ public class IncomeServiceImpl implements IncomeService {
     private final UserIncomeRepository incomeRepository;
     private final AssetAuthorizationService assetAuthorizationService;
     private final FamilyConfiguration familyConfiguration;
-    private final RestTemplate restTemplate;
+    private final ServiceRequestRepository serviceRequestRepository;
     private final FamilyMasterDataService masterDataService;
 
     /**
      * Constructs {@link IncomeServiceImpl} with persistence repository, authorization service,
-     * and optional MDMS configuration, HTTP client, and master data validation service.
+     * and optional MDMS configuration, HTTP request repository, and master data validation service.
      *
      * @param incomeRepository          persistence repository for income declarations
      * @param assetAuthorizationService centralized caller authorization and citizen validation service
      * @param familyConfiguration       centralized application and MDMS configurations
-     * @param restTemplate              HTTP client for querying external MDMS service
+     * @param serviceRequestRepository  HTTP repository for querying external MDMS service
      * @param masterDataService         master data validation service for MDMS {@code Family.IncomeSource}
      */
     @Autowired
     public IncomeServiceImpl(UserIncomeRepository incomeRepository,
                              AssetAuthorizationService assetAuthorizationService,
                              @Autowired(required = false) FamilyConfiguration familyConfiguration,
-                             @Autowired(required = false) RestTemplate restTemplate,
+                             @Autowired(required = false) ServiceRequestRepository serviceRequestRepository,
                              @Autowired(required = false) FamilyMasterDataService masterDataService) {
         this.incomeRepository = incomeRepository;
         this.assetAuthorizationService = assetAuthorizationService != null
                 ? assetAuthorizationService
                 : new AssetAuthorizationService(null, null);
         this.familyConfiguration = familyConfiguration;
-        this.restTemplate = restTemplate;
+        this.serviceRequestRepository = serviceRequestRepository;
         this.masterDataService = masterDataService;
     }
 
@@ -90,8 +90,8 @@ public class IncomeServiceImpl implements IncomeService {
     public IncomeServiceImpl(UserIncomeRepository incomeRepository,
                              AssetAuthorizationService assetAuthorizationService,
                              FamilyConfiguration familyConfiguration,
-                             RestTemplate restTemplate) {
-        this(incomeRepository, assetAuthorizationService, familyConfiguration, restTemplate, null);
+                             ServiceRequestRepository serviceRequestRepository) {
+        this(incomeRepository, assetAuthorizationService, familyConfiguration, serviceRequestRepository, null);
     }
 
     /**
@@ -470,7 +470,7 @@ public class IncomeServiceImpl implements IncomeService {
         String mdmsPath = familyConfiguration.getMdmsSearchPath();
 
         if (mdmsEnabled) {
-            if (restTemplate == null || StringUtils.isBlank(mdmsHost) || StringUtils.isBlank(mdmsPath)) {
+            if (serviceRequestRepository == null || StringUtils.isBlank(mdmsHost) || StringUtils.isBlank(mdmsPath)) {
                 throw new CustomException(AssetConstants.ERROR_INVALID_REQUEST,
                         "MDMS host and path must be configured when MDMS is enabled for income identifier types");
             }
@@ -541,7 +541,9 @@ public class IncomeServiceImpl implements IncomeService {
         criteriaReq.setRequestInfo(requestInfo != null ? requestInfo : new RequestInfo());
         criteriaReq.setMdmsCriteria(criteria);
 
-        JsonNode responseNode = restTemplate.postForObject(url, criteriaReq, JsonNode.class);
+        JsonNode responseNode = serviceRequestRepository != null
+                ? serviceRequestRepository.fetchResult(url, criteriaReq, JsonNode.class)
+                : null;
 
         Set<String> types = new HashSet<>();
         if (responseNode != null) {

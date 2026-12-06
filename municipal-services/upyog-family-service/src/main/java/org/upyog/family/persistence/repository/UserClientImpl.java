@@ -18,7 +18,6 @@ import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Repository;
-import org.springframework.web.client.RestTemplate;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -43,22 +42,22 @@ import java.util.stream.Collectors;
 @Slf4j
 public class UserClientImpl implements UserClient {
 
-    private final RestTemplate restTemplate;
+    private final ServiceRequestRepository serviceRequestRepository;
     private final FamilyConfiguration configuration;
     private final ObjectProvider<UrbanPropertyService> urbanPropertyServiceProvider;
 
     /**
-     * Constructs a UserClientImpl with the given RestTemplate and configuration.
+     * Constructs a UserClientImpl with the given ServiceRequestRepository and configuration.
      *
-     * @param restTemplate Spring RestTemplate for remote HTTP calls to the user service
-     * @param configuration family service configuration containing user endpoints
+     * @param serviceRequestRepository     HTTP request repository for remote calls to the user service
+     * @param configuration                family service configuration containing user endpoints
      * @param urbanPropertyServiceProvider lazy provider for local urban property consent validation
      */
     @Autowired
-    public UserClientImpl(RestTemplate restTemplate,
+    public UserClientImpl(ServiceRequestRepository serviceRequestRepository,
                           FamilyConfiguration configuration,
                           ObjectProvider<UrbanPropertyService> urbanPropertyServiceProvider) {
-        this.restTemplate = restTemplate;
+        this.serviceRequestRepository = serviceRequestRepository;
         this.configuration = configuration;
         this.urbanPropertyServiceProvider = urbanPropertyServiceProvider;
     }
@@ -66,62 +65,38 @@ public class UserClientImpl implements UserClient {
     /**
      * Backward-compatible constructor for unit tests.
      *
-     * @param restTemplate Spring RestTemplate
-     * @param configuration FamilyConfiguration
+     * @param serviceRequestRepository HTTP request repository
+     * @param configuration            FamilyConfiguration
      */
-    public UserClientImpl(RestTemplate restTemplate, FamilyConfiguration configuration) {
-        this(restTemplate, configuration, null);
+    public UserClientImpl(ServiceRequestRepository serviceRequestRepository, FamilyConfiguration configuration) {
+        this(serviceRequestRepository, configuration, null);
     }
 
     /**
-     * Queries the UPYOG user service to retrieve citizen profiles by a list of citizen UUIDs.
+     * Queries the UPYOG user service profile search endpoint to retrieve citizen profiles by UUIDs.
      *
      * @param uuids list of citizen user UUIDs
      * @param requestInfo UPYOG request context envelope
      * @return map of citizen UUID to CitizenProfile object
      */
     @Override
-    @SuppressWarnings("unchecked")
     public Map<String, CitizenProfile> searchUsersByUuids(List<String> uuids, RequestInfo requestInfo) {
         if (uuids == null || uuids.isEmpty()) {
             return Collections.emptyMap();
         }
 
-        if (configuration == null || StringUtils.isBlank(configuration.getUserHost())) {
-            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_USER_HOST_NOT_CONFIGURED);
-        }
-        if (StringUtils.isBlank(configuration.getUserSearchPath())) {
-            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_USER_SEARCH_PATH_NOT_CONFIGURED);
-        }
-        String url = buildUrl(configuration.getUserHost(), configuration.getUserSearchPath());
-        log.debug("[UPYOG-USER-CLIENT] Querying user service for {} UUIDs from: {}", uuids.size(), url);
+        String url = resolveUserSearchUrl();
+        log.debug("[UPYOG-USER-CLIENT] Querying profile search for {} UUIDs at: {}", uuids.size(), url);
 
         Map<String, Object> requestBody = new HashMap<>();
         requestBody.put(FamilyConstants.JSON_KEY_REQUEST_INFO, requestInfo);
-        requestBody.put(FamilyConstants.JSON_KEY_UUID, uuids);
+        requestBody.put(FamilyConstants.JSON_KEY_UUIDS, uuids);
+        requestBody.put(FamilyConstants.JSON_KEY_INCLUDE, List.of(FamilyConstants.PROFILE_INCLUDE_PROFILE));
 
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        // Explicitly ensure inter-service context by omitting or removing gateway pass-through header
-        headers.remove("x-pass-through-gateway");
-        HttpEntity<Map<String, Object>> entity = new HttpEntity<>(requestBody, headers);
-
-        try {
-            Map<String, Object> response = restTemplate.postForObject(url, entity, Map.class);
-            if (response != null && response.containsKey(FamilyConstants.JSON_KEY_USER)) {
-                List<Map<String, Object>> userList = (List<Map<String, Object>>) response.get(FamilyConstants.JSON_KEY_USER);
-                if (userList != null) {
-                    return userList.stream()
-                            .map(this::mapToCitizenProfile)
-                            .filter(p -> StringUtils.isNotBlank(p.getUuid()))
-                            .collect(Collectors.toMap(CitizenProfile::getUuid, p -> p, (existing, replacement) -> existing));
-                }
-            }
-        } catch (Exception e) {
-            log.warn("[UPYOG-USER-CLIENT] UPYOG user search failed or unreachable: {}", e.getMessage());
-        }
-
-        return Collections.emptyMap();
+        List<CitizenProfile> profiles = executeProfileSearch(url, requestBody, "profile UUID search");
+        return profiles.stream()
+                .filter(p -> StringUtils.isNotBlank(p.getUuid()))
+                .collect(Collectors.toMap(CitizenProfile::getUuid, p -> p, (existing, replacement) -> existing));
     }
 
     /**
@@ -133,20 +108,13 @@ public class UserClientImpl implements UserClient {
      * @return list of matching CitizenProfile objects
      */
     @Override
-    @SuppressWarnings("unchecked")
     public List<CitizenProfile> searchUsersByMobile(String mobileNumber, String tenantId, RequestInfo requestInfo) {
         if (StringUtils.isBlank(mobileNumber)) {
             return Collections.emptyList();
         }
 
-        if (configuration == null || StringUtils.isBlank(configuration.getUserHost())) {
-            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_USER_HOST_NOT_CONFIGURED);
-        }
-        if (StringUtils.isBlank(configuration.getUserSearchPath())) {
-            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_USER_SEARCH_PATH_NOT_CONFIGURED);
-        }
-        String url = buildUrl(configuration.getUserHost(), configuration.getUserSearchPath());
-        log.debug("[UPYOG-USER-CLIENT] Querying user service for mobile: {} from: {}", MaskUtils.maskMobile(mobileNumber), url);
+        String url = resolveUserSearchUrl();
+        log.debug("[UPYOG-USER-CLIENT] Querying profile search for mobile: {} at: {}", MaskUtils.maskMobile(mobileNumber), url);
 
         Map<String, Object> requestBody = new HashMap<>();
         requestBody.put(FamilyConstants.JSON_KEY_REQUEST_INFO, requestInfo);
@@ -154,28 +122,9 @@ public class UserClientImpl implements UserClient {
         if (StringUtils.isNotBlank(tenantId)) {
             requestBody.put(FamilyConstants.PARAM_TENANT_ID, tenantId);
         }
+        requestBody.put(FamilyConstants.JSON_KEY_INCLUDE, List.of(FamilyConstants.PROFILE_INCLUDE_PROFILE));
 
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        // Explicitly ensure inter-service context by omitting or removing gateway pass-through header
-        headers.remove("x-pass-through-gateway");
-        HttpEntity<Map<String, Object>> entity = new HttpEntity<>(requestBody, headers);
-
-        try {
-            Map<String, Object> response = restTemplate.postForObject(url, entity, Map.class);
-            if (response != null && response.containsKey(FamilyConstants.JSON_KEY_USER)) {
-                List<Map<String, Object>> userList = (List<Map<String, Object>>) response.get(FamilyConstants.JSON_KEY_USER);
-                if (userList != null) {
-                    return userList.stream()
-                            .map(this::mapToCitizenProfile)
-                            .collect(Collectors.toList());
-                }
-            }
-        } catch (Exception e) {
-            log.warn("[UPYOG-USER-CLIENT] UPYOG user mobile search failed or unreachable: {}", e.getMessage());
-        }
-
-        return Collections.emptyList();
+        return executeProfileSearch(url, requestBody, "profile mobile search");
     }
 
     /**
@@ -199,29 +148,44 @@ public class UserClientImpl implements UserClient {
             throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_USER_CREATE_PATH_NOT_CONFIGURED);
         }
         String url = buildUrl(configuration.getUserHost(), configuration.getUserCreatePath());
-        log.info("[UPYOG-USER-CLIENT] Auto-creating citizen user for mobile: {} at: {}", MaskUtils.maskMobile(profile.getMobileNumber()), url);
+        log.info("[UPYOG-USER-CLIENT] Auto-creating citizen profile for mobile: {} at: {}", MaskUtils.maskMobile(profile.getMobileNumber()), url);
 
         Map<String, Object> requestBody = new HashMap<>();
-        requestBody.put(FamilyConstants.JSON_KEY_REQUEST_INFO, requestInfo);
+        requestBody.put(FamilyConstants.JSON_KEY_REQUEST_INFO, requestInfo != null ? requestInfo : new RequestInfo());
+        putIfNotBlank(requestBody, FamilyConstants.PARAM_TENANT_ID, profile.getTenantId());
+        requestBody.put(FamilyConstants.JSON_KEY_NAME, StringUtils.isNotBlank(profile.getName()) ? profile.getName().trim() : FamilyConstants.DEFAULT_CITIZEN_NAME);
+        putIfNotBlank(requestBody, FamilyConstants.JSON_KEY_MOBILE_NUMBER, profile.getMobileNumber());
+        requestBody.put(FamilyConstants.JSON_KEY_GENDER, StringUtils.isNotBlank(profile.getGender()) ? profile.getGender().trim() : FamilyConstants.GENDER_OTHERS);
+        requestBody.put(FamilyConstants.JSON_KEY_TYPE, StringUtils.isNotBlank(profile.getType()) ? profile.getType().trim() : FamilyConstants.USER_TYPE_CITIZEN);
+        putIfNotBlank(requestBody, FamilyConstants.JSON_KEY_FATHER_NAME, profile.getFatherName());
+        putIfNotBlank(requestBody, FamilyConstants.JSON_KEY_MOTHER_NAME, profile.getMotherName());
+        putIfNotBlank(requestBody, FamilyConstants.JSON_KEY_SPOUSE_NAME, profile.getSpouseName());
+        putIfNotBlank(requestBody, FamilyConstants.JSON_KEY_GUARDIAN, profile.getGuardian());
+        putIfNotBlank(requestBody, FamilyConstants.JSON_KEY_GUARDIAN_RELATION, profile.getGuardianRelation());
+        putIfNotBlank(requestBody, FamilyConstants.JSON_KEY_ALTERNATE_MOBILE_NUMBER, profile.getAlternateMobileNumber());
+        putIfNotBlank(requestBody, FamilyConstants.JSON_KEY_EMAIL_ID, profile.getEmailId());
+        putIfNotBlank(requestBody, FamilyConstants.JSON_KEY_PHOTO, profile.getPhoto());
+        putIfNotBlank(requestBody, FamilyConstants.JSON_KEY_CASTE, profile.getCaste());
+        if (profile.getDob() != null) {
+            requestBody.put(FamilyConstants.JSON_KEY_DOB, profile.getDob());
+        }
+        if (profile.getIsSpeciallyAbled() != null) {
+            requestBody.put(FamilyConstants.JSON_KEY_IS_SPECIALLY_ABLED, profile.getIsSpeciallyAbled());
+        }
+        if (profile.getIsIdentityVerified() != null) {
+            requestBody.put(FamilyConstants.JSON_KEY_IS_IDENTITY_VERIFIED, profile.getIsIdentityVerified());
+        }
+        if (profile.getAddresses() != null) {
+            requestBody.put(FamilyConstants.JSON_KEY_ADDRESSES, profile.getAddresses());
+        }
+        if (profile.getDocuments() != null && !profile.getDocuments().isEmpty()) {
+            requestBody.put(FamilyConstants.JSON_KEY_DOCUMENTS, profile.getDocuments());
+        }
 
-        Map<String, Object> userMap = new HashMap<>();
-        userMap.put(FamilyConstants.JSON_KEY_NAME, StringUtils.isNotBlank(profile.getName()) ? profile.getName() : FamilyConstants.DEFAULT_CITIZEN_NAME);
-        userMap.put(FamilyConstants.JSON_KEY_USER_NAME, profile.getMobileNumber());
-        userMap.put(FamilyConstants.JSON_KEY_MOBILE_NUMBER, profile.getMobileNumber());
-        userMap.put(FamilyConstants.JSON_KEY_GENDER, StringUtils.isNotBlank(profile.getGender()) ? profile.getGender() : FamilyConstants.GENDER_OTHERS);
-        userMap.put(FamilyConstants.JSON_KEY_TYPE, FamilyConstants.USER_TYPE_CITIZEN);
-        userMap.put(FamilyConstants.JSON_KEY_ACTIVE, true);
-
-        requestBody.put(FamilyConstants.JSON_KEY_USER, userMap);
-
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        // Explicitly ensure inter-service context by omitting or removing gateway pass-through header
-        headers.remove("x-pass-through-gateway");
-        HttpEntity<Map<String, Object>> entity = new HttpEntity<>(requestBody, headers);
+        HttpEntity<Map<String, Object>> entity = new HttpEntity<>(requestBody, createInterServiceHeaders());
 
         try {
-            Map<String, Object> response = restTemplate.postForObject(url, entity, Map.class);
+            Map<String, Object> response = (Map<String, Object>) serviceRequestRepository.fetchResult(url, entity);
             if (response != null && response.containsKey(FamilyConstants.JSON_KEY_USER)) {
                 List<Map<String, Object>> userList = (List<Map<String, Object>>) response.get(FamilyConstants.JSON_KEY_USER);
                 if (userList != null && !userList.isEmpty()) {
@@ -229,7 +193,7 @@ public class UserClientImpl implements UserClient {
                 }
             }
         } catch (Exception e) {
-            log.warn("[UPYOG-USER-CLIENT] Remote citizen creation failed: {}. Provisioning local UUID.", e.getMessage());
+            log.warn("[UPYOG-USER-CLIENT] Remote citizen profile creation failed: {}. Provisioning local UUID.", e.getMessage());
         }
 
         return CitizenProfile.builder()
@@ -238,6 +202,81 @@ public class UserClientImpl implements UserClient {
                 .mobileNumber(profile.getMobileNumber())
                 .gender(profile.getGender())
                 .build();
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    @SuppressWarnings("unchecked")
+    public CitizenProfile updateCitizenProfile(CitizenProfile profile, String tenantId, RequestInfo requestInfo) {
+        if (profile == null || StringUtils.isBlank(profile.getUuid()) || !hasUpdatableProfileDetails(profile)) {
+            return null;
+        }
+        if (configuration == null || StringUtils.isBlank(configuration.getUserHost())
+                || StringUtils.isBlank(configuration.getUserUpdatePath())) {
+            log.debug("[UPYOG-USER-CLIENT] Skipping profile update for UUID {}: egov.user.update.path is not configured",
+                    profile.getUuid());
+            return null;
+        }
+
+        String url = buildUrl(configuration.getUserHost(), configuration.getUserUpdatePath());
+        Map<String, Object> profileMap = new HashMap<>();
+        profileMap.put(FamilyConstants.JSON_KEY_UUID, profile.getUuid().trim());
+        String effectiveTenant = StringUtils.isNotBlank(profile.getTenantId()) ? profile.getTenantId() : tenantId;
+        if (StringUtils.isNotBlank(effectiveTenant)) {
+            profileMap.put(FamilyConstants.PARAM_TENANT_ID, effectiveTenant.trim());
+        }
+        putIfNotBlank(profileMap, FamilyConstants.JSON_KEY_EMAIL_ID, profile.getEmailId());
+        putIfNotBlank(profileMap, FamilyConstants.JSON_KEY_ALTERNATE_MOBILE_NUMBER, profile.getAlternateMobileNumber());
+        putIfNotBlank(profileMap, FamilyConstants.JSON_KEY_FATHER_NAME, profile.getFatherName());
+        putIfNotBlank(profileMap, FamilyConstants.JSON_KEY_MOTHER_NAME, profile.getMotherName());
+        putIfNotBlank(profileMap, FamilyConstants.JSON_KEY_SPOUSE_NAME, profile.getSpouseName());
+        putIfNotBlank(profileMap, FamilyConstants.JSON_KEY_FATHER_OR_HUSBAND_NAME, profile.getGuardian());
+        putIfNotBlank(profileMap, FamilyConstants.JSON_KEY_RELATIONSHIP, profile.getGuardianRelation());
+        putIfNotBlank(profileMap, FamilyConstants.JSON_KEY_CASTE, profile.getCaste());
+        putIfNotBlank(profileMap, FamilyConstants.JSON_KEY_PHOTO, profile.getPhoto());
+        if (profile.getIsSpeciallyAbled() != null) {
+            profileMap.put(FamilyConstants.JSON_KEY_IS_SPECIALLY_ABLED, profile.getIsSpeciallyAbled());
+        }
+
+        Map<String, Object> requestBody = new HashMap<>();
+        requestBody.put(FamilyConstants.JSON_KEY_REQUEST_INFO, requestInfo != null ? requestInfo : new RequestInfo());
+        requestBody.put(FamilyConstants.JSON_KEY_PROFILE, profileMap);
+
+        try {
+            Map<String, Object> response = (Map<String, Object>) serviceRequestRepository.fetchResult(
+                    url, new HttpEntity<>(requestBody, createInterServiceHeaders()));
+            if (response != null && response.get(FamilyConstants.JSON_KEY_USER) instanceof List<?> userList && !userList.isEmpty()) {
+                Object first = userList.get(0);
+                if (first instanceof Map<?, ?> map) {
+                    return mapToCitizenProfile((Map<String, Object>) map);
+                }
+            }
+        } catch (Exception e) {
+            log.warn("[UPYOG-USER-CLIENT] Failed to update citizen profile for UUID {} at {}: {}",
+                    profile.getUuid(), url, e.getMessage());
+        }
+        return null;
+    }
+
+    private boolean hasUpdatableProfileDetails(CitizenProfile profile) {
+        return StringUtils.isNotBlank(profile.getEmailId())
+                || StringUtils.isNotBlank(profile.getAlternateMobileNumber())
+                || StringUtils.isNotBlank(profile.getFatherName())
+                || StringUtils.isNotBlank(profile.getMotherName())
+                || StringUtils.isNotBlank(profile.getSpouseName())
+                || StringUtils.isNotBlank(profile.getGuardian())
+                || StringUtils.isNotBlank(profile.getGuardianRelation())
+                || StringUtils.isNotBlank(profile.getCaste())
+                || StringUtils.isNotBlank(profile.getPhoto())
+                || profile.getIsSpeciallyAbled() != null;
+    }
+
+    private void putIfNotBlank(Map<String, Object> target, String key, String value) {
+        if (StringUtils.isNotBlank(value)) {
+            target.put(key, value.trim());
+        }
     }
 
     /**
@@ -376,7 +415,52 @@ public class UserClientImpl implements UserClient {
                 .type((String) map.get("type"))
                 .tenantId((String) map.get(FamilyConstants.PARAM_TENANT_ID))
                 .addresses(map.get("addresses"))
+                .documents(parseProfileDocuments(map.get(FamilyConstants.JSON_KEY_DOCUMENTS)))
                 .build();
+    }
+
+    private String resolveUserSearchUrl() {
+        if (configuration == null || StringUtils.isBlank(configuration.getUserHost())) {
+            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_USER_HOST_NOT_CONFIGURED);
+        }
+        if (StringUtils.isBlank(configuration.getUserSearchPath())) {
+            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_USER_SEARCH_PATH_NOT_CONFIGURED);
+        }
+        return buildUrl(configuration.getUserHost(), configuration.getUserSearchPath());
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<CitizenProfile> executeProfileSearch(String url, Map<String, Object> requestBody, String operationLabel) {
+        HttpEntity<Map<String, Object>> entity = new HttpEntity<>(requestBody, createInterServiceHeaders());
+        try {
+            Map<String, Object> response = (Map<String, Object>) serviceRequestRepository.fetchResult(url, entity);
+            if (response != null && response.get(FamilyConstants.JSON_KEY_USER) instanceof List<?> userList) {
+                List<CitizenProfile> results = new ArrayList<>(userList.size());
+                for (Object item : userList) {
+                    if (item instanceof Map<?, ?> map) {
+                        results.add(mapToCitizenProfile((Map<String, Object>) map));
+                    }
+                }
+                return results;
+            }
+        } catch (Exception e) {
+            log.warn("[UPYOG-USER-CLIENT] {} failed or unreachable at {}: {}", operationLabel, url, e.getMessage());
+        }
+        return Collections.emptyList();
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<UserDocument> parseProfileDocuments(Object rawDocuments) {
+        if (!(rawDocuments instanceof List<?> docList)) {
+            return null;
+        }
+        List<UserDocument> parsed = new ArrayList<>(docList.size());
+        for (Object item : docList) {
+            if (item instanceof Map<?, ?> map) {
+                parsed.add(mapToUserDocument((Map<String, Object>) map));
+            }
+        }
+        return parsed;
     }
 
     /**
@@ -408,49 +492,30 @@ public class UserClientImpl implements UserClient {
      * {@inheritDoc}
      */
     @Override
-    @SuppressWarnings("unchecked")
     public Map<String, CitizenProfile> searchFullProfilesByUuids(List<String> uuids, String tenantId, RequestInfo requestInfo) {
-        if (uuids == null || uuids.isEmpty() || configuration == null || StringUtils.isBlank(configuration.getUserHost())) {
-            return Collections.emptyMap();
-        }
-        String searchPath = StringUtils.isNotBlank(configuration.getUserSearchV2Path())
-                ? configuration.getUserSearchV2Path()
-                : configuration.getUserSearchPath();
-        if (StringUtils.isBlank(searchPath)) {
+        if (uuids == null || uuids.isEmpty() || configuration == null || StringUtils.isBlank(configuration.getUserHost())
+                || StringUtils.isBlank(configuration.getUserSearchPath())) {
             return Collections.emptyMap();
         }
 
-        String url = buildUrl(configuration.getUserHost(), searchPath);
+        String url = buildUrl(configuration.getUserHost(), configuration.getUserSearchPath());
         Map<String, Object> body = new HashMap<>();
         body.put(FamilyConstants.JSON_KEY_REQUEST_INFO, requestInfo);
-        body.put(FamilyConstants.JSON_KEY_UUID, uuids);
+        body.put(FamilyConstants.JSON_KEY_UUIDS, uuids);
         if (StringUtils.isNotBlank(tenantId)) {
             body.put(FamilyConstants.PARAM_TENANT_ID, tenantId);
         }
-        body.put("type", "CITIZEN");
+        body.put(FamilyConstants.JSON_KEY_INCLUDE, List.of(
+                FamilyConstants.PROFILE_INCLUDE_PROFILE,
+                FamilyConstants.PROFILE_INCLUDE_ADDRESS,
+                FamilyConstants.PROFILE_INCLUDE_DOCUMENT));
 
         Map<String, CitizenProfile> profileMap = new HashMap<>();
-        try {
-            Map<String, Object> response = restTemplate.postForObject(url, new HttpEntity<>(body, createInterServiceHeaders()), Map.class);
-            if (response != null && response.get(FamilyConstants.JSON_KEY_USER) instanceof List<?> userList) {
-                for (Object item : userList) {
-                    if (item instanceof Map<?, ?> map) {
-                        CitizenProfile profile = mapToCitizenProfile((Map<String, Object>) map);
-                        if (StringUtils.isNotBlank(profile.getUuid())) {
-                            profileMap.put(profile.getUuid(), profile);
-                        }
-                    }
-                }
+        for (CitizenProfile profile : executeProfileSearch(url, body, "Batch full profile search")) {
+            if (StringUtils.isNotBlank(profile.getUuid())) {
+                profileMap.put(profile.getUuid(), profile);
             }
-        } catch (Exception e) {
-            log.warn("[UPYOG-USER-CLIENT] Batch V2 user search failed at {}: {}", url, e.getMessage());
         }
-
-        if (profileMap.isEmpty()) {
-            profileMap.putAll(searchUsersByUuids(uuids, requestInfo));
-        }
-
-        enrichDocumentsForUsers(profileMap, uuids, tenantId, requestInfo);
         return profileMap;
     }
 
@@ -474,8 +539,8 @@ public class UserClientImpl implements UserClient {
         }
 
         try {
-            Map<String, Object> response = restTemplate.postForObject(
-                    url, new HttpEntity<>(body, createInterServiceHeaders()), Map.class);
+            Map<String, Object> response = (Map<String, Object>) serviceRequestRepository.fetchResult(
+                    url, new HttpEntity<>(body, createInterServiceHeaders()));
             if (response != null && response.get(FamilyConstants.JSON_KEY_USER) instanceof List<?> userList && !userList.isEmpty()) {
                 Object first = userList.get(0);
                 if (first instanceof Map<?, ?> map) {
@@ -501,53 +566,9 @@ public class UserClientImpl implements UserClient {
                     "User login integration is not configured");
         }
         String url = buildUrl(configuration.getUserHost(), configuration.getUserLoginV2Path());
-        Map<String, Object> response = restTemplate.postForObject(
-                url, new HttpEntity<>(loginRequest, createInterServiceHeaders()), Map.class);
+        Map<String, Object> response = (Map<String, Object>) serviceRequestRepository.fetchResult(
+                url, new HttpEntity<>(loginRequest, createInterServiceHeaders()));
         return response != null ? response : Collections.emptyMap();
-    }
-
-    @SuppressWarnings("unchecked")
-    private void enrichDocumentsForUsers(Map<String, CitizenProfile> profileMap,
-                                         List<String> uuids,
-                                         String tenantId,
-                                         RequestInfo requestInfo) {
-        if (profileMap.isEmpty() || uuids.isEmpty() || configuration == null
-                || StringUtils.isBlank(configuration.getUserHost())
-                || StringUtils.isBlank(configuration.getUserDocumentSearchPath())) {
-            return;
-        }
-        String docUrl = buildUrl(configuration.getUserHost(), configuration.getUserDocumentSearchPath());
-        Map<String, Object> body = new HashMap<>();
-        body.put(FamilyConstants.JSON_KEY_REQUEST_INFO, requestInfo);
-        body.put("userUuids", uuids);
-        if (StringUtils.isNotBlank(tenantId)) {
-            body.put(FamilyConstants.PARAM_TENANT_ID, tenantId);
-        }
-        body.put("active", Boolean.TRUE);
-
-        try {
-            Map<String, Object> response = restTemplate.postForObject(
-                    docUrl, new HttpEntity<>(body, createInterServiceHeaders()), Map.class);
-            if (response != null && response.get(FamilyConstants.JSON_KEY_DOCUMENTS) instanceof List<?> list) {
-                Map<String, List<UserDocument>> docsByUser = new HashMap<>();
-                for (Object item : list) {
-                    if (item instanceof Map<?, ?> map) {
-                        UserDocument doc = mapToUserDocument((Map<String, Object>) map);
-                        if (StringUtils.isNotBlank(doc.getUserUuid())) {
-                            docsByUser.computeIfAbsent(doc.getUserUuid(), k -> new ArrayList<>()).add(doc);
-                        }
-                    }
-                }
-                for (Map.Entry<String, List<UserDocument>> entry : docsByUser.entrySet()) {
-                    CitizenProfile p = profileMap.get(entry.getKey());
-                    if (p != null) {
-                        p.setDocuments(entry.getValue());
-                    }
-                }
-            }
-        } catch (Exception e) {
-            log.warn("[UPYOG-USER-CLIENT] Non-blocking document enrichment failed at {}: {}", docUrl, e.getMessage());
-        }
     }
 
     private UserDocument mapToUserDocument(Map<String, Object> map) {

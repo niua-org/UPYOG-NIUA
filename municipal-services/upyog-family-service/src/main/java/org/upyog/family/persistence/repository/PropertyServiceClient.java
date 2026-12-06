@@ -15,7 +15,6 @@ import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Repository;
-import org.springframework.web.client.RestTemplate;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import java.util.ArrayList;
@@ -31,22 +30,22 @@ import java.util.Map;
 @Slf4j
 public class PropertyServiceClient {
 
-    private final RestTemplate restTemplate;
+    private final ServiceRequestRepository serviceRequestRepository;
     private final FamilyConfiguration familyConfiguration;
     private final ObjectMapper objectMapper;
 
     /**
-     * Constructs a {@link PropertyServiceClient} with required HTTP template, configuration, and JSON mapper.
+     * Constructs a {@link PropertyServiceClient} with required request repository, configuration, and JSON mapper.
      *
-     * @param restTemplate Spring RestTemplate for making remote HTTP calls
-     * @param familyConfiguration user configuration providing property service endpoint properties
-     * @param objectMapper Jackson ObjectMapper for parsing property responses
+     * @param serviceRequestRepository repository for making remote HTTP calls
+     * @param familyConfiguration      user configuration providing property service endpoint properties
+     * @param objectMapper             Jackson ObjectMapper for parsing property responses
      */
     @Autowired
-    public PropertyServiceClient(@Autowired(required = false) RestTemplate restTemplate,
+    public PropertyServiceClient(ServiceRequestRepository serviceRequestRepository,
                                  FamilyConfiguration familyConfiguration,
                                  @Autowired(required = false) ObjectMapper objectMapper) {
-        this.restTemplate = restTemplate != null ? restTemplate : new RestTemplate();
+        this.serviceRequestRepository = serviceRequestRepository;
         this.familyConfiguration = familyConfiguration;
         this.objectMapper = objectMapper != null ? objectMapper : new ObjectMapper();
     }
@@ -85,7 +84,7 @@ public class PropertyServiceClient {
 
         try {
             log.info("[PROPERTY-CLIENT] Fetching property details from URL: {}", url);
-            String rawJson = restTemplate.postForObject(url, entity, String.class);
+            String rawJson = serviceRequestRepository.fetchResult(url, entity, String.class);
             if (StringUtils.isBlank(rawJson)) {
                 log.warn("[PROPERTY-CLIENT] Blank response received from property-services for ID: {}", propertyId);
                 return null;

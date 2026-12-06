@@ -6,6 +6,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -225,7 +226,11 @@ class FamilyMemberServiceImplTest {
         FamilyMember added = result.getMembers().get(1);
         assertEquals("provisioned-uuid-99", added.getUserUuid());
         assertTrue(added.getActive());
-        verify(userClient).createCitizenProfile(any(), any());
+        ArgumentCaptor<CitizenProfile> profileCaptor =
+                ArgumentCaptor.forClass(CitizenProfile.class);
+        verify(userClient).createCitizenProfile(profileCaptor.capture(), any());
+        assertEquals("pg.citya", profileCaptor.getValue().getTenantId());
+        assertEquals("9876543210", profileCaptor.getValue().getMobileNumber());
     }
 
     @Test

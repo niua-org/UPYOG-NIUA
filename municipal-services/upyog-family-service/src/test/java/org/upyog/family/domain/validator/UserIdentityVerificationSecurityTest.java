@@ -17,12 +17,12 @@ import org.upyog.family.domain.service.master.FamilyMasterDataService;
 import org.upyog.family.persistence.repository.FamilyRepository;
 import org.upyog.family.persistence.repository.FileStoreClient;
 import org.upyog.family.persistence.repository.RequesterDxClient;
+import org.upyog.family.persistence.repository.ServiceRequestRepository;
 import org.upyog.family.persistence.repository.UserClient;
 import org.upyog.family.persistence.repository.UserClientImpl;
 import org.upyog.family.util.FamilyConstants;
 import org.upyog.family.web.contract.*;
 import org.springframework.http.HttpEntity;
-import org.springframework.web.client.RestTemplate;
 
 import java.math.BigDecimal;
 import java.util.*;
@@ -36,7 +36,7 @@ import static org.mockito.Mockito.*;
 public class UserIdentityVerificationSecurityTest {
 
     @Mock
-    private RestTemplate restTemplate;
+    private ServiceRequestRepository serviceRequestRepository;
 
     @Mock
     private FamilyConfiguration configuration;
@@ -61,9 +61,9 @@ public class UserIdentityVerificationSecurityTest {
     @BeforeEach
     void setUp() {
         when(configuration.getUserHost()).thenReturn("http://localhost:8081");
-        when(configuration.getUserSearchPath()).thenReturn("/user/_search");
+        when(configuration.getUserSearchPath()).thenReturn("/user/profile/_search");
 
-        userClient = new UserClientImpl(restTemplate, configuration);
+        userClient = new UserClientImpl(serviceRequestRepository, configuration);
         familyValidator = new FamilyValidator(familyRepository, fileStoreClient, familyMasterDataService, userClient);
         addMemberValidator = new AddMemberValidator(familyRepository, familyMasterDataService, requesterDxClient, userClient, null, fileStoreClient);
         joinFamilyValidator = new JoinFamilyValidator(familyRepository, familyMasterDataService, requesterDxClient, userClient, null, fileStoreClient);
@@ -87,7 +87,7 @@ public class UserIdentityVerificationSecurityTest {
         Map<String, Object> response = new HashMap<>();
         response.put("user", Collections.singletonList(userMap));
 
-        when(restTemplate.postForObject(anyString(), any(HttpEntity.class), eq(Map.class)))
+        when(serviceRequestRepository.fetchResult(anyString(), any(HttpEntity.class)))
                 .thenReturn(response);
     }
 
@@ -122,7 +122,7 @@ public class UserIdentityVerificationSecurityTest {
     @DisplayName("UserClient: Should reject citizen caller not found in user database")
     void testValidateCallerIsVerified_UserNotFound_ThrowsException() {
         RequestInfo requestInfo = createCitizenRequestInfo("citizen-not-found-uuid");
-        when(restTemplate.postForObject(anyString(), any(HttpEntity.class), eq(Map.class)))
+        when(serviceRequestRepository.fetchResult(anyString(), any(HttpEntity.class)))
                 .thenReturn(Collections.emptyMap());
 
         CustomException ex = assertThrows(CustomException.class, () ->
@@ -251,7 +251,7 @@ public class UserIdentityVerificationSecurityTest {
     @DisplayName("UserClient: searchUsersByUuids maps all demographic attributes including caste and speciallyAbled")
     void testSearchUsersByUuids_MapsDemographics() {
         when(configuration.getUserHost()).thenReturn("http://localhost:8085");
-        when(configuration.getUserSearchPath()).thenReturn("/user/_search");
+        when(configuration.getUserSearchPath()).thenReturn("/user/profile/_search");
 
         Map<String, Object> userMap = new HashMap<>();
         userMap.put("uuid", "citizen-uuid-1");
@@ -272,7 +272,7 @@ public class UserIdentityVerificationSecurityTest {
         Map<String, Object> mockResponse = new HashMap<>();
         mockResponse.put("user", Collections.singletonList(userMap));
 
-        when(restTemplate.postForObject(eq("http://localhost:8085/user/_search"), any(HttpEntity.class), eq(Map.class)))
+        when(serviceRequestRepository.fetchResult(eq("http://localhost:8085/user/profile/_search"), any(HttpEntity.class)))
                 .thenReturn(mockResponse);
 
         Map<String, CitizenProfile> profileMap = userClient.searchUsersByUuids(

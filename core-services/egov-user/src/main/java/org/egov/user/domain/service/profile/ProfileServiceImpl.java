@@ -299,6 +299,8 @@ public class ProfileServiceImpl implements ProfileService {
                 .gender(parseGender(request.getGender()))
                 .aadhaarNumber(request.getAadhaarNumber() != null ? request.getAadhaarNumber().trim() : null)
                 .photo(request.getPhoto())
+                .caste(request.getCaste() != null ? request.getCaste().trim() : null)
+                .isSpeciallyAbled(request.getIsSpeciallyAbled())
                 .tenantId(stateTenant)
                 .type(userType)
                 .active(true)
@@ -541,8 +543,13 @@ public class ProfileServiceImpl implements ProfileService {
      */
     @Override
     public User updateProfile(ProfileUpdateRequest request) {
-        log.info("[PROFILE-SERVICE] Processing profile update. isResync: {}",
-                request != null ? request.getIsResync() : false);
+        return updateProfile(request, false);
+    }
+
+    @Override
+    public User updateProfile(ProfileUpdateRequest request, boolean isInterServiceCall) {
+        log.info("[PROFILE-SERVICE] Processing profile update. isResync: {}, interService: {}",
+                request != null ? request.getIsResync() : false, isInterServiceCall);
 
         if (request == null || request.getEffectiveProfile() == null) {
             throw new CustomException(UserConstants.ERROR_INVALID_UPDATE_REQUEST, UserConstants.MSG_UPDATE_BODY_NULL);
@@ -552,7 +559,7 @@ public class ProfileServiceImpl implements ProfileService {
         User rawExistingUser = findTargetUser(incoming.getUuid(), incoming.getId(), incoming.getMobileNumber(), incoming.getTenantId());
         User existingUser = decryptUser(rawExistingUser, request.getRequestInfo());
 
-        profileValidator.validateUpdate(request, existingUser);
+        profileValidator.validateUpdate(request, existingUser, isInterServiceCall);
 
         boolean isResync = Boolean.TRUE.equals(request.getIsResync());
         User userToUpdate = buildUpdatedUser(existingUser, incoming);
@@ -713,19 +720,30 @@ public class ProfileServiceImpl implements ProfileService {
      */
     @Override
     public List<User> searchProfile(ProfileSearchRequest request, Set<ProfileIncludeEntity> includes, List<Error> errors) {
-        log.info("[PROFILE-SERVICE] Searching citizen profiles with filters: tenant={}, mobile={}, aadhaar={}, include={}",
+        return searchProfile(request, includes, errors, false);
+    }
+
+    @Override
+    public List<User> searchProfile(ProfileSearchRequest request, Set<ProfileIncludeEntity> includes, List<Error> errors, boolean isInterServiceCall) {
+        log.info("[PROFILE-SERVICE] Searching citizen profiles with filters: tenant={}, mobile={}, aadhaar={}, include={}, interService={}",
                 request != null ? request.getTenantId() : null,
                 MaskUtils.maskMobile(request != null ? request.getMobileNumber() : null),
                 MaskUtils.maskAadhaar(request != null ? request.getAadhaarNumber() : null),
-                includes);
+                includes,
+                isInterServiceCall);
 
-        profileValidator.validateSearch(request);
+        if (isInterServiceCall) {
+            profileValidator.validateSearch(request, true);
+        } else {
+            profileValidator.validateSearch(request);
+        }
 
         String stateTenant = resolveStateTenant(request.getTenantId());
         String tenant = request.getTenantId();
+        List<String> targetUuids = request.resolveSearchUuids();
         UserSearchCriteria criteria = UserSearchCriteria.builder()
                 .tenantId(stateTenant)
-                .uuid(StringUtils.isNotBlank(request.getUuid()) ? Collections.singletonList(request.getUuid().trim()) : null)
+                .uuid(!CollectionUtils.isEmpty(targetUuids) ? targetUuids : null)
                 .mobileNumber(request.getMobileNumber())
                 .name(request.getName())
                 .active(request.getActive() != null ? request.getActive() : true)
@@ -1012,6 +1030,12 @@ public class ProfileServiceImpl implements ProfileService {
         }
         if (incoming.getRelationship() != null) {
             updated.setGuardianRelation(incoming.getRelationship());
+        }
+        if (incoming.getCaste() != null) {
+            updated.setCaste(incoming.getCaste());
+        }
+        if (incoming.getIsSpeciallyAbled() != null) {
+            updated.setIsSpeciallyAbled(incoming.getIsSpeciallyAbled());
         }
         if (incoming.getBloodGroup() != null) {
             updated.setBloodGroup(parseBloodGroup(incoming.getBloodGroup()));

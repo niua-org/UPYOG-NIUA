@@ -206,9 +206,14 @@ public final class FamilyConstants {
     // JSON Keys & Query Parameters
     // ==========================================
     public static final String JSON_KEY_USER = "user";
+    public static final String JSON_KEY_PROFILE = "profile";
+    public static final String JSON_KEY_FATHER_OR_HUSBAND_NAME = "fatherOrHusbandName";
+    public static final String JSON_KEY_RELATIONSHIP = "relationship";
     public static final String JSON_KEY_REQUEST_INFO = "RequestInfo";
     public static final String JSON_KEY_MOBILE_NUMBER = "mobileNumber";
     public static final String JSON_KEY_UUID = "uuid";
+    public static final String JSON_KEY_UUIDS = "uuids";
+    public static final String JSON_KEY_INCLUDE = "include";
     public static final String JSON_KEY_NAME = "name";
     public static final String JSON_KEY_USER_NAME = "userName";
     public static final String JSON_KEY_GENDER = "gender";
@@ -225,6 +230,7 @@ public final class FamilyConstants {
     public static final String JSON_KEY_FAMILY_ID = "familyId";
     public static final String JSON_KEY_CASTE = "caste";
     public static final String JSON_KEY_IS_SPECIALLY_ABLED = "isSpeciallyAbled";
+    public static final String JSON_KEY_ADDRESSES = "addresses";
     public static final String JSON_KEY_DOCUMENTS = "documents";
     public static final String JSON_KEY_PROPERTIES = "properties";
     public static final String JSON_KEY_INCOME = "income";
@@ -265,6 +271,9 @@ public final class FamilyConstants {
     public static final String STATUS_PARTIAL_SUCCESS = "PARTIAL_SUCCESS";
     public static final String STATUS_FAILED = "FAILED";
     public static final String ASSET_SYNC_STATUS_NOT_APPLICABLE = "NOT_APPLICABLE";
+    public static final String PROFILE_INCLUDE_PROFILE = "PROFILE";
+    public static final String PROFILE_INCLUDE_ADDRESS = "ADDRESS";
+    public static final String PROFILE_INCLUDE_DOCUMENT = "DOCUMENT";
 
     public static final String MSG_PROPERTY_OWNERSHIP_TYPE_MANDATORY = "Property ownershipType is mandatory.";
     public static final String MSG_INVALID_OWNERSHIP_TYPE_PREFIX = "Invalid property ownershipType: ";

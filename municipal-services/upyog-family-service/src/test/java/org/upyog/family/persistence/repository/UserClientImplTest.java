@@ -9,7 +9,6 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpEntity;
-import org.springframework.web.client.RestTemplate;
 import org.upyog.family.config.FamilyConfiguration;
 import org.upyog.family.web.contract.CitizenProfile;
 
@@ -33,7 +32,7 @@ import static org.mockito.Mockito.when;
 class UserClientImplTest {
 
     @Mock
-    private RestTemplate restTemplate;
+    private ServiceRequestRepository serviceRequestRepository;
 
     private FamilyConfiguration configuration;
     private UserClientImpl userClient;
@@ -43,25 +42,24 @@ class UserClientImplTest {
     void setUp() {
         configuration = FamilyConfiguration.builder()
                 .userHost("http://localhost:8181")
-                .userSearchPath("/user/_search")
-                .userSearchV2Path("/user/users/v2/_search")
-                .userDocumentSearchPath("/user/document/_search")
+                .userSearchPath("/user/profile/_search")
                 .userAadhaarSearchPath("/user/profile/aadhaar/_search")
                 .userLoginV2Path("/user/users/v2/_login")
+                .userCreatePath("/user/profile/_create")
+                .userUpdatePath("/user/profile/_update")
                 .build();
 
-        userClient = new UserClientImpl(restTemplate, configuration);
+        userClient = new UserClientImpl(serviceRequestRepository, configuration);
         requestInfo = RequestInfo.builder().apiId("rainmaker").build();
     }
 
     @Test
-    @DisplayName("searchFullProfilesByUuids queries /user/users/v2/_search and hydrates user documents")
+    @DisplayName("searchFullProfilesByUuids queries only /user/profile/_search with uuids and include flags")
     @SuppressWarnings("unchecked")
     void searchFullProfilesByUuids_EnrichesProfilesAndDocuments() {
-        when(restTemplate.postForObject(
-                eq("http://localhost:8181/user/users/v2/_search"),
-                any(HttpEntity.class),
-                eq(Map.class)))
+        when(serviceRequestRepository.fetchResult(
+                eq("http://localhost:8181/user/profile/_search"),
+                any(HttpEntity.class)))
                 .thenReturn(Map.of("user", List.of(Map.of(
                         "id", 101L,
                         "uuid", "u-1",
@@ -71,18 +69,13 @@ class UserClientImplTest {
                         "isIdentityVerified", true,
                         "active", true,
                         "tenantId", "pg.citya",
-                        "addresses", List.of(Map.of("city", "citya"))
-                ))));
-
-        when(restTemplate.postForObject(
-                eq("http://localhost:8181/user/document/_search"),
-                any(HttpEntity.class),
-                eq(Map.class)))
-                .thenReturn(Map.of("documents", List.of(Map.of(
-                        "id", "doc-1",
-                        "uuid", "u-1",
-                        "documentType", "AADHAAR",
-                        "filestoreId", "fs-1"
+                        "addresses", List.of(Map.of("city", "citya")),
+                        "documents", List.of(Map.of(
+                                "id", "doc-1",
+                                "uuid", "u-1",
+                                "documentType", "AADHAAR",
+                                "filestoreId", "fs-1"
+                        ))
                 ))));
 
         Map<String, CitizenProfile> result = userClient.searchFullProfilesByUuids(
@@ -96,16 +89,22 @@ class UserClientImplTest {
         assertNotNull(profile.getAddresses());
         assertEquals(1, profile.getDocuments().size());
         assertEquals("fs-1", profile.getDocuments().get(0).getFilestoreId());
+
+        ArgumentCaptor<HttpEntity<Map<String, Object>>> captor = ArgumentCaptor.forClass(HttpEntity.class);
+        verify(serviceRequestRepository).fetchResult(
+                eq("http://localhost:8181/user/profile/_search"),
+                captor.capture());
+        assertEquals(List.of("u-1"), captor.getValue().getBody().get("uuids"));
+        assertEquals(List.of("PROFILE", "ADDRESS", "DOCUMENT"), captor.getValue().getBody().get("include"));
     }
 
     @Test
     @DisplayName("searchUserByAadhaar sends inter-service headers without x-pass-through-gateway")
     @SuppressWarnings("unchecked")
     void searchUserByAadhaar_StripsGatewayHeaderAndParsesProfile() {
-        when(restTemplate.postForObject(
+        when(serviceRequestRepository.fetchResult(
                 eq("http://localhost:8181/user/profile/aadhaar/_search"),
-                any(HttpEntity.class),
-                eq(Map.class)))
+                any(HttpEntity.class)))
                 .thenReturn(Map.of("user", List.of(Map.of(
                         "uuid", "u-aadhaar",
                         "name", "Asha Devi",
@@ -120,10 +119,9 @@ class UserClientImplTest {
         assertEquals("Asha Devi", result.getName());
 
         ArgumentCaptor<HttpEntity<Map<String, Object>>> captor = ArgumentCaptor.forClass(HttpEntity.class);
-        verify(restTemplate).postForObject(
+        verify(serviceRequestRepository).fetchResult(
                 eq("http://localhost:8181/user/profile/aadhaar/_search"),
-                captor.capture(),
-                eq(Map.class));
+                captor.capture());
         assertFalse(captor.getValue().getHeaders().containsKey("x-pass-through-gateway"));
         assertEquals("123456789012", captor.getValue().getBody().get("aadhaarNumber"));
     }
@@ -131,10 +129,9 @@ class UserClientImplTest {
     @Test
     @DisplayName("searchUserByAadhaar returns null when no user matches")
     void searchUserByAadhaar_NoMatch_ReturnsNull() {
-        when(restTemplate.postForObject(
+        when(serviceRequestRepository.fetchResult(
                 eq("http://localhost:8181/user/profile/aadhaar/_search"),
-                any(HttpEntity.class),
-                eq(Map.class)))
+                any(HttpEntity.class)))
                 .thenReturn(Map.of("user", List.of()));
 
         assertNull(userClient.searchUserByAadhaar("123456789012", "pg.citya", requestInfo));
@@ -145,10 +142,9 @@ class UserClientImplTest {
     @SuppressWarnings("unchecked")
     void loginV2_ForwardsToUserService() {
         Map<String, Object> req = Map.of("loginMethod", "FAMILY_ID", "stateFamilyId", "PPP-123");
-        when(restTemplate.postForObject(
+        when(serviceRequestRepository.fetchResult(
                 eq("http://localhost:8181/user/users/v2/_login"),
-                any(HttpEntity.class),
-                eq(Map.class)))
+                any(HttpEntity.class)))
                 .thenReturn(Map.of("access_token", "tok-123"));
 
         Map<String, Object> res = userClient.loginV2(req);
@@ -156,13 +152,12 @@ class UserClientImplTest {
     }
 
     @Test
-    @DisplayName("searchUsersByUuids parses formatted yyyy-MM-dd dob and dd-MM-yyyy HH:mm:ss identityVerifiedDate from egov-user")
+    @DisplayName("searchUsersByUuids queries /user/profile/_search with uuids and parses formatted dates")
     @SuppressWarnings("unchecked")
     void searchUsersByUuids_ParsesFormattedDobStringToEpochMillis() {
-        when(restTemplate.postForObject(
-                eq("http://localhost:8181/user/_search"),
-                any(HttpEntity.class),
-                eq(Map.class)))
+        when(serviceRequestRepository.fetchResult(
+                eq("http://localhost:8181/user/profile/_search"),
+                any(HttpEntity.class)))
                 .thenReturn(Map.of("user", List.of(Map.of(
                         "uuid", "u-dob-1",
                         "name", "Aarav Sharma",
@@ -177,11 +172,123 @@ class UserClientImplTest {
         assertNotNull(profile);
         assertEquals(65059200000L, profile.getDob());
         assertNotNull(profile.getIdentityVerifiedDate());
+
+        ArgumentCaptor<HttpEntity<Map<String, Object>>> captor = ArgumentCaptor.forClass(HttpEntity.class);
+        verify(serviceRequestRepository).fetchResult(
+                eq("http://localhost:8181/user/profile/_search"),
+                captor.capture());
+        assertEquals(List.of("u-dob-1"), captor.getValue().getBody().get("uuids"));
     }
 
     @Test
     @DisplayName("validatePropertyConsentToken fails closed when UrbanPropertyService bean is unavailable")
     void validatePropertyConsentToken_UnavailableService_ReturnsFalse() {
         assertFalse(userClient.validatePropertyConsentToken("PG-PT-1013-037468", "token-123", requestInfo));
+    }
+
+    @Test
+    @DisplayName("updateCitizenProfile sends inter-service headers and profile payload to /user/profile/_update")
+    @SuppressWarnings("unchecked")
+    void updateCitizenProfile_SendsEmailAndDemographicsViaInterServiceCall() {
+        CitizenProfile input = CitizenProfile.builder()
+                .uuid("u-upd-1")
+                .emailId("rahul@example.com")
+                .fatherName("Mahesh Singh")
+                .caste("OBC")
+                .isSpeciallyAbled(false)
+                .guardian("Mahesh Singh")
+                .guardianRelation("FATHER")
+                .alternateMobileNumber("9876543211")
+                .build();
+
+        when(serviceRequestRepository.fetchResult(
+                eq("http://localhost:8181/user/profile/_update"),
+                any(HttpEntity.class)))
+                .thenReturn(Map.of("user", List.of(Map.of(
+                        "uuid", "u-upd-1",
+                        "emailId", "rahul@example.com",
+                        "fatherName", "Mahesh Singh",
+                        "caste", "OBC",
+                        "isSpeciallyAbled", false,
+                        "tenantId", "pg"
+                ))));
+
+        CitizenProfile updated = userClient.updateCitizenProfile(input, "pg", requestInfo);
+
+        assertNotNull(updated);
+        assertEquals("u-upd-1", updated.getUuid());
+        assertEquals("rahul@example.com", updated.getEmailId());
+        assertEquals("OBC", updated.getCaste());
+
+        ArgumentCaptor<HttpEntity<Map<String, Object>>> captor = ArgumentCaptor.forClass(HttpEntity.class);
+        verify(serviceRequestRepository).fetchResult(
+                eq("http://localhost:8181/user/profile/_update"),
+                captor.capture());
+        assertFalse(captor.getValue().getHeaders().containsKey("x-pass-through-gateway"));
+        Map<String, Object> profileMap = (Map<String, Object>) captor.getValue().getBody().get("profile");
+        assertNotNull(profileMap);
+        assertEquals("u-upd-1", profileMap.get("uuid"));
+        assertEquals("rahul@example.com", profileMap.get("emailId"));
+        assertEquals("Mahesh Singh", profileMap.get("fatherName"));
+        assertEquals("Mahesh Singh", profileMap.get("fatherOrHusbandName"));
+        assertEquals("FATHER", profileMap.get("relationship"));
+        assertEquals("OBC", profileMap.get("caste"));
+        assertEquals(false, profileMap.get("isSpeciallyAbled"));
+    }
+
+    @Test
+    @DisplayName("updateCitizenProfile skips remote call when no updatable profile details exist")
+    void updateCitizenProfile_NoUpdatableDetails_SkipsRemoteCall() {
+        CitizenProfile minimal = CitizenProfile.builder().uuid("u-min").build();
+        assertNull(userClient.updateCitizenProfile(minimal, "pg", requestInfo));
+    }
+
+    @Test
+    @DisplayName("createCitizenProfile sends full ProfileCreateRequest payload to /user/profile/_create")
+    @SuppressWarnings("unchecked")
+    void createCitizenProfile_SendsFullProfilePayload() {
+        CitizenProfile input = CitizenProfile.builder()
+                .tenantId("pg.citya")
+                .name("Sita Devi")
+                .fatherName("Ram Lal")
+                .motherName("Gita Devi")
+                .mobileNumber("9876543219")
+                .dob(946684800000L)
+                .emailId("sita@example.com")
+                .gender("FEMALE")
+                .caste("GENERAL")
+                .isSpeciallyAbled(false)
+                .addresses(List.of(Map.of("city", "CityA", "addressType", "PERMANENT")))
+                .build();
+
+        when(serviceRequestRepository.fetchResult(
+                eq("http://localhost:8181/user/profile/_create"),
+                any(HttpEntity.class)))
+                .thenReturn(Map.of("user", List.of(Map.of(
+                        "uuid", "u-created-1",
+                        "name", "Sita Devi",
+                        "mobileNumber", "9876543219",
+                        "tenantId", "pg"
+                ))));
+
+        CitizenProfile created = userClient.createCitizenProfile(input, requestInfo);
+
+        assertNotNull(created);
+        assertEquals("u-created-1", created.getUuid());
+
+        ArgumentCaptor<HttpEntity<Map<String, Object>>> captor = ArgumentCaptor.forClass(HttpEntity.class);
+        verify(serviceRequestRepository).fetchResult(
+                eq("http://localhost:8181/user/profile/_create"),
+                captor.capture());
+        assertFalse(captor.getValue().getHeaders().containsKey("x-pass-through-gateway"));
+        Map<String, Object> body = captor.getValue().getBody();
+        assertEquals("pg.citya", body.get("tenantId"));
+        assertEquals("Sita Devi", body.get("name"));
+        assertEquals("Ram Lal", body.get("fatherName"));
+        assertEquals("Gita Devi", body.get("motherName"));
+        assertEquals("sita@example.com", body.get("emailId"));
+        assertEquals("GENERAL", body.get("caste"));
+        assertEquals(false, body.get("isSpeciallyAbled"));
+        assertNotNull(body.get("addresses"));
     }
 }

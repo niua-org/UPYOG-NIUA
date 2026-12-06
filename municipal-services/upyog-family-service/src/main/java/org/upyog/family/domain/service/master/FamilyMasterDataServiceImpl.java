@@ -11,8 +11,8 @@ import org.egov.mdms.model.ModuleDetail;
 import org.egov.tracer.model.CustomException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.RestTemplate;
 import org.upyog.family.config.FamilyConfiguration;
+import org.upyog.family.persistence.repository.ServiceRequestRepository;
 import org.upyog.family.util.FamilyConstants;
 
 import java.util.Collections;
@@ -36,7 +36,7 @@ import java.util.stream.Collectors;
 @Slf4j
 public class FamilyMasterDataServiceImpl implements FamilyMasterDataService {
 
-    private final RestTemplate restTemplate;
+    private final ServiceRequestRepository serviceRequestRepository;
     private final FamilyConfiguration configuration;
 
     /**
@@ -80,14 +80,14 @@ public class FamilyMasterDataServiceImpl implements FamilyMasterDataService {
     private final Map<String, Map<String, CacheEntry>> masterCaches = new ConcurrentHashMap<>();
 
     /**
-     * Constructs a FamilyMasterDataServiceImpl with RestTemplate and configuration.
+     * Constructs a FamilyMasterDataServiceImpl with ServiceRequestRepository and configuration.
      *
-     * @param restTemplate Spring RestTemplate for remote HTTP calls to MDMS
-     * @param configuration family module configuration for MDMS endpoints and TTLs
+     * @param serviceRequestRepository HTTP request repository for remote calls to MDMS
+     * @param configuration            family module configuration for MDMS endpoints and TTLs
      */
     @Autowired
-    public FamilyMasterDataServiceImpl(RestTemplate restTemplate, FamilyConfiguration configuration) {
-        this.restTemplate = restTemplate;
+    public FamilyMasterDataServiceImpl(ServiceRequestRepository serviceRequestRepository, FamilyConfiguration configuration) {
+        this.serviceRequestRepository = serviceRequestRepository;
         this.configuration = configuration;
     }
 
@@ -666,7 +666,7 @@ public class FamilyMasterDataServiceImpl implements FamilyMasterDataService {
                 .build();
 
         try {
-            Object response = restTemplate.postForObject(url, request, Map.class);
+            Object response = serviceRequestRepository.fetchResult(url, request);
             if (response != null) {
                 String jsonPath = "$.MdmsRes." + moduleName + "." + masterName + "[*].code";
                 List<String> rawCodes = JsonPath.read(response, jsonPath);

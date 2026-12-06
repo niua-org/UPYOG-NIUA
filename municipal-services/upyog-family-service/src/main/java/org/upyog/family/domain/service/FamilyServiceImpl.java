@@ -249,7 +249,10 @@ public class FamilyServiceImpl implements FamilyService {
         // 5. Persist to Database via Kafka Persister (standard UPYOG pattern)
         kafkaProducer.push(configuration.getCreateFamilyTopic(), request);
 
-        // 6. Enrich citizen demographics
+        // 6. Sync demographic updates (e.g. emailId, parent/spouse names, caste) to egov-user
+        CitizenProfileEnricher.syncMemberProfiles(members, userClient, family.getTenantId(), requestInfo);
+
+        // 7. Enrich citizen demographics
         enrichCitizenDemographics(Collections.singletonList(family), requestInfo);
 
         log.info("[UPYOG-FAMILY-SERVICE] Successfully queued family creation to Kafka persister: {}", family.getFamilyId());
@@ -455,6 +458,8 @@ public class FamilyServiceImpl implements FamilyService {
 
         // Asynchronously persist via Kafka Persister (standard UPYOG pattern)
         kafkaProducer.push(configuration.getUpdateFamilyTopic(), new FamilyRequest(requestInfo, existingFamily));
+
+        CitizenProfileEnricher.syncMemberProfiles(updatePayload.getMembers(), userClient, existingFamily.getTenantId(), requestInfo);
 
         enrichCitizenDemographics(Collections.singletonList(existingFamily), requestInfo);
         return existingFamily;
