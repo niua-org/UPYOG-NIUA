@@ -90,6 +90,7 @@ const UrbanPropertyForm = ({ data = {}, onChange, disabled = false, existingProp
         ownershipCategory: data.ownershipCategory || "",
         consentToken: data.consentToken || "",
         consentExpiresAt: data.consentExpiresAt || 0,
+        ownershipVerified: data.ownershipVerified || false,
       }];
     }
     return [];
@@ -111,6 +112,7 @@ const UrbanPropertyForm = ({ data = {}, onChange, disabled = false, existingProp
         ownershipCategory: data.ownershipCategory || "",
         consentToken: data.consentToken || "",
         consentExpiresAt: data.consentExpiresAt || 0,
+        ownershipVerified: data.ownershipVerified || false,
       }]);
     } else {
       setPropertyCards([]);
@@ -137,6 +139,7 @@ const UrbanPropertyForm = ({ data = {}, onChange, disabled = false, existingProp
       ownershipCategory: selectedProperty?.ownershipCategory || "",
       consentToken: selectedProperty?.consentToken || "",
       consentExpiresAt: selectedProperty?.consentExpiresAt || 0,
+      ownershipVerified: selectedProperty?.ownershipVerified || false,
     });
   };
 
@@ -297,6 +300,7 @@ const UrbanPropertyForm = ({ data = {}, onChange, disabled = false, existingProp
         tenantId: response.tenantId || candidate.tenantId,
         consentToken: response.propertyConsentToken,
         consentExpiresAt: Number(response.expiresAt) || 0,
+        ownershipVerified: true,
         ownershipType: "INDIVIDUAL",
       };
       const nextProperties = [verifiedProperty];
@@ -479,7 +483,8 @@ const UrbanPropertyForm = ({ data = {}, onChange, disabled = false, existingProp
                     </div>
                   ))}
                 </div>
-                {property.consentToken && Number(property.consentExpiresAt) > Date.now() ? (
+                {property.ownershipVerified ||
+                (property.consentToken && Number(property.consentExpiresAt) > Date.now()) ? (
                   <div className="urban-property-default-btn">{t("PROFILE_PROPERTY_OWNERSHIP_VERIFIED")}</div>
                 ) : (
                   <div className="urban-property-no-property" role="alert">
