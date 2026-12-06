@@ -188,11 +188,6 @@ const buildAgricultureLandDetails = (otherDetails = {}) => {
 
   return list.map((land) => ({
     ownsAgriculturalLand: true,
-    localityType:
-      otherDetails.agricultureLocalityType?.code ||
-      land.localityType?.code ||
-      land.localityType ||
-      undefined,
     locatedInState: land.landLocatedInState?.code === "YES",
     district: land.district?.code || land.district?.name || undefined,
     wardVillage: land.wardVillage?.code || land.wardVillage?.name || undefined,
@@ -592,6 +587,12 @@ export const buildCreateFamilyPayload = ({ membersList, tenantId, selectedHeadUu
       consentToken: member.consentToken || profileDetails.consentToken || undefined,
       consentDate: member.consentDate || profileDetails.consentDate || undefined,
       effectiveFrom: member.effectiveFrom || profileDetails.effectiveFrom || undefined,
+      ...(otherDetails.agricultureLocalityType?.code && {
+        additionalDetails: {
+          ...(member.additionalDetails || {}),
+          agricultureLocalityType: otherDetails.agricultureLocalityType.code,
+        },
+      }),
       residingInIndia: true,
       maritalStatus,
       isVoterInState: isVoterEnrolled,
@@ -1073,6 +1074,12 @@ export const buildJoinFamilyPayload = ({
     consentToken: verifiedData?.consentToken || undefined,
     consentDate: verifiedData?.consentDate || undefined,
     effectiveFrom: verifiedData?.effectiveFrom || undefined,
+    ...(otherDetails.agricultureLocalityType?.code && {
+      additionalDetails: {
+        ...(verifiedData?.additionalDetails || {}),
+        agricultureLocalityType: otherDetails.agricultureLocalityType.code,
+      },
+    }),
     residingInIndia: true,
     maritalStatus,
     isVoterInState: isVoterEnrolled,
