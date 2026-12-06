@@ -188,6 +188,11 @@ const buildAgricultureLandDetails = (otherDetails = {}) => {
 
   return list.map((land) => ({
     ownsAgriculturalLand: true,
+    localityType:
+      otherDetails.agricultureLocalityType?.code ||
+      land.localityType?.code ||
+      land.localityType ||
+      undefined,
     locatedInState: land.landLocatedInState?.code === "YES",
     district: land.district?.code || land.district?.name || undefined,
     wardVillage: land.wardVillage?.code || land.wardVillage?.name || undefined,
