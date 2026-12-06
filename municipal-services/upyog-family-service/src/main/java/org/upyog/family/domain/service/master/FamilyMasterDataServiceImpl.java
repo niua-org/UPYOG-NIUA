@@ -223,6 +223,36 @@ public class FamilyMasterDataServiceImpl implements FamilyMasterDataService {
     }
 
     /**
+     * Retrieves the set of allowed income source codes configured in MDMS ({@code Family.IncomeSource}) for the specified tenant.
+     *
+     * @param requestInfo incoming request metadata
+     * @param tenantId    tenant identifier
+     * @return set of valid upper-case income source codes
+     */
+    @Override
+    public Set<String> getAllowedIncomeSources(RequestInfo requestInfo, String tenantId) {
+        return getAllowedMasterCodes(requestInfo, tenantId,
+                FamilyConstants.MDMS_MODULE_FAMILY, FamilyConstants.MDMS_MASTER_INCOME_SOURCE,
+                FamilyConstants.MDMS_ACTIVE_FILTER, true,
+                FamilyConstants.MSG_MDMS_MASTER_PREFIX + FamilyConstants.MDMS_MODULE_FAMILY + "."
+                        + FamilyConstants.MDMS_MASTER_INCOME_SOURCE + FamilyConstants.MSG_MDMS_MASTER_UNAVAILABLE_SUFFIX);
+    }
+
+    /**
+     * Validates whether the supplied source of income is defined within MDMS ({@code Family.IncomeSource}) for the tenant.
+     *
+     * @param requestInfo    incoming request metadata
+     * @param tenantId       tenant identifier
+     * @param sourceOfIncome source of income code to validate
+     * @throws CustomException if source of income is invalid
+     */
+    @Override
+    public void validateIncomeSource(RequestInfo requestInfo, String tenantId, String sourceOfIncome) {
+        validateMasterValue(requestInfo, tenantId, sourceOfIncome,
+                FamilyConstants.MDMS_MASTER_INCOME_SOURCE, FamilyConstants.JSON_KEY_SOURCE_OF_INCOME);
+    }
+
+    /**
      * Retrieves the set of allowed property types configured in MDMS for the specified tenant.
      *
      * @param requestInfo incoming request metadata

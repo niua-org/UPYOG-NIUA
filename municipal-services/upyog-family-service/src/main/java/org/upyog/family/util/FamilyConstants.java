@@ -101,6 +101,7 @@ public final class FamilyConstants {
     public static final String MDMS_MASTER_FAMILY_CATEGORY = "ProfileCast";
     public static final String MDMS_MASTER_FAMILY_CONFIGURATION = "FamilyConfiguration";
     public static final String MDMS_MASTER_OCCUPATION = "Occupation";
+    public static final String MDMS_MASTER_INCOME_SOURCE = "IncomeSource";
     public static final String MDMS_MODULE_PROPERTY_TAX = "PropertyTax";
     public static final String MDMS_MASTER_PROPERTY_TYPE = "PropertyType";
     public static final String MDMS_MASTER_USAGE_CATEGORY = "UsageCategory";
@@ -252,6 +253,7 @@ public final class FamilyConstants {
     public static final String JSON_KEY_USER_ID = "userId";
     public static final String JSON_KEY_DOCUMENT_UID = "documentUid";
     public static final String JSON_KEY_FILE_NAME = "fileName";
+    public static final String JSON_KEY_SOURCE_OF_INCOME = "sourceOfIncome";
 
     public static final String USER_TYPE_CITIZEN = "CITIZEN";
     public static final String USER_TYPE_EMPLOYEE = "EMPLOYEE";

@@ -105,7 +105,7 @@ public class FamilyDetailValidatorSupport {
     }
 
     /**
-     * Validates member income entries, strictly positive income figures (> 0), MDMS occupation codes,
+     * Validates member income entries, strictly positive income figures (> 0), MDMS {@code IncomeSource} codes,
      * and attached income/tax proof documents.
      *
      * @param incomes     list of income declarations
@@ -128,7 +128,7 @@ public class FamilyDetailValidatorSupport {
             }
             if (StringUtils.isNotBlank(income.getSourceOfIncome())
                     && !AssetConstants.SOURCE_UNEMPLOYED.equalsIgnoreCase(income.getSourceOfIncome().trim())) {
-                masterDataService.validateOccupation(requestInfo, tenantId, income.getSourceOfIncome());
+                masterDataService.validateIncomeSource(requestInfo, tenantId, income.getSourceOfIncome());
             }
             validateUserDocument(tenantId, income.getSalaryProofDocument());
             validateUserDocument(tenantId, income.getTaxProofDocument());

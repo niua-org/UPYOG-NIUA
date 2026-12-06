@@ -11,6 +11,7 @@ import org.egov.mdms.model.ModuleDetail;
 import org.egov.tracer.model.CustomException;
 import org.upyog.family.config.FamilyConfiguration;
 import org.upyog.family.domain.model.asset.UserIncome;
+import org.upyog.family.domain.service.master.FamilyMasterDataService;
 import org.upyog.family.persistence.repository.UserIncomeRepository;
 import org.upyog.family.util.AssetConstants;
 import org.upyog.family.web.contract.asset.IncomeRequest;
@@ -56,27 +57,41 @@ public class IncomeServiceImpl implements IncomeService {
     private final AssetAuthorizationService assetAuthorizationService;
     private final FamilyConfiguration familyConfiguration;
     private final RestTemplate restTemplate;
+    private final FamilyMasterDataService masterDataService;
 
     /**
      * Constructs {@link IncomeServiceImpl} with persistence repository, authorization service,
-     * and optional MDMS configuration and HTTP client.
+     * and optional MDMS configuration, HTTP client, and master data validation service.
      *
      * @param incomeRepository          persistence repository for income declarations
      * @param assetAuthorizationService centralized caller authorization and citizen validation service
      * @param familyConfiguration       centralized application and MDMS configurations
      * @param restTemplate              HTTP client for querying external MDMS service
+     * @param masterDataService         master data validation service for MDMS {@code Family.IncomeSource}
      */
     @Autowired
     public IncomeServiceImpl(UserIncomeRepository incomeRepository,
                              AssetAuthorizationService assetAuthorizationService,
                              @Autowired(required = false) FamilyConfiguration familyConfiguration,
-                             @Autowired(required = false) RestTemplate restTemplate) {
+                             @Autowired(required = false) RestTemplate restTemplate,
+                             @Autowired(required = false) FamilyMasterDataService masterDataService) {
         this.incomeRepository = incomeRepository;
         this.assetAuthorizationService = assetAuthorizationService != null
                 ? assetAuthorizationService
                 : new AssetAuthorizationService(null, null);
         this.familyConfiguration = familyConfiguration;
         this.restTemplate = restTemplate;
+        this.masterDataService = masterDataService;
+    }
+
+    /**
+     * Constructs {@link IncomeServiceImpl} without {@link FamilyMasterDataService}.
+     */
+    public IncomeServiceImpl(UserIncomeRepository incomeRepository,
+                             AssetAuthorizationService assetAuthorizationService,
+                             FamilyConfiguration familyConfiguration,
+                             RestTemplate restTemplate) {
+        this(incomeRepository, assetAuthorizationService, familyConfiguration, restTemplate, null);
     }
 
     /**
@@ -87,7 +102,7 @@ public class IncomeServiceImpl implements IncomeService {
      */
     public IncomeServiceImpl(UserIncomeRepository incomeRepository,
                              AssetAuthorizationService assetAuthorizationService) {
-        this(incomeRepository, assetAuthorizationService, null, null);
+        this(incomeRepository, assetAuthorizationService, null, null, null);
     }
 
     /**
@@ -135,6 +150,9 @@ public class IncomeServiceImpl implements IncomeService {
                 throw new CustomException(AssetConstants.ERROR_INCOME_MANDATORY_FIELDS, AssetConstants.MSG_INCOME_MANDATORY_FIELDS);
             }
         }
+
+        // Validate source of income against MDMS Family.IncomeSource
+        validateSourceOfIncomeIfPresent(request.getRequestInfo(), inc.getTenantId(), inc.getSourceOfIncome());
 
         // Validate annual income figure when provided (must be strictly greater than zero)
         if (inc.getAnnualIncome() != null && inc.getAnnualIncome().compareTo(BigDecimal.ZERO) <= 0) {
@@ -226,6 +244,7 @@ public class IncomeServiceImpl implements IncomeService {
         UserIncome incoming = request.resolveIncome();
 
         if (StringUtils.isNotBlank(incoming.getSourceOfIncome())) {
+            validateSourceOfIncomeIfPresent(request.getRequestInfo(), existing.getTenantId(), incoming.getSourceOfIncome());
             existing.setSourceOfIncome(incoming.getSourceOfIncome().trim());
         }
 
@@ -536,6 +555,14 @@ public class IncomeServiceImpl implements IncomeService {
             }
         }
         return types;
+    }
+
+    private void validateSourceOfIncomeIfPresent(RequestInfo requestInfo, String tenantId, String sourceOfIncome) {
+        if (masterDataService != null
+                && StringUtils.isNotBlank(sourceOfIncome)
+                && !AssetConstants.SOURCE_UNEMPLOYED.equalsIgnoreCase(sourceOfIncome.trim())) {
+            masterDataService.validateIncomeSource(requestInfo, tenantId, sourceOfIncome);
+        }
     }
 
     private Set<String> parsePropertiesAllowedTypes() {
