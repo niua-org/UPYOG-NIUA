@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { useSearchParams } from "react-router-dom";
 import { Card, CardHeader, CardLabel, Dropdown, EditIcon, DeleteIcon, Loader, RadioButtons, SubmitBar, Toast } from "@nudmcdgnpm/digit-ui-react-components";
 import { formatMasterOptions } from "../../utils";
+import { validators } from "../../utils/profileValidators";
 import RuralPropertyForm from "./RuralForm";
 import UrbanPropertyForm from "./UrbanForm";
 
@@ -97,9 +98,20 @@ const PropertyDetails = ({ t, config, onSelect, onUpdate, formData }) => {
   const initialPortfolio = useMemo(() => {
     let portfolio = [];
     if (Array.isArray(saved.propertiesPortfolio) && saved.propertiesPortfolio.length) {
-      portfolio = saved.propertiesPortfolio.map(withoutPrimaryAddress);
+      portfolio = saved.propertiesPortfolio.map((property) => ({
+        ...withoutPrimaryAddress(property),
+        ownershipVerified:
+          property.ownershipVerified ||
+          (!!property.propertyId && !property.fetchedByMobileSearch),
+      }));
     } else if (saved.localityType) {
-      portfolio = [{ ...withoutPrimaryAddress(saved), portfolioId: `property-${Date.now()}` }];
+      portfolio = [{
+        ...withoutPrimaryAddress(saved),
+        ownershipVerified:
+          saved.ownershipVerified ||
+          (!!saved.propertyId && !saved.fetchedByMobileSearch),
+        portfolioId: `property-${Date.now()}`,
+      }];
     }
 
     return portfolio;
@@ -185,8 +197,12 @@ const PropertyDetails = ({ t, config, onSelect, onUpdate, formData }) => {
   const isUrbanValid = () => {
     const urbanProperties = draft.properties || [];
     const hasValidConsent = urbanProperties.length
-      ? urbanProperties.every((property) => property.consentToken && Number(property.consentExpiresAt) > Date.now())
-      : draft.consentToken && Number(draft.consentExpiresAt) > Date.now();
+      ? urbanProperties.every((property) =>
+        property.ownershipVerified ||
+        (property.consentToken && Number(property.consentExpiresAt) > Date.now())
+      )
+      : draft.ownershipVerified ||
+        (draft.consentToken && Number(draft.consentExpiresAt) > Date.now());
     return Boolean((draft.propertyId || urbanProperties[0]?.propertyId) && hasValidConsent);
   };
 
@@ -194,7 +210,8 @@ const PropertyDetails = ({ t, config, onSelect, onUpdate, formData }) => {
     draft.gramPanchayat && draft.village && draft.ward && draft.propertyAddress &&
     draft.propertyType && draft.propertyUsage && draft.surveyNumber && draft.ownershipType &&
     draft.documentType && draft.propertyDocument &&
-    (draft.ownershipType !== "JOINT" || (draft.ownerName && draft.ownerMobile));
+    (draft.ownershipType !== "JOINT" ||
+      (draft.ownerName && draft.ownerMobile && !validators.altMobileNumber(draft.ownerMobile)));
 
   const canSaveProperty =
     localityType?.code === "URBAN" ? isUrbanValid() :
@@ -392,7 +409,10 @@ const PropertyDetails = ({ t, config, onSelect, onUpdate, formData }) => {
     if (!properties.length) return;
     const hasUnexpiredUrbanConsents = properties
       .filter((property) => property.localityType === "URBAN" && !property.fetchedByMobileSearch)
-      .every((property) => property.consentToken && Number(property.consentExpiresAt) > Date.now());
+      .every((property) =>
+        property.ownershipVerified ||
+        (property.consentToken && Number(property.consentExpiresAt) > Date.now())
+      );
     if (!hasUnexpiredUrbanConsents) {
       setToast({
         error: true,
@@ -408,7 +428,10 @@ const PropertyDetails = ({ t, config, onSelect, onUpdate, formData }) => {
   };
   const allUrbanPropertiesVerified = properties
     .filter((property) => property.localityType === "URBAN" && !property.fetchedByMobileSearch)
-    .every((property) => property.consentToken && Number(property.consentExpiresAt) > Date.now());
+    .every((property) =>
+      property.ownershipVerified ||
+      (property.consentToken && Number(property.consentExpiresAt) > Date.now())
+    );
   const canProceed = noProperty || (
     properties.length > 0 &&
     allUrbanPropertiesVerified
@@ -476,6 +499,7 @@ const PropertyDetails = ({ t, config, onSelect, onUpdate, formData }) => {
                   </div>
                   {property.localityType === "URBAN" &&
                     !property.fetchedByMobileSearch &&
+                    !property.ownershipVerified &&
                     (!property.consentToken || Number(property.consentExpiresAt) <= Date.now()) && (
                       <div className="property-details-summary-meta" role="alert">
                         {t("PROFILE_PROPERTY_REVERIFY_REQUIRED")}

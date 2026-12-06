@@ -7,6 +7,7 @@ import {
   Loader,
   TextInput,
   Toast,
+  CardLabelError,
   DatePicker,
   MobileNumber
 } from "@nudmcdgnpm/digit-ui-react-components";
@@ -54,6 +55,32 @@ const formatDateForInput = (dob) => {
     }
   }
   return dob;
+};
+
+const getTomorrow = () => {
+  const date = new Date();
+  date.setDate(date.getDate() + 1);
+  return [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, "0"),
+    String(date.getDate()).padStart(2, "0"),
+  ].join("-");
+};
+
+const isFutureDate = (value) =>
+  Boolean(value && /^\d{4}-\d{2}-\d{2}$/.test(value) && value >= getTomorrow());
+
+const getDisabilityValidUntilError = (value) =>
+  value && !isFutureDate(value) ? "PROFILE_DISABILITY_DATE_BACKDATE_NOT_ALLOWED" : null;
+
+const normalizeDivyangStatus = (value) => {
+  if (!value) return null;
+  const code = typeof value === "object" ? value.code || value.name : value;
+  return {
+    ...(typeof value === "object" ? value : {}),
+    code: String(code).toUpperCase(),
+    name: typeof value === "object" ? value.name || code : code,
+  };
 };
 
 /**
@@ -252,6 +279,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
     registrationOfficerDesignation: getSelectedOption(saved.registrationOfficerDesignation, registrationOfficerDesignationOptions),
     disabilityType: saved.disabilityType || null,
     disabilityPercentage: saved.disabilityPercentage ?? "",
+    divyangStatus: normalizeDivyangStatus(saved.divyangStatus),
     disabilityIssuer: saved.disabilityIssuer || "",
     disabilityValidUntil: saved.disabilityValidUntil || "",
     voterEnrolled: saved.voterEnrolled || null,
@@ -293,6 +321,11 @@ const CreateProfile = ({ config, onSelect, formData }) => {
   }, [isInitialFamilyHead, headRelationshipOption, relationshipWithHof]);
 
   const [speciallyAbled, setSpeciallyAbled] = useState(saved.speciallyAbled || null);
+  const divyangStatusOptions = [
+    { code: "PERMANENT", name: t("PERMANENT", "Permanent") },
+    { code: "TEMPORARY", name: t("TEMPORARY", "Temporary") },
+  ];
+  const isTemporaryDivyang = form.divyangStatus?.code === "TEMPORARY";
   // Prefill Birth Location after LocalityType MDMS options are loaded
   useEffect(() => {
     if (!saved.birthLocation || !localityTypeOptions.length) return;
@@ -495,6 +528,8 @@ const CreateProfile = ({ config, onSelect, formData }) => {
     setSpeciallyAbled(val);
     setErrors((prev) => ({ ...prev, speciallyAbled: null }));
     if (val?.code === "No") {
+      setFieldValue("divyangStatus", null);
+      setFieldValue("disabilityPercentage", "");
       setDisabilityProofFile(null);
       setDisabilityProofType(null);
       setErrors((prev) => ({ ...prev, disabilityProofFile: null }));
@@ -538,7 +573,6 @@ const CreateProfile = ({ config, onSelect, formData }) => {
     }
 
     if (!form.firstName?.trim()) nextErrors.firstName = "CORE_COMMON_PROFILE_NAME_REQUIRED";
-    if (!form.lastName?.trim()) nextErrors.lastName = "CORE_COMMON_PROFILE_NAME_REQUIRED";
     if (!form.gender) nextErrors.gender = "CORE_COMMON_PROFILE_GENDER_REQUIRED";
     if (!form.dob) nextErrors.dob = "CORE_COMMON_PROFILE_DOB_REQUIRED";
     if (!getAge(form.dob)) nextErrors.age = "CORE_COMMON_PROFILE_DOB_REQUIRED";
@@ -598,12 +632,17 @@ const CreateProfile = ({ config, onSelect, formData }) => {
     }
 
     if (isSpeciallyAbled) {
+      if (!form.divyangStatus) nextErrors.divyangStatus = "PROFILE_FIELD_REQUIRED";
       if (!form.disabilityType) nextErrors.disabilityType = "PROFILE_DISABILITY_TYPE_REQUIRED";
-      if (form.disabilityPercentage === "" || Number(form.disabilityPercentage) < 0 || Number(form.disabilityPercentage) > 100) {
+      if (isTemporaryDivyang && (form.disabilityPercentage === "" || Number(form.disabilityPercentage) < 0 || Number(form.disabilityPercentage) > 100)) {
         nextErrors.disabilityPercentage = "PROFILE_DISABILITY_PERCENTAGE_REQUIRED";
       }
       if (!form.disabilityIssuer) nextErrors.disabilityIssuer = "PROFILE_DISABILITY_ISSUER_REQUIRED";
-      if (!form.disabilityValidUntil) nextErrors.disabilityValidUntil = "PROFILE_DISABILITY_VALIDITY_REQUIRED";
+      if (!form.disabilityValidUntil) {
+        nextErrors.disabilityValidUntil = "PROFILE_DISABILITY_VALIDITY_REQUIRED";
+      } else if (getDisabilityValidUntilError(form.disabilityValidUntil)) {
+        nextErrors.disabilityValidUntil = getDisabilityValidUntilError(form.disabilityValidUntil);
+      }
       if (!disabilityProofType) nextErrors.disabilityProofType = "PROFILE_SELECT_DOC_TYPE";
     }
     if (needsCasteProof && !casteProofType) nextErrors.casteProofType = "PROFILE_SELECT_DOC_TYPE";
@@ -649,6 +688,8 @@ const CreateProfile = ({ config, onSelect, formData }) => {
     relationshipWithHof,
     occupation,
     caste,
+    divyangStatus: isSpeciallyAbled ? form.divyangStatus : null,
+    disabilityPercentage: isSpeciallyAbled && isTemporaryDivyang ? form.disabilityPercentage : "",
     casteProof: needsCasteProof ? casteProofFile : null,
     casteProofType,
     speciallyAbled,
@@ -828,8 +869,6 @@ const CreateProfile = ({ config, onSelect, formData }) => {
           <FormField
             label={t("PROFILE_LAST_NAME", "Last Name")}
             labelSuffix={<span style={{ color: "#A82227" }}> (as per aadhaar)</span>}
-            required
-            error={errors.lastName}
             t={t}
           >
             <TextInput
@@ -1136,6 +1175,23 @@ const CreateProfile = ({ config, onSelect, formData }) => {
             />
           </FormField>
 
+          {isSpeciallyAbled && (
+            <FormField label={t("PROFILE_DIVYANG_STATUS", "Divyang Status")} required error={errors.divyangStatus} t={t}>
+              <Dropdown
+                selected={form.divyangStatus}
+                select={(value) => {
+                  setFieldValue("divyangStatus", value);
+                  if (value?.code !== "TEMPORARY") setFieldValue("disabilityPercentage", "");
+                }}
+                option={divyangStatusOptions}
+                optionKey="name"
+                t={t}
+                placeholder={t("SELECT")}
+                disable={isViewMode}
+              />
+            </FormField>
+          )}
+
           {/* Divyang Proof appears in the next column dynamically when Divyang is Yes */}
           {isSpeciallyAbled && (
             <>
@@ -1150,22 +1206,24 @@ const CreateProfile = ({ config, onSelect, formData }) => {
                   disable={isViewMode}
                 />
               </FormField>
-              <FormField label={t("PROFILE_DISABILITY_PERCENTAGE")} required error={errors.disabilityPercentage} t={t}>
-                <TextInput
-                  t={t}
-                  type="text"
-                  inputMode="numeric"
-                  name="disabilityPercentage"
-                  value={form.disabilityPercentage}
-                  placeholder={t("PROFILE_DISABILITY_PERCENTAGE")}
-                  onChange={(e) => {
-                    const raw = e.target.value.replace(/\D/g, "").slice(0, 3);
-                    const clamped = raw === "" ? "" : String(Math.min(Number(raw), 100));
-                    setFieldValue("disabilityPercentage", clamped);
-                  }}
-                  disable={isViewMode}
-                />
-              </FormField>
+              {isTemporaryDivyang && (
+                <FormField label={t("PROFILE_DISABILITY_PERCENTAGE")} required error={errors.disabilityPercentage} t={t}>
+                  <TextInput
+                    t={t}
+                    type="text"
+                    inputMode="numeric"
+                    name="disabilityPercentage"
+                    value={form.disabilityPercentage}
+                    placeholder={t("PROFILE_DISABILITY_PERCENTAGE")}
+                    onChange={(e) => {
+                      const raw = e.target.value.replace(/\D/g, "").slice(0, 3);
+                      const clamped = raw === "" ? "" : String(Math.min(Number(raw), 100));
+                      setFieldValue("disabilityPercentage", clamped);
+                    }}
+                    disable={isViewMode}
+                  />
+                </FormField>
+              )}
               <FormField label={t("PROFILE_DISABILITY_ISSUER")} required error={errors.disabilityIssuer} t={t}>
                 <Dropdown
                   t={t}
@@ -1178,13 +1236,34 @@ const CreateProfile = ({ config, onSelect, formData }) => {
                   disable={isViewMode}
                 />
               </FormField>
-              <FormField label={t("PROFILE_DISABILITY_VALID_UNTIL")} required error={errors.disabilityValidUntil} t={t}>
+              <FormField label={t("PROFILE_DISABILITY_VALID_UNTIL")} required t={t}>
                 <DatePicker
                   date={form.disabilityValidUntil}
-                  onChange={(value) => setFieldValue("disabilityValidUntil", value)}
+                  onChange={(value) => {
+                    if (value && !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+                      setForm((prev) => ({ ...prev, disabilityValidUntil: "" }));
+                      setErrors((prev) => ({
+                        ...prev,
+                        disabilityValidUntil: "PROFILE_DISABILITY_VALIDITY_REQUIRED",
+                      }));
+                      return;
+                    }
+                    setForm((prev) => ({ ...prev, disabilityValidUntil: value }));
+                    setErrors((prev) => ({
+                      ...prev,
+                      disabilityValidUntil: getDisabilityValidUntilError(value),
+                    }));
+                  }}
                   placeholder="DD/MM/YYYY"
+                  min={getTomorrow()}
+                  max="9999-12-31"
                   disabled={isViewMode}
                 />
+                {errors.disabilityValidUntil && (
+                  <CardLabelError>
+                    {t(errors.disabilityValidUntil)}
+                  </CardLabelError>
+                )}
               </FormField>
               <DocumentUploadCard
                 label={t("PROFILE_DISABILITY_PROOF")}

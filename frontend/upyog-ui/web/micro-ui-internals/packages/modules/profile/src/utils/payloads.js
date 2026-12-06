@@ -128,8 +128,8 @@ const buildIncomePayloadList = (incomeDetails = {}, { uppercaseValues = false, d
   if (validList.length === 0) return undefined;
 
   return validList.map((inc) => {
-    const rawOcc = inc.incomeSource?.code || inc.incomeSource?.name || inc.occupation?.code || inc.occupation || "";
-    const rawTaxType = inc.taxIdType?.code || inc.taxIdType?.name || inc.taxIdType || "";
+    const rawOcc = inc.incomeSource?.code || "";
+    const rawTaxType = inc.taxIdType?.code || "";
     const incomeFileId = inc.incomeProofFile?.fileStoreId || inc.uploadedIncomeFile;
     const taxCode = inc.taxIdType?.code;
 
@@ -597,6 +597,7 @@ export const buildCreateFamilyPayload = ({ membersList, tenantId, selectedHeadUu
       }),
       isDivyang,
       ...(isDivyang && {
+        divyangStatus: profileDetails.divyangStatus?.code || undefined,
         divyangType: profileDetails.disabilityType?.code  || undefined,
         divyangPercentage: profileDetails.disabilityPercentage ? Number(profileDetails.disabilityPercentage) : undefined,
         divyangDocFilestoreId: profileDetails.disabilityProof?.fileStoreId || undefined,
@@ -1077,6 +1078,7 @@ export const buildJoinFamilyPayload = ({
     }),
     isDivyang,
     ...(isDivyang && {
+      divyangStatus: profileDetails.divyangStatus?.code || undefined,
       divyangType: profileDetails.disabilityType?.name || profileDetails.disabilityType?.code || undefined,
       divyangPercentage: profileDetails.disabilityPercentage ? Number(profileDetails.disabilityPercentage) : undefined,
       divyangDocFilestoreId: profileDetails.disabilityProof?.fileStoreId || undefined,
