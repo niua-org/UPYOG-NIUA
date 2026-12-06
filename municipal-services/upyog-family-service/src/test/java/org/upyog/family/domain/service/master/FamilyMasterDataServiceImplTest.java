@@ -203,6 +203,39 @@ class FamilyMasterDataServiceImplTest {
     }
 
     @Test
+    @DisplayName("validateIncomeSource should succeed with MDMS Family.IncomeSource codes and reject invalid codes")
+    void validateIncomeSource_Mdms_Success() {
+        Map<String, Object> response = new HashMap<>();
+        Map<String, Object> mdmsRes = new HashMap<>();
+        Map<String, Object> familyMasters = new HashMap<>();
+        List<Map<String, Object>> incomeSources = new ArrayList<>();
+
+        for (String code : List.of("SALARIED", "AGRICULTURE", "DAILY_WAGER", "CATTLE", "GOVT_PENSION", "HONORARIUM", "INTEREST")) {
+            Map<String, Object> item = new HashMap<>();
+            item.put("code", code);
+            incomeSources.add(item);
+        }
+
+        familyMasters.put("IncomeSource", incomeSources);
+        mdmsRes.put("Family", familyMasters);
+        response.put("MdmsRes", mdmsRes);
+
+        when(restTemplate.postForObject(anyString(), any(), eq(Map.class))).thenReturn(response);
+
+        assertDoesNotThrow(() -> masterDataService.validateIncomeSource(new RequestInfo(), "pg.citya", "SALARIED"));
+        assertDoesNotThrow(() -> masterDataService.validateIncomeSource(new RequestInfo(), "pg.citya", "AGRICULTURE"));
+        assertDoesNotThrow(() -> masterDataService.validateIncomeSource(new RequestInfo(), "pg.citya", "DAILY_WAGER"));
+        assertDoesNotThrow(() -> masterDataService.validateIncomeSource(new RequestInfo(), "pg.citya", "CATTLE"));
+        assertDoesNotThrow(() -> masterDataService.validateIncomeSource(new RequestInfo(), "pg.citya", "GOVT_PENSION"));
+        assertDoesNotThrow(() -> masterDataService.validateIncomeSource(new RequestInfo(), "pg.citya", "HONORARIUM"));
+        assertDoesNotThrow(() -> masterDataService.validateIncomeSource(new RequestInfo(), "pg.citya", "INTEREST"));
+
+        CustomException ex = assertThrows(CustomException.class, () ->
+                masterDataService.validateIncomeSource(new RequestInfo(), "pg.citya", "INVALID_SOURCE"));
+        assertEquals(FamilyConstants.ERROR_INVALID_REQUEST, ex.getCode());
+    }
+
+    @Test
     @DisplayName("validatePropertyType should succeed with MDMS returned master codes")
     void validatePropertyType_Mdms_Success() {
         Map<String, Object> response = new HashMap<>();

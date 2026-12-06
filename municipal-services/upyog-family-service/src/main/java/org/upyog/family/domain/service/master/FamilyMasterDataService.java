@@ -70,6 +70,24 @@ public interface FamilyMasterDataService {
     void validateOccupation(RequestInfo requestInfo, String tenantId, String occupation);
 
     /**
+     * Retrieves allowed income source codes from UPYOG MDMS ({@code Family.IncomeSource}).
+     *
+     * @param requestInfo RequestInfo of the caller
+     * @param tenantId    tenant identifier
+     * @return set of valid uppercase income source codes
+     */
+    Set<String> getAllowedIncomeSources(RequestInfo requestInfo, String tenantId);
+
+    /**
+     * Validates whether the income source string is valid under MDMS {@code Family.IncomeSource} for the tenant.
+     *
+     * @param requestInfo    RequestInfo of the caller
+     * @param tenantId       tenant identifier
+     * @param sourceOfIncome source of income code to validate
+     */
+    void validateIncomeSource(RequestInfo requestInfo, String tenantId, String sourceOfIncome);
+
+    /**
      * Retrieves allowed property types from UPYOG PropertyTax MDMS or default fallback.
      *
      * @param requestInfo RequestInfo of the caller

@@ -620,4 +620,56 @@ public class IncomeServiceImplTest {
         assertEquals(4, types.size());
         assertTrue(types.contains("AADHAAR_TAX"));
     }
+
+    @Test
+    @DisplayName("Should validate sourceOfIncome via FamilyMasterDataService during createIncome and updateIncome")
+    public void testIncome_ValidatesSourceOfIncomeViaMdmsMaster() {
+        org.upyog.family.domain.service.master.FamilyMasterDataService mockMasterDataService =
+                mock(org.upyog.family.domain.service.master.FamilyMasterDataService.class);
+        IncomeServiceImpl validatedService = new IncomeServiceImpl(
+                incomeRepository, assetAuthorizationService, familyConfiguration, null, mockMasterDataService
+        );
+
+        CitizenProfile verifiedUser = CitizenProfile.builder().uuid(TEST_USER_UUID).isIdentityVerified(true).build();
+        when(userClient.searchUsersByUuids(any(), any())).thenReturn(Collections.singletonMap(TEST_USER_UUID, verifiedUser));
+
+        UserIncome income = UserIncome.builder()
+                .userUuid(TEST_USER_UUID)
+                .tenantId(TEST_TENANT_ID)
+                .sourceOfIncome("AGRICULTURE")
+                .annualIncome(new BigDecimal("250000.00"))
+                .identifierType("PAN")
+                .build();
+
+        validatedService.createIncome(IncomeRequest.builder()
+                .requestInfo(RequestInfo.builder()
+                        .userInfo(org.egov.common.contract.request.User.builder().uuid(TEST_USER_UUID).type("CITIZEN").build())
+                        .build())
+                .income(income)
+                .build());
+
+        verify(mockMasterDataService).validateIncomeSource(any(), eq(TEST_TENANT_ID), eq("AGRICULTURE"));
+
+        UserIncome existing = UserIncome.builder()
+                .id(TEST_INCOME_ID)
+                .userUuid(TEST_USER_UUID)
+                .tenantId(TEST_TENANT_ID)
+                .sourceOfIncome("AGRICULTURE")
+                .build();
+        when(incomeRepository.findIncomeById(TEST_INCOME_ID)).thenReturn(existing);
+
+        UserIncome updatePayload = UserIncome.builder()
+                .id(TEST_INCOME_ID)
+                .sourceOfIncome("CATTLE")
+                .build();
+
+        validatedService.updateIncome(IncomeRequest.builder()
+                .requestInfo(RequestInfo.builder()
+                        .userInfo(org.egov.common.contract.request.User.builder().uuid(TEST_USER_UUID).type("CITIZEN").build())
+                        .build())
+                .income(updatePayload)
+                .build());
+
+        verify(mockMasterDataService).validateIncomeSource(any(), eq(TEST_TENANT_ID), eq("CATTLE"));
+    }
 }
