@@ -128,8 +128,8 @@ const buildIncomePayloadList = (incomeDetails = {}, { uppercaseValues = false, d
   if (validList.length === 0) return undefined;
 
   return validList.map((inc) => {
-    const rawOcc = inc.incomeSource?.code || inc.incomeSource?.name || inc.occupation?.code || inc.occupation || "";
-    const rawTaxType = inc.taxIdType?.code || inc.taxIdType?.name || inc.taxIdType || "";
+    const rawOcc = inc.incomeSource?.code || "";
+    const rawTaxType = inc.taxIdType?.code || "";
     const incomeFileId = inc.incomeProofFile?.fileStoreId || inc.uploadedIncomeFile;
     const taxCode = inc.taxIdType?.code;
 

@@ -322,6 +322,7 @@ const RuralPropertyForm = ({
               selected={propertyType}
               select={handlePropertyTypeChange}
               placeholder={t("PROFILE_PROPERTY_TYPE")}
+              optionCardStyles={{ overflowY: "auto", maxHeight: "300px" }}
             />
           </div>
           {/* Property Usage */}
@@ -336,6 +337,7 @@ const RuralPropertyForm = ({
               selected={propertyUsage}
               select={handlePropertyUsageChange}
               placeholder={t("PROFILE_PROPERTY_USAGE")}
+              optionCardStyles={{ overflowY: "auto", maxHeight: "300px" }}
             />
 
           </div>
@@ -460,6 +462,7 @@ const RuralPropertyForm = ({
           selected={documentType}
           select={documentTypeChange}
           placeholder={t("PROFILE_DOCUMENT_TYPE")}
+          optionCardStyles={{ overflowY: "auto", maxHeight: "300px" }}
         />
 
         <UploadFile
