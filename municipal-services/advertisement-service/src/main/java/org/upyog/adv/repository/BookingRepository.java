@@ -84,6 +84,11 @@ public interface BookingRepository {
 
 	List<AdvertisementDraftDetail> getDraftData(String uuid);
 
+	/**
+	 * Checks whether a draft with {@code draftId} exists for {@code userUuid}.
+	 */
+	boolean draftExists(String draftId, String userUuid);
+
 	List<AdvertisementSlotAvailabilityDetail> getBookedSlotsFromTimer(AdvertisementSlotSearchCriteria criteria, RequestInfo requestInfo);
 
 	void updateTimerBookingId(String bookingId, String bookingNo, String draftIdFromDraft);

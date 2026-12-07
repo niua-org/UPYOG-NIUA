@@ -40,6 +40,8 @@ public class AddressV2 {
     private String landmark;
     /** Locality or ward name. */
     private String locality;
+
+    private String ward;
     /** City or municipality name. */
     private String city;
     /** Postal PIN code. */

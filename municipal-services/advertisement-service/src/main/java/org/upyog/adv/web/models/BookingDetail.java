@@ -6,7 +6,6 @@ import java.util.List;
 import org.upyog.adv.validator.CreateApplicationGroup;
 
 import com.fasterxml.jackson.annotation.JsonAlias;
-import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import jakarta.validation.Valid;
@@ -28,7 +27,6 @@ import lombok.ToString;
 @NoArgsConstructor
 @Builder
 @ToString
-@JsonInclude(JsonInclude.Include.NON_NULL)
 public class BookingDetail {
 
 	@JsonProperty("bookingId")

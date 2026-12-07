@@ -52,6 +52,8 @@ public class Address {
 	@NotBlank(groups = CreateApplicationGroup.class)
 	private String localityCode;
 
+	private String ward;
+
 	@NotBlank(groups = CreateApplicationGroup.class)
 	private String pincode;
 

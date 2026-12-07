@@ -24,7 +24,6 @@ import lombok.ToString;
 @NoArgsConstructor
 @Builder
 @ToString
-@com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
 public class ApplicantDetail   {
 	
 	private String applicantDetailId;

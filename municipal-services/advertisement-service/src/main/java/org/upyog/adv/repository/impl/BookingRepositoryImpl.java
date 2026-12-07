@@ -326,6 +326,14 @@ public class BookingRepositoryImpl implements BookingRepository {
 
 	}
 
+	@Override
+	public boolean draftExists(String draftId, String userUuid) {
+		Integer count = jdbcTemplate.queryForObject(
+				AdvertisementBookingQueryBuilder.DRAFT_EXISTS_QUERY,
+				Integer.class, draftId, userUuid);
+		return count != null && count > 0;
+	}
+
 	public List<AdvertisementDraftDetail> getDraftData(String uuid) {
 		String query = queryBuilder.getDraftIdExistsCheckQuery();
 		return jdbcTemplate.query(query, new AdvertisementDraftIdRowMapper(), uuid);

@@ -120,6 +120,10 @@ public class BookingServiceImpl implements BookingService {
 
 		// 2. Resolve or conditionally create citizen userUuid and addressId in egov-user
 		BookingDetail bookingApplication = bookingRequest.getBookingApplication();
+		if (StringUtils.isNotBlank(bookingApplication.getDraftId())
+				&& !bookingRepository.draftExists(bookingApplication.getDraftId(), uuid)) {
+			throw new CustomException("INVALID_DRAFT_ID", "Draft not found or already used");
+		}
 		if (bookingApplication.getApplicantDetail() != null) {
 			bookingApplication.setAlternateMobileNo(
 					bookingApplication.getApplicantDetail().getApplicantAlternateMobileNo());

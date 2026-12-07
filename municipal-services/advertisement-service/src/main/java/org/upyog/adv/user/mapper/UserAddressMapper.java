@@ -71,6 +71,7 @@ public class UserAddressMapper {
                 .address2(addr.getAddressLine2())
                 .landmark(addr.getLandmark())
                 .locality(addr.getLocalityCode())
+                .ward(addr.getWard())
                 .city(addr.getCityCode())
                 .pinCode(addr.getPincode())
                 .tenantId(tenantId)
@@ -96,6 +97,7 @@ public class UserAddressMapper {
                 .addressLine2(addr.getAddress2())
                 .landmark(addr.getLandmark())
                 .localityCode(addr.getLocality())
+                .ward(addr.getWard())
                 .cityCode(addr.getCity())
                 .pincode(addr.getPinCode())
                 .build();
