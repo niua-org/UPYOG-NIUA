@@ -132,5 +132,15 @@ public class BookingConstants {
 	
 	public static final String NOTIFICATION_EMAIL = "{EMAIL_ID}";
 
+	public static final String INVALID_BATCH_SIZE = "INVALID_BATCH_SIZE";
+
+	public static final String INVALID_ADDRESS_ID = "INVALID_ADDRESS_ID";
+
+	public static final String INVALID_DRAFT_ID = "INVALID_DRAFT_ID";
+
+	public static final String INVALID_USER_UUID = "INVALID_USER_UUID";
+
+	public static final String UNAUTHORIZED_USER_UUID = "UNAUTHORIZED_USER_UUID";
+
 
 }

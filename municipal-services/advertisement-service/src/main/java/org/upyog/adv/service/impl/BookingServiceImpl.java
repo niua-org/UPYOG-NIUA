@@ -122,7 +122,7 @@ public class BookingServiceImpl implements BookingService {
 		BookingDetail bookingApplication = bookingRequest.getBookingApplication();
 		if (StringUtils.isNotBlank(bookingApplication.getDraftId())
 				&& !bookingRepository.draftExists(bookingApplication.getDraftId(), uuid)) {
-			throw new CustomException("INVALID_DRAFT_ID", "Draft not found or already used");
+			throw new CustomException(BookingConstants.INVALID_DRAFT_ID, "Draft not found or already used");
 		}
 		if (bookingApplication.getApplicantDetail() != null) {
 			bookingApplication.setAlternateMobileNo(
@@ -731,7 +731,7 @@ public class BookingServiceImpl implements BookingService {
 		String requestedUuid = bookingApplication.getUserUuid();
 		if (BookingConstants.CITIZEN.equalsIgnoreCase(caller.getType())) {
 			if (StringUtils.isNotBlank(requestedUuid) && !requestedUuid.trim().equals(caller.getUuid())) {
-				throw new CustomException("INVALID_USER_UUID",
+				throw new CustomException(BookingConstants.INVALID_USER_UUID,
 						"Citizen caller cannot specify another user's userUuid");
 			}
 			bookingApplication.setUserUuid(caller.getUuid());
@@ -739,7 +739,7 @@ public class BookingServiceImpl implements BookingService {
 			boolean hasEmployeeRole = BookingConstants.EMPLOYEE.equalsIgnoreCase(caller.getType())
 					&& !CollectionUtils.isEmpty(caller.getRoles());
 			if (!hasEmployeeRole) {
-				throw new CustomException("UNAUTHORIZED_USER_UUID",
+				throw new CustomException(BookingConstants.UNAUTHORIZED_USER_UUID,
 						"Caller is not authorized to specify userUuid");
 			}
 		}

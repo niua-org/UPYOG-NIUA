@@ -213,7 +213,7 @@ public class UserIdentityResolutionService {
         boolean owned = response != null && !CollectionUtils.isEmpty(response.getAddress())
                 && response.getAddress().stream().anyMatch(addr -> addressId.equals(addr.getId()));
         if (!owned) {
-            throw new CustomException("INVALID_ADDRESS_ID",
+            throw new CustomException(BookingConstants.INVALID_ADDRESS_ID,
                     "addressId does not belong to the resolved user");
         }
     }
