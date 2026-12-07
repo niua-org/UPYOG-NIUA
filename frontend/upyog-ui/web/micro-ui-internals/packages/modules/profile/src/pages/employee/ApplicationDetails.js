@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useParams } from "react-router-dom";
-import { Header } from "@nudmcdgnpm/digit-ui-react-components";
+import { Header, MultiLink } from "@nudmcdgnpm/digit-ui-react-components";
 import ApplicationDetailsTemplate from "../../../../templates/ApplicationDetails";
 import FamilyMemberCard, { formatFamilyDate, formatFamilyBoolean } from "../../components/FamilyMemberCard";
 
@@ -23,6 +23,9 @@ const ApplicationDetails = ({ parentRoute }) => {
   const [familyData, setFamilyData] = useState(null);
   const [appDetailsToShow, setAppDetailsToShow] = useState({});
   const [showToast, setShowToast] = useState(null);
+  const [showOptions, setShowOptions] = useState(false);
+  const [certificateFileStoreId, setCertificateFileStoreId] = useState(null);
+
 
   /**
    * Fetches the family details and formats sections for ApplicationDetailsTemplate:
@@ -247,12 +250,50 @@ const ApplicationDetails = ({ parentRoute }) => {
     return () => clearTimeout(timer);
   }, [showToast]);
 
+  /**
+   * It Will Print the Family Certificate, save the fileStoreID so that no need to call
+   * Pdf Service Again & Again
+   */
+  const printCertificate = async () => {
+    let fileStoreId = certificateFileStoreId || familyData?.certificateFilestoreId;
+    if (!fileStoreId) {
+      const response = await Digit.PaymentService.generatePdf(tenantId, { Families: [familyData] }, "family-certificate");
+      fileStoreId = response?.filestoreIds?.[0];
+      setCertificateFileStoreId(fileStoreId);
+    }
+    const fileStore = await Digit.PaymentService.printReciept(tenantId, { fileStoreIds: fileStoreId });
+    window.open(fileStore[fileStoreId], "_blank");
+  };
+
+
+  let dowloadOptions = [];
+  if (familyData?.applicationStatus==="APPROVED")
+    dowloadOptions.push({
+      label: t("FAMILY_CERTIFICATE"),
+      onClick: () => printCertificate(),
+  });
+
   return (
-    <div className="family-application-details-page">
+    <div className={`family-application-details-page family-status-${(familyData?.applicationStatus || "").toLowerCase()}`}>
       <div className="employee-application-details family-details-header">
         <Header className="family-header-title">
           {t("FAMILY_APPLICATION_DETAILS")}
         </Header>
+         <div> 
+        <div>
+        {dowloadOptions && dowloadOptions.length > 0 && (
+          <MultiLink
+            className="multilinkWrapper"
+            onHeadClick={() => setShowOptions(!showOptions)}
+            displayOptions={showOptions}
+            options={dowloadOptions}
+            downloadBtnClassName={"employee-download-btn-className"}
+            optionsClassName={"employee-options-btn-className"}
+          // ref={menuRef}
+          />
+        )}
+      </div>
+      </div>
       </div>
 
       <ApplicationDetailsTemplate
