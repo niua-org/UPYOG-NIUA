@@ -30,6 +30,9 @@ const GCPropertyLocDetails = ({ t, config, onSelect, formData, renewApplication 
   const user = Digit.UserService.getUser().info;
   const initialData = formData?.[config?.key] || formData?.gcpropertylocdetails || {};
 
+  // Lock propertyId once an application is already created or under edit.
+  const isEditMode = Boolean(renewApplication?.applicationNo || renewApplication?.propertyId);
+
   const [propertyId, setPropertyId] = useState(initialData.propertyId || renewApplication?.propertyId || "");
   const [property, setProperty] = useState(initialData.propertyDetails || null);
   const [isSearching, setIsSearching] = useState(false);
@@ -37,6 +40,7 @@ const GCPropertyLocDetails = ({ t, config, onSelect, formData, renewApplication 
   const [showToast, setShowToast] = useState(null);
 
   const handlePropertyIdChange = (e) => {
+    if (isEditMode) return;
     setPropertyId(e.target.value.toUpperCase());
     setSearchError(null);
   };
@@ -178,6 +182,8 @@ const GCPropertyLocDetails = ({ t, config, onSelect, formData, renewApplication 
               value={propertyId}
               placeholder="e.g. PG-PT-1013-001154"
               onChange={handlePropertyIdChange}
+              disable={isEditMode}
+              readOnly={isEditMode}
             />
             <div
               onClick={handleSearchClick}

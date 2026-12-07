@@ -3,7 +3,7 @@ import { Header, Loader, TextInput, Dropdown, SubmitBar, CardLabel, Card, RadioB
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import GCApplication from "./gc-application";
-import { getGCStatusOptions } from "../../../utils";
+import { useGCStatusOptions } from "../../../utils";
 
 /**
  * GCMyApplications Component
@@ -66,6 +66,7 @@ export const GCMyApplications = () => {
     tenantId,
     filters: filters,
   });
+  const statusOptions = useGCStatusOptions(t);
 
   const handleOwnerTypeChange = (option) => {
     const newOwnerType = option?.code || "OWNER";
@@ -89,9 +90,18 @@ export const GCMyApplications = () => {
     return <Loader />;
   }
 
-  const statusOptions = getGCStatusOptions(t);
   const filteredApplications = data?.garbageApplications || [];
   const totalCount = data?.applicationCount || data?.count || 0;
+
+  const filterLabelStyle = {
+    marginBottom: "8px",
+    fontSize: "14px",
+    lineHeight: "20px",
+    fontWeight: "600",
+    whiteSpace: "nowrap",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+  };
 
   return (
     <div className="pt-citizen-my-properties-container">
@@ -120,7 +130,7 @@ export const GCMyApplications = () => {
       </div>
 
       {/* Filter / Search Card */}
-      <Card style={{ marginBottom: "24px", padding: "20px" }}>
+      <Card style={{ maxWidth: "100%", margin: "0 0 24px 0", padding: "20px", boxSizing: "border-box" }}>
         {/* Top Owner / Tenant Persona Selector */}
         <div style={{ display: "flex", alignItems: "center", gap: "20px", marginBottom: "20px", paddingBottom: "14px", borderBottom: "1px solid #d6d5d4", flexWrap: "wrap" }}>
           <span style={{ fontWeight: "700", fontSize: "16px", color: "#0b0c0c" }}>
@@ -137,29 +147,32 @@ export const GCMyApplications = () => {
         </div>
 
         {/* Search by Application Number, Garbage Number, and Status */}
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "16px", alignItems: "flex-end" }}>
-          <div>
-            <CardLabel style={{ marginBottom: "8px" }}>{t("GC_APPLICATION_NUMBER_LABEL")}</CardLabel>
+        <div style={{ display: "flex", flexWrap: "wrap", columnGap: "16px", rowGap: "0px", alignItems: "flex-end" }}>
+          <div style={{ flex: "1 1 200px", minWidth: "180px" }}>
+            <CardLabel style={filterLabelStyle}>{t("GC_APPLICATION_NUMBER_LABEL")}</CardLabel>
             <TextInput
               placeholder={t("GC_SEARCH_APP_NO_PLACEHOLDER") || "Search by Application Number"}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              style={{ width: "100%" }}
+              textInputStyle={{ marginBottom: 0, maxWidth: "100%" }}
+              style={{ width: "100%", marginTop: 0 }}
             />
           </div>
-          <div>
-            <CardLabel style={{ marginBottom: "8px" }}>{t("GC_GARBAGE_NUMBER_LABEL") || "Garbage Number"}</CardLabel>
+          <div style={{ flex: "1 1 200px", minWidth: "180px" }}>
+            <CardLabel style={filterLabelStyle}>{t("GC_GARBAGE_NUMBER_LABEL") || "Garbage Number"}</CardLabel>
             <TextInput
               placeholder={t("GC_SEARCH_GARBAGE_NO_PLACEHOLDER") || "Search by Garbage Number"}
               value={garbageSearchTerm}
               onChange={(e) => setGarbageSearchTerm(e.target.value)}
-              style={{ width: "100%" }}
+              textInputStyle={{ marginBottom: 0, maxWidth: "100%" }}
+              style={{ width: "100%", marginTop: 0 }}
             />
           </div>
-          <div>
-            <CardLabel style={{ marginBottom: "8px" }}>{t("PT_COMMON_TABLE_COL_STATUS_LABEL") || "Status"}</CardLabel>
+          <div style={{ flex: "1 1 200px", minWidth: "180px" }}>
+            <CardLabel style={filterLabelStyle}>{t("PT_COMMON_TABLE_COL_STATUS_LABEL") || "Status"}</CardLabel>
             <Dropdown
-              className="form-field"
+              className="desktop-w-full"
+              style={{ width: "100%", maxWidth: "100%", marginBottom: "16px" }}
               selected={status}
               select={setStatus}
               option={statusOptions}
@@ -168,8 +181,8 @@ export const GCMyApplications = () => {
               t={t}
             />
           </div>
-          <div style={{ display: "flex", alignItems: "center", gap: "16px", paddingBottom: "6px" }}>
-            <SubmitBar label={t("ES_COMMON_SEARCH")} onSubmit={handleSearch} />
+          <div style={{ display: "flex", alignItems: "center", gap: "16px", height: "40px", marginBottom: "16px", flex: "0 0 auto" }}>
+            <SubmitBar label={t("ES_COMMON_SEARCH")} onSubmit={handleSearch} style={{ width: "auto", minWidth: "120px", padding: "0 24px" }} />
             <p
               className="link"
               style={{ margin: "0", cursor: "pointer", whiteSpace: "nowrap" }}

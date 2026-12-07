@@ -30,15 +30,12 @@ const GCDocumentDetails = ({ t, config, onSelect, userType, formData, renewAppli
   const stateId = Digit.ULBService.getStateId();
 
   // MDMS Documents Fetch using useEnabledMDMS
-  const { data: documentsMDMS } = Digit.Hooks.useEnabledMDMS(
+  const { isLoading, data: { Documents: documentsMDMS = [], TenantRequiredDocuments: tenantDocumentsMDMS = [] } = {} } = Digit.Hooks.useEnabledMDMS(
     stateId,
     "Garbage",
-    [{ name: "Documents" }],
+    [{ name: "Documents" }, { name: "TenantRequiredDocuments" }],
     {
-      select: (data) => {
-        const formattedData = data?.["Garbage"]?.["Documents"];
-        return formattedData;
-      },
+      select: (data) => data?.["Garbage"] || {},
     }
   );
 
@@ -60,121 +57,35 @@ const GCDocumentDetails = ({ t, config, onSelect, userType, formData, renewAppli
   const [tenantDocs, setTenantDocs] = useState(savedGcdocuments?.tenantDocuments || {});
   const [error, setError] = useState(null);
 
-  // Define Owner Document Schema using MDMS Documents
+  // 1. Dynamic Owner Document Schema from Documents.json
   const ownerDocRequirements = useMemo(() => {
-    const identityMDMS = documentsMDMS?.find((doc) => doc.documentType === "APPLICANT.IDENTITYPROOF");
-    const addressMDMS = documentsMDMS?.find((doc) => doc.documentType === "APPLICANT.ADDRESSPROOF");
+    return (documentsMDMS || [])
+      .filter((doc) => !doc.code?.includes("DEATHCERTIFICATE") || isInheritance)
+      .map((doc) => ({
+        code: doc.code,
+        label: t(`GC_OWNER_${doc.code.replaceAll(".", "_")}`) || t(doc.code),
+        required: doc.required ?? true,
+        dropdownData: doc.dropdownData?.map((d) => ({
+          code: d.code,
+          i18nKey: d.code,
+          name: t(d.code),
+        })) || [],
+      }));
+  }, [documentsMDMS, isInheritance, t]);
 
-    const identityDropdown = identityMDMS?.dropdownData
-      ?.filter((d) => d.active !== false)
-      ?.map((d) => ({
-        code: d.code,
-        i18nKey: d.code,
-        name: t(d.code),
-      })) || [
-        { code: "APPLICANT.IDENTITYPROOF.AADHAAR", i18nKey: "GC_DOC_AADHAAR", name: "Aadhaar Card" },
-        { code: "APPLICANT.IDENTITYPROOF.PAN", i18nKey: "GC_DOC_PAN", name: "PAN Card" },
-        { code: "APPLICANT.IDENTITYPROOF.PASSPORT", i18nKey: "GC_DOC_PASSPORT", name: "Passport" },
-        { code: "APPLICANT.IDENTITYPROOF.VOTERID", i18nKey: "GC_DOC_VOTERID", name: "Voter ID" },
-      ];
-
-    const addressDropdown = addressMDMS?.dropdownData
-      ?.filter((d) => d.active !== false)
-      ?.map((d) => ({
-        code: d.code,
-        i18nKey: d.code,
-        name: t(d.code),
-      })) || [
-        { code: "APPLICANT.ADDRESSPROOF.ELECTRICITYBILL", i18nKey: "GC_DOC_ELECTRICITY", name: "Electricity Bill" },
-        { code: "APPLICANT.ADDRESSPROOF.WATERBILL", i18nKey: "GC_DOC_WATER", name: "Water Bill" },
-        { code: "APPLICANT.ADDRESSPROOF.RENTAGREEMENT", i18nKey: "GC_DOC_RENT_AGREEMENT", name: "Rent Agreement" },
-      ];
-
-    const list = [
-      {
-        code: "OWNER.IDENTITYPROOF",
-        label: t("GC_OWNER_IDENTITY_PROOF") || "Owner Identity Proof",
-        required: true,
-        dropdownData: identityDropdown,
-      },
-      {
-        code: "OWNER.ADDRESSPROOF",
-        label: t("GC_OWNER_ADDRESS_PROOF") || "Owner Address Proof / Electricity Bill",
-        required: true,
-        dropdownData: addressDropdown,
-      },
-    ];
-
-    if (hasSpecialCategory) {
-      list.push({
-        code: "OWNER.SPECIALCATEGORYPROOF",
-        label: `${t("GC_SPECIAL_CATEGORY_PROOF") || "Special Category Proof"} (${specialCategoryCode})`,
-        required: true,
-        dropdownData: [
-          { code: "OWNER.SPECIALCATEGORYPROOF.CERTIFICATE", i18nKey: "GC_DOC_CERTIFICATE", name: "Category Certificate / ID Card" },
-          { code: "OWNER.SPECIALCATEGORYPROOF.BPL_CARD", i18nKey: "GC_DOC_BPL_CARD", name: "BPL / Ration Card" },
-        ],
-      });
-    }
-
-    if (isInheritance) {
-      list.push({
-        code: "OWNER.DEATHCERTIFICATE",
-        label: t("GC_DEATH_CERTIFICATE") || "Death Certificate (Inheritance Transfer)",
-        required: true,
-        dropdownData: [
-          { code: "OWNER.DEATHCERTIFICATE.MUNICIPAL", i18nKey: "GC_DOC_DEATH_CERT", name: "Municipal Death Certificate" },
-        ],
-      });
-    }
-
-    return list;
-  }, [documentsMDMS, hasSpecialCategory, specialCategoryCode, isInheritance, t]);
-
-  // Define Tenant Document Schema using MDMS Documents
+  // 2. Dynamic Tenant Document Schema from TenantRequiredDocuments.json
   const tenantDocRequirements = useMemo(() => {
-    const identityMDMS = documentsMDMS?.find((doc) => doc.documentType === "APPLICANT.IDENTITYPROOF");
-    const addressMDMS = documentsMDMS?.find((doc) => doc.documentType === "APPLICANT.ADDRESSPROOF");
-
-    const identityDropdown = identityMDMS?.dropdownData
-      ?.filter((d) => d.active !== false)
-      ?.map((d) => ({
+    return (tenantDocumentsMDMS || []).map((doc) => ({
+      code: doc.code,
+      label: t(`GC_TENANT_${doc.code.replaceAll(".", "_")}`) || t(doc.code),
+      required: doc.required ?? true,
+      dropdownData: doc.dropdownData?.map((d) => ({
         code: d.code,
         i18nKey: d.code,
         name: t(d.code),
-      })) || [
-        { code: "APPLICANT.IDENTITYPROOF.AADHAAR", i18nKey: "GC_DOC_AADHAAR", name: "Aadhaar Card" },
-        { code: "APPLICANT.IDENTITYPROOF.PAN", i18nKey: "GC_DOC_PAN", name: "PAN Card" },
-        { code: "APPLICANT.IDENTITYPROOF.PASSPORT", i18nKey: "GC_DOC_PASSPORT", name: "Passport" },
-        { code: "APPLICANT.IDENTITYPROOF.VOTERID", i18nKey: "GC_DOC_VOTERID", name: "Voter ID" },
-      ];
-
-    const rentDropdown = addressMDMS?.dropdownData
-      ?.filter((d) => d.active !== false)
-      ?.map((d) => ({
-        code: d.code,
-        i18nKey: d.code,
-        name: t(d.code),
-      })) || [
-        { code: "TENANT.RENTPROOF.RENTAGREEMENT", i18nKey: "GC_DOC_RENT_AGREEMENT", name: "Registered Rent Agreement" },
-        { code: "TENANT.RENTPROOF.LEASEDEED", i18nKey: "GC_DOC_LEASE_DEED", name: "Lease Deed / Occupancy Letter" },
-      ];
-
-    return [
-      {
-        code: "TENANT.IDENTITYPROOF",
-        label: t("GC_TENANT_IDENTITY_PROOF") || "Tenant Identity Proof",
-        required: true,
-        dropdownData: identityDropdown,
-      },
-      {
-        code: "TENANT.RENTPROOF",
-        label: t("GC_TENANT_RENT_PROOF") || "Rent Agreement / Occupancy Proof",
-        required: true,
-        dropdownData: rentDropdown,
-      },
-    ];
-  }, [documentsMDMS, t]);
+      })) || [],
+    }));
+  }, [tenantDocumentsMDMS, t]);
 
   // Document validation check
   const isAllRequiredUploaded = useMemo(() => {
@@ -216,6 +127,10 @@ const GCDocumentDetails = ({ t, config, onSelect, userType, formData, renewAppli
 
   const onSkip = () => onSelect();
 
+  if (isLoading) {
+    return <Loader />;
+  }
+
   return (
     <div>
       <FormStep
@@ -223,7 +138,7 @@ const GCDocumentDetails = ({ t, config, onSelect, userType, formData, renewAppli
         config={config}
         onSelect={handleSubmit}
         onSkip={onSkip}
-        // isDisabled={!isAllRequiredUploaded}
+        isDisabled={!isAllRequiredUploaded}
       >
         <div>
           <CardSubHeader>{t("GC_PROOF_OF_DOCUMENTS") || "Document Upload"}</CardSubHeader>
