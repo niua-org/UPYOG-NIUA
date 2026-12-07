@@ -31,6 +31,7 @@ import VehicleDetails from "./ppp/VehicleDetails";
 import OtherDetails from "./ppp/OtherDetails";
 import PropertyDetails from "./ppp/PropertyDetails/PropertyDetails";
 import DocumentDetails from "./ppp/DocumentDetails";
+import { EnhancedReport } from "@nudmcdgnpm/digit-ui-module-reports";
 import FamilyDetails from "./ppp/FamilyDetails";
 import FamilyCheckPage from "./ppp/FamilyCheckPage";
 import FamilyInfoPage from "./ppp/FamilyInfoPage";
@@ -111,6 +112,7 @@ ProfileApplicationDetails,
 ProfileSearchApp: SearchApp,
 FamilyDesktopInbox,
 FamilyInboxTableConfig,
+EnhancedReport,
 FamilyDetails,
 FamilyCheckPage,
 FamilyInfoPage
