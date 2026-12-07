@@ -159,6 +159,14 @@ const FamilyQRCode = () => {
   const tenantId = params.get("tenantId");
   const familyId = params.get("familyId");
 
+  const stateCode = Digit.ULBService.getStateId() || tenantId?.split(".")[0];
+  const language = Digit.StoreData.getCurrentLanguage();
+  const { isLoading: storeLoading } = Digit.Services.useStore({
+    stateCode,
+    moduleCode: "PROFILE",
+    language,
+  });
+
   const { data: familyData, isLoading: familyLoading } = Digit.Hooks.useFamilyQrCode({
     tenantId,
     familyId,
@@ -175,16 +183,12 @@ const FamilyQRCode = () => {
   );
   const resolvedAddr = headMember?.citizenDetails?.addresses?.[0] || {};
   const primaryAddr = family?.addressDetails?.[0] || {};
-  const pobDistrict =
-    headMember?.pobDetails?.find((p) => p?.district)?.district ||
-    family?.members?.flatMap((m) => m?.pobDetails || []).find((p) => p?.district)?.district;
-
-  const district =
-    primaryAddr?.district ||
-    pobDistrict ||
-    resolvedAddr?.district ||
-    family?.additionalDetails?.district ||
-    "NA";
+  const resolvedTenantId = family?.tenantId || tenantId;
+  const district = resolvedTenantId
+    ? resolvedTenantId.includes(".")
+      ? resolvedTenantId.split(".")[1] || resolvedTenantId
+      : resolvedTenantId
+    : "NA";
   const city = primaryAddr?.city || resolvedAddr?.city || family?.additionalDetails?.city || "NA";
   const ward =
     primaryAddr?.locality ||
@@ -213,7 +217,7 @@ const FamilyQRCode = () => {
       <div className="core-assets-qrcode-fullwidth">
         <Card>
           <CardHeader>{t("CORE_FAMILY_IDENTIFICATION_SUMMARY", "Family Identification Summary")}</CardHeader>
-          {familyLoading ? (
+          {familyLoading || storeLoading ? (
             <Loader />
           ) : family ? (
             <React.Fragment>
@@ -271,11 +275,16 @@ const FamilyQRCode = () => {
                       const occupationSources = Array.isArray(member.incomes)
                         ? [...new Set(member.incomes.map((i) => i?.sourceOfIncome).filter(Boolean))]
                         : [];
+                      const legacyOccupation = member.income?.occupation || member.occupation;
                       const occupation =
-                        (occupationSources.length > 0 ? occupationSources.join(", ") : null) ||
-                        member.income?.occupation ||
-                        member.occupation ||
-                        "NA";
+                        occupationSources.length > 0
+                          ? occupationSources.map((src) => t(src)).join(", ")
+                          : legacyOccupation
+                            ? t(legacyOccupation)
+                            : "NA";
+                      const relationship = member.relationshipWithHead
+                        ? t(member.relationshipWithHead)
+                        : "NA";
                       const caste = citizen?.caste || member.caste || family?.category || "NA";
                       const isDivyang =
                         typeof member.isDivyang === "boolean"
@@ -283,10 +292,10 @@ const FamilyQRCode = () => {
                             ? "YES"
                             : "NO"
                           : typeof citizen?.isSpeciallyAbled === "boolean"
-                          ? citizen.isSpeciallyAbled
-                            ? "YES"
-                            : "NO"
-                          : member.isDivyang || "NO";
+                            ? citizen.isSpeciallyAbled
+                              ? "YES"
+                              : "NO"
+                            : member.isDivyang || "NO";
 
                       return (
                         <tr key={member.id || index}>
@@ -294,7 +303,7 @@ const FamilyQRCode = () => {
                           <td>{fatherName}</td>
                           <td>{motherName}</td>
                           <td className="core-family-qrcode-nowrap">{dob}</td>
-                          <td>{member.relationshipWithHead || "NA"}</td>
+                          <td>{relationship}</td>
                           <td>{age}</td>
                           <td>{mobile}</td>
                           <td className="core-family-qrcode-nowrap">{aadhaar}</td>
