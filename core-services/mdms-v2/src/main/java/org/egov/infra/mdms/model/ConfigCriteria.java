@@ -18,7 +18,7 @@ import lombok.NoArgsConstructor;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class ThemeConfigCriteria {
+public class ConfigCriteria {
 
     /**
      * State level tenant identifier.
