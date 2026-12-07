@@ -1,0 +1,714 @@
+/* Palette and form styles are scoped to the citizen booking wizard. */
+.chb-booking-flow {
+  --chb-bg: #f5f4f6;
+  --chb-surface: #fff;
+  --chb-subtle: #f8f7f9;
+  --chb-text: #28262d;
+  --chb-muted: #6f6a75;
+  --chb-border: #dad7dc;
+  --chb-divider: #e7e4e9;
+  --chb-accent: #79243a;
+  --chb-accent-hover: #651e31;
+  --chb-accent-soft: #f8f0f3;
+  --chb-success: #305e4d;
+  --chb-success-bg: #eaf2ee;
+  --chb-error: #b41d31;
+  --chb-error-bg: #fcf0f1;
+  --chb-on-accent: #fff;
+  margin: 0 auto;
+  max-width: 1250px;
+  padding: 24px clamp(16px, 2.5vw, 36px) 44px;
+  color: var(--chb-text);
+  background: var(--chb-bg);
+  /* font: 14px/1.55 Inter, "Segoe UI", system-ui, sans-serif; */
+}
+
+.chb-booking-flow .chb-venue-report-btn {
+  position: static !important;
+  transform: none !important;
+  margin-left: auto;
+}
+
+.chb-booking-flow *,
+.chb-booking-flow *::before,
+.chb-booking-flow *::after {
+  box-sizing: border-box;
+}
+
+.chb-booking-flow h1,
+.chb-booking-flow h2,
+.chb-booking-flow h3,
+.chb-booking-flow p {
+  margin: 0;
+}
+
+.chb-booking-flow h1 {
+  font-size: 30px;
+  line-height: 1.25;
+  font-weight: 500;
+}
+
+.chb-booking-flow h2 {
+  font-size: 18px;
+  font-weight: 650;
+}
+
+.chb-booking-flow h3 {
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.chb-booking-flow small {
+  display: block;
+  color: var(--chb-muted);
+  font-size: 12px;
+}
+
+.chb-booking-flow .chb-flow-accent,
+.chb-booking-flow .astericColor {
+  color: var(--chb-accent);
+}
+
+.chb-booking-flow :focus-visible {
+  outline: 0px solid var(--chb-accent);
+  outline-offset: 0px;
+}
+
+.chb-booking-flow input[type="checkbox"] {
+  accent-color: var(--chb-accent);
+}
+
+.chb-booking-flow .chb-flow-back {
+  margin-bottom: 16px;
+}
+
+/* The step count comes from the route configuration and sets the column widths and connector ends. */
+.chb-flow-steps {
+  position: relative;
+  isolation: isolate;
+  padding: 0;
+  margin: 40px 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(var(--chb-step-count), minmax(0, 1fr));
+}
+
+.chb-flow-steps::before {
+  content: "";
+  position: absolute;
+  top: 13px;
+  inset-inline: calc(50% / var(--chb-step-count));
+  border-top: 1px solid var(--chb-border);
+  z-index: -1;
+}
+
+.chb-flow-steps li {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 8px;
+  color: var(--chb-muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+.chb-flow-number {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--chb-border);
+  border-radius: 50%;
+  color: var(--chb-accent);
+  background: var(--chb-surface);
+  font-size: 12px;
+}
+
+.chb-flow-steps [aria-current="step"] {
+  color: var(--chb-accent);
+  font-weight: 650;
+}
+
+.chb-flow-steps [aria-current="step"] .chb-flow-number {
+  color: var(--chb-on-accent);
+  background: var(--chb-accent);
+  border-color: var(--chb-accent);
+}
+
+/* Static cards and collapsible accordion panels share the same surface and header palette. */
+.chb-flow-card {
+  min-width: 0;
+  margin-bottom: 16px;
+  border: 1px solid var(--chb-border);
+  border-radius: 8px;
+  background: var(--chb-surface);
+
+  &+.chb-flow-card {
+    margin-top: 1rem;
+  }
+}
+
+.chb-flow-card-heading,
+.chb-flow-card summary {
+  padding: 17px 22px;
+  border-radius: 8px 8px 0 0;
+  background: var(--chb-accent-soft);
+}
+
+.chb-flow-card-heading h2 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.chb-flow-card summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.chb-flow-card summary::-webkit-details-marker {
+  display: none;
+}
+
+.chb-flow-card summary::after {
+  content: "⌄";
+  margin-left: auto;
+  color: var(--chb-accent);
+}
+
+.chb-flow-card[open] summary::after {
+  content: "⌃";
+}
+
+.chb-flow-card:not([open]) summary {
+  border-radius: 8px;
+  background: var(--chb-subtle);
+}
+
+.chb-flow-panel,
+.chb-section-form {
+  margin: 0;
+  padding: 21px 22px;
+  min-width: 0;
+}
+
+.chb-flow-intro,
+.chb-flow-heading {
+  margin-bottom: 22px !important;
+  color: var(--chb-muted);
+}
+
+.chb-flow-heading h1 {
+  color: var(--chb-text);
+}
+
+.chb-flow-heading p,
+.chb-booking-flow h1+.chb-flow-intro {
+  margin-top: 8px;
+}
+
+/* Action rows align controls independently of their labels and wrap when space is limited. */
+.chb-flow-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.chb-flow-actions>div>button+button,
+.chb-flow-empty>button+button {
+  margin-inline-start: 10px;
+}
+
+.chb-flow-form-actions {
+  justify-content: flex-end;
+}
+
+.chb-flow-buttons {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.chb-flow-actions>button,
+.chb-flow-actions>div>button,
+.chb-flow-empty button,
+.chb-flow-buttons button,
+.chb-flow-button {
+  border: 1px solid var(--chb-border);
+  border-radius: 6px;
+  min-height: 44px;
+  padding: 9px 16px;
+  color: var(--chb-accent);
+  background: var(--chb-surface);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.chb-flow-button {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.chb-booking-flow .chb-flow-primary {
+  color: var(--chb-on-accent);
+  background: var(--chb-accent);
+  border-color: var(--chb-accent);
+}
+
+.chb-booking-flow .chb-flow-primary:hover:not(:disabled) {
+  background: var(--chb-accent-hover);
+}
+
+.chb-booking-flow button:disabled {
+  color: var(--chb-muted);
+  background: var(--chb-divider);
+  border-color: var(--chb-divider);
+  cursor: default;
+}
+
+.chb-booking-flow .chb-flow-link {
+  padding: 0;
+  border: 0;
+  min-height: 0;
+  background: none;
+  color: var(--chb-accent);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Booking Details and Summary use the same form and venue-sidebar layout. */
+.chb-flow-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(235px, 28%);
+  gap: 20px;
+  align-items: start;
+}
+
+.chb-flow-timer {
+  border: 1px solid var(--chb-border);
+  border-radius: 6px;
+  padding: 8px 14px;
+  background: var(--chb-surface);
+  font-weight: 600;
+}
+
+.chb-flow-aside {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+
+  .chb-chb-cancellation-policy-flex-row {
+    .chb-chb-cancellation-policy-spacing-2 {
+      font-size: 24px;
+      font-weight: 300;
+    }
+  }
+
+  .chb-chb-cancellation-policy-spacing-2 {
+    margin: 0;
+  }
+
+  .chb-chb-cancellation-policy-clickable,
+  .chb-chb-cancellation-policy-clickable-2 {
+    margin: 0;
+    font-size: 14px;
+  }
+
+  .chb-flow-link {
+    font-size: 14px;
+
+    &:not(:hover) {
+      text-decoration: none;
+    }
+  }
+}
+
+.chb-flow-aside dl {
+  padding: 10px 0;
+  margin: 12px 0;
+  border-block: 1px solid var(--chb-divider);
+  font-size: 12px;
+}
+
+.chb-flow-aside dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 0;
+}
+
+.chb-flow-aside dd {
+  margin: 0;
+  text-align: right;
+}
+
+.chb-flow-aside dt,
+.chb-flow-aside p {
+  color: var(--chb-muted);
+}
+
+.chb-flow-aside h2 {
+  margin-top: 8px;
+}
+
+.chb-flow-aside .chb-chb-cancellation-policy-flex-row {
+  display: grid;
+  justify-content: start;
+  gap: 8px;
+}
+
+.chb-flow-aside .chb-chb-cancellation-policy-clickable,
+.chb-flow-aside .chb-chb-cancellation-policy-clickable-2 {
+  color: var(--chb-accent);
+}
+
+.chb-flow-aside .chb-flow-link {
+  margin-top: 12px;
+}
+
+.chb-flow-proof {
+  border-top: 1px solid var(--chb-divider);
+  padding-block: 10px;
+}
+
+/* Status notices use the wizard's success and error colors. */
+.chb-flow-notice {
+  margin: 16px 0;
+  padding: 13px 16px;
+  border-radius: 6px;
+  color: var(--chb-accent);
+  background: var(--chb-accent-soft);
+}
+
+.chb-flow-error {
+  color: var(--chb-error);
+  background: var(--chb-error-bg);
+}
+
+.chb-flow-success {
+  color: var(--chb-success);
+  background: var(--chb-success-bg);
+}
+
+/* The search and details grids share field spacing. Long inputs can span the full row. */
+.chb-detail-fields,
+.chb-search-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 20px;
+}
+
+.chb-search-fields {
+  margin-bottom: 16px;
+}
+
+.chb-search-three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.chb-flow-wide {
+  grid-column: 1 / -1;
+
+  .text-input-width {
+    max-width: 100%;
+  }
+}
+
+.chb-search-fields .card-label {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.chb-section-form .card-label,
+.chb-search-fields .card-label {
+  color: var(--chb-text);
+  font: inherit;
+  margin: 0 0 6px;
+}
+
+.chb-section-form .check-page-link-button {
+  color: var(--chb-accent);
+}
+
+.chb-section-form .form-field,
+.chb-search-fields .form-field,
+.chb-search-fields .chb-date-range-filter-wrapper {
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+}
+
+.chb-section-form input:not([type="file"], [type="checkbox"]),
+.chb-section-form textarea,
+.chb-section-form .select,
+.chb-search-fields .select {
+  min-height: 44px;
+  border: 1px solid var(--chb-border);
+  border-radius: 6px;
+  color: var(--chb-text);
+  background: var(--chb-surface);
+
+  &:disabled {
+    border-color: var(--chb-border) !important;
+    background: var(--chb-surface);
+    color: var(--chb-text) !important;
+  }
+}
+
+.chb-search-fields .chb-date-picker-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 0 12px;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* Normalize field weights inside the wizard, including shared dropdown options and placeholders. */
+.chb-booking-flow :is(input,
+  textarea,
+  select,
+  .card-label,
+  .select,
+  .select-active,
+  .options-card p,
+  .citizen-card-input--front,
+  .employee-card-input--front,
+  .checkbox-wrap .label,
+  .input-mirror-selector-button),
+.chb-booking-flow :is(input, textarea)::placeholder {
+  font-weight: normal;
+}
+
+.chb-search-fields .chb-date-picker-trigger svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+/* A fixed popup keeps the calendar out of the page layout while it flips above or below the trigger. */
+.chb-date-picker-popup {
+  position: fixed;
+  z-index: 1000;
+  overflow: auto;
+  border: 1px solid var(--chb-border);
+  border-radius: 8px;
+  background: var(--chb-surface);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--chb-text) 18%, transparent);
+}
+
+.chb-date-picker-popup .rdrCalendarWrapper,
+.chb-date-picker-popup .rdrMonth {
+  width: 100%;
+}
+
+.chb-section-form textarea {
+  min-height: 88px;
+}
+
+.chb-section-form .chb-chbdocument-details-bottom-spacing {
+  border: 1px dashed var(--chb-border);
+  border-radius: 6px;
+  padding: 12px;
+  margin: 12px 0;
+  background: var(--chb-subtle);
+}
+
+.chb-flow-results {
+  margin: 22px 0 12px;
+}
+
+/* These overrides are for the Summary table. Search results use the original table styles. */
+.chb-flow-table {
+  overflow-x: auto;
+}
+
+.chb-flow-table th,
+.chb-flow-table td {
+  padding: 13px 14px;
+  border-color: var(--chb-divider);
+  color: var(--chb-text);
+}
+
+.chb-flow-table th {
+  background: var(--chb-subtle);
+}
+
+.chb-flow-table tr:has(input:checked) td {
+  background: var(--chb-accent-soft);
+}
+
+.chb-flow-table .sla-cell-success,
+.chb-flow-table .sla-cell-error {
+  display: inline-block;
+  border-radius: 30px;
+  padding: 4px 10px;
+}
+
+.chb-flow-table .sla-cell-success {
+  color: var(--chb-success);
+  background: var(--chb-success-bg);
+}
+
+.chb-flow-table .sla-cell-error {
+  color: var(--chb-error);
+  background: var(--chb-error-bg);
+}
+
+/* The empty search result keeps date and slot controls available for another search. */
+.chb-flow-empty {
+  text-align: center;
+  padding: 36px 20px;
+}
+
+.chb-flow-empty h2 {
+  margin-top: 12px;
+}
+
+.chb-flow-empty p {
+  margin: 12px 0 18px;
+  color: var(--chb-muted);
+}
+
+/* Outcome spacing separates the status from the selected venue details. */
+.chb-flow-outcome h3 {
+  margin-top: 12px;
+}
+
+.chb-flow-outcome .chb-flow-notice {
+  margin-top: 0;
+}
+
+/* Stack the venue sidebar before the detail form columns become too narrow. */
+@media (max-width: 1050px) {
+  .chb-flow-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* On smaller screens, stack the fields and tighten wizard spacing. */
+@media (max-width: 580px) {
+  .chb-booking-flow h1 {
+    font-size: 25px;
+  }
+
+  .chb-detail-fields,
+  .chb-search-fields,
+  .chb-search-three {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .chb-flow-steps {
+    margin: 26px 0;
+  }
+
+  .chb-flow-panel,
+  .chb-section-form,
+  .chb-flow-card-heading,
+  .chb-flow-card summary {
+    padding: 14px;
+  }
+}
+
+/* The inline price panel shares the demand estimate shown in the selected-venue sidebar. */
+.chb-flow-charges {
+  margin: 16px 0;
+  padding: 14px;
+  border-radius: 6px;
+  background: var(--chb-subtle);
+}
+
+.chb-flow-charges ul {
+  padding: 0;
+  margin: 10px 0;
+  list-style: none;
+}
+
+.chb-flow-charges li {
+  padding: 6px 0;
+}
+
+.chb-flow-estimate {
+  border-top: 1px solid var(--chb-divider);
+  margin-top: 10px;
+  padding-top: 10px;
+}
+
+.chb-flow-estimate strong:last-child {
+  font-size: 22px;
+}
+/* My Bookings shares the wizard palette, cards, and button treatments. */
+.chb-my-bookings .chb-search-fields .text-input {
+  width: 100%;
+  margin: 0;
+}
+
+.chb-my-bookings .chb-search-fields input {
+  min-height: 44px;
+}
+
+.chb-my-bookings .chb-search-fields .text-input input {
+  width: 100%;
+  border: 1px solid var(--chb-border);
+  border-radius: 6px;
+  padding: 0 12px;
+  background: var(--chb-surface);
+}
+
+.chb-booking-results-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.chb-booking-result {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.chb-booking-status {
+  display: inline-block;
+  border-radius: 999px;
+  padding: 4px 10px;
+  background: var(--chb-surface);
+  font-weight: 600;
+}
+
+.chb-booking-status.chb-flow-success { background: var(--chb-success-bg); }
+.chb-booking-status.chb-flow-error { background: var(--chb-error-bg); }
+
+.chb-booking-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 20px;
+  margin: 0;
+}
+
+.chb-booking-facts dt {
+  color: var(--chb-muted);
+  font-size: 0.875em;
+}
+
+.chb-booking-facts dd {
+  margin: 2px 0 0;
+}
+
+.chb-booking-result-actions {
+  margin-top: auto;
+  border-top: 1px solid var(--chb-divider);
+}
