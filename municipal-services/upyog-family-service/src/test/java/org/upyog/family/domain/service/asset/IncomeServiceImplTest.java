@@ -1,8 +1,13 @@
 package org.upyog.family.domain.service.asset;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.egov.common.contract.request.RequestInfo;
+import org.egov.common.contract.request.User;
 import org.egov.tracer.model.CustomException;
+import org.egov.tracer.model.ServiceCallException;
 import org.upyog.family.config.FamilyConfiguration;
+import org.upyog.family.domain.service.master.FamilyMasterDataService;
 import org.upyog.family.web.contract.UserDocument;
 import org.upyog.family.web.contract.CitizenProfile;
 import org.upyog.family.web.contract.Family;
@@ -10,6 +15,7 @@ import org.upyog.family.web.contract.FamilyMember;
 import org.upyog.family.web.contract.FamilySearchCriteria;
 import org.upyog.family.domain.model.asset.UserIncome;
 import org.upyog.family.util.AssetConstants;
+import org.upyog.family.persistence.repository.ServiceRequestRepository;
 import org.upyog.family.persistence.repository.UserIncomeRepository;
 import org.upyog.family.persistence.repository.FamilyDocumentRepository;
 import org.upyog.family.persistence.repository.FamilyRepository;
@@ -24,6 +30,7 @@ import org.mockito.ArgumentCaptor;
 import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -555,8 +562,8 @@ public class IncomeServiceImplTest {
     @Test
     @DisplayName("Should fetch and cache identifier types from MDMS when enabled")
     public void testGetAllowedIdentifierTypes_FromMdms_Success() {
-        org.springframework.web.client.RestTemplate mockRestTemplate = mock(org.springframework.web.client.RestTemplate.class);
-        org.upyog.family.config.FamilyConfiguration config = org.upyog.family.config.FamilyConfiguration.builder()
+        ServiceRequestRepository mockServiceRequestRepository = mock(ServiceRequestRepository.class);
+        FamilyConfiguration config = FamilyConfiguration.builder()
                 .mdmsHost("http://egov-mdms-service:8080/")
                 .mdmsSearchPath("egov-mdms-service/v1/_search")
                 .mdmsIncomeIdentifierTypeEnabled(true)
@@ -567,37 +574,37 @@ public class IncomeServiceImplTest {
                 .incomeIdentifierTypeCacheTtlMillis(300000L)
                 .build();
 
-        com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+        ObjectMapper mapper = new ObjectMapper();
         String json = "{\"MdmsRes\":{\"common-masters\":{\"IncomeIdentifier\":[{\"code\":\"PAN\"},{\"code\":\"TAN\"},{\"code\":\"GSTIN\"},{\"code\":\"CUSTOM_TAX\"}]}}}";
         try {
-            com.fasterxml.jackson.databind.JsonNode mockNode = mapper.readTree(json);
-            when(mockRestTemplate.postForObject(any(String.class), any(), eq(com.fasterxml.jackson.databind.JsonNode.class)))
+            JsonNode mockNode = mapper.readTree(json);
+            when(mockServiceRequestRepository.fetchResult(any(String.class), any(), eq(JsonNode.class)))
                     .thenReturn(mockNode);
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
 
         IncomeServiceImpl mdmsService = new IncomeServiceImpl(
-                incomeRepository, assetAuthorizationService, config, mockRestTemplate
+                incomeRepository, assetAuthorizationService, config, mockServiceRequestRepository
         );
 
-        java.util.Set<String> types = mdmsService.getAllowedIdentifierTypes(createTestRequestInfo(), "pg.citya");
+        Set<String> types = mdmsService.getAllowedIdentifierTypes(createTestRequestInfo(), "pg.citya");
         assertNotNull(types);
         assertEquals(4, types.size());
         assertTrue(types.contains("CUSTOM_TAX"));
         assertTrue(types.contains("PAN"));
 
-        // Second call should hit the cache and not invoke restTemplate again
-        java.util.Set<String> cachedTypes = mdmsService.getAllowedIdentifierTypes(createTestRequestInfo(), "pg.citya");
+        // Second call should hit the cache and not invoke serviceRequestRepository again
+        Set<String> cachedTypes = mdmsService.getAllowedIdentifierTypes(createTestRequestInfo(), "pg.citya");
         assertEquals(4, cachedTypes.size());
-        verify(mockRestTemplate, times(1)).postForObject(any(String.class), any(), eq(com.fasterxml.jackson.databind.JsonNode.class));
+        verify(mockServiceRequestRepository, times(1)).fetchResult(any(String.class), any(), eq(JsonNode.class));
     }
 
     @Test
     @DisplayName("Should fallback to configured properties when MDMS fails")
     public void testGetAllowedIdentifierTypes_MdmsFailure_FallbackToProperties() {
-        org.springframework.web.client.RestTemplate mockRestTemplate = mock(org.springframework.web.client.RestTemplate.class);
-        org.upyog.family.config.FamilyConfiguration config = org.upyog.family.config.FamilyConfiguration.builder()
+        ServiceRequestRepository mockServiceRequestRepository = mock(ServiceRequestRepository.class);
+        FamilyConfiguration config = FamilyConfiguration.builder()
                 .mdmsHost("http://egov-mdms-service:8080/")
                 .mdmsSearchPath("egov-mdms-service/v1/_search")
                 .mdmsIncomeIdentifierTypeEnabled(true)
@@ -608,16 +615,67 @@ public class IncomeServiceImplTest {
                 .incomeIdentifierTypeCacheTtlMillis(300000L)
                 .build();
 
-        when(mockRestTemplate.postForObject(any(String.class), any(), eq(com.fasterxml.jackson.databind.JsonNode.class)))
-                .thenThrow(new org.springframework.web.client.RestClientException("Connection refused"));
+        when(mockServiceRequestRepository.fetchResult(any(String.class), any(), eq(JsonNode.class)))
+                .thenThrow(new ServiceCallException("Connection refused"));
 
         IncomeServiceImpl mdmsService = new IncomeServiceImpl(
-                incomeRepository, assetAuthorizationService, config, mockRestTemplate
+                incomeRepository, assetAuthorizationService, config, mockServiceRequestRepository
         );
 
-        java.util.Set<String> types = mdmsService.getAllowedIdentifierTypes(createTestRequestInfo(), "pg.citya");
+        Set<String> types = mdmsService.getAllowedIdentifierTypes(createTestRequestInfo(), "pg.citya");
         assertNotNull(types);
         assertEquals(4, types.size());
         assertTrue(types.contains("AADHAAR_TAX"));
+    }
+
+    @Test
+    @DisplayName("Should validate sourceOfIncome via FamilyMasterDataService during createIncome and updateIncome")
+    public void testIncome_ValidatesSourceOfIncomeViaMdmsMaster() {
+        FamilyMasterDataService mockMasterDataService = mock(FamilyMasterDataService.class);
+        IncomeServiceImpl validatedService = new IncomeServiceImpl(
+                incomeRepository, assetAuthorizationService, familyConfiguration, null, mockMasterDataService
+        );
+
+        CitizenProfile verifiedUser = CitizenProfile.builder().uuid(TEST_USER_UUID).isIdentityVerified(true).build();
+        when(userClient.searchUsersByUuids(any(), any())).thenReturn(Collections.singletonMap(TEST_USER_UUID, verifiedUser));
+
+        UserIncome income = UserIncome.builder()
+                .userUuid(TEST_USER_UUID)
+                .tenantId(TEST_TENANT_ID)
+                .sourceOfIncome("AGRICULTURE")
+                .annualIncome(new BigDecimal("250000.00"))
+                .identifierType("PAN")
+                .build();
+
+        validatedService.createIncome(IncomeRequest.builder()
+                .requestInfo(RequestInfo.builder()
+                        .userInfo(User.builder().uuid(TEST_USER_UUID).type("CITIZEN").build())
+                        .build())
+                .income(income)
+                .build());
+
+        verify(mockMasterDataService).validateIncomeSource(any(), eq(TEST_TENANT_ID), eq("AGRICULTURE"));
+
+        UserIncome existing = UserIncome.builder()
+                .id(TEST_INCOME_ID)
+                .userUuid(TEST_USER_UUID)
+                .tenantId(TEST_TENANT_ID)
+                .sourceOfIncome("AGRICULTURE")
+                .build();
+        when(incomeRepository.findIncomeById(TEST_INCOME_ID)).thenReturn(existing);
+
+        UserIncome updatePayload = UserIncome.builder()
+                .id(TEST_INCOME_ID)
+                .sourceOfIncome("CATTLE")
+                .build();
+
+        validatedService.updateIncome(IncomeRequest.builder()
+                .requestInfo(RequestInfo.builder()
+                        .userInfo(User.builder().uuid(TEST_USER_UUID).type("CITIZEN").build())
+                        .build())
+                .income(updatePayload)
+                .build());
+
+        verify(mockMasterDataService).validateIncomeSource(any(), eq(TEST_TENANT_ID), eq("CATTLE"));
     }
 }

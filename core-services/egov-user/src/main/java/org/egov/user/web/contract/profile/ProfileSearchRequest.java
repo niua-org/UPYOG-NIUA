@@ -12,16 +12,20 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.apache.commons.lang3.StringUtils;
 import org.egov.common.contract.request.RequestInfo;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
- * Request DTO for searching a citizen profile by UUID, mobile number, Aadhaar, or demographics.
+ * Request DTO for searching citizen profiles by UUID, multiple UUIDs ({@code uuids}), mobile number, Aadhaar, or demographics.
  * <p>
- * Supports searching only a single user profile at a time using {@code uuid}.
+ * Supports searching a single user profile using {@code uuid}, or multiple user profiles using {@code uuids}.
  * Searching by internal {@code userId} or {@code id} is not supported.
  * Supports modular entity inclusion via the {@link #include} field using {@link ProfileIncludeEntity}.
  * </p>
@@ -48,10 +52,14 @@ public class ProfileSearchRequest {
     @JsonDeserialize(using = UuidDeserializer.class)
     private String uuid;
 
+    @Schema(description = "List of citizen UUIDs to search for multiple user profiles.", example = "[\"123e4567-e89b-12d3-a456-426614174000\", \"223e4567-e89b-12d3-a456-426614174001\"]")
+    @JsonProperty("uuids")
+    private List<String> uuids;
+
     @JsonIgnore
     private boolean multipleUuidsProvided;
 
-    @Schema(description = "Deprecated. Searching by userId / userIDs / id is not supported. Use uuid instead.")
+    @Schema(description = "Deprecated. Searching by userId / userIDs / id is not supported. Use uuid or uuids instead.")
     @JsonProperty("userId")
     private Object userId;
 
@@ -100,6 +108,27 @@ public class ProfileSearchRequest {
      */
     public String getSingleUuid() {
         return uuid;
+    }
+
+    /**
+     * Resolves all non-blank target UUIDs supplied via {@code uuid} and/or {@code uuids},
+     * trimmed and deduplicated while preserving insertion order.
+     *
+     * @return list of normalized target UUIDs (empty if none provided)
+     */
+    public List<String> resolveSearchUuids() {
+        Set<String> resolved = new LinkedHashSet<>();
+        if (StringUtils.isNotBlank(uuid)) {
+            resolved.add(uuid.trim());
+        }
+        if (uuids != null) {
+            for (String entry : uuids) {
+                if (StringUtils.isNotBlank(entry)) {
+                    resolved.add(entry.trim());
+                }
+            }
+        }
+        return resolved.isEmpty() ? Collections.emptyList() : new ArrayList<>(resolved);
     }
 
     public static class ProfileSearchRequestBuilder {

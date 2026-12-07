@@ -16,7 +16,6 @@ import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Repository;
-import org.springframework.web.client.RestTemplate;
 import org.upyog.family.config.FamilyConfiguration;
 import org.upyog.family.util.FamilyConstants;
 import org.upyog.family.util.MaskUtils;
@@ -47,7 +46,7 @@ import java.util.concurrent.ConcurrentHashMap;
 @Slf4j
 public class RequesterDxClientImpl implements RequesterDxClient {
 
-    private final RestTemplate restTemplate;
+    private final ServiceRequestRepository serviceRequestRepository;
     private final FamilyConfiguration configuration;
     private final ObjectMapper objectMapper;
     private final RedisSessionStore redisStore;
@@ -80,30 +79,30 @@ public class RequesterDxClientImpl implements RequesterDxClient {
     /**
      * Constructs a RequesterDxClientImpl without Redis (backward-compatible for unit tests).
      *
-     * @param restTemplate  Spring RestTemplate for making HTTP calls to requester-services-dx
-     * @param configuration family module configuration for endpoints and timeouts
-     * @param objectMapper  Jackson ObjectMapper for parsing response payloads
+     * @param serviceRequestRepository HTTP request repository for calls to requester-services-dx
+     * @param configuration            family module configuration for endpoints and timeouts
+     * @param objectMapper             Jackson ObjectMapper for parsing response payloads
      */
-    public RequesterDxClientImpl(RestTemplate restTemplate,
+    public RequesterDxClientImpl(ServiceRequestRepository serviceRequestRepository,
                                  FamilyConfiguration configuration,
                                  ObjectMapper objectMapper) {
-        this(restTemplate, configuration, objectMapper, null);
+        this(serviceRequestRepository, configuration, objectMapper, null);
     }
 
     /**
-     * Constructs a RequesterDxClientImpl with RestTemplate, FamilyConfiguration, ObjectMapper, and optional Redis.
+     * Constructs a RequesterDxClientImpl with ServiceRequestRepository, FamilyConfiguration, ObjectMapper, and optional Redis.
      *
-     * @param restTemplate  Spring RestTemplate for making HTTP calls to requester-services-dx
-     * @param configuration family module configuration for endpoints and timeouts
-     * @param objectMapper  Jackson ObjectMapper for parsing response payloads
-     * @param redisTemplate optional RedisTemplate for distributed consent token storage across pods
+     * @param serviceRequestRepository HTTP request repository for calls to requester-services-dx
+     * @param configuration            family module configuration for endpoints and timeouts
+     * @param objectMapper             Jackson ObjectMapper for parsing response payloads
+     * @param redisTemplate            optional RedisTemplate for distributed consent token storage across pods
      */
     @Autowired
-    public RequesterDxClientImpl(RestTemplate restTemplate,
+    public RequesterDxClientImpl(ServiceRequestRepository serviceRequestRepository,
                                  FamilyConfiguration configuration,
                                  ObjectMapper objectMapper,
                                  @Autowired(required = false) RedisTemplate<String, Object> redisTemplate) {
-        this.restTemplate = restTemplate;
+        this.serviceRequestRepository = serviceRequestRepository;
         this.configuration = configuration;
         this.objectMapper = objectMapper != null ? objectMapper : new ObjectMapper();
         this.redisStore = new RedisSessionStore(redisTemplate, this.objectMapper, "UPYOG-DX-CLIENT");
@@ -260,7 +259,7 @@ public class RequesterDxClientImpl implements RequesterDxClient {
         HttpEntity<Map<String, Object>> entity = new HttpEntity<>(requestBody, headers);
 
         try {
-            Map<String, Object> response = restTemplate.postForObject(url, entity, Map.class);
+            Map<String, Object> response = (Map<String, Object>) serviceRequestRepository.fetchResult(url, entity);
             if (response == null || !response.containsKey(FamilyConstants.JSON_KEY_IS_VERIFIED)) {
                 log.warn("[UPYOG-DX-CLIENT] requester-services-dx returned invalid or empty verification response for referenceId: {}",
                         MaskUtils.maskIdentifier(referenceId));

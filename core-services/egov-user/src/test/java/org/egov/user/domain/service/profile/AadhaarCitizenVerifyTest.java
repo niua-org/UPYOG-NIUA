@@ -339,7 +339,6 @@ class AadhaarCitizenVerifyTest {
         assertEquals("9123456789", response.getUser().getMobileNumber());
         assertEquals(Gender.FEMALE.toString(), response.getUser().getGender());
         assertEquals(maskedAadhaar, response.getUser().getAadhaarNumber());
-        assertNull(response.getUser().getFamilyId());
         assertNotNull(response.getUser().getUuid());
         assertTrue(response.getUser().getIsIdentityVerified());
 

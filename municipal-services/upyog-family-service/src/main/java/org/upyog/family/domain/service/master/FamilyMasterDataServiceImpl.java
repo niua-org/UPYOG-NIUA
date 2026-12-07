@@ -11,8 +11,8 @@ import org.egov.mdms.model.ModuleDetail;
 import org.egov.tracer.model.CustomException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.RestTemplate;
 import org.upyog.family.config.FamilyConfiguration;
+import org.upyog.family.persistence.repository.ServiceRequestRepository;
 import org.upyog.family.util.FamilyConstants;
 
 import java.util.Collections;
@@ -36,7 +36,7 @@ import java.util.stream.Collectors;
 @Slf4j
 public class FamilyMasterDataServiceImpl implements FamilyMasterDataService {
 
-    private final RestTemplate restTemplate;
+    private final ServiceRequestRepository serviceRequestRepository;
     private final FamilyConfiguration configuration;
 
     /**
@@ -80,14 +80,14 @@ public class FamilyMasterDataServiceImpl implements FamilyMasterDataService {
     private final Map<String, Map<String, CacheEntry>> masterCaches = new ConcurrentHashMap<>();
 
     /**
-     * Constructs a FamilyMasterDataServiceImpl with RestTemplate and configuration.
+     * Constructs a FamilyMasterDataServiceImpl with ServiceRequestRepository and configuration.
      *
-     * @param restTemplate Spring RestTemplate for remote HTTP calls to MDMS
-     * @param configuration family module configuration for MDMS endpoints and TTLs
+     * @param serviceRequestRepository HTTP request repository for remote calls to MDMS
+     * @param configuration            family module configuration for MDMS endpoints and TTLs
      */
     @Autowired
-    public FamilyMasterDataServiceImpl(RestTemplate restTemplate, FamilyConfiguration configuration) {
-        this.restTemplate = restTemplate;
+    public FamilyMasterDataServiceImpl(ServiceRequestRepository serviceRequestRepository, FamilyConfiguration configuration) {
+        this.serviceRequestRepository = serviceRequestRepository;
         this.configuration = configuration;
     }
 
@@ -220,6 +220,36 @@ public class FamilyMasterDataServiceImpl implements FamilyMasterDataService {
                         FamilyConstants.MSG_INVALID_OCCUPATION_PREFIX + occupation + FamilyConstants.MSG_ALLOWED_SUFFIX + allowed);
             }
         }
+    }
+
+    /**
+     * Retrieves the set of allowed income source codes configured in MDMS ({@code Family.IncomeSource}) for the specified tenant.
+     *
+     * @param requestInfo incoming request metadata
+     * @param tenantId    tenant identifier
+     * @return set of valid upper-case income source codes
+     */
+    @Override
+    public Set<String> getAllowedIncomeSources(RequestInfo requestInfo, String tenantId) {
+        return getAllowedMasterCodes(requestInfo, tenantId,
+                FamilyConstants.MDMS_MODULE_FAMILY, FamilyConstants.MDMS_MASTER_INCOME_SOURCE,
+                FamilyConstants.MDMS_ACTIVE_FILTER, true,
+                FamilyConstants.MSG_MDMS_MASTER_PREFIX + FamilyConstants.MDMS_MODULE_FAMILY + "."
+                        + FamilyConstants.MDMS_MASTER_INCOME_SOURCE + FamilyConstants.MSG_MDMS_MASTER_UNAVAILABLE_SUFFIX);
+    }
+
+    /**
+     * Validates whether the supplied source of income is defined within MDMS ({@code Family.IncomeSource}) for the tenant.
+     *
+     * @param requestInfo    incoming request metadata
+     * @param tenantId       tenant identifier
+     * @param sourceOfIncome source of income code to validate
+     * @throws CustomException if source of income is invalid
+     */
+    @Override
+    public void validateIncomeSource(RequestInfo requestInfo, String tenantId, String sourceOfIncome) {
+        validateMasterValue(requestInfo, tenantId, sourceOfIncome,
+                FamilyConstants.MDMS_MASTER_INCOME_SOURCE, FamilyConstants.JSON_KEY_SOURCE_OF_INCOME);
     }
 
     /**
@@ -636,7 +666,7 @@ public class FamilyMasterDataServiceImpl implements FamilyMasterDataService {
                 .build();
 
         try {
-            Object response = restTemplate.postForObject(url, request, Map.class);
+            Object response = serviceRequestRepository.fetchResult(url, request);
             if (response != null) {
                 String jsonPath = "$.MdmsRes." + moduleName + "." + masterName + "[*].code";
                 List<String> rawCodes = JsonPath.read(response, jsonPath);

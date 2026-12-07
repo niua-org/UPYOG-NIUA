@@ -7,7 +7,6 @@ import org.upyog.family.util.FamilyConstants;
 import org.upyog.family.config.FamilyConfiguration;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Repository;
-import org.springframework.web.client.RestTemplate;
 
 import java.util.Map;
 
@@ -21,18 +20,18 @@ import java.util.Map;
 @Slf4j
 public class FileStoreClientImpl implements FileStoreClient {
 
-    private final RestTemplate restTemplate;
+    private final ServiceRequestRepository serviceRequestRepository;
     private final FamilyConfiguration configuration;
 
     /**
-     * Constructs a FileStoreClientImpl with RestTemplate and FamilyConfiguration dependencies.
+     * Constructs a FileStoreClientImpl with ServiceRequestRepository and FamilyConfiguration dependencies.
      *
-     * @param restTemplate Spring RestTemplate for remote HTTP requests to egov-filestore
-     * @param configuration family service configuration for filestore URLs and paths
+     * @param serviceRequestRepository HTTP request repository for calls to egov-filestore
+     * @param configuration            family service configuration for filestore URLs and paths
      */
     @Autowired
-    public FileStoreClientImpl(RestTemplate restTemplate, FamilyConfiguration configuration) {
-        this.restTemplate = restTemplate;
+    public FileStoreClientImpl(ServiceRequestRepository serviceRequestRepository, FamilyConfiguration configuration) {
+        this.serviceRequestRepository = serviceRequestRepository;
         this.configuration = configuration;
     }
 
@@ -65,7 +64,7 @@ public class FileStoreClientImpl implements FileStoreClient {
         log.debug("[UPYOG-FILESTORE-CLIENT] Validating fileStoreId: {} via URL: {}", fileStoreId, url);
 
         try {
-            Map<String, Object> response = restTemplate.getForObject(url, Map.class);
+            Map<String, Object> response = serviceRequestRepository.getResult(url, Map.class);
             if (response != null && response.containsKey(fileStoreId)) {
                 String fileUrl = (String) response.get(fileStoreId);
                 return StringUtils.isNotBlank(fileUrl);

@@ -303,6 +303,7 @@ public class ProfileMultiUserCreationTest {
     public void testCreateProfile_WhenSameMobileEmployeeExists_CitizenCreationSucceeds() {
         Date sonDob = createDate(1995, 10, 15);
         ProfileCreateRequest sonRequest = buildCreateRequest("Aarav Kumar", "8011111000", sonDob, "XXXXXXXX2222");
+        sonRequest.setPan("ABCDE1234F");
 
         // When searching for citizens, userRepository.findAll returns empty because only an employee exists in DB
         when(encryptionDecryptionUtil.encryptObject(any(UserSearchCriteria.class), eq("User"), eq(UserSearchCriteria.class)))
@@ -321,6 +322,7 @@ public class ProfileMultiUserCreationTest {
         User captured = userCaptor.getValue();
         assertEquals("8011111000", captured.getUsername(), "Username can be the raw mobile since no CITIZEN exists with this username");
         assertEquals("8011111000", captured.getMobileNumber());
+        assertEquals("ABCDE1234F", captured.getPan());
         assertEquals(UserType.CITIZEN, captured.getType());
         assertEquals(Boolean.FALSE, captured.getIsIdentityVerified());
     }
