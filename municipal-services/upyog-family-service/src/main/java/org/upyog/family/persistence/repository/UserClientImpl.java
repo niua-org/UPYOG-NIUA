@@ -166,6 +166,8 @@ public class UserClientImpl implements UserClient {
         putIfNotBlank(requestBody, FamilyConstants.JSON_KEY_EMAIL_ID, profile.getEmailId());
         putIfNotBlank(requestBody, FamilyConstants.JSON_KEY_PHOTO, profile.getPhoto());
         putIfNotBlank(requestBody, FamilyConstants.JSON_KEY_CASTE, profile.getCaste());
+        putIfNotBlank(requestBody, FamilyConstants.JSON_KEY_AADHAAR_NUMBER, profile.getAadhaarNumber());
+        putIfNotBlank(requestBody, FamilyConstants.JSON_KEY_PAN, profile.getPan());
         if (profile.getDob() != null) {
             requestBody.put(FamilyConstants.JSON_KEY_DOB, profile.getDob());
         }
@@ -235,6 +237,7 @@ public class UserClientImpl implements UserClient {
         putIfNotBlank(profileMap, FamilyConstants.JSON_KEY_FATHER_OR_HUSBAND_NAME, profile.getGuardian());
         putIfNotBlank(profileMap, FamilyConstants.JSON_KEY_RELATIONSHIP, profile.getGuardianRelation());
         putIfNotBlank(profileMap, FamilyConstants.JSON_KEY_CASTE, profile.getCaste());
+        putIfNotBlank(profileMap, FamilyConstants.JSON_KEY_PAN, profile.getPan());
         putIfNotBlank(profileMap, FamilyConstants.JSON_KEY_PHOTO, profile.getPhoto());
         if (profile.getIsSpeciallyAbled() != null) {
             profileMap.put(FamilyConstants.JSON_KEY_IS_SPECIALLY_ABLED, profile.getIsSpeciallyAbled());
@@ -269,6 +272,7 @@ public class UserClientImpl implements UserClient {
                 || StringUtils.isNotBlank(profile.getGuardian())
                 || StringUtils.isNotBlank(profile.getGuardianRelation())
                 || StringUtils.isNotBlank(profile.getCaste())
+                || StringUtils.isNotBlank(profile.getPan())
                 || StringUtils.isNotBlank(profile.getPhoto())
                 || profile.getIsSpeciallyAbled() != null;
     }
@@ -387,36 +391,55 @@ public class UserClientImpl implements UserClient {
 
         Long id = map.get("id") instanceof Number n ? n.longValue() : null;
         Long idVerifiedDate = parseEpochMillis(map.get("identityVerifiedDate"));
+        Long lastResyncDate = parseEpochMillis(map.get(FamilyConstants.JSON_KEY_LAST_RESYNC_DATE));
+        Integer edittedCount = map.get(FamilyConstants.JSON_KEY_EDITTED_COUNT) instanceof Number n ? n.intValue() : null;
         Boolean active = map.get("active") instanceof Boolean b ? b
                 : (map.get("active") != null ? Boolean.valueOf(String.valueOf(map.get("active"))) : null);
 
         return CitizenProfile.builder()
                 .id(id)
-                .uuid((String) map.get(FamilyConstants.JSON_KEY_UUID))
-                .userName((String) map.get(FamilyConstants.JSON_KEY_USER_NAME))
-                .name((String) map.get(FamilyConstants.JSON_KEY_NAME))
-                .mobileNumber((String) map.get(FamilyConstants.JSON_KEY_MOBILE_NUMBER))
-                .gender((String) map.get(FamilyConstants.JSON_KEY_GENDER))
+                .uuid(asString(map.get(FamilyConstants.JSON_KEY_UUID)))
+                .userName(asString(map.get(FamilyConstants.JSON_KEY_USER_NAME)))
+                .name(asString(map.get(FamilyConstants.JSON_KEY_NAME)))
+                .mobileNumber(asString(map.get(FamilyConstants.JSON_KEY_MOBILE_NUMBER)))
+                .gender(asString(map.get(FamilyConstants.JSON_KEY_GENDER)))
+                .aadhaarNumber(asString(map.get(FamilyConstants.JSON_KEY_AADHAAR_NUMBER)))
+                .pan(asString(map.get(FamilyConstants.JSON_KEY_PAN)))
+                .salutation(asString(map.get(FamilyConstants.JSON_KEY_SALUTATION)))
+                .altContactNumber(asString(map.get(FamilyConstants.JSON_KEY_ALT_CONTACT_NUMBER)))
+                .bloodGroup(asString(map.get(FamilyConstants.JSON_KEY_BLOOD_GROUP)))
+                .locale(asString(map.get(FamilyConstants.JSON_KEY_LOCALE)))
+                .identificationMark(asString(map.get(FamilyConstants.JSON_KEY_IDENTIFICATION_MARK)))
+                .signature(asString(map.get(FamilyConstants.JSON_KEY_SIGNATURE)))
+                .digilockerid(asString(map.get(FamilyConstants.JSON_KEY_DIGILOCKER_ID)))
                 .dob(dob)
-                .photo((String) map.get(FamilyConstants.JSON_KEY_PHOTO))
-                .emailId((String) map.get(FamilyConstants.JSON_KEY_EMAIL_ID))
+                .photo(asString(map.get(FamilyConstants.JSON_KEY_PHOTO)))
+                .emailId(asString(map.get(FamilyConstants.JSON_KEY_EMAIL_ID)))
                 .alternateMobileNumber(altMobile)
-                .fatherName((String) map.get(FamilyConstants.JSON_KEY_FATHER_NAME))
-                .motherName((String) map.get(FamilyConstants.JSON_KEY_MOTHER_NAME))
-                .spouseName((String) map.get(FamilyConstants.JSON_KEY_SPOUSE_NAME))
+                .fatherName(asString(map.get(FamilyConstants.JSON_KEY_FATHER_NAME)))
+                .motherName(asString(map.get(FamilyConstants.JSON_KEY_MOTHER_NAME)))
+                .spouseName(asString(map.get(FamilyConstants.JSON_KEY_SPOUSE_NAME)))
                 .guardian(guardian)
                 .guardianRelation(guardianRelation)
-                .caste((String) map.get(FamilyConstants.JSON_KEY_CASTE))
+                .caste(asString(map.get(FamilyConstants.JSON_KEY_CASTE)))
                 .isSpeciallyAbled(isSpeciallyAbled)
                 .isIdentityVerified(isIdentityVerified)
                 .identityVerifiedDate(idVerifiedDate)
-                .identityVerifiedSource((String) map.get("identityVerifiedSource"))
+                .identityVerifiedSource(asString(map.get("identityVerifiedSource")))
+                .lastResyncDate(lastResyncDate)
+                .edittedCount(edittedCount)
+                .lastLoginMethod(asString(map.get(FamilyConstants.JSON_KEY_LAST_LOGIN_METHOD)))
                 .active(active)
-                .type((String) map.get("type"))
-                .tenantId((String) map.get(FamilyConstants.PARAM_TENANT_ID))
+                .type(asString(map.get("type")))
+                .tenantId(asString(map.get(FamilyConstants.PARAM_TENANT_ID)))
+                .familyId(asString(map.get(FamilyConstants.JSON_KEY_FAMILY_ID)))
                 .addresses(map.get("addresses"))
                 .documents(parseProfileDocuments(map.get(FamilyConstants.JSON_KEY_DOCUMENTS)))
                 .build();
+    }
+
+    private String asString(Object value) {
+        return value != null ? String.valueOf(value) : null;
     }
 
     private String resolveUserSearchUrl() {

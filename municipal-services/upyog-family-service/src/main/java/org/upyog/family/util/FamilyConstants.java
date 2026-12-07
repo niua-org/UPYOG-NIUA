@@ -223,6 +223,17 @@ public final class FamilyConstants {
     public static final String JSON_KEY_TXN_ID = "txnId";
     public static final String JSON_KEY_IS_VERIFIED = "isVerified";
     public static final String JSON_KEY_AADHAAR_NUMBER = "aadhaarNumber";
+    public static final String JSON_KEY_PAN = "pan";
+    public static final String JSON_KEY_SALUTATION = "salutation";
+    public static final String JSON_KEY_ALT_CONTACT_NUMBER = "altContactNumber";
+    public static final String JSON_KEY_BLOOD_GROUP = "bloodGroup";
+    public static final String JSON_KEY_LOCALE = "locale";
+    public static final String JSON_KEY_IDENTIFICATION_MARK = "identificationMark";
+    public static final String JSON_KEY_SIGNATURE = "signature";
+    public static final String JSON_KEY_DIGILOCKER_ID = "digilockerid";
+    public static final String JSON_KEY_LAST_RESYNC_DATE = "lastResyncDate";
+    public static final String JSON_KEY_EDITTED_COUNT = "edittedCount";
+    public static final String JSON_KEY_LAST_LOGIN_METHOD = "lastLoginMethod";
     public static final String JSON_KEY_MASKED_AADHAAR = "maskedAadhaar";
     public static final String JSON_KEY_TYPE = "type";
     public static final String JSON_KEY_ACTIVE = "active";

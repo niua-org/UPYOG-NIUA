@@ -298,6 +298,7 @@ public class ProfileServiceImpl implements ProfileService {
                 .emailId(request.getEmailId() != null ? request.getEmailId().trim() : null)
                 .gender(parseGender(request.getGender()))
                 .aadhaarNumber(request.getAadhaarNumber() != null ? request.getAadhaarNumber().trim() : null)
+                .pan(request.getPan() != null ? request.getPan().trim() : null)
                 .photo(request.getPhoto())
                 .caste(request.getCaste() != null ? request.getCaste().trim() : null)
                 .isSpeciallyAbled(request.getIsSpeciallyAbled())

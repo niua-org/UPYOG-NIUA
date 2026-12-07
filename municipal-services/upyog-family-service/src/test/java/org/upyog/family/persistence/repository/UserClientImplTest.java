@@ -60,22 +60,35 @@ class UserClientImplTest {
         when(serviceRequestRepository.fetchResult(
                 eq("http://localhost:8181/user/profile/_search"),
                 any(HttpEntity.class)))
-                .thenReturn(Map.of("user", List.of(Map.of(
-                        "id", 101L,
-                        "uuid", "u-1",
-                        "userName", "9876543210",
-                        "name", "Rajesh Kumar",
-                        "mobileNumber", "9876543210",
-                        "isIdentityVerified", true,
-                        "active", true,
-                        "tenantId", "pg.citya",
-                        "addresses", List.of(Map.of("city", "citya")),
-                        "documents", List.of(Map.of(
+                .thenReturn(Map.of("user", List.of(Map.ofEntries(
+                        Map.entry("id", 101L),
+                        Map.entry("uuid", "u-1"),
+                        Map.entry("userName", "9876543210"),
+                        Map.entry("name", "Rajesh Kumar"),
+                        Map.entry("mobileNumber", "9876543210"),
+                        Map.entry("aadhaarNumber", "XXXXXXXX1234"),
+                        Map.entry("pan", "ABCDE1234F"),
+                        Map.entry("salutation", "Mr"),
+                        Map.entry("altContactNumber", "01122334455"),
+                        Map.entry("bloodGroup", "O+"),
+                        Map.entry("locale", "en_IN"),
+                        Map.entry("identificationMark", "Mole"),
+                        Map.entry("signature", "sig-1"),
+                        Map.entry("digilockerid", "dl-1"),
+                        Map.entry("lastResyncDate", 1700000000000L),
+                        Map.entry("edittedCount", 2),
+                        Map.entry("lastLoginMethod", "OTP"),
+                        Map.entry("familyId", "FAM-2026-0001"),
+                        Map.entry("isIdentityVerified", true),
+                        Map.entry("active", true),
+                        Map.entry("tenantId", "pg.citya"),
+                        Map.entry("addresses", List.of(Map.of("city", "citya"))),
+                        Map.entry("documents", List.of(Map.of(
                                 "id", "doc-1",
                                 "uuid", "u-1",
                                 "documentType", "AADHAAR",
                                 "filestoreId", "fs-1"
-                        ))
+                        )))
                 ))));
 
         Map<String, CitizenProfile> result = userClient.searchFullProfilesByUuids(
@@ -86,6 +99,19 @@ class UserClientImplTest {
         assertNotNull(profile);
         assertEquals(101L, profile.getId());
         assertEquals("Rajesh Kumar", profile.getName());
+        assertEquals("XXXXXXXX1234", profile.getAadhaarNumber());
+        assertEquals("ABCDE1234F", profile.getPan());
+        assertEquals("Mr", profile.getSalutation());
+        assertEquals("01122334455", profile.getAltContactNumber());
+        assertEquals("O+", profile.getBloodGroup());
+        assertEquals("en_IN", profile.getLocale());
+        assertEquals("Mole", profile.getIdentificationMark());
+        assertEquals("sig-1", profile.getSignature());
+        assertEquals("dl-1", profile.getDigilockerid());
+        assertEquals(1700000000000L, profile.getLastResyncDate());
+        assertEquals(2, profile.getEdittedCount());
+        assertEquals("OTP", profile.getLastLoginMethod());
+        assertEquals("FAM-2026-0001", profile.getFamilyId());
         assertNotNull(profile.getAddresses());
         assertEquals(1, profile.getDocuments().size());
         assertEquals("fs-1", profile.getDocuments().get(0).getFilestoreId());
@@ -195,6 +221,7 @@ class UserClientImplTest {
                 .emailId("rahul@example.com")
                 .fatherName("Mahesh Singh")
                 .caste("OBC")
+                .pan("ABCDE1234F")
                 .isSpeciallyAbled(false)
                 .guardian("Mahesh Singh")
                 .guardianRelation("FATHER")
@@ -233,6 +260,7 @@ class UserClientImplTest {
         assertEquals("Mahesh Singh", profileMap.get("fatherOrHusbandName"));
         assertEquals("FATHER", profileMap.get("relationship"));
         assertEquals("OBC", profileMap.get("caste"));
+        assertEquals("ABCDE1234F", profileMap.get("pan"));
         assertEquals(false, profileMap.get("isSpeciallyAbled"));
     }
 
@@ -257,6 +285,8 @@ class UserClientImplTest {
                 .emailId("sita@example.com")
                 .gender("FEMALE")
                 .caste("GENERAL")
+                .pan("PQRST5678L")
+                .aadhaarNumber("999988887777")
                 .isSpeciallyAbled(false)
                 .addresses(List.of(Map.of("city", "CityA", "addressType", "PERMANENT")))
                 .build();
@@ -288,6 +318,8 @@ class UserClientImplTest {
         assertEquals("Gita Devi", body.get("motherName"));
         assertEquals("sita@example.com", body.get("emailId"));
         assertEquals("GENERAL", body.get("caste"));
+        assertEquals("PQRST5678L", body.get("pan"));
+        assertEquals("999988887777", body.get("aadhaarNumber"));
         assertEquals(false, body.get("isSpeciallyAbled"));
         assertNotNull(body.get("addresses"));
     }
