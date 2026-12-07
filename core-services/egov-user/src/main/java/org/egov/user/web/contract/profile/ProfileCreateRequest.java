@@ -126,6 +126,10 @@ public class ProfileCreateRequest {
     @Schema(description = "Citizen 12-digit Aadhaar number (Optional)", example = "XXXXXXXX1234")
     private String aadhaarNumber;
 
+    @Schema(description = "Permanent Account Number (PAN) (Optional)", example = "ABCDE1234F")
+    @Size(max = 10)
+    private String pan;
+
     @Schema(description = "Citizen address details (Mandatory)", requiredMode = Schema.RequiredMode.REQUIRED)
     @NotNull(message = "Address details are mandatory for profile creation")
     @Valid
@@ -258,6 +262,9 @@ public class ProfileCreateRequest {
         }
         if ((this.aadhaarNumber == null || this.aadhaarNumber.trim().isEmpty()) && userMap.get("aadhaarNumber") != null) {
             this.aadhaarNumber = String.valueOf(userMap.get("aadhaarNumber"));
+        }
+        if ((this.pan == null || this.pan.trim().isEmpty()) && userMap.get("pan") != null) {
+            this.pan = String.valueOf(userMap.get("pan"));
         }
         if (this.dob == null && userMap.get("dob") != null) {
             this.dob = parseDateHelper(userMap.get("dob"));

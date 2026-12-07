@@ -20,8 +20,8 @@ import java.util.Set;
  *       gateway requests without repeated database round-trips. Changes to class structure require strict
  *       {@link #serialVersionUID} compatibility checks to prevent token deserialization failures.</li>
  *   <li><b>Identity & Demographic Context:</b> Encapsulates verified identity metadata including
- *       e-KYC verification status ({@code isIdentityVerified}), verification timestamp, verification source
- *       (e.g. Aadhaar, DigiLocker), and family unit linkage ({@code familyId}).</li>
+ *       e-KYC verification status ({@code isIdentityVerified}), verification timestamp, and verification source
+ *       (e.g. Aadhaar, DigiLocker).</li>
  *   <li><b>RBAC Role Guarantees:</b> {@link #getRoles()} guarantees non-null collection semantics to ensure
  *       fail-closed evaluation in downstream gateway authorization filters.</li>
  * </ul>
@@ -59,7 +59,6 @@ public class User implements Serializable, AuthUserAccount {
     private Integer edittedCount;
     private String lastLoginMethod;
     private Boolean isProfileCompleted;
-    private String familyId;
 
     /**
      * CRITICAL: Override getRoles to ensure it never returns null.
