@@ -18,8 +18,8 @@ const OtpVerify = ({ type, referenceId, userUuid, familyId, onVerified, onError,
 
   const verifyOtp = () =>
     type === "FAMILY_ID"
-      ? Digit.UserService.verifyFamilyOtp({familyId, tenantId, otp, referenceId})
-      : Digit.UserService.verifyAadhaarOtp({ referenceId, otp, isResync: false, userUuid });
+      ? Digit.FamilyService.verifyFamilyOtp({familyId, tenantId, otp, referenceId})
+      : Digit.FamilyService.verifyAadhaarOtp({ referenceId, otp, isResync: false, userUuid, tenantId });
 
   const handleVerify = async () => {
     setVerifying(true);

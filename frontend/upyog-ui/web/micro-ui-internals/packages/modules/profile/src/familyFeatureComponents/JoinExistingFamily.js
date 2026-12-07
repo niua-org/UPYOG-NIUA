@@ -63,7 +63,7 @@ const JoinExistingFamily = () => {
   const sendAadhaarOtp = async () => {
     setLoading(true);
     try {
-      const res = await Digit.UserService.sendAadhaarOtp({ aadhaarNumber: aadhaar });
+      const res = await Digit.FamilyService.sendAadhaarOtp({ aadhaarNumber: aadhaar });
       if (res?.status !== "OTP_SENT" || !res?.referenceId) throw new Error("OTP_NOT_SENT");
       setReferenceId(res.referenceId);
       setOtpType("AADHAAR");
@@ -82,7 +82,7 @@ const JoinExistingFamily = () => {
   const handleAadhaarSearch = async () => {
     setLoading(true);
     try {
-      const res = await Digit.UserService.checkAadhaarHof({ aadhaarNumber: aadhaar, tenantId });
+      const res = await Digit.FamilyService.checkAadhaarHof({ aadhaarNumber: aadhaar, tenantId });
       if (res?.isHof) {
         await sendAadhaarOtp();
       } else {
@@ -91,7 +91,7 @@ const JoinExistingFamily = () => {
     } catch (err) {
       console.log("error while checking HOF status", err);
       showError(
-        err?.response?.data?.Errors?.[0]?.code ||
+        t(err?.response?.data?.Errors?.[0]?.code) ||
         t("ERR_PROFILE_CHECK_HOF_FAILED")
       );
     } finally {
@@ -105,7 +105,7 @@ const JoinExistingFamily = () => {
   const searchFamilyById = async (familyId, tenantId) => {
     setLoading(true);
     try {
-      const res = await Digit.UserService.sendFamilyOtp({ familyId, tenantId });
+      const res = await Digit.FamilyService.sendFamilyOtp({ familyId, tenantId });
       if (!res?.isSent) throw new Error("FAMILY_NOT_FOUND");
       setReferenceId(res.referenceId);
       setOtpType("FAMILY_ID");
@@ -137,7 +137,7 @@ const JoinExistingFamily = () => {
     sessionStorage.setItem("Digit.family.joinData", JSON.stringify(joinData));
 
     // Redirect to Create Family multi-step flow starting at profileDetails
-    navigate(`${PROFILE_ROUTES.PROFILE_CREATE_FAMILY}/profileDetails?flow=join`);
+    navigate(`${PROFILE_ROUTES.PROFILE_CREATE_FAMILY}/info?flow=join`);
   };
 
   const canSearch = aadhaar.length === AADHAAR_LENGTH || getFamilyIdLength(familyId) === FAMILY_ID_LENGTH;

@@ -63,9 +63,6 @@ const FoundFamily = () => {
   const applicantParams = allParams?.[userUuid] || {};
 
   const profileDetails = applicantParams.profileDetails || {};
-  const propertyDetails = applicantParams.property || {};
-  const incomeDetails = applicantParams.income || {};
-  const vehicleDetails = applicantParams.vehicles || {};
 
   const showError = (label) => setToast({ error: true, label });
 
@@ -98,76 +95,6 @@ const FoundFamily = () => {
     return baseFields;
   }, [user, relationship, t]);
 
-  // Minimal Property details summary
-  const propertyFields = useMemo(() => {
-    if (!propertyDetails || Object.keys(propertyDetails).length === 0) return [];
-    const isUrban = propertyDetails.localityType === "URBAN";
-
-    const pairs = [
-      ["PROFILE_LOCALITY_TYPE", propertyDetails.localityType ? t(`${propertyDetails.localityType}`) : null],
-      isUrban
-        ? ["PROFILE_PROPERTY_ID", propertyDetails.primaryPropertyId || propertyDetails.propertyId]
-        : ["PROFILE_GRAM_PANCHAYAT", propertyDetails.gramPanchayat?.name || propertyDetails.gramPanchayat],
-      isUrban
-        ? ["PROFILE_PROPERTY_LOCATION", propertyDetails.propertyAddress]
-        : ["PROFILE_VILLAGE", propertyDetails.village?.name || propertyDetails.village],
-      !isUrban
-        ? ["PROFILE_PROPERTY_TYPE", propertyDetails.propertyType?.code || propertyDetails.propertyType?.name || propertyDetails.propertyType]
-        : null,
-      !isUrban
-        ? ["COMMON_ADDRESS", propertyDetails.propertyAddress]
-        : null,
-    ].filter(Boolean);
-
-    return withValues(pairs);
-  }, [propertyDetails, t]);
-
-  // Minimal Income details summary
-  const incomeFields = useMemo(() => {
-    if (!incomeDetails || Object.keys(incomeDetails).length === 0) return [];
-    const pairs = [
-      [
-        "PROFILE_OCCUPATION",
-        incomeDetails.occupation
-          ? t(incomeDetails.occupation?.i18nKey || incomeDetails.occupation?.code || incomeDetails.occupation?.name || incomeDetails.occupation)
-          : null,
-      ],
-      ["PROFILE_ANNUAL_INCOME", incomeDetails.annualIncome ? `₹ ${incomeDetails.annualIncome}` : null],
-      ["PROFILE_TAX_ID_TYPE", incomeDetails.taxIdType?.code || incomeDetails.taxIdType?.name || incomeDetails.taxIdType],
-      ["PROFILE_TAX_ID_NUMBER", incomeDetails.taxIdNumber],
-    ].filter(Boolean);
-
-    return withValues(pairs);
-  }, [incomeDetails, t]);
-
-  // Minimal Vehicle details summary
-  const vehicleItems = useMemo(() => {
-    if (!vehicleDetails || vehicleDetails.hasVehicle === "No") return [];
-    const list =
-      Array.isArray(vehicleDetails.vehicleList) && vehicleDetails.vehicleList.length > 0
-        ? vehicleDetails.vehicleList
-        : vehicleDetails.vehicleNo
-          ? [vehicleDetails]
-          : [];
-
-    return list.map((veh, index) => {
-      const pairs = [
-        [
-          "PROFILE_VEHICLE_TYPE",
-          veh.vehicleType
-            ? t(veh.vehicleType?.i18nKey || veh.vehicleType?.code || veh.vehicleType?.name || veh.vehicleType)
-            : null,
-        ],
-        ["PROFILE_VEHICLE_NO", veh.vehicleNo],
-        ["PROFILE_VEHICLE_PURCHASE_YEAR", veh.purchaseYear],
-      ].filter(Boolean);
-
-      return {
-        title: `${t("PROFILE_VEHICLE")} ${index + 1}`,
-        fields: withValues(pairs),
-      };
-    });
-  }, [vehicleDetails, t]);
 
   if (!verifiedData) {
     return (
@@ -195,7 +122,7 @@ const FoundFamily = () => {
         user,
       });
 
-      const res = await Digit.UserService.joinFamily(payload);
+      const res = await Digit.FamilyService.joinFamily(payload);
 
       if (res?.JoinRequest?.status !== "JOINED") throw new Error("JOIN_FAILED");
 
@@ -281,58 +208,6 @@ const FoundFamily = () => {
             </StatusTable>
           )}
         </div>
-
-        {/* Section B: Property Details */}
-        {propertyFields.length > 0 && (
-          <div className="found-family-section-box">
-            <div className="found-family-section-title">
-              <span>{t("ES_TITILE_PROPERTY_DETAILS")}</span>
-            </div>
-            <StatusTable>
-              {propertyFields.map(([key, val], idx) => (
-                <Row key={idx} label={t(key)} text={val || "NA"} />
-              ))}
-            </StatusTable>
-          </div>
-        )}
-
-        {/* Section C: Income Details */}
-        {incomeFields.length > 0 && (
-          <div className="found-family-section-box">
-            <div className="found-family-section-title">
-              <span>{t("ES_TITLE_INCOME_DETAILS")}</span>
-            </div>
-            <StatusTable>
-              {incomeFields.map(([key, val], idx) => (
-                <Row key={idx} label={t(key)} text={val || "NA"} />
-              ))}
-            </StatusTable>
-          </div>
-        )}
-
-        {/* Section D: Vehicle Details */}
-        {vehicleItems.length > 0 && (
-          <div className="found-family-section-box">
-            <div className="found-family-section-title">
-              <span>{t("ES_TITLE_VEHICLE_DETAILS")}</span>
-            </div>
-            {vehicleItems.map((veh, index) => (
-              <div key={index} style={{ marginBottom: index < vehicleItems.length - 1 ? "16px" : 0 }}>
-                {vehicleItems.length > 1 && (
-                  <div style={{ fontSize: "15px", fontWeight: "600", marginBottom: "8px", color: "#505A5F" }}>
-                    {veh.title}
-                  </div>
-                )}
-                <StatusTable>
-                  {veh.fields.map(([key, val], idx) => (
-                    <Row key={idx} label={t(key)} text={val || "NA"} />
-                  ))}
-                </StatusTable>
-              </div>
-            ))}
-          </div>
-        )}
-
         <SubmitBar
           label={t("PROFILE_JOIN_FAMILY")}
           onSubmit={handleJoin}

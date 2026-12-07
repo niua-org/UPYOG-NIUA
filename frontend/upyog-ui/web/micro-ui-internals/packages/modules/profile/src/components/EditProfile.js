@@ -11,7 +11,7 @@ import EditDocuments from "./EditDocuments";
  *
  * UPYOG Standard Enhancements:
  * - Uses `routeState?.user` for instant zero-flicker initial render.
- * - Runs a live background fetch via `userSearch` (with ADDRESS, PROFILE, DOCUMENT)
+ * - Runs a live background fetch via `userProfileSearch` (with ADDRESS, PROFILE, DOCUMENT)
  *   ensuring fresh data is always present even on page refresh (F5) or direct navigation.
  * - Synchronizes Address, Document, and Profile updates into a single source of truth.
  */
@@ -43,7 +43,7 @@ const EditProfile = ({ stateCode, userType, cityDetails }) => {
     if (showLoader) setLoading(true);
 
     try {
-      const res = await Digit.UserService.userSearch(
+      const res = await Digit.UserService.userProfileSearch(
         tenantId,
         { uuid: userInfo.uuid, include: ["ADDRESS", "PROFILE", "DOCUMENT"] },
         {}

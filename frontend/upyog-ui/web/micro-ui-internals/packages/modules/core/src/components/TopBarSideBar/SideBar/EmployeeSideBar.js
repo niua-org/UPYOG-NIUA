@@ -635,7 +635,7 @@ const EmployeeSideBar = ({ isSidebarCollapsed = false, closeMobileSidebar, toggl
       // 2. Fetch through userSearch (same approach as TopBar / UserProfile)
       try {
         const tenant = Digit.ULBService.getCurrentTenantId?.() || userTenantId;
-        const usersResponse = await Digit.UserService.userSearch(tenant, { uuid: userUuid }, {});
+        const usersResponse = await Digit.UserService.userSearch(tenant, { uuid: [userUuid] }, {});
         const photo = usersResponse?.user?.[0]?.photo;
         if (!photo) return;
 

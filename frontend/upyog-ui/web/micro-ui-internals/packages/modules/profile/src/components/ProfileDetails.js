@@ -7,7 +7,7 @@ import AadhaarVerificationModal from "../verifications/AadhaarVerificationModal"
 
 /**
  * Custom hook to fetch and manage the logged-in citizen's profile details.
- * Fetches user profile, addresses, and documents from userSearch API with unmount
+ * Fetches user profile, addresses, and documents from userProfileSearch API with unmount
  * and race-condition guards.
  *
  * @returns {{
@@ -22,7 +22,8 @@ const useProfileUser = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const uuid = Digit.UserService.getUser()?.info?.uuid;
-  const tenantId = Digit.ULBService.getCurrentTenantId();
+  const [familyData, setFamilyData] = useState(null);
+  const tenantId =  Digit.ULBService.getCitizenCurrentTenant(true) || Digit.ULBService.getCurrentTenantId();
 
   const isMountedRef = useRef(true);
   const requestIdRef = useRef(0);
@@ -45,7 +46,7 @@ const useProfileUser = () => {
 
     try {
       // The updated /user/profile/_search endpoint expects a single uuid string rather than a list of UUIDs
-      const response = await Digit.UserService.userSearch(
+      const response = await Digit.UserService.userProfileSearch(
         tenantId,
         { uuid: uuid, include: ["ADDRESS", "PROFILE", "DOCUMENT"] },
         {}
@@ -54,6 +55,11 @@ const useProfileUser = () => {
         setUser(response?.user?.[0] || null);
         setError(false);
       }
+      const familyResponse = await Digit.FamilyService.familySearch(tenantId, { memberUserUuid:uuid });
+      if (isMountedRef.current && currentRequestId === requestIdRef.current) {
+        setFamilyData(familyResponse);  // ← state mein store karo
+      }
+
     } catch (e) {
       if (isMountedRef.current && currentRequestId === requestIdRef.current) {
         setError(true);
@@ -69,7 +75,7 @@ const useProfileUser = () => {
     fetchUser();
   }, [fetchUser]);
 
-  return { user, loading, error, refetch: fetchUser };
+  return { user, loading, error, refetch: fetchUser, familyData };
 };
 
 /**
@@ -86,7 +92,7 @@ const ProfileDetails = () => {
   const { t } = useTranslation();
   const tenantId = Digit.ULBService.getCurrentTenantId();
   const stateId = Digit.ULBService.getStateId();
-  const { user, loading, error, refetch } = useProfileUser();
+  const { user, loading, error, refetch, familyData } = useProfileUser();
   const [profilePhoto, setProfilePhoto] = useState(null);
   const [toast, setToast] = useState(null);
   const [isHof, setIsHof] = useState(false);
@@ -95,10 +101,10 @@ const ProfileDetails = () => {
   useEffect(() => {
     let isActive = true;
     const checkHofStatus = async () => {
-      if (user?.familyId && tenantId) {
+      if (familyData?.Families?.[0]?.familyId && tenantId) {
         try {
-          const res = await Digit.UserService.isHof(
-            { familyId: user.familyId, tenantId },
+          const res = await Digit.FamilyService.isHof(
+            { familyId: familyData?.Families?.[0]?.familyId, tenantId },
             { tenantId }
           );
           if (isActive && res?.isHof) {
@@ -114,7 +120,7 @@ const ProfileDetails = () => {
     return () => {
       isActive = false;
     };
-  }, [user?.familyId, tenantId]);
+  }, [familyData?.Families?.[0]?.familyId, tenantId]);
 
   useEffect(() => {
     if (!toast) return;
@@ -151,7 +157,7 @@ const ProfileDetails = () => {
   let familyOptions = [];
   FamilyCreateOptions &&
     FamilyCreateOptions.forEach((family) => {
-      if (user?.familyId) {
+      if (familyData?.Families?.[0]?.familyId) {
         // If the citizen already has a familyId, hide Create Family and Join Existing Family
         if (family.code === "PROFILE_CREATE_FAMILY" || family.code === "PROFILE_JOIN_EXISTING_FAMILY") {
           return;
@@ -251,13 +257,13 @@ const ProfileDetails = () => {
           )}
         </div>
         <div className="profile-details-header-actions">
-          {user?.familyId && (
+          {familyData?.Families?.[0]?.familyId && (
             <div className="profile-family-id-badge">
               <span className="profile-family-id-label">
                 {t("CORE_COMMON_FAMILY_ID", "Family ID")}:
               </span>
               <span className="profile-family-id-value">
-                {user.familyId}
+                {familyData?.Families?.[0]?.familyId}
               </span>
               {isHof && (
                 <span className="profile-hof-badge">

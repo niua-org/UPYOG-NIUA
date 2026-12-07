@@ -41,8 +41,8 @@ const getApplicantRelationship = (uuid) => {
  */
 const createInitialApplicant = (currentUser, relationshipWithHead = "") => ({
   userUuid: currentUser?.uuid,
-  name: currentUser?.name || "Citizen",
-  relationshipWithHead: relationshipWithHead || "SELF",
+  name: currentUser?.name || "",
+  relationshipWithHead: relationshipWithHead || "",
   isHead: true,
   isApplicant: true,
   mobileNumber: currentUser?.mobileNumber,
@@ -168,7 +168,7 @@ const FamilyMemberAdded = () => {
 
   // Edit re-opens the Create Family steps for that member; their saved details are prefilled from the flow data
   const handleEditMember = (member, isApplicant) =>
-    navigate(isApplicant ? PROFILE_ROUTES.PROFILE_CREATE_FAMILY : `${PROFILE_ROUTES.PROFILE_CREATE_FAMILY}/profileDetails?member=${member.userUuid}`);
+    navigate(isApplicant ? `${PROFILE_ROUTES.PROFILE_CREATE_FAMILY}/profileDetails` : `${PROFILE_ROUTES.PROFILE_CREATE_FAMILY}/profileDetails?member=${member.userUuid}`);
 
   // Table column specifications conforming to Digit UI <Table>
   const columns = useMemo(() => [
@@ -181,11 +181,11 @@ const FamilyMemberAdded = () => {
         return (
           <div className="family-member-name-wrap">
             <span className="family-member-name-text">
-              {member.name || "Family Member"}
+              {member.name}
             </span>
             {isApplicant && (
               <span className="family-member-you-badge">
-                ({t("CORE_COMMON_YOU", "You")})
+                {t("CORE_COMMON_YOU")}
               </span>
             )}
           </div>
@@ -193,11 +193,11 @@ const FamilyMemberAdded = () => {
       },
     },
     {
-      Header: t("PROFILE_RELATIONSHIP_WITH_HOF", "Relationship with HOF"),
+      Header: t("PROFILE_RELATIONSHIP_WITH_HOF"),
       accessor: "relationshipWithHead",
       Cell: ({ row }) => (
         <span className="family-member-relationship-text">
-          {row.original.relationshipWithHead || "-"}
+          {t(row.original.relationshipWithHead) || "-"}
         </span>
       ),
     },
@@ -291,13 +291,13 @@ const FamilyMemberAdded = () => {
       });
 
       // API Call: Create Family
-      const res = await Digit.UserService.createFamily(payload, tenantId);
+      const res = await Digit.FamilyService.createFamily(payload, tenantId);
       const createdFamilyId = res?.Families?.[0]?.familyId;
 
       // 4. Handle missing familyId explicitly
       if (!createdFamilyId) {
         throw new Error(
-          t("ERR_FAMILY_ID_NOT_GENERATED", "Family created, but failed to retrieve generated Family ID. Please check profile details.")
+          t("ERR_FAMILY_ID_NOT_GENERATED")
         );
       }
 
@@ -319,6 +319,7 @@ const FamilyMemberAdded = () => {
             profileDetails: { ...profileDetails },
             income: { ...(memberDetails.income || {}) },
             vehicles: { ...(memberDetails.vehicles || {}) },
+            otherDetails: { ...(memberDetails.otherDetails || {}) },
             property: {
               ...property,
               noProperty: property.noProperty,
@@ -350,7 +351,7 @@ const FamilyMemberAdded = () => {
       // 5. Fallback string is now localized via t(...)
       showToast(
         "error",
-        err?.response?.data?.Errors?.[0]?.message || err?.message || t("ERR_FAILED_TO_CREATE_FAMILY_ID", "Failed to create Family ID.")
+        err?.response?.data?.Errors?.[0]?.message || err?.message || t("ERR_FAILED_TO_CREATE_FAMILY_ID")
       );
     } finally {
       setSubmitting(false);

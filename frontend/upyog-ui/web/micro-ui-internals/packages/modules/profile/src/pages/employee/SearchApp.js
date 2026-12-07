@@ -54,7 +54,7 @@ const GetStatusBadge = (status, t) => {
  */
 const SearchApp = ({ parentRoute }) => {
   const { t } = useTranslation();
-  const tenantId = Digit.ULBService.getCurrentTenantId();
+  const tenantId = Digit.ULBService.getCitizenCurrentTenant(true) ||Digit.ULBService.getCurrentTenantId();
   const isMobile = window.Digit.Utils.browser.isMobile();
 
   const { register, control, handleSubmit, setValue, getValues, reset } = useForm({
@@ -76,6 +76,18 @@ const SearchApp = ({ parentRoute }) => {
     register("offset");
     register("limit");
   }, [register]);
+
+  /**
+   * Automatically dismisses active toast notifications (5s for errors, 2s otherwise).
+   */
+  useEffect(() => {
+    if (!showToast) return;
+    const delay = showToast?.error ? 5000 : 2000;
+    const timer = setTimeout(() => {
+      setShowToast(null);
+    }, delay);
+    return () => clearTimeout(timer);
+  }, [showToast]);
 
   /**
    * Available application status dropdown filter options.
@@ -155,7 +167,7 @@ const SearchApp = ({ parentRoute }) => {
       if (mobileNumber) params.mobileNumber = mobileNumber;
       if (statusCode) params.applicationStatus = statusCode;
 
-      const response = await Digit.UserService.familySearch(tenantId, params);
+      const response = await Digit.FamilyService.familySearch(tenantId, params);
       const families = response?.Families || [];
 
       setData(families);

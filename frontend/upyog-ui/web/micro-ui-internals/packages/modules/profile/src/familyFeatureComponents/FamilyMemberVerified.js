@@ -37,11 +37,11 @@ const FamilyMemberVerified = () => {
   // MDMS Hook: Fetch active relationship master data from common-masters.FamilyRelationship
   const { data: FamilyRelationShips } = Digit.Hooks.useEnabledMDMS(
     stateId,
-    "common-masters",
-    [{ name: "FamilyRelationship" }],
+    "Family",
+    [{ name: "Relationship" }],
     {
       select: (data) => {
-        const formattedData = data?.["common-masters"]?.["FamilyRelationship"];
+        const formattedData = data?.["Family"]?.["Relationship"];
         return formattedData?.filter((option) => option.active !== false) || [];
       },
     }

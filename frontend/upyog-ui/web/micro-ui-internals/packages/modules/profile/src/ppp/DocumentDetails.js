@@ -1,7 +1,6 @@
 import React, { useRef, useState } from "react";
 import { FormStep, Loader } from "@nudmcdgnpm/digit-ui-react-components";
 import EditDocuments from "../components/EditDocuments";
-import FamilyCreateTabs from "../config/FamilyCreateTabs";
 import { useProfileUser } from "../utils";
 
 /**
@@ -28,7 +27,6 @@ const DocumentDetails = ({ t, config, onSelect }) => {
 
   return (
     <React.Fragment>
-      <FamilyCreateTabs t={t} />
       <FormStep config={config} onSelect={handleNext} isDisabled={saving} t={t}>
         <EditDocuments ref={documentsRef} hideSave userDetails={user || {}} />
       </FormStep>

@@ -1,8 +1,7 @@
 import React, { useState, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 import { FormStep, Dropdown, TextInput, UploadFile, DatePicker, RadioButtons, DeleteIcon } from "@nudmcdgnpm/digit-ui-react-components";
-import { FormField } from "../utils";
-import FamilyCreateTabs from "../config/FamilyCreateTabs";
+import { FormField, formatMasterOptions } from "../utils";
 
 /**
  * VehicleDetails — Step component in the Create Family Flow.
@@ -28,28 +27,6 @@ import FamilyCreateTabs from "../config/FamilyCreateTabs";
 const VEHICLE_NO_REGEX = /^([A-Z]{2}[0-9]{1,2}[A-Z]{1,3}[0-9]{4}|[0-9]{2}BH[0-9]{4}[A-Z]{1,2})$/;
 const fullWidth = { width: "100%" };
 
-const VEHICLE_TYPE = [
-  { i18nKey: "2_WHEELER", code: "2_WHEELER" },
-  { i18nKey: "3_WHEELER", code: "3_WHEELER" },
-  { i18nKey: "4_WHEELER", code: "4_WHEELER" },
-];
-
-const VEHICLE_CATEGORY = [
-  { i18nKey: "VEH_PERSONAL", code: "PERSONAL" },
-  { i18nKey: "VEH_COMMERCIAL", code: "COMMERCIAL" },
-  { i18nKey: "VEH_RENTAL", code: "RENTAL" },
-  { i18nKey: "VEH_COMPANY_PROVIDED", code: "COMPANY_PROVIDED" },
-];
-
-const FUEL_TYPE = [
-  { i18nKey: "VEH_PETROL", code: "PETROL" },
-  { i18nKey: "VEH_DIESEL", code: "DIESEL" },
-  { i18nKey: "VEH_CNG", code: "CNG" },
-  { i18nKey: "VEH_ELECTRIC", code: "ELECTRIC" },
-  { i18nKey: "VEH_HYBRID", code: "HYBRID" },
-  { i18nKey: "VEH_PETROL_CNG", code: "PETROL_CNG" },
-];
-
 // Helper to create an initial blank vehicle model
 const createBlankVehicle = () => ({
   id: `veh-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
@@ -70,13 +47,33 @@ const VehicleDetails = ({ t, config, onSelect, formData }) => {
   const [searchParams] = useSearchParams();
   const isViewMode = searchParams.get("mode") === "view" || !!config?.isViewMode;
   const saved = formData?.[config?.key] || {};
-
+  const stateId = Digit.ULBService.getStateId();
   const [hasVehicle, setHasVehicle] = useState(saved.hasVehicle || null);
+
+  const { data: vehicleMdms = {} } = Digit.Hooks.useEnabledMDMS(
+    stateId, "Family", [{ name: "VehicleTypes" }, { name: "VehicleCategory" }, { name: "FuelType" }],
+    {
+      select: (data) => {
+        const family = data?.["Family"] || {};
+        return {
+          vehicleTypes: formatMasterOptions(family.VehicleTypes),
+          vehicleCategory: formatMasterOptions(family.VehicleCategory),
+          fuelType: formatMasterOptions(family.FuelType),
+        };
+      },
+    }
+  );
+  
+  const { vehicleTypes: VEHICLE_TYPE = [], vehicleCategory: VEHICLE_CATEGORY = [], fuelType: FUEL_TYPE = [] } = vehicleMdms;
+
 
   // Initialize vehicleList: restore from saved.vehicleList, or fallback from saved single vehicle
   const [vehicleList, setVehicleList] = useState(() => {
     if (Array.isArray(saved.vehicleList) && saved.vehicleList.length > 0) {
-      return saved.vehicleList;
+      return saved.vehicleList.map((v) => ({
+        ...v,
+        vehicleRc: v.uploadedRCFile ? { name: t("PROFILE_FILE_UPLOADED") } : null,
+      }));
     }
     if (saved.vehicleNo) {
       return [
@@ -168,7 +165,7 @@ const VehicleDetails = ({ t, config, onSelect, formData }) => {
     })();
   };
 
-  const isVehicleComplete = (veh) => veh.vehicleType && veh.vehicleCategory && veh.fuelType && veh.vehicleNo && veh.vehicleNoValidated && veh.purchaseYear && veh.uploadedRCFile;
+  const isVehicleComplete = (veh) => veh.vehicleType && veh.vehicleCategory && veh.fuelType && veh.vehicleNo && veh.purchaseYear && veh.uploadedRCFile;
 
   // To check if user does not enter duplicate number, while adding multiple vehicle
   const hasDuplicateVehicleNo = () => {
@@ -213,7 +210,6 @@ const VehicleDetails = ({ t, config, onSelect, formData }) => {
 
   return (
     <React.Fragment>
-      <FamilyCreateTabs t={t} />
       <FormStep
         config={{
           ...config,
@@ -239,6 +235,7 @@ const VehicleDetails = ({ t, config, onSelect, formData }) => {
           onSelect={(val) => !isViewMode && setHasVehicle(val.code)}
           disabled={isViewMode}
           name="hasVehicle"
+          style={{ display: "flex", flexWrap: "wrap", alignItems: "center" }}
           innerStyles={{ display: "flex", alignItems: "center", marginRight: "24px" }}
         />
 
@@ -278,6 +275,7 @@ const VehicleDetails = ({ t, config, onSelect, formData }) => {
                         style={fullWidth}
                         placeholder={t("PROFILE_SELECT_VEHICLE_TYPE")}
                         disable={isViewMode}
+                        optionCardStyles={{ maxHeight: "220px", overflowY: "auto" }}
                       />
                     </FormField>
 
@@ -291,6 +289,7 @@ const VehicleDetails = ({ t, config, onSelect, formData }) => {
                         style={fullWidth}
                         placeholder={t("PROFILE_SELECT_VEHICLE_CATEGORY")}
                         disable={isViewMode}
+                        optionCardStyles={{ maxHeight: "220px", overflowY: "auto" }}
                       />
                     </FormField>
 
@@ -304,12 +303,13 @@ const VehicleDetails = ({ t, config, onSelect, formData }) => {
                         style={fullWidth}
                         placeholder={t("PROFILE_SELECT_FUEL_CATEGORY")}
                         disable={isViewMode}
+                        optionCardStyles={{ maxHeight: "220px", overflowY: "auto" }}
                       />
                     </FormField>
 
                     <FormField label={t("PROFILE_VEHICLE_NO")} required t={t} error={veh.vehicleNoError || (isDuplicate ? t("PROFILE_DUPLICATE_VEHICLE_NO") : null)}>
-                      <div className="income-details-tax-row">
-                        <div className="income-details-tax-wrap">
+                      {/* <div className="income-details-tax-row">
+                        <div className="income-details-tax-wrap"> */}
                           <TextInput
                             t={t}
                             type="text"
@@ -321,7 +321,7 @@ const VehicleDetails = ({ t, config, onSelect, formData }) => {
                             style={fullWidth}
                             disable={isViewMode}
                           />
-                        </div>
+                        {/* </div>
                         <button
                           type="button"
                           onClick={() => handleValidateVehicleNo(veh)}
@@ -332,10 +332,11 @@ const VehicleDetails = ({ t, config, onSelect, formData }) => {
                         >
                           {veh.vehicleNoValidated ? `✓ ${t("PROFILE_VALIDATED")}` : t("PROFILE_VALIDATE")}
                         </button>
-                      </div>
+                      </div> 
                       {veh.vehicleNoValidateStatus === "success" && (
                         <p className="income-details-validate-success-msg">{t("PROFILE_VEHICLE_NO_VALID")}</p>
                       )}
+                        */}
                     </FormField>
 
                     <FormField label={t("PROFILE_VEHICLE_PURCHASE_YEAR")} required t={t}>

@@ -485,7 +485,7 @@ const StaticCitizenSideBar = ({ linkData, islinkDataLoading, isSidebarCollapsed,
   const [profilePhotoUrl, setProfilePhotoUrl] = useState(null);
   useEffect(() => {
     const fetchPhoto = async () => {
-      const usersResponse = await Digit.UserService.userSearch(user?.info?.tenantId, { uuid: user?.info?.uuid || user?.user?.[0]?.uuid }, {});
+      const usersResponse = await Digit.UserService.userSearch(user?.info?.tenantId, { uuid: [user?.info?.uuid || user?.user?.[0]?.uuid] }, {});
       if (usersResponse?.user?.[0]?.photo) {
         try {
           const file = await Digit.UploadServices.Filefetch([usersResponse?.user?.[0]?.photo], "pg");
@@ -634,10 +634,11 @@ const StaticCitizenSideBar = ({ linkData, islinkDataLoading, isSidebarCollapsed,
   }
 
   menuItems.splice(1, 0, {
+    type: "link",
     text: t("CREATE_FAMILY"),
     element: "PROFILE",
+    link: `${APPLICATION_PATH}/citizen/profile/profile-details`,
     icon: "PersonIcon",
-    populators: { onClick: showProfilePage },
   });
 
   const filteredMenuItems = menuItems.filter((item) => {

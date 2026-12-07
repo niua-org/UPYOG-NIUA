@@ -117,7 +117,7 @@ export const useProfileUser = () => {
       if (!uuid) { setLoading(false); return; }
       try {
         // The updated /user/profile/_search endpoint expects a single uuid string rather than a list of UUIDs
-        const response = await Digit.UserService.userSearch(tenantId, { uuid: uuid, include: ["ADDRESS", "PROFILE", "DOCUMENT"] }, {});
+        const response = await Digit.UserService.userProfileSearch(tenantId, { uuid: uuid, include: ["ADDRESS", "PROFILE", "DOCUMENT"] }, {});
         if (isActive) setUser(response?.user?.[0] || null);
       } catch (e) {
         if (isActive) setError(true);
@@ -157,11 +157,12 @@ export const AvatarUpload = ({ imageUrl, name, onCameraClick }) => (
 );
 
 // Label + input + error — used in EditProfile form fields
-export const FormField = ({ label, required, error, t, children, style }) => (
+export const FormField = ({ label, labelSuffix, required, error, t, children, style }) => (
   <div style={style}>
     <label className="profile-form-label">
       {label}
       {required && <span className="profile-form-required"> *</span>}
+      {labelSuffix}
     </label>
     {children}
     {error && <CardLabelError>{t(error)}</CardLabelError>}
@@ -388,3 +389,25 @@ export const stageVerifiedMember = (memberId, relationship) => {
     clearVerifiedMember();
     return true;
 };
+
+/**
+ * Converts a raw MDMS master list into a standard Dropdown option shape.
+ *
+ * Each item is mapped to:
+ *   { i18nKey, code, name, active? }
+ *
+ * - i18nKey : translation key used by Dropdown for display text
+ * - code    : unique identifier used for selection matching and business logic
+ * - name    : human-readable label (fallback display)
+ * - active  : preserved as string if present in source (e.g. "true" / "false")
+ */
+export const formatMasterOptions = (list) =>
+  Array.isArray(list)
+    ? list.map((details) => ({
+        ...details,
+        i18nKey: `${details.i18nKey || details.i18nkey || "undefined"}`,
+        code: `${details.code}`,
+        name: `${details.name}`,
+        ...(details.active !== undefined && { active: `${details.active}` }),
+      }))
+    : [];

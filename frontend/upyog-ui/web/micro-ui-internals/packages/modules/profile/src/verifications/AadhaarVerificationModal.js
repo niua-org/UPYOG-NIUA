@@ -166,7 +166,7 @@ const AadhaarVerificationModal = ({
     setError(null);
     try {
       const requestData = { aadhaarNumber: cleanAadhaar };
-      const res = await Digit.UserService.sendAadhaarOtp(requestData);
+      const res = await Digit.FamilyService.sendAadhaarOtp(requestData);
 
       if (res?.status === "OTP_SENT" || res?.referenceId || res?.txnId) {
         setTxnId(res?.txnId || null);
@@ -234,7 +234,7 @@ const AadhaarVerificationModal = ({
     try {
       if (mode === "profile") {
         // Mode 1: Citizen self-profile verification
-        const res = await Digit.UserService.verifyProfile({
+        const res = await Digit.FamilyService.verifyProfile({
           referenceId,
           otp,
           aadhaarNumber: cleanAadhaar,
@@ -294,7 +294,7 @@ const AadhaarVerificationModal = ({
           tenantId,
         };
 
-        const response = await Digit.UserService.verifyAadhaarOtp(requestData);
+        const response = await Digit.FamilyService.verifyAadhaarOtp(requestData);
         const aadhaarLast4 = cleanAadhaar ? cleanAadhaar.slice(-4) : "";
         const verifiedMember = buildVerifiedMemberInfo({ response, aadhaarLast4 });
         if (!verifiedMember.mobileNumber && linkedMobile) {
@@ -533,10 +533,9 @@ const AadhaarVerificationModal = ({
           popupStyles={{ maxWidth: "520px", width: "92%", borderRadius: "12px", padding: "20px 24px" }}
         >
           {formBody}
+          {/* Only show non-error (e.g. success) toast if needed, never error toast outside modal */}
+          {toast && !toast.error && <Toast error={false} label={toast.label} onClose={() => setToast(null)} />}
         </Modal>
-
-        {/* Only show non-error (e.g. success) toast if needed, never error toast outside modal */}
-        {toast && !toast.error && <Toast error={false} label={toast.label} onClose={() => setToast(null)} />}
       </React.Fragment>
     );
   }

@@ -403,7 +403,10 @@ const Urls = {
     familySearch: "/family/v1/family/_search",
     familyDashboard: "/family/v1/dashboard/_search",
     isHof: "/family/v1/head/_isHof",
-    checkAadhaarHof: "/user/profile/aadhaar/_checkHof",
+    checkAadhaarHof: "/family/v1/family/aadhaar/_checkHof",
+    sendUrbanPropertyOtp: "/family/v1/urban-property/otp/_send",
+    verifyUrbanPropertyOtp: "/family/v1/urban-property/otp/_verify",
+    createRuralProperty: "/family/v1/rural-property/_generateId"
   }
 };
 

@@ -77,7 +77,7 @@ const AadhaarVerification = ({
     setError(null);
     try {
       const requestData = { aadhaarNumber: cleanAadhaar };
-      const res = await Digit.UserService.sendAadhaarOtp(requestData);
+      const res = await Digit.FamilyService.sendAadhaarOtp(requestData);
 
       setTxnId(res?.txnId || null);
       setReferenceId(res?.referenceId || res?.txnId || null);
@@ -148,7 +148,7 @@ const AadhaarVerification = ({
         tenantId: tenantId,
       };
 
-      const response = await Digit.UserService.verifyAadhaarOtp(requestData);
+      const response = await Digit.FamilyService.verifyAadhaarOtp(requestData);
       const aadhaarLast4 = cleanAadhaar ? cleanAadhaar.slice(-4) : "";
       const verifiedMember = buildVerifiedMemberInfo({ response, aadhaarLast4 });
       // Lets the Create Family profile step prefill the member's mobile number when it is available

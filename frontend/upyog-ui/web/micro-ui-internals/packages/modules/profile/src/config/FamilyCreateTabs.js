@@ -26,6 +26,9 @@ const TABS = createfamilyconfig.map((section) => ({
  *
  *
  * @param {Function} props.t - i18n translation function
+ * 
+ * 
+ * TODO - Remove this code / or Keepit up for backup
  */
 
 const FamilyCreateTabs = ({ t }) => {

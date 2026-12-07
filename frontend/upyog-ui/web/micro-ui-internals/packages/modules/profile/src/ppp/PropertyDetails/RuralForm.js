@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import {Dropdown, TextInput, RadioButtons, UploadFile} from "@nudmcdgnpm/digit-ui-react-components";
+import { Dropdown, TextInput, RadioButtons, UploadFile, CardLabelError } from "@nudmcdgnpm/digit-ui-react-components";
+import { validators } from "../../utils/profileValidators";
 
 /**
  * Collects and updates rural property details for a family member.
@@ -9,20 +10,33 @@ import {Dropdown, TextInput, RadioButtons, UploadFile} from "@nudmcdgnpm/digit-u
  * @param {Function} props.onChange Callback invoked when a property field changes.
  * @param {Function} props.t Translation function.
  * @param {boolean} [props.disabled=false] Whether editing is disabled.
+ * @param {object[]} [props.gramPanchayatOptions=[]] Gram Panchayat options from MDMS.
+ * @param {object[]} [props.villageOptions=[]] Village options from MDMS.
+ * @param {object[]} [props.wardOptions=[]] Ward options from MDMS.
+ * @param {object[]} [props.documentTypeOptions=[]] Property document options from MDMS.
  * @returns {JSX.Element} The rural property form.
  */
 
-const RuralPropertyForm = ({ data = {}, onChange, t, disabled = false }) => {
+const RuralPropertyForm = ({
+  data = {},
+  onChange,
+  t,
+  disabled = false,
+  gramPanchayatOptions = [],
+  villageOptions = [],
+  wardOptions = [],
+  documentTypeOptions = [],
+}) => {
   const stateId = Digit.ULBService.getStateId() || Digit.ULBService.getCurrentTenantId() || "pg";
   const maxUploadSize = 5 * 1024 * 1024;
   const allowedFileExtensions = [".jpg", ".jpeg", ".png", ".pdf"];
   const { data: ownershipOptions = [] } = Digit.Hooks.useEnabledMDMS(
     stateId,
-    "common-masters",
+    "Family",
     [{ name: "PropertyOwnershipType" }],
     {
       select: (mdmsData) => {
-        const options = mdmsData?.["common-masters"]?.PropertyOwnershipType;
+        const options = mdmsData?.["Family"]?.PropertyOwnershipType;
         return options
           ?.filter((option) => option.active !== false)
           .map((option) => ({
@@ -87,62 +101,12 @@ const RuralPropertyForm = ({ data = {}, onChange, t, disabled = false }) => {
   const ownershipType = ownershipOptions.find((option) => option.code === savedOwnershipCode) || null;
   const [ownerName, setOwnerName] = useState(data.ownerName || "");
   const [ownerMobile, setOwnerMobile] = useState(data.ownerMobile || "");
-
-  const gramPanchayatOptions = [
-    {
-      name: "Select Gram Panchayat 1",
-      code: "Select Gram Panchayat 1",
-    },
-     {
-      name: "Select Gram Panchayat 2",
-      code: "Select Gram Panchayat 2",
-    },
-     {
-      name: "Select Gram Panchayat 3",
-      code: "Select Gram Panchayat 3",
-    },
-  ];
-
-  const villageOptions = [
-    {
-      name: "Select Village 1",
-      code: "Select Village 1",
-    },
-     {
-      name: "Select Village 2",
-      code: "Select Village 2",
-    },
-     {
-      name: "Select Village 3",
-      code: "Select Village 3",
-    },
-  ];
-
-  const wardOptions = [
-    {
-      name: "Select Ward 1",
-      code: "Select Ward 1",
-    },
-     {
-      name: "Select Ward 2",
-      code: "Select Ward 2",
-    },
-     {
-      name: "Select Ward 3",
-      code: "Select Ward 3",
-    },
-  ];  
-
-  const documentTypeOptions = [
-    {
-      code: "Electricity Bill",
-      name: "Electricity Bill",
-    },
-    {
-      code: "VoterID",
-      name: "Voter ID",
-    },
-  ];
+  const [ownerMobileTouched, setOwnerMobileTouched] = useState(false);
+  const ownerMobileError = ownerMobileTouched
+    ? ownerMobile
+      ? validators.altMobileNumber(ownerMobile)
+      : "CORE_COMMON_PROFILE_MOBILE_REQUIRED"
+    : null;
 
   const updateField = (key, value) => {
     onChange({
@@ -195,8 +159,14 @@ const RuralPropertyForm = ({ data = {}, onChange, t, disabled = false }) => {
   };
 
   const handleOwnerMobileChange = (value) => {
-    setOwnerMobile(value);
-    updateField("ownerMobile", value);
+    const mobileNumber = value.replace(/\D/g, "").slice(0, 10);
+    setOwnerMobile(mobileNumber);
+    setOwnerMobileTouched(true);
+    updateField("ownerMobile", mobileNumber);
+  };
+
+  const handleOwnerMobileBlur = () => {
+    setOwnerMobileTouched(true);
   };
 
   const handlePropertyDocumentChange = async (event) => {
@@ -274,7 +244,7 @@ const RuralPropertyForm = ({ data = {}, onChange, t, disabled = false }) => {
               optionKey="name"
               selected={gramPanchayat}
               select={handleGramPanchayatChange}
-              placeholder="Select Gram Panchayat"
+              placeholder={t("PROFILE_GRAM_PANCHAYAT")}
             />
           </div>
 
@@ -290,7 +260,7 @@ const RuralPropertyForm = ({ data = {}, onChange, t, disabled = false }) => {
               optionKey="name"
               selected={village}
               select={handleVillageChange}
-              placeholder="Enter Village Name"
+              placeholder={t("PROFILE_VILLAGE_NAME")}
             />
           </div>
 
@@ -311,7 +281,7 @@ const RuralPropertyForm = ({ data = {}, onChange, t, disabled = false }) => {
               optionKey="name"
               selected={ward}
               select={handleWardChange}
-              placeholder="Enter Ward Number"
+              placeholder={t("PROFILE_WARD_NUMBER")}
             />
           </div>
 
@@ -327,7 +297,7 @@ const RuralPropertyForm = ({ data = {}, onChange, t, disabled = false }) => {
               onChange={(e) =>
                 handlePropertyAddressChange(e.target.value)
               }
-              placeholder="Enter Address/ Locality"
+              placeholder={t("PROFILE_PROPERTY_ADDRESS_LOCALITY")}
             />
           </div>
 
@@ -351,7 +321,8 @@ const RuralPropertyForm = ({ data = {}, onChange, t, disabled = false }) => {
               optionKey="name"
               selected={propertyType}
               select={handlePropertyTypeChange}
-              placeholder="Select Property Type"
+              placeholder={t("PROFILE_PROPERTY_TYPE")}
+              optionCardStyles={{ overflowY: "auto", maxHeight: "300px" }}
             />
           </div>
           {/* Property Usage */}
@@ -365,7 +336,8 @@ const RuralPropertyForm = ({ data = {}, onChange, t, disabled = false }) => {
               optionKey="name"
               selected={propertyUsage}
               select={handlePropertyUsageChange}
-              placeholder="Select Property Usage"
+              placeholder={t("PROFILE_PROPERTY_USAGE")}
+              optionCardStyles={{ overflowY: "auto", maxHeight: "300px" }}
             />
 
           </div>
@@ -388,7 +360,7 @@ const RuralPropertyForm = ({ data = {}, onChange, t, disabled = false }) => {
               onChange={(e) =>
                 handleSurveyNumberChange(e.target.value)
               }
-              placeholder="Enter survey number"
+              placeholder={t("PROFILE_SURVEY_NUMBER")}
             />
 
           </div>
@@ -444,7 +416,7 @@ const RuralPropertyForm = ({ data = {}, onChange, t, disabled = false }) => {
                   onChange={(e) =>
                     handleOwnerNameChange(e.target.value)
                   }
-                  placeholder="Enter Property Owner Name"
+                  placeholder={t("PROFILE_JOINT_OWNER_NAME")}
                 />
 
               </div>
@@ -460,19 +432,17 @@ const RuralPropertyForm = ({ data = {}, onChange, t, disabled = false }) => {
                 </label>
 
                 <TextInput
+                  type="tel"
+                  maxlength={10}
                   value={ownerMobile}
-                  onChange={(e) =>
-                    handleOwnerMobileChange(e.target.value)
-                  }
-                  placeholder="Enter Mobile Number"
+                  onChange={(e) => handleOwnerMobileChange(e.target.value)}
+                  onBlur={handleOwnerMobileBlur}
+                  placeholder={t("PROFILE_JOINT_OWNER_MOBILE")}
                 />
+                {ownerMobileError && <CardLabelError>{t(ownerMobileError)}</CardLabelError>}
 
               </div>
 
-            </div>
-
-            <div className="rural-property-hint">
-              {t("PROFILE_JOINT_OWNER_HINT")}
             </div>
 
           </div>
@@ -483,7 +453,7 @@ const RuralPropertyForm = ({ data = {}, onChange, t, disabled = false }) => {
           {t("PROFILE_DOCUMENT_UPLOAD")}
         </div>
         <label className="profile-form-label">
-          {t("PROFILE_ADDRESS_PROOF")}{" "}
+          {t("PROFILE_PROPERTY_PROOF")}{" "}
           <span className="profile-form-required">*</span>
         </label>
         <Dropdown
@@ -491,7 +461,8 @@ const RuralPropertyForm = ({ data = {}, onChange, t, disabled = false }) => {
           optionKey="name"
           selected={documentType}
           select={documentTypeChange}
-          placeholder="Choose Document Type"
+          placeholder={t("PROFILE_DOCUMENT_TYPE")}
+          optionCardStyles={{ overflowY: "auto", maxHeight: "300px" }}
         />
 
         <UploadFile
