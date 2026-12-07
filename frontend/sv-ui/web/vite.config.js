@@ -242,6 +242,12 @@ export default defineConfig(({ mode }) => {
       });
     }
 
+    // Also register top-level workspace packages (libraries, react-components, css)
+    ["libraries", "react-components", "css"].forEach((pkg) => {
+      const pkgDir = path.join(packagesRoot, pkg);
+      if (fs.existsSync(pkgDir)) register(pkgDir);
+    });
+
     return aliases;
   }
 
