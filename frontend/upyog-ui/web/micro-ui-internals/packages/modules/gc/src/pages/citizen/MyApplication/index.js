@@ -23,8 +23,8 @@ export const GCMyApplications = () => {
   const user = Digit.UserService.getUser()?.info || {};
 
   const ownerTypeOptions = [
-    { name: t("GC_OWNER") || "Owner", code: "OWNER" },
-    { name: t("GC_TENANT") || "Tenant", code: "TENANT" },
+    { name: t("GC_OWNER"), code: "OWNER" },
+    { name: t("GC_TENANT"), code: "TENANT" },
   ];
 
   const [selectedOwnerType, setSelectedOwnerType] = useState("OWNER");
@@ -93,16 +93,6 @@ export const GCMyApplications = () => {
   const filteredApplications = data?.garbageApplications || [];
   const totalCount = data?.applicationCount || data?.count || 0;
 
-  const filterLabelStyle = {
-    marginBottom: "8px",
-    fontSize: "14px",
-    lineHeight: "20px",
-    fontWeight: "600",
-    whiteSpace: "nowrap",
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-  };
-
   return (
     <div className="pt-citizen-my-properties-container">
       {/* Header section with Title, Count Badge and New Application button */}
@@ -125,67 +115,62 @@ export const GCMyApplications = () => {
             <line x1="12" y1="5" x2="12" y2="19" />
             <line x1="5" y1="12" x2="19" y2="12" />
           </svg>
-          <span>{t("GC_NEW_APPLICATION") || "New Application"}</span>
+          <span>{t("GC_NEW_APPLICATION")}</span>
         </Link>
       </div>
 
       {/* Filter / Search Card */}
-      <Card style={{ maxWidth: "100%", margin: "0 0 24px 0", padding: "20px", boxSizing: "border-box" }}>
+      <Card className="gc-filter-card">
         {/* Top Owner / Tenant Persona Selector */}
-        <div style={{ display: "flex", alignItems: "center", gap: "20px", marginBottom: "20px", paddingBottom: "14px", borderBottom: "1px solid #d6d5d4", flexWrap: "wrap" }}>
-          <span style={{ fontWeight: "700", fontSize: "16px", color: "#0b0c0c" }}>
-            {t("GC_USER_TYPE") || "Property Type"}:
+        <div className="gc-filter-persona-row">
+          <span className="gc-filter-persona-label">
+            {t("GC_USER_TYPE")}:
           </span>
           <RadioButtons
             onSelect={handleOwnerTypeChange}
             selectedOption={ownerTypeOptions.find((opt) => opt.code === selectedOwnerType)}
             optionsKey="name"
             options={ownerTypeOptions}
-            innerStyles={{ display: "flex", gap: "24px", marginBottom: "0px" }}
-            style={{ display: "flex", gap: "24px", marginBottom: "0px" }}
+            className="gc-filter-radio-group"
           />
         </div>
 
         {/* Search by Application Number, Garbage Number, and Status */}
-        <div style={{ display: "flex", flexWrap: "wrap", columnGap: "16px", rowGap: "0px", alignItems: "flex-end" }}>
-          <div style={{ flex: "1 1 200px", minWidth: "180px" }}>
-            <CardLabel style={filterLabelStyle}>{t("GC_APPLICATION_NUMBER_LABEL")}</CardLabel>
+        <div className="gc-filter-fields-row">
+          <div className="gc-filter-field">
+            <CardLabel className="gc-filter-label">{t("GC_APPLICATION_NUMBER_LABEL")}</CardLabel>
             <TextInput
-              placeholder={t("GC_SEARCH_APP_NO_PLACEHOLDER") || "Search by Application Number"}
+              placeholder={t("GC_SEARCH_APP_NO_PLACEHOLDER")}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              textInputStyle={{ marginBottom: 0, maxWidth: "100%" }}
-              style={{ width: "100%", marginTop: 0 }}
+              className="gc-filter-input-wrap"
             />
           </div>
-          <div style={{ flex: "1 1 200px", minWidth: "180px" }}>
-            <CardLabel style={filterLabelStyle}>{t("GC_GARBAGE_NUMBER_LABEL") || "Garbage Number"}</CardLabel>
+          <div className="gc-filter-field">
+            <CardLabel className="gc-filter-label">{t("GC_GARBAGE_NUMBER_LABEL")}</CardLabel>
             <TextInput
-              placeholder={t("GC_SEARCH_GARBAGE_NO_PLACEHOLDER") || "Search by Garbage Number"}
+              placeholder={t("GC_SEARCH_GARBAGE_NO_PLACEHOLDER")}
               value={garbageSearchTerm}
               onChange={(e) => setGarbageSearchTerm(e.target.value)}
-              textInputStyle={{ marginBottom: 0, maxWidth: "100%" }}
-              style={{ width: "100%", marginTop: 0 }}
+              className="gc-filter-input-wrap"
             />
           </div>
-          <div style={{ flex: "1 1 200px", minWidth: "180px" }}>
-            <CardLabel style={filterLabelStyle}>{t("PT_COMMON_TABLE_COL_STATUS_LABEL") || "Status"}</CardLabel>
+          <div className="gc-filter-field">
+            <CardLabel className="gc-filter-label">{t("PT_COMMON_TABLE_COL_STATUS_LABEL")}</CardLabel>
             <Dropdown
-              className="desktop-w-full"
-              style={{ width: "100%", maxWidth: "100%", marginBottom: "16px" }}
+              className="desktop-w-full gc-filter-dropdown"
               selected={status}
               select={setStatus}
               option={statusOptions}
-              placeholder={t("CS_COMMON_SELECT_STATUS") || "Select Status"}
+              placeholder={t("CS_COMMON_SELECT_STATUS")}
               optionKey="value"
               t={t}
             />
           </div>
-          <div style={{ display: "flex", alignItems: "center", gap: "16px", height: "40px", marginBottom: "16px", flex: "0 0 auto" }}>
-            <SubmitBar label={t("ES_COMMON_SEARCH")} onSubmit={handleSearch} style={{ width: "auto", minWidth: "120px", padding: "0 24px" }} />
+          <div className="gc-filter-actions">
+            <SubmitBar label={t("ES_COMMON_SEARCH")} onSubmit={handleSearch} className="gc-filter-search-btn" />
             <p
-              className="link"
-              style={{ margin: "0", cursor: "pointer", whiteSpace: "nowrap" }}
+              className="link gc-filter-clear-link"
               onClick={clearAll}
             >
               {t(`ES_COMMON_CLEAR_ALL`)}
@@ -198,10 +183,10 @@ export const GCMyApplications = () => {
       {filteredApplications.length > 0 ? (
         <div className="pt-citizen-properties-grid">
           {filteredApplications.map((application, index) => (
-            <GCApplication 
-              key={application.applicationNo || index} 
-              application={application} 
-              tenantId={tenantId} 
+            <GCApplication
+              key={application.applicationNo || index}
+              application={application}
+              tenantId={tenantId}
             />
           ))}
         </div>
@@ -216,13 +201,13 @@ export const GCMyApplications = () => {
                 <line x1="14" y1="11" x2="14" y2="17" />
               </svg>
             </div>
-            <h3 className="pt-citizen-empty-title">{t("GC_NO_APPLICATION_FOUND_MSG") || "No applications found"}</h3>
+            <h3 className="pt-citizen-empty-title">{t("GC_NO_APPLICATION_FOUND_MSG")}</h3>
             <p className="pt-citizen-empty-subtitle">{t("PT_TEXT_NOT_ABLE_TO_FIND_THE_APPLICATION")}</p>
             <Link
               to="/upyog-ui/citizen/gc/new-registration"
               className="pt-citizen-register-prop-btn"
             >
-              {t("GC_NEW_APPLICATION") || "New Application"}
+              {t("GC_NEW_APPLICATION")}
             </Link>
           </div>
         )
@@ -245,7 +230,7 @@ export const GCMyApplications = () => {
               to="/upyog-ui/citizen/gc/new-registration"
               className="pt-citizen-help-link"
             >
-              {t("GC_NEW_APPLICATION") || "New Application"}
+              {t("GC_NEW_APPLICATION")}
             </Link>
           </div>
         </div>

@@ -96,13 +96,13 @@ export const setApplicantDetails = (data) => {
   }
 
   data.owners = owners.map(owner => {
-    const applicantName = owner?.applicantName || owner?.name || "";
-    const name = owner?.name || owner?.applicantName || "";
-    const gender = typeof owner?.gender === "object" ? (owner?.gender?.code || owner?.gender?.name || "") : (owner?.gender || "");
+    const applicantName = owner?.applicantName || "";
+    const name = owner?.name || "";
+    const gender = typeof owner?.gender === "object" ? (owner?.gender?.code || "") : (owner?.gender || "");
     const relationShipType = typeof owner?.relationShipType === "object"
-      ? (owner?.relationShipType?.code || owner?.relationShipType?.name || "")
+      ? (owner?.relationShipType?.code || "")
       : (owner?.relationShipType || "");
-    const guardianName = owner?.guardianName || owner?.fatherOrHusbandName || "";
+    const guardianName = owner?.guardianName || "";
 
     return {
       ...owner,
@@ -330,20 +330,19 @@ export const downloadGCAcknowledgement = async (application, tenants, t) => {
 
 export const GCAPIToFormData = (application, params) => {
   const updatedApplication = { ...application };
-  const extractCode = (val) => (val && typeof val === "object" ? val.code || val.name || "" : val || "");
+  const extractCode = (val) => (val && typeof val === "object" ? val.code || "" : val || "");
 
   // 1. Applicant Details (normalize owner step and sync to both applicantDetails and additionalDetail)
-  const existingApplicant =
-    application?.additionalDetail?.applicantDetails?.[0] || application?.applicantDetails?.[0] || {};
+  const existingApplicant = application?.applicantDetails?.[0] || {};
   const ownerInput = params?.owner || {};
   const mergedApplicant = {
     ...existingApplicant,
     ...ownerInput,
-    applicantName: ownerInput.applicantName || ownerInput.name || existingApplicant.applicantName || existingApplicant.name || "",
-    name: ownerInput.name || ownerInput.applicantName || existingApplicant.name || existingApplicant.applicantName || "",
+    applicantName: ownerInput.applicantName || existingApplicant.applicantName || "",
+    name: ownerInput.name || existingApplicant.name || "",
     gender: extractCode(ownerInput.gender) || existingApplicant.gender || "",
     relationShipType: extractCode(ownerInput.relationShipType) || existingApplicant.relationShipType || "",
-    guardianName: ownerInput.guardianName || ownerInput.fatherOrHusbandName || existingApplicant.guardianName || "",
+    guardianName: ownerInput.guardianName || existingApplicant.guardianName || "",
     mobileNumber: ownerInput.mobileNumber || existingApplicant.mobileNumber || "",
     alternateNumber: ownerInput.alternateNumber || existingApplicant.alternateNumber || "",
     emailId: ownerInput.emailId || existingApplicant.emailId || "",
@@ -357,16 +356,16 @@ export const GCAPIToFormData = (application, params) => {
   const addrInput = params?.address || {};
   const mergedPropertyLocation = {
     ...existingLoc,
-    propertyId: locInput.propertyId || existingLoc.propertyId || application?.propertyId || "",
-    city: extractCode(addrInput.city) || extractCode(locInput.city) || existingLoc.city || "",
-    locality: extractCode(addrInput.locality) || extractCode(locInput.locality) || existingLoc.locality || "",
-    pincode: addrInput.pincode ?? locInput.pincode ?? existingLoc.pincode ?? "",
-    houseNo: addrInput.houseNo ?? locInput.houseNo ?? existingLoc.houseNo ?? "",
-    houseName: addrInput.houseName ?? locInput.houseName ?? existingLoc.houseName ?? "",
-    streetName: addrInput.streetName ?? locInput.streetName ?? existingLoc.streetName ?? "",
-    addressline1: addrInput.addressLine1 ?? addrInput.addressline1 ?? locInput.addressline1 ?? existingLoc.addressline1 ?? "",
-    addressline2: addrInput.addressLine2 ?? addrInput.addressline2 ?? locInput.addressline2 ?? existingLoc.addressline2 ?? "",
-    landmark: addrInput.landmark ?? locInput.landmark ?? existingLoc.landmark ?? "",
+    propertyId: locInput.propertyId || existingLoc.propertyId || "",
+    city: extractCode(addrInput.city) || existingLoc.city || "",
+    locality: extractCode(addrInput.locality) || existingLoc.locality || "",
+    pincode: addrInput.pincode ?? existingLoc.pincode ?? "",
+    houseNo: addrInput.houseNo ?? existingLoc.houseNo ?? "",
+    houseName: addrInput.houseName ?? existingLoc.houseName ?? "",
+    streetName: addrInput.streetName ?? existingLoc.streetName ?? "",
+    addressline1: addrInput.addressline1 ?? existingLoc.addressline1 ?? "",
+    addressline2: addrInput.addressline2 ?? existingLoc.addressline2 ?? "",
+    landmark: addrInput.landmark ?? existingLoc.landmark ?? "",
   };
   updatedApplication.propertyLocation = mergedPropertyLocation;
 
@@ -382,8 +381,8 @@ export const GCAPIToFormData = (application, params) => {
   const ownerFloor =
     specInput.ownerFloor !== undefined && specInput.ownerFloor !== null && specInput.ownerFloor !== "NONE"
       ? String(specInput.ownerFloor)
-      : existingSpec.floorNo ?? application?.floorNo ?? "0";
-  const oldGarbageNo = specInput.oldGarbageId ?? existingSpec.oldGarbageNo ?? application?.oldGarbageNo ?? "";
+      : existingSpec.floorNo ?? "0";
+  const oldGarbageNo = specInput.oldGarbageId ?? existingSpec.oldGarbageNo ?? "";
 
   updatedApplication.oldGarbageNo = oldGarbageNo;
   updatedApplication.floorNo = ownerFloor;
@@ -396,21 +395,21 @@ export const GCAPIToFormData = (application, params) => {
     category: extractCode(specInput.category) || existingSpec.category || "",
     subCategory: extractCode(specInput.subCategory) || existingSpec.subCategory || "",
     subCategoryType: extractCode(specInput.subCategoryType) || existingSpec.subCategoryType || "",
-    specialCategory: extractCode(specInput.specialCategory) || extractCode(params?.gcspecialcategory?.specialCategory) || existingSpec.specialCategory || "",
-    no_of_units: specInput.no_of_units !== undefined ? Number(specInput.no_of_units) || 1 : (existingSpec.no_of_units || 1),
+    specialCategory: extractCode(specInput.specialCategory) || existingSpec.specialCategory || "",
+    no_of_units: specInput.no_of_units !== undefined ? Number(specInput.no_of_units) : existingSpec.no_of_units,
     floorNo: ownerFloor,
     isInheritance: specInput.isInheritance !== undefined ? Boolean(specInput.isInheritance) : Boolean(existingSpec.isInheritance),
   };
 
   // 4. Documents (preserve existing documents if document step wasn't modified)
-  const editedDocs = params?.gcdocuments?.documents || params?.gcdocuments?.ownerDocuments;
+  const editedDocs = params?.gcdocuments?.documents;
   if (Array.isArray(editedDocs) && editedDocs.length > 0) {
     updatedApplication.documents = editedDocs.map((doc) => {
       const existing = application?.documents?.find((d) => d.documentType === doc.documentType);
       return {
         ...existing,
         ...doc,
-        documentUid: doc.documentUid || doc.fileStoreId || existing?.documentUid,
+        documentUid: doc.documentUid || existing?.documentUid,
         garbageId: existing?.garbageId || application?.id,
       };
     });

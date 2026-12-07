@@ -19,13 +19,9 @@ export const GCSearch = {
 
   BookingDetails: ({ application, garbageApplications, t }) => {
     const app = application || garbageApplications || {};
-    const address = app?.propertyLocation || app?.additionalDetail?.propertyLocation || {};
+    const address = app?.propertyLocation || {};
     const collectionUnit = app?.garbageSpecification || {};
-    const applicant =
-      app?.additionalDetail?.applicantDetails?.[0] ||
-      app?.applicantDetails?.[0] ||
-      app?.tenantDetails ||
-      {};
+    const applicant = app?.applicantDetails?.[0] || {};
 
     const appNo = app?.applicationNo || t("CS_NA");
     const appStatus = app?.status || t("CS_NA");
@@ -45,7 +41,7 @@ export const GCSearch = {
           { title: "GC_APPLICATION_STATUS_LABEL", value: appStatus ? t(`GC_STATUS_${appStatus}`) : t("CS_NA") },
           ...(connStatus ? [{ title: "GC_CONNECTION_STATUS", value: t(`GC_STATUS_${connStatus}`) || connStatus }] : []),
           { title: "GC_PROPERTY_TYPE", value: propertyType },
-          ...(hasFloor ? [{ title: "GC_FLOOR_UNIT", value: String(floorNo) === "0" ? t("GC_FLOOR_GROUND") || "Ground Floor" : `${floorNo} Floor` }] : []),
+          ...(hasFloor ? [{ title: "GC_FLOOR_UNIT", value: String(floorNo) === "0" ? t("GC_FLOOR_GROUND") : `${floorNo} Floor` }] : []),
           ...(app?.dueDate ? [{ title: "GC_DUE_DATE", value: app.dueDate }] : []),
           ...(app?.paymentStatus ? [{ title: "GC_PAYMENT_STATUS", value: app.paymentStatus }] : []),
         ],
@@ -54,7 +50,7 @@ export const GCSearch = {
         title: "ES_APPLICANT_DETAILS",
         asSectionHeader: true,
         values: [
-          { title: "GC_APPLICANT_NAME", value: applicant?.applicantName || applicant?.name || t("CS_NA") },
+          { title: "GC_APPLICANT_NAME", value: applicant?.name || t("CS_NA") },
           { title: "GC_MOBILE_NUMBER", value: applicant?.mobileNumber || t("CS_NA") },
           { title: "GC_ALT_MOBILE_NUMBER", value: applicant?.alternateNumber || t("CS_NA") },
           { title: "GC_EMAIL_ID", value: applicant?.emailId || t("CS_NA") },

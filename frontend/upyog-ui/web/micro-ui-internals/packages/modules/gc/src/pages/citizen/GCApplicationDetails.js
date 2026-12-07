@@ -12,11 +12,11 @@ import {
   CloseSvg,
   MultiLink,
   Dropdown,
+  LinkButton,
 } from "@nudmcdgnpm/digit-ui-react-components";
 import React, { useEffect, useState, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useParams } from "react-router-dom";
-import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
 import GCWFApplicationTimeline from "../../pageComponents/GCWFApplicationTimeline";
 import { downloadGCReceipt, downloadGCAcknowledgement, multiUnits } from "../../utils";
 
@@ -40,10 +40,7 @@ const GCApplicationDetails = () => {
   const navigate = Digit.Hooks.useCustomNavigate();
   const params = useParams();
 
-  let reconstructedAppNo = params?.applicationNo || "";
-  if (params?.["*"]) {
-    reconstructedAppNo = `${params.applicationNo}/${params["*"]}`;
-  }
+  const reconstructedAppNo = params?.applicationNo || "";
   let applicationNo = "";
   try {
     applicationNo = reconstructedAppNo ? decodeURIComponent(reconstructedAppNo) : "";
@@ -54,14 +51,22 @@ const GCApplicationDetails = () => {
   const stateId = Digit.ULBService.getStateId();
   const user = Digit.UserService.getUser()?.info || {};
 
-  // Fetch lifecycle action reasons from MDMS
-  const { data: { DisconnectionReason = [], ReconnectionReason = [], PermanentDisconnectionReason = [] } = {} } = Digit.Hooks.useEnabledMDMS(
+  // Fetch lifecycle action reasons and pending statuses from MDMS
+  const {
+    data: {
+      DisconnectionReason = [],
+      ReconnectionReason = [],
+      PermanentDisconnectionReason = [],
+      PendingLifecycleStatuses = [],
+    } = {},
+  } = Digit.Hooks.useEnabledMDMS(
     stateId,
     "Garbage",
     [
       { name: "DisconnectionReason" },
       { name: "ReconnectionReason" },
       { name: "PermanentDisconnectionReason" },
+      { name: "PendingLifecycleStatuses" },
     ],
     {
       select: (data) => data?.Garbage || {},
@@ -156,62 +161,74 @@ const GCApplicationDetails = () => {
     config: { staleTime: 0 },
   });
 
-  const queryClient = useQueryClient();
-  const { mutateAsync, isLoading: isSubmittingLifecycle } = useMutation({ mutationFn: (data) => Digit.GCServices.update(data, tenantId) });
+  const { mutateAsync } = Digit.Hooks.gc.useGCApplicationAction(tenantId);
+
+  const [rawBillLogs, setRawBillLogs] = useState([]);
+  const [isPaymentLoading, setIsPaymentLoading] = useState(false);
+  const [rawReconnLogs, setRawReconnLogs] = useState([]);
+  const [isReconnLoading, setIsReconnLoading] = useState(false);
+  const [rawDisconnLogs, setRawDisconnLogs] = useState([]);
+  const [isDisconnLoading, setIsDisconnLoading] = useState(false);
 
   // Separate history queries - each triggers strictly when its respective View button opens the modal
-  // 1. Payment Query: pre-wired for upcoming backend _bill endpoint (safe fallback while pending)
-  const { data: rawBillLogs, isLoading: isPaymentLoading } = useQuery({
-    queryKey: ["GC_PAYMENT_BILL_HISTORY", applicationNo],
-    queryFn: async () => {
-      try {
-        const res = await Digit.CustomService.getResponse({
-          url: "/gc-services/garbage/v1/_bill",
-          params: { applicationNo, tenantId },
-          data: {},
-        });
-        return Array.isArray(res) ? res : res?.bills || res?.billList || res?.paymentHistory || res?.billDetails || [];
-      } catch (e) {
-        // Backend endpoint not deployed yet: fails silently without breaking UI
-        return [];
-      }
-    },
-    enabled: activeHistoryModal === "PAYMENT" && !!applicationNo,
-    staleTime: 0,
-  });
+  useEffect(() => {
+    if (!applicationNo || !activeHistoryModal) return;
 
-  const { data: rawReconnLogs, isLoading: isReconnLoading } = useQuery({
-    queryKey: ["GC_RECONNECTION_HISTORY", applicationNo],
-    queryFn: async () => {
-      try {
-        const res = await Digit.GCServices.connectionHistory({}, tenantId, { applicationNo });
-        return Array.isArray(res) ? res : res?.connectionLogs || [];
-      } catch (e) {
-        console.error("Error fetching reconnection history:", e);
-        return [];
+    let cancelled = false;
+    const fetchHistory = async () => {
+      if (activeHistoryModal === "PAYMENT") {
+        setIsPaymentLoading(true);
+        try {
+          const res = await Digit.CustomService.getResponse({
+            url: "/gc-services/garbage/v1/_bill",
+            params: { applicationNo, tenantId },
+            data: {},
+          });
+          if (!cancelled) {
+            setRawBillLogs(Array.isArray(res) ? res : res?.bills || res?.billList || res?.paymentHistory || res?.billDetails || []);
+          }
+        } catch (e) {
+          if (!cancelled) setRawBillLogs([]);
+        } finally {
+          if (!cancelled) setIsPaymentLoading(false);
+        }
+      } else if (activeHistoryModal === "RECONNECTION") {
+        setIsReconnLoading(true);
+        try {
+          const res = await Digit.GCServices.connectionHistory({}, tenantId, { applicationNo });
+          if (!cancelled) {
+            setRawReconnLogs(Array.isArray(res) ? res : res?.connectionLogs || []);
+          }
+        } catch (e) {
+          console.error("Error fetching reconnection history:", e);
+          if (!cancelled) setRawReconnLogs([]);
+        } finally {
+          if (!cancelled) setIsReconnLoading(false);
+        }
+      } else if (activeHistoryModal === "DISCONNECTION") {
+        setIsDisconnLoading(true);
+        try {
+          const res = await Digit.GCServices.connectionHistory({}, tenantId, { applicationNo });
+          if (!cancelled) {
+            setRawDisconnLogs(Array.isArray(res) ? res : res?.connectionLogs || []);
+          }
+        } catch (e) {
+          console.error("Error fetching disconnection history:", e);
+          if (!cancelled) setRawDisconnLogs([]);
+        } finally {
+          if (!cancelled) setIsDisconnLoading(false);
+        }
       }
-    },
-    enabled: activeHistoryModal === "RECONNECTION" && !!applicationNo,
-    staleTime: 0,
-  });
+    };
 
-  const { data: rawDisconnLogs, isLoading: isDisconnLoading } = useQuery({
-    queryKey: ["GC_DISCONNECTION_HISTORY", applicationNo],
-    queryFn: async () => {
-      try {
-        const res = await Digit.GCServices.connectionHistory({}, tenantId, { applicationNo });
-        return Array.isArray(res) ? res : res?.connectionLogs || [];
-      } catch (e) {
-        console.error("Error fetching disconnection history:", e);
-        return [];
-      }
-    },
-    enabled: activeHistoryModal === "DISCONNECTION" && !!applicationNo,
-    staleTime: 0,
-  });
+    fetchHistory();
+    return () => {
+      cancelled = true;
+    };
+  }, [activeHistoryModal, applicationNo, tenantId]);
 
   const CloseBtn = (props) => (
-    <div onClick={props.onClick} style={{ cursor: "pointer" }}>
+    <div onClick={props.onClick} className="gc-cursor-pointer">
       <CloseSvg />
     </div>
   );
@@ -221,20 +238,13 @@ const GCApplicationDetails = () => {
   const appStatus = appData?.status || t("CS_NA");
   const connStatus = appData?.connectionStatus || "ACTIVE";
   // Block concurrent lifecycle requests while a workflow transition is in flight.
-  const PENDING_LIFECYCLE_STATUSES = [
-    "PENDING_FOR_VERIFICATION",
-    "PENDING_FOR_APPROVAL",
-    "EDIT_APPLICATION",
-    "PENDING_FOR_DISCONNECTION_VERIFICATION",
-    "PENDING_FOR_DISCONNECTION_APPROVAL",
-    "PENDING_FOR_PERMANENT_DISCONNECTION_VERIFICATION",
-    "PENDING_FOR_PERMANENT_DISCONNECTION_APPROVAL",
-  ];
-  const isLifecycleWorkflowPending = PENDING_LIFECYCLE_STATUSES.includes(appStatus);
-  const isLifecycleActionDisabled = isLifecycleWorkflowPending || isSubmittingLifecycle;
-  const pendingWorkflowTooltip = isLifecycleWorkflowPending
-    ? t("GC_LIFECYCLE_REQUEST_PENDING") || "A request is already in progress. Please wait until the workflow is completed."
-    : "";
+  const pendingLifecycleStatuses = useMemo(
+    () => (PendingLifecycleStatuses || []).filter((s) => s.active !== false).map((s) => s.code),
+    [PendingLifecycleStatuses]
+  );
+  const isLifecycleWorkflowPending = pendingLifecycleStatuses.includes(appStatus);
+  const isLifecycleActionDisabled = isLifecycleWorkflowPending;
+  const pendingWorkflowTooltip = isLifecycleWorkflowPending ? t("GC_LIFECYCLE_REQUEST_PENDING") : "";
 
   const dueDate = appData?.dueDate || null;
   const paymentStatus = appData?.paymentStatus || null;
@@ -246,18 +256,18 @@ const GCApplicationDetails = () => {
   const floorNo = specs?.floorNo || null;
   const childApps = appData?.childGarbageApplications || [];
 
-  const getStatusColor = (status) => {
+  const getStatusClassName = (status) => {
     switch (status) {
       case "APPROVED":
       case "ACTIVE":
-        return "#00703c";
+        return "gc-status-active";
       case "DISCONNECTED":
-        return "#a82227";
+        return "gc-status-disconnected";
       case "PERMANENTLY_DISCONNECTED":
       case "REJECTED":
-        return "#d4351c";
+        return "gc-status-perm-disconnected";
       default:
-        return "#1d70b8";
+        return "gc-status-default";
     }
   };
 
@@ -287,10 +297,10 @@ const GCApplicationDetails = () => {
   }, [PermanentDisconnectionReason, t]);
 
   const submitLifecycleAction = async () => {
-    if (!selectedAction || isSubmittingLifecycle) return;
+    if (!selectedAction) return;
 
     if (!selectedReason) {
-      setShowToast({ key: "error", label: t("GC_PLEASE_SELECT_REASON") || "Please select a valid reason." });
+      setShowToast({ key: "error", label: t("GC_PLEASE_SELECT_REASON") });
       return;
     }
 
@@ -320,9 +330,7 @@ const GCApplicationDetails = () => {
 
       await mutateAsync(payload);
 
-      queryClient.invalidateQueries({ queryKey: ["GC_SEARCH_APPLICATIONS"] });
-      queryClient.invalidateQueries({ queryKey: ["workFlowDetails"] });
-      setShowToast({ key: "success", label: t(`GC_ACTION_SUCCESS_${selectedAction}`) || `${selectedAction} submitted successfully.` });
+      setShowToast({ key: "success", label: t(`GC_ACTION_SUCCESS_${selectedAction}`) });
       setSelectedAction(null);
       setSelectedReason(null);
       setComments("");
@@ -331,7 +339,7 @@ const GCApplicationDetails = () => {
       console.error("Workflow action error:", error);
       setShowToast({
         key: "error",
-        label: error?.response?.data?.Errors?.[0]?.message || t("GC_ACTION_FAILED") || "Action failed to execute.",
+        label: error?.response?.data?.Errors?.[0]?.message || t("GC_ACTION_FAILED"),
       });
     }
   };
@@ -361,7 +369,7 @@ const GCApplicationDetails = () => {
   if (!application) {
     return (
       <div className="cardHeaderWithOptions">
-        <Header>{t("GC_APPLICATION_NOT_FOUND") || "Application not found"}</Header>
+        <Header>{t("GC_APPLICATION_NOT_FOUND")}</Header>
       </div>
     );
   }
@@ -464,7 +472,9 @@ const GCApplicationDetails = () => {
       const priorDisconn = connLogsForReconn.find(
         (d) =>
           (d?.requestType === "DISCONNECTION" || d?.requestType === "PERMANENT_DISCONNECTION") &&
-          (d?.auditDetails?.createdTime || 0) <= (r?.auditDetails?.createdTime || Infinity)
+          d?.auditDetails?.createdTime &&
+          r?.auditDetails?.createdTime &&
+          d.auditDetails.createdTime <= r.auditDetails.createdTime
       );
       return {
         id: r?.id || `REC-${idx + 1}`,
@@ -497,8 +507,9 @@ const GCApplicationDetails = () => {
       requestNo: d?.requestNo || d?.id || `GC-DISC-${idx + 1}`,
       disconnectionType:
         d?.requestType === "PERMANENT_DISCONNECTION"
-          ? t("GC_TYPE_PERMANENT") || "Permanent"
-          : t("GC_TYPE_TEMPORARY") || "Temporary",
+          ? t("GC_TYPE_PERMANENT")
+          : t("GC_TYPE_TEMPORARY"),
+      isPermanent: d?.requestType === "PERMANENT_DISCONNECTION",
       pauseDate: d?.effectiveFrom || d?.auditDetails?.createdTime || t("CS_NA"),
       reason: d?.reason ? t(`GC_REASON_${d.reason}`) : t("CS_NA"),
       remarks: typeof d?.reasonDetails === "string" ? d.reasonDetails : t("CS_NA"),
@@ -510,9 +521,9 @@ const GCApplicationDetails = () => {
     <React.Fragment>
       <div>
         {/* Header with Title and MultiLink download dropdown (matching Employee view structure) */}
-        <div className="cardHeaderWithOptions" style={{ marginBottom: "20px" }}>
+        <div className="cardHeaderWithOptions gc-header-with-options">
           <Header styles={{ marginLeft: "0px", paddingTop: "10px", fontSize: "32px" }}>
-            {t("GC_APPLICATION_DETAILS") || "Garbage Service Details"}
+            {t("GC_APPLICATION_DETAILS")}
           </Header>
           {downloadOptions.length > 0 && (
             <MultiLink
@@ -532,7 +543,7 @@ const GCApplicationDetails = () => {
             <div className="app-details-section-title-wrap">
               <span className="app-details-section-accent-bar" />
               <CardSectionHeader className="app-details-section-title">
-                {t("GC_APPLICATION_SUMMARY") || "Application Summary"}
+                {t("GC_APPLICATION_SUMMARY")}
               </CardSectionHeader>
             </div>
           </div>
@@ -549,23 +560,14 @@ const GCApplicationDetails = () => {
             )}
             <div className="app-details-kv-cell">
               <p className="app-details-kv-label">{t("GC_APPLICATION_STATUS_LABEL")}</p>
-              <p className="app-details-kv-value" style={{ color: getStatusColor(appStatus), fontWeight: "bold" }}>
+              <p className={`app-details-kv-value ${getStatusClassName(appStatus)}`}>
                 {t(`GC_STATUS_${appStatus}`) || appStatus}
               </p>
             </div>
             <div className="app-details-kv-cell">
-              <p className="app-details-kv-label">{t("GC_PROPERTY_TYPE") || "Application Type"}</p>
+              <p className="app-details-kv-label">{t("GC_PROPERTY_TYPE")}</p>
               <p className="app-details-kv-value">
-                <span
-                  style={{
-                    backgroundColor: propertyType === "OWNER" ? "#1d70b8" : "#00703c",
-                    color: "#fff",
-                    padding: "2px 8px",
-                    borderRadius: "4px",
-                    fontSize: "12px",
-                    fontWeight: "bold",
-                  }}
-                >
+                <span className={`gc-badge ${propertyType === "OWNER" ? "primary" : "success"}`}>
                   {propertyType}
                 </span>
               </p>
@@ -586,7 +588,7 @@ const GCApplicationDetails = () => {
             )}
             {paymentStatus && (
               <div className="app-details-kv-cell">
-                <p className="app-details-kv-label">{t("GC_PAYMENT_STATUS") || "Payment Status"}</p>
+                <p className="app-details-kv-label">{t("GC_PAYMENT_STATUS")}</p>
                 <p className="app-details-kv-value">{paymentStatus}</p>
               </div>
             )}
@@ -736,10 +738,10 @@ const GCApplicationDetails = () => {
                 </CardSectionHeader>
               </div>
             </div>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "16px" }}>
+            <div className="gc-docs-grid">
               {docs.map((doc, index) => (
-                <div key={`doc-${index}`} style={{ minWidth: "220px", flex: "1 1 220px", marginBottom: "8px" }}>
-                  <CardSectionHeader style={{ fontSize: "14px", fontWeight: "600", marginBottom: "4px" }}>
+                <div key={`doc-${index}`} className="gc-doc-item">
+                  <CardSectionHeader className="gc-doc-item-header">
                     {t("GC_" + doc?.documentType?.replaceAll(".", "_"))}
                   </CardSectionHeader>
                   {GCDocuments ? (
@@ -760,11 +762,11 @@ const GCApplicationDetails = () => {
               <div className="app-details-section-title-wrap">
                 <span className="app-details-section-accent-bar" />
                 <CardSectionHeader className="app-details-section-title">
-                  {t("GC_TENANT_APPLICATIONS") || "Tenant Floor Connections"}
+                  {t("GC_TENANT_APPLICATIONS")}
                 </CardSectionHeader>
               </div>
             </div>
-            <div style={{ display: "flex", flexDirection: "column", gap: "12px", marginTop: "12px" }}>
+            <div className="gc-child-apps-list">
               {childApps.map((child, cIdx) => {
                 const childAppNo = child?.applicationNo || child?.garbageNo || `Tenant ${cIdx + 1}`;
                 const childFloor = child?.garbageSpecification?.floorNo || child?.floorNo || `${cIdx + 1}`;
@@ -772,27 +774,19 @@ const GCApplicationDetails = () => {
                 const childMobile = child?.applicantDetails?.[0]?.mobileNumber || child?.tenantDetails?.mobileNumber || t("CS_NA");
                 const childStatus = child?.status || "APPLICATION_CREATED";
                 const childConnStatus = child?.connectionStatus || childStatus;
+                const childBadgeClass =
+                  childConnStatus === "ACTIVE" || childStatus === "APPROVED"
+                    ? "success"
+                    : childConnStatus === "DISCONNECTED"
+                      ? "danger"
+                      : "primary";
                 return (
-                  <Card key={childAppNo} style={{ padding: "12px 16px", border: "1px solid #d6d5d4", borderRadius: "4px" }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
-                      <span style={{ fontWeight: "bold", fontSize: "16px" }}>
+                  <Card key={childAppNo} className="gc-child-app-card">
+                    <div className="gc-child-app-header">
+                      <span className="gc-child-app-title">
                         {formatFloor(childFloor)}: {childName}
                       </span>
-                      <span
-                        style={{
-                          padding: "2px 8px",
-                          borderRadius: "4px",
-                          fontSize: "12px",
-                          fontWeight: "bold",
-                          color: "#fff",
-                          backgroundColor:
-                            childConnStatus === "ACTIVE" || childStatus === "APPROVED"
-                              ? "#00703c"
-                              : childConnStatus === "DISCONNECTED"
-                                ? "#a82227"
-                                : "#1d70b8",
-                        }}
-                      >
+                      <span className={`gc-badge ${childBadgeClass}`}>
                         {childConnStatus}
                       </span>
                     </div>
@@ -821,8 +815,8 @@ const GCApplicationDetails = () => {
 
         {/* Tenant notice */}
         {!isOwner && (
-          <div style={{ padding: "12px", backgroundColor: "#f3f2f1", borderLeft: "4px solid #1d70b8", marginBottom: "24px", fontSize: "14px", color: "#505a5f" }}>
-            {t("GC_TENANT_NOTICE_OWNER_AUTHORITY") || "Only the property owner has the authority to request connection disconnection or reconnection for this property."}
+          <div className="gc-tenant-notice-banner">
+            {t("GC_TENANT_NOTICE_OWNER_AUTHORITY")}
           </div>
         )}
 
@@ -832,136 +826,61 @@ const GCApplicationDetails = () => {
             <div className="app-details-section-title-wrap">
               <span className="app-details-section-accent-bar" />
               <CardSectionHeader className="app-details-section-title">
-                {t("GC_HISTORY") || "History"}
+                {t("GC_HISTORY")}
               </CardSectionHeader>
             </div>
           </div>
 
-          <div style={{ display: "flex", gap: "16px", marginTop: "12px", flexWrap: "wrap" }}>
+          <div className="gc-history-cards-row">
             {/* 1. Payment History */}
-            <div
-              style={{
-                flex: "1 1 240px",
-                backgroundColor: "#f8fafc",
-                border: "1px solid #e2e8f0",
-                borderRadius: "6px",
-                padding: "16px",
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                gap: "12px",
-              }}
-            >
+            <div className="gc-history-card">
               <div>
-                <span style={{ fontWeight: "700", fontSize: "15px", color: "#0f172a", display: "block" }}>
-                  {t("GC_PAYMENT_HISTORY") || "Payment History"}
+                <span className="gc-history-card-title">
+                  {t("GC_PAYMENT_HISTORY")}
                 </span>
-                <span style={{ fontSize: "12px", color: "#64748b" }}>
-                  {t("GC_PAYMENT_HISTORY_DESC_SHORT") || "Past bills & receipts"}
+                <span className="gc-history-card-subtitle">
+                  {t("GC_PAYMENT_HISTORY_DESC_SHORT")}
                 </span>
               </div>
-              <button
-                type="button"
-                className="btn-secondary"
-                style={{
-                  backgroundColor: "#1d70b8",
-                  color: "#ffffff",
-                  border: "none",
-                  padding: "6px 16px",
-                  borderRadius: "4px",
-                  cursor: "pointer",
-                  fontWeight: "bold",
-                  fontSize: "14px",
-                  whiteSpace: "nowrap",
-                }}
+              <LinkButton
+                className="gc-history-view-btn"
+                label={t("GC_VIEW_BTN")}
                 onClick={() => setActiveHistoryModal("PAYMENT")}
-              >
-                {t("GC_VIEW_BTN") || "View"}
-              </button>
+              />
             </div>
 
             {/* 2. Reconnection History */}
-            <div
-              style={{
-                flex: "1 1 240px",
-                backgroundColor: "#f8fafc",
-                border: "1px solid #e2e8f0",
-                borderRadius: "6px",
-                padding: "16px",
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                gap: "12px",
-              }}
-            >
+            <div className="gc-history-card">
               <div>
-                <span style={{ fontWeight: "700", fontSize: "15px", color: "#0f172a", display: "block" }}>
-                  {t("GC_RECONNECTION_HISTORY") || "Reconnection History"}
+                <span className="gc-history-card-title">
+                  {t("GC_RECONNECTION_HISTORY")}
                 </span>
-                <span style={{ fontSize: "12px", color: "#64748b" }}>
-                  {t("GC_RECONNECTION_HISTORY_DESC_SHORT") || "Restoration cycles"}
+                <span className="gc-history-card-subtitle">
+                  {t("GC_RECONNECTION_HISTORY_DESC_SHORT")}
                 </span>
               </div>
-              <button
-                type="button"
-                className="btn-secondary"
-                style={{
-                  backgroundColor: "#1d70b8",
-                  color: "#ffffff",
-                  border: "none",
-                  padding: "6px 16px",
-                  borderRadius: "4px",
-                  cursor: "pointer",
-                  fontWeight: "bold",
-                  fontSize: "14px",
-                  whiteSpace: "nowrap",
-                }}
+              <LinkButton
+                className="gc-history-view-btn"
+                label={t("GC_VIEW_BTN")}
                 onClick={() => setActiveHistoryModal("RECONNECTION")}
-              >
-                {t("GC_VIEW_BTN") || "View"}
-              </button>
+              />
             </div>
 
             {/* 3. Disconnection History */}
-            <div
-              style={{
-                flex: "1 1 240px",
-                backgroundColor: "#f8fafc",
-                border: "1px solid #e2e8f0",
-                borderRadius: "6px",
-                padding: "16px",
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                gap: "12px",
-              }}
-            >
+            <div className="gc-history-card">
               <div>
-                <span style={{ fontWeight: "700", fontSize: "15px", color: "#0f172a", display: "block" }}>
-                  {t("GC_DISCONNECTION_HISTORY") || "Disconnection History"}
+                <span className="gc-history-card-title">
+                  {t("GC_DISCONNECTION_HISTORY")}
                 </span>
-                <span style={{ fontSize: "12px", color: "#64748b" }}>
-                  {t("GC_DISCONNECTION_HISTORY_DESC_SHORT") || "Pause & disconnect logs"}
+                <span className="gc-history-card-subtitle">
+                  {t("GC_DISCONNECTION_HISTORY_DESC_SHORT")}
                 </span>
               </div>
-              <button
-                type="button"
-                className="btn-secondary"
-                style={{
-                  backgroundColor: "#1d70b8",
-                  color: "#ffffff",
-                  border: "none",
-                  padding: "6px 16px",
-                  borderRadius: "4px",
-                  cursor: "pointer",
-                  fontWeight: "bold",
-                  fontSize: "14px",
-                  whiteSpace: "nowrap",
-                }}
+              <LinkButton
+                className="gc-history-view-btn"
+                label={t("GC_VIEW_BTN")}
                 onClick={() => setActiveHistoryModal("DISCONNECTION")}
-              >
-                {t("GC_VIEW_BTN") || "View"}
-              </button>
+              />
             </div>
           </div>
         </div>
@@ -972,7 +891,7 @@ const GCApplicationDetails = () => {
             <div className="app-details-section-title-wrap">
               <span className="app-details-section-accent-bar" />
               <CardSectionHeader className="app-details-section-title">
-                {t("CS_APPLICATION_DETAILS_APPLICATION_TIMELINE") || "Application Timeline"}
+                {t("CS_APPLICATION_DETAILS_APPLICATION_TIMELINE")}
               </CardSectionHeader>
             </div>
           </div>
@@ -980,11 +899,11 @@ const GCApplicationDetails = () => {
         </div>
 
         {/* Action Bar for Payments, Edits, and Owner-Only Lifecycle actions */}
-        <ActionBar style={{ display: "flex", gap: "10px", justifyContent: "flex-end" }}>
+        <ActionBar className="gc-action-bar">
           {/* Edit Button */}
           {appStatus === "EDIT_APPLICATION" && (
             <SubmitBar
-              label={t("GC_EDIT_APPLICATION") || "Edit Application"}
+              label={t("GC_EDIT_APPLICATION")}
               onSubmit={() => navigate(`/upyog-ui/citizen/gc/edit/${appNo}`)}
             />
           )}
@@ -992,7 +911,7 @@ const GCApplicationDetails = () => {
           {/* Make Payment Button */}
           {(appStatus === "PENDING_FOR_PAYMENT" || paymentStatus === "PENDING") && (
             <SubmitBar
-              label={t("CS_APPLICATION_DETAILS_MAKE_PAYMENT") || "Make Payment"}
+              label={t("CS_APPLICATION_DETAILS_MAKE_PAYMENT")}
               onSubmit={handleMakePayment}
             />
           )}
@@ -1002,48 +921,28 @@ const GCApplicationDetails = () => {
             <>
               <button
                 type="button"
-                className="btn-secondary"
+                className="btn-secondary gc-lifecycle-btn disconnect"
                 disabled={isLifecycleActionDisabled}
                 title={pendingWorkflowTooltip}
-                style={{
-                  backgroundColor: "#a82227",
-                  color: "#fff",
-                  border: "none",
-                  padding: "10px 18px",
-                  fontWeight: "bold",
-                  cursor: isLifecycleActionDisabled ? "not-allowed" : "pointer",
-                  opacity: isLifecycleActionDisabled ? 0.5 : 1,
-                  borderRadius: "4px",
-                }}
                 onClick={() => {
                   setSelectedAction("DISCONNECT");
                   setSelectedReason(disconnectReasons[0]);
                 }}
               >
-                {t("GC_ACTION_DISCONNECT") || "Disconnect Service"}
+                {t("GC_ACTION_DISCONNECT")}
               </button>
 
               <button
                 type="button"
-                className="btn-danger"
+                className="btn-danger gc-lifecycle-btn perm-disconnect"
                 disabled={isLifecycleActionDisabled}
                 title={pendingWorkflowTooltip}
-                style={{
-                  backgroundColor: "#d4351c",
-                  color: "#fff",
-                  border: "none",
-                  padding: "10px 18px",
-                  fontWeight: "bold",
-                  cursor: isLifecycleActionDisabled ? "not-allowed" : "pointer",
-                  opacity: isLifecycleActionDisabled ? 0.5 : 1,
-                  borderRadius: "4px",
-                }}
                 onClick={() => {
                   setSelectedAction("PERMANENT_DISCONNECT");
                   setSelectedReason(permDisconnectReasons[0]);
                 }}
               >
-                {t("GC_ACTION_PERMANENT_DISCONNECT") || "Permanent Disconnection"}
+                {t("GC_ACTION_PERMANENT_DISCONNECT")}
               </button>
             </>
           )}
@@ -1052,48 +951,28 @@ const GCApplicationDetails = () => {
             <>
               <button
                 type="button"
-                className="btn-primary"
+                className="btn-primary gc-lifecycle-btn reconnect"
                 disabled={isLifecycleActionDisabled}
                 title={pendingWorkflowTooltip}
-                style={{
-                  backgroundColor: "#00703c",
-                  color: "#fff",
-                  border: "none",
-                  padding: "10px 18px",
-                  fontWeight: "bold",
-                  cursor: isLifecycleActionDisabled ? "not-allowed" : "pointer",
-                  opacity: isLifecycleActionDisabled ? 0.5 : 1,
-                  borderRadius: "4px",
-                }}
                 onClick={() => {
                   setSelectedAction("RECONNECT");
                   setSelectedReason(reconnectReasons[0]);
                 }}
               >
-                {t("GC_ACTION_RECONNECT") || "Reconnect Service"}
+                {t("GC_ACTION_RECONNECT")}
               </button>
 
               <button
                 type="button"
-                className="btn-danger"
+                className="btn-danger gc-lifecycle-btn perm-disconnect"
                 disabled={isLifecycleActionDisabled}
                 title={pendingWorkflowTooltip}
-                style={{
-                  backgroundColor: "#d4351c",
-                  color: "#fff",
-                  border: "none",
-                  padding: "10px 18px",
-                  fontWeight: "bold",
-                  cursor: isLifecycleActionDisabled ? "not-allowed" : "pointer",
-                  opacity: isLifecycleActionDisabled ? 0.5 : 1,
-                  borderRadius: "4px",
-                }}
                 onClick={() => {
                   setSelectedAction("PERMANENT_DISCONNECT");
                   setSelectedReason(permDisconnectReasons[0]);
                 }}
               >
-                {t("GC_ACTION_PERMANENT_DISCONNECT") || "Permanent Disconnection"}
+                {t("GC_ACTION_PERMANENT_DISCONNECT")}
               </button>
             </>
           )}
@@ -1105,71 +984,39 @@ const GCApplicationDetails = () => {
             headerBarMain={
               <h1 className="heading-m">
                 {selectedAction === "DISCONNECT"
-                  ? t("GC_MODAL_TITLE_DISCONNECT") || "Temporary Service Disconnection"
+                  ? t("GC_MODAL_TITLE_DISCONNECT")
                   : selectedAction === "RECONNECT"
-                    ? t("GC_MODAL_TITLE_RECONNECT") || "Service Reconnection Request"
-                    : t("GC_MODAL_TITLE_PERM_DISCONNECT") || "Permanent Service Disconnection"}
+                    ? t("GC_MODAL_TITLE_RECONNECT")
+                    : t("GC_MODAL_TITLE_PERM_DISCONNECT")}
               </h1>
             }
             headerBarEnd={<CloseBtn onClick={() => setSelectedAction(null)} />}
             actionCancelLabel={t("CS_COMMON_CANCEL")}
             actionCancelOnSubmit={() => setSelectedAction(null)}
-            actionSaveLabel={isSubmittingLifecycle ? (t("CS_COMMON_SUBMITTING") || "Submitting...") : (t("CS_COMMON_CONFIRM_SUBMIT") || "Confirm & Submit")}
+            actionSaveLabel={t("CS_COMMON_CONFIRM_SUBMIT")}
             actionSaveOnSubmit={submitLifecycleAction}
-            isDisabled={isSubmittingLifecycle}
           >
-            <Card style={{ padding: "8px 0", boxShadow: "none", margin: 0 }}>
+            <Card className="gc-lifecycle-modal-card">
               {selectedAction === "PERMANENT_DISCONNECT" && (
-                <div
-                  style={{
-                    backgroundColor: "#fff5f5",
-                    border: "1px solid #d4351c",
-                    padding: "12px",
-                    borderRadius: "4px",
-                    marginBottom: "16px",
-                    color: "#d4351c",
-                    fontSize: "13px",
-                    fontWeight: "500",
-                  }}
-                >
-                  ⚠️ {t("GC_PERMANENT_DISCONNECT_WARNING") || "Caution: Permanent disconnection terminates this garbage collection account permanently. No future reconnections will be permitted."}
+                <div className="gc-lifecycle-banner danger">
+                  ⚠️ {t("GC_PERMANENT_DISCONNECT_WARNING")}
                 </div>
               )}
 
               {selectedAction === "DISCONNECT" && (
-                <div
-                  style={{
-                    backgroundColor: "#fff8e6",
-                    border: "1px solid #f3b200",
-                    padding: "12px",
-                    borderRadius: "4px",
-                    marginBottom: "16px",
-                    color: "#505a5f",
-                    fontSize: "13px",
-                  }}
-                >
-                  ℹ️ {t("GC_DISCONNECT_INFO") || "Monthly demand generation will immediately halt while disconnected. Only the property owner can reconnect."}
+                <div className="gc-lifecycle-banner warning">
+                  ℹ️ {t("GC_DISCONNECT_INFO")}
                 </div>
               )}
 
               {selectedAction === "RECONNECT" && (
-                <div
-                  style={{
-                    backgroundColor: "#f3fdf5",
-                    border: "1px solid #00703c",
-                    padding: "12px",
-                    borderRadius: "4px",
-                    marginBottom: "16px",
-                    color: "#00703c",
-                    fontSize: "13px",
-                  }}
-                >
-                  ℹ️ {t("GC_RECONNECT_INFO") || "Monthly demand generation will resume upon approved reconnection. Zero arrears are required."}
+                <div className="gc-lifecycle-banner success">
+                  ℹ️ {t("GC_RECONNECT_INFO")}
                 </div>
               )}
 
-              <CardText style={{ fontWeight: "600", marginBottom: "6px" }}>
-                {t("GC_SELECT_REASON") || "Select Reason"} <span style={{ color: "#d4351c" }}>*</span>
+              <CardText className="gc-modal-field-label">
+                {t("GC_SELECT_REASON")} <span className="gc-required-asterisk">*</span>
               </CardText>
               <Dropdown
                 option={
@@ -1182,18 +1029,18 @@ const GCApplicationDetails = () => {
                 optionKey="name"
                 selected={selectedReason}
                 select={(val) => setSelectedReason(val)}
-                placeholder={t("GC_CHOOSE_REASON") || "Choose a reason"}
+                placeholder={t("GC_CHOOSE_REASON")}
                 t={t}
               />
 
-              <div style={{ marginTop: "16px" }}>
-                <CardText style={{ fontWeight: "600", marginBottom: "6px" }}>
-                  {t("GC_REASON_DETAILS_REMARKS") || "Remarks / Additional Details"}
+              <div className="gc-modal-field-group">
+                <CardText className="gc-modal-field-label">
+                  {t("GC_REASON_DETAILS_REMARKS")}
                 </CardText>
                 <TextArea
                   value={comments}
                   onChange={(e) => setComments(e.target.value)}
-                  placeholder={t("GC_ENTER_REMARKS_PLACEHOLDER") || "Enter remarks or inspection details..."}
+                  placeholder={t("GC_ENTER_REMARKS_PLACEHOLDER")}
                 />
               </div>
             </Card>
@@ -1206,87 +1053,77 @@ const GCApplicationDetails = () => {
             headerBarMain={
               <h1 className="heading-m">
                 {activeHistoryModal === "PAYMENT"
-                  ? t("GC_PAYMENT_HISTORY_MODAL") || "Payment History (All Payments Done Till Date)"
+                  ? t("GC_PAYMENT_HISTORY_MODAL")
                   : activeHistoryModal === "RECONNECTION"
-                    ? t("GC_RECONNECTION_HISTORY_MODAL") || "Reconnection History"
-                    : t("GC_DISCONNECTION_HISTORY_MODAL") || "Disconnection History"}
+                    ? t("GC_RECONNECTION_HISTORY_MODAL")
+                    : t("GC_DISCONNECTION_HISTORY_MODAL")}
               </h1>
             }
             headerBarEnd={<CloseBtn onClick={() => setActiveHistoryModal(null)} />}
-            actionCancelLabel={t("CS_COMMON_CLOSE") || "Close"}
+            actionCancelLabel={t("CS_COMMON_CLOSE")}
             actionCancelOnSubmit={() => setActiveHistoryModal(null)}
             hideSubmit={true}
             popupStyles={{ width: "1050px", maxWidth: "96vw", maxHeight: "88vh" }}
           >
-            <div style={{ padding: "8px 0", overflowX: "auto" }}>
+            <div className="gc-history-modal-body">
               {/* 1. Payment History Table: matching PT layout in modal */}
               {activeHistoryModal === "PAYMENT" && (
                 <div>
-                  <div style={{ marginBottom: "12px", color: "#505a5f", fontSize: "14px" }}>
-                    {t("GC_PAYMENTS_TILL_DATE_DESC") || "Showing all bill and service fee payments made for this garbage collection connection till date."}
+                  <div className="gc-history-modal-desc">
+                    {t("GC_PAYMENTS_TILL_DATE_DESC")}
                   </div>
                   {isPaymentLoading ? (
                     <Loader />
                   ) : paymentHistoryList.length === 0 ? (
-                    <div style={{ padding: "32px 16px", textAlign: "center", color: "#505a5f", fontSize: "14px" }}>
-                      {t("GC_NO_PAYMENTS_HISTORY") || "No payment history records found."}
+                    <div className="gc-history-modal-empty">
+                      {t("GC_NO_PAYMENTS_HISTORY")}
                     </div>
                   ) : (
-                    <div style={{ overflowX: "auto" }}>
-                      <table className="app-details-modern-table" style={{ width: "100%", borderCollapse: "collapse", minWidth: "900px" }}>
+                    <div className="gc-history-table-scroll">
+                      <table className="app-details-modern-table gc-history-table min-w-900">
                         <thead>
                           <tr>
-                            <th>{t("PT_HISTORY_BILL_PERIOD") || "Bill Period"}</th>
-                            <th>{t("PT_HISTORY_BILL_NO") || "Bill No."}</th>
-                            <th>{t("PT_HISTORY_RECEIPT_NO") || "Receipt No."}</th>
-                            <th>{t("PT_HISTORY_PAYMENT_DATE") || "Payment Date"}</th>
-                            <th>{t("PT_HISTORY_AMOUNT_PAID") || "Amount Paid"}</th>
-                            <th>{t("PT_HISTORY_PAYMENT_STATUS") || "Payment Status"}</th>
-                            <th>{t("PT_DUPLICATE_TAX_BILLS") || "Duplicate Tax Bills"}</th>
+                            <th>{t("PT_HISTORY_BILL_PERIOD")}</th>
+                            <th>{t("PT_HISTORY_BILL_NO")}</th>
+                            <th>{t("PT_HISTORY_RECEIPT_NO")}</th>
+                            <th>{t("PT_HISTORY_PAYMENT_DATE")}</th>
+                            <th>{t("PT_HISTORY_AMOUNT_PAID")}</th>
+                            <th>{t("PT_HISTORY_PAYMENT_STATUS")}</th>
+                            <th>{t("PT_DUPLICATE_TAX_BILLS")}</th>
                           </tr>
                         </thead>
                         <tbody>
                           {paymentHistoryList.map((item, idx) => (
                             <tr key={item.id || idx}>
                               <td>{item.billPeriod}</td>
-                              <td style={{ fontWeight: "600" }}>{item.billNo}</td>
-                              <td style={{ fontWeight: "600" }}>{item.receiptNo}</td>
+                              <td className="gc-td-semibold">{item.billNo}</td>
+                              <td className="gc-td-semibold">{item.receiptNo}</td>
                               <td>{formatDisplayDate(item.paymentDate)}</td>
-                              <td style={{ fontWeight: "bold" }}>₹ {item.amount !== undefined ? item.amount : 0}</td>
+                              <td className="gc-td-bold">₹ {item.amount !== undefined ? item.amount : 0}</td>
                               <td>
                                 <span
-                                  style={{
-                                    padding: "2px 8px",
-                                    borderRadius: "4px",
-                                    fontSize: "12px",
-                                    fontWeight: "bold",
-                                    backgroundColor:
-                                      item.status === "SUCCESS" || item.status === "PAID" || item.status === "CS_PAID"
-                                        ? "#e6f4ea"
-                                        : "#fef7e0",
-                                    color:
-                                      item.status === "SUCCESS" || item.status === "PAID" || item.status === "CS_PAID"
-                                        ? "#137333"
-                                        : "#b06000",
-                                  }}
+                                  className={`gc-history-status-pill ${
+                                    item.status === "SUCCESS" || item.status === "PAID" || item.status === "CS_PAID"
+                                      ? "paid"
+                                      : "pending"
+                                  }`}
                                 >
                                   {t(`CS_${item.status}`) || item.status}
                                 </span>
                               </td>
                               <td>
-                                <button
-                                  type="button"
-                                  style={{
-                                    background: "none",
-                                    border: "none",
-                                    color: "#1d70b8",
-                                    textDecoration: "underline",
-                                    cursor: "pointer",
-                                    fontWeight: "600",
-                                    display: "inline-flex",
-                                    alignItems: "center",
-                                    gap: "6px",
-                                  }}
+                                <LinkButton
+                                  className="gc-receipt-download-btn"
+                                  label={
+                                    <React.Fragment>
+                                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                                        <polyline points="7 10 12 15 17 10" />
+                                        <line x1="12" y1="15" x2="12" y2="3" />
+                                      </svg>
+                                      {t("PT_DOWNLOAD_RECEIPT")}
+                                    </React.Fragment>
+                                  }
                                   onClick={() => {
                                     if (item.rawPayment) {
                                       downloadGCReceipt(item.rawPayment.tenantId || tenantId, item.rawPayment);
@@ -1302,14 +1139,7 @@ const GCApplicationDetails = () => {
                                       });
                                     }
                                   }}
-                                >
-                                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                                    <polyline points="7 10 12 15 17 10" />
-                                    <line x1="12" y1="15" x2="12" y2="3" />
-                                  </svg>
-                                  {t("PT_DOWNLOAD_RECEIPT") || t("GC_DOWNLOAD_RECEIPT") || "Download"}
-                                </button>
+                                />
                               </td>
                             </tr>
                           ))}
@@ -1323,47 +1153,42 @@ const GCApplicationDetails = () => {
               {/* 2. Reconnection History Table: Disconnection date -> Reconnected date */}
               {activeHistoryModal === "RECONNECTION" && (
                 <div>
-                  <div style={{ marginBottom: "12px", color: "#505a5f", fontSize: "14px" }}>
-                    {t("GC_RECONNECTION_HISTORY_DESC") || "Showing disconnection date and subsequent reconnected date for each restoration cycle."}
+                  <div className="gc-history-modal-desc">
+                    {t("GC_RECONNECTION_HISTORY_DESC")}
                   </div>
                   {isReconnLoading ? (
                     <Loader />
                   ) : reconnectionHistoryList.length === 0 ? (
-                    <div style={{ padding: "32px 16px", textAlign: "center", color: "#505a5f", fontSize: "14px" }}>
-                      {t("GC_NO_RECONNECTION_HISTORY") || "No reconnection records found."}
+                    <div className="gc-history-modal-empty">
+                      {t("GC_NO_RECONNECTION_HISTORY")}
                     </div>
                   ) : (
-                    <table className="app-details-modern-table" style={{ width: "100%", borderCollapse: "collapse" }}>
+                    <table className="app-details-modern-table gc-history-table">
                       <thead>
                         <tr>
-                          <th>{t("GC_REQUEST_NO") || "Request No"}</th>
-                          <th>{t("GC_DISCONNECTION_DATE") || "Disconnection (Pause) Date"}</th>
-                          <th>{t("GC_RECONNECTED_DATE") || "Reconnected Date"}</th>
-                          <th>{t("GC_REASON") || "Reason"}</th>
-                          <th>{t("GC_REMARKS") || "Remarks"}</th>
-                          <th>{t("GC_STATUS") || "Status"}</th>
+                          <th>{t("GC_REQUEST_NO")}</th>
+                          <th>{t("GC_DISCONNECTION_DATE")}</th>
+                          <th>{t("GC_RECONNECTED_DATE")}</th>
+                          <th>{t("GC_REASON")}</th>
+                          <th>{t("GC_REMARKS")}</th>
+                          <th>{t("GC_STATUS")}</th>
                         </tr>
                       </thead>
                       <tbody>
                         {reconnectionHistoryList.map((item, idx) => (
                           <tr key={item.id || idx}>
-                            <td style={{ fontWeight: "600" }}>{item.requestNo}</td>
-                            <td style={{ color: "#a82227", fontWeight: "600" }}>{formatDisplayDate(item.pauseDate)}</td>
-                            <td style={{ color: "#00703c", fontWeight: "bold" }}>
+                            <td className="gc-td-semibold">{item.requestNo}</td>
+                            <td className="gc-status-disconnected">{formatDisplayDate(item.pauseDate)}</td>
+                            <td className="gc-status-active">
                               {formatDisplayDate(item.reconnectedDate)}
                             </td>
                             <td>{item.reason}</td>
                             <td>{item.remarks}</td>
                             <td>
                               <span
-                                style={{
-                                  padding: "2px 8px",
-                                  borderRadius: "4px",
-                                  fontSize: "12px",
-                                  fontWeight: "bold",
-                                  backgroundColor: item.status === "APPROVED" ? "#e6f4ea" : "#e8f0fe",
-                                  color: item.status === "APPROVED" ? "#137333" : "#1a73e8",
-                                }}
+                                className={`gc-history-status-pill ${
+                                  item.status === "APPROVED" ? "approved" : "default"
+                                }`}
                               >
                                 {item.status}
                               </span>
@@ -1379,56 +1204,46 @@ const GCApplicationDetails = () => {
               {/* 3. Disconnection History Table: Disconnection date */}
               {activeHistoryModal === "DISCONNECTION" && (
                 <div>
-                  <div style={{ marginBottom: "12px", color: "#505a5f", fontSize: "14px" }}>
-                    {t("GC_DISCONNECTION_HISTORY_DESC") || "Showing all service disconnection and pause events for this garbage account."}
+                  <div className="gc-history-modal-desc">
+                    {t("GC_DISCONNECTION_HISTORY_DESC")}
                   </div>
                   {isDisconnLoading ? (
                     <Loader />
                   ) : disconnectionHistoryList.length === 0 ? (
-                    <div style={{ padding: "32px 16px", textAlign: "center", color: "#505a5f", fontSize: "14px" }}>
-                      {t("GC_NO_DISCONNECTION_HISTORY") || "No disconnection records found."}
+                    <div className="gc-history-modal-empty">
+                      {t("GC_NO_DISCONNECTION_HISTORY")}
                     </div>
                   ) : (
-                    <table className="app-details-modern-table" style={{ width: "100%", borderCollapse: "collapse" }}>
+                    <table className="app-details-modern-table gc-history-table">
                       <thead>
                         <tr>
-                          <th>{t("GC_REQUEST_NO") || "Request No"}</th>
-                          <th>{t("GC_DISCONNECTION_TYPE") || "Disconnection Type"}</th>
-                          <th>{t("GC_DISCONNECTION_DATE") || "Disconnection Date"}</th>
-                          <th>{t("GC_REASON") || "Reason"}</th>
-                          <th>{t("GC_REMARKS") || "Remarks"}</th>
-                          <th>{t("GC_STATUS") || "Status"}</th>
+                          <th>{t("GC_REQUEST_NO")}</th>
+                          <th>{t("GC_DISCONNECTION_TYPE")}</th>
+                          <th>{t("GC_DISCONNECTION_DATE")}</th>
+                          <th>{t("GC_REASON")}</th>
+                          <th>{t("GC_REMARKS")}</th>
+                          <th>{t("GC_STATUS")}</th>
                         </tr>
                       </thead>
                       <tbody>
                         {disconnectionHistoryList.map((item, idx) => (
                           <tr key={item.id || idx}>
-                            <td style={{ fontWeight: "600" }}>{item.requestNo}</td>
+                            <td className="gc-td-semibold">{item.requestNo}</td>
                             <td>
-                              <span
-                                style={{
-                                  fontWeight: "600",
-                                  color: String(item?.disconnectionType || "").includes("Permanent") ? "#d4351c" : "#a82227",
-                                }}
-                              >
+                              <span className={item?.isPermanent ? "gc-status-perm-disconnected" : "gc-status-disconnected"}>
                                 {item.disconnectionType}
                               </span>
                             </td>
-                            <td style={{ color: "#a82227", fontWeight: "bold" }}>
+                            <td className="gc-status-disconnected">
                               {formatDisplayDate(item.pauseDate)}
                             </td>
                             <td>{item.reason}</td>
                             <td>{item.remarks}</td>
                             <td>
                               <span
-                                style={{
-                                  padding: "2px 8px",
-                                  borderRadius: "4px",
-                                  fontSize: "12px",
-                                  fontWeight: "bold",
-                                  backgroundColor: item.status === "APPROVED" ? "#e6f4ea" : "#e8f0fe",
-                                  color: item.status === "APPROVED" ? "#137333" : "#1a73e8",
-                                }}
+                                className={`gc-history-status-pill ${
+                                  item.status === "APPROVED" ? "approved" : "default"
+                                }`}
                               >
                                 {item.status}
                               </span>
