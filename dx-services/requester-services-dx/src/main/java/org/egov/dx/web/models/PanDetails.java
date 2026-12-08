@@ -12,7 +12,6 @@ import lombok.ToString;
 
 /**
  * Verified PAN entity details returned to UPYOG callers.
- * Excludes raw PAN, registered full name, and Aadhaar seeding status to protect citizen PII.
  *
  * @author UPYOG Team
  * @since 1.0.0
@@ -28,7 +27,7 @@ import lombok.ToString;
 public class PanDetails {
 
     /**
-     * Unmasked PAN (excluded in client responses for PII protection).
+     * Unmasked PAN.
      */
     @JsonProperty("pan")
     private String pan;
@@ -40,7 +39,7 @@ public class PanDetails {
     private String maskedPan;
 
     /**
-     * Registered full name (excluded in public verify responses to prevent PAN-to-name harvesting).
+     * Registered full name on the PAN card.
      */
     @JsonProperty("fullName")
     private String fullName;
@@ -58,7 +57,19 @@ public class PanDetails {
     private String panStatus;
 
     /**
-     * Aadhaar seeding status flag (excluded in client responses for privacy).
+     * Date of birth or incorporation on PAN record.
+     */
+    @JsonProperty("dob")
+    private String dob;
+
+    /**
+     * Gender recorded on PAN.
+     */
+    @JsonProperty("gender")
+    private String gender;
+
+    /**
+     * Aadhaar seeding status flag ("Y", "N", "NA").
      */
     @JsonProperty("aadhaarSeedingStatus")
     private String aadhaarSeedingStatus;

@@ -95,9 +95,10 @@ class PanVerificationServiceTest {
         assertTrue(response.getIsVerified());
         assertEquals("BLRPA****A", response.getMaskedPan());
         assertNotNull(response.getPanDetails());
-        assertNull(response.getPanDetails().getPan()); // unmasked PAN protected/omitted
+        assertEquals("BLRPA0001A", response.getPanDetails().getPan());
         assertEquals("BLRPA****A", response.getPanDetails().getMaskedPan());
-        assertNull(response.getPanDetails().getFullName()); // registered full name omitted to prevent harvesting
+        assertEquals("RAHUL SHARMA", response.getPanDetails().getFullName());
+        assertEquals("Y", response.getPanDetails().getAadhaarSeedingStatus());
         assertEquals("Individual", response.getPanDetails().getCategory());
         assertEquals(PanConstants.STATUS_EXISTING_AND_VALID, response.getPanDetails().getPanStatus());
         assertTrue(response.getPanDetails().getNameMatch());
@@ -201,5 +202,51 @@ class PanVerificationServiceTest {
 
         CustomException ce = assertThrows(CustomException.class, () -> service.verifyPan(request));
         assertEquals(PanConstants.ERR_CODE_GATEWAY_ERROR, ce.getCode());
+    }
+
+    /**
+     * Tests Verify Pan succeeds when only PAN and tenantId are provided without fullName or dob.
+     */
+    @Test
+    void testVerifyPan_PanOnlySuccess() {
+        PanVerificationRequest request = PanVerificationRequest.builder()
+                .requestInfo(new RequestInfo())
+                .pan("AAAPS0001B")
+                .tenantId("pg.citya")
+                .build();
+
+        VendorPanVerificationResponse.ResponseParams vParams = VendorPanVerificationResponse.ResponseParams.builder()
+                .pan("AAAPS0001B")
+                .fullName("AARAV SHARMA")
+                .category("Individual")
+                .panStatus(PanConstants.STATUS_EXISTING_AND_VALID)
+                .dob("24/01/1972")
+                .gender("M")
+                .seedingStatus("Y")
+                .build();
+
+        VendorPanVerificationResponse vRes = VendorPanVerificationResponse.builder()
+                .header(VendorPanVerificationResponse.ResponseHeader.builder()
+                        .status(PanConstants.STATUS_SUCCESS)
+                        .statusCode("200")
+                        .build())
+                .responseParams(vParams)
+                .build();
+
+        when(gatewayAdapter.verifyPan(any(VendorPanVerificationRequest.class))).thenReturn(vRes);
+
+        PanVerificationResponse response = service.verifyPan(request);
+        assertNotNull(response);
+        assertTrue(response.getIsVerified());
+        assertEquals("AAAPS****B", response.getMaskedPan());
+        assertNotNull(response.getPanDetails());
+        assertEquals("AAAPS0001B", response.getPanDetails().getPan());
+        assertEquals("AARAV SHARMA", response.getPanDetails().getFullName());
+        assertEquals("24/01/1972", response.getPanDetails().getDob());
+        assertEquals("M", response.getPanDetails().getGender());
+        assertEquals("Y", response.getPanDetails().getAadhaarSeedingStatus());
+        assertEquals(PanConstants.STATUS_EXISTING_AND_VALID, response.getPanDetails().getPanStatus());
+        assertNull(response.getPanDetails().getNameMatch());
+        assertNull(response.getPanDetails().getDobMatch());
     }
 }
