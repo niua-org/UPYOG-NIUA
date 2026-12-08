@@ -269,7 +269,7 @@ export default defineConfig(({ mode }) => {
 
     cacheDir: path.resolve(__dirname, "node_modules/.vite"),
 
-    base: isProd ? "/sv-ui/" : "/",
+    base: "/sv-ui/",
 
     define: {
       "process.env": JSON.stringify({
@@ -280,7 +280,8 @@ export default defineConfig(({ mode }) => {
 
     resolve: {
       alias: moduleAliases,
-      dedupe: ["react", "react-dom", "@tanstack/react-query", "react-router-dom", "i18next", "react-i18next"],
+      preserveSymlinks: true,
+      dedupe: ["react", "react-dom", "@tanstack/react-query", "react-router-dom", "i18next", "react-i18next", "@nudmcdgnpm/digit-ui-react-components"],
     },
 
     esbuild: {
