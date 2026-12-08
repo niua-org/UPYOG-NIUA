@@ -72,13 +72,14 @@ const EmployeeApp = ({ path }) => {
   const EnhancedReport = Digit?.ComponentRegistryService?.getComponent("EnhancedReport");
 
   const isResponse = window.location.href.includes("/response");
+  const isInbox = location.pathname.includes("/ndc/inbox") || location.pathname.includes("/ndc/pt-inbox");
 
   return (
     <Fragment>
       <div className="ground-container">
         {!isResponse ? (
           <div style={{ display: "flex", alignItems: "center" }}>
-            <BackButton location={location} />
+            {!isInbox && <BackButton location={location} />}
             <NDCBreadCrumbs location={location} />
           </div>
         ) : null}

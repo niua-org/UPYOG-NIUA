@@ -355,7 +355,8 @@
 
   /* Step 1: Reason & Property Search Fields */
   .ndc-reason-field,
-  .ndc-property-field {
+  .ndc-property-field,
+  .ndc-search-city-container {
     width: 100% !important;
     max-width: 460px !important;
     margin-bottom: 22px !important;
@@ -1162,6 +1163,94 @@
       border-radius: 10px !important;
       background: linear-gradient(135deg, #a82227 0%, #8f1b20 100%) !important;
       box-shadow: 0 4px 12px rgba(168, 34, 39, 0.25) !important;
+    }
+  }
+
+  /* Modal Cancel & Pay buttons (override .label-field-pair h2 width/color leaks) */
+  .popup-wrap .popup-module .popup-module-action-bar {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    gap: 12px !important;
+    margin-top: 20px !important;
+    padding-top: 16px !important;
+    border-top: 1px solid #e2e8f0 !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+
+    button.selector-button-border {
+      width: auto !important;
+      min-width: 120px !important;
+      height: 40px !important;
+      min-height: 40px !important;
+      padding: 0 22px !important;
+      margin: 0 !important;
+      border-radius: 8px !important;
+      background: #ffffff !important;
+      border: 1px solid #cbd5e1 !important;
+      display: inline-flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      box-sizing: border-box !important;
+      cursor: pointer !important;
+      transition: background 0.2s ease, border-color 0.2s ease !important;
+
+      &:hover {
+        background: #f8fafc !important;
+        border-color: #94a3b8 !important;
+      }
+
+      h2 {
+        width: auto !important;
+        min-width: 0 !important;
+        max-width: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        font-size: 14px !important;
+        font-weight: 600 !important;
+        line-height: 1.2 !important;
+        color: #334155 !important;
+        text-align: center !important;
+        white-space: nowrap !important;
+      }
+    }
+
+    button.selector-button-primary,
+    button.selector-button-primary-disabled {
+      width: auto !important;
+      min-width: 120px !important;
+      height: 40px !important;
+      min-height: 40px !important;
+      padding: 0 24px !important;
+      margin: 0 !important;
+      border-radius: 8px !important;
+      background: linear-gradient(135deg, #a82227 0%, #8f1b20 100%) !important;
+      border: none !important;
+      box-shadow: 0 3px 10px rgba(168, 34, 39, 0.22) !important;
+      display: inline-flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      box-sizing: border-box !important;
+      cursor: pointer !important;
+      transition: background 0.2s ease !important;
+
+      &:hover {
+        background: #8f1b20 !important;
+      }
+
+      h2 {
+        width: auto !important;
+        min-width: 0 !important;
+        max-width: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        font-size: 14px !important;
+        font-weight: 600 !important;
+        line-height: 1.2 !important;
+        color: #ffffff !important;
+        text-align: center !important;
+        white-space: nowrap !important;
+      }
     }
   }
 }

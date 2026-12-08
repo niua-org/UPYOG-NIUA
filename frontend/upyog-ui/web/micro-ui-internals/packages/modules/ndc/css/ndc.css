@@ -626,8 +626,13 @@
 }
 
 .ndc-search-city-container {
+  width: 100%;
   margin-bottom: 16px;
   max-width: 340px;
+}
+
+.citizen-ndc-page .ndc-search-city-container {
+  max-width: 460px;
 }
 
 .ndc-search-city-container label {
@@ -1105,4 +1110,62 @@
     width: 100%;
     max-width: 100%;
   }
+}
+
+/* Modal Cancel & Pay action buttons inside NDC form */
+.ndc-form-root .popup-wrap .popup-module .popup-module-action-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.ndc-form-root .popup-wrap .popup-module .popup-module-action-bar button.selector-button-border,
+.ndc-form-root .popup-wrap .popup-module .popup-module-action-bar button.selector-button-primary {
+  width: auto !important;
+  min-width: 120px !important;
+  height: 40px !important;
+  min-height: 40px !important;
+  padding: 0 22px !important;
+  margin: 0 !important;
+  border-radius: 8px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  box-sizing: border-box !important;
+}
+
+.ndc-form-root .popup-wrap .popup-module .popup-module-action-bar button.selector-button-border {
+  background: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+}
+
+.ndc-form-root .popup-wrap .popup-module .popup-module-action-bar button.selector-button-primary {
+  background: #a82227 !important;
+  border: none !important;
+}
+
+.ndc-form-root .popup-wrap .popup-module .popup-module-action-bar button.selector-button-border h2,
+.ndc-form-root .popup-wrap .popup-module .popup-module-action-bar button.selector-button-primary h2 {
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  text-align: center !important;
+  white-space: nowrap !important;
+}
+
+.ndc-form-root .popup-wrap .popup-module .popup-module-action-bar button.selector-button-primary h2 {
+  color: #ffffff !important;
+}
+
+.ndc-response-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin-top: 16px;
 }

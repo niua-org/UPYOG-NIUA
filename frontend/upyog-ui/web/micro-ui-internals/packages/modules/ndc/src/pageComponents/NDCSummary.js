@@ -52,7 +52,7 @@ const NDCSummary = ({ formData, goNext, onGoBack, onEditStep }) => {
 
   const remarks = propertyDetails?.remarks || "NA";
 
-  const propertyId = formData?.NDCDetails?.cpt?.id || formData?.NDCDetails?.cpt?.details?.propertyId || "NA";
+  const propertyId = formData?.NDCDetails?.cpt?.id || "NA";
 
   const waterConnection = propertyDetails?.waterConnection || [];
 
@@ -256,19 +256,17 @@ const NDCSummary = ({ formData, goNext, onGoBack, onEditStep }) => {
         <div className="ndc-summary-section">
           {renderSectionHeader(t("Application Details"), () => handleEdit(1))}
 
-          {renderLabel(t("Address"), address)}
-
           {renderLabel(t("NDC Reason"), ndcReason)}
 
           {renderLabel(t("Remarks"), remarks)}
 
-          {renderLabel(t("Water Connection"), waterConnectionValue)}
-
-          {renderLabel(t("Sewerage Connection"), sewerageConnectionValue)}
+          {renderLabel(t("Property ID"), propertyId)}
 
           {renderLabel(t("Trade License"), tradeLicenseValue)}
 
-          {renderLabel(t("Property ID"), propertyId)}
+          {renderLabel(t("Water Connection"), waterConnectionValue)}
+
+          {renderLabel(t("Sewerage Connection"), sewerageConnectionValue)}
         </div>
 
         {/* =================================================

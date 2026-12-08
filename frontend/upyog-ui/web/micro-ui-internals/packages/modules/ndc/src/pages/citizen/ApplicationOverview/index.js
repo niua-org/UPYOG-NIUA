@@ -5,7 +5,7 @@ import { useParams } from "react-router-dom";
 import NDCDocument from "../../../pageComponents/NDCDocument";
 import getAcknowledgementData from "../../../getAcknowlegment";
 import NDCWFTimeline from "../../../components/NDCWFTimeline";
-import { EmployeeData, downloadNDCAcknowledgement, dedupeNdcDetails } from "../../../utils";
+import { EmployeeData, downloadNDCAcknowledgement, formatOrderedNdcDetails, getNdcReasonAndRemarks } from "../../../utils";
 import { Loader } from "../../../components/Loader";
 
 /**
@@ -162,25 +162,15 @@ const CitizenApplicationOverview = () => {
         name: primaryOwner?.name,
         mobile: primaryOwner?.mobileNumber,
         email: primaryOwner?.emailId,
-        address: primaryOwner?.permanentAddress,
-        // createdDate: ndcObject?.owners?.[0]?.createdtime ? format(new Date(ndcObject?.owners?.[0]?.createdtime), "dd/MM/yyyy") : "",
+        address:
+          ndcObject?.NdcDetails?.[0]?.additionalDetails?.propertyAddress ||
+          primaryOwner?.permanentAddress ||
+          primaryOwner?.correspondenceAddress ||
+          "",
         applicationNo: ndcObject?.applicationNo,
       };
       const Documents = removeDuplicatesByUUID(ndcObject?.Documents || []);
-      const NdcDetails = dedupeNdcDetails(ndcObject?.NdcDetails || [])?.map((item) => ({
-        businessService:
-          item?.businessService === "WS"
-            ? "NDC_WATER_SERVICE_CONNECTION"
-            : item?.businessService === "SW"
-              ? "NDC_SEWERAGE_SERVICE_CONNECTION"
-              : item?.businessService === "PT"
-                ? "NDC_PROPERTY_TAX"
-                : item?.businessService,
-        consumerCode: item?.consumerCode || "",
-        status: item?.status || "",
-        dueAmount: item?.dueAmount || 0,
-        propertyType: item?.additionalDetails?.propertyType || "",
-      }));
+      const NdcDetails = formatOrderedNdcDetails(ndcObject?.NdcDetails || []);
 
       setDisplayData({ applicantData, Documents, NdcDetails });
     }
@@ -332,6 +322,17 @@ const CitizenApplicationOverview = () => {
 
       <Card className="ndc_card_main">
         <CardSubHeader className="ndc_label">{t("NDC_APPLICATION_NDC_DETAILS_OVERVIEW")}</CardSubHeader>
+        {(() => {
+          const { discountReason, remarks } = getNdcReasonAndRemarks(applicationDetails?.Applications?.[0]);
+          return (
+            <div className="ndc-application-overview-table">
+              <StatusTable>
+                <Row label={t("CHB_DISCOUNT_REASON")} text={discountReason ? t(`${discountReason}`) : "N/A"} />
+                <Row label={t("Remarks")} text={remarks} />
+              </StatusTable>
+            </div>
+          );
+        })()}
         {displayData?.NdcDetails?.map((detail, index) => {
           const isRed = detail.dueAmount > 0;
           return (
@@ -347,16 +348,6 @@ const CitizenApplicationOverview = () => {
                 <Row label={t("NDC_PROPERTY_TYPE")} text={t(detail.propertyType) || detail.propertyType} />
                 {detail?.businessService === "NDC_PROPERTY_TAX" && propertyDetailsFetch?.Properties && (
                   <>
-                    <Row
-                      label={t("CHB_DISCOUNT_REASON")}
-                      text={t(
-                        `${applicationDetails?.Applications?.[0]?.reason === "OTHERS"
-                          ? applicationDetails?.Applications?.[0]?.NdcDetails?.find((item) => item?.businessService === "PT")?.additionalDetails
-                            ?.reason
-                          : applicationDetails?.Applications?.[0]?.reason
-                        }`,
-                      )}
-                    />
                     <Row label={t("City")} text={propertyDetailsFetch?.Properties?.[0]?.address?.city || "N/A"} />
                     <Row label={t("House No")} text={propertyDetailsFetch?.Properties?.[0]?.address?.doorNo || "N/A"} />
                     {/* <Row label={t("Colony Name")} text={propertyDetailsFetch?.Properties?.[0]?.address?.buildingName || "N/A"} /> */}
@@ -369,13 +360,6 @@ const CitizenApplicationOverview = () => {
                       label={t("Year of creation of Property")}
                       text={propertyDetailsFetch?.Properties?.[0]?.additionalDetails?.yearConstruction}
                     /> */}
-                    <Row
-                      label={t("Remarks")}
-                      text={
-                        applicationDetails?.Applications?.[0]?.NdcDetails?.find((item) => item?.businessService === "PT")?.additionalDetails
-                          ?.remarks || "N/A"
-                      }
-                    />
                   </>
                 )}
               </StatusTable>

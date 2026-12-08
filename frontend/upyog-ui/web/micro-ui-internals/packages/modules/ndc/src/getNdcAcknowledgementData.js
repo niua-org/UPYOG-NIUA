@@ -158,7 +158,6 @@ const getNdcAcknowledgementData = async (application = {}, tenantInfo, t) => {
           { title: t("NDC_APPLICANT_NAME"), value: getValue(applicant?.name || applicant?.applicantName || applicant?.firstName, t) },
           { title: t("NDC_MOBILE_NUMBER"), value: getValue(applicant?.mobileNumber, t) },
           { title: t("NDC_EMAIL_ID"), value: getValue(applicant?.emailId || applicant?.email, t) },
-          { title: t("NDC_FATHER_HUSBAND_NAME"), value: getValue(applicant?.fatherOrHusbandName, t) },
           { title: t("NDC_GENDER"), value: getValue(applicant?.gender, t) },
         ],
       },

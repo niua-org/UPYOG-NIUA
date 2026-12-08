@@ -510,9 +510,11 @@ export const NewNDCStepFormOne = ({ config, onGoNext, onBackClick, t }) => {
      * =======================================================
      */
 
-    const appNumber = checkApiDataCheck?.Applications?.[0]?.applicationNo || checkFormData?.responseData?.[0]?.applicationNo;
+    const existingApplication = checkApiDataCheck?.Applications?.[0];
 
-    const apUUid = checkApiDataCheck?.Applications?.[0]?.uuid || checkFormData?.responseData?.[0]?.uuid;
+    const appNumber = existingApplication?.applicationNo;
+
+    const apUUid = existingApplication?.uuid;
 
     /*
      * =======================================================
@@ -529,13 +531,13 @@ export const NewNDCStepFormOne = ({ config, onGoNext, onBackClick, t }) => {
 
           NdcDetails: ndcDetails,
 
-          Documents: [],
+          Documents: existingApplication?.Documents || [],
 
           active: true,
 
           reason: data?.NDCReason?.code,
 
-          auditDetails: data?.cpt?.details?.auditDetails,
+          auditDetails: existingApplication?.auditDetails || data?.cpt?.details?.auditDetails,
 
           applicationNo: appNumber,
 
@@ -567,12 +569,22 @@ export const NewNDCStepFormOne = ({ config, onGoNext, onBackClick, t }) => {
         };
       }
 
+      const backendError = response?.Errors?.[0]?.message || t("NDC_MESSAGE_UPDATE_FAILED");
+      setError(backendError);
+      setShowToast(true);
+      setTimeout(() => setShowToast(false), 4000);
+
       return {
         isSuccess: false,
         response,
       };
     } catch (error) {
       console.error("NDC update application error:", error);
+
+      const errorMessage = error?.response?.data?.Errors?.[0]?.message || t("NDC_MESSAGE_UPDATE_FAILED");
+      setError(errorMessage);
+      setShowToast(true);
+      setTimeout(() => setShowToast(false), 4000);
 
       return {
         isSuccess: false,

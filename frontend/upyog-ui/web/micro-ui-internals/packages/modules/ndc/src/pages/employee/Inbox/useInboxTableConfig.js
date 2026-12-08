@@ -41,9 +41,9 @@ const useInboxTableConfig = ({ parentRoute, inboxSubPath = "inbox", onPageSizeCh
         disableSortBy: true,
         Cell: ({ row }) => {
           return (
-            <div>
+            <div className="link">
               <Link to={`${parentRoute}/${inboxSubPath}/application-overview/${row.original?.applicationId}`}>
-                <span className="link">{row.original?.applicationId}</span>
+                {row.original?.applicationId}
               </Link>
             </div>
           );
@@ -57,7 +57,7 @@ const useInboxTableConfig = ({ parentRoute, inboxSubPath = "inbox", onPageSizeCh
       {
         Header: t("PT_COMMON_TABLE_COL_STATUS_LABEL"),
         accessor: "status",
-        Cell: ({ row }) => getNDCStatusLabel(row.original?.status, t),
+        Cell: ({ row }) => GetCell(getNDCStatusLabel(row.original?.status, t)),
       },
       // {
       //   Header: t("ES_INBOX_NAME_LABEL"),
@@ -78,14 +78,7 @@ const useInboxTableConfig = ({ parentRoute, inboxSubPath = "inbox", onPageSizeCh
   });
 
   return {
-    getCellProps: (cellInfo) => {
-      return {
-        style: {
-          padding: "20px 18px",
-          fontSize: "16px",
-        },
-      };
-    },
+    getCellProps: () => ({}),
     disableSort: false,
     autoSort: false,
     manualPagination: true,

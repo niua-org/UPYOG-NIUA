@@ -7,7 +7,7 @@ import { useLocation } from "react-router-dom";
 import {Stepper} from "@nudmcdgnpm/digit-ui-react-components";
 import { config } from "../../../../config/citizen/CitizenNDCApplicationConfig";
 import { setNDCStep, updateNDCForm, resetNDCForm } from "../../../../redux/actions/NDCFormActions";
-import { CardHeader, Toast } from "@nudmcdgnpm/digit-ui-react-components";
+import { Toast } from "@nudmcdgnpm/digit-ui-react-components";
 import { ROUTE_TO_STEP, getRouteInfo, getApplicationNumber, navigateToStep } from "../../../../utils/stepNavigation";
 
 const createEmployeeConfig = [
@@ -137,17 +137,91 @@ export const NewNDCStepForm = () => {
 
   const handleSubmit = () => {};
 
+  const stepsMeta = [
+    {
+      number: 1,
+      title: t("NDC_APPLICATION_DETAILS"),
+      subtitle: t("NDC_STEP1_SUBTITLE"),
+    },
+    {
+      number: 2,
+      title: t("NDC_DOCUMENTS_REQUIRED"),
+      subtitle: t("NDC_STEP2_SUBTITLE"),
+    },
+    {
+      number: 3,
+      title: t("NDC_SUMMARY"),
+      subtitle: t("NDC_STEP3_SUBTITLE"),
+    },
+  ];
+
   return (
-    <div className="card">
-      <CardHeader className="ndc-emp-step-form" divider={true}>
-        {t("ndc_header_application")}
-      </CardHeader>
-      <Stepper
-        stepsList={updatedCreateEmployeeconfig}
-        onSubmit={handleSubmit}
-        step={stepNumber}
-        setStep={handleStepChange}
-      />
+    <div
+      className="citizen-ndc-page employeeCard ndc-hide-vertical-stepper"
+      style={{ maxWidth: "100%", padding: "12px 0 56px" }}
+    >
+      <div className="citizen-ndc-hero-card">
+        <div className="citizen-ndc-hero-left">
+          <div className="citizen-ndc-hero-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="12" cy="9" r="6" />
+              <polyline points="9.5 9 11.2 10.8 14.8 7.2" />
+              <path d="M8.5 14L7 22l5-2.5L17 22l-1.5-8" />
+            </svg>
+          </div>
+          <div className="citizen-ndc-hero-text">
+            <h1 className="citizen-ndc-title">{t("NDC_HEADER_APPLICATION")}</h1>
+            <p className="citizen-ndc-subtitle">{t("NDC_APPLICATION_SUBTITLE")}</p>
+          </div>
+        </div>
+        <div className="citizen-ndc-step-badge">
+          {t("STEP")} {stepNumber} {t("OF")} 3
+        </div>
+      </div>
+
+      <div className="citizen-ndc-stepper-card">
+        {stepsMeta.map((s, idx) => {
+          const isCompleted = stepNumber > s.number;
+          const isActive = stepNumber === s.number;
+          return (
+            <React.Fragment key={s.number}>
+              <div
+                className={`citizen-ndc-step-item ${isActive ? "is-active" : ""} ${isCompleted ? "is-completed" : ""}`}
+                onClick={() => {
+                  if (isCompleted) handleStepChange(s.number);
+                }}
+              >
+                <div className="citizen-ndc-step-circle">
+                  {isCompleted ? (
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                      <polyline points="20 6 9 17 4 12" />
+                    </svg>
+                  ) : (
+                    s.number
+                  )}
+                </div>
+                <div className="citizen-ndc-step-info">
+                  <span className="citizen-ndc-step-title">{s.title}</span>
+                  <span className="citizen-ndc-step-desc">{s.subtitle}</span>
+                </div>
+              </div>
+              {idx < stepsMeta.length - 1 && (
+                <div className={`citizen-ndc-step-connector ${isCompleted ? "is-completed" : ""}`} />
+              )}
+            </React.Fragment>
+          );
+        })}
+      </div>
+
+      <div className="citizen-ndc-form-shell">
+        <Stepper
+          stepsList={updatedCreateEmployeeconfig}
+          onSubmit={handleSubmit}
+          step={stepNumber}
+          setStep={handleStepChange}
+        />
+      </div>
+
       {showToast && (
         <Toast
           error={showToast.key}

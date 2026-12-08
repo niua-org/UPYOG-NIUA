@@ -152,10 +152,13 @@ const NDCWFTimeline = ({
 
   const [showAllTimeline, setShowAllTimeline] = useState(false);
 
-  // Filter out SAVE_AS_DRAFT if present
+  // Filter out intermediate SAVE_AS_DRAFT / DRAFT self-transitions so each stage appears once
   const timeline = useMemo(() => {
     if (!Array.isArray(rawTimeline)) return [];
-    return rawTimeline.filter((item) => item?.performedAction !== "SAVE_AS_DRAFT");
+    const filtered = rawTimeline.filter(
+      (item) => item?.performedAction !== "SAVE_AS_DRAFT" && item?.performedAction !== "DRAFT"
+    );
+    return filtered.length > 0 ? filtered : rawTimeline;
   }, [rawTimeline]);
 
   // Fetch employee designations

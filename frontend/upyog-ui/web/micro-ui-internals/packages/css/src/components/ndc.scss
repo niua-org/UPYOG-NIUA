@@ -995,3 +995,37 @@
     }
   }
 }
+
+.ndc-emp-response-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+
+  .ndc-emp-btn-neutral {
+    background-color: #ffffff;
+    color: #334155;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 8px;
+    min-width: 160px;
+    box-shadow: none;
+  }
+
+  .ndc-emp-btn-secondary {
+    background-color: #ffffff;
+    color: #a82227;
+    border: 1.5px solid #a82227;
+    border-radius: 8px;
+    min-width: 140px;
+    box-shadow: none;
+  }
+
+  .ndc-emp-btn-primary {
+    background-color: #a82227;
+    color: #ffffff;
+    border: none;
+    border-radius: 8px;
+    min-width: 160px;
+  }
+}

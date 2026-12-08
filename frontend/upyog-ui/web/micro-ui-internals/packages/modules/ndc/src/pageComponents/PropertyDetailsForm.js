@@ -3,6 +3,7 @@ import { CardLabel, TextInput, Loader, DeleteIcon, Table, Toast } from "@nudmcdg
 import { useForm, Controller } from "react-hook-form";
 import { useSelector } from "react-redux";
 import { useTranslation } from "react-i18next";
+import { formatPropertyAddress } from "../utils";
 import "../../css/ndc.css";
 
 /**
@@ -397,33 +398,49 @@ export const PropertyDetailsForm = ({ config, onSelect, userType, formData, form
     },
   ];
 
+  const existingPropertyAddress =
+    apiDataCheck?.[0]?.NdcDetails?.find((d) => d?.additionalDetails?.propertyAddress)?.additionalDetails?.propertyAddress || "";
+  const resolvedPropertyAddress = formatPropertyAddress(cpt?.details?.address, t) || existingPropertyAddress;
+
   useEffect(() => {
-    const owner = cpt?.details?.owners?.[0];
-    const ownerObj = selectedRow;
+    const owner = selectedRow || cpt?.details?.owners?.[0];
     const emailApi = apiDataCheck?.[0]?.owners?.[0]?.emailId;
 
-    const firstName = ownerObj?.name || owner?.name || "";
-    const emailFromOwner = ownerObj?.emailId || emailApi || owner?.emailId || "";
-    const mobileNumber = ownerObj?.mobileNumber || owner?.mobileNumber || "";
-    const address = ownerObj?.permanentAddress || owner?.permanentAddress || "";
+    const firstName = owner?.name || "";
+    const emailFromOwner = owner?.emailId || emailApi || "";
+    const mobileNumber = owner?.mobileNumber || "";
+    const address = resolvedPropertyAddress;
 
     if (firstName) setValue("firstName", firstName);
     if (mobileNumber) setValue("mobileNumber", mobileNumber);
-    if (address) setValue("address", address);
+    if (address) {
+      setValue("address", address);
+    } else if (!cpt?.details && !existingPropertyAddress) {
+      setValue("address", "");
+    }
     if (emailFromOwner) setValue("email", emailFromOwner);
 
     setPropertyDetails((prev) => {
       const updated = { ...prev };
       if (firstName) updated.firstName = firstName;
       if (mobileNumber) updated.mobileNumber = mobileNumber;
-      if (address) updated.address = address;
+      if (address) {
+        updated.address = address;
+      } else if (!cpt?.details && !existingPropertyAddress) {
+        updated.address = "";
+      }
 
       // Only set email from owner/api if user hasn't already entered an email
       if (emailFromOwner && !prev?.email) {
         updated.email = emailFromOwner;
       }
 
-      if (!updated.propertyBillData) {
+      if (cpt?.dues && typeof cpt.dues.totalAmount !== "undefined") {
+        updated.propertyBillData = {
+          isLoading: false,
+          billData: cpt.dues,
+        };
+      } else if (!updated.propertyBillData) {
         updated.propertyBillData = {
           isLoading: false,
           billData: prev?.propertyBillData?.billData || {},
@@ -432,7 +449,47 @@ export const PropertyDetailsForm = ({ config, onSelect, userType, formData, form
 
       return updated;
     });
-  }, [cpt?.details, apiDataCheck, selectedRow]);
+  }, [cpt?.details, cpt?.dues, apiDataCheck, checkApiDataCheck, selectedRow]);
+
+  /**
+   * Auto-fetches billing status for discovered (non-edit) rows of a service list (`WS`, `SW`, or `TL`)
+   * and populates `billData` and `isLoading: false` without requiring a manual "Check Status" click.
+   *
+   * @param {"waterConnection"|"sewerageConnection"|"tradeLicense"} listKey - Target `propertyDetails` array key.
+   * @param {"WS"|"SW"|"TL"} serviceCode - Service identifier passed to `resolveServiceBill`.
+   * @param {Array<Object>} rows - Normalized rows to check.
+   * @param {Function} isCancelled - Guard returning `true` when the calling effect has unmounted/superseded.
+   * @returns {Promise<void>}
+   */
+  const autoCheckServiceBills = async (listKey, serviceCode, rows, isCancelled) => {
+    if (!rows?.length || !tenantId) return;
+
+    const settledBills = await Promise.allSettled(
+      rows.map((row) => resolveServiceBill(tenantId, serviceCode, row.billConsumerCode || row.connectionNo))
+    );
+    if (isCancelled()) return;
+
+    const billByCode = new Map();
+    rows.forEach((row, idx) => {
+      const outcome = settledBills[idx];
+      billByCode.set(row.connectionNo, outcome.status === "fulfilled" ? outcome.value : null);
+    });
+
+    setPropertyDetails((prev) => ({
+      ...prev,
+      [listKey]: (prev?.[listKey] || []).map((row) => {
+        if (row?.isEdit || !billByCode.has(row?.connectionNo)) {
+          return row;
+        }
+        const resolvedBill = billByCode.get(row.connectionNo);
+        return {
+          ...row,
+          billData: resolvedBill || {},
+          isLoading: false,
+        };
+      }),
+    }));
+  };
 
   /**
    * Merges issued WS/SW connections with pending-payment applications (`PENDING_FOR_PAYMENT`),
@@ -440,9 +497,10 @@ export const PropertyDetailsForm = ({ config, onSelect, userType, formData, form
    *
    * @param {Array<Object>} connectionsData - Issued connection records (`connectionNo`).
    * @param {Array<Object>} applicationsData - Application records (`applicationNo`, `applicationStatus`).
+   * @param {boolean} [initialLoading=false] - Whether rows start loading for automatic bill lookup.
    * @returns {Array<{connectionNo: string, isEdit: boolean, billData: Object, isLoading: boolean}>} Normalized row list.
    */
-  const mergeWsSwRows = (connectionsData, applicationsData) => {
+  const mergeWsSwRows = (connectionsData, applicationsData, initialLoading = false) => {
     const seen = new Set();
     const rows = [];
 
@@ -454,7 +512,7 @@ export const PropertyDetailsForm = ({ config, onSelect, userType, formData, form
           connectionNo: code,
           isEdit: false,
           billData: {},
-          isLoading: false,
+          isLoading: initialLoading,
         });
       }
     });
@@ -467,7 +525,7 @@ export const PropertyDetailsForm = ({ config, onSelect, userType, formData, form
           connectionNo: code,
           isEdit: false,
           billData: {},
-          isLoading: false,
+          isLoading: initialLoading,
         });
       }
     });
@@ -476,7 +534,9 @@ export const PropertyDetailsForm = ({ config, onSelect, userType, formData, form
   };
 
   useEffect(() => {
+    let cancelled = false;
     let waterConnection = [];
+    const shouldAutoCheckBills = !apiDataCheck?.[0]?.NdcDetails;
 
     if (apiDataCheck?.[0]?.NdcDetails) {
       waterConnection =
@@ -486,12 +546,17 @@ export const PropertyDetailsForm = ({ config, onSelect, userType, formData, form
           connectionNo: item?.consumerCode,
           isEdit: false,
           billData: {
-            totalAmount: 0,
+            totalAmount: item?.dueAmount !== undefined ? item?.dueAmount : 0,
+            status: item?.status,
           },
           isLoading: false,
         })) || [];
     } else {
-      waterConnection = mergeWsSwRows(waterConnectionData, waterApplicationData);
+      waterConnection = mergeWsSwRows(
+        waterConnectionData,
+        waterApplicationData,
+        Boolean(shouldAutoCheckBills && tenantId)
+      );
     }
 
     setPropertyDetails((prev) => {
@@ -501,10 +566,20 @@ export const PropertyDetailsForm = ({ config, onSelect, userType, formData, form
         waterConnection: [...waterConnection, ...manualRows],
       };
     });
-  }, [waterConnectionData, waterApplicationData, apiDataCheck]);
+
+    if (shouldAutoCheckBills && waterConnection.length > 0 && tenantId) {
+      autoCheckServiceBills("waterConnection", "WS", waterConnection, () => cancelled);
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [waterConnectionData, waterApplicationData, apiDataCheck, tenantId]);
 
   useEffect(() => {
+    let cancelled = false;
     let sewerageConnection = [];
+    const shouldAutoCheckBills = !apiDataCheck?.[0]?.NdcDetails;
 
     if (apiDataCheck?.[0]?.NdcDetails) {
       sewerageConnection =
@@ -514,12 +589,17 @@ export const PropertyDetailsForm = ({ config, onSelect, userType, formData, form
           connectionNo: item?.consumerCode,
           isEdit: false,
           billData: {
-            totalAmount: 0,
+            totalAmount: item?.dueAmount !== undefined ? item?.dueAmount : 0,
+            status: item?.status,
           },
           isLoading: false,
         })) || [];
     } else {
-      sewerageConnection = mergeWsSwRows(sewerageConnectionData, sewerageApplicationData);
+      sewerageConnection = mergeWsSwRows(
+        sewerageConnectionData,
+        sewerageApplicationData,
+        Boolean(shouldAutoCheckBills && tenantId)
+      );
     }
 
     setPropertyDetails((prev) => {
@@ -529,7 +609,15 @@ export const PropertyDetailsForm = ({ config, onSelect, userType, formData, form
         sewerageConnection: [...sewerageConnection, ...manualRows],
       };
     });
-  }, [sewerageConnectionData, sewerageApplicationData, apiDataCheck]);
+
+    if (shouldAutoCheckBills && sewerageConnection.length > 0 && tenantId) {
+      autoCheckServiceBills("sewerageConnection", "SW", sewerageConnection, () => cancelled);
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [sewerageConnectionData, sewerageApplicationData, apiDataCheck, tenantId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -617,33 +705,7 @@ export const PropertyDetailsForm = ({ config, onSelect, userType, formData, form
     });
 
     if (shouldAutoCheckBills && tradeLicense.length > 0 && tenantId) {
-      (async () => {
-        const settledBills = await Promise.allSettled(
-          tradeLicense.map((tl) => resolveServiceBill(tenantId, "TL", tl.billConsumerCode || tl.connectionNo))
-        );
-        if (cancelled) return;
-
-        const billByCode = new Map();
-        tradeLicense.forEach((tl, idx) => {
-          const outcome = settledBills[idx];
-          billByCode.set(tl.connectionNo, outcome.status === "fulfilled" ? outcome.value : null);
-        });
-
-        setPropertyDetails((prev) => ({
-          ...prev,
-          tradeLicense: (prev?.tradeLicense || []).map((row) => {
-            if (row?.isEdit || !billByCode.has(row?.connectionNo)) {
-              return row;
-            }
-            const resolvedBill = billByCode.get(row.connectionNo);
-            return {
-              ...row,
-              billData: resolvedBill || {},
-              isLoading: false,
-            };
-          }),
-        }));
-      })();
+      autoCheckServiceBills("tradeLicense", "TL", tradeLicense, () => cancelled);
     }
 
     return () => {
@@ -1233,7 +1295,7 @@ export const PropertyDetailsForm = ({ config, onSelect, userType, formData, form
                             field.onChange(value);
                           }}
                           onBlur={field.onBlur}
-                          disabled={!!cpt?.details?.owners?.[0]?.permanentAddress}
+                          disabled={Boolean(resolvedPropertyAddress)}
                           className="ndc-input"
                           style={isCitizen ? citizenOwnerInputStyle : ownerInputStyle}
                         />

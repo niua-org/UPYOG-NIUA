@@ -8,25 +8,44 @@ import { Link } from "react-router-dom";
 // Each application card shows key details and provides links to view more details or make payments if applicable.
 const MyApplications = ({ view }) => {
   const { t } = useTranslation();
-  const userInfo = Digit.UserService.getUser()?.info || {};
-  // const tenantId = Digit.ULBService.getCurrentTenantId();
   const tenantId = Digit.ULBService.getCitizenCurrentTenant(true) || Digit.ULBService.getCurrentTenantId();
 
   const itemsPerPage = 5;
-
-  const { isLoading, data } = Digit.Hooks.ndc.useSearchApplication({}, tenantId);
-
   const [currentPage, setCurrentPage] = useState(1);
+
+  // Request one extra row per page so backend workflow enrichment runs on at most 6 records instead of 100
+  const searchParams = {
+    limit: itemsPerPage + 1,
+    offset: (currentPage - 1) * itemsPerPage,
+  };
+
+  const { isLoading, isError, data, refetch } = Digit.Hooks.ndc.useSearchApplication(searchParams, tenantId, {
+    enabled: Boolean(tenantId),
+    refetchOnMount: "always",
+    retry: false,
+  });
 
   if (isLoading) {
     return <Loader />;
   }
 
+  if (isError) {
+    return (
+      <React.Fragment>
+        <Header>{t("TL_MY_APPLICATIONS_HEADER")}</Header>
+        <Card>
+          <p className="ndc-application-list">{t("ES_ERROR_LOADING_APPLICATIONS")}</p>
+          <div className="ndc-margin-bottom-8">
+            <SubmitBar label={t("CS_COMMON_RETRY")} onSubmit={() => refetch()} />
+          </div>
+        </Card>
+      </React.Fragment>
+    );
+  }
+
   const applicationsList = data?.data || [];
-  const totalPages = Math.ceil(applicationsList.length / itemsPerPage);
-  const indexOfLastItem = currentPage * itemsPerPage;
-  const indexOfFirstItem = indexOfLastItem - itemsPerPage;
-  const currentApplications = applicationsList.slice(indexOfFirstItem, indexOfLastItem);
+  const hasNextPage = applicationsList.length > itemsPerPage;
+  const currentApplications = applicationsList.slice(0, itemsPerPage);
 
 
   return (
@@ -67,27 +86,27 @@ const MyApplications = ({ view }) => {
         );
       })}
 
-      {!applicationsList.length && <p className="ndc-application-list" >{t("PTR_NO_APPLICATION_FOUND_MSG")}</p>}
+      {!currentApplications.length && <p className="ndc-application-list" >{t("PTR_NO_APPLICATION_FOUND_MSG")}</p>}
 
       {/* Pagination Controls */}
-      {applicationsList.length > itemsPerPage && (
+      {(currentPage > 1 || hasNextPage) && (
           <div className="ndc-application-overview-custom" >
           <button
             disabled={currentPage === 1}
-            onClick={() => setCurrentPage((prev) => prev - 1)}
+            onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
             className={currentPage === 1 ? 'ndc-cursor-not-allowed' : 'ndc-cursor-pointer'}
           >
             &#8592; Prev
           </button>
 
           <span>
-            Page {currentPage} of {totalPages}
+            Page {currentPage}
           </span>
 
           <button
-            disabled={currentPage === totalPages}
+            disabled={!hasNextPage}
             onClick={() => setCurrentPage((prev) => prev + 1)}
-            className={currentPage === totalPages ? 'ndc-cursor-not-allowed' : 'ndc-cursor-pointer'}
+            className={!hasNextPage ? 'ndc-cursor-not-allowed' : 'ndc-cursor-pointer'}
           >
             Next &#8594;
           </button>

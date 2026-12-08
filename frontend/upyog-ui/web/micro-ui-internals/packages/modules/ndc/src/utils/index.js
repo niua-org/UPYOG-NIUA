@@ -250,3 +250,91 @@ export const hasNdcPtVerifierAccess = (userRoles = []) => {
   const hasPtAccess = typeof Digit !== "undefined" && typeof Digit?.Utils?.ptAccess === "function" ? Digit.Utils.ptAccess() : false;
   return Boolean(hasPtAccess && roles.includes("NDC_PT_VERIFIER"));
 };
+
+/**
+ * Formats a Property Tax `address` object (or passes through a string address) into a
+ * comma-separated display string used consistently across property search, form autofill,
+ * and workflow summary/overview screens.
+ *
+ * @param {Object|string|null|undefined} address - Property address object from PT search or formatted string.
+ * @param {Function} [t] - Translation function from `useTranslation`.
+ * @returns {string} Formatted address string, or empty string when missing.
+ */
+export const formatPropertyAddress = (address, t) => {
+  if (!address) return "";
+  if (typeof address === "string") return address.trim();
+  const parts = [];
+  if (address.doorNo) parts.push(address.doorNo);
+  if (address.street) parts.push(address.street);
+  if (address.landmark) parts.push(address.landmark);
+  if (address.locality?.name) {
+    parts.push(address.locality.name);
+  } else if (address.locality?.code && address.tenantId && typeof t === "function") {
+    parts.push(t(Digit.Utils.pt.getMohallaLocale(address.locality.code, address.tenantId)));
+  }
+  if (address.city) {
+    parts.push(address.city);
+  } else if (address.tenantId && typeof t === "function") {
+    parts.push(t(Digit.Utils.pt.getCityLocale(address.tenantId)));
+  }
+  if (address.pincode) parts.push(address.pincode);
+  return parts.join(", ");
+};
+
+/**
+ * Extracts the NDC reason (resolving `"OTHERS"` custom reason from PT `additionalDetails`)
+ * and applicant remarks for an NDC application.
+ *
+ * @param {Object} application - NDC application object (`reason`, `NdcDetails`).
+ * @returns {{ discountReason: string, remarks: string }} Resolved reason code/text and remarks.
+ */
+export const getNdcReasonAndRemarks = (application) => {
+  const ptDetail = application?.NdcDetails?.find((item) => item?.businessService === "PT");
+  const discountReason =
+    application?.reason === "OTHERS" ? ptDetail?.additionalDetails?.reason : application?.reason;
+  const remarks = ptDetail?.additionalDetails?.remarks || "N/A";
+  return {
+    discountReason: discountReason || "",
+    remarks,
+  };
+};
+
+const NDC_SERVICE_SORT_ORDER = {
+  PT: 1,
+  TL: 2,
+  WS: 3,
+  "WS.ONE_TIME_FEE": 3,
+  SW: 4,
+  "SW.ONE_TIME_FEE": 4,
+};
+
+/**
+ * Deduplicates, normalizes business-service display keys, and sorts `NdcDetails` entries in order:
+ * Property Tax (`PT`) -> Trade License (`TL`) -> Water Connection (`WS`) -> Sewerage Connection (`SW`).
+ *
+ * @param {Object[]} [list=[]] - Raw `NdcDetails` array from the NDC application response.
+ * @returns {Object[]} Normalized and ordered `NdcDetails` display objects.
+ */
+export const formatOrderedNdcDetails = (list = []) => {
+  const sorted = [...dedupeNdcDetails(list)].sort((a, b) => {
+    const orderA = NDC_SERVICE_SORT_ORDER[String(a?.businessService || "").toUpperCase()] ?? 99;
+    const orderB = NDC_SERVICE_SORT_ORDER[String(b?.businessService || "").toUpperCase()] ?? 99;
+    return orderA - orderB;
+  });
+
+  return sorted.map((item) => ({
+    businessService:
+      item?.businessService === "WS" || item?.businessService === "WS.ONE_TIME_FEE"
+        ? "NDC_WATER_SERVICE_CONNECTION"
+        : item?.businessService === "SW" || item?.businessService === "SW.ONE_TIME_FEE"
+          ? "NDC_SEWERAGE_SERVICE_CONNECTION"
+          : item?.businessService === "PT"
+            ? "NDC_PROPERTY_TAX"
+            : item?.businessService,
+    consumerCode: item?.consumerCode || "",
+    status: item?.status || "",
+    dueAmount: item?.dueAmount || 0,
+    propertyType: item?.additionalDetails?.propertyType || "",
+    isDuePending: item?.isDuePending,
+  }));
+};

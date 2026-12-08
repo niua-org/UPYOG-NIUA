@@ -35,9 +35,10 @@ const FilterFormFieldsComponent = ({ statuses, controlFilterForm, applicationTyp
     type.i18nKey = t(`WF_BPA_${type.code}`);
   });
 
+  const hiddenFilterLabels = new Set(["pending for document verification", "pending approval"]);
   const visibleStatuses = isPTVerificationInbox
     ? (statuses || []).filter((s) => s?.applicationstatus === "PT-VERIFICATION")
-    : statuses;
+    : (statuses || []).filter((s) => !hiddenFilterLabels.has((getNDCStatusLabel(s?.applicationstatus, t) || "").trim().toLowerCase()));
 
   return (
     <>
@@ -74,10 +75,11 @@ const FilterFormFieldsComponent = ({ statuses, controlFilterForm, applicationTyp
 
             return (
               <>
+                <div className="filter-label sub-filter-label">{t("ACTION_TEST_APPLICATION_STATUS")}</div>
                 {visibleStatuses?.map((status, index) => (
                   <CheckBox
                     key={status.applicationstatus}
-                    label={`${getNDCStatusLabel(status.applicationstatus, t)} - ${status.count}`}
+                    label={getNDCStatusLabel(status.applicationstatus, t)}
                     value={status.applicationstatus}
                     checked={selectedValues.includes(
                       status.applicationstatus

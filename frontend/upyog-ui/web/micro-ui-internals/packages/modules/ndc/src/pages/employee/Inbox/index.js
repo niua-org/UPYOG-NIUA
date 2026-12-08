@@ -1,7 +1,7 @@
 import "../../../../css/ndc.css";
 import React, { useCallback, useMemo, useReducer, useState, useEffect } from "react";
 
-import { InboxComposer, ComplaintIcon, Header } from "@nudmcdgnpm/digit-ui-react-components";
+import { InboxComposer, Header } from "@nudmcdgnpm/digit-ui-react-components";
 
 import { useTranslation } from "react-i18next";
 
@@ -26,6 +26,7 @@ const Inbox = ({ parentRoute, inboxMode }) => {
   const { t } = useTranslation();
 
   const tenantId = window.localStorage.getItem("Employee.tenant-id");
+  const isMobile = window.Digit?.Utils?.browser?.isMobile();
   const isPTVerificationInbox = inboxMode === "PT_VERIFICATION";
   const inboxStorageKey = isPTVerificationInbox ? "NDC.PT_INBOX" : "NDC.INBOX";
   const inboxSubPath = isPTVerificationInbox ? "pt-inbox" : "inbox";
@@ -325,18 +326,40 @@ const Inbox = ({ parentRoute, inboxMode }) => {
    * ------------------------------------------------------------
    */
 
+  const NDCIcon = () => (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path
+        d="M14 2H6C4.9 2 4 2.9 4 4V20C4 21.1 4.89 22 5.99 22H18C19.1 22 20 21.1 20 20V8L14 2ZM16 18H8V16H16V18ZM16 14H8V12H16V14ZM13 9V3.5L18.5 9H13Z"
+        fill="#A82227"
+      />
+    </svg>
+  );
+
   const PropsForInboxLinks = {
-    logoIcon: <ComplaintIcon />,
+    logoIcon: <NDCIcon />,
 
     headerText: t("MODULE_NKS_NO_DUE_CERTIFICATE_FEES"),
 
-    links: [
-      {
-        text: "",
-        link: "",
-        accessTo: [""],
-      },
-    ],
+    links: isPTVerificationInbox
+      ? [
+          {
+            text: t("ES_COMMON_INBOX"),
+            link: "/upyog-ui/employee/ndc/inbox",
+            accessTo: [],
+          },
+        ]
+      : [
+          {
+            text: t("ES_COMMON_INBOX"),
+            link: "/upyog-ui/employee/ndc/inbox",
+            accessTo: [],
+          },
+          {
+            text: t("Create Application"),
+            link: "/upyog-ui/employee/ndc/create",
+            accessTo: [],
+          },
+        ],
   };
 
   /*
@@ -510,11 +533,8 @@ const Inbox = ({ parentRoute, inboxMode }) => {
    */
 
   return (
-    <>
-      {/* =====================================================
-          NDC INBOX OVERRIDE CSS
-          ===================================================== */}
-<Header>
+    <div className={`ndc-employee-inbox-wrapper employee-inbox-module-wrapper ${isMobile ? "pt-employee-inbox-mobile" : "pt-employee-inbox-desktop"}`}>
+      <Header>
         {isPTVerificationInbox
           ? `${t("NDC_FOR_PT") !== "NDC_FOR_PT" ? t("NDC_FOR_PT") : "NDC_FOR_PT"} - ${t("ES_COMMON_INBOX")}`
           : t("ES_COMMON_INBOX")}
@@ -522,24 +542,22 @@ const Inbox = ({ parentRoute, inboxMode }) => {
         {totalCount ? <p className="inbox-count">{totalCount}</p> : null}
       </Header>
 
-      <div className="NDCSection">
-        <InboxComposer
-          {...{
-            isInboxLoading,
-            PropsForInboxLinks,
+      <InboxComposer
+        {...{
+          isInboxLoading,
+          PropsForInboxLinks,
 
-            ...propsForSearchForm,
-            ...propsForFilterForm,
-            ...propsForMobileSortForm,
+          ...propsForSearchForm,
+          ...propsForFilterForm,
+          ...propsForMobileSortForm,
 
-            propsForInboxTable,
-            propsForInboxMobileCards,
+          propsForInboxTable,
+          propsForInboxMobileCards,
 
-            formState,
-          }}
-        />
-      </div>
-    </>
+          formState,
+        }}
+      />
+    </div>
   );
 };
 

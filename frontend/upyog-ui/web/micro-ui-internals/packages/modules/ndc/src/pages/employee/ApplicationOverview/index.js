@@ -24,7 +24,7 @@ import NDCModal from "../../../pageComponents/NDCModal";
 import { Loader } from "../../../components/Loader";
 import NDCWFTimeline from "../../../components/NDCWFTimeline";
 import getAcknowledgementData from "../../../getAcknowlegment";
-import { EmployeeData, downloadNDCAcknowledgement, dedupeNdcDetails, hasNdcPtVerifierAccess } from "../../../utils";
+import { EmployeeData, downloadNDCAcknowledgement, formatOrderedNdcDetails, hasNdcPtVerifierAccess, getNdcReasonAndRemarks } from "../../../utils";
 const availableOptions = [
   { code: "yes", name: "Yes" },
   { code: "no", name: "No" },
@@ -301,21 +301,7 @@ const ApplicationOverview = () => {
         applicationNo: ndcObject?.applicationNo,
       };
       const Documents = removeDuplicatesByUUID(ndcObject?.Documents || []);
-      const NdcDetails = dedupeNdcDetails(ndcObject?.NdcDetails || [])?.map((item) => ({
-        businessService:
-          item?.businessService === "WS"
-            ? "NDC_WATER_SERVICE_CONNECTION"
-            : item?.businessService === "SW"
-              ? "NDC_SEWERAGE_SERVICE_CONNECTION"
-              : item?.businessService === "PT"
-                ? "NDC_PROPERTY_TAX"
-                : item?.businessService,
-        consumerCode: item?.consumerCode || "",
-        status: item?.status || "",
-        dueAmount: item?.dueAmount || 0,
-        propertyType: item?.additionalDetails?.propertyType || "",
-        isDuePending: item?.isDuePending,
-      }));
+      const NdcDetails = formatOrderedNdcDetails(ndcObject?.NdcDetails || []);
 
       setDisplayData({ applicantData, Documents, NdcDetails });
     }
@@ -435,7 +421,18 @@ const ApplicationOverview = () => {
 
     let checkAssigne;
     if (filtData.action === "SENDBACKTOCITIZEN") {
-      checkAssigne = [payloadData?.owners?.[0]?.uuid];
+      const citizenSubmitterUuids = (workflowDetails?.data?.timeline || [])
+        .filter((entry) => ["INITIATE", "APPLY", "SUBMIT", "PAY"].includes(entry?.performedAction || entry?.action))
+        .map((entry) => entry?.assigner?.uuid);
+      checkAssigne = Array.from(
+        new Set(
+          [
+            payloadData?.auditDetails?.createdBy,
+            ...citizenSubmitterUuids,
+            ...(payloadData?.owners || []).map((owner) => owner?.uuid),
+          ].filter(Boolean)
+        )
+      );
     }
 
     updatedApplicant.workflow = {
@@ -609,6 +606,17 @@ const ApplicationOverview = () => {
       </Card>
       <Card>
         <CardSubHeader>{t("NDC_APPLICATION_NDC_DETAILS_OVERVIEW")}</CardSubHeader>
+        {(() => {
+          const { discountReason, remarks } = getNdcReasonAndRemarks(applicationDetails?.Applications?.[0]);
+          return (
+            <div className="ndc-emp-app-overview">
+              <StatusTable>
+                <Row label={t("CHB_DISCOUNT_REASON")} text={discountReason ? t(`${discountReason}`) : "N/A"} />
+                <Row label={t("Remarks")} text={remarks} />
+              </StatusTable>
+            </div>
+          );
+        })()}
         {displayData?.NdcDetails?.map((detail, index) => {
           const isPT = detail?.businessService === "NDC_PROPERTY_TAX";
           const isSW = detail?.businessService === "NDC_SEWERAGE_SERVICE_CONNECTION";
@@ -678,16 +686,6 @@ const ApplicationOverview = () => {
                 <Row label={t("NDC_PROPERTY_TYPE")} text={t(detail.propertyType) || detail.propertyType} />
                 {isPT && propertyDetailsFetch?.Properties && (
                   <>
-                    <Row
-                      label={t("CHB_DISCOUNT_REASON")}
-                      text={t(
-                        `${applicationDetails?.Applications?.[0]?.reason === "OTHERS"
-                          ? applicationDetails?.Applications?.[0]?.NdcDetails?.find((item) => item?.businessService === "PT")?.additionalDetails
-                            ?.reason
-                          : applicationDetails?.Applications?.[0]?.reason
-                        }`,
-                      )}
-                    />
                     <Row label={t("City")} text={propertyDetailsFetch?.Properties?.[0]?.address?.city} />
                     <Row label={t("House No")} text={propertyDetailsFetch?.Properties?.[0]?.address?.doorNo} />
                     {/* <Row label={t("Colony Name")} text={propertyDetailsFetch?.Properties?.[0]?.address?.buildingName} /> */}
@@ -700,13 +698,6 @@ const ApplicationOverview = () => {
                       label={t("Year of creation of Property")}
                       text={propertyDetailsFetch?.Properties?.[0]?.additionalDetails?.yearConstruction}
                     /> */}
-                    <Row
-                      label={t("Remarks")}
-                      text={
-                        applicationDetails?.Applications?.[0]?.NdcDetails?.find((item) => item?.businessService === "PT")?.additionalDetails
-                          ?.remarks || "N/A"
-                      }
-                    />
                   </>
                 )}
               </StatusTable>
@@ -732,21 +723,41 @@ const ApplicationOverview = () => {
         t={t}
       />
 
-      {applicationDetails?.Applications?.[0]?.applicationStatus !== "INITIATED" && actions?.length > 0 && (
-        <ActionBar>
-          {displayMenu && (workflowDetails?.data?.actionState?.nextActions || workflowDetails?.data?.nextActions) ? (
-            <Menu
-              localeKeyPrefix={`WF_EDITRENEWAL`}
-              options={actions}
-              optionKey={"action"}
-              t={t}
-              onSelect={onActionSelect}
-            // style={MenuStyle}
-            />
-          ) : null}
-          <SubmitBar ref={menuRef} label={t("WF_TAKE_ACTION")} onSubmit={() => setDisplayMenu(!displayMenu)} />
-        </ActionBar>
-      )}
+      {(() => {
+        const currentStatus = applicationDetails?.Applications?.[0]?.applicationStatus;
+        const timelineStates = new Set(
+          (workflowDetails?.data?.timeline || []).map((tItem) => tItem?.state || tItem?.status)
+        );
+        const completedForwardActions = {
+          FORWARD_TL: "TL-VERIFICATION",
+          FORWARD_BPA: "BPA-VERIFICATION",
+          FORWARD_WS_SW: "WS-SW-VERIFICATION",
+        };
+        const employeeActions = (actions || []).filter((item) => {
+          const action = item?.action;
+          if (action === "DRAFT" || action === "SUBMIT") return false;
+          if (currentStatus === "PENDINGAPPROVAL" && action === "SENDBACKTOCITIZEN") return false;
+          const completedState = completedForwardActions[action];
+          return !(completedState && timelineStates.has(completedState));
+        });
+        return (
+          currentStatus !== "INITIATED" &&
+          employeeActions.length > 0 && (
+            <ActionBar>
+              {displayMenu && (workflowDetails?.data?.actionState?.nextActions || workflowDetails?.data?.nextActions) ? (
+                <Menu
+                  localeKeyPrefix={`WF_EDITRENEWAL`}
+                  options={employeeActions}
+                  optionKey={"action"}
+                  t={t}
+                  onSelect={onActionSelect}
+                />
+              ) : null}
+              <SubmitBar ref={menuRef} label={t("WF_TAKE_ACTION")} onSubmit={() => setDisplayMenu(!displayMenu)} />
+            </ActionBar>
+          )
+        );
+      })()}
 
       {applicationDetails?.Applications?.[0]?.applicationStatus === "INITIATED" && (
         <ActionBar>

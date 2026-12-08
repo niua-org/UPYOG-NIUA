@@ -6,33 +6,7 @@ import { useDispatch, useSelector } from "react-redux";
 import { updateNDCForm } from "../redux/actions/NDCFormActions";
 import { useLocation, Link } from "react-router-dom";
 import { Loader } from "../components/Loader";
-
-/**
- * Formats a property address object into a comma-separated display string.
- *
- * @param {Object} address - Property address object from PT search results.
- * @param {Function} t - Translation function from `useTranslation`.
- * @returns {string} Formatted address string, or empty string if address is missing.
- */
-const getAddress = (address, t) => {
-  if (!address) return "";
-  const parts = [];
-  if (address.doorNo) parts.push(address.doorNo);
-  if (address.street) parts.push(address.street);
-  if (address.landmark) parts.push(address.landmark);
-  if (address.locality?.name) {
-    parts.push(address.locality.name);
-  } else if (address.locality?.code && address.tenantId) {
-    parts.push(t(Digit.Utils.pt.getMohallaLocale(address.locality.code, address.tenantId)));
-  }
-  if (address.city) {
-    parts.push(address.city);
-  } else if (address.tenantId) {
-    parts.push(t(Digit.Utils.pt.getCityLocale(address.tenantId)));
-  }
-  if (address.pincode) parts.push(address.pincode);
-  return parts.join(", ");
-};
+import { formatPropertyAddress as getAddress } from "../utils";
 
 /**
  * Masks a mobile number so only the last 4 digits remain visible (e.g. `******1234`).
@@ -189,6 +163,7 @@ export const PropertySearchNSummary = ({ config, onSelect, formData }) => {
   });
 
   const [getLoader, setLoader] = useState(false);
+  const [billFetchError, setBillFetchError] = useState(false);
   const [getNoDue, setNoDue] = useState(() => {
     if (formData?.cpt?.dues && typeof formData.cpt.dues.totalAmount !== "undefined") {
       return Number(formData.cpt.dues.totalAmount) === 0;
@@ -204,6 +179,9 @@ export const PropertySearchNSummary = ({ config, onSelect, formData }) => {
   const [showToast, setShowToast] = useState(null);
   const hasFetchedInitialRef = useRef(false);
   const hasRestoredCityRef = useRef(false);
+  const lastAutoCheckedPropertyRef = useRef(null);
+  const latestFormDataRef = useRef(formData);
+  latestFormDataRef.current = formData;
 
   // Auto-close toast
   useEffect(() => {
@@ -216,13 +194,44 @@ export const PropertySearchNSummary = ({ config, onSelect, formData }) => {
   useEffect(() => {
     if (propertyDues?.dues) {
       const updated = {
-        ...formData?.[config.key],
+        ...latestFormDataRef.current?.[config.key],
         dues: propertyDues.dues,
       };
       onSelect(config.key, updated);
       dispatch(updateNDCForm(config.key, updated));
     }
   }, [propertyDues]);
+
+  // Automatically check property dues whenever a property is selected/restored without resolved dues
+  useEffect(() => {
+    const propId = selectedProperty?.propertyId;
+    if (!propId) return;
+    const propTenantId = selectedProperty?.tenantId;
+    if (!propTenantId) return;
+
+    const checkKey = `${propId}|${propTenantId}`;
+    const hasResolvedDues =
+      propertyDues?.dues && typeof propertyDues.dues.totalAmount !== "undefined";
+
+    if (!hasResolvedDues && !getLoader && lastAutoCheckedPropertyRef.current !== checkKey) {
+      lastAutoCheckedPropertyRef.current = checkKey;
+      fetchBill(propId, propTenantId);
+    }
+  }, [selectedProperty?.propertyId, selectedProperty?.tenantId, selectedCity?.code, defaultTenantId]);
+
+  // Re-check pending property dues automatically when user returns from Pay Dues tab
+  useEffect(() => {
+    const propId = selectedProperty?.propertyId;
+    if (!propId || !getPayDuesButton || getLoader) return;
+    const propTenantId = selectedProperty?.tenantId;
+
+    const handleFocus = () => {
+      fetchBill(propId, propTenantId);
+    };
+
+    window.addEventListener("focus", handleFocus);
+    return () => window.removeEventListener("focus", handleFocus);
+  }, [selectedProperty?.propertyId, selectedProperty?.tenantId, selectedCity?.code, defaultTenantId, getPayDuesButton, getLoader]);
 
   // Initial fetch & city restore only when coming from saved draft, edit, or payment-return URL
   useEffect(() => {
@@ -302,64 +311,47 @@ export const PropertySearchNSummary = ({ config, onSelect, formData }) => {
    * @param {string} [pTenantId] - Tenant ID of the property; falls back to `defaultTenantId`.
    * @returns {Promise<void>}
    */
-  const fetchBill = async (pId, pTenantId) => {
+  const fetchBill = async (pId, pTenantId, propertyDetailsOverride) => {
     if (!pId) return;
     setLoader(true);
+    setBillFetchError(false);
     try {
       const result = await Digit.PaymentService.fetchBill(pTenantId || defaultTenantId, {
         businessService: "PT",
         consumerCode: pId,
       });
 
-      if (result?.Bill?.length > 0) {
-        const totalAmount = result.Bill[0]?.totalAmount || 0;
-        if (totalAmount > 0) {
-          setShowToast({
-            error: true,
-            label: tr("NDC_MESSAGE_DUES_FOUND_PLEASE_PAY", "Dues found, please pay"),
-          });
-          setPayDuesButton(true);
-          setNoDue(false);
-        } else {
-          setShowToast({
-            error: false,
-            label: tr("NDC_NO_BILLS_FOUND_PROPERTY", "No dues found for property"),
-          });
-          setNoDue(true);
-          setPayDuesButton(false);
-        }
-        setPropertyDues({ dues: result.Bill[0] });
-        onSelect("PropertyDetails", {
-          ...(formData?.PropertyDetails || {}),
-          propertyBillData: {
-            isLoading: false,
-            billData: result.Bill[0],
-          },
-        });
+      const resolvedBill = result?.Bill?.length > 0 ? result.Bill[0] : { totalAmount: 0 };
+      const totalAmount = Number(resolvedBill?.totalAmount || 0);
+
+      if (totalAmount > 0) {
+        setPayDuesButton(true);
+        setNoDue(false);
       } else {
-        setShowToast({
-          error: false,
-          label: tr("NDC_NO_BILLS_FOUND_PROPERTY", "No dues found for property"),
-        });
-        const zeroBill = { totalAmount: 0 };
-        setPropertyDues({ dues: zeroBill });
         setNoDue(true);
         setPayDuesButton(false);
-        onSelect("PropertyDetails", {
-          ...(formData?.PropertyDetails || {}),
-          propertyBillData: {
-            isLoading: false,
-            billData: zeroBill,
-          },
-        });
       }
+
+      setPropertyDues({ dues: resolvedBill });
+      const currentPropertyDetails =
+        latestFormDataRef.current?.PropertyDetails && Object.keys(latestFormDataRef.current.PropertyDetails).length > 0
+          ? latestFormDataRef.current.PropertyDetails
+          : propertyDetailsOverride || {};
+      onSelect("PropertyDetails", {
+        ...currentPropertyDetails,
+        propertyBillData: {
+          isLoading: false,
+          billData: resolvedBill,
+        },
+      });
       setLoader(false);
     } catch (err) {
       console.error("Error fetching PT bill:", err);
       setLoader(false);
+      setBillFetchError(true);
       setShowToast({
         error: true,
-        label: tr("NDC_MESSAGE_FETCH_FAILED", "Failed to fetch bill status"),
+        label: tr("NDC_MESSAGE_FETCH_FAILED"),
       });
     }
   };
@@ -471,17 +463,22 @@ export const PropertySearchNSummary = ({ config, onSelect, formData }) => {
     setSelectedProperty(prop);
     setSearchResults([]);
     setHasSearched(false);
+    setNoDue(false);
+    setPayDuesButton(false);
+    setBillFetchError(false);
+    setPropertyDues({ dues: null });
 
     const updatedCpt = {
-      ...formData?.[config.key],
+      ...latestFormDataRef.current?.[config.key],
       id: prop.propertyId,
       details: prop,
+      dues: null,
     };
     onSelect(config.key, updatedCpt);
     dispatch(updateNDCForm(config.key, updatedCpt));
 
     const primaryOwner = prop.owners?.find((o) => o.status !== "INACTIVE") || prop.owners?.[0];
-    onSelect("PropertyDetails", {
+    const initialPropertyDetails = {
       email: primaryOwner?.emailId || "",
       propertyBillData: {
         isLoading: false,
@@ -493,7 +490,12 @@ export const PropertySearchNSummary = ({ config, onSelect, formData }) => {
       firstName: primaryOwner?.name || "",
       mobileNumber: primaryOwner?.mobileNumber || "",
       address: getAddress(prop.address, t) || "",
-    });
+    };
+    onSelect("PropertyDetails", initialPropertyDetails);
+
+    const propTenantId = prop.tenantId;
+    lastAutoCheckedPropertyRef.current = `${prop.propertyId}|${propTenantId}`;
+    fetchBill(prop.propertyId, propTenantId, initialPropertyDetails);
   };
 
   /**
@@ -506,12 +508,14 @@ export const PropertySearchNSummary = ({ config, onSelect, formData }) => {
     setSelectedProperty(null);
     setNoDue(false);
     setPayDuesButton(false);
+    setBillFetchError(false);
     setPropertyDues({ dues: null });
     setSearchResults([]);
     setHasSearched(false);
+    lastAutoCheckedPropertyRef.current = null;
 
     const updatedCpt = {
-      ...formData?.[config.key],
+      ...latestFormDataRef.current?.[config.key],
       id: "",
       details: null,
       dues: null,
@@ -574,23 +578,23 @@ export const PropertySearchNSummary = ({ config, onSelect, formData }) => {
               </div>
             </div>
 
-            {/* DUES STATUS BADGE / CHECK STATUS BUTTON */}
+            {/* DUES STATUS BADGE */}
             <div className="ndc-dues-status-wrapper" style={{ marginTop: "14px" }}>
-              {getLoader && (
+              {(getLoader || (!getNoDue && !getPayDuesButton && !billFetchError)) && (
                 <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                   <Loader />
                   <span>{tr("CS_INBOX_SEARCH_LOADING", "Checking property dues...")}</span>
                 </div>
               )}
 
-              {!getLoader && !getNoDue && !getPayDuesButton && (
+              {!getLoader && billFetchError && !getNoDue && !getPayDuesButton && (
                 <button
                   type="button"
                   className="submit-bar ndc-action-button"
-                  style={{ width: "auto", minWidth: "160px", padding: "0 16px" }}
+                  style={{ width: "auto", minWidth: "120px", padding: "0 16px" }}
                   onClick={() => fetchBill(selectedProperty.propertyId, selectedProperty.tenantId || selectedCity?.code || defaultTenantId)}
                 >
-                  {tr("CHECK_STATUS_PROPERTY", "Check Status for Property")}
+                  {tr("CS_COMMON_RETRY")}
                 </button>
               )}
 

@@ -75,18 +75,19 @@ const NewNDCStepFormTwo = ({ config, onGoNext, onBackClick, t }) => {
   };
 
   /**
-   * Update an existing NDC application.
+   * Update an existing NDC application as a `DRAFT` before moving to the Summary step.
    *
-   * Final workflow action is APPLY.
+   * Using `DRAFT` preserves both `INITIATED` and `CITIZENACTIONREQUIRED` states so final
+   * transition (`APPLY` or `SUBMIT`) happens cleanly on Step 3.
    */
   const updateApplication = async (formData) => {
     try {
       const applicant = Digit.UserService.getUser()?.info || {};
 
       /**
-       * Existing application from backend.
+       * Latest updated application state from Redux (`apiData` from Step 1, or initial `responseData`).
        */
-      const baseApplication = checkFormData?.responseData?.[0] || {};
+      const baseApplication = checkFormData?.apiData?.Applications?.[0] || checkFormData?.responseData?.[0] || {};
 
       if (!baseApplication?.applicationNo) {
         console.error("NDC update failed: application data is missing.", baseApplication);
@@ -144,18 +145,17 @@ const NewNDCStepFormTwo = ({ config, onGoNext, onBackClick, t }) => {
       /**
        * Updated application.
        *
-       * IMPORTANT:
-       * Final workflow action is APPLY.
+       * Use DRAFT in Step 2 so Step 3 Summary controls final APPLY / SUBMIT transition.
        */
       const updatedApplication = {
         ...baseApplication,
 
         workflow: {
           ...baseApplication?.workflow,
-          action: "APPLY",
+          action: "DRAFT",
         },
 
-        action: "APPLY",
+        action: "DRAFT",
 
         owners,
 
