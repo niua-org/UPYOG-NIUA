@@ -59,9 +59,6 @@ public class FamilyConfiguration {
     @Value("${egov.user.search.path}")
     private String userSearchPath;
 
-    @Value("${egov.user.search.v2.path}")
-    private String userSearchV2Path;
-
     @Value("${egov.user.aadhaar.search.path}")
     private String userAadhaarSearchPath;
 
@@ -71,18 +68,14 @@ public class FamilyConfiguration {
     @Value("${egov.user.create.path}")
     private String userCreatePath;
 
+    @Value("${egov.user.update.path:/user/profile/_update}")
+    private String userUpdatePath;
+
     @Value("${state.level.tenant.id}")
     private String stateLevelTenantId;
 
     @Value("${egov.family.privileged.roles}")
     private String familyPrivilegedRoles;
-
-    @Value("${egov.user.member.asset.sync.path}")
-    private String userMemberAssetSyncPath;
-
-    // Fix for PR Comment #10: Controls whether family creation/update fails if member asset sync fails
-    @Value("${family.member.asset.sync.fail.on.error}")
-    private Boolean failOnAssetSyncError;
 
     // Fix for PR Comment #14: Whether identity verification is mandatory for all members (including minors/dependents)
     @Value("${family.member.verification.mandatory.for.all}")
@@ -218,15 +211,9 @@ public class FamilyConfiguration {
     @Value("${family.workflow.module.name}")
     private String familyModuleName;
 
-    // Rural Property IdGen & User Document Integration
+    // Rural Property IdGen
     @Value("${egov.idgen.rural.property.id.name}")
     private String idGenRuralPropertyIdName;
-
-    @Value("${egov.user.document.create.path}")
-    private String userDocumentCreatePath;
-
-    @Value("${egov.user.document.search.path}")
-    private String userDocumentSearchPath;
 
     // Asset Authorization & Search Pagination
     @Value("${egov.asset.privileged.roles}")

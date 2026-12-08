@@ -96,15 +96,37 @@ public final class FamilyConstants {
     // MDMS Modules & Masters
     // ==========================================
     public static final String MDMS_MODULE_COMMON_MASTERS = "common-masters";
-    public static final String MDMS_MASTER_FAMILY_RELATIONSHIP = "FamilyRelationship";
-    public static final String MDMS_MASTER_FAMILY_CATEGORY = "FamilyCategory";
+    public static final String MDMS_MODULE_FAMILY = "Family";
+    public static final String MDMS_MASTER_FAMILY_RELATIONSHIP = "Relationship";
+    public static final String MDMS_MASTER_FAMILY_CATEGORY = "ProfileCast";
     public static final String MDMS_MASTER_FAMILY_CONFIGURATION = "FamilyConfiguration";
     public static final String MDMS_MASTER_OCCUPATION = "Occupation";
+    public static final String MDMS_MASTER_INCOME_SOURCE = "IncomeSource";
     public static final String MDMS_MODULE_PROPERTY_TAX = "PropertyTax";
     public static final String MDMS_MASTER_PROPERTY_TYPE = "PropertyType";
     public static final String MDMS_MASTER_USAGE_CATEGORY = "UsageCategory";
     public static final String MDMS_MASTER_PROPERTY_OWNERSHIP_TYPE = "PropertyOwnershipType";
     public static final String MDMS_MASTER_OWNERSHIP_CATEGORY = "OwnerShipCategory";
+    public static final String MDMS_MASTER_MARITAL_STATUS = "MartialStatus";
+    public static final String MDMS_MASTER_EDUCATION_DETAILS = "EducationDetails";
+    public static final String MDMS_MASTER_LAND_UNITS = "LandUnits";
+    public static final String MDMS_MASTER_DISTRICTS = "Districts";
+    public static final String MDMS_MASTER_DISABILITY_TYPE = "DisabilityType";
+    public static final String MDMS_MASTER_PROPERTY_OWNERSHIP = "PropertyOwnership";
+    public static final String MDMS_MASTER_ELECTRICITY_CONSUMPTION_FROM = "ElectricityConsumptionFrom";
+    public static final String MDMS_MASTER_VEHICLE_TYPES = "VehicleTypes";
+    public static final String MDMS_MASTER_FUEL_TYPE = "FuelType";
+    public static final String MDMS_ACTIVE_FILTER = "[?(@.active==true)]";
+
+    public static final String VOTER_ID_REGEX = "^[A-Z]{3}[0-9]{7}$";
+    public static final String AADHAAR_UIDAI_REGEX = "^[2-9][0-9]{11}$";
+    public static final String AADHAAR_TWELVE_DIGIT_REGEX = "^[0-9]{12}$";
+    public static final String AADHAAR_MASKED_PREFIX = "XXXXXXXX";
+    public static final String MARITAL_STATUS_DIVORCED = "DIVORCED";
+    public static final String MARITAL_STATUS_UNMARRIED = "UNMARRIED";
+    public static final String RELATION_FATHER = "FATHER";
+    public static final String RELATION_MOTHER = "MOTHER";
+    public static final String RELATION_SPOUSE = "SPOUSE";
 
     // ==========================================
     // Prefixes & Sources
@@ -184,9 +206,14 @@ public final class FamilyConstants {
     // JSON Keys & Query Parameters
     // ==========================================
     public static final String JSON_KEY_USER = "user";
+    public static final String JSON_KEY_PROFILE = "profile";
+    public static final String JSON_KEY_FATHER_OR_HUSBAND_NAME = "fatherOrHusbandName";
+    public static final String JSON_KEY_RELATIONSHIP = "relationship";
     public static final String JSON_KEY_REQUEST_INFO = "RequestInfo";
     public static final String JSON_KEY_MOBILE_NUMBER = "mobileNumber";
     public static final String JSON_KEY_UUID = "uuid";
+    public static final String JSON_KEY_UUIDS = "uuids";
+    public static final String JSON_KEY_INCLUDE = "include";
     public static final String JSON_KEY_NAME = "name";
     public static final String JSON_KEY_USER_NAME = "userName";
     public static final String JSON_KEY_GENDER = "gender";
@@ -196,6 +223,17 @@ public final class FamilyConstants {
     public static final String JSON_KEY_TXN_ID = "txnId";
     public static final String JSON_KEY_IS_VERIFIED = "isVerified";
     public static final String JSON_KEY_AADHAAR_NUMBER = "aadhaarNumber";
+    public static final String JSON_KEY_PAN = "pan";
+    public static final String JSON_KEY_SALUTATION = "salutation";
+    public static final String JSON_KEY_ALT_CONTACT_NUMBER = "altContactNumber";
+    public static final String JSON_KEY_BLOOD_GROUP = "bloodGroup";
+    public static final String JSON_KEY_LOCALE = "locale";
+    public static final String JSON_KEY_IDENTIFICATION_MARK = "identificationMark";
+    public static final String JSON_KEY_SIGNATURE = "signature";
+    public static final String JSON_KEY_DIGILOCKER_ID = "digilockerid";
+    public static final String JSON_KEY_LAST_RESYNC_DATE = "lastResyncDate";
+    public static final String JSON_KEY_EDITTED_COUNT = "edittedCount";
+    public static final String JSON_KEY_LAST_LOGIN_METHOD = "lastLoginMethod";
     public static final String JSON_KEY_MASKED_AADHAAR = "maskedAadhaar";
     public static final String JSON_KEY_TYPE = "type";
     public static final String JSON_KEY_ACTIVE = "active";
@@ -203,6 +241,7 @@ public final class FamilyConstants {
     public static final String JSON_KEY_FAMILY_ID = "familyId";
     public static final String JSON_KEY_CASTE = "caste";
     public static final String JSON_KEY_IS_SPECIALLY_ABLED = "isSpeciallyAbled";
+    public static final String JSON_KEY_ADDRESSES = "addresses";
     public static final String JSON_KEY_DOCUMENTS = "documents";
     public static final String JSON_KEY_PROPERTIES = "properties";
     public static final String JSON_KEY_INCOME = "income";
@@ -219,6 +258,19 @@ public final class FamilyConstants {
     public static final String JSON_KEY_GUARDIAN = "guardian";
     public static final String JSON_KEY_GUARDIAN_RELATION = "guardianRelation";
     public static final String JSON_KEY_ALTERNATE_MOBILE_NUMBER = "alternateMobileNumber";
+    public static final String JSON_KEY_MARITAL_STATUS = "maritalStatus";
+    public static final String JSON_KEY_EDUCATION_QUALIFICATION = "educationQualification";
+    public static final String JSON_KEY_LAND_UNIT = "landUnit";
+    public static final String JSON_KEY_DISTRICT = "district";
+    public static final String JSON_KEY_DIVYANG_TYPE = "divyangType";
+    public static final String JSON_KEY_PROPERTY_OWNERSHIP = "propertyOwnership";
+    public static final String JSON_KEY_ELECTRICITY_CONSUMER_SOURCE = "electricityConsumerSource";
+    public static final String JSON_KEY_VEHICLE_TYPE = "vehicleType";
+    public static final String JSON_KEY_FUEL_TYPE = "fuelType";
+    public static final String JSON_KEY_USER_ID = "userId";
+    public static final String JSON_KEY_DOCUMENT_UID = "documentUid";
+    public static final String JSON_KEY_FILE_NAME = "fileName";
+    public static final String JSON_KEY_SOURCE_OF_INCOME = "sourceOfIncome";
 
     public static final String USER_TYPE_CITIZEN = "CITIZEN";
     public static final String USER_TYPE_EMPLOYEE = "EMPLOYEE";
@@ -230,6 +282,9 @@ public final class FamilyConstants {
     public static final String STATUS_PARTIAL_SUCCESS = "PARTIAL_SUCCESS";
     public static final String STATUS_FAILED = "FAILED";
     public static final String ASSET_SYNC_STATUS_NOT_APPLICABLE = "NOT_APPLICABLE";
+    public static final String PROFILE_INCLUDE_PROFILE = "PROFILE";
+    public static final String PROFILE_INCLUDE_ADDRESS = "ADDRESS";
+    public static final String PROFILE_INCLUDE_DOCUMENT = "DOCUMENT";
 
     public static final String MSG_PROPERTY_OWNERSHIP_TYPE_MANDATORY = "Property ownershipType is mandatory.";
     public static final String MSG_INVALID_OWNERSHIP_TYPE_PREFIX = "Invalid property ownershipType: ";
@@ -319,6 +374,19 @@ public final class FamilyConstants {
     public static final String MSG_FAMILY_WORKFLOW_REQ_NULL = "FamilyRequest or Family object cannot be null for workflow transition";
     public static final String MSG_WORKFLOW_DATA_EMPTY = "Workflow data cannot be empty in payload";
     public static final String MSG_WORKFLOW_EMPTY_PROCESS_INSTANCES = "Workflow response contains no process instances";
+    public static final String MSG_INVALID_PREFIX = "Invalid ";
+    public static final String MSG_MDMS_MASTER_PREFIX = "MDMS master ";
+    public static final String MSG_MDMS_MASTER_UNAVAILABLE_SUFFIX = " is unavailable for tenant: ";
+    public static final String MSG_ADDRESS_MANDATORY_FIELDS = "houseNo, addressLine1, city, locality, and pincode are mandatory in addressDetails";
+    public static final String MSG_ANNUAL_INCOME_GREATER_THAN_ZERO = "Annual income must be greater than zero.";
+    public static final String MSG_EDUCATION_QUALIFICATION_MANDATORY = "educationQualification is mandatory in educationalDetails";
+    public static final String MSG_POB_AREA_TYPE_INVALID = "areaType in pobDetails must be URBAN or RURAL";
+    public static final String MSG_INVALID_VOTER_ID_FORMAT = "Invalid Voter ID number format. Expected 3 uppercase letters followed by 7 digits (e.g. ABC1234567).";
+    public static final String MSG_RELATION_MANDATORY_FIELDS = "relationType, isAlive, and firstName are mandatory in relationDetails";
+    public static final String MSG_INVALID_RELATION_TYPE_PREFIX = "Invalid relationType: ";
+    public static final String MSG_ALLOWED_RELATION_TYPES_SUFFIX = ". Allowed: FATHER, MOTHER, SPOUSE";
+    public static final String MSG_INVALID_RELATION_AADHAAR_FORMAT = "Invalid Aadhaar number format in relationDetails. Expected a valid 12-digit UIDAI Aadhaar number.";
+    public static final String MSG_FAMILY_DOCUMENTS_FETCH_FAILED = "Failed to fetch family document records";
 
     // ==========================================
     // IdGen Configuration & Execution Messages

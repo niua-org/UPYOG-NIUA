@@ -54,12 +54,19 @@ public class FamilyQueryBuilder {
     public static final String SELECT_ADDRESS_BY_FAMILY_IDS_PREFIX =
             "SELECT id, family_id, address_type, house_no, address_line_1, address_line_2, street_name, landmark, "
             + "city, city_code, locality, locality_code, pincode, owns_residence_property, electricity_consumer_no, "
-            + "electricity_provider, property_ownership, electricity_consumer_source, additional_details, "
+            + "electricity_provider, property_ownership, electricity_consumer_source, "
+            + "electricity_bill_filestore_id, address_proof_filestore_id, additional_details, "
             + "created_by, created_time, last_modified_by, last_modified_time FROM ug_family_address_details WHERE family_id IN (";
 
     public static final String SELECT_DOCS_BY_OWNER_IDS_PREFIX =
             "SELECT id, owner_id, owner_type, tenant_id, document_type, filestore_id, active, additional_details, "
             + "created_by, created_time, last_modified_by, last_modified_time FROM ug_family_document WHERE owner_id IN (";
+
+    public static final String SELECT_DOCS_BY_IDS_PREFIX =
+            "SELECT id, owner_id, owner_type, tenant_id, document_type, filestore_id, active, additional_details, "
+            + "created_by, created_time, last_modified_by, last_modified_time FROM ug_family_document WHERE id IN (";
+
+    public static final String ACTIVE_DOC_SUFFIX = "AND active = true";
 
     public static final String INSERT_LINEAGE_SQL =
             "INSERT INTO ug_family_lineage (id, parent_family_id, child_family_id, action_type, reason, created_time) "

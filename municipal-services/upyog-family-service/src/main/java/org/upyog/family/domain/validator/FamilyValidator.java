@@ -159,9 +159,12 @@ public class FamilyValidator {
             familyConfigurationService.validateUpyogNativeFamily(request.getRequestInfo(), family.getTenantId());
         }
 
-        // Validate family category against MDMS if supplied
+        // Validate family category and occupation against MDMS if supplied
         if (StringUtils.isNotBlank(family.getCategory())) {
             familyMasterDataService.validateCategory(request.getRequestInfo(), family.getTenantId(), family.getCategory());
+        }
+        if (StringUtils.isNotBlank(family.getOccupation())) {
+            familyMasterDataService.validateOccupation(request.getRequestInfo(), family.getTenantId(), family.getOccupation());
         }
 
         if (family.getMembers() == null || family.getMembers().isEmpty()) {
@@ -251,14 +254,14 @@ public class FamilyValidator {
             validateMemberIncome(member, request, family.getTenantId());
 
             // Validate declared vehicles for member
-            validateMemberVehicles(member, family.getTenantId());
+            validateMemberVehicles(member, request.getRequestInfo(), family.getTenantId());
 
             // Validate structured member detail lists and member documents
-            detailValidatorSupport.validateMemberDetailsAndDocuments(member, family.getTenantId());
+            detailValidatorSupport.validateMemberDetailsAndDocuments(member, family.getTenantId(), request.getRequestInfo());
         }
 
         // Validate structured household address details
-        FamilyDetailValidatorSupport.validateAddressDetails(family.getAddressDetails());
+        detailValidatorSupport.validateAddressDetails(family.getAddressDetails(), request.getRequestInfo(), family.getTenantId());
 
         // 3. Validate residence property linkage
         // Fix for PR Comment #15 (FamilyValidator.java:210):
@@ -350,6 +353,8 @@ public class FamilyValidator {
                 if (StringUtils.isBlank(rural.getGramPanchayat()) || StringUtils.isBlank(rural.getVillageName())) {
                     throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_RURAL_GRAM_PANCHAYAT_VILLAGE_MANDATORY);
                 }
+                familyMasterDataService.validatePropertyType(request.getRequestInfo(), tenantId, rural.getPropertyType());
+                familyMasterDataService.validatePropertyUsage(request.getRequestInfo(), tenantId, rural.getPropertyUsage());
                 if (StringUtils.isNotBlank(rural.getSurveyNumber())) {
                     declaredPropertyIds.add(rural.getSurveyNumber());
                 }
@@ -412,11 +417,12 @@ public class FamilyValidator {
     /**
      * Validates declared vehicle ownership and verifies Registration Certificate (RC) proofs.
      *
-     * @param member family member declaring vehicles
-     * @param tenantId common tenant identifier
-     * @throws CustomException if vehicle number is missing or RC document does not exist in FileStore
+     * @param member      family member declaring vehicles
+     * @param requestInfo UPYOG request context envelope
+     * @param tenantId    common tenant identifier
+     * @throws CustomException if vehicle number is missing, MDMS vehicle/fuel type is invalid, or RC proof does not exist in FileStore
      */
-    private void validateMemberVehicles(FamilyMember member, String tenantId) {
+    private void validateMemberVehicles(FamilyMember member, org.egov.common.contract.request.RequestInfo requestInfo, String tenantId) {
         if (member.getVehicles() == null || member.getVehicles().isEmpty()) {
             return;
         }
@@ -424,6 +430,8 @@ public class FamilyValidator {
             if (StringUtils.isBlank(vehicle.getVehicleNumber())) {
                 throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_VEHICLE_NUMBER_MANDATORY);
             }
+            familyMasterDataService.validateVehicleType(requestInfo, tenantId, vehicle.getVehicleType());
+            familyMasterDataService.validateFuelType(requestInfo, tenantId, vehicle.getFuelType());
             if (vehicle.getRcDocument() != null) {
                 validateUserDocument(tenantId, vehicle.getRcDocument());
             }
@@ -536,11 +544,18 @@ public class FamilyValidator {
                 }
 
                 validateMemberIncome(member, request, existingFamily.getTenantId());
-                detailValidatorSupport.validateMemberDetailsAndDocuments(member, existingFamily.getTenantId());
+                validateMemberVehicles(member, request.getRequestInfo(), existingFamily.getTenantId());
+                detailValidatorSupport.validateMemberDetailsAndDocuments(member, existingFamily.getTenantId(), request.getRequestInfo());
             }
         }
         if (family != null) {
-            FamilyDetailValidatorSupport.validateAddressDetails(family.getAddressDetails());
+            if (StringUtils.isNotBlank(family.getCategory())) {
+                familyMasterDataService.validateCategory(request.getRequestInfo(), existingFamily.getTenantId(), family.getCategory());
+            }
+            if (StringUtils.isNotBlank(family.getOccupation())) {
+                familyMasterDataService.validateOccupation(request.getRequestInfo(), existingFamily.getTenantId(), family.getOccupation());
+            }
+            detailValidatorSupport.validateAddressDetails(family.getAddressDetails(), request.getRequestInfo(), existingFamily.getTenantId());
             detailValidatorSupport.validateFamilyDocuments(family.getDocuments(), existingFamily.getTenantId());
         }
     }

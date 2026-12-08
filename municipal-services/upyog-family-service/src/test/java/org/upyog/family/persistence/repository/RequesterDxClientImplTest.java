@@ -2,6 +2,7 @@ package org.upyog.family.persistence.repository;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.egov.common.contract.request.RequestInfo;
+import org.egov.tracer.model.ServiceCallException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -12,8 +13,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.http.HttpEntity;
-import org.springframework.web.client.RestClientException;
-import org.springframework.web.client.RestTemplate;
 import org.upyog.family.config.FamilyConfiguration;
 
 import java.util.HashMap;
@@ -37,7 +36,7 @@ import static org.mockito.Mockito.when;
 class RequesterDxClientImplTest {
 
     @Mock
-    private RestTemplate restTemplate;
+    private ServiceRequestRepository serviceRequestRepository;
 
     @Mock
     private FamilyConfiguration configuration;
@@ -50,7 +49,7 @@ class RequesterDxClientImplTest {
 
     @BeforeEach
     void setUp() {
-        client = new RequesterDxClientImpl(restTemplate, configuration, objectMapper);
+        client = new RequesterDxClientImpl(serviceRequestRepository, configuration, objectMapper);
         requestInfo = RequestInfo.builder().apiId("rainmaker").msgId("test-msg").build();
     }
 
@@ -100,15 +99,15 @@ class RequesterDxClientImplTest {
         dxResponse.put("isVerified", true);
         dxResponse.put("maskedAadhaar", "XXXXXXXX1234");
 
-        when(restTemplate.postForObject(eq("http://localhost:8280/requester-services-dx/aadhaar/v1/_verifyOtp"),
-                any(HttpEntity.class), eq(Map.class))).thenReturn(dxResponse);
+        when(serviceRequestRepository.fetchResult(eq("http://localhost:8280/requester-services-dx/aadhaar/v1/_verifyOtp"),
+                any(HttpEntity.class))).thenReturn(dxResponse);
 
         // Colon-delimited referenceId:otp
         boolean verified = client.verifyConsentToken("REF-98765:654321", "user-123", "FAM-001", "pg.citya", requestInfo);
         assertTrue(verified);
 
         ArgumentCaptor<HttpEntity> entityCaptor = ArgumentCaptor.forClass(HttpEntity.class);
-        verify(restTemplate).postForObject(anyString(), entityCaptor.capture(), eq(Map.class));
+        verify(serviceRequestRepository).fetchResult(anyString(), entityCaptor.capture());
 
         Map<String, Object> body = (Map<String, Object>) entityCaptor.getValue().getBody();
         assertEquals("REF-98765", body.get("referenceId"));
@@ -127,7 +126,7 @@ class RequesterDxClientImplTest {
         Map<String, Object> dxResponse = new HashMap<>();
         dxResponse.put("isVerified", false);
 
-        when(restTemplate.postForObject(anyString(), any(HttpEntity.class), eq(Map.class)))
+        when(serviceRequestRepository.fetchResult(anyString(), any(HttpEntity.class)))
                 .thenReturn(dxResponse);
 
         boolean verified = client.verifyConsentToken("REF-1234:111111", "user-1", "FAM-001", "pg.citya", requestInfo);
@@ -135,14 +134,14 @@ class RequesterDxClientImplTest {
     }
 
     @Test
-    @DisplayName("Security Fail-Closed: Never fall back to true on RestTemplate exceptions (no length >= 6 bypass)")
+    @DisplayName("Security Fail-Closed: Never fall back to true on ServiceRequestRepository exceptions (no length >= 6 bypass)")
     @SuppressWarnings("unchecked")
     void verifyConsentToken_OnException_ReturnsFalse() {
         when(configuration.getRequesterDxHost()).thenReturn("http://localhost:8280");
         when(configuration.getRequesterDxVerifyOtpPath()).thenReturn("/requester-services-dx/aadhaar/v1/_verifyOtp");
 
-        when(restTemplate.postForObject(anyString(), any(HttpEntity.class), eq(Map.class)))
-                .thenThrow(new RestClientException("Connection refused"));
+        when(serviceRequestRepository.fetchResult(anyString(), any(HttpEntity.class)))
+                .thenThrow(new ServiceCallException("Connection refused"));
 
         // A token of length >= 6 must FAIL, never pass on exception
         boolean verified = client.verifyConsentToken("LONG-TOKEN-THAT-PREVIOUSLY-PASSED-ON-ERROR", "user-1", "FAM-001", "pg.citya", requestInfo);
@@ -160,7 +159,7 @@ class RequesterDxClientImplTest {
         dxResponse.put("isVerified", true);
         dxResponse.put("maskedAadhaar", "XXXXXXXX4567");
 
-        when(restTemplate.postForObject(anyString(), any(HttpEntity.class), eq(Map.class)))
+        when(serviceRequestRepository.fetchResult(anyString(), any(HttpEntity.class)))
                 .thenReturn(dxResponse);
 
         // 1. Member Aadhaar ending with 4567 should pass
@@ -183,7 +182,7 @@ class RequesterDxClientImplTest {
         dxResponse.put("isVerified", true);
         dxResponse.put("maskedAadhaar", "XXXXXXXX1234");
 
-        when(restTemplate.postForObject(anyString(), any(HttpEntity.class), eq(Map.class)))
+        when(serviceRequestRepository.fetchResult(anyString(), any(HttpEntity.class)))
                 .thenReturn(dxResponse);
 
         // First use for citizen-Alice in FAM-001: Success
@@ -248,8 +247,8 @@ class RequesterDxClientImplTest {
         when(valueOps.get(anyString())).thenAnswer(inv -> fakeRedis.get(inv.getArgument(0)));
         when(valueOps.getAndDelete(anyString())).thenAnswer(inv -> fakeRedis.remove(inv.getArgument(0)));
 
-        RequesterDxClientImpl senderPod = new RequesterDxClientImpl(restTemplate, configuration, objectMapper, redisTemplate);
-        RequesterDxClientImpl verifierPod = new RequesterDxClientImpl(restTemplate, configuration, objectMapper, redisTemplate);
+        RequesterDxClientImpl senderPod = new RequesterDxClientImpl(serviceRequestRepository, configuration, objectMapper, redisTemplate);
+        RequesterDxClientImpl verifierPod = new RequesterDxClientImpl(serviceRequestRepository, configuration, objectMapper, redisTemplate);
 
         senderPod.registerConsentToken("CONSENT-REDIS-1", "FAM-900", "user-alice");
 

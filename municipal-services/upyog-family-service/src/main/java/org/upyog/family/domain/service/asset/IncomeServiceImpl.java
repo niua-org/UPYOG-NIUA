@@ -11,6 +11,8 @@ import org.egov.mdms.model.ModuleDetail;
 import org.egov.tracer.model.CustomException;
 import org.upyog.family.config.FamilyConfiguration;
 import org.upyog.family.domain.model.asset.UserIncome;
+import org.upyog.family.domain.service.master.FamilyMasterDataService;
+import org.upyog.family.persistence.repository.ServiceRequestRepository;
 import org.upyog.family.persistence.repository.UserIncomeRepository;
 import org.upyog.family.util.AssetConstants;
 import org.upyog.family.web.contract.asset.IncomeRequest;
@@ -19,7 +21,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
-import org.springframework.web.client.RestTemplate;
 
 import java.math.BigDecimal;
 import java.util.Arrays;
@@ -55,28 +56,42 @@ public class IncomeServiceImpl implements IncomeService {
     private final UserIncomeRepository incomeRepository;
     private final AssetAuthorizationService assetAuthorizationService;
     private final FamilyConfiguration familyConfiguration;
-    private final RestTemplate restTemplate;
+    private final ServiceRequestRepository serviceRequestRepository;
+    private final FamilyMasterDataService masterDataService;
 
     /**
      * Constructs {@link IncomeServiceImpl} with persistence repository, authorization service,
-     * and optional MDMS configuration and HTTP client.
+     * and optional MDMS configuration, HTTP request repository, and master data validation service.
      *
      * @param incomeRepository          persistence repository for income declarations
      * @param assetAuthorizationService centralized caller authorization and citizen validation service
      * @param familyConfiguration       centralized application and MDMS configurations
-     * @param restTemplate              HTTP client for querying external MDMS service
+     * @param serviceRequestRepository  HTTP repository for querying external MDMS service
+     * @param masterDataService         master data validation service for MDMS {@code Family.IncomeSource}
      */
     @Autowired
     public IncomeServiceImpl(UserIncomeRepository incomeRepository,
                              AssetAuthorizationService assetAuthorizationService,
                              @Autowired(required = false) FamilyConfiguration familyConfiguration,
-                             @Autowired(required = false) RestTemplate restTemplate) {
+                             @Autowired(required = false) ServiceRequestRepository serviceRequestRepository,
+                             @Autowired(required = false) FamilyMasterDataService masterDataService) {
         this.incomeRepository = incomeRepository;
         this.assetAuthorizationService = assetAuthorizationService != null
                 ? assetAuthorizationService
                 : new AssetAuthorizationService(null, null);
         this.familyConfiguration = familyConfiguration;
-        this.restTemplate = restTemplate;
+        this.serviceRequestRepository = serviceRequestRepository;
+        this.masterDataService = masterDataService;
+    }
+
+    /**
+     * Constructs {@link IncomeServiceImpl} without {@link FamilyMasterDataService}.
+     */
+    public IncomeServiceImpl(UserIncomeRepository incomeRepository,
+                             AssetAuthorizationService assetAuthorizationService,
+                             FamilyConfiguration familyConfiguration,
+                             ServiceRequestRepository serviceRequestRepository) {
+        this(incomeRepository, assetAuthorizationService, familyConfiguration, serviceRequestRepository, null);
     }
 
     /**
@@ -87,7 +102,7 @@ public class IncomeServiceImpl implements IncomeService {
      */
     public IncomeServiceImpl(UserIncomeRepository incomeRepository,
                              AssetAuthorizationService assetAuthorizationService) {
-        this(incomeRepository, assetAuthorizationService, null, null);
+        this(incomeRepository, assetAuthorizationService, null, null, null);
     }
 
     /**
@@ -136,9 +151,12 @@ public class IncomeServiceImpl implements IncomeService {
             }
         }
 
-        // Validate annual income figure when provided
-        if (inc.getAnnualIncome() != null && inc.getAnnualIncome().compareTo(BigDecimal.ZERO) < 0) {
-            throw new CustomException(AssetConstants.ERROR_INVALID_INCOME_REQUEST, "Annual income cannot be negative");
+        // Validate source of income against MDMS Family.IncomeSource
+        validateSourceOfIncomeIfPresent(request.getRequestInfo(), inc.getTenantId(), inc.getSourceOfIncome());
+
+        // Validate annual income figure when provided (must be strictly greater than zero)
+        if (inc.getAnnualIncome() != null && inc.getAnnualIncome().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new CustomException(AssetConstants.ERROR_INVALID_INCOME_REQUEST, AssetConstants.MSG_ANNUAL_INCOME_GREATER_THAN_ZERO);
         }
 
         // Validate identifier type against allowable fiscal types when provided
@@ -147,7 +165,8 @@ public class IncomeServiceImpl implements IncomeService {
             String identifierType = inc.getIdentifierType().trim().toUpperCase();
             if (!allowedIdentifierTypes.contains(identifierType)) {
                 throw new CustomException(AssetConstants.ERROR_INVALID_INCOME_REQUEST,
-                        "Invalid identifierType: " + identifierType + ". Allowable types are " + String.join(", ", allowedIdentifierTypes));
+                        AssetConstants.MSG_INVALID_IDENTIFIER_TYPE_PREFIX + identifierType
+                                + AssetConstants.MSG_ALLOWABLE_TYPES_SUFFIX + String.join(", ", allowedIdentifierTypes));
             }
             inc.setIdentifierType(identifierType);
         }
@@ -225,6 +244,7 @@ public class IncomeServiceImpl implements IncomeService {
         UserIncome incoming = request.resolveIncome();
 
         if (StringUtils.isNotBlank(incoming.getSourceOfIncome())) {
+            validateSourceOfIncomeIfPresent(request.getRequestInfo(), existing.getTenantId(), incoming.getSourceOfIncome());
             existing.setSourceOfIncome(incoming.getSourceOfIncome().trim());
         }
 
@@ -233,8 +253,8 @@ public class IncomeServiceImpl implements IncomeService {
         }
 
         if (incoming.getAnnualIncome() != null) {
-            if (incoming.getAnnualIncome().compareTo(BigDecimal.ZERO) < 0) {
-                throw new CustomException(AssetConstants.ERROR_INVALID_INCOME_REQUEST, "Annual income cannot be negative");
+            if (incoming.getAnnualIncome().compareTo(BigDecimal.ZERO) <= 0) {
+                throw new CustomException(AssetConstants.ERROR_INVALID_INCOME_REQUEST, AssetConstants.MSG_ANNUAL_INCOME_GREATER_THAN_ZERO);
             }
             existing.setAnnualIncome(incoming.getAnnualIncome());
         }
@@ -244,7 +264,8 @@ public class IncomeServiceImpl implements IncomeService {
             String idType = incoming.getIdentifierType().trim().toUpperCase();
             if (!allowedIdentifierTypes.contains(idType)) {
                 throw new CustomException(AssetConstants.ERROR_INVALID_INCOME_REQUEST,
-                        "Invalid identifierType: " + idType + ". Allowable types are " + String.join(", ", allowedIdentifierTypes));
+                        AssetConstants.MSG_INVALID_IDENTIFIER_TYPE_PREFIX + idType
+                                + AssetConstants.MSG_ALLOWABLE_TYPES_SUFFIX + String.join(", ", allowedIdentifierTypes));
             }
             existing.setIdentifierType(idType);
         }
@@ -286,6 +307,7 @@ public class IncomeServiceImpl implements IncomeService {
                     incoming.getSalaryProofDocument(), existing.getUserUuid(), existing.getTenantId(),
                     AssetConstants.DOC_REF_TYPE_INCOME_SALARY, existing.getId(), actorUuid, request.getRequestInfo());
             existing.setSalaryProofDocId(salaryDocId);
+            existing.setSalaryProofDocument(incoming.getSalaryProofDocument());
         }
 
         // Update tax proof document if provided
@@ -295,6 +317,7 @@ public class IncomeServiceImpl implements IncomeService {
                     incoming.getTaxProofDocument(), existing.getUserUuid(), existing.getTenantId(),
                     AssetConstants.DOC_REF_TYPE_INCOME_TAX, existing.getId(), actorUuid, request.getRequestInfo());
             existing.setTaxProofDocId(taxDocId);
+            existing.setTaxProofDocument(incoming.getTaxProofDocument());
         }
 
         incomeRepository.saveIncome(existing);
@@ -447,7 +470,7 @@ public class IncomeServiceImpl implements IncomeService {
         String mdmsPath = familyConfiguration.getMdmsSearchPath();
 
         if (mdmsEnabled) {
-            if (restTemplate == null || StringUtils.isBlank(mdmsHost) || StringUtils.isBlank(mdmsPath)) {
+            if (serviceRequestRepository == null || StringUtils.isBlank(mdmsHost) || StringUtils.isBlank(mdmsPath)) {
                 throw new CustomException(AssetConstants.ERROR_INVALID_REQUEST,
                         "MDMS host and path must be configured when MDMS is enabled for income identifier types");
             }
@@ -518,7 +541,9 @@ public class IncomeServiceImpl implements IncomeService {
         criteriaReq.setRequestInfo(requestInfo != null ? requestInfo : new RequestInfo());
         criteriaReq.setMdmsCriteria(criteria);
 
-        JsonNode responseNode = restTemplate.postForObject(url, criteriaReq, JsonNode.class);
+        JsonNode responseNode = serviceRequestRepository != null
+                ? serviceRequestRepository.fetchResult(url, criteriaReq, JsonNode.class)
+                : null;
 
         Set<String> types = new HashSet<>();
         if (responseNode != null) {
@@ -532,6 +557,14 @@ public class IncomeServiceImpl implements IncomeService {
             }
         }
         return types;
+    }
+
+    private void validateSourceOfIncomeIfPresent(RequestInfo requestInfo, String tenantId, String sourceOfIncome) {
+        if (masterDataService != null
+                && StringUtils.isNotBlank(sourceOfIncome)
+                && !AssetConstants.SOURCE_UNEMPLOYED.equalsIgnoreCase(sourceOfIncome.trim())) {
+            masterDataService.validateIncomeSource(requestInfo, tenantId, sourceOfIncome);
+        }
     }
 
     private Set<String> parsePropertiesAllowedTypes() {

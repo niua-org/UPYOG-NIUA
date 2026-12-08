@@ -3,7 +3,6 @@ package org.upyog.family.persistence.repository;
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.tracer.model.CustomException;
 import org.upyog.family.web.contract.CitizenProfile;
-import org.upyog.family.web.contract.FamilyMember;
 
 import java.util.List;
 import java.util.Map;
@@ -46,6 +45,20 @@ public interface UserClient {
     CitizenProfile createCitizenProfile(CitizenProfile profile, RequestInfo requestInfo);
 
     /**
+     * Synchronizes mutable citizen demographic details (e.g. email, parent/spouse names,
+     * caste, specially-abled status, alternate mobile, photo) to {@code egov-user} via
+     * the inter-service {@code /profile/_update} endpoint.
+     *
+     * @param profile     citizen demographic profile attributes keyed by {@code uuid}
+     * @param tenantId    tenant identifier
+     * @param requestInfo UPYOG request context envelope
+     * @return updated {@link CitizenProfile}, or null if no updatable details or sync skipped
+     */
+    default CitizenProfile updateCitizenProfile(CitizenProfile profile, String tenantId, RequestInfo requestInfo) {
+        return null;
+    }
+
+    /**
      * Validates that the authenticated caller is verified in the user database.
      * Bypasses internal system users (e.g. SYSTEM_USER) and official employees.
      *
@@ -66,17 +79,6 @@ public interface UserClient {
     CitizenProfile validateUserIsVerified(String userUuid, RequestInfo requestInfo);
 
     /**
-     * Synchronizes family member demographic profiles and asset declarations (properties, income,
-     * vehicles, attached documents) to the core UPYOG registry in {@code egov-user}.
-     *
-     * @param members list of family members with asset declarations
-     * @param tenantId tenant identifier
-     * @param requestInfo UPYOG request context envelope
-     * @return true if synchronization succeeded, false otherwise
-     */
-    boolean syncMemberAssets(List<FamilyMember> members, String tenantId, RequestInfo requestInfo);
-
-    /**
      * Validates an urban property consent token against the user service.
      *
      * @param propertyId municipal property identifier
@@ -85,35 +87,6 @@ public interface UserClient {
      * @return true if valid and unexpired
      */
     boolean validatePropertyConsentToken(String propertyId, String consentToken, RequestInfo requestInfo);
-
-    /**
-     * Persists a citizen document attachment via {@code egov-user} document endpoint.
-     *
-     * @param document    document metadata and filestoreId
-     * @param userUuid    owning citizen UUID
-     * @param tenantId    tenant identifier
-     * @param requestInfo request context envelope
-     * @return created document with assigned ID, or null if persistence failed/skipped
-     */
-    default org.upyog.family.web.contract.UserDocument createDocument(org.upyog.family.web.contract.UserDocument document,
-                                                                      String userUuid, String tenantId,
-                                                                      RequestInfo requestInfo) {
-        return null;
-    }
-
-    /**
-     * Batch-fetches citizen documents by their IDs from {@code egov-user} document search endpoint.
-     *
-     * @param documentIds list of document IDs
-     * @param tenantId    optional tenant identifier
-     * @param requestInfo request context envelope
-     * @return map of document ID to UserDocument
-     */
-    default Map<String, org.upyog.family.web.contract.UserDocument> searchDocumentsByIds(List<String> documentIds,
-                                                                                         String tenantId,
-                                                                                         RequestInfo requestInfo) {
-        return java.util.Collections.emptyMap();
-    }
 
     /**
      * Batch-fetches complete citizen profiles (demographics, postal addresses, and KYC documents)

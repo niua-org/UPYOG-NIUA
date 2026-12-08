@@ -175,7 +175,7 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
   const isProd = mode === "production";
 
-  const proxyTarget = env.REACT_APP_PROXY_API || "https://upyog-sandbox.niua.org";
+  const proxyTarget = env.REACT_APP_PROXY_API || "https://niuatt.niua.in";
   const assetsTarget = env.REACT_APP_PROXY_ASSETS || proxyTarget;
 
   const apiPaths = [
@@ -241,6 +241,12 @@ export default defineConfig(({ mode }) => {
         if (fs.statSync(pkgDir).isDirectory()) register(pkgDir);
       });
     }
+
+    // Also register top-level workspace packages (libraries, react-components, css)
+    ["libraries", "react-components", "css"].forEach((pkg) => {
+      const pkgDir = path.join(packagesRoot, pkg);
+      if (fs.existsSync(pkgDir)) register(pkgDir);
+    });
 
     return aliases;
   }

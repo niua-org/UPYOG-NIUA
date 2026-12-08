@@ -148,7 +148,7 @@ public class FamilyServiceImpl implements FamilyService {
      *   <li>Generates a unique sequential {@code applicationNo} using {@link IdGenRepository#generateApplicationNo}
      *       backed by IdGen format template {@code family.application.num}.</li>
      *   <li>Decorates household and all member/document sub-entities with system audit metadata and default {@link FamilyStatus#ACTIVE}.</li>
-     *   <li>Synchronizes declared member assets and demographics to {@code egov-user} prior to persistence.</li>
+     *   <li>Persists declared member assets in {@code upyog-family-service} prior to Kafka persistence.</li>
      *   <li>Transitions workflow state via {@link WorkflowService#updateWorkflowStatus} to establish {@code applicationStatus}
      *       (e.g. {@code PENDING_FOR_APPROVAL}) without mutating the household operational status.</li>
      *   <li>Enqueues the complete creation command to the Kafka topic {@code configuration.getCreateFamilyTopic()}.</li>
@@ -225,29 +225,15 @@ public class FamilyServiceImpl implements FamilyService {
             }
         }
 
-        // 3. Fix for PR Comment #10: Synchronize member demographics and declared assets to egov-user BEFORE Kafka push.
-        // If declared asset synchronization fails:
-        // - Records assetSyncStatus = "FAILED" on the family additionalDetails.
-        // - If failOnAssetSyncError is enabled (default true), throws CustomException to abort family creation so the family
-        //   is not created with missing/unattached assets.
+        // 3. Persist declared member assets locally within upyog-family-service BEFORE Kafka push.
         if (members != null && !members.isEmpty()) {
             boolean hasAssets = hasDeclaredAssets(members);
-            log.info("[UPYOG-FAMILY-SERVICE] Synchronizing member assets to egov-user for family: {}, hasDeclaredAssets: {}", familyId, hasAssets);
-            boolean syncSuccess = userClient.syncMemberAssets(members, family.getTenantId(), requestInfo);
-            if (!syncSuccess) {
-                recordAssetSyncStatus(family, FamilyConstants.STATUS_FAILED);
-                log.error("[UPYOG-FAMILY-SERVICE] Member asset synchronization failed for family: {}. Members: {}, hasAssets: {}",
-                        familyId, members.size(), hasAssets);
-                if (hasAssets && configuration != null && Boolean.TRUE.equals(configuration.getFailOnAssetSyncError())) {
-                    throw new CustomException(FamilyConstants.ERROR_MEMBER_ASSET_SYNC_FAILED, FamilyConstants.MSG_MEMBER_ASSET_SYNC_FAILED);
-                }
-            } else {
-                if (memberAssetService != null) {
-                    memberAssetService.persistMemberAssets(members, family.getTenantId(), requestInfo);
-                }
-                recordAssetSyncStatus(family, FamilyConstants.STATUS_SUCCESS);
-                log.info("[UPYOG-FAMILY-SERVICE] Successfully synchronized member assets for family: {}", familyId);
+            if (memberAssetService != null) {
+                memberAssetService.persistMemberAssets(members, family.getTenantId(), requestInfo);
             }
+            recordAssetSyncStatus(family, FamilyConstants.STATUS_SUCCESS);
+            log.info("[UPYOG-FAMILY-SERVICE] Persisted member assets in family service for family: {}, hasDeclaredAssets: {}",
+                    familyId, hasAssets);
         } else {
             recordAssetSyncStatus(family, FamilyConstants.ASSET_SYNC_STATUS_NOT_APPLICABLE);
         }
@@ -263,7 +249,10 @@ public class FamilyServiceImpl implements FamilyService {
         // 5. Persist to Database via Kafka Persister (standard UPYOG pattern)
         kafkaProducer.push(configuration.getCreateFamilyTopic(), request);
 
-        // 6. Enrich citizen demographics
+        // 6. Sync demographic updates (e.g. emailId, parent/spouse names, caste) to egov-user
+        CitizenProfileEnricher.syncMemberProfiles(members, userClient, family.getTenantId(), requestInfo);
+
+        // 7. Enrich citizen demographics
         enrichCitizenDemographics(Collections.singletonList(family), requestInfo);
 
         log.info("[UPYOG-FAMILY-SERVICE] Successfully queued family creation to Kafka persister: {}", family.getFamilyId());
@@ -317,7 +306,7 @@ public class FamilyServiceImpl implements FamilyService {
      *   <li>Retrieves the existing family record from database and enforces validations via {@link FamilyValidator#validateUpdate}.</li>
      *   <li>Stamps audit attributes (caller UUID and modification epoch timestamp).</li>
      *   <li>Merges modified attributes (category, Head of Family UUID, certificate ID, additionalDetails, members, documents).</li>
-     *   <li>Selectively synchronizes modified/new declared member assets with {@code egov-user}.</li>
+     *   <li>Selectively persists modified/new declared member assets in {@code upyog-family-service}.</li>
      *   <li>Transitions workflow state via {@link WorkflowService#updateWorkflowStatus} updating {@code applicationStatus}
      *       without altering the household operational {@code status}.</li>
      *   <li>If workflow action is {@code APPROVE}, stamps {@code approvedBy} with the approver UUID and {@code approvalDate}
@@ -434,34 +423,18 @@ public class FamilyServiceImpl implements FamilyService {
             }
         }
 
-        // Fix for PR Comment #10 & #11:
-        // - Comment #10: Synchronize member demographics and assets BEFORE Kafka persister push.
-        // - Comment #11: Optimize updateFamily to ONLY synchronize newly added members or existing members whose
-        //   asset declarations or demographics were actually modified, rather than triggering a full re-sync
-        //   of every household member on every family update.
+        // Selectively persist modified/new member declared assets locally within upyog-family-service BEFORE Kafka push.
         List<FamilyMember> membersToSync = getMembersRequiringAssetSync(updatePayload.getMembers(), previousMembers);
         if (!membersToSync.isEmpty()) {
-            log.info("[UPYOG-FAMILY-SERVICE] Synchronizing {} modified/new member(s) with declared assets to egov-user for family: {}",
-                    membersToSync.size(), existingFamily.getFamilyId());
-            boolean syncSuccess = userClient.syncMemberAssets(membersToSync, existingFamily.getTenantId(), requestInfo);
-            if (!syncSuccess) {
-                recordAssetSyncStatus(existingFamily, FamilyConstants.STATUS_FAILED);
-                log.error("[UPYOG-FAMILY-SERVICE] Member asset update synchronization failed for family: {}. Modified members: {}",
-                        existingFamily.getFamilyId(), membersToSync.size());
-                if (configuration != null && Boolean.TRUE.equals(configuration.getFailOnAssetSyncError())) {
-                    throw new CustomException(FamilyConstants.ERROR_MEMBER_ASSET_SYNC_FAILED, FamilyConstants.MSG_MEMBER_ASSET_SYNC_FAILED);
-                }
-            } else {
-                if (memberAssetService != null) {
-                    memberAssetService.persistMemberAssets(membersToSync, existingFamily.getTenantId(), requestInfo);
-                }
-                recordAssetSyncStatus(existingFamily, FamilyConstants.STATUS_SUCCESS);
-                log.info("[UPYOG-FAMILY-SERVICE] Successfully synchronized {} modified member(s) declared assets for family: {}",
-                        membersToSync.size(), existingFamily.getFamilyId());
+            if (memberAssetService != null) {
+                memberAssetService.persistMemberAssets(membersToSync, existingFamily.getTenantId(), requestInfo);
             }
+            recordAssetSyncStatus(existingFamily, FamilyConstants.STATUS_SUCCESS);
+            log.info("[UPYOG-FAMILY-SERVICE] Successfully persisted {} modified/new member(s) declared assets for family: {}",
+                    membersToSync.size(), existingFamily.getFamilyId());
         } else {
             recordAssetSyncStatus(existingFamily, FamilyConstants.ASSET_SYNC_STATUS_NOT_APPLICABLE);
-            log.debug("[UPYOG-FAMILY-SERVICE] No modified members with declared assets to synchronize for family update: {}",
+            log.debug("[UPYOG-FAMILY-SERVICE] No modified members with declared assets to persist for family update: {}",
                     existingFamily.getFamilyId());
         }
 
@@ -485,6 +458,8 @@ public class FamilyServiceImpl implements FamilyService {
 
         // Asynchronously persist via Kafka Persister (standard UPYOG pattern)
         kafkaProducer.push(configuration.getUpdateFamilyTopic(), new FamilyRequest(requestInfo, existingFamily));
+
+        CitizenProfileEnricher.syncMemberProfiles(updatePayload.getMembers(), userClient, existingFamily.getTenantId(), requestInfo);
 
         enrichCitizenDemographics(Collections.singletonList(existingFamily), requestInfo);
         return existingFamily;

@@ -9,13 +9,12 @@ import org.egov.mdms.model.MdmsCriteria;
 import org.egov.mdms.model.MdmsCriteriaReq;
 import org.egov.mdms.model.ModuleDetail;
 import org.egov.tracer.model.CustomException;
-import org.upyog.family.config.FamilyConfiguration;
-import org.upyog.family.util.FamilyConstants;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.RestTemplate;
+import org.upyog.family.config.FamilyConfiguration;
+import org.upyog.family.persistence.repository.ServiceRequestRepository;
+import org.upyog.family.util.FamilyConstants;
 
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
@@ -37,7 +36,7 @@ import java.util.stream.Collectors;
 @Slf4j
 public class FamilyMasterDataServiceImpl implements FamilyMasterDataService {
 
-    private final RestTemplate restTemplate;
+    private final ServiceRequestRepository serviceRequestRepository;
     private final FamilyConfiguration configuration;
 
     /**
@@ -78,22 +77,17 @@ public class FamilyMasterDataServiceImpl implements FamilyMasterDataService {
         }
     }
 
-    private final Map<String, CacheEntry> tenantRelationshipCache = new ConcurrentHashMap<>();
-    private final Map<String, CacheEntry> tenantCategoryCache = new ConcurrentHashMap<>();
-    private final Map<String, CacheEntry> tenantOccupationCache = new ConcurrentHashMap<>();
-    private final Map<String, CacheEntry> tenantPropertyTypeCache = new ConcurrentHashMap<>();
-    private final Map<String, CacheEntry> tenantPropertyUsageCache = new ConcurrentHashMap<>();
-    private final Map<String, CacheEntry> tenantOwnershipTypeCache = new ConcurrentHashMap<>();
+    private final Map<String, Map<String, CacheEntry>> masterCaches = new ConcurrentHashMap<>();
 
     /**
-     * Constructs a FamilyMasterDataServiceImpl with RestTemplate and configuration.
+     * Constructs a FamilyMasterDataServiceImpl with ServiceRequestRepository and configuration.
      *
-     * @param restTemplate Spring RestTemplate for remote HTTP calls to MDMS
-     * @param configuration family module configuration for MDMS endpoints and TTLs
+     * @param serviceRequestRepository HTTP request repository for remote calls to MDMS
+     * @param configuration            family module configuration for MDMS endpoints and TTLs
      */
     @Autowired
-    public FamilyMasterDataServiceImpl(RestTemplate restTemplate, FamilyConfiguration configuration) {
-        this.restTemplate = restTemplate;
+    public FamilyMasterDataServiceImpl(ServiceRequestRepository serviceRequestRepository, FamilyConfiguration configuration) {
+        this.serviceRequestRepository = serviceRequestRepository;
         this.configuration = configuration;
     }
 
@@ -121,8 +115,9 @@ public class FamilyMasterDataServiceImpl implements FamilyMasterDataService {
     public Set<String> getAllowedRelationships(RequestInfo requestInfo, String tenantId) {
         String stateTenant = resolveStateTenant(tenantId);
         long ttlMillis = getCacheTtlMillis();
+        Map<String, CacheEntry> cache = cacheFor(FamilyConstants.MDMS_MASTER_FAMILY_RELATIONSHIP);
 
-        CacheEntry entry = tenantRelationshipCache.get(stateTenant);
+        CacheEntry entry = cache.get(stateTenant);
         if (entry != null && !entry.isExpired(ttlMillis) && !entry.getAllowedRelationships().isEmpty()) {
             return entry.getAllowedRelationships();
         }
@@ -162,28 +157,11 @@ public class FamilyMasterDataServiceImpl implements FamilyMasterDataService {
      */
     @Override
     public Set<String> getAllowedCategories(RequestInfo requestInfo, String tenantId) {
-        String stateTenant = resolveStateTenant(tenantId);
-        long ttlMillis = getCacheTtlMillis();
-        CacheEntry entry = tenantCategoryCache.get(stateTenant);
-        if (entry != null && !entry.isExpired(ttlMillis) && !entry.getAllowedRelationships().isEmpty()) {
-            return entry.getAllowedRelationships();
-        }
-        Set<String> fromMdms = fetchMasterCodesFromMdms(requestInfo, stateTenant,
-                FamilyConstants.MDMS_MODULE_COMMON_MASTERS, FamilyConstants.MDMS_MASTER_FAMILY_CATEGORY);
-        if (fromMdms != null && !fromMdms.isEmpty()) {
-            tenantCategoryCache.put(stateTenant, new CacheEntry(fromMdms, System.currentTimeMillis()));
-            return fromMdms;
-        }
-
-        // Fix for PR Comment #13 / High 5 (FamilyMasterDataServiceImpl.java:351):
-        // Avoid 24h negative cache on MDMS outage or empty response.
-        // Do not cache empty/failed MDMS results for 24h. Fallback to existing valid cache if available.
-        log.warn("[UPYOG-FAMILY-MASTER] Failed to resolve categories from MDMS for tenant: {}. Skipping negative cache.", stateTenant);
-        if (entry != null && !entry.getAllowedRelationships().isEmpty()) {
-            log.info("[UPYOG-FAMILY-MASTER] Retaining previous valid cached categories for tenant: {}", stateTenant);
-            return entry.getAllowedRelationships();
-        }
-        return Collections.emptySet();
+        return getAllowedMasterCodes(requestInfo, tenantId,
+                FamilyConstants.MDMS_MODULE_FAMILY, FamilyConstants.MDMS_MASTER_FAMILY_CATEGORY,
+                FamilyConstants.MDMS_ACTIVE_FILTER, true,
+                FamilyConstants.MSG_MDMS_MASTER_PREFIX + FamilyConstants.MDMS_MODULE_FAMILY + "."
+                        + FamilyConstants.MDMS_MASTER_FAMILY_CATEGORY + FamilyConstants.MSG_MDMS_MASTER_UNAVAILABLE_SUFFIX);
     }
 
     /**
@@ -197,9 +175,8 @@ public class FamilyMasterDataServiceImpl implements FamilyMasterDataService {
     @Override
     public void validateCategory(RequestInfo requestInfo, String tenantId, String category) {
         if (StringUtils.isNotBlank(category)) {
-            String normalized = category.trim().toUpperCase();
             Set<String> allowed = getAllowedCategories(requestInfo, tenantId);
-            if (!allowed.contains(normalized)) {
+            if (!allowed.contains(category.trim().toUpperCase())) {
                 log.error("[UPYOG-FAMILY-MASTER] Invalid category '{}' for tenant '{}'. Allowed: {}",
                         category, tenantId, allowed);
                 throw new CustomException(FamilyConstants.ERROR_INVALID_CATEGORY,
@@ -217,28 +194,11 @@ public class FamilyMasterDataServiceImpl implements FamilyMasterDataService {
      */
     @Override
     public Set<String> getAllowedOccupations(RequestInfo requestInfo, String tenantId) {
-        String stateTenant = resolveStateTenant(tenantId);
-        long ttlMillis = getCacheTtlMillis();
-        CacheEntry entry = tenantOccupationCache.get(stateTenant);
-        if (entry != null && !entry.isExpired(ttlMillis) && !entry.getAllowedRelationships().isEmpty()) {
-            return entry.getAllowedRelationships();
-        }
-        Set<String> fromMdms = fetchMasterCodesFromMdms(requestInfo, stateTenant,
-                FamilyConstants.MDMS_MODULE_COMMON_MASTERS, FamilyConstants.MDMS_MASTER_OCCUPATION);
-        if (fromMdms != null && !fromMdms.isEmpty()) {
-            tenantOccupationCache.put(stateTenant, new CacheEntry(fromMdms, System.currentTimeMillis()));
-            return fromMdms;
-        }
-
-        // Fix for PR Comment #13 / High 5 (FamilyMasterDataServiceImpl.java:351):
-        // Avoid 24h negative cache on MDMS outage or empty response.
-        // Do not cache empty/failed MDMS results for 24h. Fallback to existing valid cache if available.
-        log.warn("[UPYOG-FAMILY-MASTER] Failed to resolve occupations from MDMS for tenant: {}. Skipping negative cache.", stateTenant);
-        if (entry != null && !entry.getAllowedRelationships().isEmpty()) {
-            log.info("[UPYOG-FAMILY-MASTER] Retaining previous valid cached occupations for tenant: {}", stateTenant);
-            return entry.getAllowedRelationships();
-        }
-        return Collections.emptySet();
+        return getAllowedMasterCodes(requestInfo, tenantId,
+                FamilyConstants.MDMS_MODULE_FAMILY, FamilyConstants.MDMS_MASTER_OCCUPATION,
+                FamilyConstants.MDMS_ACTIVE_FILTER, true,
+                FamilyConstants.MSG_MDMS_MASTER_PREFIX + FamilyConstants.MDMS_MODULE_FAMILY + "."
+                        + FamilyConstants.MDMS_MASTER_OCCUPATION + FamilyConstants.MSG_MDMS_MASTER_UNAVAILABLE_SUFFIX);
     }
 
     /**
@@ -263,6 +223,36 @@ public class FamilyMasterDataServiceImpl implements FamilyMasterDataService {
     }
 
     /**
+     * Retrieves the set of allowed income source codes configured in MDMS ({@code Family.IncomeSource}) for the specified tenant.
+     *
+     * @param requestInfo incoming request metadata
+     * @param tenantId    tenant identifier
+     * @return set of valid upper-case income source codes
+     */
+    @Override
+    public Set<String> getAllowedIncomeSources(RequestInfo requestInfo, String tenantId) {
+        return getAllowedMasterCodes(requestInfo, tenantId,
+                FamilyConstants.MDMS_MODULE_FAMILY, FamilyConstants.MDMS_MASTER_INCOME_SOURCE,
+                FamilyConstants.MDMS_ACTIVE_FILTER, true,
+                FamilyConstants.MSG_MDMS_MASTER_PREFIX + FamilyConstants.MDMS_MODULE_FAMILY + "."
+                        + FamilyConstants.MDMS_MASTER_INCOME_SOURCE + FamilyConstants.MSG_MDMS_MASTER_UNAVAILABLE_SUFFIX);
+    }
+
+    /**
+     * Validates whether the supplied source of income is defined within MDMS ({@code Family.IncomeSource}) for the tenant.
+     *
+     * @param requestInfo    incoming request metadata
+     * @param tenantId       tenant identifier
+     * @param sourceOfIncome source of income code to validate
+     * @throws CustomException if source of income is invalid
+     */
+    @Override
+    public void validateIncomeSource(RequestInfo requestInfo, String tenantId, String sourceOfIncome) {
+        validateMasterValue(requestInfo, tenantId, sourceOfIncome,
+                FamilyConstants.MDMS_MASTER_INCOME_SOURCE, FamilyConstants.JSON_KEY_SOURCE_OF_INCOME);
+    }
+
+    /**
      * Retrieves the set of allowed property types configured in MDMS for the specified tenant.
      *
      * @param requestInfo incoming request metadata
@@ -271,28 +261,9 @@ public class FamilyMasterDataServiceImpl implements FamilyMasterDataService {
      */
     @Override
     public Set<String> getAllowedPropertyTypes(RequestInfo requestInfo, String tenantId) {
-        String stateTenant = resolveStateTenant(tenantId);
-        long ttlMillis = getCacheTtlMillis();
-        CacheEntry entry = tenantPropertyTypeCache.get(stateTenant);
-        if (entry != null && !entry.isExpired(ttlMillis) && !entry.getAllowedRelationships().isEmpty()) {
-            return entry.getAllowedRelationships();
-        }
-        Set<String> fromMdms = fetchMasterCodesFromMdms(requestInfo, stateTenant,
-                FamilyConstants.MDMS_MODULE_PROPERTY_TAX, FamilyConstants.MDMS_MASTER_PROPERTY_TYPE);
-        if (fromMdms != null && !fromMdms.isEmpty()) {
-            tenantPropertyTypeCache.put(stateTenant, new CacheEntry(fromMdms, System.currentTimeMillis()));
-            return fromMdms;
-        }
-
-        // Fix for PR Comment #13 / High 5 (FamilyMasterDataServiceImpl.java:351):
-        // Avoid 24h negative cache on MDMS outage or empty response.
-        // Do not cache empty/failed MDMS results for 24h. Fallback to existing valid cache if available.
-        log.warn("[UPYOG-FAMILY-MASTER] Failed to resolve property types from MDMS for tenant: {}. Skipping negative cache.", stateTenant);
-        if (entry != null && !entry.getAllowedRelationships().isEmpty()) {
-            log.info("[UPYOG-FAMILY-MASTER] Retaining previous valid cached property types for tenant: {}", stateTenant);
-            return entry.getAllowedRelationships();
-        }
-        return Collections.emptySet();
+        return getAllowedMasterCodes(requestInfo, tenantId,
+                FamilyConstants.MDMS_MODULE_PROPERTY_TAX, FamilyConstants.MDMS_MASTER_PROPERTY_TYPE,
+                FamilyConstants.MDMS_ACTIVE_FILTER, false, null);
     }
 
     /**
@@ -325,28 +296,9 @@ public class FamilyMasterDataServiceImpl implements FamilyMasterDataService {
      */
     @Override
     public Set<String> getAllowedPropertyUsages(RequestInfo requestInfo, String tenantId) {
-        String stateTenant = resolveStateTenant(tenantId);
-        long ttlMillis = getCacheTtlMillis();
-        CacheEntry entry = tenantPropertyUsageCache.get(stateTenant);
-        if (entry != null && !entry.isExpired(ttlMillis) && !entry.getAllowedRelationships().isEmpty()) {
-            return entry.getAllowedRelationships();
-        }
-        Set<String> fromMdms = fetchMasterCodesFromMdms(requestInfo, stateTenant,
-                FamilyConstants.MDMS_MODULE_PROPERTY_TAX, FamilyConstants.MDMS_MASTER_USAGE_CATEGORY);
-        if (fromMdms != null && !fromMdms.isEmpty()) {
-            tenantPropertyUsageCache.put(stateTenant, new CacheEntry(fromMdms, System.currentTimeMillis()));
-            return fromMdms;
-        }
-
-        // Fix for PR Comment #13 / High 5 (FamilyMasterDataServiceImpl.java:351):
-        // Avoid 24h negative cache on MDMS outage or empty response.
-        // Do not cache empty/failed MDMS results for 24h. Fallback to existing valid cache if available.
-        log.warn("[UPYOG-FAMILY-MASTER] Failed to resolve property usages from MDMS for tenant: {}. Skipping negative cache.", stateTenant);
-        if (entry != null && !entry.getAllowedRelationships().isEmpty()) {
-            log.info("[UPYOG-FAMILY-MASTER] Retaining previous valid cached property usages for tenant: {}", stateTenant);
-            return entry.getAllowedRelationships();
-        }
-        return Collections.emptySet();
+        return getAllowedMasterCodes(requestInfo, tenantId,
+                FamilyConstants.MDMS_MODULE_PROPERTY_TAX, FamilyConstants.MDMS_MASTER_USAGE_CATEGORY,
+                FamilyConstants.MDMS_ACTIVE_FILTER, false, null);
     }
 
     /**
@@ -379,27 +331,9 @@ public class FamilyMasterDataServiceImpl implements FamilyMasterDataService {
      */
     @Override
     public Set<String> getAllowedOwnershipTypes(RequestInfo requestInfo, String tenantId) {
-        String stateTenant = resolveStateTenant(tenantId);
-        long ttlMillis = getCacheTtlMillis();
-        CacheEntry entry = tenantOwnershipTypeCache.get(stateTenant);
-        if (entry != null && !entry.isExpired(ttlMillis) && !entry.getAllowedRelationships().isEmpty()) {
-            return entry.getAllowedRelationships();
-        }
-        // Read strictly from dedicated separate master under common-masters: PropertyOwnershipType
-        Set<String> fromMdms = fetchMasterCodesFromMdms(requestInfo, stateTenant,
-                FamilyConstants.MDMS_MODULE_COMMON_MASTERS, FamilyConstants.MDMS_MASTER_PROPERTY_OWNERSHIP_TYPE);
-        if (fromMdms != null && !fromMdms.isEmpty()) {
-            tenantOwnershipTypeCache.put(stateTenant, new CacheEntry(fromMdms, System.currentTimeMillis()));
-            return fromMdms;
-        }
-
-        log.error("[UPYOG-FAMILY-MASTER] Failed to resolve property ownership types from MDMS for tenant: {}. Skipping negative cache.", stateTenant);
-        if (entry != null && !entry.getAllowedRelationships().isEmpty()) {
-            log.info("[UPYOG-FAMILY-MASTER] Retaining previous valid cached ownership types for tenant: {}", stateTenant);
-            return entry.getAllowedRelationships();
-        }
-        throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
-                FamilyConstants.MSG_PROPERTY_OWNERSHIP_TYPE_NOT_CONFIGURED + stateTenant);
+        return getAllowedMasterCodes(requestInfo, tenantId,
+                FamilyConstants.MDMS_MODULE_FAMILY, FamilyConstants.MDMS_MASTER_PROPERTY_OWNERSHIP_TYPE,
+                FamilyConstants.MDMS_ACTIVE_FILTER, true, FamilyConstants.MSG_PROPERTY_OWNERSHIP_TYPE_NOT_CONFIGURED);
     }
 
     /**
@@ -427,21 +361,229 @@ public class FamilyMasterDataServiceImpl implements FamilyMasterDataService {
     }
 
     /**
+     * Validates member marital status against MDMS master {@code Family.MartialStatus} when non-blank.
+     *
+     * @param requestInfo incoming request metadata
+     * @param tenantId tenant identifier
+     * @param maritalStatus marital status code to validate
+     * @throws CustomException if marital status code is invalid or MDMS master is unavailable
+     */
+    @Override
+    public void validateMaritalStatus(RequestInfo requestInfo, String tenantId, String maritalStatus) {
+        validateMasterValue(requestInfo, tenantId, maritalStatus,
+                FamilyConstants.MDMS_MASTER_MARITAL_STATUS, FamilyConstants.JSON_KEY_MARITAL_STATUS);
+    }
+
+    /**
+     * Validates member educational qualification against MDMS master {@code Family.EducationDetails} when non-blank.
+     *
+     * @param requestInfo incoming request metadata
+     * @param tenantId tenant identifier
+     * @param qualification education qualification code to validate
+     * @throws CustomException if qualification code is invalid or MDMS master is unavailable
+     */
+    @Override
+    public void validateEducationQualification(RequestInfo requestInfo, String tenantId, String qualification) {
+        validateMasterValue(requestInfo, tenantId, qualification,
+                FamilyConstants.MDMS_MASTER_EDUCATION_DETAILS, FamilyConstants.JSON_KEY_EDUCATION_QUALIFICATION);
+    }
+
+    /**
+     * Validates agricultural land unit against MDMS master {@code Family.LandUnits} when non-blank.
+     *
+     * @param requestInfo incoming request metadata
+     * @param tenantId tenant identifier
+     * @param landUnit land measurement unit code to validate
+     * @throws CustomException if land unit code is invalid or MDMS master is unavailable
+     */
+    @Override
+    public void validateLandUnit(RequestInfo requestInfo, String tenantId, String landUnit) {
+        validateMasterValue(requestInfo, tenantId, landUnit,
+                FamilyConstants.MDMS_MASTER_LAND_UNITS, FamilyConstants.JSON_KEY_LAND_UNIT);
+    }
+
+    /**
+     * Validates district code against MDMS master {@code Family.Districts} when non-blank.
+     *
+     * @param requestInfo incoming request metadata
+     * @param tenantId tenant identifier
+     * @param district district code to validate
+     * @throws CustomException if district code is invalid or MDMS master is unavailable
+     */
+    @Override
+    public void validateDistrict(RequestInfo requestInfo, String tenantId, String district) {
+        validateMasterValue(requestInfo, tenantId, district,
+                FamilyConstants.MDMS_MASTER_DISTRICTS, FamilyConstants.JSON_KEY_DISTRICT);
+    }
+
+    /**
+     * Validates disability type against MDMS master {@code Family.DisabilityType} when non-blank.
+     *
+     * @param requestInfo incoming request metadata
+     * @param tenantId tenant identifier
+     * @param disabilityType disability type code to validate
+     * @throws CustomException if disability type code is invalid or MDMS master is unavailable
+     */
+    @Override
+    public void validateDisabilityType(RequestInfo requestInfo, String tenantId, String disabilityType) {
+        validateMasterValue(requestInfo, tenantId, disabilityType,
+                FamilyConstants.MDMS_MASTER_DISABILITY_TYPE, FamilyConstants.JSON_KEY_DIVYANG_TYPE);
+    }
+
+    /**
+     * Validates household address ownership type against MDMS master {@code Family.PropertyOwnership} when non-blank.
+     *
+     * @param requestInfo incoming request metadata
+     * @param tenantId tenant identifier
+     * @param ownership household residence ownership code to validate
+     * @throws CustomException if ownership code is invalid or MDMS master is unavailable
+     */
+    @Override
+    public void validateHouseholdPropertyOwnership(RequestInfo requestInfo, String tenantId, String ownership) {
+        validateMasterValue(requestInfo, tenantId, ownership,
+                FamilyConstants.MDMS_MASTER_PROPERTY_OWNERSHIP, FamilyConstants.JSON_KEY_PROPERTY_OWNERSHIP);
+    }
+
+    /**
+     * Validates household electricity consumer source against MDMS master {@code Family.ElectricityConsumptionFrom} when non-blank.
+     *
+     * @param requestInfo incoming request metadata
+     * @param tenantId tenant identifier
+     * @param source electricity consumer source code to validate
+     * @throws CustomException if consumer source code is invalid or MDMS master is unavailable
+     */
+    @Override
+    public void validateElectricityConsumerSource(RequestInfo requestInfo, String tenantId, String source) {
+        validateMasterValue(requestInfo, tenantId, source,
+                FamilyConstants.MDMS_MASTER_ELECTRICITY_CONSUMPTION_FROM, FamilyConstants.JSON_KEY_ELECTRICITY_CONSUMER_SOURCE);
+    }
+
+    /**
+     * Validates vehicle type against MDMS master {@code Family.VehicleTypes} when non-blank.
+     *
+     * @param requestInfo incoming request metadata
+     * @param tenantId tenant identifier
+     * @param vehicleType vehicle type code to validate
+     * @throws CustomException if vehicle type code is invalid or MDMS master is unavailable
+     */
+    @Override
+    public void validateVehicleType(RequestInfo requestInfo, String tenantId, String vehicleType) {
+        validateMasterValue(requestInfo, tenantId, vehicleType,
+                FamilyConstants.MDMS_MASTER_VEHICLE_TYPES, FamilyConstants.JSON_KEY_VEHICLE_TYPE);
+    }
+
+    /**
+     * Validates vehicle fuel type against MDMS master {@code Family.FuelType} when non-blank.
+     *
+     * @param requestInfo incoming request metadata
+     * @param tenantId tenant identifier
+     * @param fuelType vehicle fuel type code to validate
+     * @throws CustomException if fuel type code is invalid or MDMS master is unavailable
+     */
+    @Override
+    public void validateFuelType(RequestInfo requestInfo, String tenantId, String fuelType) {
+        validateMasterValue(requestInfo, tenantId, fuelType,
+                FamilyConstants.MDMS_MASTER_FUEL_TYPE, FamilyConstants.JSON_KEY_FUEL_TYPE);
+    }
+
+    /**
+     * Validates a non-blank field value strictly against the allowed codes of a {@code Family} MDMS master.
+     *
+     * @param requestInfo incoming request metadata
+     * @param tenantId tenant identifier
+     * @param value field value to validate
+     * @param masterName MDMS master name under the {@code Family} module
+     * @param fieldLabel contract field label for diagnostics
+     * @throws CustomException if allowed codes cannot be resolved or value is not permitted
+     */
+    private void validateMasterValue(RequestInfo requestInfo, String tenantId, String value,
+                                     String masterName, String fieldLabel) {
+        if (StringUtils.isBlank(value)) {
+            return;
+        }
+        Set<String> allowed = getAllowedMasterCodes(requestInfo, tenantId,
+                FamilyConstants.MDMS_MODULE_FAMILY, masterName, FamilyConstants.MDMS_ACTIVE_FILTER,
+                true, FamilyConstants.MSG_MDMS_MASTER_PREFIX + FamilyConstants.MDMS_MODULE_FAMILY + "." + masterName
+                        + FamilyConstants.MSG_MDMS_MASTER_UNAVAILABLE_SUFFIX);
+        if (!allowed.contains(value.trim().toUpperCase())) {
+            log.error("[UPYOG-FAMILY-MASTER] Invalid {} ({}) '{}' for tenant '{}'. Allowed: {}",
+                    fieldLabel, masterName, value, tenantId, allowed);
+            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
+                    FamilyConstants.MSG_INVALID_PREFIX + fieldLabel + " (" + FamilyConstants.MDMS_MODULE_FAMILY
+                            + "." + masterName + "): '" + value + FamilyConstants.MSG_ALLOWED_SUFFIX + allowed);
+        }
+    }
+
+    /**
+     * Resolves and caches allowed uppercase MDMS codes for the given module and master,
+     * retaining valid cached entries on transient MDMS outages without caching empty responses.
+     *
+     * @param requestInfo incoming request metadata
+     * @param tenantId tenant identifier
+     * @param moduleName MDMS module name
+     * @param masterName MDMS master name (also used as cache bucket key)
+     * @param filter MDMS active filter expression
+     * @param failClosed whether to throw when neither MDMS nor cache yields codes
+     * @param failClosedPrefix error message prefix when failing closed
+     * @return set of valid uppercase master codes
+     */
+    private Set<String> getAllowedMasterCodes(RequestInfo requestInfo,
+                                              String tenantId,
+                                              String moduleName,
+                                              String masterName,
+                                              String filter,
+                                              boolean failClosed,
+                                              String failClosedPrefix) {
+        String stateTenant = resolveStateTenant(tenantId);
+        long ttlMillis = getCacheTtlMillis();
+        Map<String, CacheEntry> cache = cacheFor(masterName);
+
+        CacheEntry entry = cache.get(stateTenant);
+        if (entry != null && !entry.isExpired(ttlMillis) && !entry.getAllowedRelationships().isEmpty()) {
+            return entry.getAllowedRelationships();
+        }
+        Set<String> fromMdms = fetchMasterCodesFromMdms(requestInfo, stateTenant, moduleName, masterName, filter);
+        if (fromMdms != null && !fromMdms.isEmpty()) {
+            cache.put(stateTenant, new CacheEntry(fromMdms, System.currentTimeMillis()));
+            return fromMdms;
+        }
+
+        // Fix for PR Comment #13 / High 5 (FamilyMasterDataServiceImpl.java:351):
+        // Avoid 24h negative cache on MDMS outage or empty response.
+        // Do not cache empty/failed MDMS results for 24h. Fallback to existing valid cache if available.
+        log.warn("[UPYOG-FAMILY-MASTER] Failed to resolve {}.{} from MDMS for tenant: {}. Skipping negative cache.",
+                moduleName, masterName, stateTenant);
+        if (entry != null && !entry.getAllowedRelationships().isEmpty()) {
+            log.info("[UPYOG-FAMILY-MASTER] Retaining previous valid cached {} for tenant: {}", masterName, stateTenant);
+            return entry.getAllowedRelationships();
+        }
+        if (failClosed) {
+            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, failClosedPrefix + stateTenant);
+        }
+        return Collections.emptySet();
+    }
+
+    /**
+     * Returns the per-tenant cache map for a given logical master key.
+     *
+     * @param key cache bucket key
+     * @return tenant-keyed {@link CacheEntry} map
+     */
+    private Map<String, CacheEntry> cacheFor(String key) {
+        return masterCaches.computeIfAbsent(key, k -> new ConcurrentHashMap<>());
+    }
+
+    /**
      * Evicts cached relationship, occupation, and property sets across all tenants.
      */
     @Override
     public void clearCache() {
         log.info("[UPYOG-FAMILY-MASTER] Invalidate master caches across all tenants");
-        tenantRelationshipCache.clear();
-        tenantCategoryCache.clear();
-        tenantOccupationCache.clear();
-        tenantPropertyTypeCache.clear();
-        tenantPropertyUsageCache.clear();
-        tenantOwnershipTypeCache.clear();
+        masterCaches.clear();
     }
 
     /**
-     * Invalidates and fetches fresh FamilyRelationship master data from UPYOG MDMS for a tenant.
+     * Invalidates and fetches fresh Relationship master data from UPYOG MDMS for a tenant.
      * Updates the in-memory cache and returns the refreshed set of relationship codes.
      *
      * @param requestInfo UPYOG request context envelope
@@ -451,17 +593,18 @@ public class FamilyMasterDataServiceImpl implements FamilyMasterDataService {
     @Override
     public Set<String> refreshCache(RequestInfo requestInfo, String tenantId) {
         String stateTenant = resolveStateTenant(tenantId);
-        log.info("[UPYOG-FAMILY-MASTER] Fetching FamilyRelationship master from UPYOG MDMS for tenant: {}", stateTenant);
+        log.info("[UPYOG-FAMILY-MASTER] Fetching Relationship master from UPYOG MDMS for tenant: {}", stateTenant);
 
         Set<String> relationships = null;
         try {
             relationships = fetchRelationshipsFromMdms(requestInfo, stateTenant);
         } catch (Exception e) {
-            log.warn("[UPYOG-FAMILY-MASTER] Exception fetching FamilyRelationship from MDMS for tenant {}: {}", stateTenant, e.getMessage());
+            log.warn("[UPYOG-FAMILY-MASTER] Exception fetching Relationship from MDMS for tenant {}: {}", stateTenant, e.getMessage());
         }
 
+        Map<String, CacheEntry> cache = cacheFor(FamilyConstants.MDMS_MASTER_FAMILY_RELATIONSHIP);
         if (relationships != null && !relationships.isEmpty()) {
-            tenantRelationshipCache.put(stateTenant, new CacheEntry(relationships, System.currentTimeMillis()));
+            cache.put(stateTenant, new CacheEntry(relationships, System.currentTimeMillis()));
             return relationships;
         }
 
@@ -469,7 +612,7 @@ public class FamilyMasterDataServiceImpl implements FamilyMasterDataService {
         // Avoid 24h negative cache on MDMS outage. If MDMS returned empty or failed,
         // do not cache the empty set for 24 hours. Fallback to existing valid cache if available.
         log.warn("[UPYOG-FAMILY-MASTER] MDMS returned empty or unreachable relationships for tenant: {}. Skipping negative cache.", stateTenant);
-        CacheEntry existing = tenantRelationshipCache.get(stateTenant);
+        CacheEntry existing = cache.get(stateTenant);
         if (existing != null && !existing.getAllowedRelationships().isEmpty()) {
             log.info("[UPYOG-FAMILY-MASTER] Retaining previous valid cached relationships for tenant: {}", stateTenant);
             return existing.getAllowedRelationships();
@@ -483,11 +626,13 @@ public class FamilyMasterDataServiceImpl implements FamilyMasterDataService {
      *
      * @param requestInfo caller's RequestInfo envelope
      * @param stateTenant state tenant identifier (e.g. "pg")
-     * @param moduleName MDMS module name (e.g. "common-masters", "PropertyTax")
+     * @param moduleName MDMS module name (e.g. "Family", "PropertyTax")
      * @param masterName MDMS master name (e.g. "Occupation", "PropertyType", "UsageCategory")
+     * @param filter MDMS filter expression
      * @return set of normalized uppercase codes, or empty set on failure
      */
-    private Set<String> fetchMasterCodesFromMdms(RequestInfo requestInfo, String stateTenant, String moduleName, String masterName) {
+    private Set<String> fetchMasterCodesFromMdms(RequestInfo requestInfo, String stateTenant,
+                                                 String moduleName, String masterName, String filter) {
         // Fix for PR Comment #13 / High 5: Fail-fast on MDMS host/path misconfiguration rather than swallowing silently
         if (configuration == null || StringUtils.isBlank(configuration.getMdmsHost())) {
             log.error("[UPYOG-FAMILY-MASTER] MDMS host is not configured");
@@ -498,10 +643,11 @@ public class FamilyMasterDataServiceImpl implements FamilyMasterDataService {
             throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_MDMS_SEARCH_PATH_NOT_CONFIGURED);
         }
         String url = configuration.getMdmsHost() + configuration.getMdmsSearchPath();
+        String effectiveFilter = StringUtils.isNotBlank(filter) ? filter : FamilyConstants.MDMS_ACTIVE_FILTER;
 
         MasterDetail masterDetail = MasterDetail.builder()
                 .name(masterName)
-                .filter("[?(@.active==true)]")
+                .filter(effectiveFilter)
                 .build();
 
         ModuleDetail moduleDetail = ModuleDetail.builder()
@@ -520,7 +666,7 @@ public class FamilyMasterDataServiceImpl implements FamilyMasterDataService {
                 .build();
 
         try {
-            Object response = restTemplate.postForObject(url, request, Map.class);
+            Object response = serviceRequestRepository.fetchResult(url, request);
             if (response != null) {
                 String jsonPath = "$.MdmsRes." + moduleName + "." + masterName + "[*].code";
                 List<String> rawCodes = JsonPath.read(response, jsonPath);
@@ -536,7 +682,7 @@ public class FamilyMasterDataServiceImpl implements FamilyMasterDataService {
                 }
             }
         } catch (Exception e) {
-            log.warn("[UPYOG-FAMILY-MASTER] Failed to fetch {}.{} from MDMS at {}: {}. Falling back to default.",
+            log.warn("[UPYOG-FAMILY-MASTER] Failed to fetch {}.{} from MDMS at {}: {}.",
                     moduleName, masterName, url, e.getMessage());
         }
 
@@ -563,43 +709,15 @@ public class FamilyMasterDataServiceImpl implements FamilyMasterDataService {
         if (StringUtils.isBlank(configuration.getMdmsRelationshipMaster())) {
             throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_FAMILY_MDMS_RELATIONSHIP_MASTER_NOT_CONFIGURED);
         }
-        return fetchMasterCodesFromMdms(requestInfo, stateTenant, configuration.getMdmsFamilyModule(), configuration.getMdmsRelationshipMaster());
-    }
-
-    /**
-     * Constructs the MDMS criteria request payload targeting the Family module's relationship master.
-     *
-     * @param requestInfo caller's RequestInfo envelope
-     * @param stateTenant state tenant identifier
-     * @return populated MdmsCriteriaReq object
-     */
-    private MdmsCriteriaReq buildMdmsRequest(RequestInfo requestInfo, String stateTenant) {
-        MasterDetail masterDetail = MasterDetail.builder()
-                .name(configuration.getMdmsRelationshipMaster())
-                .filter(configuration.getMdmsRelationshipFilter())
-                .build();
-
-        ModuleDetail moduleDetail = ModuleDetail.builder()
-                .moduleName(configuration.getMdmsFamilyModule())
-                .masterDetails(Collections.singletonList(masterDetail))
-                .build();
-
-        MdmsCriteria criteria = MdmsCriteria.builder()
-                .tenantId(stateTenant)
-                .moduleDetails(Collections.singletonList(moduleDetail))
-                .build();
-
-        return MdmsCriteriaReq.builder()
-                .requestInfo(requestInfo != null ? requestInfo : new RequestInfo())
-                .mdmsCriteria(criteria)
-                .build();
+        return fetchMasterCodesFromMdms(requestInfo, stateTenant, configuration.getMdmsFamilyModule(),
+                configuration.getMdmsRelationshipMaster(), configuration.getMdmsRelationshipFilter());
     }
 
     /**
      * Resolves the state-level tenant identifier from a city or sub-tenant string (e.g., 'pg.citya' -> 'pg').
      *
      * @param tenantId input tenant identifier
-     * @return resolved state tenant code, default 'pg' if blank
+     * @return resolved state tenant code
      */
     private String resolveStateTenant(String tenantId) {
         if (StringUtils.isBlank(tenantId)) {

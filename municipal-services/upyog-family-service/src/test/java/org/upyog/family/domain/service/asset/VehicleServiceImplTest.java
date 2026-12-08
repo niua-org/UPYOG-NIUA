@@ -9,6 +9,7 @@ import org.upyog.family.web.contract.FamilyMember;
 import org.upyog.family.web.contract.FamilySearchCriteria;
 import org.upyog.family.domain.model.asset.UserVehicle;
 import org.upyog.family.util.AssetConstants;
+import org.upyog.family.persistence.repository.FamilyDocumentRepository;
 import org.upyog.family.persistence.repository.FamilyRepository;
 import org.upyog.family.persistence.repository.UserClient;
 import org.upyog.family.persistence.repository.UserVehicleRepository;
@@ -44,6 +45,7 @@ public class VehicleServiceImplTest {
     private UserVehicleRepository vehicleRepository;
     private UserClient userClient;
     private FamilyRepository familyRepository;
+    private FamilyDocumentRepository familyDocumentRepository;
     private AssetAuthorizationService assetAuthorizationService;
     private VehicleServiceImpl vehicleService;
 
@@ -59,12 +61,14 @@ public class VehicleServiceImplTest {
         vehicleRepository = mock(UserVehicleRepository.class);
         userClient = mock(UserClient.class);
         familyRepository = mock(FamilyRepository.class);
+        familyDocumentRepository = mock(FamilyDocumentRepository.class);
 
         assetAuthorizationService = new AssetAuthorizationService(userClient, familyRepository,
                 org.upyog.family.config.FamilyConfiguration.builder()
                         .assetPrivilegedRoles("EMPLOYEE")
                         .stateLevelTenantId("pg")
-                        .build());
+                        .build(),
+                familyDocumentRepository);
 
         vehicleService = new VehicleServiceImpl(
                 vehicleRepository,
@@ -188,9 +192,10 @@ public class VehicleServiceImplTest {
         UserVehicle created = vehicleService.createVehicle(request);
 
         assertNotNull(created);
-        ArgumentCaptor<UserDocument> docCaptor = ArgumentCaptor.forClass(UserDocument.class);
-        verify(userClient, times(1)).createDocument(docCaptor.capture(), any(), any(), any());
-        UserDocument persistedDoc = docCaptor.getValue();
+        ArgumentCaptor<UserVehicle> vehCaptor = ArgumentCaptor.forClass(UserVehicle.class);
+        verify(vehicleRepository, times(1)).saveVehicle(vehCaptor.capture());
+        UserDocument persistedDoc = vehCaptor.getValue().getRcDocument();
+        assertNotNull(persistedDoc);
         assertEquals(AssetConstants.DOC_REF_TYPE_VEHICLE_RC, persistedDoc.getReferenceType());
         assertEquals(TEST_OPERATOR_UUID, persistedDoc.getCreatedBy());
         assertEquals(TEST_OPERATOR_UUID, persistedDoc.getLastModifiedBy());

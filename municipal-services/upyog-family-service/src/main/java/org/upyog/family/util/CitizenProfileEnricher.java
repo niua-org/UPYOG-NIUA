@@ -103,4 +103,37 @@ public final class CitizenProfileEnricher {
         }
         return profiles != null ? profiles : Collections.emptyMap();
     }
+
+    /**
+     * Synchronizes updated citizen demographic details (e.g. email, parent/spouse names,
+     * caste, specially-abled status) from {@link FamilyMember#getCitizenDetails()} to {@code egov-user}
+     * via {@link UserClient#updateCitizenProfile}.
+     *
+     * @param members     family members whose {@code citizenDetails} may carry updates
+     * @param userClient  client communicating with {@code egov-user}
+     * @param tenantId    family tenant identifier
+     * @param requestInfo request context envelope
+     */
+    public static void syncMemberProfiles(List<FamilyMember> members,
+                                          UserClient userClient,
+                                          String tenantId,
+                                          RequestInfo requestInfo) {
+        if (members == null || members.isEmpty() || userClient == null) {
+            return;
+        }
+        for (FamilyMember member : members) {
+            if (member == null || StringUtils.isBlank(member.getUserUuid()) || member.getCitizenDetails() == null) {
+                continue;
+            }
+            CitizenProfile profile = member.getCitizenDetails();
+            if (StringUtils.isBlank(profile.getUuid())) {
+                profile.setUuid(member.getUserUuid());
+            }
+            if (StringUtils.isBlank(profile.getPhoto()) && StringUtils.isNotBlank(member.getPhoto())) {
+                profile.setPhoto(member.getPhoto());
+            }
+            String effectiveTenant = StringUtils.isNotBlank(member.getTenantId()) ? member.getTenantId() : tenantId;
+            userClient.updateCitizenProfile(profile, effectiveTenant, requestInfo);
+        }
+    }
 }

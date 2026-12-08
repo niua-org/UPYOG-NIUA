@@ -174,7 +174,7 @@ class JoinFamilyValidatorTest {
 
         assertDoesNotThrow(() -> validator.validate(request, activeFamily));
         verify(masterDataService).validateCategory(any(), eq("pg.citya"), eq("GENERAL"));
-        verify(masterDataService).validateOccupation(any(), eq("pg.citya"), eq("SALARIED_PRIVATE"));
+        verify(masterDataService).validateIncomeSource(any(), eq("pg.citya"), eq("SALARIED_PRIVATE"));
         verify(masterDataService).validateOwnershipType(any(), eq("pg.citya"), eq("INDIVIDUAL"));
     }
 

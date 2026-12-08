@@ -11,7 +11,6 @@ import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Repository;
-import org.springframework.web.client.RestTemplate;
 
 import org.springframework.util.CollectionUtils;
 
@@ -33,18 +32,18 @@ import java.util.stream.Collectors;
 @Slf4j
 public class IdGenRepositoryImpl implements IdGenRepository {
 
-    private final RestTemplate restTemplate;
+    private final ServiceRequestRepository serviceRequestRepository;
     private final FamilyConfiguration configuration;
 
     /**
-     * Constructs an IdGenRepositoryImpl with RestTemplate and FamilyConfiguration dependencies.
+     * Constructs an IdGenRepositoryImpl with ServiceRequestRepository and FamilyConfiguration dependencies.
      *
-     * @param restTemplate Spring RestTemplate for making HTTP requests to egovidgen
-     * @param configuration family module configuration for idgen host and format templates
+     * @param serviceRequestRepository HTTP request repository for calls to egov-idgen
+     * @param configuration            family module configuration for idgen host and format templates
      */
     @Autowired
-    public IdGenRepositoryImpl(RestTemplate restTemplate, FamilyConfiguration configuration) {
-        this.restTemplate = restTemplate;
+    public IdGenRepositoryImpl(ServiceRequestRepository serviceRequestRepository, FamilyConfiguration configuration) {
+        this.serviceRequestRepository = serviceRequestRepository;
         this.configuration = configuration;
     }
 
@@ -199,7 +198,7 @@ public class IdGenRepositoryImpl implements IdGenRepository {
         HttpEntity<Map<String, Object>> entity = new HttpEntity<>(requestBody, headers);
 
         try {
-            Map<String, Object> response = restTemplate.postForObject(url, entity, Map.class);
+            Map<String, Object> response = (Map<String, Object>) serviceRequestRepository.fetchResult(url, entity);
             if (response != null && response.containsKey("idResponses")) {
                 List<Map<String, Object>> idResponses = (List<Map<String, Object>>) response.get("idResponses");
                 if (!CollectionUtils.isEmpty(idResponses)) {
