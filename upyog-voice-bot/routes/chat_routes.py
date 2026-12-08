@@ -1,6 +1,7 @@
 import os
 import re
 import json
+import time
 import logging
 import threading
 from typing import Dict, Any, Optional
@@ -93,6 +94,7 @@ def chat():
     from storage.redis_manager import get_chat_history
 
     try:
+        t0 = time.perf_counter()
         # 1. Warm-up wait for RAG models
         if not rag_service.resources_ready_event.is_set() or any(x is None for x in [rag_service.model, rag_service.data, rag_service.index]):
             logger.warning("[ENDPOINT /chat POST] Resources still warming up — waiting up to 10s...")
@@ -110,6 +112,7 @@ def chat():
         request_info = user_data.get("request_info") or user_data.get("RequestInfo", {})
         file_name = user_data.get("file_name")
         file_data = user_data.get("file_data")
+        skip_tts = bool(user_data.get("skip_tts", False))
 
         # 3. Dynamic Authentication & Identity Resolution
         phone_anchor, token, cached_info, is_authenticated = resolve_auth_and_profile(session_id, request_info, user_data)
@@ -135,7 +138,7 @@ def chat():
 
             is_valid_doc, doc_err, _ = validate_document(file_name, file_data)
             if not is_valid_doc:
-                audio_output = text_to_speech(doc_err, doc_lang)
+                audio_output = None if skip_tts else text_to_speech(doc_err, doc_lang)
                 return jsonify({"response": f"⚠️ {doc_err}", "lang": doc_lang, "audio": audio_output, "mode": "validation_error"})
 
             if file_data and token:
@@ -148,7 +151,7 @@ def chat():
                     cfg_du = _SYSTEM_CONFIG.get("system_messages", {}).get("document_upload", {})
                     tmpl = cfg_du.get(f"upload_failed_{doc_lang}") or cfg_du.get("upload_failed_en", "")
                     upload_err = tmpl.format(file_name=file_name)
-                    audio_output = text_to_speech(upload_err, doc_lang)
+                    audio_output = None if skip_tts else text_to_speech(upload_err, doc_lang)
                     return jsonify({"response": f"⚠️ {upload_err}", "lang": doc_lang, "audio": audio_output, "mode": "validation_error"})
             elif not user_input:
                 user_input = json.dumps({"document": file_name})
@@ -177,7 +180,7 @@ def chat():
             msg = (sys_blocked.get("response_hi", "मैं केवल UPYOG और शहरी सरकारी सेवाओं के बारे में सहायता कर सकता हूँ।")
                    if user_language == 'hi' else
                    sys_blocked.get("response_en", "I can only help with UPYOG and urban government services."))
-            audio_output = text_to_speech(msg, user_language)
+            audio_output = None if skip_tts else text_to_speech(msg, user_language)
             return jsonify({"response": msg, "lang": user_language, "audio": audio_output, "mode": "blocked"})
 
         # 7. Unified Intent & Workflow Execution Dispatcher
@@ -192,14 +195,17 @@ def chat():
             cached_info=cached_info,
             workflows=workflows,
             services_registry=_SERVICES_REGISTRY,
-            system_config=_SYSTEM_CONFIG
+            system_config=_SYSTEM_CONFIG,
+            skip_tts=skip_tts
         )
+        chat_resp["nlu_ms"] = round((time.perf_counter() - t0) * 1000)
         return jsonify(chat_resp), 200
 
     except Exception as e:
         logger.error(f"[ENDPOINT /chat ERROR] Exception: {e}", exc_info=True)
         err_lang = user_language if 'user_language' in locals() else "en"
-        err_resp = build_chat_error_response(e, err_lang)
+        err_skip_tts = bool((request.get_json(silent=True) or {}).get("skip_tts", False))
+        err_resp = build_chat_error_response(e, err_lang, skip_tts=err_skip_tts)
         return jsonify(err_resp), 200
 
 
@@ -306,6 +312,33 @@ def stop():
     stop_generation.set()
     logger.info("[ENDPOINT /stop POST] Stop signal set — interrupting generation thread")
     return jsonify({"status": "stopped"}), 200
+
+
+@chat_bp.route("/tts", methods=["POST"])
+@chat_bp.route("/upyog-voice-bot/tts", methods=["POST"])
+@chat_bp.route("/upyog-voice/tts", methods=["POST"])
+def synthesize_tts():
+    """Synthesizes TTS audio separately so the UI can show distinct thinking vs voice-generation progress."""
+    from services.voice_service import text_to_speech
+
+    data = request.get_json(silent=True) or {}
+    text = (data.get("text") or "").strip()
+    lang = (data.get("lang") or "en").strip().lower()
+    gender = (data.get("gender") or "female").strip().lower()
+
+    if not text:
+        return jsonify({"audio": None, "tts_ms": 0}), 200
+
+    t0 = time.perf_counter()
+    try:
+        audio_b64 = text_to_speech(text, lang, gender=gender)
+        tts_ms = round((time.perf_counter() - t0) * 1000)
+        logger.info(f"[ENDPOINT /tts POST] Synthesized voice in {tts_ms}ms (lang={lang}, text_len={len(text)})")
+        return jsonify({"audio": audio_b64, "tts_ms": tts_ms}), 200
+    except Exception as e:
+        tts_ms = round((time.perf_counter() - t0) * 1000)
+        logger.error(f"[ENDPOINT /tts ERROR] Voice synthesis failed after {tts_ms}ms: {e}")
+        return jsonify({"audio": None, "tts_ms": tts_ms, "error": str(e)}), 200
 
 
 def register_chat_routes(app):

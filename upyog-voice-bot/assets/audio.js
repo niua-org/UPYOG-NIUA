@@ -59,6 +59,10 @@ function endSessionAuto() {
 }
 
 // ============== SPEECH RECOGNITION ==============
+function getSelectedSpeechLang() {
+  return (typeof currentLang !== 'undefined' && (currentLang === 'hi' || currentLang === 'en')) ? currentLang : 'en';
+}
+
 function destroyRecognition() {
   if (recognition) {
     recognition.onstart = null;
@@ -86,7 +90,11 @@ function createRecognition(lang) {
   recognition.continuous = true;
   recognition.interimResults = true;
   recognition.maxAlternatives = 1;
-  recognition.lang = 'en-IN';
+  const resolvedLang = lang || getSelectedSpeechLang();
+  recognition.lang = (typeof getSpeechRecognitionLang === 'function')
+    ? getSpeechRecognitionLang(resolvedLang)
+    : (resolvedLang === 'hi' ? 'hi-IN' : 'en-IN');
+  console.info('[UPYOG SPEECH] Initialized SpeechRecognition with lang=' + recognition.lang);
 
   recognition.onstart = function onRecognitionStart() {
     setState(States.LISTENING);
@@ -125,7 +133,7 @@ function createRecognition(lang) {
     }
     setTimeout(() => {
       if (sessionActive) {
-        createRecognition(lastDetectedLang);
+        createRecognition(getSelectedSpeechLang());
         try { recognition.start(); } catch (err) { }
       }
     }, 500);
@@ -134,7 +142,7 @@ function createRecognition(lang) {
 }
 
 function createAndStartRecognition() {
-  const lang = lastDetectedLang || 'en';
+  const lang = getSelectedSpeechLang();
   createRecognition(lang);
   if (recognition) {
     try {
@@ -210,7 +218,7 @@ function onTurnComplete() {
   }
 
   destroyRecognition();
-  createRecognition(lastDetectedLang);
+  createRecognition(getSelectedSpeechLang());
 
   try {
     recognition.start();
@@ -222,7 +230,7 @@ function onTurnComplete() {
       setTimeout(() => {
         if (sessionActive) {
           destroyRecognition();
-          createRecognition(lastDetectedLang);
+          createRecognition(getSelectedSpeechLang());
           recognition.start();
           setState(States.LISTENING);
         }
@@ -392,7 +400,7 @@ function handleInterruptClick() {
 
   if (sessionActive) {
     destroyRecognition();
-    createRecognition(lastDetectedLang);
+    createRecognition(getSelectedSpeechLang());
     setState(States.LISTENING);
     clearInterimDisplay();
     setTimeout(() => {
@@ -477,7 +485,7 @@ function updateSessionBtnIcon(active) {
     sessionBtn.className = 'icon-button voice-button end speaking';
     sessionBtn.innerHTML = ICONS.pause;
     sessionBtn.title = 'Interrupt & Ask';
-  } else if (currentState === States.PROCESSING) {
+  } else if (currentState === States.PROCESSING || (typeof States.GENERATING_VOICE !== 'undefined' && currentState === States.GENERATING_VOICE)) {
     sessionBtn.className = 'icon-button voice-button end processing';
     sessionBtn.innerHTML = ICONS.mic;
     sessionBtn.title = 'End Session';
@@ -493,7 +501,7 @@ function updateSessionBtnIcon(active) {
 }
 
 async function handleSessionToggle() {
-  if (currentState === States.SPEAKING) {
+  if (currentState === States.SPEAKING || (typeof States.GENERATING_VOICE !== 'undefined' && currentState === States.GENERATING_VOICE)) {
     handleInterruptClick();
     return;
   }

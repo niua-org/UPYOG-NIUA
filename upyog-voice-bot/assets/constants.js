@@ -8,34 +8,34 @@ const BG_LAYERS = [
     "grain-overlay"
 ];
 
-// Language buttons shown in the header toggle (EN / HI / Auto)
+// Language buttons shown in the top bar (English / हिन्दी) for webkitSpeechRecognition
 const LANG_OPTIONS = [
-    { value: "en",   label: "EN" },
-    { value: "hi",   label: "HI" },
-    { value: "auto", label: "Auto", active: true }
+    { value: "en", label: "English", speechLang: "en-IN", active: true },
+    { value: "hi", label: "हिन्दी",   speechLang: "hi-IN" }
 ];
 
 // Options for the language dropdown inside the settings panel
 const LANG_PREFERENCES = [
-    { value: "auto", label: "Auto Detect" },
-    { value: "hi",   label: "Force Hindi" },
-    { value: "en",   label: "Force English" }
+    { value: "en", label: "English (en-IN)" },
+    { value: "hi", label: "Hindi / हिन्दी (hi-IN)" }
 ];
 
 // Voice session states — drives the status pill and button appearance
 const States = {
-    IDLE:       "IDLE",
-    LISTENING:  "LISTENING",
-    PROCESSING: "PROCESSING",
-    SPEAKING:   "SPEAKING"
+    IDLE:             "IDLE",
+    LISTENING:        "LISTENING",
+    PROCESSING:       "PROCESSING",
+    GENERATING_VOICE: "GENERATING_VOICE",
+    SPEAKING:         "SPEAKING"
 };
 
 // Human-readable labels shown in the status pill for each state
 const STATE_LABELS = {
-    IDLE:       "Ready",
-    LISTENING:  "Listening...",
-    PROCESSING: "Thinking...",
-    SPEAKING:   "Speaking..."
+    IDLE:             "Ready",
+    LISTENING:        "Listening...",
+    PROCESSING:       "Thinking...",
+    GENERATING_VOICE: "Converting text to voice...",
+    SPEAKING:         "Speaking..."
 };
 
 // Placeholder text for the text input during grievance data collection
