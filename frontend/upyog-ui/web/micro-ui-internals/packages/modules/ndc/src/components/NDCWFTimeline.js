@@ -105,21 +105,15 @@ const NDCWFTimeline = ({
   t: propT,
 }) => {
   const { t: hookT } = useTranslation();
-  const t = propT || hookT;
+  const t = hookT;
 
   const userInfo = Digit.UserService.getUser()?.info;
-  const resolvedUserType =
-    propUserType?.toLowerCase() ||
-    userInfo?.type?.toLowerCase() ||
-    (window.location.href.includes("/citizen") ? "citizen" : "employee");
+  const resolvedUserType = (propUserType || userInfo?.type || "").toLowerCase();
   const isEmployee = resolvedUserType === "employee";
 
-  const tenantId =
-    propTenantId ||
-    application?.tenantId ||
-    Digit.ULBService.getCurrentTenantId();
+  const tenantId = application?.tenantId;
 
-  const businessId = id || application?.applicationNo;
+  const businessId = application?.applicationNo;
 
   const fetchedWorkflow = Digit.Hooks.useWorkflowDetails({
     tenantId,
@@ -130,7 +124,7 @@ const NDCWFTimeline = ({
     },
   });
 
-  const workflowDetails = propWorkflowDetails || fetchedWorkflow;
+  const workflowDetails = propWorkflowDetails ? propWorkflowDetails : fetchedWorkflow;
   const isLoading = workflowDetails?.isLoading;
   const rawTimeline = workflowDetails?.data?.timeline || [];
 
@@ -148,7 +142,7 @@ const NDCWFTimeline = ({
   // Fetch employee designations
   const userCodes = useMemo(() => {
     const codes = timeline
-      .map((item) => item?.assigner?.userName || item?.assignes?.[0]?.userName)
+      .map((item) => item?.assigner?.userName)
       .filter(Boolean);
     return [...new Set(codes)].join(",");
   }, [timeline]);
@@ -180,10 +174,7 @@ const NDCWFTimeline = ({
    * @param {object} thumbnailsToShow - Attachment map containing `images`, `fullImage`, and `thumbs`.
    */
   const OpenImage = (imageSource, index, thumbnailsToShow) => {
-    const url =
-      thumbnailsToShow?.images?.[index] ||
-      thumbnailsToShow?.fullImage?.[index] ||
-      imageSource;
+    const url = thumbnailsToShow?.images?.[index] ? thumbnailsToShow.images[index] : imageSource;
     if (url) {
       window.open(url, "_blank", "noopener,noreferrer");
     }
@@ -196,7 +187,7 @@ const NDCWFTimeline = ({
    * @returns {string} Localized checkpoint heading.
    */
   const getCheckpointLabel = (checkpoint) => {
-    const stateCode = checkpoint?.state || checkpoint?.status;
+    const stateCode = checkpoint?.state;
     const action = checkpoint?.performedAction;
 
     if (action === "REOPEN") {
@@ -217,7 +208,7 @@ const NDCWFTimeline = ({
       }
     }
 
-    return stateCode || t("CS_COMMON_NA");
+    return stateCode ? stateCode : t("CS_COMMON_NA");
   };
 
   /**
@@ -227,24 +218,15 @@ const NDCWFTimeline = ({
    * @returns {JSX.Element} Caption component for the checkpoint.
    */
   const getTimelineCaptions = (checkpoint) => {
-    const userName =
-      checkpoint?.assigner?.userName || checkpoint?.assignes?.[0]?.userName;
+    const userName = checkpoint?.assigner?.userName;
     const designationKey = designationMap[userName];
     const designation = designationKey ? t(designationKey) : null;
 
     const captionData = {
-      date:
-        checkpoint?.auditDetails?.lastModified ||
-        checkpoint?.auditDetails?.created ||
-        (application?.auditDetails?.lastModifiedTime
-          ? Digit.DateUtils.ConvertEpochToDate(application.auditDetails.lastModifiedTime)
-          : null),
-      name: checkpoint?.assigner?.name || checkpoint?.assignes?.[0]?.name,
+      date: checkpoint?.auditDetails?.lastModified,
+      name: checkpoint?.assigner?.name,
       designation,
-      mobileNumber: isEmployee
-        ? checkpoint?.assigner?.mobileNumber ||
-          checkpoint?.assignes?.[0]?.mobileNumber
-        : null,
+      mobileNumber: isEmployee ? checkpoint?.assigner?.mobileNumber : null,
       source: application?.channel || null,
       comment: checkpoint?.comment,
       wfComment: checkpoint?.wfComment,
