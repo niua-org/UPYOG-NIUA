@@ -404,20 +404,21 @@ const GCApplicationDetails = () => {
   const specialCategory = specs?.specialCategory;
   const isInheritance = specs?.isInheritance;
 
-  const getBillPeriod = (billDetails = []) => {
-    if (!Array.isArray(billDetails) || billDetails.length === 0) return null;
-    try {
-      let sorted = [...billDetails].sort((x, y) => (y.fromPeriod || 0) - (x.fromPeriod || 0));
-      const from = sorted[sorted.length - 1]?.fromPeriod;
-      const to = sorted[0]?.toPeriod;
-      if (from && to) {
-        return `${formatDisplayDate(from)} to ${formatDisplayDate(to)}`;
+  /*  const getBillPeriod = (billDetails = []) => {
+      if (!Array.isArray(billDetails) || billDetails.length === 0) return null;
+      try {
+        let sorted = [...billDetails].sort((x, y) => (y.fromPeriod || 0) - (x.fromPeriod || 0));
+        const from = sorted[sorted.length - 1]?.fromPeriod;
+        const to = sorted[0]?.toPeriod;
+        if (from && to) {
+          return `${formatDisplayDate(from)} to ${formatDisplayDate(to)}`;
+        }
+      } catch (e) {
+        // fallback
       }
-    } catch (e) {
-      // fallback
-    }
-    return null;
-  };
+      return null;
+    };
+  */
 
   // 1. Payment History: populated strictly from backend dev's bill endpoint / payload (NOT core collection-services)
   const livePayments = Array.isArray(rawBillLogs) && rawBillLogs.length > 0
@@ -431,10 +432,10 @@ const GCApplicationDetails = () => {
           : [];
   const paymentHistoryList = livePayments.length > 0
     ? livePayments.map((p, idx) => {
-      const billDetails = p?.paymentDetails?.[0]?.bill?.billDetails || p?.billDetails;
+      //const billDetails = p?.paymentDetails?.[0]?.bill?.billDetails || p?.billDetails;
       const derivedBillPeriod =
         p?.billPeriod ||
-        getBillPeriod(billDetails) ||
+        //        getBillPeriod(billDetails) ||
         (p?.billingPeriodFrom && p?.billingPeriodTo ? `${formatDisplayDate(p.billingPeriodFrom)} to ${formatDisplayDate(p.billingPeriodTo)}` : null) ||
         (p?.fromPeriod && p?.toPeriod ? `${formatDisplayDate(p.fromPeriod)} to ${formatDisplayDate(p.toPeriod)}` : null) ||
         p?.billingPeriod ||
@@ -1102,11 +1103,10 @@ const GCApplicationDetails = () => {
                               <td className="gc-td-bold">₹ {item.amount !== undefined ? item.amount : 0}</td>
                               <td>
                                 <span
-                                  className={`gc-history-status-pill ${
-                                    item.status === "SUCCESS" || item.status === "PAID" || item.status === "CS_PAID"
-                                      ? "paid"
-                                      : "pending"
-                                  }`}
+                                  className={`gc-history-status-pill ${item.status === "SUCCESS" || item.status === "PAID" || item.status === "CS_PAID"
+                                    ? "paid"
+                                    : "pending"
+                                    }`}
                                 >
                                   {t(`CS_${item.status}`) || item.status}
                                 </span>
@@ -1186,9 +1186,8 @@ const GCApplicationDetails = () => {
                             <td>{item.remarks}</td>
                             <td>
                               <span
-                                className={`gc-history-status-pill ${
-                                  item.status === "APPROVED" ? "approved" : "default"
-                                }`}
+                                className={`gc-history-status-pill ${item.status === "APPROVED" ? "approved" : "default"
+                                  }`}
                               >
                                 {item.status}
                               </span>
@@ -1241,9 +1240,8 @@ const GCApplicationDetails = () => {
                             <td>{item.remarks}</td>
                             <td>
                               <span
-                                className={`gc-history-status-pill ${
-                                  item.status === "APPROVED" ? "approved" : "default"
-                                }`}
+                                className={`gc-history-status-pill ${item.status === "APPROVED" ? "approved" : "default"
+                                  }`}
                               >
                                 {item.status}
                               </span>
