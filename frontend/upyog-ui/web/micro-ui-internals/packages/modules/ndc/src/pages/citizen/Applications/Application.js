@@ -10,7 +10,7 @@ const MyApplications = ({ view }) => {
   const { t } = useTranslation();
   const tenantId = Digit.ULBService.getCitizenCurrentTenant(true) || Digit.ULBService.getCurrentTenantId();
 
-  const itemsPerPage = 5;
+  const itemsPerPage = 6;
   const [currentPage, setCurrentPage] = useState(1);
 
   // Request one extra row per page so backend workflow enrichment runs on at most 6 records instead of 100

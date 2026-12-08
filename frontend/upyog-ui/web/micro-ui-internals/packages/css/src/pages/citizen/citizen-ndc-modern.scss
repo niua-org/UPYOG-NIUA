@@ -1255,3 +1255,26 @@
   }
 }
 
+
+.citizen-ndc-page .card-label,
+.citizen-ndc-page .card-label-smaller {
+  width: auto !important;
+  max-width: 100% !important;
+  white-space: nowrap !important;
+  margin-bottom: 8px !important;
+}
+
+.citizen-ndc-page .radio-wrap > div {
+  display: flex !important;
+  align-items: center !important;
+
+  label {
+    margin-bottom: 0 !important;
+    line-height: 1.4 !important;
+  }
+}
+
+.citizen-ndc-page .options-card {
+  max-height: 220px !important;
+  overflow-y: auto !important;
+}
