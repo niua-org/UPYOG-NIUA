@@ -1029,3 +1029,72 @@
     min-width: 160px;
   }
 }
+
+.ndc-wf-timeline-card {
+  margin-top: 16px;
+
+  .ndc-wf-timeline-header {
+    margin-bottom: 16px;
+  }
+
+  .ndc-wf-timeline-toggle {
+    margin-top: 16px;
+  }
+}
+
+.ndc-wf-caption {
+  margin-top: 6px;
+
+  .ndc-wf-caption-meta {
+    color: #505a5f;
+    font-size: 14px;
+    margin: 2px 0;
+  }
+
+  .ndc-wf-caption-name {
+    font-weight: 600;
+    font-size: 14px;
+    color: #0b0c0c;
+    margin: 2px 0;
+  }
+
+  .ndc-wf-caption-designation {
+    font-weight: 400;
+    color: #505a5f;
+    margin-left: 6px;
+  }
+
+  .ndc-wf-caption-phone {
+    margin: 2px 0;
+  }
+
+  .ndc-wf-caption-block {
+    margin-top: 6px;
+  }
+
+  .ndc-wf-caption-heading {
+    font-weight: 600;
+    font-size: 14px;
+    color: #0b0c0c;
+    margin: 0 0 2px 0;
+  }
+
+  .ndc-wf-caption-comment {
+    color: #505a5f;
+    font-size: 14px;
+    margin: 0;
+    white-space: pre-wrap;
+  }
+
+  .ndc-wf-caption-comment-item {
+    margin: 2px 0;
+  }
+
+  .ndc-wf-caption-attachments {
+    margin-top: 8px;
+  }
+
+  .ndc-wf-caption-attachments-title {
+    margin-bottom: 4px;
+  }
+}

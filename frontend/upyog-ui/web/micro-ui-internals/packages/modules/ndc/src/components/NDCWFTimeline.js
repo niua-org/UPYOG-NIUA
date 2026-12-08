@@ -33,59 +33,43 @@ import {
  */
 const NDCWFCaption = ({ data, OpenImage, t, isEmployee = false }) => {
   return (
-    <div style={{ marginTop: "6px" }}>
-      {data?.date && (
-        <p style={{ color: "#505A5F", fontSize: "14px", margin: "2px 0" }}>
-          {data.date}
-        </p>
-      )}
+    <div className="ndc-wf-caption">
+      {data?.date && <p className="ndc-wf-caption-meta">{data.date}</p>}
       {data?.name && (
-        <p style={{ fontWeight: 600, fontSize: "14px", color: "#0B0C0C", margin: "2px 0" }}>
+        <p className="ndc-wf-caption-name">
           {data.name}
-          {data?.designation ? (
-            <span style={{ fontWeight: 400, color: "#505A5F", marginLeft: "6px" }}>
-              ({data.designation})
-            </span>
-          ) : null}
+          {data?.designation ? <span className="ndc-wf-caption-designation">({data.designation})</span> : null}
         </p>
       )}
       {isEmployee && data?.mobileNumber && (
-        <div style={{ margin: "2px 0" }}>
+        <div className="ndc-wf-caption-phone">
           <TelePhone mobile={data.mobileNumber} />
         </div>
       )}
       {data?.source && (
-        <p style={{ color: "#505A5F", fontSize: "14px", margin: "2px 0" }}>
+        <p className="ndc-wf-caption-meta">
           {t("ES_APPLICATION_DETAILS_APPLICATION_CHANNEL_" + String(data.source).toUpperCase())}
         </p>
       )}
       {data?.comment && (
-        <div className="checkpoint-comments-wrap" style={{ marginTop: "6px" }}>
-          <h4 style={{ fontWeight: 600, fontSize: "14px", color: "#0B0C0C", margin: "0 0 2px 0" }}>
-            {t("WF_COMMON_COMMENTS")}
-          </h4>
-          <p style={{ color: "#505A5F", fontSize: "14px", margin: 0, whiteSpace: "pre-wrap" }}>
-            {data.comment}
-          </p>
+        <div className="checkpoint-comments-wrap ndc-wf-caption-block">
+          <h4 className="ndc-wf-caption-heading">{t("WF_COMMON_COMMENTS")}</h4>
+          <p className="ndc-wf-caption-comment">{data.comment}</p>
         </div>
       )}
       {Array.isArray(data?.wfComment) && data.wfComment.length > 0 && (
-        <div style={{ marginTop: "6px" }}>
-          <h4 style={{ fontWeight: 600, fontSize: "14px", color: "#0B0C0C", margin: "0 0 2px 0" }}>
-            {t("WF_COMMON_COMMENTS")}
-          </h4>
+        <div className="ndc-wf-caption-block">
+          <h4 className="ndc-wf-caption-heading">{t("WF_COMMON_COMMENTS")}</h4>
           {data.wfComment.map((c, i) => (
-            <p key={i} style={{ color: "#505A5F", fontSize: "14px", margin: "2px 0", whiteSpace: "pre-wrap" }}>
+            <p key={i} className="ndc-wf-caption-comment ndc-wf-caption-comment-item">
               {c}
             </p>
           ))}
         </div>
       )}
       {data?.thumbnailsToShow?.thumbs?.length > 0 && (
-        <div className="TLComments" style={{ marginTop: "8px" }}>
-          <h4 style={{ fontWeight: 600, fontSize: "14px", color: "#0B0C0C", margin: "0 0 4px 0" }}>
-            {t("CS_COMMON_ATTACHMENTS")}
-          </h4>
+        <div className="TLComments ndc-wf-caption-attachments">
+          <h4 className="ndc-wf-caption-heading ndc-wf-caption-attachments-title">{t("CS_COMMON_ATTACHMENTS")}</h4>
           <DisplayPhotos
             srcs={data.thumbnailsToShow.thumbs}
             onClick={(src, idx) => OpenImage(src, idx, data.thumbnailsToShow)}
@@ -288,8 +272,8 @@ const NDCWFTimeline = ({
   const displayedTimeline = showAllTimeline ? timeline : timeline.slice(0, 2);
 
   return (
-    <Card style={{ marginTop: "16px" }}>
-      <CardSectionHeader style={{ marginBottom: "16px" }}>
+    <Card className="ndc-wf-timeline-card">
+      <CardSectionHeader className="ndc-wf-timeline-header">
         {t("CS_APPLICATION_DETAILS_APPLICATION_TIMELINE")}
       </CardSectionHeader>
 
@@ -314,7 +298,7 @@ const NDCWFTimeline = ({
       )}
 
       {timeline.length > 2 && (
-        <div style={{ marginTop: "16px" }}>
+        <div className="ndc-wf-timeline-toggle">
           <LinkButton
             label={showAllTimeline ? t("COLLAPSE") : t("VIEW_TIMELINE")}
             onClick={() => setShowAllTimeline((prev) => !prev)}

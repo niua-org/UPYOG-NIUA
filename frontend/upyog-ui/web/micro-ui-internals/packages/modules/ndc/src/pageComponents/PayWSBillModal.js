@@ -6,11 +6,11 @@ import React from "react";
 import { useTranslation } from "react-i18next";
 
 const MODAL_HEADING_BY_SERVICE = {
-  WS: { key: "NDC_PAY_DUE_AMOUNTS_WATER", fallback: "Pay Due Amounts for Water Connection" },
-  "WS.ONE_TIME_FEE": { key: "NDC_PAY_DUE_AMOUNTS_WATER", fallback: "Pay Due Amounts for Water Connection" },
-  TL: { key: "NDC_PAY_DUE_AMOUNTS_TL", fallback: "Pay Due Amounts for Trade License" },
-  SW: { key: "NDC_PAY_DUE_AMOUNTS_SEWERAGE", fallback: "Pay Due Amounts for Sewerage Connection" },
-  "SW.ONE_TIME_FEE": { key: "NDC_PAY_DUE_AMOUNTS_SEWERAGE", fallback: "Pay Due Amounts for Sewerage Connection" },
+  WS: "NDC_PAY_DUE_AMOUNTS_WATER",
+  "WS.ONE_TIME_FEE": "NDC_PAY_DUE_AMOUNTS_WATER",
+  TL: "NDC_PAY_DUE_AMOUNTS_TL",
+  SW: "NDC_PAY_DUE_AMOUNTS_SEWERAGE",
+  "SW.ONE_TIME_FEE": "NDC_PAY_DUE_AMOUNTS_SEWERAGE",
 };
 
 /**
@@ -27,11 +27,6 @@ export const PayWSBillModal = ({ setShowToast, billData }) => {
   const consumerCode = billData?.consumerCode;
   const businessService = billData?.businessService;
   const tenantId = billData?.tenantId;
-
-  const tr = (key, fallback) => {
-    const res = t(key);
-    return res && res !== key ? res : fallback;
-  };
 
   const { data: demandData, isLoading, isError } = Digit.Hooks.useDemandSearch({
     consumerCode,
@@ -169,12 +164,12 @@ export const PayWSBillModal = ({ setShowToast, billData }) => {
 
   const cellStyleRight = { border: "1px solid #ddd", padding: "6px 8px", textAlign: "right" };
   const cellStyleLeft = { border: "1px solid #ddd", padding: "6px 8px", textAlign: "left" };
-  const headingConfig = MODAL_HEADING_BY_SERVICE[businessService] || MODAL_HEADING_BY_SERVICE.SW;
+  const headingKey = MODAL_HEADING_BY_SERVICE[businessService] || MODAL_HEADING_BY_SERVICE.SW;
 
   return (
     <Modal
       headerBarMain={
-        <Heading label={tr(headingConfig.key, headingConfig.fallback)} />
+        <Heading label={t(headingKey)} />
       }
       headerBarEnd={<CloseBtn onClick={closeModal} />}
       actionCancelLabel={t("CANCEL")}
