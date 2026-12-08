@@ -258,7 +258,7 @@ export default defineConfig(({ mode }) => {
   apiPaths.forEach((path) => {
     proxy[path] = { target: proxyTarget, changeOrigin: true };
   });
-  proxy["/pb-egov-assets"] = { target: assetsTarget, changeOrigin: true };
+  proxy["/pg-egov-assets"] = { target: assetsTarget, changeOrigin: true };
 
   return {
     plugins: [
@@ -280,7 +280,8 @@ export default defineConfig(({ mode }) => {
 
     resolve: {
       alias: moduleAliases,
-      dedupe: ["react", "react-dom", "@tanstack/react-query", "react-router-dom", "i18next", "react-i18next"],
+      preserveSymlinks: true,
+      dedupe: ["react", "react-dom", "@tanstack/react-query", "react-router-dom", "i18next", "react-i18next", "@nudmcdgnpm/digit-ui-react-components"],
     },
 
     esbuild: {
