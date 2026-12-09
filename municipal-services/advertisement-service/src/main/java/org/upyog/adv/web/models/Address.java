@@ -29,7 +29,6 @@ public class Address {
 
 	private String applicantDetailId;
 
-	private String doorNo;
 	@NotBlank(groups = CreateApplicationGroup.class)
 	private String houseNo;
 
