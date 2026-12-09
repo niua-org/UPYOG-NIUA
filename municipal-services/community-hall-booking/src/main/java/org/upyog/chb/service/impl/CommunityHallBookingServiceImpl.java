@@ -33,6 +33,7 @@ import org.upyog.chb.util.MdmsUtil;
 import org.upyog.chb.validator.CommunityHallBookingValidator;
 import org.upyog.chb.web.models.ApplicantDetail;
 import org.upyog.chb.web.models.BookingPaymentTimerDetails;
+import org.upyog.chb.web.models.BookingSlotDetail;
 import org.upyog.chb.web.models.VenueBookingDetail;
 import org.upyog.chb.web.models.VenueBookingRequest;
 import org.upyog.chb.web.models.VenueBookingSearchCriteria;
@@ -134,6 +135,30 @@ public class CommunityHallBookingServiceImpl implements CommunityHallBookingServ
 	@Override
 	public List<VenueBookingDetail> getBookingDetails(VenueBookingSearchCriteria bookingSearchCriteria,
 			RequestInfo info) {
+		return loadBookings(bookingSearchCriteria, info, false);
+	}
+
+	@Override
+	public List<VenueBookingDetail> getBookingSummary(VenueBookingSearchCriteria bookingSearchCriteria,
+			RequestInfo info) {
+		return loadBookings(bookingSearchCriteria, info, true).stream()
+				.map(this::toSummaryBookingDetail)
+				.collect(Collectors.toList());
+	}
+
+	@Override
+	public List<VenueBookingDetail> getBookingDetailSearch(VenueBookingSearchCriteria bookingSearchCriteria,
+			RequestInfo info) {
+		if (StringUtils.isBlank(bookingSearchCriteria.getBookingNo())
+				&& CollectionUtils.isEmpty(bookingSearchCriteria.getBookingIds())) {
+			throw new CustomException(CommunityHallBookingConstants.DETAIL_SEARCH_CRITERIA_REQUIRED,
+					CommunityHallBookingConstants.DETAIL_SEARCH_CRITERIA_REQUIRED_MESSAGE);
+		}
+		return getBookingDetails(bookingSearchCriteria, info);
+	}
+
+	private List<VenueBookingDetail> loadBookings(VenueBookingSearchCriteria bookingSearchCriteria,
+			RequestInfo info, boolean summaryOnly) {
 		hallBookingValidator.validateSearch(info, bookingSearchCriteria);
 		bookingSearchCriteria  = addCreatedByMeToCriteria(bookingSearchCriteria, info);
 		
@@ -164,8 +189,46 @@ public class CommunityHallBookingServiceImpl implements CommunityHallBookingServ
 			return bookingDetails;
 		}
 		List<VenueBookingDetail> decrypted = encryptionService.decryptObject(bookingDetails, info);
-		bookingIdentityService.enrich(decrypted, info);
+		bookingIdentityService.enrich(decrypted, info, summaryOnly);
 		return decrypted;
+	}
+
+	/**
+	 * Keeps the fields a booking list needs: identity reference, status, venue and slot dates.
+	 * Bank, address, documents and contact numbers stay on detail search.
+	 */
+	private VenueBookingDetail toSummaryBookingDetail(VenueBookingDetail bookingDetail) {
+		ApplicantDetail summaryApplicant = null;
+		if (bookingDetail.getApplicantDetail() != null) {
+			summaryApplicant = ApplicantDetail.builder()
+					.applicantName(bookingDetail.getApplicantDetail().getApplicantName())
+					.build();
+		}
+		List<BookingSlotDetail> summarySlots = null;
+		if (bookingDetail.getBookingSlotDetails() != null) {
+			summarySlots = bookingDetail.getBookingSlotDetails().stream()
+					.map(slot -> BookingSlotDetail.builder()
+							.unitCode(slot.getUnitCode())
+							.bookingDate(slot.getBookingDate())
+							.bookingFromTime(slot.getBookingFromTime())
+							.bookingToTime(slot.getBookingToTime())
+							.status(slot.getStatus())
+							.build())
+					.collect(Collectors.toList());
+		}
+		return VenueBookingDetail.builder()
+				.bookingId(bookingDetail.getBookingId())
+				.bookingNo(bookingDetail.getBookingNo())
+				.userUuid(bookingDetail.getUserUuid())
+				.bookingStatus(bookingDetail.getBookingStatus())
+				.applicationDate(bookingDetail.getApplicationDate())
+				.tenantId(bookingDetail.getTenantId())
+				.venueCode(bookingDetail.getVenueCode())
+				.venueType(bookingDetail.getVenueType())
+				.purpose(bookingDetail.getPurpose())
+				.applicantDetail(summaryApplicant)
+				.bookingSlotDetails(summarySlots)
+				.build();
 	}
 	
 	

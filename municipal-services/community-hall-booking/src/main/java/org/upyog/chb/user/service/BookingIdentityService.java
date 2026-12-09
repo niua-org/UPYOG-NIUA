@@ -130,6 +130,18 @@ public class BookingIdentityService {
      * @param requestInfo caller context
      */
     public void enrich(List<VenueBookingDetail> bookings, RequestInfo requestInfo) {
+        enrich(bookings, requestInfo, false);
+    }
+
+    /**
+     * Fills citizen details for a search response.
+     * Summary search loads names only and does not call the address API.
+     *
+     * @param bookings    page of bookings already loaded from the module tables
+     * @param requestInfo caller context
+     * @param summaryOnly when true, skip personal address lookup
+     */
+    public void enrich(List<VenueBookingDetail> bookings, RequestInfo requestInfo, boolean summaryOnly) {
         if (CollectionUtils.isEmpty(bookings)) {
             return;
         }
@@ -140,10 +152,14 @@ public class BookingIdentityService {
                     .distinct()
                     .toList();
             Map<String, User> users = resolutionService.fetchUsersMap(requestInfo, userUuids);
-            Map<Long, AddressV2> addresses = resolutionService.fetchAddressesMap(requestInfo, userUuids);
+            Map<Long, AddressV2> addresses = summaryOnly
+                    ? Map.of()
+                    : resolutionService.fetchAddressesMap(requestInfo, userUuids);
             for (VenueBookingDetail booking : bookings) {
                 applyUser(booking, users.get(booking.getUserUuid()));
-                applyAddress(booking, addresses);
+                if (!summaryOnly) {
+                    applyAddress(booking, addresses);
+                }
             }
         } catch (RuntimeException ex) {
             log.warn("egov-user enrichment failed; booking search will return legacy applicant columns");

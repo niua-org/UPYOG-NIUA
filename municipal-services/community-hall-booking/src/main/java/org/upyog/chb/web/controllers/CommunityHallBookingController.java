@@ -179,18 +179,18 @@ public class CommunityHallBookingController {
 	 * Searches for community hall bookings based on provided criteria.
 	 *
 	 * <p>
-	 * This API returns a list of matching bookings and the total count for the
-	 * current search criteria, supporting front-end pagination.
+	 * This API returns a short list for pagination: status, venue, applicant name and slot dates.
+	 * Bank, address, documents and contact numbers are returned by /v1/_detailsearch.
 	 * </p>
 	 *
 	 * @param requestInfoWrapper request metadata wrapper
 	 * @param criteria            booking search criteria
-	 * @return response containing matching booking details and count
+	 * @return response containing booking summaries and count
 	 */
 	@RequestMapping(value = "/v1/_search", method = RequestMethod.POST)
 	public ResponseEntity<CommunityHallBookingResponse> v1SearchCommunityHallBooking(@Valid @RequestBody RequestInfoWrapper requestInfoWrapper,
             @Valid @ModelAttribute VenueBookingSearchCriteria criteria) {
-		List<VenueBookingDetail> applications = bookingService.getBookingDetails(criteria, requestInfoWrapper.getRequestInfo());
+		List<VenueBookingDetail> applications = bookingService.getBookingSummary(criteria, requestInfoWrapper.getRequestInfo());
 		
 		/**
 		 * Count : it is used to show load more booking attribute on front end 
@@ -200,6 +200,28 @@ public class CommunityHallBookingController {
 				StatusEnum.SUCCESSFUL);
 		CommunityHallBookingResponse response = CommunityHallBookingResponse.builder().venueBookingApplication(applications).count(count)
 				.responseInfo(info).build();
+		return new ResponseEntity<>(response, HttpStatus.OK);
+	}
+
+	/**
+	 * Returns the full booking, including applicant, address, bank, slots and documents.
+	 * Requires bookingNo or bookingIds so a caller cannot pull every booking in one call.
+	 *
+	 * @param requestInfoWrapper request metadata wrapper
+	 * @param criteria            booking search criteria containing bookingNo or bookingIds
+	 * @return response containing full booking details and count
+	 */
+	@RequestMapping(value = "/v1/_detailsearch", method = RequestMethod.POST)
+	public ResponseEntity<CommunityHallBookingResponse> v1DetailSearchCommunityHallBooking(
+			@Valid @RequestBody RequestInfoWrapper requestInfoWrapper,
+			@Valid @ModelAttribute VenueBookingSearchCriteria criteria) {
+		List<VenueBookingDetail> applications = bookingService.getBookingDetailSearch(criteria,
+				requestInfoWrapper.getRequestInfo());
+		Integer count = bookingService.getBookingCount(criteria, requestInfoWrapper.getRequestInfo());
+		ResponseInfo info = CommunityHallBookingUtil.createReponseInfo(requestInfoWrapper.getRequestInfo(),
+				CommunityHallBookingConstants.COMMUNITY_HALL_BOOKING_LIST, StatusEnum.SUCCESSFUL);
+		CommunityHallBookingResponse response = CommunityHallBookingResponse.builder()
+				.venueBookingApplication(applications).count(count).responseInfo(info).build();
 		return new ResponseEntity<>(response, HttpStatus.OK);
 	}
 	

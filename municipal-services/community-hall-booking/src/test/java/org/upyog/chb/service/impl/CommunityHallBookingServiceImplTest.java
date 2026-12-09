@@ -20,6 +20,7 @@ import org.upyog.chb.service.EnrichmentService;
 import org.upyog.chb.service.WorkflowService;
 import org.upyog.chb.util.MdmsUtil;
 import org.upyog.chb.validator.CommunityHallBookingValidator;
+import org.upyog.chb.web.models.Address;
 import org.upyog.chb.web.models.ApplicantDetail;
 import org.upyog.chb.web.models.VenueBookingDetail;
 import org.upyog.chb.web.models.VenueBookingRequest;
@@ -33,10 +34,12 @@ import static org.mockito.ArgumentMatchers.eq;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -173,6 +176,59 @@ class CommunityHallBookingServiceImplTest {
 
         assertNotNull(result);
         assertEquals(0, result.size());
+    }
+
+    @Test
+    @DisplayName("Summary search keeps the list fields and drops bank, address and contact numbers")
+    void getBookingSummary_stripsSensitiveFields() {
+        VenueBookingSearchCriteria criteria = VenueBookingSearchCriteria.builder()
+                .bookingNo("CHB-1")
+                .build();
+        VenueBookingDetail full = VenueBookingDetail.builder()
+                .bookingId("id-1")
+                .bookingNo("CHB-1")
+                .userUuid("user-1")
+                .tenantId("pg.citya")
+                .venueCode("HALL-1")
+                .applicantDetail(ApplicantDetail.builder()
+                        .applicantName("Alice")
+                        .applicantMobileNo("9876543210")
+                        .applicantEmailId("a@b.c")
+                        .accountNumber("123456789012")
+                        .build())
+                .address(Address.builder().city("Pune").doorNo("12A").build())
+                .build();
+
+        lenient().doNothing().when(hallBookingValidator).validateSearch(any(RequestInfo.class), any(VenueBookingSearchCriteria.class));
+        when(bookingRepository.getBookingDetails(any(VenueBookingSearchCriteria.class))).thenReturn(List.of(full));
+        lenient().when(encryptionService.decryptObject(any(List.class), any(RequestInfo.class))).thenReturn(List.of(full));
+
+        List<VenueBookingDetail> result = communityHallBookingService.getBookingSummary(criteria, requestInfo);
+
+        assertEquals(1, result.size());
+        VenueBookingDetail summary = result.get(0);
+        assertEquals("CHB-1", summary.getBookingNo());
+        assertEquals("user-1", summary.getUserUuid());
+        assertEquals("HALL-1", summary.getVenueCode());
+        assertEquals("Alice", summary.getApplicantDetail().getApplicantName());
+        assertNull(summary.getApplicantDetail().getApplicantMobileNo());
+        assertNull(summary.getApplicantDetail().getApplicantEmailId());
+        assertNull(summary.getApplicantDetail().getAccountNumber());
+        assertNull(summary.getAddress());
+        verify(bookingIdentityService).enrich(any(), any(), eq(true));
+    }
+
+    @Test
+    @DisplayName("Detail search requires a booking number or booking ids")
+    void getBookingDetailSearch_requiresBookingKey() {
+        VenueBookingSearchCriteria criteria = VenueBookingSearchCriteria.builder()
+                .tenantId("pg.citya")
+                .build();
+
+        CustomException exception = assertThrows(CustomException.class,
+                () -> communityHallBookingService.getBookingDetailSearch(criteria, requestInfo));
+
+        assertEquals(CommunityHallBookingConstants.DETAIL_SEARCH_CRITERIA_REQUIRED, exception.getCode());
     }
 
     @Test

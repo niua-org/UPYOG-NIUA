@@ -20,6 +20,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -113,5 +115,24 @@ class BookingIdentityServiceTest {
         assertThat(booking.getApplicantDetail().getApplicantName()).isEqualTo("Alice");
         assertThat(booking.getApplicantDetail().getApplicantMobileNo()).isEqualTo("9876543210");
         assertThat(booking.getApplicantDetail().getApplicantAlternateMobileNo()).isEqualTo("9999999999");
+    }
+
+    @Test
+    void enrich_summarySkipsAddressLookup() {
+        bookingIdentityService = new BookingIdentityService(resolutionService, new UserAddressMapper(), configuration);
+        VenueBookingDetail booking = VenueBookingDetail.builder()
+                .bookingId("B1")
+                .userUuid("user-1")
+                .addressId(501L)
+                .applicantDetail(ApplicantDetail.builder().applicantName("Legacy").build())
+                .build();
+        when(resolutionService.fetchUsersMap(any(), any())).thenReturn(java.util.Map.of(
+                "user-1", User.builder().uuid("user-1").name("Alice").mobileNumber("9876543210").build()));
+
+        bookingIdentityService.enrich(List.of(booking), RequestInfo.builder().build(), true);
+
+        assertThat(booking.getApplicantDetail().getApplicantName()).isEqualTo("Alice");
+        assertThat(booking.getAddress()).isNull();
+        verify(resolutionService, never()).fetchAddressesMap(any(), any());
     }
 }

@@ -205,5 +205,8 @@ public class CommunityHallBookingConstants {
 	public static final String INVALID_ADDRESS_ID = "INVALID_ADDRESS_ID";
 	public static final String INVALID_ADDRESS_ID_MESSAGE = "addressId does not belong to the resolved user";
 	public static final String ADDRESS_TYPE_OTHER = "OTHER";
+	public static final String DETAIL_SEARCH_CRITERIA_REQUIRED = "DETAIL_SEARCH_CRITERIA_REQUIRED";
+	public static final String DETAIL_SEARCH_CRITERIA_REQUIRED_MESSAGE =
+			"bookingNo or bookingIds is required for detail search";
 
 }

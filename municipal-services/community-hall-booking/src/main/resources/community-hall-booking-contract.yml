@@ -125,8 +125,8 @@ paths:
             $ref: "#/definitions/CommunityHallBookingResponse"
   /booking/v1/_search:
     post:
-      summary: Search booking v1
-      description: Search booking v1 for community-hall-booking. Follows DIGIT API conventions with RequestInfo in body and ResponseInfo in response.
+      summary: Search booking summary v1
+      description: Returns a short booking list (status, venue, applicant name, slot dates). Bank, address, documents and contact numbers are omitted. Use /booking/v1/_detailsearch for the full booking.
       responses:
         200:
           description: Search booking v1 completed successfully
@@ -153,6 +153,47 @@ paths:
             type: string
           maxItems: 50
           description: Unique identifiers to search
+          required: False
+        - name: RequestInfoWrapper
+          in: body
+          description: RequestInfo metadata and search criteria
+          required: True
+          schema:
+            $ref: "#/definitions/CommunityHallBookingResponse"
+  /booking/v1/_detailsearch:
+    post:
+      summary: Search booking details v1
+      description: Returns the full community hall booking. bookingNo or bookingIds is required.
+      responses:
+        200:
+          description: Detail search completed successfully
+          schema:
+            $ref: "#/definitions/CommunityHallBookingResponse"
+        400:
+          description: Invalid input
+          schema:
+            $ref: "https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml#/definitions/ErrorRes"
+      tags:
+        - Booking
+      parameters:
+        - $ref: "https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml#/parameters/requestInfo"
+        - $ref: "https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml#/parameters/tenantId"
+        - name: tenantId
+          in: query
+          description: Unique identifier of ULB
+          type: string
+          required: False
+        - name: bookingNo
+          in: query
+          type: string
+          description: Booking number. Required when bookingIds is absent.
+          required: False
+        - name: bookingIds
+          in: query
+          type: array
+          items:
+            type: string
+          description: Booking identifiers. Required when bookingNo is absent.
           required: False
         - name: RequestInfoWrapper
           in: body
