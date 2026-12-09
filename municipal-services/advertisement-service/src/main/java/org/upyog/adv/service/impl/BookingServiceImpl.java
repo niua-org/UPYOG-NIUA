@@ -171,6 +171,7 @@ public class BookingServiceImpl implements BookingService {
 
 		// 4. Persist the request using persister service
 		bookingRepository.saveBooking(bookingRequest);
+		bookingApplication.setAlternateMobileNo(null);
 
 		String draftId = bookingRequest.getBookingApplication().getDraftId();
 
@@ -302,24 +303,23 @@ public class BookingServiceImpl implements BookingService {
 				? Collections.emptyMap()
 				: userIdentityResolutionService.fetchAddressesMap(info, userUuids);
 
+		List<BookingDetail> bookingsWithAltMobile = new ArrayList<>();
+		List<ApplicantDetail> toDecryptList = new ArrayList<>();
+
 		for (BookingDetail booking : bookingDetails) {
 			if (StringUtils.isNotBlank(booking.getUserUuid())) {
 				User user = usersMap.get(booking.getUserUuid());
 				if (user != null) {
 					booking.setApplicantDetail(userAddressMapper.toApplicantDetail(booking.getBookingId(), user));
 					if (!summaryOnly && StringUtils.isNotBlank(booking.getAlternateMobileNo())) {
-						ApplicantDetail toDecrypt = ApplicantDetail.builder()
+						bookingsWithAltMobile.add(booking);
+						toDecryptList.add(ApplicantDetail.builder()
 								.applicantAlternateMobileNo(booking.getAlternateMobileNo())
-								.build();
-						ApplicantDetail decrypted = encryptionDecryptionUtil.decryptObject(toDecrypt,
-								BookingConstants.ADV_APPLICANT_DETAIL_PLAIN_DECRYPTION_KEY,
-								ApplicantDetail.class, info);
-						booking.getApplicantDetail().setApplicantAlternateMobileNo(
-								decrypted != null ? decrypted.getApplicantAlternateMobileNo()
-										: booking.getAlternateMobileNo());
+								.build());
 					}
 				}
 			}
+			booking.setAlternateMobileNo(null);
 			if (!summaryOnly && booking.getAddressId() != null) {
 				AddressV2 addr = addressesMap.get(booking.getAddressId());
 				if (addr == null) {
@@ -327,6 +327,23 @@ public class BookingServiceImpl implements BookingService {
 				}
 				if (addr != null) {
 					booking.setAddress(userAddressMapper.toAdvAddress(addr));
+				}
+			}
+		}
+
+		if (!toDecryptList.isEmpty()) {
+			List<ApplicantDetail> decryptedList = encryptionDecryptionUtil.decryptObject(toDecryptList,
+					BookingConstants.ADV_APPLICANT_DETAIL_PLAIN_DECRYPTION_KEY, ApplicantDetail.class, info);
+			for (int i = 0; i < bookingsWithAltMobile.size(); i++) {
+				ApplicantDetail decrypted = decryptedList != null && i < decryptedList.size()
+						? decryptedList.get(i)
+						: null;
+				if (decrypted != null && StringUtils.isNotBlank(decrypted.getApplicantAlternateMobileNo())) {
+					bookingsWithAltMobile.get(i).getApplicantDetail()
+							.setApplicantAlternateMobileNo(decrypted.getApplicantAlternateMobileNo());
+				} else {
+					log.warn("Failed to decrypt alternateMobileNo for bookingId: {}",
+							bookingsWithAltMobile.get(i).getBookingId());
 				}
 			}
 		}
