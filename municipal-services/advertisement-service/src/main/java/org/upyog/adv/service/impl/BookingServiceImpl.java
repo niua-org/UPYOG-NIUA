@@ -33,6 +33,7 @@ import org.upyog.adv.user.mapper.UserAddressMapper;
 import org.upyog.adv.user.model.AddressV2;
 import org.upyog.adv.user.service.UserIdentityResolutionService;
 import org.upyog.adv.util.BookingUtil;
+import org.upyog.adv.util.EncryptionDecryptionUtil;
 import org.upyog.adv.util.MdmsUtil;
 import org.upyog.adv.validator.BookingValidator;
 import org.upyog.adv.web.models.AdvertisementDraftDetail;
@@ -72,6 +73,7 @@ public class BookingServiceImpl implements BookingService {
 	private final UserIdentityResolutionService userIdentityResolutionService;
 	private final BookingConfiguration bookingConfiguration;
 	private final UserAddressMapper userAddressMapper;
+	private final EncryptionDecryptionUtil encryptionDecryptionUtil;
 
 	/**
 	 * Constructs a {@link BookingServiceImpl} with all required dependencies.
@@ -81,7 +83,8 @@ public class BookingServiceImpl implements BookingService {
 			PaymentTimerService paymentTimerService,
 			UserIdentityResolutionService userIdentityResolutionService,
 			BookingConfiguration bookingConfiguration,
-			UserAddressMapper userAddressMapper) {
+			UserAddressMapper userAddressMapper,
+			EncryptionDecryptionUtil encryptionDecryptionUtil) {
 		this.mdmsUtil = mdmsUtil;
 		this.bookingRepository = bookingRepository;
 		this.bookingValidator = bookingValidator;
@@ -91,6 +94,7 @@ public class BookingServiceImpl implements BookingService {
 		this.userIdentityResolutionService = userIdentityResolutionService;
 		this.bookingConfiguration = bookingConfiguration;
 		this.userAddressMapper = userAddressMapper;
+		this.encryptionDecryptionUtil = encryptionDecryptionUtil;
 	}
 
 	/**
@@ -124,9 +128,16 @@ public class BookingServiceImpl implements BookingService {
 				&& !bookingRepository.draftExists(bookingApplication.getDraftId(), uuid)) {
 			throw new CustomException(BookingConstants.INVALID_DRAFT_ID, "Draft not found or already used");
 		}
-		if (bookingApplication.getApplicantDetail() != null) {
+		if (bookingApplication.getApplicantDetail() != null
+				&& StringUtils.isNotBlank(bookingApplication.getApplicantDetail().getApplicantAlternateMobileNo())) {
+			ApplicantDetail toEncrypt = ApplicantDetail.builder()
+					.applicantAlternateMobileNo(
+							bookingApplication.getApplicantDetail().getApplicantAlternateMobileNo())
+					.build();
+			ApplicantDetail encrypted = encryptionDecryptionUtil.encryptObject(toEncrypt,
+					BookingConstants.ADV_APPLICANT_DETAIL_ENCRYPTION_KEY, ApplicantDetail.class);
 			bookingApplication.setAlternateMobileNo(
-					bookingApplication.getApplicantDetail().getApplicantAlternateMobileNo());
+					encrypted != null ? encrypted.getApplicantAlternateMobileNo() : null);
 		}
 		enforceUserUuidAccess(bookingRequest.getRequestInfo(), bookingApplication);
 		boolean autoCreateUser = bookingConfiguration.isAutoCreateUserDefault();
@@ -297,7 +308,15 @@ public class BookingServiceImpl implements BookingService {
 				if (user != null) {
 					booking.setApplicantDetail(userAddressMapper.toApplicantDetail(booking.getBookingId(), user));
 					if (!summaryOnly && StringUtils.isNotBlank(booking.getAlternateMobileNo())) {
-						booking.getApplicantDetail().setApplicantAlternateMobileNo(booking.getAlternateMobileNo());
+						ApplicantDetail toDecrypt = ApplicantDetail.builder()
+								.applicantAlternateMobileNo(booking.getAlternateMobileNo())
+								.build();
+						ApplicantDetail decrypted = encryptionDecryptionUtil.decryptObject(toDecrypt,
+								BookingConstants.ADV_APPLICANT_DETAIL_PLAIN_DECRYPTION_KEY,
+								ApplicantDetail.class, info);
+						booking.getApplicantDetail().setApplicantAlternateMobileNo(
+								decrypted != null ? decrypted.getApplicantAlternateMobileNo()
+										: booking.getAlternateMobileNo());
 					}
 				}
 			}
