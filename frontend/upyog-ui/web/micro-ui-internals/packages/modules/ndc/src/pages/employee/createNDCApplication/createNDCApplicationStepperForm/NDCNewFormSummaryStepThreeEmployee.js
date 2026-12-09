@@ -1,11 +1,27 @@
 import "../../../../../css/ndc.css";
-import React from "react";
+import React, { useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
+import { useLocation } from "react-router-dom";
+import { Toast } from "@nudmcdgnpm/digit-ui-react-components";
 import NDCSummary from "../../../../pageComponents/NDCSummary";
-import { resetNDCForm } from "../../../../redux/actions/NDCFormActions";
+import { resetNDCForm, setNDCStep } from "../../../../redux/actions/NDCFormActions";
+import { dedupeNdcDetails } from "../../../../utils";
+import { getRouteInfo, navigateToStep } from "../../../../utils/stepNavigation";
 
+/**
+ * Step 3 summary and final workflow submission wrapper for the employee NDC wizard.
+ *
+ * @param {Object} props - Stepper step props.
+ * @param {Object} props.config - Step configuration descriptor.
+ * @param {Function} props.onGoNext - Handler invoked after successful final submission.
+ * @param {Function} props.onBackClick - Handler invoked to navigate back.
+ * @param {Function} props.t - `i18next` translation function.
+ * @returns {JSX.Element} Employee NDC summary step.
+ */
 const NDCNewFormSummaryStepThreeEmployee = ({ config, onGoNext, onBackClick, t }) => {
   const dispatch = useDispatch();
+  const location = useLocation();
+  const [errorToast, setErrorToast] = useState("");
 
   const navigate = Digit.Hooks.useCustomNavigate();
 
@@ -57,7 +73,7 @@ const NDCNewFormSummaryStepThreeEmployee = ({ config, onGoNext, onBackClick, t }
     } catch (error) {
       console.error("Error while submitting NDC application:", error);
 
-      alert(`Error: ${error?.message}`);
+      setErrorToast(`Error: ${error?.message || "Something went wrong"}`);
     }
   };
 
@@ -112,7 +128,7 @@ const NDCNewFormSummaryStepThreeEmployee = ({ config, onGoNext, onBackClick, t }
 
       owners: owners,
 
-      NdcDetails: baseApplication?.NdcDetails,
+      NdcDetails: dedupeNdcDetails(baseApplication?.NdcDetails),
 
       /**
        * Documents will be populated below.
@@ -191,9 +207,21 @@ const NDCNewFormSummaryStepThreeEmployee = ({ config, onGoNext, onBackClick, t }
     onBackClick(config.key, data);
   };
 
+  /**
+   * Navigates directly from a Summary section edit icon to the corresponding step route.
+   *
+   * @param {number} targetStep - Target step index (`1` for application details, `2` for documents).
+   * @returns {void}
+   */
+  const onEditStep = (targetStep) => {
+    const { basePath } = getRouteInfo(location.pathname);
+    navigateToStep(targetStep, { basePath, dispatch, navigate, setNDCStep });
+  };
+
   return (
     <React.Fragment>
-      <NDCSummary formData={formData} goNext={goNext} onGoBack={onGoBack} />
+      <NDCSummary formData={formData} goNext={goNext} onGoBack={onGoBack} onEditStep={onEditStep} />
+      {errorToast && <Toast error={true} label={errorToast} onClose={() => setErrorToast("")} />}
     </React.Fragment>
   );
 };

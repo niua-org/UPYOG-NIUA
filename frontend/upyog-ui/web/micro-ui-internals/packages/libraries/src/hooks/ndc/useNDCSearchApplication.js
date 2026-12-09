@@ -2,7 +2,7 @@ import { queryTemplate } from "../../common/queryTemplate";
 
 export const useNDCSearchApplication = (params, tenantId, config = {}, t) => {
   return queryTemplate({
-    queryKey: ["NDC_APPLICATIONS_LIST", params],
+    queryKey: ["NDC_APPLICATIONS_LIST", tenantId, params],
 
     queryFn: async () => {
       const data = await Digit.NDCService.NDCsearch({
@@ -34,6 +34,7 @@ export const useNDCSearchApplication = (params, tenantId, config = {}, t) => {
 
     config: {
       staleTime: Infinity,
+      retry: false,
       ...config,
     },
   });
@@ -48,7 +49,7 @@ export const useNDCSearchApplicationEmployee = (
   t
 ) => {
   return queryTemplate({
-    queryKey: ["NDC_APPLICATIONS_LIST", params],
+    queryKey: ["NDC_APPLICATIONS_LIST", tenantId, params],
 
     queryFn: async () => {
       const data = await Digit.NDCService.NDCsearch({
@@ -64,6 +65,7 @@ export const useNDCSearchApplicationEmployee = (
 
     config: {
       staleTime: Infinity,
+      retry: false,
       ...config,
     },
   });
