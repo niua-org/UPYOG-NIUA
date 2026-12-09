@@ -269,7 +269,7 @@ export default defineConfig(({ mode }) => {
 
     cacheDir: path.resolve(__dirname, "node_modules/.vite"),
 
-    base: "/sv-ui/",
+    base: isProd ? "/sv-ui/" : "/",
 
     define: {
       "process.env": JSON.stringify({
