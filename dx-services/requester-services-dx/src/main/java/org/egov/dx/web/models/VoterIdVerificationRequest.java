@@ -1,6 +1,5 @@
 package org.egov.dx.web.models;
 
-import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -42,12 +41,10 @@ public class VoterIdVerificationRequest {
 
     /**
      * 10-character alphanumeric Voter ID (EPIC) number (e.g. {@code ABC1234567}).
-     * Accepts {@code epicNumber}, {@code voterId}, or {@code epic_number} JSON keys.
      */
     @NotBlank(message = VoterIdConstants.MSG_BLANK_VOTER_ID)
     @Pattern(regexp = VoterIdConstants.VOTER_ID_INPUT_REGEX, message = VoterIdConstants.MSG_INVALID_FORMAT)
     @JsonProperty("epicNumber")
-    @JsonAlias({"voterId", "epic_number"})
     private String epicNumber;
 
     /**

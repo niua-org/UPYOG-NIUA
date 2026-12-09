@@ -1,6 +1,5 @@
 package org.egov.dx.adapter.vendor.dto;
 
-import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;
@@ -27,12 +26,10 @@ public class VendorVoterIdVerificationResponse {
 
     /** Vendor status code string. */
     @JsonProperty("status_cd")
-    @JsonAlias({"code", "statusCode"})
     private String statusCode;
 
     /** Vendor status description message. */
     @JsonProperty("status_desc")
-    @JsonAlias({"message", "statusDesc"})
     private String statusDesc;
 
     /** Elector profile details returned when the lookup succeeds. */
@@ -57,7 +54,6 @@ public class VendorVoterIdVerificationResponse {
 
         /** Registered EPIC number. */
         @JsonProperty("epic_number")
-        @JsonAlias({"epicNumber", "epic_no"})
         private String epicNumber;
 
         /** Electoral roll status (e.g. {@code Active}, {@code Inactive}, {@code Deleted}). */
@@ -66,17 +62,14 @@ public class VendorVoterIdVerificationResponse {
 
         /** Elector full name. */
         @JsonProperty("name")
-        @JsonAlias({"fullName", "full_name"})
         private String fullName;
 
         /** Registered relative (father/mother/spouse) name. */
         @JsonProperty("rln_name")
-        @JsonAlias({"relativeName", "father_name"})
         private String relativeName;
 
         /** Relation code for {@link #relativeName}. */
         @JsonProperty("rln_type")
-        @JsonAlias({"relationType"})
         private String relationType;
 
         /** Gender code. */
@@ -97,27 +90,22 @@ public class VendorVoterIdVerificationResponse {
 
         /** Assembly constituency name. */
         @JsonProperty("ac_name")
-        @JsonAlias({"assemblyConstituency", "assembly_constituency"})
         private String assemblyConstituency;
 
         /** Parliamentary constituency name. */
         @JsonProperty("pc_name")
-        @JsonAlias({"parliamentaryConstituency", "parliamentary_constituency"})
         private String parliamentaryConstituency;
 
         /** Polling station name. */
         @JsonProperty("ps_name")
-        @JsonAlias({"pollingStation", "polling_station"})
         private String pollingStation;
 
         /** Electoral roll part number. */
         @JsonProperty("part_number")
-        @JsonAlias({"partNumber"})
         private String partNumber;
 
         /** Electoral roll part name. */
         @JsonProperty("part_name")
-        @JsonAlias({"partName"})
         private String partName;
     }
 
@@ -135,7 +123,6 @@ public class VendorVoterIdVerificationResponse {
 
         /** Machine-readable vendor error code. */
         @JsonProperty("error_cd")
-        @JsonAlias({"errorCode", "code"})
         private String errorCode;
 
         /** Human-readable vendor error message. */
