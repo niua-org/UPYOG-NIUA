@@ -83,18 +83,12 @@ public class BookingBackfillService {
      * <p>Individual booking failures are captured and processing continues
      * with the next booking.
      *
-     * @param requestInfo request metadata required for encryption and identity service calls
-     * @param batchSize maximum number of bookings to process
+     * @param requestInfo   request metadata required for encryption and identity service calls
+     * @param batchSize     maximum number of bookings to process
+     * @param lastBookingId optional keyset cursor to resume after a specific booking ID
      * @return summary containing processed count, updated count,
-     *         failed booking IDs and remaining bookings pending backfill
+     *         failed booking IDs, lastBookingId cursor, and remaining bookings pending backfill
      * @throws IllegalArgumentException if requestInfo is null or batchSize is not positive
-     */
-    public Map<String, Object> backfill(RequestInfo requestInfo, int batchSize) {
-        return backfill(requestInfo, batchSize, "");
-    }
-
-    /**
-     * Executes a single backfill batch starting after {@code cursorBookingId}.
      */
     public Map<String, Object> backfill(RequestInfo requestInfo, int batchSize, String lastBookingId) {
 
@@ -104,17 +98,19 @@ public class BookingBackfillService {
             throw new IllegalArgumentException("Batch size must be greater than zero");
         }
 
+        String cursor = lastBookingId != null ? lastBookingId : "";
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(
-                BookingBackfillQueryBuilder.SELECT_LEGACY_ROWS, lastBookingId, batchSize);
+                BookingBackfillQueryBuilder.SELECT_LEGACY_ROWS, cursor, batchSize);
 
         int updated = 0;
         List<String> failedBookingIds = new ArrayList<>();
 
+        String nextCursor = cursor;
         for (Map<String, Object> row : rows) {
 
             String bookingId = getString(row, "booking_id");
             if (bookingId != null) {
-                lastBookingId = bookingId;
+                nextCursor = bookingId;
             }
             String tenantId = getString(row, "tenant_id");
 
@@ -141,7 +137,7 @@ public class BookingBackfillService {
         summary.put("processed", rows.size());
         summary.put("updated", updated);
         summary.put("failedBookingIds", failedBookingIds);
-        summary.put("lastBookingId", lastBookingId);
+        summary.put("lastBookingId", nextCursor);
         summary.put("remainingNullCount", remaining != null ? remaining : 0);
 
         log.info(

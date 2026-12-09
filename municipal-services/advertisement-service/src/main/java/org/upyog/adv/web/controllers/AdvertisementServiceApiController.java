@@ -226,10 +226,14 @@ public class AdvertisementServiceApiController {
 	 * the corresponding user and address records, and updates the booking
 	 * and audit tables.
 	 *
+	 * <p>Requires {@code adv.backfill.enabled=true} (throws {@code BACKFILL_DISABLED} otherwise)
+	 * and an {@code EMPLOYEE} caller with roles.
+	 *
 	 * @param requestInfoWrapper request metadata required for downstream user
 	 *                           and encryption service calls
-	 * @param batchSize maximum number of booking records to process
-	 *                   (default: 500, max: 5000)
+	 * @param batchSize          maximum number of booking records to process
+	 *                           (required, bounded by {@code adv.backfill.max.batch.size})
+	 * @param lastBookingId      optional keyset cursor to resume after a specific booking ID
 	 * @return HTTP response containing the backfill execution summary
 	 */
 	@Operation(
