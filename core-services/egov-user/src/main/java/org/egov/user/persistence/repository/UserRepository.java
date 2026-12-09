@@ -820,7 +820,7 @@ public class UserRepository {
      * <p>
      * Generates a primary key sequence value via {@code seq_eg_user}, assigns a fresh UUID, initializes creation/update
      * timestamps, validates role definitions against MDMS, inserts the base user row into {@code eg_user},
-     * and persists the role associations.
+     * persists the role associations, and if addresses are provided in the request, creates the addresses for the user.
      *
      * @param user domain {@link User} entity to persist
      * @return the saved {@link User} entity with generated numeric ID and UUID
@@ -839,6 +839,7 @@ public class UserRepository {
             saveUserRoles(user);
         }
 
+        // Persist addresses if provided in the request
         if (user.getAddresses() != null && !user.getAddresses().isEmpty()) {
             log.info("Processing {} addresses for user: {}", user.getAddresses().size(), user.getUsername());
             for (Address address : user.getAddresses()) {

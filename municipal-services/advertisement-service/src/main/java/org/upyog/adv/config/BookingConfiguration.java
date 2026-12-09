@@ -15,6 +15,7 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import java.util.List;
 /**
  * This class is a configuration component for the Advertisement Booking module.
  * It is responsible for setting up application-specific configurations such as
@@ -237,6 +238,9 @@ public class BookingConfiguration {
 
     @Value("${adv.backfill.max.batch.size}")
     private int backfillMaxBatchSize;
+
+    @Value("${adv.booking.onbehalf.roles}")
+    private List<String> bookingOnBehalfRoles;
 
     @Value("${internal.microservice.user.username}")
     private String internalMicroserviceUserName;

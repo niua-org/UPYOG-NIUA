@@ -21,6 +21,8 @@ import org.upyog.adv.web.models.billing.DemandResponse;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import lombok.extern.slf4j.Slf4j;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Repository
 @Slf4j
@@ -34,6 +36,11 @@ public class DemandRepository {
 
 	private final UserUtil userUtil;
 
+	private final Map<String, User> cachedSystemUsers = new ConcurrentHashMap<>();
+
+	/**
+	 * Constructs a {@link DemandRepository} with all required dependencies.
+	 */
 	public DemandRepository(ServiceRequestRepository serviceRequestRepository, BookingConfiguration config,
 			ObjectMapper mapper, UserUtil userUtil) {
 		this.serviceRequestRepository = serviceRequestRepository;
@@ -123,16 +130,21 @@ public class DemandRepository {
 		if (tenantId == null || consumerCode == null) {
 			return;
 		}
-		UserSearchRequest userSearchRequest = new UserSearchRequest();
-		userSearchRequest.setUserType(config.getInternalMicroserviceUserType());
-		userSearchRequest.setUserName(config.getInternalMicroserviceUserName());
-		userSearchRequest.setTenantId(userUtil.getStateLevelTenant(tenantId));
-		UserDetailResponse systemUser = userUtil.userCall(userSearchRequest,
-				new StringBuilder(config.getUserHost()).append(config.getUserSearchEndpoint()));
-		if (systemUser == null || CollectionUtils.isEmpty(systemUser.getUser())) {
-			throw new IllegalStateException("System user not found: " + config.getInternalMicroserviceUserName());
-		}
-		RequestInfo requestInfo = RequestInfo.builder().userInfo(systemUser.getUser().get(0)).build();
+		String stateTenantId = userUtil.getStateLevelTenant(tenantId);
+		User systemUser = cachedSystemUsers.computeIfAbsent(stateTenantId, key -> {
+			UserSearchRequest userSearchRequest = new UserSearchRequest();
+			userSearchRequest.setUserType(config.getInternalMicroserviceUserType());
+			userSearchRequest.setUserName(config.getInternalMicroserviceUserName());
+			userSearchRequest.setTenantId(key);
+			UserDetailResponse response = userUtil.userCall(userSearchRequest,
+					new StringBuilder(config.getUserHost()).append(config.getUserSearchEndpoint()));
+			if (response == null || CollectionUtils.isEmpty(response.getUser())) {
+				throw new CustomException("SYSTEM_USER_NOT_FOUND",
+						"System user not found: " + config.getInternalMicroserviceUserName());
+			}
+			return response.getUser().get(0);
+		});
+		RequestInfo requestInfo = RequestInfo.builder().userInfo(systemUser).build();
 		List<Demand> demands = searchDemand(requestInfo, tenantId, consumerCode, config.getBusinessServiceName());
 		if (CollectionUtils.isEmpty(demands)) {
 			return;

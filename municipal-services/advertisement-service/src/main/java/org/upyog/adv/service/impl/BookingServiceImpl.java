@@ -745,7 +745,8 @@ public class BookingServiceImpl implements BookingService {
 	private void enforceUserUuidAccess(RequestInfo requestInfo, BookingDetail bookingApplication) {
 		User caller = requestInfo != null ? requestInfo.getUserInfo() : null;
 		if (caller == null) {
-			return;
+			throw new CustomException(BookingConstants.UNAUTHORIZED_USER_UUID,
+					"Caller userInfo is required");
 		}
 		String requestedUuid = bookingApplication.getUserUuid();
 		if (BookingConstants.CITIZEN.equalsIgnoreCase(caller.getType())) {
@@ -755,9 +756,14 @@ public class BookingServiceImpl implements BookingService {
 			}
 			bookingApplication.setUserUuid(caller.getUuid());
 		} else if (StringUtils.isNotBlank(requestedUuid)) {
-			boolean hasEmployeeRole = BookingConstants.EMPLOYEE.equalsIgnoreCase(caller.getType())
-					&& !CollectionUtils.isEmpty(caller.getRoles());
-			if (!hasEmployeeRole) {
+			List<String> allowedRoles = bookingConfiguration.getBookingOnBehalfRoles();
+			boolean hasAllowedRole = BookingConstants.EMPLOYEE.equalsIgnoreCase(caller.getType())
+					&& !CollectionUtils.isEmpty(caller.getRoles())
+					&& !CollectionUtils.isEmpty(allowedRoles)
+					&& caller.getRoles().stream()
+							.anyMatch(role -> role != null && allowedRoles.stream()
+									.anyMatch(allowed -> allowed.equalsIgnoreCase(role.getCode())));
+			if (!hasAllowedRole) {
 				throw new CustomException(BookingConstants.UNAUTHORIZED_USER_UUID,
 						"Caller is not authorized to specify userUuid");
 			}
