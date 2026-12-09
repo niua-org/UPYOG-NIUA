@@ -124,21 +124,18 @@ class PanVerificationValidatorTest {
     }
 
     /**
-     * Tests Validate Pan Request under the blank full name scenario.
-     *
-     * Verifies that {@code CustomException} is thrown when blank full name.
+     * Tests Validate Pan Request succeeds when optional fullName is blank/omitted.
      */
     @Test
-    void testValidatePanRequest_BlankFullName() {
+    void testValidatePanRequest_BlankFullName_Succeeds() {
         PanVerificationRequest req = PanVerificationRequest.builder()
                 .requestInfo(createAuthenticatedRequestInfo())
                 .pan("ABCDE1234F")
                 .fullName("   ")
                 .dob("1990-01-01")
+                .tenantId("pg.citya")
                 .build();
-        CustomException ce = assertThrows(CustomException.class, () -> validator.validatePanRequest(req));
-        assertEquals(PanConstants.ERR_CODE_MISSING_NAME, ce.getCode());
-        assertEquals(PanConstants.MSG_MISSING_NAME, ce.getMessage());
+        assertDoesNotThrow(() -> validator.validatePanRequest(req));
     }
 
     /**
@@ -160,21 +157,16 @@ class PanVerificationValidatorTest {
     }
 
     /**
-     * Tests Validate Pan Request under the blank dob scenario.
-     *
-     * Verifies that {@code CustomException} is thrown when blank dob.
+     * Tests Validate Pan Request succeeds when optional dob is blank/omitted.
      */
     @Test
-    void testValidatePanRequest_BlankDob() {
+    void testValidatePanRequest_BlankDob_Succeeds() {
         PanVerificationRequest req = PanVerificationRequest.builder()
                 .requestInfo(createAuthenticatedRequestInfo())
                 .pan("ABCDE1234F")
-                .fullName("John Doe")
-                .dob("   ")
+                .tenantId("pg.citya")
                 .build();
-        CustomException ce = assertThrows(CustomException.class, () -> validator.validatePanRequest(req));
-        assertEquals(PanConstants.ERR_CODE_MISSING_DOB, ce.getCode());
-        assertEquals(PanConstants.MSG_MISSING_DOB, ce.getMessage());
+        assertDoesNotThrow(() -> validator.validatePanRequest(req));
     }
 
     /**
@@ -242,8 +234,6 @@ class PanVerificationValidatorTest {
         PanVerificationRequest req = PanVerificationRequest.builder()
                 .requestInfo(createAuthenticatedRequestInfo())
                 .pan("ABCDE1234F")
-                .fullName("John Doe")
-                .dob("1990-01-01")
                 .tenantId("   ")
                 .build();
         CustomException ce = assertThrows(CustomException.class, () -> validator.validatePanRequest(req));

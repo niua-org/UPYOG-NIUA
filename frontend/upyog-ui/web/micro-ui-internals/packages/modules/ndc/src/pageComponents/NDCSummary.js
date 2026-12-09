@@ -4,7 +4,18 @@ import { SubmitBar, CheckBox } from "@nudmcdgnpm/digit-ui-react-components";
 import { useTranslation } from "react-i18next";
 import NDCDocument from "../components/NDCDocument";
 
-const NDCSummary = ({ formData, goNext, onGoBack }) => {
+/**
+ * Renders the Step 3 NDC application summary screen with inline edit triggers
+ * for Applicant/Application Details and Supporting Documents.
+ *
+ * @param {Object} props - Component props.
+ * @param {Object} props.formData - Accumulated Redux form data across all NDC steps.
+ * @param {Function} props.goNext - Callback invoked to submit the application from the summary step.
+ * @param {Function} props.onGoBack - Fallback callback to navigate to the previous step.
+ * @param {Function} [props.onEditStep] - Direct step-jump handler invoked by section edit buttons.
+ * @returns {JSX.Element} Summary view and confirmation actions.
+ */
+const NDCSummary = ({ formData, goNext, onGoBack, onEditStep }) => {
   const { t } = useTranslation();
 
   /*
@@ -41,11 +52,13 @@ const NDCSummary = ({ formData, goNext, onGoBack }) => {
 
   const remarks = propertyDetails?.remarks || "NA";
 
-  const propertyId = formData?.NDCDetails?.cpt?.id || formData?.NDCDetails?.cpt?.details?.propertyId || "NA";
+  const propertyId = formData?.NDCDetails?.cpt?.id || "NA";
 
   const waterConnection = propertyDetails?.waterConnection || [];
 
   const sewerageConnection = propertyDetails?.sewerageConnection || [];
+
+  const tradeLicense = propertyDetails?.tradeLicense || [];
 
   /*
    * =========================================================
@@ -76,6 +89,14 @@ const NDCSummary = ({ formData, goNext, onGoBack }) => {
           .filter(Boolean)
           .join(", ") || "NA"
       : "NA";
+
+  const tradeLicenseValue =
+    tradeLicense?.length > 0
+      ? tradeLicense
+          .map((item) => item?.connectionNo)
+          .filter(Boolean)
+          .join(", ") || "NA"
+      : propertyDetails?.tlNumber || "NA";
 
   /*
    * =========================================================
@@ -163,7 +184,18 @@ const NDCSummary = ({ formData, goNext, onGoBack }) => {
    * =========================================================
    */
 
-  const handleEdit = () => {
+  /**
+   * Navigates back to a specific step when triggered from a section edit button,
+   * or falls back to `onGoBack` for the bottom Back button.
+   *
+   * @param {number} [targetStep] - Optional stepper step index (`1` for application details, `2` for documents).
+   * @returns {void}
+   */
+  const handleEdit = (targetStep) => {
+    if (targetStep && typeof onEditStep === "function") {
+      onEditStep(targetStep);
+      return;
+    }
     if (typeof onGoBack === "function") {
       onGoBack();
     }
@@ -208,7 +240,7 @@ const NDCSummary = ({ formData, goNext, onGoBack }) => {
         ================================================== */}
 
         <div className="ndc-summary-section">
-          {renderSectionHeader(t("Applicant Details"), handleEdit)}
+          {renderSectionHeader(t("Applicant Details"), () => handleEdit(1))}
 
           {renderLabel(t("Full Name"), fullName)}
 
@@ -222,19 +254,19 @@ const NDCSummary = ({ formData, goNext, onGoBack }) => {
         ================================================== */}
 
         <div className="ndc-summary-section">
-          {renderSectionHeader(t("Application Details"), handleEdit)}
-
-          {renderLabel(t("Address"), address)}
+          {renderSectionHeader(t("Application Details"), () => handleEdit(1))}
 
           {renderLabel(t("NDC Reason"), ndcReason)}
 
           {renderLabel(t("Remarks"), remarks)}
 
+          {renderLabel(t("Property ID"), propertyId)}
+
+          {renderLabel(t("Trade License"), tradeLicenseValue)}
+
           {renderLabel(t("Water Connection"), waterConnectionValue)}
 
           {renderLabel(t("Sewerage Connection"), sewerageConnectionValue)}
-
-          {renderLabel(t("Property ID"), propertyId)}
         </div>
 
         {/* =================================================
@@ -242,7 +274,7 @@ const NDCSummary = ({ formData, goNext, onGoBack }) => {
         ================================================== */}
 
         <div className="ndc-summary-section">
-          {renderSectionHeader(t("Documents"), handleEdit)}
+          {renderSectionHeader(t("Documents"), () => handleEdit(2))}
 
           {docs?.length > 0 ? (
             <div className="ndc-document-list">
@@ -271,7 +303,7 @@ const NDCSummary = ({ formData, goNext, onGoBack }) => {
 
         <div className="ndc-summary-actions">
           {typeof onGoBack === "function" && (
-            <button type="button" className="citizen-ndc-back-action-btn" onClick={handleEdit}>
+            <button type="button" className="citizen-ndc-back-action-btn" onClick={() => handleEdit()}>
               {t("CS_COMMON_BACK") !== "CS_COMMON_BACK" ? t("CS_COMMON_BACK") : "Back"}
             </button>
           )}

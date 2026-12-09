@@ -258,7 +258,7 @@ export default defineConfig(({ mode }) => {
   apiPaths.forEach((path) => {
     proxy[path] = { target: proxyTarget, changeOrigin: true };
   });
-  proxy["/pb-egov-assets"] = { target: assetsTarget, changeOrigin: true };
+  proxy["/pg-egov-assets"] = { target: assetsTarget, changeOrigin: true };
 
   return {
     plugins: [
