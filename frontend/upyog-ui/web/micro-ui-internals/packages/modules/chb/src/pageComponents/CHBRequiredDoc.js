@@ -49,7 +49,7 @@ const CHBRequiredDoc = ({ embedded = false, t, onSelect, formData, value = formD
 
   // The sidebar uses the same document requirements as the timed wizard step.
   if (embedded) return <section className="chb-flow-card chb-flow-panel">
-    <h3>Required Documents</h3>
+    <h3>{t("CHB_REQ_SCREEN_LABEL")}</h3>
     <p>{t("CHB_REQ_SCREEN_LABEL_TEXT")}</p>
     <div className="chb-flow-notice">{t("CHB_UPLOAD_RESTRICTIONS_TYPES")}<br />{t("CHB_UPLOAD_RESTRICTIONS_SIZE")}</div>
     {isLoading && <Loader />}

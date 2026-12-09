@@ -138,7 +138,7 @@ const ChbCancellationPolicy = ({ slotDetail, SlotSearchData, priceTarget }) => {
         <div className="chb-flow-actions">
           <h3>Price Breakups</h3>
           <button type="button" className="chb-flow-link" onClick={handlePriceBreakupClick} aria-expanded={showPriceBreakup}>
-            {showPriceBreakup ? "Hide details ↑" : "View charge details ↓"}
+            {showPriceBreakup ? "Hide details" : "View charge details"}
           </button>
         </div>
         {showPriceBreakup && <ul>{charges?.map((charge, index) =>

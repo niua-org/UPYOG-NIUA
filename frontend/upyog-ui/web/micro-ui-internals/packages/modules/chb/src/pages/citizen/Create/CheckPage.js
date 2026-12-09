@@ -1,3 +1,4 @@
+import { bookingSections } from "../../../config/Create/citizenconfig";
 import BookingSidebar from "./BookingSidebar";
 import {
   Card,
@@ -120,37 +121,42 @@ const CheckPage = ({ embedded = false, onEdit, onBack, pending, onSubmit, value 
   // The wizard groups saved values into cards and uses the same final declaration.
   if (embedded) {
     const mask = (number) => number ? "••••" + String(number).slice(-4) : "";
-    const cards = [
-      ["Applicant Details", "applicant-details", <><p>{ownerss?.applicantName} · {mask(ownerss?.mobileNumber)}</p><p>{ownerss?.emailId}</p></>],
-      ["Event Details", "event-details", <><p>{slots?.specialCategory?.value} · {slots?.purpose?.value}</p><p>{slots?.purposeDescription}</p></>],
-      ["Address Details", "address-details", <><p>{[address?.houseNo, address?.streetName, address?.locality?.name, address?.city?.city?.name, address?.pincode].filter(Boolean).join(", ")}</p><p>{address?.landmark}</p></>],
-      ["Bank Details", "bank-details", <><p>{bankdetails?.accountHolderName} · {mask(bankdetails?.accountNumber)}</p><p>{bankdetails?.bankName} · {bankdetails?.bankBranchName} · {bankdetails?.ifscCode}</p></>],
-      ["Upload Documents", "documents", documents?.documents?.map((doc, index) =>
+    const optionLabel = (option) => {
+      const key = option?.i18nKey || (option?.code && `CHB_${option.code}`);
+      return key ? t(key, { defaultValue: option.value || option.name || option.code }) : option?.value || option?.name;
+    };
+    const sectionContents = {
+      "applicant-details": <><p>{ownerss?.applicantName} · {mask(ownerss?.mobileNumber)}</p><p>{ownerss?.emailId}</p></>,
+      "event-details": <><p>{optionLabel(slots?.specialCategory)} · {optionLabel(slots?.purpose)}</p><p>{slots?.purposeDescription}</p></>,
+      "address-details": <><p>{[address?.houseNo, address?.streetName, address?.locality?.name, address?.city?.city?.name, address?.pincode].filter(Boolean).join(", ")}</p><p>{address?.landmark}</p></>,
+      "bank-details": <><p>{bankdetails?.accountHolderName} · {mask(bankdetails?.accountNumber)}</p><p>{bankdetails?.bankName} · {bankdetails?.bankBranchName} · {bankdetails?.ifscCode}</p></>,
+      "documents": documents?.documents?.map((doc, index) =>
         <div className="chb-flow-actions chb-flow-proof" key={doc.fileStoreId}>
           <span>{t("CHB_" + doc.documentType?.split(".").slice(0, 2).join("_"))}</span>
           <CHBDocument value={value} Code={doc.documentType} index={index} />
-        </div>)],
-    ];
+        </div>),
+    };
+    // New CHB_REVIEW_* messages describe the review state and pending submission.
     return <>
       <div className="chb-flow-heading chb-flow-actions">
-        <div><h1>Review your booking application</h1><p>Check your details and estimated charges before submitting.</p></div>
-        <div className="chb-flow-timer"><small>Time Remaining</small><TimerValues
+        <div><h1>{t("CHB_CHECK_YOUR_DETAILS")}</h1><p>{t("CHB_REVIEW_ESTIMATED_CHARGES", { defaultValue: "Check your details and estimated charges before submitting." })}</p></div>
+        <div className="chb-flow-timer"><small>{t("CS_TIME_REMAINING")}</small><TimerValues
           timerValues={slotlist?.existingDataSet?.timervalue?.timervalue} SlotSearchData={slotlist?.searchData}
           draftId={slotlist?.existingDataSet?.draftId} /></div>
       </div>
-      <div className="chb-flow-notice chb-flow-success"><strong>Ready for your review</strong>
-        <div>Review your details before submitting the application.</div></div>
+      <div className="chb-flow-notice chb-flow-success"><strong>{t("CHB_REVIEW_READY", { defaultValue: "Ready for your review" })}</strong>
+        <div>{t("CHB_CHECK_CHECK_YOUR_ANSWERS_TEXT")}</div></div>
       <div className="chb-flow-columns">
         <div>
-          {cards.map(([title, route, body], index) => <section className="chb-flow-card" key={route}>
+          {bookingSections.map(({ route, title }, index) => <section className="chb-flow-card" key={route}>
             <div className="chb-flow-card-heading chb-flow-actions">
-              <h2><span className="chb-flow-number">{index + 1}</span>{title}</h2>
-              <button type="button" className="chb-flow-link" disabled={pending} onClick={() => onEdit(route)}>Edit</button>
+              <h2><span className="chb-flow-number">{index + 1}</span>{t(title)}</h2>
+              <button type="button" className="chb-flow-link" disabled={pending} onClick={() => onEdit(route)}>{t("CS_COMMON_EDIT")}</button>
             </div>
-            <div className="chb-flow-panel">{body}</div>
+            <div className="chb-flow-panel">{sectionContents[route]}</div>
           </section>)}
           <section className="chb-flow-card">
-            <div className="chb-flow-card-heading"><h2><span className="chb-flow-number">6</span>Summary</h2></div>
+            <div className="chb-flow-card-heading"><h2><span className="chb-flow-number">6</span>{t("CHB_SUMMARY")}</h2></div>
             <div className="chb-flow-panel">
               <div className="chb-flow-table"><ApplicationTable t={t} data={slotlistRows} columns={columns}
                 isPaginationRequired={false} totalRecords={slotlistRows.length} /></div>
@@ -161,7 +167,7 @@ const CheckPage = ({ embedded = false, onEdit, onBack, pending, onSubmit, value 
           </section>
           <div className="chb-flow-actions chb-flow-form-actions">
             <button type="button" className="chb-flow-primary" onClick={onSubmit} disabled={!agree || pending}>
-              {pending ? "Submitting…" : "Submit Booking →"}
+              {pending ? t("CHB_REVIEW_SUBMITTING", { defaultValue: "Submitting…" }) : t("CHB_COMMON_BUTTON_SUBMIT")}
             </button>
           </div>
         </div>

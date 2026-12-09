@@ -65,7 +65,7 @@ function BookingDetails({ params, update, navigate, t }) {
     forms.forEach((form) => form.requestSubmit());
     const collected = capture.current;
     capture.current = null;
-    const missing = bookingSections.filter(({ key }) => !collected[key]).map(({ title }) => title);
+    const missing = bookingSections.filter(({ key }) => !collected[key]).map(({ title }) => t(title));
     if (missing.length) {
       setMessage(`Review these sections: ${missing.join(", ")}.`);
       return;
@@ -85,7 +85,7 @@ function BookingDetails({ params, update, navigate, t }) {
     {message && <div role="alert" className="chb-flow-notice chb-flow-error">{message}</div>}
     <div className="chb-flow-columns">
       <div ref={container}>
-        {bookingSections.map(({ component, title, description, key, route }, index) => {
+        {bookingSections.map(({ component, title, description, descriptionDefault, key, route }, index) => {
           const Component = Digit.ComponentRegistryService.getComponent(component);
           return (
             <SectionAccordion
@@ -95,7 +95,7 @@ function BookingDetails({ params, update, navigate, t }) {
               open={!editSection || editSection === route}
               summary={<>
                 <span className="chb-flow-number">{index + 1}</span>
-                <span><strong>{title}</strong><small>{description}</small></span>
+                <span><strong>{t(title)}</strong><small>{t(description, { defaultValue: descriptionDefault })}</small></span>
               </>}
             >
               <Component embedded t={t} config={{ key }} formData={params}
@@ -104,7 +104,7 @@ function BookingDetails({ params, update, navigate, t }) {
           );
         })}
         <div className="chb-flow-actions chb-flow-form-actions">
-          <button type="button" className="chb-flow-primary" onClick={review} disabled={!canReview}>Review application →</button>
+          <button type="button" className="chb-flow-primary" onClick={review} disabled={!canReview}>Review application</button>
         </div>
       </div>
       <BookingSidebar venue={venue} t={t} onSearch={() => navigate(bookingPath())} />
@@ -164,44 +164,46 @@ export default function CHBCreate() {
       // Both booking-popup choices enter Required Documents with the selected slot reservation.
       setParams(next);
       navigate(bookingPath("info"));
-      window.scrollTo(0, 0);
     }} />
   );
 
-  return <div className="chb-booking-flow">
+  return <div className={`chb-booking-flow${step >= 0 ? " chb-booking-wizard" : ""}`}>
     {/* Use the shared Back button throughout the wizard and leave the outcome screen to its own actions. */}
     {leaf !== "acknowledgement" && <BackButton className="chb-flow-back" />}
     {step >= 0 && <ol className="chb-flow-steps" style={{ "--chb-step-count": bookingSteps.length }} aria-label="Booking progress">
-      {bookingSteps.map(({ route, title }, index) => <li key={route} aria-current={step === index ? "step" : undefined}>
-        <span className="chb-flow-number">{index + 1}</span>{title}
+      {bookingSteps.map(({ route, title }, index) => <li key={route} className={index < step ? "chb-flow-step-complete" : undefined} aria-current={step === index ? "step" : undefined}>
+        <span className="chb-flow-number">{index + 1}</span>{t(title)}
       </li>)}
     </ol>}
-    <Routes>
-      {/* Older links to the booking root resolve to the canonical Search Venue URL. */}
-      <Route index element={<Navigate to={bookingPath() + search} state={state} replace />} />
-      <Route path="searchvenue" element={searchScreen} />
-      {/* Booking Details requires a venue selected through Search Venue. */}
-      <Route path="booking-details" element={hasVenue ? <BookingDetails params={params} t={t} update={setParams} navigate={navigate} />
-        : <Navigate to={bookingPath()} replace />} />
-      {/* Older section links open the matching panel within Booking Details. */}
-      {bookingSections.map(({ route }) => <Route key={route} path={route}
-        element={<Navigate to={bookingPath(`booking-details?section=${route}`)} replace />} />)}
-      {/* The reservation countdown starts on Required Documents, after the booking popup. */}
-      <Route path="info" element={hasVenue ?
-        <CHBRequiredDoc t={t} formData={params} onSelect={() => {
-          navigate(bookingPath("booking-details"));
-          window.scrollTo(0, 0);
-        }} /> : <Navigate to={bookingPath() + search} state={state} replace />
-      } />
-      {/* Summary requires submitted values for every booking section. */}
-      <Route path="check" element={hasVenue && bookingSections.every(({ key }) => params[key]) ?
-        <CheckPage embedded value={params} onSubmit={submit} onEdit={(route) => navigate(bookingPath(`booking-details?section=${route}`))}
-          onBack={() => navigate(bookingPath())} pending={mutation.isPending} />
-        : <Navigate to={bookingPath("booking-details")} replace />} />
-      {/* Show an outcome only when a submission has been attempted in this flow. */}
-      <Route path="acknowledgement" element={mutation.isIdle ? <Navigate to={bookingPath()} replace /> :
-        <Acknowledgement venue={submittedVenue} mutation={mutation} onRetry={() => navigate(bookingPath("check"), { replace: true })} />} />
-      <Route path="*" element={<Navigate to={bookingPath()} replace />} />
-    </Routes>
+    {/* Keep navigation above the scroll area and start each step at the top. */}
+    <div key={leaf} className={step >= 0 ? "chb-flow-scroll" : undefined}
+      role={step >= 0 ? "region" : undefined} aria-label={step >= 0 ? t(bookingSteps[step].title) : undefined} tabIndex={step >= 0 ? 0 : undefined}>
+      <Routes>
+        {/* Older links to the booking root resolve to the canonical Search Venue URL. */}
+        <Route index element={<Navigate to={bookingPath() + search} state={state} replace />} />
+        <Route path="searchvenue" element={searchScreen} />
+        {/* Booking Details requires a venue selected through Search Venue. */}
+        <Route path="booking-details" element={hasVenue ? <BookingDetails params={params} t={t} update={setParams} navigate={navigate} />
+          : <Navigate to={bookingPath()} replace />} />
+        {/* Older section links open the matching panel within Booking Details. */}
+        {bookingSections.map(({ route }) => <Route key={route} path={route}
+          element={<Navigate to={bookingPath(`booking-details?section=${route}`)} replace />} />)}
+        {/* The reservation countdown starts on Required Documents, after the booking popup. */}
+        <Route path="info" element={hasVenue ?
+          <CHBRequiredDoc t={t} formData={params} onSelect={() => {
+            navigate(bookingPath("booking-details"));
+          }} /> : <Navigate to={bookingPath() + search} state={state} replace />
+        } />
+        {/* Summary requires submitted values for every booking section. */}
+        <Route path="check" element={hasVenue && bookingSections.every(({ key }) => params[key]) ?
+          <CheckPage embedded value={params} onSubmit={submit} onEdit={(route) => navigate(bookingPath(`booking-details?section=${route}`))}
+            onBack={() => navigate(bookingPath())} pending={mutation.isPending} />
+          : <Navigate to={bookingPath("booking-details")} replace />} />
+        {/* Show an outcome only when a submission has been attempted in this flow. */}
+        <Route path="acknowledgement" element={mutation.isIdle ? <Navigate to={bookingPath()} replace /> :
+          <Acknowledgement venue={submittedVenue} mutation={mutation} onRetry={() => navigate(bookingPath("check"), { replace: true })} />} />
+        <Route path="*" element={<Navigate to={bookingPath()} replace />} />
+      </Routes>
+    </div>
   </div>;
 }

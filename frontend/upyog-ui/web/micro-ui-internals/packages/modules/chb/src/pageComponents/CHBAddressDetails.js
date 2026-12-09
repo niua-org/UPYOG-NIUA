@@ -27,6 +27,9 @@ import { TimerValues } from "../components/TimerValues";
  * - `showToast`: State to manage the visibility of toast notifications.
  */
 // The wizard reuses the address lookup and validation here. Its outer layout supplies the timer and sidebar.
+const PINCODE_PATTERN = "[1-9][0-9]{5}";
+const validPincode = new RegExp(`^${PINCODE_PATTERN}$`);
+
 const CHBAddressDetails = ({ embedded = false, t, config, onSelect, userType, formData, value = formData.slotlist }) => {
   const { pathname: url } = useLocation();
   let index = window.location.href.charAt(window.location.href.length - 1);
@@ -52,7 +55,7 @@ const CHBAddressDetails = ({ embedded = false, t, config, onSelect, userType, fo
   );
 
   useEffect(() => {
-    if (pincode.length === 6) {
+    if (validPincode.test(pincode)) {
       const matchedCity = allCities?.find((city) => city?.pincode?.some((pin) => pin == pincode));
       if (matchedCity) {
         setCity(matchedCity);
@@ -107,7 +110,8 @@ const CHBAddressDetails = ({ embedded = false, t, config, onSelect, userType, fo
   };
 
   const setAddressPincode = (e) => {
-    const newPincode = e.target.value.slice(0, 6); // Truncate input to first 6 characters
+    // Normalize typing and paste before running the existing city and locality lookup.
+    const newPincode = e.target.value.replace(/[^0-9]/g, "").slice(0, 6);
     setPincode(newPincode);
 
     if (newPincode.length < 6) {
@@ -188,7 +192,7 @@ const CHBAddressDetails = ({ embedded = false, t, config, onSelect, userType, fo
         onSelect={goNext}
         onSkip={onSkip}
         t={t}
-        isDisabled={!pincode || !city || !streetName || !houseNo || !landmark || !locality}
+        isDisabled={!validPincode.test(pincode) || !city || !streetName || !houseNo || !landmark || !locality}
       >
         <div className={embedded ? "chb-detail-fields" : undefined}>
 
@@ -201,18 +205,18 @@ const CHBAddressDetails = ({ embedded = false, t, config, onSelect, userType, fo
             isMandatory={false}
             optionKey="i18nKey"
             name="pincode"
+            inputMode="numeric"
             value={pincode}
             onChange={setAddressPincode}
             placeholder="Enter Pincode"
             className={user.type === "EMPLOYEE" ? "form-field-width--employee-50" : "form-field-width--citizen-86"}
             ValidationRequired={true}
             validation={{
-              pattern: "[0-9]{6}",
+              pattern: PINCODE_PATTERN,
+              isRequired: true,
               type: "text",
               title: t("CHB_ADDRESS_PINCODE_INVALID"),
             }}
-            minLength={6}
-            maxLength={6}
           />
         </div>
         <div>
