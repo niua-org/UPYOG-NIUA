@@ -89,9 +89,8 @@ public class VoterIdVerificationServiceImpl implements VoterIdVerificationServic
             throw new CustomException(VoterIdConstants.ERR_CODE_GATEWAY_ERROR, VoterIdConstants.MSG_GATEWAY_ERROR);
         }
 
-        boolean isMock = gatewayAdapter.getClass().getSimpleName()
-                .startsWith(VoterIdConstants.MOCK_ADAPTER_CLASS_PREFIX);
-        String source = isMock ? VoterIdConstants.SOURCE_MOCK : VoterIdConstants.SOURCE_LIVE_ECI;
+        boolean isMock = gatewayAdapter.isMock();
+        String source = gatewayAdapter.source();
 
         if (vendorRes.getError() != null) {
             log.warn("Voter ID gateway returned error for masked EPIC {}: {} - {}",

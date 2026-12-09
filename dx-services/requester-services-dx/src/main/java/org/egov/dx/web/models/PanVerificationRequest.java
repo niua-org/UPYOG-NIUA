@@ -49,6 +49,9 @@ public class PanVerificationRequest {
 
     /**
      * Optional full name as on the PAN card or applicant legal name.
+     *
+     * <p>TODO(prod-readiness/DPDP): before a live PAN gateway, make fullName and dob mandatory
+     * again so {@code isVerified} reflects an identity match, or expose a separate "exists" indicator.</p>
      */
     @Size(max = PanConstants.MAX_FULL_NAME_LENGTH, message = PanConstants.MSG_FULL_NAME_TOO_LONG)
     @JsonProperty("fullName")
@@ -56,6 +59,9 @@ public class PanVerificationRequest {
 
     /**
      * Optional date of birth or incorporation (YYYY-MM-DD or DD/MM/YYYY).
+     *
+     * <p>TODO(prod-readiness/DPDP): before a live PAN gateway, make fullName and dob mandatory
+     * again so {@code isVerified} reflects an identity match, or expose a separate "exists" indicator.</p>
      */
     @Pattern(regexp = PanConstants.DOB_OPTIONAL_INPUT_REGEX, message = PanConstants.MSG_INVALID_DOB_FORMAT)
     @JsonProperty("dob")

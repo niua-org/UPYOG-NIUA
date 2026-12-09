@@ -103,9 +103,6 @@ public final class IfscConstants {
     /** Prefix for upstream HTTP error messages from IFSC gateway. */
     public static final String MSG_GATEWAY_HTTP_ERROR_PREFIX = "IFSC gateway failed with status ";
 
-    /** Prefix for upstream communication exception messages from IFSC gateway. */
-    public static final String MSG_GATEWAY_COMM_ERROR_PREFIX = "Failed to communicate with IFSC gateway: ";
-
     /** Configuration error when connect timeout is missing. */
     public static final String MSG_CONNECT_TIMEOUT_MISSING = "ifsc.verification.connect.timeout is not configured";
 

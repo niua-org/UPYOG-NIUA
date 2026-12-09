@@ -18,4 +18,18 @@ public interface VoterIdGatewayAdapter {
      * @return vendor verification response
      */
     VendorVoterIdVerificationResponse verifyVoterId(VendorVoterIdVerificationRequest request);
+
+    /**
+     * Indicates whether this adapter serves local/mock verification data rather than calling a remote gateway.
+     *
+     * @return {@code true} if backed by mock data, {@code false} for remote gateway adapters
+     */
+    boolean isMock();
+
+    /**
+     * Returns the verification source identifier reported in API responses (e.g. {@code MOCK} or {@code LIVE_ECI}).
+     *
+     * @return verification source token
+     */
+    String source();
 }

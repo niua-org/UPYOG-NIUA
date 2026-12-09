@@ -13,6 +13,11 @@ import lombok.ToString;
 /**
  * Verified Voter ID (EPIC) electoral roll details returned to UPYOG callers.
  *
+ * <p><strong>TODO(prod-readiness/DPDP):</strong> before going live, trim extra elector PII fields
+ * ({@code relativeName}, {@code age}, {@code gender}, {@code pollingStation}, {@code partName},
+ * {@code partNumber}, and {@code fullName} — return {@code isVerified}, {@code nameMatch}, and the
+ * masked EPIC by default), or role-gate them using {@code RequestInfo.userInfo} / an MDMS flag.</p>
+ *
  * @author UPYOG Team
  * @since 1.0.0
  */
@@ -34,11 +39,21 @@ public class VoterIdDetails {
     @JsonProperty("status")
     private String status;
 
-    /** Registered elector full name. */
+    /**
+     * Registered elector full name.
+     *
+     * <p>TODO(prod-readiness/DPDP): before going live, trim extra elector PII (return isVerified,
+     * nameMatch and the masked EPIC by default), or role-gate using RequestInfo.userInfo / an MDMS flag.</p>
+     */
     @JsonProperty("fullName")
     private String fullName;
 
-    /** Registered father/mother/spouse relative name. */
+    /**
+     * Registered father/mother/spouse relative name.
+     *
+     * <p>TODO(prod-readiness/DPDP): before going live, trim extra elector PII (return isVerified,
+     * nameMatch and the masked EPIC by default), or role-gate using RequestInfo.userInfo / an MDMS flag.</p>
+     */
     @JsonProperty("relativeName")
     private String relativeName;
 

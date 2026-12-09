@@ -26,6 +26,8 @@ class IfscLookupServiceTest {
     @BeforeEach
     void setUp() {
         gatewayAdapter = mock(IfscGatewayAdapter.class);
+        when(gatewayAdapter.isMock()).thenReturn(false);
+        when(gatewayAdapter.source()).thenReturn(IfscConstants.SOURCE_LIVE_RAZORPAY);
         validator = mock(IfscVerificationValidator.class);
         service = new IfscLookupServiceImpl(gatewayAdapter, validator);
     }
@@ -66,6 +68,8 @@ class IfscLookupServiceTest {
         assertTrue(response.getIsValid());
         assertTrue(response.getIsVerified());
         assertEquals(IfscConstants.STATUS_VALID, response.getStatus());
+        assertEquals(IfscConstants.SOURCE_LIVE_RAZORPAY, response.getSource());
+        assertEquals(Boolean.FALSE, response.getIsMock());
         assertEquals("SBIN0000691", response.getIfsc());
         assertNotNull(response.getBankDetails());
         assertEquals("State Bank of India", response.getBankDetails().getBank());

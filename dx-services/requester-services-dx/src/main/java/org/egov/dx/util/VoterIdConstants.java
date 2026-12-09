@@ -108,9 +108,6 @@ public final class VoterIdConstants {
     /** Verification source identifier when handled by the live ECI adapter. */
     public static final String SOURCE_LIVE_ECI = "LIVE_ECI";
 
-    /** Class-name prefix identifying mock gateway adapter implementations. */
-    public static final String MOCK_ADAPTER_CLASS_PREFIX = "Mock";
-
     /** MDMS verification configuration service type code for Voter ID. */
     public static final String MDMS_SERVICE_VOTER_ID = "VOTER_ID";
 
@@ -180,9 +177,6 @@ public final class VoterIdConstants {
     /** Prefix for upstream HTTP error messages from ECI gateway. */
     public static final String MSG_GATEWAY_HTTP_ERROR_PREFIX = "ECI Voter ID gateway failed with status ";
 
-    /** Prefix for upstream communication exception messages from ECI gateway. */
-    public static final String MSG_GATEWAY_COMM_ERROR_PREFIX = "Failed to communicate with ECI Voter ID gateway: ";
-
     /** Format template for MDMS tenant disabled error message. */
     public static final String MSG_TENANT_DISABLED_FORMAT = "Voter ID verification is not enabled for tenant: %s in MDMS configuration.";
 
@@ -203,4 +197,10 @@ public final class VoterIdConstants {
 
     /** Configuration error when mock records JSON path is missing. */
     public static final String MSG_MOCK_PATH_MISSING = "voterid.verification.mock.records.path is not configured in application.properties";
+
+    /** Prefix for missing mock Voter ID records resource error messages. */
+    public static final String MSG_MOCK_RESOURCE_NOT_FOUND_PREFIX = "Mock Voter ID records resource not found at configured path: ";
+
+    /** Error message when mock Voter ID records JSON cannot be loaded. */
+    public static final String MSG_MOCK_LOAD_FAILED = "Failed to load mock Voter ID records";
 }

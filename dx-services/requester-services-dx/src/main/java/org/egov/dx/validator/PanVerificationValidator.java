@@ -104,6 +104,7 @@ public class PanVerificationValidator {
     }
 
     private void validateFullName(String fullName, String maskedPan) {
+        // TODO(prod-readiness/DPDP): before a live PAN gateway, make fullName and dob mandatory again so isVerified reflects an identity match, or expose a separate "exists" indicator.
         if (StringUtils.isBlank(fullName)) {
             return;
         }
@@ -118,6 +119,7 @@ public class PanVerificationValidator {
     }
 
     private void validateDob(String dob, String maskedPan) {
+        // TODO(prod-readiness/DPDP): before a live PAN gateway, make fullName and dob mandatory again so isVerified reflects an identity match, or expose a separate "exists" indicator.
         if (StringUtils.isBlank(dob)) {
             return;
         }

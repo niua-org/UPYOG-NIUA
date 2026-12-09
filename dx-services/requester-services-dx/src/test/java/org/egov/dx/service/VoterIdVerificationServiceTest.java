@@ -32,6 +32,8 @@ class VoterIdVerificationServiceTest {
     @BeforeEach
     void setUp() {
         gatewayAdapter = mock(VoterIdGatewayAdapter.class);
+        when(gatewayAdapter.isMock()).thenReturn(true);
+        when(gatewayAdapter.source()).thenReturn(VoterIdConstants.SOURCE_MOCK);
         validator = mock(VoterIdVerificationValidator.class);
         tenantConfigService = mock(TenantVerificationConfigService.class);
         configurations = mock(Configurations.class);
@@ -70,6 +72,8 @@ class VoterIdVerificationServiceTest {
         assertTrue(response.getIsVerified());
         assertTrue(response.getIsValid());
         assertEquals(VoterIdConstants.STATUS_VALID, response.getStatus());
+        assertEquals(VoterIdConstants.SOURCE_MOCK, response.getSource());
+        assertEquals(Boolean.TRUE, response.getIsMock());
         assertEquals("ABC****567", response.getMaskedEpicNumber());
         assertNotNull(response.getVoterDetails());
         assertEquals("ABC****567", response.getVoterDetails().getMaskedEpicNumber());

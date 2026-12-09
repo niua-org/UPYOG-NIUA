@@ -11,7 +11,6 @@ import org.egov.dx.adapter.vendor.voterid.VoterIdGatewayAdapter;
 import org.egov.dx.util.Configurations;
 import org.egov.dx.util.VoterIdConstants;
 import org.egov.dx.util.VoterIdUtils;
-import org.egov.tracer.model.CustomException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.io.ClassPathResource;
@@ -64,34 +63,29 @@ public class MockVoterIdGatewayAdapter implements VoterIdGatewayAdapter {
     /**
      * Reads curated Voter ID mock records from the configured classpath JSON file into memory.
      */
-    private synchronized void loadMockRecords() {
-        if (!mockRecordMap.isEmpty()) {
-            return;
-        }
-
+    private void loadMockRecords() {
         String mockRecordsPath = (configurations != null)
                 ? configurations.getVoterIdVerificationMockRecordsPath()
                 : null;
 
         if (StringUtils.isBlank(mockRecordsPath)) {
             log.error("[MOCK-VOTERID-ADAPTER] {}", VoterIdConstants.MSG_MOCK_PATH_MISSING);
-            throw new CustomException(VoterIdConstants.ERR_CODE_INVALID_REQUEST,
-                    VoterIdConstants.MSG_MOCK_PATH_MISSING);
+            throw new IllegalStateException(VoterIdConstants.MSG_MOCK_PATH_MISSING);
         }
 
-        try {
-            ClassPathResource resource = new ClassPathResource(mockRecordsPath);
-            if (resource.exists()) {
-                try (InputStream is = resource.getInputStream()) {
-                    List<VendorVoterIdVerificationResponse.VoterData> records = OBJECT_MAPPER.readValue(
-                            is, new TypeReference<List<VendorVoterIdVerificationResponse.VoterData>>() {});
-                    populateRecords(records, mockRecordsPath);
-                }
-            } else {
-                log.warn("[MOCK-VOTERID-ADAPTER] Mock Voter ID records resource not found at configured path: {}", mockRecordsPath);
-            }
+        ClassPathResource resource = new ClassPathResource(mockRecordsPath);
+        if (!resource.exists()) {
+            log.error("[MOCK-VOTERID-ADAPTER] Mock Voter ID records resource not found at configured path: {}", mockRecordsPath);
+            throw new IllegalStateException(VoterIdConstants.MSG_MOCK_RESOURCE_NOT_FOUND_PREFIX + mockRecordsPath);
+        }
+
+        try (InputStream is = resource.getInputStream()) {
+            List<VendorVoterIdVerificationResponse.VoterData> records = OBJECT_MAPPER.readValue(
+                    is, new TypeReference<List<VendorVoterIdVerificationResponse.VoterData>>() {});
+            populateRecords(records, mockRecordsPath);
         } catch (IOException e) {
             log.error("[MOCK-VOTERID-ADAPTER] Failed to load mock Voter ID records: {}", e.getMessage(), e);
+            throw new IllegalStateException(VoterIdConstants.MSG_MOCK_LOAD_FAILED, e);
         }
     }
 
@@ -153,5 +147,21 @@ public class MockVoterIdGatewayAdapter implements VoterIdGatewayAdapter {
                         .message(VoterIdConstants.MSG_INVALID_FORMAT)
                         .build())
                 .build();
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public boolean isMock() {
+        return true;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public String source() {
+        return VoterIdConstants.SOURCE_MOCK;
     }
 }

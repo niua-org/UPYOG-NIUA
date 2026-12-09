@@ -5,7 +5,6 @@ import org.egov.dx.adapter.vendor.dto.VendorVoterIdVerificationResponse;
 import org.egov.dx.adapter.vendor.voterid.impl.MockVoterIdGatewayAdapter;
 import org.egov.dx.util.Configurations;
 import org.egov.dx.util.VoterIdConstants;
-import org.egov.tracer.model.CustomException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -30,13 +29,31 @@ class MockVoterIdGatewayAdapterTest {
 
     /** Verifies initialization fails fast when mock records resource path is unconfigured. */
     @Test
-    void testInit_MissingConfiguredMockPath_ThrowsException() {
+    void testInit_MissingConfiguredMockPath_ThrowsIllegalStateException() {
         Configurations badConfig = mock(Configurations.class);
         when(badConfig.getVoterIdVerificationMockRecordsPath()).thenReturn(null);
         MockVoterIdGatewayAdapter unconfigured = new MockVoterIdGatewayAdapter(badConfig);
 
-        CustomException ce = assertThrows(CustomException.class, unconfigured::init);
-        assertEquals(VoterIdConstants.ERR_CODE_INVALID_REQUEST, ce.getCode());
+        IllegalStateException ex = assertThrows(IllegalStateException.class, unconfigured::init);
+        assertEquals(VoterIdConstants.MSG_MOCK_PATH_MISSING, ex.getMessage());
+    }
+
+    /** Verifies initialization fails fast when configured mock records resource does not exist. */
+    @Test
+    void testInit_MissingMockResource_ThrowsIllegalStateException() {
+        Configurations badConfig = mock(Configurations.class);
+        when(badConfig.getVoterIdVerificationMockRecordsPath()).thenReturn("mock/does-not-exist.json");
+        MockVoterIdGatewayAdapter missingResource = new MockVoterIdGatewayAdapter(badConfig);
+
+        IllegalStateException ex = assertThrows(IllegalStateException.class, missingResource::init);
+        assertTrue(ex.getMessage().contains("mock/does-not-exist.json"));
+    }
+
+    /** Verifies mock adapter metadata reports isMock=true and source=MOCK. */
+    @Test
+    void testAdapterMetadata() {
+        assertTrue(adapter.isMock());
+        assertEquals(VoterIdConstants.SOURCE_MOCK, adapter.source());
     }
 
     /** Verifies active curated record lookup returns full elector profile. */

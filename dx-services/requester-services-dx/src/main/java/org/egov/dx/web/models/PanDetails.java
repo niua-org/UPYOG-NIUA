@@ -13,6 +13,13 @@ import lombok.ToString;
 /**
  * Verified PAN entity details returned to UPYOG callers.
  *
+ * <p><strong>NOTE:</strong> Returning full PAN PII fields ({@code pan}, {@code fullName},
+ * {@code dob}, {@code gender}, {@code aadhaarSeedingStatus}) is intended for the dummy instance
+ * only.
+ * <br><strong>TODO(prod-readiness/DPDP):</strong> before connecting a live PAN gateway, make
+ * {@code fullName} and {@code dob} mandatory again, or gate these fields behind
+ * {@code pan.verification.return-details.enabled=false} (default off).</p>
+ *
  * @author UPYOG Team
  * @since 1.0.0
  */
@@ -28,6 +35,10 @@ public class PanDetails {
 
     /**
      * Unmasked PAN.
+     *
+     * <p>NOTE: Returned for the dummy instance only.
+     * TODO(prod-readiness/DPDP): before connecting a live PAN gateway, make fullName and dob
+     * mandatory again, or gate full details behind pan.verification.return-details.enabled=false.</p>
      */
     @JsonProperty("pan")
     private String pan;
@@ -40,6 +51,10 @@ public class PanDetails {
 
     /**
      * Registered full name on the PAN card.
+     *
+     * <p>NOTE: Returned for the dummy instance only (previously excluded to prevent PAN-to-name harvesting).
+     * TODO(prod-readiness/DPDP): before connecting a live PAN gateway, make fullName and dob
+     * mandatory again, or gate these fields behind pan.verification.return-details.enabled=false (default off).</p>
      */
     @JsonProperty("fullName")
     private String fullName;
@@ -58,18 +73,30 @@ public class PanDetails {
 
     /**
      * Date of birth or incorporation on PAN record.
+     *
+     * <p>NOTE: Returned for the dummy instance only.
+     * TODO(prod-readiness/DPDP): before connecting a live PAN gateway, make fullName and dob
+     * mandatory again, or gate these fields behind pan.verification.return-details.enabled=false (default off).</p>
      */
     @JsonProperty("dob")
     private String dob;
 
     /**
      * Gender recorded on PAN.
+     *
+     * <p>NOTE: Returned for the dummy instance only.
+     * TODO(prod-readiness/DPDP): before connecting a live PAN gateway, gate behind
+     * pan.verification.return-details.enabled=false (default off).</p>
      */
     @JsonProperty("gender")
     private String gender;
 
     /**
      * Aadhaar seeding status flag ("Y", "N", "NA").
+     *
+     * <p>NOTE: Returned for the dummy instance only.
+     * TODO(prod-readiness/DPDP): before connecting a live PAN gateway, gate behind
+     * pan.verification.return-details.enabled=false (default off).</p>
      */
     @JsonProperty("aadhaarSeedingStatus")
     private String aadhaarSeedingStatus;

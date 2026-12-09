@@ -17,4 +17,18 @@ public interface IfscGatewayAdapter {
      * @return {@link VendorIfscResponse} containing full bank branch metadata or error attributes
      */
     VendorIfscResponse lookupIfsc(String ifsc);
+
+    /**
+     * Indicates whether this adapter serves mock/stubbed IFSC data rather than calling a remote gateway.
+     *
+     * @return {@code true} if backed by mock data, {@code false} for remote gateway adapters
+     */
+    boolean isMock();
+
+    /**
+     * Returns the verification source identifier reported in API responses (e.g. {@code LIVE_RAZORPAY}).
+     *
+     * @return verification source token
+     */
+    String source();
 }

@@ -21,10 +21,15 @@ import org.springframework.web.client.RestClient;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Production implementation of {@link VoterIdGatewayAdapter} connecting to the external
- * ECI / KYC Voter ID (EPIC) verification gateway API.
+ * {@link VoterIdGatewayAdapter} implementation connecting to the external
+ * Voter ID (EPIC) verification gateway API (currently targeting the third-party
+ * sandbox KYC aggregator at {@code https://api.sandbox.co.in/}).
  *
  * <p>Activated when {@code voterid.verification.mock.enabled=false}.</p>
+ *
+ * <p><strong>TODO(prod-readiness):</strong> replace the default base URL
+ * ({@code voterid.verification.base.url}) with the approved production Voter ID endpoint,
+ * and align the class and source naming (currently {@code LIVE_ECI}) with the actual provider.</p>
  *
  * @author UPYOG Team
  * @since 1.0.0
@@ -47,16 +52,13 @@ public class EciVoterIdGatewayAdapter implements VoterIdGatewayAdapter {
         this.configurations = configurations;
 
         if (configurations.getVoterIdVerificationConnectTimeout() == null) {
-            throw new CustomException(VoterIdConstants.ERR_CODE_INVALID_REQUEST,
-                    VoterIdConstants.MSG_CONNECT_TIMEOUT_MISSING);
+            throw new IllegalStateException(VoterIdConstants.MSG_CONNECT_TIMEOUT_MISSING);
         }
         if (configurations.getVoterIdVerificationReadTimeout() == null) {
-            throw new CustomException(VoterIdConstants.ERR_CODE_INVALID_REQUEST,
-                    VoterIdConstants.MSG_READ_TIMEOUT_MISSING);
+            throw new IllegalStateException(VoterIdConstants.MSG_READ_TIMEOUT_MISSING);
         }
         if (StringUtils.isBlank(configurations.getVoterIdVerificationBaseUrl())) {
-            throw new CustomException(VoterIdConstants.ERR_CODE_INVALID_REQUEST,
-                    VoterIdConstants.MSG_BASE_URL_MISSING);
+            throw new IllegalStateException(VoterIdConstants.MSG_BASE_URL_MISSING);
         }
 
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
@@ -133,7 +135,23 @@ public class EciVoterIdGatewayAdapter implements VoterIdGatewayAdapter {
         } catch (Exception ex) {
             log.error("[LIVE-VOTERID] Unexpected transport exception for masked EPIC {}: {}", maskedEpic, ex.getMessage(), ex);
             throw new CustomException(VoterIdConstants.ERR_CODE_GATEWAY_ERROR,
-                    VoterIdConstants.MSG_GATEWAY_COMM_ERROR_PREFIX + ex.getMessage());
+                    VoterIdConstants.MSG_GATEWAY_ERROR);
         }
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public boolean isMock() {
+        return false;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public String source() {
+        return VoterIdConstants.SOURCE_LIVE_ECI;
     }
 }

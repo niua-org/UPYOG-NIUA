@@ -17,27 +17,27 @@ class EciVoterIdGatewayAdapterTest {
 
     /** Verifies missing connect timeout rejects adapter construction. */
     @Test
-    void testConstructor_MissingConnectTimeout_ThrowsCustomException() {
+    void testConstructor_MissingConnectTimeout_ThrowsIllegalStateException() {
         Configurations config = mock(Configurations.class);
         when(config.getVoterIdVerificationConnectTimeout()).thenReturn(null);
 
-        CustomException ce = assertThrows(CustomException.class, () -> new EciVoterIdGatewayAdapter(config));
-        assertEquals(VoterIdConstants.ERR_CODE_INVALID_REQUEST, ce.getCode());
+        IllegalStateException ex = assertThrows(IllegalStateException.class, () -> new EciVoterIdGatewayAdapter(config));
+        assertEquals(VoterIdConstants.MSG_CONNECT_TIMEOUT_MISSING, ex.getMessage());
     }
 
     /** Verifies blank base URL rejects adapter construction. */
     @Test
-    void testConstructor_MissingBaseUrl_ThrowsCustomException() {
+    void testConstructor_MissingBaseUrl_ThrowsIllegalStateException() {
         Configurations config = mock(Configurations.class);
         when(config.getVoterIdVerificationConnectTimeout()).thenReturn(5000);
         when(config.getVoterIdVerificationReadTimeout()).thenReturn(10000);
         when(config.getVoterIdVerificationBaseUrl()).thenReturn("");
 
-        CustomException ce = assertThrows(CustomException.class, () -> new EciVoterIdGatewayAdapter(config));
-        assertEquals(VoterIdConstants.ERR_CODE_INVALID_REQUEST, ce.getCode());
+        IllegalStateException ex = assertThrows(IllegalStateException.class, () -> new EciVoterIdGatewayAdapter(config));
+        assertEquals(VoterIdConstants.MSG_BASE_URL_MISSING, ex.getMessage());
     }
 
-    /** Verifies missing API key rejects live gateway calls. */
+    /** Verifies missing API key rejects live gateway calls and checks adapter metadata. */
     @Test
     void testVerifyVoterId_MissingApiKey_ThrowsCustomException() {
         Configurations config = mock(Configurations.class);
@@ -48,6 +48,8 @@ class EciVoterIdGatewayAdapterTest {
         when(config.getVoterIdVerificationApiKey()).thenReturn("");
 
         EciVoterIdGatewayAdapter adapter = new EciVoterIdGatewayAdapter(config);
+        assertFalse(adapter.isMock());
+        assertEquals(VoterIdConstants.SOURCE_LIVE_ECI, adapter.source());
 
         CustomException ce = assertThrows(CustomException.class,
                 () -> adapter.verifyVoterId(VendorVoterIdVerificationRequest.builder().epicNumber("ABC1234567").build()));

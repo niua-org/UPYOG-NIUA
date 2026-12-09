@@ -43,13 +43,13 @@ public class RazorpayIfscGatewayAdapter implements IfscGatewayAdapter {
         this.configurations = configurations;
 
         if (configurations.getIfscVerificationConnectTimeout() == null) {
-            throw new CustomException(IfscConstants.ERR_CODE_INVALID_REQUEST, IfscConstants.MSG_CONNECT_TIMEOUT_MISSING);
+            throw new IllegalStateException(IfscConstants.MSG_CONNECT_TIMEOUT_MISSING);
         }
         if (configurations.getIfscVerificationReadTimeout() == null) {
-            throw new CustomException(IfscConstants.ERR_CODE_INVALID_REQUEST, IfscConstants.MSG_READ_TIMEOUT_MISSING);
+            throw new IllegalStateException(IfscConstants.MSG_READ_TIMEOUT_MISSING);
         }
         if (StringUtils.isBlank(configurations.getIfscVerificationBaseUrl())) {
-            throw new CustomException(IfscConstants.ERR_CODE_INVALID_REQUEST, IfscConstants.MSG_BASE_URL_MISSING);
+            throw new IllegalStateException(IfscConstants.MSG_BASE_URL_MISSING);
         }
 
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
@@ -126,7 +126,23 @@ public class RazorpayIfscGatewayAdapter implements IfscGatewayAdapter {
         } catch (Exception ex) {
             log.error("[LIVE-IFSC] Unexpected transport exception for IFSC {}: {}", normalizedIfsc, ex.getMessage(), ex);
             throw new CustomException(IfscConstants.ERR_CODE_GATEWAY_ERROR,
-                    IfscConstants.MSG_GATEWAY_COMM_ERROR_PREFIX + ex.getMessage());
+                    IfscConstants.MSG_GATEWAY_ERROR);
         }
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public boolean isMock() {
+        return false;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public String source() {
+        return IfscConstants.SOURCE_LIVE_RAZORPAY;
     }
 }

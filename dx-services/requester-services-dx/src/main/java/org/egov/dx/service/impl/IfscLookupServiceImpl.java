@@ -71,8 +71,8 @@ public class IfscLookupServiceImpl implements IfscLookupService {
                     .status(IfscConstants.STATUS_INVALID)
                     .message(vendorRes.getErrorMessage())
                     .ifsc(normalizedIfsc)
-                    .source(IfscConstants.SOURCE_LIVE_RAZORPAY)
-                    .isMock(false)
+                    .source(gatewayAdapter.source())
+                    .isMock(gatewayAdapter.isMock())
                     .errorDetails(IfscLookupResponse.IfscErrorDetails.builder()
                             .errorCode(vendorRes.getErrorCode())
                             .errorMessage(vendorRes.getErrorMessage())
@@ -90,8 +90,8 @@ public class IfscLookupServiceImpl implements IfscLookupService {
                 .status(IfscConstants.STATUS_VALID)
                 .message(IfscConstants.MSG_VALID_IFSC)
                 .ifsc(normalizedIfsc)
-                .source(IfscConstants.SOURCE_LIVE_RAZORPAY)
-                .isMock(false)
+                .source(gatewayAdapter.source())
+                .isMock(gatewayAdapter.isMock())
                 .bankDetails(bankDetails)
                 .build();
     }

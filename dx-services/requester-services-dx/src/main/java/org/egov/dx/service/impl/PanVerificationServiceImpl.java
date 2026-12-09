@@ -140,6 +140,7 @@ public class PanVerificationServiceImpl implements PanVerificationService {
         }
 
         // 5. Enrich domain response from vendor details
+        // TODO(prod-readiness/DPDP): before a live PAN gateway, make fullName and dob mandatory again so isVerified reflects an identity match, or expose a separate "exists" indicator.
         VendorPanVerificationResponse.ResponseParams vParams = vendorRes.getResponseParams();
         boolean isVerified = vParams != null
                 && PanConstants.STATUS_EXISTING_AND_VALID.equalsIgnoreCase(vParams.getPanStatus());
@@ -176,6 +177,10 @@ public class PanVerificationServiceImpl implements PanVerificationService {
      * Maps vendor-specific PAN response parameters into the domain {@link PanDetails} DTO,
      * including entity metadata, status, demographic details, and optional name/DOB match flags.
      *
+     * <p><strong>NOTE:</strong> Returning full PAN details is intended for the dummy instance only.
+     * <strong>TODO(prod-readiness/DPDP):</strong> before a live PAN gateway, make fullName and dob
+     * mandatory again, or gate these fields behind {@code pan.verification.return-details.enabled=false}.</p>
+     *
      * @param vParams vendor response parameters
      * @param maskedPan masked PAN for telemetry
      * @param nameMatched optional name match flag when fullName was requested
@@ -191,6 +196,8 @@ public class PanVerificationServiceImpl implements PanVerificationService {
             return null;
         }
 
+        // NOTE: Returning full PAN details is intended for the dummy instance only.
+        // TODO(prod-readiness/DPDP): before a live PAN gateway, make fullName and dob mandatory again, or gate these fields behind pan.verification.return-details.enabled=false.
         return PanDetails.builder()
                 .pan(vParams.getPan())
                 .maskedPan(maskedPan)

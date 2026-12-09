@@ -49,7 +49,11 @@ public class IfscLookupRequest {
     private String ifsc;
 
     /**
-     * Optional municipal tenant identifier for multi-tenant MDMS governance checks.
+     * Optional municipal tenant identifier carried on the request envelope (currently not gated
+     * via MDMS for IFSC lookups).
+     *
+     * <p>TODO(prod-readiness): either enforce the MDMS tenant check for IFSC (as PAN does) and
+     * make {@code tenantId} mandatory, or remove this field if IFSC lookup remains tenant-agnostic.</p>
      */
     @Size(min = IfscConstants.MIN_TENANT_ID_LENGTH,
             max = IfscConstants.MAX_TENANT_ID_LENGTH,
