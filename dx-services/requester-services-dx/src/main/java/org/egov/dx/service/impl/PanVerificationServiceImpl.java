@@ -140,12 +140,24 @@ public class PanVerificationServiceImpl implements PanVerificationService {
         }
 
         // 5. Enrich domain response from vendor details
+        // TODO(prod-readiness/DPDP): before a live PAN gateway, make fullName and dob mandatory again so isVerified reflects an identity match, or expose a separate "exists" indicator.
         VendorPanVerificationResponse.ResponseParams vParams = vendorRes.getResponseParams();
-        PanDetails uDetails = mapToPanDetails(vParams, maskedPan);
         boolean isVerified = vParams != null
-                && PanConstants.STATUS_EXISTING_AND_VALID.equalsIgnoreCase(vParams.getPanStatus())
-                && PanConstants.MATCH_YES.equalsIgnoreCase(vParams.getNameMatch())
-                && PanConstants.MATCH_YES.equalsIgnoreCase(vParams.getDobMatch());
+                && PanConstants.STATUS_EXISTING_AND_VALID.equalsIgnoreCase(vParams.getPanStatus());
+
+        Boolean nameMatched = null;
+        if (vParams != null && StringUtils.isNotBlank(request.getFullName())) {
+            nameMatched = PanConstants.MATCH_YES.equalsIgnoreCase(vParams.getNameMatch());
+            isVerified = isVerified && nameMatched;
+        }
+
+        Boolean dobMatched = null;
+        if (vParams != null && StringUtils.isNotBlank(request.getDob())) {
+            dobMatched = PanConstants.MATCH_YES.equalsIgnoreCase(vParams.getDobMatch());
+            isVerified = isVerified && dobMatched;
+        }
+
+        PanDetails uDetails = mapToPanDetails(vParams, maskedPan, nameMatched, dobMatched);
 
         ResponseInfo responseInfo = ResponseInfoFactory.createResponseInfoFromRequestInfo(request.getRequestInfo(), isVerified);
         PanVerificationResponse response = PanVerificationResponse.builder()
@@ -162,26 +174,39 @@ public class PanVerificationServiceImpl implements PanVerificationService {
     }
 
     /**
-     * Maps vendor-specific PAN response parameters into clean domain {@link PanDetails}.
-     * Omits unmasked PAN, registered full name, and Aadhaar seeding status to protect citizen PII.
+     * Maps vendor-specific PAN response parameters into the domain {@link PanDetails} DTO,
+     * including entity metadata, status, demographic details, and optional name/DOB match flags.
+     *
+     * <p><strong>NOTE:</strong> Returning full PAN details is intended for the dummy instance only.
+     * <strong>TODO(prod-readiness/DPDP):</strong> before a live PAN gateway, make fullName and dob
+     * mandatory again, or gate these fields behind {@code pan.verification.return-details.enabled=false}.</p>
      *
      * @param vParams vendor response parameters
      * @param maskedPan masked PAN for telemetry
+     * @param nameMatched optional name match flag when fullName was requested
+     * @param dobMatched optional DOB match flag when dob was requested
      * @return enriched domain {@link PanDetails}
      */
-    private PanDetails mapToPanDetails(VendorPanVerificationResponse.ResponseParams vParams, String maskedPan) {
+    private PanDetails mapToPanDetails(VendorPanVerificationResponse.ResponseParams vParams,
+                                       String maskedPan,
+                                       Boolean nameMatched,
+                                       Boolean dobMatched) {
         // Guard check: return null if vendor returned no parameter details
         if (vParams == null) {
             return null;
         }
 
-        boolean nameMatched = PanConstants.MATCH_YES.equalsIgnoreCase(vParams.getNameMatch());
-        boolean dobMatched = PanConstants.MATCH_YES.equalsIgnoreCase(vParams.getDobMatch());
-
+        // NOTE: Returning full PAN details is intended for the dummy instance only.
+        // TODO(prod-readiness/DPDP): before a live PAN gateway, make fullName and dob mandatory again, or gate these fields behind pan.verification.return-details.enabled=false.
         return PanDetails.builder()
+                .pan(vParams.getPan())
                 .maskedPan(maskedPan)
+                .fullName(vParams.getFullName())
                 .category(vParams.getCategory())
                 .panStatus(vParams.getPanStatus())
+                .dob(vParams.getDob())
+                .gender(vParams.getGender())
+                .aadhaarSeedingStatus(vParams.getSeedingStatus())
                 .nameMatch(nameMatched)
                 .dobMatch(dobMatched)
                 .build();
