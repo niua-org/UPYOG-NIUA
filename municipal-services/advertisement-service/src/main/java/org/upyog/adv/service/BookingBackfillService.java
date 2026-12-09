@@ -90,6 +90,13 @@ public class BookingBackfillService {
      * @throws IllegalArgumentException if requestInfo is null or batchSize is not positive
      */
     public Map<String, Object> backfill(RequestInfo requestInfo, int batchSize) {
+        return backfill(requestInfo, batchSize, "");
+    }
+
+    /**
+     * Executes a single backfill batch starting after {@code cursorBookingId}.
+     */
+    public Map<String, Object> backfill(RequestInfo requestInfo, int batchSize, String lastBookingId) {
 
         Objects.requireNonNull(requestInfo, "RequestInfo must not be null");
 
@@ -97,7 +104,6 @@ public class BookingBackfillService {
             throw new IllegalArgumentException("Batch size must be greater than zero");
         }
 
-        String lastBookingId = "";
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(
                 BookingBackfillQueryBuilder.SELECT_LEGACY_ROWS, lastBookingId, batchSize);
 

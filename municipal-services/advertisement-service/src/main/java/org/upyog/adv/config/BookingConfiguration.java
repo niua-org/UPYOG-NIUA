@@ -232,6 +232,9 @@ public class BookingConfiguration {
     @Value("${egov.usr.events.paynow.link}")
     private String payNowLink;
 
+    @Value("${adv.backfill.enabled}")
+    private boolean backfillEnabled;
+
     @Value("${adv.backfill.max.batch.size}")
     private int backfillMaxBatchSize;
 

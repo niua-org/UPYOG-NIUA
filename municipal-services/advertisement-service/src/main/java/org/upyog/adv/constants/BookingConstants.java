@@ -142,5 +142,7 @@ public class BookingConstants {
 
 	public static final String UNAUTHORIZED_USER_UUID = "UNAUTHORIZED_USER_UUID";
 
+	public static final String BACKFILL_DISABLED = "BACKFILL_DISABLED";
+
 
 }

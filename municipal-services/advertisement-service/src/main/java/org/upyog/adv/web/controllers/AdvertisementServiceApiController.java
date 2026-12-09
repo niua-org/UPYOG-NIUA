@@ -214,16 +214,22 @@ public class AdvertisementServiceApiController {
 	@PostMapping("/v1/_backfill")
 	public ResponseEntity<Map<String, Object>> backfillLegacyBookings(
 			@RequestBody RequestInfoWrapper requestInfoWrapper,
-			@RequestParam(value = "batchSize", defaultValue = "500") int batchSize) {
+			@RequestParam(value = "batchSize") Integer batchSize,
+			@RequestParam(value = "lastBookingId", required = false, defaultValue = "") String lastBookingId) {
+
+		if (!bookingConfiguration.isBackfillEnabled()) {
+			throw new CustomException(BookingConstants.BACKFILL_DISABLED,
+					"Booking backfill endpoint is disabled");
+		}
 
 		int maxBatchSize = bookingConfiguration.getBackfillMaxBatchSize();
-		if (batchSize <= 0 || batchSize > maxBatchSize) {
-			throw new CustomException("INVALID_BATCH_SIZE",
+		if (batchSize == null || batchSize <= 0 || batchSize > maxBatchSize) {
+			throw new CustomException(BookingConstants.INVALID_BATCH_SIZE,
 					"batchSize must be between 1 and " + maxBatchSize);
 		}
 
 		Map<String, Object> response = bookingBackfillService
-				.backfill(requestInfoWrapper.getRequestInfo(), batchSize);
+				.backfill(requestInfoWrapper.getRequestInfo(), batchSize, lastBookingId);
 
 		return ResponseEntity.ok(response);
 	}
