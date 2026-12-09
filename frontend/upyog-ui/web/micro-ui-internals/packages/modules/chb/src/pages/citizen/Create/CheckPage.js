@@ -151,7 +151,7 @@ const CheckPage = ({ embedded = false, onEdit, onBack, pending, onSubmit, value 
           {bookingSections.map(({ route, title }, index) => <section className="chb-flow-card" key={route}>
             <div className="chb-flow-card-heading chb-flow-actions">
               <h2><span className="chb-flow-number">{index + 1}</span>{t(title)}</h2>
-              <button type="button" className="chb-flow-link" disabled={pending} onClick={() => onEdit(route)}>{t("CS_COMMON_EDIT")}</button>
+              <button type="button" className="chb-flow-link" disabled={pending} onClick={() => onEdit(route)}>{t("CS_COMMON_EDIT", { defaultValue: "Edit" })}</button>
             </div>
             <div className="chb-flow-panel">{sectionContents[route]}</div>
           </section>)}
