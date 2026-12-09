@@ -26,6 +26,8 @@ import org.upyog.chb.service.CommunityHallBookingService;
 import org.upyog.chb.service.DemandService;
 import org.upyog.chb.service.EnrichmentService;
 import org.upyog.chb.service.WorkflowService;
+import org.upyog.chb.user.service.BookingIdentityService;
+import org.upyog.chb.user.service.BookingIdentityService.IdentitySnapshot;
 import org.upyog.chb.util.CommunityHallBookingUtil;
 import org.upyog.chb.util.MdmsUtil;
 import org.upyog.chb.validator.CommunityHallBookingValidator;
@@ -59,11 +61,24 @@ public class CommunityHallBookingServiceImpl implements CommunityHallBookingServ
 	private final MdmsUtil mdmsUtil;
 	private final CHBEncryptionService encryptionService;
 	private final BookingTimerService bookingTimerService;
+	private final BookingIdentityService bookingIdentityService;
 
+	/**
+	 * @param bookingRepository     booking persistence
+	 * @param hallBookingValidator  create, update and search validation
+	 * @param workflowService       workflow transitions
+	 * @param enrichmentService     ids and audit enrichment
+	 * @param demandService         billing demand
+	 * @param mdmsUtil              master data
+	 * @param encryptionService     encryption of fields that stay in this module
+	 * @param bookingTimerService   payment timer
+	 * @param bookingIdentityService egov-user resolution and read enrichment
+	 */
 	public CommunityHallBookingServiceImpl(CommunityHallBookingRepository bookingRepository,
 			CommunityHallBookingValidator hallBookingValidator, WorkflowService workflowService,
 			EnrichmentService enrichmentService, DemandService demandService, MdmsUtil mdmsUtil,
-			CHBEncryptionService encryptionService, BookingTimerService bookingTimerService) {
+			CHBEncryptionService encryptionService, BookingTimerService bookingTimerService,
+			BookingIdentityService bookingIdentityService) {
 		this.bookingRepository = bookingRepository;
 		this.hallBookingValidator = hallBookingValidator;
 		this.workflowService = workflowService;
@@ -72,6 +87,7 @@ public class CommunityHallBookingServiceImpl implements CommunityHallBookingServ
 		this.mdmsUtil = mdmsUtil;
 		this.encryptionService = encryptionService;
 		this.bookingTimerService = bookingTimerService;
+		this.bookingIdentityService = bookingIdentityService;
 	}
 	
 	@Override
@@ -88,7 +104,8 @@ public class CommunityHallBookingServiceImpl implements CommunityHallBookingServ
 		Object venueTypeMasterData = mdmsUtil.mDMSCall(venueBookingRequest.getRequestInfo(), venueBookingRequest.getVenueBookingApplication().getTenantId());
 		hallBookingValidator.validateCreate(venueBookingRequest, mdmsData,venueTypeMasterData);
 		enrichmentService.enrichCreateBookingRequest(venueBookingRequest);
-		
+		IdentitySnapshot identitySnapshot = bookingIdentityService.resolveAndStrip(venueBookingRequest);
+
 		encryptionService.encryptObject(venueBookingRequest);
 
 		demandService.createDemand(venueBookingRequest, true);
@@ -100,6 +117,7 @@ public class CommunityHallBookingServiceImpl implements CommunityHallBookingServ
 				venueBookingRequest.getVenueBookingApplication().getDraftId());
 		venueBookingRequest.getVenueBookingApplication().setTimerValue(bookingTimerService
 				.getRemainingTimerValue(venueBookingRequest.getVenueBookingApplication().getBookingId()));
+		bookingIdentityService.restoreResponse(venueBookingRequest.getVenueBookingApplication(), identitySnapshot);
 
 		return venueBookingRequest.getVenueBookingApplication();
 	}
@@ -123,6 +141,7 @@ public class CommunityHallBookingServiceImpl implements CommunityHallBookingServ
 		
 		if (bookingSearchCriteria.getMobileNumber() != null
 				&& bookingSearchCriteria.getMobileNumber().trim().length() > 9) {
+			bookingIdentityService.applyMobileUserFilter(bookingSearchCriteria, info);
 
 			ApplicantDetail applicantDetail = ApplicantDetail.builder()
 					.applicantMobileNo(bookingSearchCriteria.getMobileNumber()).build();
@@ -144,7 +163,9 @@ public class CommunityHallBookingServiceImpl implements CommunityHallBookingServ
 		if(CollectionUtils.isEmpty(bookingDetails)) {
 			return bookingDetails;
 		}
-		return encryptionService.decryptObject(bookingDetails, info);
+		List<VenueBookingDetail> decrypted = encryptionService.decryptObject(bookingDetails, info);
+		bookingIdentityService.enrich(decrypted, info);
+		return decrypted;
 	}
 	
 	
@@ -154,6 +175,9 @@ public class CommunityHallBookingServiceImpl implements CommunityHallBookingServ
 		criteria.setCountCall(true);
 		
 		criteria  = addCreatedByMeToCriteria(criteria, requestInfo);
+		if (criteria.getMobileNumber() != null && criteria.getMobileNumber().trim().length() > 9) {
+			bookingIdentityService.applyMobileUserFilter(criteria, requestInfo);
+		}
 		return bookingRepository.getBookingCount(criteria);
 	}
 
@@ -261,6 +285,7 @@ public class CommunityHallBookingServiceImpl implements CommunityHallBookingServ
 		if(bookingDetailRequest.getWorkflow()!=null) {
 			bookingDetailDB.setWorkflow(bookingDetailRequest.getWorkflow());
 		}
+		// userUuid and addressId stay on the stored booking. Update does not copy applicant identity again.
 		venueBookingRequest.setVenueBookingApplication(bookingDetailDB);
 		
 	}

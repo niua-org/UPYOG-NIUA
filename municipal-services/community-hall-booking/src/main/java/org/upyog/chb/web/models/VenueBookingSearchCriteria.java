@@ -59,6 +59,10 @@ public class VenueBookingSearchCriteria {
 	@JsonProperty("createdBy")
 	@JsonIgnore
 	private List<String> createdBy;
+
+	/** Citizen uuids resolved from {@link #mobileNumber}. Not part of the public search contract. */
+	@JsonIgnore
+	private List<String> userUuids;
 	
 	public boolean isEmpty() {
 		return this.tenantId == null && this.status == null && this.bookingIds == null && this.bookingNo == null

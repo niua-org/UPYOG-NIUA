@@ -272,12 +272,35 @@ definitions:
           $ref: "#/definitions/CommunityHallBookingApplication"
   CommunityHallBookingApplication:
     type: object
-    description: A domain application object for community-hall-booking
+    description: A domain application object for community-hall-booking. Personal identity and personal address are stored in egov-user and returned by reference.
     properties:
       id:
         type: string
         description: Unique identifier (UUID)
         readOnly: true
+      userUuid:
+        type: string
+        description: Citizen uuid in egov-user. Source of name, mobileNumber and emailId.
+      addressId:
+        type: integer
+        format: int64
+        description: Personal address id in egov-user. Site or venue identity stays on venueCode.
+      applicantName:
+        type: string
+        deprecated: true
+        description: Deprecated. Accepted on create so egov-user can be resolved. Not stored on new bookings. Search fills this from egov-user, falling back to the legacy column.
+      applicantMobileNo:
+        type: string
+        deprecated: true
+        description: Deprecated. Accepted on create so egov-user can be resolved. Not stored on new bookings.
+      applicantEmailId:
+        type: string
+        deprecated: true
+        description: Deprecated. Accepted on create so egov-user can be resolved. Not stored on new bookings.
+      doorNo:
+        type: string
+        deprecated: true
+        description: Deprecated. egov-user does not store doorNo. Legacy rows may still return it. New bookings do not persist it.
       tenantId:
         type: string
         description: Unique identifier of ULB

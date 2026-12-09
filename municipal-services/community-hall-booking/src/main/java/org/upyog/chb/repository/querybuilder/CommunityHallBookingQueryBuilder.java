@@ -56,11 +56,12 @@ public class CommunityHallBookingQueryBuilder {
 			ecbd.lastmodifiedby, ecbd.lastmodifiedtime,ecbd.permission_letter_filestore_id, ecbd.payment_receipt_filestore_id,
 			appl.applicant_detail_id, applicant_name, applicant_email_id, applicant_mobile_no,
 			applicant_alternate_mobile_no, account_no, ifsc_code, bank_name, bank_branch_name,
-			account_holder_name, address_id, door_no, house_no, address_line_1,
+			account_holder_name, ecbd.user_uuid, ecbd.address_id AS egov_address_id,
+			addr.address_id AS address_id, door_no, house_no, address_line_1,
 			landmark, city, city_code, pincode, street_name, locality, locality_code
 			FROM public.eg_chb_booking_detail ecbd
 			join public.eg_chb_applicant_detail appl on ecbd.booking_id = appl.booking_id
-			join public.eg_chb_address_detail addr on appl.applicant_detail_id = addr.applicant_detail_id """;
+			left join public.eg_chb_address_detail addr on appl.applicant_detail_id = addr.applicant_detail_id """;
 
 	private static final String SLOT_DETAILS_QUERY =
 			"select * from public.eg_chb_slot_detail where booking_id in (";
@@ -247,13 +248,27 @@ public class CommunityHallBookingQueryBuilder {
 	private void appendMobileNumberFilter(VenueBookingSearchCriteria criteria, StringBuilder builder,
 			List<Object> preparedStmtList) {
 		String mobileNo = criteria.getMobileNumber();
-		if (mobileNo == null) {
+		List<String> userUuids = criteria.getUserUuids();
+		boolean hasMobile = mobileNo != null;
+		boolean hasUsers = !CollectionUtils.isEmpty(userUuids);
+		if (!hasMobile && !hasUsers) {
 			return;
 		}
-		List<String> mobileNos = Arrays.asList(mobileNo.split(","));
 		addClauseIfRequired(preparedStmtList, builder);
-		builder.append(" appl.applicant_mobile_no IN (").append(createQueryParams(mobileNos)).append(")");
-		addToPreparedStatement(preparedStmtList, mobileNos);
+		builder.append("(");
+		if (hasMobile) {
+			List<String> mobileNos = Arrays.asList(mobileNo.split(","));
+			builder.append(" appl.applicant_mobile_no IN (").append(createQueryParams(mobileNos)).append(")");
+			addToPreparedStatement(preparedStmtList, mobileNos);
+		}
+		if (hasUsers) {
+			if (hasMobile) {
+				builder.append(" OR ");
+			}
+			builder.append(" ecbd.user_uuid IN (").append(createQueryParams(userUuids)).append(")");
+			addToPreparedStatement(preparedStmtList, userUuids);
+		}
+		builder.append(")");
 	}
 
 	private void appendCreatedByFilter(VenueBookingSearchCriteria criteria, StringBuilder builder,

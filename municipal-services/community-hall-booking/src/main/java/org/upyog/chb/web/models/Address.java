@@ -29,6 +29,11 @@ public class Address   {
 		
 		private String applicantDetailId;
 
+        /**
+         * Kept for legacy rows and request compatibility. Not sent to egov-user and not stored on new bookings.
+         * @deprecated egov-user Address has no doorNo.
+         */
+        @Deprecated
         private String doorNo;
 
         private String houseNo;

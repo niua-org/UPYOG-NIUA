@@ -13,6 +13,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.upyog.chb.constants.CommunityHallBookingConstants;
 import org.upyog.chb.repository.CommunityHallBookingRepository;
 import org.upyog.chb.service.BookingTimerService;
+import org.upyog.chb.user.service.BookingIdentityService;
 import org.upyog.chb.service.CHBEncryptionService;
 import org.upyog.chb.service.DemandService;
 import org.upyog.chb.service.EnrichmentService;
@@ -67,6 +68,9 @@ class CommunityHallBookingServiceImplTest {
 
     @Mock
     private BookingTimerService bookingTimerService;
+
+    @Mock
+    private BookingIdentityService bookingIdentityService;
 
     private RequestInfo requestInfo;
 
