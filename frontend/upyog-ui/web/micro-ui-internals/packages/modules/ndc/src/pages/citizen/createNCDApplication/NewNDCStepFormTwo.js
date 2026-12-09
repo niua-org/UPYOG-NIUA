@@ -5,6 +5,17 @@ import { FormComposer, Toast } from "@nudmcdgnpm/digit-ui-react-components";
 import { updateNDCForm } from "../../../redux/actions/NDCFormActions";
 import _ from "lodash";
 
+/**
+ * Step 2 component of the citizen NDC creation wizard for uploading supporting documents
+ * and advancing the draft application.
+ *
+ * @param {Object} props - Stepper step props.
+ * @param {Object} props.config - Step configuration descriptor.
+ * @param {Function} props.onGoNext - Handler called when progressing to the next step.
+ * @param {Function} props.onBackClick - Handler called when returning to the previous step.
+ * @param {Function} props.t - `i18next` translation function.
+ * @returns {JSX.Element} Document upload form step.
+ */
 const NewNDCStepFormTwo = ({ config, onGoNext, onBackClick, t }) => {
   const currentStepData = useSelector((state) =>
     state.ndc.NDCForm.formData && state.ndc.NDCForm.formData[config.key] ? state.ndc.NDCForm.formData[config.key] : {},
@@ -23,7 +34,7 @@ const NewNDCStepFormTwo = ({ config, onGoNext, onBackClick, t }) => {
 
   const { isLoading, data } = Digit.Hooks.ndc.useNDCDoc(stateId, "NDC", "Documents");
 
-  const id = window.location.pathname.split("/").pop();
+  const id = window.location.pathname.match(/(NDC-[A-Za-z0-9\-_]+)/)?.[1] || window.location.pathname.split("/").pop();
 
   const user = Digit.UserService.getUser();
 
@@ -64,18 +75,19 @@ const NewNDCStepFormTwo = ({ config, onGoNext, onBackClick, t }) => {
   };
 
   /**
-   * Update an existing NDC application.
+   * Update an existing NDC application as a `DRAFT` before moving to the Summary step.
    *
-   * Final workflow action is APPLY.
+   * Using `DRAFT` preserves both `INITIATED` and `CITIZENACTIONREQUIRED` states so final
+   * transition (`APPLY` or `SUBMIT`) happens cleanly on Step 3.
    */
   const updateApplication = async (formData) => {
     try {
       const applicant = Digit.UserService.getUser()?.info || {};
 
       /**
-       * Existing application from backend.
+       * Latest updated application state from Redux (`apiData` from Step 1, or initial `responseData`).
        */
-      const baseApplication = checkFormData?.responseData?.[0] || {};
+      const baseApplication = checkFormData?.apiData?.Applications?.[0] || checkFormData?.responseData?.[0] || {};
 
       if (!baseApplication?.applicationNo) {
         console.error("NDC update failed: application data is missing.", baseApplication);
@@ -133,18 +145,17 @@ const NewNDCStepFormTwo = ({ config, onGoNext, onBackClick, t }) => {
       /**
        * Updated application.
        *
-       * IMPORTANT:
-       * Final workflow action is APPLY.
+       * Use DRAFT in Step 2 so Step 3 Summary controls final APPLY / SUBMIT transition.
        */
       const updatedApplication = {
         ...baseApplication,
 
         workflow: {
           ...baseApplication?.workflow,
-          action: "APPLY",
+          action: "DRAFT",
         },
 
-        action: "APPLY",
+        action: "DRAFT",
 
         owners,
 

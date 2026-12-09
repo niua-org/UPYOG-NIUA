@@ -138,10 +138,10 @@ const Response = (props) => {
           />
         )}
 
-        <ActionBar className="challan-emp-acknowledgement">
-          <SubmitBar label={t("CORE_COMMON_GO_TO_HOME")} onSubmit={onSubmit} />
-          <SubmitBar label={t("CORE_COMMON_GO_TO_NDC")} onSubmit={onGoToNDC} />
-          <SubmitBar label={t("CS_APPLICATION_DETAILS_MAKE_PAYMENT")} onSubmit={handlePayment} />
+        <ActionBar className="challan-emp-acknowledgement ndc-emp-response-actions">
+          <SubmitBar label={t("CORE_COMMON_GO_TO_HOME")} onSubmit={onSubmit} className="ndc-emp-btn-neutral" />
+          <SubmitBar label={t("CORE_COMMON_GO_TO_NDC")} onSubmit={onGoToNDC} className="ndc-emp-btn-secondary" />
+          <SubmitBar label={t("CS_APPLICATION_DETAILS_MAKE_PAYMENT")} onSubmit={handlePayment} className="ndc-emp-btn-primary" />
         </ActionBar>
 
         {showToast && (
