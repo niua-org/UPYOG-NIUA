@@ -149,8 +149,9 @@ public class FamilyValidator {
             throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_FAMILY_TENANT_REQUIRED);
         }
 
-        // Validate workflow payload if provided
-        if (family.getWorkflow() != null && StringUtils.isBlank(family.getWorkflow().getAction())) {
+        // Validate workflow payload if provided and workflow integration is enabled
+        if (configuration != null && Boolean.TRUE.equals(configuration.getIsWorkflowEnabled())
+                && family.getWorkflow() != null && StringUtils.isBlank(family.getWorkflow().getAction())) {
             throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_WORKFLOW_DATA_EMPTY);
         }
 
@@ -480,11 +481,12 @@ public class FamilyValidator {
         userClient.validateCallerIsVerified(request.getRequestInfo());
 
         Family family = request.getFamily();
-        if (family != null && family.getWorkflow() != null && StringUtils.isBlank(family.getWorkflow().getAction())) {
+        boolean workflowEnabled = configuration != null && Boolean.TRUE.equals(configuration.getIsWorkflowEnabled());
+        if (workflowEnabled && family != null && family.getWorkflow() != null && StringUtils.isBlank(family.getWorkflow().getAction())) {
             throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_WORKFLOW_DATA_EMPTY);
         }
 
-        boolean isWorkflowAction = family != null && family.getWorkflow() != null
+        boolean isWorkflowAction = workflowEnabled && family != null && family.getWorkflow() != null
                 && StringUtils.isNotBlank(family.getWorkflow().getAction());
 
         if (!isWorkflowAction) {

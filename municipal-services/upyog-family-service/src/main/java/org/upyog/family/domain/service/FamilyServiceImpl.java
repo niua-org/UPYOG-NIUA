@@ -238,12 +238,15 @@ public class FamilyServiceImpl implements FamilyService {
             recordAssetSyncStatus(family, FamilyConstants.ASSET_SYNC_STATUS_NOT_APPLICABLE);
         }
 
-        // 4. Workflow transition integration
-        if (family.getWorkflow() != null) {
+        // 4. Workflow transition integration (executed only when is.workflow.enabled=true)
+        boolean workflowEnabled = Boolean.TRUE.equals(configuration.getIsWorkflowEnabled());
+        if (workflowEnabled && family.getWorkflow() != null && workflowService != null) {
             State state = workflowService.updateWorkflowStatus(request);
             if (state != null) {
                 family.setApplicationStatus(state.getApplicationStatus());
             }
+        } else if (!workflowEnabled && family.getWorkflow() != null) {
+            log.debug("[UPYOG-FAMILY-SERVICE] Skipping workflow transition for familyId={} because is.workflow.enabled=false", familyId);
         }
 
         // 5. Persist to Database via Kafka Persister (standard UPYOG pattern)
@@ -442,8 +445,9 @@ public class FamilyServiceImpl implements FamilyService {
             existingFamily.setFamilyCertificateId(updatePayload.getFamilyCertificateId());
         }
 
-        // Workflow transition integration
-        if (updatePayload.getWorkflow() != null) {
+        // Workflow transition integration (executed only when is.workflow.enabled=true)
+        boolean workflowEnabled = Boolean.TRUE.equals(configuration.getIsWorkflowEnabled());
+        if (workflowEnabled && updatePayload.getWorkflow() != null && workflowService != null) {
             existingFamily.setWorkflow(updatePayload.getWorkflow());
             State state = workflowService.updateWorkflowStatus(new FamilyRequest(requestInfo, existingFamily));
             if (state != null) {
@@ -454,6 +458,9 @@ public class FamilyServiceImpl implements FamilyService {
                 existingFamily.setApprovedBy(userUuid);
                 existingFamily.setApprovalDate(now);
             }
+        } else if (!workflowEnabled && updatePayload.getWorkflow() != null) {
+            log.debug("[UPYOG-FAMILY-SERVICE] Skipping workflow transition on update for familyId={} because is.workflow.enabled=false",
+                    existingFamily.getFamilyId());
         }
 
         // Asynchronously persist via Kafka Persister (standard UPYOG pattern)
