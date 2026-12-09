@@ -170,7 +170,7 @@ const CHBSlotDetails
               rules={{ required: t("CORE_COMMON_REQUIRED_ERRMSG") }}
               render={({ field }) => (
                 <Dropdown
-                  className="form-field chb-event-dropdown"
+                  className="form-field chb-wizard-dropdown"
                   selected={specialCategory}
                   select={setspecialcategory}
                   option={category}
@@ -193,7 +193,7 @@ const CHBSlotDetails
               rules={{ required: t("CORE_COMMON_REQUIRED_ERRMSG") }}
               render={({ field }) => (
                 <Dropdown
-                  className="form-field chb-event-dropdown"
+                  className="form-field chb-wizard-dropdown"
                   selected={purpose}
                   placeholder={"Select Purpose"}
                   select={setpurpose}

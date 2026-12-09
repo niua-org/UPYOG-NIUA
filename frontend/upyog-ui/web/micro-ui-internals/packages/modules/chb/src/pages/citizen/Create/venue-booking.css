@@ -538,15 +538,15 @@
   cursor: pointer;
 }
 
-/* Reserve space for the shared arrow in both event dropdown states. */
-.chb-section-form .chb-event-dropdown > :is(.select, .select-active) {
+/* Reserve space for the shared arrow in both wizard dropdown states. */
+.chb-section-form .chb-wizard-dropdown > :is(.select, .select-active) {
   display: flex;
   align-items: center;
   min-height: 44px;
   padding-inline-end: 12px;
 }
 
-.chb-section-form .chb-event-dropdown > :is(.select, .select-active) > input[type="text"] {
+.chb-section-form .chb-wizard-dropdown > :is(.select, .select-active) > input[type="text"] {
   position: static;
   flex: 1;
   width: auto;
@@ -556,12 +556,106 @@
   background: transparent;
 }
 
-.chb-section-form .chb-event-dropdown > :is(.select, .select-active) > svg {
+.chb-section-form .chb-wizard-dropdown > :is(.select, .select-active) > svg {
   position: static;
   flex: 0 0 24px;
   width: 24px;
   height: 24px;
   margin: 0;
+}
+
+.chb-flow-card[id="chb-section-documents"] > summary strong,
+.chb-section-form h3.chb-documents-heading {
+  color: var(--chb-text);
+  font-size: 20px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.chb-section-form h3.chb-documents-heading {
+  margin: 0 0 8px;
+}
+
+.chb-section-form .chb-document-proof-list {
+  color: var(--chb-accent);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.chb-section-form .chb-document-file-guidance {
+  margin-top: 4px;
+  margin-bottom: 16px;
+  color: var(--chb-muted);
+  font-size: 14px;
+}
+
+.chb-section-form .chb-document-upload .upload-file {
+  --chb-upload-button-width: min(11rem, calc(100% - 24px));
+  position: relative;
+  width: 100%;
+  max-width: none;
+  min-height: 64px;
+  padding: 11px;
+  border: 1px dashed var(--chb-accent);
+  border-radius: 8px;
+  background: var(--chb-accent-soft);
+}
+
+.chb-section-form .chb-document-upload .upload-file > div {
+  gap: 8px 12px;
+  min-height: 40px;
+  padding: 0;
+}
+
+.chb-section-form .chb-document-upload .selector-button-border {
+  flex: 0 0 var(--chb-upload-button-width);
+  width: var(--chb-upload-button-width) !important;
+  min-height: 40px !important;
+  height: auto !important;
+  max-height: none !important;
+  margin: 0 !important;
+  padding: 6px 12px;
+  border: 1px solid var(--chb-accent);
+  border-radius: 6px;
+  background: var(--chb-surface);
+  color: var(--chb-accent);
+}
+
+.chb-section-form .chb-document-upload :is(.selector-button-border h2, .file-upload-status) {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+  color: inherit;
+}
+
+.chb-section-form .chb-document-upload .file-upload-status {
+  color: var(--chb-muted);
+}
+
+.chb-section-form .chb-document-upload input[type="file"] {
+  position: absolute;
+  inset-block-start: 11px !important;
+  inset-inline-start: 11px !important;
+  width: var(--chb-upload-button-width) !important;
+  height: 40px;
+  min-height: 0 !important;
+  max-height: none !important;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.chb-section-form .chb-document-upload .upload-file:has(input[type="file"]:is(:hover, :focus-visible)) .selector-button-border {
+  background: var(--chb-accent);
+  color: var(--chb-on-accent);
+}
+
+.chb-section-form .chb-document-upload .upload-file.disabled {
+  border-color: var(--chb-border);
+  background: var(--chb-subtle);
+}
+
+.chb-section-form .chb-document-upload .upload-file.disabled .selector-button-border {
+  display: none;
 }
 
 /* Normalize field weights inside the wizard, including shared dropdown options and placeholders. */

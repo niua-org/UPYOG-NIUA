@@ -1,4 +1,4 @@
-import { BackButton, SectionAccordion } from "@nudmcdgnpm/digit-ui-react-components";
+import { BackButton, SectionAccordion, TickMark } from "@nudmcdgnpm/digit-ui-react-components";
 import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
@@ -13,11 +13,55 @@ import "./venue-booking.css";
 const bookingHome = "/upyog-ui/citizen/chb/bookHall";
 const bookingPath = (route = "searchvenue") => `${bookingHome}/${route}`;
 
+function ReviewApplicationButton({ sectionsRef, onReview }) {
+  const [canReview, setCanReview] = useState(false);
+
+  useEffect(() => {
+    const element = sectionsRef.current;
+    let frame;
+
+    function updateReadiness() {
+      frame = undefined;
+      const forms = [...element.querySelectorAll(".chb-section-form")];
+      setCanReview(forms.length === bookingSections.length &&
+        forms.every((form) => form.matches('[data-chb-incomplete="false"]:valid')));
+    }
+
+    // Read validity after React has applied the edit. Only the Review button needs to rerender.
+    function scheduleReadinessCheck() {
+      if (frame === undefined) frame = requestAnimationFrame(updateReadiness);
+    }
+
+    // Section readiness can change without input events, such as after a document upload.
+    const observer = new MutationObserver(scheduleReadinessCheck);
+    observer.observe(element, {
+      subtree: true,
+      childList: true,
+      attributeFilter: ["data-chb-incomplete", "value", "required", "disabled", "pattern"],
+    });
+    element.addEventListener("input", scheduleReadinessCheck);
+    element.addEventListener("change", scheduleReadinessCheck);
+    updateReadiness();
+
+    return () => {
+      observer.disconnect();
+      element.removeEventListener("input", scheduleReadinessCheck);
+      element.removeEventListener("change", scheduleReadinessCheck);
+      if (frame !== undefined) cancelAnimationFrame(frame);
+    };
+  }, [sectionsRef]);
+
+  return (
+    <div className="chb-flow-actions chb-flow-form-actions">
+      <button type="button" className="chb-flow-primary" onClick={onReview} disabled={!canReview}>Review application</button>
+    </div>
+  );
+}
+
 function BookingDetails({ params, update, navigate, t }) {
   const container = useRef(null);
   const capture = useRef(null);
   const [message, setMessage] = useState(null);
-  const [canReview, setCanReview] = useState(false);
   const { search } = useLocation();
   const editSection = new URLSearchParams(search).get("section");
   const venue = params.slotlist;
@@ -25,32 +69,6 @@ function BookingDetails({ params, update, navigate, t }) {
   useEffect(() => {
     if (editSection) document.getElementById(`chb-section-${editSection}`)?.scrollIntoView({ block: "center" });
   }, [editSection]);
-
-  useEffect(() => {
-    const element = container.current;
-    function updateReadiness() {
-      const forms = [...element.querySelectorAll(".chb-section-form")];
-      setCanReview(forms.length === bookingSections.length &&
-        forms.every((form) => form.matches('[data-chb-incomplete="false"]:valid')));
-    }
-
-    // Section readiness can change without input events, such as after a document upload.
-    const observer = new MutationObserver(updateReadiness);
-    observer.observe(element, {
-      subtree: true,
-      childList: true,
-      attributeFilter: ["data-chb-incomplete", "value", "required", "disabled", "pattern"],
-    });
-    element.addEventListener("input", updateReadiness);
-    element.addEventListener("change", updateReadiness);
-    updateReadiness();
-
-    return () => {
-      observer.disconnect();
-      element.removeEventListener("input", updateReadiness);
-      element.removeEventListener("change", updateReadiness);
-    };
-  }, []);
 
   function review() {
     const forms = [...container.current.querySelectorAll(".chb-section-form")];
@@ -103,9 +121,7 @@ function BookingDetails({ params, update, navigate, t }) {
             </SectionAccordion>
           );
         })}
-        <div className="chb-flow-actions chb-flow-form-actions">
-          <button type="button" className="chb-flow-primary" onClick={review} disabled={!canReview}>Review application</button>
-        </div>
+        <ReviewApplicationButton sectionsRef={container} onReview={review} />
       </div>
       <BookingSidebar venue={venue} t={t} onSearch={() => navigate(bookingPath())} />
     </div>
@@ -172,7 +188,7 @@ export default function CHBCreate() {
     {leaf !== "acknowledgement" && <BackButton className="chb-flow-back" />}
     {step >= 0 && <ol className="chb-flow-steps" style={{ "--chb-step-count": bookingSteps.length }} aria-label="Booking progress">
       {bookingSteps.map(({ route, title }, index) => <li key={route} className={index < step ? "chb-flow-step-complete" : undefined} aria-current={step === index ? "step" : undefined}>
-        <span className="chb-flow-number">{index + 1}</span>{t(title)}
+        <span className="chb-flow-number">{index < step ? <TickMark /> : index + 1}</span>{t(title)}
       </li>)}
     </ol>}
     {/* Keep navigation above the scroll area and start each step at the top. */}

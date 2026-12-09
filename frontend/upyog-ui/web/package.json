@@ -35,6 +35,7 @@
     "micro-ui-internals/packages/modules/ndc",
     "micro-ui-internals/packages/modules/challanGeneration",
     "micro-ui-internals/packages/react-components",
+    "micro-ui-internals/packages/modules/ads",
     "micro-ui-internals/packages/modules/gc",
     "micro-ui-internals/packages/modules/finance",
     "micro-ui-internals/packages/css"
@@ -47,6 +48,7 @@
     "@nudmcdgnpm/digit-ui-module-reports": "1.0.0",
     "@nudmcdgnpm/digit-ui-react-components": "4.0.5",
     "@nudmcdgnpm/upyog-css": "3.2.0",
+    "@nudmcdgnpm/upyog-ui-module-ads": "3.11.1",
     "@nudmcdgnpm/upyog-ui-module-asset-v2": "1.0.1",
     "@nudmcdgnpm/upyog-ui-module-est": "1.0.3",
     "@nudmcdgnpm/upyog-ui-module-finance": "1.0.0",
