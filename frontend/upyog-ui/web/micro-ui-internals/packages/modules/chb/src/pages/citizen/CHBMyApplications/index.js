@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Loader, TextInput, Dropdown, SectionAccordion } from "@nudmcdgnpm/digit-ui-react-components";
+import { Loader, TextInput, Dropdown, SectionAccordion, SearchIconSvg } from "@nudmcdgnpm/digit-ui-react-components";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import ChbApplication from "./chb-application";
@@ -122,7 +122,7 @@ export const CHBMyApplications = () => {
             <button type="button" onClick={() => { setSearchTerm(""); setStatus(null); }}>
               {t("ES_COMMON_CLEAR_ALL")}
             </button>
-            <button className="chb-flow-primary" type="submit">{t("ES_COMMON_SEARCH")}</button>
+            <button className="chb-flow-primary" type="submit"><span className="chb-flow-search-icon" aria-hidden="true"><SearchIconSvg /></span>{t("ES_COMMON_SEARCH")}</button>
           </div>
         </form>
       </SectionAccordion>

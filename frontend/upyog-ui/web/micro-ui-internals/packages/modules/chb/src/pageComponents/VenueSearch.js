@@ -1,5 +1,5 @@
 import React, {useEffect, useState} from "react";
-import { Card, CardLabel, Dropdown, Toast, InfoIcon, SectionAccordion } from "@nudmcdgnpm/digit-ui-react-components";
+import { Card, CardLabel, Dropdown, Toast, InfoIcon, SectionAccordion, SearchIconSvg } from "@nudmcdgnpm/digit-ui-react-components";
 import BookingPopup from "../components/BookingPopup";
 import VenueDetails from "../components/VenueDetails";
 import DateRangeFilter from "../components/DateRangeFilter";
@@ -396,7 +396,7 @@ const VenueSearch = ({ t, config, onSelect, userType, formData }) => {
             </div>
             <div className="chb-flow-actions">
               <small>Select your preferred date from the available results below.</small>
-              <button type="button" className="chb-flow-primary" onClick={handleSearch}>{t("ES_COMMON_SEARCH")} ⌕</button>
+              <button type="button" className="chb-flow-primary" onClick={handleSearch}><span className="chb-flow-search-icon" aria-hidden="true"><SearchIconSvg /></span>{t("ES_COMMON_SEARCH")}</button>
             </div>
           </div>
         </SectionAccordion>
@@ -420,7 +420,7 @@ const VenueSearch = ({ t, config, onSelect, userType, formData }) => {
             <div className="chb-flow-actions chb-flow-panel">
               <div><strong>{bookingSlotDetails.length} selected</strong>
                 <small>{bookingSlotDetails.map((row) => row.bookingDate).join(", ")}</small></div>
-              <button type="button" className="chb-flow-primary" onClick={handleBookClick} disabled={!bookingSlotDetails.length}>{t("VENUE_BOOK")} →</button>
+              <button type="button" className="chb-flow-primary" onClick={handleBookClick} disabled={!bookingSlotDetails.length}>{t("VENUE_BOOK")}</button>
             </div>
             {/* Reserve the empty state for a response with zero rows. */}
           </> : <section className="chb-flow-card chb-flow-empty">
