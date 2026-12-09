@@ -80,6 +80,11 @@ public class IfscLookupServiceImpl implements IfscLookupService {
                     .build();
         }
 
+        if (StringUtils.isBlank(vendorRes.getBank()) || StringUtils.isBlank(vendorRes.getBranch())) {
+            log.error("IFSC gateway returned incomplete response (missing bank or branch) for IFSC: {}", normalizedIfsc);
+            throw new CustomException(IfscConstants.ERR_CODE_GATEWAY_ERROR, IfscConstants.MSG_GATEWAY_ERROR);
+        }
+
         IfscDetails bankDetails = mapToIfscDetails(vendorRes, normalizedIfsc);
         ResponseInfo responseInfo = ResponseInfoFactory.createResponseInfoFromRequestInfo(request.getRequestInfo(), true);
 

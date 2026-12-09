@@ -8,6 +8,7 @@ import org.egov.dx.util.IfscConstants;
 import org.egov.dx.validator.IfscVerificationValidator;
 import org.egov.dx.web.models.IfscLookupRequest;
 import org.egov.dx.web.models.IfscLookupResponse;
+import org.egov.tracer.model.CustomException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -107,5 +108,39 @@ class IfscLookupServiceTest {
         assertEquals(IfscConstants.STATUS_INVALID, response.getStatus());
         assertNotNull(response.getErrorDetails());
         assertEquals(IfscConstants.ERR_CODE_RECORD_NOT_FOUND, response.getErrorDetails().getErrorCode());
+    }
+
+    /** Verifies an empty 200 payload (missing bank and branch) throws IFSC_GATEWAY_ERROR. */
+    @Test
+    void testLookupIfsc_EmptyResponse_ThrowsGatewayError() {
+        IfscLookupRequest request = IfscLookupRequest.builder()
+                .requestInfo(new RequestInfo())
+                .ifsc("SBIN0000691")
+                .build();
+
+        when(gatewayAdapter.lookupIfsc("SBIN0000691")).thenReturn(new VendorIfscResponse());
+
+        CustomException ex = assertThrows(CustomException.class, () -> service.lookupIfsc(request));
+        assertEquals(IfscConstants.ERR_CODE_GATEWAY_ERROR, ex.getCode());
+        assertEquals(IfscConstants.MSG_GATEWAY_ERROR, ex.getMessage());
+    }
+
+    /** Verifies partial 200 payload missing branch throws IFSC_GATEWAY_ERROR. */
+    @Test
+    void testLookupIfsc_MissingBranch_ThrowsGatewayError() {
+        IfscLookupRequest request = IfscLookupRequest.builder()
+                .requestInfo(new RequestInfo())
+                .ifsc("SBIN0000691")
+                .build();
+
+        when(gatewayAdapter.lookupIfsc("SBIN0000691")).thenReturn(
+                VendorIfscResponse.builder()
+                        .ifsc("SBIN0000691")
+                        .bank("State Bank of India")
+                        .build());
+
+        CustomException ex = assertThrows(CustomException.class, () -> service.lookupIfsc(request));
+        assertEquals(IfscConstants.ERR_CODE_GATEWAY_ERROR, ex.getCode());
+        assertEquals(IfscConstants.MSG_GATEWAY_ERROR, ex.getMessage());
     }
 }
