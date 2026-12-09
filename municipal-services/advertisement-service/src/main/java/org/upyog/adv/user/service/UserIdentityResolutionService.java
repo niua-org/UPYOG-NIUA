@@ -116,7 +116,7 @@ public class UserIdentityResolutionService {
                 addressInput.setTenantId(tenantId);
             }
             Map<String, Object> userMap = objectMapper.convertValue(userInput, Map.class);
-            userMap.put("correspondenceAddress", addressInput);
+            userMap.put("addresses", List.of(addressInput));
             Map<String, Object> requestMap = new LinkedHashMap<>();
             requestMap.put("RequestInfo", requestInfo);
             requestMap.put("user", userMap);
