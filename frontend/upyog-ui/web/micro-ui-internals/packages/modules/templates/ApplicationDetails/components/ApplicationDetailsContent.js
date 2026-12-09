@@ -1,21 +1,15 @@
 import {
-  BreakLine,
   Card,
   CardSectionHeader,
-  CardSubHeader,
   CheckPoint,
   ConnectingCheckPoints,
   Loader,
   Row,
-  StatusTable,
-  LinkButton,
   PDFSvg,
-  EditIcon,
-  ViewsIcon,
-  DeleteIcon,
+  EditIcon
 } from "@nudmcdgnpm/digit-ui-react-components";
-import { values } from "lodash";
 import React, { Fragment, useState, useEffect } from "react";
+import _ from "lodash";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router-dom";
 import BPADocuments from "./BPADocuments";
@@ -66,24 +60,8 @@ function ApplicationDetailsContent({
   const { t } = useTranslation();
   const tenantId = Digit.ULBService.getCurrentTenantId();
   let { id: applicationNo } = useParams(); // Extracts PG-1013-2025-I-001019
-  const isAssetModule = window.location.href.includes("/asset/");
-  const [applicationDetailsofAsset, setApplicationDetailsofAsset] = useState(null);
+  const isAssetModule = window.location.href.includes("/assetv2/"); // just to check if Asset module is open, return true/false
   const [copiedAppNo, setCopiedAppNo] = useState(false);
-
-  useEffect(() => {
-    if (!isAssetModule) return;
-
-    const fetchAssetDetails = async () => {
-      try {
-        const response = await Digit.AssetService.search(tenantId, { applicationNumber: applicationNo });
-        setApplicationDetailsofAsset(response);
-      } catch (err) {
-        console.error("Failed to fetch asset details", err);
-      }
-    };
-
-    fetchAssetDetails();
-  }, [tenantId, applicationNo]);
 
   function OpenImage(imageSource, index, thumbnailsToShow) {
     window.open(thumbnailsToShow?.fullImage?.[0], "_blank");
@@ -610,19 +588,17 @@ function ApplicationDetailsContent({
                 if (value?.isViewOnMap) {
                   return (
                     <div className="app-details-kv-cell" key={t(value?.title) || vIdx}>
-                      <p className="app-details-kv-label">{t(value?.title)}</p>
                       <div className="tmpl-application-details-content-flex-row">
-                        <span className="app-details-kv-value">{getTextValue(value)}</span>
-                        {isAssetModule && (
-                          applicationDetailsofAsset?.applicationData?.applicationData?.additionalDetails?.geometry ? (
+                        {isAssetModule && applicationDetails?.applicationData && (
+                          applicationDetails?.applicationData?.additionalDetails?.geometry ? (
                             <button
                               type="button"
                               className="application-details-map-btn"
                               onClick={() =>
-                                handleOpenMap(applicationDetailsofAsset?.applicationData?.applicationData?.additionalDetails?.geometry)
+                                handleOpenMap(applicationDetails?.applicationData?.additionalDetails?.geometry)
                               }
                             >
-                              {t("View on Map")}
+                              {t("VIEW_ON_MAP")}
                             </button>
                           ) : (
                             <button
@@ -630,7 +606,7 @@ function ApplicationDetailsContent({
                               className="application-details-map-btn"
                               onClick={() => setShowMap(true)}
                             >
-                              {t("Mark on Map")}
+                              {t("MARK_ON_MAP")}
                             </button>
                           )
                         )}
@@ -838,7 +814,7 @@ function ApplicationDetailsContent({
             <ViewOnMap
               closeModal={handleCloseMap}
               location={selectedLocation}
-              assetDetails={applicationDetailsofAsset?.applicationData?.applicationData}
+              assetDetails={applicationDetails?.applicationData}
             />
           )}
           {isAssetModule && showMap && (
@@ -850,7 +826,7 @@ function ApplicationDetailsContent({
                 setArea(polygonArea);
               }}
               closeModal={() => setShowMap(false)}
-              location={coordinateFormatter(applicationDetailsofAsset?.applicationData?.applicationData?.location)}
+              location={coordinateFormatter(applicationDetails?.applicationData?.location)}
             />
           )}
           {/* Render the Leaflet map modal when a digipin row's "View on Map" button is clicked */}
