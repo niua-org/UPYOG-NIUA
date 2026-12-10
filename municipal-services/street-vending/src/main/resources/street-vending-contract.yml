@@ -13,6 +13,28 @@ basePath: /sv-services
 x-api-id: org.egov.street.vending
 x-common-path: "https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml"
 paths:
+  /street-vending/_detailsearch:
+    post:
+      summary: Detail search for street vending applications
+      description: Returns full street-vending application details including vendor, address, bank, document, and vending operation details.
+      responses:
+        200:
+          description: Detail search completed successfully
+          schema:
+            $ref: "#/definitions/StreetVendingDemandResponse"
+        400:
+          description: Invalid input
+          schema:
+            $ref: "https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml#/definitions/ErrorRes"
+      tags:
+        - Street Vending
+      parameters:
+        - name: RequestInfoWrapper
+          in: body
+          description: Request payload with RequestInfo for detail search
+          required: True
+          schema:
+            $ref: "https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml#/definitions/RequestInfo"
   /street-vending/_createdemand:
     post:
       summary: Createdemandforrenewal

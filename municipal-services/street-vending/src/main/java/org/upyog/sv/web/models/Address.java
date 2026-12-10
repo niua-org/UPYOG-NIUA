@@ -31,8 +31,6 @@ public class Address {
 
 	private String vendorId;
 
-	private String doorNo;
-	
 	@NotBlank(groups = CreateApplicationGroup.class)
 	private String houseNo;
 

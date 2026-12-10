@@ -70,11 +70,6 @@ public class EnrichmentService {
 			vendorDetail.setAuditDetails(auditDetails);
 		});
 
-		streetVendingDetail.getAddressDetails().forEach(address -> {
-			address.setAddressId(StreetVendingUtil.getRandonUUID());
-			address.setVendorId(vendorId);
-		});
-
 		streetVendingDetail.getBankDetail().setId(StreetVendingUtil.getRandonUUID());
 		streetVendingDetail.getBankDetail().setApplicationId(applicationId);
 		streetVendingDetail.getBankDetail().setAuditDetails(auditDetails);

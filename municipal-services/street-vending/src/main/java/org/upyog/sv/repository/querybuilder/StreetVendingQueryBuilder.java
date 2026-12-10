@@ -19,9 +19,10 @@ public class StreetVendingQueryBuilder {
 			+ "sv.terms_and_condition as svTermsAndCondition, sv.createdby as svCreatedBy, sv.lastmodifiedby as svLastModifiedBy, "
 			+ "sv.createdtime as svCreatedTime, sv.lastmodifiedtime as svLastModifiedTime, "
 			+ "sv.expire_flag as svExpireFlag, sv.renewal_status as svRenewalStatus, sv.validity_date as svValidityDate, "
-			+ "sv.old_application_no as svOldApplicationNo, sv.vendor_payment_frequency as svPayFrequency ";
+			+ "sv.old_application_no as svOldApplicationNo, sv.vendor_payment_frequency as svPayFrequency, "
+			+ "sv.vendor_uuid as svVendorUuid, sv.permanent_address_id as svPermanentAddressId, sv.correspondence_address_id as svCorrespondenceAddressId ";
 
-	private static final String VENDOR_SELECT_QUERY = " ,vendor.id as vendorId, vendor.application_id as vendorApplicationId, vendor.vendor_id as vendorVendorId, "
+	private static final String VENDOR_SELECT_QUERY = " ,vendor.id as vendorId, vendor.application_id as vendorApplicationId, vendor.vendor_user_uuid as vendorVendorId, "
 			+ "vendor.name as vendorName, vendor.father_name as vendorFatherName, vendor.date_of_birth as vendorDateOfBirth, "
 			+ "vendor.email_id as vendorEmailId, vendor.mobile_no as vendorMobileNo, vendor.gender as vendorGender,  "
 			+ "vendor.relationship_type as vendorRelationshipType, vendor.user_category as vendorusercategory, vendor.special_category as vendorspecialcategory, "

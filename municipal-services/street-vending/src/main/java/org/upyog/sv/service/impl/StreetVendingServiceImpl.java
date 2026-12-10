@@ -1,17 +1,24 @@
 package org.upyog.sv.service.impl;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import jakarta.validation.Valid;
 
 import org.apache.commons.lang.StringUtils;
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.common.contract.request.Role;
+import org.egov.common.contract.request.User;
 import org.egov.tracer.model.CustomException;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
+import org.upyog.sv.config.StreetVendingConfiguration;
 import org.upyog.sv.constants.StreetVendingConstants;
 import org.upyog.sv.repository.StreetVendingRepository;
 import org.upyog.sv.service.DemandService;
@@ -20,9 +27,13 @@ import org.upyog.sv.service.MdmsCacheService;
 import org.upyog.sv.service.StreetVendingEncryptionService;
 import org.upyog.sv.service.StreetVendingService;
 import org.upyog.sv.service.WorkflowService;
+import org.upyog.sv.user.mapper.UserAddressMapper;
+import org.upyog.sv.user.model.AddressV2;
+import org.upyog.sv.user.service.UserIdentityResolutionService;
 import org.upyog.sv.util.MdmsUtil;
 import org.upyog.sv.util.StreetVendingUtil;
 import org.upyog.sv.validator.StreetVendingValidator;
+import org.upyog.sv.web.models.Address;
 import org.upyog.sv.web.models.BankDetail;
 import org.upyog.sv.web.models.PaymentScheduleStatus;
 import org.upyog.sv.web.models.RenewalStatus;
@@ -47,11 +58,36 @@ public class StreetVendingServiceImpl implements StreetVendingService {
 	private final StreetVendingValidator validator;
 	private final StreetVendingEncryptionService encryptionService;
 	private final MdmsCacheService mdmsCache;
+	/** Service for resolving/creating citizen identities and addresses in {@code egov-user}. */
+	private final UserIdentityResolutionService userIdentityResolutionService;
+	/** Mapper between {@code street-vending} and {@code egov-user} DTOs. */
+	private final UserAddressMapper userAddressMapper;
+	/** Service configuration holding {@code egov-user} auto-create flags. */
+	private final StreetVendingConfiguration config;
 
+	/**
+	 * Constructs {@link StreetVendingServiceImpl} with all required service, repository,
+	 * validation, encryption, and {@code egov-user} identity resolution dependencies.
+	 *
+	 * @param util                          MDMS utility
+	 * @param enrichmentService             enrichment service for create/update
+	 * @param streetVendingRepository       repository for street-vending persistence/search
+	 * @param demandService                 billing demand service
+	 * @param workflowService               workflow transition service
+	 * @param validator                     request validator
+	 * @param encryptionService             encryption/decryption service
+	 * @param mdmsCache                     MDMS cache service
+	 * @param userIdentityResolutionService service for resolving/creating citizen identities and addresses
+	 * @param userAddressMapper             mapper between street-vending and {@code egov-user} DTOs
+	 * @param config                        service configuration
+	 */
 	public StreetVendingServiceImpl(MdmsUtil util, EnrichmentService enrichmentService,
 			StreetVendingRepository streetVendingRepository, DemandService demandService,
 			WorkflowService workflowService, StreetVendingValidator validator,
-			StreetVendingEncryptionService encryptionService, MdmsCacheService mdmsCache) {
+			StreetVendingEncryptionService encryptionService, MdmsCacheService mdmsCache,
+			UserIdentityResolutionService userIdentityResolutionService,
+			UserAddressMapper userAddressMapper,
+			StreetVendingConfiguration config) {
 		this.util = util;
 		this.enrichmentService = enrichmentService;
 		this.streetVendingRepository = streetVendingRepository;
@@ -60,6 +96,9 @@ public class StreetVendingServiceImpl implements StreetVendingService {
 		this.validator = validator;
 		this.encryptionService = encryptionService;
 		this.mdmsCache = mdmsCache;
+		this.userIdentityResolutionService = userIdentityResolutionService;
+		this.userAddressMapper = userAddressMapper;
+		this.config = config;
 	}
 
 	@Override
@@ -77,6 +116,7 @@ public class StreetVendingServiceImpl implements StreetVendingService {
 		validator.validateCreate(vendingRequest, mdmsData);
 		// 2
 		enrichmentService.enrichCreateStreetVendingRequest(vendingRequest);
+		resolveAndPersistVendorIdentities(vendingRequest);
 		// 3
 		State state = workflowService.updateWorkflowStatus(vendingRequest);
 		vendingRequest.getStreetVendingDetail().setApplicationStatus(state.getApplicationStatus());
@@ -109,9 +149,18 @@ public class StreetVendingServiceImpl implements StreetVendingService {
 		return streetVendingDetail;
 	}
 
+		/**
+		 * Fetches full street-vending application details, decrypts sensitive fields,
+		 * and batch-enriches primary vendor identity, personal addresses, locality, and vending zone.
+		 *
+		 * @param requestInfo                 standard UPYOG request metadata
+		 * @param streetVendingSearchCriteria search criteria
+		 * @return list of enriched {@link StreetVendingDetail} records
+		 */
 		@Override
 		public List<StreetVendingDetail> getStreetVendingDetails(RequestInfo requestInfo,
 				StreetVendingSearchCriteria streetVendingSearchCriteria) {
+			streetVendingSearchCriteria = addCreatedByMeToCriteria(streetVendingSearchCriteria, requestInfo);
 	
 			if (StringUtils.isNotBlank(streetVendingSearchCriteria.getMobileNumber())) {
 				String encryptedMobileNumber = encryptMobileNumber(streetVendingSearchCriteria.getMobileNumber(),
@@ -128,6 +177,7 @@ public class StreetVendingServiceImpl implements StreetVendingService {
 				return new ArrayList<>();
 			}
 			applications = encryptionService.decryptObject(applications, requestInfo);
+			enrichApplicationsFromUserService(applications, requestInfo);
 			
 			 for (StreetVendingDetail detail : applications) {
 			        String tenantId = detail.getLocality();
@@ -149,6 +199,69 @@ public class StreetVendingServiceImpl implements StreetVendingService {
 
 			return applications;
 		}
+
+	/**
+	 * Fetches a lightweight summary list of street-vending applications for list views
+	 * containing {@code applicationId}, {@code applicationNo}, vendor name,
+	 * {@code vendingActivity}, {@code vendingZone}, {@code applicationStatus}, and
+	 * {@code validityDate}.
+	 *
+	 * @param requestInfo                 standard UPYOG request metadata
+	 * @param streetVendingSearchCriteria search criteria
+	 * @return list of summary {@link StreetVendingDetail} records
+	 */
+	@Override
+	public List<StreetVendingDetail> getStreetVendingSummaryDetails(RequestInfo requestInfo,
+			StreetVendingSearchCriteria streetVendingSearchCriteria) {
+		streetVendingSearchCriteria = addCreatedByMeToCriteria(streetVendingSearchCriteria, requestInfo);
+		List<StreetVendingDetail> applications = streetVendingRepository
+				.getStreetVendingApplications(streetVendingSearchCriteria);
+		if (CollectionUtils.isEmpty(applications)) {
+			return new ArrayList<>();
+		}
+		String tenantId = applications.get(0).getTenantId();
+		Set<String> vendorUuids = applications.stream()
+				.map(StreetVendingDetail::getVendorUuid)
+				.filter(StringUtils::isNotBlank)
+				.collect(Collectors.toSet());
+		Map<String, Map<String, Object>> usersByUuid = vendorUuids.isEmpty()
+				? Collections.emptyMap()
+				: userIdentityResolutionService.fetchRawUsersByUuids(requestInfo, vendorUuids, tenantId);
+
+		List<StreetVendingDetail> summaries = new ArrayList<>(applications.size());
+		for (StreetVendingDetail app : applications) {
+			String vendorName = null;
+			if (StringUtils.isNotBlank(app.getVendorUuid())) {
+				Map<String, Object> userMap = usersByUuid.get(app.getVendorUuid());
+				if (userMap != null && userMap.get("name") != null) {
+					vendorName = userMap.get("name").toString();
+				}
+			}
+			String vendingZoneValue = app.getVendingZoneValue();
+			if (StringUtils.isNotBlank(app.getLocality()) && StringUtils.isNotBlank(app.getVendingZone())) {
+				vendingZoneValue = mdmsCache.getVendingZoneName(app.getLocality(), app.getVendingZone(), requestInfo);
+			}
+			List<VendorDetail> summaryVendors = vendorName != null
+					? Collections.singletonList(VendorDetail.builder()
+							.relationshipType(StreetVendingConstants.RELATIONSHIP_TYPE_VENDOR)
+							.name(vendorName)
+							.build())
+					: Collections.emptyList();
+
+			summaries.add(StreetVendingDetail.builder()
+					.applicationId(app.getApplicationId())
+					.tenantId(app.getTenantId())
+					.applicationNo(app.getApplicationNo())
+					.vendingActivity(app.getVendingActivity())
+					.vendingZone(app.getVendingZone())
+					.vendingZoneValue(vendingZoneValue)
+					.applicationStatus(app.getApplicationStatus())
+					.validityDate(app.getValidityDate())
+					.vendorDetail(summaryVendors)
+					.build());
+		}
+		return summaries;
+	}
 
 	@Override
 	public StreetVendingDetail updateStreetVendingApplication(StreetVendingRequest vendingRequest) {
@@ -340,4 +453,253 @@ public class StreetVendingServiceImpl implements StreetVendingService {
 				.bankDetail(detail.getBankDetail() != null ? new BankDetail(detail.getBankDetail()) : null).build();
 	}
 
+	/**
+	 * Resolves or creates the primary vendor's {@code vendorUuid} and personal addresses
+	 * ({@code PERMANENT} and {@code CORRESPONDENCE}) in {@code egov-user}, storing them
+	 * on {@link StreetVendingDetail}. If a {@code VENDOR} entry is present in
+	 * {@code vendorDetail}, it is used to resolve/create the user and removed from
+	 * {@code vendorDetail} so only dependent/other users are persisted in {@code eg_sv_vendor_detail}.
+	 *
+	 * @param vendingRequest incoming street-vending create/update request
+	 */
+	private void resolveAndPersistVendorIdentities(StreetVendingRequest vendingRequest) {
+		StreetVendingDetail detail = vendingRequest.getStreetVendingDetail();
+		if (detail == null) {
+			return;
+		}
+		RequestInfo requestInfo = vendingRequest.getRequestInfo();
+		String tenantId = detail.getTenantId();
+
+		VendorDetail primaryVendor = null;
+		if (!CollectionUtils.isEmpty(detail.getVendorDetail())) {
+			for (VendorDetail vendor : detail.getVendorDetail()) {
+				if (StreetVendingConstants.RELATIONSHIP_TYPE_VENDOR.equalsIgnoreCase(vendor.getRelationshipType())) {
+					primaryVendor = vendor;
+					break;
+				}
+			}
+		}
+
+		String vendorUuid;
+		if (requestInfo == null || requestInfo.getUserInfo() == null) {
+			throw new CustomException(StreetVendingConstants.USER_INFO_MISSING,
+					"User info is required in RequestInfo");
+		}
+		boolean isCitizen = isCitizenCaller(requestInfo);
+		if (!isCitizen && !hasOnBehalfRole(requestInfo)) {
+			throw new CustomException(StreetVendingConstants.UNAUTHORIZED_ROLE,
+					"Caller does not have an authorized role to act on behalf of a citizen");
+		}
+		String callerUuid = requestInfo.getUserInfo().getUuid();
+
+		if (isCitizen && StringUtils.isNotBlank(callerUuid)) {
+			if (StringUtils.isNotBlank(detail.getVendorUuid()) && !callerUuid.equals(detail.getVendorUuid())) {
+				throw new CustomException(StreetVendingConstants.USER_UUID_REQUIRED,
+						"Citizen caller cannot submit an application for a different vendorUuid");
+			}
+			vendorUuid = callerUuid;
+			detail.setVendorUuid(vendorUuid);
+			if (primaryVendor != null) {
+				detail.getVendorDetail().remove(primaryVendor);
+			}
+		} else if (primaryVendor != null) {
+			String existingUuid = StringUtils.isNotBlank(detail.getVendorUuid())
+					? detail.getVendorUuid()
+					: primaryVendor.getUserUuid();
+			vendorUuid = userIdentityResolutionService.resolveOrCreateUserUuid(
+					requestInfo,
+					existingUuid,
+					userAddressMapper.toUserInput(primaryVendor),
+					tenantId,
+					config.isAutoCreateUserDefault());
+			detail.setVendorUuid(vendorUuid);
+			detail.getVendorDetail().remove(primaryVendor);
+		} else {
+			vendorUuid = detail.getVendorUuid();
+			if (StringUtils.isBlank(vendorUuid)) {
+				throw new CustomException(StreetVendingConstants.USER_UUID_REQUIRED,
+						"vendorUuid is required when no VENDOR entry is provided in vendorDetail");
+			}
+		}
+
+		if (!CollectionUtils.isEmpty(detail.getVendorDetail())) {
+			for (VendorDetail dependent : detail.getVendorDetail()) {
+				dependent.setVendorId(vendorUuid);
+			}
+		}
+
+		validateAddressOwnership(requestInfo, detail, vendorUuid, tenantId);
+
+		List<Address> addresses = detail.getAddressDetails();
+		if (CollectionUtils.isEmpty(addresses)
+				&& (detail.getPermanentAddressId() == null || detail.getCorrespondenceAddressId() == null)) {
+			throw new CustomException(StreetVendingConstants.ADDRESS_CREATION_FAILED,
+					"Either addressDetails or both permanentAddressId and correspondenceAddressId must be provided");
+		}
+		if (config.isAutoCreateAddressDefault() && !CollectionUtils.isEmpty(addresses)) {
+			for (Address addr : addresses) {
+				if (addr == null) {
+					continue;
+				}
+				String type = addr.getAddressType();
+				if (StreetVendingConstants.ADDRESS_TYPE_PERMANENT.equalsIgnoreCase(type)
+						&& detail.getPermanentAddressId() == null) {
+					Long addrId = userIdentityResolutionService.createAddress(
+							requestInfo, vendorUuid,
+							userAddressMapper.toAddressV2Input(addr, StreetVendingConstants.ADDRESS_TYPE_PERMANENT, tenantId));
+					detail.setPermanentAddressId(addrId);
+				} else if (StreetVendingConstants.ADDRESS_TYPE_CORRESPONDENCE.equalsIgnoreCase(type)
+						&& detail.getCorrespondenceAddressId() == null) {
+					Long addrId = userIdentityResolutionService.createAddress(
+							requestInfo, vendorUuid,
+							userAddressMapper.toAddressV2Input(addr, StreetVendingConstants.ADDRESS_TYPE_CORRESPONDENCE, tenantId));
+					detail.setCorrespondenceAddressId(addrId);
+				}
+			}
+		}
+	}
+
+	/**
+	 * Batch-enriches primary vendor details and addresses from {@code egov-user}
+	 * using {@code vendorUuid}, {@code permanentAddressId}, and {@code correspondenceAddressId}
+	 * on {@link StreetVendingDetail}.
+	 *
+	 * @param applications list of street-vending applications to enrich
+	 * @param requestInfo  standard UPYOG request metadata
+	 */
+	private void enrichApplicationsFromUserService(List<StreetVendingDetail> applications, RequestInfo requestInfo) {
+		if (CollectionUtils.isEmpty(applications)) {
+			return;
+		}
+		String tenantId = applications.get(0).getTenantId();
+		Set<String> vendorUuids = applications.stream()
+				.map(StreetVendingDetail::getVendorUuid)
+				.filter(StringUtils::isNotBlank)
+				.collect(Collectors.toSet());
+
+		Set<Long> addressIds = applications.stream()
+				.flatMap(app -> java.util.stream.Stream.of(app.getPermanentAddressId(), app.getCorrespondenceAddressId()))
+				.filter(Objects::nonNull)
+				.collect(Collectors.toSet());
+
+		Map<String, Map<String, Object>> usersByUuid = vendorUuids.isEmpty()
+				? Collections.emptyMap()
+				: userIdentityResolutionService.fetchRawUsersByUuids(requestInfo, vendorUuids, tenantId);
+		Map<Long, AddressV2> addressesById = addressIds.isEmpty()
+				? Collections.emptyMap()
+				: userIdentityResolutionService.fetchAddressesByIds(requestInfo, addressIds, tenantId);
+
+		for (StreetVendingDetail app : applications) {
+			if (StringUtils.isNotBlank(app.getVendorUuid())) {
+				Map<String, Object> userMap = usersByUuid.get(app.getVendorUuid());
+				if (userMap != null) {
+					if (app.getVendorDetail() == null) {
+						app.setVendorDetail(new ArrayList<>());
+					}
+					boolean hasVendor = app.getVendorDetail().stream()
+							.anyMatch(v -> StreetVendingConstants.RELATIONSHIP_TYPE_VENDOR
+									.equalsIgnoreCase(v.getRelationshipType()));
+					if (!hasVendor) {
+						VendorDetail primaryVendor = VendorDetail.builder()
+								.applicationId(app.getApplicationId())
+								.relationshipType(StreetVendingConstants.RELATIONSHIP_TYPE_VENDOR)
+								.userUuid(app.getVendorUuid())
+								.build();
+						userAddressMapper.enrichVendorFromUserMap(primaryVendor, userMap);
+						app.getVendorDetail().add(0, primaryVendor);
+					}
+				}
+			}
+
+			List<Address> enrichedAddresses = new ArrayList<>();
+			if (app.getPermanentAddressId() != null) {
+				Address perm = userAddressMapper.toSvAddress(
+						addressesById.get(app.getPermanentAddressId()), null);
+				if (perm != null) {
+					enrichedAddresses.add(perm);
+				}
+			}
+			if (app.getCorrespondenceAddressId() != null) {
+				Address corr = userAddressMapper.toSvAddress(
+						addressesById.get(app.getCorrespondenceAddressId()), null);
+				if (corr != null) {
+					enrichedAddresses.add(corr);
+				}
+			}
+			if (!enrichedAddresses.isEmpty()) {
+				app.setAddressDetails(enrichedAddresses);
+			}
+		}
+	}
+
+	/**
+	 * Checks whether the caller in {@link RequestInfo} has only the {@code CITIZEN} role.
+	 *
+	 * @param requestInfo standard UPYOG request metadata
+	 * @return {@code true} if the caller is a citizen, {@code false} otherwise
+	 */
+	private boolean isCitizenCaller(RequestInfo requestInfo) {
+		if (requestInfo == null || requestInfo.getUserInfo() == null
+				|| CollectionUtils.isEmpty(requestInfo.getUserInfo().getRoles())) {
+			return false;
+		}
+		return requestInfo.getUserInfo().getRoles().stream()
+				.anyMatch(r -> StreetVendingConstants.CITIZEN.equalsIgnoreCase(r.getCode()));
+	}
+
+	/**
+	 * Checks whether the caller holds at least one configured employee role
+	 * authorized to create or act on behalf of citizens.
+	 *
+	 * @param requestInfo request metadata containing caller roles
+	 * @return {@code true} if the caller has an authorized on-behalf role
+	 */
+	private boolean hasOnBehalfRole(RequestInfo requestInfo) {
+		if (requestInfo == null || requestInfo.getUserInfo() == null
+				|| CollectionUtils.isEmpty(requestInfo.getUserInfo().getRoles())
+				|| StringUtils.isBlank(config.getOnBehalfRoles())) {
+			return false;
+		}
+		Set<String> allowedRoles = Arrays.stream(config.getOnBehalfRoles().split(","))
+				.map(String::trim)
+				.filter(StringUtils::isNotBlank)
+				.map(String::toUpperCase)
+				.collect(Collectors.toSet());
+		return requestInfo.getUserInfo().getRoles().stream()
+				.filter(r -> StringUtils.isNotBlank(r.getCode()))
+				.anyMatch(r -> allowedRoles.contains(r.getCode().trim().toUpperCase()));
+	}
+
+	/**
+	 * Verifies that any client-supplied {@code permanentAddressId} or
+	 * {@code correspondenceAddressId} belongs to {@code vendorUuid} in {@code egov-user}.
+	 *
+	 * @param requestInfo standard UPYOG request metadata
+	 * @param detail      street-vending application detail
+	 * @param vendorUuid  resolved primary vendor UUID
+	 * @param tenantId    tenant identifier
+	 */
+	private void validateAddressOwnership(RequestInfo requestInfo, StreetVendingDetail detail,
+			String vendorUuid, String tenantId) {
+		List<Long> idsToCheck = new ArrayList<>();
+		if (detail.getPermanentAddressId() != null) {
+			idsToCheck.add(detail.getPermanentAddressId());
+		}
+		if (detail.getCorrespondenceAddressId() != null) {
+			idsToCheck.add(detail.getCorrespondenceAddressId());
+		}
+		if (idsToCheck.isEmpty()) {
+			return;
+		}
+		Map<Long, AddressV2> fetched = userIdentityResolutionService.fetchAddressesByIds(requestInfo, idsToCheck, tenantId);
+		for (Long id : idsToCheck) {
+			AddressV2 addr = fetched.get(id);
+			if (addr == null || (StringUtils.isNotBlank(addr.getUuid()) && !addr.getUuid().equals(vendorUuid))) {
+				throw new CustomException(StreetVendingConstants.ADDRESS_CREATION_FAILED,
+						"Address ID " + id + " does not belong to vendorUuid " + vendorUuid);
+			}
+		}
+	}
+
 }
+	

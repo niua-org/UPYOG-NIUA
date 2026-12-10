@@ -102,7 +102,6 @@ public class StreetVendingDetail {
 	private String validTo = null;
 
 	@Valid
-	@NotNull(groups = CreateApplicationGroup.class)
 	private List<@Valid Address> addressDetails;
 
 	private BankDetail bankDetail;
@@ -133,6 +132,15 @@ public class StreetVendingDetail {
 	private String formattedApprovalDate;
 	
 	private String formattedApplicationDate;
+
+	/** UUID of the primary vendor citizen in {@code egov-user}. */
+	private String vendorUuid;
+
+	/** Numeric ID of the primary vendor's {@code PERMANENT} address in {@code eg_user_address}. */
+	private Long permanentAddressId;
+
+	/** Numeric ID of the primary vendor's {@code CORRESPONDENCE} address in {@code eg_user_address}. */
+	private Long correspondenceAddressId;
 
 
 }
