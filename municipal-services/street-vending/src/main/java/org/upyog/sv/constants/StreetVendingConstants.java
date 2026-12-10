@@ -190,4 +190,10 @@ public class StreetVendingConstants {
 	/** Error code when caller lacks an authorized role to act on behalf of a citizen. */
 	public static final String UNAUTHORIZED_ROLE = "UNAUTHORIZED_ROLE";
 
+	/** Error code when an address ID does not belong to the target vendor user. */
+	public static final String ADDRESS_OWNERSHIP_FAILED = "ADDRESS_OWNERSHIP_FAILED";
+
+	/** Active status filter value for {@code egov-user} address search. */
+	public static final String STATUS_ACTIVE = "active";
+
 }

@@ -60,9 +60,9 @@ public class StreetVendingQueryBuilder {
 
 	private static final String ORDER_BY_CREATED_TIME = " ORDER BY sv.createdtime DESC ";
 
-	private static final String APPLICATIONS_COUNT = "SELECT count(sv.application_id) "
+	private static final String APPLICATIONS_COUNT = "SELECT count(DISTINCT sv.application_id) "
 			+ " FROM eg_sv_street_vending_detail sv "
-			+ " join eg_sv_vendor_detail vendor on sv.application_id = vendor.application_id  \n";
+			+ " LEFT JOIN eg_sv_vendor_detail vendor on sv.application_id = vendor.application_id  \n";
 
 	public String getStreetVendingSearchQuery(StreetVendingSearchCriteria criteria, List<Object> preparedStmtList) {
 		StringBuilder query = buildBaseQuery(criteria);
@@ -102,7 +102,6 @@ public class StreetVendingQueryBuilder {
 		appendMobileNumberFilter(criteria, query, preparedStmtList);
 		appendVendingTypeFilter(criteria, query, preparedStmtList);
 		appendVendingZoneFilter(criteria, query, preparedStmtList);
-		appendCreatedByFilter(criteria, query, preparedStmtList);
 		appendValidityDateFilter(criteria, query, preparedStmtList);
 		appendVendorPaymentFrequencyFilter(criteria, query, preparedStmtList);
 		appendCertificateNoFilter(criteria, query, preparedStmtList);
@@ -169,8 +168,8 @@ public class StreetVendingQueryBuilder {
 			List<Object> preparedStmtList) {
 		if (!ObjectUtils.isEmpty(criteria.getCreatedBy())) {
 			addClauseIfRequired(query, preparedStmtList);
-			query.append(" sv.createdby = ? ");
-			preparedStmtList.add(criteria.getToDate());
+			query.append(" sv.createdby IN (").append(createQuery(criteria.getCreatedBy())).append(") ");
+			addToPreparedStatement(preparedStmtList, criteria.getCreatedBy());
 		}
 	}
 

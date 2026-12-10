@@ -153,7 +153,10 @@ public class StreetVendingApplicationRowMapper implements ResultSetExtractor<Lis
 	        String formattedDob = streetVendingUtil.formatSqlDateToString(rs, "VENDORDATEOFBIRTH", StreetVendingConstants.DATEFORMAT);
 
 
+			String vendorUserUuid = rs.getString("VENDORUSERUUID");
 			VendorDetail vendorDetail = VendorDetail.builder().id(vendorId)
+					.vendorId(vendorUserUuid)
+					.userUuid(vendorUserUuid)
 					.applicationId(rs.getString("VENDORAPPLICATIONID")).name(rs.getString("VENDORNAME"))
 					.dob(formattedDob).fatherName(rs.getString("VENDORFATHERNAME"))
 					.mobileNo(rs.getString("VENDORMOBILENO")).emailId(rs.getString("VENDOREMAILID"))

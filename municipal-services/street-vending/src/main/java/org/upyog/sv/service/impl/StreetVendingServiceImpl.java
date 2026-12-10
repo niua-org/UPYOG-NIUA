@@ -214,6 +214,10 @@ public class StreetVendingServiceImpl implements StreetVendingService {
 	public List<StreetVendingDetail> getStreetVendingSummaryDetails(RequestInfo requestInfo,
 			StreetVendingSearchCriteria streetVendingSearchCriteria) {
 		streetVendingSearchCriteria = addCreatedByMeToCriteria(streetVendingSearchCriteria, requestInfo);
+		if (streetVendingSearchCriteria.getMobileNumber() != null) {
+			streetVendingSearchCriteria.setMobileNumber(
+					encryptMobileNumber(streetVendingSearchCriteria.getMobileNumber(), requestInfo));
+		}
 		List<StreetVendingDetail> applications = streetVendingRepository
 				.getStreetVendingApplications(streetVendingSearchCriteria);
 		if (CollectionUtils.isEmpty(applications)) {
@@ -273,6 +277,9 @@ public class StreetVendingServiceImpl implements StreetVendingService {
 		
 		// Process based on renewal status
 		StreetVendingDetail detail = vendingRequest.getStreetVendingDetail();
+		detail.setVendorUuid(existingApplication.getVendorUuid());
+		detail.setPermanentAddressId(existingApplication.getPermanentAddressId());
+		detail.setCorrespondenceAddressId(existingApplication.getCorrespondenceAddressId());
 		RenewalStatus renewalStatus = detail.getRenewalStatus();
 		log.info("Processing application update with renewal status: {}", renewalStatus);
 
@@ -492,7 +499,11 @@ public class StreetVendingServiceImpl implements StreetVendingService {
 		}
 		String callerUuid = requestInfo.getUserInfo().getUuid();
 
-		if (isCitizen && StringUtils.isNotBlank(callerUuid)) {
+		if (isCitizen) {
+			if (StringUtils.isBlank(callerUuid)) {
+				throw new CustomException(StreetVendingConstants.USER_INFO_MISSING,
+						"Citizen caller UUID is required");
+			}
 			if (StringUtils.isNotBlank(detail.getVendorUuid()) && !callerUuid.equals(detail.getVendorUuid())) {
 				throw new CustomException(StreetVendingConstants.USER_UUID_REQUIRED,
 						"Citizen caller cannot submit an application for a different vendorUuid");
@@ -694,12 +705,11 @@ public class StreetVendingServiceImpl implements StreetVendingService {
 		Map<Long, AddressV2> fetched = userIdentityResolutionService.fetchAddressesByIds(requestInfo, idsToCheck, tenantId);
 		for (Long id : idsToCheck) {
 			AddressV2 addr = fetched.get(id);
-			if (addr == null || (StringUtils.isNotBlank(addr.getUuid()) && !addr.getUuid().equals(vendorUuid))) {
-				throw new CustomException(StreetVendingConstants.ADDRESS_CREATION_FAILED,
-						"Address ID " + id + " does not belong to vendorUuid " + vendorUuid);
+			if (addr == null || StringUtils.isBlank(addr.getUuid()) || !addr.getUuid().equals(vendorUuid)) {
+				throw new CustomException(StreetVendingConstants.ADDRESS_OWNERSHIP_FAILED,
+						"Address ID " + id + " does not belong to the vendor user");
 			}
 		}
 	}
 
 }
-	
