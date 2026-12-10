@@ -27,7 +27,9 @@ export const GCSearch = {
     const appStatus = app?.status || t("CS_NA");
     const connStatus = app?.connectionStatus || null;
     const propertyType = collectionUnit?.propertyType || "OWNER";
-    const floorNo = collectionUnit?.floorNo;
+    const floorNo = collectionUnit?.floorNo ?? app?.floorNo;
+    // Treat floor "0" (Ground Floor) as a valid floor rather than falsy.
+    const hasFloor = floorNo !== null && floorNo !== undefined && String(floorNo) !== "";
 
     return [
       {
@@ -39,7 +41,7 @@ export const GCSearch = {
           { title: "GC_APPLICATION_STATUS_LABEL", value: appStatus ? t(`GC_STATUS_${appStatus}`) : t("CS_NA") },
           ...(connStatus ? [{ title: "GC_CONNECTION_STATUS", value: t(`GC_STATUS_${connStatus}`) || connStatus }] : []),
           { title: "GC_PROPERTY_TYPE", value: propertyType },
-          ...(floorNo ? [{ title: "GC_FLOOR_UNIT", value: floorNo === "0" ? t("GC_FLOOR_GROUND") || "Ground Floor" : `${floorNo} Floor` }] : []),
+          ...(hasFloor ? [{ title: "GC_FLOOR_UNIT", value: String(floorNo) === "0" ? t("GC_FLOOR_GROUND") : `${floorNo} Floor` }] : []),
           ...(app?.dueDate ? [{ title: "GC_DUE_DATE", value: app.dueDate }] : []),
           ...(app?.paymentStatus ? [{ title: "GC_PAYMENT_STATUS", value: app.paymentStatus }] : []),
         ],
@@ -52,6 +54,10 @@ export const GCSearch = {
           { title: "GC_MOBILE_NUMBER", value: applicant?.mobileNumber || t("CS_NA") },
           { title: "GC_ALT_MOBILE_NUMBER", value: applicant?.alternateNumber || t("CS_NA") },
           { title: "GC_EMAIL_ID", value: applicant?.emailId || t("CS_NA") },
+          { title: "GC_GENDER", value: applicant?.gender ? t(applicant.gender) : t("CS_NA") },
+          { title: "GC_DOB", value: applicant?.dateOfBirth || t("CS_NA") },
+          { title: "GC_GUARDIAN_NAME", value: applicant?.guardianName || t("CS_NA") },
+          { title: "GC_RELATIONSHIP", value: applicant?.relationShipType ? t(applicant.relationShipType) : t("CS_NA") },
         ],
       },
       {
@@ -107,7 +113,7 @@ export const GCSearch = {
   },
 
   applicationDetails: async (t, tenantId, applicationNo, userType, args) => {
-    const response = await GCSearch.application(tenantId, { applicationNumber: applicationNo, applicationNo: applicationNo, ...args });
+    const response = await GCSearch.application(tenantId, { applicationNumber: applicationNo, ...args });
 
     return {
       tenantId: response?.tenantId || tenantId,

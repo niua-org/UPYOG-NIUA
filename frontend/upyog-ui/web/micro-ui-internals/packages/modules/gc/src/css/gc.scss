@@ -23,17 +23,6 @@
     width: 100% !important;
     padding-right: 42px !important;
   }
-
-  .gc-property-search-btn {
-    position: absolute;
-    right: 12px;
-    top: 10px;
-    cursor: pointer;
-    z-index: 10;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
 }
 
 .gc-property-search-btn {
@@ -310,4 +299,394 @@
 .gc-status-perm-disconnected {
   color: #d4351c;
   font-weight: bold;
+}
+
+.gc-status-default {
+  color: #1d70b8;
+  font-weight: bold;
+}
+
+// My Applications Filter Card & Label
+.gc-filter-label,
+.card-label.gc-filter-label {
+  margin-bottom: 8px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gc-filter-card {
+  max-width: 100%;
+  margin: 0 0 24px 0;
+  padding: 20px;
+  box-sizing: border-box;
+
+  .gc-filter-persona-row {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    margin-bottom: 20px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid #d6d5d4;
+    flex-wrap: wrap;
+  }
+
+  .gc-filter-persona-label {
+    font-weight: 700;
+    font-size: 16px;
+    color: #0b0c0c;
+  }
+
+  .gc-filter-radio-group {
+    display: flex;
+    gap: 24px;
+    margin-bottom: 0;
+  }
+
+  .gc-filter-fields-row {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 16px;
+    row-gap: 0;
+    align-items: flex-end;
+  }
+
+  .gc-filter-field {
+    flex: 1 1 200px;
+    min-width: 180px;
+  }
+
+  .gc-filter-input-wrap {
+    width: 100%;
+    margin-top: 0;
+
+    input {
+      margin-bottom: 0;
+      max-width: 100%;
+    }
+  }
+
+  .gc-filter-dropdown {
+    width: 100%;
+    max-width: 100%;
+    margin-bottom: 16px;
+  }
+
+  .gc-filter-actions {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    height: 40px;
+    margin-bottom: 16px;
+    flex: 0 0 auto;
+  }
+
+  .gc-filter-search-btn {
+    width: auto;
+    min-width: 120px;
+    padding: 0 24px;
+  }
+
+  .gc-filter-clear-link {
+    margin: 0;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+}
+
+// Application Details (Citizen)
+.gc-cursor-pointer {
+  cursor: pointer;
+}
+
+.gc-header-with-options {
+  margin-bottom: 20px;
+}
+
+.gc-badge {
+  color: #fff;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: bold;
+
+  &.primary {
+    background-color: #1d70b8;
+  }
+
+  &.success {
+    background-color: #00703c;
+  }
+
+  &.danger {
+    background-color: #a82227;
+  }
+}
+
+.gc-docs-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.gc-doc-item {
+  min-width: 220px;
+  flex: 1 1 220px;
+  margin-bottom: 8px;
+}
+
+.gc-doc-item-header {
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.gc-child-apps-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.gc-child-app-card {
+  padding: 12px 16px;
+  border: 1px solid #d6d5d4;
+  border-radius: 4px;
+}
+
+.gc-child-app-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.gc-child-app-title {
+  font-weight: bold;
+  font-size: 16px;
+}
+
+.gc-tenant-notice-banner {
+  padding: 12px;
+  background-color: #f3f2f1;
+  border-left: 4px solid #1d70b8;
+  margin-bottom: 24px;
+  font-size: 14px;
+  color: #505a5f;
+}
+
+.gc-history-cards-row {
+  display: flex;
+  gap: 16px;
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+
+.gc-history-card {
+  flex: 1 1 240px;
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  padding: 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.gc-history-card-title {
+  font-weight: 700;
+  font-size: 15px;
+  color: #0f172a;
+  display: block;
+}
+
+.gc-history-card-subtitle {
+  font-size: 12px;
+  color: #64748b;
+}
+
+.gc-history-view-btn {
+  background-color: #1d70b8;
+  color: #ffffff;
+  border: none;
+  padding: 6px 16px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-weight: bold;
+  font-size: 14px;
+  white-space: nowrap;
+  height: auto;
+  width: auto;
+
+  h2 {
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: bold;
+    margin: 0;
+  }
+}
+
+.gc-action-bar {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+}
+
+.gc-lifecycle-btn {
+  color: #fff;
+  border: none;
+  padding: 10px 18px;
+  font-weight: bold;
+  cursor: pointer;
+  border-radius: 4px;
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  &.disconnect {
+    background-color: #a82227;
+  }
+
+  &.perm-disconnect {
+    background-color: #d4351c;
+  }
+
+  &.reconnect {
+    background-color: #00703c;
+  }
+}
+
+.gc-lifecycle-modal-card {
+  padding: 8px 0;
+  box-shadow: none;
+  margin: 0;
+}
+
+.gc-lifecycle-banner {
+  padding: 12px;
+  border-radius: 4px;
+  margin-bottom: 16px;
+  font-size: 13px;
+
+  &.danger {
+    background-color: #fff5f5;
+    border: 1px solid #d4351c;
+    color: #d4351c;
+    font-weight: 500;
+  }
+
+  &.warning {
+    background-color: #fff8e6;
+    border: 1px solid #f3b200;
+    color: #505a5f;
+  }
+
+  &.success {
+    background-color: #f3fdf5;
+    border: 1px solid #00703c;
+    color: #00703c;
+  }
+}
+
+.gc-modal-field-label {
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+.gc-required-asterisk {
+  color: #d4351c;
+}
+
+.gc-modal-field-group {
+  margin-top: 16px;
+}
+
+.gc-history-modal-body {
+  padding: 8px 0;
+  overflow-x: auto;
+}
+
+.gc-history-modal-desc {
+  margin-bottom: 12px;
+  color: #505a5f;
+  font-size: 14px;
+}
+
+.gc-history-modal-empty {
+  padding: 32px 16px;
+  text-align: center;
+  color: #505a5f;
+  font-size: 14px;
+}
+
+.gc-history-table-scroll {
+  overflow-x: auto;
+}
+
+.gc-history-table {
+  width: 100%;
+  border-collapse: collapse;
+
+  &.min-w-900 {
+    min-width: 900px;
+  }
+}
+
+.gc-td-semibold {
+  font-weight: 600;
+}
+
+.gc-td-bold {
+  font-weight: bold;
+}
+
+.gc-history-status-pill {
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: bold;
+
+  &.paid,
+  &.approved {
+    background-color: #e6f4ea;
+    color: #137333;
+  }
+
+  &.pending {
+    background-color: #fef7e0;
+    color: #b06000;
+  }
+
+  &.default {
+    background-color: #e8f0fe;
+    color: #1a73e8;
+  }
+}
+
+.gc-receipt-download-btn {
+  background: none;
+  border: none;
+  color: #1d70b8;
+  text-decoration: underline;
+  cursor: pointer;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  height: auto;
+  width: auto;
+
+  h2 {
+    color: #1d70b8;
+    font-size: inherit;
+    font-weight: 600;
+    margin: 0;
+  }
 }

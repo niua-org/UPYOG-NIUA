@@ -15,7 +15,7 @@ import {
   Header,
 } from "@nudmcdgnpm/digit-ui-react-components";
 import { Link } from "react-router-dom";
-import { getGCStatusOptions } from "../utils";
+import { useGCStatusOptions } from "../utils";
 
 /**
  * `GCSearchApplication` component provides a search interface for Garbage Collection (GC) applications.
@@ -94,7 +94,7 @@ const GCSearchApplication = ({ tenantId, isLoading, t, onSubmit, onClear, data, 
     },
   ], [t]);
 
-  const statusOptions = getGCStatusOptions(t);
+  const statusOptions = useGCStatusOptions(t);
 
   const onSort = useCallback((args) => {
     if (args.length === 0) return;
