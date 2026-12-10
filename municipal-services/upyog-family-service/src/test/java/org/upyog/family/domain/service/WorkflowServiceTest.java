@@ -32,6 +32,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -50,6 +52,7 @@ class WorkflowServiceTest {
     @BeforeEach
     void setUp() {
         mapper = new ObjectMapper();
+        lenient().when(configs.getIsWorkflowEnabled()).thenReturn(true);
         workflowService = new WorkflowService(configs, serviceRequestRepository, mapper);
     }
 
@@ -216,5 +219,38 @@ class WorkflowServiceTest {
         assertNotNull(result);
         assertEquals(1, result.size());
         assertEquals("FAM-2026-0001", result.get(0).getBusinessId());
+    }
+
+    @Test
+    @DisplayName("updateWorkflowStatus should return null and skip workflow call when is.workflow.enabled=false")
+    void updateWorkflowStatus_WhenWorkflowDisabled_SkipsCallAndReturnsNull() {
+        when(configs.getIsWorkflowEnabled()).thenReturn(false);
+
+        Family family = Family.builder()
+                .familyId("FAM-2026-0001")
+                .tenantId("pg.citya")
+                .workflow(Workflow.builder().action(FamilyConstants.ACTION_APPLY).build())
+                .build();
+        FamilyRequest request = FamilyRequest.builder()
+                .family(family)
+                .requestInfo(RequestInfo.builder().build())
+                .build();
+
+        State result = workflowService.updateWorkflowStatus(request);
+
+        assertNull(result);
+        verify(serviceRequestRepository, never()).fetchResult(any(StringBuilder.class), any());
+    }
+
+    @Test
+    @DisplayName("getProcessInstances should return empty list and skip workflow search when is.workflow.enabled=false")
+    void getProcessInstances_WhenWorkflowDisabled_ReturnsEmptyList() {
+        when(configs.getIsWorkflowEnabled()).thenReturn(false);
+
+        List<ProcessInstance> result = workflowService.getProcessInstances(RequestInfo.builder().build(), "pg.citya", "FAM-2026-0001");
+
+        assertNotNull(result);
+        assertEquals(0, result.size());
+        verify(serviceRequestRepository, never()).fetchResult(any(StringBuilder.class), any());
     }
 }
