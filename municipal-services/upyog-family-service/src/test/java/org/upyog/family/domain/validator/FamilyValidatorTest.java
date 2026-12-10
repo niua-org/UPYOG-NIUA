@@ -73,6 +73,7 @@ class FamilyValidatorTest {
 
     @BeforeEach
     void setUp() {
+        FamilyValidator.resetCachedWorkflowEnabled();
         FamilyMember head = FamilyMember.builder()
                 .userUuid("user-uuid-head")
                 .relationshipWithHead("HEAD")

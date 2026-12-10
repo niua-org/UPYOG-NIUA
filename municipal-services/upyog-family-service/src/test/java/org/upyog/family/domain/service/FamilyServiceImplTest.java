@@ -92,6 +92,7 @@ class FamilyServiceImplTest {
 
     @BeforeEach
     void setUp() {
+        FamilyServiceImpl.resetCachedWorkflowEnabled();
         requestInfo = RequestInfo.builder()
                 .userInfo(User.builder().uuid("test-user-uuid").build())
                 .build();

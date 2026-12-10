@@ -57,7 +57,7 @@ public class FamilyValidator {
     private final FamilyConfigurationService familyConfigurationService;
     private final org.upyog.family.config.FamilyConfiguration configuration;
     private final FamilyDetailValidatorSupport detailValidatorSupport;
-    private volatile Boolean cachedWorkflowEnabled;
+    private static Boolean cachedWorkflowEnabled;
 
     /**
      * Constructs {@link FamilyValidator} with repository, filestore, master data, user client, and configuration service.
@@ -731,16 +731,21 @@ public class FamilyValidator {
     }
 
     /**
-     * Resolves and caches whether workflow integration ({@code is.workflow.enabled}) is active.
+     * Resolves and statically caches whether workflow integration ({@code is.workflow.enabled}) is active.
      *
      * @return cached {@link Boolean#TRUE} when workflow is enabled, {@link Boolean#FALSE} otherwise
      */
     private Boolean getCachedWorkflowEnabled() {
-        Boolean enabled = cachedWorkflowEnabled;
-        if (enabled == null) {
-            enabled = configuration != null && Boolean.TRUE.equals(configuration.getIsWorkflowEnabled());
-            cachedWorkflowEnabled = enabled;
+        if (cachedWorkflowEnabled == null) {
+            cachedWorkflowEnabled = configuration != null && Boolean.TRUE.equals(configuration.getIsWorkflowEnabled());
         }
-        return enabled;
+        return cachedWorkflowEnabled;
+    }
+
+    /**
+     * Package-private hook for unit tests to clear the static workflow flag cache between test cases.
+     */
+    static void resetCachedWorkflowEnabled() {
+        cachedWorkflowEnabled = null;
     }
 }

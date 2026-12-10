@@ -77,7 +77,7 @@ public class FamilyServiceImpl implements FamilyService {
     private final WorkflowService workflowService;
     private final ObjectMapper objectMapper;
     private final FamilyMemberAssetService memberAssetService;
-    private volatile Boolean cachedWorkflowEnabled;
+    private static Boolean cachedWorkflowEnabled;
 
     /**
      * Constructs a new {@code FamilyServiceImpl} with all required service dependencies,
@@ -971,17 +971,22 @@ public class FamilyServiceImpl implements FamilyService {
     }
 
     /**
-     * Resolves and caches whether workflow integration ({@code is.workflow.enabled}) is active.
+     * Resolves and statically caches whether workflow integration ({@code is.workflow.enabled}) is active.
      *
      * @return cached {@link Boolean#TRUE} when workflow is enabled, {@link Boolean#FALSE} otherwise
      */
     private Boolean getCachedWorkflowEnabled() {
-        Boolean enabled = cachedWorkflowEnabled;
-        if (enabled == null) {
-            enabled = Boolean.TRUE.equals(configuration.getIsWorkflowEnabled());
-            cachedWorkflowEnabled = enabled;
+        if (cachedWorkflowEnabled == null) {
+            cachedWorkflowEnabled = Boolean.TRUE.equals(configuration.getIsWorkflowEnabled());
         }
-        return enabled;
+        return cachedWorkflowEnabled;
+    }
+
+    /**
+     * Package-private hook for unit tests to clear the static workflow flag cache between test cases.
+     */
+    static void resetCachedWorkflowEnabled() {
+        cachedWorkflowEnabled = null;
     }
 
     /**
