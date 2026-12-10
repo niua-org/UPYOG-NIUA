@@ -38,7 +38,8 @@
     "micro-ui-internals/packages/modules/ads",
     "micro-ui-internals/packages/modules/gc",
     "micro-ui-internals/packages/modules/finance",
-    "micro-ui-internals/packages/css"
+    "micro-ui-internals/packages/css",
+    "micro-ui-internals/packages/modules/profile"
   ],
   "engines": {
     "node": ">=22"
@@ -80,6 +81,7 @@
     "@upyog/upyog-ui-module-ptr": "3.10.0",
     "@upyog/upyog-ui-module-vendor": "3.10.0",
     "@upyog/upyog-ui-module-wt": "3.10.0",
+    "@nudmcdgnpm/upyog-ui-module-profile": "1.0.0",
     "i18next": "^23.16.0",
     "i18next-react-postprocessor": "^3.0.7",
     "qrcode": "^1.5.4",
