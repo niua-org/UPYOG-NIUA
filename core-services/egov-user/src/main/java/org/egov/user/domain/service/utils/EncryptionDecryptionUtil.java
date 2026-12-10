@@ -116,7 +116,7 @@ public class EncryptionDecryptionUtil {
             JsonNode userNode = objectMapper.valueToTree(userObj);
 
             // Check commonly encrypted fields like mobileNumber, emailId, name, aadhaarNumber, and address fields
-            String[] fieldsToCheck = {"mobileNumber", "emailId", "name", "aadhaarNumber", "pan", "address", "houseName", "streetName", "houseNumber", "landmark", "locality"};
+            String[] fieldsToCheck = {"mobileNumber", "emailId", "name", "aadhaarNumber", "pan", "address", "houseName", "streetName", "houseNumber", "landmark", "locality", "ward"};
 
             for (String field : fieldsToCheck) {
                 if (userNode.has(field) && userNode.get(field) != null && !userNode.get(field).isNull()) {
