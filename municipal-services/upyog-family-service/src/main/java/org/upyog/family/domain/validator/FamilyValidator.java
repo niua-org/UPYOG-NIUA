@@ -57,6 +57,7 @@ public class FamilyValidator {
     private final FamilyConfigurationService familyConfigurationService;
     private final org.upyog.family.config.FamilyConfiguration configuration;
     private final FamilyDetailValidatorSupport detailValidatorSupport;
+    private volatile Boolean cachedWorkflowEnabled;
 
     /**
      * Constructs {@link FamilyValidator} with repository, filestore, master data, user client, and configuration service.
@@ -150,7 +151,8 @@ public class FamilyValidator {
         }
 
         // Validate workflow payload if provided and workflow integration is enabled
-        if (configuration != null && Boolean.TRUE.equals(configuration.getIsWorkflowEnabled())
+        Boolean workflowEnabled = getCachedWorkflowEnabled();
+        if (Boolean.TRUE.equals(workflowEnabled)
                 && family.getWorkflow() != null && StringUtils.isBlank(family.getWorkflow().getAction())) {
             throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_WORKFLOW_DATA_EMPTY);
         }
@@ -481,15 +483,16 @@ public class FamilyValidator {
         userClient.validateCallerIsVerified(request.getRequestInfo());
 
         Family family = request.getFamily();
-        boolean workflowEnabled = configuration != null && Boolean.TRUE.equals(configuration.getIsWorkflowEnabled());
-        if (workflowEnabled && family != null && family.getWorkflow() != null && StringUtils.isBlank(family.getWorkflow().getAction())) {
+        Boolean workflowEnabled = getCachedWorkflowEnabled();
+        if (Boolean.TRUE.equals(workflowEnabled) && family != null && family.getWorkflow() != null
+                && StringUtils.isBlank(family.getWorkflow().getAction())) {
             throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_WORKFLOW_DATA_EMPTY);
         }
 
-        boolean isWorkflowAction = workflowEnabled && family != null && family.getWorkflow() != null
+        Boolean isWorkflowAction = Boolean.TRUE.equals(workflowEnabled) && family != null && family.getWorkflow() != null
                 && StringUtils.isNotBlank(family.getWorkflow().getAction());
 
-        if (!isWorkflowAction) {
+        if (Boolean.FALSE.equals(isWorkflowAction)) {
             if (existingFamily.getStatus() != null && existingFamily.getStatus() != FamilyStatus.ACTIVE) {
                 throw new CustomException(FamilyConstants.ERROR_OPERATION_NOT_ALLOWED,
                         FamilyConstants.MSG_CANNOT_UPDATE_FAMILY_STATUS_PREFIX + existingFamily.getStatus());
@@ -725,5 +728,19 @@ public class FamilyValidator {
             }
         }
         return StringUtils.isNotBlank(member.getConsentToken());
+    }
+
+    /**
+     * Resolves and caches whether workflow integration ({@code is.workflow.enabled}) is active.
+     *
+     * @return cached {@link Boolean#TRUE} when workflow is enabled, {@link Boolean#FALSE} otherwise
+     */
+    private Boolean getCachedWorkflowEnabled() {
+        Boolean enabled = cachedWorkflowEnabled;
+        if (enabled == null) {
+            enabled = configuration != null && Boolean.TRUE.equals(configuration.getIsWorkflowEnabled());
+            cachedWorkflowEnabled = enabled;
+        }
+        return enabled;
     }
 }
