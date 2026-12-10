@@ -17,7 +17,7 @@ public class PetApplicationQueryBuilder {
 	private static final String BASE_PTR_QUERY = " SELECT ptr.id as pid, ptr.tenantid as ptenantid, ptr.applicationnumber as papplicationnumber, "
 			+ "ptr.applicantname as papplicantname, ptr.fathername as pfathername, ptr.mobileNumber as pmobileNumber, "
 			+ "ptr.emailId as pemailId, ptr.applicationType as papplicationtype, ptr.validityDate as pvaliditydate, "
-			+ "ptr.status as pstatus, ptr.expireFlag as pexpireflag, ptr.petToken as ppettoken, ptr.previousApplicationNumber as ppreviousapplicationnumber, ptr.propertyId as ppropertyId, "
+			+ "ptr.status as pstatus, ptr.expireFlag as pexpireflag, ptr.petToken as ppettoken, ptr.previousApplicationNumber as ppreviousapplicationnumber, ptr.propertyId as ppropertyId, ptr.user_uuid as puseruuid, ptr.address_id as paddressid, "
 			+ "ptr.createdby as pcreatedby, ptr.lastmodifiedby as plastmodifiedby, ptr.createdtime as pcreatedtime, ptr.lastmodifiedtime as plastmodifiedtime ,";
 
 	// PET_SELECT_QUERY
@@ -82,8 +82,15 @@ public class PetApplicationQueryBuilder {
 		}
 		if (!ObjectUtils.isEmpty(criteria.getMobileNumber())) {
 			addClauseIfRequired(query, preparedStmtList);
-			query.append(" ptr.mobilenumber = ? ");
-			preparedStmtList.add(criteria.getMobileNumber());
+			if (CollectionUtils.isEmpty(criteria.getUserUuids())) {
+				query.append(" ptr.mobilenumber = ? ");
+				preparedStmtList.add(criteria.getMobileNumber());
+			} else {
+				query.append(" (ptr.mobilenumber = ? OR ptr.user_uuid IN (")
+						.append(createQuery(criteria.getUserUuids())).append(")) ");
+				preparedStmtList.add(criteria.getMobileNumber());
+				addToPreparedStatement(preparedStmtList, criteria.getUserUuids());
+			}
 		}
 		if (!ObjectUtils.isEmpty(criteria.getPetType())) {
 			addClauseIfRequired(query, preparedStmtList);

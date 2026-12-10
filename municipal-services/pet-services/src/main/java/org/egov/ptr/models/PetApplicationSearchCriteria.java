@@ -1,5 +1,6 @@
 package org.egov.ptr.models;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.*;
 
@@ -53,5 +54,9 @@ public class PetApplicationSearchCriteria {
 
 	@JsonProperty("applicationType")
 	private String applicationType = null;
+
+	/** Citizen uuids resolved from {@code mobileNumber}; set by the service and never read from the request. */
+	@JsonIgnore
+	private List<String> userUuids;
 
 }

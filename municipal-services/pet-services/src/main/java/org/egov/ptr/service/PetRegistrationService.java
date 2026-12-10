@@ -6,7 +6,10 @@ import static org.egov.ptr.util.PTRConstants.RENEW_PET_APPLICATION;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Map;
 import java.util.List;
+import java.util.stream.Collectors;
 
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.ptr.config.PetConfiguration;
@@ -14,9 +17,14 @@ import org.egov.ptr.models.PetApplicationSearchCriteria;
 import org.egov.ptr.models.PetRegistrationApplication;
 import org.egov.ptr.models.PetRegistrationRequest;
 import org.egov.ptr.models.workflow.State;
+import org.egov.ptr.util.PTRConstants;
+import org.egov.tracer.model.CustomException;
 import org.egov.ptr.producer.Producer;
 import org.egov.ptr.repository.PetRegistrationRepository;
+import org.egov.ptr.user.service.PetIdentityService;
+import org.egov.ptr.user.service.PetIdentityService.IdentitySnapshot;
 import org.egov.ptr.validator.PetApplicationValidator;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
@@ -51,6 +59,9 @@ public class PetRegistrationService {
 	@Autowired
 	private PetRegistrationRepository petRegistrationRepository;
 
+	@Autowired
+	private PetIdentityService identityService;
+
 	/**
 	 * Registers a new pet application request.
 	 * Validates, enriches, updates workflow status, and pushes to the queue based on application type.
@@ -64,6 +75,11 @@ public class PetRegistrationService {
 
 		enrichmentService.enrichPetApplication(petRegistrationRequest);
 
+		// Resolve the citizen in egov-user and keep copied identity out of the persisted payload
+		Map<PetRegistrationApplication, IdentitySnapshot> snapshots = new IdentityHashMap<>();
+		petRegistrationRequest.getPetRegistrationApplications().forEach(application -> snapshots.put(application,
+				identityService.resolveAndStrip(petRegistrationRequest.getRequestInfo(), application)));
+
 		State state = wfService.updateWorkflowStatus(petRegistrationRequest);
 		petRegistrationRequest.getPetRegistrationApplications().get(0).setStatus(state.getApplicationStatus());
 
@@ -75,6 +91,8 @@ public class PetRegistrationService {
 			}
 		});
 
+		petRegistrationRequest.getPetRegistrationApplications()
+				.forEach(application -> identityService.restoreResponse(application, snapshots.get(application)));
 		return petRegistrationRequest.getPetRegistrationApplications();
 	}
 
@@ -88,12 +106,42 @@ public class PetRegistrationService {
 	public List<PetRegistrationApplication> searchPtrApplications(RequestInfo requestInfo,
 			PetApplicationSearchCriteria petApplicationSearchCriteria) {
 
+		identityService.applyMobileUserFilter(petApplicationSearchCriteria, requestInfo);
 		List<PetRegistrationApplication> applications = petRegistrationRepository
 				.getApplications(petApplicationSearchCriteria);
 
 		if (CollectionUtils.isEmpty(applications))
 			return new ArrayList<>();
 
+		identityService.enrich(applications, requestInfo, true);
+		return applications.stream().map(identityService::toSummary).collect(Collectors.toList());
+	}
+
+	/**
+	 * Returns full pet registration applications, including contact details, address and documents.
+	 * The application number or ids are mandatory so a caller cannot pull every application in one call.
+	 *
+	 * @param requestInfo                  The request information.
+	 * @param petApplicationSearchCriteria Criteria carrying applicationNumber, listOfApplicationNumbers or ids.
+	 * @return List of matching applications with personal details from egov-user.
+	 */
+	public List<PetRegistrationApplication> detailSearchPtrApplications(RequestInfo requestInfo,
+			PetApplicationSearchCriteria petApplicationSearchCriteria) {
+
+		if (StringUtils.isBlank(petApplicationSearchCriteria.getApplicationNumber())
+				&& CollectionUtils.isEmpty(petApplicationSearchCriteria.getListOfApplicationNumbers())
+				&& CollectionUtils.isEmpty(petApplicationSearchCriteria.getIds())) {
+			throw new CustomException(PTRConstants.PET_DETAIL_SEARCH_KEY_REQUIRED,
+					PTRConstants.PET_DETAIL_SEARCH_KEY_REQUIRED_MESSAGE);
+		}
+		petApplicationSearchCriteria.setUserUuids(null);
+		List<PetRegistrationApplication> applications = petRegistrationRepository
+				.getApplications(petApplicationSearchCriteria);
+
+		if (CollectionUtils.isEmpty(applications))
+			return new ArrayList<>();
+
+		identityService.enrich(applications, requestInfo, false);
 		return applications;
 	}
 
@@ -108,6 +156,8 @@ public class PetRegistrationService {
 		
 		PetRegistrationApplication existingApplication = validator
 				.validateApplicationExistence(petRegistrationRequest.getPetRegistrationApplications().get(0));
+		identityService.enrich(Collections.singletonList(existingApplication), petRegistrationRequest.getRequestInfo(),
+				false);
 		existingApplication.setWorkflow(petRegistrationRequest.getPetRegistrationApplications().get(0).getWorkflow());
 		petRegistrationRequest.setPetRegistrationApplications(Collections.singletonList(existingApplication));
 

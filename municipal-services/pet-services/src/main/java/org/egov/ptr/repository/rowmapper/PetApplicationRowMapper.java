@@ -77,6 +77,8 @@ public class PetApplicationRowMapper implements ResultSetExtractor<List<PetRegis
 					    .petToken(rs.getString("ppettoken"))
 					    .previousApplicationNumber(rs.getString("ppreviousapplicationnumber"))
 					    .propertyId(rs.getString("ppropertyid"))
+					    .userUuid(rs.getString("puseruuid"))
+					    .addressId(getNullableLong(rs, "paddressid"))
 					    .petDetails(petdetails)
 					    .auditDetails(auditdetails)
 					    .build();
@@ -90,6 +92,11 @@ public class PetApplicationRowMapper implements ResultSetExtractor<List<PetRegis
 			petRegistrationApplicationMap.put(uuid, petRegistrationApplication);
 		}
 		return new ArrayList<>(petRegistrationApplicationMap.values());
+	}
+
+	private Long getNullableLong(ResultSet rs, String column) throws SQLException {
+		long value = rs.getLong(column);
+		return rs.wasNull() ? null : value;
 	}
 
 	/**

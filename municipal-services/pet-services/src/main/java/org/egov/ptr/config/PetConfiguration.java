@@ -65,6 +65,18 @@ public class PetConfiguration {
 
 	@Value("${egov.user.update.path}")
 	private String userUpdateEndpoint;
+
+	@Value("${egov.user.address.create.path}")
+	private String userAddressCreateEndpoint;
+
+	@Value("${egov.user.address.search.path}")
+	private String userAddressSearchEndpoint;
+
+	@Value("${egov.user.auto.create}")
+	private boolean userAutoCreate;
+
+	@Value("${egov.user.address.auto.create}")
+	private boolean addressAutoCreate;
 	
 	// IDGEN config
 

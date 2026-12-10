@@ -69,7 +69,8 @@ public class PetController {
 
 
 	/**
-	 * Handles searching for pet registration applications based on criteria.
+	 * Handles searching for pet registration applications based on criteria. Returns a summary (ids, number,
+	 * status, dates and applicant name); full details are returned by {@code /_detailsearch}.
 	 *
 	 * @param requestInfoWrapper       The request containing metadata.
 	 * @param petApplicationSearchCriteria The search criteria for filtering applications.
@@ -82,6 +83,28 @@ public class PetController {
 			@Valid @ModelAttribute PetApplicationSearchCriteria petApplicationSearchCriteria) {
 		List<PetRegistrationApplication> applications = petRegistrationService
 				.searchPtrApplications(requestInfoWrapper.getRequestInfo(), petApplicationSearchCriteria);
+		ResponseInfo responseInfo = responseInfoFactory
+				.createResponseInfoFromRequestInfo(requestInfoWrapper.getRequestInfo(), true);
+		PetRegistrationResponse response = PetRegistrationResponse.builder().petRegistrationApplications(applications)
+				.responseInfo(responseInfo).build();
+		return new ResponseEntity<>(response, HttpStatus.OK);
+	}
+
+
+	/**
+	 * Handles searching for full pet registration applications. The application number or ids are mandatory.
+	 *
+	 * @param requestInfoWrapper           The request containing metadata.
+	 * @param petApplicationSearchCriteria The search criteria carrying applicationNumber or ids.
+	 * @return Response containing full application details, including personal details held by egov-user.
+	 */
+	@Operation(summary = "Detail search pet registration applications", description = "Returns full details of pet registration applications; applicationNumber or ids is required")
+	@RequestMapping("/_detailsearch")
+	public ResponseEntity<PetRegistrationResponse> petRegistrationDetailSearch(
+			@RequestBody RequestInfoWrapper requestInfoWrapper,
+			@Valid @ModelAttribute PetApplicationSearchCriteria petApplicationSearchCriteria) {
+		List<PetRegistrationApplication> applications = petRegistrationService
+				.detailSearchPtrApplications(requestInfoWrapper.getRequestInfo(), petApplicationSearchCriteria);
 		ResponseInfo responseInfo = responseInfoFactory
 				.createResponseInfoFromRequestInfo(requestInfoWrapper.getRequestInfo(), true);
 		PetRegistrationResponse response = PetRegistrationResponse.builder().petRegistrationApplications(applications)

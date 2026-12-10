@@ -39,6 +39,12 @@ public class PetRegistrationApplication {
 	@JsonProperty("applicationNumber")
 	private String applicationNumber = null;
 
+	@JsonProperty("userUuid")
+	private String userUuid = null;
+
+	@JsonProperty("addressId")
+	private Long addressId = null;
+
 	@JsonProperty("applicantName")
 	private String applicantName = null;
 
