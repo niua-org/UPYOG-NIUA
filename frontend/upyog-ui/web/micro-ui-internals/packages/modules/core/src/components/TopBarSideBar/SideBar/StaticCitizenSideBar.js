@@ -20,7 +20,8 @@ import {
   DeathIcon,
   FirenocIcon,
   LoginIcon,
-  CHBIcon
+  CHBIcon,
+  PersonIcon,
 } from "@nudmcdgnpm/digit-ui-react-components";
 import { Link, useLocation } from "react-router-dom";
 import SideBarMenu from "../../../config/sidebar-menu";
@@ -414,6 +415,8 @@ const IconsObject = {
   LogoutIcon: <LogoutIcon className="icon" />,
   Phone: CitizenSidebarIcons.helpline,
   LoginIcon: <LoginIcon className="icon" />,
+  PersonIcon: <PersonIcon className="icon" />
+
 };
 
 const resolveSidebarItemIcon = (item) => {
@@ -529,7 +532,7 @@ const StaticCitizenSideBar = ({ linkData, islinkDataLoading, isSidebarCollapsed,
   };
   const showProfilePage = () => {
     if (closeMobileSidebar) closeMobileSidebar();
-    navigate(`${APPLICATION_PATH}/citizen/user/profile`);
+    navigate(`${APPLICATION_PATH}/citizen/profile/profile-details`);
   };
   //const tenantId = Digit.ULBService.getCitizenCurrentTenant();
   const filteredTenantContact = storeData?.tenants.filter((e) => e.code === tenantId)[0]?.contactNumber || storeData?.tenants[0]?.contactNumber;
@@ -629,6 +632,14 @@ const StaticCitizenSideBar = ({ linkData, islinkDataLoading, isSidebarCollapsed,
   if (dynamicModuleItems.length > 0) {
     menuItems.splice(1, 0, ...dynamicModuleItems);
   }
+
+  menuItems.splice(1, 0, {
+    type: "link",
+    text: t("CREATE_FAMILY"),
+    element: "PROFILE",
+    link: `${APPLICATION_PATH}/citizen/profile/profile-details`,
+    icon: "PersonIcon",
+  });
 
   const filteredMenuItems = menuItems.filter((item) => {
     if (!sidebarSearch.trim()) return true;
