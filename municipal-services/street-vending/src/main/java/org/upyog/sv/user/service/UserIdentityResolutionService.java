@@ -246,10 +246,12 @@ public class UserIdentityResolutionService {
                 .append(properties.getUserSearchEndpoint());
         Object raw = serviceRequestRepository.fetchResult(uri, searchRequest);
         if (!(raw instanceof Map)) {
+            log.warn("Unexpected non-map response from egov-user _search for uuids");
             return Collections.emptyMap();
         }
         Object userListObj = ((Map<String, Object>) raw).get("user");
         if (!(userListObj instanceof List)) {
+            log.warn("Unexpected missing 'user' list in egov-user _search response");
             return Collections.emptyMap();
         }
         Map<String, Map<String, Object>> result = new LinkedHashMap<>();
@@ -304,9 +306,11 @@ public class UserIdentityResolutionService {
             throw new CustomException(StreetVendingConstants.ADDRESS_CREATION_FAILED,
                     "Error creating address in egov-user: " + e.getMessage());
         } catch (ServiceCallException e) {
-            Long existingId = findExistingAddressId(requestInfo, userUuid, address);
-            if (existingId != null) {
-                return existingId;
+            if (e.getMessage() != null && e.getMessage().contains("DUPLICATE_ADDRESS")) {
+                Long existingId = findExistingAddressId(requestInfo, userUuid, address);
+                if (existingId != null) {
+                    return existingId;
+                }
             }
             log.error("Error calling egov-user /address/_create", e);
             throw new CustomException(StreetVendingConstants.ADDRESS_CREATION_FAILED,
@@ -328,7 +332,7 @@ public class UserIdentityResolutionService {
                 .requestInfo(requestInfo)
                 .uuid(userUuid)
                 .tenantId(target.getTenantId())
-                .status("active")
+                .status(StreetVendingConstants.STATUS_ACTIVE)
                 .build();
         try {
             Object raw = serviceRequestRepository.fetchResult(new StringBuilder(uri), searchRequest);
@@ -341,7 +345,6 @@ public class UserIdentityResolutionService {
                         return existing.getId();
                     }
                 }
-                return response.getAddress().get(0).getId();
             }
         } catch (Exception ex) {
             log.warn("Failed to look up existing address for userUuid {}: {}", userUuid, ex.getMessage());
@@ -410,6 +413,8 @@ public class UserIdentityResolutionService {
                     return candidate;
                 }
             }
+            throw new CustomException("USER_NAME_MISMATCH",
+                    "Existing user found for mobile number but name does not match");
         }
         return candidates.get(0);
     }

@@ -21,7 +21,7 @@ paths:
         200:
           description: Detail search completed successfully
           schema:
-            $ref: "#/definitions/StreetVendingDemandResponse"
+            $ref: "#/definitions/StreetVendingResponse"
         400:
           description: Invalid input
           schema:
