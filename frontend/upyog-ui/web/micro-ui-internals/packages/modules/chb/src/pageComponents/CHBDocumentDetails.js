@@ -77,6 +77,7 @@ const CHBDocumentDetails = ({ embedded = false, t, config, onSelect, userType, f
   );
   // Compute readiness from current uploads so removing a required file immediately blocks review.
   const isIncomplete = documents.length === 0 || missingRequiredDocument;
+  const DocumentGuidance = embedded ? "p" : CardLabelDesc;
 
   const formatSlotDetails = (slots) => {
     const sortedSlots = slots.sort((a, b) => new Date(a.bookingDate) - new Date(b.bookingDate));
@@ -109,9 +110,13 @@ const CHBDocumentDetails = ({ embedded = false, t, config, onSelect, userType, f
       </>}
       {!isLoading ? (
         <CHBSectionForm embedded={embedded} t={t} config={config} onSelect={handleSubmit} onSkip={onSkip} isDisabled={isIncomplete} onAdd={onAdd}>
-          <CardSubHeader>{t(`CHB_PROOF_OF_DOCUMENTS`)}</CardSubHeader>
-          <CardLabelDesc>{t(`CHB_UPLOAD_RESTRICTIONS_TYPES`)}</CardLabelDesc>
-          <CardLabelDesc>{t(`CHB_UPLOAD_RESTRICTIONS_SIZE`)}</CardLabelDesc>
+          {embedded ? (
+            <h3 className="chb-documents-heading">{t("CHB_PROOF_OF_DOCUMENTS")}</h3>
+          ) : (
+            <CardSubHeader>{t("CHB_PROOF_OF_DOCUMENTS")}</CardSubHeader>
+          )}
+          <DocumentGuidance className="chb-document-proof-list">{t("CHB_UPLOAD_RESTRICTIONS_TYPES")}</DocumentGuidance>
+          <DocumentGuidance className="chb-document-file-guidance">{t("CHB_UPLOAD_RESTRICTIONS_SIZE")}</DocumentGuidance>
           {/* Render each configured upload group directly with its own document code. */}
           {documentGroups.map((document) => (
             <CHBSelectDocument key={document.code} document={document} t={t} setError={setError}
@@ -146,10 +151,9 @@ function CHBSelectDocument({
   const [selectedDocument, setSelectedDocument] = useState(
     filteredDocument
     ? { ...filteredDocument, active: true, code: filteredDocument?.documentType, i18nKey:"CHB_" +filteredDocument?.documentType.replaceAll(".", "_") }
-    : doc?.dropdownData?.length > 0
-        ? doc?.dropdownData[0]
-        : {}
+    : null
   );
+  const hasSelectedDocument = Boolean(selectedDocument?.code);
 
   const [file, setFile] = useState(null);
   const [uploadedFile, setUploadedFile] = useState(() => filteredDocument?.fileStoreId || null);
@@ -157,7 +161,7 @@ function CHBSelectDocument({
   const handleCHBSelectDocument = (value) => setSelectedDocument(value);
 
   function selectfile(e) {
-    setFile(e.target.files[0]);
+    if (hasSelectedDocument && e.target.files[0]) setFile(e.target.files[0]);
   }
   const { dropdownData } = doc;
   
@@ -238,7 +242,7 @@ function CHBSelectDocument({
       <LabelFieldPair>
           <CardLabel className="card-label-smaller">{t("CHB_"+(doc?.code.replaceAll(".", "_"))) } <span className="check-page-link-button">*</span></CardLabel>
           <Dropdown
-            className={`form-field ${user?.type === "EMPLOYEE" ? "field-width--employee-50" : "field-width--full"}`}
+            className={`form-field chb-wizard-dropdown ${user?.type === "EMPLOYEE" ? "field-width--employee-50" : "field-width--full"}`}
             selected={selectedDocument}
             placeholder={"Select " + t("CHB_"+(doc?.code.replaceAll(".", "_"))) }
             option={dropDownData.map((e) => ({ ...e, i18nKey:"CHB_" + e.code?.replaceAll(".", "_") }))}
@@ -249,8 +253,9 @@ function CHBSelectDocument({
       </LabelFieldPair>
       <LabelFieldPair>
         <CardLabel className="card-label-smaller"></CardLabel>
-        <div className="field">
+        <div className="field chb-document-upload">
           <UploadFile
+            disabled={!hasSelectedDocument}
             onUpload={selectfile}
             onDelete={() => {
               setUploadedFile(null);

@@ -57,7 +57,7 @@ import {
 
 
 import {CHBModule,CHBLinks,CHBComponents} from "@upyog/upyog-ui-module-chb";
-// import {ADSModule,ADSLinks,ADSComponents} from "@nudmcdgnpm/upyog-ui-module-ads";
+import {ADSModule,ADSLinks,ADSComponents} from "@nudmcdgnpm/upyog-ui-module-ads";
 import { WTModule, WTLinks, WTComponents } from "@upyog/upyog-ui-module-wt";
 import { VENDORComponents, VENDORLinks, VENDORModule } from "@upyog/upyog-ui-module-vendor";
 import { PGRAIComponents, PGRAILinks, PGRAIModule } from "@upyog/upyog-ui-module-pgrai";
@@ -101,7 +101,7 @@ const enabledModules = [
   "Birth",
   "Death",
   "PTR",
-  // "ADS",
+  "ADS",
   "EW",
   "CHB",
   "WT",
@@ -137,9 +137,9 @@ window.Digit.ComponentRegistryService.setupRegistry({
   ASSETModule,
   ASSETLinks,
   ...ASSETComponents,
-  // ADSLinks,
-  // ADSModule,
-  // ...ADSComponents,
+  ADSLinks,
+  ADSModule,
+  ...ADSComponents,
   EWModule,
   EWLinks,
   ...EWComponents,
