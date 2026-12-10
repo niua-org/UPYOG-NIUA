@@ -18,6 +18,17 @@ public interface StreetVendingService {
 	public List<StreetVendingDetail> getStreetVendingDetails(RequestInfo requestInfo,
 			StreetVendingSearchCriteria streetVendingSearchCriteria);
 
+	/**
+	 * Fetches a lightweight summary list of street-vending applications for list views
+	 * (applicationNo, vendor name, vendingActivity, vendingZone, applicationStatus, validityDate).
+	 *
+	 * @param requestInfo                 standard UPYOG request metadata
+	 * @param streetVendingSearchCriteria search criteria
+	 * @return list of summary {@link StreetVendingDetail} records
+	 */
+	public List<StreetVendingDetail> getStreetVendingSummaryDetails(RequestInfo requestInfo,
+			StreetVendingSearchCriteria streetVendingSearchCriteria);
+
 	public StreetVendingDetail updateStreetVendingApplication(StreetVendingRequest vendingRequest);
 
 	public Integer getApplicationsCount(StreetVendingSearchCriteria streetVendingSearchCriteria,

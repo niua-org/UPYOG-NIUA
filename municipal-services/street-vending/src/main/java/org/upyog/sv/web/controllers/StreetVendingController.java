@@ -49,6 +49,12 @@ public class StreetVendingController {
 		this.validationService = validationService;
 	}
 
+	/**
+	 * Creates a new street-vending application or saves/updates a draft application.
+	 *
+	 * @param vendingRequest street-vending create request payload
+	 * @return {@link StreetVendingResponse} with the created application or draft
+	 */
 	@RequestMapping(value = "/_create", method = RequestMethod.POST)
 	@Operation(summary = "Street vending create Payload", description = "Create Street vending application with valid info")
 	public ResponseEntity<StreetVendingResponse> createStreetVendingApplication(
@@ -70,6 +76,13 @@ public class StreetVendingController {
 		return new ResponseEntity<StreetVendingResponse>(response, HttpStatus.OK);
 	}
 
+	/**
+	 * Searches street-vending applications (summary view) or draft applications.
+	 *
+	 * @param requestInfoWrapper          request metadata wrapper
+	 * @param streetVendingSearchCriteria search criteria
+	 * @return {@link StreetVendingListResponse} with matching applications and total count
+	 */
 	@RequestMapping(value = "/_search", method = RequestMethod.POST)
 	@Operation(summary = "Street vending Search Payload", description = "Street vending search application details with valid info")
 	public ResponseEntity<StreetVendingListResponse> streetVendingSearch(
@@ -84,7 +97,7 @@ public class StreetVendingController {
 
 		} else {
 
-			applications = streetVendingService.getStreetVendingDetails(requestInfoWrapper.getRequestInfo(),
+			applications = streetVendingService.getStreetVendingSummaryDetails(requestInfoWrapper.getRequestInfo(),
 					streetVendingSearchCriteria);
 			count = streetVendingService.getApplicationsCount(streetVendingSearchCriteria,
 					requestInfoWrapper.getRequestInfo());
@@ -97,6 +110,40 @@ public class StreetVendingController {
 		return new ResponseEntity<>(response, HttpStatus.OK);
 	}
 
+	/**
+	 * Fetches full street-vending application details (including enriched primary vendor
+	 * and personal addresses from {@code egov-user}) for a specific application number or ID.
+	 *
+	 * @param requestInfoWrapper          request metadata wrapper
+	 * @param streetVendingSearchCriteria search criteria (requires {@code applicationNumber} or {@code applicationIds})
+	 * @return {@link StreetVendingListResponse} containing the full application detail(s)
+	 */
+	@RequestMapping(value = "/_detailsearch", method = RequestMethod.POST)
+	@Operation(summary = "Street vending Detail Search", description = "Fetch full street vending application details by applicationNumber or applicationIds")
+	public ResponseEntity<StreetVendingListResponse> streetVendingDetailSearch(
+			@RequestBody RequestInfoWrapper requestInfoWrapper,
+			@ModelAttribute StreetVendingSearchCriteria streetVendingSearchCriteria) {
+		if (streetVendingSearchCriteria.getApplicationNumber() == null
+				|| streetVendingSearchCriteria.getApplicationNumber().isBlank()) {
+			throw new org.egov.tracer.model.CustomException(StreetVendingConstants.INVALID_APPLICATION,
+					"applicationNumber is required for _detailsearch");
+		}
+		List<StreetVendingDetail> applications = streetVendingService.getStreetVendingDetails(
+				requestInfoWrapper.getRequestInfo(), streetVendingSearchCriteria);
+		Integer count = applications != null ? applications.size() : 0;
+		ResponseInfo responseInfo = StreetVendingUtil.createReponseInfo(requestInfoWrapper.getRequestInfo(),
+				StreetVendingConstants.APPLICATIONS_FOUND, StatusEnum.SUCCESSFUL);
+		StreetVendingListResponse response = StreetVendingListResponse.builder().streetVendingDetail(applications)
+				.responseInfo(responseInfo).count(count).build();
+		return new ResponseEntity<>(response, HttpStatus.OK);
+	}
+
+	/**
+	 * Updates an existing street-vending application (workflow transition or renewal).
+	 *
+	 * @param vendingRequest street-vending update request payload
+	 * @return {@link StreetVendingResponse} with the updated application
+	 */
 	@RequestMapping(value = "/_update", method = RequestMethod.POST)
 	@Operation(summary = "Street vending Update Details", description = "Updated Street vending details and RequestInfo meta data.")
 	public ResponseEntity<StreetVendingResponse> streetVendingUpdate(
@@ -111,6 +158,13 @@ public class StreetVendingController {
 		return new ResponseEntity<StreetVendingResponse>(response, HttpStatus.OK);
 	}
 
+	/**
+	 * Deletes a draft street-vending application by {@code draftId}.
+	 *
+	 * @param requestInfoWrapper request metadata wrapper
+	 * @param draftId            identifier of the draft to delete
+	 * @return {@link StreetVendingResponse} with deletion status
+	 */
 	@RequestMapping(value = "/_deletedraft", method = RequestMethod.POST)
 	@Operation(summary = "Street vending delete Draft", description = "Details for draft deletion and RequestInfo meta data.")
 	public ResponseEntity<StreetVendingResponse> streetVendingDeleteDraft(
@@ -134,6 +188,11 @@ public class StreetVendingController {
 //		return new ResponseEntity<>(response, HttpStatus.OK);
 //	}
 
+	/**
+	 * Manually triggers the scheduled job that expires eligible street-vending applications.
+	 *
+	 * @return status message indicating success or failure
+	 */
 	@RequestMapping(value = "/trigger-expire-streetvendingapplications", method = RequestMethod.POST)
 	public ResponseEntity<String> triggerWorkflowUpdate() {
 		try {
@@ -145,6 +204,11 @@ public class StreetVendingController {
 		}
 	}
 
+	/**
+	 * Manually triggers the scheduled payment-schedule processing job.
+	 *
+	 * @return status message indicating success or failure
+	 */
 	@PostMapping("/trigger-payment-schedule")
     public ResponseEntity<String> triggerPaymentSchedule() {
         try {

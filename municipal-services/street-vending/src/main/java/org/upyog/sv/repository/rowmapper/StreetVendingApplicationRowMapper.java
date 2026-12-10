@@ -100,6 +100,9 @@ public class StreetVendingApplicationRowMapper implements ResultSetExtractor<Lis
 						.vendingOperationTimeDetails(new ArrayList<>())
 						.benificiaryOfSocialSchemes(new ArrayList<>())
 						.vendorPaymentFrequency(rs.getString("SVPAYFREQUENCY"))
+						.vendorUuid(rs.getString("SVVENDORUUID"))
+						.permanentAddressId(rs.getObject("SVPERMANENTADDRESSID", Long.class))
+						.correspondenceAddressId(rs.getObject("SVCORRESPONDENCEADDRESSID", Long.class))
 						.build();
 
 				streetVendingApplicationMap.put(applicationId, streetVendingDetail);
