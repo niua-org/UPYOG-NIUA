@@ -31,7 +31,7 @@ import DocumentsPreview from "./DocumentsPreview";
 import InfoDetails from "./InfoDetails";
 import ViewBreakup from "./ViewBreakup";
 import ArrearSummary from "../../../common/src/payments/citizen/bills/routes/bill-details/arrear-summary";
-import { MarkOnMap, ViewOnMap, DiginpinMapPopup } from "@nudmcdgnpm/upyog-ui-module-gis";
+import { ViewOnMap, DiginpinMapPopup } from "@nudmcdgnpm/upyog-ui-module-gis";
 import { GeoLocationWithDigipin } from "@nudmcdgnpm/digit-ui-react-components";
 
 // Helper function to convert "lat,lng" string to {lat:..., lng:...} object
@@ -69,10 +69,6 @@ function ApplicationDetailsContent({
 
   const [showMapModal, setShowMapModal] = useState(false);
   const [selectedLocation, setSelectedLocation] = useState(null);
-
-  const [geometry, setGeometry] = useState(null);
-  const [showMap, setShowMap] = useState(false);
-  const [area, setArea] = useState(null);
 
   // Holds the lat, lng, and digipin to pass into the popup; its presence also controls modal visibility
   const [digipinMapData, setDigipinMapData] = useState(null);
@@ -589,26 +585,14 @@ function ApplicationDetailsContent({
                   return (
                     <div className="app-details-kv-cell" key={t(value?.title) || vIdx}>
                       <div className="tmpl-application-details-content-flex-row">
-                        {isAssetModule && applicationDetails?.applicationData && (
-                          applicationDetails?.applicationData?.additionalDetails?.geometry ? (
-                            <button
-                              type="button"
-                              className="application-details-map-btn"
-                              onClick={() =>
-                                handleOpenMap(applicationDetails?.applicationData?.additionalDetails?.geometry)
-                              }
-                            >
-                              {t("VIEW_ON_MAP")}
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              className="application-details-map-btn"
-                              onClick={() => setShowMap(true)}
-                            >
-                              {t("MARK_ON_MAP")}
-                            </button>
-                          )
+                        {isAssetModule && applicationDetails?.applicationData?.additionalDetails?.geometry && (
+                          <button
+                            type="button"
+                            className="application-details-map-btn"
+                            onClick={() => handleOpenMap(applicationDetails.applicationData.additionalDetails.geometry)}
+                          >
+                            {t("VIEW_ON_MAP")}
+                          </button>
                         )}
                       </div>
                     </div>
@@ -815,18 +799,6 @@ function ApplicationDetailsContent({
               closeModal={handleCloseMap}
               location={selectedLocation}
               assetDetails={applicationDetails?.applicationData}
-            />
-          )}
-          {isAssetModule && showMap && (
-            <MarkOnMap
-              onGeometrySave={(geoJson) => {
-                setGeometry(geoJson);
-              }}
-              onAreaSave={(polygonArea) => {
-                setArea(polygonArea);
-              }}
-              closeModal={() => setShowMap(false)}
-              location={coordinateFormatter(applicationDetails?.applicationData?.location)}
             />
           )}
           {/* Render the Leaflet map modal when a digipin row's "View on Map" button is clicked */}
