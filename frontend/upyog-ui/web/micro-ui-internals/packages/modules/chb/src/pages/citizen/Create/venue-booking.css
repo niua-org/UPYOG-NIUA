@@ -29,6 +29,153 @@
   margin-left: auto;
 }
 
+.popup-wrap > .popup-module:has(:is(.chb-venue-details, .chb-booking-picker)) {
+  width: min(680px, calc(100% - 24px)) !important;
+  max-width: none !important;
+  max-height: min(760px, calc(100dvh - 32px)) !important;
+  border-radius: 12px !important;
+}
+
+.popup-wrap > .popup-module:has(:is(.chb-venue-details, .chb-booking-picker)) > .header-wrap {
+  flex: none;
+  padding: 12px clamp(16px, 4vw, 24px) !important;
+}
+
+.chb-booking-flow :is(#chb-venue-details-title, #chb-booking-popup-title) {
+  color: var(--chb-text);
+  font-size: 20px;
+  line-height: 1.3;
+}
+
+.chb-venue-details-close:focus-visible {
+  outline: 2px solid var(--chb-accent) !important;
+}
+
+.popup-wrap > .popup-module:has(:is(.chb-venue-details, .chb-booking-picker)) > .popup-module-main {
+  padding: 18px clamp(16px, 4vw, 24px) 24px !important;
+}
+
+.popup-wrap > .popup-module > .popup-module-main > :is(.chb-booking-picker, .chb-venue-details) + .popup-module-action-bar:empty {
+  display: none !important;
+}
+
+.chb-venue-details {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.chb-venue-details-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 14px 24px;
+  margin: 0;
+}
+
+.chb-venue-details-fields dt {
+  color: var(--chb-muted);
+  font-size: 13px;
+}
+
+.chb-venue-details-fields dd {
+  margin: 2px 0 0;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.chb-venue-details-fields > div:first-child dd {
+  font-size: 18px;
+  font-weight: 650;
+}
+
+.chb-venue-details-terms {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--chb-divider);
+}
+
+.chb-booking-flow .chb-venue-details-terms h3 {
+  margin-bottom: 8px;
+}
+
+.chb-venue-details-terms p {
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.chb-venue-details-terms p + p {
+  margin-top: 8px;
+}
+
+.chb-booking-picker-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.chb-booking-picker-actions > button {
+  flex: 1 1 200px;
+  justify-content: center;
+}
+
+.chb-existing-bookings {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chb-existing-booking {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 16px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--chb-border);
+  border-radius: 6px;
+  background: var(--chb-surface);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.chb-existing-booking:is(:hover, :focus-visible) {
+  border-color: var(--chb-accent);
+  background: var(--chb-accent-soft);
+}
+
+.chb-booking-picker-back {
+  margin-top: 12px;
+}
+
+.chb-booking-flow .chb-required-documents h1 {
+  font-size: clamp(22px, 3vw, 28px);
+}
+
+.chb-booking-flow .chb-required-documents-format {
+  margin-top: 6px;
+  color: var(--chb-muted);
+}
+
+.chb-required-documents-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 16px 24px;
+  margin: 18px 0;
+  padding: 16px 0;
+  border-block: 1px solid var(--chb-divider);
+}
+
+.chb-booking-flow .chb-required-documents-groups h2 {
+  font-size: 16px;
+}
+
+.chb-required-documents-groups ul {
+  margin: 6px 0 0;
+  padding-inline-start: 18px;
+  list-style: disc;
+  line-height: 1.6;
+}
+
 .chb-booking-flow *,
 .chb-booking-flow *::before,
 .chb-booking-flow *::after {
@@ -128,35 +275,23 @@
   }
 }
 
-/* The step count comes from the route configuration and sets the column widths and connector ends. */
-.chb-flow-steps {
+.chb-flow-progress {
   flex: none;
-  position: relative;
-  isolation: isolate;
+  padding: 10px 0 12px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--chb-divider);
+  background: var(--chb-bg);
+}
+
+.chb-booking-flow .chb-flow-steps {
+  max-width: 960px;
   padding: 0;
-  margin: clamp(12px, 4vh, 40px) 0;
+  margin: 0 auto;
   list-style: none;
-  display: grid;
-  grid-template-columns: repeat(var(--chb-step-count), minmax(0, 1fr));
 }
 
-.chb-flow-steps::before {
-  content: "";
-  position: absolute;
-  top: 13px;
-  inset-inline: calc(50% / var(--chb-step-count));
-  border-top: 1px solid var(--chb-border);
-  z-index: -1;
-}
-
-.chb-flow-steps li {
-  display: grid;
-  justify-items: center;
-  align-content: start;
-  gap: 8px;
-  color: var(--chb-muted);
-  font-size: 12px;
-  text-align: center;
+.chb-flow-steps .timeline-checkpoint {
+  min-width: 0;
 }
 
 .chb-flow-number {
@@ -170,19 +305,6 @@
   color: var(--chb-accent);
   background: var(--chb-surface);
   font-size: 12px;
-}
-
-.chb-flow-steps .chb-flow-step-complete,
-.chb-flow-steps [aria-current="step"] {
-  color: var(--chb-accent);
-  font-weight: 650;
-}
-
-.chb-flow-steps .chb-flow-step-complete .chb-flow-number,
-.chb-flow-steps [aria-current="step"] .chb-flow-number {
-  color: var(--chb-on-accent);
-  background: var(--chb-accent);
-  border-color: var(--chb-accent);
 }
 
 /* Static cards and collapsible accordion panels share the same surface and header palette. */
@@ -215,6 +337,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
+  padding-block: 13px;
   cursor: pointer;
   list-style: none;
 }
@@ -223,14 +346,19 @@
   display: none;
 }
 
-.chb-flow-card summary::after {
-  content: "⌄";
-  margin-left: auto;
+.chb-flow-card > summary .chb-accordion-arrow {
+  display: inline-flex;
+  flex: none;
+  margin-inline-start: auto;
   color: var(--chb-accent);
 }
 
-.chb-flow-card[open] summary::after {
-  content: "⌃";
+.chb-accordion-arrow svg {
+  fill: currentColor;
+}
+
+.chb-flow-card[open] > summary .chb-accordion-arrow {
+  transform: rotate(180deg);
 }
 
 .chb-flow-card:not([open]) summary {
@@ -243,6 +371,10 @@
   margin: 0;
   padding: 21px 22px;
   min-width: 0;
+}
+
+.chb-section-form {
+  padding-block: 16px;
 }
 
 .chb-flow-intro,
@@ -354,12 +486,94 @@
   align-items: start;
 }
 
-.chb-flow-timer {
+.chb-summary-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 24px;
+  margin: 0;
+}
+
+.chb-summary-fields > div,
+.chb-summary-documents > li {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.chb-summary-fields dt,
+.chb-summary-documents p {
+  color: var(--chb-muted);
+  font-size: 13px;
+}
+
+.chb-summary-fields dd {
+  margin: 4px 0 0;
+  white-space: pre-wrap;
+}
+
+.chb-summary-documents {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chb-summary-documents > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding-block: 10px;
+}
+
+.chb-summary-documents > li + li {
+  border-top: 1px solid var(--chb-divider);
+}
+
+.chb-summary-document-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 4px 12px;
+  border: 1px solid var(--chb-accent);
+  border-radius: 6px;
+  background: var(--chb-surface);
+  color: var(--chb-accent);
+  font-weight: 650;
+}
+
+.chb-summary-document-link:is(:hover, :focus-visible) {
+  background: var(--chb-accent-soft);
+  text-decoration: underline;
+}
+
+.chb-flow-timer-desktop {
   border: 1px solid var(--chb-border);
   border-radius: 6px;
   padding: 8px 14px;
   background: var(--chb-surface);
   font-weight: 600;
+}
+
+.chb-flow-timer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 8px auto 0;
+  padding: 4px 12px;
+  border: 1px solid var(--chb-divider);
+  border-radius: 999px;
+  background: var(--chb-accent-soft);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (width > 580px) and (width <= 1024px) {
+  .chb-flow-timer {
+    margin-inline: auto 0;
+  }
 }
 
 .chb-flow-aside {
@@ -468,6 +682,14 @@
   gap: 16px 20px;
 }
 
+.chb-section-form .chb-detail-fields {
+  row-gap: 12px;
+}
+
+.chb-section-form .chb-detail-fields :is(.text-input, .field-container, input, textarea) {
+  margin: 0 !important;
+}
+
 .chb-search-fields {
   margin-bottom: 16px;
 }
@@ -539,14 +761,14 @@
 }
 
 /* Reserve space for the shared arrow in both wizard dropdown states. */
-.chb-section-form .chb-wizard-dropdown > :is(.select, .select-active) {
+:is(.chb-section-form, .chb-search-fields) .chb-wizard-dropdown > :is(.select, .select-active) {
   display: flex;
   align-items: center;
   min-height: 44px;
   padding-inline-end: 12px;
 }
 
-.chb-section-form .chb-wizard-dropdown > :is(.select, .select-active) > input[type="text"] {
+:is(.chb-section-form, .chb-search-fields) .chb-wizard-dropdown > :is(.select, .select-active) > input[type="text"] {
   position: static;
   flex: 1;
   width: auto;
@@ -554,9 +776,10 @@
   min-height: 0;
   border: 0;
   background: transparent;
+  text-overflow: ellipsis;
 }
 
-.chb-section-form .chb-wizard-dropdown > :is(.select, .select-active) > svg {
+:is(.chb-section-form, .chb-search-fields) .chb-wizard-dropdown > :is(.select, .select-active) > svg {
   position: static;
   flex: 0 0 24px;
   width: 24px;
@@ -565,7 +788,7 @@
 }
 
 .chb-flow-card[id="chb-section-documents"] > summary strong,
-.chb-section-form h3.chb-documents-heading {
+.chb-section-form h3:is(.chb-documents-heading, .chb-bank-refund-heading) {
   color: var(--chb-text);
   font-size: 20px;
   font-weight: 650;
@@ -601,6 +824,10 @@
   background: var(--chb-accent-soft);
 }
 
+.chb-section-form .chb-document-upload {
+  margin-block-start: 10px;
+}
+
 .chb-section-form .chb-document-upload .upload-file > div {
   gap: 8px 12px;
   min-height: 40px;
@@ -630,6 +857,10 @@
 
 .chb-section-form .chb-document-upload .file-upload-status {
   color: var(--chb-muted);
+}
+
+.chb-section-form .chb-document-upload .tag-container .tag {
+  background: transparent;
 }
 
 .chb-section-form .chb-document-upload input[type="file"] {
@@ -696,8 +927,14 @@
   width: 100%;
 }
 
-.chb-section-form textarea {
+.chb-booking-flow textarea.chb-chbaddress-details-wrapper {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
   min-height: 88px;
+  resize: none;
 }
 
 .chb-section-form .chb-chbdocument-details-bottom-spacing {
@@ -764,6 +1001,65 @@
   color: var(--chb-muted);
 }
 
+.chb-acknowledgement > :is(.success-wrap, .emp-success-wrap, .error-wrap, .emp-error-wrap) {
+  margin: 0 0 16px;
+  padding: 16px clamp(12px, 3vw, 24px);
+}
+
+.chb-acknowledgement > :is(.success-wrap, .emp-success-wrap, .error-wrap, .emp-error-wrap) > header {
+  margin-bottom: 12px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.chb-acknowledgement > :is(.success-wrap, .emp-success-wrap) {
+  padding-block: clamp(22px, 3vw, 36px);
+}
+
+.chb-acknowledgement > :is(.success-wrap, .emp-success-wrap) > header {
+  margin-bottom: 18px;
+}
+
+.chb-acknowledgement > :is(.success-wrap, .emp-success-wrap) > div {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+
+.chb-acknowledgement > :is(.success-wrap, .emp-success-wrap) > div > :is(svg, img) {
+  margin-bottom: 8px;
+}
+
+.chb-acknowledgement > :is(.success-wrap, .emp-success-wrap) > div > :is(h2, p) {
+  margin: 0;
+  line-height: 1.3;
+}
+
+.chb-acknowledgement .chb-ack-buttons-row {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.chb-acknowledgement .chb-ack-buttons-row > a {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.chb-acknowledgement .submit-bar {
+  width: fit-content;
+  max-width: 100%;
+  height: auto !important;
+  min-height: 44px;
+  padding: 8px 16px;
+  white-space: normal;
+}
+
+.chb-acknowledgement .submit-bar header {
+  line-height: 1.35 !important;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 /* Outcome spacing separates the status from the selected venue details. */
 .chb-flow-outcome h3 {
   margin-top: 12px;
@@ -787,13 +1083,24 @@
   }
 
   .chb-detail-fields,
+  .chb-summary-fields,
   .chb-search-fields,
   .chb-search-three {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .chb-flow-steps {
-    margin: 26px 0;
+  .chb-section-form .chb-chbdocument-details-bottom-spacing .label-field-pair > :is(.card-label, .field) {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .chb-section-form .chb-chbdocument-details-bottom-spacing .label-field-pair > .card-label:empty {
+    display: none;
+  }
+
+  .chb-acknowledgement .chb-ack-buttons-row > a,
+  .chb-acknowledgement .submit-bar {
+    width: 100%;
   }
 
   .chb-flow-panel,
@@ -801,6 +1108,17 @@
   .chb-flow-card-heading,
   .chb-flow-card summary {
     padding: 14px;
+  }
+
+  .chb-flow-card-heading.chb-venue-availability-heading {
+    display: grid;
+    gap: 4px;
+    padding-block: 12px;
+  }
+
+  .chb-venue-availability-heading h2,
+  .chb-venue-availability-heading small {
+    line-height: 1.35;
   }
 }
 

@@ -1,4 +1,4 @@
-import { Banner, Card, CardText, LinkButton, LinkLabel, Loader, Row, StatusTable, SubmitBar, Toast } from "@nudmcdgnpm/digit-ui-react-components";
+import { Banner, Card, Loader, SubmitBar, Toast } from "@nudmcdgnpm/digit-ui-react-components";
 import React, { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, } from "react-router-dom";
@@ -49,11 +49,6 @@ const GetActionMessage = (props) => {
   } else if (!props.isSuccess) {
     return !window.location.href.includes("editbookHall") ? t("CS_CHB_BOOKING_FAILED") : t("CS_CHB_UPDATE_BOOKING_FAILED");
   }
-};
-
-const rowContainerStyle = {
-  padding: "4px 0px",
-  justifyContent: "space-between",
 };
 
 // Give the booking reference more prominence using the shared banner styles.
@@ -137,11 +132,8 @@ const CHBAcknowledgement = ({ data, onSuccess, mutation }) => {
   return mutation.isPending || mutation.isIdle ? (
     <Loader />
   ) : (
-    <Card>
+    <Card className="chb-acknowledgement">
       <BannerPicker t={t} data={mutation.data} isSuccess={mutation.isSuccess} isLoading={mutation.isIdle || mutation.isPending} />
-      <StatusTable>
-        {mutation.isSuccess && <Row rowContainerStyle={rowContainerStyle} last textStyle={{ whiteSpace: "pre", width: "60%" }} />}
-      </StatusTable>
       {mutation.isSuccess && (
       <div className="chb-ack-buttons-row">
         {user.type==="EMPLOYEE" &&(<Link to={`/upyog-ui/employee`}>

@@ -15,10 +15,7 @@ import {
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import {
-  checkForNA,
-  getFixedFilename, 
-} from "../../../utils";
+import { checkForNA } from "../../../utils";
 import Timeline from "../../../components/CHBTimeline";
 import ApplicationTable from "../../../components/inbox/ApplicationTable";
 import CHBDocument from "../../../pageComponents/CHBDocument";
@@ -33,6 +30,19 @@ const ActionButton = ({ jumpTo }) => {
 
   return <LinkButton label={t("CS_COMMON_CHANGE")} className="check-page-link-button" onClick={routeTo} />;
 };
+
+function SummaryFields({ fields, t }) {
+  return (
+    <dl className="chb-summary-fields">
+      {fields.map(([label, value]) => (
+        <div key={label}>
+          <dt>{t(label)}</dt>
+          <dd>{value == null || value === "" ? t("CS_NA") : value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
 
 /**
  * CheckPage Component
@@ -76,7 +86,7 @@ const ActionButton = ({ jumpTo }) => {
  * Returns:
  * - A review page displaying the application details, with an action button for editing and a submit button for final submission.
  */
-const CheckPage = ({ embedded = false, onEdit, onBack, pending, onSubmit, value = {} }) => {
+const CheckPage = ({ embedded = false, onEdit, onBack, pending, onSubmit, value = {}, desktopTimer }) => {
   const { t } = useTranslation();
   const navigate = Digit.Hooks.useCustomNavigate();
   
@@ -126,23 +136,55 @@ const CheckPage = ({ embedded = false, onEdit, onBack, pending, onSubmit, value 
       return key ? t(key, { defaultValue: option.value || option.name || option.code }) : option?.value || option?.name;
     };
     const sectionContents = {
-      "applicant-details": <><p>{ownerss?.applicantName} · {mask(ownerss?.mobileNumber)}</p><p>{ownerss?.emailId}</p></>,
-      "event-details": <><p>{optionLabel(slots?.specialCategory)} · {optionLabel(slots?.purpose)}</p><p>{slots?.purposeDescription}</p></>,
-      "address-details": <><p>{[address?.houseNo, address?.streetName, address?.locality?.name, address?.city?.city?.name, address?.pincode].filter(Boolean).join(", ")}</p><p>{address?.landmark}</p></>,
-      "bank-details": <><p>{bankdetails?.accountHolderName} · {mask(bankdetails?.accountNumber)}</p><p>{bankdetails?.bankName} · {bankdetails?.bankBranchName} · {bankdetails?.ifscCode}</p></>,
-      "documents": documents?.documents?.map((doc, index) =>
-        <div className="chb-flow-actions chb-flow-proof" key={doc.fileStoreId}>
-          <span>{t("CHB_" + doc.documentType?.split(".").slice(0, 2).join("_"))}</span>
-          <CHBDocument value={value} Code={doc.documentType} index={index} />
-        </div>),
+      "applicant-details": <SummaryFields t={t} fields={[
+        ["CHB_APPLICANT_NAME", ownerss?.applicantName],
+        ["CHB_EMAIL_ID", ownerss?.emailId],
+        ["CHB_MOBILE_NUMBER", ownerss?.mobileNumber],
+        ["CHB_ALT_MOBILE_NUMBER", ownerss?.alternateNumber],
+      ]} />,
+      "event-details": <SummaryFields t={t} fields={[
+        ["CHB_SPECIAL_CATEGORY", optionLabel(slots?.specialCategory)],
+        ["CHB_PURPOSE", optionLabel(slots?.purpose)],
+        ["CHB_PURPOSE_DESCRIPTION", slots?.purposeDescription],
+      ]} />,
+      "address-details": <SummaryFields t={t} fields={[
+        ["CHB_HOUSE_NO", address?.houseNo],
+        ["CHB_STREET_NAME", address?.streetName],
+        ["CHB_LOCALITY", address?.locality?.name],
+        ["CHB_CITY", address?.city?.city?.name],
+        ["CHB_PINCODE", address?.pincode],
+        ["CHB_LANDMARK", address?.landmark],
+      ]} />,
+      "bank-details": <SummaryFields t={t} fields={[
+        ["CHB_ACCOUNT_HOLDER_NAME", bankdetails?.accountHolderName],
+        ["CHB_BANK_NAME", bankdetails?.bankName],
+        ["CHB_BANK_BRANCH_NAME", bankdetails?.bankBranchName],
+        ["CHB_IFSC_CODE", bankdetails?.ifscCode],
+        ["CHB_ACCOUNT_NUMBER", mask(bankdetails?.accountNumber)],
+        ["CHB_CONFIRM_ACCOUNT_NUMBER", mask(bankdetails?.confirmAccountNumber)],
+      ]} />,
+      "documents": <ul className="chb-summary-documents">
+        {documents?.documents?.map((doc) => {
+          const codes = doc.documentType.split(".");
+          const groupKey = `CHB_${codes.slice(0, 2).join("_")}`;
+          const typeKey = `CHB_${codes.join("_")}`;
+          return (
+            <li key={doc.fileStoreId}>
+              <div>
+                <strong>{t(groupKey)}</strong>
+                {typeKey !== groupKey && <p>{t(typeKey, { defaultValue: codes.slice(2).join(" ").replaceAll("_", " ") })}</p>}
+              </div>
+              <CHBDocument value={[doc]} Code={doc.documentType} linkLabel={t("CS_COMMON_VIEW")} />
+            </li>
+          );
+        })}
+      </ul>,
     };
     // New CHB_REVIEW_* messages describe the review state and pending submission.
     return <>
       <div className="chb-flow-heading chb-flow-actions">
         <div><h1>{t("CHB_CHECK_YOUR_DETAILS")}</h1><p>{t("CHB_REVIEW_ESTIMATED_CHARGES", { defaultValue: "Check your details and estimated charges before submitting." })}</p></div>
-        <div className="chb-flow-timer"><small>{t("CS_TIME_REMAINING")}</small><TimerValues
-          timerValues={slotlist?.existingDataSet?.timervalue?.timervalue} SlotSearchData={slotlist?.searchData}
-          draftId={slotlist?.existingDataSet?.draftId} /></div>
+        {desktopTimer}
       </div>
       <div className="chb-flow-notice chb-flow-success"><strong>{t("CHB_REVIEW_READY", { defaultValue: "Ready for your review" })}</strong>
         <div>{t("CHB_CHECK_CHECK_YOUR_ANSWERS_TEXT")}</div></div>
@@ -151,7 +193,7 @@ const CheckPage = ({ embedded = false, onEdit, onBack, pending, onSubmit, value 
           {bookingSections.map(({ route, title }, index) => <section className="chb-flow-card" key={route}>
             <div className="chb-flow-card-heading chb-flow-actions">
               <h2><span className="chb-flow-number">{index + 1}</span>{t(title)}</h2>
-              <button type="button" className="chb-flow-link" disabled={pending} onClick={() => onEdit(route)}>{t("CS_COMMON_EDIT", { defaultValue: "Edit" })}</button>
+              <button type="button" className="chb-flow-link" disabled={pending} onClick={() => onEdit(route)}>{t("CS_COMMON_CHANGE")}</button>
             </div>
             <div className="chb-flow-panel">{sectionContents[route]}</div>
           </section>)}

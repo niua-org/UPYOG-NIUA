@@ -309,7 +309,7 @@ const VenueSearch = ({ t, config, onSelect, userType, formData }) => {
         <SectionAccordion
           collapsible={false}
           className="chb-flow-card"
-          headerClassName="chb-flow-card-heading chb-flow-actions"
+          headerClassName="chb-flow-card-heading chb-flow-actions chb-venue-availability-heading"
           aria-labelledby="chb-venue-availability"
           summary={<>
             <h2 id="chb-venue-availability">Venue &amp; Availability</h2>
@@ -323,7 +323,7 @@ const VenueSearch = ({ t, config, onSelect, userType, formData }) => {
                 <Dropdown
                     t={t}
                     option={venues}
-                    className="form-field"
+                    className="form-field chb-wizard-dropdown"
                     selected={venueTypes}
                     select={(selected) => {
                         setVenueTypes(selected);
@@ -346,7 +346,7 @@ const VenueSearch = ({ t, config, onSelect, userType, formData }) => {
                 <Dropdown
                     t={t}
                     option={venuenames}
-                    className="form-field"
+                    className="form-field chb-wizard-dropdown"
                     selected={venueName}
                     select={(selected) => {
                         setVenueNames(selected);
@@ -364,7 +364,7 @@ const VenueSearch = ({ t, config, onSelect, userType, formData }) => {
                 <Dropdown
                     t={t}
                     option={venuecode}
-                    className="form-field"
+                    className="form-field chb-wizard-dropdown"
                     selected={venueCode}
                     select={setVenueCode}
                     placeholder={t("CHB_HALL_CODE_PLACEHOLDER")}
@@ -387,7 +387,7 @@ const VenueSearch = ({ t, config, onSelect, userType, formData }) => {
                 <Dropdown
                     t={t}
                     option={timeSlotOptions}
-                    className="form-field"
+                    className="form-field chb-wizard-dropdown"
                     selected={slots}
                     select={setSlots}
                     placeholder={t("CHB_VENUE_SLOTS_PLACEHOLDER")}
