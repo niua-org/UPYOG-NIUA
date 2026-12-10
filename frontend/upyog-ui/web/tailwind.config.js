@@ -12,60 +12,17 @@
 const plugin = require("tailwindcss/plugin");
 const semanticPlugin = require("./tailwind.semantic");
 const themeConfig = require("./tailwind.theme.json");
+const {
+  toCssTokenKey,
+  extractThemeCssVariables,
+  resolveColorMixVars,
+  COLOR_MIX_PROBE,
+} = require("./tailwind.theme.tokens.mjs");
 
 const baseTheme = themeConfig.config.theme || {};
 const rawExtend = baseTheme.extend || {};
 const pageContainer = rawExtend.pageContainer || {};
 const pageLayouts = Array.isArray(pageContainer.layouts) ? pageContainer.layouts : [];
-
-/**
- * Convert camelCase / slash keys into valid CSS custom property segments.
- * Example: 'borderRadius' -> 'border-radius', '1/2' -> '1-2'
- */
-const toCssTokenKey = (str) =>
-  String(str)
-    .replace(/\//g, "-")
-    .replace(/([a-z0-9]|(?=[A-Z]))([A-Z])/g, "$1-$2")
-    .toLowerCase();
-
-const getRootVarPrefix = (topLevelKey) => {
-  const tokenKey = toCssTokenKey(topLevelKey);
-  if (tokenKey === "colors") return "";
-  if (tokenKey === "font-weight") return "--weight";
-  return `--${tokenKey}`;
-};
-
-/**
- * Recursively extracts design tokens from `extend` into `:root` CSS variables.
- * Skips object arrays (e.g. `pageContainer.layouts`) to avoid `[object Object]`.
- */
-const extractThemeCssVariables = (extendObj) => {
-  const vars = {};
-  if (!extendObj || typeof extendObj !== "object") return vars;
-
-  const traverse = (obj, prefix = "") => {
-    for (const [key, value] of Object.entries(obj)) {
-      if (value === null || value === undefined || value === "") continue;
-
-      const tokenKey = toCssTokenKey(key);
-      const currentPrefix = prefix ? `${prefix}-${tokenKey}` : getRootVarPrefix(key);
-
-      if (Array.isArray(value)) {
-        if (value.some((item) => item && typeof item === "object")) continue;
-        const finalKey = currentPrefix.startsWith("--") ? currentPrefix : `--${currentPrefix}`;
-        vars[finalKey] = value.join(", ");
-      } else if (typeof value === "object") {
-        traverse(value, currentPrefix);
-      } else {
-        const finalKey = currentPrefix.startsWith("--") ? currentPrefix : `--${currentPrefix}`;
-        vars[finalKey] = String(value);
-      }
-    }
-  };
-
-  traverse(extendObj);
-  return vars;
-};
 
 /**
  * Maps a token subtree to `var(--varName, fallback)` so Tailwind utilities
@@ -120,6 +77,7 @@ const dynamicExtend = {
     ...mapSectionToCssVars(rawExtend.borderColor, "--border-color"),
   },
   boxShadow: mapSectionToCssVars(rawExtend.boxShadow, "--box-shadow"),
+  typography: mapSectionToCssVars(rawExtend.typography, "--typography"),
   gridTemplateColumns: {
     ...(rawExtend.gridTemplateColumns || {}),
     ...Object.fromEntries(pageLayouts.map((layout) => [layout.key, layout.template])),
@@ -131,8 +89,15 @@ const dynamicExtend = {
 };
 
 const variablesPlugin = plugin(function ({ addBase }) {
+  const rootVars = extractThemeCssVariables(rawExtend);
   addBase({
-    ":root": extractThemeCssVariables(rawExtend),
+    ":root": rootVars,
+    // Browsers without color-mix(): derived tokens (primary-50..900, primary-light/dark/darker)
+    // fall back to the same colours computed from the default theme. At runtime Theme.js
+    // recomputes them for the tenant's primary.main.
+    [`@supports not (color: ${COLOR_MIX_PROBE})`]: {
+      ":root": resolveColorMixVars(rootVars),
+    },
   });
 });
 
