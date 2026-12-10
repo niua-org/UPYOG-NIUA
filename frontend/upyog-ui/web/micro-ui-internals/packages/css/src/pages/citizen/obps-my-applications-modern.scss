@@ -21,7 +21,7 @@
       .obps-citizen-page-title {
         font-size: 26px !important;
         font-weight: var(--weight-bold) !important;
-        color: #1e293b !important;
+        color: var(--slate-800) !important;
         margin: 0 !important;
         letter-spacing: -0.02em;
       }
@@ -29,9 +29,9 @@
       .obps-citizen-count-badge {
         font-size: 13px;
         font-weight: var(--weight-bold);
-        color: #7c3aed;
-        background: #f5f3ff;
-        border: 1px solid #ddd6fe;
+        color: var(--primary-main);
+        background: var(--primary-50);
+        border: 1px solid var(--primary-200);
         padding: var(--spacing-xs) 12px;
         border-radius: 9999px;
       }
@@ -48,8 +48,8 @@
         gap: 6px;
         padding: var(--spacing-sm) var(--spacing-md);
         background: var(--white);
-        color: #7c3aed;
-        border: 1px solid #ddd6fe;
+        color: var(--primary-main);
+        border: 1px solid var(--primary-200);
         border-radius: 9px;
         font-size: 13px;
         font-weight: 600;
@@ -57,14 +57,14 @@
         transition: all 0.2s ease;
 
         &:hover {
-          background: #f5f3ff;
-          border-color: #c4b5fd;
+          background: var(--primary-50);
+          border-color: var(--primary-200);
         }
 
         svg {
           width: 15px;
           height: 15px;
-          stroke: #7c3aed;
+          stroke: var(--primary-main);
         }
       }
     }
@@ -82,7 +82,7 @@
   /* Individual Card */
   .obps-citizen-card {
     background: var(--white);
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--slate-200);
     border-radius: 14px;
     padding: 22px var(--spacing-lg);
     box-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.04), 0 1px 3px rgba(0, 0, 0, 0.02);
@@ -100,16 +100,16 @@
       left: 0;
       right: 0;
       height: 3.5px;
-      background: linear-gradient(90deg, #7c3aed, #6366f1);
+      background: linear-gradient(90deg, var(--primary-main), var(--primary-400));
       opacity: 0.95;
     }
 
     &.card-type-stakeholder::before {
-      background: linear-gradient(90deg, #059669, #10b981);
+      background: linear-gradient(90deg, var(--emerald-600), var(--emerald-500));
     }
 
     &:hover {
-      border-color: #cbd5e1;
+      border-color: var(--slate-300);
       box-shadow: 0 10px 24px -4px rgba(0, 0, 0, 0.08), 0 4px 8px -2px rgba(0, 0, 0, 0.03);
       transform: translateY(-2px);
     }
@@ -121,7 +121,7 @@
       gap: 12px;
       margin-bottom: var(--spacing-md);
       padding-bottom: 14px;
-      border-bottom: 1px solid #f1f5f9;
+      border-bottom: 1px solid var(--slate-100);
 
       .obps-card-id-wrap {
         display: flex;
@@ -134,7 +134,7 @@
           font-weight: var(--weight-bold);
           text-transform: uppercase;
           letter-spacing: 0.04em;
-          color: #7c3aed;
+          color: var(--primary-main);
           margin-bottom: 2px;
         }
 
@@ -143,13 +143,13 @@
           font-weight: 600;
           text-transform: uppercase;
           letter-spacing: 0.04em;
-          color: #64748b;
+          color: var(--slate-500);
         }
 
         .obps-card-id-value {
           font-size: 16px;
           font-weight: var(--weight-bold);
-          color: #0f172a;
+          color: var(--slate-900);
           letter-spacing: -0.01em;
           word-break: break-all;
           font-family: monospace, sans-serif;
@@ -168,9 +168,9 @@
         &.status-approved,
         &.status-paid,
         &.status-completed {
-          background: #ecfdf5;
-          color: #059669;
-          border: 1px solid #a7f3d0;
+          background: var(--emerald-50);
+          color: var(--emerald-600);
+          border: 1px solid var(--emerald-200);
         }
 
         &.status-pending,
@@ -180,23 +180,23 @@
         &.status-pendingpayment,
         &.status-send_to_architect,
         &.status-scrutiny {
-          background: #fffbeb;
-          color: #d97706;
-          border: 1px solid #fde68a;
+          background: var(--amber-50);
+          color: var(--amber-600);
+          border: 1px solid var(--amber-200);
         }
 
         &.status-rejected,
         &.status-cancelled,
         &.status-inactive {
-          background: #fef2f2;
-          color: #dc2626;
-          border: 1px solid #fecaca;
+          background: var(--danger-50);
+          color: var(--danger-600);
+          border: 1px solid var(--danger-200);
         }
 
         &.status-default {
-          background: #f1f5f9;
-          color: #475569;
-          border: 1px solid #e2e8f0;
+          background: var(--slate-100);
+          color: var(--slate-600);
+          border: 1px solid var(--slate-200);
         }
       }
     }
@@ -219,7 +219,7 @@
         .obps-field-label {
           font-size: 11.5px;
           font-weight: 600;
-          color: #64748b;
+          color: var(--slate-500);
           text-transform: uppercase;
           letter-spacing: 0.03em;
         }
@@ -227,11 +227,11 @@
         .obps-field-value {
           font-size: 13.5px;
           font-weight: 600;
-          color: #1e293b;
+          color: var(--slate-800);
           word-break: break-word;
 
           &.highlight-sla {
-            color: #d97706;
+            color: var(--amber-600);
             font-weight: var(--weight-bold);
           }
         }
@@ -243,7 +243,7 @@
       align-items: center;
       gap: 10px;
       padding-top: 14px;
-      border-top: 1px solid #f1f5f9;
+      border-top: 1px solid var(--slate-100);
       flex-wrap: wrap;
 
       a {
@@ -259,9 +259,9 @@
         justify-content: center;
         gap: 6px;
         padding: 9px var(--spacing-md);
-        background: #f8fafc;
-        color: #7c3aed;
-        border: 1px solid #ddd6fe;
+        background: var(--slate-50);
+        color: var(--primary-main);
+        border: 1px solid var(--primary-200);
         border-radius: 9px;
         font-size: 13.5px;
         font-weight: 600;
@@ -269,9 +269,9 @@
         transition: all 0.2s ease;
 
         &:hover {
-          background: #7c3aed;
+          background: var(--primary-main);
           color: var(--white);
-          border-color: #7c3aed;
+          border-color: var(--primary-main);
         }
       }
 
@@ -282,19 +282,19 @@
         justify-content: center;
         gap: 6px;
         padding: 9px var(--spacing-md);
-        background: #7c3aed;
+        background: var(--primary-main);
         color: var(--white);
         border: none;
         border-radius: 9px;
         font-size: 13.5px;
         font-weight: 600;
         cursor: pointer;
-        box-shadow: 0 2px 6px rgba(124, 58, 237, 0.2);
+        box-shadow: 0 2px 6px color-mix(in srgb, var(--primary-main) 20%, transparent);
         transition: all 0.2s ease;
 
         &:hover {
-          background: #6d28d9;
-          box-shadow: 0 4px 12px rgba(124, 58, 237, 0.3);
+          background: var(--primary-main);
+          box-shadow: 0 4px 12px color-mix(in srgb, var(--primary-main) 30%, transparent);
         }
       }
 
@@ -312,12 +312,12 @@
         font-size: 13.5px;
         font-weight: 600;
         cursor: pointer;
-        box-shadow: 0 2px 6px rgba(168, 34, 39, 0.2);
+        box-shadow: 0 2px 6px color-mix(in srgb, var(--primary-main) 20%, transparent);
         transition: all 0.2s ease;
 
         &:hover {
-          background: #8e1c21;
-          box-shadow: 0 4px 12px rgba(168, 34, 39, 0.3);
+          background: var(--primary-700);
+          box-shadow: 0 4px 12px color-mix(in srgb, var(--primary-main) 30%, transparent);
         }
       }
     }
@@ -326,7 +326,7 @@
   /* Search Footer Banner */
   .obps-search-footer-card {
     background: var(--white);
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--slate-200);
     border-radius: 14px;
     padding: 18px var(--spacing-lg);
     margin-top: var(--spacing-lg);
@@ -345,8 +345,8 @@
       .obps-search-icon {
         width: 36px;
         height: 36px;
-        background: #f5f3ff;
-        color: #7c3aed;
+        background: var(--primary-50);
+        color: var(--primary-main);
         border-radius: var(--border-radius-md);
         display: flex;
         align-items: center;
@@ -356,14 +356,14 @@
         svg {
           width: 18px;
           height: 18px;
-          stroke: #7c3aed;
+          stroke: var(--primary-main);
         }
       }
 
       .obps-search-desc {
         font-size: 14px;
         font-weight: 600;
-        color: #334155;
+        color: var(--slate-700);
       }
     }
 
@@ -372,7 +372,7 @@
       align-items: center;
       gap: 6px;
       padding: 9px 18px;
-      background: #7c3aed;
+      background: var(--primary-main);
       color: var(--white) !important;
       border-radius: 9px;
       font-size: 13.5px;
@@ -381,7 +381,7 @@
       transition: all 0.2s ease;
 
       &:hover {
-        background: #6d28d9;
+        background: var(--primary-main);
         transform: translateY(-1px);
       }
     }
@@ -392,7 +392,7 @@
     text-align: center;
     padding: 48px var(--spacing-lg);
     background: var(--white);
-    border: 1px dashed #cbd5e1;
+    border: 1px dashed var(--slate-300);
     border-radius: var(--border-radius-lg);
     margin: var(--spacing-lg) 0;
 
@@ -400,30 +400,30 @@
       width: 56px;
       height: 56px;
       margin: 0 auto var(--spacing-md);
-      background: #f5f3ff;
+      background: var(--primary-50);
       border-radius: 50%;
       display: flex;
       align-items: center;
       justify-content: center;
-      color: #7c3aed;
+      color: var(--primary-main);
 
       svg {
         width: 28px;
         height: 28px;
-        stroke: #7c3aed;
+        stroke: var(--primary-main);
       }
     }
 
     .obps-empty-title {
       font-size: 17px;
       font-weight: var(--weight-bold);
-      color: #1e293b;
+      color: var(--slate-800);
       margin-bottom: 6px;
     }
 
     .obps-empty-subtitle {
       font-size: 13.5px;
-      color: #64748b;
+      color: var(--slate-500);
     }
   }
 }
@@ -471,7 +471,7 @@
       .obps-details-page-title {
         font-size: 26px !important;
         font-weight: var(--weight-bold) !important;
-        color: #1e293b !important;
+        color: var(--slate-800) !important;
         margin: 0 !important;
         letter-spacing: -0.02em;
       }
@@ -488,9 +488,9 @@
         align-items: center !important;
         gap: 6px;
         padding: var(--spacing-sm) var(--spacing-md) !important;
-        background: #f8fafc !important;
-        color: #334155 !important;
-        border: 1px solid #cbd5e1 !important;
+        background: var(--slate-50) !important;
+        color: var(--slate-700) !important;
+        border: 1px solid var(--slate-300) !important;
         border-radius: var(--border-radius-md) !important;
         font-size: 13px !important;
         font-weight: 600 !important;
@@ -498,13 +498,13 @@
         transition: all 0.2s ease !important;
 
         &:hover {
-          background: #f1f5f9 !important;
-          color: #0f172a !important;
-          border-color: #94a3b8 !important;
+          background: var(--slate-100) !important;
+          color: var(--slate-900) !important;
+          border-color: var(--slate-400) !important;
         }
 
         svg {
-          stroke: #7c3aed;
+          stroke: var(--primary-main);
         }
       }
 
@@ -514,7 +514,7 @@
         .multiLinkHeader {
           padding: var(--spacing-sm) var(--spacing-md);
           border-radius: var(--border-radius-md);
-          background: #7c3aed;
+          background: var(--primary-main);
           color: var(--white);
           font-size: 13px;
           font-weight: 600;
@@ -522,7 +522,7 @@
           transition: background 0.2s;
 
           &:hover {
-            background: #6d28d9;
+            background: var(--primary-main);
           }
         }
       }
@@ -531,8 +531,8 @@
 
   /* 1. Hero Overview Card */
   .obps-app-hero-card {
-    background: linear-gradient(135deg, var(--white) 0%, #fbfaff 100%);
-    border: 1px solid #e2e8f0;
+    background: linear-gradient(135deg, var(--white) 0%, var(--primary-50) 100%);
+    border: 1px solid var(--slate-200);
     border-radius: var(--border-radius-lg);
     padding: var(--spacing-lg) 28px;
     margin-bottom: var(--spacing-lg);
@@ -547,7 +547,7 @@
       left: 0;
       right: 0;
       height: 4px;
-      background: linear-gradient(90deg, #7c3aed, #6366f1);
+      background: linear-gradient(90deg, var(--primary-main), var(--primary-400));
     }
 
     .obps-app-hero-header {
@@ -566,14 +566,14 @@
           font-weight: var(--weight-bold);
           text-transform: uppercase;
           letter-spacing: 0.05em;
-          color: #64748b;
+          color: var(--slate-500);
           margin-bottom: var(--spacing-xs);
         }
 
         .obps-app-id-value {
           font-size: 20px;
           font-weight: 800;
-          color: #0f172a;
+          color: var(--slate-900);
           letter-spacing: -0.01em;
           font-family: monospace, sans-serif;
         }
@@ -581,7 +581,7 @@
         .obps-app-sub-id {
           font-size: 13px;
           font-weight: 600;
-          color: #64748b;
+          color: var(--slate-500);
           margin-top: var(--spacing-xs);
           display: flex;
           align-items: center;
@@ -603,9 +603,9 @@
         &.status-approved,
         &.status-paid,
         &.status-completed {
-          background: #ecfdf5;
-          color: #059669;
-          border: 1px solid #a7f3d0;
+          background: var(--emerald-50);
+          color: var(--emerald-600);
+          border: 1px solid var(--emerald-200);
         }
 
         &.status-pending,
@@ -615,23 +615,23 @@
         &.status-pendingpayment,
         &.status-send_to_architect,
         &.status-scrutiny {
-          background: #fffbeb;
-          color: #d97706;
-          border: 1px solid #fde68a;
+          background: var(--amber-50);
+          color: var(--amber-600);
+          border: 1px solid var(--amber-200);
         }
 
         &.status-rejected,
         &.status-cancelled,
         &.status-inactive {
-          background: #fef2f2;
-          color: #dc2626;
-          border: 1px solid #fecaca;
+          background: var(--danger-50);
+          color: var(--danger-600);
+          border: 1px solid var(--danger-200);
         }
 
         &.status-default {
-          background: #f1f5f9;
-          color: #475569;
-          border: 1px solid #e2e8f0;
+          background: var(--slate-100);
+          color: var(--slate-600);
+          border: 1px solid var(--slate-200);
         }
       }
     }
@@ -649,7 +649,7 @@
         .obps-app-summary-label {
           font-size: 12px;
           font-weight: 600;
-          color: #64748b;
+          color: var(--slate-500);
           text-transform: uppercase;
           letter-spacing: 0.03em;
         }
@@ -657,7 +657,7 @@
         .obps-app-summary-val {
           font-size: 14.5px;
           font-weight: var(--weight-bold);
-          color: #1e293b;
+          color: var(--slate-800);
           word-break: break-word;
         }
       }
@@ -667,7 +667,7 @@
   /* 2. Standard Section Card */
   .obps-details-card {
     background: var(--white);
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--slate-200);
     border-radius: var(--border-radius-lg);
     padding: var(--spacing-lg) 28px;
     margin-bottom: var(--spacing-lg);
@@ -679,19 +679,19 @@
       align-items: center;
       padding-bottom: 14px;
       margin-bottom: 20px;
-      border-bottom: 1.5px solid #f1f5f9;
+      border-bottom: 1.5px solid var(--slate-100);
 
       .obps-section-title {
         font-size: 17px;
         font-weight: var(--weight-bold);
-        color: #0f172a;
+        color: var(--slate-900);
         letter-spacing: -0.01em;
         display: flex;
         align-items: center;
         gap: 10px;
 
         svg {
-          stroke: #7c3aed;
+          stroke: var(--primary-main);
         }
       }
     }
@@ -732,7 +732,7 @@
         h2 {
           font-size: 12px !important;
           font-weight: 600 !important;
-          color: #64748b !important;
+          color: var(--slate-500) !important;
           text-transform: uppercase !important;
           letter-spacing: 0.03em !important;
           margin: 0 !important;
@@ -745,7 +745,7 @@
         p {
           font-size: 14.5px !important;
           font-weight: 600 !important;
-          color: #0f172a !important;
+          color: var(--slate-900) !important;
           line-height: 1.4 !important;
           margin: 0 !important;
           word-break: break-word !important;
@@ -762,8 +762,8 @@
     /* Sub Owner Card */
     .obps-sub-owner-card {
       grid-column: 1 / -1;
-      background: #f8fafc;
-      border: 1px solid #e2e8f0;
+      background: var(--slate-50);
+      border: 1px solid var(--slate-200);
       border-radius: 12px;
       padding: var(--spacing-md) 20px;
       margin-bottom: 12px;
@@ -771,10 +771,10 @@
       .obps-sub-owner-title {
         font-size: 14px;
         font-weight: var(--weight-bold);
-        color: #334155;
+        color: var(--slate-700);
         margin-bottom: 12px;
         padding-bottom: var(--spacing-sm);
-        border-bottom: 1px solid #e2e8f0;
+        border-bottom: 1px solid var(--slate-200);
         display: flex;
         align-items: center;
         gap: 8px;
@@ -784,8 +784,8 @@
     /* NOC Card */
     .obps-noc-card {
       grid-column: 1 / -1;
-      background: #f8fafc;
-      border: 1px solid #e2e8f0;
+      background: var(--slate-50);
+      border: 1px solid var(--slate-200);
       border-radius: 12px;
       padding: 18px 20px;
       margin-bottom: var(--spacing-md);
@@ -796,12 +796,12 @@
         align-items: center;
         margin-bottom: 14px;
         padding-bottom: 10px;
-        border-bottom: 1px solid #e2e8f0;
+        border-bottom: 1px solid var(--slate-200);
 
         .obps-noc-title {
           font-size: 15px;
           font-weight: var(--weight-bold);
-          color: #0f172a;
+          color: var(--slate-900);
         }
       }
     }
@@ -818,8 +818,8 @@
         flex: 1 1 calc(50% - 16px);
         min-width: 280px;
         max-width: 100%;
-        background: #f8fafc;
-        border: 1px solid #e2e8f0;
+        background: var(--slate-50);
+        border: 1px solid var(--slate-200);
         border-radius: 12px;
         padding: var(--spacing-md) 18px;
         display: flex;
@@ -831,8 +831,8 @@
 
         &:hover {
           background: var(--white);
-          border-color: #cbd5e1;
-          box-shadow: 0 6px 16px -2px rgba(124, 58, 237, 0.08), 0 2px 6px -1px rgba(0, 0, 0, 0.04);
+          border-color: var(--slate-300);
+          box-shadow: 0 6px 16px -2px color-mix(in srgb, var(--primary-main) 8%, transparent), 0 2px 6px -1px rgba(0, 0, 0, 0.04);
           transform: translateY(-2px);
         }
 
@@ -841,12 +841,12 @@
           align-items: center;
           justify-content: space-between;
           padding-bottom: var(--spacing-sm);
-          border-bottom: 1px solid #e2e8f0;
+          border-bottom: 1px solid var(--slate-200);
 
           .obps-doc-category-label {
             font-size: 13px;
             font-weight: var(--weight-bold);
-            color: #334155;
+            color: var(--slate-700);
             text-transform: uppercase;
             letter-spacing: 0.03em;
           }
@@ -864,22 +864,22 @@
             gap: 12px !important;
             padding: 10px 14px !important;
             background: var(--white) !important;
-            border: 1px solid #e2e8f0 !important;
+            border: 1px solid var(--slate-200) !important;
             border-radius: var(--border-radius-md) !important;
             text-decoration: none !important;
             transition: all 0.2s ease !important;
 
             &:hover {
-              border-color: #7c3aed !important;
-              background: #fbfaff !important;
+              border-color: var(--primary-main) !important;
+              background: var(--primary-50) !important;
             }
 
             .app-details-doc-icon-wrap {
               width: 36px !important;
               height: 36px !important;
               border-radius: var(--border-radius-md) !important;
-              background: #f5f3ff !important;
-              color: #7c3aed !important;
+              background: var(--primary-50) !important;
+              color: var(--primary-main) !important;
               display: flex !important;
               align-items: center !important;
               justify-content: center !important;
@@ -888,7 +888,7 @@
               svg {
                 width: 18px !important;
                 height: 18px !important;
-                fill: #7c3aed !important;
+                fill: var(--primary-main) !important;
               }
             }
 
@@ -902,7 +902,7 @@
               .app-details-doc-title {
                 font-size: 13.5px !important;
                 font-weight: 600 !important;
-                color: #0f172a !important;
+                color: var(--slate-900) !important;
                 margin: 0 !important;
                 line-height: 1.3 !important;
                 word-break: break-word !important;
@@ -912,7 +912,7 @@
             .app-details-doc-action {
               font-size: 13px !important;
               font-weight: 600 !important;
-              color: #7c3aed !important;
+              color: var(--primary-main) !important;
               white-space: nowrap !important;
               flex-shrink: 0 !important;
             }
@@ -931,9 +931,9 @@
       align-items: center;
       gap: 8px;
       padding: var(--spacing-sm) 14px;
-      background: #f5f3ff;
-      color: #7c3aed;
-      border: 1px solid #ddd6fe;
+      background: var(--primary-50);
+      color: var(--primary-main);
+      border: 1px solid var(--primary-200);
       border-radius: var(--border-radius-md);
       font-size: 13px;
       font-weight: 600;
@@ -942,15 +942,15 @@
       transition: all 0.2s ease;
 
       &:hover {
-        background: #ede9fe;
+        background: var(--primary-100);
       }
     }
   }
 
   /* Action Bar & Agreement Checkbox */
   .obps-agreement-wrap {
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
+    background: var(--slate-50);
+    border: 1px solid var(--slate-200);
     border-radius: 12px;
     padding: var(--spacing-md) 20px;
     margin-top: 20px;
@@ -963,7 +963,7 @@
   }
 
   .obps-action-submit-btn {
-    background: #7c3aed !important;
+    background: var(--primary-main) !important;
     color: var(--white) !important;
     border-radius: var(--border-radius-md) !important;
     font-weight: 600 !important;
@@ -973,11 +973,11 @@
     transition: background 0.2s !important;
 
     &:hover {
-      background: #6d28d9 !important;
+      background: var(--primary-main) !important;
     }
 
     &.submit-bar-disabled {
-      background: #cbd5e1 !important;
+      background: var(--slate-300) !important;
       cursor: not-allowed !important;
     }
   }

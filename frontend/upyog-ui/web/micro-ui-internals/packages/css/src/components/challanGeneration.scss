@@ -101,7 +101,7 @@
 }
 
 .cg-doc-pdf-bg {
-  background: #f6f6f6;
+  background: var(--neutral-100);
   padding: 8px
 }
 
@@ -190,12 +190,12 @@
 }
 
 .cg-clear-search-border {
-  border: 1px solid #e0e0e0;
+  border: 1px solid var(--neutral-200);
   padding: 6px
 }
 
 .cg-clear-search-mobile {
-  border: 1px solid #e0e0e0;
+  border: 1px solid var(--neutral-200);
   padding: 6px;
   margin-top: 5px
 }
@@ -300,7 +300,7 @@
 
 /* Action link color used in utils getActionButton */
 .cg-link-action {
-  color: #FE7A51;
+  color: var(--primary-light);
   cursor: pointer
 }
 
@@ -321,7 +321,7 @@
     h1 {
       font-size: 24px;
       font-weight: var(--weight-bold);
-      color: #1e293b;
+      color: var(--slate-800);
       display: flex;
       align-items: center;
       gap: 12px;
@@ -375,7 +375,7 @@
   /* Quick Navigation Links Card */
   .challan-inbox-links-card {
     background: var(--white);
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--slate-200);
     border-radius: 12px;
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
     padding: var(--spacing-md) 18px;
@@ -386,14 +386,14 @@
       align-items: center;
       gap: 10px;
       padding-bottom: 12px;
-      border-bottom: 1px solid #f1f5f9;
+      border-bottom: 1px solid var(--slate-100);
       margin-bottom: 12px;
 
       .logo {
         width: 34px;
         height: 34px;
         border-radius: var(--border-radius-md);
-        background: #fef2f2;
+        background: var(--danger-50);
         color: var(--primary-main);
         display: flex;
         align-items: center;
@@ -409,7 +409,7 @@
       .text {
         font-size: 15px;
         font-weight: var(--weight-bold);
-        color: #1e293b;
+        color: var(--slate-800);
         margin-left: var(--spacing-xs);
       }
     }
@@ -434,7 +434,7 @@
           border-radius: var(--border-radius-md);
           font-size: 13.5px;
           font-weight: var(--weight-medium);
-          color: #475569;
+          color: var(--slate-600);
           text-decoration: none;
           transition: all 0.2s ease;
 
@@ -442,12 +442,12 @@
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            color: #64748b;
+            color: var(--slate-500);
             flex-shrink: 0;
           }
 
           &:hover {
-            background: #f8fafc;
+            background: var(--slate-50);
             color: var(--primary-main);
 
             .link-icon {
@@ -463,7 +463,7 @@
   .challan-filter-box {
     .filter-card.challan-filter-card {
       background: var(--white);
-      border: 1px solid #e2e8f0;
+      border: 1px solid var(--slate-200);
       border-radius: 12px;
       box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
       padding: 18px 20px;
@@ -474,7 +474,7 @@
         align-items: center;
         justify-content: space-between;
         padding-bottom: 14px;
-        border-bottom: 1px solid #f1f5f9;
+        border-bottom: 1px solid var(--slate-100);
         margin-bottom: 18px;
 
         .filter-label {
@@ -483,10 +483,10 @@
           gap: 8px;
           font-size: 15px;
           font-weight: var(--weight-bold);
-          color: #1e293b;
+          color: var(--slate-800);
 
           svg path {
-            fill: #475569;
+            fill: var(--slate-600);
           }
         }
 
@@ -501,7 +501,7 @@
           transition: background 0.2s;
 
           &:hover {
-            background: #fee2e2;
+            background: var(--danger-100);
           }
         }
       }
@@ -512,7 +512,7 @@
         .filter-label {
           font-size: 13px;
           font-weight: 600;
-          color: #475569;
+          color: var(--slate-600);
           text-transform: uppercase;
           letter-spacing: 0.04em;
           margin-bottom: 10px;
@@ -525,7 +525,7 @@
             display: flex;
             align-items: center;
             font-size: 13.5px;
-            color: #334155;
+            color: var(--slate-700);
             cursor: pointer;
             gap: 8px;
           }
@@ -547,7 +547,7 @@
           transition: background 0.2s ease;
 
           &:hover:not(:disabled) {
-            background-color: #891b1f;
+            background-color: var(--primary-700);
           }
 
           &:disabled {
@@ -571,7 +571,7 @@
   /* Search Card */
   .challan-search-card {
     background: var(--white);
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--slate-200);
     border-radius: 12px;
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
     padding: 20px var(--spacing-lg);
@@ -593,11 +593,11 @@
       gap: 8px;
       font-size: 15px;
       font-weight: var(--weight-bold);
-      color: #1e293b;
+      color: var(--slate-800);
       margin-bottom: var(--spacing-md);
 
       svg {
-        color: #64748b;
+        color: var(--slate-500);
       }
     }
 
@@ -642,7 +642,7 @@
           label {
             font-size: 13px !important;
             font-weight: 600 !important;
-            color: #475569 !important;
+            color: var(--slate-600) !important;
             margin-bottom: 6px !important;
             padding: 0 !important;
             display: block !important;
@@ -653,10 +653,10 @@
           .text-input {
             height: 42px !important;
             border-radius: var(--border-radius-md) !important;
-            border: 1px solid #cbd5e1 !important;
+            border: 1px solid var(--slate-300) !important;
 
             font-size: 14px !important;
-            color: #1e293b !important;
+            color: var(--slate-800) !important;
             width: 100% !important;
             box-sizing: border-box !important;
             margin: 0 !important;
@@ -664,7 +664,7 @@
 
             &:focus {
               border-color: var(--primary-main) !important;
-              box-shadow: 0 0 0 3px rgba(168, 34, 39, 0.12) !important;
+              box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary-main) 12%, transparent) !important;
             }
           }
         }
@@ -718,7 +718,7 @@
           }
 
           &:hover {
-            background-color: #891b1f !important;
+            background-color: var(--primary-700) !important;
           }
         }
 
@@ -734,7 +734,7 @@
           .link-label {
             font-size: 13.5px !important;
             font-weight: 600 !important;
-            color: #64748b !important;
+            color: var(--slate-500) !important;
             cursor: pointer !important;
             text-decoration: none !important;
             padding: var(--spacing-sm) 12px !important;
@@ -744,8 +744,8 @@
             margin: 0 !important;
 
             &:hover {
-              background: #f1f5f9 !important;
-              color: #0f172a !important;
+              background: var(--slate-100) !important;
+              color: var(--slate-900) !important;
             }
           }
         }
@@ -756,7 +756,7 @@
   /* Table Results Area */
   .challan-table-result {
     background: var(--white);
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--slate-200);
     border-radius: 12px;
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
     overflow: hidden;
@@ -773,17 +773,17 @@
       margin: 0;
 
       thead {
-        background: #f8fafc;
-        border-bottom: 2px solid #e2e8f0;
+        background: var(--slate-50);
+        border-bottom: 2px solid var(--slate-200);
 
         th {
           padding: 14px 18px;
           font-size: 12.5px;
           font-weight: var(--weight-bold);
-          color: #475569;
+          color: var(--slate-600);
           text-transform: uppercase;
           letter-spacing: 0.04em;
-          border-bottom: 1px solid #e2e8f0;
+          border-bottom: 1px solid var(--slate-200);
           border-top: none;
           white-space: nowrap;
           text-align: left;
@@ -795,22 +795,22 @@
 
         tr {
           transition: background-color 0.15s ease;
-          border-bottom: 1px solid #f1f5f9;
+          border-bottom: 1px solid var(--slate-100);
 
           &:nth-child(even) {
             background-color: #fafbfc;
           }
 
           &:hover {
-            background-color: #f1f5f9;
+            background-color: var(--slate-100);
           }
 
           td {
             padding: 14px 18px;
             font-size: 13.5px;
-            color: #1e293b;
+            color: var(--slate-800);
             border-top: none;
-            border-bottom: 1px solid #f1f5f9;
+            border-bottom: 1px solid var(--slate-100);
             vertical-align: middle;
             text-align: left;
           }
@@ -824,18 +824,18 @@
         display: inline-flex;
         align-items: center;
         padding: var(--spacing-xs) 10px;
-        background: #fef2f2;
+        background: var(--danger-50);
         color: var(--primary-main);
         font-size: 13px;
         font-weight: 600;
         border-radius: 6px;
         text-decoration: none;
-        border: 1px solid #fecaca;
+        border: 1px solid var(--danger-200);
         transition: all 0.2s ease;
 
         &:hover {
-          background: #fee2e2;
-          border-color: #fca5a5;
+          background: var(--danger-100);
+          border-color: var(--danger-300);
           text-decoration: underline;
         }
       }
@@ -843,23 +843,23 @@
 
     .challan-cell-payee {
       font-weight: 600;
-      color: #1e293b;
+      color: var(--slate-800);
     }
 
     .challan-cell-offence {
-      color: #475569;
+      color: var(--slate-600);
       font-size: 13px;
     }
 
     .challan-amount-cell {
       font-weight: var(--weight-bold);
       font-size: 14px;
-      color: #0f172a;
+      color: var(--slate-900);
     }
 
     .challan-date-cell {
       font-size: 13px;
-      color: #64748b;
+      color: var(--slate-500);
       white-space: nowrap;
     }
 
@@ -888,9 +888,9 @@
       }
 
       &.challan-status-cancelled {
-        background-color: #fee2e2;
-        color: #b91c1c;
-        border: 1px solid #fecaca;
+        background-color: var(--danger-100);
+        color: var(--danger-700);
+        border: 1px solid var(--danger-200);
       }
 
       &.challan-status-pending {
@@ -908,18 +908,18 @@
       gap: 14px;
       padding: 14px 20px;
       background: var(--white);
-      border-top: 1px solid #e2e8f0;
+      border-top: 1px solid var(--slate-200);
       font-size: 13px;
-      color: #64748b;
+      color: var(--slate-500);
 
       select {
         height: 32px;
         padding: 0 10px;
         border-radius: 6px;
-        border: 1px solid #cbd5e1;
+        border: 1px solid var(--slate-300);
         background: var(--white);
         font-size: 13px;
-        color: #1e293b;
+        color: var(--slate-800);
       }
 
       button {
@@ -930,16 +930,16 @@
         height: 32px;
         padding: 0 var(--spacing-sm);
         border-radius: 6px;
-        border: 1px solid #e2e8f0;
+        border: 1px solid var(--slate-200);
         background: var(--white);
-        color: #475569;
+        color: var(--slate-600);
         cursor: pointer;
         transition: all 0.2s;
 
         &:hover:not(:disabled) {
-          background: #f1f5f9;
-          border-color: #cbd5e1;
-          color: #0f172a;
+          background: var(--slate-100);
+          border-color: var(--slate-300);
+          color: var(--slate-900);
         }
 
         &:disabled {
@@ -953,7 +953,7 @@
   /* Empty State */
   .challan-empty-card {
     border-radius: 12px;
-    border: 1px dashed #cbd5e1;
+    border: 1px dashed var(--slate-300);
     background: #fafbfc;
     padding: 48px var(--spacing-lg);
     margin: 0 !important;
@@ -975,13 +975,13 @@
       .challan-empty-title {
         font-size: 17px;
         font-weight: var(--weight-bold);
-        color: #1e293b;
+        color: var(--slate-800);
         margin-bottom: 6px;
       }
 
       .challan-empty-desc {
         font-size: 13.5px;
-        color: #64748b;
+        color: var(--slate-500);
         margin-bottom: 20px;
         line-height: 1.5;
       }
@@ -1000,7 +1000,7 @@
         transition: background 0.2s ease;
 
         &:hover {
-          background: #891b1f;
+          background: var(--primary-700);
         }
       }
     }

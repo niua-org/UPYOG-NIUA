@@ -20,19 +20,19 @@
   background-color: transparent;
 }
 .employeeForgotPassword .employeeCard .field .field-container .component-in-front {
-  border: 1px solid #d4cde2;
+  border: 1px solid var(--primary-200);
   border-right: none;
   height: 40px !important;
   margin-top: 0 !important;
-  background-color: #f4f3f7;
+  background-color: var(--primary-100);
 }
 @screen dt {
   .employeeForgotPassword .employeeCard .field .field-container .component-in-front {
-    border: 1px solid #d4cde2;
+    border: 1px solid var(--primary-200);
     border-right: none;
     height: 40px !important;
     margin-top: 0 !important;
-    background-color: #f4f3f7;
+    background-color: var(--primary-100);
   }
  .loginFormStyleEmployee .employeeCard, .banner .bannerCard{
     min-width: 270px !important;

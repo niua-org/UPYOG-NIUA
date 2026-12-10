@@ -94,13 +94,13 @@ const moduleColorMap = {
   PT: { color: "#1d4ed8", bg: "#eff6ff", border: "#dbeafe" },
   WS: { color: "#0f766e", bg: "#f0fdfa", border: "#ccfbf1" },
   TL: { color: "#059669", bg: "#ecfdf5", border: "#d1fae5" },
-  OBPS: { color: "#7c3aed", bg: "#f5f3ff", border: "#ede9fe" },
-  BPA: { color: "#7c3aed", bg: "#f5f3ff", border: "#ede9fe" },
-  OBPAS: { color: "#7c3aed", bg: "#f5f3ff", border: "#ede9fe" },
+  OBPS: { color: "var(--primary-main)", bg: "var(--primary-50)", border: "var(--primary-100)" },
+  BPA: { color: "var(--primary-main)", bg: "var(--primary-50)", border: "var(--primary-100)" },
+  OBPAS: { color: "var(--primary-main)", bg: "var(--primary-50)", border: "var(--primary-100)" },
   PGR: { color: "#ea580c", bg: "#fff7ed", border: "#ffedd5" },
-  MCollect: { color: "#86198f", bg: "#fdf4ff", border: "#fae8ff" },
-  mCollect: { color: "#86198f", bg: "#fdf4ff", border: "#fae8ff" },
-  PTR: { color: "#db2777", bg: "#fdf2f8", border: "#fce7f3" },
+  MCollect: { color: "var(--primary-800)", bg: "var(--primary-50)", border: "var(--primary-100)" },
+  mCollect: { color: "var(--primary-800)", bg: "var(--primary-50)", border: "var(--primary-100)" },
+  PTR: { color: "var(--primary-main)", bg: "var(--primary-50)", border: "var(--primary-100)" },
   FSM: { color: "#d97706", bg: "#fffbeb", border: "#fef3c7" },
   Ewaste: { color: "#0891b2", bg: "#ecfeff", border: "#cffafe" },
   EWASTE: { color: "#0891b2", bg: "#ecfeff", border: "#cffafe" },
@@ -171,7 +171,7 @@ const CitizenHome = ({ modules = [], getCitizenMenu, fetchedCitizen, isLoading }
       }));
       const rawHeader = mdmsDataObj?.header;
       const header = rawHeader ? (t(rawHeader) !== rawHeader ? t(rawHeader) : rawHeader.replace("ACTION_TEST_", "").replace(/_/g, " ")) : code;
-      const theme = moduleColorMap[code] || { color: "#1F1887", bg: "#EEF2FF", border: "#E0E7FF" };
+      const theme = moduleColorMap[code] || { color: "var(--primary-800)", bg: "var(--primary-100)", border: "var(--primary-100)" };
 
       return {
         code,

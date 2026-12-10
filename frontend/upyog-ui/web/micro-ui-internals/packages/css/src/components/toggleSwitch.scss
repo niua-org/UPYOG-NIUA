@@ -15,7 +15,7 @@
     border-radius: 100px;
     position: relative;
     transition: background-color .2s;
-    border: 1px solid #bbb;
+    border: 1px solid var(--neutral-400);
   }
   
   .react-switch-label .react-switch-button {

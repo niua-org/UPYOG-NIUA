@@ -5,7 +5,7 @@
 
   .tooltip .tooltiptext {
     visibility: hidden;
-    background-color: #555;
+    background-color: var(--neutral-600);
     color: var(--white);
     text-align: left;
     border-radius: 6px;
@@ -26,7 +26,7 @@
     margin-left: -5px;
     border-width: 5px;
     border-style: solid;
-    border-color: #555 transparent transparent transparent;
+    border-color: var(--neutral-600) transparent transparent transparent;
   }
 
   .tooltip:hover .tooltiptext {

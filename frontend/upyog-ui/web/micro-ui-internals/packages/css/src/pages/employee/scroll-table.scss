@@ -74,7 +74,7 @@ box-shadow: 2px 2px 2px rgba(0, 0, 0, 0.1);
 flex: none;
 flex-grow: 0;
 margin: 0px 0px;
-color: #B1B4B6;
+color: var(--neutral-400);
 }
 .table-switch-card-inactive:hover{
     background: #fffffc;

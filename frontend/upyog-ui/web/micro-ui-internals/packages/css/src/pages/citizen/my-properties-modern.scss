@@ -20,7 +20,7 @@
       .pt-citizen-my-properties-title {
         font-size: 26px !important;
         font-weight: var(--weight-bold) !important;
-        color: #1e293b !important;
+        color: var(--slate-800) !important;
         margin: 0 !important;
         letter-spacing: -0.02em;
       }
@@ -29,8 +29,8 @@
         font-size: 13px;
         font-weight: var(--weight-bold);
         color: var(--primary-main);
-        background: #fff1f2;
-        border: 1px solid #fecaca;
+        background: var(--primary-50);
+        border: 1px solid var(--primary-200);
         padding: var(--spacing-xs) 12px;
         border-radius: 9999px;
       }
@@ -49,13 +49,13 @@
       font-weight: 600 !important;
       text-decoration: none !important;
       cursor: pointer !important;
-      box-shadow: 0 2px 8px rgba(168, 34, 39, 0.25) !important;
+      box-shadow: 0 2px 8px color-mix(in srgb, var(--primary-main) 25%, transparent) !important;
       transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
 
       &:hover {
-        background: #8e1c21 !important;
+        background: var(--primary-700) !important;
         transform: translateY(-1px);
-        box-shadow: 0 4px 14px rgba(168, 34, 39, 0.35) !important;
+        box-shadow: 0 4px 14px color-mix(in srgb, var(--primary-main) 35%, transparent) !important;
       }
 
       svg {
@@ -75,7 +75,7 @@
   /* Individual Property Card */
   .pt-citizen-prop-card {
     background: var(--white);
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--slate-200);
     border-radius: 14px;
     padding: 22px var(--spacing-lg);
     box-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.04), 0 1px 3px rgba(0, 0, 0, 0.02);
@@ -93,13 +93,13 @@
       left: 0;
       right: 0;
       height: 3.5px;
-      background: linear-gradient(90deg, var(--primary-main), #f97316);
+      background: linear-gradient(90deg, var(--primary-main), var(--primary-dark));
       opacity: 0.9;
     }
 
     &:hover {
       box-shadow: 0 8px 24px -4px rgba(0, 0, 0, 0.08), 0 4px 10px rgba(0, 0, 0, 0.03);
-      border-color: #cbd5e1;
+      border-color: var(--slate-300);
       transform: translateY(-2px);
     }
 
@@ -110,7 +110,7 @@
       gap: 12px;
       padding-bottom: 14px;
       margin-bottom: var(--spacing-md);
-      border-bottom: 1px solid #f1f5f9;
+      border-bottom: 1px solid var(--slate-100);
 
       .pt-citizen-prop-card-id-wrap {
         display: flex;
@@ -121,7 +121,7 @@
           width: 40px;
           height: 40px;
           border-radius: 10px;
-          background: #fff1f2;
+          background: var(--primary-50);
           color: var(--primary-main);
           display: flex;
           align-items: center;
@@ -143,13 +143,13 @@
             font-weight: var(--weight-bold);
             text-transform: uppercase;
             letter-spacing: 0.05em;
-            color: #64748b;
+            color: var(--slate-500);
           }
 
           .pt-citizen-prop-id-value {
             font-size: 15px;
             font-weight: var(--weight-bold);
-            color: #0f172a;
+            color: var(--slate-900);
             font-family: monospace, sans-serif;
             letter-spacing: -0.01em;
           }
@@ -168,15 +168,15 @@
           letter-spacing: 0.03em;
 
           &.status-active {
-            background: #ecfdf5;
-            color: #059669;
-            border: 1px solid #a7f3d0;
+            background: var(--emerald-50);
+            color: var(--emerald-600);
+            border: 1px solid var(--emerald-200);
           }
 
           &.status-inactive {
-            background: #f1f5f9;
-            color: #64748b;
-            border: 1px solid #e2e8f0;
+            background: var(--slate-100);
+            color: var(--slate-500);
+            border: 1px solid var(--slate-200);
           }
         }
       }
@@ -198,13 +198,13 @@
           .pt-citizen-prop-info-label {
             font-size: 11.5px;
             font-weight: 600;
-            color: #64748b;
+            color: var(--slate-500);
             display: flex;
             align-items: center;
             gap: 6px;
 
             svg {
-              stroke: #94a3b8;
+              stroke: var(--slate-400);
               flex-shrink: 0;
             }
           }
@@ -212,7 +212,7 @@
           .pt-citizen-prop-info-value {
             font-size: 13.5px;
             font-weight: 600;
-            color: #1e293b;
+            color: var(--slate-800);
             line-height: 1.4;
             word-break: break-word;
 
@@ -225,26 +225,26 @@
               font-weight: var(--weight-bold);
 
               &.due {
-                background: #fee2e2;
-                color: #dc2626;
-                border: 1px solid #fca5a5;
+                background: var(--danger-100);
+                color: var(--danger-600);
+                border: 1px solid var(--danger-300);
               }
 
               &.paid {
-                background: #ecfdf5;
-                color: #059669;
-                border: 1px solid #a7f3d0;
+                background: var(--emerald-50);
+                color: var(--emerald-600);
+                border: 1px solid var(--emerald-200);
               }
 
               &.na {
-                background: #f1f5f9;
-                color: #64748b;
+                background: var(--slate-100);
+                color: var(--slate-500);
               }
             }
 
             .pt-prop-amount-loading {
               font-size: 12px;
-              color: #94a3b8;
+              color: var(--slate-400);
               font-style: italic;
             }
           }
@@ -252,7 +252,7 @@
           &.pt-due-item {
             margin-top: var(--spacing-xs);
             padding-top: 10px;
-            border-top: 1px dashed #e2e8f0;
+            border-top: 1px dashed var(--slate-200);
             flex-direction: row;
             justify-content: space-between;
             align-items: center;
@@ -260,7 +260,7 @@
             .pt-citizen-prop-info-label {
               font-size: 12px;
               font-weight: var(--weight-bold);
-              color: #475569;
+              color: var(--slate-600);
             }
           }
         }
@@ -272,7 +272,7 @@
       gap: 10px;
       margin-top: 18px;
       padding-top: 14px;
-      border-top: 1px solid #f1f5f9;
+      border-top: 1px solid var(--slate-100);
 
       .pt-citizen-action-btn {
         flex: 1;
@@ -294,18 +294,18 @@
           border: 1.5px solid var(--primary-main) !important;
 
           &:hover {
-            background: #fff1f2 !important;
+            background: var(--primary-50) !important;
             transform: translateY(-1px);
           }
         }
 
         &.make-payment {
-          background: #059669 !important;
+          background: var(--emerald-600) !important;
           color: var(--white) !important;
-          border: 1.5px solid #059669 !important;
+          border: 1.5px solid var(--emerald-600) !important;
 
           &:hover {
-            background: #047857 !important;
+            background: var(--emerald-700) !important;
             box-shadow: 0 2px 8px rgba(5, 150, 105, 0.25) !important;
             transform: translateY(-1px);
           }
@@ -317,7 +317,7 @@
   /* Empty State */
   .pt-citizen-empty-properties-card {
     background: var(--white);
-    border: 1px dashed #cbd5e1;
+    border: 1px dashed var(--slate-300);
     border-radius: var(--border-radius-lg);
     padding: 48px var(--spacing-lg);
     text-align: center;
@@ -331,7 +331,7 @@
       width: 72px;
       height: 72px;
       border-radius: 50%;
-      background: #f1f5f9;
+      background: var(--slate-100);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -341,13 +341,13 @@
     .pt-citizen-empty-title {
       font-size: 18px;
       font-weight: var(--weight-bold);
-      color: #1e293b;
+      color: var(--slate-800);
       margin: 0 0 var(--spacing-sm) 0;
     }
 
     .pt-citizen-empty-subtitle {
       font-size: 14px;
-      color: #64748b;
+      color: var(--slate-500);
       max-width: 420px;
       margin: 0 0 20px 0;
       line-height: 1.5;
@@ -357,7 +357,7 @@
   /* Footer Card / Load More */
   .pt-citizen-properties-footer-card {
     background: var(--white);
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--slate-200);
     border-radius: 12px;
     padding: var(--spacing-md) 20px;
     display: flex;
@@ -371,9 +371,9 @@
         display: inline-flex !important;
         align-items: center !important;
         padding: var(--spacing-sm) var(--spacing-md) !important;
-        background: #f8fafc !important;
-        color: #334155 !important;
-        border: 1px solid #cbd5e1 !important;
+        background: var(--slate-50) !important;
+        color: var(--slate-700) !important;
+        border: 1px solid var(--slate-300) !important;
         border-radius: var(--border-radius-md) !important;
         font-size: 13px !important;
         font-weight: 600 !important;
@@ -381,16 +381,16 @@
         transition: all 0.2s ease !important;
 
         &:hover {
-          background: #f1f5f9 !important;
-          border-color: #94a3b8 !important;
-          color: #0f172a !important;
+          background: var(--slate-100) !important;
+          border-color: var(--slate-400) !important;
+          color: var(--slate-900) !important;
         }
       }
     }
 
     .pt-citizen-help-text {
       font-size: 13px;
-      color: #64748b;
+      color: var(--slate-500);
 
       .pt-citizen-help-link {
         color: var(--primary-main);

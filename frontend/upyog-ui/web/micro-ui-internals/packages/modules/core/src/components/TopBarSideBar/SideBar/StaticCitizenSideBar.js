@@ -91,7 +91,7 @@ const Profile = ({ info, stateName, t, profilePhotoUrl, isSidebarCollapsed, onPr
   );
 };
 
-const BadgeIcon = ({ bg = "#eef2ff", color = "#4f46e5", children }) => (
+const BadgeIcon = ({ bg = "var(--primary-100)", color = "var(--primary-main)", children }) => (
   <span
     className="icon citizen-sidebar-icon-badge"
     style={{ "--cs-icon-bg": bg, "--cs-icon-color": color }}
@@ -103,7 +103,7 @@ const BadgeIcon = ({ bg = "#eef2ff", color = "#4f46e5", children }) => (
 const CitizenSidebarIcons = {
   // 1. Home -> House with roof & door
   home: (
-    <BadgeIcon bg="#EEF2FF" color="#4F46E5">
+    <BadgeIcon bg="var(--primary-100)" color="var(--primary-main)">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <path d="M3 10.5L12 3l9 7.5" />
         <path d="M5 9.5V19a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9.5" />
@@ -140,7 +140,7 @@ const CitizenSidebarIcons = {
   ),
   // 4. Birth -> Baby stroller / carriage
   birth: (
-    <BadgeIcon bg="#FDF2F8" color="#DB2777">
+    <BadgeIcon bg="var(--primary-50)" color="var(--primary-main)">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <path d="M4 12h15a7 7 0 0 1-14 0z" />
         <path d="M19 12V5a7 7 0 0 0-7 7" />
@@ -152,7 +152,7 @@ const CitizenSidebarIcons = {
   ),
   // 5. Community Hall Booking -> Calendar with star event
   chb: (
-    <BadgeIcon bg="#FAF5FF" color="#9333EA">
+    <BadgeIcon bg="var(--primary-50)" color="var(--primary-main)">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <rect x="3" y="4" width="18" height="17" rx="2" />
         <line x1="16" y1="2" x2="16" y2="6" />
@@ -290,7 +290,7 @@ const CitizenSidebarIcons = {
   ),
   // 18. PGR-AI -> AI Robot with antenna
   pgrai: (
-    <BadgeIcon bg="#FDF4FF" color="#C026D3">
+    <BadgeIcon bg="var(--primary-50)" color="var(--primary-main)">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <rect x="4" y="8" width="16" height="12" rx="3" />
         <line x1="12" y1="3" x2="12" y2="8" />
@@ -303,7 +303,7 @@ const CitizenSidebarIcons = {
   ),
   // 19. Property Tax Assessment and Payment -> Indian Rupee (₹) tax badge
   pt: (
-    <BadgeIcon bg="#F5F3FF" color="#7C3AED">
+    <BadgeIcon bg="var(--primary-50)" color="var(--primary-main)">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <path d="M7 5h10" />
         <path d="M7 9.5h10" />
@@ -337,7 +337,7 @@ const CitizenSidebarIcons = {
   ),
   // 22. Trade License Issuance and Payment -> Storefront Shop Awning
   tl: (
-    <BadgeIcon bg="#EDE9FE" color="#6D28D9">
+    <BadgeIcon bg="var(--primary-100)" color="var(--primary-main)">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <path d="M3 9l2-5h14l2 5" />
         <path d="M3 9c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 3 3s3-1.3 3-3" />
@@ -367,7 +367,7 @@ const CitizenSidebarIcons = {
   ),
   // 25. Request Service -> Service Bell (Concierge Bell)
   wt: (
-    <BadgeIcon bg="#E0E7FF" color="#4338CA">
+    <BadgeIcon bg="var(--primary-100)" color="var(--primary-main)">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <path d="M10 4h4" />
         <line x1="12" y1="4" x2="12" y2="7" />
@@ -378,7 +378,7 @@ const CitizenSidebarIcons = {
   ),
   // 26. Edit Profile -> Pencil writing
   profile: (
-    <BadgeIcon bg="#F3E8FF" color="#7E22CE">
+    <BadgeIcon bg="var(--primary-100)" color="var(--primary-main)">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <path d="M12 20h9" />
         <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />

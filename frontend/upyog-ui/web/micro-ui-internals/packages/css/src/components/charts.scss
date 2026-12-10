@@ -225,7 +225,7 @@
 .loading-spinner {
   width: 20px;
   height: 20px !important;
-  border: 3px solid #e5e5e5;
+  border: 3px solid var(--neutral-200);
   border-top: 3px solid var(--black);
   border-radius: 50%;
   animation: spin 1s linear infinite;
@@ -285,7 +285,7 @@
 }
 
 .status-card.green {
-  background-color: rgba(75, 31, 165, 0.60);
+  background-color: color-mix(in srgb, var(--primary-main) 60%, transparent);
 }
 
 .typing_indicator {
@@ -296,7 +296,7 @@
 .typing_indicator span {
   width: 8px;
   height: 8px;
-  background-color: #90949c;
+  background-color: var(--neutral-400);
   border-radius: 50%;
   animation: bounce 1.4s infinite ease-in-out;
 }

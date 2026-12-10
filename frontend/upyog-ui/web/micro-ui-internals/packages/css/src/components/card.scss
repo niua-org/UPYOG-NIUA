@@ -69,27 +69,27 @@
   background-color: var(--white) !important;
   border-radius: 12px !important;
   padding: 28px 36px !important;
-  box-shadow: 0 4px 20px -2px rgba(32, 24, 44, 0.06), 0 2px 6px -1px rgba(32, 24, 44, 0.03) !important;
-  border: 1px solid #e8e2f2 !important;
+  box-shadow: 0 4px 20px -2px color-mix(in srgb, var(--primary-900) 6%, transparent), 0 2px 6px -1px color-mix(in srgb, var(--primary-900) 3%, transparent) !important;
+  border: 1px solid var(--primary-200) !important;
   margin-bottom: var(--spacing-lg) !important;
   box-sizing: border-box !important;
 
   .card-header {
     @apply text-text-primary text-heading-xl font-bold font-rc align-middle text-left mb-md;
     font-size: 22px !important;
-    color: #1f1b2d !important;
+    color: var(--primary-900) !important;
     padding-bottom: 12px !important;
-    border-bottom: 1.5px solid #ede8f5 !important;
+    border-bottom: 1.5px solid var(--primary-100) !important;
   }
 
   .card-sub-header,
   .employee-card-sub-header {
     font-size: 20px !important;
     font-weight: var(--weight-bold) !important;
-    color: #1f1b2d !important;
+    color: var(--primary-900) !important;
     margin-bottom: var(--spacing-lg) !important;
     padding-bottom: 12px !important;
-    border-bottom: 1.5px solid #ede8f5 !important;
+    border-bottom: 1.5px solid var(--primary-100) !important;
     display: block !important;
     text-align: left;
   }
@@ -143,7 +143,7 @@
     margin: 12px 0 !important;
     font-size: 14px !important;
     font-weight: 600 !important;
-    color: #64748b !important;
+    color: var(--slate-500) !important;
     text-align: center !important;
     line-height: 42px !important;
   }
@@ -194,13 +194,13 @@
       max-width: 280px !important;
       font-size: 14px !important;
       font-weight: 600 !important;
-      color: #334155 !important;
+      color: var(--slate-700) !important;
       margin-bottom: 0 !important;
       line-height: 1.4 !important;
       flex-shrink: 0 !important;
 
       .check-page-link-button {
-        color: #e11d48 !important;
+        color: var(--primary-main) !important;
         font-weight: var(--weight-bold) !important;
       }
     }
@@ -225,31 +225,31 @@
   .employee-card-input,
   .text-input input {
     height: 42px !important;
-    border: 1.5px solid #dcd3ea !important;
+    border: 1.5px solid var(--primary-200) !important;
     border-radius: var(--border-radius-md) !important;
     padding: 0 14px !important;
     font-size: 14px !important;
-    color: #1e293b !important;
+    color: var(--slate-800) !important;
     background: var(--white) !important;
     box-sizing: border-box !important;
     width: 100% !important;
     transition: all 0.2s ease !important;
 
     &:focus {
-      border-color: #6A4A91 !important;
-      box-shadow: 0 0 0 3px rgba(106, 74, 145, 0.12) !important;
+      border-color: var(--primary-main) !important;
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary-main) 12%, transparent) !important;
       outline: none !important;
     }
 
     &::placeholder {
-      color: #94a3b8 !important;
+      color: var(--slate-400) !important;
       font-size: 13.5px !important;
     }
   }
 
   .employee-select-wrap {
     height: 42px !important;
-    border: 1.5px solid #dcd3ea !important;
+    border: 1.5px solid var(--primary-200) !important;
     border-radius: var(--border-radius-md) !important;
     background: var(--white) !important;
     box-sizing: border-box !important;
@@ -259,8 +259,8 @@
     transition: all 0.2s ease !important;
 
     &:focus-within {
-      border-color: #6A4A91 !important;
-      box-shadow: 0 0 0 3px rgba(106, 74, 145, 0.12) !important;
+      border-color: var(--primary-main) !important;
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary-main) 12%, transparent) !important;
     }
 
     .select,
@@ -278,7 +278,7 @@
         border: none !important;
         background: transparent !important;
         font-size: 14px !important;
-        color: #1e293b !important;
+        color: var(--slate-800) !important;
         padding: 0 !important;
         height: 100% !important;
         outline: none !important;
@@ -286,15 +286,15 @@
 
       svg {
         margin: 0 !important;
-        fill: #64748b !important;
+        fill: var(--slate-500) !important;
       }
     }
 
     .options-card {
       z-index: 1100 !important;
       border-radius: var(--border-radius-md) !important;
-      border: 1px solid #e2d9f3 !important;
-      box-shadow: 0 10px 30px rgba(32, 24, 44, 0.12) !important;
+      border: 1px solid var(--primary-200) !important;
+      box-shadow: 0 10px 30px color-mix(in srgb, var(--primary-900) 12%, transparent) !important;
       max-height: 280px !important;
       background: var(--white) !important;
     }
@@ -303,13 +303,13 @@
   .pt-select-documents-mb-md {
     margin-bottom: 20px !important;
     padding: 20px var(--spacing-lg) !important;
-    background: #faf8fd !important;
+    background: var(--primary-50) !important;
     border-radius: 10px !important;
-    border: 1px solid #ede8f5 !important;
+    border: 1px solid var(--primary-100) !important;
   }
 
   .upload-file {
-    border: 1.5px dashed #c9bcdb !important;
+    border: 1.5px dashed var(--primary-300) !important;
     border-radius: var(--border-radius-md) !important;
     background: var(--white) !important;
     padding: var(--spacing-sm) 14px !important;
@@ -319,7 +319,7 @@
     align-items: center !important;
 
     button.selector-button-border {
-      background: #6A4A91 !important;
+      background: var(--primary-main) !important;
       color: var(--white) !important;
       border: none !important;
       border-radius: 6px !important;
@@ -336,7 +336,7 @@
       transition: all 0.2s ease !important;
 
       &:hover {
-        background: #583e7a !important;
+        background: var(--primary-main) !important;
       }
 
       h2 {
@@ -349,7 +349,7 @@
 
     .file-upload-status {
       font-size: 13px !important;
-      color: #64748b !important;
+      color: var(--slate-500) !important;
       font-weight: var(--weight-medium) !important;
       margin-left: 12px !important;
     }
@@ -357,14 +357,14 @@
 
   .pt-select-documents-text-sm-mt-sm {
     font-size: 12px !important;
-    color: #64748b !important;
+    color: var(--slate-500) !important;
     margin-top: 6px !important;
   }
 
   .break-line {
     border: none !important;
     height: 1.5px !important;
-    background-color: #ede8f5 !important;
+    background-color: var(--primary-100) !important;
     margin: var(--spacing-lg) 0 !important;
   }
 }

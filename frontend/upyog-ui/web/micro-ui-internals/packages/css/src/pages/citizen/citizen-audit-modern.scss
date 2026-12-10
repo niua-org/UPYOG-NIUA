@@ -37,7 +37,7 @@
         width: 44px;
         height: 44px;
         border-radius: 12px;
-        background: #fff1f2;
+        background: var(--primary-50);
         border: 1px solid #fecdd3;
         color: var(--primary-main);
         display: flex;
@@ -68,7 +68,7 @@
         .header {
           font-size: 26px !important;
           font-weight: var(--weight-bold) !important;
-          color: #1e293b !important;
+          color: var(--slate-800) !important;
           margin: 0 !important;
           padding: 0 !important;
           letter-spacing: -0.02em;
@@ -79,8 +79,8 @@
           font-size: 12.5px;
           font-weight: var(--weight-bold);
           color: var(--primary-main);
-          background: #fff1f2;
-          border: 1px solid #fecaca;
+          background: var(--primary-50);
+          border: 1px solid var(--primary-200);
           padding: 3px 12px;
           border-radius: 9999px;
           line-height: 1.4;
@@ -92,7 +92,7 @@
   /* Search / Filter Card */
   .citizen-audit-search-card {
     background: var(--white);
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--slate-200);
     border-radius: var(--border-radius-lg);
     padding: var(--spacing-lg) 28px;
     box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.05), 0 2px 6px -1px rgba(0, 0, 0, 0.02);
@@ -107,7 +107,7 @@
       left: 0;
       right: 0;
       height: 4px;
-      background: linear-gradient(90deg, var(--primary-main), #f97316);
+      background: linear-gradient(90deg, var(--primary-main), var(--primary-dark));
     }
 
     .citizen-audit-search-form,
@@ -135,7 +135,7 @@
         .citizen-audit-field-label {
           font-size: 13.5px !important;
           font-weight: 600 !important;
-          color: #334155 !important;
+          color: var(--slate-700) !important;
           margin-bottom: var(--spacing-sm) !important;
           line-height: 1.4 !important;
           display: block !important;
@@ -154,9 +154,9 @@
           padding: 0 14px !important;
           font-size: 14px !important;
           font-weight: var(--weight-medium) !important;
-          color: #0f172a !important;
-          background-color: #f8fafc !important;
-          border: 1px solid #cbd5e1 !important;
+          color: var(--slate-900) !important;
+          background-color: var(--slate-50) !important;
+          border: 1px solid var(--slate-300) !important;
           border-radius: 10px !important;
           margin: 0 !important;
           box-sizing: border-box !important;
@@ -164,14 +164,14 @@
           outline: none !important;
 
           &:hover {
-            border-color: #94a3b8 !important;
+            border-color: var(--slate-400) !important;
             background-color: var(--white) !important;
           }
 
           &:focus {
             border-color: var(--primary-main) !important;
             background-color: var(--white) !important;
-            box-shadow: 0 0 0 3px rgba(168, 34, 39, 0.12) !important;
+            box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary-main) 12%, transparent) !important;
           }
         }
       }
@@ -209,14 +209,14 @@
           display: inline-flex !important;
           align-items: center !important;
           justify-content: center !important;
-          box-shadow: 0 2px 8px rgba(168, 34, 39, 0.25) !important;
+          box-shadow: 0 2px 8px color-mix(in srgb, var(--primary-main) 25%, transparent) !important;
           transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
           margin: 0 !important;
 
           &:hover {
-            background: #8e1c21 !important;
+            background: var(--primary-700) !important;
             transform: translateY(-1px);
-            box-shadow: 0 4px 14px rgba(168, 34, 39, 0.35) !important;
+            box-shadow: 0 4px 14px color-mix(in srgb, var(--primary-main) 35%, transparent) !important;
           }
 
           header {
@@ -235,9 +235,9 @@
           border-radius: 10px;
           font-size: 13.5px;
           font-weight: 600;
-          color: #475569;
-          background: #f8fafc;
-          border: 1px solid #cbd5e1;
+          color: var(--slate-600);
+          background: var(--slate-50);
+          border: 1px solid var(--slate-300);
           cursor: pointer;
           display: inline-flex;
           align-items: center;
@@ -246,9 +246,9 @@
           white-space: nowrap;
 
           &:hover {
-            background: #f1f5f9;
-            color: #0f172a;
-            border-color: #94a3b8;
+            background: var(--slate-100);
+            color: var(--slate-900);
+            border-color: var(--slate-400);
           }
         }
       }
@@ -263,7 +263,7 @@
   /* Loader State */
   .citizen-audit-loader-card {
     background: var(--white);
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--slate-200);
     border-radius: var(--border-radius-lg);
     padding: 56px var(--spacing-lg);
     display: flex;
@@ -275,7 +275,7 @@
   /* Empty / No Data State */
   .citizen-audit-empty-card {
     background: var(--white);
-    border: 1px dashed #cbd5e1;
+    border: 1px dashed var(--slate-300);
     border-radius: var(--border-radius-lg);
     padding: 52px var(--spacing-lg);
     text-align: center;
@@ -290,25 +290,25 @@
       width: 68px;
       height: 68px;
       border-radius: 50%;
-      background: #f8fafc;
-      border: 1px solid #e2e8f0;
+      background: var(--slate-50);
+      border: 1px solid var(--slate-200);
       display: flex;
       align-items: center;
       justify-content: center;
       margin-bottom: var(--spacing-md);
-      color: #64748b;
+      color: var(--slate-500);
 
       svg {
         width: 30px;
         height: 30px;
-        stroke: #64748b;
+        stroke: var(--slate-500);
       }
     }
 
     .citizen-audit-empty-text {
       font-size: 16px;
       font-weight: 600;
-      color: #334155;
+      color: var(--slate-700);
       margin: 0 0 6px 0;
       line-height: 1.5;
     }
@@ -317,7 +317,7 @@
   /* Table Results Card */
   .citizen-audit-table-card {
     background: var(--white);
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--slate-200);
     border-radius: var(--border-radius-lg);
     box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.05), 0 2px 6px -1px rgba(0, 0, 0, 0.02);
     overflow: hidden;
@@ -330,13 +330,13 @@
       flex-wrap: wrap;
       gap: 12px;
       padding: var(--spacing-md) var(--spacing-lg);
-      background: #f8fafc;
-      border-bottom: 1px solid #e2e8f0;
+      background: var(--slate-50);
+      border-bottom: 1px solid var(--slate-200);
 
       .citizen-audit-toolbar-meta {
         font-size: 14px;
         font-weight: 600;
-        color: #334155;
+        color: var(--slate-700);
         display: flex;
         align-items: center;
         gap: 8px;
@@ -348,7 +348,7 @@
         gap: 8px;
         padding: var(--spacing-sm) 14px;
         background: var(--white);
-        border: 1px solid #cbd5e1;
+        border: 1px solid var(--slate-300);
         border-radius: 10px;
         cursor: pointer;
         transition: all 0.2s ease;
@@ -356,7 +356,7 @@
 
         &:hover {
           border-color: var(--primary-main);
-          background: #fff1f2;
+          background: var(--primary-50);
           transform: translateY(-1px);
         }
 
@@ -378,31 +378,31 @@
         background: var(--white) !important;
 
         thead {
-          background: #f8fafc !important;
-          border-bottom: 1px solid #e2e8f0 !important;
+          background: var(--slate-50) !important;
+          border-bottom: 1px solid var(--slate-200) !important;
 
           tr th,
           .rc-table-table-cell {
             padding: 14px 20px !important;
             font-size: 12.5px !important;
             font-weight: var(--weight-bold) !important;
-            color: #475569 !important;
+            color: var(--slate-600) !important;
             text-transform: uppercase !important;
             letter-spacing: 0.04em !important;
             text-align: left !important;
-            background: #f8fafc !important;
-            border-bottom: 1px solid #e2e8f0 !important;
+            background: var(--slate-50) !important;
+            border-bottom: 1px solid var(--slate-200) !important;
             white-space: nowrap;
           }
         }
 
         tbody {
           tr {
-            border-bottom: 1px solid #f1f5f9 !important;
+            border-bottom: 1px solid var(--slate-100) !important;
             transition: background-color 0.15s ease;
 
             &:hover {
-              background-color: #f8fafc !important;
+              background-color: var(--slate-50) !important;
             }
 
             &:last-child {
@@ -413,7 +413,7 @@
             .audit-table-cell {
               padding: var(--spacing-md) 20px !important;
               font-size: 14px !important;
-              color: #1e293b !important;
+              color: var(--slate-800) !important;
               vertical-align: middle !important;
               line-height: 1.5 !important;
             }
@@ -428,7 +428,7 @@
       .cell-text {
         font-size: 14px;
         font-weight: var(--weight-medium);
-        color: #1e293b;
+        color: var(--slate-800);
         word-break: break-word;
       }
 
@@ -439,17 +439,17 @@
         gap: 12px !important;
         padding: 14px var(--spacing-lg) !important;
         background: var(--white) !important;
-        border-top: 1px solid #e2e8f0 !important;
+        border-top: 1px solid var(--slate-200) !important;
         font-size: 13.5px !important;
-        color: #475569 !important;
+        color: var(--slate-600) !important;
         margin: 0 !important;
 
         select {
           padding: var(--spacing-xs) var(--spacing-sm);
-          border: 1px solid #cbd5e1;
+          border: 1px solid var(--slate-300);
           border-radius: 6px;
-          background: #f8fafc;
-          color: #1e293b;
+          background: var(--slate-50);
+          color: var(--slate-800);
           font-weight: 600;
           outline: none;
         }
@@ -477,7 +477,7 @@
       width: 42px;
       height: 42px;
       background: var(--white);
-      border: 1px solid #cbd5e1;
+      border: 1px solid var(--slate-300);
       border-radius: 10px;
       cursor: pointer;
       flex-shrink: 0;
@@ -504,7 +504,7 @@
       font-weight: 600;
       text-decoration: none;
       transition: all 0.2s ease;
-      box-shadow: 0 2px 6px rgba(168, 34, 39, 0.1);
+      box-shadow: 0 2px 6px color-mix(in srgb, var(--primary-main) 10%, transparent);
 
       &:hover {
         background: var(--primary-main);

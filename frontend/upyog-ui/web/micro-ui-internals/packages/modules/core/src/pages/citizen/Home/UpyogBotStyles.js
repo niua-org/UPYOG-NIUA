@@ -97,7 +97,7 @@ export const styles = {
 
   header: {
     background:
-      "linear-gradient(135deg, #FFF7ED 0%, #FCE7F3 45%, #F3E8FF 100%)",
+      "linear-gradient(135deg, #FFF7ED 0%, var(--primary-100) 45%, var(--primary-100) 100%)",
     padding: "18px 22px",
     display: "flex",
     justifyContent: "space-between",

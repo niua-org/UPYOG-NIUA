@@ -1,8 +1,6 @@
 :root {
   /* Primary */
-  --primary: #aa252a;
-  --primary-dark: #0a164a;
-  --primary-light: #EFF6FF;
+  --primary: var(--primary-main);
 
 }
 
@@ -26,7 +24,7 @@
 
 .custom-tracking-line {
   height: 1px;
-  background-color: #9ca3af;
+  background-color: var(--slate-400);
   width: 80px;
 }
 
@@ -53,7 +51,7 @@
 }
 
 .custom-blue-bar {
-  background: linear-gradient(to left, #aa252a, #db4247);
+  background: linear-gradient(to left, var(--primary-main), #db4247);
   height: 50px;
   border-radius: 5px;
   flex: 1;
@@ -84,7 +82,7 @@
   left: 91.5px;
   top: 48px;
   width: 3px;
-  background-color: #d1d5db;
+  background-color: var(--slate-300);
   bottom: -32px;
 }
 
@@ -167,14 +165,14 @@
 .custom-action-title {
   font-size: 16px;
   font-weight: var(--weight-bold);
-  color: #374151;
+  color: var(--slate-700);
   margin-bottom: var(--spacing-sm);
 }
 
 .custom-status-text {
   font-size: 14px;
   font-weight: 600;
-  color: #374151;
+  color: var(--slate-700);
 }
 
 .custom-officer-info {
@@ -184,13 +182,13 @@
 .custom-officer-name {
   font-size: 14px;
   font-weight: var(--weight-bold);
-  color: #374151;
+  color: var(--slate-700);
   margin-bottom: var(--spacing-xs);
 }
 
 .custom-officer-email {
   font-size: 14px;
-  color: #4b5563;
+  color: var(--slate-600);
 }
 
 .custom-email-label {
@@ -200,7 +198,7 @@
 .custom-comments-section {
   display: flex;
   flex-direction: column;
-  border-top: 1px solid #e5e7eb;
+  border-top: 1px solid var(--slate-200);
   padding: var(--spacing-md) var(--spacing-lg) 20px;
   gap: 12px;
 }
@@ -218,20 +216,20 @@
 }
 
 .custom-assignee-section {
-  border-top: 1px solid #e5e7eb;
+  border-top: 1px solid var(--slate-200);
   padding: var(--spacing-md) var(--spacing-lg) 20px;
 }
 
 .custom-comments-title {
   font-size: 14px;
   font-weight: 600;
-  color: #4b5563;
+  color: var(--slate-600);
   margin-bottom: var(--spacing-sm);
 }
 
 .custom-comment-text {
   font-size: 14px;
-  color: #374151;
+  color: var(--slate-700);
   line-height: 1.6;
   overflow-wrap: break-word;
   word-break: break-word;

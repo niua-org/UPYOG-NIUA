@@ -101,8 +101,8 @@ const StarFilled = ({
   percentage = 100
 }) => <svg xmlns="http://www.w3.org/2000/svg" enableBackground="new 0 0 24 24" className={className} style={styles} onClick={onClick} viewBox="0 0 24 24" fill="var(--primary-main)" width="48px" height="48px">
     <linearGradient id={id} x1="0" x2="1" y1="0" y2="0">
-      <stop offset="0%" stopColor="#a82227" stopOpacity={1}></stop>
-      <stop offset={`${percentage}%`} stopColor="#a82227" stopOpacity={1}></stop>
+      <stop offset="0%" stopColor="var(--primary-main)" stopOpacity={1}></stop>
+      <stop offset={`${percentage}%`} stopColor="var(--primary-main)" stopOpacity={1}></stop>
       <stop offset={`${percentage}%`} stopColor="white" stopOpacity={0}></stop>
     </linearGradient>
     <g>
@@ -231,7 +231,7 @@ const Phone = ({
   className,
   fillcolor,
   style
-}) => <svg xmlns="http://www.w3.org/2000/svg" fill={fillcolor ? fillcolor : "#a82227"} viewBox="0 0 24 24" style={style ? style : {}} className={className}>
+}) => <svg xmlns="http://www.w3.org/2000/svg" fill={fillcolor ? fillcolor : "var(--primary-main)"} viewBox="0 0 24 24" style={style ? style : {}} className={className}>
     <path d="M0 0h24v24H0z" fill="none" />
     <path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z" />
   </svg>;
@@ -481,7 +481,7 @@ const OBPSIconSolidBg = () => <svg width="34" height="30" viewBox="0 0 34 30" fi
 const CitizenTruck = ({
   className
 }) => <svg width="40" height="40" viewBox="0 0 23 19" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
-    <path fill={"#a82227"} d="M20 8h-3V4H3c-1.1 0-2 .9-2 2v11h2c0 1.66 1.34 3 3 3s3-1.34 3-3h6c0 1.66 1.34 3 3 3s3-1.34 3-3h2v-5l-3-4zM6 18.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm13.5-9l1.96 2.5H17V9.5h2.5zm-1.5 9c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z" />
+    <path fill={"var(--primary-main)"} d="M20 8h-3V4H3c-1.1 0-2 .9-2 2v11h2c0 1.66 1.34 3 3 3s3-1.34 3-3h6c0 1.66 1.34 3 3 3s3-1.34 3-3h2v-5l-3-4zM6 18.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm13.5-9l1.96 2.5H17V9.5h2.5zm-1.5 9c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z" />
   </svg>;
 const FSMIcon = ({
   className,

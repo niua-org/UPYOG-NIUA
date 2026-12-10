@@ -5,9 +5,9 @@
 /* DigipinDisplay — chip that shows the generated DIGIPIN */
 .digipin-display {
   padding: 12px var(--spacing-md);
-  background-color: #f0f0f0;
+  background-color: var(--neutral-100);
   border-radius: var(--border-radius-md);
-  border: 1px solid #d4d4d4;
+  border: 1px solid var(--neutral-300);
   display: flex;
   justify-content: space-between;
   align-items: center;

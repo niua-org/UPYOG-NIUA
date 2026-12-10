@@ -1,5 +1,5 @@
 .action-bar-wrap {
-  box-shadow: 0 -4px 16px rgba(32, 24, 44, 0.08) !important;
+  box-shadow: 0 -4px 16px color-mix(in srgb, var(--primary-900) 8%, transparent) !important;
   position: fixed !important;
   bottom: 0 !important;
   left: 0 !important;
@@ -41,18 +41,18 @@
   }
 
   .submit-bar {
-    background: linear-gradient(90deg, #6A4A91 0%, #3E285F 100%) !important;
+    background: linear-gradient(90deg, var(--primary-main) 0%, var(--primary-800) 100%) !important;
     color: var(--white) !important;
-    box-shadow: 0 4px 12px rgba(106, 74, 145, 0.3) !important;
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--primary-main) 30%, transparent) !important;
 
     &:hover {
-      box-shadow: 0 6px 18px rgba(106, 74, 145, 0.4) !important;
+      box-shadow: 0 6px 18px color-mix(in srgb, var(--primary-main) 40%, transparent) !important;
       transform: translateY(-1px);
     }
   }
 
   .submit-bar-disabled {
-    background: #94a3b8 !important;
+    background: var(--slate-400) !important;
     opacity: 0.6 !important;
     cursor: not-allowed !important;
     box-shadow: none !important;
@@ -70,9 +70,9 @@
     .menu-wrap {
       bottom: 45px;
       top: unset;
-      box-shadow: 0 10px 30px rgba(32, 24, 44, 0.12);
+      box-shadow: 0 10px 30px color-mix(in srgb, var(--primary-900) 12%, transparent);
       border-radius: var(--border-radius-md);
-      border: 1px solid #e2d9f3;
+      border: 1px solid var(--primary-200);
       @apply absolute h-auto bg-white text-left mb-xs z-30;
       width: 240px;
       right: 24px;
@@ -81,8 +81,8 @@
         @apply h-12 pl-sm py-md text-body-l text-text-primary;
   
         &:hover {
-          background: #faf8fd;
-          color: #6A4A91;
+          background: var(--primary-50);
+          color: var(--primary-main);
         }
       }
     }

@@ -18,12 +18,12 @@ export const styles = {
     padding: "8px 16px",
     marginLeft: "8px",
     backgroundColor: "white",
-    border: "2px solid #902434",
+    border: "2px solid var(--primary-700)",
     borderRadius: "20px",
     cursor: "pointer",
     fontSize: "14px",
     fontWeight: "500",
-    color: "#902434",
+    color: "var(--primary-700)",
     boxShadow: "0 2px 4px rgba(144, 36, 52, 0.1)",
     outline: "none",
     display: "flex",
@@ -35,12 +35,12 @@ export const styles = {
     padding: "8px 16px",
     marginLeft: "8px",
     backgroundColor: "white",
-    border: "2px solid #902434",
+    border: "2px solid var(--primary-700)",
     borderRadius: "20px",
     cursor: "pointer",
     fontSize: "14px",
     fontWeight: "500",
-    color: "#902434",
+    color: "var(--primary-700)",
     boxShadow: "0 2px 4px rgba(144, 36, 52, 0.1)",
     outline: "none",
     display: "flex",
@@ -81,7 +81,7 @@ export const styles = {
     width: "100%",
     padding: "4px",
     scrollbarWidth: "thin",
-    scrollbarColor: "#902434 #f0f0f0",
+    scrollbarColor: "var(--primary-700) #f0f0f0",
     marginTop: "-1px" // This connects the suggestions to the textarea
   },
   suggestionItem: {
@@ -112,12 +112,12 @@ export const styles = {
     padding: "16px 16px",
     marginLeft: "8px",
     backgroundColor: "white",
-    border: "2px solid #902434",
+    border: "2px solid var(--primary-700)",
     borderRadius: "19px",
     cursor: "pointer",
     fontSize: "15px",
     fontWeight: "500",
-    color: "#902434",
+    color: "var(--primary-700)",
     boxShadow: "0 2px 4px rgba(144, 36, 52, 0.1)",
     transition: "all 0.3s ease",
     outline: "none",
@@ -134,7 +134,7 @@ export const styles = {
     color: "#666"
   },
   errorMessage: {
-    color: "#902434",
+    color: "var(--primary-700)",
     margin: "10px 0"
   },
   loaderContainer: {
@@ -148,11 +148,11 @@ export const styles = {
     height: "24px",
     border: "3px solid rgba(144, 36, 52, 0.1)",
     borderRadius: "50%",
-    borderTop: "3px solid #902434",
+    borderTop: "3px solid var(--primary-700)",
     marginRight: "10px"
   },
   loadingText: {
-    color: "#902434",
+    color: "var(--primary-700)",
     fontSize: "14px",
     fontWeight: "500"
   },
@@ -170,7 +170,7 @@ export const styles = {
   },
   suggestionTitle: {
     fontWeight: "600", 
-    color: "#902434",
+    color: "var(--primary-700)",
     fontSize: "15px"
   },
   orDivider: {
@@ -190,7 +190,7 @@ export const styles = {
   },
   locationIcon: {
     marginRight: "2px", 
-    fill: "#902434"
+    fill: "var(--primary-700)"
   }
 };
 

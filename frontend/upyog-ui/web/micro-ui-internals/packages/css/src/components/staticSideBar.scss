@@ -4,7 +4,7 @@
   padding-top: var(--spacing-md);
   padding-left: var(--spacing-md);
   padding-right: var(--spacing-md);
-  color: #757575;
+  color: var(--neutral-500);
 
   .menu-item {
     display: flex;
@@ -15,8 +15,8 @@
 
     .menu-item-icon {
       svg {
-        color: #757575;
-        fill: #757575;
+        color: var(--neutral-500);
+        fill: var(--neutral-500);
         width: 21px;
         height: 21px;
       }
@@ -89,7 +89,7 @@
       height: 40px;
       border-radius: 50%;
       padding: 2px;
-      background: linear-gradient(135deg, #6366f1 0%, #9333ea 60%, #ec4899 100%);
+      background: linear-gradient(135deg, var(--primary-400) 0%, var(--primary-main) 60%, var(--primary-main) 100%);
       flex-shrink: 0;
       display: flex;
       align-items: center;
@@ -111,7 +111,7 @@
         width: 10px;
         height: 10px;
         border-radius: 50%;
-        background: #10b981;
+        background: var(--emerald-500);
         border: 2px solid var(--white);
       }
     }
@@ -127,7 +127,7 @@
       .name-Profile .label-text {
         font-size: 13.5px !important;
         font-weight: var(--weight-bold) !important;
-        color: #0f172a !important;
+        color: var(--slate-900) !important;
         letter-spacing: -0.01em !important;
         white-space: nowrap;
         overflow: hidden;
@@ -137,7 +137,7 @@
       .loc-Profile .label-text {
         font-size: 11.5px !important;
         font-weight: var(--weight-medium) !important;
-        color: #64748b !important;
+        color: var(--slate-500) !important;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -187,14 +187,14 @@
       background: rgba(15, 23, 42, 0.04);
       border: 1px solid transparent;
       box-shadow: none;
-      color: #64748b;
+      color: var(--slate-500);
       transition: all 0.18s ease;
 
       &:focus-within {
         background: var(--white);
-        border-color: rgba(99, 102, 241, 0.45);
-        box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
-        color: #4f46e5;
+        border-color: color-mix(in srgb, var(--primary-400) 45%, transparent);
+        box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary-400) 10%, transparent);
+        color: var(--primary-main);
       }
 
       input {
@@ -205,24 +205,24 @@
         background: transparent;
         font-size: 12.5px;
         font-weight: var(--weight-medium);
-        color: #1f1b2d;
+        color: var(--primary-900);
 
         &::placeholder {
-          color: #94a3b8;
+          color: var(--slate-400);
         }
       }
 
       .citizen-sidebar-search__clear {
         background: transparent;
         border: none;
-        color: #94a3b8;
+        color: var(--slate-400);
         cursor: pointer;
         font-size: 11px;
         padding: 2px var(--spacing-xs);
         line-height: 1;
 
         &:hover {
-          color: #475569;
+          color: var(--slate-600);
         }
       }
     }
@@ -244,7 +244,7 @@
   font-size: 11px !important;
   font-weight: var(--weight-bold) !important;
   letter-spacing: 0.5px !important;
-  color: #64748B !important;
+  color: var(--slate-500) !important;
   text-transform: uppercase !important;
   line-height: 1.2 !important;
   display: block !important;
@@ -272,7 +272,7 @@
       transition: color 0.15s ease-in-out;
 
       &:hover {
-        color: #7d171b !important;
+        color: var(--primary-800) !important;
         text-decoration: underline !important;
       }
     }
@@ -327,7 +327,7 @@
       font-size: 11px !important;
       font-weight: var(--weight-bold) !important;
       letter-spacing: 0.5px !important;
-      color: #64748B !important;
+      color: var(--slate-500) !important;
     }
   }
 }
@@ -417,11 +417,11 @@
 
 .sidebar-skeleton-pulse {
   background: linear-gradient(90deg,
-      #ede9f5 0%,
-      #f7f5fb 35%,
-      #e2dbee 50%,
-      #f7f5fb 65%,
-      #ede9f5 100%) !important;
+      var(--primary-100) 0%,
+      var(--primary-50) 35%,
+      var(--primary-200) 50%,
+      var(--primary-50) 65%,
+      var(--primary-100) 100%) !important;
   background-size: 300% 100% !important;
   animation: sidebarShimmer 1.6s ease-in-out infinite !important;
   border-radius: 6px !important;
@@ -438,7 +438,7 @@
     align-items: center !important;
     justify-content: center !important;
     padding: 18px 12px 14px !important;
-    border-bottom: 1px solid #f0eef6 !important;
+    border-bottom: 1px solid var(--primary-100) !important;
 
     .sidebar-skeleton-logo {
       height: 38px !important;
@@ -466,7 +466,7 @@
       height: 54px !important;
       border-radius: 50% !important;
       margin-bottom: 10px !important;
-      box-shadow: 0 2px 8px rgba(106, 74, 145, 0.08) !important;
+      box-shadow: 0 2px 8px color-mix(in srgb, var(--primary-main) 8%, transparent) !important;
     }
 
     .sidebar-skeleton-profile-info {
@@ -493,7 +493,7 @@
     .profile-divider {
       width: 85% !important;
       height: 1px !important;
-      background: #f0eef6 !important;
+      background: var(--primary-100) !important;
       margin: var(--spacing-sm) 0 0 0 !important;
     }
   }
@@ -565,7 +565,7 @@
 
   .sidebar-skeleton-logout {
     padding: 12px var(--spacing-md) !important;
-    border-top: 1px solid #f0eef6 !important;
+    border-top: 1px solid var(--primary-100) !important;
     margin-top: auto !important;
 
     .sidebar-skeleton-logout-btn {
@@ -587,7 +587,7 @@
     border-radius: 0;
     background: transparent;
     border: none;
-    color: #94a3b8 !important;
+    color: var(--slate-400) !important;
     font-size: 11px;
     font-weight: 600;
     letter-spacing: 0.04em;
@@ -609,9 +609,9 @@
   justify-content: center !important;
   flex-shrink: 0 !important;
   margin: 0 !important;
-  background-color: var(--cs-icon-bg, #eef2ff) !important;
-  color: var(--cs-icon-color, #4f46e5) !important;
-  fill: var(--cs-icon-color, #4f46e5) !important;
+  background-color: var(--cs-icon-bg, var(--primary-100)) !important;
+  color: var(--cs-icon-color, var(--primary-main)) !important;
+  fill: var(--cs-icon-color, var(--primary-main)) !important;
   border: none !important;
   box-shadow: none !important;
   transition: transform 0.18s ease, background-color 0.18s ease !important;
@@ -645,7 +645,7 @@
   position: fixed;
   transform: translateY(-50%);
   z-index: 10050;
-  background: #0f172a;
+  background: var(--slate-900);
   color: var(--white);
   font-size: 13.5px;
   font-weight: 600;
@@ -667,7 +667,7 @@
     transform: translateY(-50%);
     border-width: 6px 6px 6px 0;
     border-style: solid;
-    border-color: transparent #0f172a transparent transparent;
+    border-color: transparent var(--slate-900) transparent transparent;
   }
 }
 

@@ -57,17 +57,17 @@
 
 .citizen .ServicesSection .CardBasedOptions:nth-child(odd) {
   .employeeCustomCard {
-    background: linear-gradient(98.58deg, #6A4A91 0%, #BCA8D8 100.61%);
+    background: linear-gradient(98.58deg, var(--primary-main) 0%, var(--primary-300) 100.61%);
     background-size: cover;
 
     .ChildOptionImageWrapper {
-      background: rgba(240, 233, 247, 1);
+      background: color-mix(in srgb, var(--primary-100) 100%, transparent);
 
       svg {
-        fill: rgba(88, 79, 116, 1);
+        fill: color-mix(in srgb, var(--primary-main) 100%, transparent);
 
         path {
-          fill: rgba(88, 79, 116, 1);
+          fill: color-mix(in srgb, var(--primary-main) 100%, transparent);
         }
       }
     }

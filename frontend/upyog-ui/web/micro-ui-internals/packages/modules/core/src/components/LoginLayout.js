@@ -57,13 +57,13 @@ const LoginLayout = ({ children, heroContent, footer, layout }) => {
 								<style type="text/css">
 									{`
 										.st0 {
-											fill:#1F1887;
+											fill:var(--primary-800);
 										}
 										.st1 {
-											fill:#2A18A3;
+											fill:var(--primary-main);
 										}
 										.st2{
-											fill:#3128B3;
+											fill:var(--primary-main);
 										}
 										.st3{
 											fill:#87DAE1;

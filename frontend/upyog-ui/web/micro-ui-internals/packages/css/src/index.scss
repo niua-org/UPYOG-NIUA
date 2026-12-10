@@ -376,7 +376,7 @@ input[type="number"] {
 }
 
 .bill-summary {
-  border: #e8e7e6 solid 1px;
+  border: var(--neutral-200) solid 1px;
   @apply bg-grey-light w-full;
 
   .bill-account-details {
@@ -413,9 +413,9 @@ input[type="number"] {
 
   .payment-amount-front {
     @apply absolute z-10 w-10 flex justify-center items-center;
-    background-color: #efefef;
+    background-color: var(--neutral-100);
     padding: 7px 12px;
-    color: #9a9a9a;
+    color: var(--neutral-400);
   }
 }
 
@@ -528,7 +528,7 @@ input[type="number"] {
 }
 
 .underline {
-  border-color: #e7e6e6;
+  border-color: var(--neutral-200);
   @apply mb-sm;
 }
 
@@ -602,7 +602,7 @@ input[type="number"] {
   width: 300px;
   background-color: rgb(218, 100, 100);
   margin: 5px;
-  border: 2px solid #222;
+  border: 2px solid var(--neutral-800);
   border-radius: 3px;
   padding: 3px;
 }
@@ -857,7 +857,7 @@ input[type="number"] {
   }
 
   .row {
-    color: #b1b4b6;
+    color: var(--neutral-400);
     font-weight: var(--weight-bold);
     font-size: 16px;
   }
@@ -882,7 +882,7 @@ input[type="number"] {
   }
 
   .row {
-    color: #b1b4b6;
+    color: var(--neutral-400);
     font-weight: var(--weight-bold);
     font-size: 16px;
   }
@@ -925,7 +925,7 @@ input[type="number"] {
 }
 
 .icon-banner-employee {
-  background-color: #d7aefc !important;
+  background-color: var(--primary-300) !important;
 }
 
 .icon-banner-employee svg {

@@ -20,7 +20,7 @@
       .pt-citizen-search-title {
         font-size: 26px !important;
         font-weight: var(--weight-bold) !important;
-        color: #1e293b !important;
+        color: var(--slate-800) !important;
         margin: 0 !important;
         letter-spacing: -0.02em;
       }
@@ -39,13 +39,13 @@
       font-weight: 600 !important;
       text-decoration: none !important;
       cursor: pointer !important;
-      box-shadow: 0 2px 8px rgba(168, 34, 39, 0.25) !important;
+      box-shadow: 0 2px 8px color-mix(in srgb, var(--primary-main) 25%, transparent) !important;
       transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
 
       &:hover {
-        background: #8e1c21 !important;
+        background: var(--primary-700) !important;
         transform: translateY(-1px);
-        box-shadow: 0 4px 14px rgba(168, 34, 39, 0.35) !important;
+        box-shadow: 0 4px 14px color-mix(in srgb, var(--primary-main) 35%, transparent) !important;
       }
 
       svg {
@@ -57,7 +57,7 @@
   /* Search Card & FormComposer Overrides */
   .pt-citizen-search-card {
     background: var(--white);
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--slate-200);
     border-radius: var(--border-radius-lg);
     padding: 28px var(--spacing-xl);
     box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.05), 0 2px 6px -1px rgba(0, 0, 0, 0.02);
@@ -72,19 +72,19 @@
       left: 0;
       right: 0;
       height: 4px;
-      background: linear-gradient(90deg, var(--primary-main), #f97316);
+      background: linear-gradient(90deg, var(--primary-main), var(--primary-dark));
     }
 
     .form-composer-header {
       font-size: 20px !important;
       font-weight: var(--weight-bold) !important;
-      color: #0f172a !important;
+      color: var(--slate-900) !important;
       margin-bottom: var(--spacing-sm) !important;
     }
 
     .form-composer-sub-header {
       font-size: 13.5px !important;
-      color: #64748b !important;
+      color: var(--slate-500) !important;
       margin-bottom: var(--spacing-lg) !important;
       line-height: 1.5 !important;
     }
@@ -94,12 +94,12 @@
       gap: 24px;
       margin-bottom: 20px;
       padding-bottom: var(--spacing-md);
-      border-bottom: 1px solid #f1f5f9;
+      border-bottom: 1px solid var(--slate-100);
     }
 
     .search-inside-box {
-      background: #f8fafc;
-      border: 1px solid #e2e8f0;
+      background: var(--slate-50);
+      border: 1px solid var(--slate-200);
       border-radius: 12px;
       padding: 20px;
       margin: var(--spacing-md) 0;
@@ -107,7 +107,7 @@
       .section-text {
         font-size: 13.5px;
         font-weight: var(--weight-bold);
-        color: #475569;
+        color: var(--slate-600);
         text-transform: uppercase;
         letter-spacing: 0.04em;
         margin-bottom: 14px;
@@ -121,7 +121,7 @@
         text-align: center !important;
         font-size: 12.5px !important;
         font-weight: var(--weight-bold) !important;
-        color: #64748b !important;
+        color: var(--slate-500) !important;
         margin: var(--spacing-md) 0 !important;
         line-height: 42px !important;
         text-transform: uppercase !important;
@@ -131,7 +131,7 @@
         &::after {
           content: "";
           flex: 1;
-          border-bottom: 1px solid #cbd5e1;
+          border-bottom: 1px solid var(--slate-300);
         }
 
         &::before {
@@ -156,12 +156,12 @@
       border: none !important;
       cursor: pointer !important;
       transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
-      box-shadow: 0 2px 8px rgba(168, 34, 39, 0.25) !important;
+      box-shadow: 0 2px 8px color-mix(in srgb, var(--primary-main) 25%, transparent) !important;
 
       &:hover {
-        background: #8e1c21 !important;
+        background: var(--primary-700) !important;
         transform: translateY(-1px);
-        box-shadow: 0 4px 14px rgba(168, 34, 39, 0.35) !important;
+        box-shadow: 0 4px 14px color-mix(in srgb, var(--primary-main) 35%, transparent) !important;
       }
     }
   }
@@ -169,7 +169,7 @@
   /* Help & CTA Footer Card */
   .pt-citizen-search-help-card {
     background: var(--white);
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--slate-200);
     border-radius: 12px;
     padding: var(--spacing-md) 20px;
     display: flex;
@@ -180,7 +180,7 @@
 
     .pt-citizen-help-text {
       font-size: 13.5px;
-      color: #64748b;
+      color: var(--slate-500);
 
       .pt-citizen-help-link {
         color: var(--primary-main);

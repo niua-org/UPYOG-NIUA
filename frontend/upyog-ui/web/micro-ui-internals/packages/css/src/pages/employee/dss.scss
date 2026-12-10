@@ -161,7 +161,7 @@ border-color: rgba(244, 119, 56, var(--border-opacity));
 
   .p1 {
     font-size: 16px; 
-    color: #585858;
+    color: var(--neutral-600);
   }
 
   .p3 {
@@ -212,7 +212,7 @@ border-color: rgba(244, 119, 56, var(--border-opacity));
   font-weight: var(--weight-bold);
   font-size: 16px;
   line-height: 19px;
-  border-bottom: 1px solid #b1b4b6;
+  border-bottom: 1px solid var(--neutral-400);
   color: #2a3340;
 }
 .map-status{
@@ -233,7 +233,7 @@ border-color: rgba(244, 119, 56, var(--border-opacity));
 }
 .map-text{
   margin-left: 5px;
-  color: #636363;
+  color: var(--neutral-500);
   font-size: 14px;
 }
 

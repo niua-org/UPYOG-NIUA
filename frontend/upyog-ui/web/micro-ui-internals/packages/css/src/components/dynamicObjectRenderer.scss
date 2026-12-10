@@ -2,7 +2,7 @@
 .dynamicObjectRenderer {
   font-family: sans-serif;
   padding: 1.5rem;
-  color: #111;
+  color: var(--neutral-900);
 
   &__section {
     margin-bottom: 1.5rem;
@@ -12,14 +12,14 @@
       font-weight: 600;
       text-transform: uppercase;
       letter-spacing: 0.05em;
-      color: #888;
+      color: var(--neutral-500);
       margin-bottom: 0.75rem;
     }
   }
 
   &__array-label {
     font-size: 12px;
-    color: #aaa;
+    color: var(--neutral-400);
     margin-bottom: 0.4rem;
   }
 

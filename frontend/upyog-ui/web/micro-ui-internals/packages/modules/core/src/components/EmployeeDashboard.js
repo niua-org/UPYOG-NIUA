@@ -42,13 +42,13 @@ const getModuleStyle = (modName) => {
   const name = String(modName || "").toUpperCase();
   if (name.includes("PROPERTY") || name === "PT") return { code: "PT", color: "#1d4ed8", bg: "#eff6ff" }; // Blue
   if (name.includes("TRADE") || name === "TL") return { code: "TL", color: "#059669", bg: "#ecfdf5" }; // Green
-  if (name.includes("WATER") || name === "WS") return { code: "WS", color: "#7c3aed", bg: "#f5f3ff" }; // Purple
+  if (name.includes("WATER") || name === "WS") return { code: "WS", color: "var(--primary-main)", bg: "var(--primary-50)" }; // Purple
   if (name.includes("MCOLLECT") || name === "MC") return { code: "MC", color: "#d97706", bg: "#fffbeb" }; // Amber Gold
   if (name.includes("GRIEVANCE") || name.includes("PGR") || name.includes("COMPLAINT")) return { code: "PGR", color: "#dc2626", bg: "#fef2f2" }; // Crimson Red
-  if (name.includes("PET") || name === "PTR") return { code: "PTR", color: "#db2777", bg: "#fdf2f8" }; // Pink
+  if (name.includes("PET") || name === "PTR") return { code: "PTR", color: "var(--primary-main)", bg: "var(--primary-50)" }; // Pink
   if (name.includes("BIRTH") || name.includes("DEATH") || name === "BND") return { code: "BND", color: "#0f766e", bg: "#f0fdfa" }; // Teal
   if (name.includes("COMMUNITY") || name.includes("CHB") || name.includes("HALL")) return { code: "CHB", color: "#b45309", bg: "#fefce8" }; // Bronze
-  if (name.includes("BUILDING") || name.includes("BPA") || name.includes("OBPS")) return { code: "BPA", color: "#86198f", bg: "#fdf4ff" }; // Plum
+  if (name.includes("BUILDING") || name.includes("BPA") || name.includes("OBPS")) return { code: "BPA", color: "var(--primary-800)", bg: "var(--primary-50)" }; // Plum
   if (name.includes("NOC") || name.includes("FIRE")) return { code: "NOC", color: "#ea580c", bg: "#fff7ed" }; // Orange
   if (name.includes("FSM") || name.includes("FAECAL")) return { code: "FSM", color: "#334155", bg: "#f8fafc" }; // Slate
   return { code: name.slice(0, 3) || "MOD", color: "#475569", bg: "#f1f5f9" };

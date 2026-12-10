@@ -65,7 +65,7 @@
 .gis-panel__title {
   font-size: 15px;
   font-weight: 600;
-  color: #2b2350;
+  color: var(--primary-800);
 }
 
 /* "UPYOG GIS" sub-heading below the title */
@@ -101,7 +101,7 @@
 
 /* Brand accent colour used on highlighted text (e.g. the "Coloured by" value) */
 .gis-accent {
-  color: #2b2350;
+  color: var(--primary-800);
 }
 
 /* "Tax Status:" / "Property Type:" label that precedes the filter chip row */
@@ -126,8 +126,8 @@
 
 /* Active filter chip — dark purple fill when the category is selected */
 .gis-filter-btn--active {
-  border-color: #2b2350;
-  background: #2b2350;
+  border-color: var(--primary-800);
+  background: var(--primary-800);
   color: var(--white);
 }
 
@@ -280,7 +280,7 @@
 .gis-donut-text--count {
   font-size: 22px;
   font-weight: var(--weight-bold);
-  fill: #2b2350;
+  fill: var(--primary-800);
 }
 
 /* Category name shown below the count when a slice is hovered */

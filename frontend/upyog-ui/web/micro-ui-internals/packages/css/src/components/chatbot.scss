@@ -10,7 +10,7 @@
   padding: 10px;
   font-size: 16px;
   cursor: pointer;
-  background-color: #162f6a;
+  background-color: var(--primary-800);
   color: white;
   border: none;
   border-radius: 50%;
@@ -40,7 +40,7 @@
 }
 
 .chatbot-header {
-  background-color: #162f6a;
+  background-color: var(--primary-800);
   color: white;
   padding: 10px;
   display: flex;
@@ -87,27 +87,27 @@
 }
 
 .chatbot-bubble--bot {
-  background-color: #f1f1f1;
+  background-color: var(--neutral-100);
   color: black;
 }
 
 .chatbot-footer {
   display: flex;
   padding: 10px;
-  border-top: 1px solid #e0e0e0;
+  border-top: 1px solid var(--neutral-200);
 }
 
 .chatbot-input {
   flex: 1;
   padding: var(--spacing-sm);
   border-radius: var(--border-radius-sm);
-  border: 1px solid #ccc;
+  border: 1px solid var(--neutral-300);
 }
 
 .chatbot-send-btn {
   margin-left: 10px;
   padding: var(--spacing-sm) var(--spacing-md);
-  background-color: #162f6a;
+  background-color: var(--primary-800);
   color: white;
   border: none;
   border-radius: var(--border-radius-sm);

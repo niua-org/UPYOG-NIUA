@@ -19,18 +19,18 @@
   &__file-label {
     font-weight: var(--weight-bold);
     font-size: 14px;
-    color: #111;
+    color: var(--neutral-900);
   }
 
   &__file-ref {
     font-size: 13px;
-    color: #666;
+    color: var(--neutral-500);
     margin-top: var(--spacing-xs);
   }
 
   &__empty-docs {
     padding: var(--spacing-sm) var(--spacing-md);
-    color: #666;
+    color: var(--neutral-500);
   }
 
   &__declaration {

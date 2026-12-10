@@ -62,7 +62,7 @@
     label {
       font-size: 14px !important;
       font-weight: 600 !important;
-      color: #334155 !important;
+      color: var(--slate-700) !important;
       margin-bottom: var(--spacing-sm) !important;
       height: 20px !important;
       line-height: 20px !important;
@@ -163,7 +163,7 @@
       label {
         font-size: 14px !important;
         font-weight: 600 !important;
-        color: #334155 !important;
+        color: var(--slate-700) !important;
         margin-bottom: var(--spacing-sm) !important;
         height: 20px !important;
         line-height: 20px !important;
@@ -202,14 +202,14 @@
           line-height: 40px !important;
           padding: 0 12px !important;
           margin: 0 !important;
-          background: #f4f3f7 !important;
-          border: 1px solid #d4cde2 !important;
+          background: var(--primary-100) !important;
+          border: 1px solid var(--primary-200) !important;
           border-right: none !important;
           border-top-left-radius: 6px !important;
           border-bottom-left-radius: 6px !important;
           border-top-right-radius: 0 !important;
           border-bottom-right-radius: 0 !important;
-          color: #493d62 !important;
+          color: var(--primary-800) !important;
           font-weight: 600 !important;
           font-size: 14px !important;
           box-sizing: border-box !important;
@@ -295,13 +295,13 @@
     vertical-align: middle;
 
     .astericColor {
-        color: #9c1b98 !important;
+        color: var(--primary-main) !important;
     }
 
 
 }
 .search-form-wrapper.verification-search-form{
-  background-color: #f4f5ff;
+  background-color: var(--primary-50);
   width: 100% !important;
   display: flex;
   justify-content: space-between;

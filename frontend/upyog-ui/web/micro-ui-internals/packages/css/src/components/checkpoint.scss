@@ -22,7 +22,7 @@
     min-width: 22px;
     border-radius: 50%;
     background-color: var(--primary-main);
-    border: 3px solid #fee2e2;
+    border: 3px solid var(--danger-100);
     box-shadow: 0 0 0 1px var(--primary-main);
     flex-shrink: 0;
     margin: 2px 0 0 0;
@@ -34,14 +34,14 @@
     flex: 1;
     font-size: 15px;
     font-weight: var(--weight-bold);
-    color: #0f172a;
+    color: var(--slate-900);
     line-height: 1.35;
 
     p {
       margin-top: var(--spacing-xs);
       font-size: 13px;
       font-weight: var(--weight-medium);
-      color: #64748b;
+      color: var(--slate-500);
     }
   }
 }
@@ -58,7 +58,7 @@
     min-width: 22px;
     border-radius: 50%;
     background-color: var(--white);
-    border: 2px solid #cbd5e1;
+    border: 2px solid var(--slate-300);
     flex-shrink: 0;
     margin: 2px 0 0 0;
     box-sizing: border-box;
@@ -69,14 +69,14 @@
     flex: 1;
     font-size: 15px;
     font-weight: var(--weight-bold);
-    color: #64748b;
+    color: var(--slate-500);
     line-height: 1.35;
 
     p {
       margin-top: var(--spacing-xs);
       font-size: 13px;
       font-weight: var(--weight-medium);
-      color: #94a3b8;
+      color: var(--slate-400);
     }
   }
 }
@@ -87,7 +87,7 @@
   left: 10px;
   bottom: 0;
   width: 2px;
-  background-color: #e2e8f0;
+  background-color: var(--slate-200);
   border: none;
   margin: 0;
   z-index: 1;
@@ -97,8 +97,8 @@
   max-width: 560px;
   padding: 10px 14px;
   margin-top: var(--spacing-sm);
-  background-color: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background-color: var(--slate-50);
+  border: 1px solid var(--slate-200);
   border-radius: var(--border-radius-md);
 
   h4 {
@@ -106,13 +106,13 @@
     font-weight: var(--weight-bold);
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    color: #64748b;
+    color: var(--slate-500);
     margin: 0 0 var(--spacing-xs) 0;
   }
 
   p {
     font-size: 13.5px;
-    color: #1e293b;
+    color: var(--slate-800);
     margin: 0;
     line-height: 1.45;
   }
