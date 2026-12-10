@@ -23,8 +23,8 @@ import yaml
 from typing import Dict, Any, Optional, Tuple, List
 from dotenv import load_dotenv
 
-from services.nlu_lexicon import is_start_new_workflow, is_generic_service_initiation, DRAFT_START_NEW_KEYWORDS, DRAFT_CANCEL_KEYWORDS, is_draft_continue, is_draft_start_new, is_draft_cancel, GENERIC_OPTION_RESPONSES, WORKFLOW_CANCEL_INTENTS
-from services.chat_messages import NEW_SERVICE_PROMPT, NEW_SERVICE_OPTIONS, NO_SAVED_DRAFTS_CONTINUE_MSG,NO_SAVED_DRAFTS_RESUME_MSG,GOODBYE_MSG,ALL_DRAFTS_DELETED_MSG,AUTH_REQUIRED_WORKFLOW_MSG, DRAFT_SAVED_MSG, DRAFT_DISCARDED_NEW_MSG
+from services.nlu_lexicon import is_start_new_workflow, is_generic_service_initiation, DRAFT_START_NEW_KEYWORDS, DRAFT_CANCEL_KEYWORDS, is_draft_continue, is_draft_start_new, is_draft_cancel, parse_menu_selection, contains_any_word, GENERIC_OPTION_RESPONSES, WORKFLOW_CANCEL_INTENTS
+from services.chat_messages import NEW_SERVICE_PROMPT, NEW_SERVICE_OPTIONS, NO_SAVED_DRAFTS_CONTINUE_MSG,NO_SAVED_DRAFTS_RESUME_MSG,GOODBYE_MSG,ALL_DRAFTS_DELETED_MSG,AUTH_REQUIRED_WORKFLOW_MSG, DRAFT_SAVED_MSG, DRAFT_DISCARDED_NEW_MSG, INVALID_MENU_OPTION_MSG, MULTI_QTY_SERVICE_MSG
 
 load_dotenv()
 logger = logging.getLogger(__name__)
@@ -525,28 +525,57 @@ def detect_special_intents(user_input: str) -> Optional[dict]:
 # 4. PENDING MULTI-DRAFT INTERCEPTION
 # ====================================================================
 
-def handle_pending_multi_draft(user_input: str, user_language: str, phone: str, session_id: str, workflows: dict) -> Tuple[bool, Optional[dict]]:
+def handle_pending_multi_draft(user_input: str, user_language: str, phone: str, session_id: str, workflows: dict, history:Optional[list]=None) -> Tuple[bool, Optional[dict]]:
     """Resolves pending multi-draft selection menu if active."""
     pending_multi = get_multi_draft_pending(phone)
     if not (pending_multi and pending_multi.get("status") == "awaiting_multi_draft_choice"):
         return False, None
 
-    from draft_switcher import MultiDraftSwitcher
+    from draft_switcher import MultiDraftSwitcher, _SERVICES_MAP
     from services.voice_service import text_to_speech
     from services.intent_service import process_user_message
 
     drafts = pending_multi.get("drafts", [])
     ui_check = user_input.strip().lower()
-    digits = re.findall(r'\d+', ui_check)
-    selected_idx = int(digits[0]) - 1 if digits else -1
-    is_delete_choice = selected_idx == len(drafts) + 1 or (not digits and any(w in ui_check for w in DRAFT_CANCEL_KEYWORDS))
+    max_opt = len(drafts)+2
+    candidate = re.sub(
+            r'^(?:(?:i\s+)?(?:want|would\s+like|need)(?:\s+to)?|(?:continue|resume|open|select|choose|pick|go\s+with))\s+',
+            '',
+            ui_check,
+        )
+    candidate = re.sub(r'^(?:my|the)\s+', '', candidate)
+    candidate = re.sub(r'\s+(?:draft|application|request|form|please)$', '', candidate).strip()
+    chosen_num = parse_menu_selection(candidate, max_options=max_opt)
+
+    # GUARD: User typed a pure number outside 1..max_opt (e.g. "0" or "6") while
+    # viewing the multi-draft menu. Warn and re-prompt while keeping pending_multi_draft active.
+    if chosen_num is None and re.fullmatch(r'(?:option\s*)?\d+\s*[.)]?', ui_check):
+        switcher_res=MultiDraftSwitcher.inspect_and_render_switcher(
+            phone, user_input=user_input, user_language=user_language
+        )
+        warn=INVALID_MENU_OPTION_MSG.get(
+            user_language, INVALID_MENU_OPTION_MSG["en"]
+        ).format(max_opt=max_opt)
+        msg = warn + (switcher_res.get("menu") or "")
+        return True, {
+            "response": msg,
+            "lang": user_language,
+            "mode": "agent_active",
+            "audio": text_to_speech(msg, user_language),
+            "input_type": "choice",
+            "options": switcher_res.get("options", []),
+            "show_button": True,
+        }
+
+    selected_idx = chosen_num - 1 if chosen_num is not None else -1
+    is_delete_choice = selected_idx == len(drafts) + 1 or (chosen_num is None and is_draft_cancel(ui_check))
 
     if is_delete_choice:
         clear_multi_draft_pending(phone)
         return False, None
 
     # Handle Option 3: "Start a New Service Request"
-    is_new_request_choice = selected_idx == len(drafts) or (not digits and any(w in ui_check for w in DRAFT_START_NEW_KEYWORDS))
+    is_new_request_choice = selected_idx == len(drafts) or (chosen_num is None and is_draft_start_new(ui_check))
     if is_new_request_choice:
         clear_multi_draft_pending(phone)
         set_pending_interruption(phone, {"status":"starting_new_from_menu"})
@@ -571,9 +600,11 @@ def handle_pending_multi_draft(user_input: str, user_language: str, phone: str, 
         }  
 
     selected_draft = MultiDraftSwitcher.resolve_citizen_selection(user_input, drafts)
-    clear_multi_draft_pending(phone)
 
+    # Only clear pending_multi_draft once a valid draft is selected (or on fallthrough below);
+    # clearing earlier would drop menu state before the contradictory-option guard can re-prompt.
     if selected_draft:
+        clear_multi_draft_pending(phone)
         target_wf = selected_draft.get("plugin_name")
         draft_data = selected_draft.get("draft_data", {})
 
@@ -602,7 +633,93 @@ def handle_pending_multi_draft(user_input: str, user_language: str, phone: str, 
             "show_button": agent_res.get("show_button")
         }
 
+    # Only allow genuine questions, greetings, or non-numeric service requests (e.g. "I have 1 complaint")
+    # to exit the menu; keep everything else (contradictory options, "I want 4 pizzas", etc.) from leaking.
+    is_question = "?" in ui_check or bool(
+        re.match(r'^(?:how|what|why|when|where|which|who|explain|tell\s+me|kya|kaise|kyun)\b', ui_check)
+    )
+    is_greeting = ui_check in {"hi", "hello", "hey", "namaste", "नमस्ते", "हेलो"}
+    has_multi_qty = bool(re.search(
+        r'\b(?:[2-9]|\d{2,})\s+(?:saved\s+|active\s+)?(?:drafts?|applications?|requests?|bookings?|complaints?|items?|questions?)\b',
+        ui_check,
+    ))
+    all_service_terms = set().union(*(MultiDraftSwitcher._service_terms(k) for k in _SERVICES_MAP))
+    qty_nouns = {
+        "draft", "drafts", "application", "applications",
+        "request", "requests", "item", "items", "question", "questions",
+    } | all_service_terms
+    qty_pattern = "|".join(re.escape(n) for n in sorted(qty_nouns, key=len, reverse=True))
+    has_multi_qty = bool(re.search(rf'\b(?:[2-9]|\d{{2,}})\s+(?:saved\s+|active\s+)?(?:{qty_pattern})\b', ui_check))
+    has_service_term = contains_any_word(ui_check, all_service_terms)
+    is_multi_qty_service = chosen_num is None and has_multi_qty and has_service_term
+    should_exit_menu = (
+        chosen_num is None
+        and not has_multi_qty
+        and (is_question or is_greeting or has_service_term)
+    )
+
+    if not should_exit_menu:
+        # Mutli-quantity service request while menu is open(e.g. " I have 2 complaints")
+        # explain one-at-a-time constraint and re-prompt menu without calling LLM or leaking into a form.
+        if is_multi_qty_service:
+            switcher_res = MultiDraftSwitcher.inspect_and_render_switcher(
+                phone, user_input=user_input, user_language=user_language
+            )
+            notice=MULTI_QTY_SERVICE_MSG.get(user_language, MULTI_QTY_SERVICE_MSG["en"])
+            msg = notice + (switcher_res.get("menu") or "")
+            return True, {
+                "response": msg,
+                "lang": user_language,
+                "mode": "agent_active",
+                "audio": text_to_speech(msg, user_language),
+                "input_type": "choice",
+                "options": switcher_res.get("options", []),
+                "show_button": True,
+            }
+        # Non-menu, non-service statements (e.g. "I want 4 pizzas"): return UPYOG-only blocked message if out_of_domain.
+        if chosen_num is None:
+            from services.intent_service import classify_intent
+            safe_history = history if isinstance(history, list) else []
+            menu_intent = classify_intent(
+                user_input, safe_history, user_language
+            ).get("intent")
+            if menu_intent == "out_of_domain":
+                clear_multi_draft_pending(phone)
+                sys_blocked = _SYSTEM_MESSAGES.get("blocked", {})
+                blocked_msg = (
+                    sys_blocked.get("response_hi", "मैं केवल UPYOG और शहरी सरकारी सेवाओं के बारे में सहायता कर सकता हूँ।")
+                    if user_language == "hi" else
+                    sys_blocked.get("response_en", "I can only help with UPYOG and urban government services.")
+                )
+                return True, {
+                    "response": blocked_msg,
+                    "lang": user_language,
+                    "audio": text_to_speech(blocked_msg, user_language),
+                    "mode": "blocked",
+                }
+
+        switcher_res = MultiDraftSwitcher.inspect_and_render_switcher(
+            phone, user_input=user_input, user_language=user_language
+        )
+        warn = INVALID_MENU_OPTION_MSG.get(
+            user_language, INVALID_MENU_OPTION_MSG["en"]
+        ).format(max_opt=max_opt)
+        msg = warn + (switcher_res.get("menu") or "")
+        return True, {
+            "response": msg,
+            "lang": user_language,
+            "mode": "agent_active",
+            "audio": text_to_speech(msg, user_language),
+            "input_type": "choice",
+            "options": switcher_res.get("options", []),
+            "show_button": True,
+        }
+
+    # Clear stale menu state if the user ignored the menu (e.g. asked an FAQ);
+    # actual drafts remain safely persisted in Qdrant.
+    clear_multi_draft_pending(phone)
     return False, None
+
 
 def handle_pending_initiation_draft_choice(
     user_input: str,
@@ -626,8 +743,7 @@ def handle_pending_initiation_draft_choice(
     target_wf = pending.get("plugin", "grievance")
     draft_data = pending.get("draft_data", {})
     ui_clean = user_input.strip().lower()
-    digits = re.findall(r'\d+', ui_clean)
-    num = int(digits[0]) if digits else None
+    num= parse_menu_selection(ui_clean, max_options=3)
 
     # Choice 1: Continue Application
     is_continue = num == 1 or is_draft_continue(ui_clean)
@@ -667,16 +783,14 @@ def handle_pending_initiation_draft_choice(
             MemoryManager.delete_draft_state(phone, target_wf)
         except Exception as e:
             logger.warning(f"[InitiationDraft] Qdrant delete draft failed: {e}")
-
         config_update = {"configurable": {"thread_id": phone if (phone and phone != "default") else session_id}}
         if target_wf in workflows:
             draft_key = get_workflow_draft_key(target_wf)
             empty_draft = get_workflow_reset_draft(target_wf)
             workflows[target_wf].update_state(config_update, {draft_key: empty_draft, "missing_fields": [], "messages": []})
-            
-        # Inform user their old draft was discarded before showing the first question of the new workflow
-        result= execute_workflow_plugin( target_wf, "start", user_language, phone, session_id, is_authenticated)
-        notice= DRAFT_DISCARDED_NEW_MSG.get(user_language, DRAFT_DISCARDED_NEW_MSG["en"])
+        # Inform user their old draft was discarded before showing the consent/start of the new workflow
+        result = execute_workflow_plugin(target_wf, "start", user_language, phone, session_id, is_authenticated)
+        notice = DRAFT_DISCARDED_NEW_MSG.get(user_language, DRAFT_DISCARDED_NEW_MSG["en"])
         result["response"] = notice + result.get("response", "")
         return True, result
 
@@ -718,7 +832,8 @@ def handle_pending_initiation_draft_choice(
             "mode": "faq",
             "audio": audio
         }
-
+    # Clear stale initiation prompt so unrelated follow-up messages are not hijacked.
+    clear_pending_interruption(phone)
     return False, None
 
 
@@ -1114,6 +1229,21 @@ def handle_draft_management(intent: str, user_input: str, user_language: str, ph
         return True, {"response": msg, "lang": user_language, "mode": "faq", "audio": audio}
 
     if intent == "draft_resume":
+        # Clear any abandoned un-consented workflow thread (no real fields filled yet)
+        # so switching to "drafts" mid-consent does not leave a phantom active workflow.
+        cfg = {"configurable": {"thread_id": phone if (phone and phone != "default") else session_id}}
+        for wf_name, wf_graph in workflows.items():
+            d_key = get_workflow_draft_key(wf_name)
+            if not d_key:
+                continue
+            st = wf_graph.get_state(cfg)
+            d_val = (st.values.get(d_key) if st and st.values else {}) or {}
+            has_real_data = any(
+                v for k, v in d_val.items()
+                if not str(k).startswith("_") and not str(k).endswith("_code") and v is not None and str(v).strip() != ""
+            )
+            if d_val.get("_consent_pending") and not has_real_data:
+                wf_graph.update_state(cfg, {d_key: get_workflow_reset_draft(wf_name), "missing_fields": [], "messages": []})
         switcher_res = MultiDraftSwitcher.inspect_and_render_switcher(phone, user_input=user_input, user_language=user_language)
         if switcher_res["has_drafts"]:
             msg = switcher_res["menu"]
@@ -1152,17 +1282,26 @@ def handle_draft_management(intent: str, user_input: str, user_language: str, ph
         clear_short_term_memory(phone)
 
         target_plugins = []
-        if "grievance" in ui_lower or "complaint" in ui_lower or "shikayat" in ui_lower:
-            target_plugins = ["grievance"]
-        elif "booking" in ui_lower or "advertisement" in ui_lower or "adv" in ui_lower or "ad" in ui_lower:
-            target_plugins = ["adv_booking"]
-        else:
-            digits = re.findall(r'\d+', ui_lower)
+        is_explicit_delete_all_option = False
+        # Dynamically match any registered service by key, display name, or config.yml keywords
+        for wf in workflows.keys():
+            srv=_SERVICES_MAP.get(wf,{})
+            wf_terms={
+                wf.lower(),
+                wf.replace("_"," ").lower(),
+                (srv.get("name") or "").lower(),
+                *[k.lower() for k in srv.get("keywords",[])]
+            }-{""}
+            if contains_any_word(ui_lower, wf_terms):
+                target_plugins.append(wf)
+
+        # Only fall back to positional option numbering when no service name was explicitly mentioned
+        if not target_plugins:
+            chosen_num = parse_menu_selection(ui_lower)
             all_current = MemoryManager.get_all_draft_states(phone)
             is_explicit_delete_all_option = False
             
-            if digits and all_current:
-                chosen_num = int(digits[0])
+            if chosen_num and all_current:
                 # Option len(all_current) + 2 is always "Delete All Drafts" in MultiDraftSwitcher
                 delete_all_idx = len(all_current) + 2
                 if chosen_num == delete_all_idx:
@@ -1466,16 +1605,24 @@ def dispatch_chat_request(
         logger.info(f"[Pre-NLU Normalizer] Applied {len(norm_audit)} normalization rules for NLU/routing.")
 
     # 1. Multi-Draft Selection Menu Interception (if citizen is selecting an option)
-    is_multi_handled, multi_resp = handle_pending_multi_draft(working_input, user_language, phone, session_id, workflows)
+    is_multi_handled, multi_resp = handle_pending_multi_draft(working_input, user_language, phone, session_id, workflows, history=history)
     if is_multi_handled:
         return multi_resp
     
     # 1b. Draft Review Card at Initiation Interception (Continue / Start New / Cancel)
     is_init_handled, init_resp = handle_pending_initiation_draft_choice(
-        user_input, user_language, phone, session_id, workflows, is_authenticated=is_authenticated
+        working_input, user_language, phone, session_id, workflows, is_authenticated=is_authenticated
     )
     if is_init_handled:
         return init_resp
+    # Map numeric replies (e.g. "1") after Option 3 ("Start a New Service Request" ) to the
+    # corresponding service button label before classify_intent() runs (prevents "1." from )
+    # being misclassifed as draft_continue_application and re-opening the draft menu
+    pending_menu = get_pending_interruption(phone)
+    if pending_menu and pending_menu.get("status")=='starting_new_from_menu':
+        menu_choice = parse_menu_selection(working_input, max_options=len(NEW_SERVICE_OPTIONS["en"]))
+        if menu_choice is not None:
+            working_input=NEW_SERVICE_OPTIONS["en"][menu_choice-1]
 
     # 2. Fast-Path Keyword Matching (bypass expensive LLM call for exact greetings & login queries)
     clean_in = re.sub(r'[\s_]+', ' ', working_input.strip().lower())

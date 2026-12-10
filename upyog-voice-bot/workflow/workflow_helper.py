@@ -259,7 +259,8 @@ def make_consent_node(
         user_msg = messages[-1].content if messages else ""
 
         if draft.get("_consent_pending"):
-            consent_decision = parse_consent_response(user_msg)
+            is_resume_cmd = user_msg.strip().lower() in ("continue", "resume", "[resume_draft]")
+            consent_decision = True if is_resume_cmd else parse_consent_response(user_msg)
             if consent_decision is False or user_msg.strip() == "[CANCEL_DRAFT]":
                 reset = _reset_draft(cancelled=True)
                 try:
@@ -278,6 +279,24 @@ def make_consent_node(
                 logger.info(f"[{workflow_key}] Citizen granted consent -> proceeding")
                 return {draft_key: draft, "messages": messages}
 
+            # Guard initial consent step: if the citizen replies with anything other than
+            # Yes/No (or a resume command), re-prompt with the <ui-dropdown> options and
+            # route to END via AIMessage so extract_node never validates it as a form field.
+            user_lang = _resolve_language(state, user_msg)
+            opts = get_workflow_consent_options(user_language=user_lang)
+            reprompt = (
+                "कृपया नीचे दिए गए विकल्पों में से चुनें, या आगे बढ़ने के लिए 'Yes, proceed' और रद्द करने के लिए 'No, cancel' टाइप करें।"
+                if user_lang == "hi" else
+                "Please select an option below, or type 'Yes, proceed' to continue or 'No, cancel' to exit."
+            )
+            opts_str = ", ".join(f"'{o}'" for o in opts)
+            reprompt_with_ui = f"{reprompt}\n<ui-dropdown options=[{opts_str}] />"
+            return {
+                "messages": [AIMessage(content=reprompt_with_ui)],
+                draft_key: draft,
+                "input_type": "dropdown",
+                "options": opts,
+            }
         has_active_data = any(v for k, v in draft.items() if not str(k).startswith("_") and v)
         if not draft.get("_consent_pending") and (not has_active_data or draft.get("_cancelled")) and is_workflow_initiation(user_msg, workflow_key):
             logger.info(f"[{workflow_key}] Fresh workflow initiation detected: '{user_msg}' -> resetting draft")

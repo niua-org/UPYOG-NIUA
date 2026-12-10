@@ -242,7 +242,9 @@ def intent_and_ui_node(state: GrievanceState):
         MemoryManager.delete_draft_state(phone_number, "grievance")
         return {"draft_grievance": draft, "missing_fields": ALL_FIELDS}
 
-    if is_explicit_cancel(ui_lower) and not draft.get("_awaiting_confirm"):
+    # Skip mid-form explicit cancel when awaiting final confirmation or initial consent;
+    # "No, cancel" on the consent prompt must fall through to consent_node for proper cancellation.
+    if is_explicit_cancel(ui_lower) and not draft.get("_awaiting_confirm") and not draft.get("_consent_pending"):
         draft = {f: None for f in ALL_FIELDS}
         MemoryManager.delete_draft_state(phone_number, "grievance")
         resp  = (

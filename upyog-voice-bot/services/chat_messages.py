@@ -42,3 +42,12 @@ DRAFT_DISCARDED_NEW_MSG = {
     "en": "Your previous draft has been discarded. Starting a new application.\n\n",
     "hi": "आपका पिछला ड्राफ्ट हटा दिया गया है। नया आवेदन शुरू कर रहे हैं।\n\n",
 }
+INVALID_MENU_OPTION_MSG = {
+    "en": "⚠️ Invalid option. Please choose a number between 1 and {max_opt}, or select a button below.\n\n",
+    "hi": "⚠️ अमान्य विकल्प। कृपया 1 से {max_opt} के बीच चुनें, या नीचे दिए गए बटन का चयन करें।\n\n",
+}
+
+MULTI_QTY_SERVICE_MSG = {
+    "en": "You can only submit one request at a time. Please complete or cancel a current draft first, then you can file the next one.\n\n",
+    "hi": "आप एक समय में केवल एक ही अनुरोध दर्ज कर सकते हैं। कृपया पहले वर्तमान ड्राफ्ट को पूरा करें या रद्द करें, फिर अगला अनुरोध दर्ज करें।\n\n",
+}

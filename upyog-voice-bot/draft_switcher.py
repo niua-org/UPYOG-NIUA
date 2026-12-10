@@ -11,6 +11,13 @@ import yaml
 import logging
 from typing import List, Dict, Any, Optional
 from storage.qdrant_manager import MemoryManager
+import re
+from services.nlu_lexicon import (
+    DRAFT_CANCEL_KEYWORDS,
+    contains_any_word,
+    is_explicit_cancel,
+    parse_menu_selection
+)
 
 logger = logging.getLogger(__name__)
 
@@ -109,45 +116,75 @@ class MultiDraftSwitcher:
             "options": options,
             "drafts": drafts
         }
-
+    @staticmethod
+    def _service_terms(plugin_key: str) -> set:
+        """Builds lowercase match terms (plus simple plurals) for a service key from config.yml."""
+        info = _SERVICES_MAP.get(plugin_key, {})
+        base = {
+            plugin_key,
+            plugin_key.replace("_", " "),
+            (info.get("name") or "").lower(),
+            *[k.lower() for k in info.get("keywords", [])],
+        } - {""}
+        return  base | {f"{t}s" for t in base if len(t) >= 4 and not t.endswith("s")}
     @staticmethod
     def resolve_citizen_selection(user_input: str, drafts: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
         """
-        Parses citizen selection input (e.g. '1', '2', 'option 1', 'option 2', 'grievance', 'booking')
-        and returns the selected target draft or None for fresh start or deletion.
+        Parses explicit citizen menu selections (e.g. '1', '2', 'option 1', 'option 2', 'second draft',
+        'continue grievance', 'advertisement booking') using config.yml and nlu_lexicon.
+        Returns None for questions, statements, cancellations or unrecognized inputs.
         """
-        import re
+
         clean_input = user_input.strip().lower()
-        logger.info(f"[MultiDraftSwitcher.resolve_citizen_selection] Resolving input '{clean_input}' among {len(drafts)} candidate drafts")
+        if not clean_input:
+            return None
+        #1. Never treat questions as menu selections (e.g. "how to book grievances?")
+        if "?" in clean_input or re.match(r'^(?:how|what|why|when|where|which|who|explain|tell\s+me|kya|kaise|kyun)\b', clean_input):
+            logger.info(f"[MultiDraftSwitcher] Question detected '{clean_input}' - bypassing draft selection")
+            return None
         
-        # If user explicitly wants to delete, cancel, or clear, DO NOT resolve as a resume selection!
-        delete_words = ["delete", "cancel", "clear", "discard", "remove", "erase", "drop", "hatao", "hata", "mitado", "khatam"]
-        if any(w in clean_input for w in delete_words):
+        #2. Reuse nlu_lexicon for cancel/delete commads. If user explicitly wants to delete, cancel, or clear, DO NOT resolve as a resume selection!
+        if contains_any_word(clean_input, DRAFT_CANCEL_KEYWORDS) or is_explicit_cancel(clean_input):
             logger.info(f"[MultiDraftSwitcher.resolve_citizen_selection] Input '{clean_input}' contains deletion/cancellation keyword — bypassing resume selection")
             return None
 
-        # Check numeric or 'option X' selection (e.g., '1', '2', 'option 1', 'option 2')
-        digits = re.findall(r'\d+', clean_input)
-        if digits:
-            idx = int(digits[0]) - 1
+        # 3. Selection-shaped service match (dynamic from config.yml _SERVICES_MAP)
+        # Strip common selection wrappers and require an exact match against valid service
+        # names/keywords so arbitrary statements (e.g. "grievance includes complaints") return None.
+        candidate=re.sub(r'^(?:(?:i\s+)?(?:want|would\s+like|need)(?:\s+to)?|(?:continue|resume|open|select|choose|pick|go\s+with))\s+', '', clean_input)
+        candidate=re.sub(r'^(?:my|the)\s+', '', candidate)
+        candidate=re.sub(r'\s+(?:draft|application|request|form|please)$', '', candidate).strip()
+
+        #4. Explicit numeric/ordinal selection (e.g., '2', 'option 2', '2. Advertisement Booking', 'second draft')
+        chosen_num = parse_menu_selection(candidate, max_options=len(drafts)+2)
+        if chosen_num is not None:
+            idx = chosen_num - 1
             if 0 <= idx < len(drafts):
                 chosen = drafts[idx]
+                chosen_key = chosen.get("plugin_name","").lower()
+
+                #GUARD: Reject contradictory input instead of silently opening the wrong draft.
+                for other in drafts:
+                    other_key= other.get("plugin_name","").lower()
+                    if other_key!=chosen_key:
+                        other_terms= MultiDraftSwitcher._service_terms(other_key)
+                        if contains_any_word(clean_input, other_terms):
+                            logger.warning(
+                                f"[MultiDraftSwitcher] Contradictory selection '{user_input}' "
+                                f"(option {chosen_num}='{chosen_key}' vs '{other_key}')"
+                            )
+                            return None
                 logger.info(f"[MultiDraftSwitcher.resolve_citizen_selection] Resolved by numeric index {idx} -> {chosen.get('plugin_name')}")
                 return chosen
-            elif idx == len(drafts):
-                logger.info(f"[MultiDraftSwitcher.resolve_citizen_selection] User chose to start new application")
-                return None  # Selected "Start New Application"
-            elif idx == len(drafts) + 1:
-                logger.info(f"[MultiDraftSwitcher.resolve_citizen_selection] User chose to delete all drafts")
-                return None  # Selected "Delete All Drafts"
-                
+            return None #'Start New Service Request' or 'Delete All Drafts'
+
         # Check text/keyword selection matching module keys
         for draft in drafts:
             plugin_key = draft.get("plugin_name", "").lower()
-            if (plugin_key in clean_input or clean_input in plugin_key or
-                ("grievance" in clean_input and plugin_key == "grievance") or
-                ("booking" in clean_input and plugin_key == "adv_booking")):
-                logger.info(f"[MultiDraftSwitcher.resolve_citizen_selection] Resolved by keyword match -> {draft.get('plugin_name')}")
+            valid_names= MultiDraftSwitcher._service_terms(plugin_key)
+
+            if candidate in valid_names:
+                logger.info(f"[MultiDraftSwitcher.resolve_citizen_selection] Resolved by service name '{candidate}' -> {draft.get('plugin_name')}")
                 return draft
                 
         logger.warning(f"[MultiDraftSwitcher.resolve_citizen_selection] Could not resolve '{user_input}' to any draft")
