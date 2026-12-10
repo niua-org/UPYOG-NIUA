@@ -171,6 +171,7 @@ public class BookingServiceImpl implements BookingService {
 
 		// 4. Persist the request using persister service
 		bookingRepository.saveBooking(bookingRequest);
+		// Clear ciphertext after Kafka push so raw encrypted alternateMobileNo is not returned in the HTTP response
 		bookingApplication.setAlternateMobileNo(null);
 
 		String draftId = bookingRequest.getBookingApplication().getDraftId();
