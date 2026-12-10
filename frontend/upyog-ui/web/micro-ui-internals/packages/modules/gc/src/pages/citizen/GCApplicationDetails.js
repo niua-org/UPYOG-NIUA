@@ -57,7 +57,6 @@ const GCApplicationDetails = () => {
       DisconnectionReason = [],
       ReconnectionReason = [],
       PermanentDisconnectionReason = [],
-      PendingLifecycleStatuses = [],
     } = {},
   } = Digit.Hooks.useEnabledMDMS(
     stateId,
@@ -66,7 +65,6 @@ const GCApplicationDetails = () => {
       { name: "DisconnectionReason" },
       { name: "ReconnectionReason" },
       { name: "PermanentDisconnectionReason" },
-      { name: "PendingLifecycleStatuses" },
     ],
     {
       select: (data) => data?.Garbage || {},
@@ -237,14 +235,6 @@ const GCApplicationDetails = () => {
   const appNo = appData?.applicationNo || t("CS_NA");
   const appStatus = appData?.status || t("CS_NA");
   const connStatus = appData?.connectionStatus || "ACTIVE";
-  // Block concurrent lifecycle requests while a workflow transition is in flight.
-  const pendingLifecycleStatuses = useMemo(
-    () => (PendingLifecycleStatuses || []).filter((s) => s.active !== false).map((s) => s.code),
-    [PendingLifecycleStatuses]
-  );
-  const isLifecycleWorkflowPending = pendingLifecycleStatuses.includes(appStatus);
-  const isLifecycleActionDisabled = isLifecycleWorkflowPending;
-  const pendingWorkflowTooltip = isLifecycleWorkflowPending ? t("GC_LIFECYCLE_REQUEST_PENDING") : "";
 
   const dueDate = appData?.dueDate || null;
   const paymentStatus = appData?.paymentStatus || null;
@@ -923,8 +913,6 @@ const GCApplicationDetails = () => {
               <button
                 type="button"
                 className="btn-secondary gc-lifecycle-btn disconnect"
-                disabled={isLifecycleActionDisabled}
-                title={pendingWorkflowTooltip}
                 onClick={() => {
                   setSelectedAction("DISCONNECT");
                   setSelectedReason(disconnectReasons[0]);
@@ -936,8 +924,6 @@ const GCApplicationDetails = () => {
               <button
                 type="button"
                 className="btn-danger gc-lifecycle-btn perm-disconnect"
-                disabled={isLifecycleActionDisabled}
-                title={pendingWorkflowTooltip}
                 onClick={() => {
                   setSelectedAction("PERMANENT_DISCONNECT");
                   setSelectedReason(permDisconnectReasons[0]);
@@ -953,8 +939,6 @@ const GCApplicationDetails = () => {
               <button
                 type="button"
                 className="btn-primary gc-lifecycle-btn reconnect"
-                disabled={isLifecycleActionDisabled}
-                title={pendingWorkflowTooltip}
                 onClick={() => {
                   setSelectedAction("RECONNECT");
                   setSelectedReason(reconnectReasons[0]);
@@ -966,8 +950,6 @@ const GCApplicationDetails = () => {
               <button
                 type="button"
                 className="btn-danger gc-lifecycle-btn perm-disconnect"
-                disabled={isLifecycleActionDisabled}
-                title={pendingWorkflowTooltip}
                 onClick={() => {
                   setSelectedAction("PERMANENT_DISCONNECT");
                   setSelectedReason(permDisconnectReasons[0]);
