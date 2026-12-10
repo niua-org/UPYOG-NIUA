@@ -199,7 +199,13 @@ const CHBBankDetails
       
       <div className={embedded ? "chb-detail-fields" : undefined}>
         {/* Keep the refund heading above both bank-detail columns. */}
-        <div className="chb-flow-wide"><CardSubHeader>{t(`CHB_BANK_DETAILS_FOR_REFUND`)}</CardSubHeader></div>
+        <div className="chb-flow-wide">
+          {embedded ? (
+            <h3 className="chb-bank-refund-heading">{t("CHB_BANK_DETAILS_FOR_REFUND")}</h3>
+          ) : (
+            <CardSubHeader>{t("CHB_BANK_DETAILS_FOR_REFUND")}</CardSubHeader>
+          )}
+        </div>
         <div>
         {/* The account number sits beside its confirmation so both are visible together. */}
         <CardLabel>{`${t("CHB_ACCOUNT_NUMBER")}`} <span className="check-page-link-button">*</span></CardLabel>

@@ -1,4 +1,4 @@
-import { BackButton, SectionAccordion, TickMark } from "@nudmcdgnpm/digit-ui-react-components";
+import { ArrowDown, BackButton, SectionAccordion, TickMark } from "@nudmcdgnpm/digit-ui-react-components";
 import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
@@ -13,7 +13,7 @@ import "./venue-booking.css";
 const bookingHome = "/upyog-ui/citizen/chb/bookHall";
 const bookingPath = (route = "searchvenue") => `${bookingHome}/${route}`;
 
-function ReviewApplicationButton({ sectionsRef, onReview }) {
+function ReviewApplicationButton({ sectionsRef, onReview, label }) {
   const [canReview, setCanReview] = useState(false);
 
   useEffect(() => {
@@ -53,12 +53,12 @@ function ReviewApplicationButton({ sectionsRef, onReview }) {
 
   return (
     <div className="chb-flow-actions chb-flow-form-actions">
-      <button type="button" className="chb-flow-primary" onClick={onReview} disabled={!canReview}>Review application</button>
+      <button type="button" className="chb-flow-primary" onClick={onReview} disabled={!canReview}>{label}</button>
     </div>
   );
 }
 
-function BookingDetails({ params, update, navigate, t }) {
+function BookingDetails({ params, update, navigate, t, desktopTimer }) {
   const container = useRef(null);
   const capture = useRef(null);
   const [message, setMessage] = useState(null);
@@ -96,9 +96,7 @@ function BookingDetails({ params, update, navigate, t }) {
   return <>
     <div className="chb-flow-actions chb-flow-heading">
       <div><h1>Community Hall Booking</h1><p>Complete your details and upload the required documents.</p></div>
-      <div className="chb-flow-timer"><small>Time Remaining</small>
-        <TimerValues timerValues={venue.existingDataSet?.timervalue?.timervalue} SlotSearchData={venue.searchData}
-          draftId={venue.existingDataSet?.draftId} /></div>
+      {desktopTimer}
     </div>
     {message && <div role="alert" className="chb-flow-notice chb-flow-error">{message}</div>}
     <div className="chb-flow-columns">
@@ -114,6 +112,7 @@ function BookingDetails({ params, update, navigate, t }) {
               summary={<>
                 <span className="chb-flow-number">{index + 1}</span>
                 <span><strong>{t(title)}</strong><small>{t(description, { defaultValue: descriptionDefault })}</small></span>
+                <span className="chb-accordion-arrow" aria-hidden="true"><ArrowDown /></span>
               </>}
             >
               <Component embedded t={t} config={{ key }} formData={params}
@@ -121,7 +120,7 @@ function BookingDetails({ params, update, navigate, t }) {
             </SectionAccordion>
           );
         })}
-        <ReviewApplicationButton sectionsRef={container} onReview={review} />
+        <ReviewApplicationButton sectionsRef={container} onReview={review} label={t("CHB_COMMON_NEXT")} />
       </div>
       <BookingSidebar venue={venue} t={t} onSearch={() => navigate(bookingPath())} />
     </div>
@@ -144,6 +143,27 @@ export default function CHBCreate() {
   // Derive the active step from the URL so browser navigation updates the indicator.
   const step = bookingSteps.findIndex(({ route }) => route === leaf);
   const hasVenue = !!params.slotlist?.bookingSlotDetails?.length;
+  const [compactTimer, setCompactTimer] = useState(() => window.matchMedia("(max-width: 1024px)").matches);
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 1024px)");
+    const updateTimerLayout = () => setCompactTimer(media.matches);
+    media.addEventListener("change", updateTimerLayout);
+    updateTimerLayout();
+    return () => media.removeEventListener("change", updateTimerLayout);
+  }, []);
+
+  const timer = step > 0 && hasVenue ? (
+    <div className={compactTimer ? "chb-flow-timer" : "chb-flow-timer-desktop"}>
+      <small>{t("CS_TIME_REMAINING")}</small>
+      <TimerValues
+        key={params.slotlist.existingDataSet?.draftId}
+        timerValues={params.slotlist.existingDataSet?.timervalue?.timervalue}
+        SlotSearchData={params.slotlist.searchData}
+        draftId={params.slotlist.existingDataSet?.draftId}
+      />
+    </div>
+  ) : null;
+  const desktopTimer = !compactTimer ? timer : null;
   // Preserve the original document-screen Back exception to the fresh-search reset.
   const returningFromDocuments = leaf === "searchvenue" && sessionStorage.getItem("docReqScreenByBack") === "true";
 
@@ -186,11 +206,18 @@ export default function CHBCreate() {
   return <div className={`chb-booking-flow${step >= 0 ? " chb-booking-wizard" : ""}`}>
     {/* Use the shared Back button throughout the wizard and leave the outcome screen to its own actions. */}
     {leaf !== "acknowledgement" && <BackButton className="chb-flow-back" />}
-    {step >= 0 && <ol className="chb-flow-steps" style={{ "--chb-step-count": bookingSteps.length }} aria-label="Booking progress">
-      {bookingSteps.map(({ route, title }, index) => <li key={route} className={index < step ? "chb-flow-step-complete" : undefined} aria-current={step === index ? "step" : undefined}>
-        <span className="chb-flow-number">{index < step ? <TickMark /> : index + 1}</span>{t(title)}
-      </li>)}
-    </ol>}
+    {step >= 0 && <div className="chb-flow-progress">
+      <ol className="timeline-container chb-flow-steps" aria-label="Booking progress">
+        {bookingSteps.map(({ route, title }, index) => <li key={route} className="timeline-checkpoint" aria-current={step === index ? "step" : undefined}>
+          <div className="timeline-content">
+            <span className={index <= step ? "circle active" : "circle"}>{index < step ? <TickMark /> : index + 1}</span>
+            <span className="secondary-color">{t(title)}</span>
+          </div>
+          {index < bookingSteps.length - 1 && <span className={index < step ? "line active" : "line"} aria-hidden="true" />}
+        </li>)}
+      </ol>
+      {compactTimer && timer}
+    </div>}
     {/* Keep navigation above the scroll area and start each step at the top. */}
     <div key={leaf} className={step >= 0 ? "chb-flow-scroll" : undefined}
       role={step >= 0 ? "region" : undefined} aria-label={step >= 0 ? t(bookingSteps[step].title) : undefined} tabIndex={step >= 0 ? 0 : undefined}>
@@ -199,20 +226,20 @@ export default function CHBCreate() {
         <Route index element={<Navigate to={bookingPath() + search} state={state} replace />} />
         <Route path="searchvenue" element={searchScreen} />
         {/* Booking Details requires a venue selected through Search Venue. */}
-        <Route path="booking-details" element={hasVenue ? <BookingDetails params={params} t={t} update={setParams} navigate={navigate} />
+        <Route path="booking-details" element={hasVenue ? <BookingDetails params={params} t={t} update={setParams} navigate={navigate} desktopTimer={desktopTimer} />
           : <Navigate to={bookingPath()} replace />} />
         {/* Older section links open the matching panel within Booking Details. */}
         {bookingSections.map(({ route }) => <Route key={route} path={route}
           element={<Navigate to={bookingPath(`booking-details?section=${route}`)} replace />} />)}
         {/* The reservation countdown starts on Required Documents, after the booking popup. */}
         <Route path="info" element={hasVenue ?
-          <CHBRequiredDoc t={t} formData={params} onSelect={() => {
+          <CHBRequiredDoc showTimer={!compactTimer} t={t} formData={params} onSelect={() => {
             navigate(bookingPath("booking-details"));
           }} /> : <Navigate to={bookingPath() + search} state={state} replace />
         } />
         {/* Summary requires submitted values for every booking section. */}
         <Route path="check" element={hasVenue && bookingSections.every(({ key }) => params[key]) ?
-          <CheckPage embedded value={params} onSubmit={submit} onEdit={(route) => navigate(bookingPath(`booking-details?section=${route}`))}
+          <CheckPage embedded value={params} desktopTimer={desktopTimer} onSubmit={submit} onEdit={(route) => navigate(bookingPath(`booking-details?section=${route}`))}
             onBack={() => navigate(bookingPath())} pending={mutation.isPending} />
           : <Navigate to={bookingPath("booking-details")} replace />} />
         {/* Show an outcome only when a submission has been attempted in this flow. */}
