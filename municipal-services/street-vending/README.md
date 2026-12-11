@@ -296,7 +296,7 @@ The README now accurately reflects the current state of your codebase with all t
 
 ### Search Endpoints
 - **`POST /street-vending/_search`**: Returns a lightweight summary list (`applicationId`, `tenantId`, `applicationNo`, primary `VENDOR` `name`, `vendingActivity`, `vendingZone`, `vendingZoneValue`, `applicationStatus`, `validityDate`).
-- **`POST /street-vending/_detailsearch`**: Requires `applicationNumber` and returns the full application detail with primary vendor fields and personal addresses batch-enriched from `egov-user`.
+- **`POST /street-vending/_detailsearch`**: Requires `applicationNumber` and returns the full application detail with primary vendor fields and personal addresses enriched from `egov-user`.
 
 ### Configuration Properties (`application.properties`)
 ```properties
@@ -304,4 +304,5 @@ egov.user.address.create.path=user/address/_create
 egov.user.address.search.path=user/address/_search
 egov.user.auto.create=true
 egov.user.address.auto.create=true
+sv.onbehalf.roles=SVCEMP
 ```

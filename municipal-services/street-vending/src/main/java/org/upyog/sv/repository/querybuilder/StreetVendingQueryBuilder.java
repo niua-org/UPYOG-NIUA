@@ -168,7 +168,7 @@ public class StreetVendingQueryBuilder {
 			List<Object> preparedStmtList) {
 		if (!ObjectUtils.isEmpty(criteria.getCreatedBy())) {
 			addClauseIfRequired(query, preparedStmtList);
-			query.append(" sv.createdby IN (").append(createQuery(criteria.getCreatedBy())).append(") ");
+			query.append(" sv.vendor_uuid IN (").append(createQuery(criteria.getCreatedBy())).append(") ");
 			addToPreparedStatement(preparedStmtList, criteria.getCreatedBy());
 		}
 	}

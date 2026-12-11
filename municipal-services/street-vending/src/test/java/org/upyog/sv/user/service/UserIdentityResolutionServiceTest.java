@@ -3,6 +3,7 @@ package org.upyog.sv.user.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
@@ -19,6 +20,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.upyog.sv.config.StreetVendingConfiguration;
+import org.upyog.sv.constants.StreetVendingConstants;
 import org.upyog.sv.repository.ServiceRequestRepository;
 import org.upyog.sv.util.UserUtil;
 import org.upyog.sv.user.model.AddressResponse;
@@ -59,7 +61,20 @@ class UserIdentityResolutionServiceTest {
 
 		CustomException ex = assertThrows(CustomException.class,
 				() -> service.resolveOrCreateUserUuid(new RequestInfo(), null, input, "pg.citya", false));
-		assertEquals(org.upyog.sv.constants.StreetVendingConstants.USER_UUID_REQUIRED, ex.getCode());
+		assertEquals(StreetVendingConstants.USER_UUID_REQUIRED, ex.getCode());
+	}
+
+	/** Verifies that a supplied {@code vendorUuid} not found in {@code egov-user} throws {@code USER_UUID_REQUIRED}. */
+	@Test
+	void resolveOrCreateUserUuid_suppliedUuidNotFound_throwsException() {
+		when(properties.getUserHost()).thenReturn("http://localhost:8082");
+		when(properties.getUserContextPath()).thenReturn("/user");
+		when(properties.getUserSearchEndpoint()).thenReturn("/users/v2/_search");
+		when(serviceRequestRepository.fetchResult(any(), any())).thenReturn(Map.of("user", List.of()));
+
+		CustomException ex = assertThrows(CustomException.class,
+				() -> service.resolveOrCreateUserUuid(new RequestInfo(), "unknown-uuid", null, "pg.citya", false));
+		assertEquals(StreetVendingConstants.USER_UUID_REQUIRED, ex.getCode());
 	}
 
 	/** Verifies that a {@code DUPLICATE_ADDRESS} error falls back to searching and returning the existing address ID. */
@@ -73,7 +88,7 @@ class UserIdentityResolutionServiceTest {
 		AddressV2 existing = AddressV2.builder().id(42L).type("PERMANENT").pinCode("110002").build();
 		AddressResponse searchResponse = AddressResponse.builder().address(List.of(existing)).build();
 
-		ServiceCallException dupEx = org.mockito.Mockito.mock(ServiceCallException.class);
+		ServiceCallException dupEx = mock(ServiceCallException.class);
 		when(dupEx.getMessage()).thenReturn("{\"Errors\":[{\"code\":\"DUPLICATE_ADDRESS\"}]}");
 
 		when(serviceRequestRepository.fetchResult(any(), any()))

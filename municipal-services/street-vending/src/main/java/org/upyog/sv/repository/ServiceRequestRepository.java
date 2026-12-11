@@ -30,9 +30,9 @@ public class ServiceRequestRepository {
 		mapper.configure(SerializationFeature.FAIL_ON_EMPTY_BEANS, false);
 		Map<String, Object> response = null;
 		try {
-			log.info("URI : {} and Request object : {}", uri, request);
+			log.info("Calling external service URI: {}", uri);
 			response = restTemplate.postForObject(uri.toString(), request, Map.class);
-			log.info("response object : " + response);
+			log.debug("Received response from URI: {}", uri);
 		} catch (HttpClientErrorException e) {
 			log.error("External Service threw an Exception: ", e);
 			throw new ServiceCallException(e.getResponseBodyAsString());

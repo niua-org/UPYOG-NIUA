@@ -9,6 +9,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import jakarta.annotation.PostConstruct;
 import jakarta.validation.Valid;
 
 import org.apache.commons.lang.StringUtils;
@@ -99,6 +100,22 @@ public class StreetVendingServiceImpl implements StreetVendingService {
 		this.userIdentityResolutionService = userIdentityResolutionService;
 		this.userAddressMapper = userAddressMapper;
 		this.config = config;
+		initAllowedOnBehalfRoles();
+	}
+
+	/** Pre-parsed uppercase role codes allowed to act on behalf of citizens. */
+	private Set<String> allowedOnBehalfRoles = Collections.emptySet();
+
+	/** Initializes {@link #allowedOnBehalfRoles} from {@code sv.onbehalf.roles} at startup. */
+	@PostConstruct
+	private void initAllowedOnBehalfRoles() {
+		if (config != null && StringUtils.isNotBlank(config.getOnBehalfRoles())) {
+			allowedOnBehalfRoles = Arrays.stream(config.getOnBehalfRoles().split(","))
+					.map(String::trim)
+					.filter(StringUtils::isNotBlank)
+					.map(String::toUpperCase)
+					.collect(Collectors.toSet());
+		}
 	}
 
 	@Override
@@ -146,6 +163,7 @@ public class StreetVendingServiceImpl implements StreetVendingService {
 		StreetVendingDetail streetVendingDetail = vendingRequest.getStreetVendingDetail();
 		streetVendingDetail.setVendorDetail(originalDetail.getVendorDetail());
 		streetVendingDetail.setBankDetail(originalDetail.getBankDetail());
+		enrichApplicationsFromUserService(Collections.singletonList(streetVendingDetail), vendingRequest.getRequestInfo());
 		return streetVendingDetail;
 	}
 
@@ -214,7 +232,7 @@ public class StreetVendingServiceImpl implements StreetVendingService {
 	public List<StreetVendingDetail> getStreetVendingSummaryDetails(RequestInfo requestInfo,
 			StreetVendingSearchCriteria streetVendingSearchCriteria) {
 		streetVendingSearchCriteria = addCreatedByMeToCriteria(streetVendingSearchCriteria, requestInfo);
-		if (streetVendingSearchCriteria.getMobileNumber() != null) {
+		if (StringUtils.isNotBlank(streetVendingSearchCriteria.getMobileNumber())) {
 			streetVendingSearchCriteria.setMobileNumber(
 					encryptMobileNumber(streetVendingSearchCriteria.getMobileNumber(), requestInfo));
 		}
@@ -240,6 +258,15 @@ public class StreetVendingServiceImpl implements StreetVendingService {
 				if (userMap != null && userMap.get("name") != null) {
 					vendorName = userMap.get("name").toString();
 				}
+			}
+			if (vendorName == null && !CollectionUtils.isEmpty(app.getVendorDetail())) {
+				vendorName = app.getVendorDetail().stream()
+						.filter(v -> StreetVendingConstants.RELATIONSHIP_TYPE_VENDOR
+								.equalsIgnoreCase(v.getRelationshipType()))
+						.map(VendorDetail::getName)
+						.filter(StringUtils::isNotBlank)
+						.findFirst()
+						.orElse(null);
 			}
 			String vendingZoneValue = app.getVendingZoneValue();
 			if (StringUtils.isNotBlank(app.getLocality()) && StringUtils.isNotBlank(app.getVendingZone())) {
@@ -277,9 +304,29 @@ public class StreetVendingServiceImpl implements StreetVendingService {
 		
 		// Process based on renewal status
 		StreetVendingDetail detail = vendingRequest.getStreetVendingDetail();
+		// Enforce citizen ownership and prevent reassigning vendorUuid or address IDs via _update
+		if (isCitizenCaller(vendingRequest.getRequestInfo())) {
+			String callerUuid = vendingRequest.getRequestInfo().getUserInfo() != null
+					? vendingRequest.getRequestInfo().getUserInfo().getUuid()
+					: null;
+			String ownerUuid = existingApplication.getVendorUuid();
+			String createdBy = existingApplication.getAuditDetails() != null
+					? existingApplication.getAuditDetails().getCreatedBy()
+					: null;
+			if (StringUtils.isBlank(callerUuid)
+					|| (!callerUuid.equals(ownerUuid) && !callerUuid.equals(createdBy))) {
+				throw new CustomException(StreetVendingConstants.UNAUTHORIZED_ROLE,
+						"Caller is not authorized to update this application");
+			}
+		}
 		detail.setVendorUuid(existingApplication.getVendorUuid());
 		detail.setPermanentAddressId(existingApplication.getPermanentAddressId());
 		detail.setCorrespondenceAddressId(existingApplication.getCorrespondenceAddressId());
+		if (!CollectionUtils.isEmpty(detail.getVendorDetail())) {
+			for (VendorDetail vendor : detail.getVendorDetail()) {
+				vendor.setVendorId(existingApplication.getVendorUuid());
+			}
+		}
 		RenewalStatus renewalStatus = detail.getRenewalStatus();
 		log.info("Processing application update with renewal status: {}", renewalStatus);
 
@@ -371,22 +418,31 @@ public class StreetVendingServiceImpl implements StreetVendingService {
 
 	private StreetVendingSearchCriteria addCreatedByMeToCriteria(StreetVendingSearchCriteria criteria,
 			RequestInfo requestInfo) {
-		if (requestInfo.getUserInfo() == null) {
+		if (requestInfo == null || requestInfo.getUserInfo() == null) {
 			log.info("Request info is null returning criteira");
 			return criteria;
 		}
 		List<String> roles = new ArrayList<>();
-		for (Role role : requestInfo.getUserInfo().getRoles()) {
-			roles.add(role.getCode());
+		if (!CollectionUtils.isEmpty(requestInfo.getUserInfo().getRoles())) {
+			for (Role role : requestInfo.getUserInfo().getRoles()) {
+				if (role != null && StringUtils.isNotBlank(role.getCode())) {
+					roles.add(role.getCode());
+				}
+			}
 		}
 		log.info("user roles for searching : " + roles);
 		/**
 		 * Citizen can see booking details only booked by him
 		 */
-		List<String> uuids = new ArrayList<>();
-		if (roles.contains(StreetVendingConstants.CITIZEN)
-				&& !StringUtils.isEmpty(requestInfo.getUserInfo().getUuid())) {
-			uuids.add(requestInfo.getUserInfo().getUuid());
+		// Scope citizens by vendor_uuid so they see applications created directly or on their behalf
+		if (roles.contains(StreetVendingConstants.CITIZEN)) {
+			String callerUuid = requestInfo.getUserInfo().getUuid();
+			if (StringUtils.isBlank(callerUuid)) {
+				throw new CustomException(StreetVendingConstants.USER_INFO_MISSING,
+						"Citizen caller UUID is required for search");
+			}
+			List<String> uuids = new ArrayList<>();
+			uuids.add(callerUuid);
 			criteria.setCreatedBy(uuids);
 			log.debug("loading data of created and by me" + uuids.toString());
 		}
@@ -547,24 +603,38 @@ public class StreetVendingServiceImpl implements StreetVendingService {
 			throw new CustomException(StreetVendingConstants.ADDRESS_CREATION_FAILED,
 					"Either addressDetails or both permanentAddressId and correspondenceAddressId must be provided");
 		}
+		if (!CollectionUtils.isEmpty(addresses) && !config.isAutoCreateAddressDefault()
+				&& (detail.getPermanentAddressId() == null || detail.getCorrespondenceAddressId() == null)) {
+			throw new CustomException(StreetVendingConstants.ADDRESS_CREATION_FAILED,
+					"Address auto-creation is disabled; provide permanentAddressId and correspondenceAddressId");
+		}
 		if (config.isAutoCreateAddressDefault() && !CollectionUtils.isEmpty(addresses)) {
 			for (Address addr : addresses) {
 				if (addr == null) {
 					continue;
 				}
 				String type = addr.getAddressType();
-				if (StreetVendingConstants.ADDRESS_TYPE_PERMANENT.equalsIgnoreCase(type)
-						&& detail.getPermanentAddressId() == null) {
+				if (StreetVendingConstants.ADDRESS_TYPE_PERMANENT.equalsIgnoreCase(type)) {
+					if (detail.getPermanentAddressId() != null) {
+						throw new CustomException(StreetVendingConstants.ADDRESS_CREATION_FAILED,
+								"Duplicate PERMANENT address provided");
+					}
 					Long addrId = userIdentityResolutionService.createAddress(
 							requestInfo, vendorUuid,
 							userAddressMapper.toAddressV2Input(addr, StreetVendingConstants.ADDRESS_TYPE_PERMANENT, tenantId));
 					detail.setPermanentAddressId(addrId);
-				} else if (StreetVendingConstants.ADDRESS_TYPE_CORRESPONDENCE.equalsIgnoreCase(type)
-						&& detail.getCorrespondenceAddressId() == null) {
+				} else if (StreetVendingConstants.ADDRESS_TYPE_CORRESPONDENCE.equalsIgnoreCase(type)) {
+					if (detail.getCorrespondenceAddressId() != null) {
+						throw new CustomException(StreetVendingConstants.ADDRESS_CREATION_FAILED,
+								"Duplicate CORRESPONDENCE address provided");
+					}
 					Long addrId = userIdentityResolutionService.createAddress(
 							requestInfo, vendorUuid,
 							userAddressMapper.toAddressV2Input(addr, StreetVendingConstants.ADDRESS_TYPE_CORRESPONDENCE, tenantId));
 					detail.setCorrespondenceAddressId(addrId);
+				} else {
+					throw new CustomException(StreetVendingConstants.ADDRESS_CREATION_FAILED,
+							"Unsupported addressType: " + type);
 				}
 			}
 		}
@@ -632,7 +702,7 @@ public class StreetVendingServiceImpl implements StreetVendingService {
 			}
 			if (app.getCorrespondenceAddressId() != null) {
 				Address corr = userAddressMapper.toSvAddress(
-						addressesById.get(app.getCorrespondenceAddressId()), null);
+						addressesById.get(app.getCorrespondenceAddressId()), app.getVendorUuid());
 				if (corr != null) {
 					enrichedAddresses.add(corr);
 				}
@@ -644,10 +714,10 @@ public class StreetVendingServiceImpl implements StreetVendingService {
 	}
 
 	/**
-	 * Checks whether the caller in {@link RequestInfo} has only the {@code CITIZEN} role.
+	 * Checks whether the caller holds the {@code CITIZEN} role.
 	 *
-	 * @param requestInfo standard UPYOG request metadata
-	 * @return {@code true} if the caller is a citizen, {@code false} otherwise
+	 * @param requestInfo request metadata containing caller roles
+	 * @return {@code true} if the caller has the {@code CITIZEN} role
 	 */
 	private boolean isCitizenCaller(RequestInfo requestInfo) {
 		if (requestInfo == null || requestInfo.getUserInfo() == null
@@ -668,17 +738,12 @@ public class StreetVendingServiceImpl implements StreetVendingService {
 	private boolean hasOnBehalfRole(RequestInfo requestInfo) {
 		if (requestInfo == null || requestInfo.getUserInfo() == null
 				|| CollectionUtils.isEmpty(requestInfo.getUserInfo().getRoles())
-				|| StringUtils.isBlank(config.getOnBehalfRoles())) {
+				|| allowedOnBehalfRoles.isEmpty()) {
 			return false;
 		}
-		Set<String> allowedRoles = Arrays.stream(config.getOnBehalfRoles().split(","))
-				.map(String::trim)
-				.filter(StringUtils::isNotBlank)
-				.map(String::toUpperCase)
-				.collect(Collectors.toSet());
 		return requestInfo.getUserInfo().getRoles().stream()
 				.filter(r -> StringUtils.isNotBlank(r.getCode()))
-				.anyMatch(r -> allowedRoles.contains(r.getCode().trim().toUpperCase()));
+				.anyMatch(r -> allowedOnBehalfRoles.contains(r.getCode().trim().toUpperCase()));
 	}
 
 	/**

@@ -107,7 +107,14 @@ public class UserIdentityResolutionService {
                                           String tenantId,
                                           boolean autoCreateFlag) {
         if (StringUtils.isNotBlank(existingUserUuid)) {
-            return existingUserUuid.trim();
+            String trimmedUuid = existingUserUuid.trim();
+            Map<String, Map<String, Object>> found = fetchRawUsersByUuids(
+                    requestInfo, Collections.singletonList(trimmedUuid), tenantId);
+            if (!found.containsKey(trimmedUuid)) {
+                throw new CustomException(StreetVendingConstants.USER_UUID_REQUIRED,
+                        "Supplied vendorUuid does not exist in egov-user");
+            }
+            return trimmedUuid;
         }
         if (!autoCreateFlag || userInput == null || StringUtils.isBlank(userInput.getMobileNumber())) {
             throw new CustomException(StreetVendingConstants.USER_UUID_REQUIRED,
@@ -185,31 +192,6 @@ public class UserIdentityResolutionService {
             return Collections.emptyList();
         }
         return response.getUser();
-    }
-
-    /**
-     * Batch-fetches users by UUID and returns a map keyed by {@code userUuid}.
-     *
-     * @param requestInfo standard UPYOG request metadata
-     * @param uuids       collection of user UUIDs to look up
-     * @param tenantId    tenant identifier
-     * @return map of {@code userUuid -> User}
-     */
-    public Map<String, User> fetchUsersByUuids(RequestInfo requestInfo, Collection<String> uuids, String tenantId) {
-        if (CollectionUtils.isEmpty(uuids)) {
-            return Collections.emptyMap();
-        }
-        List<String> distinctUuids = uuids.stream()
-                .filter(StringUtils::isNotBlank)
-                .distinct()
-                .collect(Collectors.toList());
-        if (distinctUuids.isEmpty()) {
-            return Collections.emptyMap();
-        }
-        List<User> users = searchUsers(requestInfo, tenantId, null, distinctUuids, null);
-        return users.stream()
-                .filter(u -> StringUtils.isNotBlank(u.getUuid()))
-                .collect(Collectors.toMap(User::getUuid, Function.identity(), (a, b) -> a));
     }
 
     /**
@@ -295,18 +277,8 @@ public class UserIdentityResolutionService {
                         "Failed to create address in egov-user");
             }
             return response.getAddress().get(0).getId();
-        } catch (HttpClientErrorException e) {
-            if (e.getResponseBodyAsString().contains("DUPLICATE_ADDRESS")) {
-                Long existingId = findExistingAddressId(requestInfo, userUuid, address);
-                if (existingId != null) {
-                    return existingId;
-                }
-            }
-            log.error("Error calling egov-user /address/_create", e);
-            throw new CustomException(StreetVendingConstants.ADDRESS_CREATION_FAILED,
-                    "Error creating address in egov-user: " + e.getMessage());
         } catch (ServiceCallException e) {
-            if (e.getMessage() != null && e.getMessage().contains("DUPLICATE_ADDRESS")) {
+            if (e.getMessage() != null && e.getMessage().contains(StreetVendingConstants.DUPLICATE_ADDRESS)) {
                 Long existingId = findExistingAddressId(requestInfo, userUuid, address);
                 if (existingId != null) {
                     return existingId;
@@ -402,6 +374,14 @@ public class UserIdentityResolutionService {
      * @param targetName expected user name
      * @return matching {@link User}, or the first candidate if no exact name match is found
      */
+    /**
+     * Picks the user whose name matches {@code targetName} (case-insensitive) from {@code candidates},
+     * or throws {@code USER_NAME_MISMATCH} if {@code targetName} is provided and no candidate matches.
+     *
+     * @param candidates list of matching {@code egov-user} records
+     * @param targetName expected user name
+     * @return matching {@link User}
+     */
     private User pickMatchingUser(List<User> candidates, String targetName) {
         if (CollectionUtils.isEmpty(candidates)) {
             return null;
@@ -413,7 +393,7 @@ public class UserIdentityResolutionService {
                     return candidate;
                 }
             }
-            throw new CustomException("USER_NAME_MISMATCH",
+            throw new CustomException(StreetVendingConstants.USER_NAME_MISMATCH,
                     "Existing user found for mobile number but name does not match");
         }
         return candidates.get(0);

@@ -5,6 +5,8 @@ import java.util.List;
 import java.util.Map;
 
 import io.swagger.v3.oas.annotations.Operation;
+import jakarta.annotation.Generated;
+import org.egov.tracer.model.CustomException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -28,7 +30,7 @@ import org.upyog.sv.web.models.common.ResponseInfo.StatusEnum;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 
-@jakarta.annotation.Generated(value = "org.egov.codegen.SpringBootCodegen", date = "2024-10-16T13:19:19.125+05:30")
+@Generated(value = "org.egov.codegen.SpringBootCodegen", date = "2024-10-16T13:19:19.125+05:30")
 @Tag(name = "Street Vending Service", description = "APIs for Street Vending service operations")
 @Controller
 @RequestMapping("/street-vending")
@@ -112,20 +114,20 @@ public class StreetVendingController {
 
 	/**
 	 * Fetches full street-vending application details (including enriched primary vendor
-	 * and personal addresses from {@code egov-user}) for a specific application number or ID.
+	 * and personal addresses from {@code egov-user}) for a specific application number.
 	 *
 	 * @param requestInfoWrapper          request metadata wrapper
-	 * @param streetVendingSearchCriteria search criteria (requires {@code applicationNumber} or {@code applicationIds})
+	 * @param streetVendingSearchCriteria search criteria (requires {@code applicationNumber})
 	 * @return {@link StreetVendingListResponse} containing the full application detail(s)
 	 */
 	@RequestMapping(value = "/_detailsearch", method = RequestMethod.POST)
-	@Operation(summary = "Street vending Detail Search", description = "Fetch full street vending application details by applicationNumber or applicationIds")
+	@Operation(summary = "Street vending Detail Search", description = "Fetch full street vending application details by applicationNumber")
 	public ResponseEntity<StreetVendingListResponse> streetVendingDetailSearch(
 			@RequestBody RequestInfoWrapper requestInfoWrapper,
 			@ModelAttribute StreetVendingSearchCriteria streetVendingSearchCriteria) {
 		if (streetVendingSearchCriteria.getApplicationNumber() == null
 				|| streetVendingSearchCriteria.getApplicationNumber().isBlank()) {
-			throw new org.egov.tracer.model.CustomException(StreetVendingConstants.INVALID_APPLICATION,
+			throw new CustomException(StreetVendingConstants.INVALID_APPLICATION,
 					"applicationNumber is required for _detailsearch");
 		}
 		List<StreetVendingDetail> applications = streetVendingService.getStreetVendingDetails(
