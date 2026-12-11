@@ -103,8 +103,8 @@ const getAddressRows = (address, t) => {
     address?.addressLine1,
     address?.addressLine2,
     address?.streetName,
-    address?.locality,
-    address?.city,
+    getTranslatedValue(address?.locality, t),
+    getTranslatedValue(address?.city, t),
     address?.pincode,
   ]
     .filter((part) => hasValue(part))
@@ -116,8 +116,8 @@ const getAddressRows = (address, t) => {
     [t("CORE_COMMON_HOUSE_NUMBER", { defaultValue: "House No" }), address?.houseNo],
     [t("CORE_COMMON_STREET_NAME", { defaultValue: "Street Name" }), address?.streetName],
     [t("CORE_COMMON_LANDMARK", { defaultValue: "Landmark" }), address?.landmark],
-    [t("CORE_COMMON_CITY", { defaultValue: "City" }), address?.city],
-    [t("CORE_COMMON_LOCALITY", { defaultValue: "Locality" }), address?.locality],
+    [t("CORE_COMMON_CITY", { defaultValue: "City" }), getTranslatedValue(address?.city, t)],
+    [t("CORE_COMMON_LOCALITY", { defaultValue: "Locality" }), getTranslatedValue(address?.locality, t)],
     [t("CORE_COMMON_PINCODE", { defaultValue: "Pincode" }), address?.pincode],
     [t("CORE_COMMON_OWNS_RESIDENCE_PROPERTY", { defaultValue: "Owns Residence Property" }), formatYesNo(address?.ownsResidenceProperty, t)],
     [t("CORE_COMMON_PROPERTY_OWNERSHIP", { defaultValue: "Property Ownership" }), getTranslatedValue(address?.propertyOwnership, t)],
@@ -182,10 +182,10 @@ const getPobRows = (pobDetails, t) => {
     const prefix = pobDetails.length > 1 ? `${index + 1} - ` : "";
     rows.push(
       [`${prefix}${t("CORE_COMMON_AREA_TYPE", { defaultValue: "Area Type" })}`, getTranslatedValue(pob?.areaType, t)],
-      [`${prefix}${t("CORE_COMMON_CITY", { defaultValue: "City" })}`, pob?.city],
-      [`${prefix}${t("CORE_COMMON_DISTRICT", { defaultValue: "District" })}`, pob?.district],
-      [`${prefix}${t("CORE_COMMON_LOCALITY", { defaultValue: "Locality" })}`, pob?.locality],
-      [`${prefix}${t("CORE_COMMON_VILLAGE", { defaultValue: "Village" })}`, pob?.village],
+      [`${prefix}${t("CORE_COMMON_CITY", { defaultValue: "City" })}`, getTranslatedValue(pob?.city, t)],
+      [`${prefix}${t("CORE_COMMON_DISTRICT", { defaultValue: "District" })}`, getTranslatedValue(pob?.district, t)],
+      [`${prefix}${t("CORE_COMMON_LOCALITY", { defaultValue: "Locality" })}`, getTranslatedValue(pob?.locality, t)],
+      [`${prefix}${t("CORE_COMMON_VILLAGE", { defaultValue: "Village" })}`, getTranslatedValue(pob?.village, t)],
       [`${prefix}${t("CORE_COMMON_RESIDING_IN_STATE_SINCE", { defaultValue: "Residing in State Since" })}`, formatDate(pob?.residingInStateSince)]
     );
   });
@@ -253,8 +253,8 @@ const getIncomeRows = (incomes, t) => {
       [`${prefix}${t("CORE_COMMON_PAN_CARD", { defaultValue: "PAN Card Available" })}`, formatYesNo(income?.hasPanCard, t)],
       [`${prefix}${t("CORE_COMMON_VERIFIED", { defaultValue: "Verified" })}`, formatYesNo(income?.isVerified, t)],
       [`${prefix}${t("CORE_COMMON_VERIFICATION_SOURCE", { defaultValue: "Verification Source" })}`, getTranslatedValue(income?.verificationSource, t)],
-      [`${prefix}${t("CORE_COMMON_SALARY_PROOF_DOCUMENT", { defaultValue: "Salary Proof Document" })}`, income?.salaryProofDocument?.documentType],
-      [`${prefix}${t("CORE_COMMON_TAX_PROOF_DOCUMENT", { defaultValue: "Tax Proof Document" })}`, income?.taxProofDocument?.documentType]
+      [`${prefix}${t("CORE_COMMON_SALARY_PROOF_DOCUMENT", { defaultValue: "Salary Proof Document" })}`, getTranslatedValue(income?.salaryProofDocument?.documentType, t)],
+      [`${prefix}${t("CORE_COMMON_TAX_PROOF_DOCUMENT", { defaultValue: "Tax Proof Document" })}`, getTranslatedValue(income?.taxProofDocument?.documentType, t)]
     );
   });
   return rows.filter((row) => hasValue(row[1]));
@@ -273,7 +273,7 @@ const getVehicleRows = (vehicles, t) => {
       [`${prefix}${t("CORE_COMMON_PURCHASE_DATE", { defaultValue: "Purchase Date" })}`, formatDate(vehicle?.purchaseDate)],
       [`${prefix}${t("CORE_COMMON_VALIDATION_SOURCE", { defaultValue: "Validation Source" })}`, getTranslatedValue(vehicle?.validationSource, t)],
       [`${prefix}${t("CORE_COMMON_VERIFIED", { defaultValue: "Verified" })}`, formatYesNo(vehicle?.isVerified, t)],
-      [`${prefix}${t("CORE_COMMON_RC_DOCUMENT", { defaultValue: "RC Document" })}`, vehicle?.rcDocument?.documentType]
+      [`${prefix}${t("CORE_COMMON_RC_DOCUMENT", { defaultValue: "RC Document" })}`, getTranslatedValue(vehicle?.rcDocument?.documentType, t)]
     );
   });
   return rows.filter((row) => hasValue(row[1]));
@@ -335,9 +335,9 @@ const getPropertyRows = (properties, t) => {
     if (rural) {
       rows.push(
         [`${prefix}${t("CORE_COMMON_PROPERTY_ID", { defaultValue: "Property ID" })}`, rural?.propertyId || property?.propertyId],
-        [`${prefix}${t("CORE_COMMON_GRAM_PANCHAYAT", { defaultValue: "Gram Panchayat" })}`, rural?.gramPanchayat],
-        [`${prefix}${t("CORE_COMMON_VILLAGE_NAME", { defaultValue: "Village Name" })}`, rural?.villageName],
-        [`${prefix}${t("CORE_COMMON_WARD_NUMBER", { defaultValue: "Ward Number" })}`, rural?.wardNumber],
+        [`${prefix}${t("CORE_COMMON_GRAM_PANCHAYAT", { defaultValue: "Gram Panchayat" })}`, getTranslatedValue(rural?.gramPanchayat, t)],
+        [`${prefix}${t("CORE_COMMON_VILLAGE_NAME", { defaultValue: "Village Name" })}`, getTranslatedValue(rural?.villageName, t)],
+        [`${prefix}${t("CORE_COMMON_WARD_NUMBER", { defaultValue: "Ward Number" })}`, getTranslatedValue(rural?.wardNumber, t)],
         [`${prefix}${t("CORE_COMMON_PROPERTY_ADDRESS", { defaultValue: "Property Address" })}`, rural?.propertyAddress],
         [`${prefix}${t("CORE_COMMON_PROPERTY_TYPE", { defaultValue: "Property Type" })}`, getTranslatedValue(rural?.propertyType, t)],
         [`${prefix}${t("CORE_COMMON_PROPERTY_USAGE", { defaultValue: "Property Usage" })}`, getTranslatedValue(rural?.propertyUsage, t)],
@@ -358,7 +358,7 @@ const getDocumentRows = (documents, t) => {
     const prefix = `${t("CORE_COMMON_DOCUMENT", { defaultValue: "Document" })} ${index + 1} - `;
     rows.push(
       [`${prefix}${t("CORE_COMMON_DOCUMENT_TYPE", { defaultValue: "Document Type" })}`, getTranslatedValue(doc?.ownerType, t)],
-      [`${prefix}${t("CORE_COMMON_DOCUMENT_NAME", { defaultValue: "Document" })}`, doc?.documentType]
+      [`${prefix}${t("CORE_COMMON_DOCUMENT_NAME", { defaultValue: "Document" })}`, getTranslatedValue(doc?.documentType, t)]
     );
   });
   return rows.filter((row) => hasValue(row[1]));
