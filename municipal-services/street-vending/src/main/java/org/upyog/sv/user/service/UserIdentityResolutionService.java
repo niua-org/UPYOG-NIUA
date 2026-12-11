@@ -368,13 +368,6 @@ public class UserIdentityResolutionService {
     }
 
     /**
-     * Picks the best matching user from a list of candidates by comparing normalized names.
-     *
-     * @param candidates list of candidate users returned by {@code egov-user}
-     * @param targetName expected user name
-     * @return matching {@link User}, or the first candidate if no exact name match is found
-     */
-    /**
      * Picks the user whose name matches {@code targetName} (case-insensitive) from {@code candidates},
      * or throws {@code USER_NAME_MISMATCH} if {@code targetName} is provided and no candidate matches.
      *
@@ -395,6 +388,10 @@ public class UserIdentityResolutionService {
             }
             throw new CustomException(StreetVendingConstants.USER_NAME_MISMATCH,
                     "Existing user found for mobile number but name does not match");
+        }
+        if (candidates.size() > 1) {
+            throw new CustomException(StreetVendingConstants.USER_NAME_MISMATCH,
+                    "Multiple users found for mobile number; name is required to disambiguate");
         }
         return candidates.get(0);
     }

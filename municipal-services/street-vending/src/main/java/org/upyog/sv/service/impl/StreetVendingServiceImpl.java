@@ -318,6 +318,9 @@ public class StreetVendingServiceImpl implements StreetVendingService {
 				throw new CustomException(StreetVendingConstants.UNAUTHORIZED_ROLE,
 						"Caller is not authorized to update this application");
 			}
+		} else if (!hasOnBehalfRole(vendingRequest.getRequestInfo())) {
+			throw new CustomException(StreetVendingConstants.UNAUTHORIZED_ROLE,
+					"Caller does not have an authorized role to update this application");
 		}
 		detail.setVendorUuid(existingApplication.getVendorUuid());
 		detail.setPermanentAddressId(existingApplication.getPermanentAddressId());
@@ -695,7 +698,7 @@ public class StreetVendingServiceImpl implements StreetVendingService {
 			List<Address> enrichedAddresses = new ArrayList<>();
 			if (app.getPermanentAddressId() != null) {
 				Address perm = userAddressMapper.toSvAddress(
-						addressesById.get(app.getPermanentAddressId()), null);
+						addressesById.get(app.getPermanentAddressId()), app.getVendorUuid());
 				if (perm != null) {
 					enrichedAddresses.add(perm);
 				}

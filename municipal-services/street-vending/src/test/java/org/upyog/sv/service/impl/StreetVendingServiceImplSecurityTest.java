@@ -7,6 +7,7 @@ import static org.mockito.Mockito.when;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.common.contract.request.Role;
@@ -26,6 +27,7 @@ import org.upyog.sv.service.MdmsCacheService;
 import org.upyog.sv.service.StreetVendingEncryptionService;
 import org.upyog.sv.service.WorkflowService;
 import org.upyog.sv.user.mapper.UserAddressMapper;
+import org.upyog.sv.user.model.AddressV2;
 import org.upyog.sv.user.service.UserIdentityResolutionService;
 import org.upyog.sv.util.MdmsUtil;
 import org.upyog.sv.validator.StreetVendingValidator;
@@ -159,5 +161,31 @@ class StreetVendingServiceImplSecurityTest {
 		assertEquals(10L, incoming.getPermanentAddressId());
 		assertEquals(20L, incoming.getCorrespondenceAddressId());
 		assertEquals("owner-uuid", dependent.getVendorId());
+	}
+
+	/** Verifies that supplying an address ID owned by another user throws {@code ADDRESS_OWNERSHIP_FAILED}. */
+	@Test
+	void createStreetVendingApplication_addressOwnedByDifferentUser_throwsOwnershipFailed() {
+		RequestInfo requestInfo = RequestInfo.builder()
+				.userInfo(User.builder()
+						.uuid("citizen-uuid-1")
+						.roles(List.of(Role.builder().code(StreetVendingConstants.CITIZEN).build()))
+						.build())
+				.build();
+		StreetVendingRequest request = StreetVendingRequest.builder()
+				.requestInfo(requestInfo)
+				.streetVendingDetail(StreetVendingDetail.builder()
+						.tenantId("pg.citya")
+						.permanentAddressId(10L)
+						.correspondenceAddressId(10L)
+						.build())
+				.build();
+
+		when(userIdentityResolutionService.fetchAddressesByIds(any(), any(), any()))
+				.thenReturn(Map.of(10L, AddressV2.builder().id(10L).uuid("other-user-uuid").build()));
+
+		CustomException ex = assertThrows(CustomException.class,
+				() -> service.createStreetVendingApplication(request));
+		assertEquals(StreetVendingConstants.ADDRESS_OWNERSHIP_FAILED, ex.getCode());
 	}
 }
