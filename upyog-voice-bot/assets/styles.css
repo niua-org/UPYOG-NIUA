@@ -255,6 +255,48 @@ header.header--compact #header-brand {
     border-color: rgba(234, 88, 12, 0.2);
 }
 
+.barge-toggle-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 14px;
+    border-radius: 100px;
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    background: rgba(255, 255, 255, 0.55);
+    backdrop-filter: blur(20px) saturate(150%);
+    -webkit-backdrop-filter: blur(20px) saturate(150%);
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.06);
+    color: var(--text-secondary);
+    cursor: pointer;
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1.2;
+    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.barge-toggle-btn:hover {
+    color: var(--text-primary);
+}
+
+.barge-toggle-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #94a3b8;
+    transition: background 0.2s ease;
+}
+
+.barge-toggle-btn.active {
+    background: linear-gradient(135deg, var(--accent-saffron), var(--accent-brand));
+    color: #ffffff;
+    box-shadow: 0 2px 8px rgba(234, 88, 12, 0.28);
+    border-color: rgba(234, 88, 12, 0.2);
+}
+
+.barge-toggle-btn.active .barge-toggle-dot {
+    background: #ffffff;
+}
+
 /* ===== AVATAR PANEL ===== */
 #avatar-panel {
     display: flex;
@@ -1071,8 +1113,23 @@ header.header--compact #header-brand {
 }
 
 /* ===== INTERRUPT & STOP VOICE BUTTONS ===== */
-#interrupt-wrapper {
+#interrupt-wrapper,
+#interrupt-wrapper.visible {
     display: none !important;
+}
+
+.barge-listening-indicator {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 14px;
+    border-radius: 999px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: #0f766e;
+    background: rgba(204, 251, 241, 0.92);
+    border: 1px solid rgba(20, 184, 166, 0.45);
+    box-shadow: 0 4px 12px rgba(20, 184, 166, 0.16);
 }
 
 .stop-voice-btn {

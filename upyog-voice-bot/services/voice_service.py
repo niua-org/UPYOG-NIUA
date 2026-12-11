@@ -8,6 +8,7 @@ import base64
 import requests
 import threading
 import edge_tts
+from typing import Dict, List, Optional
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -15,8 +16,57 @@ load_dotenv()
 logger = logging.getLogger(__name__)
 USE_EDGE_TTS = os.environ.get("USE_EDGE_TTS", "True").strip().lower() == "true"
 
-# Global state for stop flag (barge-in interruption)
-stop_generation = threading.Event()
+# Per-session stop events (thread-safe, replaces legacy global stop_generation)
+_stop_events: Dict[str, threading.Event] = {}
+_stop_events_lock = threading.Lock()
+
+
+def _normalize_session_id(session_id: Optional[str]) -> str:
+    sid = str(session_id or "default").strip()
+    return sid or "default"
+
+
+def register_stop_event(session_id: str) -> threading.Event:
+    """Registers and resets a per-session stop Event at the start of a turn."""
+    sid = _normalize_session_id(session_id)
+    with _stop_events_lock:
+        ev = _stop_events.get(sid)
+        if ev is None:
+            ev = threading.Event()
+            _stop_events[sid] = ev
+        else:
+            ev.clear()
+        return ev
+
+
+def request_stop(session_id: str) -> bool:
+    """Signals stop for a specific session_id only (never global)."""
+    sid = _normalize_session_id(session_id)
+    with _stop_events_lock:
+        ev = _stop_events.get(sid)
+        if ev is None:
+            ev = threading.Event()
+            _stop_events[sid] = ev
+        ev.set()
+    logger.info(f"[VOICE STOP] Stop requested for session={sid}")
+    return True
+
+
+def clear_stop(session_id: str) -> None:
+    """Clears and removes the stop Event for session_id."""
+    sid = _normalize_session_id(session_id)
+    with _stop_events_lock:
+        ev = _stop_events.pop(sid, None)
+        if ev is not None:
+            ev.clear()
+
+
+def is_stop_requested(session_id: str) -> bool:
+    """Checks whether stop has been requested for session_id."""
+    sid = _normalize_session_id(session_id)
+    with _stop_events_lock:
+        ev = _stop_events.get(sid)
+        return bool(ev is not None and ev.is_set())
 
 # Bhashini API details
 BHASHINI_URL = "https://dhruva-api.bhashini.gov.in/services/inference/pipeline"
@@ -302,3 +352,138 @@ def text_to_speech(text: str, language_code: str, gender: str = "female"):
     except Exception as e:
         logger.error(f"[TTS BHASHINI] Bhashini TTS Error: {e}")
         return None
+
+
+# ============== SENTENCE SPLITTING & PER-CHUNK TTS ==============
+
+_PROTECT_URL_RE = re.compile(r'https?://[^\s\)\]]+|www\.[^\s\)\]]+|[A-Za-z0-9_.+-]+@[A-Za-z0-9-]+\.[A-Za-z0-9-.]+')
+_PROTECT_NUM_RE = re.compile(r'\b\d+(?:\.\d+)+\b')
+_PROTECT_ABBR_RE = re.compile(
+    r'\b(?:Mr|Mrs|Ms|Dr|Prof|Sr|Jr|St|No|Rs|Dept|Gov|Ltd|Pvt|Approx|approx|vs|etc|e\.g|i\.e|U\.S|U\.K)\.',
+    re.IGNORECASE
+)
+_PROTECT_INITIALISM_RE = re.compile(r'(?:[A-Za-z\u0900-\u097F]\.){2,}')
+
+_MAX_SENTENCE_CHARS = 180
+
+
+def _split_long_clause(clause: str, max_len: int = _MAX_SENTENCE_CHARS) -> List[str]:
+    """Splits a single sentence exceeding max_len at punctuation or word boundaries."""
+    clause = clause.strip()
+    if not clause:
+        return []
+    if len(clause) <= max_len:
+        return [clause]
+
+    parts: List[str] = []
+    remaining = clause
+    while len(remaining) > max_len:
+        window = remaining[:max_len + 1]
+        cut = -1
+        # Prefer splitting at comma/semicolon/colon/dash inside the window
+        for sep in [', ', '; ', ': ', ' — ', ' - ']:
+            pos = window.rfind(sep)
+            if pos >= max_len // 3:
+                cut = pos + len(sep.rstrip())
+                break
+        if cut == -1:
+            pos = window.rfind(' ')
+            if pos > 0:
+                cut = pos
+            else:
+                cut = max_len
+        chunk = remaining[:cut].strip()
+        if chunk:
+            parts.append(chunk)
+        remaining = remaining[cut:].strip()
+    if remaining:
+        parts.append(remaining)
+    return parts
+
+
+def split_into_sentences(text: str, max_chars: int = _MAX_SENTENCE_CHARS) -> List[str]:
+    """Splits text on '.', '!', '?', and Hindi danda ('।') keeping chunks <= 180 chars.
+
+    Does not split inside numbers/decimals, abbreviations, initialisms, list numbers, or URLs/emails.
+    """
+    if not text or not str(text).strip():
+        return []
+
+    working = str(text).strip()
+    working = re.sub(r'\s+', ' ', working)
+
+    placeholders: Dict[str, str] = {}
+
+    def _mask(match: re.Match) -> str:
+        token = f"__SENT_PROT_{len(placeholders)}__"
+        placeholders[token] = match.group(0)
+        return token
+
+    # Protect URLs/emails, initialisms, abbreviations, decimals, and numbered list markers
+    working = _PROTECT_URL_RE.sub(_mask, working)
+    working = _PROTECT_INITIALISM_RE.sub(_mask, working)
+    working = _PROTECT_ABBR_RE.sub(_mask, working)
+    working = _PROTECT_NUM_RE.sub(_mask, working)
+    working = re.sub(r'(?:(?<=^)|(?<=\s))\d+\.(?=\s)', _mask, working)
+
+    # Split after sentence-ending punctuation followed by whitespace (or optional whitespace for Hindi danda)
+    raw_segments = re.split(r'(?<=[.!?])\s+|(?<=।)\s*', working)
+
+    sentences: List[str] = []
+    for seg in raw_segments:
+        restored = seg
+        # Restore in reverse order in case nested
+        for token in reversed(list(placeholders.keys())):
+            if token in restored:
+                restored = restored.replace(token, placeholders[token])
+        restored = restored.strip()
+        if not restored:
+            continue
+        sentences.extend(_split_long_clause(restored, max_len=max_chars))
+
+    return sentences
+
+
+def synthesize_sentence_chunk(
+    text: str,
+    language: str,
+    session_id: str = "default",
+    gender: str = "female"
+) -> Optional[str]:
+    """Synthesizes a single sentence chunk if stop has not been requested for session_id."""
+    if is_stop_requested(session_id):
+        logger.info(f"[TTS CHUNK] Aborted before synthesis for session={session_id}")
+        return None
+
+    cleaned = clean_text_for_tts(text, language)
+    if not cleaned:
+        return None
+
+    audio_b64 = text_to_speech(text, language, gender=gender)
+    if is_stop_requested(session_id):
+        logger.info(f"[TTS CHUNK] Discarded synthesized chunk after stop for session={session_id}")
+        return None
+    return audio_b64
+
+
+def transcribe_preroll_audio(wav_bytes: bytes) -> str:
+    """Transcribes a short (~1s) 16kHz WAV pre-roll buffer captured during barge-in onset."""
+    if not wav_bytes or len(wav_bytes) < 100:
+        return ""
+    api_key = os.environ.get("GROQ_API_KEY", "").strip()
+    if not api_key:
+        return ""
+    try:
+        from groq import Groq
+        client = Groq(api_key=api_key, timeout=3.0)
+        resp = client.audio.transcriptions.create(
+            file=("preroll.wav", wav_bytes, "audio/wav"),
+            model="whisper-large-v3-turbo",
+            response_format="text",
+        )
+        text = resp.strip() if isinstance(resp, str) else str(getattr(resp, "text", "") or "").strip()
+        logger.info(f"[PREROLL ASR] Transcribed {len(wav_bytes)} bytes -> '{text}'")
+        return text
+    except Exception as e:
+        logger.warning(f"[PREROLL ASR] Pre-roll transcription failed (non-fatal): {e}")
+        return ""

@@ -21,6 +21,7 @@
     PROCESSING:       'thinking',
     GENERATING_VOICE: 'thinking',
     SPEAKING:         'talking',
+    PAUSED_CHECK:     'listening',
   };
 
   // ── Internal state ─────────────────────────────────────────────────────────
