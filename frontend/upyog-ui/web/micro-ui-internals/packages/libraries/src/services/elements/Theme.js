@@ -30,8 +30,7 @@ export { extractThemeCssVariables };
  * @returns {Object|null} The `extend` configuration object
  */
 export const getThemeExtend = (themeData) => {
-  console.log('getThemeExtend function calling :-' ,themeData)
-    const configs = themeData?.Configs || themeData?.themeConfigs;
+  const configs = themeData?.Configs || themeData?.themeConfigs;
   const data = Array.isArray(configs) ? configs[0] : themeData;
   return data?.config?.theme?.extend || null;
 };
@@ -141,7 +140,6 @@ export const ThemeService = {
         auth: true,
         useCache: true,
       });
-      console.log('getTheme api Response :-' ,response); //remove this console after testing
       const extend = getThemeExtend(response);
       if (extend) {
         ThemeService.applyTheme(response, { tenantId: payload.config.tenantId, themeType: resolvedThemeType, cache: true });

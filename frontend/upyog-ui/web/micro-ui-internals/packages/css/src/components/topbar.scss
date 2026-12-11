@@ -3,7 +3,9 @@
   top: 0;
   width: 100%;
   padding: 10px var(--spacing-lg);
-  background: white;
+  background: var(--header-background, white);
+  color: var(--header-color, inherit);
+  border-bottom: 1px solid var(--header-border, transparent);
   box-shadow: rgba(0, 0, 0, 0.24) 0 1px 4px;
   z-index: 9999999;
   @apply flex items-center;

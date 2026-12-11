@@ -1,6 +1,6 @@
 .card {
-  background: var(--white) !important;
-  background-color: var(--white) !important;
+  background: var(--card-background, var(--white)) !important;
+  background-color: var(--card-background, var(--white)) !important;
   @apply bg-white m-sm px-md pt-md pb-lg shadow-card;
   border-radius: var(--border-radius-sm);
   max-width: 960px;
@@ -399,6 +399,12 @@
 
 .submit-bar {
   @apply h-10 bg-primary-main text-center w-full outline-none;
+  background-color: var(--button-primary-background, var(--primary-main));
+  color: var(--button-primary-color, var(--white));
+
+  &:hover {
+    background-color: var(--button-primary-hover, var(--primary-dark));
+  }
 
   &:focus {
     @apply outline-none;
@@ -406,6 +412,7 @@
 
   header {
     @apply font-rc text-legend text-white;
+    color: var(--button-primary-color, var(--white));
   }
 }
 

@@ -689,16 +689,16 @@
       margin: auto;
 
       &.active {
-        background: var(--primary-100);
+        background: var(--sidebar-active-bg, var(--primary-100));
         border-radius: 5px;
-        border-left: 3px solid var(--primary-main);
+        border-left: 3px solid var(--sidebar-active-color, var(--primary-main));
 
         .menu-label {
-          color: var(--primary-main);
+          color: var(--sidebar-active-color, var(--primary-main));
         }
 
         .icon {
-          fill: var(--primary-main);
+          fill: var(--sidebar-active-color, var(--primary-main));
         }
       }
 

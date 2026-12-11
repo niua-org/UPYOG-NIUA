@@ -245,6 +245,52 @@
             "lineHeight": "20px",
             "fontWeight": "500"
           }
+        },
+        "button": {
+          "primary": {
+            "background": "var(--primary-main)",
+            "hover": "var(--primary-dark)",
+            "color": "var(--white)"
+          },
+          "secondary": {
+            "background": "var(--secondary)",
+            "hover": "var(--secondary)",
+            "color": "var(--white)"
+          },
+          "tertiary": {
+            "background": "var(--grey-dark)",
+            "color": "var(--white)"
+          },
+          "inverse": {
+            "background": "var(--white)",
+            "color": "var(--primary-main)",
+            "border": "var(--primary-main)"
+          }
+        },
+        "header": {
+          "background": "var(--white)",
+          "color": "var(--text-primary)",
+          "border": "var(--border)"
+        },
+        "sidebar": {
+          "background": "var(--white)",
+          "color": "var(--text-primary)",
+          "activeBg": "var(--primary-50)",
+          "activeColor": "var(--primary-main)",
+          "hoverBg": "var(--primary-50)",
+          "hoverColor": "var(--primary-main)"
+        },
+        "card": {
+          "background": "var(--white)",
+          "border": "var(--border)",
+          "hoverBorder": "var(--primary-200)",
+          "accent": "var(--primary-main)"
+        },
+        "stepper": {
+          "activeBg": "var(--primary-main)",
+          "activeColor": "var(--white)",
+          "inactiveBg": "var(--grey-bg)",
+          "inactiveColor": "var(--text-secondary)"
         }
       }
     }
