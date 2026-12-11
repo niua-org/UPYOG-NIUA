@@ -7,6 +7,7 @@ import org.egov.common.contract.response.ResponseInfo;
 import org.egov.domain.model.DuplicateMessageIdentityException;
 import org.egov.domain.model.MessagePersistException;
 import org.egov.domain.model.NotAuthenticatedException;
+import org.egov.tracer.model.CustomException;
 import org.egov.web.exception.InvalidMessageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.ControllerAdvice;
@@ -29,6 +30,16 @@ public class CustomControllerAdvice {
 
 	private static final String NOT_AUTHENTICATED_CODE = "core.NOT_AUTHENTICATED";
 	private static final String NOT_AUTHENTICATED_MESSAGE = "Not authenticated";
+
+	@ExceptionHandler(CustomException.class)
+	@ResponseStatus(HttpStatus.BAD_REQUEST)
+	@ResponseBody
+	public ErrorResponse handleCustomException(CustomException ex) {
+		final String code = ex.getCode() != null ? ex.getCode() : "CUSTOM_EXCEPTION";
+		final String message = ex.getMessage() != null ? ex.getMessage() : code;
+		final ErrorField errorField = new ErrorField(code, message, code);
+		return createErrorResponse(Collections.singletonList(errorField));
+	}
 
 	@ExceptionHandler(InvalidMessageRequest.class)
 	@ResponseStatus(HttpStatus.BAD_REQUEST)

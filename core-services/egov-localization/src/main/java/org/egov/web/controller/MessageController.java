@@ -29,19 +29,16 @@ public class MessageController {
 
 	@GetMapping()
 	public MessagesResponse getMessagesForLocale(@RequestParam("locale") String locale,
-			@RequestParam(value = "module", required = false) String module,
+			@RequestParam("module") String module,
 			@RequestParam("tenantId") String tenantId,@RequestParam(value = "codes",required = false) Set<String> codes) {
-		return getMessages(locale, module, tenantId, codes);
+		return searchMessages(locale, module, tenantId, codes);
 	}
 
 	@PostMapping("/v1/_search")
 	public MessagesResponse getMessages(@RequestParam("locale") String locale,
-			@RequestParam(value = "module", required = false)  String module,
+			@RequestParam("module") String module,
 			@RequestParam("tenantId") @Size(max = 256) String tenantId,@RequestParam(value = "codes",required = false) Set<String> codes) {
-		final MessageSearchCriteria searchCriteria = MessageSearchCriteria.builder().locale(locale)
-				.tenantId(new Tenant(tenantId)).codes(codes).module(module).build();
-		List<org.egov.domain.model.Message> domainMessages = messageService.getFilteredMessages(searchCriteria);
-		return createResponse(domainMessages);
+		return searchMessages(locale, module, tenantId, codes);
 	}
 	
 	@PostMapping("/v2/_search")
@@ -79,6 +76,13 @@ public class MessageController {
 	public CacheBustResponse clearMessagesCache() {
 		messageService.bustCache();
 		return new CacheBustResponse(null, true);
+	}
+
+	private MessagesResponse searchMessages(String locale, String module, String tenantId, Set<String> codes) {
+		final MessageSearchCriteria searchCriteria = MessageSearchCriteria.builder().locale(locale)
+				.tenantId(new Tenant(tenantId)).codes(codes).module(module).build();
+		List<org.egov.domain.model.Message> domainMessages = messageService.getFilteredMessages(searchCriteria);
+		return createResponse(domainMessages);
 	}
 
 	private MessagesResponse createResponse(List<org.egov.domain.model.Message> domainMessages) {

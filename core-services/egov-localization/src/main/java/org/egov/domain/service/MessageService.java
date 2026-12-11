@@ -11,6 +11,7 @@ import org.egov.domain.model.MessageSearchCriteria;
 import org.egov.domain.model.Tenant;
 import org.egov.persistence.repository.MessageCacheRepository;
 import org.egov.persistence.repository.MessageRepository;
+import org.egov.tracer.model.CustomException;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 
@@ -79,9 +80,19 @@ public class MessageService {
 		messageCacheRepository.bustCache();
 	}
 
+	/**
+	 * Returns localization messages for the search locale and tenant. Requires a non-empty
+	 * {@link MessageSearchCriteria#getModule()} value (comma-separated names are trimmed and
+	 * split). Each module is loaded and merged separately to bound heap use.
+	 *
+	 * @param searchCriteria locale, tenant, required module list, and optional codes filter
+	 * @return matching messages sorted by code
+	 * @throws CustomException {@code MODULE_REQUIRED} when module is missing or blank
+	 */
 	public List<Message> getFilteredMessages(MessageSearchCriteria searchCriteria) {
+		validateModuleRequired(searchCriteria);
 		List<Message> messages = new ArrayList<>();
-		for (String module : resolveModules(searchCriteria)) {
+		for (String module : searchCriteria.parseModuleList()) {
 			for (Message message : getMessagesForModule(searchCriteria, module)) {
 				if (matchesSearchCriteria(message, searchCriteria)) {
 					messages.add(message);
@@ -114,35 +125,10 @@ public class MessageService {
 		messageCacheRepository.bustCacheEntry(locale, tenant);
 	}
 
-	/**
-	 * Modules to load for this search. Uses the requested module list when it is present.
-	 * When it is absent, reads distinct module names for the tenant hierarchy and locale
-	 * (and {@code en_IN}) so each module can be loaded on its own instead of the full catalog.
-	 *
-	 * @param searchCriteria locale, tenant, and optional comma-separated modules
-	 * @return module names to compute; never null
-	 */
-	private List<String> resolveModules(MessageSearchCriteria searchCriteria) {
-		if (!searchCriteria.isModuleAbsent()) {
-			return Arrays.stream(searchCriteria.getModule().split("[,]"))
-					.map(String::trim)
-					.filter(module -> !module.isEmpty())
-					.distinct()
-					.collect(Collectors.toList());
+	private void validateModuleRequired(MessageSearchCriteria searchCriteria) {
+		if (!searchCriteria.hasEffectiveModule()) {
+			throw new CustomException("MODULE_REQUIRED", "Search requires at least one module name");
 		}
-		List<String> tenantIds = searchCriteria.getTenantId().getTenantHierarchy().stream()
-				.map(Tenant::getTenantId)
-				.distinct()
-				.collect(Collectors.toList());
-		List<String> locales = new ArrayList<>();
-		locales.add(searchCriteria.getLocale());
-		if (!ENGLISH_INDIA.equals(searchCriteria.getLocale())) {
-			locales.add(ENGLISH_INDIA);
-		}
-		return messageRepository.findModules(tenantIds, locales).stream()
-				.filter(module -> module != null && !module.isEmpty())
-				.distinct()
-				.collect(Collectors.toList());
 	}
 
 	/**

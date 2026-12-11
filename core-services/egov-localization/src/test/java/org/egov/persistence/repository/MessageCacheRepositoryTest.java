@@ -16,6 +16,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -75,6 +76,35 @@ public class MessageCacheRepositoryTest {
         cacheRepository.bustCacheEntry(locale, tenant);
 
         verify(stringRedisTemplate).delete(COMPUTED_MESSAGE_HASH_KEY);
+    }
+
+    @Test
+    public void test_should_bust_all_hash_fields_for_locale_tenant_prefix() {
+        final Tenant tenant = new Tenant("a.b");
+        final String locale = "en_IN";
+        when(hashOperations.keys(MESSAGE_HASH_KEY))
+            .thenReturn(new HashSet<>(Arrays.asList("en_IN:a.b", "en_IN:a.b:CS", "en_IN:a.b.c:rainmaker")));
+        when(hashOperations.keys(COMPUTED_MESSAGE_HASH_KEY)).thenReturn(Collections.emptySet());
+
+        cacheRepository.bustCacheEntry(locale, tenant);
+
+        verify(hashOperations).delete(MESSAGE_HASH_KEY, "en_IN:a.b");
+        verify(hashOperations).delete(MESSAGE_HASH_KEY, "en_IN:a.b:CS");
+        verify(hashOperations).delete(MESSAGE_HASH_KEY, "en_IN:a.b.c:rainmaker");
+    }
+
+    @Test
+    public void test_should_not_match_tenant_prefix_that_is_prefix_of_another_tenant_id() {
+        final Tenant tenant = new Tenant("pb");
+        final String locale = "en_IN";
+        when(hashOperations.keys(MESSAGE_HASH_KEY))
+            .thenReturn(new HashSet<>(Arrays.asList("en_IN:pb:CS", "en_IN:pbx:CS")));
+        when(hashOperations.keys(COMPUTED_MESSAGE_HASH_KEY)).thenReturn(Collections.emptySet());
+
+        cacheRepository.bustCacheEntry(locale, tenant);
+
+        verify(hashOperations).delete(MESSAGE_HASH_KEY, "en_IN:pb:CS");
+        verify(hashOperations, never()).delete(MESSAGE_HASH_KEY, "en_IN:pbx:CS");
     }
 
 }

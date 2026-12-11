@@ -4,6 +4,7 @@ package org.egov.domain.service;
 import org.egov.domain.model.*;
 import org.egov.persistence.repository.MessageCacheRepository;
 import org.egov.persistence.repository.MessageRepository;
+import org.egov.tracer.model.CustomException;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.InjectMocks;
@@ -15,8 +16,10 @@ import java.util.Collections;
 import java.util.List;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.fail;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -35,6 +38,36 @@ public class MessageServiceTest {
 
     @InjectMocks
     private MessageService messageService;
+
+    @Test
+    public void test_should_reject_search_when_module_missing() {
+        final MessageSearchCriteria searchCriteria = MessageSearchCriteria.builder()
+            .locale(MR_IN)
+            .tenantId(new Tenant(TENANT_ID))
+            .build();
+        try {
+            messageService.getFilteredMessages(searchCriteria);
+            fail("Expected MODULE_REQUIRED");
+        } catch (CustomException exception) {
+            assertEquals("MODULE_REQUIRED", exception.getCode());
+        }
+    }
+
+    @Test
+    public void test_should_trim_and_split_comma_separated_modules() {
+        when(messageCacheRepository.getMessages(anyString(), any(), anyString())).thenReturn(null);
+        when(messageCacheRepository.getComputedMessages(anyString(), any(), anyString())).thenReturn(null);
+        when(messageRepository.findByTenantIdLocaleAndModule(any(), anyString(), anyString()))
+            .thenReturn(Collections.emptyList());
+        final MessageSearchCriteria searchCriteria = MessageSearchCriteria.builder()
+            .locale(MR_IN)
+            .tenantId(new Tenant(TENANT_ID))
+            .module(" moduleA , moduleB ")
+            .build();
+        messageService.getFilteredMessages(searchCriteria);
+        verify(messageRepository, times(3)).findByTenantIdLocaleAndModule(any(), anyString(), eq("moduleA"));
+        verify(messageRepository, times(3)).findByTenantIdLocaleAndModule(any(), anyString(), eq("moduleB"));
+    }
 
     @Test
     public void test_should_augment_messages_for_given_tenant_with_non_overridden_default_messages() {

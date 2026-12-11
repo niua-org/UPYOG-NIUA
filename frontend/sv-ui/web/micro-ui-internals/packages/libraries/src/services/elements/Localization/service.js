@@ -65,7 +65,13 @@ export const LocalizationService = {
     if (locale.indexOf("_IN") === -1) {
       locale += "_IN";
     }
-    const [newModules, messages] = LocalizationStore.get(locale, modules);
+    const requestedModules = modules
+      .map((module) => (module == null ? "" : String(module).trim()))
+      .filter((module) => module.length > 0);
+    if (requestedModules.length === 0) {
+      return [];
+    }
+    const [newModules, messages] = LocalizationStore.get(locale, requestedModules);
     if (newModules.length > 0) {
       const data = await Request({ url: Urls.localization, params: { module: newModules.join(","), locale, tenantId }, useCache: false });
       messages.push(...data.messages);

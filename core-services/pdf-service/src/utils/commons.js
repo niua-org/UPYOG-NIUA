@@ -70,6 +70,13 @@ export const findLocalisation = async (
     return cacheData;
   }
   else{
+    const modules = (Array.isArray(moduleList) ? moduleList : String(moduleList || "").split(","))
+      .map((entry) => (entry == null ? "" : String(entry).trim()))
+      .filter((entry) => entry.length > 0);
+    if (modules.length === 0) {
+      console.warn("Skipping localization API call: module list is empty");
+      return {};
+    }
     // Extract state-level tenantId (e.g. "pb.amritsar" -> "pb")
     let statetenantid = get(
       requestInfo,
@@ -89,7 +96,7 @@ export const findLocalisation = async (
       }
     };
   
-    request.messageSearchCriteria.module = moduleList.toString();
+    request.messageSearchCriteria.module = modules.join(",");
     request.messageSearchCriteria.codes = codeList.toString().split(",");
   
     let headers = {

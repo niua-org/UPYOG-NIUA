@@ -133,7 +133,18 @@ public class MessageCacheRepository {
 		if (keys == null || keys.isEmpty()) {
 			return Stream.empty();
 		}
-		return keys.stream().map(key -> (String) key).filter(key -> key.contains(keyFragment));
+		return keys.stream().map(key -> (String) key).filter(key -> matchesCacheBustKey(key, keyFragment));
+	}
+
+	/**
+	 * Matches cache hash fields to a locale:tenant bust prefix without false positives such as
+	 * {@code en_IN:pbx} matching {@code en_IN:pb}.
+	 */
+	private boolean matchesCacheBustKey(String hashField, String keyFragment) {
+		if (hashField.equals(keyFragment)) {
+			return true;
+		}
+		return hashField.startsWith(keyFragment + ":") || hashField.startsWith(keyFragment + ".");
 	}
 
 	private List<Message> getMessages(String locale, Tenant tenant, String module, String hashKey) {

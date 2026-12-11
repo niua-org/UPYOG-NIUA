@@ -47,22 +47,6 @@ public class MessageRepository {
 				.map(org.egov.persistence.entity.Message::toDomain).collect(Collectors.toList());
 	}
 
-	/**
-	 * Distinct module names for the given tenants and locales. Returns names only, so a search
-	 * that does not name a module can discover what to load without reading every message.
-	 *
-	 * @param tenantIds tenant ids to include, typically the request tenant and its parents
-	 * @param locales locales to include, typically the requested locale and {@code en_IN}
-	 * @return module names; empty when either input is empty or no rows match
-	 */
-	public List<String> findModules(Collection<String> tenantIds, Collection<String> locales) {
-		if (CollectionUtils.isEmpty(tenantIds) || CollectionUtils.isEmpty(locales)) {
-			return Collections.emptyList();
-		}
-		List<String> modules = messageJpaRepository.findDistinctModules(tenantIds, locales);
-		return modules == null ? Collections.emptyList() : modules;
-	}
-
 	public List<Message> findAllMessage(Tenant tenant, String locale, String module, String code) {
 		return messageJpaRepository.find(tenant.getTenantId(), locale, module, code).stream()
 				.map(org.egov.persistence.entity.Message::toDomain).collect(Collectors.toList());
