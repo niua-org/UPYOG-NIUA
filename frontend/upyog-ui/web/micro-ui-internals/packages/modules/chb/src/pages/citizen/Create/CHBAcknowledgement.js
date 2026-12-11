@@ -58,8 +58,6 @@ const BannerPicker = (props) => {
       message={GetActionMessage(props)}
       applicationNumber={props.data?.hallsBookingApplication?.[0]?.bookingNo}
       info={props.isSuccess ? props.t("CHB_BOOKING_NO") : ""}
-      infoStyles={props.isSuccess ? { fontSize: "20px" } : undefined}
-      applicationNumberStyles={props.isSuccess ? { fontSize: "28px", fontWeight: 700, overflowWrap: "anywhere" } : undefined}
       successful={props.isSuccess}
       className="chb-banner-full-width"
     />

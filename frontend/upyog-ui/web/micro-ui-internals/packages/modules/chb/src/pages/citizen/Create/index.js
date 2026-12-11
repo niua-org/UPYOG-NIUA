@@ -8,7 +8,6 @@ import { CHBDataConvert } from "../../../utils";
 import { TimerValues } from "../../../components/TimerValues";
 import CHBRequiredDoc from "../../../pageComponents/CHBRequiredDoc";
 import BookingSidebar from "./BookingSidebar";
-import "./venue-booking.css";
 
 const bookingHome = "/upyog-ui/citizen/chb/bookHall";
 const bookingPath = (route = "searchvenue") => `${bookingHome}/${route}`;

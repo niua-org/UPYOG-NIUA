@@ -4,7 +4,6 @@ import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import ChbApplication from "./chb-application";
 import { getStatusOptions } from "../../../utils";
-import "../Create/venue-booking.css";
 
 
 /**

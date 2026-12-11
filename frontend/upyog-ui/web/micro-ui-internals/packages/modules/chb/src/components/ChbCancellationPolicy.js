@@ -1,22 +1,30 @@
 import { createPortal } from "react-dom";
 import React, { useState,useEffect } from 'react';
-import { CardLabel, CardText, CardLabelDesc, CardSubHeader, Modal } from "@nudmcdgnpm/digit-ui-react-components";
+import { CardSubHeader, Close, Loader, Modal } from "@nudmcdgnpm/digit-ui-react-components";
 import { useTranslation } from "react-i18next";
-// Close button component
-const Close = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#FFFFFF">
-    <path d="M0 0h24v24H0V0z" fill="none" />
-    <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12 19 6.41z" />
-  </svg>
-);
+function BookingPolicyDialog({ title, closeLabel, onClose, children }) {
+  const titleId = React.useId();
 
-const CloseBtn = (props) => {
   return (
-    <div className="icon-bg-secondary" onClick={props.onClick}>
-      <Close />
+    <div role="dialog" aria-modal="true" aria-labelledby={titleId} onKeyDown={(event) => {
+      if (event.key === "Escape") onClose();
+    }}>
+      <Modal
+        headerBarMain={<h2 id={titleId} className="chb-policy-dialog-title">{title}</h2>}
+        headerBarEnd={
+          <button type="button" className="icon-bg-secondary chb-venue-details-close"
+            aria-label={closeLabel} onClick={onClose} autoFocus>
+            <Close />
+          </button>
+        }
+        popupModuleActionBarStyles={{ display: 'none' }}
+        hideSubmit
+      >
+        <div className="chb-policy-dialog">{children}</div>
+      </Modal>
     </div>
   );
-};
+}
 
 /**
  * ChbCancellationPolicy Component
@@ -42,8 +50,6 @@ const CloseBtn = (props) => {
  * - `cancelpolicyData`: Data fetched from MDMS for community halls, formatted for use in the component.
  * 
  * Functions:
- * - `Close`: Renders a close button icon for modals or popups.
- * - `CloseBtn`: Wrapper component for the close button, with an `onClick` handler to close the modal.
  * - `DateConvert`: Converts a date object to a formatted string. Returns an empty string if the date is invalid.
  * 
  * Logic:
@@ -108,22 +114,9 @@ const ChbCancellationPolicy = ({ slotDetail, SlotSearchData, priceTarget }) => {
     setShowPriceBreakup(!showPriceBreakup);
   };
 
-  const renderCancellationPolicy = (policy) => {
-    const policyLines = policy
-      .split('\n')
-      .filter(line => line.trim() !== '')
-      .map((line, index) => `${line.trim()}`);
-
-    return (
-      <ol className="chb-chb-cancellation-policy-spacing">
-        {policyLines.map((line, index) => (
-          <li key={index} className="chb-chb-cancellation-policy-bottom-spacing"><CardLabelDesc>{line}</CardLabelDesc></li>
-        ))}
-      </ol>
-    );
-  };
-
-
+  const policy = cancelpolicyData?.[0]?.termsAndCondition;
+  const policyLines = policy?.split(/\r?\n/).map((line) => line.trim()).filter(Boolean) ?? [];
+  const closeLabel = t("CS_COMMON_CLOSE", { defaultValue: "Close" });
 
   // The sidebar and inline Summary panel share the same demand estimate.
   const charges = mutation.data?.demands?.[0]?.demandDetails;
@@ -174,81 +167,31 @@ const ChbCancellationPolicy = ({ slotDetail, SlotSearchData, priceTarget }) => {
       </div>
 
       {showCancellationPolicy && (
-        <Modal
-          headerBarMain={<CardSubHeader className="chb-chb-cancellation-policy-header-2">{t('CHB_TERMS_AND_CONDITIONS')}</CardSubHeader>}
-          headerBarEnd={<CloseBtn onClick={handleCancellationPolicyClick} />}
-          popupStyles={{ backgroundColor: "#fff", position: 'relative', maxHeight: '90vh', width: '80%', overflowY: 'auto' }}
-          children={
-            <div>
-              {cancelpolicyData ? (
-                <div>
-                  {renderCancellationPolicy(cancelpolicyData[0].termsAndCondition)}
-                </div>
-              ) : (
-                <CardLabel className="chb-chb-cancellation-policy-card">Loading...</CardLabel>
-              )}
+        <BookingPolicyDialog title={t("CHB_TERMS_AND_CONDITIONS")} closeLabel={closeLabel} onClose={handleCancellationPolicyClick}>
+          {policyLines.length ? (
+            <div className="chb-policy-terms">
+              {policyLines.map((line, index) => <p key={index}>{line}</p>)}
             </div>
-          }
-          actionCancelLabel={null}  // Hide Cancel button
-          actionCancelOnSubmit={null}  // No action for Cancel
-          actionSaveLabel={null}  // Hide Save button
-          actionSaveOnSubmit={null}  // No action for Save
-          actionSingleLabel={null}  // Hide Submit button
-          actionSingleSubmit={null}  // No action for Submit
-          error={null}
-          setError={() => {}}
-          formId="modalForm"
-          isDisabled={false}
-          hideSubmit={true}  // Ensure submit is hidden
-          popupModuleMianStyles={{ padding: "10px" }}
-          headerBarMainStyle={{position: "sticky",top: 0, backgroundColor: "#f5f5f5" }}
-          isOBPSFlow={false}
-          popupModuleActionBarStyles={{ display: 'none' }}  // Hide Action Bar
-          isOpen={showCancellationPolicy}  // Pass isOpen prop
-          onClose={handleCancellationPolicyClick}  // Pass onClose prop
-        />
+          ) : cancelpolicyData ? <p>{t("CS_NA")}</p> : <Loader />}
+        </BookingPolicyDialog>
       )}
       {showPriceBreakup && !priceTarget && (
-        <Modal
-          headerBarMain={<CardSubHeader className="chb-chb-cancellation-policy-header-2">{t('CHB_PRICE_BREAKUP')}</CardSubHeader>}
-          headerBarEnd={<CloseBtn onClick={handlePriceBreakupClick} />}
-          popupStyles={{ backgroundColor: "#fff", position: 'relative', maxHeight: '60vh', width: '60%', overflowY: 'auto' }}
-          children={
-            <div>
-              <CardLabelDesc className="chb-chb-cancellation-policy-card-2">{t("CHB_ESTIMATE_PRICE_DETAILS)")}</CardLabelDesc>
-              <ul>
-                {charges?.map((demands, index) => (
-                  <li key={index} className="chb-chb-cancellation-policy-flex-row-2">
-                    <CardText>{t(`${demands.taxHeadMasterCode}`)}</CardText>
-                    <CardText>Rs {demands.taxAmount}</CardText>
-                  </li>
-                ))}
-              </ul>
-              <hr />
-              <div className="chb-chb-cancellation-policy-flex-row-3">
-                <CardLabelDesc>{t("CHB_TOTAL")}</CardLabelDesc>
-                <CardLabelDesc>Rs {totalAmount}</CardLabelDesc>
+        <BookingPolicyDialog title={t("CHB_PRICE_BREAKUP")} closeLabel={closeLabel} onClose={handlePriceBreakupClick}>
+          {charges ? (
+            <dl className="chb-policy-prices">
+              {charges.map((charge, index) => (
+                <div key={index}>
+                  <dt>{t(charge.taxHeadMasterCode)}</dt>
+                  <dd>{formatAmount(charge.taxAmount)}</dd>
+                </div>
+              ))}
+              <div className="chb-policy-total">
+                <dt>{t("CHB_TOTAL")}</dt>
+                <dd>{formatAmount(totalAmount)}</dd>
               </div>
-            </div>
-          }
-          actionCancelLabel={null}  // Hide Cancel button
-          actionCancelOnSubmit={null}  // No action for Cancel
-          actionSaveLabel={null}  // Hide Save button
-          actionSaveOnSubmit={null}  // No action for Save
-          actionSingleLabel={null}  // Hide Submit button
-          actionSingleSubmit={null}  // No action for Submit
-          error={null}
-          setError={() => {}}
-          formId="modalForm"
-          isDisabled={false}
-          hideSubmit={true}  // Ensure submit is hidden
-          // popupModuleMianStyles={{ padding: "10px" }}
-          headerBarMainStyle={{position: "sticky",top: 0, backgroundColor: "#f5f5f5" }}
-          isOBPSFlow={false}
-          popupModuleActionBarStyles={{ display: 'none' }}  // Hide Action Bar
-          isOpen={showPriceBreakup}  // Pass isOpen prop
-          onClose={handlePriceBreakupClick}  // Pass onClose prop
-        />
+            </dl>
+          ) : mutation.isPending ? <Loader /> : <p>{t("CS_NA")}</p>}
+        </BookingPolicyDialog>
       )}
     </div>
   );
