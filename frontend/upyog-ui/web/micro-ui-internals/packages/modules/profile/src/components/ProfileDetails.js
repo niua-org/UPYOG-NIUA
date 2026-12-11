@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Card, Loader, EditIcon, TickMark, CloseSvg, Toast, AddIcon, PersonIcon } from "@nudmcdgnpm/digit-ui-react-components";
 import { ADDRESS_TYPE_LABEL, getPersonalFields, getAddressBlocks, ProfilePhoto, FieldGrid, Section, PDFSvg, getDocumentBlocks, openDocument, clearFamilyMembers } from "../utils";
 import { PROFILE_ROUTES } from "../utils/constants";
-import AadhaarVerificationModal from "../verifications/AadhaarVerificationModal";
+import AadhaarVerificationModal from "../../../family/src/verifications/AadhaarVerificationModal";
 
 /**
  * Custom hook to fetch and manage the logged-in citizen's profile details.

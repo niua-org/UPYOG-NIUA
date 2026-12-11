@@ -377,7 +377,8 @@ const IncomeDetails = ({ t, config, onSelect, formData }) => {
           onSelect={(val) => !isViewMode && setHasIncomeSource(val.code)}
           disabled={isViewMode}
           name="hasIncomeSource"
-          additionalWrapperClass="income-details-radio"
+          style={{ display: "flex", flexWrap: "wrap", alignItems: "center" }}
+          innerStyles={{ display: "flex", alignItems: "center", marginRight: "24px" }}
         />
 
         {/* Income Cards — rendered only when hasIncomeSource === "Yes" */}

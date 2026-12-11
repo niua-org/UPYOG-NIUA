@@ -11,7 +11,7 @@ import useInbox from "../hooks/useInbox";
  *
  * @returns {React.ReactElement|null} Employee module card or null if unauthorized.
  */
-const ProfileCard = () => {
+const FAMILYCard = () => {
   const { t } = useTranslation();
   const [total, setTotal] = useState("-");
   const tenantId = Digit.ULBService.getCurrentTenantId();
@@ -43,11 +43,11 @@ const ProfileCard = () => {
     {
       count: isLoading ? "-" : total?.totalCount,
       label: t("ES_COMMON_INBOX"),
-      link: `${APPLICATION_PATH}/employee/profile/inbox`,
+      link: `${APPLICATION_PATH}/employee/family/inbox`,
     },
     {
       label: t("ES_COMMON_APPLICATION_SEARCH"),
-      link: `${APPLICATION_PATH}/employee/profile/search`,
+      link: `${APPLICATION_PATH}/employee/family/search`,
     },
   ];
 
@@ -59,7 +59,7 @@ const ProfileCard = () => {
       {
         count: total?.totalCount,
         label: t("ES_TITLE_INBOX"),
-        link: `${APPLICATION_PATH}/employee/profile/inbox`,
+        link: `${APPLICATION_PATH}/employee/family/inbox`,
       },
     ],
     links: links,
@@ -68,4 +68,4 @@ const ProfileCard = () => {
   return <EmployeeModuleCard {...propsForModuleCard} />;
 };
 
-export default ProfileCard;
+export default FAMILYCard;
