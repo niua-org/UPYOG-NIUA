@@ -22,7 +22,7 @@
     @apply text-body-s-dt text-white;
   }
 
-  // sirf tab lagega jab duration pass ho (opt-in)
+  // opt-in: applies only when Toast receives `duration`
   &.toast-with-progress {
     overflow: hidden;
   }
@@ -41,10 +41,20 @@
     width: 100%;
     background: rgba(255, 255, 255, 0.85);
     transform-origin: left center;
-    animation-name: toast-progress;
-    animation-timing-function: linear;
-    animation-fill-mode: forwards;
+    animation: toast-progress linear forwards;
   }
+}
+
+.toast-success h2,
+.card .label-field-pair .toast-success h2,
+.employeeCard .label-field-pair .toast-success h2 {
+  @apply text-body-s-dt text-white;
+  color: #ffffff !important;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  margin: 0 !important;
+  flex-shrink: 1 !important;
 }
 
 @keyframes toast-progress {

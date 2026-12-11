@@ -21,12 +21,14 @@ const useProfileUser = () => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
-  const uuid = Digit.UserService.getUser()?.info?.uuid;
   const [familyData, setFamilyData] = useState(null);
-  const tenantId =  Digit.ULBService.getCitizenCurrentTenant(true) || Digit.ULBService.getCurrentTenantId();
+  const [familyError, setFamilyError] = useState(false);
+  const uuid = Digit.UserService.getUser()?.info?.uuid;
+  const tenantId = Digit.ULBService.getCitizenCurrentTenant(true) || Digit.ULBService.getCurrentTenantId();
 
   const isMountedRef = useRef(true);
   const requestIdRef = useRef(0);
+  const familyRequestIdRef = useRef(0);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -34,6 +36,25 @@ const useProfileUser = () => {
       isMountedRef.current = false;
     };
   }, []);
+
+  // Family lookup has its own try/catch: a failure here must not break the profile page.
+  // On failure the family state is "unknown" (familyError) and the user can retry.
+  const fetchFamily = useCallback(async () => {
+    if (!uuid) return;
+    const currentRequestId = ++familyRequestIdRef.current;
+    if (isMountedRef.current) setFamilyError(false);
+    try {
+      const familyResponse = await Digit.FamilyService.familySearch(tenantId, { memberUserUuid: uuid });
+      if (isMountedRef.current && currentRequestId === familyRequestIdRef.current) {
+        setFamilyData(familyResponse);
+      }
+    } catch (e) {
+      if (isMountedRef.current && currentRequestId === familyRequestIdRef.current) {
+        setFamilyData(null);
+        setFamilyError(true);
+      }
+    }
+  }, [uuid, tenantId]);
 
   const fetchUser = useCallback(async () => {
     if (!uuid) {
@@ -55,11 +76,7 @@ const useProfileUser = () => {
         setUser(response?.user?.[0] || null);
         setError(false);
       }
-      const familyResponse = await Digit.FamilyService.familySearch(tenantId, { memberUserUuid:uuid });
-      if (isMountedRef.current && currentRequestId === requestIdRef.current) {
-        setFamilyData(familyResponse);  // ← state mein store karo
-      }
-
+      await fetchFamily();
     } catch (e) {
       if (isMountedRef.current && currentRequestId === requestIdRef.current) {
         setError(true);
@@ -69,13 +86,13 @@ const useProfileUser = () => {
         setLoading(false);
       }
     }
-  }, [uuid, tenantId]);
+  }, [uuid, tenantId, fetchFamily]);
 
   useEffect(() => {
     fetchUser();
   }, [fetchUser]);
 
-  return { user, loading, error, refetch: fetchUser, familyData };
+  return { user, loading, error, refetch: fetchUser, familyData, familyError, refetchFamily: fetchFamily, tenantId };
 };
 
 /**
@@ -92,7 +109,7 @@ const ProfileDetails = () => {
   const { t } = useTranslation();
   const tenantId = Digit.ULBService.getCurrentTenantId();
   const stateId = Digit.ULBService.getStateId();
-  const { user, loading, error, refetch, familyData } = useProfileUser();
+  const { user, loading, error, refetch, familyData, familyError, refetchFamily } = useProfileUser();
   const [profilePhoto, setProfilePhoto] = useState(null);
   const [toast, setToast] = useState(null);
   const [isHof, setIsHof] = useState(false);
@@ -127,7 +144,7 @@ const ProfileDetails = () => {
     const fetchPhoto = async () => {
       if (user?.photo) {
         try {
-          const file = await Digit.UploadServices.Filefetch([user.photo], "pg");
+          const file = await Digit.UploadServices.Filefetch([user.photo], stateId);
           if (file?.data?.fileStoreIds?.[0]?.url) {
             setProfilePhoto(file?.data?.fileStoreIds?.[0]?.url.split(",")[0]);
           }
@@ -138,7 +155,7 @@ const ProfileDetails = () => {
     };
 
     fetchPhoto();
-  }, [user?.photo, tenantId]);
+  }, [user?.photo, stateId]);
 
   // hook to fetch family creation options from MDMS, filtering for active options
   const { data: FamilyCreateOptions } = Digit.Hooks.useEnabledMDMS(stateId, "FamilyCreateType", [{ name: "FamilyOptions" }],
@@ -152,6 +169,7 @@ const ProfileDetails = () => {
   let familyOptions = [];
   FamilyCreateOptions &&
     FamilyCreateOptions.forEach((family) => {
+      if (familyError) return;
       if (familyData?.Families?.[0]?.familyId) {
         // If the citizen already has a familyId, hide Create Family and Join Existing Family
         if (family.code === "PROFILE_CREATE_FAMILY" || family.code === "PROFILE_JOIN_EXISTING_FAMILY") {
@@ -266,6 +284,12 @@ const ProfileDetails = () => {
                 </span>
               )}
             </div>
+          )}
+          {/** Retry Button */}
+          {familyError && (
+            <button type="button" onClick={refetchFamily} className="profile-action-btn">
+              <span>{t("PROFILE_FAMILY_RETRY", "Retry family details")}</span>
+            </button>
           )}
           {/* Show family action options as top-level buttons */}
           {familyOptions.map((option) => (

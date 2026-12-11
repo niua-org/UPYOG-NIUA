@@ -15,6 +15,7 @@ const FamilyDashboard = () => {
   const { t } = useTranslation();
   const navigate = Digit.Hooks.useCustomNavigate();
   const tenantId = Digit.ULBService.getCitizenCurrentTenant(true) || Digit.ULBService.getCurrentTenantId();
+  const stateId = Digit.ULBService.getStateId();
   const [dashboard, setDashboard] = useState(null);
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState(null);
@@ -68,7 +69,7 @@ const FamilyDashboard = () => {
           const photoId = member.photo || member.citizenDetails?.photo;
           if (!photoId) return;
           try {
-            const res = await Digit.UploadServices.Filefetch([photoId], "pg");
+            const res = await Digit.UploadServices.Filefetch([photoId], stateId);
             const url = res?.data?.fileStoreIds?.[0]?.url;
             if (url) map[member.userUuid] = url.split(",")[0];
           } catch {
@@ -80,7 +81,7 @@ const FamilyDashboard = () => {
     };
 
     fetchPhotos();
-  }, [dashboard]);
+  }, [dashboard, stateId]);
 
   // const handleAddNewMember = () => setShowAddMemberModal(true);
 

@@ -321,7 +321,7 @@ const Home = (props) => {
             <Route path="user/profile" element={<PrivateRoute><UserProfile stateCode={stateCode} userType={"citizen"} cityDetails={cityDetails} /></PrivateRoute>} />
             <Route path="verificationsearch-home" element={<VSearchCertificate />} />
             <Route path="assets/services" element={<AssetsQRCode />} />
-            <Route path="family/services" element={<FamilyQRCode />} />
+            <Route path="family/services" element={<PrivateRoute><FamilyQRCode /></PrivateRoute>} />
             <Route path="challan/details" element={<ChallanQRCode />} />
             <Route path={`${APPLICATION_PATH}/citizen/core/edcr/scrutiny`} element={<CreateAnonymousEDCR />} />
             <Route path={`${APPLICATION_PATH}/citizen/core/edcr/scrutiny/acknowledgement`} element={<EDCRAcknowledgement />} />

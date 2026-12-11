@@ -1,6 +1,25 @@
 import React, { useState } from "react";
 import { Dropdown, Loader,Modal,Card} from "@nudmcdgnpm/digit-ui-react-components";
 
+/**
+ * Renders the UPYOG citizen login screen with language and city selection,
+ * input validation for mobile number, Aadhaar, and family ID, and DigiLocker registration consent.
+ *
+ * @param {Object} props
+ * @param {Function} props.t - Localization translation function.
+ * @param {Function} props.onSelect - Callback invoked with `{ mobileNumber }` when continuing via mobile number.
+ * @param {string} [props.mobileNumber=""] - Current 10-digit mobile number input value.
+ * @param {string} [props.aadharNumber=""] - Current 12-digit Aadhaar number input value.
+ * @param {Function} props.onMobileChange - Change handler for the mobile number input.
+ * @param {Function} props.onAadharChange - Change handler for the Aadhaar number input.
+ * @param {Function} props.onAadharSelect - Callback invoked with `{ aadharNumber }` when continuing via Aadhaar.
+ * @param {boolean} props.canSubmit - Parent flag indicating whether submission is currently allowed.
+ * @param {string} [props.familyId=""] - Current family ID input value (13 alphanumeric characters excluding hyphens).
+ * @param {Function} props.onFamilyIdChange - Change handler for the family ID input.
+ * @param {Function} props.onFamilyIdSelect - Callback invoked with `{ familyId }` when continuing via family ID.
+ * @returns {JSX.Element} The login form component or a loading indicator while MDMS data loads.
+ */
+
 const FAMILY_ID_LENGTH = 13;
 const getFamilyIdLength = (value) => value.replace(/-/g, "").length;
 
@@ -83,7 +102,6 @@ const SelectLoginPage = ({ t, onSelect, mobileNumber = "",aadharNumber="", onMob
     const data = await Digit.DigiLockerService.register({ module: "SSO" });
     e.preventDefault()
     const redirectUrl = data.redirectURL
-    console.log("data", data)
     localStorage.setItem("code_verfier_register", data?.dlReqRef)
     window.location.href = redirectUrl
   }
