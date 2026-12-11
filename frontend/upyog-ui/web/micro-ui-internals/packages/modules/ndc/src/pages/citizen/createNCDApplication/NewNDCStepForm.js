@@ -3,11 +3,20 @@ import React, { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useTranslation } from "react-i18next";
 import { useLocation } from "react-router-dom";
-import { Stepper, Toast, BackButton } from "@nudmcdgnpm/digit-ui-react-components";
+import { Stepper, Toast } from "@nudmcdgnpm/digit-ui-react-components";
 
 import { config } from "../../../config/citizen/CitizenNDCApplicationConfig";
 import { setNDCStep, updateNDCForm, resetNDCForm } from "../../../redux/actions/NDCFormActions";
+import { ROUTE_TO_STEP, getRouteInfo, getApplicationNumber, navigateToStep } from "../../../utils/stepNavigation";
 
+/**
+ * Translates an i18n key and falls back to `fallback` if missing or untranslated.
+ *
+ * @param {Function} t - `i18next` translation function.
+ * @param {string} key - Translation key.
+ * @param {string} fallback - Fallback display label.
+ * @returns {string} Resolved label string.
+ */
 const getLocalLabel = (t, key, fallback) => {
   if (!key) return fallback;
   const translated = t(key);
@@ -66,28 +75,38 @@ const updatedCreateEmployeeconfig = createEmployeeConfig.map((item) => {
   };
 });
 
+/**
+ * Multi-step wizard container for creating or resuming a citizen NDC application.
+ *
+ * Keeps the URL sub-route and Redux step state synchronized, loads existing application data
+ * when editing a draft/application, and prevents jumping to step 2 or 3 without step-1 state.
+ *
+ * @returns {JSX.Element} Citizen NDC stepper form container.
+ */
 export const NewNDCStepForm = () => {
   const navigate = Digit.Hooks.useCustomNavigate();
   const { t } = useTranslation();
   const dispatch = useDispatch();
+  const location = useLocation();
 
   const [showToast, setShowToast] = useState(null);
 
   const formState = useSelector((state) => state.ndc.NDCForm);
   const formData = formState.formData;
-  const step = formState.step || 1;
 
-  const location = useLocation();
+  const { basePath, stepRoute, stepNumber } = getRouteInfo(location.pathname);
+  const applicationId = getApplicationNumber(location.pathname);
 
-  const tenantId = Digit.ULBService.getCurrentTenantId();
-
-  const id = window.location.pathname.split("/").pop();
+  const tenantId = Digit.ULBService.getCitizenCurrentTenant(true) || Digit.ULBService.getCurrentTenantId();
 
   const { isLoading, data: applicationDetails } = Digit.Hooks.ndc.useSearchEmployeeApplication(
     {
-      applicationNo: id,
+      applicationNo: applicationId,
     },
     tenantId,
+    {
+      enabled: !!applicationId,
+    }
   );
 
   useEffect(() => {
@@ -96,15 +115,52 @@ export const NewNDCStepForm = () => {
     }
   }, [applicationDetails, dispatch]);
 
-  const setStep = (updatedStepNumber) => {
-    dispatch(setNDCStep(updatedStepNumber));
+  // If user accesses base path without step sub-route, redirect to application-details
+  useEffect(() => {
+    if (!stepRoute) {
+      navigate(`${basePath}/application-details`, { replace: true });
+    }
+  }, [stepRoute, basePath, navigate]);
+
+  // Keep Redux step in sync with URL route
+  useEffect(() => {
+    if (stepRoute && ROUTE_TO_STEP[stepRoute] && formState.step !== ROUTE_TO_STEP[stepRoute]) {
+      dispatch(setNDCStep(ROUTE_TO_STEP[stepRoute]));
+    }
+  }, [stepRoute, formState.step, dispatch]);
+
+  // Guard: if user jumps to step 2 or 3 directly without form data or existing application, redirect to step 1
+  useEffect(() => {
+    if (stepNumber > 1 && !applicationId) {
+      const hasData =
+        formData?.NDCDetails?.PropertyDetails ||
+        formData?.NDCDetails?.cpt ||
+        formData?.responseData?.[0] ||
+        formData?.apiData?.Applications?.[0];
+      if (!hasData) {
+        navigate(`${basePath}/application-details`, { replace: true });
+      }
+    }
+  }, [stepNumber, applicationId, formData, basePath, navigate]);
+
+  // Reset form only when unmounting (leaving NDC form flow)
+  useEffect(() => {
+    return () => {
+      dispatch(resetNDCForm());
+    };
+  }, [dispatch]);
+
+  /**
+   * Navigates to the sub-route for `targetStep` and syncs the active step in Redux.
+   *
+   * @param {number} targetStep - Target stepper step (`1`, `2`, or `3`).
+   * @returns {void}
+   */
+  const handleStepChange = (targetStep) => {
+    navigateToStep(targetStep, { basePath, dispatch, navigate, setNDCStep });
   };
 
   const handleSubmit = () => {};
-
-  useEffect(() => {
-    dispatch(resetNDCForm());
-  }, [location.pathname, dispatch]);
 
   const stepsMeta = [
     {
@@ -130,10 +186,6 @@ export const NewNDCStepForm = () => {
 
   return (
     <div className="citizen-ndc-page employeeCard ndc-hide-vertical-stepper">
-      <div className="citizen-ndc-top-nav">
-        <BackButton>{getLocalLabel(t, "CS_COMMON_BACK", "Back")}</BackButton>
-      </div>
-
       <div className="citizen-ndc-hero-card">
         <div className="citizen-ndc-hero-left">
           <div className="citizen-ndc-hero-icon">
@@ -155,20 +207,20 @@ export const NewNDCStepForm = () => {
           </div>
         </div>
         <div className="citizen-ndc-step-badge">
-          {getLocalLabel(t, "STEP", "Step")} {step} {getLocalLabel(t, "OF", "of")} 3
+          {getLocalLabel(t, "STEP", "Step")} {stepNumber} {getLocalLabel(t, "OF", "of")} 3
         </div>
       </div>
 
       <div className="citizen-ndc-stepper-card">
         {stepsMeta.map((s, idx) => {
-          const isCompleted = step > s.number;
-          const isActive = step === s.number;
+          const isCompleted = stepNumber > s.number;
+          const isActive = stepNumber === s.number;
           return (
             <React.Fragment key={s.number}>
               <div
                 className={`citizen-ndc-step-item ${isActive ? "is-active" : ""} ${isCompleted ? "is-completed" : ""}`}
                 onClick={() => {
-                  if (isCompleted) setStep(s.number);
+                  if (isCompleted) handleStepChange(s.number);
                 }}
               >
                 <div className="citizen-ndc-step-circle">
@@ -194,7 +246,7 @@ export const NewNDCStepForm = () => {
       </div>
 
       <div className="citizen-ndc-form-shell">
-        <Stepper stepsList={updatedCreateEmployeeconfig} onSubmit={handleSubmit} step={step} setStep={setStep} />
+        <Stepper stepsList={updatedCreateEmployeeconfig} onSubmit={handleSubmit} step={stepNumber} setStep={handleStepChange} />
       </div>
 
       {showToast && (

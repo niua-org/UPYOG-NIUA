@@ -280,6 +280,7 @@ public class AddressRepository {
         addressInputs.put("streetName", address.getStreetName());
         addressInputs.put("landmark", address.getLandmark());
         addressInputs.put("locality", address.getLocality());
+        addressInputs.put("ward", address.getWard());
         String status = StringUtils.isNotBlank(address.getStatus())
                 ? address.getStatus().trim().toLowerCase()
                 : UserConstants.ADDRESS_ACTIVE_STATUS;
@@ -359,6 +360,7 @@ public class AddressRepository {
         params.put("streetName", address.getStreetName());
         params.put("landmark", address.getLandmark());
         params.put("locality", address.getLocality());
+        params.put("ward", address.getWard());
         params.put("status", status);
         params.put("latitude", address.getLatitude());
         params.put("longitude", address.getLongitude());

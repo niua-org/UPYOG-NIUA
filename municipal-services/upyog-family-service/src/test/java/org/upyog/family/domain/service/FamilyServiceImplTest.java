@@ -92,6 +92,7 @@ class FamilyServiceImplTest {
 
     @BeforeEach
     void setUp() {
+        FamilyServiceImpl.resetCachedWorkflowEnabled();
         requestInfo = RequestInfo.builder()
                 .userInfo(User.builder().uuid("test-user-uuid").build())
                 .build();
@@ -326,6 +327,7 @@ class FamilyServiceImplTest {
 
         when(familyRepository.search(any())).thenReturn(Collections.singletonList(existingFamily));
         when(configuration.getUpdateFamilyTopic()).thenReturn("update-ug-family");
+        when(configuration.getIsWorkflowEnabled()).thenReturn(true);
 
         // Incoming update payload: Head has NO declared assets, Son declares a new vehicle
         FamilyMember updatedHead = FamilyMember.builder()
@@ -379,6 +381,7 @@ class FamilyServiceImplTest {
 
         when(familyRepository.search(any())).thenReturn(Collections.singletonList(existingFamily));
         when(configuration.getUpdateFamilyTopic()).thenReturn("update-ug-family");
+        when(configuration.getIsWorkflowEnabled()).thenReturn(true);
 
         Family result = familyService.updateFamily(request);
 
@@ -396,6 +399,7 @@ class FamilyServiceImplTest {
         when(idGenRepository.generateFamilyId(any(), any())).thenReturn("FAM-2026-0001");
         when(idGenRepository.generateApplicationNo(any(), any())).thenReturn("APP-2026-0001");
         when(configuration.getCreateFamilyTopic()).thenReturn("save-ug-family");
+        when(configuration.getIsWorkflowEnabled()).thenReturn(true);
 
         family.setWorkflow(Workflow.builder().action(FamilyConstants.ACTION_APPLY).build());
 
@@ -435,6 +439,7 @@ class FamilyServiceImplTest {
 
         when(familyRepository.search(any())).thenReturn(Collections.singletonList(existingFamily));
         when(configuration.getUpdateFamilyTopic()).thenReturn("update-ug-family");
+        when(configuration.getIsWorkflowEnabled()).thenReturn(true);
 
         State wfState = State.builder()
                 .state(FamilyStatus.APPROVED.name())
@@ -473,6 +478,7 @@ class FamilyServiceImplTest {
 
         when(familyRepository.search(any())).thenReturn(Collections.singletonList(existingFamily));
         when(configuration.getUpdateFamilyTopic()).thenReturn("update-ug-family");
+        when(configuration.getIsWorkflowEnabled()).thenReturn(true);
 
         State wfState = State.builder()
                 .state(FamilyStatus.REJECTED.name())
@@ -486,6 +492,57 @@ class FamilyServiceImplTest {
         assertEquals(FamilyStatus.ACTIVE, result.getStatus());
         assertEquals(FamilyStatus.REJECTED.name(), result.getApplicationStatus());
         verify(workflowService).updateWorkflowStatus(any(FamilyRequest.class));
+        verify(kafkaProducer).push(eq("update-ug-family"), any(FamilyRequest.class));
+    }
+
+    @Test
+    @DisplayName("createFamily when is.workflow.enabled=false should skip workflowService even if workflow is supplied")
+    void createFamily_WhenWorkflowDisabled_SkipsWorkflowService() {
+        when(idGenRepository.generateFamilyId(any(), any())).thenReturn("FAM-2026-0001");
+        when(idGenRepository.generateApplicationNo(any(), any())).thenReturn("APP-2026-0001");
+        when(configuration.getCreateFamilyTopic()).thenReturn("save-ug-family");
+        when(configuration.getIsWorkflowEnabled()).thenReturn(false);
+
+        family.setWorkflow(Workflow.builder().action(FamilyConstants.ACTION_APPLY).build());
+
+        Family result = familyService.createFamily(request);
+
+        assertNotNull(result);
+        assertEquals(FamilyStatus.ACTIVE, result.getStatus());
+        assertNull(result.getApplicationStatus());
+        verify(workflowService, never()).updateWorkflowStatus(any(FamilyRequest.class));
+        verify(kafkaProducer).push(eq("save-ug-family"), any(FamilyRequest.class));
+    }
+
+    @Test
+    @DisplayName("updateFamily when is.workflow.enabled=false should skip workflowService even if workflow is supplied")
+    void updateFamily_WhenWorkflowDisabled_SkipsWorkflowService() {
+        family.setFamilyId("FAM-2026-0001");
+        family.setWorkflow(Workflow.builder().action(FamilyConstants.ACTION_APPROVE).comments("Should be ignored").build());
+
+        Family existingFamily = Family.builder()
+                .familyId("FAM-2026-0001")
+                .tenantId("pg.citya")
+                .headUserUuid("user-uuid-head")
+                .status(FamilyStatus.ACTIVE)
+                .members(new ArrayList<>(Collections.singletonList(
+                        FamilyMember.builder().userUuid("user-uuid-head").relationshipWithHead("HEAD").isHead(true).active(true).build()
+                )))
+                .auditDetails(AuditDetails.builder().createdBy("sys").createdTime(100L).lastModifiedTime(100L).build())
+                .build();
+
+        when(familyRepository.search(any())).thenReturn(Collections.singletonList(existingFamily));
+        when(configuration.getUpdateFamilyTopic()).thenReturn("update-ug-family");
+        when(configuration.getIsWorkflowEnabled()).thenReturn(false);
+
+        Family result = familyService.updateFamily(request);
+
+        assertNotNull(result);
+        assertEquals(FamilyStatus.ACTIVE, result.getStatus());
+        assertNull(result.getApplicationStatus());
+        assertNull(result.getApprovedBy());
+        assertNull(result.getApprovalDate());
+        verify(workflowService, never()).updateWorkflowStatus(any(FamilyRequest.class));
         verify(kafkaProducer).push(eq("update-ug-family"), any(FamilyRequest.class));
     }
 

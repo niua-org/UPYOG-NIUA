@@ -1,5 +1,18 @@
+/**
+ * Capitalizes the first character of a string.
+ *
+ * @param {string} [text=""] - Input string.
+ * @returns {string} Capitalized string.
+ */
 const capitalize = (text = "") => text.charAt(0).toUpperCase() + text.slice(1);
 
+/**
+ * Formats the ULB tenant display name with its translated, title-cased ULB grade.
+ *
+ * @param {Object} tenantInfo - Tenant metadata object from MDMS/common store.
+ * @param {Function} t - `i18next` translation function.
+ * @returns {string} Formatted tenant header name.
+ */
 const getTenantName = (tenantInfo, t) => {
   const ulbName = tenantInfo?.i18nKey ? t(tenantInfo.i18nKey) : "";
   const ulbGrade = tenantInfo?.city?.ulbGrade;
@@ -11,6 +24,13 @@ const getTenantName = (tenantInfo, t) => {
   return `${ulbName} ${formattedGrade}`.trim();
 };
 
+/**
+ * Resolves and translates a printable field value, falling back to `CS_NA` when empty.
+ *
+ * @param {*} value - Primitive or `{ i18nKey, code, value, name }` descriptor object.
+ * @param {Function} t - `i18next` translation function.
+ * @returns {string} Translated display string.
+ */
 const getValue = (value, t) => {
   if (value === null || value === undefined || value === "") return t("CS_NA");
 
@@ -25,82 +45,39 @@ const getValue = (value, t) => {
 /**
  * Shapes an NDC (No Dues Certificate) application into the common acknowledgement-PDF format.
  * Supports the NDC update/create payload, Redux form data, and the persisted Applications response.
+ *
+ * @param {Object} [application={}] - NDC application payload or search response object.
+ * @param {Object} tenantInfo - Tenant metadata for PDF header branding and contact details.
+ * @param {Function} t - `i18next` translation function.
+ * @returns {Promise<Object>} Structured PDF acknowledgement payload for `pdfmake`.
  */
 const getNdcAcknowledgementData = async (application = {}, tenantInfo, t) => {
-  const appData =
-    application?.Applications?.[0] ||
-    application?.data?.Applications?.[0] ||
-    application?.application ||
-    application ||
-    {};
+  const appData = application?.Applications?.[0] || application || {};
 
-  const applicant =
-    appData?.owners?.find((o) => o?.isPrimaryOwner) ||
-    appData?.owners?.[0] ||
-    appData?.applicantDetails?.[0] ||
-    appData?.applicant ||
-    application?.NDCDetails?.PropertyDetails ||
-    {};
+  const applicant = appData?.owners?.find((o) => o?.isPrimaryOwner) || appData?.owners?.[0] || {};
 
-  const ptObj = (appData?.NdcDetails || []).find(
-    (item) => item?.businessService === "PT" || item?.businessService === "NDC_PROPERTY_TAX"
-  );
-  const wsObjs = (appData?.NdcDetails || []).filter(
-    (item) => item?.businessService === "WS" || item?.businessService === "NDC_WATER_SERVICE_CONNECTION"
-  );
-  const swObjs = (appData?.NdcDetails || []).filter(
-    (item) => item?.businessService === "SW" || item?.businessService === "NDC_SEWERAGE_SERVICE_CONNECTION"
-  );
+  const ptObj = (appData?.NdcDetails || []).find((item) => item?.businessService === "PT");
+  const wsObjs = (appData?.NdcDetails || []).filter((item) => item?.businessService === "WS");
+  const swObjs = (appData?.NdcDetails || []).filter((item) => item?.businessService === "SW");
+  const tlObjs = (appData?.NdcDetails || []).filter((item) => item?.businessService === "TL");
 
-  const propertyId =
-    ptObj?.consumerCode ||
-    appData?.propertyId ||
-    application?.NDCDetails?.cpt?.id ||
-    application?.NDCDetails?.cpt?.details?.propertyId ||
-    "";
+  const propertyId = ptObj?.consumerCode || "";
 
-  const propertyAddress =
-    ptObj?.additionalDetails?.propertyAddress ||
-    appData?.NdcDetails?.[0]?.additionalDetails?.propertyAddress ||
-    applicant?.permanentAddress ||
-    applicant?.correspondenceAddress ||
-    application?.NDCDetails?.PropertyDetails?.address ||
-    "";
+  const propertyAddress = ptObj?.additionalDetails?.propertyAddress || "";
 
-  const propertyType =
-    ptObj?.additionalDetails?.propertyType ||
-    appData?.NdcDetails?.[0]?.additionalDetails?.propertyType ||
-    application?.NDCDetails?.cpt?.details?.usageCategory ||
-    "";
+  const propertyType = ptObj?.additionalDetails?.propertyType || "";
 
-  const ndcReason =
-    appData?.reason ||
-    appData?.additionalDetails?.reason ||
-    application?.NDCDetails?.NDCReason?.reason ||
-    application?.NDCDetails?.NDCReason?.i18nKey ||
-    "";
+  const ndcReason = appData?.reason || "";
 
-  const remarks =
-    appData?.additionalDetails?.remarks ||
-    appData?.NdcDetails?.[0]?.additionalDetails?.remarks ||
-    application?.NDCDetails?.PropertyDetails?.remarks ||
-    "";
+  const remarks = ptObj?.additionalDetails?.remarks || "";
 
-  const waterConnectionNos =
-    wsObjs?.length > 0
-      ? wsObjs.map((w) => w?.consumerCode).filter(Boolean).join(", ")
-      : (application?.NDCDetails?.PropertyDetails?.waterConnection || []).map((w) => w?.connectionNo).filter(Boolean).join(", ");
+  const waterConnectionNos = wsObjs.map((w) => w?.consumerCode).filter(Boolean).join(", ");
 
-  const sewerageConnectionNos =
-    swObjs?.length > 0
-      ? swObjs.map((s) => s?.consumerCode).filter(Boolean).join(", ")
-      : (application?.NDCDetails?.PropertyDetails?.sewerageConnection || []).map((s) => s?.connectionNo).filter(Boolean).join(", ");
+  const sewerageConnectionNos = swObjs.map((s) => s?.consumerCode).filter(Boolean).join(", ");
 
-  const applicationNo =
-    appData?.applicationNo ||
-    appData?.applicationNumber ||
-    application?.applicationNo ||
-    "";
+  const tradeLicenseNos = tlObjs.map((tl) => tl?.consumerCode).filter(Boolean).join(", ");
+
+  const applicationNo = appData?.applicationNo || "";
 
   const applicationDate = appData?.auditDetails?.createdTime
     ? (Digit.DateUtils?.ConvertTimestampToDate?.(appData.auditDetails.createdTime, "dd/MM/yyyy") ||
@@ -122,7 +99,6 @@ const getNdcAcknowledgementData = async (application = {}, tenantInfo, t) => {
           { title: t("NDC_APPLICANT_NAME"), value: getValue(applicant?.name || applicant?.applicantName || applicant?.firstName, t) },
           { title: t("NDC_MOBILE_NUMBER"), value: getValue(applicant?.mobileNumber, t) },
           { title: t("NDC_EMAIL_ID"), value: getValue(applicant?.emailId || applicant?.email, t) },
-          { title: t("NDC_FATHER_HUSBAND_NAME"), value: getValue(applicant?.fatherOrHusbandName, t) },
           { title: t("NDC_GENDER"), value: getValue(applicant?.gender, t) },
         ],
       },
@@ -140,6 +116,7 @@ const getNdcAcknowledgementData = async (application = {}, tenantInfo, t) => {
           { title: t("NDC_REASON"), value: getValue(ndcReason, t) },
           { title: t("NDC_WATER_CONNECTION_NO"), value: getValue(waterConnectionNos, t) },
           { title: t("NDC_SEWERAGE_CONNECTION_NO"), value: getValue(sewerageConnectionNos, t) },
+          { title: t("NDC_TRADE_LICENSE_NO"), value: getValue(tradeLicenseNos, t) },
           { title: t("NDC_REMARKS"), value: getValue(remarks, t) },
           { title: t("CS_APPLICATION_DETAILS_APPLICATION_DATE"), value: getValue(applicationDate, t) },
           { title: t("CS_APPLICATION_DETAILS_APPLICATION_STATUS"), value: getValue(appData?.applicationStatus, t) },

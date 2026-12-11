@@ -872,14 +872,6 @@ config:
       - work-dir: "utilities/apply-workflow"
         image-name: "apply-workflow"
         dockerfile: "build/maven/Dockerfile"
-        
-  - name: "builds/upyog/municipal-services/advertisement-services"
-    build:
-      - work-dir: "municipal-services/advertisement-service"
-        image-name: "adv-services"
-        dockerfile: "build/maven/Dockerfile"
-      - work-dir: "municipal-services/advertisement-service/src/main/resources/db"
-        image-name: "adv-services-db"
 
   - name: "builds/upyog/municipal-services/asset-services"
     build:
@@ -1042,10 +1034,10 @@ config:
   - name: "builds/upyog/municipal-services/advertisement-service"
     build:
       - work-dir: "municipal-services/advertisement-service"
-        image-name: "advertisement-service"
+        image-name: "adv-services"
         dockerfile: "build/maven/Dockerfile"
       - work-dir: "municipal-services/advertisement-service/src/main/resources/db"
-        image-name: "advertisement-service-db"
+        image-name: "adv-services-db"
 
   - name: "builds/upyog/core-services/egov-user-event"
     build:

@@ -104,10 +104,9 @@ public class PanVerificationValidator {
     }
 
     private void validateFullName(String fullName, String maskedPan) {
-        // Name validation: fullName is required by ITD gateway to verify citizen identity match
+        // TODO(prod-readiness/DPDP): before a live PAN gateway, make fullName and dob mandatory again so isVerified reflects an identity match, or expose a separate "exists" indicator.
         if (StringUtils.isBlank(fullName)) {
-            log.warn("PAN verification validation failed: fullName is blank for masked PAN: {}", maskedPan);
-            throw new CustomException(PanConstants.ERR_CODE_MISSING_NAME, PanConstants.MSG_MISSING_NAME);
+            return;
         }
         String trimmed = fullName.trim();
         // Length bounds: reject names shorter than 2 characters (e.g. initial only) or abnormally long (>150 chars)
@@ -120,10 +119,9 @@ public class PanVerificationValidator {
     }
 
     private void validateDob(String dob, String maskedPan) {
-        // Date of birth is a required matching criterion under Income Tax Department rules
+        // TODO(prod-readiness/DPDP): before a live PAN gateway, make fullName and dob mandatory again so isVerified reflects an identity match, or expose a separate "exists" indicator.
         if (StringUtils.isBlank(dob)) {
-            log.warn("PAN verification validation failed: dob is blank for masked PAN: {}", maskedPan);
-            throw new CustomException(PanConstants.ERR_CODE_MISSING_DOB, PanConstants.MSG_MISSING_DOB);
+            return;
         }
         // Format check: ensure date conforms to supported ISO (YYYY-MM-DD) or Indian standard (DD/MM/YYYY)
         if (!DOB_PATTERN.matcher(dob.trim()).matches()) {

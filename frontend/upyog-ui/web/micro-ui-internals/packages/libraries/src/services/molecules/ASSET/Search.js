@@ -1,47 +1,42 @@
 
 import { ASSETService } from "../../elements/ASSET";
 
+// it will convert timestamp to date object
 const convertTimestampToDate = (timestamp) => {
-  // Agar timestamp 13 digits ka hai, to yeh milliseconds mein hai
+  if (!timestamp) return "";
   const adjustedTimestamp = timestamp.toString().length === 13 ? timestamp / 1000 : timestamp;
-
-  // Timestamp ko date object mein convert karo
-  const date = new Date(adjustedTimestamp * 1000); // Convert seconds to milliseconds
+  const date = new Date(adjustedTimestamp * 1000);
   const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0"); // Months are zero-based
+  const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
-
   return `${year}-${month}-${day}`;
 };
 
-
+// Builds Asset Details rows from active MDMS fields (COMMON + parent category), skipping empty/N/A values
 const getData = (res, combinedData) => {
-
   const extractValue = (key) => {
-  if (typeof key === 'object') {
-    return key['code']
-  }
-    return key
-  }
+    if (key && typeof key === "object") {
+      return key["code"];
+    }
+    return key;
+  };
 
-
-  let formJson = combinedData
-    .filter((category) => {
-      const isMatch = category.assetParentCategory === res?.assetParentCategory || category.assetParentCategory === "COMMON";
-      return isMatch;
-    })
-    .map((category) => category.fields) // Extract the fields array
-    .flat() // Flatten the fields array
+  const formJson = combinedData
+    .filter((category) => category.assetParentCategory === res?.assetParentCategory || category.assetParentCategory === "COMMON")
+    .map((category) => category.fields)
+    .flat()
     .filter((field) => field.active === true);
 
+  return formJson
+    .map((row) => {
+      const raw = res?.[row.name] ?? res?.additionalDetails?.[row.name];
+      return { title: row.code, value: extractValue(raw) };
+    })
+    .filter((row) => hasValue(row.value));
+};
 
-  let rows = []
-  formJson.map((row, index) => (
-    rows.push({ title: row.code, value: extractValue(res?.[row.name] || res?.additionalDetails?.[row.name]) })
-  ));
-
-  return rows
-}
+// pick only real value (0 and false is valid, only empty/N/A hide)
+const hasValue = (v) => v !== undefined && v !== null && v !== "" && v !== "N/A" && v !== "NA";
 
 export const ASSETSearch = {
   all: async (tenantId, filters = {}) => {
@@ -122,6 +117,7 @@ export const ASSETSearch = {
           { title: "AST_SUB_CATEGORY", value: response?.assetCategory },
           { title: "AST_NAME", value: response?.assetName },
           { title: "AST_DEPARTMENT", value: 'COMMON_MASTERS_DEPARTMENT_' + response?.department },
+          ...(response?.additionalDetails?.geometry ? [{ title: "VIEW_ON_MAP", isViewOnMap: true }] : []),
 
         ],
       },

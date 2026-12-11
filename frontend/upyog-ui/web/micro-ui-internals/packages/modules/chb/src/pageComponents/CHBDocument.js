@@ -40,7 +40,7 @@ import { pdfDownloadLink } from "../utils";
  * Returns:
  * - A list of document links that users can click to download the corresponding PDF files.
  */
-function CHBDocument({ value = {}, Code, index,showFileName= false }) {
+function CHBDocument({ value = {}, Code, index, showFileName = false, linkLabel }) {
   const { t } = useTranslation();
   const { isLoading, isError, error, data } = Digit.Hooks.chb.useChbDocumentSearch(
     { value, },
@@ -61,7 +61,14 @@ function CHBDocument({ value = {}, Code, index,showFileName= false }) {
       <React.Fragment>
         <div className="chb-chbdocument-flex-container">
           {documents.map((document, index) => {
-            let documentLink = pdfDownloadLink(data.pdfFiles, document.fileStoreId);
+            const documentLink = pdfDownloadLink(data?.pdfFiles, document.fileStoreId);
+            if (linkLabel) {
+              return documentLink ? (
+                <a href={documentLink} target="_blank" rel="noopener noreferrer" className="chb-summary-document-link" key={document.fileStoreId}>
+                  {linkLabel}
+                </a>
+              ) : <span key={document.fileStoreId}>{t("CS_NA")}</span>;
+            }
             return (
               <a target="_" href={documentLink} className="chb-chbdocument-wrapper" key={index}>
                  <PDFSvg /* width={85} height={100} className="custom-style"  *//>
