@@ -116,6 +116,6 @@ class CommunityHallBookingServiceImplBookingFlowTest {
 
 		var captor = ArgumentCaptor.forClass(VenueBookingSearchCriteria.class);
 		verify(bookingRepository).getBookingDetails(captor.capture());
-		assertThat(captor.getValue().getCreatedBy()).containsExactly("citizen-uuid-99");
+		assertThat(captor.getValue().getCitizenOwnerUuid()).isEqualTo("citizen-uuid-99");
 	}
 }

@@ -68,6 +68,10 @@ public class BookingIdentityService {
                 configuration.isUserAutoCreate());
 
         Long addressId = resolveAddress(request.getRequestInfo(), booking, userUuid, addressInput);
+        if (addressInput != null && addressId == null) {
+            throw new CustomException(CommunityHallBookingConstants.ADDRESS_CREATE_FAILED,
+                    CommunityHallBookingConstants.ADDRESS_CREATE_FAILED_MESSAGE);
+        }
         booking.setUserUuid(userUuid);
         booking.setAddressId(addressId);
 
@@ -77,7 +81,9 @@ public class BookingIdentityService {
             applicant.setApplicantEmailId(null);
             applicant.setApplicantMobileNo(null);
         }
-        booking.setAddress(null);
+        if (addressId != null) {
+            booking.setAddress(null);
+        }
         return snapshot;
     }
 
@@ -182,14 +188,15 @@ public class BookingIdentityService {
                     booking.getTenantId(),
                     configuration.isAddressAutoCreate());
         } catch (CustomException ex) {
-            if (CommunityHallBookingConstants.INVALID_ADDRESS_ID.equals(ex.getCode())) {
+            if (CommunityHallBookingConstants.INVALID_ADDRESS_ID.equals(ex.getCode())
+                    || CommunityHallBookingConstants.ADDRESS_ID_REQUIRED.equals(ex.getCode())) {
                 throw ex;
             }
-            log.warn("egov-user address resolution failed; booking will be stored without addressId");
-            return null;
+            throw new CustomException(CommunityHallBookingConstants.ADDRESS_CREATE_FAILED,
+                    CommunityHallBookingConstants.ADDRESS_CREATE_FAILED_MESSAGE);
         } catch (RuntimeException ex) {
-            log.warn("egov-user address resolution failed; booking will be stored without addressId");
-            return null;
+            throw new CustomException(CommunityHallBookingConstants.ADDRESS_CREATE_FAILED,
+                    CommunityHallBookingConstants.ADDRESS_CREATE_FAILED_MESSAGE);
         }
     }
 

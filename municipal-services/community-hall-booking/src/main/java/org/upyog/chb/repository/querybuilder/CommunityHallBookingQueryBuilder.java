@@ -273,6 +273,13 @@ public class CommunityHallBookingQueryBuilder {
 
 	private void appendCreatedByFilter(VenueBookingSearchCriteria criteria, StringBuilder builder,
 			List<Object> preparedStmtList) {
+		if (org.apache.commons.lang3.StringUtils.isNotBlank(criteria.getCitizenOwnerUuid())) {
+			addClauseIfRequired(preparedStmtList, builder);
+			builder.append(" (ecbd.createdby = ? OR ecbd.user_uuid = ?) ");
+			preparedStmtList.add(criteria.getCitizenOwnerUuid());
+			preparedStmtList.add(criteria.getCitizenOwnerUuid());
+			return;
+		}
 		List<String> createdBy = criteria.getCreatedBy();
 		if (CollectionUtils.isEmpty(createdBy)) {
 			return;

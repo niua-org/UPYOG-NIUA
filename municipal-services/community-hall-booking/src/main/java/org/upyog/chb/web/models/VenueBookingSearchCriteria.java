@@ -63,6 +63,16 @@ public class VenueBookingSearchCriteria {
 	/** Citizen uuids resolved from {@link #mobileNumber}. Not part of the public search contract. */
 	@JsonIgnore
 	private List<String> userUuids;
+
+	/**
+	 * When set, limits results to bookings owned by this citizen ({@code createdby} or {@code user_uuid}).
+	 * Not part of the public search contract.
+	 */
+	@JsonIgnore
+	private String citizenOwnerUuid;
+
+	@JsonIgnore
+	private boolean searchFiltersPrepared;
 	
 	public boolean isEmpty() {
 		return this.tenantId == null && this.status == null && this.bookingIds == null && this.bookingNo == null

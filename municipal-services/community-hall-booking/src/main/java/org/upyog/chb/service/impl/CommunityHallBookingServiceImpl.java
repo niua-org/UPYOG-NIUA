@@ -160,29 +160,9 @@ public class CommunityHallBookingServiceImpl implements CommunityHallBookingServ
 	private List<VenueBookingDetail> loadBookings(VenueBookingSearchCriteria bookingSearchCriteria,
 			RequestInfo info, boolean summaryOnly) {
 		hallBookingValidator.validateSearch(info, bookingSearchCriteria);
-		bookingSearchCriteria  = addCreatedByMeToCriteria(bookingSearchCriteria, info);
-		
+		prepareSearchCriteria(bookingSearchCriteria, info);
+
 		log.info("loading data based on criteria" + bookingSearchCriteria);
-		
-		if (bookingSearchCriteria.getMobileNumber() != null
-				&& bookingSearchCriteria.getMobileNumber().trim().length() > 9) {
-			bookingIdentityService.applyMobileUserFilter(bookingSearchCriteria, info);
-
-			ApplicantDetail applicantDetail = ApplicantDetail.builder()
-					.applicantMobileNo(bookingSearchCriteria.getMobileNumber()).build();
-			VenueBookingDetail communityHallBookingDetail = VenueBookingDetail.builder()
-					.applicantDetail(applicantDetail).build();
-			VenueBookingRequest bookingRequest = VenueBookingRequest.builder()
-					.venueBookingApplication(communityHallBookingDetail).requestInfo(info).build();
-
-			communityHallBookingDetail = encryptionService.encryptObject(bookingRequest);
-
-			bookingSearchCriteria
-					.setMobileNumber(communityHallBookingDetail.getApplicantDetail().getApplicantMobileNo());
-
-			log.info("loading data based on criteria after encrypting mobile no : " + bookingSearchCriteria);
-
-		}
 		
 		List<VenueBookingDetail> bookingDetails = bookingRepository.getBookingDetails(bookingSearchCriteria);
 		if(CollectionUtils.isEmpty(bookingDetails)) {
@@ -236,32 +216,47 @@ public class CommunityHallBookingServiceImpl implements CommunityHallBookingServ
 	public Integer getBookingCount(@Valid VenueBookingSearchCriteria criteria,
 			@NonNull RequestInfo requestInfo) {
 		criteria.setCountCall(true);
-		
-		criteria  = addCreatedByMeToCriteria(criteria, requestInfo);
-		if (criteria.getMobileNumber() != null && criteria.getMobileNumber().trim().length() > 9) {
-			bookingIdentityService.applyMobileUserFilter(criteria, requestInfo);
-		}
+		prepareSearchCriteria(criteria, requestInfo);
 		return bookingRepository.getBookingCount(criteria);
 	}
 
-	
-	private VenueBookingSearchCriteria addCreatedByMeToCriteria(VenueBookingSearchCriteria criteria, RequestInfo requestInfo) {
-		if(requestInfo.getUserInfo() == null) {
-			log.info("Request info is null returning criteira");
-			return criteria;
+	private void prepareSearchCriteria(VenueBookingSearchCriteria criteria, RequestInfo requestInfo) {
+		if (criteria.isSearchFiltersPrepared()) {
+			return;
+		}
+		scopeCitizenSearchCriteria(criteria, requestInfo);
+		if (criteria.getMobileNumber() != null && criteria.getMobileNumber().trim().length() > 9) {
+			bookingIdentityService.applyMobileUserFilter(criteria, requestInfo);
+
+			ApplicantDetail applicantDetail = ApplicantDetail.builder()
+					.applicantMobileNo(criteria.getMobileNumber()).build();
+			VenueBookingDetail communityHallBookingDetail = VenueBookingDetail.builder()
+					.applicantDetail(applicantDetail).build();
+			VenueBookingRequest bookingRequest = VenueBookingRequest.builder()
+					.venueBookingApplication(communityHallBookingDetail).requestInfo(requestInfo).build();
+
+			communityHallBookingDetail = encryptionService.encryptObject(bookingRequest);
+			criteria.setMobileNumber(communityHallBookingDetail.getApplicantDetail().getApplicantMobileNo());
+			log.info("loading data based on criteria after encrypting mobile no : " + criteria);
+		}
+		criteria.setSearchFiltersPrepared(true);
+	}
+
+	private void scopeCitizenSearchCriteria(VenueBookingSearchCriteria criteria, RequestInfo requestInfo) {
+		if (requestInfo == null || requestInfo.getUserInfo() == null) {
+			return;
 		}
 		List<String> roles = new ArrayList<>();
 		for (Role role : requestInfo.getUserInfo().getRoles()) {
 			roles.add(role.getCode());
 		}
 		log.info("user roles for searching : " + roles);
-		List<String> uuids = new ArrayList<>();
-		if (roles.contains(CommunityHallBookingConstants.CITIZEN) && !StringUtils.isEmpty(requestInfo.getUserInfo().getUuid())) {
-			uuids.add(requestInfo.getUserInfo().getUuid());
-			criteria.setCreatedBy(uuids);
-			log.debug("loading data of created and by me" + uuids.toString());
+		if (roles.contains(CommunityHallBookingConstants.CITIZEN)
+				&& !StringUtils.isEmpty(requestInfo.getUserInfo().getUuid())) {
+			criteria.setCitizenOwnerUuid(requestInfo.getUserInfo().getUuid());
+			criteria.setMobileNumber(null);
+			log.debug("loading bookings owned by citizen {}", criteria.getCitizenOwnerUuid());
 		}
-		return criteria;
 	}
 
 	@Override
