@@ -11,7 +11,7 @@ import { CloseSvg } from "@nudmcdgnpm/digit-ui-react-components";
  * @returns {boolean} - Returns true to hide the back button if a match is found; otherwise, false
  */
 export const shouldHideBackButton = (config = []) => {
-    return config.filter((key) => window.location.href.includes(key.screenPath)).length > 0;
+  return config.filter((key) => window.location.href.includes(key.screenPath)).length > 0;
 };
 
 /**
@@ -20,7 +20,7 @@ export const shouldHideBackButton = (config = []) => {
  * @returns {boolean} - True if the value is not null/undefined/empty
  */
 export const checkForNotNull = (value = "") => {
-    return value && value !== null && value !== undefined && value !== "";
+  return value && value !== null && value !== undefined && value !== "";
 };
 
 /**
@@ -29,7 +29,7 @@ export const checkForNotNull = (value = "") => {
  * @returns {string} - The original value or "NA"
  */
 export const checkForNA = (value = "") => {
-    return checkForNotNull(value) ? value : "NA";
+  return checkForNotNull(value) ? value : "NA";
 };
 
 /**
@@ -58,149 +58,22 @@ export const stringReplaceAll = (str = "", searcher = "", replaceWith = "") => {
  * @returns {string} - The full-size file download URL
  */
 export const pdfDownloadLink = (documents = {}, fileStoreId = "", format = "") => {
-    let downloadLink = documents[fileStoreId] || "";
-    let differentFormats = downloadLink?.split(",") || [];
-    let fileURL = "";
+  let downloadLink = documents[fileStoreId] || "";
+  let differentFormats = downloadLink?.split(",") || [];
+  let fileURL = "";
 
-    differentFormats.length > 0 &&
-        differentFormats.forEach((link) => {
-            if (
-                !link.includes("large") &&
-                !link.includes("medium") &&
-                !link.includes("small")
-            ) {
-                fileURL = link;
-            }
-        });
-
-    return fileURL;
-};
-
-/**
- * Applicant Details
- */
-export const setApplicantDetails = (data) => {
-    let owners = [];
-    if (Array.isArray(data?.owners)) {
-        owners = data.owners;
-    } else if (Array.isArray(data?.owner?.owner)) {
-        owners = data.owner.owner;
-    } else if (Array.isArray(data?.owner)) {
-        owners = data.owner;
-    } else if (data?.owner && typeof data.owner === 'object') {
-        if (data.owner.name || data.owner.mobileNumber || data.owner.applicantName) {
-            owners = [data.owner];
-        } else {
-            owners = Object.values(data.owner).filter(o => o?.name || o?.mobileNumber || o?.applicantName);
-        }
-    }
-
-    data.owners = owners.map(owner => {
-        const applicantName = owner?.applicantName || owner?.name || "";
-        const name = owner?.name || owner?.applicantName || "";
-        const gender = typeof owner?.gender === "object" ? (owner?.gender?.code || owner?.gender?.name || "") : (owner?.gender || "");
-        const relationShipType = typeof owner?.relationShipType === "object" 
-            ? (owner?.relationShipType?.code || owner?.relationShipType?.name || "") 
-            : (owner?.relationShipType || "");
-        const guardianName = owner?.guardianName || owner?.fatherOrHusbandName || "";
-
-        return {
-            ...owner,
-            applicantName,
-            name,
-            gender,
-            relationShipType,
-            guardianName,
-        };
+  differentFormats.length > 0 &&
+    differentFormats.forEach((link) => {
+      if (
+        !link.includes("large") &&
+        !link.includes("medium") &&
+        !link.includes("small")
+      ) {
+        fileURL = link;
+      }
     });
-    return data;
-};
 
-/**
- * Property Location Details
- */
-export const setPropertyLocationDetails = (data) => {
-    let gcpropertylocdetails = data?.gcpropertylocdetails || data?.address || {};
-
-    let propertyLocation = {
-        propertyId: gcpropertylocdetails?.propertyId,
-        houseNo: gcpropertylocdetails?.houseNo,
-        houseName: gcpropertylocdetails?.houseName,
-        streetName: gcpropertylocdetails?.streetName,
-        addressline1: gcpropertylocdetails?.addressline1,
-        addressline2: gcpropertylocdetails?.addressline2,
-        landmark: gcpropertylocdetails?.landmark,
-        city: gcpropertylocdetails?.city?.code || gcpropertylocdetails?.city,
-        locality: gcpropertylocdetails?.locality?.code || gcpropertylocdetails?.locality,
-        pincode: gcpropertylocdetails?.pincode,
-    };
-
-    data.propertyLocation = propertyLocation;
-    return data;
-};
-
-/**
- * Garbage Specification Details
- */
-export const setGarbageSpecificationDetails = (data) => {
-    let gcspecifications = data?.gcspecifications || data?.GCSpecifications || {};
-    let specialCategoryVal = gcspecifications?.specialCategory || data?.gcspecialcategory?.specialCategory || data?.specialCategory || "";
-
-    let garbageSpecification = {
-        oldGarbageId: gcspecifications?.oldGarbageId,
-
-        typeOfCollection: gcspecifications?.typeOfCollection?.code || gcspecifications?.typeOfCollection,
-
-        propertyOwnerType: gcspecifications?.propertyOwnerType?.code || gcspecifications?.propertyOwnerType || "OWNER",
-
-        name: gcspecifications?.name,
-
-        phoneNumber: gcspecifications?.phoneNumber,
-
-        gender: gcspecifications?.gender?.code || gcspecifications?.gender,
-
-        email: gcspecifications?.email,
-
-        category: gcspecifications?.category?.code || gcspecifications?.category,
-
-        subCategory: gcspecifications?.subCategory?.code || gcspecifications?.subCategory,
-
-        subCategoryType: gcspecifications?.subCategoryType?.code || gcspecifications?.subCategoryType,
-
-        isVariableCalculation:
-            gcspecifications?.isVariableCalculation || false,
-
-        isbulkgeneration:
-            gcspecifications?.isbulkgeneration || false,
-
-        no_of_units: Number(gcspecifications?.no_of_units) || 1,
-
-        isAdditional: gcspecifications?.isAdditional || false,
-
-        isInheritance: data?.owner?.isInheritance || gcspecifications?.isInheritance || false,
-
-        specialCategory: specialCategoryVal?.code || specialCategoryVal || "",
-    };
-
-    data.garbageSpecification = garbageSpecification;
-    return data;
-};
-
-/**
- * Document Details
- */
-export const setDocumentsDetails = (data) => {
-    let docs = data?.gcdocuments?.documents || data?.gcdocuments?.ownerDocuments || data?.documents || [];
-
-    let documents = docs.map((doc) => ({
-        uuid: doc?.uuid,
-        documentType: doc?.documentType,
-        fileStoreId: doc?.fileStoreId,
-        documentUid: doc?.documentUid || doc?.fileStoreId,
-    })) || [];
-
-    data.documents = documents;
-    return data;
+  return fileURL;
 };
 
 /**
@@ -409,6 +282,7 @@ export const GCDataConvert = (data) => {
         action: "APPLY",
       },
     };
+  });
 
   const applications = [ownerApp, ...tenantApps];
 
