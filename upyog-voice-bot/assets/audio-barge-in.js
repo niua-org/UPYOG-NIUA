@@ -1,0 +1,1222 @@
+// assets/audio-barge-in.js — AudioQueue, BargeInController, Silero/Worklet VAD, and Pre-Roll Helpers
+
+// ============== INLINE AUDIOWORKLET SOURCE (avoids Zuul 401 on extra fetches) ==============
+const VAD_WORKLET_CODE = `
+class UpyogVadProcessor extends AudioWorkletProcessor {
+  constructor(options) {
+    super();
+    const opts = (options && options.processorOptions) || {};
+    this.targetRate = opts.targetSampleRate || 16000;
+    this.frameSize = opts.frameSize || 512;
+    this.sourceRate = sampleRate || 16000;
+    this.ratio = this.sourceRate / this.targetRate;
+    this._accum = [];
+    this._phase = 0;
+    this._outBuffer = new Float32Array(this.frameSize);
+    this._outIdx = 0;
+  }
+  process(inputs) {
+    const input = inputs && inputs[0];
+    if (!input || !input[0] || input[0].length === 0) return true;
+    const channel = input[0];
+    if (Math.abs(this.ratio - 1) < 0.01) {
+      for (let i = 0; i < channel.length; i++) {
+        this._outBuffer[this._outIdx++] = channel[i];
+        if (this._outIdx >= this.frameSize) this._emitFrame();
+      }
+    } else {
+      for (let i = 0; i < channel.length; i++) this._accum.push(channel[i]);
+      while (this._phase + 1 < this._accum.length) {
+        const idx0 = Math.floor(this._phase);
+        const frac = this._phase - idx0;
+        const s0 = this._accum[idx0];
+        const s1 = this._accum[idx0 + 1];
+        this._outBuffer[this._outIdx++] = s0 + (s1 - s0) * frac;
+        this._phase += this.ratio;
+        if (this._outIdx >= this.frameSize) this._emitFrame();
+      }
+      const consumed = Math.floor(this._phase);
+      if (consumed > 0) {
+        this._accum.splice(0, consumed);
+        this._phase -= consumed;
+      }
+    }
+    return true;
+  }
+  _emitFrame() {
+    let sumSq = 0;
+    const frame = new Float32Array(this.frameSize);
+    for (let i = 0; i < this.frameSize; i++) {
+      const v = this._outBuffer[i];
+      frame[i] = v;
+      sumSq += v * v;
+    }
+    const rms = Math.sqrt(sumSq / this.frameSize);
+    this.port.postMessage({ frame, rms }, [frame.buffer]);
+    this._outIdx = 0;
+  }
+}
+registerProcessor('upyog-vad-processor', UpyogVadProcessor);
+`;
+
+
+function isBargeInV2Enabled() {
+  return Boolean(typeof BARGE_IN_V2 !== 'undefined' && BARGE_IN_V2.enabled);
+}
+
+function bargeLog(msg, ...args) {
+  const ts = new Date().toISOString();
+  console.log(`[BARGE] ${ts} ${msg}`, ...args);
+}
+
+bargeLog(`flag enabled=${isBargeInV2Enabled()}`);
+
+function updateBargeDebugBadge(patch = {}) {
+  if (typeof document === 'undefined') return;
+  if (!isBargeInV2Enabled()) {
+    const existing = document.getElementById('barge-debug-badge');
+    if (existing) existing.style.display = 'none';
+    return;
+  }
+
+  let badge = document.getElementById('barge-debug-badge');
+  if (!badge) {
+    badge = document.createElement('div');
+    badge.id = 'barge-debug-badge';
+    badge.style.cssText = [
+      'position:fixed',
+      'bottom:86px',
+      'right:16px',
+      'z-index:9999',
+      'background:rgba(15,23,42,0.88)',
+      'color:#e2e8f0',
+      'font-family:monospace',
+      'font-size:11px',
+      'line-height:1.4',
+      'padding:6px 10px',
+      'border-radius:8px',
+      'border:1px solid rgba(148,163,184,0.35)',
+      'pointer-events:none',
+      'display:none',
+      'white-space:pre'
+    ].join(';');
+    document.body.appendChild(badge);
+  }
+
+  const state = patch.state !== undefined ? patch.state : (typeof currentState !== 'undefined' ? currentState : 'IDLE');
+  const monitoring = patch.monitoring !== undefined ? patch.monitoring : Boolean(bargeInController && bargeInController.monitoring);
+  const prob = patch.prob !== undefined ? patch.prob : (bargeInController && typeof bargeInController._lastProb === 'number' ? bargeInController._lastProb : 0);
+  const rms = patch.rms !== undefined ? patch.rms : (bargeInController && typeof bargeInController._lastRms === 'number' ? bargeInController._lastRms : 0);
+  const thresh = patch.thresh !== undefined ? patch.thresh : (bargeInController ? bargeInController.dynamicThreshold : 0);
+
+  const visible = (state === 'SPEAKING' || state === 'PAUSED_CHECK');
+  badge.style.display = visible ? 'block' : 'none';
+  if (visible) {
+    badge.textContent =
+      `State: ${state}\n` +
+      `Monitoring: ${monitoring ? 'ON' : 'OFF'}\n` +
+      `VAD prob: ${Number(prob).toFixed(2)}\n` +
+      `RMS: ${Number(rms).toFixed(4)}\n` +
+      `Threshold: ${Number(thresh).toFixed(4)}`;
+  }
+}
+
+function getSessionIdSafe() {
+  if (typeof ensureSessionId === 'function') return ensureSessionId();
+  if (typeof conversationSessionId !== 'undefined' && conversationSessionId) return conversationSessionId;
+  return 'default';
+}
+
+function sendStopToBackend() {
+  const sid = getSessionIdSafe();
+  const base = (typeof API_URL !== 'undefined') ? API_URL : '';
+  return fetch(`${base}/stop`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ session_id: sid })
+  }).catch(() => { });
+}
+
+function base64ToAudioBlobUrl(base64) {
+  const mimeType = base64.startsWith('UklGR') ? 'audio/wav' : 'audio/mp3';
+  const byteCharacters = atob(base64);
+  const byteNumbers = new Array(byteCharacters.length);
+  for (let i = 0; i < byteCharacters.length; i++) {
+    byteNumbers[i] = byteCharacters.charCodeAt(i);
+  }
+  const byteArray = new Uint8Array(byteNumbers);
+  const blob = new Blob([byteArray], { type: mimeType });
+  return URL.createObjectURL(blob);
+}
+
+// ============== AUDIO QUEUE (SENTENCE-LEVEL PLAYBACK) ==============
+class AudioQueue {
+  constructor(callbacks = {}) {
+    this.items = [];
+    this.currentSentenceIndex = 0;
+    this._activeAudio = null;
+    this._activeUrl = null;
+    this._blobUrls = [];
+    this._playing = false;
+    this._paused = false;
+    this._stopped = false;
+    this._playToken = 0;
+    this._resolveWait = null;
+    this.callbacks = callbacks || {};
+  }
+
+  getCurrentSentenceIndex() {
+    return this.currentSentenceIndex;
+  }
+
+  setCurrentSentenceIndex(idx) {
+    if (typeof idx === 'number' && idx >= 0 && idx < this.items.length) {
+      this.currentSentenceIndex = idx;
+    } else if (typeof idx === 'number' && idx >= 0) {
+      this.currentSentenceIndex = idx;
+    }
+  }
+
+  enqueue(chunks) {
+    if (!Array.isArray(chunks)) return;
+    for (const chunk of chunks) {
+      if (chunk && chunk.audio_base64) {
+        this.items.push({
+          sentence_index: typeof chunk.sentence_index === 'number' ? chunk.sentence_index : this.items.length,
+          text: chunk.text || '',
+          audio_base64: chunk.audio_base64,
+          is_last: Boolean(chunk.is_last)
+        });
+      }
+    }
+  }
+
+  isPlaying() {
+    return this._playing && !this._paused;
+  }
+
+  isPaused() {
+    return this._paused;
+  }
+
+  async play() {
+    if (this._stopped) this._stopped = false;
+    this._paused = false;
+    if (this.currentSentenceIndex >= this.items.length) {
+      this._playing = false;
+      if (typeof this.callbacks.onQueueComplete === 'function') {
+        this.callbacks.onQueueComplete();
+      }
+      return;
+    }
+
+    this._playing = true;
+    const token = ++this._playToken;
+    await this._playIndex(this.currentSentenceIndex, token);
+  }
+
+  async _playIndex(idx, token) {
+    if (this._stopped || this._paused || token !== this._playToken) return;
+    if (idx >= this.items.length) {
+      this._playing = false;
+      if (typeof this.callbacks.onQueueComplete === 'function') {
+        this.callbacks.onQueueComplete();
+      }
+      return;
+    }
+
+    this.currentSentenceIndex = idx;
+    const item = this.items[idx];
+    if (typeof this.callbacks.onSentenceStart === 'function') {
+      this.callbacks.onSentenceStart(idx, item);
+    }
+
+    try {
+      this._cleanupActiveAudioOnly();
+      const url = this._createBlobUrl(item.audio_base64);
+      this._activeUrl = url;
+      const AudioCtor = (typeof window !== 'undefined' && window.Audio) ? window.Audio : Audio;
+      const audio = new AudioCtor(url);
+      this._activeAudio = audio;
+      if (typeof currentAudio !== 'undefined') currentAudio = audio;
+
+      await this._awaitAudioCompletion(audio, true);
+
+      if (this._stopped || this._paused || token !== this._playToken) {
+        return;
+      }
+
+      if (typeof this.callbacks.onSentenceEnd === 'function') {
+        const shouldContinue = this.callbacks.onSentenceEnd(idx, item);
+        if (shouldContinue === false) return;
+      }
+
+      this.currentSentenceIndex = idx + 1;
+      await this._playIndex(this.currentSentenceIndex, token);
+    } catch (err) {
+      if (typeof this.callbacks.onError === 'function') this.callbacks.onError(err);
+      if (!this._stopped && !this._paused && token === this._playToken) {
+        this.currentSentenceIndex = idx + 1;
+        await this._playIndex(this.currentSentenceIndex, token);
+      }
+    }
+  }
+
+  _awaitAudioCompletion(audio, startPlay = false) {
+    this._resolvePendingWait('replaced');
+    return new Promise((resolve) => {
+      let settled = false;
+      const finish = (reason) => {
+        if (settled) return;
+        settled = true;
+        if (this._resolveWait === finish) {
+          this._resolveWait = null;
+        }
+        resolve(reason);
+      };
+      this._resolveWait = finish;
+      audio.onended = () => finish('ended');
+      audio.onerror = () => finish('error');
+      if (audio.ended) {
+        finish('ended');
+        return;
+      }
+      if (startPlay) {
+        const p = audio.play();
+        if (p && typeof p.catch === 'function') {
+          p.catch((err) => {
+            if (typeof this.callbacks.onError === 'function') this.callbacks.onError(err);
+            finish('error');
+          });
+        }
+      }
+    });
+  }
+
+  _resolvePendingWait(reason) {
+    if (this._resolveWait) {
+      const fn = this._resolveWait;
+      this._resolveWait = null;
+      fn(reason);
+    }
+  }
+
+  _createBlobUrl(base64) {
+    const url = base64ToAudioBlobUrl(base64);
+    this._blobUrls.push(url);
+    return url;
+  }
+
+  _cleanupActiveAudioOnly() {
+    if (this._activeAudio) {
+      this._activeAudio.onended = null;
+      this._activeAudio.onerror = null;
+      try { this._activeAudio.pause(); } catch (e) { }
+      try { this._activeAudio.src = ''; } catch (e) { }
+      this._activeAudio = null;
+      if (typeof currentAudio !== 'undefined' && currentAudio) currentAudio = null;
+    }
+    if (this._activeUrl) {
+      try { URL.revokeObjectURL(this._activeUrl); } catch (e) { }
+      this._activeUrl = null;
+    }
+  }
+
+  /**
+   * Pauses the current sentence audio in-place without advancing currentSentenceIndex,
+   * allowing Stage 2 false-pause recovery to resume from the exact same sentence.
+   */
+  pause() {
+    if (!this._playing || this._paused) return;
+    this._paused = true;
+    this._playToken++;
+    if (this._activeAudio) {
+      try { this._activeAudio.pause(); } catch (e) { }
+    }
+    bargeLog(`AudioQueue paused at sentence=${this.currentSentenceIndex}`);
+    this._resolvePendingWait('paused');
+  }
+
+  /**
+   * Resumes playback from currentSentenceIndex (either unpausing the active element or
+   * restarting the current sentence chunk if it was not yet playing).
+   */
+  async resume() {
+    if (this._stopped) return;
+    if (!this._paused) return;
+    this._paused = false;
+    this._playing = true;
+    bargeLog(`AudioQueue resuming at sentence=${this.currentSentenceIndex}`);
+    const token = ++this._playToken;
+    if (this._activeAudio && !this._activeAudio.ended) {
+      try {
+        await this._awaitAudioCompletion(this._activeAudio, true);
+        if (this._stopped || this._paused || token !== this._playToken) return;
+        const item = this.items[this.currentSentenceIndex];
+        if (typeof this.callbacks.onSentenceEnd === 'function') {
+          const shouldContinue = this.callbacks.onSentenceEnd(this.currentSentenceIndex, item);
+          if (shouldContinue === false) return;
+        }
+        this.currentSentenceIndex += 1;
+        await this._playIndex(this.currentSentenceIndex, token);
+        return;
+      } catch (e) {
+        // Fallback to replaying currentSentenceIndex from start
+      }
+    }
+    await this._playIndex(this.currentSentenceIndex, token);
+  }
+
+  clear() {
+    this._stopped = true;
+    this._playing = false;
+    this._paused = false;
+    this._playToken++;
+    this._resolvePendingWait('cleared');
+    this._cleanupActiveAudioOnly();
+    for (const u of this._blobUrls) {
+      try { URL.revokeObjectURL(u); } catch (e) { }
+    }
+    this._blobUrls.length = 0;
+    this.items = [];
+    this.currentSentenceIndex = 0;
+  }
+}
+
+// ============== BARGE-IN CONTROLLER (CHANNEL B + TWO-STAGE REVERSIBLE) ==============
+class BargeInController {
+  constructor(options = {}) {
+    const cfg = (typeof BARGE_IN_V2 !== 'undefined') ? BARGE_IN_V2 : {
+      calibrationMs: 1000,
+      graceMs: 400,
+      softPauseMs: 250,
+      hardConfirmMs: 500,
+      confirmWindowMs: 900,
+      vadThreshold: 0.6,
+      minSpeechMs: 300,
+      maxFalsePausesPerMinute: 3,
+      resumeTimeoutMs: 500
+    };
+    this.config = Object.assign({}, cfg, options.config || {});
+    this.audioQueue = options.audioQueue || null;
+    this.callbacks = {
+      onSoftPause: options.onSoftPause || null,
+      onHardCancel: options.onHardCancel || null,
+      onResume: options.onResume || null,
+      onAutoDisable: options.onAutoDisable || null,
+      onMoveCloserHint: options.onMoveCloserHint || null,
+      startConfirmRecognition: options.startConfirmRecognition || null,
+      stopConfirmRecognition: options.stopConfirmRecognition || null,
+      now: options.now || (() => (typeof performance !== 'undefined' ? performance.now() : Date.now()))
+    };
+
+    // Session-level adaptive threshold & calibration
+    this.calibrated = false;
+    this.noiseFloor = 0.002;
+    this.dynamicThreshold = 0.012;
+    this.autoDisabled = false;
+    this.falsePauseTimestamps = [];
+
+    // Ring buffer: 1500ms at 16kHz = 24,000 samples
+    this.sampleRate = 16000;
+    this.ringCapacity = Math.floor(this.sampleRate * 1.5);
+    this.ringBuffer = new Float32Array(this.ringCapacity);
+    this.ringWritePos = 0;
+    this.ringFilled = 0;
+
+    // Monitoring & VAD runtime state
+    this.monitoring = false;
+    this.isPausedCheck = false;
+    this.ttsStartTime = 0;
+    this.lastSentenceStartTime = 0;
+    this.speechActiveStartTime = 0;
+    this.lastSpeechFrameTime = 0;
+    this.pausedVadActiveSince = 0;
+    this.lastPausedSpeechTime = 0;
+    this.silenceSince = 0;
+    this.softPauseTime = 0;
+    this.confirmTranscriptWords = 0;
+    this.lowRmsSince = 0;
+    this.lowRmsHintShown = false;
+
+    // Ambient drift recalibration tracker (2 seconds >50% rise)
+    this.ambientRiseStart = 0;
+    this.ambientSamples = [];
+
+    // Timers & WebAudio handles
+    this.confirmTimer = null;
+    this.silencePollTimer = null;
+    this.calibrationTimer = null;
+    this._mediaStream = null;
+    this._audioCtx = null;
+    this._sourceNode = null;
+    this._workletNode = null;
+    this._scriptNode = null;
+    this._muteGainNode = null;
+    this._workletBlobUrl = null;
+    this._lastLogAt = 0;
+    this._lastProb = 0;
+    this._lastRms = 0;
+
+    // Silero ONNX & Fallback VAD state
+    this._ortSession = null;
+    this._sileroState = null;
+    this._sileroContext = new Float32Array(64);
+    this._vadLoadPromise = null;
+    this._inferInFlight = false;
+    this.useFallbackVad = false;
+    this._fallbackVad = (typeof FallbackSpectralVAD !== 'undefined')
+      ? new FallbackSpectralVAD({ sampleRate: 16000 })
+      : null;
+  }
+
+  _now() {
+    return this.callbacks.now();
+  }
+
+  getMicConstraints() {
+    return {
+      audio: {
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: false,
+        channelCount: 1,
+        sampleRate: 16000
+      }
+    };
+  }
+
+  appendRingBuffer(frame) {
+    if (!frame || frame.length === 0) return;
+    for (let i = 0; i < frame.length; i++) {
+      this.ringBuffer[this.ringWritePos] = frame[i];
+      this.ringWritePos = (this.ringWritePos + 1) % this.ringCapacity;
+      if (this.ringFilled < this.ringCapacity) this.ringFilled++;
+    }
+  }
+
+  getRecentAudio(durationMs = 1500) {
+    const count = Math.min(this.ringFilled, Math.floor((this.sampleRate * durationMs) / 1000));
+    const out = new Float32Array(count);
+    const start = (this.ringWritePos - count + this.ringCapacity) % this.ringCapacity;
+    for (let i = 0; i < count; i++) {
+      out[i] = this.ringBuffer[(start + i) % this.ringCapacity];
+    }
+    return out;
+  }
+
+  resetSession() {
+    this.stopMonitoring();
+    this.calibrated = false;
+    this.noiseFloor = 0.002;
+    this.dynamicThreshold = 0.012;
+    this.autoDisabled = false;
+    this.falsePauseTimestamps = [];
+    this.lowRmsHintShown = false;
+    this.ringWritePos = 0;
+    this.ringFilled = 0;
+  }
+
+  notifySentenceStart() {
+    this.lastSentenceStartTime = this._now();
+  }
+
+  async _ensureVadReady() {
+    if (this._ortSession || this.useFallbackVad) return;
+    if (this._vadLoadPromise) return this._vadLoadPromise;
+
+    this._vadLoadPromise = (async () => {
+      try {
+        const base = (typeof API_URL !== 'undefined' && API_URL) ? API_URL : '';
+        const vadBase = base ? `${base}/assets/vad/` : 'assets/vad/';
+
+        if (typeof window !== 'undefined' && typeof window.ort === 'undefined') {
+          await new Promise((resolve, reject) => {
+            const script = document.createElement('script');
+            script.src = `${vadBase}ort.wasm.min.js`;
+            script.async = true;
+            script.onload = resolve;
+            script.onerror = () => reject(new Error('Failed to load ort.wasm.min.js'));
+            document.head.appendChild(script);
+          });
+        }
+
+        if (typeof window === 'undefined' || !window.ort) {
+          throw new Error('onnxruntime-web global not available');
+        }
+
+        window.ort.env.wasm.wasmPaths = vadBase;
+        window.ort.env.wasm.numThreads = 1;
+
+        const resp = await fetch(`${vadBase}silero_vad.onnx`);
+        if (!resp.ok) throw new Error(`HTTP ${resp.status} loading silero_vad.onnx`);
+        const modelBuf = await resp.arrayBuffer();
+
+        this._ortSession = await window.ort.InferenceSession.create(modelBuf, {
+          executionProviders: ['wasm']
+        });
+        this._resetSileroState();
+        this.useFallbackVad = false;
+        bargeLog(`Silero loaded=true, fallback VAD active=false, model path=${vadBase}silero_vad.onnx`);
+      } catch (err) {
+        bargeLog(`Silero loaded=false, fallback VAD active=true, model path=none (${err && err.message ? err.message : err})`);
+        this.useFallbackVad = true;
+        if (!this._fallbackVad && typeof FallbackSpectralVAD !== 'undefined') {
+          this._fallbackVad = new FallbackSpectralVAD({ sampleRate: 16000 });
+        }
+      }
+    })();
+
+    return this._vadLoadPromise;
+  }
+
+  _resetSileroState() {
+    if (typeof window !== 'undefined' && window.ort) {
+      this._sileroState = new window.ort.Tensor('float32', new Float32Array(2 * 1 * 128), [2, 1, 128]);
+    }
+    this._sileroContext = new Float32Array(64);
+  }
+
+  async _inferVad(frame) {
+    let sumSq = 0;
+    for (let i = 0; i < frame.length; i++) sumSq += frame[i] * frame[i];
+    const rms = Math.sqrt(sumSq / Math.max(1, frame.length));
+
+    if (!this.useFallbackVad && this._ortSession && typeof window !== 'undefined' && window.ort) {
+      try {
+        const ort = window.ort;
+        const inputLen = frame.length + 64;
+        const combined = new Float32Array(inputLen);
+        combined.set(this._sileroContext, 0);
+        combined.set(frame, 64);
+        this._sileroContext.set(frame.subarray(frame.length - 64));
+
+        const inputTensor = new ort.Tensor('float32', combined, [1, inputLen]);
+        const srTensor = new ort.Tensor('int64', BigInt64Array.from([16000n]), [1]);
+        const out = await this._ortSession.run({
+          input: inputTensor,
+          state: this._sileroState,
+          sr: srTensor
+        });
+        if (out.stateN) this._sileroState = out.stateN;
+        const probability = out.output && out.output.data ? Number(out.output.data[0]) : 0;
+        return { probability, rms };
+      } catch (err) {
+        console.warn('[BARGE-IN v2] Silero inference failed, switching to fallback VAD:', err);
+        this.useFallbackVad = true;
+        if (!this._fallbackVad && typeof FallbackSpectralVAD !== 'undefined') {
+          this._fallbackVad = new FallbackSpectralVAD({ sampleRate: 16000 });
+        }
+      }
+    }
+
+    if (this._fallbackVad) {
+      return this._fallbackVad.processFrame(frame, this.noiseFloor);
+    }
+    return { probability: rms > this.dynamicThreshold ? 0.75 : 0.0, rms };
+  }
+
+  computeThresholdFromNoiseFloor(noiseFloor) {
+    return Math.max(0.008, noiseFloor * 3 + 0.01);
+  }
+
+  async startCalibration() {
+    if (this.calibrated || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      return this.dynamicThreshold;
+    }
+
+    let stream = null;
+    let ctx = null;
+    let source = null;
+    let proc = null;
+
+    try {
+      await this._ensureVadReady();
+      stream = await navigator.mediaDevices.getUserMedia(this.getMicConstraints());
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      ctx = new Ctx({ sampleRate: 16000 });
+      source = ctx.createMediaStreamSource(stream);
+      const samples = [];
+
+      // Collect ambient RMS for calibrationMs (1000ms)
+      const analyserNode = ctx.createAnalyser();
+      analyserNode.fftSize = 512;
+      source.connect(analyserNode);
+      const buf = new Float32Array(analyserNode.fftSize);
+
+      await new Promise((resolve) => {
+        const startedAt = this._now();
+        const sampleTick = () => {
+          analyserNode.getFloatTimeDomainData(buf);
+          let sumSq = 0;
+          for (let i = 0; i < buf.length; i++) sumSq += buf[i] * buf[i];
+          samples.push(Math.sqrt(sumSq / buf.length));
+          if (this._now() - startedAt >= this.config.calibrationMs) {
+            resolve();
+          } else {
+            this.calibrationTimer = setTimeout(sampleTick, 50);
+          }
+        };
+        sampleTick();
+      });
+
+      if (samples.length > 0) {
+        const avgRms = samples.reduce((a, b) => a + b, 0) / samples.length;
+        this.noiseFloor = avgRms;
+        this.dynamicThreshold = this.computeThresholdFromNoiseFloor(avgRms);
+        this.calibrated = true;
+        console.info(`[BARGE-IN v2] Calibration complete: noiseFloor=${this.noiseFloor.toFixed(4)}, dynamicThreshold=${this.dynamicThreshold.toFixed(4)}`);
+      }
+    } catch (err) {
+      console.warn('[BARGE-IN v2] Calibration skipped:', err);
+    } finally {
+      if (this.calibrationTimer) {
+        clearTimeout(this.calibrationTimer);
+        this.calibrationTimer = null;
+      }
+      if (proc) { try { proc.disconnect(); } catch (e) { } }
+      if (source) { try { source.disconnect(); } catch (e) { } }
+      if (ctx) { try { await ctx.close(); } catch (e) { } }
+      if (stream) { stream.getTracks().forEach(t => t.stop()); }
+    }
+    return this.dynamicThreshold;
+  }
+
+  async startMonitoring() {
+    bargeLog(`startMonitoring called (autoDisabled=${this.autoDisabled}, monitoring=${this.monitoring})`);
+    if (this.autoDisabled) return false;
+    if (this.monitoring) return true;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      bargeLog('getUserMedia fail: navigator.mediaDevices.getUserMedia unavailable');
+      return false;
+    }
+
+    this.stopMonitoring();
+    await this._ensureVadReady();
+    this._resetSileroState();
+    if (this._fallbackVad) this._fallbackVad.reset();
+
+    try {
+      this._mediaStream = await navigator.mediaDevices.getUserMedia(this.getMicConstraints());
+      const tracks = this._mediaStream.getAudioTracks();
+      const t0 = tracks[0];
+      bargeLog(`getUserMedia success (tracks=${tracks.length}, readyState=${t0 ? t0.readyState : 'none'}, enabled=${t0 ? t0.enabled : false}, muted=${t0 ? t0.muted : false})`);
+
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      try {
+        this._audioCtx = new Ctx({ sampleRate: 16000 });
+      } catch (rateErr) {
+        bargeLog('AudioContext(16000) unsupported, falling back to default sampleRate:', rateErr && rateErr.message ? rateErr.message : rateErr);
+        this._audioCtx = new Ctx();
+      }
+      if (this._audioCtx.state === 'suspended') {
+        bargeLog('AudioContext was suspended — calling resume()');
+        await this._audioCtx.resume();
+      }
+      bargeLog(`AudioContext state=${this._audioCtx.state}, sampleRate=${this._audioCtx.sampleRate}`);
+
+      this._sourceNode = this._audioCtx.createMediaStreamSource(this._mediaStream);
+
+      const now = this._now();
+      this.monitoring = true;
+      this.isPausedCheck = false;
+      this.ttsStartTime = now;
+      this.lastSentenceStartTime = now;
+      this.speechActiveStartTime = 0;
+      this.pausedVadActiveSince = 0;
+      this.silenceSince = 0;
+      this.lowRmsSince = now;
+      this.ambientRiseStart = 0;
+      this.ambientSamples = [];
+      updateBargeDebugBadge({ monitoring: true, thresh: this.dynamicThreshold });
+
+      const handleFrame = async (frame, rms) => {
+        if (!this.monitoring) return;
+        this.appendRingBuffer(frame);
+        if (this._inferInFlight) return;
+        this._inferInFlight = true;
+        try {
+          const res = await this._inferVad(frame);
+          if (this.monitoring) {
+            this.processVadFrame(res.probability, typeof rms === 'number' ? rms : res.rms, this._now());
+          }
+        } finally {
+          this._inferInFlight = false;
+        }
+      };
+
+      let workletAttached = false;
+      if (this._audioCtx.audioWorklet && typeof this._audioCtx.audioWorklet.addModule === 'function') {
+        try {
+          const blob = new Blob([VAD_WORKLET_CODE], { type: 'application/javascript' });
+          this._workletBlobUrl = URL.createObjectURL(blob);
+          await this._audioCtx.audioWorklet.addModule(this._workletBlobUrl);
+          this._workletNode = new AudioWorkletNode(this._audioCtx, 'upyog-vad-processor', {
+            processorOptions: { targetSampleRate: 16000, frameSize: 512 }
+          });
+          this._workletNode.port.onmessage = (event) => {
+            if (event.data && event.data.frame) {
+              handleFrame(event.data.frame, event.data.rms);
+            }
+          };
+          // Connect through a zero-gain node to destination so Chromium's WebAudio graph always pulls process()
+          this._muteGainNode = this._audioCtx.createGain();
+          this._muteGainNode.gain.value = 0;
+          this._sourceNode.connect(this._workletNode);
+          this._workletNode.connect(this._muteGainNode);
+          this._muteGainNode.connect(this._audioCtx.destination);
+          workletAttached = true;
+          bargeLog('AudioWorklet attached and connected to muted destination');
+        } catch (workletErr) {
+          bargeLog('AudioWorklet failed, falling back to ScriptProcessor:', workletErr && workletErr.message ? workletErr.message : workletErr);
+          if (this._workletBlobUrl) {
+            try { URL.revokeObjectURL(this._workletBlobUrl); } catch (e) { }
+            this._workletBlobUrl = null;
+          }
+        }
+      }
+
+      if (!workletAttached && typeof this._audioCtx.createScriptProcessor === 'function') {
+        this._scriptNode = this._audioCtx.createScriptProcessor(1024, 1, 1);
+        const ratio = (this._audioCtx.sampleRate || 16000) / 16000;
+        let accum = [];
+        let phase = 0;
+        this._scriptNode.onaudioprocess = (ev) => {
+          if (!this.monitoring) return;
+          const ch = ev.inputBuffer.getChannelData(0);
+          for (let i = 0; i < ch.length; i++) accum.push(ch[i]);
+          while (accum.length - phase >= 512 * ratio) {
+            const frame = new Float32Array(512);
+            let sumSq = 0;
+            for (let k = 0; k < 512; k++) {
+              const idx = Math.floor(phase + k * ratio);
+              const val = accum[idx] || 0;
+              frame[k] = val;
+              sumSq += val * val;
+            }
+            phase += 512 * ratio;
+            const consumed = Math.floor(phase);
+            if (consumed > 0) {
+              accum.splice(0, consumed);
+              phase -= consumed;
+            }
+            handleFrame(frame, Math.sqrt(sumSq / 512));
+          }
+        };
+        this._muteGainNode = this._audioCtx.createGain();
+        this._muteGainNode.gain.value = 0;
+        this._sourceNode.connect(this._scriptNode);
+        this._scriptNode.connect(this._muteGainNode);
+        this._muteGainNode.connect(this._audioCtx.destination);
+        bargeLog('ScriptProcessor attached and connected to muted destination');
+      }
+
+      return true;
+    } catch (err) {
+      bargeLog('getUserMedia/AudioContext fail:', err && err.name ? `${err.name}: ${err.message}` : err);
+      this.stopMonitoring();
+      return false;
+    }
+  }
+
+  _updateAmbientCalibration(rms, probability, now) {
+    // Only update ambient noise floor when NOT speech
+    if (probability >= this.config.vadThreshold) {
+      this.ambientRiseStart = 0;
+      this.ambientSamples = [];
+      return;
+    }
+
+    if (rms > this.noiseFloor * 1.5) {
+      if (!this.ambientRiseStart) this.ambientRiseStart = now;
+      this.ambientSamples.push(rms);
+      if (now - this.ambientRiseStart >= 2000 && this.ambientSamples.length > 0) {
+        const newFloor = this.ambientSamples.reduce((a, b) => a + b, 0) / this.ambientSamples.length;
+        this.noiseFloor = newFloor;
+        this.dynamicThreshold = this.computeThresholdFromNoiseFloor(newFloor);
+        this.ambientRiseStart = 0;
+        this.ambientSamples = [];
+        console.info(`[BARGE-IN v2] Recalibrated ambient floor=${this.noiseFloor.toFixed(4)}, threshold=${this.dynamicThreshold.toFixed(4)}`);
+      }
+    } else {
+      this.ambientRiseStart = 0;
+      this.ambientSamples = [];
+    }
+  }
+
+  processVadFrame(probability, rms, nowOverride = null) {
+    if (!this.monitoring || this.autoDisabled) return;
+    const now = (nowOverride !== null) ? nowOverride : this._now();
+    this._lastProb = probability;
+    this._lastRms = rms;
+    if ((now - this._lastLogAt) >= 200) {
+      this._lastLogAt = now;
+      bargeLog(`VAD prob=${Number(probability).toFixed(3)}, RMS=${Number(rms).toFixed(4)}, dynamicThreshold=${Number(this.dynamicThreshold).toFixed(4)}, pausedCheck=${this.isPausedCheck}`);
+      updateBargeDebugBadge({ monitoring: this.monitoring, prob: probability, rms: rms, thresh: this.dynamicThreshold });
+    }
+
+    // Very low mic RMS check (5 seconds) -> gentle hint, never auto-stop
+    if (rms < 0.0015) {
+      if (!this.lowRmsSince) this.lowRmsSince = now;
+      if (!this.lowRmsHintShown && (now - this.lowRmsSince >= 5000)) {
+        this.lowRmsHintShown = true;
+        if (typeof this.callbacks.onMoveCloserHint === 'function') {
+          this.callbacks.onMoveCloserHint();
+        }
+      }
+    } else {
+      this.lowRmsSince = now;
+    }
+
+    if (!this.isPausedCheck) {
+      // Grace period after TTS start (400ms) to avoid onset click and echo
+      if ((now - this.ttsStartTime) < this.config.graceMs) {
+        this.speechActiveStartTime = 0;
+        return;
+      }
+
+      this._updateAmbientCalibration(rms, probability, now);
+
+      const isSpeech = (probability > this.config.vadThreshold) && (rms > this.dynamicThreshold);
+      if (isSpeech) {
+        // Echo reference check: ignore transient spike right at TTS sentence onset
+        if (!this.speechActiveStartTime && (now - this.lastSentenceStartTime) < 80) {
+          return;
+        }
+        if (!this.speechActiveStartTime) {
+          this.speechActiveStartTime = now;
+        }
+        this.lastSpeechFrameTime = now;
+        if ((now - this.speechActiveStartTime) >= this.config.softPauseMs) {
+          this.onVadSpeechStart(now);
+        }
+      } else if (this.speechActiveStartTime && (now - this.lastSpeechFrameTime) > 90) {
+        // Allow brief (<90ms) inter-syllable dips without resetting the 250ms speech window
+        this.speechActiveStartTime = 0;
+      }
+    } else {
+      // Stage 2: PAUSED_CHECK — confirm or resume (require RMS > dynamicThreshold too so low-volume background speech resumes)
+      if ((probability > this.config.vadThreshold) && (rms > this.dynamicThreshold)) {
+        this.silenceSince = 0;
+        if (!this.pausedVadActiveSince) {
+          this.pausedVadActiveSince = now;
+        }
+        this.lastPausedSpeechTime = now;
+        if ((now - this.pausedVadActiveSince) >= this.config.hardConfirmMs) {
+          this.hardCancel();
+        }
+      } else {
+        if (this.pausedVadActiveSince && (now - this.lastPausedSpeechTime) > 90) {
+          this.pausedVadActiveSince = 0;
+        }
+        if (!this.silenceSince) {
+          this.silenceSince = now;
+        }
+        this.onVadSpeechEnd(now);
+      }
+    }
+  }
+
+  onVadSpeechStart(nowOverride = null) {
+    if (!this.monitoring || this.isPausedCheck || this.autoDisabled) return;
+    this.softPause(nowOverride);
+  }
+
+  onVadSpeechEnd(nowOverride = null) {
+    if (!this.isPausedCheck) return;
+    const now = (nowOverride !== null) ? nowOverride : this._now();
+    if (this.silenceSince && (now - this.silenceSince) >= this.config.resumeTimeoutMs && this.confirmTranscriptWords < 2) {
+      this.resume();
+    }
+  }
+
+  softPause(nowOverride = null) {
+    if (!this.monitoring || this.isPausedCheck || this.autoDisabled) return;
+    const now = (nowOverride !== null) ? nowOverride : this._now();
+    bargeLog('soft pause triggered=yes');
+    this.isPausedCheck = true;
+    this.softPauseTime = now;
+    this.pausedVadActiveSince = now;
+    this.silenceSince = 0;
+    this.confirmTranscriptWords = 0;
+
+    if (this.audioQueue) {
+      this.audioQueue.pause();
+    }
+    if (typeof this.callbacks.onSoftPause === 'function') {
+      this.callbacks.onSoftPause();
+    }
+    if (typeof this.callbacks.startConfirmRecognition === 'function') {
+      this.callbacks.startConfirmRecognition();
+    }
+
+    this._clearConfirmTimers();
+    this.confirmTimer = setTimeout(() => {
+      if (this.isPausedCheck) {
+        this.resume();
+      }
+    }, this.config.confirmWindowMs);
+  }
+
+  onConfirmTranscript(transcript, confidence = 1.0) {
+    if (!this.isPausedCheck) return;
+    // Ignore low-confidence ASR transcripts (< 0.4) when confidence score is supplied
+    if (typeof confidence === 'number' && confidence > 0 && confidence < 0.4) {
+      return;
+    }
+    const words = String(transcript || '').trim().split(/\s+/).filter(Boolean);
+    this.confirmTranscriptWords = Math.max(this.confirmTranscriptWords, words.length);
+    if (this.confirmTranscriptWords >= 2) {
+      this.hardCancel();
+    }
+  }
+
+  hardCancel() {
+    if (!this.monitoring && !this.isPausedCheck) return;
+    bargeLog('hard confirm=yes -> cancelling playback');
+    this._clearConfirmTimers();
+    this.isPausedCheck = false;
+    this.stopMonitoring();
+    if (this.audioQueue) {
+      this.audioQueue.clear();
+    }
+    if (typeof this.callbacks.onHardCancel === 'function') {
+      this.callbacks.onHardCancel();
+    }
+  }
+
+  resume() {
+    if (!this.isPausedCheck) return;
+    bargeLog('hard confirm=no, resume=yes -> resuming same sentence');
+    this._clearConfirmTimers();
+    this.isPausedCheck = false;
+    this.speechActiveStartTime = 0;
+    this.lastSpeechFrameTime = 0;
+    this.pausedVadActiveSince = 0;
+    this.lastPausedSpeechTime = 0;
+    this.silenceSince = 0;
+    this.confirmTranscriptWords = 0;
+
+    if (typeof this.callbacks.stopConfirmRecognition === 'function') {
+      this.callbacks.stopConfirmRecognition();
+    }
+
+    const disabledNow = this.recordFalsePause();
+    const now = this._now();
+    this.ttsStartTime = now;
+    this.lastSentenceStartTime = now;
+
+    if (this.audioQueue) {
+      this.audioQueue.resume();
+    }
+    if (typeof this.callbacks.onResume === 'function') {
+      this.callbacks.onResume(disabledNow);
+    }
+  }
+
+  recordFalsePause() {
+    const now = this._now();
+    this.falsePauseTimestamps.push(now);
+    this.falsePauseTimestamps = this.falsePauseTimestamps.filter(ts => (now - ts) <= 60000);
+    if (this.falsePauseTimestamps.length >= this.config.maxFalsePausesPerMinute) {
+      this.autoDisable();
+      return true;
+    }
+    return false;
+  }
+
+  autoDisable() {
+    if (this.autoDisabled) return;
+    this.autoDisabled = true;
+    bargeLog('autoDisable=true after 3 false pauses in 60s');
+    console.warn('[BARGE-IN v2] Auto-disabled after too many false pauses in 60s; falling back to manual Tap to Interrupt.');
+    this.stopMonitoring();
+    if (typeof this.callbacks.onAutoDisable === 'function') {
+      this.callbacks.onAutoDisable();
+    }
+  }
+
+  _clearConfirmTimers() {
+    if (this.confirmTimer) {
+      clearTimeout(this.confirmTimer);
+      this.confirmTimer = null;
+    }
+    if (this.silencePollTimer) {
+      clearTimeout(this.silencePollTimer);
+      this.silencePollTimer = null;
+    }
+  }
+
+  stopMonitoring() {
+    this.monitoring = false;
+    this.isPausedCheck = false;
+    this._inferInFlight = false;
+    this._clearConfirmTimers();
+    if (this.calibrationTimer) {
+      clearTimeout(this.calibrationTimer);
+      this.calibrationTimer = null;
+    }
+
+    if (this._workletNode) {
+      try { this._workletNode.port.onmessage = null; } catch (e) { }
+      try { this._workletNode.disconnect(); } catch (e) { }
+      this._workletNode = null;
+    }
+    if (this._scriptNode) {
+      try { this._scriptNode.onaudioprocess = null; } catch (e) { }
+      try { this._scriptNode.disconnect(); } catch (e) { }
+      this._scriptNode = null;
+    }
+    if (this._muteGainNode) {
+      try { this._muteGainNode.disconnect(); } catch (e) { }
+      this._muteGainNode = null;
+    }
+    updateBargeDebugBadge({ monitoring: false });
+    if (this._sourceNode) {
+      try { this._sourceNode.disconnect(); } catch (e) { }
+      this._sourceNode = null;
+    }
+    if (this._workletBlobUrl) {
+      try { URL.revokeObjectURL(this._workletBlobUrl); } catch (e) { }
+      this._workletBlobUrl = null;
+    }
+    if (this._audioCtx) {
+      try { this._audioCtx.close(); } catch (e) { }
+      this._audioCtx = null;
+    }
+    if (this._mediaStream) {
+      try { this._mediaStream.getTracks().forEach(t => t.stop()); } catch (e) { }
+      this._mediaStream = null;
+    }
+  }
+}
+
+// Instantiate shared queue & controller in browser
+const activeAudioQueue = new AudioQueue();
+let bargeInController = null;
+let confirmCapturedFinal = '';
+let confirmCapturedInterim = '';
+let pendingPrerollText = '';
+let pendingPrerollPromise = null;
+
+/**
+ * Encodes a 16kHz Float32Array PCM buffer into a base64 WAV string for /transcribe_preroll.
+ */
+function encodeFloat32ToWavBase64(samples, sampleRate = 16000) {
+  if (!samples || samples.length === 0) return '';
+  const numSamples = samples.length;
+  const buffer = new ArrayBuffer(44 + numSamples * 2);
+  const view = new DataView(buffer);
+  const writeStr = (offset, str) => {
+    for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+  };
+  writeStr(0, 'RIFF');
+  view.setUint32(4, 36 + numSamples * 2, true);
+  writeStr(8, 'WAVE');
+  writeStr(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeStr(36, 'data');
+  view.setUint32(40, numSamples * 2, true);
+  for (let i = 0; i < numSamples; i++) {
+    const s = Math.max(-1, Math.min(1, samples[i]));
+    view.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+  }
+  const bytes = new Uint8Array(buffer);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+  return btoa(binary);
+}
+
+/**
+ * Merges pre-roll Whisper transcript with live Web Speech API transcript,
+ * deduplicating up to 5 overlapping boundary words.
+ */
+function mergePrerollAndLiveTranscript(prerollText, liveText) {
+  const p = String(prerollText || '').trim();
+  const l = String(liveText || '').trim();
+  if (!p) return l;
+  if (!l) return p;
+
+  const cleanTok = (w) => w.toLowerCase().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+  const pWords = p.split(/\s+/).filter(Boolean);
+  const lWords = l.split(/\s+/).filter(Boolean);
+  const maxOverlap = Math.min(5, pWords.length, lWords.length);
+
+  for (let k = maxOverlap; k >= 1; k--) {
+    let match = true;
+    for (let i = 0; i < k; i++) {
+      const pw = cleanTok(pWords[pWords.length - k + i]);
+      const lw = cleanTok(lWords[i]);
+      if (!pw || pw !== lw) {
+        match = false;
+        break;
+      }
+    }
+    if (match) {
+      return [...pWords, ...lWords.slice(k)].join(' ').trim();
+    }
+  }
+  return `${p} ${l}`.trim();
+}
+
+/**
+ * Sends the ~1.5s pre-roll mic ring buffer captured before hard-cancel to /transcribe_preroll
+ * so the user's opening 1-2 words during barge-in are not lost while Web Speech API restarts.
+ */
+function startPrerollTranscription(samples) {
+  pendingPrerollText = '';
+  pendingPrerollPromise = null;
+  if (!samples || samples.length < 1600 || typeof fetch !== 'function') return;
+
+  const wavB64 = encodeFloat32ToWavBase64(samples, 16000);
+  if (!wavB64) return;
+  bargeLog(`sending preroll buffer (${samples.length} samples) to /transcribe_preroll`);
+  const base = (typeof API_URL !== 'undefined') ? API_URL : '';
+  const ac = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  const timer = ac ? setTimeout(() => ac.abort(), 1500) : null;
+
+  pendingPrerollPromise = fetch(`${base}/transcribe_preroll`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ audio_wav_base64: wavB64, session_id: getSessionIdSafe() }),
+    signal: ac ? ac.signal : undefined
+  })
+    .then(r => r.ok ? r.json() : { text: '' })
+    .then(d => {
+      const txt = (d && d.text) ? String(d.text).trim() : '';
+      pendingPrerollText = txt;
+      bargeLog(`preroll ASR="${txt}"`);
+      if (txt && typeof document !== 'undefined') {
+        const interimText = document.getElementById('speech-preview-text');
+        const interimDisplay = document.getElementById('speech-preview');
+        if (interimText) {
+          const merged = mergePrerollAndLiveTranscript(txt, interimText.innerText || '');
+          if (merged) {
+            interimText.innerText = merged;
+            if (interimDisplay) interimDisplay.classList.add('show');
+          }
+        }
+      }
+      return txt;
+    })
+    .catch(() => '')
+    .finally(() => {
+      if (timer) clearTimeout(timer);
+    });
+}
+
+
+if (typeof window !== 'undefined') {
+  window.AudioQueue = AudioQueue;
+  window.BargeInController = BargeInController;
+  window.activeAudioQueue = activeAudioQueue;
+}
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = { AudioQueue, BargeInController, encodeFloat32ToWavBase64, mergePrerollAndLiveTranscript };
+}

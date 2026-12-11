@@ -1,0 +1,191 @@
+// assets/audio-vad-fallback.js — Local Energy + Zero-Crossing + Spectral Flux VAD Fallback
+// Used automatically if Silero ONNX / onnxruntime-web fails to load or initialize.
+
+(function (global) {
+  'use strict';
+
+  class FallbackSpectralVAD {
+    constructor(options = {}) {
+      this.sampleRate = options.sampleRate || 16000;
+      this.fftSize = options.fftSize || 256;
+      this.prevMagnitudes = null;
+      this.smoothedFlux = 0;
+      this.hannWindow = new Float32Array(this.fftSize);
+      for (let i = 0; i < this.fftSize; i++) {
+        this.hannWindow[i] = 0.5 * (1 - Math.cos((2 * Math.PI * i) / (this.fftSize - 1)));
+      }
+      // Precompute sin/cos tables for 256-point radix-2 FFT
+      this._cosTable = new Float32Array(this.fftSize / 2);
+      this._sinTable = new Float32Array(this.fftSize / 2);
+      for (let i = 0; i < this.fftSize / 2; i++) {
+        const angle = (-2 * Math.PI * i) / this.fftSize;
+        this._cosTable[i] = Math.cos(angle);
+        this._sinTable[i] = Math.sin(angle);
+      }
+      if (typeof console !== 'undefined' && console.info) {
+        console.info(`[VAD FALLBACK] Initialized FallbackSpectralVAD (sampleRate=${this.sampleRate}, fftSize=${this.fftSize})`);
+      }
+    }
+
+    reset() {
+      this.prevMagnitudes = null;
+      this.smoothedFlux = 0;
+    }
+
+    computeRMS(frame) {
+      if (!frame || frame.length === 0) return 0;
+      let sum = 0;
+      for (let i = 0; i < frame.length; i++) {
+        const v = frame[i];
+        sum += v * v;
+      }
+      return Math.sqrt(sum / frame.length);
+    }
+
+    computeZeroCrossingRate(frame) {
+      if (!frame || frame.length < 2) return 0;
+      let crossings = 0;
+      for (let i = 1; i < frame.length; i++) {
+        if ((frame[i - 1] >= 0 && frame[i] < 0) || (frame[i - 1] < 0 && frame[i] >= 0)) {
+          crossings++;
+        }
+      }
+      return crossings / (frame.length - 1);
+    }
+
+    _computeMagnitudes(frame) {
+      const N = this.fftSize;
+      const real = new Float32Array(N);
+      const imag = new Float32Array(N);
+      const copyLen = Math.min(frame.length, N);
+      for (let i = 0; i < copyLen; i++) {
+        real[i] = frame[i] * this.hannWindow[i];
+      }
+
+      // Bit-reversal permutation
+      let j = 0;
+      for (let i = 0; i < N; i++) {
+        if (i < j) {
+          const tr = real[i];
+          real[i] = real[j];
+          real[j] = tr;
+        }
+        let m = N >> 1;
+        while (m >= 1 && j >= m) {
+          j -= m;
+          m >>= 1;
+        }
+        j += m;
+      }
+
+      // Cooley-Tukey radix-2 FFT
+      for (let size = 2; size <= N; size <<= 1) {
+        const half = size >> 1;
+        const step = N / size;
+        for (let i = 0; i < N; i += size) {
+          for (let k = 0; k < half; k++) {
+            const idx = k * step;
+            const c = this._cosTable[idx];
+            const s = this._sinTable[idx];
+            const tr = real[i + k + half] * c - imag[i + k + half] * s;
+            const ti = real[i + k + half] * s + imag[i + k + half] * c;
+            real[i + k + half] = real[i + k] - tr;
+            imag[i + k + half] = imag[i + k] - ti;
+            real[i + k] += tr;
+            imag[i + k] += ti;
+          }
+        }
+      }
+
+      const halfBins = N >> 1;
+      const mags = new Float32Array(halfBins);
+      for (let k = 0; k < halfBins; k++) {
+        mags[k] = Math.sqrt(real[k] * real[k] + imag[k] * imag[k]);
+      }
+      return mags;
+    }
+
+    /**
+     * Computes speech-band energy ratio (300Hz-3400Hz) and half-wave rectified spectral flux
+     * to distinguish dynamic human speech from steady background hums (fan/AC).
+     */
+    computeSpectralFeatures(frame) {
+      const mags = this._computeMagnitudes(frame);
+      const binHz = this.sampleRate / this.fftSize;
+      const speechLowBin = Math.max(1, Math.floor(300 / binHz));
+      const speechHighBin = Math.min(mags.length - 1, Math.ceil(3400 / binHz));
+
+      let totalEnergy = 0;
+      let speechEnergy = 0;
+      let flux = 0;
+
+      for (let k = 1; k < mags.length; k++) {
+        const m = mags[k];
+        const e = m * m;
+        totalEnergy += e;
+        if (k >= speechLowBin && k <= speechHighBin) {
+          speechEnergy += e;
+          if (this.prevMagnitudes) {
+            const diff = m - this.prevMagnitudes[k];
+            if (diff > 0) flux += diff;
+          }
+        }
+      }
+
+      this.prevMagnitudes = mags;
+      const speechBandRatio = totalEnergy > 1e-9 ? speechEnergy / totalEnergy : 0;
+      this.smoothedFlux = 0.7 * this.smoothedFlux + 0.3 * flux;
+
+      return {
+        speechBandRatio,
+        spectralFlux: flux,
+        smoothedFlux: this.smoothedFlux
+      };
+    }
+
+    async processFrame(frame, noiseFloor = 0.005) {
+      const rms = this.computeRMS(frame);
+      const zcr = this.computeZeroCrossingRate(frame);
+      const { speechBandRatio, spectralFlux } = this.computeSpectralFeatures(frame);
+
+      const safeFloor = Math.max(0.002, noiseFloor || 0.005);
+      const energyRatio = rms / safeFloor;
+
+      // Energy score: rises smoothly once RMS exceeds 2x noise floor
+      const energyScore = Math.max(0, Math.min(1, (energyRatio - 1.8) / 4.0));
+
+      // ZCR score: human voiced speech typically falls between 0.02 and 0.25
+      let zcrScore = 0;
+      if (zcr >= 0.015 && zcr <= 0.28) {
+        zcrScore = 1.0;
+      } else if (zcr < 0.015) {
+        zcrScore = zcr / 0.015;
+      } else {
+        zcrScore = Math.max(0, 1 - (zcr - 0.28) / 0.25);
+      }
+
+      // Speech band ratio score (300Hz-3400Hz concentration)
+      const bandScore = Math.max(0, Math.min(1, (speechBandRatio - 0.25) / 0.45));
+
+      // Spectral flux score (distinguishes dynamic speech from steady fan/AC hum)
+      const fluxScore = Math.max(0, Math.min(1, spectralFlux / 1.5));
+
+      let probability = 0;
+      if (energyScore > 0.05) {
+        probability = (0.45 * energyScore) + (0.25 * bandScore) + (0.15 * zcrScore) + (0.15 * fluxScore);
+        // Penalize steady low-flux noise (fan / TV drone)
+        if (fluxScore < 0.12 && bandScore < 0.4) {
+          probability *= 0.45;
+        }
+      }
+
+      probability = Math.max(0, Math.min(1, probability));
+      return { probability, rms, zcr, speechBandRatio, spectralFlux };
+    }
+  }
+
+  global.FallbackSpectralVAD = FallbackSpectralVAD;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { FallbackSpectralVAD };
+  }
+})(typeof window !== 'undefined' ? window : globalThis);

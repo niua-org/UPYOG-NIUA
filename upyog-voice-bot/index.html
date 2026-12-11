@@ -69,8 +69,13 @@
   </div>
 
   <header id="main-header" style="display: none;">
-    <h1><span class="logo-icon" id="logo-icon"></span> UPYOG Assistant</h1>
+    <h1 id="header-brand"><span class="logo-icon" id="logo-icon"></span> UPYOG Assistant</h1>
     <div class="header-controls" id="header-controls">
+      <button type="button" class="barge-toggle-btn" id="barge-toggle-btn" aria-pressed="false" title="Toggle hands-free voice interruption">
+        <span class="barge-toggle-dot"></span>
+        <span class="barge-toggle-label">Hands-Free: OFF</span>
+      </button>
+      <div class="lang-toggle" id="lang-toggle" role="group" aria-label="Speech recognition language"></div>
       <button class="login-btn" onclick="openLoginModal()" id="login-btn" style="display: none;">Login</button>
       <button class="logout-btn" onclick="logoutSession()" id="logout-btn" style="display: none;">Logout</button>
     </div>
@@ -92,12 +97,13 @@
         <span id="speech-preview-text"></span>
       </div>
       <div id="interrupt-wrapper">
+        <span id="barge-listening-indicator" class="barge-listening-indicator" style="display: none;">Listening...</span>
         <button class="stop-voice-btn" id="stop-voice-btn" title="Stop voice playback and end session">
           <span id="stop-voice-icon"></span> Stop Voice
         </button>
         <button class="interrupt-mic-btn" id="interrupt-mic-btn"
           title="Interrupt bot &amp; start speaking next question">
-          <span id="interrupt-mic-icon"></span> Interrupt &amp; Ask
+          <span id="interrupt-mic-icon"></span> Tap to Interrupt
         </button>
       </div>
     </div>
@@ -148,6 +154,8 @@
   <script src="assets/icons.js"></script>
   <script src="assets/chat.js"></script>
   <script src="assets/avatar.js"></script>
+  <script src="assets/audio-vad-fallback.js"></script>
+  <script src="assets/audio-barge-in.js"></script>
   <script src="assets/audio.js"></script>
   
 </body>

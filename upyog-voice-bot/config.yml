@@ -6,6 +6,15 @@ memory:
   retention_days: 90
 
 # ============================================================
+# Barge-In v2 Feature Flag (Kill Switch)
+# ============================================================
+# Set enabled: true and restart `python app.py` to activate two-stage
+# reversible barge-in (AudioWorklet + Silero VAD + sentence-level TTS).
+# Set enabled: false and restart to revert to legacy half-duplex mode.
+barge_in_v2:
+  enabled: true
+
+# ============================================================
 # System Messages & Intent Responses Configuration
 # ============================================================
 system_messages:

@@ -1,6 +1,7 @@
 import os
 import re
 import json
+import time
 import logging
 import threading
 from typing import Dict, Any, Optional
@@ -69,6 +70,70 @@ def summarize_and_store_memory(phone_anchor, messages_to_summarize):
         logger.error(f"Error in summarize_and_store_memory: {e}")
 
 
+
+def _is_barge_in_v2_enabled(system_config: dict) -> bool:
+    """Checks barge_in_v2.enabled flag from loaded system_config or config.yml."""
+    if isinstance(system_config, dict) and "barge_in_v2" in system_config:
+        return bool((system_config.get("barge_in_v2") or {}).get("enabled", False))
+    return False
+
+
+def _attach_sentence_audio_chunks(resp_payload: dict, lang: str, session_id: str) -> dict:
+    """Splits response text into sentences and synthesizes sequential audio_chunks with per-session stop checks."""
+    from services.voice_service import (
+        split_into_sentences,
+        synthesize_sentence_chunk,
+        is_stop_requested,
+    )
+
+    if resp_payload.get("stopped") or is_stop_requested(session_id):
+        resp_payload["audio"] = None
+        resp_payload["audio_chunks"] = []
+        resp_payload["stopped"] = True
+        return resp_payload
+
+    text = (resp_payload.get("response") or "").strip()
+    if not text:
+        resp_payload["audio"] = None
+        resp_payload["audio_chunks"] = []
+        return resp_payload
+
+    sentences = split_into_sentences(text)
+    chunks = []
+    for sent in sentences:
+        if is_stop_requested(session_id):
+            logger.info(f"[CHAT TTS] Stop requested mid-synthesis for session={session_id}; discarding partial audio.")
+            resp_payload["audio"] = None
+            resp_payload["audio_chunks"] = []
+            resp_payload["stopped"] = True
+            resp_payload["mode"] = "stopped"
+            return resp_payload
+
+        audio_b64 = synthesize_sentence_chunk(sent, lang, session_id=session_id)
+        if is_stop_requested(session_id):
+            logger.info(f"[CHAT TTS] Stop requested after chunk synthesis for session={session_id}; discarding partial audio.")
+            resp_payload["audio"] = None
+            resp_payload["audio_chunks"] = []
+            resp_payload["stopped"] = True
+            resp_payload["mode"] = "stopped"
+            return resp_payload
+
+        if audio_b64:
+            chunks.append({
+                "sentence_index": len(chunks),
+                "text": sent,
+                "audio_base64": audio_b64,
+                "is_last": False,
+            })
+
+    if chunks:
+        chunks[-1]["is_last"] = True
+        resp_payload["audio"] = chunks[0]["audio_base64"]
+    else:
+        resp_payload["audio"] = None
+    resp_payload["audio_chunks"] = chunks
+    return resp_payload
+
 """
 Main chat endpoint — three route aliases registered:
   /chat                  → direct local access (localhost:8090)
@@ -86,13 +151,24 @@ def chat():
 
     import services.rag_service as rag_service
     from services.rag_service import is_hard_blocked
-    from services.voice_service import text_to_speech
+    from services.voice_service import (
+        text_to_speech,
+        register_stop_event,
+        clear_stop,
+        is_stop_requested,
+    )
     from services.intent_service import (
         detect_language, _SERVICES_REGISTRY, _SYSTEM_CONFIG, workflows
     )
     from storage.redis_manager import get_chat_history
 
+    user_data = request.json or {}
+    session_id = str(user_data.get("session_id") or "default").strip() or "default"
+    barge_in_v2_enabled = _is_barge_in_v2_enabled(_SYSTEM_CONFIG)
+    register_stop_event(session_id)
+
     try:
+        t0 = time.perf_counter()
         # 1. Warm-up wait for RAG models
         if not rag_service.resources_ready_event.is_set() or any(x is None for x in [rag_service.model, rag_service.data, rag_service.index]):
             logger.warning("[ENDPOINT /chat POST] Resources still warming up — waiting up to 10s...")
@@ -104,12 +180,11 @@ def chat():
                 return jsonify({"error": "Loading resources..."}), 503
 
         # 2. Extract request parameters
-        user_data = request.json or {}
         user_input = user_data.get("query") or user_data.get("user_input") or ""
-        session_id = user_data.get("session_id", "default")
         request_info = user_data.get("request_info") or user_data.get("RequestInfo", {})
         file_name = user_data.get("file_name")
         file_data = user_data.get("file_data")
+        skip_tts = bool(user_data.get("skip_tts", False))
 
         # 3. Dynamic Authentication & Identity Resolution
         phone_anchor, token, cached_info, is_authenticated = resolve_auth_and_profile(session_id, request_info, user_data)
@@ -135,8 +210,14 @@ def chat():
 
             is_valid_doc, doc_err, _ = validate_document(file_name, file_data)
             if not is_valid_doc:
-                audio_output = text_to_speech(doc_err, doc_lang)
-                return jsonify({"response": f"⚠️ {doc_err}", "lang": doc_lang, "audio": audio_output, "mode": "validation_error"})
+                err_payload = {"response": f"⚠️ {doc_err}", "lang": doc_lang, "mode": "validation_error"}
+                if barge_in_v2_enabled and not skip_tts:
+                    _attach_sentence_audio_chunks(err_payload, doc_lang, session_id)
+                elif not skip_tts and not is_stop_requested(session_id):
+                    err_payload["audio"] = text_to_speech(doc_err, doc_lang)
+                else:
+                    err_payload["audio"] = None
+                return jsonify(err_payload)
 
             if file_data and token:
                 from mcp_tools import upload_to_filestore
@@ -148,8 +229,14 @@ def chat():
                     cfg_du = _SYSTEM_CONFIG.get("system_messages", {}).get("document_upload", {})
                     tmpl = cfg_du.get(f"upload_failed_{doc_lang}") or cfg_du.get("upload_failed_en", "")
                     upload_err = tmpl.format(file_name=file_name)
-                    audio_output = text_to_speech(upload_err, doc_lang)
-                    return jsonify({"response": f"⚠️ {upload_err}", "lang": doc_lang, "audio": audio_output, "mode": "validation_error"})
+                    err_payload = {"response": f"⚠️ {upload_err}", "lang": doc_lang, "mode": "validation_error"}
+                    if barge_in_v2_enabled:
+                        _attach_sentence_audio_chunks(err_payload, doc_lang, session_id)
+                    elif not skip_tts and not is_stop_requested(session_id):
+                        err_payload["audio"] = text_to_speech(upload_err, doc_lang)
+                    else:
+                        err_payload["audio"] = None
+                    return jsonify(err_payload)
             elif not user_input:
                 user_input = json.dumps({"document": file_name})
                 file_name = None
@@ -159,7 +246,7 @@ def chat():
 
         # 5. Language detection
         lang_info = detect_language(user_input)
-        user_language = lang_info['lang'] 
+        user_language = lang_info['lang']
         detected_script = lang_info['script']
 
         logger.info(f"━━━ REQUEST [Session: {session_id}] ━━━")
@@ -177,8 +264,14 @@ def chat():
             msg = (sys_blocked.get("response_hi", "मैं केवल UPYOG और शहरी सरकारी सेवाओं के बारे में सहायता कर सकता हूँ।")
                    if user_language == 'hi' else
                    sys_blocked.get("response_en", "I can only help with UPYOG and urban government services."))
-            audio_output = text_to_speech(msg, user_language)
-            return jsonify({"response": msg, "lang": user_language, "audio": audio_output, "mode": "blocked"})
+            blocked_payload = {"response": msg, "lang": user_language, "mode": "blocked"}
+            if barge_in_v2_enabled:
+                _attach_sentence_audio_chunks(blocked_payload, user_language, session_id)
+            elif not skip_tts and not is_stop_requested(session_id):
+                blocked_payload["audio"] = text_to_speech(msg, user_language)
+            else:
+                blocked_payload["audio"] = None
+            return jsonify(blocked_payload)
 
         # 7. Unified Intent & Workflow Execution Dispatcher
         chat_resp = dispatch_chat_request(
@@ -192,15 +285,39 @@ def chat():
             cached_info=cached_info,
             workflows=workflows,
             services_registry=_SERVICES_REGISTRY,
-            system_config=_SYSTEM_CONFIG
+            system_config=_SYSTEM_CONFIG,
+            skip_tts=True if barge_in_v2_enabled else skip_tts,
         )
+        chat_resp["nlu_ms"] = round((time.perf_counter() - t0) * 1000)
+
+        if is_stop_requested(session_id) or chat_resp.get("stopped"):
+            logger.info(f"[ENDPOINT /chat POST] Stopped before sending response for session={session_id}")
+            return jsonify({
+                "response": "",
+                "lang": chat_resp.get("lang", user_language),
+                "mode": "stopped",
+                "audio": None,
+                "audio_chunks": [] if barge_in_v2_enabled else None,
+                "stopped": True,
+            }), 200
+
+        if barge_in_v2_enabled and not skip_tts:
+            resp_lang = chat_resp.get("lang") or user_language
+            _attach_sentence_audio_chunks(chat_resp, resp_lang, session_id)
+
         return jsonify(chat_resp), 200
 
     except Exception as e:
         logger.error(f"[ENDPOINT /chat ERROR] Exception: {e}", exc_info=True)
         err_lang = user_language if 'user_language' in locals() else "en"
-        err_resp = build_chat_error_response(e, err_lang)
+        req_skip_tts = bool((request.get_json(silent=True) or {}).get("skip_tts", False))
+        err_skip_tts = True if (barge_in_v2_enabled or req_skip_tts) else False
+        err_resp = build_chat_error_response(e, err_lang, session_id=session_id, skip_tts=err_skip_tts)
+        if barge_in_v2_enabled and not req_skip_tts and not err_resp.get("stopped"):
+            _attach_sentence_audio_chunks(err_resp, err_lang, session_id)
         return jsonify(err_resp), 200
+    finally:
+        clear_stop(session_id)
 
 
 @chat_bp.after_app_request
@@ -219,6 +336,8 @@ def log_chat_to_redis(response):
                 user_input = json.dumps({"document": file_name})
 
             res_data = response.get_json(silent=True) or {}
+            if res_data.get("stopped"):
+                return response
             response_text = res_data.get("response", "").strip()
 
             if session_id and user_input and response_text:
@@ -287,7 +406,16 @@ def stream():
         user_language, detected_script = detect_language_per_turn(user_input)
         logger.info(f"[ENDPOINT /stream POST] Stream request: '{user_input}' -> lang={user_language} (script: {detected_script})")
 
-        return Response(retrieve_document_stream(user_input, user_language, history, phone_anchor=history_key), mimetype='text/event-stream')
+        from services.voice_service import register_stop_event, clear_stop
+        register_stop_event(session_id)
+
+        def _guarded_stream():
+            try:
+                yield from retrieve_document_stream(user_input, user_language, history, phone_anchor=history_key, session_id=session_id)
+            finally:
+                clear_stop(session_id)
+
+        return Response(_guarded_stream(), mimetype='text/event-stream')
 
     except Exception as e:
         logger.error(f"[ENDPOINT /stream ERROR] Exception: {e}")
@@ -301,11 +429,86 @@ Stop endpoint — called when the user interrupts (barges in) while the bot is s
 @chat_bp.route("/upyog-voice-bot/stop", methods=["POST"])
 @chat_bp.route("/upyog-voice/stop", methods=["POST"])
 def stop():
-    """Stop endpoint - called when user barges in."""
-    from services.voice_service import stop_generation
-    stop_generation.set()
-    logger.info("[ENDPOINT /stop POST] Stop signal set — interrupting generation thread")
-    return jsonify({"status": "stopped"}), 200
+    """Stop endpoint - called when user barges in or cancels a turn."""
+    from services.voice_service import request_stop
+    data = request.get_json(silent=True) or {}
+    session_id = data.get("session_id")
+    if not session_id or not str(session_id).strip():
+        return jsonify({"ok": False, "error": "session_id is required"}), 400
+    session_id = str(session_id).strip()
+    request_stop(session_id)
+    logger.info(f"[ENDPOINT /stop POST] Stop signal set for session={session_id}")
+    return jsonify({"ok": True, "session_id": session_id}), 200
+
+
+@chat_bp.route("/transcribe_preroll", methods=["POST"])
+@chat_bp.route("/upyog-voice-bot/transcribe_preroll", methods=["POST"])
+@chat_bp.route("/upyog-voice/transcribe_preroll", methods=["POST"])
+def transcribe_preroll():
+    """Transcribes short mic pre-roll WAV captured during barge-in onset so opening words aren't lost."""
+    import base64
+    from services.voice_service import transcribe_preroll_audio
+
+    data = request.get_json(silent=True) or {}
+    audio_b64 = data.get("audio_wav_base64") or ""
+    if not audio_b64:
+        return jsonify({"text": ""}), 200
+    try:
+        wav_bytes = base64.b64decode(audio_b64)
+        text = transcribe_preroll_audio(wav_bytes)
+        return jsonify({"text": text}), 200
+    except Exception as e:
+        logger.warning(f"[ENDPOINT /transcribe_preroll] Failed: {e}")
+        return jsonify({"text": ""}), 200
+
+
+@chat_bp.route("/tts", methods=["POST"])
+@chat_bp.route("/upyog-voice-bot/tts", methods=["POST"])
+@chat_bp.route("/upyog-voice/tts", methods=["POST"])
+def synthesize_tts():
+    """Synthesizes TTS audio separately so the UI can show distinct thinking vs voice-generation progress."""
+    from services.voice_service import text_to_speech, is_stop_requested, clear_stop
+
+    data = request.get_json(silent=True) or {}
+    text = (data.get("text") or "").strip()
+    lang = (data.get("lang") or "en").strip().lower()
+    gender = (data.get("gender") or "female").strip().lower()
+    session_id = str(data.get("session_id") or "default").strip() or "default"
+    chunked = bool(data.get("chunked", False))
+
+    if not text:
+        return jsonify({"audio": None, "audio_chunks": [] if chunked else None, "tts_ms": 0}), 200
+
+    if is_stop_requested(session_id):
+        return jsonify({"audio": None, "audio_chunks": [] if chunked else None, "stopped": True, "tts_ms": 0}), 200
+
+    t0 = time.perf_counter()
+    try:
+        if chunked:
+            payload = {"response": text, "lang": lang}
+            _attach_sentence_audio_chunks(payload, lang, session_id)
+            tts_ms = round((time.perf_counter() - t0) * 1000)
+            logger.info(
+                f"[ENDPOINT /tts POST] Synthesized {len(payload.get('audio_chunks') or [])} chunks in {tts_ms}ms (lang={lang}, session={session_id})"
+            )
+            return jsonify({
+                "audio": payload.get("audio"),
+                "audio_chunks": payload.get("audio_chunks") or [],
+                "stopped": bool(payload.get("stopped", False)),
+                "tts_ms": tts_ms,
+            }), 200
+
+        audio_b64 = text_to_speech(text, lang, gender=gender)
+        tts_ms = round((time.perf_counter() - t0) * 1000)
+        logger.info(f"[ENDPOINT /tts POST] Synthesized voice in {tts_ms}ms (lang={lang}, text_len={len(text)})")
+        return jsonify({"audio": audio_b64, "tts_ms": tts_ms}), 200
+    except Exception as e:
+        tts_ms = round((time.perf_counter() - t0) * 1000)
+        logger.error(f"[ENDPOINT /tts ERROR] Voice synthesis failed after {tts_ms}ms: {e}")
+        return jsonify({"audio": None, "audio_chunks": [] if chunked else None, "tts_ms": tts_ms, "error": str(e)}), 200
+    finally:
+        if chunked:
+            clear_stop(session_id)
 
 
 def register_chat_routes(app):
