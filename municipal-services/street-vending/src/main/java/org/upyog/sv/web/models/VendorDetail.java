@@ -60,12 +60,6 @@ public class VendorDetail {
 	/** UUID of the citizen in {@code egov-user} corresponding to this vendor. */
 	private String userUuid;
 
-	/** Numeric ID of the vendor's {@code PERMANENT} address in {@code eg_user_address}. */
-	private Long permanentAddressId;
-
-	/** Numeric ID of the vendor's {@code CORRESPONDENCE} address in {@code eg_user_address}. */
-	private Long correspondenceAddressId;
-
 	private AuditDetails auditDetails;
 
 	public VendorDetail(VendorDetail vendorDetail) {
@@ -83,8 +77,6 @@ public class VendorDetail {
 		this.specialCategory = vendorDetail.getSpecialCategory();
 		this.isInvolved = vendorDetail.getIsInvolved();
 		this.userUuid = vendorDetail.getUserUuid();
-		this.permanentAddressId = vendorDetail.getPermanentAddressId();
-		this.correspondenceAddressId = vendorDetail.getCorrespondenceAddressId();
 		this.auditDetails = vendorDetail.getAuditDetails();
 	}
 

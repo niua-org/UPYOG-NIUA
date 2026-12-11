@@ -196,4 +196,10 @@ public class StreetVendingConstants {
 	/** Active status filter value for {@code egov-user} address search. */
 	public static final String STATUS_ACTIVE = "active";
 
+	/** Error code when an existing user's name does not match the requested name. */
+	public static final String USER_NAME_MISMATCH = "USER_NAME_MISMATCH";
+
+	/** Error code returned by {@code egov-user} when an identical active address already exists. */
+	public static final String DUPLICATE_ADDRESS = "DUPLICATE_ADDRESS";
+
 }

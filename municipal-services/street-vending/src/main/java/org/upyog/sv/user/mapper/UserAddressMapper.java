@@ -1,7 +1,11 @@
 package org.upyog.sv.user.mapper;
 
+import java.text.SimpleDateFormat;
+import java.util.Date;
+
 import org.egov.common.contract.request.User;
 import org.springframework.stereotype.Component;
+import org.upyog.sv.constants.StreetVendingConstants;
 import org.upyog.sv.user.model.AddressV2;
 import org.upyog.sv.web.models.Address;
 import org.upyog.sv.web.models.VendorDetail;
@@ -28,22 +32,6 @@ public class UserAddressMapper {
                 .mobileNumber(vendor.getMobileNo())
                 .emailId(vendor.getEmailId())
                 .build();
-    }
-
-    /**
-     * Enriches an existing {@link VendorDetail} with personal identity fields from an {@code egov-user} {@link User}.
-     *
-     * @param vendor target {@link VendorDetail} to populate
-     * @param user   resolved {@code egov-user} record
-     */
-    public void enrichVendorFromUser(VendorDetail vendor, User user) {
-        if (vendor == null || user == null) {
-            return;
-        }
-        vendor.setUserUuid(user.getUuid());
-        vendor.setName(user.getName());
-        vendor.setMobileNo(user.getMobileNumber());
-        vendor.setEmailId(user.getEmailId());
     }
 
     /**
@@ -76,7 +64,7 @@ public class UserAddressMapper {
             vendor.setFatherName(father.toString());
         }
         if (userMap.get("dob") != null) {
-            vendor.setDob(userMap.get("dob").toString());
+            vendor.setDob(formatDob(userMap.get("dob")));
         }
         if (userMap.get("gender") != null) {
             String g = userMap.get("gender").toString().trim();
@@ -87,6 +75,26 @@ public class UserAddressMapper {
         if (userMap.get("userCategory") != null) {
             vendor.setUserCategory(userMap.get("userCategory").toString());
         }
+    }
+
+    /**
+     * Formats an {@code egov-user} date-of-birth value (epoch millis or {@code yyyy-MM-dd})
+     * into {@code dd-MM-yyyy}.
+     *
+     * @param dobObj raw {@code dob} value from {@code egov-user}
+     * @return formatted date string
+     */
+    private String formatDob(Object dobObj) {
+        if (dobObj instanceof Number) {
+            return new SimpleDateFormat(StreetVendingConstants.DATEFORMAT)
+                    .format(new Date(((Number) dobObj).longValue()));
+        }
+        String raw = dobObj.toString().trim();
+        if (raw.matches("\\d{4}-\\d{2}-\\d{2}.*")) {
+            String[] parts = raw.substring(0, 10).split("-");
+            return parts[2] + "-" + parts[1] + "-" + parts[0];
+        }
+        return raw;
     }
 
     /**
