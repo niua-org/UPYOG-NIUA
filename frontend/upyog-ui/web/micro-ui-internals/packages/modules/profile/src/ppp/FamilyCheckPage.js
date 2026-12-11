@@ -6,19 +6,17 @@ import { PROFILE_ROUTES } from "../utils/constants";
 
 /**
  * @description
- * Step 7 (final review step) of the Create Family / Join Family multi-step wizard.
+ * Final review step before family-member selection in the Create Family / Join Family wizard.
  *
  * Renders a read-only collapsible summary of all 6 preceding wizard steps so the
- * citizen can verify every detail before final submission. Each section exposes a
+ * citizen can verify every detail before continuing. Each section exposes a
  * pencil edit icon that navigates back to that specific step with the query param
  * `?returnTo=checkPage` appended, so after the citizen saves that step they are
  * returned directly here instead of continuing the normal forward flow.
  *
- * On "Submit" the component calls `onSelect(config.key, {})` which triggers
- * `goNext` inside `FamilyCreate` (ppp/index.js). Because `nextStep === null` for
- * this step the wizard then proceeds to:
- *   - Create flow  → `PROFILE_ROUTES.FAMILY_MEMBER_ADDED`
- *   - Join flow    → `PROFILE_ROUTES.FOUND_FAMILY`
+ * On "Next" the component calls `onSelect(config.key, {})`. Create Family continues
+ * to the family-member, certificate preview, self-attestation, and submit steps;
+ * Join Family continues to `PROFILE_ROUTES.FOUND_FAMILY`.
  *
  * @section Data sources
  * All displayed data comes from `formData` which is the per-member slice of
@@ -40,8 +38,7 @@ import { PROFILE_ROUTES } from "../utils/constants";
  * @param {Object}   props
  * @param {Object}   props.config       - Step config object from createfamilyconfig.js.
  *                                        Used for `config.key` when calling onSelect.
- * @param {Function} props.onSelect     - Wizard callback: onSelect(key, data) advances
- *                                        the wizard to the next step via goNext.
+ * @param {Function} props.onSelect     - Wizard callback that advances to the next step.
  * @param {Object}   props.formData     - Accumulated wizard form data for the current
  *                                        member, keyed by each step's config.key.
  *
@@ -113,7 +110,7 @@ const SectionCard = ({ title, onEdit, editLabel, children, defaultExpanded = fal
           <CardSectionHeader className="check-page-section-title">{t(title)}</CardSectionHeader>
         </div>
         <div className="check-page-section-header-right">
-          <EditIconBtn onClick={(e) => { e.stopPropagation(); onEdit(); }} title={editLabel || t("CORE_COMMON_EDIT")} />
+          {onEdit && <EditIconBtn onClick={(e) => { e.stopPropagation(); onEdit(); }} title={editLabel || t("CORE_COMMON_EDIT")} />}
           <svg className={`family-member-chevron${expanded ? " expanded" : ""}`} width="16" height="16"
             viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"
             strokeLinecap="round" strokeLinejoin="round">
@@ -327,11 +324,72 @@ const OtherDetailsSection = ({ data, t }) => {
   );
 };
 
+export const FamilyDetailsSummary = ({ formData, title = "ES_TITLE_CHECK_YOUR_DETAILS", onEditStep }) => {
+  const { t } = useTranslation();
+  const profileData = formData?.profileDetails;
+  const familyData = formData?.allFamilyDetails;
+  const propertyData = formData?.property;
+  const incomeData = formData?.income;
+  const vehicleData = formData?.vehicles;
+  const otherData = formData?.otherDetails;
+
+  return (
+    <>
+      <CardHeader>{t(title, { defaultValue: title })}</CardHeader>
+      <SectionCard title="ES_TITLE_PROFILE_DETAILS" onEdit={onEditStep ? () => onEditStep("profileDetails") : null} defaultExpanded={true}>
+        <ProfileSection data={profileData} t={t} />
+      </SectionCard>
+      <SectionCard title="ES_TITLE_FAMILY_DETAILS" onEdit={onEditStep ? () => onEditStep("familyDetails") : null}>
+        <FamilyDetailsSection data={familyData} t={t} />
+      </SectionCard>
+      <SectionCard title="ES_TITILE_PROPERTY_DETAILS" onEdit={onEditStep ? () => onEditStep("propertyDetails") : null}>
+        <PropertySection data={propertyData} t={t} />
+      </SectionCard>
+      <SectionCard title="ES_TITLE_INCOME_DETAILS" onEdit={onEditStep ? () => onEditStep("incomeDetails") : null}>
+        <IncomeSection data={incomeData} t={t} />
+      </SectionCard>
+      <SectionCard title="ES_TITLE_VEHICLE_DETAILS" onEdit={onEditStep ? () => onEditStep("vehicles") : null}>
+        <VehicleSection data={vehicleData} t={t} />
+      </SectionCard>
+      <SectionCard title="ES_TITLE_OTHER_DETAILS" onEdit={onEditStep ? () => onEditStep("otherDetails") : null}>
+        <OtherDetailsSection data={otherData} t={t} />
+      </SectionCard>
+    </>
+  );
+};
+
+export const FamilyMemberDetailsContent = ({ formData }) => {
+  const { t } = useTranslation();
+  const profileData = formData?.profileDetails;
+  const familyData = formData?.allFamilyDetails;
+  const propertyData = formData?.property;
+  const incomeData = formData?.income;
+  const vehicleData = formData?.vehicles;
+  const otherData = formData?.otherDetails;
+
+  return (
+    <>
+      <SubHeading label="ES_TITLE_PROFILE_DETAILS" />
+      <ProfileSection data={profileData} t={t} />
+      <SubHeading label="ES_TITLE_FAMILY_DETAILS" />
+      <FamilyDetailsSection data={familyData} t={t} />
+      <SubHeading label="ES_TITILE_PROPERTY_DETAILS" />
+      <PropertySection data={propertyData} t={t} />
+      <SubHeading label="ES_TITLE_INCOME_DETAILS" />
+      <IncomeSection data={incomeData} t={t} />
+      <SubHeading label="ES_TITLE_VEHICLE_DETAILS" />
+      <VehicleSection data={vehicleData} t={t} />
+      <SubHeading label="ES_TITLE_OTHER_DETAILS" />
+      <OtherDetailsSection data={otherData} t={t} />
+    </>
+  );
+};
+
 /**
- * FamilyCheckPage — Step 7 of the Create / Join Family wizard.
+ * FamilyCheckPage — Final review before the family-member selection step.
  *
  * Orchestrates six `SectionCard` instances (one per preceding step) and a
- * final SubmitBar. Each section card is independently collapsible and carries
+ * a Next SubmitBar. Each section card is independently collapsible and carries
  * an edit icon that navigates to the corresponding step with `returnTo=checkPage`
  * so the citizen is returned here after saving.
  *
@@ -355,77 +413,23 @@ const FamilyCheckPage = ({ config, onSelect, formData }) => {
   const memberParam = searchParams.get("member");
   const flowParam = searchParams.get("flow");
 
-const FAMILY_CREATE_BASE = PROFILE_ROUTES.PROFILE_CREATE_FAMILY;
-const buildEditUrl = (route) => {
-  const params = new URLSearchParams();
-  if (memberParam) params.set("member", memberParam);
-  if (flowParam) params.set("flow", flowParam);
-  params.set("returnTo", "checkPage");
-  return `${FAMILY_CREATE_BASE}/${route}?${params.toString()}`;
-};
+  const FAMILY_CREATE_BASE = PROFILE_ROUTES.PROFILE_CREATE_FAMILY;
+  const buildEditUrl = (route) => {
+    const params = new URLSearchParams();
+    if (memberParam) params.set("member", memberParam);
+    if (flowParam) params.set("flow", flowParam);
+    params.set("returnTo", "checkPage");
+    return `${FAMILY_CREATE_BASE}/${route}?${params.toString()}`;
+  };
 
   const goToStep = (route) => navigate(buildEditUrl(route));
-
-  // Section data from wizard session storage (passed as formData by FamilyCreate)
-  const profileData    = formData?.profileDetails;
-  const familyData     = formData?.allFamilyDetails;
-  const propertyData   = formData?.property;
-  const incomeData     = formData?.income;
-  const vehicleData    = formData?.vehicles;
-  const otherData      = formData?.otherDetails;
 
   return (
     <React.Fragment>
       <Card>
-        <CardHeader>{t("ES_TITLE_CHECK_YOUR_DETAILS")}</CardHeader>
+        <FamilyDetailsSummary formData={formData} onEditStep={goToStep} />
 
-        <SectionCard
-          title="ES_TITLE_PROFILE_DETAILS"
-          onEdit={() => goToStep("profileDetails")}
-          defaultExpanded={true}
-        >
-          <ProfileSection data={profileData} t={t} />
-        </SectionCard>
-
-        <SectionCard
-          title="ES_TITLE_FAMILY_DETAILS"
-          onEdit={() => goToStep("familyDetails")}
-        >
-          <FamilyDetailsSection data={familyData} t={t} />
-        </SectionCard>
-
-        <SectionCard
-          title="ES_TITILE_PROPERTY_DETAILS"
-          onEdit={() => goToStep("propertyDetails")}
-        >
-          <PropertySection data={propertyData} t={t} />
-        </SectionCard>
-
-        <SectionCard
-          title="ES_TITLE_INCOME_DETAILS"
-          onEdit={() => goToStep("incomeDetails")}
-        >
-          <IncomeSection data={incomeData} t={t} />
-        </SectionCard>
-
-        <SectionCard
-          title="ES_TITLE_VEHICLE_DETAILS"
-          onEdit={() => goToStep("vehicles")}
-        >
-          <VehicleSection data={vehicleData} t={t} />
-        </SectionCard>
-
-        <SectionCard
-          title="ES_TITLE_OTHER_DETAILS"
-          onEdit={() => goToStep("otherDetails")}
-        >
-          <OtherDetailsSection data={otherData} t={t} />
-        </SectionCard>
-
-        <SubmitBar
-            label={t("COMMON_NEXT")}
-            onSubmit={() => onSelect(config.key, {})}
-        />
+        <SubmitBar label={t("COMMON_SAVE_NEXT")} onSubmit={() => onSelect(config.key, {})} />
       </Card>
     </React.Fragment>
   );

@@ -1,0 +1,148 @@
+import React, { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Card, CardHeader, CheckBox, Loader, SubmitBar, Toast } from "@nudmcdgnpm/digit-ui-react-components";
+import { clearFamilyMembers, getFamilyMembers } from "../utils";
+import { buildCreateFamilyPayload } from "../utils/payloads";
+import { PROFILE_ROUTES } from "../utils/constants";
+
+/**
+ * Confirms the applicant's declaration and creates the family record.
+ *
+ * @param {Object} props
+ * @param {Object} props.formData - Wizard data containing the uploaded self-attested certificate.
+ * @returns {React.ReactElement} Final declaration and family submission step.
+ */
+const SubmitFamily = ({ formData }) => {
+  const { t } = useTranslation();
+  const navigate = Digit.Hooks.useCustomNavigate();
+  const [members] = useState(() => getFamilyMembers());
+  const [agree, setAgree] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [toast, setToast] = useState(null);
+  const certificate = formData?.selfAttested?.certificate;
+  const selectedHeadUuid = members.find((member) => member.isHead)?.userUuid || members[0]?.userUuid;
+
+  const handleSubmit = async () => {
+    if (submitting || !agree || !certificate?.fileStoreId || !selectedHeadUuid) return;
+
+    const unassignedMember = members.find((member) => member.userUuid !== selectedHeadUuid && !member.relationshipWithHead);
+    if (unassignedMember) {
+      setToast({ type: "error", message: t("ERR_SELECT_RELATIONSHIP_FOR_ALL"), id: Date.now() });
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const tenantId = Digit.ULBService.getCitizenCurrentTenant(true) || Digit.ULBService.getCurrentTenantId();
+      const familyDetails = Digit.SessionStorage.get("Family_Details") || {};
+      const payload = buildCreateFamilyPayload({
+        membersList: members,
+        tenantId,
+        selectedHeadUuid,
+        familyDetails,
+      });
+      payload.Family.documents = [
+        ...(payload.Family.documents || []),
+        {
+          ownerType: "FAMILY",
+          tenantId,
+          documentType: "SELF_ATTESTED_CERTIFICATE",
+          filestoreId: certificate.fileStoreId,
+          active: true,
+        },
+      ];
+
+      const response = await Digit.FamilyService.createFamily(payload, tenantId);
+      const createdFamilyId = response?.Families?.[0]?.familyId;
+      if (!createdFamilyId) {
+        throw new Error(t("ERR_FAMILY_ID_NOT_GENERATED"));
+      }
+
+      const acknowledgement = {
+        familyId: createdFamilyId,
+        tenantId,
+        applicationDate: Date.now(),
+        applicantUserUuid: selectedHeadUuid,
+        members: members.map((member) => {
+          const memberDetails = familyDetails[member.userUuid] || {};
+          const profileDetails = memberDetails.profileDetails || {};
+          const property = memberDetails.property || {};
+          return {
+            name: member.name || profileDetails.name,
+            mobileNumber: member.mobileNumber || profileDetails.mobileNumber,
+            emailId: profileDetails.emailId,
+            relationshipWithHead: member.relationshipWithHead || profileDetails.relationshipWithHof?.code,
+            isHead: member.userUuid === selectedHeadUuid,
+            profileDetails: { ...profileDetails },
+            income: { ...(memberDetails.income || {}) },
+            vehicles: { ...(memberDetails.vehicles || {}) },
+            otherDetails: { ...(memberDetails.otherDetails || {}) },
+            property: {
+              ...property,
+              noProperty: property.noProperty,
+              propertiesPortfolio: (property.propertiesPortfolio || []).map((item) => ({ ...item })),
+            },
+          };
+        }),
+      };
+      Digit.SessionStorage.set("PPP_FAMILY_CREATE_ACKNOWLEDGEMENT", acknowledgement);
+
+      clearFamilyMembers();
+      Digit.SessionStorage.del("Family_Details");
+      try {
+        sessionStorage.removeItem("Digit.family.verifiedMember");
+        sessionStorage.removeItem("Digit.family.aadhaarLast4");
+        sessionStorage.removeItem("Digit.family.cleanAadhaar");
+        sessionStorage.removeItem("Digit.family.maskedMobile");
+      } catch (storageError) {
+        console.error("Error clearing temporary session keys:", storageError);
+      }
+
+      navigate(PROFILE_ROUTES.FAMILY_CREATED, {
+        replace: true,
+        state: { familyId: createdFamilyId, acknowledgement },
+      });
+    } catch (error) {
+      setToast({
+        type: "error",
+        message: error?.response?.data?.Errors?.[0]?.message || error?.message || t("ERR_FAILED_TO_CREATE_FAMILY_ID"),
+        id: Date.now(),
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader>{t("Submit")}</CardHeader>
+      <CheckBox
+        label={t("FAMILY_FINAL_DECLARATION_MESSAGE", {
+          defaultValue: "I, Hereby, Declare that all the information provided by me is correct.",
+        })}
+        onChange={(event) => setAgree(event.target.checked)}
+        checked={agree}
+        styles={{ height: "auto" }}
+      />
+      <SubmitBar
+        label={t("CREATE_FAMILY_ID_BTN")}
+        onSubmit={handleSubmit}
+        disabled={submitting || !agree || !certificate?.fileStoreId || !selectedHeadUuid}
+      />
+      {submitting && <Loader />}
+      {toast && (
+        <div className="profile-toast-container">
+          <Toast
+            key={toast.id}
+            error={toast.type === "error"}
+            label={toast.message}
+            duration={5000}
+            onClose={() => setToast(null)}
+          />
+        </div>
+      )}
+    </Card>
+  );
+};
+
+export default SubmitFamily;

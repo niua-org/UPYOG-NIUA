@@ -87,6 +87,19 @@ export const PaymentService = {
       data: data,
     }),
 
+  generatePdfNoSave: (tenantId, data = {}, key) =>
+    Request({
+      url: Urls.payment.generate_pdf_nosave,
+      useCache: false,
+      method: "POST",
+      auth: true,
+      userService: true,
+      locale: true,
+      userDownload: true,
+      params: { tenantId, key },
+      data: data,
+    }),
+
   printReciept: (tenantId, filters = {}) =>
     Request({
       url: Urls.FileFetch,

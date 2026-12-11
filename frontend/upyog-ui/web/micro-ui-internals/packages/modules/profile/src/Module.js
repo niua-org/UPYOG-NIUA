@@ -34,6 +34,9 @@ import { EnhancedReport } from "@nudmcdgnpm/digit-ui-module-reports";
 import FamilyDetails from "./ppp/FamilyDetails";
 import FamilyCheckPage from "./ppp/FamilyCheckPage";
 import FamilyInfoPage from "./ppp/FamilyInfoPage";
+import FamilyPreviewDetails from "./ppp/FamilyPreviewDetails";
+import FamilySelfAttested from "./ppp/FamilySelfAttested";
+import SubmitFamily from "./ppp/SubmitFamily";
 
 
 
@@ -113,7 +116,10 @@ FamilyInboxTableConfig,
 EnhancedReport,
 FamilyDetails,
 FamilyCheckPage,
-FamilyInfoPage
+FamilyInfoPage,
+FamilyPreviewDetails,
+FamilySelfAttested,
+SubmitFamily
 };
 
 export const initPROFILEComponents = () => {
