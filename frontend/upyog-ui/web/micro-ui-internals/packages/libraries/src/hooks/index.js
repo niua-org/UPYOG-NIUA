@@ -381,6 +381,7 @@ import useGCDocumentSearch from "./gc/useGCDocumentSearch";
 import useGCApplicationAction from "./gc/useGCApplicationAction";
 import useFireNocDetails from "./noc/useFireNocDetails";
 import useFireNocApplicationAction from "./noc/useFireNocApplicationAction";
+import { useFamilyQrCode } from "./profile/searchfamily";
 
 const pgr = {
   useComplaintDetails,
@@ -857,7 +858,8 @@ const Hooks = {
   ndc,
   useCustomNavigate,
   useModuleBasePath,
-  useCitizenAggregate
+  useCitizenAggregate,
+  useFamilyQrCode
 };
 
 

@@ -103,19 +103,7 @@ export const UserService = {
       },
       params: { tenantId: stateCode },
     }),
-   
-    //create address for user
-      createAddressV2: async (details, stateCode, userUuid) =>
-        ServiceRequest({
-          serviceName: "createAddress",
-          url: Urls.UserCreateAddressV2,
-          auth: true,
-          data: {
-            address: details,
-            userUuid: userUuid,
-          },
-          params: { tenantId: stateCode },
-        }),
+
   hasAccess: (accessTo) => {
     const user = Digit.UserService.getUser();
     if (!user || !user.info) return false;
@@ -151,6 +139,16 @@ export const UserService = {
       data: data.pageSize ? { tenantId, ...data } : { tenantId, ...data, pageSize: "100" },
     });
   },
+  userProfileSearch: async (tenantId, data, filters) => {
+    return Request({
+      url: Urls.profile.userSearch,
+      params: { ...filters },
+      method: "POST",
+      auth: true,
+      userService: true,
+      data: data.pageSize ? { tenantId, ...data } : { tenantId, ...data, pageSize: "100" },
+    });
+  },
   userCreate: async (tenantId, user, filters) => {
     return Request({
       url: Urls.UserCreate,
@@ -172,15 +170,78 @@ export const UserService = {
       data: data.pageSize ? { tenantId, ...data } : { tenantId, ...data, pageSize: "100" },
     });
   },
+
+  //create address for user
+  createAddressV2: async (details, stateCode, userUuid) =>
+    ServiceRequest({
+      serviceName: "createAddress",
+      url: Urls.profile.createAddress,
+      auth: true,
+      userService: true,
+      data: {
+        address: details,
+        uuid: userUuid,
+      },
+      params: { tenantId: stateCode },
+    }),
+
   //update address for user
   updateAddressV2: async (details, stateCode) =>
     ServiceRequest({
       serviceName: "updateAddress",
-      url: Urls.UserUpdateAddressV2,
+      url: Urls.profile.updateAddress,
       auth: true,
+      userService: true,
       data: {
         address: details
       },
       params: { tenantId: stateCode },
+    }),
+
+  searchAddress: async (userUuid, tenantId) =>
+    ServiceRequest({
+      serviceName: "searchAddress",
+      url: Urls.profile.searchAddress,
+      auth: true,
+      userService: true,
+      data: {
+        uuid: userUuid,
+        tenantId: tenantId,
+      }
+    }),
+
+  newAuthenticate: (details) =>
+    ServiceRequest({
+      url: Urls.loginV2.userLogin,
+      data: details,
+      auth: false,
+      method: "POST",
+    }),
+
+  createUserDocument: async (documents, tenantId) =>
+    ServiceRequest({
+      serviceName: "createUserDocument",
+      url: Urls.profile.createDocument,
+      auth: true,
+      userService: true,
+      data: {
+        documents: documents,
+      },
+      params: { tenantId: tenantId },
+    }),
+
+  // update a single user document
+  updateUserDocument: async (document, tenantId, userUuid) =>
+    ServiceRequest({
+      serviceName: "updateUserDocument",
+      url: Urls.profile.updateDocument,
+      auth: true,
+      userService: true,
+      data: {
+        tenantId,
+        uuid: userUuid,
+        document,
+      },
+      params: { tenantId },
     })
 };
