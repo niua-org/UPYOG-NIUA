@@ -1,4 +1,4 @@
-import { Banner, Card, CardText, LinkButton, LinkLabel, Loader, Row, StatusTable, SubmitBar, Toast } from "@nudmcdgnpm/digit-ui-react-components";
+import { Banner, Card, Loader, SubmitBar, Toast } from "@nudmcdgnpm/digit-ui-react-components";
 import React, { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, } from "react-router-dom";
@@ -51,16 +51,12 @@ const GetActionMessage = (props) => {
   }
 };
 
-const rowContainerStyle = {
-  padding: "4px 0px",
-  justifyContent: "space-between",
-};
-
+// Give the booking reference more prominence using the shared banner styles.
 const BannerPicker = (props) => {
   return (
     <Banner
       message={GetActionMessage(props)}
-      applicationNumber={props.data?.hallsBookingApplication[0].bookingNo}
+      applicationNumber={props.data?.hallsBookingApplication?.[0]?.bookingNo}
       info={props.isSuccess ? props.t("CHB_BOOKING_NO") : ""}
       successful={props.isSuccess}
       className="chb-banner-full-width"
@@ -134,11 +130,8 @@ const CHBAcknowledgement = ({ data, onSuccess, mutation }) => {
   return mutation.isPending || mutation.isIdle ? (
     <Loader />
   ) : (
-    <Card>
+    <Card className="chb-acknowledgement">
       <BannerPicker t={t} data={mutation.data} isSuccess={mutation.isSuccess} isLoading={mutation.isIdle || mutation.isPending} />
-      <StatusTable>
-        {mutation.isSuccess && <Row rowContainerStyle={rowContainerStyle} last textStyle={{ whiteSpace: "pre", width: "60%" }} />}
-      </StatusTable>
       {mutation.isSuccess && (
       <div className="chb-ack-buttons-row">
         {user.type==="EMPLOYEE" &&(<Link to={`/upyog-ui/employee`}>

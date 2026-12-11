@@ -1,5 +1,6 @@
+import CHBSectionForm from "../components/CHBSectionForm";
 import React, { useEffect, useState } from "react";
-import { FormStep, TextInput, CardLabel, Card,CardSubHeader,Toast } from "@nudmcdgnpm/digit-ui-react-components";
+import { TextInput, CardLabel, Card,CardSubHeader,Toast } from "@nudmcdgnpm/digit-ui-react-components";
 import { useLocation } from "react-router-dom";
 import Timeline from "../components/CHBTimeline";
 import ChbCancellationPolicy from "../components/ChbCancellationPolicy";
@@ -30,8 +31,9 @@ import { TimerValues } from "../components/TimerValues";
  * - Automatically fetches bank name and branch name based on the entered IFSC code.
  */
 
+// Embedded bank details require matching account numbers before enabling Review. Standalone submission still reports the mismatch.
 const CHBBankDetails 
- = ({ t, config, onSelect, userType, formData, ownerIndex,searchParams,value=formData.slotlist}) => {
+ = ({ embedded = false, t, config, onSelect, userType, formData, ownerIndex,searchParams,value=formData.slotlist}) => {
   const { pathname: url } = useLocation();
 
   let index =window.location.href.charAt(window.location.href.length - 1);
@@ -167,7 +169,9 @@ const CHBBankDetails
    
     <React.Fragment>
       
-    {
+    {/* Keep step headers and reservation controls on the standalone form path. */}
+    {!embedded && <>
+{
       window.location.href.includes("/citizen") ?
  <Timeline currentStep={4} />
     : <Timeline currentStep={4} />
@@ -183,17 +187,27 @@ const CHBBankDetails
         </CardSubHeader>
         <ChbCancellationPolicy slotDetail={value?.bookingSlotDetails} SlotSearchData={value}/>
       </Card>
+      </>}
   
-    <FormStep
+    <CHBSectionForm embedded={embedded}
       config={config}
       onSelect={goNext}
       onSkip={onSkip}
       t={t}
-      isDisabled={!accountNumber || !confirmAccountNumber || !ifscCode || !bankName || !bankBranchName || !accountHolderName }
+      isDisabled={!accountNumber || !confirmAccountNumber || !ifscCode || !bankName || !bankBranchName || !accountHolderName || (embedded && accountNumber !== confirmAccountNumber) }
     >
       
-      <div>
-        <CardSubHeader>{t(`CHB_BANK_DETAILS_FOR_REFUND`)}</CardSubHeader>
+      <div className={embedded ? "chb-detail-fields" : undefined}>
+        {/* Keep the refund heading above both bank-detail columns. */}
+        <div className="chb-flow-wide">
+          {embedded ? (
+            <h3 className="chb-bank-refund-heading">{t("CHB_BANK_DETAILS_FOR_REFUND")}</h3>
+          ) : (
+            <CardSubHeader>{t("CHB_BANK_DETAILS_FOR_REFUND")}</CardSubHeader>
+          )}
+        </div>
+        <div>
+        {/* The account number sits beside its confirmation so both are visible together. */}
         <CardLabel>{`${t("CHB_ACCOUNT_NUMBER")}`} <span className="check-page-link-button">*</span></CardLabel>
         <TextInput
           t={t}
@@ -217,7 +231,10 @@ const CHBBankDetails
        
          
         />
-       
+        </div>
+
+        <div>
+        {/* The confirmation field completes the account-number row. */}
         <CardLabel>{`${t("CHB_CONFIRM_ACCOUNT_NUMBER")}`} <span className="check-page-link-button">*</span></CardLabel>
         <TextInput
           t={t}
@@ -241,7 +258,10 @@ const CHBBankDetails
        
          
         />
-       
+        </div>
+
+        <div>
+        {/* The IFSC field starts the row with the bank name. */}
         <CardLabel>{`${t("CHB_IFSC_CODE")}`} <span className="check-page-link-button">*</span></CardLabel>
         <TextInput
             t={t}
@@ -261,7 +281,10 @@ const CHBBankDetails
               title: t("CHB_INVALID_IFSC_CODE"),
             })}
           />
-       
+        </div>
+
+        <div>
+        {/* Bank name sits with its IFSC, including lookup results. */}
         <CardLabel>{`${t("CHB_BANK_NAME")}`} <span className="check-page-link-button">*</span></CardLabel>
         <TextInput
             t={t}
@@ -275,7 +298,10 @@ const CHBBankDetails
             onChange={setApplicantBankName}
             disabled={true}
           />
-       
+        </div>
+
+        <div className="chb-flow-wide">
+        {/* Branch name spans the row to accommodate longer names. */}
         <CardLabel>{`${t("CHB_BANK_BRANCH_NAME")}`} <span className="check-page-link-button">*</span></CardLabel>
         <TextInput
             t={t}
@@ -289,6 +315,9 @@ const CHBBankDetails
             onChange={setApplicantBankBranchName}
             disabled={true}
           />
+        </div>
+        <div className="chb-flow-wide">
+        {/* The account-holder field uses the final full-width row. */}
         <CardLabel>{`${t("CHB_ACCOUNT_HOLDER_NAME")}`} <span className="check-page-link-button">*</span></CardLabel>
         <TextInput
           t={t}
@@ -310,8 +339,9 @@ const CHBBankDetails
        
          
         />
+        </div>
       </div>
-    </FormStep>
+    </CHBSectionForm>
     {showToast && (
         <Toast
           error={showToast.error}

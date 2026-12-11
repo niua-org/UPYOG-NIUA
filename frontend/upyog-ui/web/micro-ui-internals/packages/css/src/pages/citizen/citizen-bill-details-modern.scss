@@ -377,6 +377,47 @@
       }
     }
 
+    /* Align the CHB payment option, label, and amount field within the same column. */
+    &.cmn-bill-payment-section--chb {
+      .cmn-bill-payment-radios .radio-wrap {
+        margin: 0;
+
+        > div {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          margin: 0;
+        }
+
+        .radio-btn-wrap {
+          float: none;
+          flex: none;
+        }
+
+        .radio-btn {
+          inset: 0;
+          width: 100%;
+          height: 100%;
+          margin: 0;
+        }
+
+        label {
+          margin: 0;
+        }
+      }
+
+      .cmn-bill-amount-input-inner .text-input {
+        width: 100%;
+        max-width: none;
+        margin: 0;
+      }
+
+      .cmn-bill-amount-input-inner input {
+        display: block;
+        margin: 0;
+      }
+    }
+
     .cmn-bill-submit-wrap {
       margin-top: 28px;
 
