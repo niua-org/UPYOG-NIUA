@@ -297,7 +297,8 @@ public class PTRConstants {
 	public static final String INVALID_USER_UUID = "INVALID_USER_UUID";
 	public static final String INVALID_USER_UUID_MESSAGE = "userUuid does not match the citizen resolved for this mobile number";
 	public static final String ADDRESS_ID_REQUIRED = "ADDRESS_ID_REQUIRED";
-	public static final String ADDRESS_ID_REQUIRED_MESSAGE = "addressId or a personal address is required";
+	public static final String ADDRESS_ID_REQUIRED_MESSAGE =
+			"addressId is required when automatic address creation is disabled";
 	public static final String ADDRESS_CREATE_FAILED = "ADDRESS_CREATE_FAILED";
 	public static final String ADDRESS_CREATE_FAILED_MESSAGE = "Failed to create address in egov-user";
 	public static final String INVALID_ADDRESS_ID = "INVALID_ADDRESS_ID";

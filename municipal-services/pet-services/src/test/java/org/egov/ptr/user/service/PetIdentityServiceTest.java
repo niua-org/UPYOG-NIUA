@@ -78,9 +78,7 @@ class PetIdentityServiceTest {
 		assertThat(app.getMobileNumber()).isNull();
 		assertThat(app.getEmailId()).isNull();
 		assertThat(app.getFatherName()).isEqualTo("Bob");
-		assertThat(app.getAddress().getAddressLine1()).isNull();
-		assertThat(app.getAddress().getCity()).isNull();
-		assertThat(app.getAddress().getDoorNo()).isEqualTo("12");
+		assertThat(app.getAddress()).isNull();
 
 		service.restoreResponse(app, snapshot);
 
@@ -119,21 +117,53 @@ class PetIdentityServiceTest {
 		assertThat(app.getApplicantName()).isEqualTo("Alice");
 	}
 
-	/** Address failures other than an invalid id store the application with addressId null and keep the legacy address. */
+	/** Address failures after a personal address was submitted fail the write like CHB/ADV. */
 	@Test
-	void resolveAndStrip_addressCreateFails_keepsLegacyAddress() {
+	void resolveAndStrip_addressCreateFails_throws() {
 		PetRegistrationApplication app = application();
 		when(resolutionService.resolveOrCreateUserUuid(any(), any(), any(), any(), any(), anyBoolean()))
 				.thenReturn("user-1");
 		when(resolutionService.resolveOrCreateAddressId(any(), any(), any(), any(), any(), anyBoolean()))
 				.thenThrow(new CustomException(PTRConstants.ADDRESS_CREATE_FAILED, "failed"));
 
+		assertThatThrownBy(() -> service.resolveAndStrip(requestInfo, app))
+				.isInstanceOf(CustomException.class)
+				.extracting(ex -> ((CustomException) ex).getCode())
+				.isEqualTo(PTRConstants.ADDRESS_CREATE_FAILED);
+		assertThat(app.getApplicantName()).isEqualTo("Alice");
+		assertThat(app.getAddress().getAddressLine1()).isEqualTo("Main road");
+	}
+
+	/** {@code addressId} alone is allowed; no module address row is required before identity resolution. */
+	@Test
+	void resolveAndStrip_addressIdOnly_clearsModuleAddressAfterLink() {
+		PetRegistrationApplication app = application();
+		app.setAddress(null);
+		app.setAddressId(501L);
+		when(resolutionService.resolveOrCreateUserUuid(any(), any(), any(), any(), any(), anyBoolean()))
+				.thenReturn("user-1");
+		when(resolutionService.resolveOrCreateAddressId(any(), eq(501L), eq("user-1"), any(), eq("pg.citya"),
+				anyBoolean())).thenReturn(501L);
+
+		service.resolveAndStrip(requestInfo, app);
+
+		assertThat(app.getAddressId()).isEqualTo(501L);
+		assertThat(app.getAddress()).isNull();
+	}
+
+	/** No personal address and no addressId skips egov-user address resolution without error. */
+	@Test
+	void resolveAndStrip_noAddress_skipsAddressResolution() {
+		PetRegistrationApplication app = application();
+		app.setAddress(null);
+		when(resolutionService.resolveOrCreateUserUuid(any(), any(), any(), any(), any(), anyBoolean()))
+				.thenReturn("user-1");
+
 		service.resolveAndStrip(requestInfo, app);
 
 		assertThat(app.getAddressId()).isNull();
-		assertThat(app.getUserUuid()).isEqualTo("user-1");
-		assertThat(app.getAddress().getAddressLine1()).isEqualTo("Main road");
-		assertThat(app.getApplicantName()).isNull();
+		assertThat(app.getAddress()).isNull();
+		verify(resolutionService, never()).resolveOrCreateAddressId(any(), any(), any(), any(), any(), anyBoolean());
 	}
 
 	/** An address id that does not belong to the user is never swallowed. */

@@ -48,8 +48,8 @@ public class PetIdentityService {
 	/**
 	 * Resolves {@code userUuid} and {@code addressId}, then clears copied identity so the persister does not
 	 * write a second copy. Door number, coordinates and the father name stay on the application. The personal
-	 * address columns are cleared only when egov-user holds the address; otherwise the legacy address is kept so
-	 * no data is lost.
+	 * When {@code addressId} is set, the module address object is dropped so egov-user is the only copy of personal
+	 * address fields (door number and coordinates may still be stored on legacy rows when {@code addressId} is null).
 	 *
 	 * @param requestInfo caller context
 	 * @param application application after validation
@@ -64,6 +64,10 @@ public class PetIdentityService {
 				addressInput, application.getTenantId(), configuration.isUserAutoCreate());
 
 		Long addressId = resolveAddress(requestInfo, application, userUuid, addressInput);
+		if (addressInput != null && addressId == null) {
+			throw new CustomException(PTRConstants.ADDRESS_CREATE_FAILED,
+					PTRConstants.ADDRESS_CREATE_FAILED_MESSAGE);
+		}
 		application.setUserUuid(userUuid);
 		application.setAddressId(addressId);
 
@@ -71,8 +75,8 @@ public class PetIdentityService {
 		application.setApplicantName(null);
 		application.setEmailId(null);
 		application.setMobileNumber(null);
-		if (addressId != null && address != null) {
-			clearPersonalAddress(address);
+		if (addressId != null) {
+			application.setAddress(null);
 		}
 		return snapshot;
 	}
@@ -196,14 +200,15 @@ public class PetIdentityService {
 			return resolutionService.resolveOrCreateAddressId(requestInfo, application.getAddressId(), userUuid,
 					addressInput, application.getTenantId(), configuration.isAddressAutoCreate());
 		} catch (CustomException ex) {
-			if (PTRConstants.INVALID_ADDRESS_ID.equals(ex.getCode())) {
+			if (PTRConstants.INVALID_ADDRESS_ID.equals(ex.getCode())
+					|| PTRConstants.ADDRESS_ID_REQUIRED.equals(ex.getCode())) {
 				throw ex;
 			}
-			log.warn("egov-user address resolution failed; application will be stored without addressId");
-			return null;
+			throw new CustomException(PTRConstants.ADDRESS_CREATE_FAILED,
+					PTRConstants.ADDRESS_CREATE_FAILED_MESSAGE);
 		} catch (RuntimeException ex) {
-			log.warn("egov-user address resolution failed; application will be stored without addressId");
-			return null;
+			throw new CustomException(PTRConstants.ADDRESS_CREATE_FAILED,
+					PTRConstants.ADDRESS_CREATE_FAILED_MESSAGE);
 		}
 	}
 
@@ -232,19 +237,6 @@ public class PetIdentityService {
 			return;
 		}
 		application.setAddress(userAddressMapper.overlay(resolved, application.getAddress()));
-	}
-
-	/** Clears the columns egov-user owns; door number, coordinates, type and row ids stay on the module row. */
-	private void clearPersonalAddress(Address address) {
-		address.setBuildingName(null);
-		address.setStreet(null);
-		address.setAddressLine1(null);
-		address.setAddressLine2(null);
-		address.setLandmark(null);
-		address.setCity(null);
-		address.setPincode(null);
-		address.setLocality(null);
-		address.setAddressId(null);
 	}
 
 	private Address copyOf(Address source) {
