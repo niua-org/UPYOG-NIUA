@@ -107,7 +107,7 @@ const FamilyPreviewDetails = ({ config, onSelect, formData }) => {
           familyDetails: previewFamilyDetails,
         });
         const pdfPayload = { Family: familyPayload.Family };
-        const response = await Digit.PaymentService.generatePdfNoSave(
+        const response = await Digit.PaymentService.generatePdf(
           tenantId,
           pdfPayload,
           "family-preview"
@@ -145,7 +145,7 @@ const FamilyPreviewDetails = ({ config, onSelect, formData }) => {
   }, [formData, memberParam, t]);
 
   const handlePrint = () => {
-    if (previewUrl) window.open(previewUrl, "_blank", "noopener,noreferrer");
+    if (previewUrl) window.open(previewUrl, "_blank");
   };
 
   return (

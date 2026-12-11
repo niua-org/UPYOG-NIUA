@@ -68,7 +68,6 @@ const Urls = {
     create_reciept: "/collection-services/payments/_create",
     print_reciept: "/collection-services/payments",
     generate_pdf: "/pdf-service/v1/_create",
-    generate_pdf_nosave: "/pdf-service/v1/_createnosave",
     create_citizen_reciept: "/pg-service/transaction/v1/_create",
     update_citizen_reciept: "/pg-service/transaction/v1/_update",
     search_bill: "/billing-service/bill/v2/_search",
