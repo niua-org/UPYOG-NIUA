@@ -160,11 +160,31 @@ public class PetIdentityService {
 				: PetDetails.builder().id(pet.getId()).petName(pet.getPetName()).petType(pet.getPetType())
 						.breedType(pet.getBreedType()).build();
 		return PetRegistrationApplication.builder().id(application.getId()).tenantId(application.getTenantId())
-				.applicationNumber(application.getApplicationNumber())
+				.applicationNumber(application.getApplicationNumber()).userUuid(application.getUserUuid())
 				.applicationType(application.getApplicationType()).status(application.getStatus())
 				.validityDate(application.getValidityDate()).expireFlag(application.getExpireFlag())
 				.applicantName(application.getApplicantName()).auditDetails(application.getAuditDetails())
 				.petDetails(petSummary).build();
+	}
+
+	/**
+	 * Returns whether a citizen caller may view the application, including legacy rows without {@code userUuid}.
+	 */
+	public boolean isVisibleToCitizen(org.egov.common.contract.request.User caller, PetRegistrationApplication application) {
+		if (caller == null || application == null || StringUtils.isBlank(caller.getUuid())) {
+			return false;
+		}
+		String callerUuid = caller.getUuid();
+		if (StringUtils.isNotBlank(application.getUserUuid()) && callerUuid.equals(application.getUserUuid())) {
+			return true;
+		}
+		if (application.getAuditDetails() != null
+				&& callerUuid.equals(application.getAuditDetails().getCreatedBy())) {
+			return true;
+		}
+		return StringUtils.isBlank(application.getUserUuid())
+				&& StringUtils.isNotBlank(application.getMobileNumber())
+				&& application.getMobileNumber().equals(caller.getMobileNumber());
 	}
 
 	private Long resolveAddress(RequestInfo requestInfo, PetRegistrationApplication application, String userUuid,

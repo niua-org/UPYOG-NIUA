@@ -20,6 +20,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -77,16 +78,18 @@ public class PetController {
 	 * @return Response containing the matching applications.
 	 */
 	@Operation(summary = "Search pet registration applications", description = "Searches for pet registration applications based on criteria")
-	@RequestMapping("/_search")
+	@RequestMapping(value = "/_search", method = RequestMethod.POST)
 	public ResponseEntity<PetRegistrationResponse> petRegistrationSearch(
 			@RequestBody RequestInfoWrapper requestInfoWrapper,
 			@Valid @ModelAttribute PetApplicationSearchCriteria petApplicationSearchCriteria) {
 		List<PetRegistrationApplication> applications = petRegistrationService
 				.searchPtrApplications(requestInfoWrapper.getRequestInfo(), petApplicationSearchCriteria);
+		Integer count = petRegistrationService.countPtrApplications(requestInfoWrapper.getRequestInfo(),
+				petApplicationSearchCriteria);
 		ResponseInfo responseInfo = responseInfoFactory
 				.createResponseInfoFromRequestInfo(requestInfoWrapper.getRequestInfo(), true);
 		PetRegistrationResponse response = PetRegistrationResponse.builder().petRegistrationApplications(applications)
-				.responseInfo(responseInfo).build();
+				.count(count).responseInfo(responseInfo).build();
 		return new ResponseEntity<>(response, HttpStatus.OK);
 	}
 
@@ -99,16 +102,17 @@ public class PetController {
 	 * @return Response containing full application details, including personal details held by egov-user.
 	 */
 	@Operation(summary = "Detail search pet registration applications", description = "Returns full details of pet registration applications; applicationNumber or ids is required")
-	@RequestMapping("/_detailsearch")
+	@RequestMapping(value = "/_detailsearch", method = RequestMethod.POST)
 	public ResponseEntity<PetRegistrationResponse> petRegistrationDetailSearch(
 			@RequestBody RequestInfoWrapper requestInfoWrapper,
 			@Valid @ModelAttribute PetApplicationSearchCriteria petApplicationSearchCriteria) {
 		List<PetRegistrationApplication> applications = petRegistrationService
 				.detailSearchPtrApplications(requestInfoWrapper.getRequestInfo(), petApplicationSearchCriteria);
+		Integer count = applications.size();
 		ResponseInfo responseInfo = responseInfoFactory
 				.createResponseInfoFromRequestInfo(requestInfoWrapper.getRequestInfo(), true);
 		PetRegistrationResponse response = PetRegistrationResponse.builder().petRegistrationApplications(applications)
-				.responseInfo(responseInfo).build();
+				.count(count).responseInfo(responseInfo).build();
 		return new ResponseEntity<>(response, HttpStatus.OK);
 	}
 

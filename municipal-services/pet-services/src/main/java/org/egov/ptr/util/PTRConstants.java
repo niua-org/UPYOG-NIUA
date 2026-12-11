@@ -307,5 +307,10 @@ public class PTRConstants {
 	public static final String PET_DETAIL_SEARCH_KEY_REQUIRED = "INVALID_SEARCH";
 	public static final String PET_DETAIL_SEARCH_KEY_REQUIRED_MESSAGE =
 			"applicationNumber, listOfApplicationNumbers or ids is required for detail search";
+	public static final String PET_SEARCH_TENANT_REQUIRED = "INVALID_TENANT";
+	public static final String PET_SEARCH_TENANT_REQUIRED_MESSAGE = "tenantId is required for pet application search";
+	public static final String USER_ENRICHMENT_FAILED = "USER_ENRICHMENT_FAILED";
+	public static final String USER_ENRICHMENT_FAILED_MESSAGE =
+			"Applicant details could not be loaded from egov-user for demand creation";
 
 }

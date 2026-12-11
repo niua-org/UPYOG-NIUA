@@ -5,14 +5,18 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+
+import org.junit.jupiter.api.BeforeEach;
 
 import java.util.Collections;
 import java.util.List;
 
 import org.egov.common.contract.request.RequestInfo;
+import org.egov.ptr.config.PetConfiguration;
 import org.egov.ptr.models.PetApplicationSearchCriteria;
 import org.egov.ptr.models.PetRegistrationApplication;
 import org.egov.ptr.repository.PetRegistrationRepository;
@@ -30,9 +34,17 @@ class PetRegistrationServiceTest {
 
     @Mock private PetRegistrationRepository petRegistrationRepository;
     @Mock private PetIdentityService identityService;
+    @Mock private PetConfiguration config;
 
     @InjectMocks
     private PetRegistrationService petRegistrationService;
+
+    @BeforeEach
+    void setUpPagination() {
+        lenient().when(config.getDefaultSearchLimit()).thenReturn(50);
+        lenient().when(config.getDefaultSearchOffset()).thenReturn(0);
+        lenient().when(config.getMaxSearchLimit()).thenReturn(5000);
+    }
 
     @Test
     void searchPtrApplications_whenRepositoryEmpty_returnsEmptyList() {
@@ -74,7 +86,8 @@ class PetRegistrationServiceTest {
     /** Detail search with an application number returns the full, enriched record. */
     @Test
     void detailSearchPtrApplications_withApplicationNumber_returnsFullRecord() {
-        PetApplicationSearchCriteria criteria = PetApplicationSearchCriteria.builder().applicationNumber("PT-1").build();
+        PetApplicationSearchCriteria criteria = PetApplicationSearchCriteria.builder().tenantId("pb.amritsar")
+                .applicationNumber("PT-1").build();
         PetRegistrationApplication full = PetRegistrationApplication.builder().applicationNumber("PT-1")
                 .mobileNumber("9876543210").build();
         when(petRegistrationRepository.getApplications(criteria)).thenReturn(List.of(full));

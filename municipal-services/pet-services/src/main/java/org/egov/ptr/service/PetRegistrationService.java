@@ -7,30 +7,29 @@ import static org.egov.ptr.util.PTRConstants.RENEW_PET_APPLICATION;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
-import java.util.Map;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
+import org.apache.commons.lang3.StringUtils;
 import org.egov.common.contract.request.RequestInfo;
+import org.egov.common.contract.request.Role;
+import org.egov.common.contract.request.User;
 import org.egov.ptr.config.PetConfiguration;
 import org.egov.ptr.models.PetApplicationSearchCriteria;
 import org.egov.ptr.models.PetRegistrationApplication;
 import org.egov.ptr.models.PetRegistrationRequest;
 import org.egov.ptr.models.workflow.State;
-import org.egov.ptr.util.PTRConstants;
-import org.egov.tracer.model.CustomException;
 import org.egov.ptr.producer.Producer;
 import org.egov.ptr.repository.PetRegistrationRepository;
 import org.egov.ptr.user.service.PetIdentityService;
 import org.egov.ptr.user.service.PetIdentityService.IdentitySnapshot;
+import org.egov.ptr.util.PTRConstants;
 import org.egov.ptr.validator.PetApplicationValidator;
-import org.apache.commons.lang3.StringUtils;
+import org.egov.tracer.model.CustomException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
-
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonMappingException;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -75,7 +74,6 @@ public class PetRegistrationService {
 
 		enrichmentService.enrichPetApplication(petRegistrationRequest);
 
-		// Resolve the citizen in egov-user and keep copied identity out of the persisted payload
 		Map<PetRegistrationApplication, IdentitySnapshot> snapshots = new IdentityHashMap<>();
 		petRegistrationRequest.getPetRegistrationApplications().forEach(application -> snapshots.put(application,
 				identityService.resolveAndStrip(petRegistrationRequest.getRequestInfo(), application)));
@@ -96,17 +94,11 @@ public class PetRegistrationService {
 		return petRegistrationRequest.getPetRegistrationApplications();
 	}
 
-	/**
-	 * Searches for pet registration applications based on search criteria.
-	 *
-	 * @param requestInfo The request information.
-	 * @param petApplicationSearchCriteria The search criteria.
-	 * @return List of matching pet registration applications.
-	 */
 	public List<PetRegistrationApplication> searchPtrApplications(RequestInfo requestInfo,
 			PetApplicationSearchCriteria petApplicationSearchCriteria) {
 
-		identityService.applyMobileUserFilter(petApplicationSearchCriteria, requestInfo);
+		requireTenantId(petApplicationSearchCriteria);
+		prepareSearchCriteria(petApplicationSearchCriteria, requestInfo);
 		List<PetRegistrationApplication> applications = petRegistrationRepository
 				.getApplications(petApplicationSearchCriteria);
 
@@ -117,14 +109,13 @@ public class PetRegistrationService {
 		return applications.stream().map(identityService::toSummary).collect(Collectors.toList());
 	}
 
-	/**
-	 * Returns full pet registration applications, including contact details, address and documents.
-	 * The application number or ids are mandatory so a caller cannot pull every application in one call.
-	 *
-	 * @param requestInfo                  The request information.
-	 * @param petApplicationSearchCriteria Criteria carrying applicationNumber, listOfApplicationNumbers or ids.
-	 * @return List of matching applications with personal details from egov-user.
-	 */
+	public Integer countPtrApplications(RequestInfo requestInfo,
+			PetApplicationSearchCriteria petApplicationSearchCriteria) {
+		requireTenantId(petApplicationSearchCriteria);
+		prepareSearchCriteria(petApplicationSearchCriteria, requestInfo);
+		return petRegistrationRepository.getApplicationCount(petApplicationSearchCriteria);
+	}
+
 	public List<PetRegistrationApplication> detailSearchPtrApplications(RequestInfo requestInfo,
 			PetApplicationSearchCriteria petApplicationSearchCriteria) {
 
@@ -134,30 +125,37 @@ public class PetRegistrationService {
 			throw new CustomException(PTRConstants.PET_DETAIL_SEARCH_KEY_REQUIRED,
 					PTRConstants.PET_DETAIL_SEARCH_KEY_REQUIRED_MESSAGE);
 		}
+		requireTenantId(petApplicationSearchCriteria);
 		petApplicationSearchCriteria.setUserUuids(null);
+		prepareSearchCriteria(petApplicationSearchCriteria, requestInfo);
 		List<PetRegistrationApplication> applications = petRegistrationRepository
 				.getApplications(petApplicationSearchCriteria);
 
 		if (CollectionUtils.isEmpty(applications))
 			return new ArrayList<>();
 
+		User caller = requestInfo != null ? requestInfo.getUserInfo() : null;
+		if (isCitizen(caller)) {
+			applications = applications.stream()
+					.filter(application -> identityService.isVisibleToCitizen(caller, application))
+					.collect(Collectors.toList());
+			if (CollectionUtils.isEmpty(applications)) {
+				return new ArrayList<>();
+			}
+		}
+
 		identityService.enrich(applications, requestInfo, false);
 		return applications;
 	}
 
-	/**
-	 * Updates an existing pet registration application.
-	 * Validates, updates workflow status, enriches, and triggers payment demand if applicable.
-	 *
-	 * @param petRegistrationRequest The request containing updated pet registration details.
-	 * @return The updated pet registration application.
-	 */
 	public PetRegistrationApplication updatePtrApplication(PetRegistrationRequest petRegistrationRequest) {
-		
+
 		PetRegistrationApplication existingApplication = validator
 				.validateApplicationExistence(petRegistrationRequest.getPetRegistrationApplications().get(0));
 		identityService.enrich(Collections.singletonList(existingApplication), petRegistrationRequest.getRequestInfo(),
 				false);
+		requireApplicantDetailsForApprove(existingApplication,
+				petRegistrationRequest.getPetRegistrationApplications().get(0).getWorkflow().getAction());
 		existingApplication.setWorkflow(petRegistrationRequest.getPetRegistrationApplications().get(0).getWorkflow());
 		petRegistrationRequest.setPetRegistrationApplications(Collections.singletonList(existingApplication));
 
@@ -169,6 +167,74 @@ public class PetRegistrationService {
 		enrichmentService.enrichPetApplicationUponUpdate(state.getApplicationStatus(), petRegistrationRequest);
 		producer.push(config.getUpdatePtrTopic(), petRegistrationRequest);
 		return petRegistrationRequest.getPetRegistrationApplications().get(0);
+	}
+
+	private void requireTenantId(PetApplicationSearchCriteria criteria) {
+		if (criteria == null || StringUtils.isBlank(criteria.getTenantId())) {
+			throw new CustomException(PTRConstants.PET_SEARCH_TENANT_REQUIRED,
+					PTRConstants.PET_SEARCH_TENANT_REQUIRED_MESSAGE);
+		}
+	}
+
+	private void prepareSearchCriteria(PetApplicationSearchCriteria criteria, RequestInfo requestInfo) {
+		if (criteria.isSearchFiltersPrepared()) {
+			return;
+		}
+		scopeCitizenSearchCriteria(criteria, requestInfo);
+		applyPaginationDefaults(criteria);
+		identityService.applyMobileUserFilter(criteria, requestInfo);
+		criteria.setSearchFiltersPrepared(true);
+	}
+
+	private void scopeCitizenSearchCriteria(PetApplicationSearchCriteria criteria, RequestInfo requestInfo) {
+		User caller = requestInfo != null ? requestInfo.getUserInfo() : null;
+		if (!isCitizen(caller)) {
+			return;
+		}
+		criteria.setCitizenOwnerUuid(caller.getUuid());
+		criteria.setMobileNumber(null);
+	}
+
+	private void applyPaginationDefaults(PetApplicationSearchCriteria criteria) {
+		int limit = criteria.getLimit() != null ? criteria.getLimit() : config.getDefaultSearchLimit();
+		int offset = criteria.getOffset() != null ? criteria.getOffset() : config.getDefaultSearchOffset();
+		if (limit > config.getMaxSearchLimit()) {
+			limit = config.getMaxSearchLimit();
+		}
+		if (limit < 1) {
+			limit = config.getDefaultSearchLimit();
+		}
+		if (offset < 0) {
+			offset = config.getDefaultSearchOffset();
+		}
+		criteria.setLimit(limit);
+		criteria.setOffset(offset);
+	}
+
+	private boolean isCitizen(User caller) {
+		if (caller == null || CollectionUtils.isEmpty(caller.getRoles())) {
+			return PTRConstants.CITIZEN.equalsIgnoreCase(caller != null ? caller.getType() : null);
+		}
+		for (Role role : caller.getRoles()) {
+			if (role != null && PTRConstants.CITIZEN.equalsIgnoreCase(role.getCode())) {
+				return true;
+			}
+		}
+		return PTRConstants.CITIZEN.equalsIgnoreCase(caller.getType());
+	}
+
+	private void requireApplicantDetailsForApprove(PetRegistrationApplication application, String workflowAction) {
+		if (!ACTION_APPROVE.equals(workflowAction)) {
+			return;
+		}
+		if (StringUtils.isBlank(application.getUserUuid())) {
+			return;
+		}
+		if (StringUtils.isBlank(application.getApplicantName())
+				|| StringUtils.isBlank(application.getMobileNumber())) {
+			throw new CustomException(PTRConstants.USER_ENRICHMENT_FAILED,
+					PTRConstants.USER_ENRICHMENT_FAILED_MESSAGE);
+		}
 	}
 
 }

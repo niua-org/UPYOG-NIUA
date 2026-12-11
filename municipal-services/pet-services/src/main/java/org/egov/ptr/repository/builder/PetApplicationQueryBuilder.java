@@ -1,5 +1,6 @@
 package org.egov.ptr.repository.builder;
 
+import org.apache.commons.lang3.StringUtils;
 import org.egov.ptr.models.PetApplicationSearchCriteria;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
@@ -12,6 +13,8 @@ public class PetApplicationQueryBuilder {
 
 	// This is to fetch distinct tenant ids for scheduler service to expire applications
 	public static final String TENANTIDQUERY = "select distinct(tenantid) from eg_ptr_registration;";
+
+	private static final String COUNT_WRAPPER = " SELECT COUNT(DISTINCT ptr.id) FROM ( %s ) count_src";
 
 	// Updated BASE_PTR_QUERY
 	private static final String BASE_PTR_QUERY = " SELECT ptr.id as pid, ptr.tenantid as ptenantid, ptr.applicationnumber as papplicationnumber, "
@@ -47,11 +50,27 @@ public class PetApplicationQueryBuilder {
 
 	public String getPetApplicationSearchQuery(PetApplicationSearchCriteria criteria, List<Object> preparedStmtList) {
 		StringBuilder query = new StringBuilder(BASE_PTR_QUERY);
-		query.append(PET_SELECT_QUERY);
-		query.append(ADDRESS_SELECT_QUERY);
-		query.append(DOCUMENTS_SELECT_QUERY);
+		if (!criteria.isCountCall()) {
+			query.append(PET_SELECT_QUERY);
+			query.append(ADDRESS_SELECT_QUERY);
+			query.append(DOCUMENTS_SELECT_QUERY);
+		}
 		query.append(FROM_TABLES);
+		appendSearchFilters(criteria, query, preparedStmtList);
+		if (criteria.isCountCall()) {
+			return String.format(COUNT_WRAPPER, query);
+		}
+		query.append(ORDERBY_CREATEDTIME);
+		if (criteria.getLimit() != null && criteria.getOffset() != null) {
+			query.append(" LIMIT ? OFFSET ? ");
+			preparedStmtList.add(criteria.getLimit());
+			preparedStmtList.add(criteria.getOffset());
+		}
+		return query.toString();
+	}
 
+	private void appendSearchFilters(PetApplicationSearchCriteria criteria, StringBuilder query,
+			List<Object> preparedStmtList) {
 		if (!ObjectUtils.isEmpty(criteria.getTenantId())) {
 			addClauseIfRequired(query, preparedStmtList);
 			query.append(" ptr.tenantid = ? ");
@@ -74,12 +93,13 @@ public class PetApplicationQueryBuilder {
 		}
 		if (!ObjectUtils.isEmpty(criteria.getListOfApplicationNumbers())) {
 			List<String> applicationNumbers = criteria.getListOfApplicationNumbers();
-			addClauseIfRequired(query,preparedStmtList);
+			addClauseIfRequired(query, preparedStmtList);
 			query.append(" ptr.applicationnumber IN (")
 					.append(createQuery(applicationNumbers))
 					.append(")");
 			addToPreparedStatement(preparedStmtList, applicationNumbers);
 		}
+		appendCitizenOwnerFilter(criteria, query, preparedStmtList);
 		if (!ObjectUtils.isEmpty(criteria.getMobileNumber())) {
 			addClauseIfRequired(query, preparedStmtList);
 			if (CollectionUtils.isEmpty(criteria.getUserUuids())) {
@@ -117,11 +137,17 @@ public class PetApplicationQueryBuilder {
 			query.append(" ptr.validitydate >= ? ");
 			preparedStmtList.add(criteria.getValidityDate());
 		}
-		// order pet registration applications based on their createdtime in latest
-		// first manner
-		query.append(ORDERBY_CREATEDTIME);
+	}
 
-		return query.toString();
+	private void appendCitizenOwnerFilter(PetApplicationSearchCriteria criteria, StringBuilder query,
+			List<Object> preparedStmtList) {
+		if (StringUtils.isBlank(criteria.getCitizenOwnerUuid())) {
+			return;
+		}
+		addClauseIfRequired(query, preparedStmtList);
+		query.append(" (ptr.createdby = ? OR ptr.user_uuid = ?) ");
+		preparedStmtList.add(criteria.getCitizenOwnerUuid());
+		preparedStmtList.add(criteria.getCitizenOwnerUuid());
 	}
 
 	private void addClauseIfRequired(StringBuilder query, List<Object> preparedStmtList) {

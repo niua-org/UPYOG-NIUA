@@ -55,8 +55,24 @@ public class PetApplicationSearchCriteria {
 	@JsonProperty("applicationType")
 	private String applicationType = null;
 
+	@JsonProperty("offset")
+	private Integer offset;
+
+	@JsonProperty("limit")
+	private Integer limit;
+
 	/** Citizen uuids resolved from {@code mobileNumber}; set by the service and never read from the request. */
 	@JsonIgnore
 	private List<String> userUuids;
+
+	/** Limits results to applications owned by this citizen ({@code createdby} or {@code user_uuid}). */
+	@JsonIgnore
+	private String citizenOwnerUuid;
+
+	@JsonIgnore
+	private boolean countCall;
+
+	@JsonIgnore
+	private boolean searchFiltersPrepared;
 
 }
