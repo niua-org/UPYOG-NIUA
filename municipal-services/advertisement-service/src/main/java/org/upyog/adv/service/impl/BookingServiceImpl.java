@@ -5,28 +5,35 @@ import jakarta.validation.constraints.NotNull;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-
 import org.apache.commons.lang.StringUtils;
 import org.egov.common.contract.request.RequestInfo;
+import org.egov.common.contract.request.User;
+import org.egov.common.contract.request.User;
 import org.egov.tracer.model.CustomException;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
+import org.upyog.adv.config.BookingConfiguration;
 import org.upyog.adv.constants.BookingConstants;
 import org.upyog.adv.enums.BookingStatusEnum;
 import org.upyog.adv.repository.BookingRepository;
-import org.upyog.adv.service.ADVEncryptionService;
 import org.upyog.adv.service.BookingService;
 import org.upyog.adv.service.DemandService;
 import org.upyog.adv.service.EnrichmentService;
 import org.upyog.adv.service.PaymentTimerService;
+import org.upyog.adv.user.mapper.UserAddressMapper;
+import org.upyog.adv.user.model.AddressV2;
+import org.upyog.adv.user.service.UserIdentityResolutionService;
 import org.upyog.adv.util.BookingUtil;
+import org.upyog.adv.util.EncryptionDecryptionUtil;
 import org.upyog.adv.util.MdmsUtil;
 import org.upyog.adv.validator.BookingValidator;
 import org.upyog.adv.web.models.AdvertisementDraftDetail;
@@ -37,6 +44,7 @@ import org.upyog.adv.web.models.AdvertisementSlotSearchCriteria;
 import org.upyog.adv.web.models.ApplicantDetail;
 import org.upyog.adv.web.models.BookingDetail;
 import org.upyog.adv.web.models.BookingRequest;
+import org.upyog.adv.web.models.CartDetail;
 
 import digit.models.coremodels.PaymentDetail;
 import lombok.NonNull;
@@ -62,18 +70,31 @@ public class BookingServiceImpl implements BookingService {
 	private final EnrichmentService enrichmentService;
 	private final DemandService demandService;
 	private final PaymentTimerService paymentTimerService;
-	private final ADVEncryptionService encryptionService;
+	private final UserIdentityResolutionService userIdentityResolutionService;
+	private final BookingConfiguration bookingConfiguration;
+	private final UserAddressMapper userAddressMapper;
+	private final EncryptionDecryptionUtil encryptionDecryptionUtil;
 
+	/**
+	 * Constructs a {@link BookingServiceImpl} with all required dependencies.
+	 */
 	public BookingServiceImpl(MdmsUtil mdmsUtil, @Lazy BookingRepository bookingRepository,
 			BookingValidator bookingValidator, EnrichmentService enrichmentService, DemandService demandService,
-			PaymentTimerService paymentTimerService, ADVEncryptionService encryptionService) {
+			PaymentTimerService paymentTimerService,
+			UserIdentityResolutionService userIdentityResolutionService,
+			BookingConfiguration bookingConfiguration,
+			UserAddressMapper userAddressMapper,
+			EncryptionDecryptionUtil encryptionDecryptionUtil) {
 		this.mdmsUtil = mdmsUtil;
 		this.bookingRepository = bookingRepository;
 		this.bookingValidator = bookingValidator;
 		this.enrichmentService = enrichmentService;
 		this.demandService = demandService;
 		this.paymentTimerService = paymentTimerService;
-		this.encryptionService = encryptionService;
+		this.userIdentityResolutionService = userIdentityResolutionService;
+		this.bookingConfiguration = bookingConfiguration;
+		this.userAddressMapper = userAddressMapper;
+		this.encryptionDecryptionUtil = encryptionDecryptionUtil;
 	}
 
 	/**
@@ -101,23 +122,63 @@ public class BookingServiceImpl implements BookingService {
 		// 1. Validate request master data to confirm it has only valid data in records
 		bookingValidator.validateCreate(bookingRequest, mdmsData);
 
-		// 2. Add fields that has custom logic like booking no, ids using UUID
+		// 2. Resolve or conditionally create citizen userUuid and addressId in egov-user
+		BookingDetail bookingApplication = bookingRequest.getBookingApplication();
+		if (StringUtils.isNotBlank(bookingApplication.getDraftId())
+				&& !bookingRepository.draftExists(bookingApplication.getDraftId(), uuid)) {
+			throw new CustomException(BookingConstants.INVALID_DRAFT_ID, "Draft not found or already used");
+		}
+		if (bookingApplication.getApplicantDetail() != null
+				&& StringUtils.isNotBlank(bookingApplication.getApplicantDetail().getApplicantAlternateMobileNo())) {
+			ApplicantDetail toEncrypt = ApplicantDetail.builder()
+					.applicantAlternateMobileNo(
+							bookingApplication.getApplicantDetail().getApplicantAlternateMobileNo())
+					.build();
+			ApplicantDetail encrypted = encryptionDecryptionUtil.encryptObject(toEncrypt,
+					BookingConstants.ADV_APPLICANT_DETAIL_ENCRYPTION_KEY, ApplicantDetail.class);
+			bookingApplication.setAlternateMobileNo(
+					encrypted != null ? encrypted.getApplicantAlternateMobileNo() : null);
+		}
+		enforceUserUuidAccess(bookingRequest.getRequestInfo(), bookingApplication);
+		boolean autoCreateUser = bookingConfiguration.isAutoCreateUserDefault();
+		boolean autoCreateAddress = bookingConfiguration.isAutoCreateAddressDefault();
+
+		AddressV2 addressInput = userAddressMapper.toAddressV2Input(
+				bookingApplication.getAddress(), bookingApplication.getTenantId());
+
+		String resolvedUserUuid = userIdentityResolutionService.resolveOrCreateUserUuid(
+				bookingRequest.getRequestInfo(),
+				bookingApplication.getUserUuid(),
+				userAddressMapper.toUserInput(bookingApplication.getApplicantDetail()),
+				addressInput,
+				bookingApplication.getTenantId(),
+				autoCreateUser);
+		bookingApplication.setUserUuid(resolvedUserUuid);
+
+		Long resolvedAddressId = userIdentityResolutionService.resolveOrCreateAddressId(
+				bookingRequest.getRequestInfo(),
+				bookingApplication.getAddressId(),
+				resolvedUserUuid,
+				addressInput,
+				bookingApplication.getTenantId(),
+				autoCreateAddress);
+		bookingApplication.setAddressId(resolvedAddressId);
+
+		// 3. Add fields that has custom logic like booking no, ids using UUID
 		enrichmentService.enrichCreateBookingRequest(bookingRequest);
 
-		// ENcrypt PII data of applicant
-		encryptionService.encryptObject(bookingRequest);
+		demandService.createDemand(bookingRequest, mdmsData, true);
 
-	    demandService.createDemand(bookingRequest, mdmsData, true);
-
-		// 4.Persist the request using persister service
+		// 4. Persist the request using persister service
 		bookingRepository.saveBooking(bookingRequest);
+		// Clear ciphertext after Kafka push so raw encrypted alternateMobileNo is not returned in the HTTP response
+		bookingApplication.setAlternateMobileNo(null);
 
 		String draftId = bookingRequest.getBookingApplication().getDraftId();
 
 		String bookingId = bookingRequest.getBookingApplication().getBookingId();
 
-		BookingDetail bookingDetails = encryptionService.decryptObject(bookingRequest.getBookingApplication(),
-				bookingRequest.getRequestInfo());
+		BookingDetail bookingDetails = bookingRequest.getBookingApplication();
 
 		List<AdvertisementDraftDetail> draftData = bookingRepository.getDraftData(uuid);
 		
@@ -147,23 +208,11 @@ public class BookingServiceImpl implements BookingService {
 			RequestInfo info) {
 		log.info("loading data based on criteria" + advertisementSearchCriteria);
 
-		if (advertisementSearchCriteria.getMobileNumber() != null
-				|| advertisementSearchCriteria.getApplicantName() != null) {
+		scopeCitizenSearchCriteria(advertisementSearchCriteria, info);
+		bookingValidator.validateSearch(info, advertisementSearchCriteria);
 
-			ApplicantDetail applicantDetail = ApplicantDetail.builder()
-					.applicantMobileNo(advertisementSearchCriteria.getMobileNumber())
-					.applicantName(advertisementSearchCriteria.getApplicantName()).build();
-			BookingDetail bookingDetail = BookingDetail.builder().applicantDetail(applicantDetail).build();
-			BookingRequest bookingRequest = BookingRequest.builder().bookingApplication(bookingDetail).requestInfo(info)
-					.build();
-
-			bookingDetail = encryptionService.encryptObject(bookingRequest);
-
-			advertisementSearchCriteria.setMobileNumber(bookingDetail.getApplicantDetail().getApplicantMobileNo());
-			advertisementSearchCriteria.setApplicantName(bookingDetail.getApplicantDetail().getApplicantName());
-
-			log.info("loading data based on criteria after encrypting mobile no : " + advertisementSearchCriteria);
-
+		if (!resolveUserUuidFilter(advertisementSearchCriteria, info)) {
+			return Collections.emptyList();
 		}
 
 		List<BookingDetail> bookingDetails = bookingRepository.getBookingDetails(advertisementSearchCriteria);
@@ -171,15 +220,134 @@ public class BookingServiceImpl implements BookingService {
 		if (CollectionUtils.isEmpty(bookingDetails)) {
 			return bookingDetails;
 		}
-		bookingDetails = encryptionService.decryptObject(bookingDetails, info);
+		enrichBookingUsersAndAddresses(bookingDetails, info, false);
 
 		return bookingDetails;
+	}
+
+	/**
+	 * Searches advertisement bookings and returns a lightweight summary projection
+	 * containing only core booking fields, applicant name, and cart location/date.
+	 *
+	 * @param advertisementSearchCriteria search criteria
+	 * @param info                        request metadata
+	 * @return list of summary {@link BookingDetail} records
+	 */
+	@Override
+	public List<BookingDetail> getBookingSummary(AdvertisementSearchCriteria advertisementSearchCriteria,
+			RequestInfo info) {
+		log.info("loading summary data based on criteria" + advertisementSearchCriteria);
+
+		scopeCitizenSearchCriteria(advertisementSearchCriteria, info);
+		bookingValidator.validateSearch(info, advertisementSearchCriteria);
+
+		if (!resolveUserUuidFilter(advertisementSearchCriteria, info)) {
+			return Collections.emptyList();
+		}
+
+		List<BookingDetail> bookingDetails = bookingRepository.getBookingDetails(advertisementSearchCriteria);
+
+		if (CollectionUtils.isEmpty(bookingDetails)) {
+			return bookingDetails;
+		}
+		enrichBookingUsersAndAddresses(bookingDetails, info, true);
+
+		return bookingDetails.stream()
+				.map(this::toSummaryBookingDetail)
+				.collect(Collectors.toList());
 	}
 
 	@Override
 	public Integer getBookingCount(@Valid AdvertisementSearchCriteria criteria, @NonNull RequestInfo requestInfo) {
 		criteria.setCountCall(true);
+		if (!resolveUserUuidFilter(criteria, requestInfo)) {
+			return 0;
+		}
 		return bookingRepository.getBookingCount(criteria);
+	}
+
+	/**
+	 * Pre-resolves {@code mobileNumber} and {@code applicantName} filters via {@code egov-user}
+	 * into {@code criteria.userUuids}. Returns {@code false} when filters were supplied but no
+	 * matching users exist so callers can short-circuit.
+	 */
+	private boolean resolveUserUuidFilter(AdvertisementSearchCriteria criteria, RequestInfo info) {
+		if (criteria.getMobileNumber() == null && criteria.getApplicantName() == null) {
+			return true;
+		}
+		List<String> matchedUuids = userIdentityResolutionService.searchUserUuids(
+				info,
+				criteria.getTenantId(),
+				criteria.getMobileNumber(),
+				criteria.getApplicantName());
+		if (CollectionUtils.isEmpty(matchedUuids)) {
+			return false;
+		}
+		criteria.setUserUuids(matchedUuids);
+		return true;
+	}
+
+	/**
+	 * Enriches fetched bookings with citizen details (batched {@code /user/_search})
+	 * and address details ({@code /address/_search} by {@code addressId}).
+	 */
+	private void enrichBookingUsersAndAddresses(List<BookingDetail> bookingDetails, RequestInfo info,
+			boolean summaryOnly) {
+		List<String> userUuids = bookingDetails.stream()
+				.map(BookingDetail::getUserUuid)
+				.filter(StringUtils::isNotBlank)
+				.distinct()
+				.collect(Collectors.toList());
+
+		Map<String, User> usersMap = userIdentityResolutionService.fetchUsersMap(info, userUuids);
+		Map<Long, AddressV2> addressesMap = summaryOnly
+				? Collections.emptyMap()
+				: userIdentityResolutionService.fetchAddressesMap(info, userUuids);
+
+		List<BookingDetail> bookingsWithAltMobile = new ArrayList<>();
+		List<ApplicantDetail> toDecryptList = new ArrayList<>();
+
+		for (BookingDetail booking : bookingDetails) {
+			if (StringUtils.isNotBlank(booking.getUserUuid())) {
+				User user = usersMap.get(booking.getUserUuid());
+				if (user != null) {
+					booking.setApplicantDetail(userAddressMapper.toApplicantDetail(booking.getBookingId(), user));
+					if (!summaryOnly && StringUtils.isNotBlank(booking.getAlternateMobileNo())) {
+						bookingsWithAltMobile.add(booking);
+						toDecryptList.add(ApplicantDetail.builder()
+								.applicantAlternateMobileNo(booking.getAlternateMobileNo())
+								.build());
+					}
+				}
+			}
+			booking.setAlternateMobileNo(null);
+			if (!summaryOnly && booking.getAddressId() != null) {
+				AddressV2 addr = addressesMap.get(booking.getAddressId());
+				if (addr == null) {
+					addr = userIdentityResolutionService.fetchAddressById(info, booking.getAddressId());
+				}
+				if (addr != null) {
+					booking.setAddress(userAddressMapper.toAdvAddress(addr));
+				}
+			}
+		}
+
+		if (!toDecryptList.isEmpty()) {
+			List<ApplicantDetail> decryptedList = encryptionDecryptionUtil.decryptObject(toDecryptList,
+					BookingConstants.ADV_APPLICANT_DETAIL_PLAIN_DECRYPTION_KEY, ApplicantDetail.class, info);
+			for (int i = 0; i < bookingsWithAltMobile.size(); i++) {
+				ApplicantDetail decrypted = decryptedList != null && i < decryptedList.size()
+						? decryptedList.get(i)
+						: null;
+				if (decrypted != null && StringUtils.isNotBlank(decrypted.getApplicantAlternateMobileNo())) {
+					bookingsWithAltMobile.get(i).getApplicantDetail()
+							.setApplicantAlternateMobileNo(decrypted.getApplicantAlternateMobileNo());
+				} else {
+					log.warn("Failed to decrypt alternateMobileNo for bookingId: {}",
+							bookingsWithAltMobile.get(i).getBookingId());
+				}
+			}
+		}
 	}
 
 	/**
@@ -542,6 +710,82 @@ public class BookingServiceImpl implements BookingService {
 			bookingRepository.deleteDraftApplication(draftId);
 		}
 		return BookingConstants.DRAFT_DISCARDED;
+	}
+
+	/**
+	 * Projects a full {@link BookingDetail} into a summary view with only core fields.
+	 */
+	private BookingDetail toSummaryBookingDetail(BookingDetail bookingDetail) {
+		ApplicantDetail summaryApplicant = null;
+		if (bookingDetail.getApplicantDetail() != null) {
+			summaryApplicant = ApplicantDetail.builder()
+					.applicantName(bookingDetail.getApplicantDetail().getApplicantName())
+					.build();
+		}
+		List<CartDetail> summaryCart = null;
+		if (bookingDetail.getCartDetails() != null) {
+			summaryCart = bookingDetail.getCartDetails().stream()
+					.map(cartDetail -> CartDetail.builder()
+							.location(cartDetail.getLocation())
+							.bookingDate(cartDetail.getBookingDate())
+							.build())
+					.collect(Collectors.toList());
+		}
+		return BookingDetail.builder()
+				.bookingId(bookingDetail.getBookingId())
+				.bookingNo(bookingDetail.getBookingNo())
+				.userUuid(bookingDetail.getUserUuid())
+				.bookingStatus(bookingDetail.getBookingStatus())
+				.applicationDate(bookingDetail.getApplicationDate())
+				.applicantDetail(summaryApplicant)
+				.cartDetails(summaryCart)
+				.build();
+	}
+
+	/**
+	 * Restricts search criteria for {@code CITIZEN} callers to their own {@code userUuid}
+	 * and clears {@code mobileNumber} and {@code applicantName} filters.
+	 */
+	private void scopeCitizenSearchCriteria(AdvertisementSearchCriteria criteria, RequestInfo info) {
+		User caller = info != null ? info.getUserInfo() : null;
+		if (caller != null && BookingConstants.CITIZEN.equalsIgnoreCase(caller.getType())
+				&& StringUtils.isNotBlank(caller.getUuid())) {
+			criteria.setUserUuids(Collections.singletonList(caller.getUuid()));
+			criteria.setMobileNumber(null);
+			criteria.setApplicantName(null);
+		}
+	}
+
+	/**
+	 * Enforces caller authorization on {@code bookingApplication.userUuid}:
+	 * citizens may only book for themselves; employees with roles may specify another {@code userUuid}.
+	 */
+	private void enforceUserUuidAccess(RequestInfo requestInfo, BookingDetail bookingApplication) {
+		User caller = requestInfo != null ? requestInfo.getUserInfo() : null;
+		if (caller == null) {
+			throw new CustomException(BookingConstants.UNAUTHORIZED_USER_UUID,
+					"Caller userInfo is required");
+		}
+		String requestedUuid = bookingApplication.getUserUuid();
+		if (BookingConstants.CITIZEN.equalsIgnoreCase(caller.getType())) {
+			if (StringUtils.isNotBlank(requestedUuid) && !requestedUuid.trim().equals(caller.getUuid())) {
+				throw new CustomException(BookingConstants.INVALID_USER_UUID,
+						"Citizen caller cannot specify another user's userUuid");
+			}
+			bookingApplication.setUserUuid(caller.getUuid());
+		} else if (StringUtils.isNotBlank(requestedUuid)) {
+			List<String> allowedRoles = bookingConfiguration.getBookingOnBehalfRoles();
+			boolean hasAllowedRole = BookingConstants.EMPLOYEE.equalsIgnoreCase(caller.getType())
+					&& !CollectionUtils.isEmpty(caller.getRoles())
+					&& !CollectionUtils.isEmpty(allowedRoles)
+					&& caller.getRoles().stream()
+							.anyMatch(role -> role != null && allowedRoles.stream()
+									.anyMatch(allowed -> allowed.equalsIgnoreCase(role.getCode())));
+			if (!hasAllowedRole) {
+				throw new CustomException(BookingConstants.UNAUTHORIZED_USER_UUID,
+						"Caller is not authorized to specify userUuid");
+			}
+		}
 	}
 
 }

@@ -45,6 +45,16 @@ public interface BookingService {
 	List<AdvertisementSlotAvailabilityDetail> checkAdvertisementSlotAvailability(AdvertisementSlotSearchCriteria criteria, RequestInfo requestInfo) ;
 
 	List<BookingDetail> getBookingDetails(AdvertisementSearchCriteria bookingSearchCriteria, RequestInfo info);
+
+	/**
+	 * Searches advertisement bookings and returns a lightweight summary projection
+	 * (skipping address and document enrichment).
+	 *
+	 * @param bookingSearchCriteria search criteria
+	 * @param info                  request metadata
+	 * @return list of summary {@link BookingDetail} records
+	 */
+	List<BookingDetail> getBookingSummary(AdvertisementSearchCriteria bookingSearchCriteria, RequestInfo info);
 	Integer getBookingCount(@Valid AdvertisementSearchCriteria criteria, @NonNull RequestInfo requestInfo);
 	
 	BookingDetail updateBooking(@Valid BookingRequest bookingRequest, PaymentDetail paymentDetail, BookingStatusEnum bookingStatusEnum);

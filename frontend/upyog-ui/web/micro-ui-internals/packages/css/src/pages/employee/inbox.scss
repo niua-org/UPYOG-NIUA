@@ -1245,8 +1245,16 @@
         .radio-button-wrap,
         .checkbox-wrap {
           padding: 4px 0 !important;
+          margin-bottom: 6px !important;
           font-size: 13.5px !important;
           color: var(--inbox-text-secondary) !important;
+
+          .label {
+            font-size: 13.5px !important;
+            line-height: 1.4 !important;
+            color: var(--inbox-text-secondary) !important;
+            top: 2px !important;
+          }
         }
 
         /* Tag Chips */

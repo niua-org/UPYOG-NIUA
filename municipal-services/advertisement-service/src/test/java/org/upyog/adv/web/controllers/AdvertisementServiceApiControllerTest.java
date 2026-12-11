@@ -67,12 +67,18 @@ class AdvertisementServiceApiControllerTest {
 	@Mock
 	private AdvertisementValidationService validationService;
 
+	@Mock
+	private org.upyog.adv.service.BookingBackfillService bookingBackfillService;
+
+	@Mock
+	private org.upyog.adv.config.BookingConfiguration bookingConfiguration;
+
 	private MockMvc mockMvc;
 
 	@BeforeEach
 	void setUp() {
 		AdvertisementServiceApiController controller = new AdvertisementServiceApiController(validationService,
-				bookingService, demandService);
+				bookingService, demandService, bookingBackfillService, bookingConfiguration);
 		mockMvc = MockMvcBuilders.standaloneSetup(controller).setValidator(NO_OP_VALIDATOR).build();
 	}
 
