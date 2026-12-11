@@ -150,9 +150,11 @@ const GCEdIt = () => {
           garbageApplications: [
             {
               ...formdata,
-              workflowAction: "EDIT",
-              workflowComment: "Application resubmitted by citizen",
-              isOnlyWorkflowCall: true,
+              workflow: {
+                action: "EDIT",
+                comments: "Application resubmitted by citizen",
+                assignes: [],
+              },
             },
           ],
         };

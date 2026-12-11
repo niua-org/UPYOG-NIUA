@@ -225,6 +225,7 @@ const GCSpecifications = ({ t, config, onSelect, formData }) => {
         subCategory &&
         subCategoryType &&
         hasValidUnits &&
+        specialCategory &&
         (!isMultiCollection || occupancyType !== "FULLY_RENTED" || (tenants && tenants.length > 0)) &&
         tenants.every((tUnit) => tUnit.floorNo && tUnit.name?.trim().length >= 2 && /^[5-9]\d{9}$/.test(tUnit.mobileNumber));
 
