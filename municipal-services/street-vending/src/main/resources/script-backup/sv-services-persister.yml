@@ -217,7 +217,10 @@
             application_created_by,
             locality,
             payment_receipt_id,
-            vending_license_id
+            vending_license_id,
+            vendor_uuid,
+            permanent_address_id,
+            correspondence_address_id
           )
           SELECT 
             application_id,
@@ -245,7 +248,10 @@
             application_created_by,
             locality,
             payment_receipt_id,
-            vending_license_id
+            vending_license_id,
+            vendor_uuid,
+            permanent_address_id,
+            correspondence_address_id
           FROM public.eg_sv_street_vending_detail
           WHERE application_id = ?;
 
