@@ -112,4 +112,26 @@ class UserIdentityResolutionServiceTest {
 		assertThrows(CustomException.class,
 				() -> service.createAddress(new RequestInfo(), "user-uuid", target));
 	}
+
+	/** Verifies that {@code DUPLICATE_ADDRESS} with no matching type/pincode throws {@link CustomException}. */
+	@Test
+	void createAddress_duplicateWithNoMatchingAddress_throwsException() {
+		when(properties.getUserHost()).thenReturn("http://localhost:8082");
+		when(properties.getUserAddressCreateEndpoint()).thenReturn("/user/address/_create");
+		when(properties.getUserAddressSearchEndpoint()).thenReturn("/user/address/_search");
+
+		AddressV2 target = AddressV2.builder().type("PERMANENT").pinCode("110002").tenantId("pg.citya").build();
+		AddressV2 nonMatching = AddressV2.builder().id(99L).type("CORRESPONDENCE").pinCode("999999").build();
+		AddressResponse searchResponse = AddressResponse.builder().address(List.of(nonMatching)).build();
+
+		ServiceCallException dupEx = mock(ServiceCallException.class);
+		when(dupEx.getMessage()).thenReturn("{\"Errors\":[{\"code\":\"DUPLICATE_ADDRESS\"}]}");
+
+		when(serviceRequestRepository.fetchResult(any(), any()))
+				.thenThrow(dupEx)
+				.thenReturn(objectMapper.convertValue(searchResponse, Map.class));
+
+		assertThrows(CustomException.class,
+				() -> service.createAddress(new RequestInfo(), "user-uuid", target));
+	}
 }

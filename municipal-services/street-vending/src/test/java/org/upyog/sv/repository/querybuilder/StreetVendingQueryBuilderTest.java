@@ -25,4 +25,19 @@ class StreetVendingQueryBuilderTest {
         assertThat(query).contains("sv.tenant_id LIKE ?");
         assertThat(params).contains("%pb.amritsar%");
     }
+
+    /** Verifies that citizen scoping filters by {@code sv.vendor_uuid} rather than {@code sv.createdby}. */
+    @Test
+    void getStreetVendingSearchQuery_withCreatedBy_usesVendorUuidFilter() {
+        StreetVendingSearchCriteria criteria = StreetVendingSearchCriteria.builder()
+                .tenantId("pg.citya")
+                .createdBy(List.of("citizen-uuid-1"))
+                .build();
+        List<Object> params = new ArrayList<>();
+
+        String query = queryBuilder.getStreetVendingSearchQuery(criteria, params);
+
+        assertThat(query).contains("sv.vendor_uuid IN ( ?)");
+        assertThat(params).contains("citizen-uuid-1");
+    }
 }
