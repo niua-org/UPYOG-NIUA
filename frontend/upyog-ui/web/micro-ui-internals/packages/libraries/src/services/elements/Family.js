@@ -1,6 +1,10 @@
 import Urls from "../atoms/urls";
 import { Request, ServiceRequest } from "../atoms/Utils/Request";
 
+/**
+ * All the Endpoints calls and Function called by Profile & Family is Added Heres
+ */
+
 export const FamilyService = {
   validateAadhaar: (details) =>
     ServiceRequest({

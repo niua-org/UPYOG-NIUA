@@ -1,6 +1,9 @@
 import Urls from "../atoms/urls";
 import { ServiceRequest } from "../atoms/Utils/Request";
 
+/**
+ * All Pan, Tan, Gst Verification functions and endpoints call added here
+ */
 export const TaxVerificationService = {
   verifyPan: (data) =>
     ServiceRequest({

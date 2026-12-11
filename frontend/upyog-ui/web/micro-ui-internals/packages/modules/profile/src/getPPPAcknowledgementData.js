@@ -1,14 +1,35 @@
+/**
+ * Checks that a value is present (not undefined, null or an empty string).
+ * @param {*} value
+ * @returns {boolean}
+ */
 const hasValue = (value) => value !== undefined && value !== null && value !== "";
 
+/**
+ * Resolves a family member's display name from the available detail objects.
+ * @param {Object} member - Family member object.
+ * @returns {string} Member name, or empty string when not available.
+ */
 const getMemberName = (member) =>
   member?.name || member?.citizenDetails?.name || member?.profileDetails?.name || "";
 
+/**
+ * Resolves a member's relationship code with the head of family.
+ * @param {Object} member - Family member object.
+ * @returns {string} Relationship code/name, or empty string when not available.
+ */
 const getMemberRelationship = (member) =>
   member?.relationshipWithHead ||
   member?.relationshipWithHof?.code ||
   member?.relationshipWithHof?.name ||
   "";
 
+/**
+ * Translates a value that can be a string or an MDMS-style object ({ i18nKey, code, name }).
+ * @param {string|Object} value - Raw value or option object.
+ * @param {Function} t - Translation function.
+ * @returns {string} Translated text, or empty string when the value is empty.
+ */
 const getTranslatedValue = (value, t) => {
   const translationKey = value?.i18nKey || value?.code || value?.name || value;
   return hasValue(translationKey) ? t(translationKey) : "";
@@ -44,8 +65,12 @@ const formatYesNo = (value, t) => {
   return "";
 };
 
-// ---------- Family level ----------
-
+/**
+ * Builds the family-level rows (ID, application number/date, head, category, status, etc.).
+ * @param {Object} acknowledgement - Family acknowledgement data.
+ * @param {Function} t - Translation function.
+ * @returns {Array<[string, *]>} [label, value] rows; rows without a value are omitted.
+ */
 const getFamilyRows = (acknowledgement, t) => {
   return [
     [t("CORE_COMMON_FAMILY_ID", { defaultValue: "Family ID" }), acknowledgement?.familyId],
@@ -65,6 +90,12 @@ const getFamilyRows = (acknowledgement, t) => {
   ].filter((row) => hasValue(row[1]));
 };
 
+/**
+ * Builds the rows for one family address (full address, ownership, electricity details).
+ * @param {Object} address - Address detail object.
+ * @param {Function} t - Translation function.
+ * @returns {Array<[string, *]>} [label, value] rows; empty array when no address is given.
+ */
 const getAddressRows = (address, t) => {
   if (!address) return [];
   const fullAddress = [
@@ -95,8 +126,14 @@ const getAddressRows = (address, t) => {
   ].filter((row) => hasValue(row[1]));
 };
 
-// ---------- Member level ----------
 
+/**
+ * Builds the profile fields of a member (gender, DOB, contact, marital status, voter,
+ * divyang and identity verification details).
+ * @param {Object} member - Family member object.
+ * @param {Function} t - Translation function.
+ * @returns {Array<{title: string, value: *}>} Items that have a value.
+ */
 const getProfileValues = (member, t) => {
   const profile = member?.profileDetails || {};
   const citizen = member?.citizenDetails || {};
@@ -133,6 +170,12 @@ const getProfileValues = (member, t) => {
   ].filter((item) => hasValue(item.value));
 };
 
+/**
+ * Builds place-of-birth rows. Rows are prefixed with a serial number when there is more than one entry.
+ * @param {Object[]} pobDetails - Place of birth entries.
+ * @param {Function} t - Translation function.
+ * @returns {Array<[string, *]>} [label, value] rows; rows without a value are omitted.
+ */
 const getPobRows = (pobDetails, t) => {
   const rows = [];
   (Array.isArray(pobDetails) ? pobDetails : []).forEach((pob, index) => {
@@ -149,6 +192,12 @@ const getPobRows = (pobDetails, t) => {
   return rows.filter((row) => hasValue(row[1]));
 };
 
+/**
+ * Builds educational detail rows (qualification, institution, passing year).
+ * @param {Object[]} educationalDetails - Education entries.
+ * @param {Function} t - Translation function.
+ * @returns {Array<[string, *]>} [label, value] rows; rows without a value are omitted.
+ */
 const getEducationRows = (educationalDetails, t) => {
   const rows = [];
   (Array.isArray(educationalDetails) ? educationalDetails : []).forEach((edu, index) => {
@@ -162,6 +211,13 @@ const getEducationRows = (educationalDetails, t) => {
   return rows.filter((row) => hasValue(row[1]));
 };
 
+/**
+ * Builds rows for related persons (father, mother, spouse, etc.): type, name, alive status,
+ * Aadhaar number and death date.
+ * @param {Object[]} relationDetails - Relation entries.
+ * @param {Function} t - Translation function.
+ * @returns {Array<[string, *]>} [label, value] rows; rows without a value are omitted.
+ */
 const getRelationRows = (relationDetails, t) => {
   const rows = [];
   (Array.isArray(relationDetails) ? relationDetails : []).forEach((relation, index) => {

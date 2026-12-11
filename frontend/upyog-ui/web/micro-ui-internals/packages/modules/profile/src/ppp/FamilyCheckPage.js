@@ -212,7 +212,6 @@ const FamilyDetailsSection = ({ data, t }) => {
 const PropertySection = ({ data, t }) => {
   if (!data) return <KVRow label="CS_NA" value={null} />;
   const portfolio = Array.isArray(data.propertiesPortfolio) ? data.propertiesPortfolio : [];
-  console.log("portfolio",portfolio)
   if (data.noProperty) {
     return <KVRow label="PROFILE_NO_PROPERTY" value={t("YES")} />;
   }
