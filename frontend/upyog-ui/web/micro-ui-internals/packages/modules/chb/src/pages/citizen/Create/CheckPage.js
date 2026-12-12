@@ -1,3 +1,5 @@
+import { bookingSections } from "../../../config/Create/citizenconfig";
+import BookingSidebar from "./BookingSidebar";
 import {
   Card,
   CardHeader,
@@ -13,10 +15,7 @@ import {
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import {
-  checkForNA,
-  getFixedFilename, 
-} from "../../../utils";
+import { checkForNA } from "../../../utils";
 import Timeline from "../../../components/CHBTimeline";
 import ApplicationTable from "../../../components/inbox/ApplicationTable";
 import CHBDocument from "../../../pageComponents/CHBDocument";
@@ -31,6 +30,19 @@ const ActionButton = ({ jumpTo }) => {
 
   return <LinkButton label={t("CS_COMMON_CHANGE")} className="check-page-link-button" onClick={routeTo} />;
 };
+
+function SummaryFields({ fields, t }) {
+  return (
+    <dl className="chb-summary-fields">
+      {fields.map(([label, value]) => (
+        <div key={label}>
+          <dt>{t(label)}</dt>
+          <dd>{value == null || value === "" ? t("CS_NA") : value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
 
 /**
  * CheckPage Component
@@ -74,7 +86,7 @@ const ActionButton = ({ jumpTo }) => {
  * Returns:
  * - A review page displaying the application details, with an action button for editing and a submit button for final submission.
  */
-const CheckPage = ({ onSubmit, value = {} }) => {
+const CheckPage = ({ embedded = false, onEdit, onBack, pending, onSubmit, value = {}, desktopTimer }) => {
   const { t } = useTranslation();
   const navigate = Digit.Hooks.useCustomNavigate();
   
@@ -114,6 +126,98 @@ const CheckPage = ({ onSubmit, value = {} }) => {
     setAgree(!agree);
   };
  
+  // The selected-venue sidebar renders its existing estimate into this Summary panel.
+  const [priceTarget, setPriceTarget] = useState(null);
+  // The wizard groups saved values into cards and uses the same final declaration.
+  if (embedded) {
+    const mask = (number) => number ? "••••" + String(number).slice(-4) : "";
+    const optionLabel = (option) => {
+      const key = option?.i18nKey || (option?.code && `CHB_${option.code}`);
+      return key ? t(key, { defaultValue: option.value || option.name || option.code }) : option?.value || option?.name;
+    };
+    const sectionContents = {
+      "applicant-details": <SummaryFields t={t} fields={[
+        ["CHB_APPLICANT_NAME", ownerss?.applicantName],
+        ["CHB_EMAIL_ID", ownerss?.emailId],
+        ["CHB_MOBILE_NUMBER", ownerss?.mobileNumber],
+        ["CHB_ALT_MOBILE_NUMBER", ownerss?.alternateNumber],
+      ]} />,
+      "event-details": <SummaryFields t={t} fields={[
+        ["CHB_SPECIAL_CATEGORY", optionLabel(slots?.specialCategory)],
+        ["CHB_PURPOSE", optionLabel(slots?.purpose)],
+        ["CHB_PURPOSE_DESCRIPTION", slots?.purposeDescription],
+      ]} />,
+      "address-details": <SummaryFields t={t} fields={[
+        ["CHB_HOUSE_NO", address?.houseNo],
+        ["CHB_STREET_NAME", address?.streetName],
+        ["CHB_LOCALITY", address?.locality?.name],
+        ["CHB_CITY", address?.city?.city?.name],
+        ["CHB_PINCODE", address?.pincode],
+        ["CHB_LANDMARK", address?.landmark],
+      ]} />,
+      "bank-details": <SummaryFields t={t} fields={[
+        ["CHB_ACCOUNT_HOLDER_NAME", bankdetails?.accountHolderName],
+        ["CHB_BANK_NAME", bankdetails?.bankName],
+        ["CHB_BANK_BRANCH_NAME", bankdetails?.bankBranchName],
+        ["CHB_IFSC_CODE", bankdetails?.ifscCode],
+        ["CHB_ACCOUNT_NUMBER", mask(bankdetails?.accountNumber)],
+        ["CHB_CONFIRM_ACCOUNT_NUMBER", mask(bankdetails?.confirmAccountNumber)],
+      ]} />,
+      "documents": <ul className="chb-summary-documents">
+        {documents?.documents?.map((doc) => {
+          const codes = doc.documentType.split(".");
+          const groupKey = `CHB_${codes.slice(0, 2).join("_")}`;
+          const typeKey = `CHB_${codes.join("_")}`;
+          return (
+            <li key={doc.fileStoreId}>
+              <div>
+                <strong>{t(groupKey)}</strong>
+                {typeKey !== groupKey && <p>{t(typeKey, { defaultValue: codes.slice(2).join(" ").replaceAll("_", " ") })}</p>}
+              </div>
+              <CHBDocument value={[doc]} Code={doc.documentType} linkLabel={t("CS_COMMON_VIEW")} />
+            </li>
+          );
+        })}
+      </ul>,
+    };
+    // New CHB_REVIEW_* messages describe the review state and pending submission.
+    return <>
+      <div className="chb-flow-heading chb-flow-actions">
+        <div><h1>{t("CHB_CHECK_YOUR_DETAILS")}</h1><p>{t("CHB_REVIEW_ESTIMATED_CHARGES", { defaultValue: "Check your details and estimated charges before submitting." })}</p></div>
+        {desktopTimer}
+      </div>
+      <div className="chb-flow-notice chb-flow-success"><strong>{t("CHB_REVIEW_READY", { defaultValue: "Ready for your review" })}</strong>
+        <div>{t("CHB_CHECK_CHECK_YOUR_ANSWERS_TEXT")}</div></div>
+      <div className="chb-flow-columns">
+        <div>
+          {bookingSections.map(({ route, title }, index) => <section className="chb-flow-card" key={route}>
+            <div className="chb-flow-card-heading chb-flow-actions">
+              <h2><span className="chb-flow-number">{index + 1}</span>{t(title)}</h2>
+              <button type="button" className="chb-flow-link" disabled={pending} onClick={() => onEdit(route)}>{t("CS_COMMON_CHANGE")}</button>
+            </div>
+            <div className="chb-flow-panel">{sectionContents[route]}</div>
+          </section>)}
+          <section className="chb-flow-card">
+            <div className="chb-flow-card-heading"><h2><span className="chb-flow-number">6</span>{t("CHB_SUMMARY")}</h2></div>
+            <div className="chb-flow-panel">
+              <div className="chb-flow-table"><ApplicationTable t={t} data={slotlistRows} columns={columns}
+                isPaginationRequired={false} totalRecords={slotlistRows.length} /></div>
+              <div ref={setPriceTarget} />
+              <CheckBox label={t("CHB_FINAL_DECLARATION_MESSAGE")} onChange={setdeclarationhandler}
+                className="chb-check-box height override for declaration checkbox-auto-height" />
+            </div>
+          </section>
+          <div className="chb-flow-actions chb-flow-form-actions">
+            <button type="button" className="chb-flow-primary" onClick={onSubmit} disabled={!agree || pending}>
+              {pending ? t("CHB_REVIEW_SUBMITTING", { defaultValue: "Submitting…" }) : t("CHB_COMMON_BUTTON_SUBMIT")}
+            </button>
+          </div>
+        </div>
+        <BookingSidebar venue={slotlist} t={t} onSearch={onBack} priceTarget={priceTarget} />
+      </div>
+    </>;
+  }
+
   return (
     <React.Fragment>
      {window.location.href.includes("/citizen") ? <Timeline currentStep={6}/> : null}
