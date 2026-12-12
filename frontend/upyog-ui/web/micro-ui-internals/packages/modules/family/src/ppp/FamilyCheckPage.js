@@ -202,6 +202,16 @@ const FamilyDetailsSection = ({ data, t }) => {
           </div>
         </>
       )}
+      {data.electricityConsumerNo && (
+        <>
+          <SubHeading label="FAMILY_ELECTRICITY_DETAILS_HEADER" />
+          <div className="check-page-kv-grid">
+            <KVRow label="FAMILY_ELECTRICITY_CONSUMER_NO" value={data.electricityConsumerNo} />
+            <KVRow label="FAMILY_ELECTRICITY_PROVIDER" value={data.electricityProvider} />
+            <KVRow label="FAMILY_PROPERTY_OWNERSHIP" value={data.propertyOwnership?.name} />
+          </div>
+        </>
+      )}
     </div>
   );
 };

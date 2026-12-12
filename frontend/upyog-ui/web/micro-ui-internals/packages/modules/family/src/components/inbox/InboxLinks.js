@@ -34,7 +34,7 @@ const InboxLinks = () => {
         {GetLogo()}
         <div className="body">
           <span className="link">
-            <Link to={`${APPLICATION_PATH}/employee/profile/search`}>{t("ES_COMMON_APPLICATION_SEARCH")}</Link>
+            <Link to={`${APPLICATION_PATH}/employee/family/search`}>{t("ES_COMMON_APPLICATION_SEARCH")}</Link>
           </span>
         </div>
       </div>

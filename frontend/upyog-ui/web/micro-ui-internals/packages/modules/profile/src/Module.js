@@ -1,14 +1,7 @@
 import React from "react";
 import { Loader } from "@nudmcdgnpm/digit-ui-react-components";
-import ProfileDetails from "./components/ProfileDetails";
 import CitizenApp from "./index";
-import EmployeeApp from "./pages/employee";
-import PROFILECard from "./components/ProfileCard";
-import ProfileInbox from "./pages/employee/Inbox";
-import ProfileApplicationDetails from "./pages/employee/ApplicationDetails";
-import SearchApp from "./pages/employee/SearchApp";
-import FamilyDesktopInbox from "./components/FamilyDesktopInbox";
-import { TableConfig as FamilyInboxTableConfig } from "./config/inbox-table-config";
+import ProfileDetails from "./components/ProfileDetails";
 import EditProfile from "./components/EditProfile";
 import EditProfileForm from "./components/EditProfileForm";
 import EditAddress from "./components/EditAddress";
@@ -74,11 +67,7 @@ export const PROFILEModule = ({ stateCode, userType, tenants }) => {
     return <Loader />;
   }
 
-  if (userType === "employee") {
-    return <EmployeeApp path={path} url={url} userType={userType} />;
-  } else {
-    return <CitizenApp />;
-  }
+  return <CitizenApp />;
 };
 
 // Registering all components to be used in the module
