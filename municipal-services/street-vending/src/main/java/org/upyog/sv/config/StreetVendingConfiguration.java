@@ -243,5 +243,13 @@ public class StreetVendingConfiguration {
 	/** Comma-separated employee role codes allowed to act on behalf of citizens. */
 	@Value("${sv.onbehalf.roles}")
 	private String onBehalfRoles;
+
+	/** Feature flag controlling whether the legacy backfill endpoint is enabled. */
+	@Value("${sv.backfill.enabled}")
+	private boolean backfillEnabled;
+
+	/** Maximum number of applications processed per backfill request. */
+	@Value("${sv.backfill.max.limit}")
+	private int backfillMaxLimit;
  	
 }

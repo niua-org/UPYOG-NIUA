@@ -7,7 +7,7 @@
     isTransaction: true
     queryMaps:
 
-       - query: INSERT INTO public.eg_sv_street_vending_detail(application_id, tenant_id, application_no, old_application_no, application_date, certificate_no, approval_date, application_status, trade_license_no, vending_activity, vending_zone, cart_latitude, cart_longitude, vending_area, vending_license_certificate_id, local_authority_name, disability_status, renewal_status, application_created_by, locality, terms_and_condition, vendor_payment_frequency, vendor_uuid, permanent_address_id, correspondence_address_id, createdby, createdtime, lastmodifiedby, lastmodifiedtime) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+       - query: INSERT INTO public.eg_sv_street_vending_detail(application_id, tenant_id, application_no, old_application_no, application_date, certificate_no, approval_date, application_status, trade_license_no, vending_activity, vending_zone, cart_latitude, cart_longitude, vending_area, vending_license_certificate_id, local_authority_name, disability_status, renewal_status, application_created_by, locality, terms_and_condition, vendor_payment_frequency, vendor_uuid, permanent_address_id, correspondence_address_id, additional_info, createdby, createdtime, lastmodifiedby, lastmodifiedtime) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
          basePath: streetVendingDetail
          jsonMaps:
           - jsonPath: $.streetVendingDetail.applicationId
@@ -220,7 +220,8 @@
             vending_license_id,
             vendor_uuid,
             permanent_address_id,
-            correspondence_address_id
+            correspondence_address_id,
+            additional_info
           )
           SELECT 
             application_id,
@@ -251,7 +252,8 @@
             vending_license_id,
             vendor_uuid,
             permanent_address_id,
-            correspondence_address_id
+            correspondence_address_id,
+            additional_info
           FROM public.eg_sv_street_vending_detail
           WHERE application_id = ?;
 
@@ -264,7 +266,7 @@
         jsonMaps:
           - jsonPath: $.streetVendingDetail.vendorDetail.*.id
 
-      - query: UPDATE public.eg_sv_street_vending_detail SET tenant_id = ?, application_no = ?, old_application_no = ?, application_date = ?, certificate_no = ?, approval_date = ?, application_status = ?, trade_license_no = ?, vending_activity = ?, vending_zone = ?, cart_latitude = ?, cart_longitude = ?, vending_area = ?, vending_license_certificate_id = ?, local_authority_name = ?, disability_status = ?, terms_and_condition = ?, application_created_by = ?, locality = ?, vendor_payment_frequency = ?, lastmodifiedby = ?, lastmodifiedtime = ?, payment_receipt_id = ?, vending_license_id = ?, validity_date = CAST(? AS DATE), renewal_status = ?, expire_flag = ?, vendor_uuid = ?, permanent_address_id = ?, correspondence_address_id = ? WHERE application_id = ?;
+      - query: UPDATE public.eg_sv_street_vending_detail SET tenant_id = ?, application_no = ?, old_application_no = ?, application_date = ?, certificate_no = ?, approval_date = ?, application_status = ?, trade_license_no = ?, vending_activity = ?, vending_zone = ?, cart_latitude = ?, cart_longitude = ?, vending_area = ?, vending_license_certificate_id = ?, local_authority_name = ?, disability_status = ?, terms_and_condition = ?, application_created_by = ?, locality = ?, vendor_payment_frequency = ?, lastmodifiedby = ?, lastmodifiedtime = ?, payment_receipt_id = ?, vending_license_id = ?, validity_date = CAST(? AS DATE), renewal_status = ?, expire_flag = ?, vendor_uuid = ?, permanent_address_id = ?, correspondence_address_id = ?, additional_info = ? WHERE application_id = ?;
         basePath: streetVendingDetail
         jsonMaps:
           

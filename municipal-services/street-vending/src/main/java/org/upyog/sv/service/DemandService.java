@@ -47,15 +47,22 @@ public class DemandService {
 		String consumerCode = streetVendingRequest.getStreetVendingDetail().getApplicationNo();
 				
 		VendorDetail vendorDetail = null;
-		for (VendorDetail detail : streetVendingRequest.getStreetVendingDetail().getVendorDetail()) {
-		    if (StreetVendingConstants.VENDOR.equals(detail.getRelationshipType())) {
-		        vendorDetail = detail;
-		        break; 
-		    }
+		if (streetVendingRequest.getStreetVendingDetail().getVendorDetail() != null) {
+			for (VendorDetail detail : streetVendingRequest.getStreetVendingDetail().getVendorDetail()) {
+				if (StreetVendingConstants.VENDOR.equals(detail.getRelationshipType())) {
+					vendorDetail = detail;
+					break;
+				}
+			}
 		}
-		
-		User user = User.builder().name(vendorDetail.getName()).emailId(vendorDetail.getEmailId())
-				.mobileNumber(vendorDetail.getMobileNo()).tenantId(streetVendingRequest.getStreetVendingDetail().getTenantId()).build();
+
+		User user = User.builder()
+				.name(vendorDetail != null ? vendorDetail.getName() : null)
+				.emailId(vendorDetail != null ? vendorDetail.getEmailId() : null)
+				.mobileNumber(vendorDetail != null ? vendorDetail.getMobileNo() : null)
+				.uuid(streetVendingRequest.getStreetVendingDetail().getVendorUuid())
+				.tenantId(streetVendingRequest.getStreetVendingDetail().getTenantId())
+				.build();
 
 		List<DemandDetail> demandDetails = calculationService.calculateDemand(streetVendingRequest);
 		
