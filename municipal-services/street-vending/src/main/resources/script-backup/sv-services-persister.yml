@@ -7,7 +7,7 @@
     isTransaction: true
     queryMaps:
 
-       - query: INSERT INTO public.eg_sv_street_vending_detail(application_id, tenant_id, application_no, application_date, certificate_no, approval_date, application_status, trade_license_no, vending_activity, vending_zone, cart_latitude, cart_longitude, vending_area, vending_license_certificate_id, local_authority_name, disability_status,beneficiary_of_social_schemes, terms_and_condition, createdby, createdtime, lastmodifiedby, lastmodifiedtime) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+       - query: INSERT INTO public.eg_sv_street_vending_detail(application_id, tenant_id, application_no, old_application_no, application_date, certificate_no, approval_date, application_status, trade_license_no, vending_activity, vending_zone, cart_latitude, cart_longitude, vending_area, vending_license_certificate_id, local_authority_name, disability_status, renewal_status, application_created_by, locality, terms_and_condition, vendor_payment_frequency, vendor_uuid, permanent_address_id, correspondence_address_id, additional_info, createdby, createdtime, lastmodifiedby, lastmodifiedtime) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
          basePath: streetVendingDetail
          jsonMaps:
           - jsonPath: $.streetVendingDetail.applicationId
@@ -15,6 +15,8 @@
           - jsonPath: $.streetVendingDetail.tenantId
 
           - jsonPath: $.streetVendingDetail.applicationNo
+
+          - jsonPath: $.streetVendingDetail.oldApplicationNo
           
           - jsonPath: $.streetVendingDetail.applicationDate
 
@@ -41,10 +43,22 @@
           - jsonPath: $.streetVendingDetail.localAuthorityName
           
           - jsonPath: $.streetVendingDetail.disabilityStatus
-          
-          - jsonPath: $.streetVendingDetail.benificiaryOfSocialSchemes
+
+          - jsonPath: $.streetVendingDetail.renewalStatus
+
+          - jsonPath: $.streetVendingDetail.applicationCreatedBy
+
+          - jsonPath: $.streetVendingDetail.locality
         
           - jsonPath: $.streetVendingDetail.termsAndCondition
+
+          - jsonPath: $.streetVendingDetail.vendorPaymentFrequency
+
+          - jsonPath: $.streetVendingDetail.vendorUuid
+
+          - jsonPath: $.streetVendingDetail.permanentAddressId
+
+          - jsonPath: $.streetVendingDetail.correspondenceAddressId
           
           - jsonPath: $.streetVendingDetail.auditDetails.createdBy
           
@@ -76,7 +90,7 @@
 
 
           
-       - query: INSERT INTO public.eg_sv_vendor_detail(id, application_id, vendor_id, name, father_name, date_of_birth, email_id, mobile_no, gender, relationship_type, createdby, lastmodifiedby, createdtime, lastmodifiedtime) VALUES (?, ?, ?, ?, ?, ?::DATE, ?, ?, ?, ?, ?, ?, ?, ?);
+       - query: INSERT INTO public.eg_sv_vendor_detail(id, application_id, vendor_user_uuid, name, father_name, date_of_birth, email_id, mobile_no, gender, relationship_type,user_category ,special_category, is_involved, createdby, lastmodifiedby, createdtime, lastmodifiedtime) VALUES (?, ?, ?, ?, ?, ?::DATE, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
          basePath: streetVendingDetail.vendorDetail.*
          jsonMaps:
           - jsonPath: $.streetVendingDetail.vendorDetail.*.id
@@ -99,6 +113,12 @@
           
           - jsonPath: $.streetVendingDetail.vendorDetail.*.relationshipType
 
+          - jsonPath: $.streetVendingDetail.vendorDetail.*.userCategory
+
+          - jsonPath: $.streetVendingDetail.vendorDetail.*.specialCategory
+
+          - jsonPath: $.streetVendingDetail.vendorDetail.*.isInvolved
+
           - jsonPath: $.streetVendingDetail.auditDetails.createdBy
 
           - jsonPath: $.streetVendingDetail.auditDetails.lastModifiedBy
@@ -107,33 +127,6 @@
 
           - jsonPath: $.streetVendingDetail.auditDetails.lastModifiedTime
           
-       - query: INSERT INTO public.eg_sv_address_detail(address_id, address_type, vendor_id, house_no, address_line_1,  address_line_2, landmark, city, city_code, locality, locality_code, pincode) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
-         basePath: streetVendingDetail.addressDetails.*
-         jsonMaps:
-          - jsonPath: $.streetVendingDetail.addressDetails.*.addressId
-
-          - jsonPath: $.streetVendingDetail.addressDetails.*.addressType
-
-          - jsonPath: $.streetVendingDetail.addressDetails.*.vendorId
-          
-          - jsonPath: $.streetVendingDetail.addressDetails.*.houseNo
-
-          - jsonPath: $.streetVendingDetail.addressDetails.*.addressLine1
-
-          - jsonPath: $.streetVendingDetail.addressDetails.*.addressLine2
-
-          - jsonPath: $.streetVendingDetail.addressDetails.*.landmark
-
-          - jsonPath: $.streetVendingDetail.addressDetails.*.city
-          
-          - jsonPath: $.streetVendingDetail.addressDetails.*.cityCode
-
-          - jsonPath: $.streetVendingDetail.addressDetails.*.locality
-
-          - jsonPath: $.streetVendingDetail.addressDetails.*.localityCode
-
-          - jsonPath: $.streetVendingDetail.addressDetails.*.pincode
-      
        - query: INSERT INTO public.eg_sv_bank_detail(bank_detail_id, application_id, account_no, ifsc_code, bank_name, bank_branch_name, account_holder_name, createdby, lastmodifiedby, createdtime, lastmodifiedtime) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
          basePath: streetVendingDetail.bankDetail
          jsonMaps:
@@ -181,24 +174,274 @@
 
           - jsonPath: $.streetVendingDetail.auditDetails.lastModifiedTime
 
+       - query: INSERT INTO public.eg_sv_beneficiary_schemes_detail(id, application_id, scheme_name, enrollment_id) VALUES (?, ?, ?, ?);
+         basePath: streetVendingDetail.benificiaryOfSocialSchemes.*
+         jsonMaps:
+          - jsonPath: $.streetVendingDetail.benificiaryOfSocialSchemes.*.id
+
+          - jsonPath: $.streetVendingDetail.benificiaryOfSocialSchemes.*.applicationId
+
+          - jsonPath: $.streetVendingDetail.benificiaryOfSocialSchemes.*.schemeName
+
+          - jsonPath: $.streetVendingDetail.benificiaryOfSocialSchemes.*.enrollmentId
+
   - version: 1.0
     description: Update Street Vending details
     fromTopic: update-street-vending
     isTransaction: true
     queryMaps:
-      - query: UPDATE public.eg_sv_street_vending_detail SET application_status = ?, lastmodifiedby = ?, lastmodifiedtime = ?, approval_date = ?  WHERE application_id=?;
+
+      - query: INSERT INTO public.eg_sv_street_vending_detail_auditdetails (
+            application_id,
+            tenant_id,
+            application_no,
+            application_date,
+            certificate_no,
+            approval_date,
+            application_status,
+            trade_license_no,
+            vending_activity,
+            vending_zone,
+            cart_latitude,
+            cart_longitude,
+            vending_area,
+            vending_license_certificate_id,
+            local_authority_name,
+            disability_status,
+            terms_and_condition,
+            vendor_payment_frequency,
+            createdby,
+            lastmodifiedby,
+            createdtime,
+            lastmodifiedtime,
+            application_created_by,
+            locality,
+            payment_receipt_id,
+            vending_license_id,
+            vendor_uuid,
+            permanent_address_id,
+            correspondence_address_id,
+            additional_info
+          )
+          SELECT 
+            application_id,
+            tenant_id,
+            application_no,
+            application_date,
+            certificate_no,
+            approval_date,
+            application_status,
+            trade_license_no,
+            vending_activity,
+            vending_zone,
+            cart_latitude,
+            cart_longitude,
+            vending_area,
+            vending_license_certificate_id,
+            local_authority_name,
+            disability_status,
+            terms_and_condition,
+            vendor_payment_frequency,
+            createdby,
+            lastmodifiedby,
+            createdtime,
+            lastmodifiedtime,
+            application_created_by,
+            locality,
+            payment_receipt_id,
+            vending_license_id,
+            vendor_uuid,
+            permanent_address_id,
+            correspondence_address_id,
+            additional_info
+          FROM public.eg_sv_street_vending_detail
+          WHERE application_id = ?;
+
         basePath: streetVendingDetail
         jsonMaps:
+          - jsonPath: $.streetVendingDetail.applicationId
 
+      - query: INSERT INTO public.eg_sv_vendor_detail_auditdetails SELECT * FROM public.eg_sv_vendor_detail WHERE id = ?;
+        basePath: streetVendingDetail.vendorDetail.*
+        jsonMaps:
+          - jsonPath: $.streetVendingDetail.vendorDetail.*.id
+
+      - query: UPDATE public.eg_sv_street_vending_detail SET tenant_id = ?, application_no = ?, old_application_no = ?, application_date = ?, certificate_no = ?, approval_date = ?, application_status = ?, trade_license_no = ?, vending_activity = ?, vending_zone = ?, cart_latitude = ?, cart_longitude = ?, vending_area = ?, vending_license_certificate_id = ?, local_authority_name = ?, disability_status = ?, terms_and_condition = ?, application_created_by = ?, locality = ?, vendor_payment_frequency = ?, lastmodifiedby = ?, lastmodifiedtime = ?, payment_receipt_id = ?, vending_license_id = ?, validity_date = CAST(? AS DATE), renewal_status = ?, expire_flag = ?, vendor_uuid = ?, permanent_address_id = ?, correspondence_address_id = ?, additional_info = ? WHERE application_id = ?;
+        basePath: streetVendingDetail
+        jsonMaps:
+          
+          - jsonPath: $.streetVendingDetail.tenantId
+
+          - jsonPath: $.streetVendingDetail.applicationNo
+
+          - jsonPath: $.streetVendingDetail.oldApplicationNo
+          
+          - jsonPath: $.streetVendingDetail.applicationDate
+
+          - jsonPath: $.streetVendingDetail.certificateNo
+          
+          - jsonPath: $.streetVendingDetail.approvalDate
+          
           - jsonPath: $.streetVendingDetail.applicationStatus
+        
+          - jsonPath: $.streetVendingDetail.tradeLicenseNo
+          
+          - jsonPath: $.streetVendingDetail.vendingActivity
+          
+          - jsonPath: $.streetVendingDetail.vendingZone
+
+          - jsonPath: $.streetVendingDetail.cartLatitude
+          
+          - jsonPath: $.streetVendingDetail.cartLongitude
+
+          - jsonPath: $.streetVendingDetail.vendingArea
+          
+          - jsonPath: $.streetVendingDetail.vendingLicenseCertificateId
+
+          - jsonPath: $.streetVendingDetail.localAuthorityName
+          
+          - jsonPath: $.streetVendingDetail.disabilityStatus
+          - jsonPath: $.streetVendingDetail.termsAndCondition
+        
+          - jsonPath: $.streetVendingDetail.applicationCreatedBy
+
+          - jsonPath: $.streetVendingDetail.locality
+          
+          - jsonPath: $.streetVendingDetail.vendorPaymentFrequency 
+          
+          
           
           - jsonPath: $.streetVendingDetail.auditDetails.lastModifiedBy
           
           - jsonPath: $.streetVendingDetail.auditDetails.lastModifiedTime
 
-          - jsonPath: $.streetVendingDetail.approvalDate
+          - jsonPath: $.streetVendingDetail.paymentReceiptId
+
+          - jsonPath: $.streetVendingDetail.vendingLicenseId
+
+          - jsonPath: $.streetVendingDetail.validityDateForPersisterDate
+
+          - jsonPath: $.streetVendingDetail.renewalStatus
+
+          - jsonPath: $.streetVendingDetail.expireFlag
+
+          - jsonPath: $.streetVendingDetail.vendorUuid
+
+          - jsonPath: $.streetVendingDetail.permanentAddressId
+
+          - jsonPath: $.streetVendingDetail.correspondenceAddressId
 
           - jsonPath: $.streetVendingDetail.applicationId
+
+      - query: UPDATE public.eg_sv_document_detail SET application_id = ?, document_type = ?, filestore_id = ?, lastmodifiedby = ?, lastmodifiedtime = ? where document_detail_id = ?;
+        basePath: streetVendingDetail.documentDetails.*
+        jsonMaps:
+          
+          - jsonPath: $.streetVendingDetail.documentDetails.*.applicationId
+
+          - jsonPath: $.streetVendingDetail.documentDetails.*.documentType
+
+          - jsonPath: $.streetVendingDetail.documentDetails.*.fileStoreId
+
+
+          - jsonPath: $.streetVendingDetail.auditDetails.lastModifiedBy
+
+
+          - jsonPath: $.streetVendingDetail.auditDetails.lastModifiedTime
+
+          - jsonPath: $.streetVendingDetail.documentDetails.*.documentDetailId
+
+
+          
+      - query: UPDATE public.eg_sv_vendor_detail SET application_id = ?, vendor_user_uuid = ?, name = ?, father_name = ?, date_of_birth = ?::DATE, email_id = ?, mobile_no = ?, gender = ?, relationship_type = ?,user_category = ?,special_category = ?, is_involved = ?, lastmodifiedby = ?, lastmodifiedtime = ? where id = ?;
+        basePath: streetVendingDetail.vendorDetail.*
+        jsonMaps:
+
+          - jsonPath: $.streetVendingDetail.vendorDetail.*.applicationId
+
+          - jsonPath: $.streetVendingDetail.vendorDetail.*.vendorId
+
+          - jsonPath: $.streetVendingDetail.vendorDetail.*.name
+
+          - jsonPath: $.streetVendingDetail.vendorDetail.*.fatherName
+          
+          - jsonPath: $.streetVendingDetail.vendorDetail.*.dob
+
+          - jsonPath: $.streetVendingDetail.vendorDetail.*.emailId
+          
+          - jsonPath: $.streetVendingDetail.vendorDetail.*.mobileNo
+
+          - jsonPath: $.streetVendingDetail.vendorDetail.*.gender
+          
+          - jsonPath: $.streetVendingDetail.vendorDetail.*.relationshipType
+
+          - jsonPath: $.streetVendingDetail.vendorDetail.*.userCategory
+
+          - jsonPath: $.streetVendingDetail.vendorDetail.*.specialCategory
+
+          - jsonPath: $.streetVendingDetail.vendorDetail.*.isInvolved
+
+
+          - jsonPath: $.streetVendingDetail.auditDetails.lastModifiedBy
+
+
+          - jsonPath: $.streetVendingDetail.auditDetails.lastModifiedTime
+
+          - jsonPath: $.streetVendingDetail.vendorDetail.*.id
+          
+      - query: UPDATE public.eg_sv_bank_detail SET application_id = ?, account_no = ?, ifsc_code = ?, bank_name = ?, bank_branch_name = ?, account_holder_name = ?, lastmodifiedby = ?, lastmodifiedtime = ? where bank_detail_id = ?;
+        basePath: streetVendingDetail.bankDetail
+        jsonMaps:
+
+          - jsonPath: $.streetVendingDetail.bankDetail.applicationId
+
+          - jsonPath: $.streetVendingDetail.bankDetail.accountNumber
+
+          - jsonPath: $.streetVendingDetail.bankDetail.ifscCode
+          
+          - jsonPath: $.streetVendingDetail.bankDetail.bankName
+
+          - jsonPath: $.streetVendingDetail.bankDetail.bankBranchName
+          
+          - jsonPath: $.streetVendingDetail.bankDetail.accountHolderName
+
+
+          - jsonPath: $.streetVendingDetail.auditDetails.lastModifiedBy
+
+
+          - jsonPath: $.streetVendingDetail.auditDetails.lastModifiedTime
+
+          - jsonPath: $.streetVendingDetail.bankDetail.id
+                
+      - query: UPDATE public.eg_sv_operation_time_detail SET  application_id = ?, day_of_week = ?, from_time = ?::TIME, to_time = ?::TIME, lastmodifiedby = ?, lastmodifiedtime = ? where id = ?;
+        basePath: streetVendingDetail.vendingOperationTimeDetails.*
+        jsonMaps:
+
+          - jsonPath: $.streetVendingDetail.vendingOperationTimeDetails.*.applicationId
+
+          - jsonPath: $.streetVendingDetail.vendingOperationTimeDetails.*.dayOfWeek
+
+          - jsonPath: $.streetVendingDetail.vendingOperationTimeDetails.*.fromTime
+
+          - jsonPath: $.streetVendingDetail.vendingOperationTimeDetails.*.toTime
+
+
+          - jsonPath: $.streetVendingDetail.auditDetails.lastModifiedBy
+
+
+          - jsonPath: $.streetVendingDetail.auditDetails.lastModifiedTime
+
+          - jsonPath: $.streetVendingDetail.vendingOperationTimeDetails.*.id
+
+      - query: UPDATE public.eg_sv_beneficiary_schemes_detail SET  scheme_name = ?, enrollment_id = ? where id = ?;
+        basePath: streetVendingDetail.benificiaryOfSocialSchemes.*
+        jsonMaps:
+
+          - jsonPath: $.streetVendingDetail.benificiaryOfSocialSchemes.*.schemeName
+
+          - jsonPath: $.streetVendingDetail.benificiaryOfSocialSchemes.*.enrollmentId
+
+          - jsonPath: $.streetVendingDetail.benificiaryOfSocialSchemes.*.id    
 
 
   - version: 1.0
@@ -255,3 +498,38 @@
         jsonMaps:
 
          - jsonPath: $.streetVendingDraftDetail.draftId
+
+  - version: 1.0
+    description: Persists payment schedul detail
+    fromTopic: create-payment-schedule
+    isTransaction: true
+    queryMaps:
+      - query: INSERT INTO public.eg_sv_vendor_payment_schedule(id, certificate_no, vendor_id, application_no, last_payment_date, due_date, payment_receipt_no, status) VALUES (?, ?, ?, ?, ?::DATE, ?::DATE, ?, ?);
+        basePath: vendorPaymentSchedules.*
+        jsonMaps:
+          - jsonPath: $.vendorPaymentSchedules.*.id
+
+          - jsonPath: $.vendorPaymentSchedules.*.certificateNo
+          
+          - jsonPath: $.vendorPaymentSchedules.*.vendorId
+
+          - jsonPath: $.vendorPaymentSchedules.*.applicationNo
+
+          - jsonPath: $.vendorPaymentSchedules.*.lastPaymentDate
+
+          - jsonPath: $.vendorPaymentSchedules.*.dueDate
+          
+          - jsonPath: $.vendorPaymentSchedules.*.paymentReceiptNo
+
+          - jsonPath: $.vendorPaymentSchedules.*.status
+          
+  - version: 1.0
+    description: Persists payment schedul detail
+    fromTopic: update-payment-schedule
+    isTransaction: true
+    queryMaps:
+      - query: update eg_sv_vendor_payment_schedule SET  status = ? where id = ?
+        basePath: vendorPaymentSchedules.*
+        jsonMaps:
+         - jsonPath: $.vendorPaymentSchedules.*.status
+         - jsonPath: $.vendorPaymentSchedules.*.id             

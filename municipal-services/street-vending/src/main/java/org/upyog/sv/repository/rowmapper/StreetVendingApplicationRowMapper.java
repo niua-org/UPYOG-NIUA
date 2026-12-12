@@ -13,6 +13,8 @@ import java.util.Optional;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.ResultSetExtractor;
 import org.springframework.stereotype.Component;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.upyog.sv.constants.StreetVendingConstants;
 import org.upyog.sv.enums.ApplicationCreatedByEnum;
 import org.upyog.sv.util.StreetVendingUtil;
@@ -100,6 +102,10 @@ public class StreetVendingApplicationRowMapper implements ResultSetExtractor<Lis
 						.vendingOperationTimeDetails(new ArrayList<>())
 						.benificiaryOfSocialSchemes(new ArrayList<>())
 						.vendorPaymentFrequency(rs.getString("SVPAYFREQUENCY"))
+						.vendorUuid(rs.getString("SVVENDORUUID"))
+						.permanentAddressId(rs.getObject("SVPERMANENTADDRESSID", Long.class))
+						.correspondenceAddressId(rs.getObject("SVCORRESPONDENCEADDRESSID", Long.class))
+						.additionalInfo(parseJson(rs.getString("SVADDITIONALINFO")))
 						.build();
 
 				streetVendingApplicationMap.put(applicationId, streetVendingDetail);
@@ -150,7 +156,10 @@ public class StreetVendingApplicationRowMapper implements ResultSetExtractor<Lis
 	        String formattedDob = streetVendingUtil.formatSqlDateToString(rs, "VENDORDATEOFBIRTH", StreetVendingConstants.DATEFORMAT);
 
 
+			String vendorUserUuid = rs.getString("VENDORVENDORID");
 			VendorDetail vendorDetail = VendorDetail.builder().id(vendorId)
+					.vendorId(vendorUserUuid)
+					.userUuid(vendorUserUuid)
 					.applicationId(rs.getString("VENDORAPPLICATIONID")).name(rs.getString("VENDORNAME"))
 					.dob(formattedDob).fatherName(rs.getString("VENDORFATHERNAME"))
 					.mobileNo(rs.getString("VENDORMOBILENO")).emailId(rs.getString("VENDOREMAILID"))
@@ -205,6 +214,23 @@ public class StreetVendingApplicationRowMapper implements ResultSetExtractor<Lis
 					.enrollmentId(rs.getString("BENEFICIARYENROLLMENTID"))
 					.build();
 			streetVendingDetail.getBenificiaryOfSocialSchemes().add(beneficiarySchemeDetail);
+		}
+	}
+
+	/**
+	 * Parses a JSONB column string into a Java object, returning {@code null} for blank values.
+	 *
+	 * @param json raw JSON string from JDBC
+	 * @return parsed object or raw string if parsing fails
+	 */
+	private Object parseJson(String json) {
+		if (json == null || json.isBlank()) {
+			return null;
+		}
+		try {
+			return new ObjectMapper().readValue(json, Object.class);
+		} catch (Exception e) {
+			return json;
 		}
 	}
 }

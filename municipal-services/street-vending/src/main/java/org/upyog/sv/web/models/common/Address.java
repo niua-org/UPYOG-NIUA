@@ -29,8 +29,6 @@ public class Address   {
 		
 		private String vendorId;
 
-        private String doorNo;
-
         private String houseNo;
         
         private String streetName;

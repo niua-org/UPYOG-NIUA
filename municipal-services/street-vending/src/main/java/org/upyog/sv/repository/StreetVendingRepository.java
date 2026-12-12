@@ -6,6 +6,7 @@ import java.util.List;
 import jakarta.validation.Valid;
 
 import org.egov.common.contract.request.RequestInfo;
+import org.upyog.sv.web.models.Address;
 import org.upyog.sv.web.models.PaymentScheduleStatus;
 import org.upyog.sv.web.models.StreetVendingDetail;
 import org.upyog.sv.web.models.StreetVendingRequest;
@@ -43,6 +44,13 @@ public interface StreetVendingRepository {
 	
 	boolean isSchedulePaymentPending(String applicationNo, PaymentScheduleStatus status);
 
+	/** Finds legacy applications missing {@code vendor_uuid} or address IDs for backfill. */
+	List<StreetVendingDetail> findApplicationsNeedingBackfill(String tenantId, int limit);
 
+	/** Reads archived addresses for a legacy {@code eg_sv_vendor_detail.id}. */
+	List<Address> findArchiveAddressesByVendorId(String vendorRowId);
+
+	/** Updates {@code vendor_uuid}, {@code permanent_address_id}, and {@code correspondence_address_id} on an application. */
+	void updateBackfilledIds(String applicationId, String vendorUuid, Long permanentAddressId, Long correspondenceAddressId);
 
 }

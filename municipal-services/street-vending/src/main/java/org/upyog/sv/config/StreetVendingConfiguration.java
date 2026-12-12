@@ -165,6 +165,22 @@ public class StreetVendingConfiguration {
 	@Value("${egov.user.update.path}")
 	private String userUpdateEndpoint;
 
+	/** Endpoint path for creating an address in {@code egov-user}. */
+	@Value("${egov.user.address.create.path}")
+	private String userAddressCreateEndpoint;
+
+	/** Endpoint path for searching addresses in {@code egov-user}. */
+	@Value("${egov.user.address.search.path}")
+	private String userAddressSearchEndpoint;
+
+	/** Default flag controlling whether missing citizen users are auto-created in {@code egov-user}. */
+	@Value("${egov.user.auto.create}")
+	private boolean autoCreateUserDefault;
+
+	/** Default flag controlling whether missing citizen addresses are auto-created in {@code egov-user}. */
+	@Value("${egov.user.address.auto.create}")
+	private boolean autoCreateAddressDefault;
+
 	// NOTIFICATION TOPICS
 	@Value("${kafka.topics.notification.sms}")
 	private String smsNotifTopic;
@@ -223,5 +239,17 @@ public class StreetVendingConfiguration {
 
 	@Value("${state.level.tenant.id}")
 	private String stateLevelTenantId;
+
+	/** Comma-separated employee role codes allowed to act on behalf of citizens. */
+	@Value("${sv.onbehalf.roles}")
+	private String onBehalfRoles;
+
+	/** Feature flag controlling whether the legacy backfill endpoint is enabled. */
+	@Value("${sv.backfill.enabled}")
+	private boolean backfillEnabled;
+
+	/** Maximum number of applications processed per backfill request. */
+	@Value("${sv.backfill.max.limit}")
+	private int backfillMaxLimit;
  	
 }
