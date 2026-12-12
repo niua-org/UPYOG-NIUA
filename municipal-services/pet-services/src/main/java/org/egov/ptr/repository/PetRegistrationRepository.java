@@ -47,6 +47,19 @@ public class PetRegistrationRepository {
 		return jdbcTemplate.query(query, preparedStmtList.toArray(), rowMapper);
 	}
 
+	public Integer getApplicationCount(PetApplicationSearchCriteria searchCriteria) {
+		boolean countCall = searchCriteria.isCountCall();
+		searchCriteria.setCountCall(true);
+		try {
+			List<Object> preparedStmtList = new ArrayList<>();
+			String query = queryBuilder.getPetApplicationSearchQuery(searchCriteria, preparedStmtList);
+			log.info("Final count query: " + query);
+			return jdbcTemplate.queryForObject(query, preparedStmtList.toArray(), Integer.class);
+		} finally {
+			searchCriteria.setCountCall(countCall);
+		}
+	}
+
 	public List<String> fetchPetApplicationTenantIds() {
 		List<Object> preparedStmtList = new ArrayList<>();
 		return jdbcTemplate.query(queryBuilder.TENANTIDQUERY, preparedStmtList.toArray(),

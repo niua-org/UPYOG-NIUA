@@ -65,6 +65,18 @@ public class PetConfiguration {
 
 	@Value("${egov.user.update.path}")
 	private String userUpdateEndpoint;
+
+	@Value("${egov.user.address.create.path}")
+	private String userAddressCreateEndpoint;
+
+	@Value("${egov.user.address.search.path}")
+	private String userAddressSearchEndpoint;
+
+	@Value("${egov.user.auto.create}")
+	private boolean userAutoCreate;
+
+	@Value("${egov.user.address.auto.create}")
+	private boolean addressAutoCreate;
 	
 	// IDGEN config
 
@@ -219,4 +231,13 @@ public class PetConfiguration {
 
 	@Value("${state.level.tenant.id}")
 	private String stateLevelTenantId;
+
+	@Value("${ptr.search.pagination.default.limit}")
+	private int defaultSearchLimit;
+
+	@Value("${ptr.search.pagination.default.offset}")
+	private int defaultSearchOffset;
+
+	@Value("${ptr.search.pagination.max.search.limit}")
+	private int maxSearchLimit;
 }

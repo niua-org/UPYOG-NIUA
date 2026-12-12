@@ -280,4 +280,38 @@ public class PTRConstants {
 	
 	public static final String PET_TAX_MASTER_CODE= "PET_REGISTRATION_FEE";
 	
+	// egov-user identity references
+	public static final String CITIZEN = "CITIZEN";
+	public static final String CITIZEN_ROLE_NAME = "Citizen";
+	public static final String USER_UUID_REQUIRED = "USER_UUID_REQUIRED";
+	public static final String USER_UUID_REQUIRED_MESSAGE =
+			"Applicant mobile number and tenant are required to resolve the citizen in egov-user";
+	public static final String USER_CREATE_FAILED = "USER_CREATE_FAILED";
+	public static final String USER_CREATE_FAILED_MESSAGE = "Failed to create citizen user in egov-user";
+	public static final String USER_IDENTITY_CONFLICT = "USER_IDENTITY_CONFLICT";
+	public static final String USER_IDENTITY_CONFLICT_MESSAGE =
+			"The mobile number is already registered to a citizen with a different name";
+	public static final String USER_TENANT_MISMATCH = "USER_TENANT_MISMATCH";
+	public static final String USER_TENANT_MISMATCH_MESSAGE =
+			"The mobile number is registered to a citizen under a different tenant";
+	public static final String INVALID_USER_UUID = "INVALID_USER_UUID";
+	public static final String INVALID_USER_UUID_MESSAGE = "userUuid does not match the citizen resolved for this mobile number";
+	public static final String ADDRESS_ID_REQUIRED = "ADDRESS_ID_REQUIRED";
+	public static final String ADDRESS_ID_REQUIRED_MESSAGE =
+			"addressId is required when automatic address creation is disabled";
+	public static final String ADDRESS_CREATE_FAILED = "ADDRESS_CREATE_FAILED";
+	public static final String ADDRESS_CREATE_FAILED_MESSAGE = "Failed to create address in egov-user";
+	public static final String INVALID_ADDRESS_ID = "INVALID_ADDRESS_ID";
+	public static final String INVALID_ADDRESS_ID_MESSAGE = "addressId does not belong to the resolved user";
+	public static final String ADDRESS_TYPE_OTHER = "OTHER";
+	public static final String DUPLICATE_ADDRESS = "DUPLICATE_ADDRESS";
+	public static final String PET_DETAIL_SEARCH_KEY_REQUIRED = "INVALID_SEARCH";
+	public static final String PET_DETAIL_SEARCH_KEY_REQUIRED_MESSAGE =
+			"applicationNumber, listOfApplicationNumbers or ids is required for detail search";
+	public static final String PET_SEARCH_TENANT_REQUIRED = "INVALID_TENANT";
+	public static final String PET_SEARCH_TENANT_REQUIRED_MESSAGE = "tenantId is required for pet application search";
+	public static final String USER_ENRICHMENT_FAILED = "USER_ENRICHMENT_FAILED";
+	public static final String USER_ENRICHMENT_FAILED_MESSAGE =
+			"Applicant details could not be loaded from egov-user for demand creation";
+
 }
