@@ -51,3 +51,29 @@ MULTI_QTY_SERVICE_MSG = {
     "en": "You can only submit one request at a time. Please complete or cancel a current draft first, then you can file the next one.\n\n",
     "hi": "आप एक समय में केवल एक ही अनुरोध दर्ज कर सकते हैं। कृपया पहले वर्तमान ड्राफ्ट को पूरा करें या रद्द करें, फिर अगला अनुरोध दर्ज करें।\n\n",
 }
+
+DRAFT_REVIEW_CHOICE_MSG = {
+    "en": (
+        "{summary}\nYou have an existing draft for {service_display}. "
+        "Would you like to continue it, start a new application, or cancel the draft?"
+    ),
+    "hi": (
+        "{summary}\nआपके पास {service_display} के लिए पहले से एक ड्राफ्ट मौजूद है। "
+        "क्या आप इसे जारी रखना चाहते हैं, नया आवेदन शुरू करना चाहते हैं, "
+        "या ड्राफ्ट रद्द करना चाहते हैं?"
+    ),
+}
+
+# Numbered labels let the existing choice handler resolve both English and Hindi buttons.
+DRAFT_REVIEW_CHOICE_OPTIONS = {
+    "en": [
+        "1. Continue Application",
+        "2. Start New Application",
+        "3. Cancel Draft",
+    ],
+    "hi": [
+        "1. आवेदन जारी रखें",
+        "2. नया आवेदन शुरू करें",
+        "3. ड्राफ्ट रद्द करें",
+    ],
+}

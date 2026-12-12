@@ -6,11 +6,14 @@ for user negations, cancellations, confirmations, and workflow restart triggers.
 Used across chat handlers, grievance, and advertisement booking workflows.
 """
 
+import logging
 import os
 import re
 from functools import lru_cache
 from typing import Iterable, Optional, Set, Tuple
 import yaml
+
+logger = logging.getLogger(__name__)
 
 # ====================================================================
 # 1. PURE REFUSAL & BARE NEGATIONS
@@ -103,19 +106,23 @@ def is_affirmative(text: str) -> bool:
 # Matches generic capability / service initiation requests (e.g. 'file a complaint', 'book an ad')
 # without specific form data. If a draft exists, triggers the draft review card.
 GENERIC_INITIATION_REGEX = re.compile(
-    r'^(?:can\s+i\s+|help\s+me\s+|please\s+|i\s+(?:want|need|wish)\s+to\s+)?'
+    r'^(?:(?:can|could)\s+(?:i|you)\s+|help\s+me\s+|please\s+|'
+    r'i\s+(?:want|need|wish)\s+to\s+)?'
     r'(?:file|register|lodge|start|create|make|submit|book)\s+'
     r'(?:a\s+|an\s+|the\s+)?'
     r'(?:complaints?|grievances?|applications?|bookings?|ads?|advertisements?|hoardings?)$|'
-    r'^(?:complaint|grievance|shikayat|booking|advertisement|adv\s+booking|ad\s+booking|advertisement\s+booking|pgr)(?:\s+(?:filing|registration|booking))?$|'
-    r'^(?:file|register|lodge|book)\s+(?:complaint|grievance|shikayat|booking|advertisement|ad)$|'
-    r'^(?:mujhe\s+)?(?:complaint|shikayat|booking|advertisement)\s+(?:karni|karna|darj\s+karni|darj\s+karna|karein|karo)(?:\s+hai)?$',
-    re.IGNORECASE
+    r'^(?:complaint|grievance|shikayat|booking|advertisement|adv\s+booking|'
+    r'ad\s+booking|advertisement\s+booking|pgr)(?:\s+(?:filing|registration|booking))?$|'
+    r'^(?:file|register|lodge|book)\s+'
+    r'(?:complaint|grievance|shikayat|booking|advertisement|ad)$|'
+    r'^(?:mujhe\s+)?(?:complaint|shikayat|booking|advertisement)\s+'
+    r'(?:karni|karna|darj\s+karni|darj\s+karna|karein|karo)(?:\s+hai)?$',
+    re.IGNORECASE,
 )
 
 _GENERIC_PREFIX_RE = re.compile(
-    r'^(?:(?:can\s+i|could\s+i|help\s+me|please|mujhe)\s+|'
-    r'i\s+(?:want|would\s+like|need|wish)(?:\s+to)?\s+)+',
+    r'^(?:(?:(?:can|could)\s+(?:i|you)|help\s+me|please|mujhe)\s+|'
+    r'i\s+(?:want|would\s+like|need|wish)(?:\s+to)?\s+)',
     re.IGNORECASE,
 )
 _GENERIC_FILLER_WORDS = {
@@ -160,11 +167,9 @@ def _load_generic_initiation_vocab() -> Tuple[Set[str], Set[str], Set[str]]:
                     kw_clean=str(kw).strip().lower()
                     if kw_clean:
                         service_terms.add(kw_clean)
-    except Exception:
-        pass
+    except Exception as e:
+        logger.warning(f"[nlu_lexicon] Failed to load generic initiation vocab from config.yml: {e}")
 
-    # Add simple 's' plurals for multi-char terms so "advs"/"complaints"/"bookings" match dynamically.
-    service_terms |= {f"{t}s" for t in service_terms if len(t) >= 3 and not t.endswith("s")}
     return triggers, service_terms, standalone_names
 
 
@@ -180,8 +185,14 @@ def is_generic_service_initiation(text: str) -> bool:
 
     triggers, service_terms, standalone_names = _load_generic_initiation_vocab()
     stripped = _GENERIC_PREFIX_RE.sub("", clean).strip()
+    if stripped in standalone_names:
+        return True
     tokens = stripped.split()
     has_trigger = any(tok in triggers for tok in tokens)
+    no_trigger = " ".join(tok for tok in tokens if tok not in triggers).strip()
+    if has_trigger and no_trigger in service_terms:
+        return True
+
     remaining_tokens = [
         tok for tok in tokens
         if tok not in triggers and tok not in _GENERIC_FILLER_WORDS
@@ -268,6 +279,34 @@ _ORDINAL_RE = re.compile(
     re.IGNORECASE,
 )
 
+_QUESTION_LIKE_RE = re.compile(
+    r'^(?:how|what|why|when|where|which|who|explain|tell\s+me|kya|kaise|kyun)\b|'
+    r'^(?:can|could)\s+you\s+(?:explain|describe|clarify|tell\s+me)\b',
+    re.IGNORECASE,
+)
+
+_DRAFT_MENU_REFRESH_RE = re.compile(
+    r'^(?:please\s+)?'
+    r'(?:(?:show|view|list|open|refresh|display)\s+)?'
+    r'(?:(?:my|saved|active)\s+)*'
+    r'drafts?'
+    r'(?:\s+please)?$',
+    re.IGNORECASE,
+)
+
+
+def is_question_like(text: str) -> bool:
+    """Identify informational questions, excluding recognized service initiations."""
+    clean = (text or "").strip().lower()
+    if not clean:
+        return False
+    if is_generic_service_initiation(clean):
+        return False
+    return bool("?" in clean or _QUESTION_LIKE_RE.match(clean))
+
+def is_draft_menu_refresh(text: str) -> bool:
+    """Match short commands that refresh the current saved-drafts menu."""
+    return bool(_DRAFT_MENU_REFRESH_RE.fullmatch((text or "").strip()))
 
 def parse_menu_selection(text: str, max_options: Optional[int] = None) -> Optional[int]:
     """Extracts a 1-based menu option number ONLY from explicit selections or ordinals.
@@ -281,10 +320,7 @@ def parse_menu_selection(text: str, max_options: Optional[int] = None) -> Option
     not clean
     or _QUANTITY_PHRASE_RE.search(clean)
     or "?" in clean
-    or re.match(
-        r'^(?:how|what|why|when|where|which|who|explain|tell\s+me|kya|kaise|kyun)\b',
-        clean,
-    )):
+    or is_question_like(clean)):
         return None
 
     chosen: Optional[int] = None
@@ -304,6 +340,6 @@ def parse_menu_selection(text: str, max_options: Optional[int] = None) -> Option
 
 
 def contains_any_word(text: str, words: Iterable[str]) -> bool:
-    """Word-boundary keyword match (prevents 'ad' matching 'already' or 'had')."""
+    """Word-boundary keyword match (supports Devanagari combining marks; prevents 'ad' matching 'already')."""
     clean = (text or "").strip().lower()
-    return any(re.search(rf'\b{re.escape(w)}\b', clean) for w in words)
+    return any(re.search(rf'(?<!\w){re.escape(w)}(?!\w)', clean) for w in words)

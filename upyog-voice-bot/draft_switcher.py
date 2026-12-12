@@ -16,7 +16,8 @@ from services.nlu_lexicon import (
     DRAFT_CANCEL_KEYWORDS,
     contains_any_word,
     is_explicit_cancel,
-    parse_menu_selection
+    is_question_like,
+    parse_menu_selection,
 )
 
 logger = logging.getLogger(__name__)
@@ -42,16 +43,22 @@ class MultiDraftSwitcher:
     """
 
     @staticmethod
-    def inspect_and_render_switcher(phone_number: str, user_input: str = "", user_language: str = "en") -> Dict[str, Any]:
+    def inspect_and_render_switcher(phone_number: str, user_input: str = "", user_language: str = "en", plugin_name: Optional[str]= None) -> Dict[str, Any]:
         """
-        Inspects active drafts for a phone number.
+        Inspects active drafts for a phone number or only the requested plugin's draft when specified.
         Returns draft count, single draft payload, or formatted interactive menu in English or Hinglish.
         """
-        logger.info(f"[MultiDraftSwitcher.inspect_and_render_switcher] Inspecting drafts for phone={phone_number}, lang={user_language}")
-        drafts = MemoryManager.get_all_draft_states(phone_number)
+        logger.info(f"[MultiDraftSwitcher.inspect_and_render_switcher] Inspecting drafts for phone={phone_number},plugin={plugin_name}, lang={user_language}")
+
+        if plugin_name:
+            draft = MemoryManager.get_draft_state(phone_number, plugin_name)
+            drafts = [draft] if draft else []
+        else:
+            drafts = MemoryManager.get_all_draft_states(phone_number)
+
         
         if not drafts:
-            logger.info(f"[MultiDraftSwitcher.inspect_and_render_switcher] 0 active drafts found for {phone_number}")
+            logger.info(f"[MultiDraftSwitcher.inspect_and_render_switcher] 0 active drafts found for phone={phone_number}, plugin={plugin_name}")
             return {
                 "has_drafts": False,
                 "count": 0,
@@ -118,12 +125,13 @@ class MultiDraftSwitcher:
         }
     @staticmethod
     def _service_terms(plugin_key: str) -> set:
-        """Builds lowercase match terms (plus simple plurals) for a service key from config.yml."""
+        """Builds lowercase match terms (including Hindi names) for a service key from config.yml."""
         info = _SERVICES_MAP.get(plugin_key, {})
         base = {
             plugin_key,
             plugin_key.replace("_", " "),
             (info.get("name") or "").lower(),
+            (info.get("name_hi") or "").lower(),
             *[k.lower() for k in info.get("keywords", [])],
         } - {""}
         return  base | {f"{t}s" for t in base if len(t) >= 4 and not t.endswith("s")}
@@ -139,7 +147,7 @@ class MultiDraftSwitcher:
         if not clean_input:
             return None
         #1. Never treat questions as menu selections (e.g. "how to book grievances?")
-        if "?" in clean_input or re.match(r'^(?:how|what|why|when|where|which|who|explain|tell\s+me|kya|kaise|kyun)\b', clean_input):
+        if is_question_like(clean_input):
             logger.info(f"[MultiDraftSwitcher] Question detected '{clean_input}' - bypassing draft selection")
             return None
         
@@ -178,7 +186,7 @@ class MultiDraftSwitcher:
                 return chosen
             return None #'Start New Service Request' or 'Delete All Drafts'
 
-        # Check text/keyword selection matching module keys
+        # Check text/keyword selection matching module keys(including Hindi names)
         for draft in drafts:
             plugin_key = draft.get("plugin_name", "").lower()
             valid_names= MultiDraftSwitcher._service_terms(plugin_key)
