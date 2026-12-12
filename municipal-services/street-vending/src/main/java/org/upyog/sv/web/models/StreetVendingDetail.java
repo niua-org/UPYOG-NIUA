@@ -142,6 +142,8 @@ public class StreetVendingDetail {
 	/** Numeric ID of the primary vendor's {@code CORRESPONDENCE} address in {@code eg_user_address}. */
 	private Long correspondenceAddressId;
 
+	/** Additional JSON metadata (e.g. primary vendor fallback details when egov-user profile is not updated). */
+	private Object additionalInfo;
 
 }
 

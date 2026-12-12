@@ -20,7 +20,7 @@ public class StreetVendingQueryBuilder {
 			+ "sv.createdtime as svCreatedTime, sv.lastmodifiedtime as svLastModifiedTime, "
 			+ "sv.expire_flag as svExpireFlag, sv.renewal_status as svRenewalStatus, sv.validity_date as svValidityDate, "
 			+ "sv.old_application_no as svOldApplicationNo, sv.vendor_payment_frequency as svPayFrequency, "
-			+ "sv.vendor_uuid as svVendorUuid, sv.permanent_address_id as svPermanentAddressId, sv.correspondence_address_id as svCorrespondenceAddressId ";
+			+ "sv.vendor_uuid as svVendorUuid, sv.permanent_address_id as svPermanentAddressId, sv.correspondence_address_id as svCorrespondenceAddressId, sv.additional_info as svAdditionalInfo ";
 
 	private static final String VENDOR_SELECT_QUERY = " ,vendor.id as vendorId, vendor.application_id as vendorApplicationId, vendor.vendor_user_uuid as vendorVendorId, "
 			+ "vendor.name as vendorName, vendor.father_name as vendorFatherName, vendor.date_of_birth as vendorDateOfBirth, "
@@ -63,6 +63,29 @@ public class StreetVendingQueryBuilder {
 	private static final String APPLICATIONS_COUNT = "SELECT count(DISTINCT sv.application_id) "
 			+ " FROM eg_sv_street_vending_detail sv "
 			+ " LEFT JOIN eg_sv_vendor_detail vendor on sv.application_id = vendor.application_id  \n";
+
+	/** Query to fetch legacy applications missing {@code vendor_uuid} or address IDs (all tenants). */
+	public static final String BACKFILL_APPLICATIONS_QUERY = "SELECT application_id, tenant_id, application_no, vendor_uuid, permanent_address_id, correspondence_address_id "
+			+ "FROM eg_sv_street_vending_detail "
+			+ "WHERE (vendor_uuid IS NULL OR permanent_address_id IS NULL OR correspondence_address_id IS NULL) "
+			+ "ORDER BY createdtime ASC LIMIT ?";
+
+	/** Query to fetch legacy applications missing {@code vendor_uuid} or address IDs (filtered by tenant). */
+	public static final String BACKFILL_APPLICATIONS_WITH_TENANT_QUERY = "SELECT application_id, tenant_id, application_no, vendor_uuid, permanent_address_id, correspondence_address_id "
+			+ "FROM eg_sv_street_vending_detail "
+			+ "WHERE (vendor_uuid IS NULL OR permanent_address_id IS NULL OR correspondence_address_id IS NULL) "
+			+ "AND tenant_id = ? "
+			+ "ORDER BY createdtime ASC LIMIT ?";
+
+	/** Query to fetch archived addresses for a legacy {@code eg_sv_vendor_detail.id}. */
+	public static final String ARCHIVE_ADDRESSES_BY_VENDOR_ID_QUERY = "SELECT address_id, address_type, vendor_id, house_no, address_line_1, address_line_2, "
+			+ "landmark, city, city_code, locality, locality_code, pincode "
+			+ "FROM eg_sv_address_detail_archive WHERE vendor_id = ?";
+
+	/** Query to update backfilled {@code vendor_uuid} and address IDs on {@code eg_sv_street_vending_detail}. */
+	public static final String UPDATE_BACKFILLED_IDS_QUERY = "UPDATE eg_sv_street_vending_detail "
+			+ "SET vendor_uuid = ?, permanent_address_id = ?, correspondence_address_id = ? "
+			+ "WHERE application_id = ?";
 
 	public String getStreetVendingSearchQuery(StreetVendingSearchCriteria criteria, List<Object> preparedStmtList) {
 		StringBuilder query = buildBaseQuery(criteria);

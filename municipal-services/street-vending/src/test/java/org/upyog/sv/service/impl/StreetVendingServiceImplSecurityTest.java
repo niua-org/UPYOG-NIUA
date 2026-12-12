@@ -188,4 +188,41 @@ class StreetVendingServiceImplSecurityTest {
 				() -> service.createStreetVendingApplication(request));
 		assertEquals(StreetVendingConstants.ADDRESS_OWNERSHIP_FAILED, ex.getCode());
 	}
+
+	/** Verifies that workflow employees (TVCEMPLOYEE, INSPECTIONOFFICER) can transition applications via _update. */
+	@Test
+	void updateStreetVendingApplication_workflowEmployees_allowed() {
+		for (String roleCode : List.of("TVCEMPLOYEE", "INSPECTIONOFFICER")) {
+			String action = "TVCEMPLOYEE".equals(roleCode) ? "APPROVE" : "FORWARD";
+			RequestInfo requestInfo = RequestInfo.builder()
+					.userInfo(User.builder()
+							.uuid("wf-emp-uuid")
+							.roles(List.of(Role.builder().code(roleCode).build()))
+							.build())
+					.build();
+			StreetVendingDetail existing = StreetVendingDetail.builder()
+					.applicationNo("SV-1")
+					.vendorUuid("owner-uuid")
+					.permanentAddressId(10L)
+					.correspondenceAddressId(20L)
+					.build();
+			StreetVendingDetail incoming = StreetVendingDetail.builder()
+					.applicationNo("SV-1")
+					.workflow(Workflow.builder().action(action).build())
+					.build();
+			StreetVendingRequest request = StreetVendingRequest.builder()
+					.requestInfo(requestInfo)
+					.streetVendingDetail(incoming)
+					.build();
+
+			when(validator.validateApplicationExistence(any())).thenReturn(existing);
+			when(workflowService.updateWorkflowStatus(any()))
+					.thenReturn(State.builder().applicationStatus("APPROVED").build());
+			when(encryptionService.encryptObject(any())).thenReturn(incoming);
+			when(streetVendingRepository.isSchedulePaymentPending(any(), any())).thenReturn(true);
+
+			service.updateStreetVendingApplication(request);
+			assertEquals("owner-uuid", incoming.getVendorUuid());
+		}
+	}
 }

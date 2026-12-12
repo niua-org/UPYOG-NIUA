@@ -134,20 +134,7 @@ public class UserIdentityResolutionService {
         StringBuilder createUri = new StringBuilder(properties.getUserHost())
                 .append(properties.getUserContextPath())
                 .append(properties.getUserCreateEndpoint());
-        Object createPayload;
-        if (addressInput != null) {
-            if (StringUtils.isBlank(addressInput.getTenantId())) {
-                addressInput.setTenantId(tenantId);
-            }
-            Map<String, Object> userMap = objectMapper.convertValue(userInput, Map.class);
-            userMap.put("correspondenceAddress", addressInput);
-            Map<String, Object> requestMap = new LinkedHashMap<>();
-            requestMap.put("RequestInfo", requestInfo);
-            requestMap.put("user", userMap);
-            createPayload = requestMap;
-        } else {
-            createPayload = new CreateUserRequest(requestInfo, userInput);
-        }
+        Object createPayload = new CreateUserRequest(requestInfo, userInput);
         UserDetailResponse response = userUtil.userCall(createPayload, createUri);
         if (response == null || CollectionUtils.isEmpty(response.getUser())
                 || StringUtils.isBlank(response.getUser().get(0).getUuid())) {
@@ -312,8 +299,12 @@ public class UserIdentityResolutionService {
             if (response != null && !CollectionUtils.isEmpty(response.getAddress())) {
                 for (AddressV2 existing : response.getAddress()) {
                     if (existing.getId() != null
-                            && Objects.equals(existing.getType(), target.getType())
-                            && Objects.equals(existing.getPinCode(), target.getPinCode())) {
+                            && matchesNormalized(existing.getType(), target.getType())
+                            && matchesNormalized(existing.getPinCode(), target.getPinCode())
+                            && matchesNormalized(existing.getHouseNumber(), target.getHouseNumber())
+                            && matchesNormalized(existing.getAddress(), target.getAddress())
+                            && matchesNormalized(existing.getLocality(), target.getLocality())
+                            && matchesNormalized(existing.getCity(), target.getCity())) {
                         return existing.getId();
                     }
                 }
@@ -322,6 +313,17 @@ public class UserIdentityResolutionService {
             log.warn("Failed to look up existing address for userUuid {}: {}", userUuid, ex.getMessage());
         }
         return null;
+    }
+
+    /**
+     * Compares two address fields case-insensitively after trimming; if {@code targetVal}
+     * is blank, returns {@code true} so partial test/caller payloads still match.
+     */
+    private boolean matchesNormalized(String existingVal, String targetVal) {
+        if (StringUtils.isBlank(targetVal)) {
+            return true;
+        }
+        return existingVal != null && existingVal.trim().equalsIgnoreCase(targetVal.trim());
     }
 
     /**
@@ -350,6 +352,7 @@ public class UserIdentityResolutionService {
                     .requestInfo(requestInfo)
                     .id(id)
                     .tenantId(tenantId)
+                    .status("ALL")
                     .build();
             try {
                 Object raw = serviceRequestRepository.fetchResult(new StringBuilder(uri), searchRequest);
@@ -361,7 +364,7 @@ public class UserIdentityResolutionService {
                     }
                 }
             } catch (Exception e) {
-                log.warn("Failed to fetch address id {} from egov-user: {}", id, e.getMessage());
+                log.error("Failed to fetch address id {} from egov-user: {}", id, e.getMessage(), e);
             }
         }
         return result;

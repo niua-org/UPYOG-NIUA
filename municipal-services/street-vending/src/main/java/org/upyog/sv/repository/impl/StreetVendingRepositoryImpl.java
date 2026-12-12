@@ -13,6 +13,7 @@ import org.springframework.stereotype.Repository;
 import org.upyog.sv.config.StreetVendingConfiguration;
 import org.upyog.sv.kafka.producer.Producer;
 import org.upyog.sv.repository.StreetVendingRepository;
+import org.upyog.sv.web.models.Address;
 import org.upyog.sv.repository.querybuilder.StreetVendingQueryBuilder;
 import org.upyog.sv.repository.rowmapper.StreetVendingApplicationRowMapper;
 import org.upyog.sv.repository.rowmapper.StreetVendingDraftApplicationRowMapper;
@@ -228,5 +229,52 @@ public class StreetVendingRepositoryImpl implements StreetVendingRepository {
 	    return !result.isEmpty();
 	}
 
-	
+	/** {@inheritDoc} */
+	@Override
+	public List<StreetVendingDetail> findApplicationsNeedingBackfill(String tenantId, int limit) {
+		boolean hasTenant = tenantId != null && !tenantId.isBlank();
+		String sql = hasTenant
+				? StreetVendingQueryBuilder.BACKFILL_APPLICATIONS_WITH_TENANT_QUERY
+				: StreetVendingQueryBuilder.BACKFILL_APPLICATIONS_QUERY;
+		Object[] params = hasTenant
+				? new Object[] { tenantId, limit }
+				: new Object[] { limit };
+		return jdbcTemplate.query(sql, params, (rs, rowNum) -> StreetVendingDetail.builder()
+				.applicationId(rs.getString("application_id"))
+				.tenantId(rs.getString("tenant_id"))
+				.applicationNo(rs.getString("application_no"))
+				.vendorUuid(rs.getString("vendor_uuid"))
+				.permanentAddressId(rs.getObject("permanent_address_id", Long.class))
+				.correspondenceAddressId(rs.getObject("correspondence_address_id", Long.class))
+				.build());
+	}
+
+	/** {@inheritDoc} */
+	@Override
+	public List<Address> findArchiveAddressesByVendorId(String vendorRowId) {
+		return jdbcTemplate.query(StreetVendingQueryBuilder.ARCHIVE_ADDRESSES_BY_VENDOR_ID_QUERY,
+				new Object[] { vendorRowId }, (rs, rowNum) -> Address.builder()
+				.addressId(rs.getString("address_id"))
+				.addressType(rs.getString("address_type"))
+				.vendorId(rs.getString("vendor_id"))
+				.houseNo(rs.getString("house_no"))
+				.addressLine1(rs.getString("address_line_1"))
+				.addressLine2(rs.getString("address_line_2"))
+				.landmark(rs.getString("landmark"))
+				.city(rs.getString("city"))
+				.cityCode(rs.getString("city_code"))
+				.locality(rs.getString("locality"))
+				.localityCode(rs.getString("locality_code"))
+				.pincode(rs.getString("pincode"))
+				.build());
+	}
+
+	/** {@inheritDoc} */
+	@Override
+	public void updateBackfilledIds(String applicationId, String vendorUuid, Long permanentAddressId,
+			Long correspondenceAddressId) {
+		jdbcTemplate.update(StreetVendingQueryBuilder.UPDATE_BACKFILLED_IDS_QUERY,
+				vendorUuid, permanentAddressId, correspondenceAddressId, applicationId);
+	}
+
 }
