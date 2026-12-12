@@ -68,7 +68,6 @@ import { initNDCComponents, NDCReducers } from "@nudmcdgnpm/upyog-ui-module-ndc"
 import { GCModule, GCComponents } from "@nudmcdgnpm/upyog-ui-module-gc";
 import { FinanceModule, FinanceComponents } from "@nudmcdgnpm/upyog-ui-module-finance";
 import { initReportsComponents } from "@nudmcdgnpm/digit-ui-module-reports";
-import { initPROFILEComponents } from "@nudmcdgnpm/upyog-ui-module-profile";
 import { initFAMILYComponents } from "@nudmcdgnpm/upyog-ui-module-family";
 
 
@@ -118,7 +117,6 @@ const enabledModules = [
   "NDC",
   "GC",
   "Finance",
-  "PROFILE",
   "FAMILY"
 ];
 window.Digit.ComponentRegistryService.setupRegistry({
@@ -191,7 +189,6 @@ initCommonPTComponents();
 initBillsComponents();
 initNDCComponents();
 initReportsComponents();
-initPROFILEComponents();
 initFAMILYComponents();
 // initCustomisationComponents();
 

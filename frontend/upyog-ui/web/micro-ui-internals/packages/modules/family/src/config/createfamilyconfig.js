@@ -181,7 +181,7 @@ export const createfamilyconfig =
                 "route": "checkPage",
                 "component": "FamilyCheckPage",
                 "key": "checkPage",
-                "nextStep": null,
+                "nextStep": "familyMembers",
                 "isMandatory": true,
                 "type": "component",
                 "timeLine": [{ 
@@ -191,6 +191,82 @@ export const createfamilyconfig =
                 "texts": { 
                     "submitBarLabel": "COMMON_NEXT", 
                     "header": "ES_TITLE_CHECK_YOUR_DETAILS" 
+                }
+            }]
+        },
+        {
+            "head": "FAMILY_MEMBER_ADDED_TITLE",
+            "body": [{
+                "route": "familyMembers",
+                "component": "FamilyMemberAdded",
+                "key": "familyMembers",
+                "nextStep": "previewDetails",
+                "isMandatory": true,
+                "type": "component",
+                "timeLine": [{
+                    "currentStep": 9,
+                    "actions": "FAMILY_MEMBER_ADDED_TITLE"
+                }],
+                "texts": {
+                    "submitBarLabel": "COMMON_NEXT",
+                    "header": "FAMILY_MEMBER_ADDED_TITLE"
+                }
+            }]
+        },
+        {
+            "head": "Preview Details",
+            "body": [{
+                "route": "previewDetails",
+                "component": "FamilyPreviewDetails",
+                "key": "previewDetails",
+                "nextStep": "selfAttested",
+                "isMandatory": true,
+                "type": "component",
+                "timeLine": [{
+                    "currentStep": 10,
+                    "actions": "Preview Details"
+                }],
+                "texts": {
+                    "submitBarLabel": "COMMON_NEXT",
+                    "header": "Preview Details"
+                }
+            }]
+        },
+        {
+            "head": "Self Attested",
+            "body": [{
+                "route": "selfAttested",
+                "component": "FamilySelfAttested",
+                "key": "selfAttested",
+                "nextStep": "submitFamily",
+                "isMandatory": true,
+                "type": "component",
+                "timeLine": [{
+                    "currentStep": 11,
+                    "actions": "Self Attested"
+                }],
+                "texts": {
+                    "submitBarLabel": "COMMON_NEXT",
+                    "header": "Self Attested"
+                }
+            }]
+        },
+        {
+            "head": "Submit",
+            "body": [{
+                "route": "submitFamily",
+                "component": "SubmitFamily",
+                "key": "submitFamily",
+                "nextStep": null,
+                "isMandatory": true,
+                "type": "component",
+                "timeLine": [{
+                    "currentStep": 12,
+                    "actions": "Submit"
+                }],
+                "texts": {
+                    "submitBarLabel": "CREATE_FAMILY_ID_BTN",
+                    "header": "Submit"
                 }
             }]
         }

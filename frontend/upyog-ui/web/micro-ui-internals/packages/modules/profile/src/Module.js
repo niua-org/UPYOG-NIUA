@@ -6,7 +6,30 @@ import EditProfile from "./components/EditProfile";
 import EditProfileForm from "./components/EditProfileForm";
 import EditAddress from "./components/EditAddress";
 import EditDocuments from "./components/EditDocuments";
-
+import AadhaarVerificationModal from "./verifications/AadhaarVerificationModal";
+import JoinExistingFamily from "./familyFeatureComponents/JoinExistingFamily";
+import FamilyJoinedResponse from "./familyFeatureComponents/FamilyJoinedResponse";
+import FoundFamily from "./familyFeatureComponents/FoundFamily";
+import VerifyProfile from "./verifications/ProfileVerify";
+import AddFamilyMember from "./familyFeatureComponents/AddFamilyMember";
+import FamilyMemberVerified from "./familyFeatureComponents/FamilyMemberVerified";
+import FamilyMemberAdded from "./familyFeatureComponents/FamilyMemberAdded";
+import FamilyCreatedResponse from "./familyFeatureComponents/FamilyCreatedResponse";
+import FamilyDashboard from "./familyFeatureComponents/FamilyDashboard";
+import FamilyCreate from "./ppp";
+import CreateProfile from "./ppp/CreateProfile";
+import IncomeDetails from "./ppp/IncomeDetails";
+import VehicleDetails from "./ppp/VehicleDetails";
+import OtherDetails from "./ppp/OtherDetails";
+import PropertyDetails from "./ppp/PropertyDetails/PropertyDetails";
+import DocumentDetails from "./ppp/DocumentDetails";
+import { EnhancedReport } from "@nudmcdgnpm/digit-ui-module-reports";
+import FamilyDetails from "./ppp/FamilyDetails";
+import FamilyCheckPage from "./ppp/FamilyCheckPage";
+import FamilyInfoPage from "./ppp/FamilyInfoPage";
+import FamilyPreviewDetails from "./ppp/FamilyPreviewDetails";
+import FamilySelfAttested from "./ppp/FamilySelfAttested";
+import SubmitFamily from "./ppp/SubmitFamily";
 
 
 
@@ -54,7 +77,38 @@ ProfileDetails,
 EditProfile,
 EditProfileForm,
 EditAddress,
-EditDocuments
+EditDocuments,
+AadhaarVerificationModal,
+JoinExistingFamily,
+FamilyJoinedResponse,
+FoundFamily,
+VerifyProfile,
+AddFamilyMember,
+FamilyMemberVerified,
+FamilyMemberAdded,
+FamilyCreatedResponse,
+FamilyDashboard,
+FamilyCreate,
+CreateProfile,
+IncomeDetails,
+VehicleDetails,
+OtherDetails,
+PropertyDetails,
+DocumentDetails,
+EmployeeApp,
+PROFILECard,
+ProfileInbox,
+ProfileApplicationDetails,
+ProfileSearchApp: SearchApp,
+FamilyDesktopInbox,
+FamilyInboxTableConfig,
+EnhancedReport,
+FamilyDetails,
+FamilyCheckPage,
+FamilyInfoPage,
+FamilyPreviewDetails,
+FamilySelfAttested,
+SubmitFamily
 };
 
 export const initPROFILEComponents = () => {

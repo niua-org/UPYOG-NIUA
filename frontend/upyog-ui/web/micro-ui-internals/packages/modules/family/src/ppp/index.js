@@ -8,8 +8,8 @@
  * - Manages session storage cache (`Family_Details`) mapped per `memberId`.
  * - Handles forward and backward multi-step navigation via `goNext`.
  * - Supports two distinct business workflows:
- *   1. Create Family: Navigates to `FAMILY_MEMBER_ADDED` at the final step.
- *   2. Join Family: Navigates to `FOUND_FAMILY` when `isJoinFlow` is active.
+ *   1. Create Family: Completes member, certificate, attestation, and submit steps.
+ *   2. Join Family: Navigates to `FOUND_FAMILY` after the review step.
  * - Dynamically renders steps registered in `Digit.ComponentRegistryService`.
  * 
  * @param {Object} props
@@ -92,6 +92,16 @@ const FamilyCreate = ({ parentRoute }) => {
       return navigate(`checkPage${suffix}`);
     }
 
+    if (
+      !isJoinFlow &&
+      !isViewMode &&
+      currentRoute.route === "checkPage" &&
+      nextStep === "familyMembers" &&
+      memberId !== loggedInUuid
+    ) {
+      stageVerifiedMember(memberId, params.profileDetails?.relationshipWithHof);
+    }
+
     // Final step completed
     if (nextStep === null) {
       if (isJoinFlow) {
@@ -153,7 +163,14 @@ const FamilyCreate = ({ parentRoute }) => {
     return <Loader />;
   }
 
-  commonFields = createfamilyconfig;
+  commonFields = createfamilyconfig
+    .filter((group) => !isJoinFlow || !group.body.some((step) => ["familyMembers", "previewDetails", "selfAttested", "submitFamily"].includes(step.route)))
+    .map((group) => isJoinFlow
+      ? {
+          ...group,
+          body: group.body.map((step) => step.route === "checkPage" ? { ...step, nextStep: null } : step),
+        }
+      : group);
   commonFields.forEach((obj) => {
     config = config.concat(obj.body.filter((a) => !a.hideInCitizen));
   });
