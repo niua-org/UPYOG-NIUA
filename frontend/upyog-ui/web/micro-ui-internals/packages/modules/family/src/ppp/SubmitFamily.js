@@ -1,5 +1,6 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useSearchParams } from "react-router-dom";
 import { Card, CardHeader, CheckBox, Loader, SubmitBar, Toast } from "@nudmcdgnpm/digit-ui-react-components";
 import { clearFamilyMembers, getFamilyMembers } from "../utils";
 import { buildCreateFamilyPayload } from "../utils/payloads";
@@ -9,21 +10,34 @@ import { PROFILE_ROUTES } from "../utils/constants";
  * Confirms the applicant's declaration and creates the family record.
  *
  * @param {Object} props
+ * @param {Object} props.config - Wizard step configuration containing the header and submit label.
  * @param {Object} props.formData - Wizard data containing the uploaded self-attested certificate.
  * @returns {React.ReactElement} Final declaration and family submission step.
  */
-const SubmitFamily = ({ formData }) => {
+const SubmitFamily = ({ config, formData }) => {
   const { t } = useTranslation();
   const navigate = Digit.Hooks.useCustomNavigate();
-  const [members] = useState(() => getFamilyMembers());
+  const [searchParams] = useSearchParams();
+  const members = getFamilyMembers();
   const [agree, setAgree] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [toast, setToast] = useState(null);
   const certificate = formData?.selfAttested?.certificate;
   const selectedHeadUuid = members.find((member) => member.isHead)?.userUuid || members[0]?.userUuid;
+  const missingMembers = members.length === 0;
+  const missingCertificate = !certificate?.fileStoreId;
+  const search = searchParams.toString();
+
+  useEffect(() => {
+    if (missingMembers || missingCertificate) {
+      const step = missingMembers ? "familyMembers" : "selfAttested";
+      const query = search ? `?${search}` : "";
+      navigate(`${PROFILE_ROUTES.PROFILE_CREATE_FAMILY}/${step}${query}`, { replace: true });
+    }
+  }, [missingMembers, missingCertificate, navigate, search]);
 
   const handleSubmit = async () => {
-    if (submitting || !agree || !certificate?.fileStoreId || !selectedHeadUuid) return;
+    if (submitting || !agree || missingCertificate || missingMembers || !selectedHeadUuid) return;
 
     const unassignedMember = members.find((member) => member.userUuid !== selectedHeadUuid && !member.relationshipWithHead);
     if (unassignedMember) {
@@ -113,19 +127,19 @@ const SubmitFamily = ({ formData }) => {
     }
   };
 
+  if (missingMembers || missingCertificate) return <Loader />;
+
   return (
     <Card>
-      <CardHeader>{t("Submit")}</CardHeader>
+      <CardHeader>{t(config?.texts?.header || "Submit")}</CardHeader>
       <CheckBox
-        label={t("FAMILY_FINAL_DECLARATION_MESSAGE", {
-          defaultValue: "I, Hereby, Declare that all the information provided by me is correct.",
-        })}
+        label={t("FAMILY_FINAL_DECLARATION_MESSAGE")}
         onChange={(event) => setAgree(event.target.checked)}
         checked={agree}
         styles={{ height: "auto" }}
       />
       <SubmitBar
-        label={t("CREATE_FAMILY_ID_BTN")}
+        label={t(config?.texts?.submitBarLabel || "CREATE_FAMILY_ID_BTN")}
         onSubmit={handleSubmit}
         disabled={submitting || !agree || !certificate?.fileStoreId || !selectedHeadUuid}
       />

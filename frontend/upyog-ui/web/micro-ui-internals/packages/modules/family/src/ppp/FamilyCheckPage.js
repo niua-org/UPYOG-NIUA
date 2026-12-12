@@ -334,6 +334,15 @@ const OtherDetailsSection = ({ data, t }) => {
   );
 };
 
+/**
+ * Renders the complete family-details review as collapsible, editable sections.
+ *
+ * @param {Object} props
+ * @param {Object} props.formData - Accumulated wizard data for the current member.
+ * @param {string} [props.title="ES_TITLE_CHECK_YOUR_DETAILS"] - Translation key for the summary heading.
+ * @param {Function} [props.onEditStep] - Callback invoked with the step key when a section's edit action is selected.
+ * @returns {React.ReactElement} Summary heading and family-details section cards.
+ */
 export const FamilyDetailsSummary = ({ formData, title = "ES_TITLE_CHECK_YOUR_DETAILS", onEditStep }) => {
   const { t } = useTranslation();
   const profileData = formData?.profileDetails;
@@ -368,6 +377,14 @@ export const FamilyDetailsSummary = ({ formData, title = "ES_TITLE_CHECK_YOUR_DE
   );
 };
 
+/**
+ * Renders the family details as read-only content without collapsible cards or
+ * edit actions.
+ *
+ * @param {Object} props
+ * @param {Object} props.formData - Accumulated wizard data for the current member.
+ * @returns {React.ReactElement} Read-only content for each family-details section.
+ */
 export const FamilyMemberDetailsContent = ({ formData }) => {
   const { t } = useTranslation();
   const profileData = formData?.profileDetails;

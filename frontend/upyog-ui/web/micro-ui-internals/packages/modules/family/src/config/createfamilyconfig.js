@@ -214,7 +214,7 @@ export const createfamilyconfig =
             }]
         },
         {
-            "head": "Preview Details",
+            "head": "PREVIEW_DETAILS",
             "body": [{
                 "route": "previewDetails",
                 "component": "FamilyPreviewDetails",
@@ -224,16 +224,16 @@ export const createfamilyconfig =
                 "type": "component",
                 "timeLine": [{
                     "currentStep": 10,
-                    "actions": "Preview Details"
+                    "actions": "PREVIEW_DETAILS"
                 }],
                 "texts": {
                     "submitBarLabel": "COMMON_NEXT",
-                    "header": "Preview Details"
+                    "header": "PREVIEW_DETAILS"
                 }
             }]
         },
         {
-            "head": "Self Attested",
+            "head": "SELF_ATTESTED",
             "body": [{
                 "route": "selfAttested",
                 "component": "FamilySelfAttested",
@@ -243,16 +243,16 @@ export const createfamilyconfig =
                 "type": "component",
                 "timeLine": [{
                     "currentStep": 11,
-                    "actions": "Self Attested"
+                    "actions": "SELF_ATTESTED"
                 }],
                 "texts": {
                     "submitBarLabel": "COMMON_NEXT",
-                    "header": "Self Attested"
+                    "header": "SELF_ATTESTED"
                 }
             }]
         },
         {
-            "head": "Submit",
+            "head": "SUBMIT_FAMILY",
             "body": [{
                 "route": "submitFamily",
                 "component": "SubmitFamily",
@@ -262,11 +262,11 @@ export const createfamilyconfig =
                 "type": "component",
                 "timeLine": [{
                     "currentStep": 12,
-                    "actions": "Submit"
+                    "actions": "SUBMIT_FAMILY"
                 }],
                 "texts": {
                     "submitBarLabel": "CREATE_FAMILY_ID_BTN",
-                    "header": "Submit"
+                    "header": "SUBMIT_FAMILY"
                 }
             }]
         }

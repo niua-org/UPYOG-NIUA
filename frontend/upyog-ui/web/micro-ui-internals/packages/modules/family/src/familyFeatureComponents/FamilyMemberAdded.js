@@ -18,7 +18,11 @@ import { PROFILE_ROUTES } from "../utils/constants";
 import AadhaarVerificationModal from "../verifications/AadhaarVerificationModal";
 
 /**
- * Helper to retrieve applicant's relationship with HOF chosen in CreateProfile (Step 1).
+ * Retrieves the applicant's relationship with the head of family from the
+ * CreateProfile step data stored in session storage.
+ *
+ * @param {string} uuid - Applicant's user UUID.
+ * @returns {string} Uppercase relationship code or name, or an empty string when unavailable.
  */
 const getApplicantRelationship = (uuid) => {
   try {
@@ -32,10 +36,11 @@ const getApplicantRelationship = (uuid) => {
 };
 
 /**
- * Helper to construct the initial Member #1 (applicant) object from logged-in user info.
- * @param {Object} currentUser - User profile object from Digit.UserService.getUser()?.info
- * @param {string} [relationshipWithHead=""] - Relationship chosen in CreateProfile (e.g. SELF)
- * @returns {Object} Initial applicant member object
+ * Creates the initial family member record for the logged-in applicant.
+ *
+ * @param {Object} currentUser - User profile from `Digit.UserService.getUser()?.info`.
+ * @param {string} [relationshipWithHead=""] - Relationship selected in CreateProfile (for example, `SELF`).
+ * @returns {Object} Applicant member data, including identity, contact, and initial head-of-family status.
  */
 const createInitialApplicant = (currentUser, relationshipWithHead = "") => ({
   userUuid: currentUser?.uuid,
@@ -51,27 +56,21 @@ const createInitialApplicant = (currentUser, relationshipWithHead = "") => ({
 /**
  * FamilyMemberAdded Component
  *
- * Central review and submission screen for creating a new family group.
+ * Renders the Create Family wizard step for reviewing family members and choosing
+ * the head of family. The applicant is seeded from the logged-in user's profile;
+ * saved family members are restored when they belong to that applicant.
  *
- * Core Features:
- * 1. Member Seeding: Automatically seeds Member #1 as the logged-in applicant
- *    from `Digit.UserService.getUser()?.info` and designates them as initial Head.
- * 2. Member Table: Renders all family members in a tabular layout:
- *    - Name: Member full name, flagged with a "(You)" tag for the applicant.
- *    - Relationships: Editable Dropdown for the applicant to define their relationship to Head;
- *      read-only display for subsequently added members (assigned during verification).
- *    - Head of Family (HOF): Interactive radio button to designate any member as Head.
- *    - Actions: Red delete icon to remove added members (applicant row cannot be removed).
- * 3. Add Member Navigation: Outlined button navigating to Aadhaar verification to add more members.
- * 4. Continues to the certificate preview and submission steps.
- */
-/**
- * Renders the Create Family wizard step for selecting and adding family members.
+ * The table shows each member's name and relationship, allows one member to be
+ * selected as head of family, and provides view/edit actions. Members other than
+ * the applicant can be removed. Additional members are added through the Aadhaar
+ * verification modal. Continuing requires a selected head and a relationship for
+ * every other member; the selection is saved before advancing to the next wizard
+ * step or the family preview.
  *
  * @param {Object} props
- * @param {Object} props.config - Wizard step configuration.
- * @param {Function} props.onSelect - Advances the wizard with the selected member data.
- * @returns {React.ReactElement} Family member selection step.
+ * @param {Object} props.config - Wizard step configuration; its `key` is used when advancing with `onSelect`.
+ * @param {Function} [props.onSelect] - Advances the wizard when provided alongside `config.key`.
+ * @returns {React.ReactElement} Family member review and head-of-family selection step.
  */
 const FamilyMemberAdded = ({ config, onSelect }) => {
   const { t } = useTranslation();

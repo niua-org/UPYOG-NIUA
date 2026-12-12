@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Card, CardHeader, Loader, SubmitBar } from "@nudmcdgnpm/digit-ui-react-components";
@@ -6,6 +6,12 @@ import { getFamilyMembers } from "../utils";
 import { buildCreateFamilyPayload } from "../utils/payloads";
 import { FamilyMemberDetailsContent } from "./FamilyCheckPage";
 
+/**
+ * Extracts the first useful error message from a PDF service response body.
+ *
+ * @param {string|ArrayBuffer|ArrayBufferView|Object} data - Raw response body or parsed error payload.
+ * @returns {string} The response's error message, or an empty string when none is available.
+ */
 const getPdfServiceErrorMessage = (data) => {
   let responseData = data;
   if (data instanceof ArrayBuffer || ArrayBuffer.isView(data)) {
@@ -41,7 +47,7 @@ const FamilyPreviewDetails = ({ config, onSelect, formData }) => {
   const { t } = useTranslation();
   const [searchParams] = useSearchParams();
   const [previewUrl, setPreviewUrl] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
   const memberParam = searchParams.get("member");
@@ -77,99 +83,84 @@ const FamilyPreviewDetails = ({ config, onSelect, formData }) => {
     }),
   };
 
-  useEffect(() => {
-    let cancelled = false;
+  const handlePreview = async () => {
+    if (loading) return;
+    if (previewUrl) {
+      window.open(previewUrl, "_blank");
+      return;
+    }
 
-    const loadPreview = async () => {
-      setLoading(true);
-      setError("");
-      setPreviewUrl("");
+    const previewWindow = window.open("about:blank", "_blank");
+    if (!previewWindow) {
+      setError(t("FAMILY_PREVIEW_POPUP_BLOCKED"));
+      return;
+    }
 
-      try {
-        const tenantId = Digit.ULBService.getCitizenCurrentTenant(true) || Digit.ULBService.getCurrentTenantId();
-        const currentUserUuid = Digit.UserService.getUser()?.info?.uuid;
-        const currentMemberDetails = {
-          ...(familyDetails[currentMemberUuid] || {}),
-          ...formData,
-        };
-        const selectedHeadUuid =
-          members.find((member) => member.isHead)?.userUuid ||
-          members.find((member) => member.userUuid === currentUserUuid)?.userUuid ||
-          members[0]?.userUuid;
-        const previewFamilyDetails = {
-          ...familyDetails,
-          ...(currentMemberUuid && { [currentMemberUuid]: currentMemberDetails }),
-        };
-        const familyPayload = buildCreateFamilyPayload({
-          membersList: members,
-          tenantId,
-          selectedHeadUuid,
-          familyDetails: previewFamilyDetails,
-        });
-        const pdfPayload = { Family: familyPayload.Family };
-        const response = await Digit.PaymentService.generatePdf(
-          tenantId,
-          pdfPayload,
-          "family-preview"
+    setLoading(true);
+    setError("");
+    try {
+      const tenantId = Digit.ULBService.getCitizenCurrentTenant(true) || Digit.ULBService.getCurrentTenantId();
+      const currentUserUuid = Digit.UserService.getUser()?.info?.uuid;
+      const currentMemberDetails = {
+        ...(familyDetails[currentMemberUuid] || {}),
+        ...formData,
+      };
+      const selectedHeadUuid =
+        members.find((member) => member.isHead)?.userUuid ||
+        members.find((member) => member.userUuid === currentUserUuid)?.userUuid ||
+        members[0]?.userUuid;
+      const previewFamilyDetails = {
+        ...familyDetails,
+        ...(currentMemberUuid && { [currentMemberUuid]: currentMemberDetails }),
+      };
+      const familyPayload = buildCreateFamilyPayload({
+        membersList: members,
+        tenantId,
+        selectedHeadUuid,
+        familyDetails: previewFamilyDetails,
+      });
+      const response = await Digit.PaymentService.generatePdf(
+        tenantId,
+        { Family: familyPayload.Family },
+        "family-preview"
+      );
+      const fileStoreId = response?.filestoreIds?.[0];
+      if (!fileStoreId) {
+        throw new Error(
+          getPdfServiceErrorMessage(response) || t("FAMILY_PREVIEW_FAILED")
         );
-        const pdfBytes = new Uint8Array(response?.data || 0);
-        if (pdfBytes.length < 4 || String.fromCharCode(...pdfBytes.slice(0, 4)) !== "%PDF") {
-          throw new Error(
-            getPdfServiceErrorMessage(response?.data) || "The preview service response was not a PDF."
-          );
-        }
-        const url = URL.createObjectURL(new Blob([response.data], { type: "application/pdf" }));
-        if (!cancelled) setPreviewUrl(url);
-      } catch (previewError) {
-        const serviceError =
-          getPdfServiceErrorMessage(previewError?.response?.data) || previewError?.message;
-        console.error(
-          "Unable to generate family certificate preview:",
-          serviceError || previewError
-        );
-        if (!cancelled) {
-          const fallback = t("FAMILY_PREVIEW_FAILED", {
-            defaultValue: "Unable to load the family certificate preview.",
-          });
-          setError(serviceError ? `${fallback} ${serviceError}` : fallback);
-        }
-      } finally {
-        if (!cancelled) setLoading(false);
       }
-    };
 
-    loadPreview();
-    return () => {
-      cancelled = true;
-    };
-  }, [formData, memberParam, t]);
-
-  const handlePrint = () => {
-    if (previewUrl) window.open(previewUrl, "_blank");
+      const fileStoreUrls = await Digit.PaymentService.printReciept(tenantId, {
+        fileStoreIds: fileStoreId,
+      });
+      const url = fileStoreUrls?.[fileStoreId];
+      if (!url) throw new Error(t("FAILED_PREVIEW_URL_RETRIEVE"));
+      setPreviewUrl(url);
+      previewWindow.location.href = url;
+    } catch (previewError) {
+      previewWindow.close();
+      const serviceError =
+        getPdfServiceErrorMessage(previewError?.response?.data) || previewError?.message;
+      console.error(
+        "Unable to generate family certificate preview:",
+        serviceError || previewError
+      );
+      const fallback = t("FAMILY_PREVIEW_FAILED");
+      setError(serviceError ? `${fallback} ${serviceError}` : fallback);
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
     <Card>
-      <CardHeader>{t("FAMILY_MEMBER_DETAILS", { defaultValue: "Family member Details" })}</CardHeader>
+      <CardHeader>{t("FAMILY_MEMBER_DETAILS")}</CardHeader>
       <button
         type="button"
-        onClick={handlePrint}
-        disabled={!previewUrl || loading}
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 10,
-          margin: "0 0 20px auto",
-          padding: "10px 18px",
-          border: 0,
-          borderRadius: 4,
-          backgroundColor: "#5a1166",
-          color: "#fff",
-          font: "inherit",
-          fontWeight: 600,
-          cursor: previewUrl && !loading ? "pointer" : "not-allowed",
-          opacity: previewUrl && !loading ? 1 : 0.6,
-        }}
+        onClick={handlePreview}
+        disabled={loading}
+        className="family-preview-print-button"
       >
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
           strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -177,7 +168,7 @@ const FamilyPreviewDetails = ({ config, onSelect, formData }) => {
           <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
           <rect x="6" y="14" width="12" height="8" />
         </svg>
-        {t("FAMILY_PRINT_PREVIEW", { defaultValue: "Print Preview" })}
+        {t("FAMILY_PRINT_PREVIEW")}
       </button>
       {loading && <Loader />}
       {error && <p role="alert">{error}</p>}
@@ -203,6 +194,15 @@ const FamilyPreviewDetails = ({ config, onSelect, formData }) => {
   );
 };
 
+/**
+ * Renders an expandable member-details section with a title and its content.
+ *
+ * @param {Object} props
+ * @param {string} props.title - Member name or fallback title shown in the section header.
+ * @param {React.ReactNode} props.children - Member details displayed when expanded.
+ * @param {boolean} [props.defaultExpanded=false] - Whether the section starts expanded.
+ * @returns {React.ReactElement} Expandable member-details accordion.
+ */
 const MemberDetailsAccordion = ({ title, children, defaultExpanded = false }) => {
   const [expanded, setExpanded] = useState(defaultExpanded);
 

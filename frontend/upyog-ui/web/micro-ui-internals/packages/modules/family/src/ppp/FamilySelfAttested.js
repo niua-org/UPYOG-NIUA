@@ -28,10 +28,10 @@ const FamilySelfAttested = ({ config, onSelect, onUpdate, formData }) => {
     <Card>
       <CardHeader>{t("Self Attested")}</CardHeader>
       <CardText className="primaryColor">
-        {t("FAMILY_SELF_ATTESTED_INSTRUCTIONS", { defaultValue: "Upload the signed, self-attested family certificate." })}
+        {t("FAMILY_SELF_ATTESTED_INSTRUCTIONS")}
       </CardText>
       <DocumentUploadCard
-        label={t("FAMILY_SELF_ATTESTED_DOCUMENT", { defaultValue: "Self-attested certificate" })}
+        label={t("FAMILY_SELF_ATTESTED_DOCUMENT")}
         required
         showTypeSelector={false}
         file={certificate}
