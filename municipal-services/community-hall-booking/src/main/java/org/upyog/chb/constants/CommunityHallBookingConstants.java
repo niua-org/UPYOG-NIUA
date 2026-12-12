@@ -183,4 +183,30 @@ public class CommunityHallBookingConstants {
 	
 	public static final String MESSAGE_TEXT = "MESSAGE_TEXT";
 
+	public static final String USER_UUID_REQUIRED = "USER_UUID_REQUIRED";
+	public static final String USER_UUID_REQUIRED_MESSAGE =
+			"Citizen mobile number and tenant are required to resolve the user";
+	public static final String USER_CREATE_FAILED = "USER_CREATE_FAILED";
+	public static final String USER_CREATE_FAILED_MESSAGE = "Failed to create citizen user in egov-user";
+	public static final String USER_IDENTITY_CONFLICT = "USER_IDENTITY_CONFLICT";
+	public static final String USER_IDENTITY_CONFLICT_MESSAGE =
+			"Mobile number matches an existing citizen whose name does not match";
+	public static final String USER_TENANT_MISMATCH = "USER_TENANT_MISMATCH";
+	public static final String USER_TENANT_MISMATCH_MESSAGE =
+			"Mobile number matches a citizen in a different tenant";
+	public static final String INVALID_USER_UUID = "INVALID_USER_UUID";
+	public static final String INVALID_USER_UUID_MESSAGE =
+			"userUuid does not match the citizen resolved for this mobile number";
+	public static final String ADDRESS_ID_REQUIRED = "ADDRESS_ID_REQUIRED";
+	public static final String ADDRESS_ID_REQUIRED_MESSAGE =
+			"addressId is required when automatic address creation is disabled";
+	public static final String ADDRESS_CREATE_FAILED = "ADDRESS_CREATE_FAILED";
+	public static final String ADDRESS_CREATE_FAILED_MESSAGE = "Failed to create address in egov-user";
+	public static final String INVALID_ADDRESS_ID = "INVALID_ADDRESS_ID";
+	public static final String INVALID_ADDRESS_ID_MESSAGE = "addressId does not belong to the resolved user";
+	public static final String ADDRESS_TYPE_OTHER = "OTHER";
+	public static final String DETAIL_SEARCH_CRITERIA_REQUIRED = "DETAIL_SEARCH_CRITERIA_REQUIRED";
+	public static final String DETAIL_SEARCH_CRITERIA_REQUIRED_MESSAGE =
+			"bookingNo or bookingIds is required for detail search";
+
 }

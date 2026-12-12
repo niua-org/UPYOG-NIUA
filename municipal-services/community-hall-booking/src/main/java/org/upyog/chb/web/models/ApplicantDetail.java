@@ -33,16 +33,30 @@ public class ApplicantDetail   {
 	
 	private String bookingId;
 	
+	/**
+	 * @deprecated Accepted on create so egov-user can be resolved. Not persisted on new bookings.
+	 *             Search responses are filled from egov-user, with this column as a legacy fallback.
+	 */
+	@Deprecated
 	@NotBlank(message = "CHB_BLANK_APPLICANT_NAME")
 	@Size(max = 100, message = "COMMON_MAX_VALIDATION")
 	private String applicantName;
-	
+
+	/**
+	 * @deprecated Accepted on create so egov-user can be resolved. Not persisted on new bookings.
+	 */
+	@Deprecated
 	@NotBlank
 	@Size(min = 10, max = 10)
 	private String applicantMobileNo;
-	
+
+	/** Module-specific contact number. Encrypted at rest. Not an egov-user field. */
 	private String applicantAlternateMobileNo;
-	
+
+	/**
+	 * @deprecated Accepted on create so egov-user can be resolved. Not persisted on new bookings.
+	 */
+	@Deprecated
 	@NotBlank
 	@Email
 	private String applicantEmailId;

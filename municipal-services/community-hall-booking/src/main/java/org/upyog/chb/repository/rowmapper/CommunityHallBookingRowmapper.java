@@ -88,6 +88,8 @@ public class CommunityHallBookingRowmapper implements ResultSetExtractor<List<Ve
 						.purposeDescription(rs.getString("purpose_description"))
 						.paymentDate(rs.getLong("payment_date"))
 						.receiptNo(rs.getString("receipt_no"))
+						.userUuid(rs.getString("user_uuid"))
+						.addressId(readAddressId(rs))
 						.permissionLetterFilestoreId(rs.getString("permission_letter_filestore_id"))
 						.paymentReceiptFilestoreId(rs.getString("payment_receipt_filestore_id"))
 						.auditDetails(CommunityHallBookingUtil.getAuditDetails(rs))
@@ -112,6 +114,14 @@ public class CommunityHallBookingRowmapper implements ResultSetExtractor<List<Ve
 	}
 
 	
+	private Long readAddressId(ResultSet rs) throws SQLException {
+		Object value = rs.getObject("egov_address_id");
+		if (value == null) {
+			return null;
+		}
+		return ((Number) value).longValue();
+	}
+
 	private ApplicantDetail addApplicantDetail(ResultSet rs) throws SQLException {
 		return ApplicantDetail.builder().applicantDetailId(rs.getString("applicant_detail_id"))
 				.bookingId(rs.getString("booking_id"))

@@ -27,10 +27,9 @@ public class CHBEncryptionService {
 
 	public VenueBookingDetail encryptObject(VenueBookingRequest bookingRequest) {
 		ApplicantDetail applicantDetail = bookingRequest.getVenueBookingApplication().getApplicantDetail();
-		log.info("Applicant detail before encyption : " + applicantDetail.getApplicantMobileNo());
+		log.info("Encrypting applicant fields that remain in community hall booking");
 		applicantDetail = encryptionDecryptionUtil.encryptObject(applicantDetail,
 				CommunityHallBookingConstants.CHB_APPLICANT_DETAIL_ENCRYPTION_KEY, ApplicantDetail.class);
-		log.info("Applicant detail after encyption : " + applicantDetail.getApplicantMobileNo());
 		bookingRequest.getVenueBookingApplication().setApplicantDetail(applicantDetail);
 		return bookingRequest.getVenueBookingApplication();
 	}
@@ -38,11 +37,8 @@ public class CHBEncryptionService {
 	
 	public VenueBookingDetail decryptObject(VenueBookingDetail bookingDetail, RequestInfo requestInfo) {
 		ApplicantDetail applicantDetail = bookingDetail.getApplicantDetail();
-		log.info("Applicant detail before decryption : " + applicantDetail.getApplicantMobileNo());
 		applicantDetail = encryptionDecryptionUtil.decryptObject(applicantDetail, 
 				CommunityHallBookingConstants.CHB_APPLICANT_DETAIL_PLAIN_DECRYPTION_KEY, ApplicantDetail.class, requestInfo);
-				
-		log.info("Applicant detail after decryption : " + applicantDetail.getApplicantMobileNo());
 		bookingDetail.setApplicantDetail(applicantDetail);
 
 		return bookingDetail;
@@ -53,8 +49,7 @@ public class CHBEncryptionService {
 				Collectors.toMap(VenueBookingDetail::getBookingId, Function.identity()));
 		
 		List<ApplicantDetail> applicantDetails = bookingDetails.stream().map(VenueBookingDetail::getApplicantDetail).toList();
-		
-		log.info("Applicant detail before decryption : " + applicantDetails.get(0).getApplicantMobileNo());
+
 		applicantDetails = encryptionDecryptionUtil.decryptObject(applicantDetails, 
 				CommunityHallBookingConstants.CHB_APPLICANT_DETAIL_PLAIN_DECRYPTION_KEY, ApplicantDetail.class, requestInfo);
 		
@@ -63,8 +58,6 @@ public class CHBEncryptionService {
 				applicantDetailMap.get(detail.getBookingId()).setApplicantDetail(detail);
 			}
 		});
-				
-		log.info("Applicant detail after decryption : " + applicantDetails.get(0).getApplicantMobileNo());
 
 		return bookingDetails;
 	}

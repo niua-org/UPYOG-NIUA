@@ -93,6 +93,12 @@ public class VenueBookingDetail {
  	private long timerValue;
  	
  	private String draftId;
+
+	/** Citizen uuid in egov-user. Personal identity is not copied onto new booking rows. */
+	private String userUuid;
+
+	/** Personal address id in egov-user {@code eg_user_address}. Null when no personal address was stored. */
+	private Long addressId;
 	
 
 	public VenueBookingDetail addUploadedDocumentDetailsItem(DocumentDetail uploadedDocumentDetailsItem) {
