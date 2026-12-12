@@ -34,6 +34,7 @@ from workflow.workflow_helper import (
     make_consent_node,
     consent_router,
     build_consent_node,
+    is_workflow_initiation,
 )
 # BaseAgentState = The universal "ID Card" (TypedDict) for all modules. Contains messages, phone, session_id etc.
 
@@ -337,8 +338,8 @@ def intent_and_ui_node(state: AdvBookingState) -> dict:
         return {"draft_booking": reset_draft, "missing_fields": ALL_FIELDS}
 
     # 20. Natural language cancellation: "cancel", "abort", "leave it", "rehne do"
-    # Wipes draft, deletes Qdrant state, and returns conversational cancellation message
-    if is_explicit_cancel(clean_um) and not draft_booking.get("_awaiting_confirm"):
+    # Skip when awaiting final confirmation (handled by router) or initial consent (handled by consent_node).
+    if is_explicit_cancel(clean_um) and not draft_booking.get("_awaiting_confirm") and not draft_booking.get("_consent_pending"):
         logger.info(f"[adv_booking.intent_and_ui] Explicit cancel command '{user_msg}' for phone={phone_number}")
         reset_draft = {f: None for f in ALL_FIELDS}
         reset_draft["selected_slots"] = None
@@ -781,12 +782,15 @@ def extraction_node(state: AdvBookingState):
 
     # If the bot was waiting for a specific dropdown (MDMS) field and extraction left it empty,
     # run validate_field on the user's input: accepts similar/fuzzy matches or sets a clear warning.
+    # Skip validation when the input is a service initiation phrase (e.g. "book an adv") so it
+    # cleanly prompts for the dropdown instead of emitting "'book an adv' is not a valid type".
     if (
         curr_field
         and not draft_booking.get(curr_field)
         and user_msg.strip()
         and not is_edit_query
         and not draft_booking.get("_awaiting_confirm")
+        and not is_workflow_initiation(user_msg, "adv_booking")
     ):
         curr_def = next((item for item in FORM_FIELDS if item["id"] == curr_field), None)
         if curr_def and curr_def.get("mdms"):

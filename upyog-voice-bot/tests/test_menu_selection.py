@@ -1,0 +1,291 @@
+import unittest
+from services.nlu_lexicon import parse_menu_selection,is_question_like,is_generic_service_initiation, contains_any_word, is_draft_menu_refresh
+from draft_switcher import MultiDraftSwitcher
+
+
+class TestMenuSelectionAndNumericAmbiguity(unittest.TestCase):
+    def setUp(self):
+        self.drafts = [
+            {"plugin_name": "grievance", "draft_data": {"category": "Water"}},
+            {"plugin_name": "adv_booking", "draft_data": {"location": "Green Park"}},
+        ]
+
+    def test_quantity_phrases_do_not_select_option(self):
+        for phrase in [
+            "I want to see my 2 drafts",
+            "Show me my 2 drafts",
+            "I have 2 saved applications",
+        ]:
+            with self.subTest(phrase=phrase):
+                self.assertIsNone(parse_menu_selection(phrase, max_options=4))
+                self.assertIsNone(MultiDraftSwitcher.resolve_citizen_selection(phrase, self.drafts))
+
+    def test_explicit_option_and_ordinal_selection(self):
+        self.assertEqual(parse_menu_selection("Select option 2", max_options=4), 2)
+        self.assertEqual(
+            MultiDraftSwitcher.resolve_citizen_selection("Select option 2", self.drafts)["plugin_name"],
+            "adv_booking",
+        )
+        self.assertEqual(
+            MultiDraftSwitcher.resolve_citizen_selection("I want to continue my second draft", self.drafts)["plugin_name"],
+            "adv_booking",
+        )
+
+    def test_service_name_selection(self):
+        self.assertEqual(
+            MultiDraftSwitcher.resolve_citizen_selection("I want advertisement booking", self.drafts)["plugin_name"],
+            "adv_booking",
+        )
+    def test_questions_do_not_select_menu_options(self):
+        for phrase in [
+            "Can you explain option 2?",
+            "What is option 1?",
+            "How does option 2 work?",
+        ]:
+            with self.subTest(phrase=phrase):
+                self.assertIsNone(parse_menu_selection(phrase, max_options=4))
+
+    def test_is_question_like_helper(self):
+        self.assertTrue(is_question_like("What is option 1?"))
+        self.assertTrue(is_question_like("how to book an ad"))
+        self.assertFalse(is_question_like("option 2"))
+
+    def test_service_names_checked_before_fillers(self):
+        self.assertTrue(is_generic_service_initiation("advertisement booking"))
+        self.assertTrue(is_generic_service_initiation("start advertisement booking"))
+
+    def test_hindi_service_name_selection(self):
+        self.assertEqual(
+            MultiDraftSwitcher.resolve_citizen_selection("विज्ञापन बुकिंग", self.drafts)["plugin_name"],
+            "adv_booking",
+        )
+        self.assertIsNone(
+            MultiDraftSwitcher.resolve_citizen_selection("2. शिकायत दर्ज करें", self.drafts)
+        )
+        self.assertIsNone(
+            MultiDraftSwitcher.resolve_citizen_selection("1. विज्ञापन बुकिंग", self.drafts)
+        )
+
+    def test_questions_do_not_resolve_drafts(self):
+        for phrase in [
+            "Can you explain option 1?",
+            "What is option 2?",
+            "How does advertisement booking work?",
+            "Can I continue my grievance?",
+        ]:
+            with self.subTest(phrase=phrase):
+                self.assertIsNone(
+                    MultiDraftSwitcher.resolve_citizen_selection(
+                        phrase, self.drafts
+                    )
+                )
+
+    def test_question_without_question_mark(self):
+        # Desirable behaviour: natural-language questions should not
+        # become menu selections just because punctuation is omitted.
+        self.assertTrue(is_question_like("Can you explain option 1"))
+        self.assertTrue(is_question_like("Could you explain option 2"))
+
+    def test_hindi_contradictory_selection(self):
+        self.assertIsNone(
+            MultiDraftSwitcher.resolve_citizen_selection(
+                "2. शिकायत दर्ज करें", self.drafts
+            )
+        )
+        self.assertIsNone(
+            MultiDraftSwitcher.resolve_citizen_selection(
+                "1. विज्ञापन बुकिंग", self.drafts
+            )
+        )
+
+    def test_hindi_service_names_resolve_correctly(self):
+        result = MultiDraftSwitcher.resolve_citizen_selection(
+            "विज्ञापन बुकिंग", self.drafts
+        )
+        self.assertIsNotNone(result)
+        self.assertEqual(result["plugin_name"], "adv_booking")
+
+        result = MultiDraftSwitcher.resolve_citizen_selection(
+            "शिकायत दर्ज करें", self.drafts
+        )
+        self.assertIsNotNone(result)
+        self.assertEqual(result["plugin_name"], "grievance")
+
+    def test_word_boundary_prevents_partial_matches(self):
+        self.assertFalse(contains_any_word("already submitted", {"ad"}))
+        self.assertFalse(contains_any_word("complaintant", {"complaint"}))
+        self.assertTrue(contains_any_word("book an ad", {"ad"}))
+
+    def test_devanagari_word_boundary(self):
+        self.assertTrue(
+            contains_any_word("2. शिकायत दर्ज करें", {"शिकायत दर्ज करें"})
+        )
+
+    def test_empty_and_unrecognised_inputs(self):
+        for phrase in ["", "   ", "hello", "maybe one of them"]:
+            with self.subTest(phrase=phrase):
+                self.assertIsNone(
+                    MultiDraftSwitcher.resolve_citizen_selection(
+                        phrase, self.drafts
+                    )
+                )
+
+    def test_out_of_range_menu_selection(self):
+        self.assertIsNone(
+            MultiDraftSwitcher.resolve_citizen_selection("5", self.drafts)
+        )
+
+    def test_drafts_command_is_not_a_selection(self):
+        for phrase in [
+            "draft",
+            "drafts",
+            "my drafts",
+            "show drafts",
+            "saved drafts",
+        ]:
+            with self.subTest(phrase=phrase):
+                self.assertIsNone(
+                    MultiDraftSwitcher.resolve_citizen_selection(
+                        phrase, self.drafts
+                    )
+                )
+
+    def test_quantity_phrases_do_not_mutate_drafts(self):
+        original = [
+            {"plugin_name": d["plugin_name"],
+             "draft_data": d["draft_data"].copy()}
+            for d in self.drafts
+        ]
+
+        for phrase in [
+            "I have 2 drafts",
+            "Show me 2 applications",
+            "I want to book 2 advertisements",
+        ]:
+            MultiDraftSwitcher.resolve_citizen_selection(
+                phrase, self.drafts
+            )
+
+        self.assertEqual(self.drafts, original)
+
+    def test_explanation_questions_are_not_menu_selections_but_actions_remain_actionable(self):
+        from services.chat_handlers import is_informational_question
+
+        self.assertTrue(is_question_like("Can you explain option 1"))
+        self.assertTrue(is_question_like("Could you explain option 2"))
+        self.assertIsNone(parse_menu_selection("Can you explain option 1", max_options=4))
+        self.assertEqual(parse_menu_selection("option 1", max_options=4), 1)
+
+        self.assertFalse(is_question_like("Can you book an advertisement?"))
+        self.assertFalse(
+            is_informational_question(
+                "Can you book an advertisement?",
+                {"intent": "adv_candidate", "is_question": True},
+            )
+        )
+
+
+    def test_draft_refresh_variants_match_without_matching_menu_choices(self):
+        for phrase in (
+            "draft",
+            "drafts",
+            "my drafts",
+            "show drafts",
+            "show my drafts",
+            "my saved drafts",
+            "show my saved drafts",
+            "refresh drafts",
+            "drafts please",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertTrue(is_draft_menu_refresh(phrase))
+
+        self.assertFalse(is_draft_menu_refresh("option 1"))
+
+    def test_question_preserves_menu_and_followup_selection_opens_draft_review(self):
+        from unittest.mock import patch
+        from services.chat_handlers import handle_pending_multi_draft
+
+        pending = {
+            "status": "awaiting_multi_draft_choice",
+            "drafts": [
+                {"plugin_name": "grievance", "draft_data": {"category": "Water"}},
+                {"plugin_name": "adv_booking", "draft_data": {"location": "Green Park"}},
+            ],
+        }
+
+        with (
+            patch("services.chat_handlers.get_multi_draft_pending", return_value=pending),
+            patch("services.chat_handlers.clear_multi_draft_pending") as clear_pending,
+            patch("services.chat_handlers.set_pending_interruption") as set_choice,
+            patch("services.intent_service.process_user_message") as process,
+            patch("services.voice_service.text_to_speech", return_value=""),
+        ):
+            handled, _ = handle_pending_multi_draft(
+                "Can you explain option 1", "en", "test-phone", "test-session", {}
+            )
+            self.assertFalse(handled)
+            clear_pending.assert_not_called()
+            set_choice.assert_not_called()
+
+            handled, result = handle_pending_multi_draft(
+                "1", "en", "test-phone", "test-session", {}
+            )
+            self.assertTrue(handled)
+            self.assertIn("Grievance Draft", result["response"])
+            self.assertEqual(
+                result["options"],
+                [
+                    "1. Continue Application",
+                    "2. Start New Application",
+                    "3. Cancel Draft",
+                ],
+            )
+            clear_pending.assert_called_once_with("test-phone")
+            set_choice.assert_called_once_with(
+                "test-phone",
+                {
+                    "plugin": "grievance",
+                    "status": "awaiting_initiation_draft_choice",
+                    "draft_data": {"category": "Water"},
+                },
+            )
+            # Selecting a draft opens its review card; it must not resume immediately.
+            process.assert_not_called()
+
+    def test_refreshing_pending_draft_menu_does_not_warn(self):
+        from unittest.mock import patch
+        from services.chat_handlers import handle_pending_multi_draft
+
+        pending = {
+            "status": "awaiting_multi_draft_choice",
+            "drafts": [
+                {"plugin_name": "grievance", "draft_data": {"category": "Water"}},
+                {"plugin_name": "adv_booking", "draft_data": {"location": "Green Park"}},
+            ],
+        }
+
+        with (
+            patch("services.chat_handlers.get_multi_draft_pending", return_value=pending),
+            patch(
+                "draft_switcher.MultiDraftSwitcher.inspect_and_render_switcher",
+                return_value={"menu": "Draft menu", "options": ["1. Grievance", "2. Advertisement"]},
+            ),
+            patch("services.voice_service.text_to_speech", return_value=""),
+        ):
+            for phrase in ("drafts", "show my drafts", "show my saved drafts"):
+                with self.subTest(phrase=phrase):
+                    handled, result = handle_pending_multi_draft(
+                        phrase, "en", "test-phone", "test-session", {}
+                    )
+                    self.assertTrue(handled)
+                    self.assertEqual(result["response"], "Draft menu")
+                    self.assertNotIn("Invalid option", result["response"])
+
+    def test_advertisement_plural_alias_triggers_existing_draft_review_path(self):
+        from services.nlu_lexicon import _load_generic_initiation_vocab
+
+        _load_generic_initiation_vocab.cache_clear()
+        self.addCleanup(_load_generic_initiation_vocab.cache_clear)
+
+        self.assertTrue(is_generic_service_initiation("book an adv"))
