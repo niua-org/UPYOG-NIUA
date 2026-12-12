@@ -4,6 +4,7 @@ package org.egov.domain.service;
 import org.egov.domain.model.*;
 import org.egov.persistence.repository.MessageCacheRepository;
 import org.egov.persistence.repository.MessageRepository;
+import org.egov.tracer.model.CustomException;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.InjectMocks;
@@ -15,8 +16,10 @@ import java.util.Collections;
 import java.util.List;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.fail;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -35,6 +38,36 @@ public class MessageServiceTest {
 
     @InjectMocks
     private MessageService messageService;
+
+    @Test
+    public void test_should_reject_search_when_module_missing() {
+        final MessageSearchCriteria searchCriteria = MessageSearchCriteria.builder()
+            .locale(MR_IN)
+            .tenantId(new Tenant(TENANT_ID))
+            .build();
+        try {
+            messageService.getFilteredMessages(searchCriteria);
+            fail("Expected MODULE_REQUIRED");
+        } catch (CustomException exception) {
+            assertEquals("MODULE_REQUIRED", exception.getCode());
+        }
+    }
+
+    @Test
+    public void test_should_trim_and_split_comma_separated_modules() {
+        when(messageCacheRepository.getMessages(anyString(), any(), anyString())).thenReturn(null);
+        when(messageCacheRepository.getComputedMessages(anyString(), any(), anyString())).thenReturn(null);
+        when(messageRepository.findByTenantIdLocaleAndModule(any(), anyString(), anyString()))
+            .thenReturn(Collections.emptyList());
+        final MessageSearchCriteria searchCriteria = MessageSearchCriteria.builder()
+            .locale(MR_IN)
+            .tenantId(new Tenant(TENANT_ID))
+            .module(" moduleA , moduleB ")
+            .build();
+        messageService.getFilteredMessages(searchCriteria);
+        verify(messageRepository, times(3)).findByTenantIdLocaleAndModule(any(), anyString(), eq("moduleA"));
+        verify(messageRepository, times(3)).findByTenantIdLocaleAndModule(any(), anyString(), eq("moduleB"));
+    }
 
     @Test
     public void test_should_augment_messages_for_given_tenant_with_non_overridden_default_messages() {
@@ -62,12 +95,12 @@ public class MessageServiceTest {
             .message("marathi message for tenant a")
             .build();
         List<Message> marathiMessagesForGivenTenant = Collections.singletonList(tenantMessage1);
-        when(messageRepository.findByTenantIdAndLocale(new Tenant("default"), ENGLISH_INDIA))
+        when(messageRepository.findByTenantIdLocaleAndModule(new Tenant("default"), ENGLISH_INDIA, "module"))
             .thenReturn(defaultEnglishMessages);
-        when(messageRepository.findByTenantIdAndLocale(new Tenant("a"), MR_IN))
+        when(messageRepository.findByTenantIdLocaleAndModule(new Tenant("a"), MR_IN, "module"))
             .thenReturn(marathiMessagesForGivenTenant);
-        when(messageCacheRepository.getMessages(anyString(), any())).thenReturn(null);
-        when(messageCacheRepository.getComputedMessages(anyString(), any())).thenReturn(null);
+        when(messageCacheRepository.getMessages(anyString(), any(), any())).thenReturn(null);
+        when(messageCacheRepository.getComputedMessages(anyString(), any(), any())).thenReturn(null);
         final MessageSearchCriteria searchCriteria = MessageSearchCriteria.builder()
             .locale(MR_IN)
             .tenantId(new Tenant(tenantId))
@@ -96,12 +129,12 @@ public class MessageServiceTest {
             .message("default message1")
             .build();
         List<Message> defaultEnglishMessages = Collections.singletonList(defaultMessage1);
-        when(messageRepository.findByTenantIdAndLocale(new Tenant("default"), ENGLISH_INDIA))
+        when(messageRepository.findByTenantIdLocaleAndModule(new Tenant("default"), ENGLISH_INDIA, "module"))
             .thenReturn(defaultEnglishMessages);
-        when(messageRepository.findByTenantIdAndLocale(new Tenant("a"), MR_IN))
+        when(messageRepository.findByTenantIdLocaleAndModule(new Tenant("a"), MR_IN, "module"))
             .thenReturn(Collections.emptyList());
-        when(messageCacheRepository.getMessages(anyString(), any())).thenReturn(null);
-        when(messageCacheRepository.getComputedMessages(anyString(), any())).thenReturn(null);
+        when(messageCacheRepository.getMessages(anyString(), any(), any())).thenReturn(null);
+        when(messageCacheRepository.getComputedMessages(anyString(), any(), any())).thenReturn(null);
         final MessageSearchCriteria searchCriteria = MessageSearchCriteria.builder()
             .locale(MR_IN)
             .tenantId(new Tenant(tenantId))
@@ -110,7 +143,7 @@ public class MessageServiceTest {
 
         messageService.getFilteredMessages(searchCriteria);
 
-        verify(messageCacheRepository).cacheComputedMessages(MR_IN, new Tenant(tenantId), defaultEnglishMessages);
+        verify(messageCacheRepository).cacheComputedMessages(MR_IN, new Tenant(tenantId), "module", defaultEnglishMessages);
     }
 
     @Test
@@ -129,13 +162,13 @@ public class MessageServiceTest {
             .message("default message1")
             .build();
         List<Message> defaultEnglishMessages = Collections.singletonList(defaultMessage1);
-        when(messageRepository.findByTenantIdAndLocale(new Tenant("default"), ENGLISH_INDIA))
+        when(messageRepository.findByTenantIdLocaleAndModule(new Tenant("default"), ENGLISH_INDIA, "module"))
             .thenReturn(defaultEnglishMessages);
         final List<Message> tenantSpecificMessages = Collections.emptyList();
-        when(messageRepository.findByTenantIdAndLocale(new Tenant("a"), MR_IN))
+        when(messageRepository.findByTenantIdLocaleAndModule(new Tenant("a"), MR_IN, "module"))
             .thenReturn(tenantSpecificMessages);
-        when(messageCacheRepository.getMessages(anyString(), any())).thenReturn(null);
-        when(messageCacheRepository.getComputedMessages(anyString(), any())).thenReturn(null);
+        when(messageCacheRepository.getMessages(anyString(), any(), any())).thenReturn(null);
+        when(messageCacheRepository.getComputedMessages(anyString(), any(), any())).thenReturn(null);
         final MessageSearchCriteria searchCriteria = MessageSearchCriteria.builder()
             .locale(MR_IN)
             .tenantId(new Tenant(tenantId))
@@ -143,9 +176,9 @@ public class MessageServiceTest {
             .build();
         messageService.getFilteredMessages(searchCriteria);
 
-        verify(messageCacheRepository).cacheMessages(ENGLISH_INDIA, new Tenant("default"), defaultEnglishMessages);
-        verify(messageCacheRepository).cacheMessages(MR_IN, new Tenant("default"), tenantSpecificMessages);
-        verify(messageCacheRepository).cacheMessages(MR_IN, new Tenant("a"), tenantSpecificMessages);
+        verify(messageCacheRepository).cacheMessages(ENGLISH_INDIA, new Tenant("default"), "module", defaultEnglishMessages);
+        verify(messageCacheRepository).cacheMessages(MR_IN, new Tenant("default"), "module", tenantSpecificMessages);
+        verify(messageCacheRepository).cacheMessages(MR_IN, new Tenant("a"), "module", tenantSpecificMessages);
     }
 
     @Test
@@ -227,16 +260,16 @@ public class MessageServiceTest {
             .build();
         List<Message> marathiMessagesForTenantParent = Arrays.asList(tenantParentMessage1, tenantParentMessage2);
 
-        when(messageRepository.findByTenantIdAndLocale(new Tenant("default"), ENGLISH_INDIA))
+        when(messageRepository.findByTenantIdLocaleAndModule(new Tenant("default"), ENGLISH_INDIA, "module"))
             .thenReturn(defaultEnglishMessages);
-        when(messageRepository.findByTenantIdAndLocale(new Tenant("a.b.c"), MR_IN))
+        when(messageRepository.findByTenantIdLocaleAndModule(new Tenant("a.b.c"), MR_IN, "module"))
             .thenReturn(marathiMessagesForGivenTenant);
-        when(messageRepository.findByTenantIdAndLocale(new Tenant("a.b"), MR_IN))
+        when(messageRepository.findByTenantIdLocaleAndModule(new Tenant("a.b"), MR_IN, "module"))
             .thenReturn(marathiMessagesForTenantParent);
-        when(messageRepository.findByTenantIdAndLocale(new Tenant("a"), MR_IN))
+        when(messageRepository.findByTenantIdLocaleAndModule(new Tenant("a"), MR_IN, "module"))
             .thenReturn(Collections.emptyList());
-        when(messageCacheRepository.getMessages(anyString(), any())).thenReturn(null);
-        when(messageCacheRepository.getComputedMessages(anyString(), any())).thenReturn(null);
+        when(messageCacheRepository.getMessages(anyString(), any(), any())).thenReturn(null);
+        when(messageCacheRepository.getComputedMessages(anyString(), any(), any())).thenReturn(null);
         final MessageSearchCriteria searchCriteria = MessageSearchCriteria.builder()
             .locale(MR_IN)
             .tenantId(new Tenant(tenantId))
@@ -283,7 +316,7 @@ public class MessageServiceTest {
             .message("default message2")
             .build();
         List<Message> expectedMessages = Arrays.asList(defaultMessage1, defaultMessage2);
-        when(messageCacheRepository.getComputedMessages(MR_IN, new Tenant(tenantId)))
+        when(messageCacheRepository.getComputedMessages(MR_IN, new Tenant(tenantId), "module"))
             .thenReturn(expectedMessages);
         final MessageSearchCriteria searchCriteria = MessageSearchCriteria.builder()
             .locale(MR_IN)
@@ -321,7 +354,7 @@ public class MessageServiceTest {
             .message("default message2")
             .build();
         List<Message> expectedMessages = Arrays.asList(defaultMessage1, defaultMessage2);
-        when(messageCacheRepository.getComputedMessages(MR_IN, new Tenant(tenantId)))
+        when(messageCacheRepository.getComputedMessages(MR_IN, new Tenant(tenantId), "module1"))
             .thenReturn(expectedMessages);
         final MessageSearchCriteria searchCriteria = MessageSearchCriteria.builder()
             .locale(MR_IN)
@@ -397,11 +430,11 @@ public class MessageServiceTest {
             .message("marathi message for tenant a")
             .build();
         List<Message> marathiMessagesForGivenTenant = Collections.singletonList(tenantMessage1);
-        when(messageCacheRepository.getMessages(MR_IN, new Tenant("a")))
+        when(messageCacheRepository.getMessages(MR_IN, new Tenant("a"), "module"))
             .thenReturn(marathiMessagesForGivenTenant);
-        when(messageCacheRepository.getMessages(ENGLISH_INDIA, new Tenant("default")))
+        when(messageCacheRepository.getMessages(ENGLISH_INDIA, new Tenant("default"), "module"))
             .thenReturn(defaultEnglishMessages);
-        when(messageCacheRepository.getComputedMessages(anyString(), any())).thenReturn(null);
+        when(messageCacheRepository.getComputedMessages(anyString(), any(), any())).thenReturn(null);
         final MessageSearchCriteria searchCriteria = MessageSearchCriteria.builder()
             .locale(MR_IN)
             .tenantId(new Tenant(tenantId))

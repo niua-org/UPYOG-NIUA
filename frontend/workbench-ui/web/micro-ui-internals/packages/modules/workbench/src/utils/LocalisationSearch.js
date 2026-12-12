@@ -19,6 +19,9 @@ const LocalisationSearchUtil = async ({ url, params, body, plainAccessRequest,st
   
   const CustomService = Digit.CustomService
   const updatedParams = manageLocParams({...state,params})
+  if (!updatedParams.module) {
+    throw new Error("Module is required for localization search");
+  }
   const data = await CustomService.getResponse({ url, params:updatedParams, body, plainAccessRequest })
 
   const defaultData = await CustomService.getResponse({ url, params:{...updatedParams,locale:"default"}, body, plainAccessRequest })
