@@ -64,7 +64,7 @@ const mapStyles = [
     elementType: "geometry",
     stylers: [
       {
-        color: "#f5f5f5",
+        color: "var(--neutral-100)",
       },
     ],
   },
@@ -88,7 +88,7 @@ const mapStyles = [
     elementType: "labels.text.stroke",
     stylers: [
       {
-        color: "#f5f5f5",
+        color: "var(--neutral-100)",
       },
     ],
   },
@@ -106,7 +106,7 @@ const mapStyles = [
     elementType: "geometry",
     stylers: [
       {
-        color: "#eeeeee",
+        color: "var(--grey-mid)",
       },
     ],
   },
@@ -124,7 +124,7 @@ const mapStyles = [
     elementType: "geometry",
     stylers: [
       {
-        color: "#e5e5e5",
+        color: "var(--neutral-200)",
       },
     ],
   },
@@ -133,7 +133,7 @@ const mapStyles = [
     elementType: "labels.text.fill",
     stylers: [
       {
-        color: "#9e9e9e",
+        color: "var(--disabled)",
       },
     ],
   },
@@ -142,7 +142,7 @@ const mapStyles = [
     elementType: "geometry",
     stylers: [
       {
-        color: "#ffffff",
+        color: "var(--white)",
       },
     ],
   },
@@ -178,7 +178,7 @@ const mapStyles = [
     elementType: "labels.text.fill",
     stylers: [
       {
-        color: "#9e9e9e",
+        color: "var(--disabled)",
       },
     ],
   },
@@ -187,7 +187,7 @@ const mapStyles = [
     elementType: "geometry",
     stylers: [
       {
-        color: "#e5e5e5",
+        color: "var(--neutral-200)",
       },
     ],
   },
@@ -196,7 +196,7 @@ const mapStyles = [
     elementType: "geometry",
     stylers: [
       {
-        color: "#eeeeee",
+        color: "var(--grey-mid)",
       },
     ],
   },
@@ -214,7 +214,7 @@ const mapStyles = [
     elementType: "labels.text.fill",
     stylers: [
       {
-        color: "#9e9e9e",
+        color: "var(--disabled)",
       },
     ],
   },

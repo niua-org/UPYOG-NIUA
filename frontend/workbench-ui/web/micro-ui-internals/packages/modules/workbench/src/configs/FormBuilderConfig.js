@@ -1,3 +1,8 @@
+/**
+ * MDMS-driven search configuration for the Form Builder list screen.
+ *
+ * @type {Object}
+ */
 export const Config = {
   label: "WBH_FORM_BUILDER_HEADER",
   type: "search",

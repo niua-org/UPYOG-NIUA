@@ -20,7 +20,11 @@ const EDITABLE_FIELD_TYPES = ["text", "password", "dropdown", "radio", "checkbox
 const SCHEMA_TYPE_BY_DISPLAY_TYPE = { heading: "sectionHeader", paragraph: "paragraph" };
 const DISPLAY_TYPE_BY_SCHEMA_TYPE = { sectionHeader: "heading", paragraph: "paragraph" };
 
-// Builder file-format option code <-> field.accept
+/**
+ * Maps a builder file-format option code (`pdf`, `image`, ...) to the `accept` string stored on a file field.
+ *
+ * @type {Object<string, string>}
+ */
 export const FILE_ACCEPT_BY_TYPE = {
   pdf: ".pdf",
   image: ".jpg,.jpeg,.png",
@@ -518,7 +522,6 @@ export const isSchemaItemVisible = (item, values) => item?.hidden !== true && ev
  * @returns {Promise<object>}
  */
 export const submitFormSchema = (schema) => {
-  console.log("Submitting Form Schema JSON Payload: ", JSON.stringify(schema, null, 2));
   return Promise.resolve(schema);
 };
 
@@ -539,6 +542,12 @@ const getCitizenFormPath = (moduleName) => {
   return key ? CITIZEN_FORM_PATHS[key] : null;
 };
 
+/**
+ * Whether a module has a citizen form screen that the builder can preview.
+ *
+ * @param {string} moduleName - Module name (matched case/format-insensitively)
+ * @returns {boolean} True when a citizen form path is registered for the module
+ */
 export const hasCitizenFormScreen = (moduleName) => Boolean(getCitizenFormPath(moduleName));
 
 /**

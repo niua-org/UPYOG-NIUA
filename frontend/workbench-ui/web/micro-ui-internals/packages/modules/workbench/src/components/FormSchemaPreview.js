@@ -1,4 +1,5 @@
 import { CardLabel, Dropdown, SubmitBar, TextInput } from "@upyog/workbench-ui-react-components";
+import { translateOr } from "../utils/workbenchUtils";
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getEditableSections, isSchemaItemVisible } from "../utils/formSchemaUtils";
@@ -23,6 +24,16 @@ const getItemOptions = (item, t) => {
   return options.map((option) => ({ ...option, label: getOptionLabel(option, t) }));
 };
 
+/**
+ * Renders one schema item (header, paragraph or input) in the preview.
+ *
+ * @param {Object} props
+ * @param {Object} props.item - Schema item
+ * @param {Object} props.values - Current preview values keyed by item key
+ * @param {Function} props.setValue - `(key, value)` updater for the preview values
+ * @param {Function} props.t - Translation function
+ * @returns {JSX.Element|null} The rendered item, or null when its visibleWhen rule hides it
+ */
 const PreviewItem = ({ item, values, setValue, t }) => {
   if (!isSchemaItemVisible(item, values)) return null;
 
@@ -35,7 +46,7 @@ const PreviewItem = ({ item, values, setValue, t }) => {
   if (["fieldArray", "group"].includes(item.type) || !fieldObj.type) {
     return (
       <div className="passthrough-field-note">
-        {label} ({item.type || "field"}) — {t("WBH_PREVIEW_NOT_AVAILABLE") || "preview not available for this item"}
+        {label} ({item.type || "field"}) — {translateOr(t, "WBH_PREVIEW_NOT_AVAILABLE", "preview not available for this item")}
       </div>
     );
   }
@@ -130,7 +141,7 @@ const PreviewItem = ({ item, values, setValue, t }) => {
         return (
           <div className="preview-file-box">
             <span className="preview-file-icon">📁</span>
-            <span className="preview-file-title">{t("WBH_CLICK_TO_UPLOAD") || "Choose file to upload"}</span>
+            <span className="preview-file-title">{translateOr(t, "WBH_CLICK_TO_UPLOAD", "Choose file to upload")}</span>
             <span className="preview-file-hint">
               {fieldObj.accept || ".png,.jpg,.jpeg,.pdf"}
               {validation.maxSizeMB ? ` | Max: ${validation.maxSizeMB}MB` : ""}
@@ -156,10 +167,20 @@ const PreviewItem = ({ item, values, setValue, t }) => {
   );
 };
 
+/**
+ * Renders every item of one form section in the preview.
+ *
+ * @param {Object} props
+ * @param {Object} props.section - Section with its `form` items
+ * @param {Object} props.values - Current preview values keyed by item key
+ * @param {Function} props.setValue - `(key, value)` updater for the preview values
+ * @param {Function} props.t - Translation function
+ * @returns {JSX.Element} The section fields
+ */
 const PreviewSectionFields = ({ section, values, setValue, t }) =>
   section.form.length === 0 ? (
     <div className="preview-empty-state">
-      <p>{t("WBH_NO_FIELDS_TO_PREVIEW") || "No fields added in this section yet."}</p>
+      <p>{translateOr(t, "WBH_NO_FIELDS_TO_PREVIEW", "No fields added in this section yet.")}</p>
     </div>
   ) : (
     <div className="preview-fields-grid">

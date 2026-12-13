@@ -159,7 +159,26 @@ export const getModuleListFromMDMS = (moduleAccordionsData) => {
   return [];
 };
 
-// Form layout types supported by a module in MDMS ModuleAccordions
+/**
+ * Translates a key, using the fallback when no translation exists. i18next returns the key itself
+ * for a missing translation, so `t(key) || fallback` never reaches the fallback.
+ *
+ * @param {Function} t - The `t` function from `useTranslation()`
+ * @param {string} key - Localisation key
+ * @param {string} fallback - Text shown when the key has no translation
+ * @returns {string} The translation, or the fallback
+ */
+export const translateOr = (t, key, fallback) => {
+  const translated = t(key);
+  return translated && translated !== key ? translated : fallback;
+};
+
+/**
+ * Form layout types supported by a module in MDMS ModuleAccordions: `ACCORDION` (collapsible
+ * section panels) or `SINGLE` (one form).
+ *
+ * @type {{ACCORDION: string, SINGLE: string}}
+ */
 export const FORM_TYPES = {
   ACCORDION: "ACCORDION",
   SINGLE: "SINGLE",

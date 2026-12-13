@@ -178,7 +178,7 @@ const ChbCancellationPolicy = ({ slotDetail, SlotSearchData }) => {
           isDisabled={false}
           hideSubmit={true}  // Ensure submit is hidden
           popupModuleMianStyles={{ padding: "10px" }}
-          headerBarMainStyle={{position: "sticky",top: 0, backgroundColor: "#f5f5f5" }}
+          headerBarMainStyle={{position: "sticky",top: 0, backgroundColor: "var(--neutral-100)" }}
           isOBPSFlow={false}
           popupModuleActionBarStyles={{ display: 'none' }}  // Hide Action Bar
           isOpen={showCancellationPolicy}  // Pass isOpen prop
@@ -220,7 +220,7 @@ const ChbCancellationPolicy = ({ slotDetail, SlotSearchData }) => {
           isDisabled={false}
           hideSubmit={true}  // Ensure submit is hidden
           // popupModuleMianStyles={{ padding: "10px" }}
-          headerBarMainStyle={{position: "sticky",top: 0, backgroundColor: "#f5f5f5" }}
+          headerBarMainStyle={{position: "sticky",top: 0, backgroundColor: "var(--neutral-100)" }}
           isOBPSFlow={false}
           popupModuleActionBarStyles={{ display: 'none' }}  // Hide Action Bar
           isOpen={showPriceBreakup}  // Pass isOpen prop

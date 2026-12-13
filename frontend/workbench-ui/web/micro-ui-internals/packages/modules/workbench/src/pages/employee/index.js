@@ -219,15 +219,20 @@ const App = ({ path }) => {
             element={<PrivateRoute><EmployeeThemeBuilder parentRoute={path} /></PrivateRoute>}
           />
 
-          <Route
-            path="form-builder"
-            element={<PrivateRoute><FormBuilder parentRoute={path} /></PrivateRoute>}
-          />
+          {/* Form Builder is unfinished: routes exist only when FORM_BUILDER_ENABLED is true */}
+          {window?.globalConfigs?.getConfig?.("FORM_BUILDER_ENABLED") === true && (
+            <>
+              <Route
+                path="form-builder"
+                element={<PrivateRoute><FormBuilder parentRoute={path} /></PrivateRoute>}
+              />
 
-          <Route
-            path="form-create"
-            element={<PrivateRoute><FormCreate parentRoute={path} /></PrivateRoute>}
-          />
+              <Route
+                path="form-create"
+                element={<PrivateRoute><FormCreate parentRoute={path} /></PrivateRoute>}
+              />
+            </>
+          )}
 
           {/* <Route
             path="localisation-add"

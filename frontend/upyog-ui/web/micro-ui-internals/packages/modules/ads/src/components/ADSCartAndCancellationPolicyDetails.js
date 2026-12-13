@@ -195,7 +195,7 @@ const ADSCartAndCancellationPolicyDetails = () => {
           isDisabled={false}
           hideSubmit={true}
           popupModuleMianStyles={{ padding: "10px" }}
-          headerBarMainStyle={{ position: "sticky", top: 0, backgroundColor: "#f5f5f5" }}
+          headerBarMainStyle={{ position: "sticky", top: 0, backgroundColor: "var(--neutral-100)" }}
           isOBPSFlow={false}
           popupModuleActionBarStyles={{ display: "none" }}
           isOpen={showCancellationPolicy}
@@ -209,7 +209,7 @@ const ADSCartAndCancellationPolicyDetails = () => {
           popupStyles={{ backgroundColor: "var(--white)", position: "relative", maxHeight: "80vh", width: "80%", overflowY: "auto" }}
           popupModuleMianStyles={{ padding: "10px" }}
           hideSubmit={true}
-          headerBarMainStyle={{ position: "sticky", top: 0, backgroundColor: "#f5f5f5" }}
+          headerBarMainStyle={{ position: "sticky", top: 0, backgroundColor: "var(--neutral-100)" }}
           formId="modal-action"
         >
           <ApplicationTable
@@ -258,7 +258,7 @@ const ADSCartAndCancellationPolicyDetails = () => {
     headerBarMainStyle={{
       position: "sticky",
       top: 0,
-      backgroundColor: "#f5f5f5"
+      backgroundColor: "var(--neutral-100)"
     }} isOBPSFlow={false} popupModuleActionBarStyles={{
       display: 'none'
     }} // Hide Action Bar

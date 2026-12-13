@@ -17,9 +17,7 @@ export const DigitApp = ({ stateCode, modules, appTenants, logoUrl, initData }) 
 // console.log("DigitAppDigitAppDigitApp",stateCode, modules, appTenants, logoUrl, initData)
   if (window.location.pathname.split("/").includes("employee")) CITIZEN = false;
 
-  const currentTenantId = Digit.ULBService.getStateId();
-  const currentThemeType = CITIZEN ? "CITIZEN" : "EMPLOYEE";
-  Digit.Hooks.useThemeConfig({ tenantId: currentTenantId, themeType: currentThemeType });
+  Digit.Hooks.useThemeConfig();
 
   useEffect(() => {
     // 🔹 scroll to top on route change (replaces history.listen)

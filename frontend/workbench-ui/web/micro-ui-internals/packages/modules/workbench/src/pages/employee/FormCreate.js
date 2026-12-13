@@ -17,7 +17,7 @@ import {
 import React, { useState, useMemo, useRef, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation } from "react-router-dom";
-import { FORM_TYPES } from "../../utils/workbenchUtils";
+import { FORM_TYPES, translateOr } from "../../utils/workbenchUtils";
 import FormSchemaPreview from "../../components/FormSchemaPreview";
 import {
   buildFormSchemaSkeleton,
@@ -97,6 +97,12 @@ const FILE_SIZE_OPTIONS = [
   { name: "25 MB", code: "25" },
 ];
 
+/**
+ * Form Builder editor: builds or edits the sections and fields of one form schema.
+ * Reads the form to edit from the router location state or query string.
+ *
+ * @returns {JSX.Element} The form editor page
+ */
 const FormCreate = () => {
   const { t } = useTranslation();
   const location = useLocation();
@@ -132,7 +138,7 @@ const FormCreate = () => {
   const sections = useMemo(() => getEditableSections(schema, formName), [schema, formName]);
 
   const cityResponseObject = Digit.Hooks.useEnabledMDMS(
-    "PG",
+    Digit.ULBService.getStateId(),
     "ASSET",
     [
       {
@@ -147,7 +153,6 @@ const FormCreate = () => {
     },
   );
 
-  console.log("MDMS AssetParentCategoryFields Response: ", cityResponseObject?.data);
 
   // Starter fields for the first section when a form opens without saved fields (Edit/Copy sample vs New)
   const getStarterFields = () => {
@@ -340,7 +345,7 @@ const FormCreate = () => {
     };
     setFields((prev) => [...prev, newField]);
     setFocusFieldId(newField.id);
-    setToast({ label: t("WBH_FIELD_ADDED_SUCCESS") || `Added new ${fieldType.name} field`, error: false });
+    setToast({ label: translateOr(t, "WBH_FIELD_ADDED_SUCCESS", `Added new ${fieldType.name} field`), error: false });
   };
 
   // Manage Radio / Checkbox Options: Add new option
@@ -455,7 +460,6 @@ const FormCreate = () => {
 
   // Update specific field properties with auto-generating localization key when label changes
   const handleFieldChange = (fieldId, key, value) => {
-    console.log("Testing :- ", fieldId, key, value);
     setFields((prev) =>
       prev.map((field) => {
         if (field.id === fieldId) {
@@ -527,7 +531,7 @@ const FormCreate = () => {
   // Open the form as the citizen will see it, in the citizen app, using the JSON Save would send
   const handleOpenInCitizenApp = () => {
     if (!openSchemaInCitizenApp(moduleName, buildSchemaFromBuilder())) {
-      setToast({ label: t("WBH_OPEN_CITIZEN_FORM_FAILED") || "Could not open the citizen form. Allow pop-ups for this site and try again.", error: true });
+      setToast({ label: translateOr(t, "WBH_OPEN_CITIZEN_FORM_FAILED", "Could not open the citizen form. Allow pop-ups for this site and try again."), error: true });
     }
   };
 
@@ -537,7 +541,7 @@ const FormCreate = () => {
     const filledSections = sections.filter((section) => (sectionFields[section.key] || []).length > 0);
 
     if (filledSections.length === 0) {
-      setToast({ label: t("WBH_EMPTY_SECTION_ERROR") || "Add at least one field before saving.", error: true });
+      setToast({ label: translateOr(t, "WBH_EMPTY_SECTION_ERROR", "Add at least one field before saving."), error: true });
       return;
     }
 
@@ -554,17 +558,17 @@ const FormCreate = () => {
         const normLabel = (field.label || "").trim().toLowerCase();
 
         if (!normLabel) {
-          showSectionError(t("WBH_EMPTY_FIELD_LABEL_ERROR") || "Field Label cannot be empty. Please specify a label for all fields.");
+          showSectionError(translateOr(t, "WBH_EMPTY_FIELD_LABEL_ERROR", "Field Label cannot be empty. Please specify a label for all fields."));
           return;
         }
         if (labelSet.has(normLabel)) {
           showSectionError(
-            t("WBH_DUPLICATE_FIELD_LABEL_ERROR") || `Duplicate field name found: "${field.label}". Each field must have a unique name.`
+            translateOr(t, "WBH_DUPLICATE_FIELD_LABEL_ERROR", `Duplicate field name found: "${field.label}". Each field must have a unique name.`)
           );
           return;
         }
         if (isDuplicateFieldKey(field)) {
-          showSectionError(t("WBH_DUPLICATE_FIELD_KEY_ERROR") || `Duplicate field key found: "${field.fieldKey}". Each field key must be unique.`);
+          showSectionError(translateOr(t, "WBH_DUPLICATE_FIELD_KEY_ERROR", `Duplicate field key found: "${field.fieldKey}". Each field key must be unique.`));
           return;
         }
         labelSet.add(normLabel);
@@ -585,9 +589,9 @@ const FormCreate = () => {
       setToast({
         label: isSingleForm
           ? isEdit
-            ? t("WBH_FORM_SCHEMA_UPDATED") || "Form Configuration Schema updated successfully!"
-            : t("WBH_FORM_SCHEMA_SAVED") || "Form Configuration Schema saved successfully!"
-          : `${t("WBH_SECTIONS_SAVED") || "Sections saved"}: ${nextSavedKeys.length}/${sections.length}`,
+            ? translateOr(t, "WBH_FORM_SCHEMA_UPDATED", "Form Configuration Schema updated successfully!")
+            : translateOr(t, "WBH_FORM_SCHEMA_SAVED", "Form Configuration Schema saved successfully!")
+          : `${translateOr(t, "WBH_SECTIONS_SAVED", "Sections saved")}: ${nextSavedKeys.length}/${sections.length}`,
         error: false,
       });
     });
@@ -599,17 +603,17 @@ const FormCreate = () => {
       <div className="jk-header-btn-wrapper form-builder-header-wrapper" ref={pageTopRef}>
         <Header className="works-header-search">
           {isEdit
-            ? t("WBH_EDIT_FORM_CONFIG_BUILDER") || "Edit Form Field Configuration"
+            ? translateOr(t, "WBH_EDIT_FORM_CONFIG_BUILDER", "Edit Form Field Configuration")
             : isCopy
-              ? t("WBH_COPY_FORM_CONFIG_BUILDER") || "Copy Form Field Configuration (Cloned Scope)"
-              : t("WBH_FORM_CONFIG_BUILDER") || "Form Field Configuration Builder"}
+              ? translateOr(t, "WBH_COPY_FORM_CONFIG_BUILDER", "Copy Form Field Configuration (Cloned Scope)")
+              : translateOr(t, "WBH_FORM_CONFIG_BUILDER", "Form Field Configuration Builder")}
         </Header>
         <div className="header-action-bar-container">
           <Button
             type="button"
             variation="secondary"
             className="header-btn-back-to-forms"
-            label={t("WBH_PREVIEW_FORM") || "👁️ Preview Form"}
+            label={translateOr(t, "WBH_PREVIEW_FORM", "👁️ Preview Form")}
             onButtonClick={handleOpenPreview}
           />
           {hasCitizenFormScreen(moduleName) && (
@@ -617,7 +621,7 @@ const FormCreate = () => {
               type="button"
               variation="secondary"
               className="header-btn-back-to-forms"
-              label={t("WBH_OPEN_IN_CITIZEN_APP") || "Open in Citizen App"}
+              label={translateOr(t, "WBH_OPEN_IN_CITIZEN_APP", "Open in Citizen App")}
               onButtonClick={handleOpenInCitizenApp}
             />
           )}
@@ -625,7 +629,7 @@ const FormCreate = () => {
             type="button"
             variation="secondary"
             className="header-btn-back-to-forms"
-            label={t("WBH_BACK_TO_LIST") || "← Back to Forms"}
+            label={translateOr(t, "WBH_BACK_TO_LIST", "← Back to Forms")}
             onButtonClick={() => navigate(`/${window?.contextPath}/employee/workbench/form-builder`)}
           />
         </div>
@@ -636,29 +640,29 @@ const FormCreate = () => {
         <div className="form-context-header">
           <span className="context-title-badge">
             {isEdit
-              ? `✏️ ${t("WBH_EDITING_CONFIG_SCOPE") || "Editing Scope Parameters (Edit Mode)"}`
+              ? `✏️ ${translateOr(t, "WBH_EDITING_CONFIG_SCOPE", "Editing Scope Parameters (Edit Mode)")}`
               : isCopy
-                ? `📋 ${t("WBH_COPYING_CONFIG_SCOPE") || "Copied Scope Parameters (Copy Mode)"}`
-                : `📋 ${t("WBH_SELECTED_CONFIG_SCOPE") || "Configured Scope Parameters (New Mode)"}`}
+                ? `📋 ${translateOr(t, "WBH_COPYING_CONFIG_SCOPE", "Copied Scope Parameters (Copy Mode)")}`
+                : `📋 ${translateOr(t, "WBH_SELECTED_CONFIG_SCOPE", "Configured Scope Parameters (New Mode)")}`}
           </span>
         </div>
         <div className="form-context-grid">
           <div className="context-item-box">
-            <span className="context-item-label">{t("WBH_MODULE_NAME") || "Module Name"}</span>
+            <span className="context-item-label">{translateOr(t, "WBH_MODULE_NAME", "Module Name")}</span>
             <span className="context-item-value highlight-blue">{moduleName}</span>
           </div>
           <div className="context-item-box">
-            <span className="context-item-label">{t("WBH_FORM_TYPE") || "Form Type"}</span>
+            <span className="context-item-label">{translateOr(t, "WBH_FORM_TYPE", "Form Type")}</span>
             <span className="context-item-value highlight-blue">{t(`WBH_FORM_TYPE_${formType}`)}</span>
           </div>
           <div className="context-item-box">
             <span className="context-item-label">
-              {isSingleForm ? t("WBH_SINGLE_FORM_NAME") || "Single Form" : t("WBH_ACCORDION_NAME") || "Accordion Section"}
+              {isSingleForm ? translateOr(t, "WBH_SINGLE_FORM_NAME", "Single Form") : translateOr(t, "WBH_ACCORDION_NAME", "Accordion Section")}
             </span>
             <span className="context-item-value highlight-orange">{sectionLabel}</span>
           </div>
           <div className="context-item-box">
-            <span className="context-item-label">{t("WBH_FORM_NAME") || "Form Name"}</span>
+            <span className="context-item-label">{translateOr(t, "WBH_FORM_NAME", "Form Name")}</span>
             <span className="context-item-value highlight-green">{formName}</span>
           </div>
         </div>
@@ -679,7 +683,7 @@ const FormCreate = () => {
               >
                 {section.labelDefault || t(section.i18nKey)}
                 <span className={`section-status-badge ${isSaved ? "saved" : "pending"}`}>
-                  {isSaved ? t("WBH_SECTION_STATUS_SAVED") || "Saved" : t("WBH_SECTION_STATUS_PENDING") || "Pending"}
+                  {isSaved ? translateOr(t, "WBH_SECTION_STATUS_SAVED", "Saved") : translateOr(t, "WBH_SECTION_STATUS_PENDING", "Pending")}
                 </span>
               </button>
             );
@@ -691,8 +695,8 @@ const FormCreate = () => {
       <div className="form-builder-workspace-grid">
         {/* Left Field Palette Sidebar */}
         <Card className="field-palette-sidebar">
-          <h3 className="palette-title">{t("WBH_ADD_FIELD_TYPES") || "Add Form Fields"}</h3>
-          <p className="palette-subtitle">{t("WBH_CLICK_TO_ADD_FIELD") || "Click any field type below to insert into form canvas"}</p>
+          <h3 className="palette-title">{translateOr(t, "WBH_ADD_FIELD_TYPES", "Add Form Fields")}</h3>
+          <p className="palette-subtitle">{translateOr(t, "WBH_CLICK_TO_ADD_FIELD", "Click any field type below to insert into form canvas")}</p>
 
           <div className="palette-buttons-list">
             {FIELD_TYPES.map((type) => (
@@ -713,15 +717,15 @@ const FormCreate = () => {
         <div className="form-canvas-workspace">
           <Card className="form-canvas-card">
             <div className="canvas-header-bar">
-              <h3 className="canvas-title">{t("WBH_FORM_CANVAS") || "Form Fields Canvas"} ({fields.length} {t("WBH_FIELDS") || "fields"})</h3>
-              <span className="canvas-subtitle">{t("WBH_CONFIGURE_PROPERTIES") || "Configure labels, requirement rules, and regex pattern validations"}</span>
+              <h3 className="canvas-title">{translateOr(t, "WBH_FORM_CANVAS", "Form Fields Canvas")} ({fields.length} {translateOr(t, "WBH_FIELDS", "fields")})</h3>
+              <span className="canvas-subtitle">{translateOr(t, "WBH_CONFIGURE_PROPERTIES", "Configure labels, requirement rules, and regex pattern validations")}</span>
               {fields.length > 0 && (
                 <div className="canvas-collapse-actions">
                   <button type="button" className="canvas-collapse-btn" onClick={() => setFieldsCollapsed(fields, true)}>
-                    {t("WBH_COLLAPSE_ALL") || "Collapse All"}
+                    {translateOr(t, "WBH_COLLAPSE_ALL", "Collapse All")}
                   </button>
                   <button type="button" className="canvas-collapse-btn" onClick={() => setFieldsCollapsed(fields, false)}>
-                    {t("WBH_EXPAND_ALL") || "Expand All"}
+                    {translateOr(t, "WBH_EXPAND_ALL", "Expand All")}
                   </button>
                 </div>
               )}
@@ -730,7 +734,7 @@ const FormCreate = () => {
             {fields.length === 0 ? (
               <div className="canvas-empty-state">
                 <SVG.Edit fill="#94a3b8" width="48" height="48" />
-                <p>{t("WBH_NO_FIELDS_ADDED") || "No fields added yet. Click field types from the left sidebar to start building!"}</p>
+                <p>{translateOr(t, "WBH_NO_FIELDS_ADDED", "No fields added yet. Click field types from the left sidebar to start building!")}</p>
               </div>
             ) : (
               <div className="canvas-fields-list">
@@ -811,7 +815,7 @@ const FormCreate = () => {
                       )}
                       {uploadedVisibleWhen?.field && (
                         <span className="field-visible-when-badge">
-                          👁 {t("WBH_VISIBLE_WHEN") || "Visible when"}: {uploadedVisibleWhen.field}{" "}
+                          👁 {translateOr(t, "WBH_VISIBLE_WHEN", "Visible when")}: {uploadedVisibleWhen.field}{" "}
                           {Array.isArray(uploadedVisibleWhen.in)
                             ? `in ${uploadedVisibleWhen.in.join(", ")}`
                             : `= ${uploadedVisibleWhen.equals}`}
@@ -837,7 +841,7 @@ const FormCreate = () => {
                         type="button"
                         className="field-collapse-btn"
                         onClick={() => setFieldsCollapsed([field], !isCollapsed)}
-                        title={isCollapsed ? t("WBH_EXPAND_FIELD") || "Expand Field" : t("WBH_COLLAPSE_FIELD") || "Collapse Field"}
+                        title={isCollapsed ? translateOr(t, "WBH_EXPAND_FIELD", "Expand Field") : translateOr(t, "WBH_COLLAPSE_FIELD", "Collapse Field")}
                       >
                         {isCollapsed ? <SVG.ArrowDropDown width="22" height="22" /> : <SVG.ArrowDropUp width="22" height="22" />}
                       </button>
@@ -854,14 +858,14 @@ const FormCreate = () => {
                     {isCollapsed ? null : field.passthrough ? (
                       <div className="passthrough-field-note">
                         <strong>{field.label}</strong> ({field.fieldKey}) —{" "}
-                        {t("WBH_PASSTHROUGH_FIELD_NOTE") || "configured in the uploaded JSON; kept as is and not editable in the builder."}
+                        {translateOr(t, "WBH_PASSTHROUGH_FIELD_NOTE", "configured in the uploaded JSON; kept as is and not editable in the builder.")}
                       </div>
                     ) : DISPLAY_FIELD_TYPES.includes(field.type) ? (
                       // Heading / Paragraph: only the text to show and its localization key
                       <div className="field-card-grid row-1">
                         <div className={`field-config-item ${field.type === "paragraph" ? "span-2" : ""}`}>
                           <CardLabel className="config-label">
-                            {field.type === "heading" ? t("WBH_HEADING_TEXT") || "Heading Text" : t("WBH_PARAGRAPH_TEXT") || "Paragraph Text"}{" "}
+                            {field.type === "heading" ? translateOr(t, "WBH_HEADING_TEXT", "Heading Text") : translateOr(t, "WBH_PARAGRAPH_TEXT", "Paragraph Text")}{" "}
                             <span className="mandatory-asterisk">*</span>
                           </CardLabel>
                           {field.type === "heading" ? (
@@ -884,7 +888,7 @@ const FormCreate = () => {
                         </div>
 
                         <div className="field-config-item">
-                          <CardLabel className="config-label">{t("WBH_LOCALIZATION_KEY") || "Field Key / ID"}</CardLabel>
+                          <CardLabel className="config-label">{translateOr(t, "WBH_LOCALIZATION_KEY", "Field Key / ID")}</CardLabel>
                           <TextInput
                             value={field.fieldKey}
                             onChange={(e) => handleFieldChange(field.id, "fieldKey", e.target.value)}
@@ -892,7 +896,7 @@ const FormCreate = () => {
                           />
                           {isDuplicateFieldKey(field) && (
                             <CardLabelError className="duplicate-error-msg">
-                              ⚠️ {t("WBH_DUPLICATE_KEY_WARN") || "Duplicate field key! Field ID must be unique."}
+                              ⚠️ {translateOr(t, "WBH_DUPLICATE_KEY_WARN", "Duplicate field key! Field ID must be unique.")}
                             </CardLabelError>
                           )}
                         </div>
@@ -903,7 +907,7 @@ const FormCreate = () => {
                     <div className="field-card-grid row-1">
                       <div className="field-config-item">
                         <CardLabel className="config-label">
-                          {t("WBH_FIELD_LABEL") || "Field Label"} <span className="mandatory-asterisk">*</span>
+                          {translateOr(t, "WBH_FIELD_LABEL", "Field Label")} <span className="mandatory-asterisk">*</span>
                         </CardLabel>
                         <TextInput
                           inputRef={(el) => (fieldFirstInputRefs.current[field.id] = el)}
@@ -914,13 +918,13 @@ const FormCreate = () => {
                         />
                         {isDuplicateFieldLabel(field) && (
                           <CardLabelError className="duplicate-error-msg">
-                            ⚠️ {t("WBH_DUPLICATE_NAME_WARN") || "Duplicate field name! Each field must have a unique name."}
+                            ⚠️ {translateOr(t, "WBH_DUPLICATE_NAME_WARN", "Duplicate field name! Each field must have a unique name.")}
                           </CardLabelError>
                         )}
                       </div>
 
                       <div className="field-config-item">
-                        <CardLabel className="config-label">{t("WBH_LOCALIZATION_KEY") || "Field Key / ID"}</CardLabel>
+                        <CardLabel className="config-label">{translateOr(t, "WBH_LOCALIZATION_KEY", "Field Key / ID")}</CardLabel>
                         <TextInput
                           value={field.fieldKey}
                           onChange={(e) => handleFieldChange(field.id, "fieldKey", e.target.value)}
@@ -929,13 +933,13 @@ const FormCreate = () => {
                         />
                         {isDuplicateFieldKey(field) && (
                           <CardLabelError className="duplicate-error-msg">
-                            ⚠️ {t("WBH_DUPLICATE_KEY_WARN") || "Duplicate field key! Field ID must be unique."}
+                            ⚠️ {translateOr(t, "WBH_DUPLICATE_KEY_WARN", "Duplicate field key! Field ID must be unique.")}
                           </CardLabelError>
                         )}
                       </div>
 
                       <div className="field-config-item">
-                        <CardLabel className="config-label">{t("WBH_FIELD_HEADING") || "Heading"}</CardLabel>
+                        <CardLabel className="config-label">{translateOr(t, "WBH_FIELD_HEADING", "Heading")}</CardLabel>
                         <TextInput
                           value={field.heading || ""}
                           onChange={(e) => handleFieldChange(field.id, "heading", e.target.value)}
@@ -944,7 +948,7 @@ const FormCreate = () => {
                       </div>
 
                       <div className="field-config-item">
-                        <CardLabel className="config-label">{t("WBH_FIELD_PLACEHOLDER") || "Placeholder Text"}</CardLabel>
+                        <CardLabel className="config-label">{translateOr(t, "WBH_FIELD_PLACEHOLDER", "Placeholder Text")}</CardLabel>
                         <TextInput
                           value={field.placeholder}
                           onChange={(e) => handleFieldChange(field.id, "placeholder", e.target.value)}
@@ -953,7 +957,7 @@ const FormCreate = () => {
                       </div>
 
                       <div className="field-config-item span-2">
-                        <CardLabel className="config-label">{t("WBH_FIELD_PARAGRAPH") || "Paragraph"}</CardLabel>
+                        <CardLabel className="config-label">{translateOr(t, "WBH_FIELD_PARAGRAPH", "Paragraph")}</CardLabel>
                         <textarea
                           value={field.paragraph || ""}
                           onChange={(e) => handleFieldChange(field.id, "paragraph", e.target.value)}
@@ -964,7 +968,7 @@ const FormCreate = () => {
                       </div>
 
                       <div className="field-config-item">
-                        <CardLabel className="config-label">{t("WBH_FIELD_REQUIREMENT") || "Requirement"}</CardLabel>
+                        <CardLabel className="config-label">{translateOr(t, "WBH_FIELD_REQUIREMENT", "Requirement")}</CardLabel>
                         <div className="requirement-toggle-wrapper">
                           <ToggleSwitch
                             value={field.required === "required"}
@@ -978,7 +982,7 @@ const FormCreate = () => {
                       </div>
 
                       <div className="field-config-item">
-                        <CardLabel className="config-label">{t("WBH_FIELD_READONLY") || "Read Only"}</CardLabel>
+                        <CardLabel className="config-label">{translateOr(t, "WBH_FIELD_READONLY", "Read Only")}</CardLabel>
                         <div className="requirement-toggle-wrapper">
                           <ToggleSwitch
                             value={!!field.isReadonly}
@@ -992,7 +996,7 @@ const FormCreate = () => {
                       </div>
 
                       <div className="field-config-item">
-                        <CardLabel className="config-label">{t("WBH_FIELD_DISABLED") || "Disabled"}</CardLabel>
+                        <CardLabel className="config-label">{translateOr(t, "WBH_FIELD_DISABLED", "Disabled")}</CardLabel>
                         <div className="requirement-toggle-wrapper">
                           <ToggleSwitch
                             value={!!field.isDisabled}
@@ -1010,12 +1014,12 @@ const FormCreate = () => {
                     {["text", "password", "textarea"].includes(field.type) && (
                       <div className="field-validation-section">
                         <div className="validation-section-header">
-                          <span>⚙️ {t("WBH_VALIDATION_LENGTH_SETTINGS") || "Length & Regex Pattern Validation Settings"}</span>
+                          <span>⚙️ {translateOr(t, "WBH_VALIDATION_LENGTH_SETTINGS", "Length & Regex Pattern Validation Settings")}</span>
                         </div>
 
                         <div className="field-card-grid row-2">
                           <div className="field-config-item">
-                            <CardLabel className="config-label">{t("WBH_MIN_LENGTH") || "Min Length / Min Value"}</CardLabel>
+                            <CardLabel className="config-label">{translateOr(t, "WBH_MIN_LENGTH", "Min Length / Min Value")}</CardLabel>
                             <TextInput
                               type="number"
                               value={field.minLength || ""}
@@ -1025,7 +1029,7 @@ const FormCreate = () => {
                           </div>
 
                           <div className="field-config-item">
-                            <CardLabel className="config-label">{t("WBH_MAX_LENGTH") || "Max Length / Max Value"}</CardLabel>
+                            <CardLabel className="config-label">{translateOr(t, "WBH_MAX_LENGTH", "Max Length / Max Value")}</CardLabel>
                             <TextInput
                               type="number"
                               value={field.maxLength || ""}
@@ -1034,7 +1038,7 @@ const FormCreate = () => {
                             />
                           </div>
                           <div className="field-config-item">
-                            <CardLabel className="config-label">{t("WBH_PREDEFINED_REGEX") || "Pattern Validation Dropdown"}</CardLabel>
+                            <CardLabel className="config-label">{translateOr(t, "WBH_PREDEFINED_REGEX", "Pattern Validation Dropdown")}</CardLabel>
                             <Dropdown
                               option={PREDEFINED_REGEX_OPTIONS}
                               optionKey="name"
@@ -1047,7 +1051,7 @@ const FormCreate = () => {
 
                           <div className="field-config-item">
                             <CardLabel className="config-label">
-                              {t("WBH_REGEX_PATTERN") || "Regex Pattern Rule"}
+                              {translateOr(t, "WBH_REGEX_PATTERN", "Regex Pattern Rule")}
                               {field.regexType === "custom" && <span className="mandatory-asterisk"> *</span>}
                             </CardLabel>
                             <TextInput
@@ -1059,7 +1063,7 @@ const FormCreate = () => {
                           </div>
 
                           <div className="field-config-item span-2">
-                            <CardLabel className="config-label">{t("WBH_PATTERN_ERROR_MSG") || "Validation Error Message"}</CardLabel>
+                            <CardLabel className="config-label">{translateOr(t, "WBH_PATTERN_ERROR_MSG", "Validation Error Message")}</CardLabel>
                             <TextInput
                               value={field.patternErrorMessage || ""}
                               onChange={(e) => handleFieldChange(field.id, "patternErrorMessage", e.target.value)}
@@ -1074,13 +1078,13 @@ const FormCreate = () => {
                     {field.type === "dropdown" && (
                       <div className="field-validation-section">
                         <div className="validation-section-header">
-                          <span>🗂️ {t("WBH_MDMS_DROPDOWN_SETTINGS") || "MDMS Dropdown Data Source Configuration"}</span>
+                          <span>🗂️ {translateOr(t, "WBH_MDMS_DROPDOWN_SETTINGS", "MDMS Dropdown Data Source Configuration")}</span>
                         </div>
 
                         <div className="field-card-grid row-2">
                           <div className="field-config-item">
                             <CardLabel className="config-label">
-                              {t("WBH_MDMS_MODULE_NAME") || "Module Name"} <span className="mandatory-asterisk">*</span>
+                              {translateOr(t, "WBH_MDMS_MODULE_NAME", "Module Name")} <span className="mandatory-asterisk">*</span>
                             </CardLabel>
                             <TextInput
                               value={field.mdmsModuleName || ""}
@@ -1091,7 +1095,7 @@ const FormCreate = () => {
 
                           <div className="field-config-item">
                             <CardLabel className="config-label">
-                              {t("WBH_MDMS_MASTER_NAME") || "MDMS File Name / Master Name"} <span className="mandatory-asterisk">*</span>
+                              {translateOr(t, "WBH_MDMS_MASTER_NAME", "MDMS File Name / Master Name")} <span className="mandatory-asterisk">*</span>
                             </CardLabel>
                             <TextInput
                               value={field.mdmsMasterName || ""}
@@ -1107,12 +1111,12 @@ const FormCreate = () => {
                     {["radio", "checkbox"].includes(field.type) && (
                       <div className="field-validation-section">
                         <div className="validation-section-header validation-header-flex">
-                          <span>🔘 {t("WBH_OPTIONS_CONFIG_HEADER") || "Radio / Checkbox Options Configuration"}</span>
+                          <span>🔘 {translateOr(t, "WBH_OPTIONS_CONFIG_HEADER", "Radio / Checkbox Options Configuration")}</span>
                           <Button
                             type="button"
                             variation="secondary"
                             className="add-option-btn"
-                            label={t("WBH_ADD_OPTION") || "+ Add Option"}
+                            label={translateOr(t, "WBH_ADD_OPTION", "+ Add Option")}
                             onButtonClick={() => handleAddOption(field.id)}
                           />
                         </div>
@@ -1120,7 +1124,7 @@ const FormCreate = () => {
                         <div className="options-list-container">
                           {Array.isArray(field.options) && field.options.length === 0 && field.source?.field?.dataSource && (
                             <span className="canvas-subtitle">
-                              {t("WBH_OPTIONS_FROM_MDMS") || "Options are loaded from MDMS"}: {field.source.field.dataSource.moduleName}.
+                              {translateOr(t, "WBH_OPTIONS_FROM_MDMS", "Options are loaded from MDMS")}: {field.source.field.dataSource.moduleName}.
                               {field.source.field.dataSource.masterName}
                             </span>
                           )}
@@ -1132,29 +1136,29 @@ const FormCreate = () => {
                               <span className="option-index-badge">#{optIdx + 1}</span>
                               <div className="option-field-flex">
                                 <CardLabel className="config-label">
-                                  {t("WBH_OPTION_NAME") || "Display Label"}
+                                  {translateOr(t, "WBH_OPTION_NAME", "Display Label")}
                                 </CardLabel>
                                 <TextInput
                                   value={opt.name || ""}
                                   onChange={(e) => handleOptionChange(field.id, optIdx, "name", e.target.value)}
-                                  placeholder={t("WBH_OPTION_LABEL_PLACEHOLDER") || "e.g. Option 1 / Yes"}
+                                  placeholder={translateOr(t, "WBH_OPTION_LABEL_PLACEHOLDER", "e.g. Option 1 / Yes")}
                                 />
                               </div>
                               <div className="option-field-flex">
                                 <CardLabel className="config-label">
-                                  {t("WBH_OPTION_CODE") || "Value Code"}
+                                  {translateOr(t, "WBH_OPTION_CODE", "Value Code")}
                                 </CardLabel>
                                 <TextInput
                                   value={opt.code || ""}
                                   onChange={(e) => handleOptionChange(field.id, optIdx, "code", e.target.value)}
-                                  placeholder={t("WBH_OPTION_VALUE_PLACEHOLDER") || "e.g. OPTION_1 / YES"}
+                                  placeholder={translateOr(t, "WBH_OPTION_VALUE_PLACEHOLDER", "e.g. OPTION_1 / YES")}
                                 />
                               </div>
                               <button
                                 type="button"
                                 className="option-remove-btn"
                                 onClick={() => handleRemoveOption(field.id, optIdx)}
-                                title={t("WBH_REMOVE_OPTION") || "Remove Option"}
+                                title={translateOr(t, "WBH_REMOVE_OPTION", "Remove Option")}
                               >
                                 🗑️
                               </button>
@@ -1168,12 +1172,12 @@ const FormCreate = () => {
                     {field.type === "file" && (
                       <div className="field-validation-section">
                         <div className="validation-section-header">
-                          <span>📎 {t("WBH_FILE_UPLOAD_SETTINGS") || "File Upload Rules & Validation Settings"}</span>
+                          <span>📎 {translateOr(t, "WBH_FILE_UPLOAD_SETTINGS", "File Upload Rules & Validation Settings")}</span>
                         </div>
 
                         <div className="field-card-grid row-2">
                           <div className="field-config-item">
-                            <CardLabel className="config-label">{t("WBH_FILE_UPLOAD_MODE") || "Upload Mode (Single / Multiple)"}</CardLabel>
+                            <CardLabel className="config-label">{translateOr(t, "WBH_FILE_UPLOAD_MODE", "Upload Mode (Single / Multiple)")}</CardLabel>
                             <Dropdown
                               option={UPLOAD_MODE_OPTIONS}
                               optionKey="name"
@@ -1185,7 +1189,7 @@ const FormCreate = () => {
                           </div>
 
                           <div className="field-config-item">
-                            <CardLabel className="config-label">{t("WBH_ALLOWED_FILE_TYPES") || "File Format Validation"}</CardLabel>
+                            <CardLabel className="config-label">{translateOr(t, "WBH_ALLOWED_FILE_TYPES", "File Format Validation")}</CardLabel>
                             <Dropdown
                               option={FILE_TYPE_OPTIONS}
                               optionKey="name"
@@ -1197,7 +1201,7 @@ const FormCreate = () => {
                           </div>
 
                           <div className="field-config-item">
-                            <CardLabel className="config-label">{t("WBH_MAX_FILE_SIZE") || "Max File Size Limit"}</CardLabel>
+                            <CardLabel className="config-label">{translateOr(t, "WBH_MAX_FILE_SIZE", "Max File Size Limit")}</CardLabel>
                             <Dropdown
                               option={FILE_SIZE_OPTIONS}
                               optionKey="name"
@@ -1210,7 +1214,7 @@ const FormCreate = () => {
 
                           {field.uploadMode === "multiple" && (
                             <div className="field-config-item">
-                              <CardLabel className="config-label">{t("WBH_MAX_FILE_COUNT") || "Max File Count Limit"}</CardLabel>
+                              <CardLabel className="config-label">{translateOr(t, "WBH_MAX_FILE_COUNT", "Max File Count Limit")}</CardLabel>
                               <TextInput
                                 type="number"
                                 value={field.maxFileCount || "5"}
@@ -1221,7 +1225,7 @@ const FormCreate = () => {
                           )}
 
                           <div className="field-config-item span-2">
-                            <CardLabel className="config-label">{t("WBH_FILE_ERROR_MSG") || "Validation Error Message"}</CardLabel>
+                            <CardLabel className="config-label">{translateOr(t, "WBH_FILE_ERROR_MSG", "Validation Error Message")}</CardLabel>
                             <TextInput
                               value={field.fileErrorMessage || ""}
                               onChange={(e) => handleFieldChange(field.id, "fileErrorMessage", e.target.value)}
@@ -1248,8 +1252,8 @@ const FormCreate = () => {
           type="button"
           className="form-builder-scroll-top"
           onClick={() => pageTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
-          title={t("WBH_SCROLL_TO_TOP") || "Scroll to top"}
-          aria-label={t("WBH_SCROLL_TO_TOP") || "Scroll to top"}
+          title={translateOr(t, "WBH_SCROLL_TO_TOP", "Scroll to top")}
+          aria-label={translateOr(t, "WBH_SCROLL_TO_TOP", "Scroll to top")}
         >
           <SVG.ArrowDropUp width="28" height="28" fill="#ffffff" />
         </button>
@@ -1259,7 +1263,7 @@ const FormCreate = () => {
         <SubmitBar
           disabled={false}
           onSubmit={() => handleSaveSchema(!!nextSection)}
-          label={nextSection ? t("WBH_SAVE_AND_NEXT") || "Save & Next" : isEdit ? t("WBH_UPDATE_FORM_CONFIG") || "Update" : t("WBH_SAVE") || "Save"}
+          label={nextSection ? translateOr(t, "WBH_SAVE_AND_NEXT", "Save & Next") : isEdit ? translateOr(t, "WBH_UPDATE_FORM_CONFIG", "Update") : translateOr(t, "WBH_SAVE", "Save")}
         />
       </ActionBar>
 
@@ -1276,10 +1280,10 @@ const FormCreate = () => {
                   </div>
                   <div>
                     <h2 className="modal-title-text preview-modal-title">
-                      {t("WBH_FORM_PREVIEW") || "Form Live Preview"}: {formName}
+                      {translateOr(t, "WBH_FORM_PREVIEW", "Form Live Preview")}: {formName}
                     </h2>
                     <p className="modal-subtitle-text preview-modal-subtitle">
-                      {t("WBH_MODULE") || "Module"}: <strong>{moduleName}</strong> | {t("WBH_FORM_TYPE") || "Form Type"}:{" "}
+                      {translateOr(t, "WBH_MODULE", "Module")}: <strong>{moduleName}</strong> | {translateOr(t, "WBH_FORM_TYPE", "Form Type")}:{" "}
                       <strong>{t(`WBH_FORM_TYPE_${formType}`)}</strong>
                     </p>
                   </div>
@@ -1299,14 +1303,14 @@ const FormCreate = () => {
                 <Button
                   type="button"
                   className="modal-btn-cancel"
-                  label={t("WBH_RESET_PREVIEW") || "↺ Reset Form"}
+                  label={translateOr(t, "WBH_RESET_PREVIEW", "↺ Reset Form")}
                   variation="secondary"
                   onButtonClick={() => setPreviewFormData({})}
                 />
                 <Button
                   type="button"
                   className="modal-btn-submit"
-                  label={t("WBH_CLOSE_PREVIEW") || "Close Preview"}
+                  label={translateOr(t, "WBH_CLOSE_PREVIEW", "Close Preview")}
                   onButtonClick={() => setShowPreviewModal(false)}
                 />
               </div>
@@ -1326,9 +1330,9 @@ const FormCreate = () => {
                     <span>🗑️</span>
                   </div>
                   <div>
-                    <h2 className="modal-title-text">{t("WBH_REMOVE_FIELD_CONFIRM_TITLE") || "Remove Field"}</h2>
+                    <h2 className="modal-title-text">{translateOr(t, "WBH_REMOVE_FIELD_CONFIRM_TITLE", "Remove Field")}</h2>
                     <p className="modal-subtitle-text">
-                      {t("WBH_REMOVE_FIELD_CONFIRM_DESC") || "Other items show or hide based on this field."}
+                      {translateOr(t, "WBH_REMOVE_FIELD_CONFIRM_DESC", "Other items show or hide based on this field.")}
                     </p>
                   </div>
                 </div>
@@ -1340,7 +1344,7 @@ const FormCreate = () => {
               <div className="remove-field-modal-body">
                 <p>
                   <strong>{pendingRemoval.field.label || pendingRemoval.field.fieldKey}</strong>{" "}
-                  {t("WBH_REMOVE_FIELD_USED_BY") || "is used in the show/hide rule of:"}
+                  {translateOr(t, "WBH_REMOVE_FIELD_USED_BY", "is used in the show/hide rule of:")}
                 </p>
                 <ul>
                   {pendingRemoval.dependents.map((dependent) => (
@@ -1348,8 +1352,7 @@ const FormCreate = () => {
                   ))}
                 </ul>
                 <p className="remove-field-modal-note">
-                  {t("WBH_REMOVE_FIELD_RULE_NOTE") ||
-                    "Removing it also removes the conditions on this field from their rules. Items with no other condition will always show."}
+                  {translateOr(t, "WBH_REMOVE_FIELD_RULE_NOTE", "Removing it also removes the conditions on this field from their rules. Items with no other condition will always show.")}
                 </p>
               </div>
 
@@ -1357,14 +1360,14 @@ const FormCreate = () => {
                 <Button
                   type="button"
                   className="modal-btn-cancel"
-                  label={t("WBH_CANCEL") || "Cancel"}
+                  label={translateOr(t, "WBH_CANCEL", "Cancel")}
                   variation="secondary"
                   onButtonClick={() => setPendingRemoval(null)}
                 />
                 <Button
                   type="button"
                   className="modal-btn-submit remove-field-modal-confirm"
-                  label={t("WBH_REMOVE_FIELD") || "Remove Field"}
+                  label={translateOr(t, "WBH_REMOVE_FIELD", "Remove Field")}
                   onButtonClick={() => {
                     removeField(pendingRemoval.field);
                     setPendingRemoval(null);
@@ -1464,7 +1467,7 @@ const FormCreate = () => {
                     </div>
                     <div>
                       <h3 style={{ margin: 0, fontSize: "1.1rem", fontWeight: "700", color: "#0f172a" }}>
-                        {t("WBH_FIELD_LOGIC") || "Configure Logic"}
+                        {translateOr(t, "WBH_FIELD_LOGIC", "Configure Logic")}
                       </h3>
                       <p style={{ margin: "0.15rem 0 0 0", fontSize: "0.8rem", color: "#64748b" }}>
                         Field: <strong>{activeLogicField.label || activeLogicField.id}</strong>
@@ -1651,7 +1654,7 @@ const FormCreate = () => {
                         setFocusFieldId(newCreatedField.id);
                         setActiveLogicField(null);
                         setToast({
-                          label: t("WBH_LOGIC_FIELD_CREATED_SUCCESS") || `Created new ${newCreatedField.label} field and linked logic!`,
+                          label: translateOr(t, "WBH_LOGIC_FIELD_CREATED_SUCCESS", `Created new ${newCreatedField.label} field and linked logic!`),
                           error: false,
                         });
                       } else {
@@ -1661,7 +1664,7 @@ const FormCreate = () => {
                           prev.map((f) => (f.id === activeLogicField.id ? { ...f, logic: logicData } : f))
                         );
                         setActiveLogicField(null);
-                        setToast({ label: t("WBH_LOGIC_SAVED_SUCCESS") || "Field logic configuration saved successfully!", error: false });
+                        setToast({ label: translateOr(t, "WBH_LOGIC_SAVED_SUCCESS", "Field logic configuration saved successfully!"), error: false });
                       }
                     }}
                   />

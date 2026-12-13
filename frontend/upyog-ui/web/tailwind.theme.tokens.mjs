@@ -23,6 +23,13 @@ export const toCssTokenKey = (str) =>
     .replace(/([a-z0-9]|(?=[A-Z]))([A-Z])/g, "$1-$2")
     .toLowerCase();
 
+/**
+ * CSS variable prefix for a top-level theme key (`colors` -> `""`, `fontWeight` -> `--weight`, others -> `--<kebab-key>`),
+ * so the same naming is used by the Tailwind build and the runtime theme.
+ *
+ * @param {string} topLevelKey - Key under `theme.extend`
+ * @returns {string} Prefix to put in front of the token name
+ */
 export const getRootVarPrefix = (topLevelKey) => {
   const tokenKey = toCssTokenKey(topLevelKey);
   if (tokenKey === "colors") return "";
@@ -127,7 +134,13 @@ export const resolveColorMixVars = (vars) => {
   return out;
 };
 
+/** Sample `color-mix()` value used to feature-detect browser support. @type {string} */
 export const COLOR_MIX_PROBE = "color-mix(in srgb, red 50%, white)";
 
+/**
+ * Whether the current browser understands `color-mix()`. False outside a browser.
+ *
+ * @returns {boolean} True when `color-mix()` can be used in a colour value
+ */
 export const supportsColorMix = () =>
   typeof CSS !== "undefined" && typeof CSS.supports === "function" && CSS.supports("color", COLOR_MIX_PROBE);

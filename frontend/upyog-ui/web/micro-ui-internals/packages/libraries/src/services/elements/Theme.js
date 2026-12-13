@@ -3,14 +3,23 @@
  * THEME SERVICE & DYNAMIC RUNTIME THEMING
  * ==============================================================================
  *
- * Manages runtime theming from the MDMS Theme API
- * (`/mdms-v2/v1/theme-config/_search`) with fallback to `tailwind.theme.json`.
+ * Manages runtime theming from the MDMS config API
+ * (`/mdms-v2/v1/config/_search`, `configType: "THEME"`) with fallback to the bundled
+ * default theme (`tailwind.theme.json` + `tailwind.theme.static.mjs`).
+ *
+ * SIDE EFFECT ON IMPORT: this module calls `ThemeService.applyCachedTheme()` when it is
+ * first imported, so the tenant's last theme is on `:root` before React renders (no flash
+ * of the default theme). Every consumer of `Digit.ThemeService` therefore triggers it.
+ *
+ * Optional globalConfigs:
+ *   THEME_ENVIRONMENT  MDMS environment to search (e.g. "UAT"). When not set, the field is
+ *                      omitted and mdms-v2 uses its default environment (PROD).
  * ==============================================================================
  */
 
 import { Request } from "../atoms/Utils/Request";
 import Urls from "../atoms/urls";
-import { ThemeTypes, ThemeStatus } from "../../enums/Theme";
+import { ThemeTypes } from "../../enums/Theme";
 
 // Temporary fallback until dynamic theme configurations are fully available from MDMS API across all environments.
 // Once MDMS Theme API is deployed everywhere, this local JSON import can be replaced with API-only data.
@@ -73,6 +82,14 @@ const getCurrentThemeType = () =>
 // Same source as Digit.ULBService.getStateId(), read directly because this also runs at import time.
 const getCurrentTenantId = () => (typeof window !== "undefined" ? window.globalConfigs?.getConfig?.("STATE_LEVEL_TENANT_ID") : undefined);
 
+/**
+ * MDMS environment to search for themes, from the `THEME_ENVIRONMENT` globalConfig.
+ *
+ * @returns {string|undefined} The environment, or undefined so mdms-v2 applies its default (PROD)
+ */
+const getThemeEnvironment = () =>
+  typeof window !== "undefined" ? window.globalConfigs?.getConfig?.("THEME_ENVIRONMENT") || undefined : undefined;
+
 const getCacheKey = (tenantId, themeType) => `${THEME_CACHE_KEY_PREFIX}${tenantId || "default"}.${themeType}`;
 
 /**
@@ -94,12 +111,29 @@ const readCachedTheme = (tenantId, themeType) => {
   }
 };
 
+/**
+ * Runtime theme service. Used through `Digit.ThemeService` and the `useThemeConfig` hook.
+ *
+ * @namespace ThemeService
+ */
 export const ThemeService = {
+  /**
+   * The bundled default theme (`tailwind.theme.json`), used when MDMS has no theme or fails.
+   *
+   * @returns {Object} The default theme record (`{ config: { theme: { extend } } }`)
+   */
   getDefaultTheme: () => defaultTheme,
 
   /**
-   * Applies a theme. Only a theme that came from MDMS (`cache: true`) is cached; the bundled
-   * default is never cached, so a failed request cannot overwrite a tenant's cached theme.
+   * Applies a theme to `:root`. Only a theme that came from MDMS (`cache: true`) is cached; the
+   * bundled default is never cached, so a failed request cannot overwrite a tenant's cached theme.
+   *
+   * @param {Object} themeData - MDMS search response, a theme record, or the bundled default
+   * @param {Object} [options]
+   * @param {string} [options.tenantId] - Tenant the theme belongs to (cache key); defaults to the state tenant
+   * @param {string} [options.themeType] - ThemeTypes.CITIZEN or ThemeTypes.EMPLOYEE; defaults to the current route
+   * @param {boolean} [options.cache=false] - Store the theme for first paint on the next load
+   * @returns {Object} The `extend` tokens that were applied
    */
   applyTheme: (themeData, { tenantId, themeType, cache = false } = {}) => {
     const extend = getThemeExtend(themeData) || defaultTheme.config.theme.extend;
@@ -108,27 +142,38 @@ export const ThemeService = {
     return extend;
   },
 
+  /**
+   * Applies the theme cached for the current tenant and theme type, if there is one. Also runs once
+   * when this module is imported, so the first paint already uses the tenant's last theme.
+   *
+   * @returns {boolean} True when a cached theme was found and applied
+   */
   applyCachedTheme: () => {
     const extend = readCachedTheme(getCurrentTenantId(), getCurrentThemeType());
     if (extend) applyThemeExtend(extend);
     return !!extend;
   },
 
-  getTheme: async ({ tenantId, themeType, status = ThemeStatus.DEFAULT } = {}) => {
+  /**
+   * Fetches the tenant's THEME config from MDMS and applies it. Falls back to the cached theme
+   * (request failed) or the bundled default (no theme / no cache). Never throws.
+   *
+   * @param {Object} [params]
+   * @param {string} [params.tenantId] - Tenant to search; defaults to `Digit.ULBService.getStateId()`
+   * @param {string} [params.themeType] - ThemeTypes.CITIZEN or ThemeTypes.EMPLOYEE; defaults to the current route
+   * @returns {Promise<Object>} The MDMS response when a theme was applied, otherwise the bundled default
+   */
+  getTheme: async ({ tenantId, themeType } = {}) => {
     try {
-      const resolvedThemeType =
-        themeType ||
-        (typeof window !== "undefined" && window.location.pathname.includes("employee")
-          ? ThemeTypes.EMPLOYEE
-          : ThemeTypes.CITIZEN);
+      const resolvedThemeType = themeType || getCurrentThemeType();
 
       const payload = {
         config: {
           tenantId: tenantId || Digit.ULBService.getStateId(),
           themeType: resolvedThemeType,
           configType: "THEME",
-          environment: "UAT",
-          isActive: true
+          environment: getThemeEnvironment(),
+          isActive: true,
         },
       };
 

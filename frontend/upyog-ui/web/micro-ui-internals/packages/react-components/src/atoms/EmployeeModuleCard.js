@@ -17,28 +17,28 @@ const CARD_ACCENTS = [
 
 const KNOWN_MODULE_STYLES = [
   { match: /property\s*tax|\bpt\b/i, code: "PT", color: "#1d4ed8" }, // Blue
-  { match: /trade\s*licen[cs]e|\btl\b/i, code: "TL", color: "#059669" }, // Green
+  { match: /trade\s*licen[cs]e|\btl\b/i, code: "TL", color: "var(--emerald-600)" }, // Green
   { match: /water\s*&\s*sewerage|water and sewerage|^water$|sewerage|\bws\b|\bsw\b/i, code: "WS", color: "var(--primary-main)" }, // Purple
-  { match: /miscellaneous|mcollect|m.?collect|\bmc\b/i, code: "MC", color: "#d97706" }, // Amber Gold
-  { match: /grievance|\bpgr\b|complaint/i, code: "PGR", color: "#dc2626" }, // Crimson Red
+  { match: /miscellaneous|mcollect|m.?collect|\bmc\b/i, code: "MC", color: "var(--amber-600)" }, // Amber Gold
+  { match: /grievance|\bpgr\b|complaint/i, code: "PGR", color: "var(--danger-600)" }, // Crimson Red
   { match: /pet\s*reg|\bptr\b/i, code: "PTR", color: "var(--primary-main)" }, // Pink
   { match: /birth|death|\bbnd\b/i, code: "BND", color: "#0f766e" }, // Teal
   { match: /building|obps|bpa/i, code: "BPA", color: "var(--primary-800)" }, // Plum
-  { match: /\bnoc\b|objection|fire/i, code: "NOC", color: "#ea580c" }, // Orange
-  { match: /faecal|fsm|desludg|vehicle\s*log/i, code: "FSM", color: "#334155" }, // Slate
-  { match: /community\s*hall|\bchb\b|venue/i, code: "CHB", color: "#b45309" }, // Bronze
-  { match: /hrms|hr management/i, code: "HR", color: "#475569" },
+  { match: /\bnoc\b|objection|fire/i, code: "NOC", color: "var(--orange-600)" }, // Orange
+  { match: /faecal|fsm|desludg|vehicle\s*log/i, code: "FSM", color: "var(--slate-700)" }, // Slate
+  { match: /community\s*hall|\bchb\b|venue/i, code: "CHB", color: "var(--amber-700)" }, // Bronze
+  { match: /hrms|hr management/i, code: "HR", color: "var(--slate-600)" },
   { match: /advertisement|\bads\b/i, code: "ADS", color: "var(--primary-main)" },
-  { match: /e.?waste/i, code: "EW", color: "#9a3412" },
+  { match: /e.?waste/i, code: "EW", color: "var(--orange-800)" },
   { match: /vendor/i, code: "VM", color: "#0d9488" },
   { match: /receipt/i, code: "RC", color: "#2563eb" },
-  { match: /bill\s*amend|bill\s*genie|\bbill\b/i, code: "BL", color: "#c2410c" },
+  { match: /bill\s*amend|bill\s*genie|\bbill\b/i, code: "BL", color: "var(--orange-700)" },
   { match: /dashboard|dss/i, code: "DSS", color: "var(--primary-main)" },
-  { match: /survey|engagement/i, code: "ENG", color: "#0284c7" },
-  { match: /water\s*tanker|\bwt\b/i, code: "WT", color: "#0284c7" },
-  { match: /mobile\s*toilet|\bmt\b/i, code: "MT", color: "#78350f" },
+  { match: /survey|engagement/i, code: "ENG", color: "var(--sky-600)" },
+  { match: /water\s*tanker|\bwt\b/i, code: "WT", color: "var(--sky-600)" },
+  { match: /mobile\s*toilet|\bmt\b/i, code: "MT", color: "var(--amber-900)" },
   { match: /tree\s*prun|\btp\b/i, code: "TP", color: "#16a34a" },
-  { match: /\bgis\b/i, code: "GIS", color: "#64748b" },
+  { match: /\bgis\b/i, code: "GIS", color: "var(--slate-500)" },
   { match: /\btqm\b|quality/i, code: "TQM", color: "var(--primary-400)" },
   { match: /no\s*dues|\bndc\b/i, code: "NDC", color: "var(--primary-main)" },
 ];
@@ -64,19 +64,19 @@ const detectModuleFromLinks = (links = [], kpis = []) => {
   ].join(" ").toLowerCase();
 
   if (allUrls.includes("/pt/") || allUrls.includes("property")) return { code: "PT", color: "#1d4ed8" };
-  if (allUrls.includes("/tl/") || allUrls.includes("trade")) return { code: "TL", color: "#059669" };
+  if (allUrls.includes("/tl/") || allUrls.includes("trade")) return { code: "TL", color: "var(--emerald-600)" };
   if (allUrls.includes("/ws/") || allUrls.includes("water") || allUrls.includes("/sw/")) return { code: "WS", color: "var(--primary-main)" };
-  if (allUrls.includes("/mcollect/") || allUrls.includes("challan") || allUrls.includes("uc")) return { code: "MC", color: "#d97706" };
-  if (allUrls.includes("/pgr/") || allUrls.includes("complaint")) return { code: "PGR", color: "#dc2626" };
+  if (allUrls.includes("/mcollect/") || allUrls.includes("challan") || allUrls.includes("uc")) return { code: "MC", color: "var(--amber-600)" };
+  if (allUrls.includes("/pgr/") || allUrls.includes("complaint")) return { code: "PGR", color: "var(--danger-600)" };
   if (allUrls.includes("/ptr/") || allUrls.includes("pet")) return { code: "PTR", color: "var(--primary-main)" };
   if (allUrls.includes("/bnd/") || allUrls.includes("birth") || allUrls.includes("death")) return { code: "BND", color: "#0f766e" };
   if (allUrls.includes("/obps/") || allUrls.includes("/bpa/") || allUrls.includes("building")) return { code: "BPA", color: "var(--primary-800)" };
-  if (allUrls.includes("/noc/") || allUrls.includes("fire")) return { code: "NOC", color: "#ea580c" };
-  if (allUrls.includes("/fsm/") || allUrls.includes("faecal") || allUrls.includes("desludg")) return { code: "FSM", color: "#334155" };
-  if (allUrls.includes("/hrms/")) return { code: "HR", color: "#475569" };
-  if (allUrls.includes("/chb/")) return { code: "CHB", color: "#b45309" };
+  if (allUrls.includes("/noc/") || allUrls.includes("fire")) return { code: "NOC", color: "var(--orange-600)" };
+  if (allUrls.includes("/fsm/") || allUrls.includes("faecal") || allUrls.includes("desludg")) return { code: "FSM", color: "var(--slate-700)" };
+  if (allUrls.includes("/hrms/")) return { code: "HR", color: "var(--slate-600)" };
+  if (allUrls.includes("/chb/")) return { code: "CHB", color: "var(--amber-700)" };
   if (allUrls.includes("/receipts/")) return { code: "RC", color: "#2563eb" };
-  if (allUrls.includes("/bills/")) return { code: "BL", color: "#c2410c" };
+  if (allUrls.includes("/bills/")) return { code: "BL", color: "var(--orange-700)" };
   if (allUrls.includes("/dss/") || allUrls.includes("dashboard")) return { code: "DSS", color: "var(--primary-main)" };
   return null;
 };

@@ -10,7 +10,7 @@ const styles = {
   headerBar: {
     position: 'sticky',
     top: 0,
-    backgroundColor: '#f5f5f5',
+    backgroundColor: 'var(--neutral-100)',
   },
   headerTitle: {
     color: 'var(--primary-main)',

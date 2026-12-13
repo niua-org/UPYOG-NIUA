@@ -1,3 +1,9 @@
+/**
+ * Starting theme for the Employee Theme Builder: one theme record in the shape stored by
+ * mdms-v2 `/v1/config` (`config.theme.extend` holds the design tokens).
+ *
+ * @type {Array<Object>}
+ */
 export const ThemeConfig = [
   {
     tenantId: "pg",

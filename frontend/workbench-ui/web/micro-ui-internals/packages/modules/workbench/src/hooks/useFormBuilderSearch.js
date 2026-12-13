@@ -1,3 +1,8 @@
+/**
+ * Static sample rows for the Form Builder list until a real search API is wired up.
+ *
+ * @type {Array<{id: string, moduleName: string, formName: string, accordionName: string}>}
+ */
 export const FORM_BUILDER_DATA = [
   {
     id: "1",

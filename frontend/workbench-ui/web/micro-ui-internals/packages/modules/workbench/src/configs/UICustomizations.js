@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { translateOr } from "../utils/workbenchUtils";
 import _ from "lodash";
 import React from 'react';
 
@@ -617,29 +618,29 @@ export const UICustomizations = {
             <button
               type="button"
               className="action-icon-btn btn-edit"
-              title={t("WBH_EDIT") || "Edit Form"}
+              title={translateOr(t, "WBH_EDIT", "Edit Form")}
               onClick={() => window.onFormBuilderAction && window.onFormBuilderAction("EDIT", row)}
             >
               <span className="action-icon">✏️</span>
-              <span className="action-text">{t("WBH_EDIT") || "Edit"}</span>
+              <span className="action-text">{translateOr(t, "WBH_EDIT", "Edit")}</span>
             </button>
             <button
               type="button"
               className="action-icon-btn btn-copy"
-              title={t("WBH_COPY_TO_NEW") || "Copy to New"}
+              title={translateOr(t, "WBH_COPY_TO_NEW", "Copy to New")}
               onClick={() => window.onFormBuilderAction && window.onFormBuilderAction("COPY", row)}
             >
               <span className="action-icon">📋</span>
-              <span className="action-text">{t("WBH_COPY_TO_NEW") || "Copy to New"}</span>
+              <span className="action-text">{translateOr(t, "WBH_COPY_TO_NEW", "Copy to New")}</span>
             </button>
             <button
               type="button"
               className="action-icon-btn btn-delete"
-              title={t("WBH_DELETE") || "Delete"}
+              title={translateOr(t, "WBH_DELETE", "Delete")}
               onClick={() => window.onFormBuilderAction && window.onFormBuilderAction("DELETE", row)}
             >
               <span className="action-icon">🗑️</span>
-              <span className="action-text">{t("WBH_DELETE") || "Delete"}</span>
+              <span className="action-text">{translateOr(t, "WBH_DELETE", "Delete")}</span>
             </button>
           </div>
         );

@@ -9,7 +9,7 @@ const description = {
   description: "PT_SEARCH_OR_DESC",
   descriptionStyles: {
     fontWeight: "300",
-    color: "#505A5F",
+    color: "var(--text-secondary)",
     marginTop: "0px",
     textAlign: "center",
     marginBottom: "20px",

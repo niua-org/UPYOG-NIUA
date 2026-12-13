@@ -341,7 +341,7 @@ const SelectOwnerDetails = ({
             paddingTop: "20px",
             marginTop: "10px",
             borderColor: "#f3f3f3",
-            background: "#FAFAFA"
+            background: "var(--grey-light)"
           } : {}}>
                 <CardLabel className="">{`${t("TL_NEW_OWNER_DETAILS_NAME_LABEL")}`}<span className="check-page-link-button"> *</span></CardLabel>
                 {typeOfOwner === "MULTIOWNER" && <LinkButton label={<div>
@@ -357,7 +357,7 @@ const SelectOwnerDetails = ({
               }
             })} className="tl-select-owner-details-input" />}
                 <TextInput style={typeOfOwner === "MULTIOWNER" ? {
-              background: "#FAFAFA"
+              background: "var(--grey-light)"
             } : {}} t={t} type={"text"} isMandatory={false} optionKey="i18nKey" name="name" value={field.name} onChange={e => handleTextInputField(index, e, "name")} ValidationRequired={true}
             //disable={isUpdateProperty || isEditProperty}
             {...{
@@ -378,7 +378,7 @@ const SelectOwnerDetails = ({
                     +91
                   </span>
                   <TextInput style={typeOfOwner === "MULTIOWNER" ? {
-                background: "#FAFAFA",
+                background: "var(--grey-light)",
                 maxWidth: "500px"
               } : {
                 maxWidth: "500px"
@@ -395,7 +395,7 @@ const SelectOwnerDetails = ({
                 </div>
                 <CardLabel>{`${t("TL_NEW_OWNER_DETAILS_GUARDIAN_LABEL")}`}<span className="check-page-link-button"> *</span></CardLabel>
                 <TextInput style={typeOfOwner === "MULTIOWNER" ? {
-              background: "#FAFAFA"
+              background: "var(--grey-light)"
             } : {}} t={t} type={"text"} isMandatory={false} name="fatherOrHusbandName" value={field.fatherOrHusbandName} onChange={e => handleTextInputField(index, e, "fatherOrHusbandName")} ValidationRequired={true}
             //disable={isUpdateProperty || isEditProperty}
             {...{

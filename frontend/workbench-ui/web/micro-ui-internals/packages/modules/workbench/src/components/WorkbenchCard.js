@@ -5,8 +5,14 @@ import { useTranslation } from "react-i18next";
 const ROLES = {
   LOCALISATION: ["EMPLOYEE", "SUPERUSER", "EMPLOYEE_COMMON", "LOC_ADMIN"],
   MDMS: ["MDMS_ADMIN", "EMPLOYEE", "SUPERUSER"],
+  // Theme screens need the mdms-v2 /v1/config roles, not every EMPLOYEE
+  THEME: ["MDMS_ADMIN", "THEME_ADMIN", "CONFIG_ADMIN", "SUPERUSER"],
   WORKFLOW: ["MDMS_ADMIN", "EMPLOYEE", "SUPERUSER", "EMPLOYEE_COMMON", "LOC_ADMIN"]
 };
+
+// Form Builder is unfinished (submit only logs the schema), so it stays hidden unless the
+// FORM_BUILDER_ENABLED globalConfig is set to true.
+const isFormBuilderEnabled = () => window?.globalConfigs?.getConfig?.("FORM_BUILDER_ENABLED") === true;
 
 // Mukta Overrriding the Works Home screen card
 const WorkbenchCard = () => {
@@ -36,23 +42,23 @@ const WorkbenchCard = () => {
       link: `/${window?.contextPath}/employee/workbench/apply-workflow`,
       roles: ROLES.WORKFLOW,
     },
-    {
+    ...(isFormBuilderEnabled() ? [{
       label: t("ACTION_TEST_FORM_BUILDER"), // Form Builder for Employee
       link: `/${window?.contextPath}/employee/workbench/form-builder`,
       roles: ROLES.MDMS,
-    },
+    }] : []),
   ]);
 
   const themeBuilderLinks = filterLinksByRole([
     {
       label: t("WBH_Employee_ThemeBuilder"), // Theme Configuration for Employee
       link: `/${window?.contextPath}/employee/workbench/theme-builder`,
-      roles: ROLES.MDMS,
+      roles: ROLES.THEME,
     },
     {
       label: t("WBH_THEME_CONFIGURATION"), // Theme Configuration
       link: `/${window?.contextPath}/employee/workbench/theme-configuration`,
-      roles: ROLES.MDMS,
+      roles: ROLES.THEME,
     },
   ]);
 

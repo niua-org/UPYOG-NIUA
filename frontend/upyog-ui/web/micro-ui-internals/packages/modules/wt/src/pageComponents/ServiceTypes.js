@@ -58,7 +58,7 @@ const tenantId=Digit.ULBService.getStateId();
       popupStyles={{ backgroundColor: "var(--white)", position: 'relative', maxHeight: '50vh', width: '50%', overflowY: 'visible' }}
       popupModuleMianStyles={{ padding: "10px" }}
       hideSubmit={true}
-      headerBarMainStyle={{ position: "sticky", top: 0, backgroundColor: "#f5f5f5" }}
+      headerBarMainStyle={{ position: "sticky", top: 0, backgroundColor: "var(--neutral-100)" }}
       formId="modal-action"
     >
     <React.Fragment>

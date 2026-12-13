@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useCallback } from "react";
+import { translateOr } from "../../utils/workbenchUtils";
 import { useTranslation } from "react-i18next";
 import {
     SectionHeader,
@@ -387,18 +388,16 @@ const EmployeeThemeBuilder = () => {
 
     // Compile final JSON structure matching ThemeConfig object format
     const compiledFullConfig = useMemo(() => {
+        const environment = window?.globalConfigs?.getConfig?.("THEME_ENVIRONMENT");
         return {
-            tenantId: Digit.ULBService.getCurrentTenantId() || "pg",
+            tenantId: Digit.ULBService.getStateId(),
             themeType: "EMPLOYEE",
             configType: "THEME",
             themeName: themeName || "Employee Theme",
-            environment: "UAT",
+            // Omitted when not configured so mdms-v2 applies its default environment (PROD)
+            ...(environment && { environment }),
             isActive: true,
-            isDefault: isDefaultTheme ? "yes" : "no",
-            status: isDefaultTheme ? "DEFAULT" : "CUSTOM",
-            workflowId: null,
-            Done: true,
-            done: true,
+            setAsDefault: isDefaultTheme,
             config: {
                 theme: {
                     screens: { dt: "780px" },
@@ -415,16 +414,9 @@ const EmployeeThemeBuilder = () => {
         });
     }, [compiledFullConfig]);
 
-    // Resolves upyog-ui citizen portal URL for live preview after saving
-    const getCitizenPreviewUrl = useCallback(() => {
-        const configuredUrl = window?.globalConfigs?.getConfig?.("UPYOG_CITIZEN_URL");
-        if (configuredUrl) return configuredUrl;
-        const isLocalhost = ["localhost", "127.0.0.1"].includes(window.location.hostname);
-        if (isLocalhost && window.location.port === "3001") {
-            return `${window.location.protocol}//${window.location.hostname}:3000/upyog-ui/citizen`;
-        }
-        return `${window.location.origin}/upyog-ui/citizen`;
-    }, []);
+    // upyog-ui employee URL for preview (this builder saves an EMPLOYEE theme). Comes only from the
+    // UPYOG_EMPLOYEE_URL globalConfig; no guessing from the current host, so Preview is disabled when unset.
+    const previewUrl = window?.globalConfigs?.getConfig?.("UPYOG_EMPLOYEE_URL") || "";
 
     // Shared modal opener for both Save and Save & Preview (avoids duplicating modal/save logic)
     const openSaveThemeModal = useCallback((shouldPreview = false) => {
@@ -445,20 +437,15 @@ const EmployeeThemeBuilder = () => {
             return;
         }
 
-        const payload = {
-            config: {
-                ...compiledFullConfig,
-                action: "PUBLISH",
-                isDefault: isDefaultTheme ? "yes" : "no",
-                Done: true,
-                done: true,
-            },
-            isDefault: isDefaultTheme ? "yes" : "no",
-            Done: true,
-            done: true,
-        };
+        if (!compiledFullConfig.tenantId) {
+            setToast({
+                key: "error",
+                label: getI18nText("WBH_THEME_TENANT_MISSING", "Tenant could not be determined. Please log in again."),
+            });
+            return;
+        }
 
-        console.log("Submitting Theme Config Payload:", JSON.stringify(payload, null, 2));
+        const payload = { config: compiledFullConfig };
 
         try {
             const response = await Digit.CustomService.getResponse({
@@ -471,12 +458,12 @@ const EmployeeThemeBuilder = () => {
             setShowSaveModal(false);
             setToast({
                 key: "success",
-                label: getI18nText("WBH_EMPLOYEE_THEME_SAVE_SUCCESS", "Employee Theme Configuration saved successfully!"),
+                label: getI18nText("WBH_EMPLOYEE_THEME_SAVE_SUCCESS", "Employee theme submitted for approval. It goes live once a config admin approves it."),
             });
 
             if (openPreviewAfterSave) {
                 setOpenPreviewAfterSave(false);
-                window.open(getCitizenPreviewUrl(), "_blank", "noopener,noreferrer");
+                window.open(previewUrl, "_blank", "noopener,noreferrer");
             }
         } catch (err) {
             console.error("Save Theme API Error:", err);
@@ -491,7 +478,7 @@ const EmployeeThemeBuilder = () => {
                 label: errorMessage,
             });
         }
-    }, [themeName, isDefaultTheme, compiledFullConfig, getI18nText, openPreviewAfterSave, getCitizenPreviewUrl]);
+    }, [themeName, isDefaultTheme, compiledFullConfig, getI18nText, openPreviewAfterSave, previewUrl]);
 
     return (
         <div className="employee-theme-builder-wrapper">
@@ -499,10 +486,10 @@ const EmployeeThemeBuilder = () => {
             <div className="theme-builder-header-banner">
                 <div className="header-text-container">
                     <h2 className="header-title">
-                        {t("WBH_EMPLOYEE_THEME_BUILDER") || "Employee Theme Builder"}
+                        {translateOr(t, "WBH_EMPLOYEE_THEME_BUILDER", "Employee Theme Builder")}
                     </h2>
                     <p className="header-description">
-                        {t("WBH_THEME_BUILDER_DESC") || "Define your 15-color palette tokens (Color01 to Color15) and assign them across component styles seamlessly."}
+                        {translateOr(t, "WBH_THEME_BUILDER_DESC", "Define your 15-color palette tokens (Color01 to Color15) and assign them across component styles seamlessly.")}
                     </p>
                 </div>
 
@@ -511,6 +498,8 @@ const EmployeeThemeBuilder = () => {
                         onClick={handlePreviewTheme}
                         className="preview-json-btn"
                         type="button"
+                        disabled={!previewUrl}
+                        title={previewUrl ? undefined : getI18nText("WBH_PREVIEW_URL_NOT_CONFIGURED", "Preview is unavailable: UPYOG_EMPLOYEE_URL is not configured.")}
                     >
                         <ThemePreviewIcon fill="#FFFFFF" width="16" height="16" />
                         {getI18nText("WBH_PREVIEW", "Preview")}
@@ -521,10 +510,10 @@ const EmployeeThemeBuilder = () => {
                         type="button"
                     >
                         <ThemePreviewIcon fill="#FFFFFF" width="16" height="16" />
-                        {t("WBH_PREVIEW_JSON") || "Preview JSON"}
+                        {translateOr(t, "WBH_PREVIEW_JSON", "Preview JSON")}
                     </button>
                     <SubmitButton
-                        label={t("WBH_SAVE_THEME") || "SAVE THEME CONFIG"}
+                        label={translateOr(t, "WBH_SAVE_THEME", "SAVE THEME CONFIG")}
                         onClick={handleSaveTheme}
                     />
                 </div>
@@ -1058,7 +1047,7 @@ const EmployeeThemeBuilder = () => {
             {/* ── JSON Preview Modal ─────────────────────────────────────────────────── */}
             {showJsonModal && (
                 <Modal
-                    headerBarMain={<h3 className="modal-header-title">{t("WBH_THEME_CONFIG_JSON") || "Compiled Employee Theme JSON"}</h3>}
+                    headerBarMain={<h3 className="modal-header-title">{translateOr(t, "WBH_THEME_CONFIG_JSON", "Compiled Employee Theme JSON")}</h3>}
                     actionCancelLabel={t("CLOSE") || "Close"}
                     actionCancelOnSubmit={() => setShowJsonModal(false)}
                     actionSaveLabel={copiedJson ? t("COPIED!") || "Copied!" : t("COPY_JSON") || "Copy JSON"}

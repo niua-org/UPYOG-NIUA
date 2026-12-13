@@ -323,8 +323,8 @@ const BillDetails = ({ businessService, consumerCode, _amount, onChange }) => {
     return from + "-" + to;
   };
 
-  const thStyle = { textAlign: "left", borderBottom: "#D6D5D4 1px solid", padding: "16px 12px", whiteSpace: "break-spaces" };
-  const tdStyle = { textAlign: "left", borderBottom: "#D6D5D4 1px solid", padding: "8px 10px", breakWord: "no-break" };
+  const thStyle = { textAlign: "left", borderBottom: "var(--border) 1px solid", padding: "16px 12px", whiteSpace: "break-spaces" };
+  const tdStyle = { textAlign: "left", borderBottom: "var(--border) 1px solid", padding: "8px 10px", breakWord: "no-break" };
 
   const config = BillDetailsKeyNoteConfig()[ModuleWorkflow ? ModuleWorkflow : businessService];
   const getAdvanceAmountPaid = applicationData?.applicationStatus === "DSO_INPROGRESS";

@@ -108,7 +108,7 @@ const ADSCartDetails = ({
         headerBarMainStyle={{
           position: "sticky",
           top: 0,
-          backgroundColor: "#f8fafc"
+          backgroundColor: "var(--slate-50)"
         }}
         formId="modal-action"
       >

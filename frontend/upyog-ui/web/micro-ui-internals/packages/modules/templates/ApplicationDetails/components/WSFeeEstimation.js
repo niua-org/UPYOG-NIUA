@@ -197,7 +197,7 @@ const WSFeeEstimation = ({ wsAdditionalDetails, workflowDetails }) => {
                         <hr className="tmpl-wsfee-estimation-spacing"></hr>
                         <div>
                             <Row className="border-none" key={`WS_COMMON_TOTAL_AMT`} label={`${t(`WS_COMMON_TOTAL_AMT`)}`} text={<span>&#8377;{billDetails?.totalAmount || 0}</span>} textStyle={{fontSize: "24px", fontWeight: "700"}}/>
-                            <Row className="border-none" key={`CS_INBOX_STATUS_FILTER`} label={`${t(`CS_INBOX_STATUS_FILTER`)}`} text={isPaid ? t("WS_COMMON_PAID_LABEL") : t("WS_COMMON_NOT_PAID")} textStyle={!isPaid ? { color: "#D4351C" } : { color: "#00703C" }} />
+                            <Row className="border-none" key={`CS_INBOX_STATUS_FILTER`} label={`${t(`CS_INBOX_STATUS_FILTER`)}`} text={isPaid ? t("WS_COMMON_PAID_LABEL") : t("WS_COMMON_NOT_PAID")} textStyle={!isPaid ? { color: "var(--error)" } : { color: "var(--success)" }} />
                         </div>
                     </StatusTable>}
                 {

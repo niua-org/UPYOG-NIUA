@@ -27,6 +27,7 @@ import {
   getSingleFormsForModule,
   getFormTypesForModule,
   FORM_TYPES,
+  translateOr,
 } from "../../utils/workbenchUtils";
 import { buildFormSchemaSkeleton, parseFormSchema, toFormNameKey, sectionFromLabel } from "../../utils/formSchemaUtils";
 
@@ -41,7 +42,8 @@ const USER_TYPE_OPTIONS = [
   { code: "EMPLOYEE", name: "Employee" },
 ];
 
-const EMPTY_CREATE_FORM = { environment: "UAT", userType: "CITIZEN", moduleName: "", formType: "", sections: [], formName: "" };
+// Default environment comes from the THEME_ENVIRONMENT globalConfig (same setting the theme screens use)
+const EMPTY_CREATE_FORM = { environment: window?.globalConfigs?.getConfig?.("THEME_ENVIRONMENT") || "PRODUCTION", userType: "CITIZEN", moduleName: "", formType: "", sections: [], formName: "" };
 
 // Builds the form-create route + navigation state. The full form schema travels in state;
 // the query keeps enough to rebuild an empty schema on page refresh.
@@ -169,6 +171,12 @@ const SAMPLE_UPYOG_JSON = {
   ],
 };
 
+/**
+ * Form Builder list screen: search, create, edit, copy and delete form configurations.
+ * Hidden unless the FORM_BUILDER_ENABLED globalConfig is true (the builder does not save yet).
+ *
+ * @returns {JSX.Element} The Form Builder page
+ */
 const FormBuilder = () => {
   const { t } = useTranslation();
   const navigate = Digit.Hooks.useCustomNavigate();
@@ -179,7 +187,7 @@ const FormBuilder = () => {
 
   const handleCopySampleJson = () => {
     navigator.clipboard.writeText(JSON.stringify(SAMPLE_UPYOG_JSON, null, 2));
-    showToast(t("WBH_SAMPLE_JSON_COPIED") || "Sample JSON copied to clipboard!", false);
+    showToast(translateOr(t, "WBH_SAMPLE_JSON_COPIED", "Sample JSON copied to clipboard!"), false);
   };
 
   const handleDownloadSampleJson = () => {
@@ -344,13 +352,11 @@ const FormBuilder = () => {
 
   const handleEditForm = (row) => {
     const rowData = row?.original || row || {};
-    console.log("Editing Form Configuration: ", rowData);
     navigate(...buildFormCreateNavigation(getRowNavigationData(rowData, rowData.formName), "&isEdit=true", { isEdit: true }));
   };
 
   const handleCopyForm = (row) => {
     const rowData = row?.original || row || {};
-    console.log("Copying Form Configuration to New: ", rowData);
     const newFormName = `${rowData.formName || "FORM"}_COPY`;
     navigate(...buildFormCreateNavigation(getRowNavigationData(rowData, newFormName), "&isCopy=true", { isCopy: true }));
   };
@@ -358,9 +364,8 @@ const FormBuilder = () => {
   const confirmDeleteForm = () => {
     if (deleteModalRow) {
       const targetName = deleteModalRow?.formName || deleteModalRow?.id;
-      console.log("Deleting Form Configuration: ", deleteModalRow);
       setTableData((prev) => prev.filter((item) => item.id !== deleteModalRow.id && item.formName !== deleteModalRow.formName));
-      showToast(t("WBH_FORM_DELETED_SUCCESS") || `Form configuration '${targetName}' deleted successfully!`, false);
+      showToast(translateOr(t, "WBH_FORM_DELETED_SUCCESS", `Form configuration '${targetName}' deleted successfully!`), false);
       setDeleteModalRow(null);
       setCallRefetch((prev) => !prev);
     }
@@ -392,7 +397,7 @@ const FormBuilder = () => {
     if (!file) return;
 
     if (!file.name.toLowerCase().endsWith(".json")) {
-      showToast(t("WBH_INVALID_FILE_TYPE_JSON") || "Please upload a valid JSON file (.json)", true);
+      showToast(translateOr(t, "WBH_INVALID_FILE_TYPE_JSON", "Please upload a valid JSON file (.json)"), true);
       e.target.value = "";
       return;
     }
@@ -404,28 +409,28 @@ const FormBuilder = () => {
         const { error, formName, formType, moduleName } = parseFormSchema(parsed);
         if (error) {
           showToast(
-            t("WBH_INVALID_FORM_SCHEMA_ERROR") || "JSON does not match the form schema template. Download the sample JSON to see the expected format.",
+            translateOr(t, "WBH_INVALID_FORM_SCHEMA_ERROR", "JSON does not match the form schema template. Download the sample JSON to see the expected format."),
             true
           );
           return;
         }
 
         const sectionCount = parsed[formName][0].body.filter((section) => section?.type !== "review").length;
-        showToast(t("WBH_JSON_UPLOAD_SUCCESS") || `JSON configuration uploaded! Loaded ${sectionCount} section(s).`, false);
+        showToast(translateOr(t, "WBH_JSON_UPLOAD_SUCCESS", `JSON configuration uploaded! Loaded ${sectionCount} section(s).`), false);
 
         setTimeout(() => {
           navigate(...buildFormCreateNavigation({ moduleName, formType, formName, schema: parsed }, "&isUpload=true", { isUpload: true }));
         }, 600);
       } catch (err) {
         console.error("Failed to parse JSON file:", err);
-        showToast(t("WBH_INVALID_JSON_ERROR") || "Failed to parse JSON file. Please check file format.", true);
+        showToast(translateOr(t, "WBH_INVALID_JSON_ERROR", "Failed to parse JSON file. Please check file format."), true);
       } finally {
         e.target.value = "";
       }
     };
 
     reader.onerror = () => {
-      showToast(t("WBH_FILE_READ_ERROR") || "Error reading file", true);
+      showToast(translateOr(t, "WBH_FILE_READ_ERROR", "Error reading file"), true);
       e.target.value = "";
     };
 
@@ -442,14 +447,14 @@ const FormBuilder = () => {
             type="button"
             variation="secondary"
             className="header-btn-back-to-forms"
-            label={t("WBH_SHOW_SAMPLE_JSON") || "Display JSON"}
+            label={translateOr(t, "WBH_SHOW_SAMPLE_JSON", "Display JSON")}
             onButtonClick={() => setShowSampleModal(true)}
           />
           <Button
             type="button"
             variation="secondary"
             className="header-btn-back-to-forms"
-            label={t("WBH_UPLOAD_JSON") || "Upload JSON"}
+            label={translateOr(t, "WBH_UPLOAD_JSON", "Upload JSON")}
             onButtonClick={() => fileInputRef.current && fileInputRef.current.click()}
           />
         </div>
@@ -547,7 +552,7 @@ const FormBuilder = () => {
                         )}
                       />
                       {errors?.moduleName && (
-                        <CardLabelError className="form-field-error">{t("WBH_MODULE_NAME_REQUIRED") || "Module Name is required"}</CardLabelError>
+                        <CardLabelError className="form-field-error">{translateOr(t, "WBH_MODULE_NAME_REQUIRED", "Module Name is required")}</CardLabelError>
                       )}
                     </div>
 
@@ -573,7 +578,7 @@ const FormBuilder = () => {
                         )}
                       />
                       {errors?.formType && (
-                        <CardLabelError className="form-field-error">{t("WBH_FORM_TYPE_REQUIRED") || "Form Type is required"}</CardLabelError>
+                        <CardLabelError className="form-field-error">{translateOr(t, "WBH_FORM_TYPE_REQUIRED", "Form Type is required")}</CardLabelError>
                       )}
                     </div>
 
@@ -621,10 +626,10 @@ const FormBuilder = () => {
                         {errors?.sections && (
                           <CardLabelError className="form-field-error">
                             {errors.sections.message === "DUPLICATE"
-                              ? t("WBH_FORM_NAME_DUPLICATE") || "A form with this name already exists for the selected module"
+                              ? translateOr(t, "WBH_FORM_NAME_DUPLICATE", "A form with this name already exists for the selected module")
                               : selectedFormType === FORM_TYPES.SINGLE
-                                ? t("WBH_SINGLE_FORM_NAME_REQUIRED") || "Single Form Name is required"
-                                : t("WBH_SECTIONS_REQUIRED") || "Select at least one section"}
+                                ? translateOr(t, "WBH_SINGLE_FORM_NAME_REQUIRED", "Single Form Name is required")
+                                : translateOr(t, "WBH_SECTIONS_REQUIRED", "Select at least one section")}
                           </CardLabelError>
                         )}
                       </div>
@@ -657,8 +662,8 @@ const FormBuilder = () => {
                         {errors?.formName && (
                           <CardLabelError className="form-field-error">
                             {errors.formName.message === "DUPLICATE"
-                              ? t("WBH_FORM_NAME_DUPLICATE") || "A form with this name already exists for the selected module"
-                              : t("WBH_FORM_NAME_REQUIRED") || "Form Name is required"}
+                              ? translateOr(t, "WBH_FORM_NAME_DUPLICATE", "A form with this name already exists for the selected module")
+                              : translateOr(t, "WBH_FORM_NAME_REQUIRED", "Form Name is required")}
                           </CardLabelError>
                         )}
                       </div>
@@ -724,9 +729,9 @@ const FormBuilder = () => {
                     <span style={{ fontSize: "1.2rem" }}>🗑️</span>
                   </div>
                   <div>
-                    <h2 className="modal-title-text">{t("WBH_DELETE_CONFIRM_TITLE") || "Delete Form Configuration"}</h2>
+                    <h2 className="modal-title-text">{translateOr(t, "WBH_DELETE_CONFIRM_TITLE", "Delete Form Configuration")}</h2>
                     <p className="modal-subtitle-text">
-                      {t("WBH_DELETE_CONFIRM_DESC") || "Are you sure you want to delete this form configuration?"}
+                      {translateOr(t, "WBH_DELETE_CONFIRM_DESC", "Are you sure you want to delete this form configuration?")}
                     </p>
                   </div>
                 </div>
@@ -737,11 +742,11 @@ const FormBuilder = () => {
 
               <div style={{ padding: "1.25rem 1.5rem", background: "#f8fafc" }}>
                 <p style={{ margin: 0, fontSize: "0.875rem", color: "#334155" }}>
-                  <strong>{t("WBH_FORM_NAME") || "Form Name"}:</strong> {deleteModalRow.formName}
+                  <strong>{translateOr(t, "WBH_FORM_NAME", "Form Name")}:</strong> {deleteModalRow.formName}
                 </p>
                 <p style={{ margin: "0.35rem 0 0 0", fontSize: "0.85rem", color: "#64748b" }}>
-                  <strong>{t("WBH_MODULE_NAME") || "Module"}:</strong> {deleteModalRow.moduleName} |{" "}
-                  <strong>{t("WBH_ACCORDION") || "Accordion"}:</strong> {deleteModalRow.accordionName}
+                  <strong>{translateOr(t, "WBH_MODULE_NAME", "Module")}:</strong> {deleteModalRow.moduleName} |{" "}
+                  <strong>{translateOr(t, "WBH_ACCORDION", "Accordion")}:</strong> {deleteModalRow.accordionName}
                 </p>
               </div>
 
@@ -749,7 +754,7 @@ const FormBuilder = () => {
                 <Button
                   type="button"
                   className="modal-btn-cancel"
-                  label={t("WBH_CANCEL") || "Cancel"}
+                  label={translateOr(t, "WBH_CANCEL", "Cancel")}
                   variation="secondary"
                   onButtonClick={() => setDeleteModalRow(null)}
                 />
@@ -757,7 +762,7 @@ const FormBuilder = () => {
                   type="button"
                   className="modal-btn-submit"
                   style={{ background: "#dc2626" }}
-                  label={t("WBH_CONFIRM_DELETE") || "Delete Configuration"}
+                  label={translateOr(t, "WBH_CONFIRM_DELETE", "Delete Configuration")}
                   onButtonClick={confirmDeleteForm}
                 />
               </div>
@@ -782,9 +787,9 @@ const FormBuilder = () => {
                     <span style={{ fontSize: "1.2rem" }}>📋</span>
                   </div>
                   <div>
-                    <h2 className="modal-title-text">{t("WBH_SAMPLE_JSON_TITLE") || "Sample UPYOG Form JSON Schema"}</h2>
+                    <h2 className="modal-title-text">{translateOr(t, "WBH_SAMPLE_JSON_TITLE", "Sample UPYOG Form JSON Schema")}</h2>
                     <p className="modal-subtitle-text">
-                      {t("WBH_SAMPLE_JSON_DESC") || "Standard UPYOG MDMS single-component JSON schema format for uploading forms."}
+                      {translateOr(t, "WBH_SAMPLE_JSON_DESC", "Standard UPYOG MDMS single-component JSON schema format for uploading forms.")}
                     </p>
                   </div>
                 </div>
@@ -812,21 +817,21 @@ const FormBuilder = () => {
                 <Button
                   type="button"
                   className="modal-btn-cancel"
-                  label={t("WBH_COPY_JSON") || "📋 Copy JSON"}
+                  label={translateOr(t, "WBH_COPY_JSON", "📋 Copy JSON")}
                   variation="secondary"
                   onButtonClick={handleCopySampleJson}
                 />
                 <Button
                   type="button"
                   className="modal-btn-cancel"
-                  label={t("WBH_DOWNLOAD_SAMPLE") || "⬇️ Download Sample"}
+                  label={translateOr(t, "WBH_DOWNLOAD_SAMPLE", "⬇️ Download Sample")}
                   variation="secondary"
                   onButtonClick={handleDownloadSampleJson}
                 />
                 <Button
                   type="button"
                   className="modal-btn-submit"
-                  label={t("WBH_CLOSE") || "Close"}
+                  label={translateOr(t, "WBH_CLOSE", "Close")}
                   onButtonClick={() => setShowSampleModal(false)}
                 />
               </div>
