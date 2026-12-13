@@ -170,10 +170,10 @@ const GCPropertyLocDetails = ({ t, config, onSelect, formData, renewApplication 
         t={t}
         isDisabled={!isFormValid}
       >
-        <div>
-          {/* Step 1 Property Search */}
-          <CardLabel>{`${t("GC_PROPERTY_NO")}`} <span className="check-page-link-button">*</span></CardLabel>
-          <div className={`gc-property-search-wrapper ${user?.type === "EMPLOYEE" ? "employee" : ""}`}>
+        <div className="gc-wrapper">
+
+          <CardLabel>{`${t("GC_PROPERTY_NO")}`}</CardLabel>
+          <div className="field-container">
             <TextInput
               t={t}
               type={"text"}

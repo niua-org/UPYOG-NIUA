@@ -1,21 +1,15 @@
 import {
-  BreakLine,
   Card,
   CardSectionHeader,
-  CardSubHeader,
   CheckPoint,
   ConnectingCheckPoints,
   Loader,
   Row,
-  StatusTable,
-  LinkButton,
   PDFSvg,
-  EditIcon,
-  ViewsIcon,
-  DeleteIcon,
+  EditIcon
 } from "@nudmcdgnpm/digit-ui-react-components";
-import { values } from "lodash";
 import React, { Fragment, useState, useEffect } from "react";
+import _ from "lodash";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router-dom";
 import BPADocuments from "./BPADocuments";
@@ -37,7 +31,7 @@ import DocumentsPreview from "./DocumentsPreview";
 import InfoDetails from "./InfoDetails";
 import ViewBreakup from "./ViewBreakup";
 import ArrearSummary from "../../../common/src/payments/citizen/bills/routes/bill-details/arrear-summary";
-import { MarkOnMap, ViewOnMap, DiginpinMapPopup } from "@nudmcdgnpm/upyog-ui-module-gis";
+import { ViewOnMap, DiginpinMapPopup } from "@nudmcdgnpm/upyog-ui-module-gis";
 import { GeoLocationWithDigipin } from "@nudmcdgnpm/digit-ui-react-components";
 
 // Helper function to convert "lat,lng" string to {lat:..., lng:...} object
@@ -66,24 +60,8 @@ function ApplicationDetailsContent({
   const { t } = useTranslation();
   const tenantId = Digit.ULBService.getCurrentTenantId();
   let { id: applicationNo } = useParams(); // Extracts PG-1013-2025-I-001019
-  const isAssetModule = window.location.href.includes("/asset/");
-  const [applicationDetailsofAsset, setApplicationDetailsofAsset] = useState(null);
+  const isAssetModule = window.location.href.includes("/assetv2/"); // just to check if Asset module is open, return true/false
   const [copiedAppNo, setCopiedAppNo] = useState(false);
-
-  useEffect(() => {
-    if (!isAssetModule) return;
-
-    const fetchAssetDetails = async () => {
-      try {
-        const response = await Digit.AssetService.search(tenantId, { applicationNumber: applicationNo });
-        setApplicationDetailsofAsset(response);
-      } catch (err) {
-        console.error("Failed to fetch asset details", err);
-      }
-    };
-
-    fetchAssetDetails();
-  }, [tenantId, applicationNo]);
 
   function OpenImage(imageSource, index, thumbnailsToShow) {
     window.open(thumbnailsToShow?.fullImage?.[0], "_blank");
@@ -91,10 +69,6 @@ function ApplicationDetailsContent({
 
   const [showMapModal, setShowMapModal] = useState(false);
   const [selectedLocation, setSelectedLocation] = useState(null);
-
-  const [geometry, setGeometry] = useState(null);
-  const [showMap, setShowMap] = useState(false);
-  const [area, setArea] = useState(null);
 
   // Holds the lat, lng, and digipin to pass into the popup; its presence also controls modal visibility
   const [digipinMapData, setDigipinMapData] = useState(null);
@@ -498,7 +472,7 @@ function ApplicationDetailsContent({
 
       {/* 2. Structured Section Cards */}
       {applicationDetails?.applicationDetails?.map((detail, index) => (
-        <div className="app-details-section-card" key={detail.title || index}>
+        <div className="app-details-section-card" key={detail?.title || index}>
           {detail?.title ? (
             <div className="app-details-section-header-wrap">
               <div className="app-details-section-title-wrap">
@@ -529,11 +503,11 @@ function ApplicationDetailsContent({
                 <tbody>
                   {detail?.tableRows?.map((row, rIdx) => (
                     <tr key={rIdx}>
-                      {row.map((element, idx) =>
+                      {row?.map((element, idx) =>
                         Array.isArray(element) && element.length > 1 && detail.isMaintenance === true ? (
                           <td key={idx}>
                             <div className="tmpl-application-details-content-flex-container">
-                              {element.map((file, fileIndex) => (
+                              {element?.map((file, fileIndex) => (
                                 <a
                                   key={fileIndex}
                                   onClick={() => openFilePDF(file.fileStoreId)}
@@ -577,24 +551,26 @@ function ApplicationDetailsContent({
           {detail?.values && detail?.values.length > 0 && (
             <div className="app-details-kv-grid">
               {detail?.values?.map((value, vIdx) => {
+                if (!value) return null;
+
                 // Digipin special row
                 if (value?.showDigipin) {
                   return (
-                    <div className="app-details-kv-cell full-width" key={t(value.title) || vIdx}>
-                      <p className="app-details-kv-label">{t(value.title)}</p>
+                    <div className="app-details-kv-cell full-width" key={t(value?.title) || vIdx}>
+                      <p className="app-details-kv-label">{t(value?.title)}</p>
                       <div className="application-details-digipin-wrapper">
                         <GeoLocationWithDigipin
                           t={t}
                           viewOnly
-                          digipin={value.digipin}
-                          showMapLink={value.showMapLink}
+                          digipin={value?.digipin}
+                          showMapLink={value?.showMapLink}
                           inputStyle={{ marginTop: 0, width: isEmployee ? "50%" : "100%" }}
                         />
-                        {value.digipinMapPopup && value.digipinLat && value.digipinLng && value.digipin && (
+                        {value?.digipinMapPopup && value?.digipinLat && value?.digipinLng && value?.digipin && (
                           <button
                             type="button"
                             className="application-details-map-btn"
-                            onClick={() => handleOpenDigipinMap(value.digipinLat, value.digipinLng, value.digipin)}
+                            onClick={() => handleOpenDigipinMap(value?.digipinLat, value?.digipinLng, value?.digipin)}
                           >
                             {t("CS_VIEW_ON_MAP")}
                           </button>
@@ -607,30 +583,16 @@ function ApplicationDetailsContent({
                 // View On Map special row
                 if (value?.isViewOnMap) {
                   return (
-                    <div className="app-details-kv-cell" key={t(value.title) || vIdx}>
-                      <p className="app-details-kv-label">{t(value.title)}</p>
+                    <div className="app-details-kv-cell" key={t(value?.title) || vIdx}>
                       <div className="tmpl-application-details-content-flex-row">
-                        <span className="app-details-kv-value">{getTextValue(value)}</span>
-                        {isAssetModule && (
-                          applicationDetailsofAsset?.applicationData?.applicationData?.additionalDetails?.geometry ? (
-                            <button
-                              type="button"
-                              className="application-details-map-btn"
-                              onClick={() =>
-                                handleOpenMap(applicationDetailsofAsset?.applicationData?.applicationData?.additionalDetails?.geometry)
-                              }
-                            >
-                              {t("View on Map")}
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              className="application-details-map-btn"
-                              onClick={() => setShowMap(true)}
-                            >
-                              {t("Mark on Map")}
-                            </button>
-                          )
+                        {isAssetModule && applicationDetails?.applicationData?.additionalDetails?.geometry && (
+                          <button
+                            type="button"
+                            className="application-details-map-btn"
+                            onClick={() => handleOpenMap(applicationDetails.applicationData.additionalDetails.geometry)}
+                          >
+                            {t("VIEW_ON_MAP")}
+                          </button>
                         )}
                       </div>
                     </div>
@@ -638,12 +600,12 @@ function ApplicationDetailsContent({
                 }
 
                 // Map Image preview row
-                if (value.map === true && value.value !== "N/A") {
+                if (value?.map === true && value?.value !== "N/A") {
                   return (
-                    <div className="app-details-kv-cell" key={t(value.title) || vIdx}>
-                      <p className="app-details-kv-label">{t(value.title)}</p>
+                    <div className="app-details-kv-cell" key={t(value?.title) || vIdx}>
+                      <p className="app-details-kv-label">{t(value?.title)}</p>
                       <div className="app-details-kv-value">
-                        <img src={t(value.value)} alt="" privacy={value?.privacy} />
+                        <img src={t(value?.value)} alt="" privacy={value?.privacy} />
                       </div>
                     </div>
                   );
@@ -652,8 +614,8 @@ function ApplicationDetailsContent({
                 // Link row
                 if (value?.isLink === true) {
                   return (
-                    <div className="app-details-kv-cell" key={t(value.title) || vIdx}>
-                      <p className="app-details-kv-label">{t(value.title)}</p>
+                    <div className="app-details-kv-cell" key={t(value?.title) || vIdx}>
+                      <p className="app-details-kv-label">{t(value?.title)}</p>
                       <div className="app-details-kv-value">
                         <Link to={value?.to}>
                           <span>{value?.value || t(value?.title)}</span>
@@ -666,12 +628,12 @@ function ApplicationDetailsContent({
                 // Modify Application comparison flow
                 if (window.location.href.includes("modify")) {
                   return (
-                    <div className="app-details-kv-cell" key={t(value.title) || vIdx}>
-                      <p className="app-details-kv-label">{t(value.title)}</p>
+                    <div className="app-details-kv-cell" key={t(value?.title) || vIdx}>
+                      <p className="app-details-kv-label">{t(value?.title)}</p>
                       <div className="app-details-kv-value">
                         <Row
                           className="border-none"
-                          key={`${value.title}`}
+                          key={`${value?.title}`}
                           label=""
                           privacy={value?.privacy}
                           text={value?.oldValue ? value?.oldValue : value?.value ? value?.value : ""}
@@ -683,12 +645,12 @@ function ApplicationDetailsContent({
 
                 // Standard Key-Value Item
                 return (
-                  <div className="app-details-kv-cell" key={t(value.title) || vIdx}>
-                    <p className="app-details-kv-label">{t(value.title)}</p>
-                    <div className={`app-details-kv-value ${value.isBold ? "bold-italic" : ""} ${getTextValue(value) === t("N/A") || getTextValue(value) === "NA" ? "muted" : ""}`}>
+                  <div className="app-details-kv-cell" key={t(value?.title) || vIdx}>
+                    <p className="app-details-kv-label">{t(value?.title)}</p>
+                    <div className={`app-details-kv-value ${value?.isBold ? "bold-italic" : ""} ${getTextValue(value) === t("N/A") || getTextValue(value) === "NA" ? "muted" : ""}`}>
                       {value?.privacy ? (
                         <Row
-                          key={t(value.title)}
+                          key={t(value?.title)}
                           label=""
                           text={getTextValue(value)}
                           className="border-none"
@@ -697,9 +659,9 @@ function ApplicationDetailsContent({
                       ) : (
                         getTextValue(value)
                       )}
-                      {value.caption && <div className="app-details-kv-caption">{value.caption}</div>}
+                      {value?.caption && <div className="app-details-kv-caption">{value?.caption}</div>}
                     </div>
-                    {value.title === "PT_TOTAL_DUES" ? <ArrearSummary bill={fetchBillData.Bill?.[0]} /> : null}
+                    {value?.title === "PT_TOTAL_DUES" ? <ArrearSummary bill={fetchBillData.Bill?.[0]} /> : null}
                   </div>
                 );
               })}
@@ -836,19 +798,7 @@ function ApplicationDetailsContent({
             <ViewOnMap
               closeModal={handleCloseMap}
               location={selectedLocation}
-              assetDetails={applicationDetailsofAsset?.applicationData?.applicationData}
-            />
-          )}
-          {isAssetModule && showMap && (
-            <MarkOnMap
-              onGeometrySave={(geoJson) => {
-                setGeometry(geoJson);
-              }}
-              onAreaSave={(polygonArea) => {
-                setArea(polygonArea);
-              }}
-              closeModal={() => setShowMap(false)}
-              location={coordinateFormatter(applicationDetailsofAsset?.applicationData?.applicationData?.location)}
+              assetDetails={applicationDetails?.applicationData}
             />
           )}
           {/* Render the Leaflet map modal when a digipin row's "View on Map" button is clicked */}

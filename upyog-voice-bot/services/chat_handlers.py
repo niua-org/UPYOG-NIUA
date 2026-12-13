@@ -23,6 +23,9 @@ import yaml
 from typing import Dict, Any, Optional, Tuple, List
 from dotenv import load_dotenv
 
+from services.nlu_lexicon import is_start_new_workflow, is_generic_service_initiation, DRAFT_START_NEW_KEYWORDS, DRAFT_CANCEL_KEYWORDS, is_draft_continue, is_draft_start_new, is_draft_cancel, GENERIC_OPTION_RESPONSES, WORKFLOW_CANCEL_INTENTS
+from services.chat_messages import NEW_SERVICE_PROMPT, NEW_SERVICE_OPTIONS, NO_SAVED_DRAFTS_CONTINUE_MSG,NO_SAVED_DRAFTS_RESUME_MSG,GOODBYE_MSG,ALL_DRAFTS_DELETED_MSG,AUTH_REQUIRED_WORKFLOW_MSG, DRAFT_SAVED_MSG, DRAFT_DISCARDED_NEW_MSG
+
 load_dotenv()
 logger = logging.getLogger(__name__)
 
@@ -51,6 +54,206 @@ def _load_system_messages() -> dict:
     return {}
 
 _SYSTEM_MESSAGES: dict = _load_system_messages()
+
+from storage.qdrant_manager import MemoryManager
+from services.voice_service import text_to_speech, translate_text
+
+# ====================================================================
+# CONFIG DEFAULTS & WORKFLOW METADATA REGISTRY
+# ====================================================================
+
+DEFAULT_WORKFLOW_INTENTS = [
+    "grievance_candidate", "grievance_status_candidate", "grievance_confirm",
+    "adv_candidate", "adv_status_candidate", "booking_candidate", "adv_confirm", "booking_confirm"
+]
+
+DEFAULT_QUESTION_STARTERS = [
+    "what", "how", "why", "when", "where", "who", "which", "whose", "whom",
+    "can i", "could you", "tell me", "explain", "meaning",
+    "kya", "kaise", "kab", "kahan", "kyun", "kis", "batao", "bataiye"
+]
+
+DEFAULT_GOODBYE_KEYWORDS = [
+    "bye", "goodbye", "exit", "quit", "tata", "alvida", "see you", "done for now", "band karo"
+]
+
+WORKFLOW_METADATA = {
+    "adv_booking": {
+        "draft_key": "draft_booking",
+        "display_name": "Advertisement Booking",
+        "display_name_hi": "विज्ञापन बुकिंग",
+    },
+    "grievance": {
+        "draft_key": "draft_grievance",
+        "display_name": "Grievance",
+        "display_name_hi": "शिकायत",
+    },
+}
+
+def load_intent_prefix_mapping()->Dict[str,str]:
+    """Dynamically builds intent prefix-to-plugin mapping from registered workflows.
+
+    Loads workflow keys directly from the workflows dictionary (populated at startup by load_plugins() in services/intent_service.py)
+    and supplements with service keywords from config.yml. This avoids hardcoding service names in chat_handlers.
+
+    Returns:
+    Dict[str,str]: Mapping from intent prefix/token to canonical workflow key
+    (e.g., 'adv'->'adv_booking', 'grievance' -> 'grievance').
+    """
+    mapping: Dict[str,str]={}
+    try:
+        from services.intent_service import workflows as registered_wfs
+        #Map full workflow keys and individual word tokens (e.g. 'adv','booking')
+        for wf_key in registered_wfs.keys():
+            mapping[wf_key]=wf_key
+            for token in wf_key.split("_"):
+                mapping[token]=wf_key
+    except Exception as e:
+        logger.warning(f"[load_intent_prefix_mapping] Could not inspect workflows dictionary: {e}")
+    try:
+        from services.intent_service import _load_system_config
+        cfg=_load_system_config() or {}
+        for srv in cfg.get("services", []):
+            s_key=srv.get("key")
+            if s_key:
+                mapping[s_key]=s_key
+                for kw in srv.get("keywords",[]):
+                    kw_clean=kw.strip().lower()
+                    if len(kw_clean)>=3 and " " not in kw_clean:
+                        mapping.setdefault(kw_clean, s_key)
+    except Exception as e:
+        logger.warning(f"[load_intent_prefix_mapping] Could not load service keywords from config.yml: {e}")
+
+    #Safety fallback if workflows have not yet registered during module import
+    if not mapping:
+        mapping ={"grievance":"grievance", "adv":"adv_booking", "booking": "adv_booking"}
+    return mapping
+
+
+INTENT_PREFIX_TO_PLUGIN=load_intent_prefix_mapping()
+
+def resolve_plugin_from_intent(intent: str, active_plugin: Optional[str] = None) -> Optional[str]:
+    """Resolve the target workflow plugin key from an LLM-classified intent name.
+
+    Resolution order:
+    1. If the intent is a confirmation ('*_confirm') and a workflow is already active,
+       keep the user in `active_plugin` so a bare 'yes' never switches services mid-flow.
+    2. Match against registered plugin keys in `WORKFLOW_METADATA` (supports multi-word
+       keys like 'property_tax_candidate' -> 'property_tax' without code changes).
+    3. Fall back to `INTENT_PREFIX_TO_PLUGIN` for short/legacy prefixes ('adv_*', 'booking_*').
+
+    Args:
+        intent: Classified intent string (e.g. 'adv_candidate', 'grievance_cancel').
+        active_plugin: Currently active workflow key, if the user is mid-conversation.
+
+    Returns:
+        Canonical workflow plugin key (e.g. 'adv_booking', 'grievance'), or None if unmatched.
+    """
+    if not intent:
+        return None
+
+    # Keep confirmations inside the active workflow to prevent false service switches
+    if intent.endswith("_confirm") and active_plugin:
+        return active_plugin
+
+    # Match full workflow keys first (future-proof for services with underscores)
+    for wf in WORKFLOW_METADATA:
+        if intent.startswith(wf + "_"):
+            return wf
+
+    # Fallback for short/alias prefixes ('adv' / 'booking' -> 'adv_booking')
+    prefix = intent.split("_", 1)[0]
+    return INTENT_PREFIX_TO_PLUGIN.get(prefix)
+
+
+def get_workflow_draft_key(wf_name: str) -> Optional[str]:
+    """Returns the state dictionary key corresponding to a workflow plugin."""
+    meta = WORKFLOW_METADATA.get(wf_name)
+    if meta:
+        return meta["draft_key"]
+    return None
+
+
+def get_workflow_fields(wf_name: str) -> List[str]:
+    """Returns all primary form fields for the specified workflow plugin."""
+    if wf_name == "adv_booking":
+        try:
+            from workflow.adv_booking import ALL_FIELDS
+            return list(ALL_FIELDS)
+        except Exception:
+            return ["addType", "location", "faceArea", "start_date", "end_date", "nightLight"]
+    elif wf_name == "grievance":
+        try:
+            from workflow.grievance import ALL_FIELDS
+            return list(ALL_FIELDS)
+        except Exception:
+            return ["category", "sub_category", "description", "locality"]
+    return []
+
+
+def get_workflow_reset_draft(wf_name: str, cancelled: bool = False) -> dict:
+    """Constructs a clean, completely reset draft dictionary for a workflow plugin."""
+    fields = get_workflow_fields(wf_name)
+    reset_draft = {f: None for f in fields}
+    if wf_name == "adv_booking":
+        reset_draft["selected_slots"] = None
+        reset_draft["applicant_details"] = None
+        reset_draft["_awaiting_confirm"] = None
+    elif wf_name == "grievance":
+        reset_draft["category_code"] = None
+        reset_draft["locality_code"] = None
+        reset_draft["_awaiting_confirm"] = None
+        reset_draft["_confirmed"] = None
+    reset_draft["_steps_communicated"] = None
+    reset_draft["_consent_granted"] = None
+    reset_draft["_consent_pending"] = None
+    if cancelled:
+        reset_draft["_cancelled"] = True
+    return reset_draft
+
+
+def is_draft_actively_in_progress(wf_name: str, state_values: dict) -> bool:
+    """
+    Checks if a workflow state represents an unsubmitted, actively in-progress draft.
+    Returns False if the draft is cancelled, already submitted/empty, or absent.
+    """
+    if not isinstance(state_values, dict):
+        return False
+    draft_key = get_workflow_draft_key(wf_name)
+    if not draft_key:
+        return False
+    draft = state_values.get(draft_key)
+    if not isinstance(draft, dict) or draft.get("_cancelled"):
+        return False
+    has_fields = any(v for k, v in draft.items() if not k.startswith("_") and v is not None and str(v).strip() != "")
+    has_options = bool(draft.get("_category_options") or draft.get("_sub_options") or draft.get("_locality_options") or draft.get("_slot_options"))
+    messages = state_values.get("messages", [])
+    
+    # Ensure missig_fields belong to THIS workflow (since workflows share a checkpointer)
+    wf_fields=set(get_workflow_fields(wf_name))
+    own_missing=any(f in wf_fields for f in (state_values.get("missing_fields") or []))
+    # Even on Step 1 (no fields filled yet), an active consent prompt or own missing field means in progress
+    has_active_flow = bool(messages and (own_missing or draft.get("_consent_pending")))
+    return bool((has_fields or has_options or has_active_flow) and messages)
+
+
+def detect_active_workflow(phone: str, workflows: dict) -> Optional[str]:
+    """Inspects available workflows and returns the active workflow name, if any."""
+    config = {"configurable": {"thread_id": phone}}
+    active_candidates = []
+    for wf_name, graph in workflows.items():
+        try:
+            st = graph.get_state(config)
+            if st and st.values and is_draft_actively_in_progress(wf_name, st.values):
+                timestamp = getattr(st, "created_at", "") or ""
+                msg_count = len(st.values.get("messages", []))
+                active_candidates.append((wf_name, timestamp, msg_count))
+        except Exception as e:
+            logger.debug(f"[detect_active_workflow] Error inspecting {wf_name}: {e}")
+    if active_candidates:
+        active_candidates.sort(key=lambda x: (x[1], x[2]), reverse=True)
+        return active_candidates[0][0]
+    return None
 
 
 # ====================================================================
@@ -114,8 +317,9 @@ def clear_multi_draft_pending(phone: str):
 def format_draft_summary(draft_data: dict, wf_name: str) -> str:
     title = wf_name.replace('_', ' ').title()
     summary = f"**{title} Draft**\n\n"
+    #Hide internal API codes and raw data payloads from citizen display
     for k, v in draft_data.items():
-        if not k.startswith("_") and v is not None:
+        if not k.startswith("_") and not k.endswith("_code") and v is not None and str(v).strip()!="":
             clean_k = k.replace('_', ' ').title()
             summary += f"• **{clean_k}**: {v}\n"
     return summary
@@ -335,12 +539,36 @@ def handle_pending_multi_draft(user_input: str, user_language: str, phone: str, 
     ui_check = user_input.strip().lower()
     digits = re.findall(r'\d+', ui_check)
     selected_idx = int(digits[0]) - 1 if digits else -1
-    delete_keywords = ["delete", "cancel", "clear", "discard", "remove", "erase", "hatao", "hata", "mitado"]
-    is_delete_choice = selected_idx == len(drafts) + 1 or any(w in ui_check for w in delete_keywords)
+    is_delete_choice = selected_idx == len(drafts) + 1 or (not digits and any(w in ui_check for w in DRAFT_CANCEL_KEYWORDS))
 
     if is_delete_choice:
         clear_multi_draft_pending(phone)
         return False, None
+
+    # Handle Option 3: "Start a New Service Request"
+    is_new_request_choice = selected_idx == len(drafts) or (not digits and any(w in ui_check for w in DRAFT_START_NEW_KEYWORDS))
+    if is_new_request_choice:
+        clear_multi_draft_pending(phone)
+        set_pending_interruption(phone, {"status":"starting_new_from_menu"})
+        # Clear previous workflow thread state so it does not linger in the old form
+        for wf_name, wf_graph in workflows.items():
+            d_key = get_workflow_draft_key(wf_name)
+            if d_key:
+                cfg = {"configurable": {"thread_id": phone if (phone and phone != "default") else session_id}}
+                empty_d = get_workflow_reset_draft(wf_name)
+                wf_graph.update_state(cfg, {d_key: empty_d, "missing_fields": [], "messages": []})
+        msg = NEW_SERVICE_PROMPT.get(user_language, NEW_SERVICE_PROMPT["en"])
+        audio = text_to_speech(msg, user_language)
+        options = NEW_SERVICE_OPTIONS.get(user_language, NEW_SERVICE_OPTIONS["en"])
+        return True, {
+            "response": msg,
+            "lang": user_language,
+            "mode": "faq",
+            "audio": audio,
+            "input_type": "choice",
+            "options": options,
+            "show_button": True
+        }  
 
     selected_draft = MultiDraftSwitcher.resolve_citizen_selection(user_input, drafts)
     clear_multi_draft_pending(phone)
@@ -350,9 +578,16 @@ def handle_pending_multi_draft(user_input: str, user_language: str, phone: str, 
         draft_data = selected_draft.get("draft_data", {})
 
         if target_wf in workflows and draft_data:
-            draft_key = "draft_booking" if target_wf == "adv_booking" else "draft_grievance"
-            config_update = {"configurable": {"thread_id": phone if (phone and phone != "default") else session_id}}
-            workflows[target_wf].update_state(config_update, {draft_key: draft_data})
+            
+            # Clean any internal error banners before restoring state
+            draft_data.pop("_field_errors", None)
+            draft_data.pop("_failed_fields", None)
+
+            #Removed hardcoded draft-keys
+            draft_key = get_workflow_draft_key(target_wf)
+            if draft_key:
+                config_update = {"configurable": {"thread_id": phone if (phone and phone != "default") else session_id}}
+                workflows[target_wf].update_state(config_update, {draft_key: draft_data})
 
         agent_res = process_user_message("continue", phone, session_id, target_workflow=target_wf)
         audio = text_to_speech(agent_res.get("response", ""), user_language)
@@ -365,6 +600,123 @@ def handle_pending_multi_draft(user_input: str, user_language: str, phone: str, 
             "input_type": agent_res.get("input_type", "text"),
             "options": agent_res.get("options", []),
             "show_button": agent_res.get("show_button")
+        }
+
+    return False, None
+
+def handle_pending_initiation_draft_choice(
+    user_input: str,
+    user_language: str,
+    phone: str,
+    session_id: str,
+    workflows: dict,
+    is_authenticated: bool = True
+) -> Tuple[bool, Optional[dict]]:
+    """Resolves pending draft review choice presented at workflow initiation:
+    Options: [Continue Application], [Start New Application], [Cancel Draft]
+    """
+    pending = get_pending_interruption(phone)
+    if not (pending and pending.get("status") == "awaiting_initiation_draft_choice"):
+        return False, None
+
+    from services.voice_service import text_to_speech
+    from services.intent_service import process_user_message
+    from storage.qdrant_manager import MemoryManager
+
+    target_wf = pending.get("plugin", "grievance")
+    draft_data = pending.get("draft_data", {})
+    ui_clean = user_input.strip().lower()
+    digits = re.findall(r'\d+', ui_clean)
+    num = int(digits[0]) if digits else None
+
+    # Choice 1: Continue Application
+    is_continue = num == 1 or is_draft_continue(ui_clean)
+    # Choice 2: Start New Application
+    is_new = num == 2 or is_draft_start_new(ui_clean)
+    # Choice 3: Cancel / Delete Draft
+    is_cancel = num == 3 or is_draft_cancel(ui_clean)
+    if is_continue:
+        clear_pending_interruption(phone)
+        config_update = {"configurable": {"thread_id": phone if (phone and phone != "default") else session_id}}
+        if target_wf in workflows and draft_data:
+            # Clean any internal error banners before resuming the draft
+            draft_data.pop("_field_errors", None)
+            draft_data.pop("_failed_fields", None)
+            draft_key = get_workflow_draft_key(target_wf)
+            if draft_key:
+                workflows[target_wf].update_state(config_update, {draft_key: draft_data})
+
+        agent_res = process_user_message("continue", phone, session_id, target_workflow=target_wf, user_language=user_language)
+        audio = text_to_speech(agent_res.get("response", ""), user_language)
+        return True, {
+            "response": agent_res.get("response", ""),
+            "messages": agent_res.get("messages_list", []),
+            "lang": user_language,
+            "mode": "agent_active",
+            "audio": audio,
+            "input_type": agent_res.get("input_type", "text"),
+            "options": agent_res.get("options", []),
+            "min_date": agent_res.get("min_date"),
+            "field": agent_res.get("field"),
+            "show_button": agent_res.get("show_button")
+        }
+
+    if is_new:
+        clear_pending_interruption(phone)
+        try:
+            MemoryManager.delete_draft_state(phone, target_wf)
+        except Exception as e:
+            logger.warning(f"[InitiationDraft] Qdrant delete draft failed: {e}")
+
+        config_update = {"configurable": {"thread_id": phone if (phone and phone != "default") else session_id}}
+        if target_wf in workflows:
+            draft_key = get_workflow_draft_key(target_wf)
+            empty_draft = get_workflow_reset_draft(target_wf)
+            workflows[target_wf].update_state(config_update, {draft_key: empty_draft, "missing_fields": [], "messages": []})
+            
+        # Inform user their old draft was discarded before showing the first question of the new workflow
+        result= execute_workflow_plugin( target_wf, "start", user_language, phone, session_id, is_authenticated)
+        notice= DRAFT_DISCARDED_NEW_MSG.get(user_language, DRAFT_DISCARDED_NEW_MSG["en"])
+        result["response"] = notice + result.get("response", "")
+        return True, result
+
+    if is_cancel:
+        clear_pending_interruption(phone)
+        try:
+            MemoryManager.delete_draft_state(phone, target_wf)
+        except Exception as e:
+            logger.warning(f"[InitiationDraft] Qdrant delete draft failed: {e}")
+
+        config_update = {"configurable": {"thread_id": phone if (phone and phone != "default") else session_id}}
+        if target_wf in workflows:
+            draft_key = get_workflow_draft_key(target_wf)
+            empty_draft = get_workflow_reset_draft(target_wf, cancelled=True)
+            workflows[target_wf].update_state(config_update, {draft_key: empty_draft, "missing_fields": [], "messages": []})
+
+        if user_language == "hi":
+            service_display = (
+                "शिकायत" if target_wf == "grievance"
+                else "विज्ञापन बुकिंग"
+            )
+        else:
+            service_display = (
+                "Grievance" if target_wf == "grievance"
+                else "Advertisement Booking"
+            )
+
+        msg = (
+            f"आपका {service_display} ड्राफ्ट रद्द कर दिया गया है। मैं आपकी और क्या सहायता कर सकता हूँ?"
+            if user_language == "hi"
+            else f"Your {service_display} draft has been cancelled. How else can I assist you today?"
+        )
+
+        audio = text_to_speech(msg, user_language)
+
+        return True, {
+            "response": msg,
+            "lang": user_language,
+            "mode": "faq",
+            "audio": audio
         }
 
     return False, None
@@ -396,20 +748,32 @@ def is_informational_question(
     system_config: Optional[dict] = None
 ) -> bool:
     """Checks whether the user input is an informational question or FAQ query.
-    Extracts question_starters from system_config (config.yml) under system_messages.faq_question.
+
+    Matching rules:
+    1. Returns True if classifier intent is 'faq', 'is_question' is True, or '?' is present.
+    2. Otherwise checks question starters loaded from system_config (config.yml) under
+       `system_messages.faq_question.question_starters` (fallback: `DEFAULT_QUESTION_STARTERS`).
+    3. Input matches if it is identical to a starter or starts with `<starter> ` (word boundary).
     """
     if not user_input:
         return False
+
+    # Workflow initiations (e.g. "help me file a grievance", "book an adv...", "file a complaint")
+    # are transactional service requests—only bypass FAQ if it doesn't look like a question.
+    clean_in = user_input.strip().lower()
+    sys_msgs = (system_config or {}).get("system_messages") or _SYSTEM_MESSAGES or {}
+    starters = (sys_msgs.get("faq_question") or {}).get("question_starters") or DEFAULT_QUESTION_STARTERS
+    looks_like_question = ("?" in user_input) or any(
+        clean_in == q.lower() or clean_in.startswith(f"{q.lower()} ") for q in starters
+    )
+
+    from workflow.workflow_helper import is_workflow_initiation
+    if not looks_like_question and is_workflow_initiation(user_input):
+        return False
+
     intent = (intent_data or {}).get("intent", "")
     is_question = bool((intent_data or {}).get("is_question", False))
-    if intent == "faq" or is_question or "?" in user_input:
-        return True
-
-    sys_msgs = (system_config or {}).get("system_messages") or _SYSTEM_MESSAGES or {}
-    starters = sys_msgs.get("faq_question", {}).get("question_starters")
-
-    clean_in = user_input.strip().lower()
-    return any(clean_in.startswith(q.lower()) for q in starters)
+    return intent == "faq" or is_question or looks_like_question
 
 
 def resolve_active_and_target_plugin(
@@ -427,25 +791,7 @@ def resolve_active_and_target_plugin(
     Handles service switching with draft auto-save.
     Returns: (active_plugin, plugin_intent, target_wf)
     """
-    active_plugin = None
-    active_plugins = []
-    for wf_name, graph in workflows.items():
-        state = graph.get_state(config)
-        if state and state.values:
-            draft_key = "draft_booking" if wf_name == "adv_booking" else "draft_grievance"
-            draft = state.values.get(draft_key)
-            if isinstance(draft, dict) and not draft.get("_cancelled"):
-                has_fields = any(v for k, v in draft.items() if not k.startswith("_") and v is not None and str(v).strip() != "")
-                has_options = bool(draft.get("_category_options") or draft.get("_sub_options") or draft.get("_locality_options") or draft.get("_slot_options"))
-                messages = state.values.get("messages", [])
-
-                if (has_fields or has_options) and messages:
-                    timestamp = getattr(state, "created_at", "") or ""
-                    active_plugins.append((wf_name, timestamp, len(messages)))
-
-    if active_plugins:
-        active_plugins.sort(key=lambda x: (x[1], x[2]), reverse=True)
-        active_plugin = active_plugins[0][0]
+    active_plugin = detect_active_workflow(phone, workflows)
 
     plugin_intent = None
     ui_lower = user_input.lower().strip()
@@ -468,34 +814,50 @@ def resolve_active_and_target_plugin(
                 plugin_intent = s_key
                 break
 
+        # Check canonical synonym registry for alternative expressions (e.g. billboard, unipole, kachra, light band)
+        # Reason: Bridges citizen colloquialisms and voice synonyms to official workflow plugins
         if not plugin_intent and intent != "profile":
-            if intent in ["grievance_candidate", "grievance_status_candidate"]:
-                plugin_intent = "grievance"
-            elif intent in ["adv_candidate", "adv_status_candidate", "booking_candidate"]:
-                plugin_intent = "adv_booking"
-            elif intent in ["adv_confirm", "booking_confirm", "adv_cancel", "booking_cancel", "grievance_confirm", "grievance_cancel"]:
-                plugin_intent = active_plugin or ("adv_booking" if "adv" in intent or "booking" in intent else "grievance")
+            from services.normalizer import resolve_service_by_synonyms
+            syn_match = resolve_service_by_synonyms(ui_lower)
+            if syn_match and syn_match.get("target_workflow") in workflows:
+                plugin_intent = syn_match["target_workflow"]
+                logger.info(
+                    f"[Router] Target plugin resolved via service synonyms: '{plugin_intent}' "
+                    f"(matched expression: '{syn_match.get('matched_expression')}') "
+                    f"[Reason: Citizen used alternative/colloquial expression for supported service]"
+                )
 
-    is_generic_response = ui_lower in ["yes", "no", "yeah", "yup", "ya", "ok", "okay", "sure", "confirm", "cancel", "haan", "nahi", "nahin", "1", "2", "option 1", "option 2"]
+        if not plugin_intent and not active_plugin and intent != "profile":
+            if intent.endswith(("_candidate", "_confirm")):
+                plugin_intent = resolve_plugin_from_intent(intent, active_plugin=active_plugin)
+
+    from workflow.workflow_helper import parse_consent_response
+    is_generic_response = (
+        ui_lower in ["yes", "no", "yeah", "yup", "ya", "ok", "okay", "sure", "confirm", "cancel", "haan", "nahi", "nahin", "1", "2", "option 1", "option 2"]
+        or parse_consent_response(ui_lower) is not None
+    )
     if plugin_intent and active_plugin and plugin_intent != active_plugin and not is_generic_response:
         logger.info(f"[Router] User switched service: {active_plugin} -> {plugin_intent}")
         if active_plugin in workflows:
             prev_state = workflows[active_plugin].get_state(config)
             if prev_state and prev_state.values:
-                prev_draft_key = "draft_booking" if active_plugin == "adv_booking" else "draft_grievance"
-                prev_draft = prev_state.values.get(prev_draft_key) or {}
-                if prev_draft and any(v for k, v in prev_draft.items() if not k.startswith("_") and v is not None and str(v).strip() != ""):
-                    from storage.qdrant_manager import MemoryManager
-                    MemoryManager.save_draft_state(phone, active_plugin, prev_draft)
-                    logger.info(f"[AutoSave] Saved previous workflow draft for {phone}/{active_plugin}")
+                prev_draft_key = get_workflow_draft_key(active_plugin)
+                if prev_draft_key:
+                    prev_draft = prev_state.values.get(prev_draft_key) or {}
+                    if prev_draft and any(v for k, v in prev_draft.items() if not k.startswith("_") and v is not None and str(v).strip() != ""):
+                        try:
+                            MemoryManager.save_draft_state(phone, active_plugin, prev_draft)
+                            logger.info(f"[AutoSave] Saved previous workflow draft for {phone}/{active_plugin}")
+                        except Exception as e:
+                            logger.warning(f"[AutoSave] Qdrant save draft failed: {e}")
 
-                empty_draft = {f: None for f in (["category", "sub_category", "description", "locality"] if active_plugin == "grievance" else ["addType", "location", "faceArea", "start_date", "end_date", "nightLight"])}
-                workflows[active_plugin].update_state(config, {prev_draft_key: empty_draft, "missing_fields": [], "messages": []})
+                    empty_draft = get_workflow_reset_draft(active_plugin)
+                    workflows[active_plugin].update_state(config, {prev_draft_key: empty_draft, "missing_fields": [], "messages": []})
         active_plugin = plugin_intent
     elif active_plugin and is_generic_response:
         plugin_intent = active_plugin
 
-    if is_query_question or intent == "faq":
+    if is_query_question or intent == "faq" or intent in WORKFLOW_CANCEL_INTENTS:
         target_wf = None
     else:
         target_wf = plugin_intent or active_plugin
@@ -541,19 +903,23 @@ def handle_workflow_interruption_or_faq(
     if not active_plugin or active_plugin not in workflows or is_ui_payload:
         return False, None
 
+    # Never treat non-question workflow initiation requests as FAQ interruptions
+    from workflow.workflow_helper import is_workflow_initiation
+    if not is_informational_question(user_input, intent_data=intent_data) and is_workflow_initiation(user_input):
+        return False, None
+
     # 1. Option selection guard: check if user_input matches active workflow options or numbers
     is_option_selection = False
     clean_in = re.sub(r'[\s_]+', '', user_input.strip().lower())
     is_digit_choice = bool(re.match(r'^(?:option\s*)?\d+$', user_input.strip().lower()))
-    generic_responses = {"yes", "no", "yeah", "yup", "ya", "ok", "okay", "sure", "confirm", "cancel", "haan", "nahi", "nahin", "1", "2", "option 1", "option 2"}
-
-    if is_digit_choice or user_input.strip().lower() in generic_responses:
+    
+    if is_digit_choice or user_input.strip().lower() in GENERIC_OPTION_RESPONSES:
         is_option_selection = True
     else:
         state = workflows[active_plugin].get_state(config)
         if state and state.values:
-            draft_key = "draft_booking" if active_plugin == "adv_booking" else "draft_grievance"
-            draft = state.values.get(draft_key) or {}
+            draft_key = get_workflow_draft_key(active_plugin)
+            draft = (state.values.get(draft_key) or {}) if draft_key else {}
 
             if active_plugin == "grievance":
                 from workflow.grievance import _pgr_categories, _pgr_localities
@@ -584,24 +950,26 @@ def handle_workflow_interruption_or_faq(
 
     if is_explicit_question:
         from services.rag_service import retrieve_document
-        from services.voice_service import text_to_speech
-        from storage.qdrant_manager import MemoryManager
 
         draft_saved = False
         saved_plugin_name = None
 
         state = workflows[active_plugin].get_state(config)
         if state and state.values:
-            draft_key = "draft_booking" if active_plugin == "adv_booking" else "draft_grievance"
-            draft = state.values.get(draft_key) or {}
-            real_fields = {k: v for k, v in draft.items() if not k.startswith("_") and v is not None and str(v).strip() != ""}
-            if real_fields:
-                MemoryManager.save_draft_state(phone, active_plugin, draft)
-                draft_saved = True
-                saved_plugin_name = active_plugin
+            draft_key = get_workflow_draft_key(active_plugin)
+            if draft_key:
+                draft = state.values.get(draft_key) or {}
+                real_fields = {k: v for k, v in draft.items() if not k.startswith("_") and v is not None and str(v).strip() != ""}
+                if real_fields:
+                    try:
+                        MemoryManager.save_draft_state(phone, active_plugin, draft)
+                        draft_saved = True
+                        saved_plugin_name = active_plugin
+                    except Exception as e:
+                        logger.warning(f"[handle_workflow_interruption] Qdrant save draft failed: {e}")
 
-            empty_draft = {f: None for f in (["category", "sub_category", "description", "locality"] if active_plugin == "grievance" else ["addType", "location", "faceArea", "start_date", "end_date", "nightLight"])}
-            workflows[active_plugin].update_state(config, {draft_key: empty_draft, "missing_fields": []})
+                empty_draft = get_workflow_reset_draft(active_plugin)
+                workflows[active_plugin].update_state(config, {draft_key: empty_draft, "missing_fields": []})
 
         faq_ans = retrieve_document(user_input, user_language, history, session_id=session_id)
 
@@ -631,25 +999,35 @@ def handle_workflow_interruption_or_faq(
 # 7. DRAFT MANAGEMENT ACTIONS
 # ====================================================================
 
-def handle_draft_management(intent: str, user_input: str, user_language: str, phone: str, session_id: str, active_plugin: Optional[str], workflows: dict, config: dict) -> Tuple[bool, Optional[dict]]:
+def handle_draft_management(intent: str, user_input: str, user_language: str, phone: str, session_id: str, active_plugin: Optional[str], workflows: dict, config: dict, system_config: Optional[dict] = None) -> Tuple[bool, Optional[dict]]:
     """Handles explicit draft operations (continue, save, resume, delete, profile)."""
-    from storage.qdrant_manager import MemoryManager
-    from services.voice_service import text_to_speech
     from services.intent_service import process_user_message
     from draft_switcher import MultiDraftSwitcher, _SERVICES_MAP
     ui_lower = user_input.lower()
 
     if intent == "draft_continue_application":
+        ui_clean = user_input.strip().lower()
+        is_explicit_continue = is_draft_continue(ui_clean)
+
+        # If a workflow is already active and the user is entering form values (e.g. address, name, locality),
+        # do not pop up the multi-draft switcher on 'continue' — let the active workflow handle it!
         all_drafts = MemoryManager.get_all_draft_states(phone)
+        if active_plugin:
+            logger.info(f"[handle_draft_management] Active workflow '{active_plugin}' in progress; delegating 'continue' to active workflow.")
+            return False, None
+
+        
         if len(all_drafts) == 1:
-            target_wf = all_drafts[0].get("plugin_name", "adv_booking")
+            target_wf = all_drafts[0].get("plugin_name")
             draft_data = all_drafts[0].get("draft_data", {})
             if target_wf in workflows and draft_data:
-                draft_key = "draft_booking" if target_wf == "adv_booking" else "draft_grievance"
-                config_update = {"configurable": {"thread_id": phone if (phone and phone != "default") else session_id}}
-                workflows[target_wf].update_state(config_update, {draft_key: draft_data})
+                draft_key = get_workflow_draft_key(target_wf)
+                if draft_key:
+                    config_update = {"configurable": {"thread_id": phone if (phone and phone != "default") else session_id}}
+                    workflows[target_wf].update_state(config_update, {draft_key: draft_data})
 
-            agent_res = process_user_message("continue", phone, session_id, target_workflow=target_wf)
+            msg_to_send = "continue" if is_explicit_continue else user_input
+            agent_res = process_user_message(msg_to_send, phone, session_id, target_workflow=target_wf, user_language=user_language)
             audio = text_to_speech(agent_res.get("response", ""), user_language)
             return True, {
                 "response": agent_res.get("response", ""),
@@ -678,31 +1056,60 @@ def handle_draft_management(intent: str, user_input: str, user_language: str, ph
                 "show_button": True
             }
         else:
-            msg = (
-                "Aapka koi saved draft nahi mila. Kya aap naya application start karna chahte hain?"
-                if user_language == 'hi' else
-                "I couldn't find any saved drafts. Would you like to start a new application?"
-            )
+            msg = NO_SAVED_DRAFTS_CONTINUE_MSG.get(user_language, NO_SAVED_DRAFTS_CONTINUE_MSG["en"])
             audio = text_to_speech(msg, user_language)
             return True, {"response": msg, "lang": user_language, "mode": "faq", "audio": audio}
 
     if intent == "draft_save":
-        plugin = active_plugin or "adv_booking"
-        if plugin and plugin in workflows:
+        saved_draft={}
+        if active_plugin and active_plugin in workflows:
             config_check = {"configurable": {"thread_id": phone if (phone and phone != "default") else session_id}}
-            state = workflows[plugin].get_state(config_check)
+            state = workflows[active_plugin].get_state(config_check)
             if state and state.values:
-                draft_key = "draft_booking" if plugin == "adv_booking" else "draft_grievance"
-                draft = state.values.get(draft_key) or {}
-                if draft:
-                    MemoryManager.save_draft_state(phone, plugin, draft)
-        msg = "Your draft application has been saved successfully. You can resume it anytime by saying 'Continue my application'!"
+                draft_key = get_workflow_draft_key(active_plugin)
+                if draft_key:
+                    draft = state.values.get(draft_key) or {}
+                    if draft:
+                        saved_draft=draft
+                        try:
+                            MemoryManager.save_draft_state(phone, active_plugin, draft)
+                        except Exception as e:
+                            logger.warning(f"[handle_draft_management] Qdrant save draft failed: {e}")
+        has_fields=any(v for k,v in saved_draft.items() if not k.startswith("_") and k.endswith("_code") and v is not None and str(v).strip()!="")
+        if active_plugin and has_fields:
+            summary=format_draft_summary(saved_draft, active_plugin)
+            msg=f"{summary}\n{DRAFT_SAVED_MSG}"
+        else:
+            msg = DRAFT_SAVED_MSG
         audio = text_to_speech(msg, user_language)
         return True, {"response": msg, "lang": user_language, "mode": "faq", "audio": audio}
 
     if intent == "end_conversation":
+        sys_msgs = (system_config or {}).get("system_messages") or _SYSTEM_MESSAGES or {}
+        goodbye_kws = sys_msgs.get("goodbye_keywords") or DEFAULT_GOODBYE_KEYWORDS
+        clean_in = user_input.strip().lower()
+        is_short_msg = len(clean_in.split()) <= 4
+        is_explicit_goodbye = is_short_msg and any(re.search(rf'\b{re.escape(w)}\b', clean_in) for w in goodbye_kws)
+
+        # If citizen is inside an active workflow and did NOT say an explicit goodbye, do NOT abort the form
+        if active_plugin and not is_explicit_goodbye:
+            return False, None
+
+        # Auto-save active draft before exiting if citizen says an explicit goodbye
+        if active_plugin and active_plugin in workflows:
+            state = workflows[active_plugin].get_state(config)
+            if state and state.values:
+                draft_key = get_workflow_draft_key(active_plugin)
+                if draft_key:
+                    draft = state.values.get(draft_key) or {}
+                    if draft and any(v for k, v in draft.items() if not k.startswith("_") and v is not None and str(v).strip() != ""):
+                        try:
+                            MemoryManager.save_draft_state(phone, active_plugin, draft)
+                        except Exception as e:
+                            logger.warning(f"[handle_draft_management] Qdrant auto-save on goodbye failed: {e}")
+
         clear_pending_interruption(phone)
-        msg = "Goodbye! Have a great day!"
+        msg = GOODBYE_MSG.get(user_language, GOODBYE_MSG["en"])
         audio = text_to_speech(msg, user_language)
         return True, {"response": msg, "lang": user_language, "mode": "faq", "audio": audio}
 
@@ -712,7 +1119,7 @@ def handle_draft_management(intent: str, user_input: str, user_language: str, ph
             msg = switcher_res["menu"]
             if switcher_res["count"] == 1:
                 single_draft = switcher_res.get("single_draft") or switcher_res["drafts"][0]
-                plugin = single_draft.get("plugin_name", "adv_booking")
+                plugin = single_draft.get("plugin_name")
                 draft_data = single_draft.get("draft_data", {})
                 summary = format_draft_summary(draft_data, plugin)
                 msg = f"{summary}\n\nWhat would you like to do?"
@@ -732,7 +1139,7 @@ def handle_draft_management(intent: str, user_input: str, user_language: str, ph
                     "show_button": True
                 }
         else:
-            msg = "I couldn't find any saved drafts for your account."
+            msg = NO_SAVED_DRAFTS_RESUME_MSG
             audio = text_to_speech(msg, user_language)
             return True, {"response": msg, "lang": user_language, "mode": "faq", "audio": audio}
 
@@ -752,10 +1159,19 @@ def handle_draft_management(intent: str, user_input: str, user_language: str, ph
         else:
             digits = re.findall(r'\d+', ui_lower)
             all_current = MemoryManager.get_all_draft_states(phone)
+            is_explicit_delete_all_option = False
+            
             if digits and all_current:
-                num = int(digits[0]) - 1
-                if 0 <= num < len(all_current):
-                    target_plugins = [all_current[num].get("plugin_name")]
+                chosen_num = int(digits[0])
+                # Option len(all_current) + 2 is always "Delete All Drafts" in MultiDraftSwitcher
+                delete_all_idx = len(all_current) + 2
+                if chosen_num == delete_all_idx:
+                    is_explicit_delete_all_option = True
+                    target_plugins = list(workflows.keys())
+                elif 0 <= (chosen_num - 1) < len(all_current):
+                    target_plugins = [all_current[chosen_num - 1].get("plugin_name")]
+                else:
+                    target_plugins = list(workflows.keys())
             elif pending and pending.get("plugin"):
                 target_plugins = [pending["plugin"]]
             elif active_plugin and ("my drafts" not in ui_lower and "all" not in ui_lower and "drafts" not in ui_lower):
@@ -763,35 +1179,24 @@ def handle_draft_management(intent: str, user_input: str, user_language: str, ph
             else:
                 target_plugins = list(workflows.keys())
 
+        is_delete_all = is_explicit_delete_all_option or set(target_plugins) == set(workflows.keys()) or any(w in ui_lower for w in ["all", "drafts", "saare", "sab"])            
+
         is_delete_all = set(target_plugins) == set(workflows.keys()) or any(w in ui_lower for w in ["all", "drafts", "saare", "sab"])
         if is_delete_all:
             MemoryManager.delete_draft_state(phone)
             for wf in workflows.keys():
                 config_update = {"configurable": {"thread_id": phone if (phone and phone != "default") else session_id}}
-                draft_key = "draft_booking" if wf == "adv_booking" else "draft_grievance"
-                empty_draft = {f: None for f in (["category", "sub_category", "description", "locality"] if wf == "grievance" else ["addType", "location", "faceArea", "start_date", "end_date", "nightLight"])}
-                workflows[wf].update_state(config_update, {draft_key: empty_draft, "missing_fields": []})
-                try:
-                    process_user_message("[CANCEL_DRAFT]", phone, session_id, target_workflow=wf)
-                except Exception as e:
-                    logger.warning(f"[DraftDelete] Failed running [CANCEL_DRAFT] on {wf}: {e}")
-            msg = (
-                "Aapke sabhi saved drafts safaltapoorvak delete kar diye gaye hain."
-                if user_language == 'hi' else
-                "Your saved drafts have been deleted successfully."
-            )
+                draft_key = get_workflow_draft_key(wf)
+                if draft_key:
+                    workflows[wf].update_state(config_update, {draft_key: get_workflow_reset_draft(wf), "missing_fields": []})
+            msg = ALL_DRAFTS_DELETED_MSG.get(user_language, ALL_DRAFTS_DELETED_MSG["en"])
         else:
             for wf in target_plugins:
                 MemoryManager.delete_draft_state(phone, wf)
                 if wf in workflows:
                     config_update = {"configurable": {"thread_id": phone if (phone and phone != "default") else session_id}}
-                    draft_key = "draft_booking" if wf == "adv_booking" else "draft_grievance"
-                    empty_draft = {f: None for f in (["category", "sub_category", "description", "locality"] if wf == "grievance" else ["addType", "location", "faceArea", "start_date", "end_date", "nightLight"])}
-                    workflows[wf].update_state(config_update, {draft_key: empty_draft, "missing_fields": []})
-                    try:
-                        process_user_message("[CANCEL_DRAFT]", phone, session_id, target_workflow=wf)
-                    except Exception as e:
-                        logger.warning(f"[DraftDelete] Failed running [CANCEL_DRAFT] on {wf}: {e}")
+                    draft_key = get_workflow_draft_key(wf)
+                    workflows[wf].update_state(config_update, {draft_key: get_workflow_reset_draft(wf), "missing_fields": []})
 
             remaining = MemoryManager.get_all_draft_states(phone)
             plugin_display = _SERVICES_MAP.get(target_plugins[0], {}).get("name", target_plugins[0].replace('_', ' ').title()) if target_plugins else "Draft"
@@ -816,11 +1221,7 @@ def execute_workflow_plugin(target_wf: str, user_input: str, user_language: str,
     from services.intent_service import process_user_message
 
     if not is_authenticated:
-        msg = (
-            "शिकायत दर्ज करने या विज्ञापन बुकिंग के लिए, कृपया पहले लॉगिन करें। बाईं ओर के साइडबार में नीचे जाएं और **Login** विकल्प पर क्लिक करें, मोबाइल नंबर भरें और OTP दर्ज करें।"
-            if user_language == 'hi' else
-            "To file a complaint or create an advertisement booking, please log in first."
-        )
+        msg = AUTH_REQUIRED_WORKFLOW_MSG.get(user_language, AUTH_REQUIRED_WORKFLOW_MSG["en"])
         audio = text_to_speech(msg, user_language)
         return {
             "response": msg,
@@ -830,7 +1231,7 @@ def execute_workflow_plugin(target_wf: str, user_input: str, user_language: str,
             "audio": audio
         }
 
-    agent_res = process_user_message(user_input, phone, session_id, target_workflow=target_wf)
+    agent_res = process_user_message(user_input, phone, session_id, target_workflow=target_wf, user_language=user_language)
     resp_content = agent_res.get("response", "")
 
     if user_language == 'en' and any('ऀ' <= c <= 'ॿ' for c in resp_content):
@@ -864,12 +1265,17 @@ def execute_workflow_plugin(target_wf: str, user_input: str, user_language: str,
 
 def execute_rag_fallback(user_input: str, user_language: str, detected_script: str, history: list, session_id: str) -> dict:
     """Executes domain checking, Faiss/Groq retrieval, and grievance offering checks."""
-    from services.rag_service import is_in_domain, get_rejection_message, retrieve_document
+    from services.rag_service import is_in_domain, retrieve_document
     from services.voice_service import text_to_speech
 
     in_domain, reason = is_in_domain(user_input)
     if not in_domain and reason == "out_of_domain":
-        message = get_rejection_message("out_of_domain", user_language)
+        sys_blocked = _SYSTEM_MESSAGES.get("blocked", {})
+        message = (
+            sys_blocked.get("response_hi", "मैं केवल UPYOG और शहरी सरकारी सेवाओं के बारे में सहायता कर सकता हूँ।")
+            if user_language == 'hi' else
+            sys_blocked.get("response_en", "I can only help with UPYOG and urban government services.")
+        )
         audio_output = text_to_speech(message, user_language)
         return {
             "response": message,
@@ -879,27 +1285,7 @@ def execute_rag_fallback(user_input: str, user_language: str, detected_script: s
             "audio": audio_output
         }
 
-    if not in_domain and reason == "too_short":
-        message = get_rejection_message("too_short", user_language)
-        audio_output = text_to_speech(message, user_language)
-        return {
-            "response": message,
-            "lang": user_language,
-            "mode": "clarify",
-            "audio": audio_output
-        }
-
     response_text = retrieve_document(user_input, user_language, history, session_id=session_id)
-
-    if response_text and ("शिकायत" in response_text or "grievance" in response_text.lower() or "एक शिकायत" in response_text):
-        audio_output = text_to_speech(response_text, user_language)
-        return {
-            "response": response_text,
-            "lang": user_language,
-            "mode": "grievance_offered",
-            "audio": audio_output
-        }
-
     response_text = re.sub(r'\bUpyog\b', 'UPYOG', response_text, flags=re.IGNORECASE)
     audio_output = text_to_speech(response_text, user_language)
 
@@ -959,7 +1345,6 @@ def build_chat_error_response(error: Exception, user_language: str = "en") -> di
         "mode": mode,
         "audio": audio_output
     }
-
 
 def validate_and_sanitize_name(name: Any) -> Optional[str]:
     """Validates and sanitizes citizen name extracted by LLM.
@@ -1067,13 +1452,33 @@ def dispatch_chat_request(
     phone = phone_anchor if (phone_anchor and phone_anchor != "default") else session_id
     history_key = phone_anchor if (phone_anchor and phone_anchor != "default") else session_id
 
+    # 0. Pre-NLU : Entity NormalizationMasking, Voice ASR Acoustics, and Closed-Domain Fuzzy Correction
+    # Note: working_input is used ONLY for intent classification, fast-path matching, synonym
+    # resolution, and RAG query expansion. Raw unmutated user_input is strictly preserved for
+    # workflow execution, draft handlers, and free-text citizen form answers (names, addresses, etc.).
+    from services.normalizer import normalize_voice_and_text
+    working_input, has_norm_changes, norm_audit = normalize_voice_and_text(user_input)
+    if has_norm_changes:
+        logger.debug(
+            f"[Pre-NLU Normalizer] Normalized query: '{user_input}' -> '{working_input}' | "
+            f"Actions: {norm_audit}"
+        )
+        logger.info(f"[Pre-NLU Normalizer] Applied {len(norm_audit)} normalization rules for NLU/routing.")
+
     # 1. Multi-Draft Selection Menu Interception (if citizen is selecting an option)
-    is_multi_handled, multi_resp = handle_pending_multi_draft(user_input, user_language, phone, session_id, workflows)
+    is_multi_handled, multi_resp = handle_pending_multi_draft(working_input, user_language, phone, session_id, workflows)
     if is_multi_handled:
         return multi_resp
+    
+    # 1b. Draft Review Card at Initiation Interception (Continue / Start New / Cancel)
+    is_init_handled, init_resp = handle_pending_initiation_draft_choice(
+        user_input, user_language, phone, session_id, workflows, is_authenticated=is_authenticated
+    )
+    if is_init_handled:
+        return init_resp
 
     # 2. Fast-Path Keyword Matching (bypass expensive LLM call for exact greetings & login queries)
-    clean_in = re.sub(r'[\s_]+', ' ', user_input.strip().lower())
+    clean_in = re.sub(r'[\s_]+', ' ', working_input.strip().lower())
     greeting_kws = [k.lower() for k in system_config.get("system_messages", {}).get("greeting", {}).get("keywords", [])]
     if not greeting_kws:
         greeting_kws = ["hello", "hi", "hey", "namaste", "नमस्ते", "हेलो"]
@@ -1082,7 +1487,7 @@ def dispatch_chat_request(
     login_query_kws = [k.lower() for k in login_cfg.get("keywords_query", ["how to login", "how do i login", "login kaise kare", "login help"])]
     login_claim_kws = [k.lower() for k in login_cfg.get("keywords_claim", ["login done", "logged in", "login ho gaya", "maine login kar liya"])]
 
-    special_intent = detect_special_intents(user_input)
+    special_intent = detect_special_intents(working_input)
     if special_intent:
         intent_data = special_intent
     elif clean_in in greeting_kws:
@@ -1113,7 +1518,7 @@ def dispatch_chat_request(
             "reasoning": "fast-path login claim keyword match"
         }
     else:
-        intent_data = classify_intent(user_input, history, user_language)
+        intent_data = classify_intent(working_input, history, user_language)
 
     # 3. Save citizen name if introduction was extracted and passes security validation
     extracted_name = intent_data.get("extracted_name")
@@ -1124,61 +1529,135 @@ def dispatch_chat_request(
     intent = intent_data.get("intent", "faq")
     logger.info(f"INTENT: {intent}, SERVICE: {intent_data.get('service')}, EMOTION: {intent_data.get('emotion')}")
 
-    # 4. Pure greeting intent
-    if intent == "greeting":
+    # 4. Active Module & Target Plugin Resolution (Dialogue State First)
+    is_question = bool(intent_data.get("is_question", False)) or (intent == "faq")
+    config = {"configurable": {"thread_id": phone}}
+    active_plugin, plugin_intent, target_wf = resolve_active_and_target_plugin(
+        working_input, intent, phone, session_id, workflows, services_registry, config, is_question=is_question
+    )
+
+    # 5. Service / Workflow Cancellation Intent (adv_cancel, grievance_cancel, booking_cancel)
+    if intent in WORKFLOW_CANCEL_INTENTS:
+        intended_plugin = resolve_plugin_from_intent(intent)
+        is_bare_no = clean_in in ["no", "nope", "nahi", "nahin", "na"]
+        is_mid_form_negation = False
+        if active_plugin and is_bare_no:
+            active_st = workflows[active_plugin].get_state(config)
+            d_key = get_workflow_draft_key(active_plugin)
+            d_val = (active_st.values.get(d_key) if active_st and active_st.values else {}) or {}
+            
+            # Only allow global cancel on "no" if they are at the final confirmation step
+            if not d_val.get("_awaiting_confirm"):
+                logger.info(f"[WorkflowCancel] Bare negation '{clean_in}' received mid-form for {active_plugin}. Routing to workflow validation.")
+                target_wf = active_plugin
+                intent = f"{active_plugin}_candidate"
+                is_mid_form_negation=True
+
+        if is_mid_form_negation:
+            pass
+
+        # A newly switched workflow awaiting consent has no filled fields yet, so route cancel to its consent node before the mismatch guard
+        elif intended_plugin and intended_plugin in workflows and ((workflows[intended_plugin].get_state(config).values or {}).get(get_workflow_draft_key(intended_plugin),{}) or {}).get("_consent_pending"):
+            logger.info(f"[WorkflowCancel] '{intended_plugin}' is awaiting consent; routing '{user_input}' to consent node.")
+            return execute_workflow_plugin(intended_plugin, user_input, user_language, phone, session_id, is_authenticated)
+        
+        # Mismatch guard: If user is actively filling one workflow (e.g. grievance) but classifier
+        # emitted a cancel intent for another workflow (e.g. adv_cancel), do NOT wipe the active workflow!
+        elif active_plugin and intended_plugin and active_plugin != intended_plugin:
+            logger.warning(
+                f"[WorkflowCancel] Mismatch ignored: user active in '{active_plugin}' but received cancel intent '{intent}' for '{intended_plugin}'."
+            )
+            name_en = WORKFLOW_METADATA.get(intended_plugin, {}).get("display_name", intended_plugin)
+            name_hi = WORKFLOW_METADATA.get(intended_plugin, {}).get("display_name_hi", intended_plugin)
+            active_name_en = WORKFLOW_METADATA.get(active_plugin, {}).get("display_name", active_plugin)
+            active_name_hi = WORKFLOW_METADATA.get(active_plugin, {}).get("display_name_hi", active_plugin)
+            msg = (
+                f"You do not have an active {name_en} application in progress. Would you like to continue with your {active_name_en}?"
+                if user_language != 'hi' else
+                f"आपके पास कोई सक्रिय {name_hi} आवेदन नहीं है। क्या आप अपने {active_name_hi} को जारी रखना चाहते हैं?"
+            )
+            audio = text_to_speech(msg, user_language)
+            return {"response": msg, "lang": user_language, "mode": "faq", "audio": audio}
+
+        else:
+
+            target_cancelled_plugin = active_plugin or intended_plugin
+            meta = WORKFLOW_METADATA.get(target_cancelled_plugin, {})
+            plugin_display = meta.get("display_name", "Application")
+            plugin_display_hi = meta.get("display_name_hi", "आवेदन")
+
+            sys_cancel = (system_config or {}).get("system_messages", {}).get("cancellation", {})
+            target_cancel_cfg = sys_cancel.get(target_cancelled_plugin, {})
+
+            if active_plugin and active_plugin in workflows:
+                draft_key = get_workflow_draft_key(active_plugin)
+                if draft_key:
+                    empty_draft = get_workflow_reset_draft(active_plugin, cancelled=True)
+                    workflows[active_plugin].update_state(config, {draft_key: empty_draft, "missing_fields": []})
+                try:
+                    MemoryManager.delete_draft_state(phone, active_plugin)
+                except Exception as e:
+                    logger.warning(f"[WorkflowCancel] Qdrant delete draft failed: {e}")
+                clear_pending_interruption(phone)
+                logger.info(f"[WorkflowCancel] Cleanly cancelled active workflow {active_plugin} for {phone}")
+
+                if user_language == 'hi':
+                    msg = target_cancel_cfg.get("hi") or f"आपकी {plugin_display_hi} रद्द कर दी गई है। पोर्टल पर कोई आवेदन दर्ज नहीं किया गया है।\n\nमैं आपकी और क्या सहायता कर सकता हूँ?"
+                else:
+                    msg = target_cancel_cfg.get("en") or f"Your {plugin_display} application has been cancelled. No submission was made to the portal.\n\nHow else can I assist you today?"
+            else:
+                if user_language == 'hi':
+                    msg = sys_cancel.get("general", {}).get("hi") or f"ठीक है, {plugin_display_hi} अनुरोध रद्द कर दिया गया है। मैं आपकी और क्या सहायता कर सकता हूँ?"
+                else:
+                    msg = sys_cancel.get("general", {}).get("en") or f"Understood. The {plugin_display.lower()} request has been cancelled. How else can I assist you today?"
+
+            audio = text_to_speech(msg, user_language)
+            return {"response": msg, "lang": user_language, "mode": "faq", "audio": audio}
+
+    # 6. Pure greeting intent (only when NOT in an active transactional workflow)
+    if not active_plugin and intent == "greeting":
         greet_msg = build_greeting_response(user_language, workflows)
         audio_output = text_to_speech(greet_msg, user_language)
         return {"response": greet_msg, "lang": user_language, "mode": "greeting", "audio": audio_output}
 
-    # 5. Out-of-domain conversational queries (Semantic Domain Filter)
-    if intent == "out_of_domain":
-        from services.rag_service import get_rejection_message
-        sys_blocked = system_config.get("system_messages", {}).get("blocked", {})
+    # 7. Out-of-domain conversational queries (Semantic Domain Filter - only when NOT in an active workflow)
+    if not active_plugin and intent == "out_of_domain":
+        sys_blocked = (system_config or {}).get("system_messages", {}).get("blocked", {}) or _SYSTEM_MESSAGES.get("blocked", {})
         if user_language == 'hi':
-            blocked_msg = sys_blocked.get("response_hi") or get_rejection_message("out_of_domain", "hi")
+            blocked_msg = sys_blocked.get("response_hi", "मैं केवल UPYOG और शहरी सरकारी सेवाओं के बारे में सहायता कर सकता हूँ।")
         else:
-            blocked_msg = sys_blocked.get("response_en") or get_rejection_message("out_of_domain", "en")
+            blocked_msg = sys_blocked.get("response_en", "I can only help with UPYOG and urban government services.")
         audio_output = text_to_speech(blocked_msg, user_language)
         return {"response": blocked_msg, "lang": user_language, "audio": audio_output, "mode": "blocked"}
 
-    # 6. Login guidance & claim verification
+    # 8. Login guidance & claim verification
     if intent in ["login_query", "login_claim"]:
-        is_login_handled, login_resp = handle_login_intent(user_input, user_language, is_authenticated, cached_info, detected_intent=intent)
+        is_login_handled, login_resp = handle_login_intent(working_input, user_language, is_authenticated, cached_info, detected_intent=intent)
         if is_login_handled:
             return login_resp
 
-    # 7. Active Module & Target Plugin Resolution
-    is_question = bool(intent_data.get("is_question", False)) or (intent == "faq")
-    config = {"configurable": {"thread_id": phone}}
-    active_plugin, plugin_intent, target_wf = resolve_active_and_target_plugin(
-        user_input, intent, phone, session_id, workflows, services_registry, config, is_question=is_question
-    )
-
-    # 8. Mid-Workflow Interruption / FAQ
-    ui_lower = user_input.strip().lower()
+    # 9. Mid-Workflow Interruption / FAQ
+    ui_lower = working_input.strip().lower()
     is_ui_payload = (ui_lower.startswith("[") and ui_lower.endswith("]")) or (ui_lower.startswith("{") and ui_lower.endswith("}"))
     is_interrupted, faq_resp = handle_workflow_interruption_or_faq(
-        user_input, user_language, history, session_id, phone, active_plugin, workflows, config, is_ui_payload, intent_data=intent_data
+        working_input, user_language, history, session_id, phone, active_plugin, workflows, config, is_ui_payload, intent_data=intent_data
     )
     if is_interrupted:
         return faq_resp
 
-    # 9. Explicit Draft Management Operations (Continue, Save, Resume, Delete)
+    # 10. Explicit Draft Management Operations (Continue, Save, Resume, Delete)
     is_draft_op, draft_resp = handle_draft_management(
-        intent, user_input, user_language, phone, session_id, active_plugin, workflows, config
+        intent, user_input, user_language, phone, session_id, active_plugin, workflows, config, system_config=system_config
     )
     if is_draft_op:
         return draft_resp
 
-    # 10. Transactional Workflow Execution (LangGraph Plugins)
-    # Never execute workflow plugins if the intent is FAQ or an informational question,
-    # or if the query is not an explicit grievance or advertisement workflow action.
-    workflow_intents = {
-        "grievance_candidate", "grievance_status_candidate", "grievance_confirm", "grievance_cancel",
-        "adv_candidate", "adv_status_candidate", "booking_candidate", "adv_confirm", "booking_confirm", "adv_cancel", "booking_cancel"
-    }
+    # 11. Transactional Workflow Execution (LangGraph Plugins)
+    # Read workflow_intents from system_config (config.yml) with safe fallback
+    wf_intents_cfg = (system_config or {}).get("system_messages", {}).get("workflow_intents") or DEFAULT_WORKFLOW_INTENTS
+    workflow_intents = set(wf_intents_cfg)
 
-    is_query_question = is_informational_question(user_input, intent_data, system_config=system_config)
+    is_query_question = is_informational_question(working_input, intent_data, system_config=system_config)
 
     has_genuine_tracking_id = any(
         _has_valid_tracking_id(clean_in, srv.get("id_prefixes", []))
@@ -1193,11 +1672,89 @@ def dispatch_chat_request(
         should_execute_wf = False
 
     if should_execute_wf:
+
+        # Explicit restart (e.g. "file another complaint", "file a new complaint", "start over")
+        # Citizen explicitly requests a fresh start: delete previous draft and start fresh immediately.
+        pending_menu=get_pending_interruption(phone)
+        is_starting_new_from_menu= bool(pending_menu and pending_menu.get("status")=="starting_new_from_menu")
+        if is_starting_new_from_menu or is_start_new_workflow(clean_in):
+            logger.info(f"[WorkflowInitiation] Explicit restart requested: '{user_input}'. Resetting previous draft for {target_wf}.")
+            try:
+                MemoryManager.delete_draft_state(phone, target_wf)
+            except Exception as e:
+                logger.warning(f"[WorkflowInitiation] Qdrant delete draft failed: {e}")
+            config_update = {"configurable": {"thread_id": phone if (phone and phone != "default") else session_id}}
+            draft_key = get_workflow_draft_key(target_wf)
+            if draft_key and target_wf in workflows:
+                empty_draft = get_workflow_reset_draft(target_wf)
+                workflows[target_wf].update_state(config_update, {draft_key: empty_draft, "missing_fields": [], "messages": []})
+            clear_pending_interruption(phone)
+            return execute_workflow_plugin(target_wf, "start", user_language, phone, session_id, is_authenticated)
+
+        # Generic service initiation (e.g. "file a complaint", "register complaint", "book an ad")
+        # If an active saved draft exists with real filled fields, present the Draft Review Card.
+        if is_generic_service_initiation(clean_in):
+            saved_draft_payload = MemoryManager.get_draft_state(phone, target_wf)
+            existing_draft = saved_draft_payload.get("draft_data", {}) if isinstance(saved_draft_payload, dict) else {}
+            if not existing_draft and target_wf in workflows:
+                st = workflows[target_wf].get_state(config)
+                d_key = get_workflow_draft_key(target_wf)
+                existing_draft = (st.values.get(d_key) if st and st.values else {}) or {}
+
+            has_real_draft = any(
+                v for k, v in existing_draft.items()
+                if not k.startswith("_") and not k.endswith("_code") and v is not None and str(v).strip() != ""
+            )
+
+            if has_real_draft:
+                logger.info(f"[WorkflowInitiation] Intercepting generic initiation for {target_wf} - presenting draft review card.")
+                summary = format_draft_summary(existing_draft, target_wf)
+                if user_language == 'hi':
+                    service_display = "शिकायत" if target_wf == "grievance" else "विज्ञापन बुकिंग"
+                    prompt_msg = f"{summary}\nआपके पास {service_display} के लिए पहले से एक ड्राफ्ट मौजूद है। क्या आप इसे जारी रखना चाहते हैं या नया आवेदन शुरू करना चाहते हैं?"
+                else:
+                    service_display = "Grievance" if target_wf == "grievance" else "Advertisement Booking"
+                    prompt_msg = f"{summary}\nYou have an existing draft for {service_display}. Would you like to continue with your saved draft or start a new application?"
+
+                set_pending_interruption(phone, {
+                    "plugin": target_wf,
+                    "status": "awaiting_initiation_draft_choice",
+                    "draft_data": existing_draft
+                })
+                audio = text_to_speech(prompt_msg, user_language)
+                return {
+                    "response": prompt_msg,
+                    "lang": user_language,
+                    "mode": "agent_active",
+                    "audio": audio,
+                    "input_type": "choice",
+                    "options": ["Continue Application", "Start New Application", "Cancel Draft"],
+                    "show_button": True
+                }
+
         logger.info(f"Routing to dynamic plugin: {target_wf}")
+        # Note: Pass raw user_input so citizen form answers (addresses, names, complaint descriptions)
+        # remain unmutated and preserve exact formatting/spelling.
         return execute_workflow_plugin(
             target_wf, user_input, user_language, phone, session_id, is_authenticated
         )
 
-    # 11. Knowledge Base RAG / FAQ Retrieval Fallback
-    return execute_rag_fallback(user_input, user_language, detected_script, history, session_id)
+        # Guard: Citizen targeted a workflow plugin that failed to load / is unavailable
+    if target_wf and target_wf not in workflows and (intent in workflow_intents or has_genuine_tracking_id):
+        logger.error(f"[dispatch_chat_request] Target service '{target_wf}' requested but not loaded in workflows.")
+        msg = (
+            "यह सेवा वर्तमान में तकनीकी समस्या के कारण अनुपलब्ध है। कृपया कुछ समय बाद पुनः प्रयास करें या सहायता केंद्र से संपर्क करें।"
+            if user_language == 'hi' else
+            "This service is currently unavailable due to technical maintenance. Please try again shortly or contact the municipal helpdesk."
+        )
+        audio_output = text_to_speech(msg, user_language)
+        return {
+            "response": msg,
+            "lang": user_language,
+            "mode": "service_unavailable",
+            "audio": audio_output
+        }
+
+    # 12. Knowledge Base RAG / FAQ Retrieval Fallback
+    return execute_rag_fallback(working_input, user_language, detected_script, history, session_id)
 

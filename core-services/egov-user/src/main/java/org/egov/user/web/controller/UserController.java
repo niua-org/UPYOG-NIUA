@@ -35,6 +35,8 @@ import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.RestTemplate;
 
 import java.util.Date;
+import java.util.UUID;
+import org.apache.commons.lang3.StringUtils;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -107,13 +109,17 @@ public class UserController {
     }
 
     private int getDefaultSearchSize() {
-        return userConfiguration != null && userConfiguration.getDefaultSearchSize() != null
-                ? userConfiguration.getDefaultSearchSize() : 10;
+        if (userConfiguration == null || userConfiguration.getDefaultSearchSize() == null) {
+            throw new CustomException(UserConstants.ERROR_INVALID_REQUEST, "egov.user.search.default.size is not configured");
+        }
+        return userConfiguration.getDefaultSearchSize();
     }
 
     private String getMobileValidationWorkaroundEnabled() {
-        return userConfiguration != null && userConfiguration.getMobileValidationWorkaroundEnabled() != null
-                ? userConfiguration.getMobileValidationWorkaroundEnabled() : "false";
+        if (userConfiguration == null || userConfiguration.getMobileValidationWorkaroundEnabled() == null) {
+            throw new CustomException(UserConstants.ERROR_INVALID_REQUEST, "mobile.number.validation.workaround.enabled is not configured");
+        }
+        return userConfiguration.getMobileValidationWorkaroundEnabled();
     }
 
     /**
@@ -128,6 +134,7 @@ public class UserController {
      *         or a {@link UserDetailResponse} containing the created citizen profile.
      * @throws org.egov.tracer.model.CustomException if OTP is invalid, mobile number already exists, or validation rules fail.
      */
+    @Operation(summary = "Create Citizen", description = "Registers a new citizen account with OTP verification and optional auto-login.")
     @PostMapping("/citizen/_create")
     public Object createCitizen(@RequestBody @Valid CreateUserRequest createUserRequest) {
         log.info("Received Citizen Registration Request for mobile: {}", createUserRequest != null && createUserRequest.getUser() != null ? MaskUtils.maskMobile(createUserRequest.getUser().getMobileNumber()) : null);
@@ -152,12 +159,66 @@ public class UserController {
      * @return a {@link UserDetailResponse} wrapping the newly provisioned user account.
      * @throws org.egov.tracer.model.CustomException if mandatory fields are missing or username/mobile collisions occur.
      */
+    @Operation(summary = "Create User Without Validation", description = "Administrative endpoint to create an employee, citizen, or system user account without OTP verification.")
     @PostMapping("/users/_createnovalidate")
     public UserDetailResponse createUserWithoutValidation(@RequestBody @Valid CreateUserRequest createUserRequest,
                                                           @RequestHeader HttpHeaders headers) {
 
         User user = createUserRequest.toDomain(true);
-        user.setMobileValidationMandatory(isMobileValidationRequired(headers));
+        if (StringUtils.isBlank(user.getUsername())) {
+            if (StringUtils.isNotBlank(user.getMobileNumber())) {
+                user.setUsername(user.getMobileNumber());
+            } else {
+                user.setUsername(UserConstants.CITIZEN_USERNAME_PREFIX + UUID.randomUUID().toString().substring(0, 8));
+            }
+        }
+        if (user.getType() == null) {
+            user.setType(UserType.CITIZEN);
+        }
+        if (user.getActive() == null || (Boolean.FALSE.equals(user.getActive()) && createUserRequest.getUser().getActive() == null)) {
+            user.setActive(true);
+        }
+        if (CollectionUtils.isEmpty(user.getRoles()) && UserType.CITIZEN.equals(user.getType())) {
+            user.setRoles(Collections.singleton(Role.getCitizenRole()));
+        }
+
+        if (StringUtils.isNotBlank(user.getMobileNumber())) {
+            String mobileNumber = user.getMobileNumber().trim();
+            try {
+                UserSearchCriteria searchCriteria = UserSearchCriteria.builder()
+                        .mobileNumber(mobileNumber)
+                        .tenantId(user.getTenantId())
+                        .type(user.getType())
+                        .build();
+
+                List<User> existingUsers = userService.searchUsers(searchCriteria, true, createUserRequest.getRequestInfo());
+                if (!CollectionUtils.isEmpty(existingUsers)) {
+                    if (existingUsers.size() == 1) {
+                        log.info("[USER-CONTROLLER] Exactly one existing user found for mobile: {}. Returning user UUID: {}",
+                                MaskUtils.maskMobile(mobileNumber), existingUsers.get(0).getUuid());
+                        return createResponse(existingUsers.get(0));
+                    } else {
+                        // In case of multiple users, return the user whose username is same as mobile number
+                        User matchedUser = existingUsers.stream()
+                                .filter(u -> u != null && StringUtils.equalsIgnoreCase(
+                                        u.getUsername() != null ? u.getUsername().trim() : null, mobileNumber))
+                                .findFirst()
+                                .orElse(existingUsers.get(0));
+
+                        log.info("[USER-CONTROLLER] Multiple ({}) existing users found for mobile: {}. Returning user UUID: {} (username: {})",
+                                existingUsers.size(), MaskUtils.maskMobile(mobileNumber), matchedUser.getUuid(),
+                                MaskUtils.maskIdentifier(matchedUser.getUsername()));
+                        return createResponse(matchedUser);
+                    }
+                }
+            } catch (Exception e) {
+                log.warn("[USER-CONTROLLER] Error searching existing users for mobile {} during _createnovalidate: {}",
+                        MaskUtils.maskMobile(mobileNumber), e.getMessage());
+            }
+        }
+
+        boolean mobileRequired = isMobileValidationRequired(headers) && StringUtils.isNotBlank(user.getMobileNumber());
+        user.setMobileValidationMandatory(mobileRequired);
         user.setOtpValidationMandatory(false);
         final User newUser = userService.createUser(user, createUserRequest.getRequestInfo());
         return createResponse(newUser);
@@ -173,6 +234,7 @@ public class UserController {
      * @param headers HTTP headers used to distinguish internal microservice calls from external client queries.
      * @return {@link UserSearchResponse} containing decrypted user records matching the filter criteria.
      */
+    @Operation(summary = "Search Active Users", description = "Searches active user accounts based on filter criteria (defaults active=true when omitted).")
     @PostMapping("/_search")
     public UserSearchResponse get(@RequestBody @Valid UserSearchRequest request, @RequestHeader HttpHeaders headers) {
 
@@ -193,6 +255,7 @@ public class UserController {
      * @param headers incoming HTTP headers used for internal service detection.
      * @return {@link UserSearchResponse} containing matching user accounts across all activation states.
      */
+    @Operation(summary = "Search Users (V1)", description = "Searches user accounts based on filter criteria across both active and inactive states.")
     @PostMapping("/v1/_search")
     public UserSearchResponse getV1(@RequestBody UserSearchRequest request, @RequestHeader HttpHeaders headers) {
         return searchUsers(request, headers);
@@ -208,6 +271,7 @@ public class UserController {
      * @return the common contract {@link org.egov.common.contract.request.User} object representing the authenticated principal.
      * @throws org.egov.tracer.model.CustomException if the token is expired, invalid, or unrecognized.
      */
+    @Operation(summary = "Get User Details by Token", description = "Resolves authenticated citizen or employee details and roles from an active OAuth2 access token.")
     @PostMapping("/_details")
     public org.egov.common.contract.request.User getUser(@RequestParam(value = "access_token") String accessToken) {
         log.info("/_details endpoint called with token: {}...", accessToken.substring(0, Math.min(8, accessToken.length())));
@@ -272,11 +336,13 @@ public class UserController {
      * @return an {@link UpdateResponse} containing the updated user account details.
      * @throws org.egov.tracer.model.CustomException if update fails.
      */
+    @Operation(summary = "Update User Without Validation", description = "Updates an existing user account without requiring SMS OTP verification.")
     @PostMapping("/users/_updatenovalidate")
     public UpdateResponse updateUserWithoutValidation(@RequestBody final @Valid CreateUserRequest createUserRequest,
                                                       @RequestHeader HttpHeaders headers) {
         User user = createUserRequest.toDomain(false);
-        user.setMobileValidationMandatory(isMobileValidationRequired(headers));
+        boolean mobileRequired = isMobileValidationRequired(headers) && StringUtils.isNotBlank(user.getMobileNumber());
+        user.setMobileValidationMandatory(mobileRequired);
         final User updatedUser = userService.updateWithoutOtpValidation(user, createUserRequest.getRequestInfo());
         return createResponseforUpdate(updatedUser);
     }
@@ -294,6 +360,7 @@ public class UserController {
      * @param headers           HTTP headers from incoming request
      * @return response containing citizen user details and generated access tokens
      */
+    @Operation(summary = "Authenticate via DigiLocker", description = "Authenticates and registers or updates a citizen profile using a DigiLocker access token.")
     @PostMapping("/digilocker/oauth/token")
     public Object authDigiLocker(@RequestBody @Valid CreateUserRequest createUserRequest, @RequestHeader HttpHeaders headers) {
         return digiLockerService.authDigiLocker(createUserRequest, headers);
@@ -352,6 +419,7 @@ public class UserController {
      * @param addressRequest The address details to be saved.
      * @return AddressResponse containing the created address details and response info.
      */
+    @Operation(summary = "Create User Address (V1)", description = "Creates a new address record for a user identified by UUID.")
     @PostMapping("/_createAddress")
     public ResponseEntity<AddressResponse> createAddress(@RequestBody AddressRequest addressRequest) {
 
@@ -369,6 +437,7 @@ public class UserController {
      * @param tenantId The tenant ID associated with the user.
      * @return AddressResponse containing the user's address details and response info.
      */
+    @Operation(summary = "Get User Addresses (V1)", description = "Retrieves address records for a user by UUID and tenantId.")
     @PostMapping("/_getAddress")
     public AddressResponse getAddress(@RequestParam(value = "uuid") String uuid, @RequestParam(value = "tenantId") String tenantId) {
 
@@ -383,6 +452,7 @@ public class UserController {
      * @param addressRequest The address details to be updated.
      * @return AddressResponse containing the updated address details and response info.
      */
+    @Operation(summary = "Update User Address (V1)", description = "Updates an existing address record for a user.")
     @PostMapping("/_updateAddress")
     public AddressResponse updateAddress(@RequestBody AddressRequest addressRequest) {
 
@@ -413,7 +483,8 @@ public class UserController {
         log.info("Received User Registration Request for mobile: {}", createUserRequest != null && createUserRequest.getUser() != null ? MaskUtils.maskMobile(createUserRequest.getUser().getMobileNumber()) : null);
 
         User user = createUserRequest.toDomain(true);
-        user.setMobileValidationMandatory(isMobileValidationRequired(headers));
+        boolean mobileRequired = isMobileValidationRequired(headers) && StringUtils.isNotBlank(user.getMobileNumber());
+        user.setMobileValidationMandatory(mobileRequired);
         user.setOtpValidationMandatory(false);
 
         final User newUser = userService.createUserWithAddressV2(user, createUserRequest.getRequestInfo());
@@ -442,7 +513,8 @@ public class UserController {
                                                 @RequestHeader HttpHeaders headers) {
 
         User user = createUserRequest.toDomain(false);
-        user.setMobileValidationMandatory(isMobileValidationRequired(headers));
+        boolean mobileRequired = isMobileValidationRequired(headers) && StringUtils.isNotBlank(user.getMobileNumber());
+        user.setMobileValidationMandatory(mobileRequired);
 
         final User updatedUser = userService.updateUserV2(user, createUserRequest.getRequestInfo());
 
@@ -493,4 +565,5 @@ public class UserController {
         ResponseInfo responseInfo = ResponseInfo.builder().status(String.valueOf(HttpStatus.OK.value())).build();
         return new UserDetailResponseV2(responseInfo, Collections.singletonList(userRequestV2));
     }
+
 }

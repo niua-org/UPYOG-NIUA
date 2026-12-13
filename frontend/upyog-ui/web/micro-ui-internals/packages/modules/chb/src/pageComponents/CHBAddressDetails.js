@@ -1,5 +1,6 @@
+import CHBSectionForm from "../components/CHBSectionForm";
 import React, { useEffect, useState } from "react";
-import { FormStep, TextInput, CardLabel, Card, CardSubHeader, TextArea, Toast } from "@nudmcdgnpm/digit-ui-react-components";
+import { TextInput, CardLabel, Card, CardSubHeader, TextArea, Toast } from "@nudmcdgnpm/digit-ui-react-components";
 import { useLocation } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import Timeline from "../components/CHBTimeline";
@@ -25,7 +26,11 @@ import { TimerValues } from "../components/TimerValues";
  * - `localities`: List of localities fetched based on the selected city.
  * - `showToast`: State to manage the visibility of toast notifications.
  */
-const CHBAddressDetails = ({ t, config, onSelect, userType, formData, value = formData.slotlist }) => {
+// The wizard reuses the address lookup and validation here. Its outer layout supplies the timer and sidebar.
+const PINCODE_PATTERN = "[1-9][0-9]{5}";
+const validPincode = new RegExp(`^${PINCODE_PATTERN}$`);
+
+const CHBAddressDetails = ({ embedded = false, t, config, onSelect, userType, formData, value = formData.slotlist }) => {
   const { pathname: url } = useLocation();
   let index = window.location.href.charAt(window.location.href.length - 1);
   const allCities = Digit.Hooks.chb.useTenants();
@@ -50,7 +55,7 @@ const CHBAddressDetails = ({ t, config, onSelect, userType, formData, value = fo
   );
 
   useEffect(() => {
-    if (pincode.length === 6) {
+    if (validPincode.test(pincode)) {
       const matchedCity = allCities?.find((city) => city?.pincode?.some((pin) => pin == pincode));
       if (matchedCity) {
         setCity(matchedCity);
@@ -105,7 +110,8 @@ const CHBAddressDetails = ({ t, config, onSelect, userType, formData, value = fo
   };
 
   const setAddressPincode = (e) => {
-    const newPincode = e.target.value.slice(0, 6); // Truncate input to first 6 characters
+    // Normalize typing and paste before running the existing city and locality lookup.
+    const newPincode = e.target.value.replace(/[^0-9]/g, "").slice(0, 6);
     setPincode(newPincode);
 
     if (newPincode.length < 6) {
@@ -166,7 +172,9 @@ const CHBAddressDetails = ({ t, config, onSelect, userType, formData, value = fo
 
   return (
     <React.Fragment>
-      {window.location.href.includes("/citizen") ? <Timeline currentStep={3} /> : <Timeline currentStep={3} />}
+      {/* Keep step headers and reservation controls on the standalone form path. */}
+      {!embedded && <>
+{window.location.href.includes("/citizen") ? <Timeline currentStep={3} /> : <Timeline currentStep={3} />}
       <Card>
         <CardSubHeader>
         <div className="chb-chbaddress-details-fullwidth">
@@ -178,14 +186,18 @@ const CHBAddressDetails = ({ t, config, onSelect, userType, formData, value = fo
         </CardSubHeader>
         <ChbCancellationPolicy slotDetail={value?.bookingSlotDetails} SlotSearchData={value}/>
       </Card>
-      <FormStep
+      </>}
+      <CHBSectionForm embedded={embedded}
         config={config}
         onSelect={goNext}
         onSkip={onSkip}
         t={t}
-        isDisabled={!pincode || !city || !streetName || !houseNo || !landmark || !locality}
+        isDisabled={!validPincode.test(pincode) || !city || !streetName || !houseNo || !landmark || !locality}
       >
+        <div className={embedded ? "chb-detail-fields" : undefined}>
+
         <div>
+          {/* Pincode starts the address grid and still drives the city and locality lookup. */}
           <CardLabel>{`${t("CHB_PINCODE")}`} <span className="check-page-link-button">*</span></CardLabel>
           <TextInput
             t={t}
@@ -193,19 +205,22 @@ const CHBAddressDetails = ({ t, config, onSelect, userType, formData, value = fo
             isMandatory={false}
             optionKey="i18nKey"
             name="pincode"
+            inputMode="numeric"
             value={pincode}
             onChange={setAddressPincode}
             placeholder="Enter Pincode"
             className={user.type === "EMPLOYEE" ? "form-field-width--employee-50" : "form-field-width--citizen-86"}
             ValidationRequired={true}
             validation={{
-              pattern: "[0-9]{6}",
+              pattern: PINCODE_PATTERN,
+              isRequired: true,
               type: "text",
               title: t("CHB_ADDRESS_PINCODE_INVALID"),
             }}
-            minLength={6}
-            maxLength={6}
           />
+        </div>
+        <div>
+          {/* The resolved city is displayed beside the pincode. */}
           <CardLabel>{`${t("CHB_CITY")}`} <span className="check-page-link-button">*</span></CardLabel>
           <TextInput
             t={t}
@@ -219,6 +234,9 @@ const CHBAddressDetails = ({ t, config, onSelect, userType, formData, value = fo
             onChange={setCity}
             disabled={true}
           />
+        </div>
+        <div>
+          {/* The locality dropdown starts the second address row. */}
           <CardLabel>{`${t("CHB_LOCALITY")}`} <span className="check-page-link-button">*</span></CardLabel>
           <TextInput
             t={t}
@@ -232,6 +250,9 @@ const CHBAddressDetails = ({ t, config, onSelect, userType, formData, value = fo
             onChange={selectLocality}
             disabled={true}
           />
+        </div>
+        <div>
+          {/* Street name appears alongside locality. */}
           <CardLabel>{`${t("CHB_STREET_NAME")}`} <span className="check-page-link-button">*</span></CardLabel>
           <TextInput
             t={t}
@@ -250,6 +271,9 @@ const CHBAddressDetails = ({ t, config, onSelect, userType, formData, value = fo
               title: t("CHB_STREET_NAME_ERROR_MESSAGE"),
             })}
           />
+        </div>
+        <div className="chb-flow-wide">
+          {/* The house number uses its own full-width row. */}
           <CardLabel>{`${t("CHB_HOUSE_NO")}`} <span className="check-page-link-button">*</span></CardLabel>
           <TextInput
             t={t}
@@ -269,6 +293,9 @@ const CHBAddressDetails = ({ t, config, onSelect, userType, formData, value = fo
               title: t("CHB_HOUSE_NO_ERROR_MESSAGE"),
             })}
           />
+        </div>
+        <div className="chb-flow-wide">
+          {/* The landmark textarea spans both columns. */}
           <CardLabel>{`${t("CHB_LANDMARK")}`} <span className="check-page-link-button">*</span></CardLabel>
           <TextArea
             t={t}
@@ -289,7 +316,8 @@ const CHBAddressDetails = ({ t, config, onSelect, userType, formData, value = fo
             })}
           />
         </div>
-      </FormStep>
+      </div>
+      </CHBSectionForm>
       {showToast && (
         <Toast
           error={showToast.error}

@@ -90,6 +90,8 @@ public class UserSearchResponseContent {
     private String fatherName;
     private String motherName;
     private String spouseName;
+    private String caste;
+    private Boolean isSpeciallyAbled;
     private Boolean isIdentityVerified;
 
     @JsonFormat(pattern = "dd-MM-yyyy HH:mm:ss")
@@ -102,7 +104,6 @@ public class UserSearchResponseContent {
 
     private Integer edittedCount;
     private String lastLoginMethod;
-    private String familyId;
 
     @JsonFormat(pattern = "dd-MM-yyyy HH:mm:ss")
     private Date createdDate;
@@ -207,13 +208,14 @@ public class UserSearchResponseContent {
             this.fatherName = user.getFatherName();
             this.motherName = user.getMotherName();
             this.spouseName = user.getSpouseName();
+            this.caste = user.getCaste();
+            this.isSpeciallyAbled = user.getIsSpeciallyAbled();
             this.isIdentityVerified = user.getIsIdentityVerified();
             this.identityVerifiedDate = user.getIdentityVerifiedDate();
             this.identityVerifiedSource = user.getIdentityVerifiedSource();
             this.lastResyncDate = user.getLastResyncDate();
             this.edittedCount = user.getEdittedCount();
             this.lastLoginMethod = user.getLastLoginMethod();
-            this.familyId = user.getFamilyId();
         }
 
         if (includes != null && includes.contains(ProfileIncludeEntity.ADDRESS)) {
@@ -225,6 +227,11 @@ public class UserSearchResponseContent {
         }
     }
 
+    /**
+     * Extracts and maps correspondence address attributes from domain user to response fields.
+     *
+     * @param user source domain user
+     */
     private void mapCorrespondenceAddress(User user) {
         if (user.getCorrespondenceAddress() != null) {
             this.correspondenceAddress = user.getCorrespondenceAddress().getAddress();
@@ -233,6 +240,11 @@ public class UserSearchResponseContent {
         }
     }
 
+    /**
+     * Extracts and maps permanent address attributes from domain user to response fields.
+     *
+     * @param user source domain user
+     */
     private void mapPermanentAddress(User user) {
         if (user.getPermanentAddress() != null) {
             this.permanentAddress = user.getPermanentAddress().getAddress();
@@ -241,7 +253,12 @@ public class UserSearchResponseContent {
         }
     }
 
-
+    /**
+     * Converts domain roles collection into contract {@link RoleRequest} DTOs.
+     *
+     * @param roleEntities set of domain role entities
+     * @return non-null set of role contract objects
+     */
     private Set<RoleRequest> convertDomainRolesToContract(Set<Role> roleEntities) {
         if (roleEntities == null) return new HashSet<>();
         return roleEntities.stream().map(RoleRequest::new).collect(Collectors.toSet());
@@ -314,7 +331,6 @@ public class UserSearchResponseContent {
         user.setLastResyncDate(this.lastResyncDate);
         user.setEdittedCount(this.edittedCount);
         user.setLastLoginMethod(this.lastLoginMethod);
-        user.setFamilyId(this.familyId);
  
         // Address mappings
         if (this.permanentAddress != null || this.permanentCity != null || this.permanentPinCode != null) {
@@ -353,5 +369,32 @@ public class UserSearchResponseContent {
         }
 
         return user;
+    }
+
+    /**
+     * Gets the alternate mobile number (camelCase getter for JSON serialization).
+     *
+     * @return alternate mobile number
+     */
+    public String getAlternateMobileNumber() {
+        return this.alternatemobilenumber;
+    }
+
+    /**
+     * Gets the guardian name.
+     *
+     * @return guardian name
+     */
+    public String getGuardian() {
+        return this.fatherOrHusbandName;
+    }
+
+    /**
+     * Gets the guardian relation string.
+     *
+     * @return guardian relation string
+     */
+    public String getGuardianRelation() {
+        return this.relationship != null ? this.relationship.name() : null;
     }
 }

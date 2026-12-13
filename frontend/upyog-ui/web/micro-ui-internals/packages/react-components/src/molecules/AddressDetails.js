@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useForm, Controller } from "react-hook-form";
-import { CardLabel, TextInput,TextArea,Dropdown,FormStep } from "../index";  //imported all from our common library
+import { CardLabel, TextInput, TextArea, Dropdown, FormStep, UploadFile } from "../index";  //imported all from our common library
 import { useLocation } from "react-router-dom";
 
 
@@ -56,7 +56,7 @@ import { useLocation } from "react-router-dom";
  *        2. Calling modules across Edit, Renew & Draft flows must pass prefilled data using the standardized `addressData` prop payload documented above.
  */
 
-const AddressDetails = ({ t, config, onSelect, formData, isEdit, addressData, labels = {}, disableFields = {} }) => {
+const AddressDetails = ({  t, config = {}, onSelect, formData, isEdit, addressData, labels = {}, disableFields = {}  }) => {
   const { data: allCities, isLoading } = Digit.Hooks.useTenants();
   let validation = {};
   const convertToObject = (String) => String ? { i18nKey: String, code: String, value: String } : null;
@@ -88,8 +88,8 @@ const AddressDetails = ({ t, config, onSelect, formData, isEdit, addressData, la
   const location = useLocation();
   const usedAddressTypes = location.state?.usedAddressTypes || [];
 
-  const inputStyles = {width:user.type === "EMPLOYEE" ? "50%" : "100%"};
-  
+  const inputStyles = { width: user.type === "EMPLOYEE" ? "50%" : "100%" };
+
   const availableAddressTypeOptions = useMemo(() => {
     const allOptions = [
       { name: "Correspondence", code: "CORRESPONDENCE", i18nKey: "COMMON_ADDRESS_TYPE_CORRESPONDENCE" },
@@ -104,6 +104,9 @@ const AddressDetails = ({ t, config, onSelect, formData, isEdit, addressData, la
     return allOptions.filter(opt => !usedAddressTypes.includes(opt.code));
   }, [usedAddressTypes]);
 
+  const [addressProof, setAddressProof] = useState(formData?.addressProof || null);
+  const [fileError, setFileError] = useState("");
+
   const { data: fetchedLocalities, isLoading: isLoadingLocalities } = Digit.Hooks.useBoundaryLocalities(
     city?.code,
     "revenue",
@@ -113,19 +116,37 @@ const AddressDetails = ({ t, config, onSelect, formData, isEdit, addressData, la
     t
   );
 
+  // Handle the uploading of Address Details
+  const handleProofUpload = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const allowed = ["image/jpeg", "image/png", "image/jpg", "application/pdf"];
+    if (!allowed.includes(file.type)) {
+      setFileError(t("PROFILE_ADDRESS_PROOF_INVALID_TYPE"));
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setFileError(t("PROFILE_ADDRESS_PROOF_SIZE_EXCEEDED"));
+      return;
+    }
+    setFileError("");
+    setAddressProof(file);
+    onSelect((prev) => ({ ...prev, addressProof: file }));
+  };
+
   let structuredLocality = [];
   fetchedLocalities &&
     fetchedLocalities.map((local, index) => {
       structuredLocality.push({ i18nKey: local.i18nkey, code: local.code, label: local.label, area: local.area, boundaryNum: local.boundaryNum });
     });
-  
+
   const goNext = () => {
     let ownerAddress = formData.address;
     let addressStep = { ...ownerAddress, pincode, city, locality, houseNo, landmark, addressLine1, addressLine2, streetName, addressType };
     onSelect(config.key, { ...formData[config.key], ...addressStep }, false);
     // Checks if the `config` is undefined, and if so, calls the `onSelect` function with the `addressStep` object.
-   // This ensures that the address step is selected when no specific configuration is provided.
-    if(config===undefined){
+    // This ensures that the address step is selected when no specific configuration is provided.
+    if (config === undefined) {
       onSelect(addressStep);
     }
   };
@@ -133,212 +154,223 @@ const AddressDetails = ({ t, config, onSelect, formData, isEdit, addressData, la
     containing the address details and calls the `onSelect` function with it.
    **/
   useEffect(() => {
-    if (config === undefined && houseNo && city && locality && pincode && pincode.length === 6 && addressLine1 && streetName && addressLine2) {
-      let addressStep = { pincode, city, locality, houseNo, landmark, addressLine1, addressLine2, streetName, addressType };
-      onSelect(addressStep);
-    }
-  }, [pincode, city, locality, houseNo, landmark, addressLine1, addressLine2, streetName, addressType]);
+    onSelect((prev) => ({...prev, addressType, houseNo, streetName, addressLine1, addressLine2, landmark, city, locality, pincode}));
+  }, [addressType, houseNo, streetName, addressLine1, addressLine2, landmark, city, locality, pincode]);
+
   return (
     <React.Fragment>
-        <FormStep
+      <FormStep
         config={config}
         onSelect={goNext}
         t={t}
-        isDisabled={!houseNo || !city || !locality || !pincode || pincode.length !== 6 || !addressLine1||!streetName||!addressLine2}
-        >
-    <div>
-    <CardLabel>{`${t(labels?.addressType || "COMMON_ADDRESS_TYPE")}`} <span className="check-page-link-button">*</span></CardLabel>
-    <Dropdown
-      className="form-field"
-      selected={addressType}
-      select={setAddressType}
-      disable={isEdit || disableFields?.addressType}
-      option={availableAddressTypeOptions}
-      optionCardStyles={{ overflowY: "auto", maxHeight: "300px" }}
-      optionKey="i18nKey"
-      t={t}
-      style={inputStyles} 
-      placeholder={"Select Address Type"}
-    />
-    <CardLabel>{`${t(labels?.houseNo || "HOUSE_NO")}`} <span className="check-page-link-button">*</span></CardLabel>
-      <TextInput
-        t={t}
-        type={"text"}
-        isMandatory={false}
-        optionKey="i18nKey"
-        name="houseNo"
-        value={houseNo}
-        style={inputStyles}
-        placeholder={"Enter House No"}
-        onChange={(e) => {
-            setHouseNo(e.target.value);
-        }}
+        isDisabled={!houseNo || !city || !locality || !pincode || pincode.length !== 6 || !addressLine1 || !streetName || !addressLine2}
+      >
+        <div>
+          <CardLabel>{`${t(labels?.addressType || "COMMON_ADDRESS_TYPE")}`} <span className="check-page-link-button">*</span></CardLabel>
+          <Dropdown
+            className="form-field"
+            selected={addressType}
+            select={setAddressType}
+            disable={isEdit || disableFields?.addressType}
+            option={availableAddressTypeOptions}
+            optionCardStyles={{ overflowY: "auto", maxHeight: "300px" }}
+            optionKey="i18nKey"
+            t={t}
+            style={inputStyles}
+            placeholder={"Select Address Type"}
+          />
+          <CardLabel>{`${t(labels?.houseNo || "HOUSE_NO")}`} <span className="check-page-link-button">*</span></CardLabel>
+          <TextInput
+            t={t}
+            type={"text"}
+            isMandatory={false}
+            optionKey="i18nKey"
+            name="houseNo"
+            value={houseNo}
+            disable={isEdit}
+            style={inputStyles}
+            placeholder={"Enter House No"}
+            onChange={(e) => {
+              setHouseNo(e.target.value);
+            }}
         disable={disableFields?.houseNo}
-        ValidationRequired={true}
-        validation={{
-          isRequired: true,
-          pattern: "^[a-zA-Z0-9 ,\\-]+$",
-          title: t("HOUSE_NO_ERROR_MESSAGE"),
-        }}
-      />
+            ValidationRequired={true}
+            validation={{
+              isRequired: true,
+              pattern: "^[a-zA-Z0-9 ,\\-]+$",
+              title: t("HOUSE_NO_ERROR_MESSAGE"),
+            }}
+          />
 
-      <CardLabel>{`${t(labels?.streetName || "STREET_NAME")}`} <span className="check-page-link-button">*</span></CardLabel>
-      <TextInput
-        t={t}
-        type={"text"}
-        isMandatory={false}
-        optionKey="i18nKey"
-        name="streetName"
-        value={streetName}
-        style={inputStyles}
-        placeholder={"Enter Street Name"}
-        onChange={(e) => {
-          setstreetName(e.target.value);
-        }}
+          <CardLabel>{`${t(labels?.streetName || "STREET_NAME")}`} <span className="check-page-link-button">*</span></CardLabel>
+          <TextInput
+            t={t}
+            type={"text"}
+            isMandatory={false}
+            optionKey="i18nKey"
+            name="streetName"
+            value={streetName}
+            style={inputStyles}
+            placeholder={"Enter Street Name"}
+            onChange={(e) => {
+              setstreetName(e.target.value);
+            }}
         disable={disableFields?.streetName}
-        ValidationRequired={true}
-        validation={{
-          pattern: "^[a-zA-Z0-9 ,\\-]+$",
-          title: t("STREET_NAME_ERROR_MESSAGE"),
-        }}
-      />
+            ValidationRequired={true}
+            validation={{
+              pattern: "^[a-zA-Z0-9 ,\\-]+$",
+              title: t("STREET_NAME_ERROR_MESSAGE"),
+            }}
+          />
 
-      <CardLabel>{`${t(labels?.addressLine1 || "ADDRESS_LINE1")}`} <span className="check-page-link-button">*</span></CardLabel>
-      <TextInput
-        t={t}
-        type={"text"}
-        isMandatory={false}
-        optionKey="i18nKey"
-        name="addressLine1"
-        value={addressLine1}
-        style={inputStyles}
-        placeholder={"Enter Address"}
-        onChange={(e) => {
-          setAddressLine1(e.target.value);
-        }}
+          <CardLabel>{`${t(labels?.addressLine1 || "ADDRESS_LINE1")}`} <span className="check-page-link-button">*</span></CardLabel>
+          <TextInput
+            t={t}
+            type={"text"}
+            isMandatory={false}
+            optionKey="i18nKey"
+            name="addressLine1"
+            value={addressLine1}
+            style={inputStyles}
+            placeholder={"Enter Address"}
+            onChange={(e) => {
+              setAddressLine1(e.target.value);
+            }}
         disable={disableFields?.addressLine1}
-        ValidationRequired={false}
-        {...(validation = {
-          isRequired: false,
-          pattern: "^[a-zA-Z,-/ ]*$",
-          title: t("ADDRESS_ERROR_MESSAGE"),
-        })}
-      />
+            ValidationRequired={false}
+            {...(validation = {
+              isRequired: false,
+              pattern: "^[a-zA-Z,-/ ]*$",
+              title: t("ADDRESS_ERROR_MESSAGE"),
+            })}
+          />
 
-      <CardLabel>{`${t(labels?.addressLine2 || "ADDRESS_LINE2")}`} <span className="check-page-link-button">*</span></CardLabel>
-      <TextInput
-        t={t}
-        type={"text"}
-        isMandatory={false}
-        optionKey="i18nKey"
-        name="addressLine2"
-        value={addressLine2}
-        style={inputStyles}
-        placeholder={"Enter Address"}
-        onChange={(e) => {
-         setAddressLine2(e.target.value);
-        }}
+          <CardLabel>{`${t(labels?.addressLine2 || "ADDRESS_LINE2")}`} <span className="check-page-link-button">*</span></CardLabel>
+          <TextInput
+            t={t}
+            type={"text"}
+            isMandatory={false}
+            optionKey="i18nKey"
+            name="addressLine2"
+            value={addressLine2}
+            style={inputStyles}
+            placeholder={"Enter Address"}
+            onChange={(e) => {
+              setAddressLine2(e.target.value);
+            }}
         disable={disableFields?.addressLine2}
-        ValidationRequired={false}
-        {...(validation = {
-          isRequired: false,
-          pattern: "^[a-zA-Z,-/ ]*$",
-          title: t("ADDRESS_ERROR_MESSAGE"),
-        })}
-      />
+            ValidationRequired={false}
+            {...(validation = {
+              isRequired: false,
+              pattern: "^[a-zA-Z,-/ ]*$",
+              title: t("ADDRESS_ERROR_MESSAGE"),
+            })}
+          />
 
-      <CardLabel>{`${t(labels?.landmark || "LANDMARK")}`}</CardLabel>
-      <TextInput
-        t={t}
-        type={"textarea"}
-        isMandatory={false}
-        optionKey="i18nKey"
-        name="landmark"
-        value={landmark}
-        style={inputStyles}
-        placeholder={"Enter Landmark"}
-        onChange={(e) => {
-          setLandmark(e.target.value);
-        }}
+          <CardLabel>{`${t(labels?.landmark || "LANDMARK")}`}</CardLabel>
+          <TextInput
+            t={t}
+            type={"textarea"}
+            isMandatory={false}
+            optionKey="i18nKey"
+            name="landmark"
+            value={landmark}
+            style={inputStyles}
+            placeholder={"Enter Landmark"}
+            onChange={(e) => {
+              setLandmark(e.target.value);
+            }}
         disable={disableFields?.landmark}
-        ValidationRequired={true}
-        validation={{
-          isRequired: false,
-          pattern: "^[a-zA-Z0-9 ]+$",
-          title: t("LANDMARK_ERROR_MESSAGE"),
-        }}
-      />
+            ValidationRequired={true}
+            validation={{
+              isRequired: false,
+              pattern: "^[a-zA-Z0-9 ]+$",
+              title: t("LANDMARK_ERROR_MESSAGE"),
+            }}
+          />
 
-      <CardLabel>{`${t(labels?.city || "CITY")}`} <span className="check-page-link-button">*</span></CardLabel>
-      <Controller
-        control={control}
-        name={"city"}
-        defaultValue={city}
-        rules={{ required: t("CORE_COMMON_REQUIRED_ERRMSG") }}
-        render={({field}) => (
-          <Dropdown
-            className="form-field"
-            selected={city}
-            select={setCity}
-            option={allCities}
+          <CardLabel>{`${t(labels?.city || "CITY")}`} <span className="check-page-link-button">*</span></CardLabel>
+          <Controller
+            control={control}
+            name={"city"}
+            defaultValue={city}
+            rules={{ required: t("CORE_COMMON_REQUIRED_ERRMSG") }}
+            render={({ field }) => (
+              <Dropdown
+                className="form-field"
+                selected={city}
+                select={setCity}
+                option={allCities}
             disable={disableFields?.city}
-            optionCardStyles={{ overflowY: "auto", maxHeight: "300px" }}
-            optionKey="i18nKey"
-            t={t}
-            style={inputStyles}
-            placeholder={"Select"}
+                optionCardStyles={{ overflowY: "auto", maxHeight: "300px" }}
+                optionKey="i18nKey"
+                t={t}
+                style={inputStyles}
+                placeholder={"Select"}
+                disable={isEdit}
           />
-        )}
-      />
+            )}
+          />
 
-      <CardLabel>{`${t(labels?.locality || "LOCALITY")}`} <span className="check-page-link-button">*</span></CardLabel>
-      <Controller
-        control={control}
-        name={"locality"}
-        defaultValue={locality}
-        rules={{ required: t("CORE_COMMON_REQUIRED_ERRMSG") }}
-        render={({field}) => (
-          <Dropdown
-            className="form-field"
-            selected={locality}
-            select={setLocality}
-            option={structuredLocality}
+          <CardLabel>{`${t(labels?.locality || "LOCALITY")}`} <span className="check-page-link-button">*</span></CardLabel>
+          <Controller
+            control={control}
+            name={"locality"}
+            defaultValue={locality}
+            rules={{ required: t("CORE_COMMON_REQUIRED_ERRMSG") }}
+            render={({ field }) => (
+              <Dropdown
+                className="form-field"
+                selected={locality}
+                select={setLocality}
+                option={structuredLocality}
             disable={disableFields?.locality}
-            optionCardStyles={{ overflowY: "auto", maxHeight: "300px" }}
-            optionKey="i18nKey"
-            t={t}
-            style={inputStyles}
-            placeholder={"Select"}
+                optionCardStyles={{ overflowY: "auto", maxHeight: "300px" }}
+                optionKey="i18nKey"
+                t={t}
+                style={inputStyles}
+                placeholder={"Select"}
+                disable={isEdit}
           />
-        )}
-      />
+            )}
+          />
 
-      <CardLabel>{`${t(labels?.pincode || "PINCODE")}`} <span className="check-page-link-button">*</span></CardLabel>
-      <TextInput
-        t={t}
-        type="text"
-        isMandatory={false}
-        optionKey="i18nKey"
-        name="pincode"
-        value={pincode}
-        onChange={(e) => {
-          const val = e.target.value.replace(/\D/g, "").slice(0, 6);
-          setPincode(val);
-        }}
+          <CardLabel>{`${t(labels?.pincode || "PINCODE")}`} <span className="check-page-link-button">*</span></CardLabel>
+          <TextInput
+            t={t}
+            type="text"
+            isMandatory={false}
+            optionKey="i18nKey"
+            name="pincode"
+            value={pincode}
+            onChange={(e) => {
+              const val = e.target.value.replace(/\D/g, "").slice(0, 6);
+              setPincode(val);
+            }}
         disable={disableFields?.pincode}
-        style={inputStyles}
-        placeholder="Enter Pincode"
-        ValidationRequired={true}
-        validation={{
-            required: true,
-            pattern: "^[0-9]{6}$",
-            title: t("SV_ADDRESS_PINCODE_INVALID"),
-          }}
-          minlength={6}
-          maxLength={6}
+            style={inputStyles}
+            placeholder="Enter Pincode"
+            ValidationRequired={true}
+            validation={{
+              required: true,
+              pattern: "^[0-9]{6}$",
+              title: t("SV_ADDRESS_PINCODE_INVALID"),
+            }}
+            minlength={6}
+            maxLength={6}
+              disable={isEdit}
       />
-    </div>
-    </FormStep>
+      <CardLabel>{t("PROFILE_ADDRESS_PROOF")} <span className="check-page-link-button">*</span></CardLabel>
+      <UploadFile
+        accept=".jpg,.jpeg,.png,.pdf"
+        onUpload={handleProofUpload}
+        onDelete={() => { setAddressProof(null); onSelect((prev) => ({ ...prev, addressProof: null })); }}
+        file={addressProof}
+        message={t("PROFILE_NO_FILE_SELECTED")}
+        iserror={fileError}
+      />
+        </div>
+      </FormStep>
     </React.Fragment>
   );
 };

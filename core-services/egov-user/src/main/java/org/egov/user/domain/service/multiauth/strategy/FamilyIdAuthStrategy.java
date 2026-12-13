@@ -15,6 +15,7 @@ import org.egov.user.web.contract.OtpValidateRequest;
 import org.egov.user.web.contract.multiauth.AuthType;
 import org.egov.user.web.contract.multiauth.LoginV2Request;
 import org.egov.common.contract.request.RequestInfo;
+import org.egov.user.config.UserConfiguration;
 import org.egov.user.domain.service.utils.EncryptionDecryptionUtil;
 import org.egov.user.domain.service.utils.UserConstants;
 import org.egov.user.util.MaskUtils;
@@ -23,15 +24,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 
-import org.springframework.web.client.HttpStatusCodeException;
-import org.springframework.web.client.RestTemplate;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -54,9 +49,7 @@ public class FamilyIdAuthStrategy implements MultiAuthStrategy {
     private final UserRepository userRepository;
     private final OtpRepository otpRepository;
     private final EncryptionDecryptionUtil encryptionDecryptionUtil;
-    private final RestTemplate restTemplate;
-
-    private final org.egov.user.config.UserConfiguration userConfiguration;
+    private final UserConfiguration userConfiguration;
     private final Map<String, Integer> invalidOtpAttempts = new ConcurrentHashMap<>();
 
     /**
@@ -66,7 +59,6 @@ public class FamilyIdAuthStrategy implements MultiAuthStrategy {
      * @param userRepository           user repository for persistence lookups
      * @param otpRepository            OTP repository for OTP validation
      * @param encryptionDecryptionUtil utility for encrypted criteria and decryption
-     * @param restTemplate             HTTP client for invoking state JIT family provisioning
      * @param userConfiguration        application configuration properties
      */
     @Autowired
@@ -74,31 +66,12 @@ public class FamilyIdAuthStrategy implements MultiAuthStrategy {
                                 UserRepository userRepository,
                                 OtpRepository otpRepository,
                                 EncryptionDecryptionUtil encryptionDecryptionUtil,
-                                @Autowired(required = false) RestTemplate restTemplate,
-                                @Autowired(required = false) org.egov.user.config.UserConfiguration userConfiguration) {
+                                @Autowired(required = false) UserConfiguration userConfiguration) {
         this.userService = userService;
         this.userRepository = userRepository;
         this.otpRepository = otpRepository;
         this.encryptionDecryptionUtil = encryptionDecryptionUtil;
-        this.restTemplate = restTemplate;
         this.userConfiguration = userConfiguration;
-    }
-
-    /**
-     * Constructor without RestTemplate for testing scenarios.
-     *
-     * @param userService              user domain service for provisioning
-     * @param userRepository           user repository for persistence lookups
-     * @param otpRepository            OTP repository for OTP validation
-     * @param encryptionDecryptionUtil utility for encrypted criteria and decryption
-     * @param userConfiguration        application configuration properties
-     */
-    public FamilyIdAuthStrategy(UserService userService,
-                                UserRepository userRepository,
-                                OtpRepository otpRepository,
-                                EncryptionDecryptionUtil encryptionDecryptionUtil,
-                                org.egov.user.config.UserConfiguration userConfiguration) {
-        this(userService, userRepository, otpRepository, encryptionDecryptionUtil, null, userConfiguration);
     }
 
     /**
@@ -113,7 +86,7 @@ public class FamilyIdAuthStrategy implements MultiAuthStrategy {
                                 UserRepository userRepository,
                                 OtpRepository otpRepository,
                                 EncryptionDecryptionUtil encryptionDecryptionUtil) {
-        this(userService, userRepository, otpRepository, encryptionDecryptionUtil, null, null);
+        this(userService, userRepository, otpRepository, encryptionDecryptionUtil, null);
     }
 
     private boolean isFixedOTPEnabled() {
@@ -241,7 +214,6 @@ public class FamilyIdAuthStrategy implements MultiAuthStrategy {
                             selectedUser.getId(), e.getMessage());
                 }
             }
-            triggerFamilyJitProvision(selectedUser, request);
             return AuthenticatedUserResult.builder()
                     .user(selectedUser)
                     .isNewUser(false)
@@ -289,7 +261,6 @@ public class FamilyIdAuthStrategy implements MultiAuthStrategy {
                             user.getId(), e.getMessage());
                 }
             }
-            triggerFamilyJitProvision(user, request);
             return AuthenticatedUserResult.builder()
                     .user(user)
                     .isNewUser(false)
@@ -329,74 +300,11 @@ public class FamilyIdAuthStrategy implements MultiAuthStrategy {
             throw new CustomException(UserConstants.ERROR_ACCOUNT_INACTIVE, UserConstants.MSG_ACCOUNT_INACTIVE);
         }
 
-        triggerFamilyJitProvision(createdUser, request);
         return AuthenticatedUserResult.builder()
                 .user(createdUser)
                 .isNewUser(true)
                 .authType(AuthType.FAMILY_ID)
                 .build();
-    }
-
-    /**
-     * Triggers JIT family existence check and member mapping in upyog-family-service.
-     * Ensures family aggregate is created and member is mapped upon successful OTP verification.
-     *
-     * @param user    authenticated citizen domain user
-     * @param request login request containing referenceId / familyId
-     */
-    private void triggerFamilyJitProvision(User user, LoginV2Request request) {
-        if (user == null || (StringUtils.isBlank(request.getFamilyId()) && StringUtils.isBlank(request.getReferenceId()))) {
-            return;
-        }
-        if (restTemplate == null) {
-            log.debug("[FAMILY-AUTH-STRATEGY] RestTemplate not configured, skipping JIT family notification");
-            return;
-        }
-        try {
-            String host = (userConfiguration != null && StringUtils.isNotBlank(userConfiguration.getFamilyServiceHost()))
-                    ? userConfiguration.getFamilyServiceHost()
-                    : "http://localhost:8092/";
-            String endpoint = (userConfiguration != null && StringUtils.isNotBlank(userConfiguration.getFamilyServiceStateJitEndpoint()))
-                    ? userConfiguration.getFamilyServiceStateJitEndpoint()
-                    : "/family/v1/state/_jitProvision";
-
-            String url = host + (endpoint.startsWith("/") ? endpoint.substring(1) : endpoint);
-
-            Map<String, Object> jitRequest = new HashMap<>();
-            jitRequest.put("RequestInfo", request.getRequestInfo());
-            jitRequest.put("referenceId", request.getReferenceId());
-            jitRequest.put("stateFamilyId", request.getFamilyId());
-            jitRequest.put("tenantId", request.getTenantId());
-            jitRequest.put("userUuid", user.getUuid());
-            jitRequest.put("selectedMemberId", request.getSelectedMemberId());
-            jitRequest.put("mobileNumber", request.getMobileNumber());
-            jitRequest.put("aadhaarNumber", request.getAadhaarNumber());
-
-            log.info("[FAMILY-AUTH-STRATEGY] Triggering JIT Family & Member check in upyog-family-service at {}: familyId={}, userUuid={}",
-                    url, request.getFamilyId(), user.getUuid());
-
-            restTemplate.postForObject(url, jitRequest, Map.class);
-            log.info("[FAMILY-AUTH-STRATEGY] JIT Family check & member mapping completed successfully for user: {}", user.getUuid());
-        } catch (HttpStatusCodeException e) {
-            log.error("[FAMILY-AUTH-STRATEGY] upyog-family-service rejected JIT provision with status {}: {}",
-                    e.getStatusCode(), e.getResponseBodyAsString());
-            String errorCode = UserConstants.ERROR_INVALID_REQUEST;
-            String errorMessage = "User already belongs to another active family";
-            try {
-                JsonNode root = new ObjectMapper().readTree(e.getResponseBodyAsString());
-                JsonNode errors = root.get("Errors");
-                if (errors != null && errors.isArray() && errors.size() > 0) {
-                    JsonNode firstError = errors.get(0);
-                    if (firstError.has("code")) errorCode = firstError.get("code").asText();
-                    if (firstError.has("message")) errorMessage = firstError.get("message").asText();
-                }
-            } catch (Exception parseEx) {
-                log.warn("[FAMILY-AUTH-STRATEGY] Could not parse error response from family service: {}", parseEx.getMessage());
-            }
-            throw new CustomException(errorCode, errorMessage);
-        } catch (Exception e) {
-            log.warn("[FAMILY-AUTH-STRATEGY] Non-blocking: upyog-family-service JIT notification encountered: {}", e.getMessage());
-        }
     }
 
     /**

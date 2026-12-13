@@ -1,10 +1,12 @@
 package org.egov.user.domain.service.profile;
 
+import org.egov.common.contract.request.RequestInfo;
 import org.egov.tracer.model.CustomException;
 import org.egov.tracer.model.Error;
 import org.egov.user.domain.model.User;
 import org.egov.user.web.contract.profile.AadhaarCitizenVerifyRequest;
 import org.egov.user.web.contract.profile.AadhaarCitizenVerifyResponse;
+import org.egov.user.web.contract.profile.AadhaarSearchRequest;
 import org.egov.user.web.contract.profile.ProfileCreateRequest;
 import org.egov.user.web.contract.profile.ProfileIncludeEntity;
 import org.egov.user.web.contract.profile.ProfileInitRequest;
@@ -61,6 +63,17 @@ public interface ProfileService {
     User updateProfile(ProfileUpdateRequest request);
 
     /**
+     * Updates citizen profile with Section 8 non-editable field protection and version tracking,
+     * supporting trusted inter-service caller context.
+     *
+     * @param request            profile update request payload
+     * @param isInterServiceCall true when invoked directly by a trusted backend microservice
+     * @return updated citizen user profile with decrypted details
+     * @throws org.egov.tracer.model.CustomException if non-editable fields are modified without re-sync
+     */
+    User updateProfile(ProfileUpdateRequest request, boolean isInterServiceCall);
+
+    /**
      * Searches citizen profiles by criteria with decrypted PII attributes, resolving requested entity sections.
      *
      * @param request profile search request payload
@@ -91,6 +104,20 @@ public interface ProfileService {
      * @throws org.egov.tracer.model.CustomException if search criteria are empty or malformed
      */
     List<User> searchProfile(ProfileSearchRequest request, Set<ProfileIncludeEntity> includes, List<Error> enrichmentErrors);
+
+    /**
+     * Searches citizen profiles with explicit inter-service caller context.
+     *
+     * @param request            profile search request payload
+     * @param includes           pre-resolved include flags
+     * @param enrichmentErrors   optional list to collect partial enrichment errors
+     * @param isInterServiceCall true when invoked directly by a trusted backend microservice
+     * @return list of matching decrypted citizen profiles
+     */
+    List<User> searchProfile(ProfileSearchRequest request,
+                             Set<ProfileIncludeEntity> includes,
+                             List<Error> enrichmentErrors,
+                             boolean isInterServiceCall);
 
     /**
      * Resolves and normalizes requested entity inclusion flags (PROFILE, ADDRESS, DOCUMENT).
@@ -133,4 +160,22 @@ public interface ProfileService {
      * @throws org.egov.tracer.model.CustomException if mobile numbers do not match or Aadhaar is already linked to another account
      */
     AadhaarCitizenVerifyResponse verifyLoggedInCitizenProfile(AadhaarCitizenVerifyRequest request);
+
+    /**
+     * Marks an existing citizen profile as Aadhaar-verified after inter-service e-KYC OTP success.
+     *
+     * @param userUuid           citizen UUID
+     * @param fullAadhaarTwelve  verified 12-digit Aadhaar number
+     * @param tenantId           tenant identifier
+     * @param requestInfo        request context
+     */
+    void markCitizenVerifiedAfterAadhaarEkyc(String userUuid, String fullAadhaarTwelve, String tenantId, RequestInfo requestInfo);
+
+    /**
+     * Searches citizen profiles specifically by Aadhaar number (Restricted to internal services).
+     *
+     * @param request Aadhaar search request containing Aadhaar number, tenantId, and RequestInfo
+     * @return list containing the matching decrypted citizen profile, or empty list if not found
+     */
+    List<User> searchProfileByAadhaar(AadhaarSearchRequest request);
 }

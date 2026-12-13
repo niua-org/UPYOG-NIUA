@@ -16,12 +16,16 @@ const TextInput = (props) => {
     setDate(getDDMMYYYY(value));
   };
 
+  const safeStyle = typeof props?.style === "object" && props?.style !== null ? props?.style : undefined;
+  const safeTextInputStyle = typeof props?.textInputStyle === "object" && props?.textInputStyle !== null ? { ...props.textInputStyle } : {};
+
   return (
     <React.Fragment>
-      <div className={`text-input ${user_type === "employee" ? "" :"text-input-width"} ${props.className}`} style={props?.textInputStyle ? { ...props.textInputStyle} : {}}>
+      <div className={`text-input ${user_type === "employee" ? "" :"text-input-width"} ${props.className}`} style={safeTextInputStyle}>
         {props.isMandatory ? (
           <input
             type={props?.validation && props.ValidationRequired ? props?.validation?.type : (props.type || "text")}
+            inputMode={props.inputMode}
             name={props.name}
             id={props.id}
             className={`${user_type ? "employee-card-input-error" : "card-input-error"} ${props.disable && "disabled"}`}
@@ -36,7 +40,7 @@ const TextInput = (props) => {
             }}
             ref={props.inputRef}
             value={props.value}
-            style={props?.style}
+            style={safeStyle}
             defaultValue={props.defaultValue}
             minLength={props.minlength}
             maxLength={props.maxlength}
@@ -55,6 +59,7 @@ const TextInput = (props) => {
         ) : (
           <input
             type={props?.validation && props.ValidationRequired ? props?.validation?.type : (props.type || "text")}
+            inputMode={props.inputMode}
             name={props.name}
             id={props.id}
             className={`${user_type ? "employee-card-input" : "citizen-card-input"} ${props.disable && "disabled"} focus-visible ${props.errorStyle && "employee-card-input-error"}`}
@@ -69,7 +74,7 @@ const TextInput = (props) => {
             }}
             ref={props.inputRef}
             value={props.value}
-            style={props?.style}
+            style={safeStyle}
             defaultValue={props.defaultValue}
             minLength={props.minlength}
             maxLength={props.maxlength}

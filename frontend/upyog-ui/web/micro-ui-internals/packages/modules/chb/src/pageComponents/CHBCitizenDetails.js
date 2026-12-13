@@ -1,5 +1,6 @@
+import CHBSectionForm from "../components/CHBSectionForm";
 import React, { useEffect, useState } from "react";
-import { FormStep, TextInput, CardLabel, MobileNumber, Card,CardSubHeader } from "@nudmcdgnpm/digit-ui-react-components";
+import { TextInput, CardLabel, MobileNumber, Card,CardSubHeader } from "@nudmcdgnpm/digit-ui-react-components";
 import { useLocation } from "react-router-dom";
 import Timeline from "../components/CHBTimeline";
 import ChbCancellationPolicy from "../components/ChbCancellationPolicy";
@@ -37,8 +38,9 @@ import { TimerValues } from "../components/TimerValues";
  * - `validation`: An object to store validation rules (currently empty).
  * - `user`: The current user's information fetched from the Digit User Service.
  */
+// The embedded mode places the existing contact fields in the wizard grid and uses the parent Review action.
 const CHBCitizenDetails
- = ({ t, config, onSelect, userType, formData,value=formData.slotlist}) => {
+ = ({ embedded = false, t, config, onSelect, userType, formData,value=formData.slotlist}) => {
   const { pathname: url } = useLocation();
   let index =window.location.href.charAt(window.location.href.length - 1);
   
@@ -111,7 +113,9 @@ const CHBCitizenDetails
    
     <React.Fragment>
       
-    {
+    {/* Keep step headers and reservation controls on the standalone form path. */}
+    {!embedded && <>
+{
       window.location.href.includes("/citizen") ?
  <Timeline currentStep={1} />
     : <Timeline currentStep={1} />
@@ -127,7 +131,8 @@ const CHBCitizenDetails
         </CardSubHeader>
         <ChbCancellationPolicy slotDetail={value?.bookingSlotDetails} SlotSearchData={value}/>
       </Card>
-    <FormStep
+      </>}
+    <CHBSectionForm embedded={embedded}
       config={config}
       onSelect={goNext}
       onSkip={onSkip}
@@ -135,7 +140,10 @@ const CHBCitizenDetails
       isDisabled={!applicantName || !mobileNumber || !emailId}
     >
       
-      <div>
+      <div className={embedded ? "chb-detail-fields" : undefined}>
+
+        <div>
+        {/* The applicant name and primary mobile share the first row. */}
         <CardLabel>{`${t("CHB_APPLICANT_NAME")}`} <span className="check-page-link-button">*</span></CardLabel>
         <TextInput
           t={t}
@@ -157,7 +165,10 @@ const CHBCitizenDetails
        
          
         />
-       
+        </div>
+
+        <div>
+        {/* The primary mobile occupies its own column alongside the applicant name. */}
         <CardLabel>{`${t("CHB_MOBILE_NUMBER")}`} <span className="check-page-link-button">*</span></CardLabel>
         <MobileNumber
           value={mobileNumber}
@@ -167,7 +178,10 @@ const CHBCitizenDetails
           onChange={(value) => setMobileNo({ target: { value } })}
           {...{ pattern: "[6-9]{1}[0-9]{9}", type: "tel", title: t("CORE_COMMON_APPLICANT_MOBILE_NUMBER_INVALID") }}
         />
+        </div>
 
+        <div>
+        {/* The optional alternate number starts the second row. */}
         <CardLabel>{`${t("CHB_ALT_MOBILE_NUMBER")}`}</CardLabel>
           <MobileNumber
             value={alternateNumber}
@@ -177,7 +191,10 @@ const CHBCitizenDetails
             onChange={(value) => setAltMobileNo({ target: { value } })}
             {...{ required: false, pattern: "[6-9]{1}[0-9]{9}", type: "tel", title: t("CORE_COMMON_APPLICANT_MOBILE_NUMBER_INVALID") }}
           />
+        </div>
 
+        <div>
+        {/* The email field completes the contact grid. */}
         <CardLabel>{`${t("CHB_EMAIL_ID")}`} <span className="check-page-link-button">*</span></CardLabel>
         <TextInput
           t={t}
@@ -197,10 +214,9 @@ const CHBCitizenDetails
            title: t("CHB_NAME_ERROR_MESSAGE"),
           })}
         />
-        
-        
+        </div>
       </div>
-    </FormStep>
+    </CHBSectionForm>
     </React.Fragment>
   );
 };

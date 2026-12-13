@@ -202,49 +202,55 @@ export default defineConfig(({ mode }) => {
 
   const packagesRoot = path.resolve(__dirname, "micro-ui-internals/packages");
 
- function getAliases() {
-     const aliases = {};
-     
-     // Read workspace configuration from package.json
-     const rootPackageJsonPath = path.join(__dirname, "package.json");
-     const rootPackageJson = JSON.parse(fs.readFileSync(rootPackageJsonPath, "utf-8"));
-     const workspaces = rootPackageJson.workspaces || [];
-     
-     // Extract module names that are actually in workspaces
-     const workspaceModules = new Set();
-     workspaces.forEach(workspace => {
-       const name = workspace.split("/").pop();
-       workspaceModules.add(name);
-     });
- 
-       function register(pkgDir) {
-         const pkgJsonPath = path.join(pkgDir, "package.json");
-         if (!fs.existsSync(pkgJsonPath)) return;
-         const { name, main } = JSON.parse(fs.readFileSync(pkgJsonPath, "utf-8"));
-         if (!name) return;
- 
-         const moduleName = pkgDir.split("/").pop();
-         if (!workspaceModules.has(moduleName)) return;
- 
-         const entry = main
-           ? path.join(pkgDir, main)
-           : path.join(pkgDir, "src", "index.js");
-         if (fs.existsSync(entry)) {
-           aliases[name] = entry;
-         }
-       }
- 
-     const modulesDir = path.join(packagesRoot, "modules");
-     if (fs.existsSync(modulesDir)) {
-       fs.readdirSync(modulesDir).forEach((pkg) => {
-         const pkgDir = path.join(modulesDir, pkg);
-         if (fs.statSync(pkgDir).isDirectory()) register(pkgDir);
-       });
-     }
-     
-     return aliases;
-   }
- 
+  function getAliases() {
+    const aliases = {};
+
+    // Read workspace configuration from package.json
+    const rootPackageJsonPath = path.join(__dirname, "package.json");
+    const rootPackageJson = JSON.parse(fs.readFileSync(rootPackageJsonPath, "utf-8"));
+    const workspaces = rootPackageJson.workspaces || [];
+
+    // Extract module names that are actually in workspaces
+    const workspaceModules = new Set();
+    workspaces.forEach(workspace => {
+      const name = workspace.split("/").pop();
+      workspaceModules.add(name);
+    });
+
+    function register(pkgDir) {
+      const pkgJsonPath = path.join(pkgDir, "package.json");
+      if (!fs.existsSync(pkgJsonPath)) return;
+      const { name, main } = JSON.parse(fs.readFileSync(pkgJsonPath, "utf-8"));
+      if (!name) return;
+
+      const moduleName = pkgDir.split("/").pop();
+      if (!workspaceModules.has(moduleName)) return;
+
+      const entry = main
+        ? path.join(pkgDir, main)
+        : path.join(pkgDir, "src", "index.js");
+      if (fs.existsSync(entry)) {
+        aliases[name] = entry;
+      }
+    }
+
+    const modulesDir = path.join(packagesRoot, "modules");
+    if (fs.existsSync(modulesDir)) {
+      fs.readdirSync(modulesDir).forEach((pkg) => {
+        const pkgDir = path.join(modulesDir, pkg);
+        if (fs.statSync(pkgDir).isDirectory()) register(pkgDir);
+      });
+    }
+
+    // Also register top-level workspace packages (libraries, react-components, css)
+    ["libraries", "react-components", "css"].forEach((pkg) => {
+      const pkgDir = path.join(packagesRoot, pkg);
+      if (fs.existsSync(pkgDir)) register(pkgDir);
+    });
+
+    return aliases;
+  }
+
 
   const moduleAliases = getAliases();
 
@@ -252,7 +258,7 @@ export default defineConfig(({ mode }) => {
   apiPaths.forEach((path) => {
     proxy[path] = { target: proxyTarget, changeOrigin: true };
   });
-  proxy["/pb-egov-assets"] = { target: assetsTarget, changeOrigin: true };
+  proxy["/pg-egov-assets"] = { target: assetsTarget, changeOrigin: true };
 
   return {
     plugins: [
@@ -274,7 +280,8 @@ export default defineConfig(({ mode }) => {
 
     resolve: {
       alias: moduleAliases,
-      dedupe: ["react", "react-dom", "@tanstack/react-query", "react-router-dom", "i18next", "react-i18next"],
+      preserveSymlinks: true,
+      dedupe: ["react", "react-dom", "@tanstack/react-query", "react-router-dom", "i18next", "react-i18next", "@nudmcdgnpm/digit-ui-react-components"],
     },
 
     esbuild: {

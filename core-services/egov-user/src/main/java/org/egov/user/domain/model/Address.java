@@ -47,6 +47,7 @@ public class Address {
     private String streetName;
     private String landmark;
     private String locality;
+    private String ward;
     private Long version;
     private Double latitude;
     private Double longitude;
