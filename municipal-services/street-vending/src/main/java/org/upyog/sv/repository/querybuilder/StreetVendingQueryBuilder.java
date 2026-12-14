@@ -52,7 +52,7 @@ public class StreetVendingQueryBuilder {
 
 	private static final String FROM_TABLES = " FROM eg_sv_street_vending_detail sv "
 			+ "LEFT JOIN eg_sv_vendor_detail vendor ON sv.application_id = vendor.application_id "
-			+ "LEFT JOIN eg_sv_address_detail address ON vendor.id = address.vendor_id "
+			+ "LEFT JOIN eg_sv_address_detail_archive address ON vendor.id = address.vendor_id "
 			+ "LEFT JOIN eg_sv_document_detail doc ON sv.application_id = doc.application_id "
 			+ "LEFT JOIN eg_sv_bank_detail bank ON sv.application_id = bank.application_id "
 			+ "LEFT JOIN eg_sv_operation_time_detail opTime ON sv.application_id = opTime.application_id "
@@ -68,14 +68,14 @@ public class StreetVendingQueryBuilder {
 	public static final String BACKFILL_APPLICATIONS_QUERY = "SELECT application_id, tenant_id, application_no, vendor_uuid, permanent_address_id, correspondence_address_id "
 			+ "FROM eg_sv_street_vending_detail "
 			+ "WHERE (vendor_uuid IS NULL OR permanent_address_id IS NULL OR correspondence_address_id IS NULL) "
-			+ "ORDER BY createdtime ASC LIMIT ?";
+			+ "ORDER BY createdtime ASC, application_id ASC LIMIT ?";
 
 	/** Query to fetch legacy applications missing {@code vendor_uuid} or address IDs (filtered by tenant). */
 	public static final String BACKFILL_APPLICATIONS_WITH_TENANT_QUERY = "SELECT application_id, tenant_id, application_no, vendor_uuid, permanent_address_id, correspondence_address_id "
 			+ "FROM eg_sv_street_vending_detail "
 			+ "WHERE (vendor_uuid IS NULL OR permanent_address_id IS NULL OR correspondence_address_id IS NULL) "
 			+ "AND tenant_id = ? "
-			+ "ORDER BY createdtime ASC LIMIT ?";
+			+ "ORDER BY createdtime ASC, application_id ASC LIMIT ?";
 
 	/** Query to fetch archived addresses for a legacy {@code eg_sv_vendor_detail.id}. */
 	public static final String ARCHIVE_ADDRESSES_BY_VENDOR_ID_QUERY = "SELECT address_id, address_type, vendor_id, house_no, address_line_1, address_line_2, "

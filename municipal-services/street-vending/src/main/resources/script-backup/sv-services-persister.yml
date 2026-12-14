@@ -59,6 +59,10 @@
           - jsonPath: $.streetVendingDetail.permanentAddressId
 
           - jsonPath: $.streetVendingDetail.correspondenceAddressId
+
+          - jsonPath: $.streetVendingDetail.additionalInfo
+            type: JSON
+            dbType: JSONB
           
           - jsonPath: $.streetVendingDetail.auditDetails.createdBy
           
@@ -330,6 +334,10 @@
           - jsonPath: $.streetVendingDetail.permanentAddressId
 
           - jsonPath: $.streetVendingDetail.correspondenceAddressId
+
+          - jsonPath: $.streetVendingDetail.additionalInfo
+            type: JSON
+            dbType: JSONB
 
           - jsonPath: $.streetVendingDetail.applicationId
 

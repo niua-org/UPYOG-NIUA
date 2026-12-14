@@ -236,9 +236,7 @@ public class StreetVendingRepositoryImpl implements StreetVendingRepository {
 		String sql = hasTenant
 				? StreetVendingQueryBuilder.BACKFILL_APPLICATIONS_WITH_TENANT_QUERY
 				: StreetVendingQueryBuilder.BACKFILL_APPLICATIONS_QUERY;
-		Object[] params = hasTenant
-				? new Object[] { tenantId, limit }
-				: new Object[] { limit };
+		Object[] params = hasTenant ? new Object[] { tenantId, limit } : new Object[] { limit };
 		return jdbcTemplate.query(sql, params, (rs, rowNum) -> StreetVendingDetail.builder()
 				.applicationId(rs.getString("application_id"))
 				.tenantId(rs.getString("tenant_id"))

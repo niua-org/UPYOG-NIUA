@@ -30,6 +30,11 @@ import org.upyog.sv.web.models.common.ResponseInfo.StatusEnum;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 
+/**
+ * REST controller exposing street-vending application lifecycle endpoints
+ * ({@code _create}, {@code _search}, {@code _detailsearch}, {@code _update},
+ * {@code _backfill}, draft, and scheduler triggers).
+ */
 @Generated(value = "org.egov.codegen.SpringBootCodegen", date = "2024-10-16T13:19:19.125+05:30")
 @Tag(name = "Street Vending Service", description = "APIs for Street Vending service operations")
 @Controller
@@ -147,7 +152,6 @@ public class StreetVendingController {
 	 *
 	 * @param requestInfoWrapper request metadata wrapper
 	 * @param tenantId           optional tenant filter
-	 * @param limit              maximum number of applications to process (default 100)
 	 * @return summary counts of processed, updated, and failed applications
 	 */
 	@RequestMapping(value = "/_backfill", method = RequestMethod.POST)

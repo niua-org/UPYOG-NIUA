@@ -39,6 +39,12 @@ public class StreetVendingApplicationRowMapper implements ResultSetExtractor<Lis
 	}
 
 	@SuppressWarnings("java:S2143")
+	/**
+	 * Extracts street-vending applications and their child entities from the JDBC {@link ResultSet}.
+	 *
+	 * @param rs JDBC result set
+	 * @return list of mapped {@link StreetVendingDetail} records
+	 */
 	public List<StreetVendingDetail> extractData(ResultSet rs) throws SQLException, DataAccessException {
 		Map<String, StreetVendingDetail> streetVendingApplicationMap = new LinkedHashMap<>();
 
