@@ -35,6 +35,7 @@ public class Scheduler {
 
     private final GarbageRepository garbageRepository;
     private final DemandService demandService;
+    private final UserService userService;
 
     @Scheduled(cron = "${gc.scheduler.cron:${grbg.scheduler.cron:0 0 1 * * ?}}")
     @SchedulerLock(name = "GarbageScheduler_generateDemand", lockAtLeastFor = "PT10M", lockAtMostFor = "PT30M")
@@ -52,7 +53,7 @@ public class Scheduler {
 
     private String process(LocalDate billingDate, RequestInfo requestInfo) {
         GarbageSearchCriteria criteria = GarbageSearchCriteria.builder()
-                .status(List.of(GrbgConstants.STATUS_APPROVED))
+                .status(List.of(GrbgConstants.STATUS_APPROVED, GrbgConstants.STATUS_RECONNECTED))
                 .connectionStatus(GrbgConstants.STATUS_ACTIVE)
                 .isSchedulerCall(true)
                 .build();
@@ -64,11 +65,9 @@ public class Scheduler {
             return "No garbage applications found with status " + GrbgConstants.STATUS_APPROVED + " and connection_status " + GrbgConstants.STATUS_ACTIVE;
         }
 
-        // Section 2 & 8: Fetch status APPROVED and connection_status ACTIVE
+        // Section 2 & 8: Fetch status APPROVED / RECONNECTED and connection_status ACTIVE
         List<GarbageApplication> activeApps = applications.stream()
-                .filter(a -> GrbgConstants.STATUS_ACTIVE.equalsIgnoreCase(a.getConnectionStatus()) || org.apache.commons.lang3.StringUtils.isBlank(a.getConnectionStatus()))
-                .filter(a -> !GrbgConstants.STATUS_DISCONNECTED.equalsIgnoreCase(a.getConnectionStatus()))
-                .filter(a -> !GrbgConstants.STATUS_PERMANENTLY_DISCONNECTED.equalsIgnoreCase(a.getConnectionStatus()))
+                .filter(a -> GrbgConstants.STATUS_ACTIVE.equalsIgnoreCase(a.getConnectionStatus()))
                 .filter(a -> isBillingDue(a, billingDate))
                 .collect(Collectors.toList());
 
@@ -78,35 +77,16 @@ public class Scheduler {
         }
 
         int generated = 0;
-        long periodFrom = billingDate.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli();
-        long periodTo = billingDate.plusMonths(1).minusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli();
-        long now = System.currentTimeMillis();
 
         for (GarbageApplication app : activeApps) {
             try {
-                demandService.generateDemand(requestInfo, app, billingDate);
-                generated++;
-
-                // Log execution to ug_gc_bill_generate (HLD Section 11.6)
-                GarbageBillGenerate billLog = GarbageBillGenerate.builder()
-                        .id(UUID.randomUUID().toString())
-                        .garbageId(app.getApplicationNo())
-                        .tenantId(app.getTenantId())
-                        .billingDate(billingDate)
-                        .billingPeriodFrom(periodFrom)
-                        .billingPeriodTo(periodTo)
-                        .amount(app.getPaymentAmount() != null ? app.getPaymentAmount() : BigDecimal.ZERO)
-                        .penaltyAmount(BigDecimal.ZERO)
-                        .paymentType(GrbgConstants.PAYMENT_TYPE_MONTHLY)
-                        .status(GrbgConstants.BILL_STATUS_GENERATED)
-                        .auditDetails(AuditDetails.builder().createdBy(GrbgConstants.SYSTEM_USER_SCHEDULER).createdTime(now).build())
-                        .build();
-
-                garbageRepository.saveBillGenerate(billLog);
-                log.info("Demand generated and logged in ug_gc_bill_generate for application: {}", app.getApplicationNo());
-
+                userService.enrichApplicationWithUserDetails(app, criteria, requestInfo);
+                if (demandService.generateDemand(requestInfo, app, billingDate)) {
+                    generated++;
+                    log.info("Demand generated for application: {}", app.getApplicationNo());
+                }
             } catch (Exception e) {
-                log.error("Failed to generate demand for application {}: {}", app.getApplicationNo(), e.getMessage());
+                log.error("Failed to generate demand for application {}: {}", app.getApplicationNo(), e.getMessage(), e);
             }
         }
 

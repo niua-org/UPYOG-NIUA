@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useMemo } from "react";
+import { multiUnits } from "../utils";
 import {
   CardLabel,
   Dropdown,
@@ -41,12 +42,15 @@ const GCDocumentDetails = ({ t, config, onSelect, userType, formData, renewAppli
 
   // Retrieve Owner & Tenant context from previous steps
   const propertyLoc = formData?.gcpropertylocdetails || {};
+  const ownerForm = formData?.owner || {};
   const ownerInfo = propertyLoc?.ownerInfo || {};
-  const ownerName = ownerInfo?.name || user?.name || "Owner";
-  const ownerMobile = ownerInfo?.mobileNumber || user?.mobileNumber || "";
+  const ownerName = ownerForm?.applicantName || ownerForm?.name || ownerInfo?.name || "";
+  const ownerMobile = ownerForm?.mobileNumber || ownerInfo?.mobileNumber || "";
 
   const specifications = formData?.gcspecifications || {};
-  const tenants = specifications?.tenants || [];
+  const typeOfCollectionCode = specifications?.typeOfCollection?.code || specifications?.typeOfCollection;
+  const isMultiCollection = multiUnits.includes(typeOfCollectionCode);
+  const tenants = isMultiCollection && specifications?.occupancyType !== "FULL_OWNER" ? (specifications?.tenants || []) : [];
   const specialCategoryCode = specifications?.specialCategory?.code || specifications?.specialCategory || "NONE";
   const hasSpecialCategory = specialCategoryCode && specialCategoryCode !== "NONE";
   const isInheritance = specifications?.isInheritance === true || specifications?.isInheritance === "true";
@@ -59,8 +63,13 @@ const GCDocumentDetails = ({ t, config, onSelect, userType, formData, renewAppli
 
   // 1. Dynamic Owner Document Schema from Documents.json
   const ownerDocRequirements = useMemo(() => {
+    const needsSpecialCategoryProof = hasSpecialCategory && specialCategoryCode !== "GENERAL";
     return (documentsMDMS || [])
-      .filter((doc) => !doc.code?.includes("DEATHCERTIFICATE") || isInheritance)
+      .filter((doc) => {
+        if (doc.code?.includes("DEATHCERTIFICATE") && !isInheritance) return false;
+        if (doc.code?.includes("SPECIALCATEGORYPROOF") && !needsSpecialCategoryProof) return false;
+        return true;
+      })
       .map((doc) => ({
         code: doc.code,
         label: t(`GC_OWNER_${doc.code.replaceAll(".", "_")}`) || t(doc.code),
@@ -71,7 +80,7 @@ const GCDocumentDetails = ({ t, config, onSelect, userType, formData, renewAppli
           name: t(d.code),
         })) || [],
       }));
-  }, [documentsMDMS, isInheritance, t]);
+  }, [documentsMDMS, isInheritance, hasSpecialCategory, specialCategoryCode, t]);
 
   // 2. Dynamic Tenant Document Schema from TenantRequiredDocuments.json
   const tenantDocRequirements = useMemo(() => {
@@ -146,39 +155,12 @@ const GCDocumentDetails = ({ t, config, onSelect, userType, formData, renewAppli
           <CardLabelDesc>{t("GC_UPLOAD_RESTRICTIONS_SIZE") || "Maximum file size: 5 MB"}</CardLabelDesc>
 
           {/* Card 1: Owner Documents Card */}
-          <div
-            className="gc-doc-card-owner"
-            style={{
-              border: "1px solid #1d70b8",
-              backgroundColor: "#f3f8fc",
-              padding: "16px",
-              borderRadius: "4px",
-              marginTop: "20px",
-              marginBottom: "24px",
-            }}
-          >
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                borderBottom: "1px solid #cbe0f1",
-                paddingBottom: "8px",
-                marginBottom: "16px",
-              }}
-            >
-              <span style={{ fontWeight: "bold", fontSize: "16px", color: "#1d70b8" }}>
+          <div className="gc-doc-card-owner">
+            <div className="gc-doc-card-header owner">
+              <span className="gc-doc-card-title owner">
                 1. {t("GC_OWNER_DOCUMENTS_TITLE") || "Card 1: Owner Documents"} ({ownerName} — {ownerMobile || "Registered Mobile"})
               </span>
-              <span
-                style={{
-                  backgroundColor: "#1d70b8",
-                  color: "#ffffff",
-                  padding: "2px 8px",
-                  borderRadius: "10px",
-                  fontSize: "12px",
-                }}
-              >
+              <span className="gc-doc-card-badge owner">
                 {t("GC_OWNER") || "Owner"}
               </span>
             </div>
@@ -186,6 +168,7 @@ const GCDocumentDetails = ({ t, config, onSelect, userType, formData, renewAppli
             {ownerDocRequirements.map((req, idx) => (
               <SingleDocumentUploadField
                 key={`owner-${idx}`}
+                cardId={`owner-${idx}`}
                 requirement={req}
                 t={t}
                 setError={setError}
@@ -208,39 +191,12 @@ const GCDocumentDetails = ({ t, config, onSelect, userType, formData, renewAppli
             };
 
             return (
-              <div
-                key={tenant.id || tIdx}
-                className="gc-doc-card-tenant"
-                style={{
-                  border: "1px solid #28a197",
-                  backgroundColor: "#f2f9f8",
-                  padding: "16px",
-                  borderRadius: "4px",
-                  marginBottom: "24px",
-                }}
-              >
-                <div
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    borderBottom: "1px solid #ccebe8",
-                    paddingBottom: "8px",
-                    marginBottom: "16px",
-                  }}
-                >
-                  <span style={{ fontWeight: "bold", fontSize: "16px", color: "#005a54" }}>
+              <div key={tenant.id || tIdx} className="gc-doc-card-tenant">
+                <div className="gc-doc-card-header tenant">
+                  <span className="gc-doc-card-title tenant">
                     {t("GC_TENANT_CARD") || `Card ${tIdx + 2}: Tenant #${tIdx + 1} Documents`} ({tenant.name || "Tenant"} — {tenant.mobileNumber || "Mobile"} | Floor: {tenant.floorNo})
                   </span>
-                  <span
-                    style={{
-                      backgroundColor: "#28a197",
-                      color: "#ffffff",
-                      padding: "2px 8px",
-                      borderRadius: "10px",
-                      fontSize: "12px",
-                    }}
-                  >
+                  <span className="gc-doc-card-badge tenant">
                     {t("GC_TENANT") || "Tenant"}
                   </span>
                 </div>
@@ -248,6 +204,7 @@ const GCDocumentDetails = ({ t, config, onSelect, userType, formData, renewAppli
                 {tenantDocRequirements.map((req, reqIdx) => (
                   <SingleDocumentUploadField
                     key={`tenant-${tenant.id}-${reqIdx}`}
+                    cardId={`tenant-${tenant.id}-${reqIdx}`}
                     requirement={req}
                     t={t}
                     setError={setError}
@@ -270,7 +227,7 @@ const GCDocumentDetails = ({ t, config, onSelect, userType, formData, renewAppli
 /**
  * Reusable single document selector + uploader with type dropdown and file validation
  */
-function SingleDocumentUploadField({ requirement: req, t, setError, documents, setDocuments, userType }) {
+function SingleDocumentUploadField({ requirement: req, cardId, t, setError, documents, setDocuments, userType }) {
   const user = Digit.UserService.getUser().info;
   const filteredDoc = documents?.find((item) => item?.documentType?.startsWith(req.code));
 
@@ -347,9 +304,9 @@ function SingleDocumentUploadField({ requirement: req, t, setError, documents, s
   }, [file]);
 
   return (
-    <div style={{ marginBottom: "18px" }}>
+    <div className="pt-select-documents-mb-md gc-doc-field-card">
       <LabelFieldPair>
-        <CardLabel className="card-label-smaller" style={{ fontWeight: "600" }}>
+        <CardLabel className="card-label-smaller">
           {req.label} {req.required ? <span className="check-page-link-button">*</span> : null}
         </CardLabel>
         {dropDownData.length > 0 && (
@@ -369,15 +326,18 @@ function SingleDocumentUploadField({ requirement: req, t, setError, documents, s
         <CardLabel className="card-label-smaller" />
         <div className="field">
           <UploadFile
-            onUpload={(e) => setFile(e.target.files[0])}
+            onUpload={(e) => {
+              const selectedFile = e?.target?.files?.[0];
+              if (selectedFile) setFile(selectedFile);
+            }}
             onDelete={() => {
               setUploadedFile(null);
               setFile(null);
             }}
-            id={`file-upload-${req.code}`}
+            id={`file-upload-${cardId}-${req.code}`}
             message={
               isUploading ? (
-                <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                <div className="gc-doc-uploading-inline">
                   <Loader inline />
                   <span>Uploading...</span>
                 </div>

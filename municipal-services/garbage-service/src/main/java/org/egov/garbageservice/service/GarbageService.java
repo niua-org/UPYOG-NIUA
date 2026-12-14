@@ -21,4 +21,6 @@ public interface GarbageService {
     Integer getApplicationsCount(GarbageSearchCriteria criteria, RequestInfo requestInfo);
 
     List<GarbageConnectionLog> searchConnectionHistory(String propertyId, String applicationNo, RequestInfo requestInfo);
+
+    List<GarbageMonthlyRentPayment> searchBills(String applicationNo, String tenantId, RequestInfo requestInfo);
 }

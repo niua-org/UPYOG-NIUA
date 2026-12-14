@@ -114,10 +114,11 @@ const Filter = ({ searchParams, onFilterChange, defaultSearchParams, statusMap, 
                 statusMap={statusMap}
                 moduleCode={moduleCode}
                 onAssignmentChange={(e, status) => {
+                  const currentStatuses = _searchParams?.applicationStatus || [];
                   if (e.target.checked) {
-                    localParamChange({ applicationStatus: [..._searchParams?.applicationStatus, status] });
+                    localParamChange({ applicationStatus: [...currentStatuses, status] });
                   } else {
-                    const applicationStatus = _searchParams?.applicationStatus.filter((e) => e.uuid !== status.uuid);
+                    const applicationStatus = currentStatuses.filter((item) => item.uuid !== status.uuid);
                     localParamChange({ applicationStatus });
                   }
                 }}

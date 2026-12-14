@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Header, Loader, TextInput, Dropdown, SubmitBar, CardLabel, Card, RadioButtons } from "@nudmcdgnpm/digit-ui-react-components";
+import { Header, Loader, TextInput, Dropdown, SubmitBar, CardLabel, Card } from "@nudmcdgnpm/digit-ui-react-components";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import GCApplication from "./gc-application";
@@ -50,9 +50,9 @@ export const GCMyApplications = () => {
       ownerType: ownerType,
       limit: !isNaN(parseInt(filter)) ? "50" : "50",
       offset: !isNaN(parseInt(filter)) ? off : "0",
-      ...(trimmedApp && { applicationNumber: trimmedApp }),
-      ...(trimmedGrbg && { garbageNumber: trimmedGrbg }),
-      ...(statusObj?.code && { status: statusObj.code }),
+      ...(trimmedApp && { applicationNumber: [trimmedApp] }),
+      ...(trimmedGrbg && { garbageNumber: [trimmedGrbg] }),
+      ...(statusObj?.code && { status: [statusObj.code] }),
     };
   };
 
@@ -64,7 +64,13 @@ export const GCMyApplications = () => {
 
   const { isLoading, data } = Digit.Hooks.gc.useGCSearch({
     tenantId,
-    filters: filters,
+    filters: {},
+    data: {
+      searchCriteria: {
+        tenantId,
+        ...filters,
+      },
+    },
   });
   const statusOptions = useGCStatusOptions(t);
 
@@ -91,7 +97,7 @@ export const GCMyApplications = () => {
   }
 
   const filteredApplications = data?.garbageApplications || [];
-  const totalCount = data?.applicationCount || data?.count || 0;
+  const totalCount = data?.totalCount ?? filteredApplications.length;
 
   return (
     <div className="pt-citizen-my-properties-container">
@@ -121,18 +127,27 @@ export const GCMyApplications = () => {
 
       {/* Filter / Search Card */}
       <Card className="gc-filter-card">
-        {/* Top Owner / Tenant Persona Selector */}
+        {/* Top Owner / Tenant Persona Switcher */}
         <div className="gc-filter-persona-row">
-          <span className="gc-filter-persona-label">
-            {t("GC_USER_TYPE")}:
-          </span>
-          <RadioButtons
-            onSelect={handleOwnerTypeChange}
-            selectedOption={ownerTypeOptions.find((opt) => opt.code === selectedOwnerType)}
-            optionsKey="name"
-            options={ownerTypeOptions}
-            className="gc-filter-radio-group"
-          />
+          <div className="gc-filter-persona-left">
+            <span className="gc-filter-persona-label">
+              {t("GC_USER_TYPE")}:
+            </span>
+            <div className="gc-persona-segmented" role="tablist">
+              {ownerTypeOptions.map((opt) => (
+                <button
+                  key={opt.code}
+                  type="button"
+                  role="tab"
+                  aria-selected={selectedOwnerType === opt.code}
+                  className={`gc-persona-tab ${selectedOwnerType === opt.code ? "active" : ""}`}
+                  onClick={() => handleOwnerTypeChange(opt)}
+                >
+                  {opt.name}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
 
         {/* Search by Application Number, Garbage Number, and Status */}
@@ -169,19 +184,20 @@ export const GCMyApplications = () => {
           </div>
           <div className="gc-filter-actions">
             <SubmitBar label={t("ES_COMMON_SEARCH")} onSubmit={handleSearch} className="gc-filter-search-btn" />
-            <p
-              className="link gc-filter-clear-link"
+            <button
+              type="button"
+              className="gc-filter-clear-link"
               onClick={clearAll}
             >
               {t(`ES_COMMON_CLEAR_ALL`)}
-            </p>
+            </button>
           </div>
         </div>
       </Card>
 
-      {/* Applications Grid: Cards rendered in the same responsive grid as Property Tax */}
+      {/* Applications Grid */}
       {filteredApplications.length > 0 ? (
-        <div className="pt-citizen-properties-grid">
+        <div className="gc-apps-grid">
           {filteredApplications.map((application, index) => (
             <GCApplication
               key={application.applicationNo || index}

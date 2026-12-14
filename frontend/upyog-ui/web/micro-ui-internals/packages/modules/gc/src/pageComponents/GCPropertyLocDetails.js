@@ -49,16 +49,16 @@ const GCPropertyLocDetails = ({ t, config, onSelect, formData, renewApplication 
     window.location.href = "/upyog-ui/citizen/pt/property/new-application";
   };
 
-  const handleSearchClick = async () => {
-    const formattedPropertyId = propertyId.trim().toUpperCase();
+  const handleSearchClick = async (targetId = propertyId, silent = false) => {
+    const formattedPropertyId = String(targetId || "").trim().toUpperCase();
 
     if (!formattedPropertyId) {
-      setShowToast({ error: true, label: t("GC_ENTER_PROPERTY_ID_PROMPT") });
+      if (!silent) setShowToast({ error: true, label: t("GC_ENTER_PROPERTY_ID_PROMPT") });
       return;
     }
 
     if (!PROPERTY_ID_PATTERN.test(formattedPropertyId)) {
-      setShowToast({ error: true, label: t("GC_PROPERTY_ID_ERROR_MESSAGE") });
+      if (!silent) setShowToast({ error: true, label: t("GC_PROPERTY_ID_ERROR_MESSAGE") });
       return;
     }
 
@@ -79,28 +79,34 @@ const GCPropertyLocDetails = ({ t, config, onSelect, formData, renewApplication 
       if (!prop) {
         setSearchError("NOT_FOUND");
         setProperty(null);
-        setShowToast({ error: true, label: t("GC_PROPERTY_NOT_FOUND_TITLE") });
+        if (!silent) setShowToast({ error: true, label: t("GC_PROPERTY_NOT_FOUND_TITLE") });
         return;
       }
 
       if (prop.status && prop.status !== "ACTIVE") {
         setSearchError("INACTIVE");
         setProperty(null);
-        setShowToast({ warning: true, label: t("GC_PROPERTY_INACTIVE_TITLE") });
+        if (!silent) setShowToast({ warning: true, label: t("GC_PROPERTY_INACTIVE_TITLE") });
         return;
       }
 
       setProperty(prop);
-      setShowToast({ warning: false, label: t("GC_PROPERTY_VERIFIED_SUCCESS") });
+      if (!silent) setShowToast({ warning: false, label: t("GC_PROPERTY_VERIFIED_SUCCESS") });
     } catch (err) {
       console.error("Property fetch error:", err);
       setSearchError("NOT_FOUND");
       setProperty(null);
-      setShowToast({ error: true, label: t("GC_PROPERTY_SEARCH_FAILED") });
+      if (!silent) setShowToast({ error: true, label: t("GC_PROPERTY_SEARCH_FAILED") });
     } finally {
       setIsSearching(false);
     }
   };
+
+  useEffect(() => {
+    if (isEditMode && propertyId && !property && !searchError && !isSearching) {
+      handleSearchClick(propertyId, true);
+    }
+  }, [isEditMode, propertyId]);
 
   useEffect(() => {
     if (showToast) {
@@ -141,7 +147,7 @@ const GCPropertyLocDetails = ({ t, config, onSelect, formData, renewApplication 
       houseName: address.buildingName || "",
       buildingName: address.buildingName || "",
       landmark: address.landmark || "",
-      city: address.city || property?.tenantId || "",
+      city: property?.tenantId || address.city || "",
       locality: {
         code: address.locality?.code || "",
         name: localityName,
@@ -173,7 +179,7 @@ const GCPropertyLocDetails = ({ t, config, onSelect, formData, renewApplication 
         <div className="gc-wrapper">
 
           <CardLabel>{`${t("GC_PROPERTY_NO")}`}</CardLabel>
-          <div className="field-container">
+          <div className={`gc-property-search-wrapper ${user?.type === "EMPLOYEE" ? "employee" : ""}`}>
             <TextInput
               t={t}
               type={"text"}
@@ -182,11 +188,17 @@ const GCPropertyLocDetails = ({ t, config, onSelect, formData, renewApplication 
               value={propertyId}
               placeholder="e.g. PG-PT-1013-001154"
               onChange={handlePropertyIdChange}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  handleSearchClick();
+                }
+              }}
               disable={isEditMode}
               readOnly={isEditMode}
             />
             <div
-              onClick={handleSearchClick}
+              onClick={() => handleSearchClick()}
               className="gc-property-search-btn"
               title={t("ES_COMMON_SEARCH")}
             >
@@ -240,21 +252,21 @@ const GCPropertyLocDetails = ({ t, config, onSelect, formData, renewApplication 
                   {t("ES_TITILE_OWNER_DETAILS")}
                 </CardSectionHeader>
                 <StatusTable>
-                  <Row label={t("GC_OWNER_NAME")} text={owner?.name || t("CS_NA")} />
+                  <Row label={t("GC_APPLICANT_NAME")} text={owner?.name || t("CS_NA")} />
                   <Row label={t("GC_MOBILE_NUMBER")} text={owner?.mobileNumber || t("CS_NA")} />
                   <Row label={t("GC_ALT_MOBILE_NUMBER")} text={owner?.altContactNumber || t("CS_NA")} />
                   <Row label={t("GC_EMAIL")} text={owner?.emailId || t("CS_NA")} />
                   <Row label={t("GC_GENDER")} text={owner?.gender ? t(`COMMON_GENDER_${owner.gender}`) : t("CS_NA")} />
-                  <Row label={t("COMMON_BIRTH_DATE")} text={owner?.dob ? new Date(owner.dob).toISOString().split("T")[0] : t("CS_NA")} />
-                  <Row label={t("GC_GUARDIAN_NAME")} text={owner?.fatherOrHusbandName || t("CS_NA")} />
-                  <Row label={t("GC_RELATIONSHIP")} text={owner?.relationship ? t(`COMMON_${owner.relationship}`) : t("CS_NA")} />
+                  <Row label={t("CORE_COMMON_DOB")} text={owner?.dob ? new Date(owner.dob).toISOString().split("T")[0] : t("CS_NA")} />
+                  <Row label={t("PT_FORM3_GUARDIAN_NAME")} text={owner?.fatherOrHusbandName || t("CS_NA")} />
+                  <Row label={t("PT_FORM3_RELATIONSHIP")} text={owner?.relationship ? t(`COMMON_RELATION_${owner.relationship}`) : t("CS_NA")} />
                 </StatusTable>
               </div>
 
               {/* Address Details Section */}
               <div>
                 <CardSectionHeader className="gc-section-header">
-                  {t("ES_ADDRESS_DETAILS")}
+                  {t("PT_PROPERTY_ADDRESS_SUB_HEADER")}
                 </CardSectionHeader>
                 <StatusTable>
                   <Row label={t("GC_PROPERTY_ID")} text={property?.propertyId || t("CS_NA")} />

@@ -28,6 +28,7 @@ const GCSpecifications = ({ t, config, onSelect, formData }) => {
     const specsData = formData?.[config?.key] || {};
     const propertyLoc = formData?.gcpropertylocdetails;
     const detectedFloorCount = Number(propertyLoc?.detectedFloorCount) || 1;
+    const hasDetectedFloorsFromPT = Boolean(propertyLoc?.detectedFloorCount);
     const inputStyles = { width: user?.type === "EMPLOYEE" ? "50%" : "100%" };
 
     const {
@@ -48,8 +49,17 @@ const GCSpecifications = ({ t, config, onSelect, formData }) => {
     const defaultOccupancy = initOccupancyType || (
         initOwnerFloor === "NONE"
             ? "FULLY_RENTED"
-            : (initTenants && initTenants.length > 0 ? "OWNER_AND_TENANTS" : "OWNER_AND_TENANTS")
+            : "OWNER_AND_TENANTS"
     );
+    const parseOwnerFloorList = (val) => {
+        if (Array.isArray(val)) return val.map(String).filter(Boolean);
+        if (!val || val === "NONE" || val === "NULL") return [];
+        return String(val)
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean);
+    };
+    const initOwnerFloors = parseOwnerFloorList(initOwnerFloor);
 
     // 2. React State Declarations at the top
     const [oldGarbageId, setOldGarbageId] = useState(initOldGarbageId);
@@ -59,7 +69,9 @@ const GCSpecifications = ({ t, config, onSelect, formData }) => {
     const [subCategoryType, setSubCategoryType] = useState(initSubCategoryType);
     const [specialCategory, setSpecialCategory] = useState(initSpecialCategory);
     const [occupancyType, setOccupancyType] = useState(defaultOccupancy);
-    const [ownerFloor, setOwnerFloor] = useState(initOwnerFloor || "0");
+    const [ownerFloors, setOwnerFloors] = useState(
+        defaultOccupancy === "FULLY_RENTED" ? [] : (initOwnerFloors.length > 0 ? initOwnerFloors : ["0"])
+    );
     const [no_of_units, setNoOfUnits] = useState(initNoOfUnits || (detectedFloorCount > 1 ? detectedFloorCount : 1));
     const [isInheritance, setIsInheritance] = useState(initIsInheritance);
     const [tenants, setTenants] = useState(initTenants);
@@ -100,12 +112,12 @@ const GCSpecifications = ({ t, config, onSelect, formData }) => {
         },
     ], [t]);
 
-    // Physical floor options (for owner)
+    // Physical floor options (for owner) bounded to detectedFloorCount
     const physicalFloorOptions = useMemo(() => {
+        const maxFloors = Math.max(1, detectedFloorCount || 1);
         const options = [
-            { code: "0", i18nKey: "GC_FLOOR_0", name: t("GC_FLOOR_GROUND") || "Ground Floor (0)", value: "0" },
+            { code: "0", i18nKey: "GC_FLOOR_0", name: t("GC_FLOOR_GROUND"), value: "0" },
         ];
-        const maxFloors = Math.max(2, (detectedFloorCount || 1));
         for (let i = 1; i < maxFloors; i++) {
             options.push({
                 code: String(i),
@@ -117,28 +129,23 @@ const GCSpecifications = ({ t, config, onSelect, formData }) => {
         return options;
     }, [detectedFloorCount, t]);
 
-    // Floor options for tenants - Ground Floor (0) is ALWAYS available!
+    // Floor options for tenants bounded to detectedFloorCount (0-B only for single-floor properties)
     const tenantFloorOptions = useMemo(() => {
-        const maxFloors = Math.max(5, (detectedFloorCount || 1) + 2);
-        const options = [];
+        const maxFloors = Math.max(1, detectedFloorCount || 1);
+        const options = [
+            { code: "0", i18nKey: "GC_FLOOR_0", name: t("GC_FLOOR_GROUND"), value: "0" },
+        ];
 
-        // Ground Floor (0) is ALWAYS available for tenant selection!
-        options.push({
-            code: "0",
-            i18nKey: "GC_FLOOR_0",
-            name: t("GC_FLOOR_GROUND") || "Ground Floor (0)",
-            value: "0",
-        });
+        if (maxFloors === 1) {
+            options.push({
+                code: "0-B",
+                i18nKey: "GC_FLOOR_0_UNIT_2",
+                name: t("GC_FLOOR_0_UNIT_2"),
+                value: "0-B",
+            });
+        }
 
-        // Portion / Unit 2 on Ground Floor (if owner and tenant both live on ground floor)
-        options.push({
-            code: "0-B",
-            i18nKey: "GC_FLOOR_0_UNIT_2",
-            name: t("GC_FLOOR_0_UNIT_2") || "Ground Floor - Portion / Unit 2 (0-B)",
-            value: "0-B",
-        });
-
-        for (let i = 1; i <= Math.max(maxFloors, 10); i++) {
+        for (let i = 1; i < maxFloors; i++) {
             options.push({
                 code: String(i),
                 i18nKey: `GC_FLOOR_${i}`,
@@ -154,18 +161,47 @@ const GCSpecifications = ({ t, config, onSelect, formData }) => {
     const handleOccupancyChange = (val) => {
         setOccupancyType(val.code);
         if (val.code === "FULL_OWNER") {
-            setOwnerFloor("0");
+            setOwnerFloors(["0"]);
             setTenants([]);
         } else if (val.code === "FULLY_RENTED") {
-            setOwnerFloor("NONE");
+            setOwnerFloors([]);
         } else if (val.code === "OWNER_AND_TENANTS") {
-            setOwnerFloor("0");
+            setOwnerFloors((prev) => (prev && prev.length > 0 ? prev : ["0"]));
         }
     };
 
+    const toggleOwnerFloor = (floorCode) => {
+        const codeStr = String(floorCode);
+        const exists = ownerFloors.includes(codeStr);
+        let updated;
+        if (exists) {
+            if (ownerFloors.length <= 1) {
+                setToast({
+                    warning: true,
+                    label: t("GC_OWNER_FLOOR_MIN_ONE") || "Select at least one floor occupied by owner, or switch Building Occupancy to Fully Rented.",
+                });
+                return;
+            }
+            updated = ownerFloors.filter((f) => f !== codeStr);
+        } else {
+            updated = [...ownerFloors, codeStr].sort((a, b) => Number(a) - Number(b));
+        }
+        setOwnerFloors(updated);
+    };
+
     const goNext = () => {
-        // Validation: If FULLY_RENTED (Scenario 3), at least 1 tenant must be present
-        if (isMultiCollection && occupancyType === "FULLY_RENTED" && (!tenants || tenants.length === 0)) {
+    // 1. Validate occupancy / tenants only when multi-collection
+        const activeTenants = !isMultiCollection || occupancyType === "FULL_OWNER" ? [] : tenants;
+
+        if (isMultiCollection && occupancyType === "OWNER_AND_TENANTS" && ownerFloors.length === 0) {
+            setToast({
+                error: true,
+                label: t("GC_OWNER_FLOOR_REQUIRED") || "Please select at least one owner occupied floor.",
+            });
+            return;
+        }
+
+        if (isMultiCollection && occupancyType === "FULLY_RENTED" && activeTenants.length === 0) {
             setToast({
                 error: true,
                 label: t("GC_ERR_TENANT_REQUIRED_WHEN_OWNER_NONE") || "Please add at least one tenant when the property is fully rented out.",
@@ -174,31 +210,36 @@ const GCSpecifications = ({ t, config, onSelect, formData }) => {
         }
 
         // Check duplicate mobiles among tenants
-        const tenantMobiles = tenants.map((tn) => tn.mobileNumber?.trim()).filter(Boolean);
+        const tenantMobiles = activeTenants.map((tn) => tn.mobileNumber?.trim()).filter(Boolean);
         if (new Set(tenantMobiles).size !== tenantMobiles.length) {
             setToast({ error: true, label: t("GC_DUPLICATE_TENANT_MOBILE_ERR") || "Duplicate tenant mobile numbers found." });
             return;
         }
 
         // Check duplicate floors among tenants
-        const tenantFloors = tenants.map((tn) => String(tn.floorNo)).filter(Boolean);
+        const tenantFloors = activeTenants.map((tn) => String(tn.floorNo)).filter(Boolean);
         if (new Set(tenantFloors).size !== tenantFloors.length) {
             setToast({ error: true, label: t("GC_DUPLICATE_TENANT_FLOOR_ERR") || "Duplicate tenant floor assignments found." });
             return;
         }
 
-        // Collision safety: If tenant occupies Ground Floor "0", owner automatically becomes master (NONE)
-        let effectiveOwnerFloor = ownerFloor;
+        if (isMultiCollection && occupancyType === "OWNER_AND_TENANTS" && tenantFloors.some((tf) => ownerFloors.includes(tf))) {
+            setToast({ error: true, label: t("GC_OWNER_TENANT_FLOOR_COLLISION_ERR") || "Tenant cannot be assigned to a floor occupied by the owner." });
+            return;
+        }
+
+        let effectiveOwnerFloor = ownerFloors.length > 0 ? ownerFloors.join(",") : "0";
         if (occupancyType === "FULL_OWNER" || !isMultiCollection) {
             effectiveOwnerFloor = "0";
-        } else if (occupancyType === "FULLY_RENTED" || tenantFloors.includes("0")) {
+        } else if (occupancyType === "FULLY_RENTED") {
             effectiveOwnerFloor = "NONE";
         }
 
-        const effectiveTenants =
-            !isMultiCollection || occupancyType === "FULL_OWNER"
-                ? []
-                : tenants;
+        const effectiveTenants = activeTenants;
+
+        const resolvedUnits = isMultiCollection
+            ? (hasDetectedFloorsFromPT ? detectedFloorCount : (Number(no_of_units) || 1))
+            : 1;
 
         const data = {
             oldGarbageId,
@@ -209,7 +250,7 @@ const GCSpecifications = ({ t, config, onSelect, formData }) => {
             specialCategory,
             occupancyType: isMultiCollection ? occupancyType : "FULL_OWNER",
             ownerFloor: effectiveOwnerFloor,
-            no_of_units: isMultiCollection ? (Number(no_of_units) || 1) : 1,
+            no_of_units: resolvedUnits,
             isInheritance,
             detectedFloorCount,
             tenants: effectiveTenants,
@@ -218,7 +259,8 @@ const GCSpecifications = ({ t, config, onSelect, formData }) => {
         onSelect(config.key, data, false);
     };
 
-    const hasValidUnits = !isMultiCollection ? true : Boolean(no_of_units);
+    const hasValidUnits = !isMultiCollection || hasDetectedFloorsFromPT || Boolean(no_of_units);
+    const activeTenantsForValidation = !isMultiCollection || occupancyType === "FULL_OWNER" ? [] : tenants;
     const isFormValid =
         typeOfCollection &&
         category &&
@@ -226,11 +268,11 @@ const GCSpecifications = ({ t, config, onSelect, formData }) => {
         subCategoryType &&
         hasValidUnits &&
         specialCategory &&
-        (!isMultiCollection || occupancyType !== "FULLY_RENTED" || (tenants && tenants.length > 0)) &&
-        tenants.every((tUnit) => tUnit.floorNo && tUnit.name?.trim().length >= 2 && /^[5-9]\d{9}$/.test(tUnit.mobileNumber));
+        (!isMultiCollection || occupancyType !== "OWNER_AND_TENANTS" || ownerFloors.length > 0) &&
+        (!isMultiCollection || occupancyType !== "FULLY_RENTED" || activeTenantsForValidation.length > 0) &&
+        activeTenantsForValidation.every((tUnit) => tUnit.floorNo && tUnit.name?.trim().length >= 2 && /^[5-9]\d{9}$/.test(tUnit.mobileNumber));
 
     const selectedOccupancyObj = occupancyOptions.find((o) => o.code === occupancyType) || occupancyOptions[0];
-    const selectedOwnerFloorObj = physicalFloorOptions.find((f) => f.code === ownerFloor) || physicalFloorOptions[0];
 
     return (
         <React.Fragment>
@@ -260,6 +302,8 @@ const GCSpecifications = ({ t, config, onSelect, formData }) => {
                             setTypeOfCollection(val);
                             if (!multiUnits.includes(val?.code)) {
                                 setNoOfUnits(1);
+                            } else if (occupancyType === "FULL_OWNER") {
+                                setOccupancyType("OWNER_AND_TENANTS");
                             }
                         }}
                         placeholder={t("GC_SELECT_TYPE")}
@@ -282,39 +326,54 @@ const GCSpecifications = ({ t, config, onSelect, formData }) => {
 
                             {/* Scenario 1 Notice */}
                             {occupancyType === "FULL_OWNER" && (
-                                <div style={{ padding: "12px", background: "#f3f2f1", borderLeft: "4px solid #1d70b8", margin: "12px 0 16px 0" }}>
-                                    <p style={{ margin: 0, fontSize: "14px", color: "#0b0c0c" }}>
+                                <div className="gc-info-banner info">
+                                    <p>
                                         <strong>{t("GC_NOTE") || "Note"}:</strong> {t("GC_FULL_OWNER_INFO") || "The property owner occupies the entire building. A single unified garbage collection connection will be created for the property."}
                                     </p>
                                 </div>
                             )}
 
-                            {/* Scenario 2 Owner Floor Selection */}
+                            {/* Scenario 2 Owner Floor Multi-Selection */}
                             {occupancyType === "OWNER_AND_TENANTS" && (
-                                <>
-                                    <CardLabel>{t("GC_OWNER_OCCUPIED_FLOOR") || "Floor Occupied by Owner"} <span className="astericColor">*</span></CardLabel>
-                                    <Dropdown
-                                        option={physicalFloorOptions}
-                                        optionKey="name"
-                                        selected={selectedOwnerFloorObj}
-                                        select={(val) => setOwnerFloor(val.code)}
-                                        style={inputStyles}
-                                        t={t}
-                                    />
-                                </>
+                                <div className="gc-owner-floors-block">
+                                    <CardLabel>{t("GC_OWNER_OCCUPIED_FLOOR") || "Floor(s) Occupied by Owner"} <span className="astericColor">*</span></CardLabel>
+                                    <div className={`gc-owner-floors-grid ${user?.type === "EMPLOYEE" ? "employee" : ""}`}>
+                                        {physicalFloorOptions.map((floorOpt) => {
+                                            const isSelected = ownerFloors.includes(String(floorOpt.code));
+                                            return (
+                                                <button
+                                                    key={floorOpt.code}
+                                                    type="button"
+                                                    className={`gc-owner-floor-pill ${isSelected ? "selected" : ""}`}
+                                                    onClick={() => toggleOwnerFloor(floorOpt.code)}
+                                                    aria-pressed={isSelected}
+                                                >
+                                                    <span className={`gc-owner-floor-check ${isSelected ? "checked" : ""}`}>
+                                                        {isSelected ? "✓" : ""}
+                                                    </span>
+                                                    <span>{floorOpt.name}</span>
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
                             )}
 
                             {/* Scenario 3 Fully Rented Notice */}
                             {occupancyType === "FULLY_RENTED" && (
-                                <div style={{ padding: "12px", background: "#f3f2f1", borderLeft: "4px solid #00703c", margin: "12px 0 16px 0" }}>
-                                    <p style={{ margin: 0, fontSize: "14px", color: "#0b0c0c" }}>
+                                <div className="gc-info-banner success">
+                                    <p>
                                         <strong>{t("GC_NOTE") || "Note"}:</strong> {t("GC_FULLY_RENTED_INFO") || "The owner does not reside on the property. All floors (including Ground Floor) can be allocated to tenants below."}
                                     </p>
                                 </div>
                             )}
 
-                            <CardLabel>{t("GC_NO_OF_UNITS")} <span className="astericColor">*</span></CardLabel>
-                            <TextInput value={no_of_units} style={inputStyles} onChange={(e) => setNoOfUnits(e.target.value.replace(/\D/g, ""))} />
+                            {!hasDetectedFloorsFromPT && (
+                                <>
+                                    <CardLabel>{t("GC_NO_OF_UNITS")} <span className="astericColor">*</span></CardLabel>
+                                    <TextInput value={no_of_units} style={inputStyles} onChange={(e) => setNoOfUnits(e.target.value.replace(/\D/g, ""))} />
+                                </>
+                            )}
                         </>
                     )}
 
@@ -371,7 +430,7 @@ const GCSpecifications = ({ t, config, onSelect, formData }) => {
                             }}
                             detectedFloorCount={detectedFloorCount}
                             floorOptions={tenantFloorOptions}
-                            ownerFloor={occupancyType === "FULLY_RENTED" ? "NONE" : ownerFloor}
+                            ownerFloor={occupancyType === "FULLY_RENTED" ? "NONE" : ownerFloors.join(",")}
                             setToast={setToast}
                         />
                     )}

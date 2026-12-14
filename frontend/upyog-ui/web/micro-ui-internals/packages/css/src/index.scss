@@ -656,6 +656,7 @@ input[type="number"] {
   .fsm-citizen-wrapper,
   .pgr-citizen-wrapper,
   .pt-citizen,
+  .gc-citizen,
   .bill-citizen,
   .bills-citizen-wrapper,
   .payer-bills-citizen-wrapper,
@@ -681,6 +682,7 @@ input[type="number"] {
 .citizen .main-body,
 .citizen-home-container,
 .pt-citizen,
+.gc-citizen,
 .ws-citizen-wrapper,
 .citizen-obps-wrapper,
 .fsm-citizen-wrapper,
@@ -698,6 +700,7 @@ input[type="number"] {
 .gis-citizen {
 
   .pt-index-full-width,
+  .gc-index-fullwidth,
   .chb-index-fullwidth,
   .ptr-ptracknowledgement-fullwidth {
     width: 100% !important;

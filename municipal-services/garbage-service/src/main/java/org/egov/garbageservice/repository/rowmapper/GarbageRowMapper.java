@@ -55,16 +55,19 @@ public class GarbageRowMapper implements ResultSetExtractor<List<GarbageApplicat
 
                 AuditDetails auditDetails = AuditDetails.builder()
                         .createdBy(rs.getString("app_created_by"))
-                        .createdTime(rs.getLong("app_created_time"))
+                        .createdTime(getNullableLong(rs, "app_created_time"))
                         .lastModifiedBy(rs.getString("app_last_modified_by"))
-                        .lastModifiedTime(rs.getLong("app_last_modified_time"))
+                        .lastModifiedTime(getNullableLong(rs, "app_last_modified_time"))
                         .build();
 
                 JsonNode additionalDetail = null;
                 try {
                     PGobject pgObj = (PGobject) rs.getObject("app_additional_detail");
-                    if (pgObj != null && StringUtils.isNotBlank(pgObj.getValue())) {
-                        additionalDetail = objectMapper.readTree(pgObj.getValue());
+                    if (pgObj != null && StringUtils.isNotBlank(pgObj.getValue()) && !"null".equalsIgnoreCase(pgObj.getValue().trim())) {
+                        JsonNode parsed = objectMapper.readTree(pgObj.getValue());
+                        if (parsed != null && !parsed.isNull()) {
+                            additionalDetail = parsed;
+                        }
                     }
                 } catch (Exception e) {
                     log.error("Failed to parse additionalDetail JSON: {}", e.getMessage());
@@ -80,6 +83,7 @@ public class GarbageRowMapper implements ResultSetExtractor<List<GarbageApplicat
                         .oldGarbageNo(rs.getString("app_old_garbage_no"))
                         .garbageNo(rs.getString("app_garbage_no"))
                         .propertyId(rs.getString("app_property_id"))
+                        .floorNo(rs.getString("app_floor_no"))
                         .status(rs.getString("app_status"))
                         .connectionStatus(rs.getString("app_connection_status"))
                         .arrears(rs.getBigDecimal("app_arrears"))
@@ -119,23 +123,29 @@ public class GarbageRowMapper implements ResultSetExtractor<List<GarbageApplicat
                         .category(rs.getString("spec_category"))
                         .no_of_units(noOfUnits)
                         .specialCategory(rs.getString("spec_special_category"))
-                        .floorNo(StringUtils.isNotBlank(rs.getString("spec_floor_no")) ? rs.getString("spec_floor_no") : rs.getString("app_floor_no"))
+                        .floorNo(rs.getString("spec_floor_no"))
                         .isInheritance(rs.getBoolean("spec_is_inheritance"))
                         .build();
 
                 currentApplication.setGarbageSpecification(spec);
-            } else if (currentApplication.getGarbageSpecification() == null && StringUtils.isNotBlank(rs.getString("app_floor_no"))) {
-                currentApplication.setFloorNo(rs.getString("app_floor_no"));
             }
 
             // Extract Document
             String docId = rs.getString("doc_document_detail_id");
             if (StringUtils.isNotBlank(docId) && !documentIdMap.get(appId).contains(docId)) {
+                AuditDetails docAudit = AuditDetails.builder()
+                        .createdBy(rs.getString("doc_created_by"))
+                        .createdTime(getNullableLong(rs, "doc_created_time"))
+                        .lastModifiedBy(rs.getString("doc_last_modified_by"))
+                        .lastModifiedTime(getNullableLong(rs, "doc_last_modified_time"))
+                        .build();
+
                 GarbageDocument doc = GarbageDocument.builder()
                         .documentDetailId(docId)
                         .garbageId(appId)
                         .documentType(rs.getString("doc_document_type"))
                         .fileStoreId(rs.getString("doc_file_store_id"))
+                        .auditDetails(docAudit)
                         .build();
 
                 currentApplication.getDocuments().add(doc);
@@ -150,7 +160,9 @@ public class GarbageRowMapper implements ResultSetExtractor<List<GarbageApplicat
 
                 AuditDetails clogAudit = AuditDetails.builder()
                         .createdBy(rs.getString("clog_created_by"))
-                        .createdTime(rs.getLong("clog_created_time"))
+                        .createdTime(getNullableLong(rs, "clog_created_time"))
+                        .lastModifiedBy(rs.getString("clog_last_modified_by"))
+                        .lastModifiedTime(getNullableLong(rs, "clog_last_modified_time"))
                         .build();
 
                 GarbageConnectionLog connLog = GarbageConnectionLog.builder()
@@ -166,7 +178,7 @@ public class GarbageRowMapper implements ResultSetExtractor<List<GarbageApplicat
                         .workflowStatus(rs.getString("clog_workflow_status"))
                         .requestedByUuid(rs.getString("clog_requested_by_uuid"))
                         .approvedByUuid(rs.getString("clog_approved_by_uuid"))
-                        .approvedTime(rs.getLong("clog_approved_time"))
+                        .approvedTime(getNullableLong(rs, "clog_approved_time"))
                         .rejectionReason(rs.getString("clog_rejection_reason"))
                         .reasonDetails(rs.getString("clog_reason_details"))
                         .effectiveFrom(effFrom != null ? effFrom.toLocalDate() : null)
@@ -181,5 +193,10 @@ public class GarbageRowMapper implements ResultSetExtractor<List<GarbageApplicat
         }
 
         return new ArrayList<>(applicationMap.values());
+    }
+
+    private Long getNullableLong(ResultSet rs, String column) throws SQLException {
+        long val = rs.getLong(column);
+        return rs.wasNull() ? null : val;
     }
 }

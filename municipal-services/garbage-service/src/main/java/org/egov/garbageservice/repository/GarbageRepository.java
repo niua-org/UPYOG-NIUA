@@ -19,6 +19,8 @@ public interface GarbageRepository {
 
     void saveConnectionLog(GarbageConnectionLog connectionLog);
 
+    void updateConnectionLog(GarbageConnectionLog connectionLog);
+
     void saveMonthlyBill(GarbageMonthlyRentPayment monthlyRentPayment);
 
     void saveBillGenerate(GarbageBillGenerate billGenerate);
@@ -28,6 +30,8 @@ public interface GarbageRepository {
     Integer getApplicationsCount(GarbageSearchCriteria criteria);
 
     List<GarbageConnectionLog> getConnectionLogs(String propertyId, String applicationNo);
+
+    List<GarbageMonthlyRentPayment> getMonthlyPayments(String applicationNo, String tenantId);
 
     Long getNextSequence();
 }

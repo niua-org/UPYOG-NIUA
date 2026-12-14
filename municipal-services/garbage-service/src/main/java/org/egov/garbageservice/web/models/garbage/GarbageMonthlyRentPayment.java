@@ -64,6 +64,27 @@ public class GarbageMonthlyRentPayment {
     private String paymentStatus = "PENDING";
 
     @CustomSafeHtml
+    @JsonProperty("receiptNo")
+    private String receiptNo;
+
+    @JsonProperty("paidAmount")
+    private BigDecimal paidAmount;
+
+    @JsonProperty("paidDate")
+    private Long paidDate;
+
+    @CustomSafeHtml
+    @JsonProperty("paymentMode")
+    private String paymentMode;
+
+    @CustomSafeHtml
+    @JsonProperty("paidByUuid")
+    private String paidByUuid;
+
+    @JsonProperty("penaltyAmount")
+    private BigDecimal penaltyAmount;
+
+    @CustomSafeHtml
     @JsonProperty("tenant")
     private String tenant;
 

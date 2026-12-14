@@ -98,8 +98,10 @@ public class UserService {
      * @return created User
      */
     public User createUserHandler(RequestInfo requestInfo, ApplicantDetail applicantDetail, String tenantId) {
+        String stateTenantId = UserUtil.getStateLevelTenant(tenantId);
         Role role = userUtil.getCitizenRole();
-        User user = convertApplicantToUserRequest(applicantDetail, role, tenantId);
+        role.setTenantId(stateTenantId);
+        User user = convertApplicantToUserRequest(applicantDetail, role, stateTenantId);
 
         StringBuilder uri = new StringBuilder(config.getUserServiceHostUrl())
                 .append("/user/users/_createnovalidate");
@@ -122,7 +124,7 @@ public class UserService {
 
     private User convertApplicantToUserRequest(ApplicantDetail applicant, Role role, String tenantId) {
         User user = new User();
-        String name = applicant.getName() != null ? applicant.getName() : applicant.getApplicantName();
+        String name = StringUtils.isNotBlank(applicant.getName()) ? applicant.getName() : applicant.getApplicantName();
         user.setName(name);
         user.setUserName(applicant.getMobileNumber());
         user.setMobileNumber(applicant.getMobileNumber());
@@ -130,11 +132,34 @@ public class UserService {
         user.setEmailId(applicant.getEmailId());
         user.setGender(applicant.getGender());
         user.setFatherOrHusbandName(applicant.getGuardianName());
+        if (StringUtils.isNotBlank(applicant.getDateOfBirth())) {
+            Long dobEpoch = parseDateToEpoch(applicant.getDateOfBirth());
+            if (dobEpoch != null) {
+                user.setDob(dobEpoch);
+            }
+        }
         user.setActive(true);
         user.setTenantId(tenantId);
         user.setRoles(Collections.singletonList(role));
         user.setType(GrbgConstants.USER_TYPE_CITIZEN);
         return user;
+    }
+
+    private Long parseDateToEpoch(String dateStr) {
+        if (StringUtils.isBlank(dateStr)) {
+            return null;
+        }
+        String trimmed = dateStr.trim();
+        if (StringUtils.isNumeric(trimmed)) {
+            return Long.parseLong(trimmed);
+        }
+        for (String pattern : new String[]{"yyyy-MM-dd", "dd/MM/yyyy", "dd-MM-yyyy"}) {
+            Long parsed = userUtil.dateToLong(trimmed, pattern);
+            if (parsed != null) {
+                return parsed;
+            }
+        }
+        return null;
     }
 
     /**
@@ -184,71 +209,49 @@ public class UserService {
      * @param criteria search criteria
      */
     public void enrichApplicationWithUserDetails(GarbageApplication application, GarbageSearchCriteria criteria) {
-        try {
-            Set<String> uuidsToFetch = new HashSet<>();
-            if (StringUtils.isNotBlank(application.getTenantUuid())) {
-                uuidsToFetch.add(application.getTenantUuid());
-            }
-            if (StringUtils.isNotBlank(application.getOwnerUuid())) {
-                uuidsToFetch.add(application.getOwnerUuid());
-            }
+        enrichApplicationWithUserDetails(application, criteria, null);
+    }
 
-            if (uuidsToFetch.isEmpty()) {
-                return;
-            }
-
-            UserSearchRequest userSearchRequest = UserSearchRequest.builder()
-                    .uuid(uuidsToFetch)
-                    .build();
-
-            UserDetailResponse userDetailResponse = getUser(userSearchRequest);
-            if (userDetailResponse != null && !CollectionUtils.isEmpty(userDetailResponse.getUser())) {
-                Map<String, User> userMap = userDetailResponse.getUser().stream()
-                        .filter(u -> u != null && u.getUuid() != null)
-                        .collect(Collectors.toMap(User::getUuid, (User u) -> u, (a, b) -> a));
-
-                // If tenant application, primary applicant is tenant; otherwise owner
-                String targetUuid = StringUtils.isNotBlank(application.getTenantUuid())
-                        ? application.getTenantUuid()
-                        : application.getOwnerUuid();
-
-                User primaryUser = userMap.get(targetUuid);
-                if (primaryUser != null) {
-                    ApplicantDetail applicantDetail = convertUserToApplicantDetail(primaryUser, targetUuid,
-                            application.getApplicationNo(), application.getAuditDetails());
-                    application.setApplicantDetails(Collections.singletonList(applicantDetail));
-                }
-            }
-        } catch (Exception e) {
-            log.error("Error while enriching garbage application with user details: {}", e.getMessage(), e);
+    public void enrichApplicationWithUserDetails(GarbageApplication application, GarbageSearchCriteria criteria, RequestInfo requestInfo) {
+        Set<String> uuidsToFetch = new HashSet<>();
+        if (StringUtils.isNotBlank(application.getTenantUuid())) {
+            uuidsToFetch.add(application.getTenantUuid());
+        }
+        if (StringUtils.isNotBlank(application.getOwnerUuid())) {
+            uuidsToFetch.add(application.getOwnerUuid());
         }
 
-        // Fallback enrichment from additionalDetail if applicantDetails is still empty
-        try {
-            if (CollectionUtils.isEmpty(application.getApplicantDetails()) && application.getAdditionalDetail() != null) {
-                com.fasterxml.jackson.databind.JsonNode addNode = application.getAdditionalDetail();
-                if (addNode.has("applicantDetails") && addNode.get("applicantDetails").isArray() && !addNode.get("applicantDetails").isEmpty()) {
-                    com.fasterxml.jackson.databind.JsonNode appNode = addNode.get("applicantDetails").get(0);
-                    ApplicantDetail ad = ApplicantDetail.builder()
-                            .name(appNode.has("name") ? appNode.get("name").asText() : (appNode.has("applicantName") ? appNode.get("applicantName").asText() : ""))
-                            .applicantName(appNode.has("applicantName") ? appNode.get("applicantName").asText() : (appNode.has("name") ? appNode.get("name").asText() : ""))
-                            .mobileNumber(appNode.has("mobileNumber") ? appNode.get("mobileNumber").asText() : "")
-                            .emailId(appNode.has("emailId") ? appNode.get("emailId").asText() : "")
-                            .build();
-                    application.setApplicantDetails(Collections.singletonList(ad));
-                } else if (addNode.has("tenantDetails")) {
-                    com.fasterxml.jackson.databind.JsonNode tNode = addNode.get("tenantDetails");
-                    ApplicantDetail ad = ApplicantDetail.builder()
-                            .name(tNode.has("name") ? tNode.get("name").asText() : "")
-                            .applicantName(tNode.has("name") ? tNode.get("name").asText() : "")
-                            .mobileNumber(tNode.has("mobileNumber") ? tNode.get("mobileNumber").asText() : "")
-                            .emailId(tNode.has("emailId") ? tNode.get("emailId").asText() : (tNode.has("email") ? tNode.get("email").asText() : ""))
-                            .build();
-                    application.setApplicantDetails(Collections.singletonList(ad));
-                }
+        if (uuidsToFetch.isEmpty()) {
+            return;
+        }
+
+        String stateTenantId = UserUtil.getStateLevelTenant(
+                StringUtils.isNotBlank(application.getTenantId()) ? application.getTenantId()
+                        : (criteria != null ? criteria.getTenantId() : null));
+
+        UserSearchRequest userSearchRequest = UserSearchRequest.builder()
+                .requestInfo(requestInfo != null ? requestInfo : RequestInfo.builder().build())
+                .tenantId(stateTenantId)
+                .uuid(uuidsToFetch)
+                .build();
+
+        UserDetailResponse userDetailResponse = getUser(userSearchRequest);
+        if (userDetailResponse != null && !CollectionUtils.isEmpty(userDetailResponse.getUser())) {
+            Map<String, User> userMap = userDetailResponse.getUser().stream()
+                    .filter(u -> u != null && u.getUuid() != null)
+                    .collect(Collectors.toMap(User::getUuid, (User u) -> u, (a, b) -> a));
+
+            // If tenant application, primary applicant is tenant; otherwise owner
+            String targetUuid = StringUtils.isNotBlank(application.getTenantUuid())
+                    ? application.getTenantUuid()
+                    : application.getOwnerUuid();
+
+            User primaryUser = userMap.get(targetUuid);
+            if (primaryUser != null) {
+                ApplicantDetail applicantDetail = convertUserToApplicantDetail(primaryUser, targetUuid,
+                        application.getApplicationNo(), application.getAuditDetails());
+                application.setApplicantDetails(Collections.singletonList(applicantDetail));
             }
-        } catch (Exception ex) {
-            log.warn("Fallback applicant details enrichment from additionalDetail skipped: {}", ex.getMessage());
         }
     }
 
@@ -256,6 +259,9 @@ public class UserService {
         if (user == null) {
             return null;
         }
+        String dobStr = user.getDob() != null
+                ? java.time.Instant.ofEpochMilli(user.getDob()).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString()
+                : null;
         return ApplicantDetail.builder()
                 .name(user.getName())
                 .applicantName(user.getName())
@@ -263,6 +269,7 @@ public class UserService {
                 .mobileNumber(user.getMobileNumber())
                 .alternateNumber(user.getAltContactNumber())
                 .gender(user.getGender())
+                .dateOfBirth(dobStr)
                 .guardianName(user.getFatherOrHusbandName())
                 .build();
     }

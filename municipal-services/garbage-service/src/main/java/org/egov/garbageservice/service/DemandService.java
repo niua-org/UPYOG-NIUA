@@ -1,6 +1,7 @@
 package org.egov.garbageservice.service;
 
 import org.egov.garbageservice.web.models.garbage.GarbageApplication;
+import org.egov.garbageservice.web.models.garbage.GarbageMonthlyRentPayment;
 import org.egov.garbageservice.web.models.garbage.GarbageRequest;
 import org.egov.garbageservice.web.models.garbage.GarbageBillGenerate;
 import org.egov.garbageservice.web.models.garbage.AuditDetails;
@@ -56,6 +57,9 @@ public class DemandService {
     @Autowired
     private GarbageRepository garbageRepository;
 
+    @Autowired
+    private NotificationService notificationService;
+
     /**
      * Generates a monthly billing demand for the specified garbage account.
      *
@@ -76,11 +80,14 @@ public class DemandService {
      * @param billingDate    the date for which the billing cycle applies
      */
 
-    public void generateDemand(RequestInfo requestInfo,
-                               GarbageApplication garbageApplication,
-                               LocalDate billingDate) {
+    public boolean generateDemand(RequestInfo requestInfo,
+                                  GarbageApplication garbageApplication,
+                                  LocalDate billingDate) {
 
-        String consumerCode = garbageApplication.getApplicationNo() != null ? garbageApplication.getApplicationNo() : garbageApplication.getGrbgApplicationNumber();
+        String consumerCode = garbageApplication.getApplicationNo();
+        if (StringUtils.isBlank(consumerCode)) {
+            throw new IllegalArgumentException("applicationNo is required for demand generation");
+        }
 
         LocalDate periodFrom = billingDate;
         LocalDate periodTo = billingDate.plusMonths(1).minusDays(1);
@@ -113,8 +120,7 @@ public class DemandService {
                     periodFrom,
                     periodTo);
             updateDisconnectionHistory(garbageApplication, userUuid, requestInfo);
-            garbageApplication.setStatus(GrbgConstants.STATUS_ACTIVE);
-            return;
+            return false;
         }
 
         AmountCalculationResult currentAmount =
@@ -178,7 +184,12 @@ public class DemandService {
         }
 
 
+        String payerUuid = StringUtils.isNotBlank(garbageApplication.getTenantUuid())
+                ? garbageApplication.getTenantUuid()
+                : garbageApplication.getOwnerUuid();
+
         User payer = User.builder()
+                .uuid(payerUuid)
                 .name(garbageApplication.getName())
                 .emailId(garbageApplication.getEmailId())
                 .mobileNumber(garbageApplication.getMobileNumber())
@@ -237,61 +248,71 @@ public class DemandService {
                     demandsToUpdate);
         }
 
-        demandRepository.saveDemand(
+        List<Demand> savedDemands = demandRepository.saveDemand(
                 requestInfo,
                 Collections.singletonList(demand));
+        String demandId = (savedDemands != null && !savedDemands.isEmpty() && savedDemands.get(0) != null)
+                ? savedDemands.get(0).getId()
+                : null;
 
         GarbageBillGenerate billLog =
                 GarbageBillGenerate.builder()
                         .id(UUID.randomUUID().toString())
-                        .garbageId(consumerCode)
+                        .garbageId(garbageApplication.getId())
                         .tenantId(garbageApplication.getTenantId())
                         .billingDate(billingDate)
                         .billingPeriodFrom(convertToTimestamp(periodFrom))
                         .billingPeriodTo(convertToTimestamp(periodTo))
                         .amount(finalAmount)
                         .penaltyAmount(penaltyAmount != null ? penaltyAmount : BigDecimal.ZERO)
-                        .paymentType(GrbgConstants.PAYMENT_TYPE_FULL)
-                        .status(GrbgConstants.BILL_STATUS_PENDING)
+                        .paymentType(GrbgConstants.PAYMENT_TYPE_MONTHLY)
+                        .status(GrbgConstants.BILL_STATUS_GENERATED)
                         .auditDetails(AuditDetails.builder().createdBy(userUuid).createdTime(now).lastModifiedBy(userUuid).lastModifiedTime(now).build())
                         .build();
 
         garbageRepository.saveBillGenerate(billLog);
 
-        /**
-         * Post-demand account synchronization:
-         * 1. Updates billing metadata on the account (due date, payment amount, and PENDING_FOR_PAYMENT status).
-         * 2. If resuming from a disconnection, updates disconnection history array with reconnection date,
-         *    clears active disconnection keys, and resets status to ACTIVE.
-         * 3. Updates audit details and persists the updated GarbageAccount via Kafka.
-         */
-        try {
-            // 1. Set billing attributes
-            garbageApplication.setDueDate(periodTo);
-            garbageApplication.setPaymentStatus(GrbgConstants.STATUS_PENDING_FOR_PAYMENT);
-            garbageApplication.setPaymentAmount(finalAmount);
-            garbageApplication.setStatus(GrbgConstants.STATUS_ACTIVE);
+        String billNo = "GC-BILL-" + consumerCode + "-" + periodFrom;
+        GarbageMonthlyRentPayment monthlyBillRecord = GarbageMonthlyRentPayment.builder()
+                .id(UUID.randomUUID().toString())
+                .garbageId(garbageApplication.getId())
+                .applicationNo(consumerCode)
+                .billNo(billNo)
+                .demandId(demandId)
+                .billDate(billingDate)
+                .periodFrom(periodFrom)
+                .periodTo(periodTo)
+                .billAmount(finalAmount)
+                .paymentStatus(GrbgConstants.BILL_STATUS_PENDING)
+                .penaltyAmount(penaltyAmount != null ? penaltyAmount : BigDecimal.ZERO)
+                .tenant(garbageApplication.getTenantId())
+                .auditDetails(AuditDetails.builder().createdBy(userUuid).createdTime(now).lastModifiedBy(userUuid).lastModifiedTime(now).build())
+                .build();
+        garbageRepository.saveMonthlyBill(monthlyBillRecord);
 
-            // 2. If resuming from disconnection, update disconnection history and reactivate service status
-            updateDisconnectionHistory(garbageApplication, userUuid, requestInfo);
+        // Set billing attributes without overwriting workflow status (APPROVED / RECONNECTED)
+        garbageApplication.setDueDate(periodTo);
+        garbageApplication.setPaymentStatus(GrbgConstants.STATUS_PENDING_FOR_PAYMENT);
+        garbageApplication.setPaymentAmount(finalAmount);
+        garbageApplication.setConnectionStatus(GrbgConstants.STATUS_ACTIVE);
 
-            // 3. Update audit details and push application update to Kafka
-            if (garbageApplication.getAuditDetails() != null) {
-                garbageApplication.getAuditDetails().setLastModifiedBy(userUuid);
-                garbageApplication.getAuditDetails().setLastModifiedTime(Instant.now().toEpochMilli());
-            } else {
-                garbageApplication.setAuditDetails(GrbgUtils.getAuditDetails(userUuid, false));
-            }
-            GarbageRequest garbageRequest = new GarbageRequest(requestInfo, List.of(garbageApplication));
-            garbageRepository.updateGarbageApplication(garbageRequest);
-            log.info("Updated Garbage Application due date to {}, payment status to PENDING_FOR_PAYMENT, payment amount to {} for Application No: {}", periodTo, finalAmount, consumerCode);
-        } catch (Exception e) {
-            log.error("Failed to update allotment due date, payment status and payment amount on demand generation: {}", e.getMessage(), e);
+        updateDisconnectionHistory(garbageApplication, userUuid, requestInfo);
+
+        if (garbageApplication.getAuditDetails() != null) {
+            garbageApplication.getAuditDetails().setLastModifiedBy(userUuid);
+            garbageApplication.getAuditDetails().setLastModifiedTime(Instant.now().toEpochMilli());
+        } else {
+            garbageApplication.setAuditDetails(GrbgUtils.getAuditDetails(userUuid, false));
         }
+        GarbageRequest garbageRequest = new GarbageRequest(requestInfo, List.of(garbageApplication));
+        garbageRepository.updateGarbageApplication(garbageRequest);
+        notificationService.processBillGeneratedNotification(garbageApplication, finalAmount, periodFrom.getMonth().name());
+        log.info("Updated Garbage Application due date to {}, payment status to PENDING_FOR_PAYMENT, payment amount to {} for Application No: {}", periodTo, finalAmount, consumerCode);
 
         log.info(
                 "Demand generated successfully for garbage account {}",
                 consumerCode);
+        return true;
     }
 
     /**
@@ -328,7 +349,6 @@ public class DemandService {
 
                     addDetail.remove(GrbgConstants.DISCONNECTION_DATE);
                     addDetail.remove(GrbgConstants.DISCONNECTION_REASON);
-                    garbageApplication.setStatus(GrbgConstants.STATUS_ACTIVE);
 
                     if (garbageApplication.getAuditDetails() != null) {
                         garbageApplication.getAuditDetails().setLastModifiedBy(userUuid);

@@ -47,4 +47,15 @@ export const GCServices = {
       params: { tenantId, ...params },
       auth: true,
     }),
+  bill: (details, tenantId, params = {}) =>
+    Request({
+      url: Urls.gc.bill,
+      data: details || {},
+      useCache: false,
+      setTimeParam: false,
+      userService: true,
+      method: "POST",
+      params: { tenantId, ...params },
+      auth: true,
+    }),
 };

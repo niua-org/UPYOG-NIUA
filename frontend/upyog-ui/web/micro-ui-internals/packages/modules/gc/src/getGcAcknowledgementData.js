@@ -55,7 +55,7 @@ const getGcAcknowledgementData = async (application = {}, tenantInfo, t) => {
       {
         title: t("GC_PROPERTY_LOCATION_DETAILS"),
         values: [
-          { title: t("GC_PROPERTY_ID"), value: getValue(account?.propertyId || propertyLocation?.propertyId, t) },
+          { title: t("GC_PROPERTY_ID"), value: getValue(appObj?.propertyId || propertyLocation?.propertyId, t) },
           { title: t("GC_HOUSE_NO"), value: getValue(propertyLocation?.houseNo, t) },
           { title: t("GC_BUILDING_NAME"), value: getValue(propertyLocation?.houseName, t) },
           { title: t("GC_STREET_NAME"), value: getValue(propertyLocation?.streetName, t) },
@@ -73,7 +73,19 @@ const getGcAcknowledgementData = async (application = {}, tenantInfo, t) => {
           { title: t("GC_OLD_GARBAGE_ID"), value: getValue(oldGarbageId, t) },
           { title: t("GC_TYPE_OF_COLLECTION"), value: getValue(garbageSpec?.collectionType, t) },
           { title: t("GC_OWNER_OR_TENANT"), value: getValue(garbageSpec?.propertyType, t) },
-          ...(floorNo ? [{ title: t("GC_FLOOR_UNIT") || "Assigned Floor", value: getValue(floorNo === "0" ? t("GC_FLOOR_GROUND") || "Ground Floor" : `${floorNo} Floor`, t) }] : []),
+          ...(floorNo
+            ? [{
+                title: t("GC_FLOOR_UNIT") || "Assigned Floor",
+                value: getValue(
+                  floorNo === "0"
+                    ? (t("GC_FLOOR_GROUND") || "Ground Floor")
+                    : floorNo === "0-B"
+                    ? (t("GC_FLOOR_0_UNIT_2") || "Ground Floor - Portion / Unit 2 (0-B)")
+                    : `${floorNo} Floor`,
+                  t
+                ),
+              }]
+            : []),
           { title: t("GC_NAME"), value: getValue(applicant?.name, t) },
           { title: t("GC_PHONE_NUMBER"), value: getValue(applicant?.mobileNumber, t) },
           { title: t("GC_GENDER"), value: getValue(applicant?.gender, t) },

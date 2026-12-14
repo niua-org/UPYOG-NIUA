@@ -11637,22 +11637,10 @@
 
 .gc-index-fullwidth {
   width: 100% !important;
-  height: 42px !important;
-  padding: 0 !important;
-  border-radius: 10px !important;
-  border: 1px solid #cbd5e1 !important;
-  background: #ffffff !important;
-  font-size: 13.5px !important;
-  color: #0f172a !important;
+  max-width: 100% !important;
+  height: auto !important;
+  display: block !important;
   box-sizing: border-box !important;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease !important;
-
-  &:focus,
-  &:focus-within {
-    outline: none !important;
-    border-color: #a82227 !important;
-    box-shadow: 0 0 0 3px rgba(168, 34, 39, 0.12) !important;
-  }
 }
 
 .gc-gcacknowledgement-fullwidth {

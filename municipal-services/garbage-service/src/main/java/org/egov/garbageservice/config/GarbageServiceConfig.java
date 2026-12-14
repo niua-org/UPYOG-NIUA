@@ -81,6 +81,9 @@ public class GarbageServiceConfig {
     @Value("${kafka.topics.save.connection.log}")
     private String saveConnectionLogTopic;
 
+    @Value("${kafka.topics.update.connection.log}")
+    private String updateConnectionLogTopic;
+
     @Value("${kafka.topics.notification.sms}")
     private String notificationSmsTopic;
 

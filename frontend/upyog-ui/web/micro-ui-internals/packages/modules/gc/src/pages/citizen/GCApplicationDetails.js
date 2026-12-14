@@ -77,6 +77,48 @@ const GCApplicationDetails = () => {
   const [comments, setComments] = useState("");
   const [showToast, setShowToast] = useState(null);
   const [activeHistoryModal, setActiveHistoryModal] = useState(null);
+  const [copiedAppNo, setCopiedAppNo] = useState(false);
+  const [expandedChildApps, setExpandedChildApps] = useState({ 0: true });
+
+  const handleCopyAppNo = (val) => {
+    if (!val || !navigator?.clipboard?.writeText) return;
+    navigator.clipboard.writeText(val);
+    setCopiedAppNo(true);
+    setTimeout(() => setCopiedAppNo(false), 1500);
+  };
+
+  const toggleChildApp = (idx) => {
+    setExpandedChildApps((prev) => ({ ...prev, [idx]: !prev[idx] }));
+  };
+
+  const getStatusBadgeClass = (status) => {
+    const upper = String(status || "").toUpperCase();
+    if (["APPROVED", "RECONNECTED", "ACTIVE", "PAID"].includes(upper)) {
+      return "status-badge-success";
+    }
+    if (["REJECTED", "DISCONNECTED", "PERMANENTLY_DISCONNECTED", "CANCELLED"].includes(upper)) {
+      return "status-badge-danger";
+    }
+    if (upper.includes("PENDING") || upper.includes("INITIATED")) {
+      return "status-badge-warning";
+    }
+    if (upper.includes("VERIF") || upper.includes("IN_PROGRESS") || upper.includes("EDIT")) {
+      return "status-badge-info";
+    }
+    return "status-badge-neutral";
+  };
+
+  const renderKVCell = (labelKey, val, keyProp) => {
+    const na = t("CS_NA");
+    const displayVal = val === null || val === undefined || val === "" ? na : val;
+    const isMuted = displayVal === na;
+    return (
+      <div className="app-details-kv-cell" key={keyProp || labelKey}>
+        <p className="app-details-kv-label">{t(labelKey)}</p>
+        <p className={`app-details-kv-value ${isMuted ? "muted" : ""}`}>{displayVal}</p>
+      </div>
+    );
+  };
 
   // Normalize numeric epoch timestamps and ISO date strings for display.
   const formatDisplayDate = (val) => {
@@ -101,18 +143,29 @@ const GCApplicationDetails = () => {
     }
   };
 
-  const formatFloor = (floor) => {
-    if (floor === null || floor === undefined || floor === "") return t("CS_NA");
-    const floorStr = String(floor).trim();
+  const formatSingleFloor = (floorStr) => {
     if (floorStr === "0") {
       return t("GC_FLOOR_GROUND");
     }
-    const fNum = parseInt(floorStr, 10);
-    if (!isNaN(fNum)) {
+    if (floorStr === "0-B") {
+      return t("GC_FLOOR_0_UNIT_2") || "Ground Floor - Portion / Unit 2 (0-B)";
+    }
+    const fNum = Number(floorStr);
+    if (!Number.isNaN(fNum) && String(fNum) === floorStr) {
       const suffix = fNum === 1 ? "st" : fNum === 2 ? "nd" : fNum === 3 ? "rd" : "th";
       return `${fNum}${suffix} Floor`;
     }
     return `${floorStr} Floor`;
+  };
+
+  const formatFloor = (floor) => {
+    if (floor === null || floor === undefined || floor === "") return t("CS_NA");
+    return String(floor)
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .map(formatSingleFloor)
+      .join(", ");
   };
 
   useEffect(() => {
@@ -141,6 +194,13 @@ const GCApplicationDetails = () => {
   const application = gcData?.garbageApplications?.[0] || null;
 
   const businessService = application?.businessService || "garbage-service";
+  const activeConnLog =
+    (application?.connectionLogs || []).find((l) => l?.status === "INITIATED") ||
+    (application?.connectionLogs || [])[0];
+  const workflowBusinessId =
+    businessService !== "garbage-service" && activeConnLog?.requestNo
+      ? activeConnLog.requestNo
+      : applicationNo;
 
   const { data: storeData } = Digit.Hooks.useStore.getInitData();
   const { tenants } = storeData || {};
@@ -152,11 +212,15 @@ const GCApplicationDetails = () => {
 
   const GCDocuments = Digit?.ComponentRegistryService?.getComponent("GCDocuments");
 
-  const { isLoading: isWorkflowLoading, data: workflowDetails } = Digit.Hooks.useWorkflowDetails({
+  const {
+    isLoading: isWorkflowLoading,
+    data: workflowDetails,
+    revalidate: revalidateWorkflow,
+  } = Digit.Hooks.useWorkflowDetails({
     tenantId: tenantId,
-    id: applicationNo,
+    id: workflowBusinessId,
     moduleCode: businessService,
-    config: { staleTime: 0 },
+    config: { enabled: !!application, staleTime: 0, cacheTime: 0 },
   });
 
   const { mutateAsync } = Digit.Hooks.gc.useGCApplicationAction(tenantId);
@@ -177,13 +241,9 @@ const GCApplicationDetails = () => {
       if (activeHistoryModal === "PAYMENT") {
         setIsPaymentLoading(true);
         try {
-          const res = await Digit.CustomService.getResponse({
-            url: "/gc-services/garbage/v1/_bill",
-            params: { applicationNo, tenantId },
-            data: {},
-          });
+          const res = await Digit.GCServices.bill({}, tenantId, { applicationNo });
           if (!cancelled) {
-            setRawBillLogs(Array.isArray(res) ? res : res?.bills || res?.billList || res?.paymentHistory || res?.billDetails || []);
+            setRawBillLogs(Array.isArray(res) ? res : []);
           }
         } catch (e) {
           if (!cancelled) setRawBillLogs([]);
@@ -234,21 +294,68 @@ const GCApplicationDetails = () => {
   const appData = application || {};
   const appNo = appData?.applicationNo || t("CS_NA");
   const appStatus = appData?.status || t("CS_NA");
-  const connStatus = appData?.connectionStatus || "ACTIVE";
+  const connStatus = appData?.connectionStatus || null;
 
   const dueDate = appData?.dueDate || null;
   const paymentStatus = appData?.paymentStatus || null;
 
-  // Determine Owner vs Tenant Persona
+  // Determine Owner vs Tenant Persona (match by ownerUuid or registered owner mobileNumber)
   const specs = appData?.garbageSpecification || {};
-  const propertyType = specs?.propertyType || "OWNER";
-  const isOwner = propertyType === "OWNER" || user?.uuid === appData?.ownerUuid;
-  const floorNo = specs?.floorNo || null;
+  const propertyType = specs?.propertyType || null;
+  const ownerMobileOnApp = appData?.applicantDetails?.[0]?.mobileNumber;
+  const isOwner = Boolean(
+    (user?.uuid && appData?.ownerUuid && user.uuid === appData.ownerUuid) ||
+      (propertyType !== "TENANT" &&
+        user?.mobileNumber &&
+        ownerMobileOnApp &&
+        String(user.mobileNumber) === String(ownerMobileOnApp))
+  );
+  const floorNo = appData?.floorNo ?? specs?.floorNo ?? null;
   const childApps = appData?.childGarbageApplications || [];
+
+  const isApplicationApproved = [
+    // "APPROVED",
+    "RECONNECTED",
+    "ACTIVE",
+    "PENDING_FOR_PAYMENT",
+    "PAID",
+    "DISCONNECTED",
+    "PERMANENTLY_DISCONNECTED",
+  ].includes(appStatus);
+
+  const { data: liveBillData } = Digit.Hooks.useFetchPayment(
+    {
+      tenantId: appData?.tenantId || tenantId,
+      consumerCode: appNo,
+      businessService: "garbage-service",
+    },
+    { enabled: Boolean(appNo && appNo !== t("CS_NA") && isApplicationApproved) }
+  );
+  const liveBillAmount = liveBillData?.Bill?.[0]?.totalAmount;
+  const canMakePayment =
+    isApplicationApproved &&
+    (appStatus === "PENDING_FOR_PAYMENT" ||
+      paymentStatus === "PENDING" ||
+      paymentStatus === "PENDING_FOR_PAYMENT" ||
+      Number(appData?.paymentAmount) > 0 ||
+      Number(liveBillAmount) > 0);
+  const isLifecyclePending = (application?.connectionLogs || []).some((l) => l?.status === "INITIATED");
+  const canDisconnect =
+    isOwner &&
+    !isLifecyclePending &&
+    ["APPROVED", "RECONNECTED", "ACTIVE", "PENDING_FOR_PAYMENT", "PAID"].includes(appStatus) &&
+    connStatus === "ACTIVE";
+  const canReconnect =
+    isOwner &&
+    !isLifecyclePending &&
+    connStatus === "DISCONNECTED";
+  const canEditApp = appStatus === "EDIT_APPLICATION";
+  const hasActionBar = canEditApp || canMakePayment || canDisconnect || canReconnect;
 
   const getStatusClassName = (status) => {
     switch (status) {
       case "APPROVED":
+      case "RECONNECTED":
       case "ACTIVE":
         return "gc-status-active";
       case "DISCONNECTED":
@@ -324,7 +431,8 @@ const GCApplicationDetails = () => {
       setSelectedAction(null);
       setSelectedReason(null);
       setComments("");
-      refetchGCData();
+      await refetchGCData();
+      revalidateWorkflow?.();
     } catch (error) {
       console.error("Workflow action error:", error);
       setShowToast({
@@ -366,27 +474,26 @@ const GCApplicationDetails = () => {
 
   // Address Details
   const address = appData?.propertyLocation || {};
-  const addressAdditional = address?.additionalDetail || {};
   const propertyId = appData?.propertyId;
   const pincode = address?.pincode;
   const city = address?.city;
-  const localityText = addressAdditional?.locality ? t(addressAdditional.locality) : address?.locality ? t(address.locality) : "";
-  const street = addressAdditional?.streetName || address?.street;
-  const houseNo = addressAdditional?.houseNo || address?.doorNo;
-  const buildingName = addressAdditional?.houseName || address?.buildingName;
-  const addressLine1 = address?.address1 || address?.addressline1;
-  const addressLine2 = address?.address2 || address?.addressline2;
-  const landmark = addressAdditional?.landmark || address?.landmark;
+  const localityText = address?.locality ? t(address.locality) : "";
+  const street = address?.streetName;
+  const houseNo = address?.houseNo;
+  const buildingName = address?.houseName;
+  const addressLine1 = address?.addressline1;
+  const addressLine2 = address?.addressline2;
+  const landmark = address?.landmark;
 
   // Applicant/Contact Details
-  const applicantInfo = appData?.additionalDetail?.applicantDetails?.[0] || appData?.applicantDetails?.[0] || appData?.tenantDetails || {};
-  const applicantName = applicantInfo?.name || appData?.name || t("CS_NA");
-  const applicantMobile = applicantInfo?.mobileNumber || appData?.mobileNumber || t("CS_NA");
-  const applicantEmail = applicantInfo?.emailId || appData?.emailId || t("CS_NA");
+  const applicantInfo = appData?.applicantDetails?.[0] || {};
+  const applicantName = applicantInfo?.name || applicantInfo?.applicantName || t("CS_NA");
+  const applicantMobile = applicantInfo?.mobileNumber || t("CS_NA");
+  const applicantEmail = applicantInfo?.emailId || t("CS_NA");
 
   // Specifications
-  const oldGarbageId = appData?.grbgOldDetails?.oldGarbageId || specs?.oldGarbageId || appData?.oldGarbageNo;
-  const typeOfCollection = specs?.unitType || specs?.collectionType;
+  const oldGarbageId = appData?.oldGarbageNo || specs?.oldGarbageNo;
+  const typeOfCollection = specs?.collectionType;
   const category = specs?.category;
   const subCategory = specs?.subCategory;
   const subCategoryType = specs?.subCategoryType;
@@ -394,97 +501,48 @@ const GCApplicationDetails = () => {
   const specialCategory = specs?.specialCategory;
   const isInheritance = specs?.isInheritance;
 
-  /*  const getBillPeriod = (billDetails = []) => {
-      if (!Array.isArray(billDetails) || billDetails.length === 0) return null;
-      try {
-        let sorted = [...billDetails].sort((x, y) => (y.fromPeriod || 0) - (x.fromPeriod || 0));
-        const from = sorted[sorted.length - 1]?.fromPeriod;
-        const to = sorted[0]?.toPeriod;
-        if (from && to) {
-          return `${formatDisplayDate(from)} to ${formatDisplayDate(to)}`;
-        }
-      } catch (e) {
-        // fallback
-      }
-      return null;
-    };
-  */
-
-  // 1. Payment History: populated strictly from backend dev's bill endpoint / payload (NOT core collection-services)
-  const livePayments = Array.isArray(rawBillLogs) && rawBillLogs.length > 0
-    ? rawBillLogs
-    : Array.isArray(appData?.paymentHistory)
-      ? appData.paymentHistory
-      : Array.isArray(appData?.payments)
-        ? appData.payments
-        : Array.isArray(appData?.billDetails)
-          ? appData.billDetails
-          : [];
-  const paymentHistoryList = livePayments.length > 0
-    ? livePayments.map((p, idx) => {
-      //const billDetails = p?.paymentDetails?.[0]?.bill?.billDetails || p?.billDetails;
-      const derivedBillPeriod =
-        p?.billPeriod ||
-        //        getBillPeriod(billDetails) ||
-        (p?.billingPeriodFrom && p?.billingPeriodTo ? `${formatDisplayDate(p.billingPeriodFrom)} to ${formatDisplayDate(p.billingPeriodTo)}` : null) ||
-        (p?.fromPeriod && p?.toPeriod ? `${formatDisplayDate(p.fromPeriod)} to ${formatDisplayDate(p.toPeriod)}` : null) ||
-        p?.billingPeriod ||
-        p?.financialYear ||
-        t("CS_NA");
-
-      return {
-        id: p?.id || p?.transactionNumber || p?.transactionNo || `PAY-${idx + 1}`,
-        billPeriod: derivedBillPeriod,
-        billNo: p?.billNo || p?.billNumber || p?.paymentDetails?.[0]?.bill?.billNumber || p?.paymentDetails?.[0]?.billNumber || t("CS_NA"),
-        receiptNo: p?.receiptNo || p?.receiptNumber || p?.transactionNumber || p?.transactionNo || p?.paymentDetails?.[0]?.receiptNumber || t("CS_NA"),
-        paymentDate: p?.paymentDate || p?.transactionDate || p?.receiptDate || p?.billingDate || p?.paymentDetails?.[0]?.receiptDate || p?.auditDetails?.createdTime,
-        amount: p?.amount ?? p?.amountPaid ?? p?.totalAmountPaid ?? p?.paymentAmount ?? p?.paymentDetails?.[0]?.totalAmountPaid ?? 0,
-        paymentMode: p?.paymentMode || p?.paymentType || p?.mode || "ONLINE",
-        status: p?.paymentStatus || p?.status || "SUCCESS",
+  // 1. Payment History: populated strictly from /gc-services/garbage/v1/_bill
+  const paymentHistoryList = Array.isArray(rawBillLogs)
+    ? rawBillLogs.map((p, idx) => ({
+        id: p?.id || idx,
+        billPeriod:
+          p?.periodFrom && p?.periodTo
+            ? `${formatDisplayDate(p.periodFrom)} to ${formatDisplayDate(p.periodTo)}`
+            : t("CS_NA"),
+        billNo: p?.billNo || t("CS_NA"),
+        receiptNo: p?.receiptNo || t("CS_NA"),
+        paymentDate: p?.paidDate || p?.billDate || p?.auditDetails?.createdTime,
+        amount: p?.paidAmount ?? p?.billAmount ?? 0,
+        paymentMode: p?.paymentMode || t("CS_NA"),
+        status: p?.paymentStatus || t("CS_NA"),
         rawPayment: p,
-      };
-    })
+      }))
     : [];
 
   // 2. Reconnection History: Disconnection (pause) date -> Reconnected date
-  const connLogsForReconn = Array.isArray(rawReconnLogs) && rawReconnLogs.length > 0
-    ? rawReconnLogs
-    : Array.isArray(appData?.connectionLogs)
-      ? appData.connectionLogs
-      : [];
+  const connLogsForReconn = Array.isArray(rawReconnLogs) ? rawReconnLogs : [];
   const liveReconn = connLogsForReconn.filter((log) => log?.requestType === "RECONNECTION");
-  const reconnectionHistoryList = liveReconn.length > 0
-    ? liveReconn.map((r, idx) => {
-      let extractedDate = null;
-      if (typeof r?.reasonDetails === "string") {
-        const match = r.reasonDetails.match(/\d{4}-\d{2}-\d{2}/);
-        if (match) extractedDate = match[0];
-      }
-      const priorDisconn = connLogsForReconn.find(
-        (d) =>
-          (d?.requestType === "DISCONNECTION" || d?.requestType === "PERMANENT_DISCONNECTION") &&
-          d?.auditDetails?.createdTime &&
-          r?.auditDetails?.createdTime &&
-          d.auditDetails.createdTime <= r.auditDetails.createdTime
-      );
-      return {
-        id: r?.id || `REC-${idx + 1}`,
-        requestNo: r?.requestNo || r?.id || `GC-REC-${idx + 1}`,
-        pauseDate: priorDisconn?.effectiveFrom || r?.effectiveTo || r?.disconnectionDate || extractedDate || r?.effectiveFrom,
-        reconnectedDate: r?.effectiveFrom || r?.reconnectionDate || r?.auditDetails?.createdTime,
-        reason: r?.reason ? t(`GC_REASON_${r.reason}`) : t("CS_NA"),
-        remarks: typeof r?.reasonDetails === "string" ? r.reasonDetails : t("CS_NA"),
-        status: r?.status || t("CS_NA"),
-      };
-    })
-    : [];
+  const reconnectionHistoryList = liveReconn.map((r, idx) => {
+    const priorDisconn = connLogsForReconn.find(
+      (d) =>
+        (d?.requestType === "DISCONNECTION" || d?.requestType === "PERMANENT_DISCONNECTION") &&
+        d?.auditDetails?.createdTime &&
+        r?.auditDetails?.createdTime &&
+        d.auditDetails.createdTime <= r.auditDetails.createdTime
+    );
+    return {
+      id: r?.id || idx,
+      requestNo: r?.requestNo || t("CS_NA"),
+      pauseDate: priorDisconn?.effectiveFrom || r?.effectiveTo || t("CS_NA"),
+      reconnectedDate: r?.effectiveFrom || r?.auditDetails?.createdTime || t("CS_NA"),
+      reason: r?.reason ? t(`GC_REASON_${r.reason}`) : t("CS_NA"),
+      remarks: typeof r?.reasonDetails === "string" ? r.reasonDetails : t("CS_NA"),
+      status: r?.status || t("CS_NA"),
+    };
+  });
 
   // 3. Disconnection History: Disconnection date
-  const connLogsForDisconn = Array.isArray(rawDisconnLogs) && rawDisconnLogs.length > 0
-    ? rawDisconnLogs
-    : Array.isArray(appData?.connectionLogs)
-      ? appData.connectionLogs
-      : [];
+  const connLogsForDisconn = Array.isArray(rawDisconnLogs) ? rawDisconnLogs : [];
   const DISCONNECTED_WORKFLOW_STATUSES = ["DISCONNECTED", "PERMANENTLY_DISCONNECTED"];
   const liveDisconn = connLogsForDisconn.filter(
     (log) =>
@@ -492,28 +550,30 @@ const GCApplicationDetails = () => {
       DISCONNECTED_WORKFLOW_STATUSES.includes(log?.workflowStatus ?? log?.status)
   );
 
-  const disconnectionHistoryList = liveDisconn.length > 0
-    ? liveDisconn.map((d, idx) => ({
-      id: d?.id || `DISC-${idx + 1}`,
-      requestNo: d?.requestNo || d?.id || `GC-DISC-${idx + 1}`,
-      disconnectionType:
-        d?.requestType === "PERMANENT_DISCONNECTION"
-          ? t("GC_TYPE_PERMANENT")
-          : t("GC_TYPE_TEMPORARY"),
-      isPermanent: d?.requestType === "PERMANENT_DISCONNECTION",
-      pauseDate: d?.effectiveFrom || d?.auditDetails?.createdTime || t("CS_NA"),
-      reason: d?.reason ? t(`GC_REASON_${d.reason}`) : t("CS_NA"),
-      remarks: typeof d?.reasonDetails === "string" ? d.reasonDetails : t("CS_NA"),
-      status: d?.status || t("CS_NA"),
-    }))
-    : [];
+  const disconnectionHistoryList = liveDisconn.map((d, idx) => ({
+    id: d?.id || idx,
+    requestNo: d?.requestNo || t("CS_NA"),
+    disconnectionType:
+      d?.requestType === "PERMANENT_DISCONNECTION"
+        ? t("GC_TYPE_PERMANENT")
+        : t("GC_TYPE_TEMPORARY"),
+    isPermanent: d?.requestType === "PERMANENT_DISCONNECTION",
+    pauseDate: d?.effectiveFrom || d?.auditDetails?.createdTime || t("CS_NA"),
+    reason: d?.reason ? t(`GC_REASON_${d.reason}`) : t("CS_NA"),
+    remarks: typeof d?.reasonDetails === "string" ? d.reasonDetails : t("CS_NA"),
+    status: d?.status || t("CS_NA"),
+  }));
+
+  const submittedDate = appData?.auditDetails?.createdTime
+    ? formatDisplayDate(appData.auditDetails.createdTime)
+    : null;
 
   return (
     <React.Fragment>
-      <div>
-        {/* Header with Title and MultiLink download dropdown (matching Employee view structure) */}
-        <div className="cardHeaderWithOptions gc-header-with-options">
-          <Header styles={{ marginLeft: "0px", paddingTop: "10px", fontSize: "32px" }}>
+      <div className="gc-details-wrapper">
+        {/* Header with Title and MultiLink download dropdown (matching Family Application Details) */}
+        <div className="gc-header-with-options">
+          <Header>
             {t("GC_APPLICATION_DETAILS")}
           </Header>
           {downloadOptions.length > 0 && (
@@ -528,63 +588,124 @@ const GCApplicationDetails = () => {
           )}
         </div>
 
-        {/* Section 1: Application Summary */}
-        <div className="app-details-section-card">
-          <div className="app-details-section-header-wrap">
-            <div className="app-details-section-title-wrap">
-              <span className="app-details-section-accent-bar" />
-              <CardSectionHeader className="app-details-section-title">
-                {t("GC_APPLICATION_SUMMARY")}
-              </CardSectionHeader>
-            </div>
-          </div>
-          <div className="app-details-kv-grid">
-            <div className="app-details-kv-cell">
-              <p className="app-details-kv-label">{t("GC_APPLICATION_NUMBER_LABEL")}</p>
-              <p className="app-details-kv-value">{appNo}</p>
-            </div>
-            {appData?.garbageNo && (
-              <div className="app-details-kv-cell">
-                <p className="app-details-kv-label">{t("GC_GARBAGE_NUMBER_LABEL")}</p>
-                <p className="app-details-kv-value">{appData.garbageNo}</p>
+        <div className="gc-details-surface">
+          {/* Hero Summary Card (4px Red Accent Border matching Family Application Details) */}
+          <div className="app-details-header-card">
+            <div className="app-details-header-top-bar">
+              <div className="app-details-service-tag">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                  <polyline points="14 2 14 8 20 8" />
+                </svg>
+                <span>{t("GC_MODULE_NAME")}</span>
               </div>
-            )}
-            <div className="app-details-kv-cell">
-              <p className="app-details-kv-label">{t("GC_APPLICATION_STATUS_LABEL")}</p>
-              <p className={`app-details-kv-value ${getStatusClassName(appStatus)}`}>
-                {t(`GC_STATUS_${appStatus}`) || appStatus}
-              </p>
+
+              <div className="app-details-header-quick-links">
+                {propertyType && (
+                  <span className={`gc-role-pill ${propertyType === "OWNER" ? "primary" : "success"}`}>
+                    {propertyType}
+                  </span>
+                )}
+                {connStatus && (
+                  <span className={`gc-role-pill ${connStatus === "ACTIVE" ? "success" : "danger"}`}>
+                    {t(`GC_STATUS_${connStatus}`)}
+                  </span>
+                )}
+              </div>
             </div>
-            <div className="app-details-kv-cell">
-              <p className="app-details-kv-label">{t("GC_PROPERTY_TYPE")}</p>
-              <p className="app-details-kv-value">
-                <span className={`gc-badge ${propertyType === "OWNER" ? "primary" : "success"}`}>
-                  {propertyType}
-                </span>
-              </p>
+
+          <div className="app-details-header-main">
+            <div className="app-details-header-left">
+              <span className="app-details-header-label">{t("GC_APPLICATION_NUMBER_LABEL")}</span>
+              <div className="app-details-header-app-no-wrap">
+                <span className="app-details-header-app-no">{appNo}</span>
+                <button
+                  type="button"
+                  className={`app-details-copy-btn ${copiedAppNo ? "copied" : ""}`}
+                  onClick={() => handleCopyAppNo(appNo)}
+                  title={t("COPY_TO_CLIPBOARD")}
+                >
+                  {copiedAppNo ? (
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                      <polyline points="20 6 9 17 4 12" />
+                    </svg>
+                  ) : (
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                    </svg>
+                  )}
+                  {copiedAppNo && <span className="app-details-copy-tooltip">{t("COPIED")}</span>}
+                </button>
+              </div>
+
+              <div className="app-details-header-meta">
+                {submittedDate && submittedDate !== t("CS_NA") && (
+                  <span>
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+                      <line x1="16" y1="2" x2="16" y2="6" />
+                      <line x1="8" y1="2" x2="8" y2="6" />
+                      <line x1="3" y1="10" x2="21" y2="10" />
+                    </svg>
+                    {t("SUBMITTED_ON")}: {submittedDate}
+                  </span>
+                )}
+                {appData?.garbageNo && (
+                  <span>
+                    {t("GC_GARBAGE_NUMBER_LABEL")}: {appData.garbageNo}
+                  </span>
+                )}
+                {activeConnLog?.requestNo && (
+                  <span>
+                    {t("GC_REQUEST_NO")}: {activeConnLog.requestNo}
+                  </span>
+                )}
+                {floorNo && (
+                  <span>
+                    {t("GC_FLOOR_UNIT")}: {formatFloor(floorNo)}
+                  </span>
+                )}
+                {dueDate && (
+                  <span>
+                    {t("GC_DUE_DATE")}: {dueDate}
+                  </span>
+                )}
+                {paymentStatus && (
+                  <span>
+                    {t("GC_PAYMENT_STATUS")}: {t(`GC_PAYMENT_${paymentStatus}`)}
+                  </span>
+                )}
+              </div>
             </div>
-            {floorNo && (
-              <div className="app-details-kv-cell">
-                <p className="app-details-kv-label">{t("GC_FLOOR_UNIT")}</p>
-                <p className="app-details-kv-value">
-                  {formatFloor(floorNo)}
-                </p>
-              </div>
-            )}
-            {dueDate && (
-              <div className="app-details-kv-cell">
-                <p className="app-details-kv-label">{t("GC_DUE_DATE")}</p>
-                <p className="app-details-kv-value">{dueDate}</p>
-              </div>
-            )}
-            {paymentStatus && (
-              <div className="app-details-kv-cell">
-                <p className="app-details-kv-label">{t("GC_PAYMENT_STATUS")}</p>
-                <p className="app-details-kv-value">{paymentStatus}</p>
-              </div>
-            )}
+
+            <div className={`app-details-status-badge ${getStatusBadgeClass(appStatus)}`}>
+              <span className="app-details-status-dot" />
+              <span>{t(`GC_STATUS_${appStatus}`)}</span>
+            </div>
           </div>
         </div>
+
+        {/* Active Lifecycle Request Card (Disconnection / Reconnection / Permanent Disconnection) */}
+        {activeConnLog?.status === "INITIATED" && activeConnLog?.requestNo && (
+          <div className="app-details-section-card">
+            <div className="app-details-section-header-wrap">
+              <div className="app-details-section-title-wrap">
+                <span className="app-details-section-accent-bar" />
+                <CardSectionHeader className="app-details-section-title">
+                  {t(`GC_REQUEST_TYPE_${activeConnLog.requestType}`) || activeConnLog.requestType}
+                </CardSectionHeader>
+              </div>
+              <span className="gc-role-pill primary">{activeConnLog.requestNo}</span>
+            </div>
+            <div className="gc-details-kv-grid">
+              {renderKVCell("GC_REQUEST_NO", activeConnLog.requestNo)}
+              {renderKVCell("GC_REQUEST_TYPE", activeConnLog.requestType)}
+              {renderKVCell("GC_REASON", activeConnLog.reason ? t(`GC_REASON_${activeConnLog.reason}`) : null)}
+              {renderKVCell("GC_APPLICATION_STATUS_LABEL", activeConnLog.workflowStatus ? t(`GC_STATUS_${activeConnLog.workflowStatus}`) : t(`GC_STATUS_${appStatus}`))}
+            </div>
+          </div>
+        )}
 
         {/* Section 2: Applicant Details */}
         <div className="app-details-section-card">
@@ -596,19 +717,11 @@ const GCApplicationDetails = () => {
               </CardSectionHeader>
             </div>
           </div>
-          <div className="app-details-kv-grid">
-            <div className="app-details-kv-cell">
-              <p className="app-details-kv-label">{t("GC_APPLICANT_NAME")}</p>
-              <p className="app-details-kv-value">{applicantName}</p>
-            </div>
-            <div className="app-details-kv-cell">
-              <p className="app-details-kv-label">{t("GC_MOBILE_NUMBER")}</p>
-              <p className="app-details-kv-value">{applicantMobile}</p>
-            </div>
-            <div className="app-details-kv-cell">
-              <p className="app-details-kv-label">{t("GC_EMAIL_ID")}</p>
-              <p className="app-details-kv-value">{applicantEmail}</p>
-            </div>
+          <div className="gc-details-kv-grid">
+            {renderKVCell("GC_APPLICANT_NAME", applicantName)}
+            {renderKVCell("GC_MOBILE_NUMBER", applicantMobile)}
+            {renderKVCell("GC_EMAIL_ID", applicantEmail)}
+            {floorNo && renderKVCell("GC_FLOOR_UNIT", formatFloor(floorNo))}
           </div>
         </div>
 
@@ -622,49 +735,17 @@ const GCApplicationDetails = () => {
               </CardSectionHeader>
             </div>
           </div>
-          <div className="app-details-kv-grid">
-            <div className="app-details-kv-cell">
-              <p className="app-details-kv-label">{t("GC_PROPERTY_ID")}</p>
-              <p className="app-details-kv-value">{propertyId || t("CS_NA")}</p>
-            </div>
-            <div className="app-details-kv-cell">
-              <p className="app-details-kv-label">{t("GC_PINCODE")}</p>
-              <p className="app-details-kv-value">{pincode || t("CS_NA")}</p>
-            </div>
-            <div className="app-details-kv-cell">
-              <p className="app-details-kv-label">{t("GC_CITY")}</p>
-              <p className="app-details-kv-value">{city ? t(city) : t("CS_NA")}</p>
-            </div>
-            <div className="app-details-kv-cell">
-              <p className="app-details-kv-label">{t("GC_LOCALITY")}</p>
-              <p className="app-details-kv-value">{localityText || t("CS_NA")}</p>
-            </div>
-            <div className="app-details-kv-cell">
-              <p className="app-details-kv-label">{t("GC_STREET_NAME")}</p>
-              <p className="app-details-kv-value">{street || t("CS_NA")}</p>
-            </div>
-            <div className="app-details-kv-cell">
-              <p className="app-details-kv-label">{t("GC_HOUSE_NO")}</p>
-              <p className="app-details-kv-value">{houseNo || t("CS_NA")}</p>
-            </div>
-            <div className="app-details-kv-cell">
-              <p className="app-details-kv-label">{t("GC_BUILDING_NAME")}</p>
-              <p className="app-details-kv-value">{buildingName || t("CS_NA")}</p>
-            </div>
-            <div className="app-details-kv-cell">
-              <p className="app-details-kv-label">{t("GC_ADDRESS_LINE1")}</p>
-              <p className="app-details-kv-value">{addressLine1 || t("CS_NA")}</p>
-            </div>
-            {addressLine2 && (
-              <div className="app-details-kv-cell">
-                <p className="app-details-kv-label">{t("GC_ADDRESS_LINE2")}</p>
-                <p className="app-details-kv-value">{addressLine2}</p>
-              </div>
-            )}
-            <div className="app-details-kv-cell">
-              <p className="app-details-kv-label">{t("GC_LANDMARK")}</p>
-              <p className="app-details-kv-value">{landmark || t("CS_NA")}</p>
-            </div>
+          <div className="gc-details-kv-grid">
+            {renderKVCell("GC_PROPERTY_ID", propertyId)}
+            {renderKVCell("GC_HOUSE_NO", houseNo)}
+            {renderKVCell("GC_BUILDING_NAME", buildingName)}
+            {renderKVCell("GC_STREET_NAME", street)}
+            {renderKVCell("GC_ADDRESS_LINE1", addressLine1)}
+            {addressLine2 && renderKVCell("GC_ADDRESS_LINE2", addressLine2)}
+            {renderKVCell("GC_LANDMARK", landmark)}
+            {renderKVCell("GC_LOCALITY", localityText)}
+            {renderKVCell("GC_CITY", city ? t(city) : null)}
+            {renderKVCell("GC_PINCODE", pincode)}
           </div>
         </div>
 
@@ -678,43 +759,16 @@ const GCApplicationDetails = () => {
               </CardSectionHeader>
             </div>
           </div>
-          <div className="app-details-kv-grid">
-            {oldGarbageId && (
-              <div className="app-details-kv-cell">
-                <p className="app-details-kv-label">{t("GC_OLD_GARBAGE_ID")}</p>
-                <p className="app-details-kv-value">{oldGarbageId}</p>
-              </div>
-            )}
-            <div className="app-details-kv-cell">
-              <p className="app-details-kv-label">{t("GC_TYPE_OF_COLLECTION")}</p>
-              <p className="app-details-kv-value">{typeOfCollection ? t(typeOfCollection) : t("CS_NA")}</p>
-            </div>
-            <div className="app-details-kv-cell">
-              <p className="app-details-kv-label">{t("GC_CATEGORY")}</p>
-              <p className="app-details-kv-value">{category ? t(category) : t("CS_NA")}</p>
-            </div>
-            <div className="app-details-kv-cell">
-              <p className="app-details-kv-label">{t("GC_SUB_CATEGORY")}</p>
-              <p className="app-details-kv-value">{subCategory ? t(subCategory) : t("CS_NA")}</p>
-            </div>
-            <div className="app-details-kv-cell">
-              <p className="app-details-kv-label">{t("GC_SUB_CATEGORY_TYPE")}</p>
-              <p className="app-details-kv-value">{subCategoryType ? t(subCategoryType) : t("CS_NA")}</p>
-            </div>
-            {Array.isArray(multiUnits) && multiUnits.includes(typeOfCollection) && (
-              <div className="app-details-kv-cell">
-                <p className="app-details-kv-label">{t("GC_NO_OF_UNITS")}</p>
-                <p className="app-details-kv-value">{no_of_units || "1"}</p>
-              </div>
-            )}
-            <div className="app-details-kv-cell">
-              <p className="app-details-kv-label">{t("GC_SPECIAL_CATEGORY")}</p>
-              <p className="app-details-kv-value">{specialCategory ? t(specialCategory) : "NONE"}</p>
-            </div>
-            <div className="app-details-kv-cell">
-              <p className="app-details-kv-label">{t("GC_IS_INHERITANCE")}</p>
-              <p className="app-details-kv-value">{isInheritance ? t("YES") : t("NO")}</p>
-            </div>
+          <div className="gc-details-kv-grid">
+            {appData?.garbageNo && renderKVCell("GC_GARBAGE_NUMBER_LABEL", appData.garbageNo)}
+            {oldGarbageId && renderKVCell("GC_OLD_GARBAGE_ID", oldGarbageId)}
+            {renderKVCell("GC_TYPE_OF_COLLECTION", typeOfCollection ? t(typeOfCollection) : null)}
+            {renderKVCell("GC_CATEGORY", category ? t(category) : null)}
+            {renderKVCell("GC_SUB_CATEGORY", subCategory ? t(subCategory) : null)}
+            {renderKVCell("GC_SUB_CATEGORY_TYPE", subCategoryType ? t(subCategoryType) : null)}
+            {Array.isArray(multiUnits) && multiUnits.includes(typeOfCollection) && renderKVCell("GC_NO_OF_UNITS", no_of_units || "1")}
+            {renderKVCell("GC_SPECIAL_CATEGORY", specialCategory ? t(specialCategory) : null)}
+            {renderKVCell("GC_IS_INHERITANCE", isInheritance ? t("YES") : t("NO"))}
           </div>
         </div>
 
@@ -746,62 +800,79 @@ const GCApplicationDetails = () => {
           </div>
         )}
 
-        {/* Section 6: Owner Cross-View: Tenant Floor Connections */}
+        {/* Section 6: Owner Cross-View: Collapsible Tenant Connections */}
         {isOwner && childApps.length > 0 && (
-          <div className="app-details-section-card">
-            <div className="app-details-section-header-wrap">
-              <div className="app-details-section-title-wrap">
-                <span className="app-details-section-accent-bar" />
-                <CardSectionHeader className="app-details-section-title">
-                  {t("GC_TENANT_APPLICATIONS")}
-                </CardSectionHeader>
-              </div>
-            </div>
-            <div className="gc-child-apps-list">
-              {childApps.map((child, cIdx) => {
-                const childAppNo = child?.applicationNo || child?.garbageNo || `Tenant ${cIdx + 1}`;
-                const childFloor = child?.garbageSpecification?.floorNo || child?.floorNo || `${cIdx + 1}`;
-                const childName = child?.applicantDetails?.[0]?.name || child?.tenantDetails?.name || t("CS_NA");
-                const childMobile = child?.applicantDetails?.[0]?.mobileNumber || child?.tenantDetails?.mobileNumber || t("CS_NA");
-                const childStatus = child?.status || "APPLICATION_CREATED";
-                const childConnStatus = child?.connectionStatus || childStatus;
-                const childBadgeClass =
-                  childConnStatus === "ACTIVE" || childStatus === "APPROVED"
-                    ? "success"
-                    : childConnStatus === "DISCONNECTED"
-                      ? "danger"
-                      : "primary";
-                return (
-                  <Card key={childAppNo} className="gc-child-app-card">
-                    <div className="gc-child-app-header">
-                      <span className="gc-child-app-title">
-                        {formatFloor(childFloor)}: {childName}
-                      </span>
-                      <span className={`gc-badge ${childBadgeClass}`}>
-                        {childConnStatus}
-                      </span>
+          <React.Fragment>
+            {childApps.map((child, cIdx) => {
+              const childAppNo = child?.applicationNo || t("CS_NA");
+              const childFloor = child?.floorNo ?? child?.garbageSpecification?.floorNo;
+              const childName = child?.applicantDetails?.[0]?.name || child?.applicantDetails?.[0]?.applicantName || t("CS_NA");
+              const childMobile = child?.applicantDetails?.[0]?.mobileNumber || t("CS_NA");
+              const childStatus = child?.status || t("CS_NA");
+              const childConnStatus = child?.connectionStatus || null;
+              const isExpanded = !!expandedChildApps[cIdx];
+
+              return (
+                <div key={childAppNo || cIdx} className="app-details-section-card gc-collapsible-card">
+                  <button
+                    type="button"
+                    className="gc-collapsible-header"
+                    onClick={() => toggleChildApp(cIdx)}
+                  >
+                    <div className="gc-collapsible-header-left">
+                      <span className="app-details-section-accent-bar" />
+                      <CardSectionHeader className="app-details-section-title">
+                        {`${t("GC_TENANT")} ${cIdx + 1} - ${childName}`}
+                      </CardSectionHeader>
+                      {childFloor !== undefined && childFloor !== null && childFloor !== "" && (
+                        <span className="gc-role-pill">{formatFloor(childFloor)}</span>
+                      )}
+                      {childConnStatus && (
+                        <span className={`gc-role-pill ${childConnStatus === "ACTIVE" ? "success" : "neutral"}`}>
+                          {t(`GC_STATUS_${childConnStatus}`)}
+                        </span>
+                      )}
                     </div>
-                    <div className="app-details-kv-grid">
-                      <div className="app-details-kv-cell">
-                        <p className="app-details-kv-label">{t("GC_APPLICATION_NUMBER_LABEL")}</p>
-                        <p className="app-details-kv-value">
-                          <span className="link">
-                            <a href={`/upyog-ui/citizen/gc/application-details/${childAppNo}`}>
-                              {childAppNo}
-                            </a>
-                          </span>
-                        </p>
-                      </div>
-                      <div className="app-details-kv-cell">
-                        <p className="app-details-kv-label">{t("GC_MOBILE_NUMBER")}</p>
-                        <p className="app-details-kv-value">{childMobile}</p>
+                    <div className="gc-collapsible-header-right">
+                      <svg
+                        className={`gc-collapsible-chevron ${isExpanded ? "expanded" : ""}`}
+                        width="18"
+                        height="18"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <polyline points="6 9 12 15 18 9" />
+                      </svg>
+                    </div>
+                  </button>
+
+                  {isExpanded && (
+                    <div className="gc-collapsible-body">
+                      <div className="gc-details-kv-grid">
+                        <div className="app-details-kv-cell">
+                          <p className="app-details-kv-label">{t("GC_APPLICATION_NUMBER_LABEL")}</p>
+                          <p className="app-details-kv-value">
+                            <span className="link">
+                              <a href={`/upyog-ui/citizen/gc/application-details/${childAppNo}`}>
+                                {childAppNo}
+                              </a>
+                            </span>
+                          </p>
+                        </div>
+                        {renderKVCell("GC_FLOOR_UNIT", formatFloor(childFloor))}
+                        {renderKVCell("GC_MOBILE_NUMBER", childMobile)}
+                        {renderKVCell("GC_APPLICATION_STATUS_LABEL", childStatus !== t("CS_NA") ? t(`GC_STATUS_${childStatus}`) : t("CS_NA"))}
                       </div>
                     </div>
-                  </Card>
-                );
-              })}
-            </div>
-          </div>
+                  )}
+                </div>
+              );
+            })}
+          </React.Fragment>
         )}
 
         {/* Tenant notice */}
@@ -888,78 +959,81 @@ const GCApplicationDetails = () => {
           </div>
           <GCWFApplicationTimeline application={appData} />
         </div>
+        </div>
 
         {/* Action Bar for Payments, Edits, and Owner-Only Lifecycle actions */}
-        <ActionBar className="gc-action-bar">
-          {/* Edit Button */}
-          {appStatus === "EDIT_APPLICATION" && (
-            <SubmitBar
-              label={t("GC_EDIT_APPLICATION")}
-              onSubmit={() => navigate(`/upyog-ui/citizen/gc/edit/${appNo}`)}
-            />
-          )}
+        {hasActionBar && (
+          <ActionBar className="gc-action-bar">
+            {/* Edit Button */}
+            {canEditApp && (
+              <SubmitBar
+                label={t("GC_EDIT_APPLICATION")}
+                onSubmit={() => navigate(`/upyog-ui/citizen/gc/edit/${appNo}`)}
+              />
+            )}
 
-          {/* Make Payment Button */}
-          {(appStatus === "PENDING_FOR_PAYMENT" || paymentStatus === "PENDING") && (
-            <SubmitBar
-              label={t("CS_APPLICATION_DETAILS_MAKE_PAYMENT")}
-              onSubmit={handleMakePayment}
-            />
-          )}
+            {/* Make Payment Button */}
+            {canMakePayment && (
+              <SubmitBar
+                label={t("CS_APPLICATION_DETAILS_MAKE_PAYMENT")}
+                onSubmit={handleMakePayment}
+              />
+            )}
 
-          {/* Owner-Only Lifecycle Actions as per HLD Section 5.1 & 5.2 */}
-          {isOwner && connStatus === "ACTIVE" && (
-            <>
-              <button
-                type="button"
-                className="btn-secondary gc-lifecycle-btn disconnect"
-                onClick={() => {
-                  setSelectedAction("DISCONNECT");
-                  setSelectedReason(disconnectReasons[0]);
-                }}
-              >
-                {t("GC_ACTION_DISCONNECT")}
-              </button>
+            {/* Owner-Only Lifecycle Actions as per HLD Section 5.1 & 5.2 (only when active & no lifecycle workflow in progress) */}
+            {canDisconnect && (
+              <>
+                <button
+                  type="button"
+                  className="btn-secondary gc-lifecycle-btn disconnect"
+                  onClick={() => {
+                    setSelectedAction("DISCONNECT");
+                    setSelectedReason(disconnectReasons[0]);
+                  }}
+                >
+                  {t("GC_ACTION_DISCONNECT")}
+                </button>
 
-              <button
-                type="button"
-                className="btn-danger gc-lifecycle-btn perm-disconnect"
-                onClick={() => {
-                  setSelectedAction("PERMANENT_DISCONNECT");
-                  setSelectedReason(permDisconnectReasons[0]);
-                }}
-              >
-                {t("GC_ACTION_PERMANENT_DISCONNECT")}
-              </button>
-            </>
-          )}
+                <button
+                  type="button"
+                  className="btn-danger gc-lifecycle-btn perm-disconnect"
+                  onClick={() => {
+                    setSelectedAction("PERMANENT_DISCONNECT");
+                    setSelectedReason(permDisconnectReasons[0]);
+                  }}
+                >
+                  {t("GC_ACTION_PERMANENT_DISCONNECT")}
+                </button>
+              </>
+            )}
 
-          {isOwner && connStatus === "DISCONNECTED" && (
-            <>
-              <button
-                type="button"
-                className="btn-primary gc-lifecycle-btn reconnect"
-                onClick={() => {
-                  setSelectedAction("RECONNECT");
-                  setSelectedReason(reconnectReasons[0]);
-                }}
-              >
-                {t("GC_ACTION_RECONNECT")}
-              </button>
+            {canReconnect && (
+              <>
+                <button
+                  type="button"
+                  className="btn-primary gc-lifecycle-btn reconnect"
+                  onClick={() => {
+                    setSelectedAction("RECONNECT");
+                    setSelectedReason(reconnectReasons[0]);
+                  }}
+                >
+                  {t("GC_ACTION_RECONNECT")}
+                </button>
 
-              <button
-                type="button"
-                className="btn-danger gc-lifecycle-btn perm-disconnect"
-                onClick={() => {
-                  setSelectedAction("PERMANENT_DISCONNECT");
-                  setSelectedReason(permDisconnectReasons[0]);
-                }}
-              >
-                {t("GC_ACTION_PERMANENT_DISCONNECT")}
-              </button>
-            </>
-          )}
-        </ActionBar>
+                <button
+                  type="button"
+                  className="btn-danger gc-lifecycle-btn perm-disconnect"
+                  onClick={() => {
+                    setSelectedAction("PERMANENT_DISCONNECT");
+                    setSelectedReason(permDisconnectReasons[0]);
+                  }}
+                >
+                  {t("GC_ACTION_PERMANENT_DISCONNECT")}
+                </button>
+              </>
+            )}
+          </ActionBar>
+        )}
 
         {/* Modal for Lifecycle Transitions (Disconnect, Reconnect, Permanent Disconnect) */}
         {selectedAction && (

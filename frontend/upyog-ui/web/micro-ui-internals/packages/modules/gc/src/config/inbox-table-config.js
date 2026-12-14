@@ -35,7 +35,9 @@ export const TableConfig = (t) => ({
       {
         Header: t("GC_APPLICATION_NUMBER_LABEL"),
         Cell: ({ row }) => {
-          const appNo = row.original.searchData?.applicationNo || row.original.searchData?.grbgApplicationNumber;
+          const appNo = row.original.searchData?.applicationNo;
+          const wfBusinessId = row.original.workflowData?.businessId;
+          const hasLifecycleReq = wfBusinessId && wfBusinessId !== appNo;
           return (
             <div>
               <span className="link">
@@ -43,35 +45,40 @@ export const TableConfig = (t) => ({
                   {appNo}
                 </Link>
               </span>
+              {hasLifecycleReq && (
+                <div style={{ fontSize: "12px", color: "#505a5f", marginTop: "2px" }}>
+                  {wfBusinessId}
+                </div>
+              )}
             </div>
           );
         },
-        mobileCell: (original) => GetMobCell(original.searchData?.applicationNo || original.searchData?.grbgApplicationNumber),
+        mobileCell: (original) => GetMobCell(original.searchData?.applicationNo),
       },
       {
         Header: t("GC_APPLICANT_NAME"),
         Cell: ({ row }) => {
-          const name = row.original.searchData?.applicantDetails?.[0]?.name || row.original.searchData?.name;
+          const name = row.original.searchData?.applicantDetails?.[0]?.name || row.original.searchData?.applicantDetails?.[0]?.applicantName;
           return GetCell(name || t("CS_NA"));
         },
-        mobileCell: (original) => GetMobCell(original.searchData?.applicantDetails?.[0]?.name || original.searchData?.name || t("CS_NA")),
+        mobileCell: (original) => GetMobCell(original.searchData?.applicantDetails?.[0]?.name || original.searchData?.applicantDetails?.[0]?.applicantName || t("CS_NA")),
       },
       {
         Header: t("GC_MOBILE_NUMBER"),
         Cell: ({ row }) => {
-          const mobile = row.original.searchData?.applicantDetails?.[0]?.mobileNumber || row.original.searchData?.mobileNumber;
+          const mobile = row.original.searchData?.applicantDetails?.[0]?.mobileNumber;
           return GetCell(mobile || t("CS_NA"));
         },
-        mobileCell: (original) => GetMobCell(original.searchData?.applicantDetails?.[0]?.mobileNumber || original.searchData?.mobileNumber || t("CS_NA")),
+        mobileCell: (original) => GetMobCell(original.searchData?.applicantDetails?.[0]?.mobileNumber || t("CS_NA")),
       },
       {
         Header: t("ES_INBOX_LOCALITY"),
         Cell: ({ row }) => {
-          const locality = row.original.searchData?.propertyLocation?.locality || row.original.searchData?.addresses?.[0]?.additionalDetail?.locality;
+          const locality = row.original.searchData?.propertyLocation?.locality;
           return GetCell(locality ? t(locality) : t("CS_NA"));
         },
         mobileCell: (original) => {
-          const locality = original.searchData?.propertyLocation?.locality || original.searchData?.addresses?.[0]?.additionalDetail?.locality;
+          const locality = original.searchData?.propertyLocation?.locality;
           return GetMobCell(locality ? t(locality) : t("CS_NA"));
         },
       },
@@ -88,7 +95,7 @@ export const TableConfig = (t) => ({
       },
     ],
     serviceRequestIdKey: (original) => {
-      return original?.searchData?.applicationNo || original?.searchData?.grbgApplicationNumber;
+      return original?.searchData?.applicationNo;
     },
   },
 });

@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
 import { Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { commonConfig } from "../../../config/Create/citizenconfig";
-import { GCAPIToFormData } from "../../../utils";
+import { GCAPIToFormData, GCApiToFormParams } from "../../../utils";
 import CheckPage from "../Create/CheckPage";
 import GCAcknowledgement from "../Create/GCAcknowledgement";
 
@@ -121,53 +121,38 @@ const GCEdIt = () => {
     redirectWithHistory(nextPage);
   };
 
-  const initialized = React.useRef(false);
+  const initialized = React.useRef(null);
 
-  // useEffect(() => {
-  //   if (!application || initialized.current) return;
-
-  //   initialized.current = true;
-
-  //   const formData = GCAPIToFormData(application, params);
-
-  //   Digit.SessionStorage.set("GC_Edit", formData);
-  //   setParams(formData);
-  // }, [application, setParams]);
+  useEffect(() => {
+    if (!application || initialized.current === application.applicationNo) return;
+    initialized.current = application.applicationNo;
+    const formParams = GCApiToFormParams(application);
+    Digit.SessionStorage.set("GC_Edit", formParams);
+    setParams(formParams);
+  }, [application, setParams]);
 
   const handleSubmit = async () => {
     try {
       const formdata = GCAPIToFormData(application, params);
-      const applicationStatus =
-        application?.applicationStatus || application?.status || application?.grbgApplication?.status;
-
-      // Persist the edited form first.
-      const payload = { garbageApplications: [formdata] };
-
-      await Digit.GCServices.update(payload, tenantId);
+      const applicationStatus = application?.status;
 
       if (applicationStatus === "EDIT_APPLICATION") {
-        const workflowPayload = {
-          garbageApplications: [
-            {
-              ...formdata,
-              workflow: {
-                action: "EDIT",
-                comments: "Application resubmitted by citizen",
-                assignes: [],
-              },
-            },
-          ],
+        formdata.workflow = {
+          action: "EDIT",
+          comments: "Application resubmitted by citizen",
+          assignes: [],
         };
-
-        await Digit.GCServices.update(workflowPayload, tenantId);
       }
+
+      const payload = { garbageApplications: [formdata] };
+      const updateResponse = await Digit.GCServices.update(payload, tenantId);
 
       clearParams();
       queryClient.invalidateQueries("GC_Edit");
 
       navigate("acknowledgement", {
         state: {
-          data: payload,
+          data: updateResponse,
           isSuccess: true,
         },
       });
@@ -184,6 +169,9 @@ const GCEdIt = () => {
   };
 
   function handleSelect(key, data, skipStep, index, isAddMultiple = false) {
+    if (typeof key !== "string") {
+      return;
+    }
     let nextParams;
     if (key === "owner") {
       nextParams = {
@@ -223,7 +211,7 @@ const GCEdIt = () => {
         landmark: data?.landmark || currentAddress.landmark || "",
         houseName: data?.houseName || currentAddress.houseName || "",
         addressLine1: data?.addressline1 || data?.addressLine1 || currentAddress.addressLine1 || "",
-        addressLine2: data?.addressline2 || data?.addressLine2 || data?.streetName || data?.landmark || currentAddress.addressLine2 || "N/A",
+        addressLine2: data?.addressline2 || data?.addressLine2 || currentAddress.addressLine2 || "",
         addressType: currentAddress.addressType || { name: "Permanent", code: "PERMANENT", i18nKey: "COMMON_ADDRESS_TYPE_PERMANENT" }
       };
       nextParams = {
@@ -254,7 +242,7 @@ const GCEdIt = () => {
   }
 
   return (
-    <>
+    <div className="gc-wizard-container">
       <Timeline config={config} />
       <Routes>
         {config.filter(r => r.route !== "check").map((routeObj, index) => {
@@ -289,7 +277,7 @@ const GCEdIt = () => {
         <Route path="acknowledgement/*" element={<GCAcknowledgement />} />
         <Route path="/*" element={<Navigate to={`${config.indexRoute}`} replace />} />
       </Routes>
-    </>
+    </div>
   );
 };
 

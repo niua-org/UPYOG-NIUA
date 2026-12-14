@@ -28,15 +28,17 @@ const shouldHideBack = () => {
 const App = () => {
   const location = useLocation();
   return (
-      <AppContainer>
-        {!shouldHideBack() && <BackButton>Back</BackButton>}
-        <Routes>
-          <Route path="new-registration/*" element={<PrivateRoute><GCCreate /></PrivateRoute>} />
-          <Route path="my-applications/*" element={<PrivateRoute><GCMyApplications key={location.pathname} /></PrivateRoute>} />
-          <Route path="application-details/:applicationNo/*" element={<PrivateRoute><GCApplicationDetails key={location.pathname} /></PrivateRoute>} />
-          <Route path="edit/:applicationNo/*" element={<PrivateRoute><GCEdIt /></PrivateRoute>} />
-        </Routes>
-      </AppContainer>
+      <div className="gc-citizen gc-index-fullwidth">
+        <AppContainer>
+          {!shouldHideBack() && <BackButton>Back</BackButton>}
+          <Routes>
+            <Route path="new-registration/*" element={<PrivateRoute><GCCreate /></PrivateRoute>} />
+            <Route path="my-applications/*" element={<PrivateRoute><GCMyApplications key={location.pathname} /></PrivateRoute>} />
+            <Route path="application-details/:applicationNo/*" element={<PrivateRoute><GCApplicationDetails key={location.pathname} /></PrivateRoute>} />
+            <Route path="edit/:applicationNo/*" element={<PrivateRoute><GCEdIt /></PrivateRoute>} />
+          </Routes>
+        </AppContainer>
+      </div>
   );
 };
 

@@ -57,19 +57,45 @@ const GCWFCaption = ({ data, OpenImage }) => {
 const GCWFApplicationTimeline = ({ application }) => {
   const { t } = useTranslation();
   const businessService = application?.businessService || "garbage-service";
+  const baseAppNo = application?.applicationNo;
+  const activeConnLog =
+    (application?.connectionLogs || []).find((l) => l?.status === "INITIATED") ||
+    (application?.connectionLogs || [])[0];
+  const workflowBusinessId =
+    businessService !== "garbage-service" && activeConnLog?.requestNo
+      ? activeConnLog.requestNo
+      : baseAppNo;
 
   const { isLoading, data } = Digit.Hooks.useWorkflowDetails({
     tenantId: application?.tenantId,
-    id: application?.grbgApplication?.applicationNo || application?.grbgApplicationNumber,
+    id: workflowBusinessId,
     moduleCode: businessService,
     config: {
-      enabled: !!(application?.tenantId && (application?.grbgApplication?.applicationNo || application?.grbgApplicationNumber)),
+      enabled: !!(application?.tenantId && workflowBusinessId),
+      staleTime: 0,
+      cacheTime: 0,
     },
   });
 
   function OpenImage(imageSource, index, thumbnailsToShow) {
     window.open(thumbnailsToShow?.fullImage?.[0], "_blank");
   }
+
+  const getCheckpointLabel = (checkpoint, index) => {
+    const rawState =
+      (typeof index === "number" && data?.processInstances?.[index]?.state?.["state"]) ||
+      checkpoint?.state ||
+      checkpoint?.status ||
+      application?.status;
+    if (!rawState) return t("CS_NA");
+    const wfKey = `WF_${businessService}_${rawState}`;
+    const translatedWf = t(wfKey);
+    if (translatedWf && translatedWf !== wfKey) return translatedWf;
+    const statusKey = `GC_STATUS_${rawState}`;
+    const translatedStatus = t(statusKey);
+    if (translatedStatus && translatedStatus !== statusKey) return translatedStatus;
+    return t(rawState);
+  };
 
   const getTimelineCaptions = (checkpoint) => {
     if (checkpoint.state === "OPEN") {
@@ -79,9 +105,9 @@ const GCWFApplicationTimeline = ({ application }) => {
       <GCWFCaption
         data={{
           date: checkpoint?.auditDetails?.lastModified,
-          name: checkpoint?.assignes?.[0]?.name,
-          mobileNumber: checkpoint?.assignes?.[0]?.mobileNumber,
-          comment: t(checkpoint?.comment),
+          name: checkpoint?.assignes?.[0]?.name || checkpoint?.assigner?.name,
+          mobileNumber: checkpoint?.assignes?.[0]?.mobileNumber || checkpoint?.assigner?.mobileNumber,
+          comment: checkpoint?.comment ? t(checkpoint.comment) : "",
           wfComment: checkpoint.wfComment,
           thumbnailsToShow: checkpoint?.thumbnailsToShow,
         }}
@@ -102,7 +128,7 @@ const GCWFApplicationTimeline = ({ application }) => {
           {data.timeline.length === 1 ? (
             <CheckPoint
               isCompleted={true}
-              label={t(data.timeline[0]?.state ? `WF_${businessService}_${data.timeline[0].state}` : "NA")}
+              label={getCheckpointLabel(data.timeline[0])}
               customChild={getTimelineCaptions(data.timeline[0])}
             />
           ) : (
@@ -112,7 +138,7 @@ const GCWFApplicationTimeline = ({ application }) => {
                   <CheckPoint
                     keyValue={index}
                     isCompleted={index === 0}
-                    label={t(data?.processInstances?.[index]?.state?.["state"] || checkpoint.state || "NA")}
+                    label={getCheckpointLabel(checkpoint, index)}
                     customChild={getTimelineCaptions(checkpoint)}
                   />
                 </React.Fragment>

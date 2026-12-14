@@ -24,12 +24,35 @@ export const GCSearch = {
     const applicant = app?.applicantDetails?.[0] || {};
 
     const appNo = app?.applicationNo || t("CS_NA");
-    const appStatus = app?.status || t("CS_NA");
+    const appStatus = app?.status || null;
     const connStatus = app?.connectionStatus || null;
+    const activeConnLog =
+      (app?.connectionLogs || []).find((l) => l?.status === "INITIATED") ||
+      (app?.connectionLogs || [])[0] ||
+      null;
     const propertyType = collectionUnit?.propertyType || "OWNER";
     const floorNo = collectionUnit?.floorNo ?? app?.floorNo;
     // Treat floor "0" (Ground Floor) as a valid floor rather than falsy.
     const hasFloor = floorNo !== null && floorNo !== undefined && String(floorNo) !== "";
+    const formatSingleFloor = (val) => {
+      const s = String(val).trim();
+      if (s === "0") return t("GC_FLOOR_GROUND");
+      if (s === "0-B") return t("GC_FLOOR_0_UNIT_2") || "Ground Floor - Portion / Unit 2 (0-B)";
+      const num = Number(s);
+      if (!Number.isNaN(num) && String(num) === s) {
+        const suffix = num === 1 ? "st" : num === 2 ? "nd" : num === 3 ? "rd" : "th";
+        return `${num}${suffix} Floor`;
+      }
+      return `${s} Floor`;
+    };
+    const floorDisplay = hasFloor
+      ? String(floorNo)
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .map(formatSingleFloor)
+          .join(", ")
+      : "";
 
     return [
       {
@@ -37,11 +60,14 @@ export const GCSearch = {
         asSectionHeader: true,
         values: [
           { title: "GC_APPLICATION_NUMBER_LABEL", value: appNo },
+          ...(activeConnLog?.requestNo ? [{ title: "GC_REQUEST_NO", value: activeConnLog.requestNo }] : []),
+          ...(activeConnLog?.requestType ? [{ title: "GC_REQUEST_TYPE", value: activeConnLog.requestType }] : []),
+          ...(activeConnLog?.reason ? [{ title: "GC_REASON", value: t(`GC_REASON_${activeConnLog.reason}`) }] : []),
           ...(app?.garbageNo ? [{ title: "GC_GARBAGE_NUMBER_LABEL", value: app.garbageNo }] : []),
           { title: "GC_APPLICATION_STATUS_LABEL", value: appStatus ? t(`GC_STATUS_${appStatus}`) : t("CS_NA") },
           ...(connStatus ? [{ title: "GC_CONNECTION_STATUS", value: t(`GC_STATUS_${connStatus}`) || connStatus }] : []),
           { title: "GC_PROPERTY_TYPE", value: propertyType },
-          ...(hasFloor ? [{ title: "GC_FLOOR_UNIT", value: String(floorNo) === "0" ? t("GC_FLOOR_GROUND") : `${floorNo} Floor` }] : []),
+          ...(hasFloor ? [{ title: "GC_FLOOR_UNIT", value: floorDisplay }] : []),
           ...(app?.dueDate ? [{ title: "GC_DUE_DATE", value: app.dueDate }] : []),
           ...(app?.paymentStatus ? [{ title: "GC_PAYMENT_STATUS", value: app.paymentStatus }] : []),
         ],
@@ -50,7 +76,7 @@ export const GCSearch = {
         title: "ES_APPLICANT_DETAILS",
         asSectionHeader: true,
         values: [
-          { title: "GC_APPLICANT_NAME", value: applicant?.name || t("CS_NA") },
+          { title: "GC_APPLICANT_NAME", value: applicant?.name || applicant?.applicantName || t("CS_NA") },
           { title: "GC_MOBILE_NUMBER", value: applicant?.mobileNumber || t("CS_NA") },
           { title: "GC_ALT_MOBILE_NUMBER", value: applicant?.alternateNumber || t("CS_NA") },
           { title: "GC_EMAIL_ID", value: applicant?.emailId || t("CS_NA") },

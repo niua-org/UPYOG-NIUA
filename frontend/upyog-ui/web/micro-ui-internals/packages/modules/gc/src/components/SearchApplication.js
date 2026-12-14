@@ -54,7 +54,7 @@ const GCSearchApplication = ({ tenantId, isLoading, t, onSubmit, onClear, data, 
       accessor: "applicationNo",
       disableSortBy: true,
       Cell: ({ row }) => {
-        const appNo = row.original?.grbgApplication?.applicationNo || row.original?.applicationNo;
+        const appNo = row.original?.applicationNo;
         return (
           <div>
             <span className="link">
@@ -71,7 +71,7 @@ const GCSearchApplication = ({ tenantId, isLoading, t, onSubmit, onClear, data, 
       disableSortBy: true,
       Cell: ({ row }) => {
         const owners = row.original?.applicantDetails || [];
-        const name = owners?.map((o) => o?.name || o?.applicantName)?.join(", ") || row.original?.name || row.original?.garbageSpecification?.name;
+        const name = owners?.map((o) => o?.name || o?.applicantName)?.filter(Boolean)?.join(", ");
         return GetCell(name || t("CS_NA"));
       },
     },
@@ -80,7 +80,7 @@ const GCSearchApplication = ({ tenantId, isLoading, t, onSubmit, onClear, data, 
       disableSortBy: true,
       Cell: ({ row }) => {
         const owners = row.original?.applicantDetails || [];
-        const mobile = owners?.map((o) => o?.mobileNumber)?.join(", ") || row.original?.mobileNumber || row.original?.garbageSpecification?.phoneNumber;
+        const mobile = owners?.map((o) => o?.mobileNumber)?.filter(Boolean)?.join(", ");
         return GetCell(mobile || t("CS_NA"));
       },
     },
@@ -88,7 +88,7 @@ const GCSearchApplication = ({ tenantId, isLoading, t, onSubmit, onClear, data, 
       Header: t("PT_COMMON_TABLE_COL_STATUS_LABEL"),
       disableSortBy: true,
       Cell: ({ row }) => {
-        const status = row.original?.applicationStatus || row.original?.status || row.original?.grbgApplication?.status;
+        const status = row.original?.status;
         return GetCell(status ? t(`GC_STATUS_${status}`) : t("CS_NA"));
       },
     },
@@ -141,7 +141,7 @@ const GCSearchApplication = ({ tenantId, isLoading, t, onSubmit, onClear, data, 
           </SearchField>
           <SearchField>
             <label>{t("GC_MOBILE_NUMBER")}</label>
-            <Controller control={control} name="mobileNumber" rules={{ minLength: { value: 10, message: t("CORE_COMMON_MOBILE_ERROR") }, maxLength: { value: 10, message: t("CORE_COMMON_MOBILE_ERROR") }, pattern: { value: /[6789][0-9]{9}/, message: t("CORE_COMMON_MOBILE_ERROR") } }} render={({ field }) => <MobileNumber name={field.name} value={field.value} onChange={field.onChange} onBlur={field.onBlur} inputRef={field.ref} />} />
+            <Controller control={control} name="mobileNumber" rules={{ minLength: { value: 10, message: t("CORE_COMMON_MOBILE_ERROR") }, maxLength: { value: 10, message: t("CORE_COMMON_MOBILE_ERROR") }, pattern: { value: /^[5-9][0-9]{9}$/, message: t("CORE_COMMON_MOBILE_ERROR") } }} render={({ field }) => <MobileNumber name={field.name} value={field.value} onChange={field.onChange} onBlur={field.onBlur} inputRef={field.ref} />} />
             <CardLabelError>{formState?.errors?.["mobileNumber"]?.message}</CardLabelError>
           </SearchField>
           <SearchField>
@@ -160,7 +160,7 @@ const GCSearchApplication = ({ tenantId, isLoading, t, onSubmit, onClear, data, 
             </p>
           </SearchField>
         </SearchForm>
-        {!isLoading && data?.display ? <Card className="gc-gcdesktop-inbox-card">{t(data.display).split("\\n").map((text, index) => (<p key={index} className="gc-gcdesktop-inbox-centered">{text}</p>))}</Card> : !isLoading && data !== "" ? <Table t={t} data={data} totalRecords={count} columns={columns} getCellProps={(cellInfo) => { return { style: { minWidth: cellInfo.column.Header === t("GC_APPLICATION_NUMBER_LABEL") ? "240px" : "", padding: "20px 18px", fontSize: "16px" } }; }} onPageSizeChange={onPageSizeChange} currentPage={getValues("offset") / getValues("limit")} onNextPage={nextPage} onPrevPage={previousPage} pageSizeLimit={getValues("limit")} disableSort={true} /> : data !== "" || (isLoading && <Loader />)}
+        {!isLoading && data?.display ? <Card className="gc-gcdesktop-inbox-card">{t(data.display).split("\\n").map((text, index) => (<p key={index} className="gc-gcdesktop-inbox-centered">{text}</p>))}</Card> : !isLoading && data !== "" ? <Table t={t} data={data} totalRecords={count} columns={columns} getCellProps={(cellInfo) => { return { style: { minWidth: cellInfo.column.Header === t("GC_APPLICATION_NUMBER_LABEL") ? "240px" : "", padding: "20px 18px", fontSize: "16px" } }; }} onPageSizeChange={onPageSizeChange} currentPage={getValues("offset") / getValues("limit")} onNextPage={nextPage} onPrevPage={previousPage} pageSizeLimit={getValues("limit")} disableSort={true} /> : isLoading ? <Loader /> : null}
       </div>
     </React.Fragment>
   );

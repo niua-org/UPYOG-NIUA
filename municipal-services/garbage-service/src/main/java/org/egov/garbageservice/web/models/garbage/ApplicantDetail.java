@@ -7,6 +7,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.apache.commons.lang3.StringUtils;
 import org.egov.tracer.annotations.CustomSafeHtml;
 
 @AllArgsConstructor
@@ -88,7 +89,7 @@ public class ApplicantDetail {
     @JsonProperty("applicantName")
     public void setApplicantName(String applicantName) {
         this.applicantName = applicantName;
-        if (this.name == null) {
+        if (StringUtils.isBlank(this.name)) {
             this.name = applicantName;
         }
     }
@@ -96,7 +97,7 @@ public class ApplicantDetail {
     @JsonProperty("name")
     public void setName(String name) {
         this.name = name;
-        if (this.applicantName == null) {
+        if (StringUtils.isBlank(this.applicantName)) {
             this.applicantName = name;
         }
     }

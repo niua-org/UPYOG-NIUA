@@ -31,20 +31,19 @@ const GCApplication = ({ application, tenantId }) => {
   const collectionUnit = application?.garbageSpecification || {};
   const category = collectionUnit?.category;
   const typeOfCollection = collectionUnit?.collectionType;
-  const propertyType = collectionUnit?.propertyType || (application?.isOwner === false || application?.tenantUuid ? "TENANT" : "OWNER");
+  const propertyType = collectionUnit?.propertyType || (application?.tenantUuid ? "TENANT" : "OWNER");
   const dueDate = application?.dueDate;
   const paymentStatus = application?.paymentStatus;
   const paymentAmount = application?.paymentAmount;
 
-  
-
   const isApplicationApproved = [
-    "APPROVED",
-    "ACTIVE",
-    "PENDING_FOR_PAYMENT",
-    "PAID",
-    "DISCONNECTED",
-    "PERMANENTLY_DISCONNECTED",
+    // "APPROVED",
+    // "RECONNECTED",
+    // "ACTIVE",
+    // "PENDING_FOR_PAYMENT",
+    // "PAID",
+    // "DISCONNECTED",
+    // "PERMANENTLY_DISCONNECTED",
   ].includes(appStatus);
 
   const hasDue = paymentAmount !== undefined && paymentAmount !== null && Number(paymentAmount) > 0;
@@ -57,243 +56,145 @@ const GCApplication = ({ application, tenantId }) => {
     navigate(`/upyog-ui/citizen/gc/edit/${appNo}`);
   };
 
-  const getStatusColor = (status) => {
-    switch (status) {
-      case "APPROVED":
-      case "ACTIVE":
-        return "#00703c";
-      case "DISCONNECTED":
-        return "#a82227";
-      case "PERMANENTLY_DISCONNECTED":
-      case "REJECTED":
-        return "#d4351c";
-      default:
-        return "#1d70b8";
+  const getStatusBadgeClass = (status) => {
+    const upper = String(status || "").toUpperCase();
+    if (["APPROVED", "RECONNECTED", "ACTIVE", "PAID"].includes(upper)) {
+      return "status-badge-success";
     }
+    if (["REJECTED", "DISCONNECTED", "PERMANENTLY_DISCONNECTED", "CANCELLED"].includes(upper)) {
+      return "status-badge-danger";
+    }
+    if (upper.includes("PENDING") || upper.includes("INITIATED")) {
+      return "status-badge-warning";
+    }
+    if (upper.includes("VERIF") || upper.includes("IN_PROGRESS") || upper.includes("EDIT")) {
+      return "status-badge-info";
+    }
+    return "status-badge-neutral";
   };
 
+  const renderField = (label, value, isMuted = false) => (
+    <div className="app-details-kv-cell">
+      <p className="app-details-kv-label">{label}</p>
+      <p className={`app-details-kv-value ${isMuted ? "muted" : ""}`}>{value}</p>
+    </div>
+  );
+
+  const submittedOn = application?.auditDetails?.createdTime
+    ? Digit?.DateUtils?.ConvertEpochToDate?.(Number(application.auditDetails.createdTime))
+    : null;
+
   return (
-    <div className="pt-citizen-prop-card">
-      {/* Card Header: Application Number, Property Type badge & Status Pill (Bin icon removed) */}
-      <div className="pt-citizen-prop-card-header">
-        <div className="pt-citizen-prop-card-id-wrap">
-          <div className="pt-citizen-prop-id-block">
-            <span className="pt-citizen-prop-id-label">{t("GC_APPLICATION_NUMBER_LABEL")}</span>
-            <span className="pt-citizen-prop-id-value">{appNo}</span>
+    <div className="gc-app-card">
+      {/* Card Header */}
+      <div className="gc-app-card-header">
+        <div className="gc-app-card-id-block">
+          <span className="app-details-header-label">{t("GC_APPLICATION_NUMBER_LABEL")}</span>
+          <div className="gc-app-card-id-row">
+            <span className="gc-app-card-number">{appNo}</span>
+            <span className={`gc-role-pill ${propertyType === "OWNER" ? "primary" : "success"}`}>
+              {propertyType}
+            </span>
           </div>
         </div>
-        <div className="pt-citizen-prop-header-right" style={{ display: "flex", gap: "8px", alignItems: "center" }}>
-          <span
-            style={{
-              backgroundColor: propertyType === "OWNER" ? "#1d70b8" : "#00703c",
-              color: "#ffffff",
-              padding: "2px 8px",
-              borderRadius: "4px",
-              fontSize: "12px",
-              fontWeight: "bold",
-            }}
-          >
-            {propertyType}
-          </span>
-          <span
-            className={`pt-citizen-prop-status-pill status-${appStatus?.toLowerCase()}`}
-            style={{
-              color: getStatusColor(appStatus),
-              borderColor: getStatusColor(appStatus),
-            }}
-          >
-            {t(`GC_STATUS_${appStatus}`)}
-          </span>
+
+        <div className="gc-app-card-badges">
+          <div className={`app-details-status-badge ${getStatusBadgeClass(appStatus)}`}>
+            <span className="app-details-status-dot" />
+            <span>{t(`GC_STATUS_${appStatus}`)}</span>
+          </div>
         </div>
       </div>
 
-      {/* Card Body: Info Grid matching specified sequence */}
-      <div className="pt-citizen-prop-card-body">
-        <div className="pt-citizen-prop-info-grid">
-          {/* a. Garbage number */}
-          <div className="pt-citizen-prop-info-item">
-            <span className="pt-citizen-prop-info-label">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                <polyline points="14 2 14 8 20 8" />
-              </svg>
-              {t("GC_GARBAGE_NUMBER_LABEL")}
-            </span>
-            <span className="pt-citizen-prop-info-value">{garbageNo || t("CS_NA")}</span>
+      {/* Card Body: Responsive Multi-Column Grid */}
+      <div className="gc-app-card-kv-grid">
+        {renderField(t("GC_GARBAGE_NUMBER_LABEL"), garbageNo || t("CS_NA"), !garbageNo)}
+
+        {oldGarbageNo && renderField(t("GC_OLD_GARBAGE_ID"), oldGarbageNo)}
+
+        {renderField(t("GC_APPLICANT_NAME"), name, name === t("CS_NA"))}
+
+        {renderField(t("GC_MOBILE_NUMBER"), mobileNumber, mobileNumber === t("CS_NA"))}
+
+        {propertyId && renderField(t("GC_PROPERTY_ID"), propertyId)}
+
+        {category && renderField(t("GC_CATEGORY"), t(category))}
+
+        {typeOfCollection && renderField(t("GC_TYPE_OF_COLLECTION"), t(typeOfCollection))}
+
+        <div className="app-details-kv-cell">
+          <p className="app-details-kv-label">
+            {isApplicationApproved && dueDate ? `${t("GC_DUE_DATE")}: ${dueDate}` : t("CS_COMMON_AMOUNT_DUE")}
+          </p>
+          <p className="app-details-kv-value">
+            {isApplicationApproved && paymentAmount !== undefined && paymentAmount !== null ? (
+              <span className={`gc-role-pill ${hasDue ? "" : "success"}`}>{`₹${paymentAmount}`}</span>
+            ) : (
+              <span className="gc-role-pill neutral">{t("CS_NA")}</span>
+            )}
+          </p>
+        </div>
+
+        {paymentStatus && (
+          <div className="app-details-kv-cell">
+            <p className="app-details-kv-label">{t("GC_PAYMENT_STATUS")}</p>
+            <p className="app-details-kv-value">
+              <span className={`gc-role-pill ${paymentStatus === "PAID" ? "success" : ""}`}>
+                {t(`GC_PAYMENT_${paymentStatus}`)}
+              </span>
+            </p>
           </div>
+        )}
 
-          {/* Old Garbage Number if present */}
-          {oldGarbageNo && (
-            <div className="pt-citizen-prop-info-item">
-              <span className="pt-citizen-prop-info-label">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <polyline points="1 4 1 10 7 10" />
-                  <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" />
-                </svg>
-                {t("GC_OLD_GARBAGE_ID")}
-              </span>
-              <span className="pt-citizen-prop-info-value">{oldGarbageNo}</span>
-            </div>
-          )}
-
-          {/* b. Applicant Name */}
-          <div className="pt-citizen-prop-info-item">
-            <span className="pt-citizen-prop-info-label">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-                <circle cx="12" cy="7" r="4" />
-              </svg>
-              {t("GC_APPLICANT_NAME")}
-            </span>
-            <span className="pt-citizen-prop-info-value">{name}</span>
-          </div>
-
-          {/* c. Mobile Number */}
-          <div className="pt-citizen-prop-info-item">
-            <span className="pt-citizen-prop-info-label">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
-              </svg>
-              {t("GC_MOBILE_NUMBER")}
-            </span>
-            <span className="pt-citizen-prop-info-value">{mobileNumber}</span>
-          </div>
-
-          {/* d. Property ID */}
-          {propertyId && (
-            <div className="pt-citizen-prop-info-item">
-              <span className="pt-citizen-prop-info-label">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-                  <polyline points="9 22 9 12 15 12 15 22" />
-                </svg>
-                {t("GC_PROPERTY_ID")}
-              </span>
-              <span className="pt-citizen-prop-info-value">{propertyId}</span>
-            </div>
-          )}
-
-          {/* e. Floor unit (GC_FLOOR_UNIT) is excluded from preview card as requested */}
-
-          {/* f. Category */}
-          {category && (
-            <div className="pt-citizen-prop-info-item">
-              <span className="pt-citizen-prop-info-label">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <rect x="3" y="3" width="7" height="7" />
-                  <rect x="14" y="3" width="7" height="7" />
-                  <rect x="14" y="14" width="7" height="7" />
-                  <rect x="3" y="14" width="7" height="7" />
-                </svg>
-                {t("GC_CATEGORY")}
-              </span>
-              <span className="pt-citizen-prop-info-value">{t(category)}</span>
-            </div>
-          )}
-
-          {/* g. Type of Collection */}
-          {typeOfCollection && (
-            <div className="pt-citizen-prop-info-item">
-              <span className="pt-citizen-prop-info-label">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <rect x="1" y="3" width="15" height="13" />
-                  <polygon points="16 8 20 8 23 11 23 16 16 16 8" />
-                  <circle cx="5.5" cy="18.5" r="2.5" />
-                  <circle cx="18.5" cy="18.5" r="2.5" />
-                </svg>
-                {t("GC_TYPE_OF_COLLECTION")}
-              </span>
-              <span className="pt-citizen-prop-info-value">{t(typeOfCollection)}</span>
-            </div>
-          )}
-
-          {/* h. Payment Amount - placed BEFORE Connection Status, shows NA until approved and amount only once approved */}
-          <div className="pt-citizen-prop-info-item pt-due-item">
-            <span className="pt-citizen-prop-info-label">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <line x1="12" y1="1" x2="12" y2="23" />
-                <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
-              </svg>
-              {isApplicationApproved && dueDate ? `${t("GC_DUE_DATE")}: ${dueDate}` : t("CS_COMMON_TOTAL_AMOUNT_DUE")}
-            </span>
-            <span className="pt-citizen-prop-info-value">
-              {isApplicationApproved && paymentAmount !== undefined && paymentAmount !== null ? (
-                <span className={`pt-prop-amount-pill ${hasDue ? "due" : "paid"}`}>{`₹${paymentAmount}`}</span>
-              ) : (
-                <span className="pt-prop-amount-pill na">{t("CS_NA")}</span>
-              )}
-            </span>
-          </div>
-
-          {/* Payment Status */}
-          {paymentStatus && (
-            <div className="pt-citizen-prop-info-item">
-              <span className="pt-citizen-prop-info-label">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <rect x="1" y="4" width="22" height="16" rx="2" ry="2" />
-                  <line x1="1" y1="10" x2="23" y2="10" />
-                </svg>
-                {t("GC_PAYMENT_STATUS")}
-              </span>
-              <span className="pt-citizen-prop-info-value">
-                <span className={`pt-prop-amount-pill ${paymentStatus === "PAID" ? "paid" : "due"}`}>
-                  {t(`GC_PAYMENT_${paymentStatus}`)}
-                </span>
-              </span>
-            </div>
-          )}
-
-          {/* Connection Status - placed AFTER payment and garbage collection amount */}
-          {connectionStatus && (
-            <div className="pt-citizen-prop-info-item">
-              <span className="pt-citizen-prop-info-label">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <circle cx="12" cy="12" r="10" />
-                  <line x1="12" y1="8" x2="12" y2="12" />
-                  <line x1="12" y1="16" x2="12.01" y2="16" />
-                </svg>
-                {t("GC_CONNECTION_STATUS")}
-              </span>
-              <span
-                className="pt-citizen-prop-info-value"
-                style={{
-                  color: connectionStatus === "ACTIVE" ? "#00703c" : "#d4351c",
-                  fontWeight: "bold",
-                }}
-              >
+        {connectionStatus && (
+          <div className="app-details-kv-cell">
+            <p className="app-details-kv-label">{t("GC_CONNECTION_STATUS")}</p>
+            <p className="app-details-kv-value">
+              <span className={`gc-role-pill ${connectionStatus === "ACTIVE" ? "success" : ""}`}>
                 {t(`GC_STATUS_${connectionStatus}`)}
               </span>
-            </div>
-          )}
-        </div>
+            </p>
+          </div>
+        )}
       </div>
 
-      {/* Card Actions: View Details, Make Payment, Edit Application */}
-      <div className="pt-citizen-prop-card-actions">
-        <Link
-          to={`/upyog-ui/citizen/gc/application-details/${appNo}`}
-          className="pt-citizen-action-btn view-details"
-        >
-          {t("CS_VIEW_DETAILS")}
-        </Link>
-        {(appStatus === "PENDING_FOR_PAYMENT" || paymentStatus === "PENDING" || hasDue) && (
-          <button
-            type="button"
-            className="pt-citizen-action-btn make-payment"
-            onClick={handleMakePayment}
-          >
-            {t("CS_APPLICATION_DETAILS_MAKE_PAYMENT")}
-          </button>
+      {/* Card Footer */}
+      <div className="gc-app-card-footer">
+        {submittedOn && submittedOn !== "NA" && (
+          <span className="app-details-header-meta">
+            <span>{t("SUBMITTED_ON")}: {submittedOn}</span>
+          </span>
         )}
-        {appStatus === "EDIT_APPLICATION" && (
-          <button
-            type="button"
-            className="pt-citizen-action-btn view-details"
-            onClick={handleEditApplication}
+        <div className="gc-app-card-actions">
+          <Link
+            to={`/upyog-ui/citizen/gc/application-details/${appNo}`}
+            className="gc-app-btn primary-outline"
           >
-            {t("GC_EDIT_APPLICATION")}
-          </button>
-        )}
+            {t("CS_VIEW_DETAILS")}
+          </Link>
+          {isApplicationApproved &&
+            (appStatus === "PENDING_FOR_PAYMENT" ||
+              paymentStatus === "PENDING" ||
+              paymentStatus === "PENDING_FOR_PAYMENT" ||
+              hasDue) && (
+            <button
+              type="button"
+              className="gc-app-btn pay"
+              onClick={handleMakePayment}
+            >
+              {t("CS_APPLICATION_DETAILS_MAKE_PAYMENT")}
+            </button>
+          )}
+          {appStatus === "EDIT_APPLICATION" && (
+            <button
+              type="button"
+              className="gc-app-btn edit"
+              onClick={handleEditApplication}
+            >
+              {t("GC_EDIT_APPLICATION")}
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

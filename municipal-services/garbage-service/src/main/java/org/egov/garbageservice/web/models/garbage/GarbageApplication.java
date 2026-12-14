@@ -84,7 +84,7 @@ public class GarbageApplication {
     @CustomSafeHtml
     @JsonProperty("connectionStatus")
     @Builder.Default
-    private String connectionStatus = "ACTIVE";
+    private String connectionStatus = "INACTIVE";
 
     @JsonProperty("arrears")
     @Builder.Default
@@ -131,6 +131,9 @@ public class GarbageApplication {
     @JsonProperty("connectionLogs")
     @Builder.Default
     private List<GarbageConnectionLog> connectionLogs = new ArrayList<>();
+
+    @JsonProperty("connectionLog")
+    private GarbageConnectionLog connectionLog;
 
     @JsonProperty("applicantDetails")
     @Builder.Default

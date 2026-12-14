@@ -1,5 +1,5 @@
-import { Header, Loader, MultiLink } from "@nudmcdgnpm/digit-ui-react-components";
-import React, { useState } from "react";
+import { ActionBar, Header, Loader, MultiLink, SubmitBar } from "@nudmcdgnpm/digit-ui-react-components";
+import React, { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useParams } from "react-router-dom";
 import ApplicationDetailsTemplate from "../../../../templates/ApplicationDetails";
@@ -17,6 +17,7 @@ import { downloadGCReceipt, downloadGCAcknowledgement } from "../../utils";
  */
 const ApplicationDetails = () => {
   const { t } = useTranslation();
+  const navigate = Digit.Hooks.useCustomNavigate();
   const tenantId = Digit.ULBService.getCurrentTenantId();
 
   const params = useParams();
@@ -37,20 +38,89 @@ const ApplicationDetails = () => {
     { tenantId, businessService: "garbage-service", consumerCodes: applicationNo, isEmployee: true },
     { enabled: !!applicationNo }
   );
-  const { isLoading, data: applicationDetails } = Digit.Hooks.gc.useGCApplicationDetail(
+  const { isLoading, data: applicationDetails, refetch } = Digit.Hooks.gc.useGCApplicationDetail(
     t, tenantId, applicationNo,
     { enabled: !!applicationNo, cacheTime: 0, staleTime: 0 }
   );
 
   const application = applicationDetails?.applicationData?.applicationData;
-  const businessService = "garbage-service";
+  const businessService = application?.businessService || "garbage-service";
+  const activeConnLog =
+    (application?.connectionLogs || []).find((l) => l?.status === "INITIATED") ||
+    (application?.connectionLogs || [])[0];
+  const workflowBusinessId =
+    businessService !== "garbage-service" && activeConnLog?.requestNo
+      ? activeConnLog.requestNo
+      : applicationNo;
 
   let workflowDetails = Digit.Hooks.useWorkflowDetails({
     tenantId: application?.tenantId || tenantId,
-    id: applicationNo, // Use the application number from the URL directly
-    moduleCode: "garbage-service",
+    id: workflowBusinessId,
+    moduleCode: businessService,
     config: { enabled: !!application, staleTime: 0 },
   });
+
+  const isApplicationApproved = [
+    "APPROVED",
+    "RECONNECTED",
+    "ACTIVE",
+    "PENDING_FOR_PAYMENT",
+    "PAID",
+    "DISCONNECTED",
+    "PERMANENTLY_DISCONNECTED",
+  ].includes(application?.status);
+
+  const { data: liveBillData } = Digit.Hooks.useFetchPayment(
+    {
+      tenantId: application?.tenantId || tenantId,
+      consumerCode: applicationNo,
+      businessService: "garbage-service",
+    },
+    { enabled: Boolean(applicationNo && application && isApplicationApproved) }
+  );
+
+  const liveBillAmount = Number(liveBillData?.Bill?.[0]?.totalAmount || 0);
+  const canMakePayment = Boolean(isApplicationApproved && liveBillAmount > 0);
+  const collectPaymentUrl = `/upyog-ui/employee/payment/collect/garbage-service/${encodeURIComponent(applicationNo)}`;
+
+  const hasActiveWorkflowActions = useMemo(() => {
+    const roles = Digit.UserService.getUser()?.info?.roles?.map((r) => r.code) || [];
+    const rawActions = workflowDetails?.data?.actionState?.nextActions || workflowDetails?.data?.nextActions || [];
+    return rawActions.some((act) => !act.roles || roles.some((role) => act.roles.includes(role)));
+  }, [workflowDetails?.data]);
+
+  const effectiveWorkflowDetails = useMemo(() => {
+    if (!canMakePayment || !hasActiveWorkflowActions || !workflowDetails?.data) {
+      return workflowDetails;
+    }
+    const existingActionStateActions = workflowDetails.data.actionState?.nextActions;
+    const existingNextActions = workflowDetails.data.nextActions;
+    const paymentAction = {
+      action: "MAKE_PAYMENT",
+      redirectionUrl: { pathname: collectPaymentUrl },
+    };
+
+    const appendPaymentAction = (list) =>
+      Array.isArray(list) && !list.some((a) => a.action === "MAKE_PAYMENT" || a.action === "PAY")
+        ? [...list, paymentAction]
+        : list;
+
+    return {
+      ...workflowDetails,
+      data: {
+        ...workflowDetails.data,
+        ...(workflowDetails.data.actionState
+          ? {
+              actionState: {
+                ...workflowDetails.data.actionState,
+                nextActions: appendPaymentAction(existingActionStateActions),
+              },
+            }
+          : {}),
+        ...(existingNextActions ? { nextActions: appendPaymentAction(existingNextActions) } : {}),
+      },
+    };
+  }, [canMakePayment, collectPaymentUrl, hasActiveWorkflowActions, workflowDetails]);
 
   const {
     isLoading: updatingApplication,
@@ -84,7 +154,7 @@ const ApplicationDetails = () => {
   }
 
   const detailsArray = applicationDetails?.applicationData?.applicationDetails || [];
-  const appNo = application?.grbgApplication?.applicationNo || application?.grbgApplicationNumber || t("CS_NA");
+  const appNo = application?.applicationNo || t("CS_NA");
 
   return (
     <div>
@@ -104,23 +174,32 @@ const ApplicationDetails = () => {
         </div>
       </div>
       <ApplicationDetailsTemplate
-        id={applicationNo}
+        id={workflowBusinessId}
         applicationDetails={{ applicationDetails: detailsArray, applicationData: application }}
         isLoading={isLoading}
         isDataLoading={isLoading}
         applicationData={application}
         mutate={mutate}
-        workflowDetails={workflowDetails}
+        workflowDetails={effectiveWorkflowDetails}
         businessService={businessService}
-        moduleCode="garbage-service"
+        moduleCode={businessService}
         showToast={showToast}
         setShowToast={setShowToast}
         closeToast={closeToast}
         timelineStatusPrefix={""}
         forcedActionPrefix={"WF_EMPLOYEE_GC"}
         statusAttribute={"status"}
+        clearDataDetails={refetch}
         MenuStyle={{ color: "#FFFFFF", fontSize: "18px" }}
       />
+      {canMakePayment && !hasActiveWorkflowActions && (
+        <ActionBar>
+          <SubmitBar
+            label={t("CS_APPLICATION_DETAILS_MAKE_PAYMENT")}
+            onSubmit={() => navigate(collectPaymentUrl)}
+          />
+        </ActionBar>
+      )}
     </div>
   );
 };

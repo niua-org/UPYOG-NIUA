@@ -22,13 +22,13 @@ const InboxLinks = ({ parentRoute, businessService }) => {
     {
       text: "ES_NEW_APPLICATION",
       link: "/upyog-ui/employee/gc/new-application",
-      businessService: "booking-refund",
+      businessService: "garbage-service",
       roles: ["GC_CEMP"],
     },
     {
       text: "ES_COMMON_APPLICATION_SEARCH",
-      link: `/upyog-ui/employee/gc/my-applications`,
-      businessService: "booking-refund",
+      link: `/upyog-ui/employee/gc/search`,
+      businessService: "garbage-service",
       roles: [],
     }
   ];
@@ -39,7 +39,7 @@ const InboxLinks = ({ parentRoute, businessService }) => {
 
   useEffect(() => {
     let linksToShow = allLinks
-      .filter((e) => e.businessService === businessService)
+      .filter((e) => e.businessService === businessService || businessService === "GC")
       .filter(({ roles }) => roles.some((e) => userRoles.map(({ code }) => code).includes(e)) || !roles?.length);
     setLinks(linksToShow);
   }, []);

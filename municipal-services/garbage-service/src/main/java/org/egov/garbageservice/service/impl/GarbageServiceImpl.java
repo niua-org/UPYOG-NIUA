@@ -45,6 +45,7 @@ public class GarbageServiceImpl implements GarbageService {
     private final NotificationService notificationService;
     private final WorkflowService workflowService;
     private final DemandRepository demandRepository;
+    private final DemandService demandService;
     private final IdgenUtil idgenUtil;
     private final ResponseInfoFactory responseInfoFactory;
     private final GarbageServiceConfig config;
@@ -54,6 +55,7 @@ public class GarbageServiceImpl implements GarbageService {
     public GarbageServiceImpl(GarbageRepository garbageRepository, UserService userService,
                               PropertyService propertyService, NotificationService notificationService,
                               WorkflowService workflowService, DemandRepository demandRepository,
+                              DemandService demandService,
                               IdgenUtil idgenUtil, ResponseInfoFactory responseInfoFactory,
                               GarbageServiceConfig config, ObjectMapper objectMapper) {
         this.garbageRepository = garbageRepository;
@@ -62,6 +64,7 @@ public class GarbageServiceImpl implements GarbageService {
         this.notificationService = notificationService;
         this.workflowService = workflowService;
         this.demandRepository = demandRepository;
+        this.demandService = demandService;
         this.idgenUtil = idgenUtil;
         this.responseInfoFactory = responseInfoFactory;
         this.config = config;
@@ -144,11 +147,9 @@ public class GarbageServiceImpl implements GarbageService {
                 if (commonOwnerUuid == null && StringUtils.isNotBlank(app.getOwnerUuid())) {
                     commonOwnerUuid = app.getOwnerUuid();
                 }
-                if (commonOwnerUuid == null && requestInfo.getUserInfo() != null && StringUtils.isNotBlank(requestInfo.getUserInfo().getUuid())) {
-                    commonOwnerUuid = requestInfo.getUserInfo().getUuid();
-                    if (StringUtils.isBlank(app.getOwnerUuid())) {
-                        app.setOwnerUuid(commonOwnerUuid);
-                    }
+                if (StringUtils.isBlank(app.getOwnerUuid())) {
+                    throw new CustomException(GrbgConstants.ERROR_INVALID_REQUEST,
+                            "Owner mobile number or ownerUuid is required for owner garbage application");
                 }
             } else {
                 // Tenant Application: inherit property context from owner application if missing
@@ -176,26 +177,6 @@ public class GarbageServiceImpl implements GarbageService {
                 }
                 if (StringUtils.isBlank(app.getOwnerUuid()) && commonOwnerUuid != null) {
                     app.setOwnerUuid(commonOwnerUuid);
-                }
-            }
-
-            if (primaryApplicant != null) {
-                try {
-                    com.fasterxml.jackson.databind.node.ObjectNode addObj;
-                    if (app.getAdditionalDetail() != null && app.getAdditionalDetail().isObject()) {
-                        addObj = (com.fasterxml.jackson.databind.node.ObjectNode) app.getAdditionalDetail();
-                    } else {
-                        addObj = objectMapper.createObjectNode();
-                    }
-                    if (!addObj.has("applicantDetails")) {
-                        addObj.putPOJO("applicantDetails", app.getApplicantDetails());
-                    }
-                    if (!isOwnerApp && !addObj.has("tenantDetails")) {
-                        addObj.putPOJO("tenantDetails", primaryApplicant);
-                    }
-                    app.setAdditionalDetail(addObj);
-                } catch (Exception ex) {
-                    log.warn("Failed to attach applicantDetails to additionalDetail: {}", ex.getMessage());
                 }
             }
 
@@ -228,11 +209,30 @@ public class GarbageServiceImpl implements GarbageService {
             if (app.getWorkflow() == null) {
                 app.setWorkflow(WorkflowRequest.builder().action(GrbgConstants.ACTION_APPLY).build());
             }
+            app.setConnectionStatus(GrbgConstants.SERVICE_STATUS_INACTIVE);
             workflowService.updateWorkflowStatus(requestInfo, app);
+            if (GrbgConstants.STATUS_APPROVED.equalsIgnoreCase(app.getStatus())) {
+                app.setConnectionStatus(GrbgConstants.STATUS_ACTIVE);
+                if (app.getApprovalDate() == null) {
+                    app.setApprovalDate(now);
+                }
+            }
+        }
+
+        // Clear nested child lists now that children live in the top-level flattened list
+        for (GarbageApplication app : garbageRequest.getGarbageApplications()) {
+            app.setChildGarbageApplications(null);
         }
 
         // Persist to Kafka
         garbageRepository.saveGarbageApplication(garbageRequest);
+
+        for (GarbageApplication app : garbageRequest.getGarbageApplications()) {
+            if (GrbgConstants.STATUS_APPROVED.equalsIgnoreCase(app.getStatus())) {
+                userService.enrichApplicationWithUserDetails(app, null, requestInfo);
+                generateInitialDemandOnApproval(requestInfo, app);
+            }
+        }
 
         // Transactional SMS Notifications
         notificationService.processApplyNotification(garbageRequest);
@@ -251,6 +251,8 @@ public class GarbageServiceImpl implements GarbageService {
         String userUuid = requestInfo.getUserInfo() != null ? requestInfo.getUserInfo().getUuid() : GrbgConstants.USER_TYPE_SYSTEM;
         long now = Instant.now().toEpochMilli();
 
+        List<GarbageApplication> newlyApprovedApps = new ArrayList<>();
+
         for (GarbageApplication app : garbageRequest.getGarbageApplications()) {
             GarbageSearchCriteria searchCriteria = GarbageSearchCriteria.builder()
                     .tenantId(app.getTenantId())
@@ -265,184 +267,357 @@ public class GarbageServiceImpl implements GarbageService {
             GarbageApplication existingApp = existingApps.get(0);
 
             // Guard against modifying permanently disconnected applications
-            if (GrbgConstants.STATUS_PERMANENTLY_DISCONNECTED.equalsIgnoreCase(existingApp.getStatus())) {
-                throw new CustomException(GrbgConstants.ERROR_APPLICATION_TERMINATED, "Cannot modify permanently disconnected garbage application: " + app.getApplicationNo());
+            if (GrbgConstants.STATUS_PERMANENTLY_DISCONNECTED.equalsIgnoreCase(existingApp.getStatus())
+                    || GrbgConstants.STATUS_PERMANENTLY_DISCONNECTED.equalsIgnoreCase(existingApp.getConnectionStatus())) {
+                throw new CustomException(GrbgConstants.ERROR_APPLICATION_TERMINATED, "Cannot modify permanently disconnected garbage application: " + existingApp.getApplicationNo());
             }
 
-            app.setId(existingApp.getId());
-            app.setOwnerUuid(existingApp.getOwnerUuid());
-            app.setTenantUuid(existingApp.getTenantUuid());
-
-            AuditDetails auditDetails = existingApp.getAuditDetails() != null ? existingApp.getAuditDetails() : AuditDetails.builder().build();
-            auditDetails.setLastModifiedBy(userUuid);
-            auditDetails.setLastModifiedTime(now);
-            app.setAuditDetails(auditDetails);
-
             String action = app.getWorkflow() != null ? app.getWorkflow().getAction() : null;
+            mergePreservedApplicationFields(app, existingApp, action, userUuid, now);
 
             if (GrbgConstants.ACTION_DISCONNECT.equalsIgnoreCase(action)) {
-                validateOwnerAuthorization(existingApp, requestInfo);
-                app.setBusinessService(GrbgConstants.BUSINESS_SERVICE_DISCONNECTION);
-                workflowService.updateWorkflowStatus(requestInfo, app);
-                if (StringUtils.isBlank(app.getStatus()) || GrbgConstants.STATUS_ACTIVE.equalsIgnoreCase(app.getStatus())) {
-                    app.setStatus(GrbgConstants.STATUS_DISCONNECTED);
-                    app.setConnectionStatus(GrbgConstants.STATUS_DISCONNECTED);
-                } else if (GrbgConstants.STATUS_DISCONNECTED.equalsIgnoreCase(app.getStatus())) {
-                    app.setConnectionStatus(GrbgConstants.STATUS_DISCONNECTED);
-                }
-
-                GarbageConnectionLog connLog = GarbageConnectionLog.builder()
-                        .id(UUID.randomUUID().toString())
-                        .garbageId(existingApp.getId())
-                        .applicationNo(existingApp.getApplicationNo())
-                        .requestNo(idgenUtil.generateRequestNumber(requestInfo, existingApp.getTenantId(), GrbgConstants.REQUEST_TYPE_DISCONNECTION))
-                        .status(GrbgConstants.STATUS_APPROVED)
-                        .reason(app.getWorkflow().getComments() != null ? app.getWorkflow().getComments() : GrbgConstants.REASON_TEMPORARY_DISCONNECTION)
-                        .requestType(GrbgConstants.REQUEST_TYPE_DISCONNECTION)
-                        .reasonDetails(app.getWorkflow().getComments())
-                        .effectiveFrom(LocalDate.now())
-                        .feeCharged(BigDecimal.ZERO)
-                        .auditDetails(AuditDetails.builder().createdBy(userUuid).createdTime(now).build())
-                        .build();
-
-                garbageRepository.saveConnectionLog(connLog);
-                notificationService.processDisconnectNotification(existingApp, LocalDate.now());
-                log.info("Processed DISCONNECT for applicationNo: {}", existingApp.getApplicationNo());
+                validateLifecycleInitiation(existingApp, GrbgConstants.ACTION_DISCONNECT, requestInfo);
+                initiateLifecycleWorkflow(app, existingApp, GrbgConstants.BUSINESS_SERVICE_DISCONNECTION,
+                        GrbgConstants.REQUEST_TYPE_DISCONNECTION, GrbgConstants.REASON_TEMPORARY_DISCONNECTION,
+                        requestInfo, userUuid, now);
+                log.info("Initiated DISCONNECT workflow for applicationNo: {}", existingApp.getApplicationNo());
 
             } else if (GrbgConstants.ACTION_RECONNECT.equalsIgnoreCase(action)) {
-                validateOwnerAuthorization(existingApp, requestInfo);
-                validateArrearsCleared(existingApp, requestInfo);
-
-                GarbageConnectionLog connLog = GarbageConnectionLog.builder()
-                        .id(UUID.randomUUID().toString())
-                        .garbageId(existingApp.getId())
-                        .applicationNo(existingApp.getApplicationNo())
-                        .requestNo(idgenUtil.generateRequestNumber(requestInfo, existingApp.getTenantId(), GrbgConstants.REQUEST_TYPE_RECONNECTION))
-                        .status(GrbgConstants.STATUS_APPROVED)
-                        .reason(app.getWorkflow().getComments() != null ? app.getWorkflow().getComments() : GrbgConstants.REASON_SERVICE_RECONNECTION)
-                        .requestType(GrbgConstants.REQUEST_TYPE_RECONNECTION)
-                        .reasonDetails(app.getWorkflow().getComments())
-                        .effectiveFrom(LocalDate.now())
-                        .feeCharged(BigDecimal.ZERO)
-                        .auditDetails(AuditDetails.builder().createdBy(userUuid).createdTime(now).build())
-                        .build();
-
-                app.setStatus(GrbgConstants.STATUS_ACTIVE);
-                app.setConnectionStatus(GrbgConstants.STATUS_ACTIVE);
-                garbageRepository.saveConnectionLog(connLog);
-                notificationService.processReconnectNotification(existingApp);
-                log.info("Processed RECONNECT for applicationNo: {}", existingApp.getApplicationNo());
+                validateLifecycleInitiation(existingApp, GrbgConstants.ACTION_RECONNECT, requestInfo);
+                initiateLifecycleWorkflow(app, existingApp, GrbgConstants.BUSINESS_SERVICE_RECONNECTION,
+                        GrbgConstants.REQUEST_TYPE_RECONNECTION, GrbgConstants.REASON_SERVICE_RECONNECTION,
+                        requestInfo, userUuid, now);
+                log.info("Initiated RECONNECT workflow for applicationNo: {}", existingApp.getApplicationNo());
 
             } else if (GrbgConstants.ACTION_PERMANENT_DISCONNECT.equalsIgnoreCase(action)) {
-                validateOwnerAuthorization(existingApp, requestInfo);
-                app.setBusinessService(GrbgConstants.BUSINESS_SERVICE_DISCONNECTION);
-                workflowService.updateWorkflowStatus(requestInfo, app);
-                if (StringUtils.isBlank(app.getStatus()) || GrbgConstants.STATUS_ACTIVE.equalsIgnoreCase(app.getStatus())) {
-                    app.setStatus(GrbgConstants.STATUS_PERMANENTLY_DISCONNECTED);
-                    app.setConnectionStatus(GrbgConstants.STATUS_PERMANENTLY_DISCONNECTED);
-                } else if (GrbgConstants.STATUS_PERMANENTLY_DISCONNECTED.equalsIgnoreCase(app.getStatus())) {
-                    app.setConnectionStatus(GrbgConstants.STATUS_PERMANENTLY_DISCONNECTED);
-                }
-
-                GarbageConnectionLog connLog = GarbageConnectionLog.builder()
-                        .id(UUID.randomUUID().toString())
-                        .garbageId(existingApp.getId())
-                        .applicationNo(existingApp.getApplicationNo())
-                        .requestNo(idgenUtil.generateRequestNumber(requestInfo, existingApp.getTenantId(), GrbgConstants.REQUEST_TYPE_PERMANENT_DISCONNECTION))
-                        .status(GrbgConstants.STATUS_APPROVED)
-                        .reason(app.getWorkflow().getComments() != null ? app.getWorkflow().getComments() : GrbgConstants.REQUEST_TYPE_PERMANENT_DISCONNECTION)
-                        .requestType(GrbgConstants.REQUEST_TYPE_PERMANENT_DISCONNECTION)
-                        .reasonDetails(app.getWorkflow().getComments())
-                        .effectiveFrom(LocalDate.now())
-                        .feeCharged(BigDecimal.ZERO)
-                        .auditDetails(AuditDetails.builder().createdBy(userUuid).createdTime(now).build())
-                        .build();
-
-                garbageRepository.saveConnectionLog(connLog);
-                notificationService.processDisconnectNotification(existingApp, LocalDate.now());
-                log.info("Processed PERMANENT_DISCONNECT for applicationNo: {}", existingApp.getApplicationNo());
+                validateLifecycleInitiation(existingApp, GrbgConstants.ACTION_PERMANENT_DISCONNECT, requestInfo);
+                initiateLifecycleWorkflow(app, existingApp, GrbgConstants.BUSINESS_SERVICE_DISCONNECTION,
+                        GrbgConstants.REQUEST_TYPE_PERMANENT_DISCONNECTION, GrbgConstants.REASON_PERMANENT_DISCONNECTION,
+                        requestInfo, userUuid, now);
+                log.info("Initiated PERMANENT_DISCONNECT workflow for applicationNo: {}", existingApp.getApplicationNo());
 
             } else if (app.getWorkflow() != null && StringUtils.isNotBlank(action)) {
-                boolean isDiscAction = config.getDisconnectionActions() != null && config.getDisconnectionActions().stream().anyMatch(a -> a.equalsIgnoreCase(action));
-                boolean isPermDiscAction = config.getPermanentDisconnectionActions() != null && config.getPermanentDisconnectionActions().stream().anyMatch(a -> a.equalsIgnoreCase(action));
+                GarbageConnectionLog activeLog = findInitiatedConnectionLog(existingApp);
+                String workflowBusinessId = existingApp.getApplicationNo();
 
-                if (isDiscAction
-                        || isPermDiscAction
-                        || GrbgConstants.BUSINESS_SERVICE_DISCONNECTION.equalsIgnoreCase(app.getBusinessService())
-                        || GrbgConstants.BUSINESS_SERVICE_DISCONNECTION.equalsIgnoreCase(existingApp.getBusinessService())) {
-                    app.setBusinessService(GrbgConstants.BUSINESS_SERVICE_DISCONNECTION);
+                if (activeLog != null) {
+                    String lifecycleBs = GrbgConstants.REQUEST_TYPE_RECONNECTION.equalsIgnoreCase(activeLog.getRequestType())
+                            ? GrbgConstants.BUSINESS_SERVICE_RECONNECTION
+                            : GrbgConstants.BUSINESS_SERVICE_DISCONNECTION;
+                    app.setBusinessService(lifecycleBs);
+                    workflowBusinessId = activeLog.getRequestNo();
+                } else {
+                    app.setBusinessService(existingApp.getBusinessService());
                 }
-                workflowService.updateWorkflowStatus(requestInfo, app);
-                if (GrbgConstants.STATUS_APPROVED.equalsIgnoreCase(app.getStatus()) || GrbgConstants.STATUS_ACTIVE.equalsIgnoreCase(app.getStatus())) {
-                    notificationService.processApprovalNotification(app);
 
-                    // Section 2.2: Parent-child model: parent APPROVED automatically approves all children and sets connection_status = ACTIVE
-                    if (existingApp.getParentApplicationNo() == null && StringUtils.isNotBlank(existingApp.getApplicationNo())) {
-                        GarbageSearchCriteria childCrit = GarbageSearchCriteria.builder()
-                                .tenantId(existingApp.getTenantId())
-                                .propertyId(Collections.singletonList(existingApp.getPropertyId()))
-                                .build();
-                        List<GarbageApplication> propApps = garbageRepository.getGarbageApplications(childCrit);
-                        List<GarbageApplication> childrenToApprove = propApps.stream()
-                                .filter(c -> existingApp.getApplicationNo().equalsIgnoreCase(c.getParentApplicationNo()) && !GrbgConstants.STATUS_APPROVED.equalsIgnoreCase(c.getStatus()))
-                                .collect(Collectors.toList());
-                        if (!childrenToApprove.isEmpty()) {
-                            for (GarbageApplication child : childrenToApprove) {
-                                child.setStatus(GrbgConstants.STATUS_APPROVED);
-                                child.setConnectionStatus(GrbgConstants.STATUS_ACTIVE);
-                                if (child.getAuditDetails() != null) {
-                                    child.getAuditDetails().setLastModifiedBy(userUuid);
-                                    child.getAuditDetails().setLastModifiedTime(now);
-                                }
-                            }
-                            GarbageRequest childUpdReq = GarbageRequest.builder()
-                                    .requestInfo(requestInfo)
-                                    .garbageApplications(childrenToApprove)
-                                    .build();
-                            garbageRepository.updateGarbageApplication(childUpdReq);
-                        }
-                    }
-                } else if (GrbgConstants.STATUS_DISCONNECTED.equalsIgnoreCase(app.getStatus())) {
-                    app.setConnectionStatus(GrbgConstants.STATUS_DISCONNECTED);
-                    GarbageConnectionLog connLog = GarbageConnectionLog.builder()
-                            .id(UUID.randomUUID().toString())
-                            .garbageId(existingApp.getId())
-                            .applicationNo(existingApp.getApplicationNo())
-                            .requestNo(idgenUtil.generateRequestNumber(requestInfo, existingApp.getTenantId(), GrbgConstants.REQUEST_TYPE_DISCONNECTION))
-                            .status(GrbgConstants.STATUS_APPROVED)
-                            .reason(app.getWorkflow().getComments() != null ? app.getWorkflow().getComments() : GrbgConstants.REASON_WORKFLOW_DISCONNECTION)
-                            .requestType(GrbgConstants.REQUEST_TYPE_DISCONNECTION)
-                            .reasonDetails(app.getWorkflow().getComments())
-                            .effectiveFrom(LocalDate.now())
-                            .feeCharged(BigDecimal.ZERO)
-                            .auditDetails(AuditDetails.builder().createdBy(userUuid).createdTime(now).build())
-                            .build();
-                    garbageRepository.saveConnectionLog(connLog);
-                    notificationService.processDisconnectNotification(existingApp, LocalDate.now());
-                } else if (GrbgConstants.STATUS_PERMANENTLY_DISCONNECTED.equalsIgnoreCase(app.getStatus())) {
-                    app.setConnectionStatus(GrbgConstants.STATUS_PERMANENTLY_DISCONNECTED);
-                    GarbageConnectionLog connLog = GarbageConnectionLog.builder()
-                            .id(UUID.randomUUID().toString())
-                            .garbageId(existingApp.getId())
-                            .applicationNo(existingApp.getApplicationNo())
-                            .requestNo(idgenUtil.generateRequestNumber(requestInfo, existingApp.getTenantId(), GrbgConstants.REQUEST_TYPE_PERMANENT_DISCONNECTION))
-                            .status(GrbgConstants.STATUS_APPROVED)
-                            .reason(app.getWorkflow().getComments() != null ? app.getWorkflow().getComments() : GrbgConstants.REASON_WORKFLOW_PERMANENT_DISCONNECTION)
-                            .requestType(GrbgConstants.REQUEST_TYPE_PERMANENT_DISCONNECTION)
-                            .reasonDetails(app.getWorkflow().getComments())
-                            .effectiveFrom(LocalDate.now())
-                            .feeCharged(BigDecimal.ZERO)
-                            .auditDetails(AuditDetails.builder().createdBy(userUuid).createdTime(now).build())
-                            .build();
-                    garbageRepository.saveConnectionLog(connLog);
-                    notificationService.processDisconnectNotification(existingApp, LocalDate.now());
-                }
+                workflowService.updateWorkflowStatus(requestInfo, app, workflowBusinessId);
+                handleWorkflowTransitionResult(app, existingApp, activeLog, requestInfo, userUuid, now, newlyApprovedApps);
             }
         }
 
         garbageRepository.updateGarbageApplication(garbageRequest);
+        for (GarbageApplication approvedApp : newlyApprovedApps) {
+            generateInitialDemandOnApproval(requestInfo, approvedApp);
+        }
+        for (GarbageApplication updatedApp : garbageRequest.getGarbageApplications()) {
+            userService.enrichApplicationWithUserDetails(updatedApp, null, requestInfo);
+            propertyService.enrichApplicationWithPropertyDetails(updatedApp, requestInfo);
+        }
         ResponseInfo responseInfo = responseInfoFactory.createResponseInfoFromRequestInfo(requestInfo, true);
         return GarbageResponse.of(responseInfo, garbageRequest.getGarbageApplications());
+    }
+
+    private void mergePreservedApplicationFields(GarbageApplication app, GarbageApplication existingApp,
+                                                 String action, String userUuid, long now) {
+        boolean isEditAction = GrbgConstants.ACTION_EDIT.equalsIgnoreCase(action);
+
+        app.setId(existingApp.getId());
+        app.setUuid(existingApp.getUuid());
+        app.setApplicationNo(existingApp.getApplicationNo());
+        app.setParentApplicationNo(existingApp.getParentApplicationNo());
+        app.setGarbageNo(existingApp.getGarbageNo());
+        app.setOwnerUuid(existingApp.getOwnerUuid());
+        app.setTenantUuid(existingApp.getTenantUuid());
+        app.setApprovalDate(existingApp.getApprovalDate());
+        app.setStatus(existingApp.getStatus());
+        app.setConnectionStatus(existingApp.getConnectionStatus());
+        app.setBusinessService(existingApp.getBusinessService());
+        app.setArrears(existingApp.getArrears());
+        app.setPaymentStatus(existingApp.getPaymentStatus());
+        app.setPaymentAmount(existingApp.getPaymentAmount());
+        app.setDueDate(existingApp.getDueDate());
+        if (StringUtils.isBlank(app.getTenantId())) {
+            app.setTenantId(existingApp.getTenantId());
+        }
+        if (StringUtils.isBlank(app.getPropertyId())) {
+            app.setPropertyId(existingApp.getPropertyId());
+        }
+        if (StringUtils.isBlank(app.getChannel())) {
+            app.setChannel(existingApp.getChannel());
+        }
+        if (!isEditAction || StringUtils.isBlank(app.getOldGarbageNo())) {
+            app.setOldGarbageNo(existingApp.getOldGarbageNo());
+        }
+        if (app.getAdditionalDetail() == null) {
+            app.setAdditionalDetail(existingApp.getAdditionalDetail());
+        }
+        if (app.getPropertyLocation() == null) {
+            app.setPropertyLocation(existingApp.getPropertyLocation());
+        }
+
+        AuditDetails appAudit = existingApp.getAuditDetails() != null ? existingApp.getAuditDetails() : AuditDetails.builder().build();
+        appAudit.setLastModifiedBy(userUuid);
+        appAudit.setLastModifiedTime(now);
+        app.setAuditDetails(appAudit);
+
+        if (isEditAction && app.getGarbageSpecification() != null) {
+            GarbageSpecification spec = app.getGarbageSpecification();
+            GarbageSpecification existingSpec = existingApp.getGarbageSpecification();
+            spec.setId(existingSpec != null && StringUtils.isNotBlank(existingSpec.getId())
+                    ? existingSpec.getId()
+                    : UUID.randomUUID().toString());
+            spec.setGarbageId(existingApp.getId());
+            if (existingSpec != null && StringUtils.isBlank(spec.getPropertyType())) {
+                spec.setPropertyType(existingSpec.getPropertyType());
+            }
+            String resolvedFloor = StringUtils.isNotBlank(app.getFloorNo()) ? app.getFloorNo() : spec.getFloorNo();
+            if (GrbgConstants.FLOOR_NONE.equalsIgnoreCase(resolvedFloor) || GrbgConstants.FLOOR_NULL.equalsIgnoreCase(resolvedFloor)) {
+                resolvedFloor = null;
+            }
+            app.setFloorNo(resolvedFloor);
+            spec.setFloorNo(resolvedFloor);
+            AuditDetails specAudit = existingSpec != null && existingSpec.getAuditDetails() != null
+                    ? existingSpec.getAuditDetails()
+                    : AuditDetails.builder().createdBy(appAudit.getCreatedBy()).createdTime(appAudit.getCreatedTime()).build();
+            specAudit.setLastModifiedBy(userUuid);
+            specAudit.setLastModifiedTime(now);
+            spec.setAuditDetails(specAudit);
+        } else {
+            app.setFloorNo(existingApp.getFloorNo());
+            app.setGarbageSpecification(existingApp.getGarbageSpecification());
+            if (app.getGarbageSpecification() != null && app.getGarbageSpecification().getAuditDetails() == null) {
+                app.getGarbageSpecification().setAuditDetails(appAudit);
+            }
+        }
+
+        if (isEditAction || !CollectionUtils.isEmpty(app.getDocuments())) {
+            List<GarbageDocument> incomingDocs = app.getDocuments() != null ? app.getDocuments() : Collections.emptyList();
+            List<GarbageDocument> existingDocs = existingApp.getDocuments() != null ? existingApp.getDocuments() : Collections.emptyList();
+            for (GarbageDocument doc : incomingDocs) {
+                if (doc == null) continue;
+                GarbageDocument matchedExisting = null;
+                if (StringUtils.isNotBlank(doc.getDocumentDetailId())) {
+                    matchedExisting = existingDocs.stream()
+                            .filter(d -> doc.getDocumentDetailId().equals(d.getDocumentDetailId()))
+                            .findFirst().orElse(null);
+                }
+                if (matchedExisting == null && StringUtils.isNotBlank(doc.getDocumentType())) {
+                    String prefix = doc.getDocumentType().split("\\.")[0];
+                    matchedExisting = existingDocs.stream()
+                            .filter(d -> doc.getDocumentType().equals(d.getDocumentType()))
+                            .findFirst()
+                            .orElseGet(() -> existingDocs.stream()
+                                    .filter(d -> StringUtils.isNotBlank(d.getDocumentType())
+                                            && prefix.equals(d.getDocumentType().split("\\.")[0]))
+                                    .findFirst().orElse(null));
+                }
+                if (StringUtils.isBlank(doc.getDocumentDetailId())) {
+                    doc.setDocumentDetailId(matchedExisting != null && StringUtils.isNotBlank(matchedExisting.getDocumentDetailId())
+                            ? matchedExisting.getDocumentDetailId()
+                            : UUID.randomUUID().toString());
+                }
+                doc.setGarbageId(existingApp.getId());
+                AuditDetails existingDocAudit = matchedExisting != null ? matchedExisting.getAuditDetails() : null;
+                AuditDetails docAudit = doc.getAuditDetails() != null
+                        ? doc.getAuditDetails()
+                        : (existingDocAudit != null
+                                ? existingDocAudit
+                                : AuditDetails.builder().createdBy(userUuid).createdTime(now).build());
+                docAudit.setLastModifiedBy(userUuid);
+                docAudit.setLastModifiedTime(now);
+                doc.setAuditDetails(docAudit);
+            }
+        } else {
+            app.setDocuments(existingApp.getDocuments());
+        }
+    }
+
+    private GarbageConnectionLog findInitiatedConnectionLog(GarbageApplication existingApp) {
+        if (existingApp == null || CollectionUtils.isEmpty(existingApp.getConnectionLogs())) {
+            return null;
+        }
+        return existingApp.getConnectionLogs().stream()
+                .filter(logEntry -> GrbgConstants.LOG_STATUS_INITIATED.equalsIgnoreCase(logEntry.getStatus()))
+                .max(Comparator.comparingLong(logEntry -> logEntry.getAuditDetails() != null && logEntry.getAuditDetails().getCreatedTime() != null
+                        ? logEntry.getAuditDetails().getCreatedTime() : 0L))
+                .orElse(null);
+    }
+
+    private void validateLifecycleInitiation(GarbageApplication existingApp, String action, RequestInfo requestInfo) {
+        validateOwnerAuthorization(existingApp, requestInfo);
+
+        GarbageConnectionLog pendingLog = findInitiatedConnectionLog(existingApp);
+        if (pendingLog != null) {
+            throw new CustomException(GrbgConstants.ERROR_INVALID_REQUEST,
+                    "A connection lifecycle request (" + pendingLog.getRequestNo() + ") is already in progress for application: "
+                            + existingApp.getApplicationNo());
+        }
+
+        String appStatus = existingApp.getStatus();
+        String connStatus = existingApp.getConnectionStatus();
+
+        if (GrbgConstants.ACTION_DISCONNECT.equalsIgnoreCase(action)) {
+            boolean isEligibleStatus = GrbgConstants.STATUS_APPROVED.equalsIgnoreCase(appStatus)
+                    || GrbgConstants.STATUS_RECONNECTED.equalsIgnoreCase(appStatus)
+                    || GrbgConstants.STATUS_ACTIVE.equalsIgnoreCase(appStatus);
+            if (!isEligibleStatus || !GrbgConstants.STATUS_ACTIVE.equalsIgnoreCase(connStatus)) {
+                throw new CustomException(GrbgConstants.ERROR_INVALID_REQUEST,
+                        "Garbage connection must be APPROVED and ACTIVE to apply for disconnection. Current status: "
+                                + appStatus + ", connectionStatus: " + connStatus);
+            }
+        } else if (GrbgConstants.ACTION_PERMANENT_DISCONNECT.equalsIgnoreCase(action)) {
+            boolean isEligibleStatus = GrbgConstants.STATUS_APPROVED.equalsIgnoreCase(appStatus)
+                    || GrbgConstants.STATUS_RECONNECTED.equalsIgnoreCase(appStatus)
+                    || GrbgConstants.STATUS_ACTIVE.equalsIgnoreCase(appStatus)
+                    || GrbgConstants.STATUS_DISCONNECTED.equalsIgnoreCase(appStatus);
+            boolean isEligibleConn = GrbgConstants.STATUS_ACTIVE.equalsIgnoreCase(connStatus)
+                    || GrbgConstants.STATUS_DISCONNECTED.equalsIgnoreCase(connStatus);
+            if (!isEligibleStatus || !isEligibleConn) {
+                throw new CustomException(GrbgConstants.ERROR_INVALID_REQUEST,
+                        "Garbage connection must be ACTIVE or temporarily DISCONNECTED for permanent disconnection. Current status: "
+                                + appStatus + ", connectionStatus: " + connStatus);
+            }
+        } else if (GrbgConstants.ACTION_RECONNECT.equalsIgnoreCase(action)) {
+            if (!GrbgConstants.STATUS_DISCONNECTED.equalsIgnoreCase(connStatus)
+                    && !GrbgConstants.STATUS_DISCONNECTED.equalsIgnoreCase(appStatus)) {
+                throw new CustomException(GrbgConstants.ERROR_INVALID_REQUEST,
+                        "Garbage connection must be temporarily DISCONNECTED to apply for reconnection. Current connectionStatus: " + connStatus);
+            }
+            validateArrearsCleared(existingApp, requestInfo);
+        }
+    }
+
+    private void initiateLifecycleWorkflow(GarbageApplication app, GarbageApplication existingApp,
+                                           String businessService, String requestType, String defaultReason,
+                                           RequestInfo requestInfo, String userUuid, long now) {
+        String requestNo = idgenUtil.generateRequestNumber(requestInfo, existingApp.getTenantId(), requestType);
+        app.setBusinessService(businessService);
+
+        workflowService.updateWorkflowStatus(requestInfo, app, requestNo);
+
+        // Preserve existing connectionStatus until approver completes the workflow
+        app.setConnectionStatus(existingApp.getConnectionStatus());
+
+        String requestedReason = (app.getConnectionLog() != null && StringUtils.isNotBlank(app.getConnectionLog().getReason()))
+                ? app.getConnectionLog().getReason()
+                : (app.getWorkflow() != null && StringUtils.isNotBlank(app.getWorkflow().getComments())
+                ? app.getWorkflow().getComments() : defaultReason);
+        String reasonDetails = (app.getConnectionLog() != null && StringUtils.isNotBlank(app.getConnectionLog().getReasonDetails()))
+                ? app.getConnectionLog().getReasonDetails()
+                : (app.getWorkflow() != null ? app.getWorkflow().getComments() : null);
+        LocalDate effectiveFrom = (app.getConnectionLog() != null && app.getConnectionLog().getEffectiveFrom() != null)
+                ? app.getConnectionLog().getEffectiveFrom()
+                : LocalDate.now();
+
+        GarbageConnectionLog connLog = GarbageConnectionLog.builder()
+                .id(UUID.randomUUID().toString())
+                .garbageId(existingApp.getId())
+                .applicationNo(existingApp.getApplicationNo())
+                .requestNo(requestNo)
+                .requestType(requestType)
+                .propertyId(existingApp.getPropertyId())
+                .workflowStatus(app.getStatus())
+                .requestedByUuid(userUuid)
+                .status(GrbgConstants.LOG_STATUS_INITIATED)
+                .reason(requestedReason)
+                .reasonDetails(reasonDetails)
+                .effectiveFrom(effectiveFrom)
+                .feeCharged(BigDecimal.ZERO)
+                .auditDetails(AuditDetails.builder().createdBy(userUuid).createdTime(now).lastModifiedBy(userUuid).lastModifiedTime(now).build())
+                .build();
+
+        garbageRepository.saveConnectionLog(connLog);
+        List<GarbageConnectionLog> updatedLogs = new ArrayList<>(
+                CollectionUtils.isEmpty(existingApp.getConnectionLogs()) ? Collections.emptyList() : existingApp.getConnectionLogs());
+        updatedLogs.add(0, connLog);
+        app.setConnectionLogs(updatedLogs);
+    }
+
+    private void generateInitialDemandOnApproval(RequestInfo requestInfo, GarbageApplication app) {
+        try {
+            boolean generated = demandService.generateDemand(requestInfo, app, LocalDate.now());
+            log.info("Initial demand generation on approval for {}: {}", app.getApplicationNo(), generated);
+        } catch (Exception e) {
+            log.error("Failed to generate initial demand on approval for applicationNo {}: {}",
+                    app.getApplicationNo(), e.getMessage(), e);
+        }
+    }
+
+    private void handleWorkflowTransitionResult(GarbageApplication app, GarbageApplication existingApp,
+                                                GarbageConnectionLog activeLog, RequestInfo requestInfo,
+                                                String userUuid, long now,
+                                                List<GarbageApplication> newlyApprovedApps) {
+        String newStatus = app.getStatus();
+        String comments = app.getWorkflow() != null ? app.getWorkflow().getComments() : null;
+
+        if (activeLog == null) {
+            boolean approved = GrbgConstants.STATUS_APPROVED.equalsIgnoreCase(newStatus)
+                    || GrbgConstants.STATUS_ACTIVE.equalsIgnoreCase(newStatus);
+            if (approved) {
+                app.setConnectionStatus(GrbgConstants.STATUS_ACTIVE);
+                if (app.getApprovalDate() == null) {
+                    app.setApprovalDate(now);
+                }
+                userService.enrichApplicationWithUserDetails(app, null, requestInfo);
+                notificationService.processApprovalNotification(app);
+                newlyApprovedApps.add(app);
+            }
+            return;
+        }
+
+        if (activeLog != null) {
+            AuditDetails logAudit = activeLog.getAuditDetails() != null ? activeLog.getAuditDetails() : AuditDetails.builder().build();
+            logAudit.setLastModifiedBy(userUuid);
+            logAudit.setLastModifiedTime(now);
+            activeLog.setAuditDetails(logAudit);
+            activeLog.setWorkflowStatus(newStatus);
+
+            if (GrbgConstants.STATUS_DISCONNECTED.equalsIgnoreCase(newStatus)
+                    || GrbgConstants.STATUS_PERMANENTLY_DISCONNECTED.equalsIgnoreCase(newStatus)) {
+                app.setConnectionStatus(newStatus);
+                activeLog.setStatus(GrbgConstants.STATUS_APPROVED);
+                activeLog.setApprovedByUuid(userUuid);
+                activeLog.setApprovedTime(now);
+                userService.enrichApplicationWithUserDetails(existingApp, null, requestInfo);
+                notificationService.processDisconnectNotification(existingApp, LocalDate.now());
+            } else if (GrbgConstants.STATUS_RECONNECTED.equalsIgnoreCase(newStatus)
+                    || GrbgConstants.STATUS_APPROVED.equalsIgnoreCase(newStatus)
+                    || GrbgConstants.STATUS_ACTIVE.equalsIgnoreCase(newStatus)) {
+                app.setConnectionStatus(GrbgConstants.STATUS_ACTIVE);
+                app.setStatus(GrbgConstants.STATUS_APPROVED);
+                app.setBusinessService(GrbgConstants.BUSINESS_SERVICE_GARBAGE);
+                activeLog.setStatus(GrbgConstants.STATUS_APPROVED);
+                activeLog.setApprovedByUuid(userUuid);
+                activeLog.setApprovedTime(now);
+                userService.enrichApplicationWithUserDetails(existingApp, null, requestInfo);
+                notificationService.processReconnectNotification(existingApp);
+            } else if (GrbgConstants.STATUS_REJECTED.equalsIgnoreCase(newStatus)) {
+                activeLog.setStatus(GrbgConstants.STATUS_REJECTED);
+                activeLog.setRejectionReason(comments);
+                activeLog.setApprovedByUuid(userUuid);
+                activeLog.setApprovedTime(now);
+                // Restore parent application's operational status & businessService when lifecycle request is rejected
+                String prevConnStatus = existingApp.getConnectionStatus();
+                app.setConnectionStatus(prevConnStatus);
+                app.setBusinessService(GrbgConstants.BUSINESS_SERVICE_GARBAGE);
+                app.setStatus(GrbgConstants.STATUS_DISCONNECTED.equalsIgnoreCase(prevConnStatus)
+                        ? GrbgConstants.STATUS_DISCONNECTED
+                        : GrbgConstants.STATUS_APPROVED);
+            }
+
+            garbageRepository.updateConnectionLog(activeLog);
+            app.setConnectionLogs(existingApp.getConnectionLogs());
+        }
     }
 
     @Override
@@ -462,24 +637,33 @@ public class GarbageServiceImpl implements GarbageService {
                 || !CollectionUtils.isEmpty(criteria.getResolvedPropertyIds());
 
         if (!hasDirectIdentifier) {
+            boolean needsUserResolution = false;
             String mobileToSearch = StringUtils.isNotBlank(criteria.getMobileNumber())
                     ? criteria.getMobileNumber()
                     : (requestInfo != null && requestInfo.getUserInfo() != null ? requestInfo.getUserInfo().getMobileNumber() : null);
 
-            if (StringUtils.isNotBlank(mobileToSearch) && CollectionUtils.isEmpty(criteria.getOwnerUuids()) && CollectionUtils.isEmpty(criteria.getTenantUuids())) {
-                userUuids = userService.searchUserUuidsByMobile(criteria.getTenantId(), mobileToSearch, requestInfo);
-                if (userUuids.isEmpty() && requestInfo != null && requestInfo.getUserInfo() != null
-                        && mobileToSearch.equals(requestInfo.getUserInfo().getMobileNumber())) {
-                    userUuids = Collections.singletonList(requestInfo.getUserInfo().getUuid());
-                }
+            if (StringUtils.isNotBlank(criteria.getMobileNumber())) {
+                needsUserResolution = true;
+                userUuids = userService.searchUserUuidsByMobile(criteria.getTenantId(), criteria.getMobileNumber(), requestInfo);
             } else if (CollectionUtils.isEmpty(criteria.getOwnerUuids()) && CollectionUtils.isEmpty(criteria.getTenantUuids())
                     && StringUtils.isBlank(criteria.getOwnerUuid()) && StringUtils.isBlank(criteria.getTenantUuid())) {
-                if (requestInfo != null && requestInfo.getUserInfo() != null && StringUtils.isNotBlank(requestInfo.getUserInfo().getUuid())) {
-                    boolean isCitizen = GrbgConstants.USER_TYPE_CITIZEN.equalsIgnoreCase(requestInfo.getUserInfo().getType());
-                    if (isCitizen) {
+                if (requestInfo != null && requestInfo.getUserInfo() != null
+                        && GrbgConstants.USER_TYPE_CITIZEN.equalsIgnoreCase(requestInfo.getUserInfo().getType())) {
+                    needsUserResolution = true;
+                    if (StringUtils.isNotBlank(mobileToSearch)) {
+                        userUuids = userService.searchUserUuidsByMobile(criteria.getTenantId(), mobileToSearch, requestInfo);
+                    }
+                    if (userUuids.isEmpty() && StringUtils.isNotBlank(requestInfo.getUserInfo().getUuid())) {
                         userUuids = Collections.singletonList(requestInfo.getUserInfo().getUuid());
                     }
                 }
+            }
+
+            if (needsUserResolution && userUuids.isEmpty()) {
+                ResponseInfo responseInfo = responseInfoFactory.createResponseInfoFromRequestInfo(requestInfo, true);
+                GarbageResponse emptyResp = GarbageResponse.of(responseInfo, Collections.emptyList());
+                emptyResp.setTotalCount(0);
+                return emptyResp;
             }
 
             if (!userUuids.isEmpty()) {
@@ -505,12 +689,14 @@ public class GarbageServiceImpl implements GarbageService {
         List<GarbageApplication> applications = garbageRepository.getGarbageApplications(criteria);
         if (CollectionUtils.isEmpty(applications)) {
             ResponseInfo responseInfo = responseInfoFactory.createResponseInfoFromRequestInfo(requestInfo, true);
-            return GarbageResponse.of(responseInfo, Collections.emptyList());
+            GarbageResponse emptyResp = GarbageResponse.of(responseInfo, Collections.emptyList());
+            emptyResp.setTotalCount(0);
+            return emptyResp;
         }
 
         // Dynamically enrich contact and property details
         for (GarbageApplication application : applications) {
-            userService.enrichApplicationWithUserDetails(application, criteria);
+            userService.enrichApplicationWithUserDetails(application, criteria, requestInfo);
             propertyService.enrichApplicationWithPropertyDetails(application, requestInfo);
         }
 
@@ -527,16 +713,19 @@ public class GarbageServiceImpl implements GarbageService {
                     GarbageSearchCriteria childCrit = GarbageSearchCriteria.builder()
                             .tenantId(app.getTenantId())
                             .propertyId(Collections.singletonList(app.getPropertyId()))
+                            .isSchedulerCall(true)
                             .build();
                     List<GarbageApplication> propApps = garbageRepository.getGarbageApplications(childCrit);
                     if (!CollectionUtils.isEmpty(propApps)) {
                         children = propApps.stream()
-                                .filter(c -> (app.getApplicationNo() != null && app.getApplicationNo().equalsIgnoreCase(c.getParentApplicationNo()))
-                                        || (c.getGarbageSpecification() != null && GrbgConstants.PROPERTY_TYPE_TENANT.equalsIgnoreCase(c.getGarbageSpecification().getPropertyType()) && !c.getApplicationNo().equalsIgnoreCase(app.getApplicationNo())))
+                                .filter(c -> app.getApplicationNo() != null && app.getApplicationNo().equalsIgnoreCase(c.getParentApplicationNo()))
                                 .collect(Collectors.toList());
                         if (!CollectionUtils.isEmpty(children)) {
                             for (GarbageApplication child : children) {
-                                userService.enrichApplicationWithUserDetails(child, criteria);
+                                userService.enrichApplicationWithUserDetails(child, criteria, requestInfo);
+                                if (child.getPropertyLocation() == null && app.getPropertyLocation() != null) {
+                                    child.setPropertyLocation(app.getPropertyLocation());
+                                }
                             }
                         }
                     }
@@ -547,8 +736,13 @@ public class GarbageServiceImpl implements GarbageService {
             }
         }
 
+        Integer totalCount = garbageRepository.getApplicationsCount(criteria);
         ResponseInfo responseInfo = responseInfoFactory.createResponseInfoFromRequestInfo(requestInfo, true);
-        return GarbageResponse.of(responseInfo, applications);
+        GarbageResponse response = GarbageResponse.of(responseInfo, applications);
+        if (totalCount != null) {
+            response.setTotalCount(totalCount);
+        }
+        return response;
     }
 
     @Override
@@ -558,12 +752,16 @@ public class GarbageServiceImpl implements GarbageService {
 
     private void validateOwnerAuthorization(GarbageApplication existingApp, RequestInfo requestInfo) {
         if (requestInfo == null || requestInfo.getUserInfo() == null) {
-            return;
+            throw new CustomException(GrbgConstants.ERROR_UNAUTHORIZED_CONNECTION_ACTION,
+                    "User context is required to perform connection lifecycle actions.");
         }
 
         String callerUuid = requestInfo.getUserInfo().getUuid();
         String callerMobile = requestInfo.getUserInfo().getMobileNumber();
 
+        if (GrbgConstants.USER_TYPE_EMPLOYEE.equalsIgnoreCase(requestInfo.getUserInfo().getType())) {
+            return;
+        }
         if (!CollectionUtils.isEmpty(requestInfo.getUserInfo().getRoles())) {
             boolean isStaff = requestInfo.getUserInfo().getRoles().stream()
                     .map(Role::getCode)
@@ -590,32 +788,29 @@ public class GarbageServiceImpl implements GarbageService {
     }
 
     private void validateArrearsCleared(GarbageApplication app, RequestInfo requestInfo) {
-        try {
-            List<Demand> demands = demandRepository.searchAllDemands(requestInfo, app.getTenantId(),
-                    app.getApplicationNo(), app.getBusinessService(), true);
-            if (!CollectionUtils.isEmpty(demands)) {
-                for (Demand demand : demands) {
-                    if (GrbgConstants.STATUS_ACTIVE.equalsIgnoreCase(demand.getStatus().toString())) {
-                        BigDecimal totalDue = BigDecimal.ZERO;
-                        if (!CollectionUtils.isEmpty(demand.getDemandDetails())) {
-                            for (org.egov.garbageservice.web.models.billing.DemandDetail detail : demand.getDemandDetails()) {
-                                BigDecimal due = detail.getTaxAmount().subtract(detail.getCollectionAmount());
-                                if (due.compareTo(BigDecimal.ZERO) > 0) {
-                                    totalDue = totalDue.add(due);
-                                }
+        List<Demand> demands = demandRepository.searchAllDemands(requestInfo, app.getTenantId(),
+                app.getApplicationNo(), config.getBusinessService(), true);
+        if (!CollectionUtils.isEmpty(demands)) {
+            for (Demand demand : demands) {
+                if (demand.getStatus() != null && GrbgConstants.STATUS_ACTIVE.equalsIgnoreCase(demand.getStatus().toString())) {
+                    BigDecimal totalDue = BigDecimal.ZERO;
+                    if (!CollectionUtils.isEmpty(demand.getDemandDetails())) {
+                        for (org.egov.garbageservice.web.models.billing.DemandDetail detail : demand.getDemandDetails()) {
+                            if (detail == null) continue;
+                            BigDecimal tax = detail.getTaxAmount() != null ? detail.getTaxAmount() : BigDecimal.ZERO;
+                            BigDecimal collection = detail.getCollectionAmount() != null ? detail.getCollectionAmount() : BigDecimal.ZERO;
+                            BigDecimal due = tax.subtract(collection);
+                            if (due.compareTo(BigDecimal.ZERO) > 0) {
+                                totalDue = totalDue.add(due);
                             }
                         }
-                        if (totalDue.compareTo(BigDecimal.ZERO) > 0) {
-                            throw new CustomException(GrbgConstants.ERROR_PENDING_ARREARS_EXIST,
-                                    "Cannot reconnect service with pending unpaid arrears of Rs " + totalDue.toPlainString());
-                        }
+                    }
+                    if (totalDue.compareTo(BigDecimal.ZERO) > 0) {
+                        throw new CustomException(GrbgConstants.ERROR_PENDING_ARREARS_EXIST,
+                                "Cannot reconnect service with pending unpaid arrears of Rs " + totalDue.toPlainString());
                     }
                 }
             }
-        } catch (CustomException ce) {
-            throw ce;
-        } catch (Exception e) {
-            log.warn("Arrears check failed: {}", e.getMessage());
         }
     }
 
@@ -627,37 +822,10 @@ public class GarbageServiceImpl implements GarbageService {
         for (GarbageApplication app : applications) {
             flattened.add(app);
 
-            // 1. Process childGarbageApplications (nested tenant applications)
             if (!CollectionUtils.isEmpty(app.getChildGarbageApplications())) {
                 for (GarbageApplication child : app.getChildGarbageApplications()) {
                     enrichChildFromParent(app, child);
                     flattened.add(child);
-                }
-            }
-
-            // 2. Also process tenants array if provided in additionalDetail
-            if (app.getAdditionalDetail() != null && app.getAdditionalDetail().has("tenants")) {
-                com.fasterxml.jackson.databind.JsonNode tenantsNode = app.getAdditionalDetail().get("tenants");
-                if (tenantsNode.isArray() && !tenantsNode.isEmpty()) {
-                    for (com.fasterxml.jackson.databind.JsonNode tNode : tenantsNode) {
-                        String tName = tNode.has("name") ? tNode.get("name").asText() : "";
-                        String tMobile = tNode.has("mobileNumber") ? tNode.get("mobileNumber").asText() : "";
-                        String tEmail = tNode.has("email") ? tNode.get("email").asText() : (tNode.has("emailId") ? tNode.get("emailId").asText() : "");
-                        String tFloor = tNode.has("floorNo") ? tNode.get("floorNo").asText() : (tNode.has("floor") ? tNode.get("floor").asText() : "1");
-
-                        if (StringUtils.isNotBlank(tMobile)) {
-                            GarbageApplication child = new GarbageApplication();
-                            child.setApplicantDetails(Collections.singletonList(ApplicantDetail.builder()
-                                    .applicantName(tName)
-                                    .name(tName)
-                                    .mobileNumber(tMobile)
-                                    .emailId(tEmail)
-                                    .build()));
-                            child.setFloorNo(tFloor);
-                            enrichChildFromParent(app, child);
-                            flattened.add(child);
-                        }
-                    }
                 }
             }
         }
@@ -718,14 +886,40 @@ public class GarbageServiceImpl implements GarbageService {
         return garbageRepository.getConnectionLogs(propertyId, applicationNo);
     }
 
+    @Override
+    public List<GarbageMonthlyRentPayment> searchBills(String applicationNo, String tenantId, RequestInfo requestInfo) {
+        if (StringUtils.isBlank(applicationNo)) {
+            throw new CustomException(GrbgConstants.ERROR_INVALID_REQUEST, "applicationNo is required to search bills");
+        }
+        return garbageRepository.getMonthlyPayments(applicationNo, tenantId);
+    }
+
+
+    private List<String> parseFloorTokens(String floorNo) {
+        if (StringUtils.isBlank(floorNo)
+                || GrbgConstants.FLOOR_NONE.equalsIgnoreCase(floorNo.trim())
+                || GrbgConstants.FLOOR_NULL.equalsIgnoreCase(floorNo.trim())) {
+            return Collections.emptyList();
+        }
+        return Arrays.stream(floorNo.split(","))
+                .map(String::trim)
+                .filter(StringUtils::isNotBlank)
+                .distinct()
+                .collect(Collectors.toList());
+    }
 
     private void normalizeAndAllocateFloors(GarbageRequest garbageRequest) {
         if (garbageRequest == null || CollectionUtils.isEmpty(garbageRequest.getGarbageApplications())) {
             return;
         }
 
+        // Ensure owner applications precede tenant applications for each property
+        List<GarbageApplication> ordered = new ArrayList<>(garbageRequest.getGarbageApplications());
+        ordered.sort(Comparator.comparing(app -> Boolean.TRUE.equals(app.getIsOwner()) ? 0 : 1));
+        garbageRequest.setGarbageApplications(ordered);
+
         Map<String, List<GarbageApplication>> appsByProperty = new LinkedHashMap<>();
-        for (GarbageApplication app : garbageRequest.getGarbageApplications()) {
+        for (GarbageApplication app : ordered) {
             String propId = StringUtils.isNotBlank(app.getPropertyId()) ? app.getPropertyId() : GrbgConstants.DEFAULT_STRING;
             appsByProperty.computeIfAbsent(propId, k -> new ArrayList<>()).add(app);
         }
@@ -750,9 +944,7 @@ public class GarbageServiceImpl implements GarbageService {
                     if (app.getGarbageSpecification() != null) {
                         app.getGarbageSpecification().setFloorNo(floor);
                     }
-                    if (StringUtils.isNotBlank(floor)) {
-                        usedFloors.add(floor);
-                    }
+                    usedFloors.addAll(parseFloorTokens(floor));
                 }
             }
 
@@ -762,7 +954,9 @@ public class GarbageServiceImpl implements GarbageService {
                 boolean isOwner = Boolean.TRUE.equals(app.getIsOwner());
                 if (!isOwner) {
                     String floor = app.getFloorNo();
-                    if (StringUtils.isBlank(floor) || usedFloors.contains(floor)) {
+                    List<String> tenantTokens = parseFloorTokens(floor);
+                    boolean hasOverlap = tenantTokens.isEmpty() || tenantTokens.stream().anyMatch(usedFloors::contains);
+                    if (hasOverlap) {
                         while (usedFloors.contains(String.valueOf(tenantFloorCounter))) {
                             tenantFloorCounter++;
                         }
@@ -773,7 +967,7 @@ public class GarbageServiceImpl implements GarbageService {
                     if (app.getGarbageSpecification() != null) {
                         app.getGarbageSpecification().setFloorNo(floor);
                     }
-                    usedFloors.add(floor);
+                    usedFloors.addAll(parseFloorTokens(floor));
                 }
             }
         }
@@ -787,15 +981,15 @@ public class GarbageServiceImpl implements GarbageService {
             throw new CustomException(GrbgConstants.ERROR_INVALID_REQUEST, "garbageApplications list cannot be empty");
         }
 
-        // Check for duplicate floors within the request itself (excluding null/non-resident floors)
+        // Check for duplicate or overlapping floors within the request itself
         Set<String> requestFloorKeys = new HashSet<>();
         for (GarbageApplication app : request.getGarbageApplications()) {
-            if (StringUtils.isNotBlank(app.getFloorNo())) {
-                String propId = StringUtils.isNotBlank(app.getPropertyId()) ? app.getPropertyId() : "";
-                String key = propId + "_" + app.getFloorNo();
+            String propId = StringUtils.isNotBlank(app.getPropertyId()) ? app.getPropertyId() : "";
+            for (String token : parseFloorTokens(app.getFloorNo())) {
+                String key = propId + "_" + token;
                 if (!requestFloorKeys.add(key)) {
                     throw new CustomException(GrbgConstants.ERROR_DUPLICATE_APPLICATION,
-                            "Multiple applications in the same request cannot share Property: " + propId + " and Floor: " + app.getFloorNo());
+                            "Multiple applications in the same request cannot share Property: " + propId + " and Floor: " + token);
                 }
             }
         }
@@ -807,28 +1001,51 @@ public class GarbageServiceImpl implements GarbageService {
             if (StringUtils.isBlank(app.getPropertyId())) {
                 throw new CustomException(GrbgConstants.ERROR_INVALID_PROPERTY_ID, "PropertyId is mandatory for garbage application");
             }
+            if (Boolean.TRUE.equals(app.getIsOwner())) {
+                ApplicantDetail primaryApplicant = !CollectionUtils.isEmpty(app.getApplicantDetails())
+                        ? app.getApplicantDetails().get(0)
+                        : null;
+                boolean hasMobile = primaryApplicant != null && StringUtils.isNotBlank(primaryApplicant.getMobileNumber());
+                if (!hasMobile && StringUtils.isBlank(app.getOwnerUuid())) {
+                    throw new CustomException(GrbgConstants.ERROR_INVALID_REQUEST,
+                            "Owner mobile number or ownerUuid is required for owner garbage application");
+                }
+            }
 
-            // Check if active connection already exists on this property and floor (if floor is occupied)
-            if (StringUtils.isNotBlank(app.getFloorNo())) {
-                final String targetFloor = app.getFloorNo();
-                GarbageSearchCriteria criteria = GarbageSearchCriteria.builder()
-                        .tenantId(app.getTenantId())
-                        .propertyId(Collections.singletonList(app.getPropertyId()))
-                        .build();
-                List<GarbageApplication> existingApps = garbageRepository.getGarbageApplications(criteria);
-                if (!CollectionUtils.isEmpty(existingApps)) {
+            GarbageSearchCriteria criteria = GarbageSearchCriteria.builder()
+                    .tenantId(app.getTenantId())
+                    .propertyId(Collections.singletonList(app.getPropertyId()))
+                    .isSchedulerCall(true)
+                    .build();
+            List<GarbageApplication> existingApps = garbageRepository.getGarbageApplications(criteria);
+            if (!CollectionUtils.isEmpty(existingApps)) {
+                List<String> targetTokens = parseFloorTokens(app.getFloorNo());
+                if (!targetTokens.isEmpty()) {
                     boolean duplicateExists = existingApps.stream().anyMatch(existing -> {
+                        if (GrbgConstants.STATUS_PERMANENTLY_DISCONNECTED.equalsIgnoreCase(existing.getConnectionStatus())
+                                || GrbgConstants.STATUS_REJECTED.equalsIgnoreCase(existing.getStatus())) {
+                            return false;
+                        }
                         String existingFloor = existing.getFloorNo();
                         if (StringUtils.isBlank(existingFloor) && existing.getGarbageSpecification() != null) {
                             existingFloor = existing.getGarbageSpecification().getFloorNo();
                         }
-                        return targetFloor.equalsIgnoreCase(existingFloor)
-                                && !GrbgConstants.STATUS_PERMANENTLY_DISCONNECTED.equalsIgnoreCase(existing.getConnectionStatus())
-                                && !GrbgConstants.STATUS_REJECTED.equalsIgnoreCase(existing.getStatus());
+                        List<String> existingTokens = parseFloorTokens(existingFloor);
+                        return targetTokens.stream().anyMatch(t -> existingTokens.stream().anyMatch(et -> et.equalsIgnoreCase(t)));
                     });
                     if (duplicateExists) {
                         throw new CustomException(GrbgConstants.ERROR_DUPLICATE_APPLICATION,
-                                "An active garbage connection already exists for Property: " + app.getPropertyId() + " on Floor: " + targetFloor);
+                                "An active garbage connection already exists for Property: " + app.getPropertyId() + " on Floor: " + app.getFloorNo());
+                    }
+                } else if (Boolean.TRUE.equals(app.getIsOwner())) {
+                    boolean duplicateNonResidentOwner = existingApps.stream().anyMatch(existing ->
+                            Boolean.TRUE.equals(existing.getIsOwner())
+                                    && StringUtils.isBlank(existing.getFloorNo())
+                                    && !GrbgConstants.STATUS_PERMANENTLY_DISCONNECTED.equalsIgnoreCase(existing.getConnectionStatus())
+                                    && !GrbgConstants.STATUS_REJECTED.equalsIgnoreCase(existing.getStatus()));
+                    if (duplicateNonResidentOwner) {
+                        throw new CustomException(GrbgConstants.ERROR_DUPLICATE_APPLICATION,
+                                "An active non-resident owner garbage application already exists for Property: " + app.getPropertyId());
                     }
                 }
             }

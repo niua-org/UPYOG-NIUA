@@ -44,10 +44,13 @@ export const commonConfig = [
                 isMandatory: true,
                 texts: {
                     submitBarLabel: "COMMON_SAVE_NEXT",
-                    header: "GC_OWNER_DETAILS"
+                    header: "ES_TITILE_OWNER_DETAILS"
                 },
                 labels: {
-                    applicantName: "GC_OWNER_NAME"
+                    applicantName: "GC_APPLICANT_NAME",
+                    gender: "PT_FORM3_GENDER",
+                    guardianName: "PT_FORM3_GUARDIAN_NAME",
+                    relationShipType: "PT_FORM3_RELATIONSHIP"
                 },
                 disableFields: {
                     applicantName: true,
@@ -56,7 +59,7 @@ export const commonConfig = [
                     gender: true,
                     dateOfBirth: true,
                     dateofBirth: true,
-                    guardianName: true,
+                    guardianName: false,
                     relationShipType: true,
                     emailId: true
                 },
@@ -83,7 +86,7 @@ export const commonConfig = [
                 isMandatory: true,
                 texts: {
                     submitBarLabel: "COMMON_SAVE_NEXT",
-                    header: "ES_ADDRESS_DETAILS"
+                    header: "PT_PROPERTY_ADDRESS_SUB_HEADER"
                 },
                 disableFields: {
                     // addressType: true,
@@ -99,7 +102,7 @@ export const commonConfig = [
                 timeLine: [{
                     currentStep: 3,
                     totalSteps: 6,
-                    actions: "ES_ADDRESS_DETAILS"
+                    actions: "PT_PROPERTY_ADDRESS_SUB_HEADER"
                 }]
             },
             {
@@ -151,12 +154,12 @@ export const commonConfig = [
                 isMandatory: true,
                 texts: {
                     submitBarLabel: "COMMON_SAVE_NEXT",
-                    header: "CS_COMMON_SUMMARY"
+                    header: "GC_APPLICATION_SUMMARY"
                 },
                 timeLine: [{
                     currentStep: 6,
                     totalSteps: 6,
-                    actions: "COMMON_SUMMARY"
+                    actions: "GC_APPLICATION_SUMMARY"
                 }]
             }
         ]

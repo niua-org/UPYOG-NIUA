@@ -96,8 +96,7 @@ export const setApplicantDetails = (data) => {
   }
 
   data.owners = owners.map(owner => {
-    const applicantName = owner?.applicantName || "";
-    const name = owner?.name || "";
+    const resolvedName = owner?.applicantName || owner?.name || "";
     const gender = typeof owner?.gender === "object" ? (owner?.gender?.code || "") : (owner?.gender || "");
     const relationShipType = typeof owner?.relationShipType === "object"
       ? (owner?.relationShipType?.code || "")
@@ -106,8 +105,8 @@ export const setApplicantDetails = (data) => {
 
     return {
       ...owner,
-      applicantName,
-      name,
+      applicantName: resolvedName,
+      name: resolvedName,
       gender,
       relationShipType,
       guardianName,
@@ -120,19 +119,21 @@ export const setApplicantDetails = (data) => {
  * Property Location Details
  */
 export const setPropertyLocationDetails = (data) => {
-  let gcpropertylocdetails = data?.gcpropertylocdetails || data?.address || {};
+  const gcpropertylocdetails = data?.gcpropertylocdetails || {};
+  const address = data?.address || {};
+  const merged = { ...gcpropertylocdetails, ...address };
 
-  let propertyLocation = {
-    propertyId: gcpropertylocdetails?.propertyId,
-    houseNo: gcpropertylocdetails?.houseNo,
-    houseName: gcpropertylocdetails?.houseName,
-    streetName: gcpropertylocdetails?.streetName,
-    addressline1: gcpropertylocdetails?.addressline1,
-    addressline2: gcpropertylocdetails?.addressline2,
-    landmark: gcpropertylocdetails?.landmark,
-    city: gcpropertylocdetails?.city?.code || gcpropertylocdetails?.city,
-    locality: gcpropertylocdetails?.locality?.code || gcpropertylocdetails?.locality,
-    pincode: gcpropertylocdetails?.pincode,
+  const propertyLocation = {
+    propertyId: gcpropertylocdetails?.propertyId || merged?.propertyId,
+    houseNo: merged?.houseNo,
+    houseName: merged?.houseName || gcpropertylocdetails?.buildingName,
+    streetName: merged?.streetName,
+    addressline1: merged?.addressLine1 ?? merged?.addressline1,
+    addressline2: merged?.addressLine2 ?? merged?.addressline2,
+    landmark: merged?.landmark,
+    city: merged?.city?.code || merged?.city,
+    locality: merged?.locality?.code || merged?.locality,
+    pincode: merged?.pincode,
   };
 
   data.propertyLocation = propertyLocation;
@@ -143,42 +144,18 @@ export const setPropertyLocationDetails = (data) => {
  * Garbage Specification Details
  */
 export const setGarbageSpecificationDetails = (data) => {
-  let gcspecifications = data?.gcspecifications || data?.GCSpecifications || {};
-  let specialCategoryVal = gcspecifications?.specialCategory || data?.gcspecialcategory?.specialCategory || data?.specialCategory || "";
+  const gcspecifications = data?.gcspecifications || data?.GCSpecifications || {};
+  const specialCategoryVal = gcspecifications?.specialCategory;
 
-  let garbageSpecification = {
-    oldGarbageId: gcspecifications?.oldGarbageId,
-
-    typeOfCollection: gcspecifications?.typeOfCollection?.code || gcspecifications?.typeOfCollection,
-
-    propertyOwnerType: gcspecifications?.propertyOwnerType?.code || gcspecifications?.propertyOwnerType || "OWNER",
-
-    name: gcspecifications?.name,
-
-    phoneNumber: gcspecifications?.phoneNumber,
-
-    gender: gcspecifications?.gender?.code || gcspecifications?.gender,
-
-    email: gcspecifications?.email,
-
+  const garbageSpecification = {
+    oldGarbageNo: gcspecifications?.oldGarbageId || "",
+    collectionType: gcspecifications?.typeOfCollection?.code || gcspecifications?.typeOfCollection,
+    propertyType: gcspecifications?.propertyOwnerType?.code || gcspecifications?.propertyOwnerType || "OWNER",
     category: gcspecifications?.category?.code || gcspecifications?.category,
-
     subCategory: gcspecifications?.subCategory?.code || gcspecifications?.subCategory,
-
     subCategoryType: gcspecifications?.subCategoryType?.code || gcspecifications?.subCategoryType,
-
-    isVariableCalculation:
-      gcspecifications?.isVariableCalculation || false,
-
-    isbulkgeneration:
-      gcspecifications?.isbulkgeneration || false,
-
     no_of_units: Number(gcspecifications?.no_of_units) || 1,
-
-    isAdditional: gcspecifications?.isAdditional || false,
-
-    isInheritance: data?.owner?.isInheritance || gcspecifications?.isInheritance || false,
-
+    isInheritance: Boolean(gcspecifications?.isInheritance),
     specialCategory: specialCategoryVal?.code || specialCategoryVal || "",
   };
 
@@ -190,14 +167,14 @@ export const setGarbageSpecificationDetails = (data) => {
  * Document Details
  */
 export const setDocumentsDetails = (data) => {
-  let docs = data?.gcdocuments?.documents || data?.gcdocuments?.ownerDocuments || data?.documents || [];
+  const docs = data?.gcdocuments?.ownerDocuments || data?.gcdocuments?.documents || [];
 
-  let documents = docs.map((doc) => ({
+  const documents = docs.map((doc) => ({
     uuid: doc?.uuid,
     documentType: doc?.documentType,
     fileStoreId: doc?.fileStoreId,
     documentUid: doc?.documentUid || doc?.fileStoreId,
-  })) || [];
+  }));
 
   data.documents = documents;
   return data;
@@ -213,31 +190,38 @@ export const GCDataConvert = (data) => {
   data = setGarbageSpecificationDetails(data);
   data = setDocumentsDetails(data);
 
-  const specs = data?.gcspecifications || data?.GCSpecifications || {};
-  const tenants = Array.isArray(specs?.tenants) ? specs.tenants : [];
+  const specs = data?.gcspecifications || {};
+  const typeCode = specs?.typeOfCollection?.code || specs?.typeOfCollection;
+  const isMulti = multiUnits.includes(typeCode);
+  const tenants = isMulti && specs?.occupancyType !== "FULL_OWNER" && Array.isArray(specs?.tenants) ? specs.tenants : [];
   const tenantDocsMap = data?.gcdocuments?.tenantDocuments || {};
   const tenantId = data?.tenantId || Digit.ULBService.getCitizenCurrentTenant(true) || Digit.ULBService.getCurrentTenantId();
 
   const ownerFloor = specs?.ownerFloor;
-  const hasTenantOnGround = tenants.some((t) => String(t?.floorNo) === "0");
-  const isOwnerNotOnFloor = ownerFloor === "NONE" || hasTenantOnGround;
+  const isOwnerNotOnFloor = ownerFloor === "NONE" || specs?.occupancyType === "FULLY_RENTED";
   const ownerFloorNo = isOwnerNotOnFloor ? null : (ownerFloor !== undefined && ownerFloor !== null ? String(ownerFloor) : "0");
+  const ownerFloorList = ownerFloorNo ? ownerFloorNo.split(",").map((s) => s.trim()).filter(Boolean) : [];
+  const ownerUnitCount = tenants.length > 0
+    ? (!isOwnerNotOnFloor && ownerFloorList.length > 0 ? ownerFloorList.length : 1)
+    : (data?.garbageSpecification?.no_of_units || 1);
 
   // 1. Owner Application (Master Application)
   const ownerApp = {
     tenantId,
     isOwner: true,
     floorNo: ownerFloorNo,
+    oldGarbageNo: data.garbageSpecification?.oldGarbageNo || undefined,
     propertyId: data?.propertyLocation?.propertyId,
     applicantDetails: data?.owners,
     propertyLocation: data.propertyLocation,
     garbageSpecification: {
       ...data.garbageSpecification,
+      no_of_units: ownerUnitCount,
       floorNo: ownerFloorNo,
       propertyType: "OWNER",
     },
     documents: data.documents,
-    applicationStatus: "APPLICATION_CREATED",
+    status: "APPLICATION_CREATED",
     workflow: {
       action: "APPLY",
     },
@@ -245,11 +229,8 @@ export const GCDataConvert = (data) => {
 
   // 2. Tenant Applications (Child Applications)
   const tenantApps = tenants.map((tenant, idx) => {
-    const tFloorNo = tenant?.floorNo !== undefined && tenant?.floorNo !== null && String(tenant?.floorNo).trim() !== ""
-      ? String(tenant.floorNo)
-      : String(idx + (ownerFloor === "NONE" ? 0 : 1));
-
-    const rawDocs = (tenant?.id && tenantDocsMap[tenant.id]) || tenantDocsMap[String(idx)] || [];
+    const tFloorNo = String(tenant.floorNo);
+    const rawDocs = tenant?.id ? (tenantDocsMap[tenant.id] || []) : [];
     const tDocs = rawDocs.map((doc) => ({
       uuid: doc?.uuid,
       documentType: doc?.documentType,
@@ -264,6 +245,7 @@ export const GCDataConvert = (data) => {
       propertyId: data?.propertyLocation?.propertyId,
       applicantDetails: [
         {
+          applicantName: tenant?.name || "",
           name: tenant?.name || "",
           mobileNumber: tenant?.mobileNumber || "",
           emailId: tenant?.email || "",
@@ -272,12 +254,13 @@ export const GCDataConvert = (data) => {
       propertyLocation: data.propertyLocation,
       garbageSpecification: {
         ...data.garbageSpecification,
+        no_of_units: 1,
         floorNo: tFloorNo,
         propertyType: "TENANT",
         specialCategory: "NONE",
       },
       documents: tDocs,
-      applicationStatus: "APPLICATION_CREATED",
+      status: "APPLICATION_CREATED",
       workflow: {
         action: "APPLY",
       },
@@ -328,25 +311,135 @@ export const downloadGCAcknowledgement = async (application, tenants, t) => {
   Digit.Utils.pdf.generate(ackData);
 };
 
+export const GCApiToFormParams = (application) => {
+  if (!application) return {};
+  const applicant = application?.applicantDetails?.[0] || {};
+  const loc = application?.propertyLocation || {};
+  const spec = application?.garbageSpecification || {};
+  const childApps = Array.isArray(application?.childGarbageApplications) ? application.childGarbageApplications : [];
+  const rawFloor = application?.floorNo ?? spec?.floorNo;
+  const isOwnerNotResiding = rawFloor === null || rawFloor === undefined || rawFloor === "";
+  const isMulti = multiUnits.includes(spec?.collectionType);
+
+  let occupancyType = "FULL_OWNER";
+  if (isMulti) {
+    if (isOwnerNotResiding) {
+      occupancyType = "FULLY_RENTED";
+    } else if (childApps.length > 0) {
+      occupancyType = "OWNER_AND_TENANTS";
+    }
+  }
+
+  const wrapCode = (code, i18nPrefix = "") =>
+    code ? { code, name: code, value: code, i18nKey: i18nPrefix ? `${i18nPrefix}${String(code).toUpperCase()}` : code } : "";
+
+  const tenants = childApps.map((child) => {
+    const cApplicant = child?.applicantDetails?.[0] || {};
+    return {
+      id: child?.applicationNo || String(child?.id || ""),
+      floorNo: child?.floorNo || child?.garbageSpecification?.floorNo || "",
+      name: cApplicant?.applicantName || cApplicant?.name || "",
+      mobileNumber: cApplicant?.mobileNumber || "",
+      email: cApplicant?.emailId || "",
+    };
+  });
+
+  const tenantDocuments = {};
+  childApps.forEach((child) => {
+    const key = child?.applicationNo || String(child?.id || "");
+    if (key) {
+      tenantDocuments[key] = child?.documents || [];
+    }
+  });
+
+  const ownerDocs = application?.documents || [];
+
+  return {
+    gcpropertylocdetails: {
+      propertyId: application?.propertyId || loc?.propertyId || "",
+      houseNo: loc?.houseNo || "",
+      houseName: loc?.houseName || "",
+      streetName: loc?.streetName || "",
+      addressline1: loc?.addressline1 || "",
+      addressline2: loc?.addressline2 || "",
+      landmark: loc?.landmark || "",
+      city: loc?.city || "",
+      locality: loc?.locality ? { code: loc.locality, name: loc.locality, label: loc.locality, i18nKey: loc.locality } : "",
+      pincode: loc?.pincode || "",
+      ownerInfo: {
+        name: applicant?.name || applicant?.applicantName || "",
+        mobileNumber: applicant?.mobileNumber || "",
+        altContactNumber: applicant?.alternateNumber || "",
+        emailId: applicant?.emailId || "",
+        gender: applicant?.gender || "",
+        dateOfBirth: applicant?.dateOfBirth || "",
+        fatherOrHusbandName: applicant?.guardianName || "",
+        relationship: applicant?.relationShipType || "",
+      },
+    },
+    owner: {
+      applicantName: applicant?.applicantName || applicant?.name || "",
+      mobileNumber: applicant?.mobileNumber || "",
+      alternateNumber: applicant?.alternateNumber || "",
+      emailId: applicant?.emailId || "",
+      dateOfBirth: applicant?.dateOfBirth || "",
+      guardianName: applicant?.guardianName || "",
+      gender: wrapCode(applicant?.gender),
+      relationShipType: wrapCode(applicant?.relationShipType, "COMMON_"),
+    },
+    address: {
+      houseNo: loc?.houseNo || "",
+      houseName: loc?.houseName || "",
+      streetName: loc?.streetName || "",
+      addressLine1: loc?.addressline1 || "",
+      addressLine2: loc?.addressline2 || "",
+      landmark: loc?.landmark || "",
+      city: wrapCode(loc?.city || application?.tenantId),
+      locality: wrapCode(loc?.locality),
+      pincode: loc?.pincode ? String(loc.pincode) : "",
+      addressType: { name: "Permanent", code: "PERMANENT", i18nKey: "COMMON_ADDRESS_TYPE_PERMANENT" },
+    },
+    gcspecifications: {
+      oldGarbageId: application?.oldGarbageNo || spec?.oldGarbageNo || "",
+      typeOfCollection: wrapCode(spec?.collectionType),
+      category: wrapCode(spec?.category),
+      subCategory: wrapCode(spec?.subCategory),
+      subCategoryType: wrapCode(spec?.subCategoryType),
+      specialCategory: spec?.specialCategory ? wrapCode(spec.specialCategory) : wrapCode("NONE"),
+      occupancyType,
+      ownerFloor: isOwnerNotResiding ? "NONE" : String(rawFloor),
+      no_of_units: spec?.no_of_units || 1,
+      isInheritance: Boolean(spec?.isInheritance),
+      tenants,
+    },
+    gcdocuments: {
+      ownerDocuments: ownerDocs,
+      tenantDocuments,
+      documents: ownerDocs,
+    },
+  };
+};
+
 export const GCAPIToFormData = (application, params) => {
   const updatedApplication = { ...application };
   const extractCode = (val) => (val && typeof val === "object" ? val.code || "" : val || "");
 
-  // 1. Applicant Details (normalize owner step and sync to both applicantDetails and additionalDetail)
+  // 1. Applicant Details (normalize owner step)
   const existingApplicant = application?.applicantDetails?.[0] || {};
   const ownerInput = params?.owner || {};
+  const resolvedName = ownerInput.applicantName || ownerInput.name || existingApplicant.applicantName || existingApplicant.name || "";
   const mergedApplicant = {
     ...existingApplicant,
     ...ownerInput,
-    applicantName: ownerInput.applicantName || existingApplicant.applicantName || "",
-    name: ownerInput.name || existingApplicant.name || "",
+    applicantName: resolvedName,
+    name: resolvedName,
     gender: extractCode(ownerInput.gender) || existingApplicant.gender || "",
     relationShipType: extractCode(ownerInput.relationShipType) || existingApplicant.relationShipType || "",
-    guardianName: ownerInput.guardianName || existingApplicant.guardianName || "",
-    mobileNumber: ownerInput.mobileNumber || existingApplicant.mobileNumber || "",
-    alternateNumber: ownerInput.alternateNumber || existingApplicant.alternateNumber || "",
-    emailId: ownerInput.emailId || existingApplicant.emailId || "",
-    dateOfBirth: ownerInput.dateOfBirth || existingApplicant.dateOfBirth || "",
+    guardianName: ownerInput.guardianName ?? existingApplicant.guardianName ?? "",
+    mobileNumber: ownerInput.mobileNumber ?? existingApplicant.mobileNumber ?? "",
+    alternateNumber: ownerInput.alternateNumber ?? existingApplicant.alternateNumber ?? "",
+    emailId: ownerInput.emailId ?? existingApplicant.emailId ?? "",
+    dateOfBirth: ownerInput.dateOfBirth ?? existingApplicant.dateOfBirth ?? "",
   };
   updatedApplication.applicantDetails = [mergedApplicant];
 
@@ -363,25 +456,23 @@ export const GCAPIToFormData = (application, params) => {
     houseNo: addrInput.houseNo ?? existingLoc.houseNo ?? "",
     houseName: addrInput.houseName ?? existingLoc.houseName ?? "",
     streetName: addrInput.streetName ?? existingLoc.streetName ?? "",
-    addressline1: addrInput.addressline1 ?? existingLoc.addressline1 ?? "",
-    addressline2: addrInput.addressline2 ?? existingLoc.addressline2 ?? "",
+    addressline1: addrInput.addressLine1 ?? addrInput.addressline1 ?? existingLoc.addressline1 ?? "",
+    addressline2: addrInput.addressLine2 ?? addrInput.addressline2 ?? existingLoc.addressline2 ?? "",
     landmark: addrInput.landmark ?? existingLoc.landmark ?? "",
   };
   updatedApplication.propertyLocation = mergedPropertyLocation;
 
-  updatedApplication.additionalDetail = {
-    ...(application?.additionalDetail && typeof application.additionalDetail === "object" ? application.additionalDetail : {}),
-    applicantDetails: [mergedApplicant],
-    propertyLocation: mergedPropertyLocation,
-  };
-
   // 3. Garbage Specification Details
   const existingSpec = application?.garbageSpecification || {};
   const specInput = params?.gcspecifications || {};
-  const ownerFloor =
-    specInput.ownerFloor !== undefined && specInput.ownerFloor !== null && specInput.ownerFloor !== "NONE"
-      ? String(specInput.ownerFloor)
-      : existingSpec.floorNo ?? "0";
+  let ownerFloor = null;
+  if (specInput.ownerFloor === "NONE" || specInput.occupancyType === "FULLY_RENTED") {
+    ownerFloor = null;
+  } else if (specInput.ownerFloor !== undefined && specInput.ownerFloor !== null && specInput.ownerFloor !== "") {
+    ownerFloor = String(specInput.ownerFloor);
+  } else {
+    ownerFloor = existingSpec.floorNo ?? null;
+  }
   const oldGarbageNo = specInput.oldGarbageId ?? existingSpec.oldGarbageNo ?? "";
 
   updatedApplication.oldGarbageNo = oldGarbageNo;
@@ -395,21 +486,24 @@ export const GCAPIToFormData = (application, params) => {
     category: extractCode(specInput.category) || existingSpec.category || "",
     subCategory: extractCode(specInput.subCategory) || existingSpec.subCategory || "",
     subCategoryType: extractCode(specInput.subCategoryType) || existingSpec.subCategoryType || "",
-    specialCategory: extractCode(specInput.specialCategory) || existingSpec.specialCategory || "",
+    specialCategory: extractCode(specInput.specialCategory) || "NONE",
     no_of_units: specInput.no_of_units !== undefined ? Number(specInput.no_of_units) : existingSpec.no_of_units,
     floorNo: ownerFloor,
     isInheritance: specInput.isInheritance !== undefined ? Boolean(specInput.isInheritance) : Boolean(existingSpec.isInheritance),
   };
 
-  // 4. Documents (preserve existing documents if document step wasn't modified)
-  const editedDocs = params?.gcdocuments?.documents;
-  if (Array.isArray(editedDocs) && editedDocs.length > 0) {
+  // 4. Documents
+  const editedDocs = params?.gcdocuments?.ownerDocuments || params?.gcdocuments?.documents;
+  if (Array.isArray(editedDocs)) {
     updatedApplication.documents = editedDocs.map((doc) => {
-      const existing = application?.documents?.find((d) => d.documentType === doc.documentType);
+      const prefix = doc.documentType?.split(".")[0];
+      const existing =
+        application?.documents?.find((d) => d.documentType === doc.documentType) ||
+        application?.documents?.find((d) => prefix && d.documentType?.split(".")[0] === prefix);
       return {
         ...existing,
         ...doc,
-        documentUid: doc.documentUid || existing?.documentUid,
+        documentUid: doc.documentUid || doc.fileStoreId,
         garbageId: existing?.garbageId || application?.id,
       };
     });

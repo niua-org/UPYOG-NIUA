@@ -1,5 +1,9 @@
 package org.egov.garbageservice.repository.impl;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.introspect.Annotated;
+import com.fasterxml.jackson.databind.introspect.JacksonAnnotationIntrospector;
 import lombok.extern.slf4j.Slf4j;
 import org.egov.garbageservice.config.GarbageServiceConfig;
 import org.egov.garbageservice.kafka.Producer;
@@ -30,50 +34,74 @@ public class GarbageRepositoryImpl implements GarbageRepository {
     private final GarbageRowMapper rowMapper;
     private final JdbcTemplate jdbcTemplate;
     private final GarbageServiceConfig config;
-
-
+    private final ObjectMapper persisterMapper;
 
     @Autowired
     public GarbageRepositoryImpl(Producer producer, GarbageQueryBuilder queryBuilder,
                                  GarbageRowMapper rowMapper, JdbcTemplate jdbcTemplate,
-                                 GarbageServiceConfig config) {
+                                 GarbageServiceConfig config, ObjectMapper objectMapper) {
         this.producer = producer;
         this.queryBuilder = queryBuilder;
         this.rowMapper = rowMapper;
         this.jdbcTemplate = jdbcTemplate;
         this.config = config;
+        this.persisterMapper = objectMapper.copy()
+                .setSerializationInclusion(JsonInclude.Include.ALWAYS)
+                .setAnnotationIntrospector(new JacksonAnnotationIntrospector() {
+                    @Override
+                    public JsonInclude.Value findPropertyInclusion(Annotated a) {
+                        return JsonInclude.Value.construct(JsonInclude.Include.ALWAYS, JsonInclude.Include.ALWAYS);
+                    }
+                });
+    }
+
+    private Object toPersisterPayload(Object payload) {
+        try {
+            String json = persisterMapper.writeValueAsString(payload);
+            return persisterMapper.readValue(json, Object.class);
+        } catch (Exception e) {
+            log.warn("Failed to convert persister payload with full null inclusion, sending raw payload: {}", e.getMessage());
+            return payload;
+        }
     }
 
     @Override
     public void saveGarbageApplication(GarbageRequest garbageRequest) {
         log.info("Publishing save-garbage-application event for applications count: {}",
                 garbageRequest.getGarbageApplications() != null ? garbageRequest.getGarbageApplications().size() : 0);
-        producer.push(config.getSaveGarbageApplicationTopic(), garbageRequest);
+        producer.push(config.getSaveGarbageApplicationTopic(), toPersisterPayload(garbageRequest));
     }
 
     @Override
     public void updateGarbageApplication(GarbageRequest garbageRequest) {
         log.info("Publishing update-garbage-application event for applications count: {}",
                 garbageRequest.getGarbageApplications() != null ? garbageRequest.getGarbageApplications().size() : 0);
-        producer.push(config.getUpdateGarbageApplicationTopic(), garbageRequest);
+        producer.push(config.getUpdateGarbageApplicationTopic(), toPersisterPayload(garbageRequest));
     }
 
     @Override
     public void saveConnectionLog(GarbageConnectionLog connectionLog) {
         log.info("Publishing save-garbage-connection-log for requestNo: {}", connectionLog.getRequestNo());
-        producer.push(config.getSaveConnectionLogTopic(), connectionLog);
+        producer.push(config.getSaveConnectionLogTopic(), toPersisterPayload(connectionLog));
+    }
+
+    @Override
+    public void updateConnectionLog(GarbageConnectionLog connectionLog) {
+        log.info("Publishing update-garbage-connection-log for requestNo: {}, workflowStatus: {}",
+                connectionLog.getRequestNo(), connectionLog.getWorkflowStatus());
+        producer.push(config.getUpdateConnectionLogTopic(), toPersisterPayload(connectionLog));
     }
 
     @Override
     public void saveMonthlyBill(GarbageMonthlyRentPayment monthlyRentPayment) {
         log.info("Publishing save-garbage-monthly-bill for billNo: {}", monthlyRentPayment.getBillNo());
-        producer.push(config.getMonthlyRentPaymentSaveTopic(), monthlyRentPayment);
+        producer.push(config.getMonthlyRentPaymentSaveTopic(), toPersisterPayload(monthlyRentPayment));
     }
 
     @Override
     public void saveBillGenerate(GarbageBillGenerate billGenerate) {
         log.info("Publishing save-garbage-scheduler-log for garbageId: {}", billGenerate.getGarbageId());
-        producer.push(config.getSchedulerLogTopic(), billGenerate);
+        producer.push(config.getSchedulerLogTopic(), toPersisterPayload(billGenerate));
     }
 
     @Override
@@ -119,7 +147,7 @@ public class GarbageRepositoryImpl implements GarbageRepository {
                     .workflowStatus(rs.getString("workflow_status"))
                     .requestedByUuid(rs.getString("requested_by_uuid"))
                     .approvedByUuid(rs.getString("approved_by_uuid"))
-                    .approvedTime(rs.getLong("approved_time"))
+                    .approvedTime(getNullableLong(rs, "approved_time"))
                     .rejectionReason(rs.getString("rejection_reason"))
                     .status(rs.getString("status"))
                     .reason(rs.getString("reason"))
@@ -129,12 +157,59 @@ public class GarbageRepositoryImpl implements GarbageRepository {
                     .feeCharged(rs.getBigDecimal("fee_charged"))
                     .auditDetails(AuditDetails.builder()
                             .createdBy(rs.getString("created_by"))
-                            .createdTime(rs.getLong("created_time"))
+                            .createdTime(getNullableLong(rs, "created_time"))
                             .lastModifiedBy(rs.getString("last_modified_by"))
-                            .lastModifiedTime(rs.getLong("last_modified_time"))
+                            .lastModifiedTime(getNullableLong(rs, "last_modified_time"))
                             .build())
                     .build();
         }, params.toArray());
+    }
+
+    @Override
+    public List<GarbageMonthlyRentPayment> getMonthlyPayments(String applicationNo, String tenantId) {
+        StringBuilder query = new StringBuilder("SELECT * FROM ug_gc_monthly_rent_payment WHERE application_no = ? ");
+        List<Object> params = new ArrayList<>();
+        params.add(applicationNo);
+        if (org.apache.commons.lang3.StringUtils.isNotBlank(tenantId)) {
+            query.append(" AND tenant = ? ");
+            params.add(tenantId);
+        }
+        query.append(" ORDER BY period_from DESC, created_time DESC");
+        return jdbcTemplate.query(query.toString(), (rs, rowNum) -> {
+            java.sql.Date billDate = rs.getDate("bill_date");
+            java.sql.Date periodFrom = rs.getDate("period_from");
+            java.sql.Date periodTo = rs.getDate("period_to");
+            return GarbageMonthlyRentPayment.builder()
+                    .id(rs.getString("id"))
+                    .garbageId(rs.getLong("garbage_id"))
+                    .applicationNo(rs.getString("application_no"))
+                    .billNo(rs.getString("bill_no"))
+                    .demandId(rs.getString("demand_id"))
+                    .billDate(billDate != null ? billDate.toLocalDate() : null)
+                    .periodFrom(periodFrom != null ? periodFrom.toLocalDate() : null)
+                    .periodTo(periodTo != null ? periodTo.toLocalDate() : null)
+                    .billAmount(rs.getBigDecimal("bill_amount"))
+                    .paymentStatus(rs.getString("payment_status"))
+                    .receiptNo(rs.getString("receipt_no"))
+                    .paidAmount(rs.getBigDecimal("paid_amount"))
+                    .paidDate(getNullableLong(rs, "paid_date"))
+                    .paymentMode(rs.getString("payment_mode"))
+                    .paidByUuid(rs.getString("paid_by_uuid"))
+                    .penaltyAmount(rs.getBigDecimal("penalty_amount"))
+                    .tenant(rs.getString("tenant"))
+                    .auditDetails(AuditDetails.builder()
+                            .createdBy(rs.getString("created_by"))
+                            .createdTime(getNullableLong(rs, "created_time"))
+                            .lastModifiedBy(rs.getString("last_modified_by"))
+                            .lastModifiedTime(getNullableLong(rs, "last_modified_time"))
+                            .build())
+                    .build();
+        }, params.toArray());
+    }
+
+    private Long getNullableLong(java.sql.ResultSet rs, String column) throws java.sql.SQLException {
+        long val = rs.getLong(column);
+        return rs.wasNull() ? null : val;
     }
 
     @Override

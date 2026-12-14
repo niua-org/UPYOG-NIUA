@@ -77,11 +77,6 @@ const CreateApplication = () => {
     redirectWithHistory(nextPage);
   };
 
-  if (params && Object.keys(params).length > 0 && window.location.href.includes("/garbage-propertyLocation") && sessionStorage.getItem("docReqScreenByBack") !== "true") {
-    clearParams();
-    queryClient.invalidateQueries("GC_Create_Emp");
-  }
-
   const clearSession = () => {
     clearParams();
     queryClient.invalidateQueries("GC_Create_Emp");
@@ -96,7 +91,9 @@ const CreateApplication = () => {
         targetApp.tenantId = tenantId;
         if (targetApp.propertyLocation) {
           targetApp.propertyLocation.tenantId = tenantId;
-          targetApp.propertyLocation.city = tenantId;
+          if (!targetApp.propertyLocation.city) {
+            targetApp.propertyLocation.city = tenantId;
+          }
         }
         targetApp.workflow = { action: "APPLY" };
       });
@@ -128,6 +125,9 @@ const CreateApplication = () => {
   };
 
   function handleSelect(key, data, skipStep, index, isAddMultiple = false) {
+    if (typeof key !== "string") {
+      return;
+    }
     if (key === "owners") {
       let owners = params.owners || [];
       owners[index] = data;
@@ -163,7 +163,7 @@ const CreateApplication = () => {
         landmark: data?.landmark || currentAddress.landmark || "",
         houseName: data?.houseName || currentAddress.houseName || "",
         addressLine1: data?.addressline1 || data?.addressLine1 || currentAddress.addressLine1 || "",
-        addressLine2: data?.addressline2 || data?.addressLine2 || data?.streetName || data?.landmark || currentAddress.addressLine2 || "N/A",
+        addressLine2: data?.addressline2 || data?.addressLine2 || currentAddress.addressLine2 || "",
         addressType: currentAddress.addressType || { name: "Permanent", code: "PERMANENT", i18nKey: "COMMON_ADDRESS_TYPE_PERMANENT" }
       };
       setParams({
@@ -190,7 +190,7 @@ const CreateApplication = () => {
   config.indexRoute = "garbage-propertyLocation";
 
   return (
-    <React.Fragment>
+    <div className="gc-wizard-container gc-wizard-employee">
       <div className="gc-create-bottom-spacing">
         <Timeline config={config} />
       </div>
@@ -225,7 +225,7 @@ const CreateApplication = () => {
           <Route path="/*" element={<Navigate to={`${config.indexRoute}`} replace />} />
         </Routes>
       </div>
-    </React.Fragment>
+    </div>
   );
 };
 

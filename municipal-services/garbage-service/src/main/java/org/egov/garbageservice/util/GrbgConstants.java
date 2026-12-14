@@ -62,6 +62,9 @@ public class GrbgConstants {
     public static final String BUSINESS_SERVICE_GB_EMPLOYEE = "garbage-service";
     public static final String BUSINESS_SERVICE_GARBAGE = "garbage-service";
     public static final String BUSINESS_SERVICE_DISCONNECTION = "DisconnectGarbageConnection";
+    public static final String BUSINESS_SERVICE_RECONNECTION = "garbage-reconnection";
+
+    public static final String LOG_STATUS_INITIATED = "INITIATED";
 
     public static final String WORKFLOW_MODULE_NAME = "GC";
 

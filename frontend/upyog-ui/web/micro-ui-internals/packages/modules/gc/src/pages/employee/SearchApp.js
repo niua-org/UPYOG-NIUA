@@ -34,15 +34,18 @@ const SearchApp = () => {
         const newPayload = Object.keys(data).reduce((acc, key) => {
             const value = data[key];
             if (!value || (typeof value === "string" && !value.trim())) return acc;
-            return { ...acc, [key]: typeof value === "object" ? value.code : value };
+            return { ...acc, [key]: typeof value === "object" && !Array.isArray(value) ? value.code : value };
         }, {});
 
-        // Backend uses applicationNumber (List) and status (List)
+        // Backend uses applicationNumber (List) and status (List) in searchCriteria
         if (newPayload.applicationNo) {
-            newPayload.applicationNumber = newPayload.applicationNo;
+            const appNo = typeof newPayload.applicationNo === "string" ? newPayload.applicationNo.trim() : newPayload.applicationNo;
+            newPayload.applicationNumber = Array.isArray(appNo) ? appNo : [appNo];
             delete newPayload.applicationNo;
         }
-        // status stays as-is — backend field is `status`
+        if (newPayload.status) {
+            newPayload.status = Array.isArray(newPayload.status) ? newPayload.status : [newPayload.status];
+        }
 
         const hasSearchFields = Object.keys(newPayload).length > 0;
 
@@ -71,13 +74,16 @@ const SearchApp = () => {
     const config = { enabled: !!(payload && Object.keys(payload).length > 0) };
 
     const { isLoading, isSuccess, data } = Digit.Hooks.gc.useGCSearch(
-        { tenantId, filters: payload },
+        {
+            tenantId,
+            filters: {},
+            data: config.enabled ? { searchCriteria: { tenantId, ...payload } } : {},
+        },
         config
     );
 
     const searchResult = data?.garbageApplications || [];
-    const count = searchResult?.length || 0;
-    const paginatedResult = searchResult.slice(pageConfig.offset, pageConfig.offset + pageConfig.limit);
+    const count = data?.totalCount ?? searchResult.length;
 
     return (
         <React.Fragment>
@@ -88,7 +94,7 @@ const SearchApp = () => {
                 setShowToast={setShowToast}
                 onSubmit={onSubmit}
                 onClear={onClear}
-                data={isSuccess && !isLoading ? (paginatedResult.length > 0 ? paginatedResult : { display: "ES_COMMON_NO_DATA" }) : ""}
+                data={isSuccess && !isLoading ? (searchResult.length > 0 ? searchResult : { display: "ES_COMMON_NO_DATA" }) : ""}
                 count={count}
             />
             {showToast && <Toast error={showToast.error} warning={showToast.warning} label={t(showToast.label)} onClose={() => setShowToast(null)} />}

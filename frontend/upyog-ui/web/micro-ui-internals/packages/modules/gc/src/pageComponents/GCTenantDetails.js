@@ -26,7 +26,28 @@ const GCTenantDetails = ({
 }) => {
   const isEmployee = user?.type === "EMPLOYEE";
 
-  const maxAllowedTenants = Math.max(detectedFloorCount || 1, 10);
+  const occupiedOwnerFloors =
+    ownerFloor && ownerFloor !== "NONE"
+      ? String(ownerFloor)
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : [];
+
+  const selectableFloorOptions =
+    occupiedOwnerFloors.length > 0
+      ? floorOptions.filter((f) => !occupiedOwnerFloors.includes(String(f.code)))
+      : floorOptions;
+
+  const effectiveFloorLimit =
+    occupiedOwnerFloors.length > 0
+      ? (detectedFloorCount <= 1 ? 1 : Math.max(0, detectedFloorCount - occupiedOwnerFloors.length))
+      : Math.max(1, detectedFloorCount || 1);
+
+  const maxAllowedTenants =
+    selectableFloorOptions.length > 0
+      ? Math.min(effectiveFloorLimit, selectableFloorOptions.length)
+      : effectiveFloorLimit;
 
   const handleAddTenant = () => {
     if (tenants.length >= maxAllowedTenants) {
@@ -40,11 +61,11 @@ const GCTenantDetails = ({
     }
 
     const usedFloors = [
-      ...(ownerFloor && ownerFloor !== "NONE" ? [String(ownerFloor)] : []),
+      ...occupiedOwnerFloors,
       ...tenants.map((tn) => String(tn.floorNo)).filter(Boolean),
     ];
     const nextAvailableFloor =
-      floorOptions.find((f) => !usedFloors.includes(String(f.code)))?.code || String(tenants.length);
+      selectableFloorOptions.find((f) => !usedFloors.includes(String(f.code)))?.code || "";
 
     setTenants([
       ...tenants,
@@ -60,11 +81,11 @@ const GCTenantDetails = ({
 
   const handleAddAllFloors = () => {
     const usedFloors = [
-      ...(ownerFloor && ownerFloor !== "NONE" ? [String(ownerFloor)] : []),
+      ...occupiedOwnerFloors,
       ...tenants.map((tn) => String(tn.floorNo)).filter(Boolean),
     ];
-    const availableFloorOptions = floorOptions.filter((f) => !usedFloors.includes(String(f.code)));
-    const remainingSlots = maxAllowedTenants - tenants.length;
+    const availableFloorOptions = selectableFloorOptions.filter((f) => !usedFloors.includes(String(f.code)));
+    const remainingSlots = Math.max(0, maxAllowedTenants - tenants.length);
     const floorsToAdd = availableFloorOptions.slice(0, remainingSlots);
 
     if (floorsToAdd.length === 0) return;
@@ -103,15 +124,14 @@ const GCTenantDetails = ({
           </p>
         </div>
 
-        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+        <div className="gc-tenant-actions">
           {tenants.length === 0 && maxAllowedTenants > 1 && (
             <button
               type="button"
-              className="gc-tenant-add-btn"
-              style={{ background: "#00703c", borderColor: "#00703c" }}
+              className="gc-tenant-add-btn gc-tenant-add-all-btn"
               onClick={handleAddAllFloors}
             >
-              + {t("GC_ADD_ALL_FLOORS_BTN") || `Add All Floors (${maxAllowedTenants})`}
+              + {t("GC_ADD_ALL_FLOORS_BTN")} ({maxAllowedTenants})
             </button>
           )}
           <button
@@ -152,7 +172,7 @@ const GCTenantDetails = ({
                   {t("GC_FLOOR_UNIT")} <span className="astericColor">*</span>
                 </CardLabel>
                 <Dropdown
-                  option={floorOptions}
+                  option={selectableFloorOptions}
                   optionKey="name"
                   selected={selectedFloor}
                   select={(val) => handleTenantFieldChange(idx, "floorNo", val.code)}

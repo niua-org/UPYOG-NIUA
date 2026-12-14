@@ -55,20 +55,6 @@ const SearchApplication = ({ onSearch, type, onClose, searchFields, searchParams
   });
   const tenantId = Digit.ULBService.getCitizenCurrentTenant(true) || Digit.ULBService.getCurrentTenantId();
 
-  const { data: venueLists } = Digit.Hooks.useEnabledMDMS(tenantId, "GC", [{ name: "Venues" }],
-    {
-      select: (data) => {
-        const formattedData = data?.["GC"]?.["Venues"]
-        return formattedData;
-      },
-    });
-
-  let venues = [];
-  venueLists && venueLists.map((venue) => {
-    venues.push({ i18nKey: `${venue.code}`, code: `${venue.code}`, value: `${venue.name}`, timeSlots: venue.timeSlot, parentMasterType: venue.parentMasterType });
-  });
-
-
   const form = watch();
 
   const formValueEmpty = () => {
@@ -175,7 +161,7 @@ const SearchApplication = ({ onSearch, type, onClose, searchFields, searchParams
                         <Controller
                           render={({ field }) => {
                             const Comp = fieldComponents?.[input.type];
-                            return <Comp formValue={form} setValue={setValue} onChange={field.onChange} value={field.value} options={venues} t={t} />;
+                            return <Comp formValue={form} setValue={setValue} onChange={field.onChange} value={field.value} options={[]} t={t} />;
                           }}
                           name={input.name}
                           control={control}

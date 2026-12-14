@@ -85,7 +85,7 @@ const GCAcknowledgement = () => {
           <StatusTable>
             {appList.map((app, idx) => {
               const appNo = getAppNo(app);
-              const isOwner = idx === 0 || app?.garbageSpecification?.propertyType === "OWNER";
+              const isOwner = app?.garbageSpecification?.propertyType === "OWNER" || app?.isOwner === true;
               const floor = app?.garbageSpecification?.floorNo;
               const label = isOwner
                 ? `${t("GC_OWNER_APPLICATION") || "Owner Application"}`

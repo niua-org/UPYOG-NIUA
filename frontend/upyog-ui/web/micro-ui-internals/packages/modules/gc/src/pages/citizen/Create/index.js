@@ -112,6 +112,9 @@ const GCCreate = () => {
   };
 
   function handleSelect(key, data, skipStep, index, isAddMultiple = false) {
+    if (typeof key !== "string") {
+      return;
+    }
     if (key === "owners") {
       let owners = params.owners || [];
       owners[index] = data;
@@ -175,7 +178,7 @@ const GCCreate = () => {
   config.indexRoute = "garbage-propertyLocation";
 
   return (
-    <React.Fragment>
+    <div className="gc-wizard-container">
       <Timeline config={config} />
       <Routes>
       {config.filter(r => r.route !== "check").map((routeObj, index) => {
@@ -205,7 +208,7 @@ const GCCreate = () => {
         <Route path="acknowledgement/*" element={<GCAcknowledgement />} />
         <Route path="/*" element={<Navigate to={`${config.indexRoute}`} replace />} />
       </Routes>
-    </React.Fragment>
+    </div>
   );
 };
 

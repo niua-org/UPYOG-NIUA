@@ -45,7 +45,7 @@
           "isStateUpdatable": true,
           "actions": [
             {
-              "action": "APPLY",
+              "action": "RECONNECT",
               "nextState": "PENDING_FOR_VERIFICATION",
               "roles": [
                 "CITIZEN",
