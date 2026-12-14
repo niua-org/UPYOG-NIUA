@@ -44,12 +44,20 @@ const LocalizationStore = {
     LocalizationStore.setCacheData(LOCALE_LIST(locale), Namespaces);
     LocalizationStore.setAllList(getUnique([...AllNamespaces, ...Namespaces]));
   },
+  /**
+   * @param {string} locale active locale
+   * @param {string[]} modules module names requested for this load
+   * @returns {[string[], object[]]} modules still to fetch from the API, and cached messages for requested modules already in store
+   */
   get: (locale, modules) => {
     const storedModules = LocalizationStore.getList(locale);
     const newModules = modules.filter((module) => !storedModules.includes(module));
     const messages = [];
-    storedModules.forEach((module) => {
-      messages.push(...LocalizationStore.getCaheData(LOCALE_MODULE(locale, module)));
+    modules.forEach((module) => {
+      if (storedModules.includes(module)) {
+        const cached = LocalizationStore.getCaheData(LOCALE_MODULE(locale, module)) || [];
+        messages.push(...cached);
+      }
     });
     return [newModules, messages];
   },
@@ -61,6 +69,12 @@ const LocalizationStore = {
 };
 
 export const LocalizationService = {
+  /**
+   * Loads translations for the given modules into i18next, fetching only modules not already cached locally.
+   *
+   * @param {{ modules?: string[], locale?: string, tenantId: string }} options search options
+   * @returns {Promise<object[]>} messages applied to i18next for this request
+   */
   getLocale: async ({ modules = [], locale = "en_IN", tenantId }) => {
     if (locale.indexOf("_IN") === -1) {
       locale += "_IN";

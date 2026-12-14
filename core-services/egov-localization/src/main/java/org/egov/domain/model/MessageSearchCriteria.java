@@ -16,23 +16,32 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 
+/**
+ * Criteria for localization message search. {@link #module} is required on the API and may
+ * contain several module names separated by commas; each segment is trimmed (for example
+ * {@code "rainmaker-common, rainmaker-pt"}).
+ */
 @Getter
 @Builder
 @EqualsAndHashCode
 @NoArgsConstructor
 @AllArgsConstructor
 public class MessageSearchCriteria {
-	
+
 	private Tenant tenantId;
 
 	@Size(max = 255)
 	private String locale;
 
+	/** Comma-separated list of module names to load; each name is trimmed. */
 	@Size(max = 255)
 	private String module;
 	
 	private Set<String> codes;
 
+	/**
+	 * @return {@code true} when {@link #module} is null or blank (before comma splitting)
+	 */
 	public boolean isModuleAbsent() {
 		return isEmpty(module);
 	}

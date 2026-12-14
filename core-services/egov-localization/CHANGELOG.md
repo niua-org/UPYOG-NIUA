@@ -1,6 +1,13 @@
 
 All notable changes to this module will be documented in this file.
 
+## Unreleased
+
+- Load and cache localization messages per module (`locale:tenant:module`) to bound heap use during search.
+- **Breaking:** `module` is required on message search APIs (`GET /messages`, `POST /messages/v1/_search`, `POST /messages/v2/_search`). Searches without at least one module name return HTTP 400 `MODULE_REQUIRED`. Comma-separated module lists are trimmed (for example `"a, b"`).
+- Removed cross-module search by code only (added in 1.1.1); callers must supply the module(s) to search.
+- Redis cache bust uses prefix matching on hash fields so tenant ids such as `pb` do not clear `pbx` entries.
+
 ## 1.1.4 - 2023-02-06
 - Transition from 1.1.4-beta version to 1.1.4 version
 

@@ -12,49 +12,56 @@ import org.egov.domain.model.Tenant;
 import org.egov.persistence.repository.MessageCacheRepository;
 import org.egov.persistence.repository.MessageRepository;
 import org.egov.tracer.model.CustomException;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 
 /**
- * Responsible for creating, updating and computing localization message list.
+ * Creates, updates, deletes, and searches localization messages with tenant/locale hierarchy
+ * and per-module Redis caching.
  *
- * For the search request: locale: mr_IN, tenant: mh.panvel the computed message
- * list is based on the below logic - 1) Retrieve messages for locale: en_IN and
- * tenant: default 2) Retrieve messages for locale: mr_IN and tenant mh 3)
- * Override messages of step 1 with messages from step 2. 4) Retrieve messages
- * from locale: mr_IN and tenant mh.panvel 5) Override messages from step 3 with
- * messages from step 4.
+ * <p>For a search with locale {@code mr_IN} and tenant {@code mh.panvel}, computed messages are
+ * built by loading each requested module separately: messages are merged up the tenant hierarchy,
+ * overridden by more specific tenants, and augmented with English defaults for missing codes.
  *
- * Messages are loaded and cached per module so a search only holds that module's rows.
- *
- * The items cached in Redis are, for each module - 1) The computed message list.
- * 2) The raw messages read from Postgres for every locale and tenant combination.
- *
- * Cache bust logic - a) For a create/update request to locale: mr_IN and
- * tenant: mh.panvel - 1) In validate cache entry for raw messages with key
- * mr_IN:mh.panvel 2) In validate cache entry for computed messages with key
- * mr_IN:mh.panvel
- *
- * b) For a create/update request to locale: mr_IN and tenant: mh - 1) In
- * validate cache entry for raw messages with key mr_IN:mh 2) In validate cache
- * entry for computed messages with key mr_IN:mh.panvel and mr_IN:mh
- *
- * c) For a create/update request to locale: <locale> and tenant: default- 1) In
- * validate all computed messages entries. 2) In validate cache entry for raw
- * messages with key <locale>:default
+ * <p>Redis stores raw Postgres rows and computed lists per {@code locale:tenant:module}. Cache
+ * bust on create/update/delete invalidates entries for the affected locale and tenant (and
+ * derived computed caches for child tenants).
  */
 @Service
 //@Slf4j
 public class MessageService {
-	private static final String ENGLISH_INDIA = "en_IN";
-	private MessageRepository messageRepository;
-	private MessageCacheRepository messageCacheRepository;
 
+	private static final String ENGLISH_INDIA = "en_IN";
+	private static final String MODULE_REQUIRED = "MODULE_REQUIRED";
+	private static final String TOO_MANY_MODULES = "TOO_MANY_MODULES";
+	private static final String INVALID_MODULE = "INVALID_MODULE";
+
+	private final MessageRepository messageRepository;
+	private final MessageCacheRepository messageCacheRepository;
+
+	@Value("${egov.localization.search.max-modules:25}")
+	private int maxModulesPerRequest = 25;
+
+	@Value("${egov.localization.search.max-module-name-length:255}")
+	private int maxModuleNameLength = 255;
+
+	/**
+	 * @param messageRepository persistence for localization rows
+	 * @param messageCacheRepository Redis cache for raw and computed per-module lists
+	 */
 	public MessageService(MessageRepository messageRepository, MessageCacheRepository messageCacheRepository) {
 		this.messageRepository = messageRepository;
 		this.messageCacheRepository = messageCacheRepository;
 	}
 
+	/**
+	 * Upserts messages for the tenant carried on the first message and busts affected cache keys.
+	 *
+	 * @param tenant tenant scope for the operation
+	 * @param messages messages to upsert (must be non-empty; module/locale taken from the first row)
+	 * @param user authenticated caller
+	 */
 	public void upsert(Tenant tenant, List<Message> messages, AuthenticatedUser user) {
 
 		Message message = messages.get(0);
@@ -62,11 +69,25 @@ public class MessageService {
 		bustCacheEntriesForMessages(tenant, messages);
 	}
 
+	/**
+	 * Persists new messages and busts cache for their locales.
+	 *
+	 * @param tenant tenant scope
+	 * @param messages rows to insert
+	 * @param user authenticated caller
+	 */
 	public void create(Tenant tenant, List<Message> messages, AuthenticatedUser user) {
 		messageRepository.save(messages, user);
 		bustCacheEntriesForMessages(tenant, messages);
 	}
 
+	/**
+	 * Replaces all messages for a single module at the tenant/locale of the first row.
+	 *
+	 * @param tenant tenant scope
+	 * @param messages replacement rows for one module
+	 * @param user authenticated caller
+	 */
 	public void updateMessagesForModule(Tenant tenant, List<Message> messages, AuthenticatedUser user) {
 		if (CollectionUtils.isEmpty(messages)) {
 			throw new IllegalArgumentException("update message list cannot be empty");
@@ -76,6 +97,7 @@ public class MessageService {
 		bustCacheEntriesForMessages(tenant, messages);
 	}
 
+	/** Clears all raw and computed localization caches in Redis. */
 	public void bustCache() {
 		messageCacheRepository.bustCache();
 	}
@@ -86,28 +108,54 @@ public class MessageService {
 	 * split). Each module is loaded and merged separately to bound heap use.
 	 *
 	 * @param searchCriteria locale, tenant, required module list, and optional codes filter
-	 * @return matching messages sorted by code
-	 * @throws CustomException {@code MODULE_REQUIRED} when module is missing or blank
+	 * @return matching messages sorted by code when more than one module is requested
+	 * @throws CustomException {@code MODULE_REQUIRED}, {@code TOO_MANY_MODULES}, or
+	 *         {@code INVALID_MODULE} when the request is not acceptable
 	 */
 	public List<Message> getFilteredMessages(MessageSearchCriteria searchCriteria) {
-		validateModuleRequired(searchCriteria);
+		final List<String> modules = validateAndParseModules(searchCriteria);
 		List<Message> messages = new ArrayList<>();
-		for (String module : searchCriteria.parseModuleList()) {
+		for (String module : modules) {
 			for (Message message : getMessagesForModule(searchCriteria, module)) {
 				if (matchesSearchCriteria(message, searchCriteria)) {
 					messages.add(message);
 				}
 			}
 		}
-		messages.sort(Comparator.comparing(Message::getCode));
+		if (modules.size() > 1) {
+			messages.sort(Comparator.comparing(Message::getCode));
+		}
 		return messages;
 	}
 
+	/**
+	 * Deletes messages by identity and busts cache per affected tenant/locale.
+	 *
+	 * @param messageIdentities rows to remove
+	 */
 	public void delete(List<MessageIdentity> messageIdentities) {
 		final Map<Tenant, List<MessageIdentity>> tenantToMessageIdentitiesMap = messageIdentities.stream()
 				.collect(Collectors.groupingBy(MessageIdentity::getTenant));
 		tenantToMessageIdentitiesMap.keySet()
 				.forEach(tenant -> deleteMessagesForGivenTenant(tenantToMessageIdentitiesMap, tenant));
+	}
+
+	private List<String> validateAndParseModules(MessageSearchCriteria searchCriteria) {
+		if (!searchCriteria.hasEffectiveModule()) {
+			throw new CustomException(MODULE_REQUIRED, "Search requires at least one module name");
+		}
+		final List<String> modules = searchCriteria.parseModuleList();
+		if (modules.size() > maxModulesPerRequest) {
+			throw new CustomException(TOO_MANY_MODULES,
+					"Search accepts at most " + maxModulesPerRequest + " modules per request");
+		}
+		for (String module : modules) {
+			if (module.length() > maxModuleNameLength) {
+				throw new CustomException(INVALID_MODULE,
+						"Module name exceeds maximum length of " + maxModuleNameLength);
+			}
+		}
+		return modules;
 	}
 
 	private void bustCacheEntriesForMessages(Tenant tenant, List<Message> messages) {
@@ -123,12 +171,6 @@ public class MessageService {
 
 	private void bustCacheEntry(Tenant tenant, String locale) {
 		messageCacheRepository.bustCacheEntry(locale, tenant);
-	}
-
-	private void validateModuleRequired(MessageSearchCriteria searchCriteria) {
-		if (!searchCriteria.hasEffectiveModule()) {
-			throw new CustomException("MODULE_REQUIRED", "Search requires at least one module name");
-		}
 	}
 
 	/**
@@ -164,8 +206,10 @@ public class MessageService {
 		}
 		final List<Message> computedMessages = computeMessageList(searchCriteria.getLocale(),
 				searchCriteria.getTenantId(), module);
-		messageCacheRepository.cacheComputedMessages(searchCriteria.getLocale(), searchCriteria.getTenantId(), module,
-				computedMessages);
+		if (!computedMessages.isEmpty()) {
+			messageCacheRepository.cacheComputedMessages(searchCriteria.getLocale(), searchCriteria.getTenantId(),
+					module, computedMessages);
+		}
 		return computedMessages;
 	}
 
@@ -255,7 +299,9 @@ public class MessageService {
 		if (messages == null) {
 			messages = Collections.emptyList();
 		}
-		messageCacheRepository.cacheMessages(locale, tenant, module, messages);
+		if (!messages.isEmpty()) {
+			messageCacheRepository.cacheMessages(locale, tenant, module, messages);
+		}
 		return messages;
 	}
 

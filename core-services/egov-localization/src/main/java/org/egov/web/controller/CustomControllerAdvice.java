@@ -19,8 +19,16 @@ import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
 
+/**
+ * Maps domain validation failures to eGov {@link ErrorResponse} payloads. Only handles
+ * {@code MODULE_REQUIRED} from {@link CustomException}; other custom errors are handled by
+ * the tracer module so existing error contracts (for example {@code DUPLICATE_RECORDS}) stay
+ * unchanged.
+ */
 @ControllerAdvice
 public class CustomControllerAdvice {
+
+	private static final String MODULE_REQUIRED = "MODULE_REQUIRED";
 
 	private static final String DUPLICATE_MESSAGE_IDENTITY = "core.DUPLICATE_MESSAGE_IDENTITY";
 	private static final String UNIQUE_MESSAGE = "Combination of tenant, locale, module and code should be unique.";
@@ -31,13 +39,21 @@ public class CustomControllerAdvice {
 	private static final String NOT_AUTHENTICATED_CODE = "core.NOT_AUTHENTICATED";
 	private static final String NOT_AUTHENTICATED_MESSAGE = "Not authenticated";
 
+	/**
+	 * Returns a field-level error when search is attempted without a module. Other
+	 * {@link CustomException} types are rethrown for the tracer exception handler.
+	 *
+	 * @param ex thrown when search validation requires a module
+	 * @return error response with {@code MODULE_REQUIRED}
+	 */
 	@ExceptionHandler(CustomException.class)
 	@ResponseStatus(HttpStatus.BAD_REQUEST)
 	@ResponseBody
 	public ErrorResponse handleCustomException(CustomException ex) {
-		final String code = ex.getCode() != null ? ex.getCode() : "CUSTOM_EXCEPTION";
-		final String message = ex.getMessage() != null ? ex.getMessage() : code;
-		final ErrorField errorField = new ErrorField(code, message, code);
+		if (!MODULE_REQUIRED.equals(ex.getCode())) {
+			throw ex;
+		}
+		final ErrorField errorField = new ErrorField(MODULE_REQUIRED, ex.getMessage(), "module");
 		return createErrorResponse(Collections.singletonList(errorField));
 	}
 

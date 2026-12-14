@@ -15,6 +15,11 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Stream;
 
+/**
+ * Redis-backed cache for raw Postgres message rows and computed per-tenant message lists.
+ * Hash fields use {@code locale:tenant:module}; computed entries may also use legacy
+ * {@code locale:tenant} keys without a module suffix.
+ */
 @Service
 public class MessageCacheRepository {
 
@@ -24,9 +29,32 @@ public class MessageCacheRepository {
 	private ObjectMapper objectMapper;
     public static final Logger logger = LoggerFactory.getLogger(MessageCacheRepository.class);
 
+	/**
+	 * @param stringRedisTemplate Redis client for localization hashes
+	 * @param objectMapper JSON serializer for {@link MessageCacheEntry}
+	 */
 	public MessageCacheRepository(StringRedisTemplate stringRedisTemplate, ObjectMapper objectMapper) {
 		this.stringRedisTemplate = stringRedisTemplate;
 		this.objectMapper = objectMapper;
+	}
+
+	/** Deletes all raw and computed localization data from Redis. */
+	public void bustCache() {
+		stringRedisTemplate.delete(MESSAGES_HASH_KEY);
+		bustAllComputedMessagesCache();
+	}
+
+	/**
+	 * Invalidates cache entries affected by a change at the given locale and tenant. Raw Postgres
+	 * rows are cleared only for that tenant (and its modules), not for child city tenants. Computed
+	 * caches for the tenant and descendant tenants are cleared.
+	 *
+	 * @param locale locale of the changed messages
+	 * @param tenant tenant that was updated
+	 */
+	public void bustCacheEntry(String locale, Tenant tenant) {
+		bustRawMessagesCacheEntry(locale, tenant);
+		bustComputedMessagesCache(locale, tenant);
 	}
 
 	/**
@@ -78,19 +106,9 @@ public class MessageCacheRepository {
 		putMessages(locale, tenant, module, MESSAGES_HASH_KEY, messages);
 	}
 
-	public void bustCache() {
-		stringRedisTemplate.delete(MESSAGES_HASH_KEY);
-		bustAllComputedMessagesCache();
-	}
-
-	public void bustCacheEntry(String locale, Tenant tenant) {
-		bustRawMessagesCacheEntry(locale, tenant);
-		bustComputedMessagesCache(locale, tenant);
-	}
-
 	private void bustRawMessagesCacheEntry(String locale, Tenant tenant) {
 		String messageKey = getKey(locale, tenant.getTenantId());
-		getMatchingHashKeys(MESSAGES_HASH_KEY, messageKey)
+		getMatchingHashKeys(MESSAGES_HASH_KEY, messageKey, true)
 				.forEach(key -> stringRedisTemplate.opsForHash().delete(MESSAGES_HASH_KEY, key));
 	}
 
@@ -116,35 +134,43 @@ public class MessageCacheRepository {
 
 	private Stream<String> getMatchingSubTenantCacheKeys(String locale, Tenant tenant) {
 		String parentCacheKey = getKey(locale, tenant.getTenantId());
-		return getMatchingHashKeys(COMPUTED_MESSAGES_HASH_KEY, parentCacheKey);
+		return getMatchingHashKeys(COMPUTED_MESSAGES_HASH_KEY, parentCacheKey, false);
 	}
 
 	/**
-	 * Hash field names that contain {@code keyFragment}. Uses {@code HKEYS}, which returns
-	 * names only, so cache bust does not pull cached message JSON into the heap. A locale
-	 * and tenant prefix matches that entry, its per-module fields, and child tenants.
+	 * Hash field names for cache bust. Uses {@code HKEYS}, which returns names only, so bust
+	 * does not pull cached message JSON into the heap.
 	 *
 	 * @param hashKey Redis hash to scan
 	 * @param keyFragment locale and tenant prefix, for example {@code en_IN:mh.panvel}
+	 * @param rawMessagesOnly when {@code true}, matches only this tenant's raw rows (not child
+	 *        city tenants); when {@code false}, also matches descendant tenant computed keys
 	 * @return matching field names; empty when the hash has none
 	 */
-	private Stream<String> getMatchingHashKeys(String hashKey, String keyFragment) {
+	private Stream<String> getMatchingHashKeys(String hashKey, String keyFragment, boolean rawMessagesOnly) {
 		Set<Object> keys = stringRedisTemplate.opsForHash().keys(hashKey);
 		if (keys == null || keys.isEmpty()) {
 			return Stream.empty();
 		}
-		return keys.stream().map(key -> (String) key).filter(key -> matchesCacheBustKey(key, keyFragment));
+		return keys.stream().map(key -> (String) key)
+				.filter(key -> matchesCacheBustKey(key, keyFragment, rawMessagesOnly));
 	}
 
 	/**
 	 * Matches cache hash fields to a locale:tenant bust prefix without false positives such as
 	 * {@code en_IN:pbx} matching {@code en_IN:pb}.
 	 */
-	private boolean matchesCacheBustKey(String hashField, String keyFragment) {
+	private boolean matchesCacheBustKey(String hashField, String keyFragment, boolean rawMessagesOnly) {
 		if (hashField.equals(keyFragment)) {
 			return true;
 		}
-		return hashField.startsWith(keyFragment + ":") || hashField.startsWith(keyFragment + ".");
+		if (hashField.startsWith(keyFragment + ":")) {
+			return true;
+		}
+		if (rawMessagesOnly) {
+			return false;
+		}
+		return hashField.startsWith(keyFragment + ".");
 	}
 
 	private List<Message> getMessages(String locale, Tenant tenant, String module, String hashKey) {

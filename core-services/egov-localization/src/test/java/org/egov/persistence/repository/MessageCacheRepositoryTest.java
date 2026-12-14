@@ -90,7 +90,7 @@ public class MessageCacheRepositoryTest {
 
         verify(hashOperations).delete(MESSAGE_HASH_KEY, "en_IN:a.b");
         verify(hashOperations).delete(MESSAGE_HASH_KEY, "en_IN:a.b:CS");
-        verify(hashOperations).delete(MESSAGE_HASH_KEY, "en_IN:a.b.c:rainmaker");
+        verify(hashOperations, never()).delete(MESSAGE_HASH_KEY, "en_IN:a.b.c:rainmaker");
     }
 
     @Test

@@ -177,8 +177,8 @@ public class MessageServiceTest {
         messageService.getFilteredMessages(searchCriteria);
 
         verify(messageCacheRepository).cacheMessages(ENGLISH_INDIA, new Tenant("default"), "module", defaultEnglishMessages);
-        verify(messageCacheRepository).cacheMessages(MR_IN, new Tenant("default"), "module", tenantSpecificMessages);
-        verify(messageCacheRepository).cacheMessages(MR_IN, new Tenant("a"), "module", tenantSpecificMessages);
+        verify(messageCacheRepository, times(0)).cacheMessages(MR_IN, new Tenant("default"), "module", tenantSpecificMessages);
+        verify(messageCacheRepository, times(0)).cacheMessages(MR_IN, new Tenant("a"), "module", tenantSpecificMessages);
     }
 
     @Test

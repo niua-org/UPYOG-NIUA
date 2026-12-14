@@ -44,7 +44,8 @@ public class MessageControllerSearchModuleTest {
         mockMvc.perform(get("/messages")
                 .param("tenantId", TENANT_ID)
                 .param("locale", "en_IN"))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(containsString("MODULE_REQUIRED")));
     }
 
     @Test
@@ -62,7 +63,8 @@ public class MessageControllerSearchModuleTest {
         mockMvc.perform(post("/messages/v1/_search")
                 .param("tenantId", TENANT_ID)
                 .param("locale", "en_IN"))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(containsString("MODULE_REQUIRED")));
     }
 
     @Test
