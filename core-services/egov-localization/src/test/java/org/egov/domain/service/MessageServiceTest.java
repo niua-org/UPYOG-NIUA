@@ -4,7 +4,7 @@ package org.egov.domain.service;
 import org.egov.domain.model.*;
 import org.egov.persistence.repository.MessageCacheRepository;
 import org.egov.persistence.repository.MessageRepository;
-import org.egov.tracer.model.CustomException;
+import org.egov.web.exception.MessageSearchValidationException;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.InjectMocks;
@@ -48,7 +48,7 @@ public class MessageServiceTest {
         try {
             messageService.getFilteredMessages(searchCriteria);
             fail("Expected MODULE_REQUIRED");
-        } catch (CustomException exception) {
+        } catch (MessageSearchValidationException exception) {
             assertEquals("MODULE_REQUIRED", exception.getCode());
         }
     }

@@ -46,14 +46,16 @@ const LocalizationStore = {
   },
   /**
    * @param {string} locale active locale
-   * @param {string[]} modules module names requested for this load
-   * @returns {[string[], object[]]} modules still to fetch from the API, and cached messages for requested modules already in store
+   * @param {string[]} modules module names to resolve; when empty, all modules cached for the locale are read
+   * @returns {[string[], object[]]} modules still to fetch from the API, and cached messages to apply to i18next
    */
   get: (locale, modules) => {
     const storedModules = LocalizationStore.getList(locale);
-    const newModules = modules.filter((module) => !storedModules.includes(module));
+    const newModules =
+      modules.length === 0 ? [] : modules.filter((module) => !storedModules.includes(module));
+    const modulesToRead = modules.length === 0 ? storedModules : modules;
     const messages = [];
-    modules.forEach((module) => {
+    modulesToRead.forEach((module) => {
       if (storedModules.includes(module)) {
         const cached = LocalizationStore.getCaheData(LOCALE_MODULE(locale, module)) || [];
         messages.push(...cached);
@@ -82,9 +84,6 @@ export const LocalizationService = {
     const requestedModules = modules
       .map((module) => (module == null ? "" : String(module).trim()))
       .filter((module) => module.length > 0);
-    if (requestedModules.length === 0) {
-      return [];
-    }
     const [newModules, messages] = LocalizationStore.get(locale, requestedModules);
     if (newModules.length > 0) {
       const data = await Request({ url: Urls.localization, params: { module: newModules.join(","), locale, tenantId }, useCache: false });

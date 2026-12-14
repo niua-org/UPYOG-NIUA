@@ -11,7 +11,7 @@ import org.egov.domain.model.MessageSearchCriteria;
 import org.egov.domain.model.Tenant;
 import org.egov.persistence.repository.MessageCacheRepository;
 import org.egov.persistence.repository.MessageRepository;
-import org.egov.tracer.model.CustomException;
+import org.egov.web.exception.MessageSearchValidationException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
@@ -109,7 +109,7 @@ public class MessageService {
 	 *
 	 * @param searchCriteria locale, tenant, required module list, and optional codes filter
 	 * @return matching messages sorted by code when more than one module is requested
-	 * @throws CustomException {@code MODULE_REQUIRED}, {@code TOO_MANY_MODULES}, or
+	 * @throws MessageSearchValidationException {@code MODULE_REQUIRED}, {@code TOO_MANY_MODULES}, or
 	 *         {@code INVALID_MODULE} when the request is not acceptable
 	 */
 	public List<Message> getFilteredMessages(MessageSearchCriteria searchCriteria) {
@@ -140,18 +140,25 @@ public class MessageService {
 				.forEach(tenant -> deleteMessagesForGivenTenant(tenantToMessageIdentitiesMap, tenant));
 	}
 
+	/**
+	 * Ensures the search has a valid module list within configured limits.
+	 *
+	 * @param searchCriteria incoming search parameters
+	 * @return distinct trimmed module names to load
+	 * @throws MessageSearchValidationException when module is missing or violates limits
+	 */
 	private List<String> validateAndParseModules(MessageSearchCriteria searchCriteria) {
 		if (!searchCriteria.hasEffectiveModule()) {
-			throw new CustomException(MODULE_REQUIRED, "Search requires at least one module name");
+			throw new MessageSearchValidationException(MODULE_REQUIRED, "Search requires at least one module name");
 		}
 		final List<String> modules = searchCriteria.parseModuleList();
 		if (modules.size() > maxModulesPerRequest) {
-			throw new CustomException(TOO_MANY_MODULES,
+			throw new MessageSearchValidationException(TOO_MANY_MODULES,
 					"Search accepts at most " + maxModulesPerRequest + " modules per request");
 		}
 		for (String module : modules) {
 			if (module.length() > maxModuleNameLength) {
-				throw new CustomException(INVALID_MODULE,
+				throw new MessageSearchValidationException(INVALID_MODULE,
 						"Module name exceeds maximum length of " + maxModuleNameLength);
 			}
 		}
@@ -243,6 +250,14 @@ public class MessageService {
 		return messageIdentitiesForGivenModule.stream().map(MessageIdentity::getCode).collect(Collectors.toList());
 	}
 
+	/**
+	 * Merges tenant-hierarchy messages for one module with English defaults for missing codes.
+	 *
+	 * @param locale requested locale
+	 * @param tenant tenant whose hierarchy is walked
+	 * @param module module to compute
+	 * @return sorted computed messages for the module
+	 */
 	private List<Message> computeMessageList(String locale, Tenant tenant, String module) {
 		final Collection<Message> messagesForGivenLocale = getMessagesForGivenLocale(locale, tenant, module);
 		List<Message> defaultMessages = getDefaultMessagesForMissingCodes(messagesForGivenLocale, module);
@@ -250,6 +265,13 @@ public class MessageService {
 				.sorted(Comparator.comparing(Message::getCode)).collect(Collectors.toList());
 	}
 
+	/**
+	 * English default-tenant messages for codes not present in the requested locale.
+	 *
+	 * @param messagesForGivenLocale messages already resolved for the locale
+	 * @param module module being computed
+	 * @return fallback messages in English
+	 */
 	private List<Message> getDefaultMessagesForMissingCodes(Collection<Message> messagesForGivenLocale, String module) {
 		final List<Message> messagesInEnglishForDefaultTenant = fetchMessageFromRepository(ENGLISH_INDIA,
 				new Tenant(Tenant.DEFAULT_TENANT), module);
@@ -264,6 +286,14 @@ public class MessageService {
 				messagesInEnglishForDefaultTenant);
 	}
 
+	/**
+	 * Applies tenant-hierarchy precedence for one module at the given locale.
+	 *
+	 * @param locale message locale
+	 * @param tenant search tenant
+	 * @param module module name
+	 * @return de-duplicated messages with more specific tenants winning
+	 */
 	private Collection<Message> getMessagesForGivenLocale(String locale, Tenant tenant, String module) {
 		final Map<String, Message> codeToMessageMap = new HashMap<>();
 		final List<Message> messages = tenant.getTenantHierarchy().stream()
@@ -290,6 +320,14 @@ public class MessageService {
 				.collect(Collectors.toList());
 	}
 
+	/**
+	 * Loads raw Postgres rows for a locale/tenant/module, using Redis when populated.
+	 *
+	 * @param locale row locale
+	 * @param tenant row tenant
+	 * @param module row module
+	 * @return messages from cache or database (empty lists are not cached)
+	 */
 	private List<Message> fetchMessageFromRepository(String locale, Tenant tenant, String module) {
 		final List<Message> cachedMessages = messageCacheRepository.getMessages(locale, tenant, module);
 		if (cachedMessages != null) {

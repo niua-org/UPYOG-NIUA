@@ -6,7 +6,7 @@ import org.egov.domain.model.MessageRequest;
 import org.egov.domain.model.MessageSearchCriteria;
 import org.egov.domain.model.Tenant;
 import org.egov.domain.service.MessageService;
-import org.egov.tracer.model.CustomException;
+import org.egov.web.exception.MessageSearchValidationException;
 import org.egov.web.contract.*;
 import org.egov.web.exception.InvalidMessageRequest;
 import org.springframework.validation.BindingResult;
@@ -117,9 +117,18 @@ public class MessageController {
 		return new CacheBustResponse(null, true);
 	}
 
+	/**
+	 * Shared GET/POST v1 search: validates {@code module} then delegates to the service.
+	 *
+	 * @param locale message locale
+	 * @param module comma-separated module names (required)
+	 * @param tenantId tenant id
+	 * @param codes optional code filter
+	 * @return API response wrapper
+	 */
 	private MessagesResponse searchMessages(String locale, String module, String tenantId, Set<String> codes) {
 		if (isBlank(module)) {
-			throw new CustomException(MODULE_REQUIRED, "Search requires at least one module name");
+			throw new MessageSearchValidationException(MODULE_REQUIRED, "Search requires at least one module name");
 		}
 		final MessageSearchCriteria searchCriteria = MessageSearchCriteria.builder().locale(locale)
 				.tenantId(new Tenant(tenantId)).codes(codes).module(module).build();

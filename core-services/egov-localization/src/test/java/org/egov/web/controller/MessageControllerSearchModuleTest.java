@@ -3,12 +3,14 @@ package org.egov.web.controller;
 import org.egov.domain.service.MessageService;
 import org.egov.persistence.repository.MessageCacheRepository;
 import org.egov.persistence.repository.MessageRepository;
+import org.egov.domain.model.MessageSearchCriteria;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnitRunner;
 import org.springframework.http.MediaType;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
@@ -31,9 +33,11 @@ public class MessageControllerSearchModuleTest {
 
     private MockMvc mockMvc;
 
+    private MessageService messageService;
+
     @Before
     public void setUp() {
-        MessageService messageService = new MessageService(messageRepository, messageCacheRepository);
+        messageService = new MessageService(messageRepository, messageCacheRepository);
         mockMvc = MockMvcBuilders.standaloneSetup(new MessageController(messageService))
                 .setControllerAdvice(new CustomControllerAdvice())
                 .build();
@@ -74,5 +78,47 @@ public class MessageControllerSearchModuleTest {
                 .content("{\"messageSearchCriteria\":{\"tenantId\":\"pb\",\"locale\":\"en_IN\",\"module\":\" , \"}}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(content().string(containsString("MODULE_REQUIRED")));
+    }
+
+    @Test
+    public void test_search_returns_tracer_errors_shape_for_module_required() throws Exception {
+        mockMvc.perform(get("/messages")
+                .param("tenantId", TENANT_ID)
+                .param("locale", "en_IN"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(containsString("\"Errors\"")))
+                .andExpect(content().string(containsString("MODULE_REQUIRED")));
+    }
+
+    @Test
+    public void test_search_returns_bad_request_when_too_many_modules() throws Exception {
+        ReflectionTestUtils.setField(messageService, "maxModulesPerRequest", 2);
+        mockMvc.perform(get("/messages")
+                .param("tenantId", TENANT_ID)
+                .param("locale", "en_IN")
+                .param("module", "a,b,c"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(containsString("TOO_MANY_MODULES")));
+    }
+
+    @Test
+    public void test_search_returns_bad_request_when_module_name_too_long() throws Exception {
+        ReflectionTestUtils.setField(messageService, "maxModuleNameLength", 4);
+        mockMvc.perform(get("/messages")
+                .param("tenantId", TENANT_ID)
+                .param("locale", "en_IN")
+                .param("module", "toolong"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(containsString("INVALID_MODULE")));
+    }
+
+    @Test
+    public void test_v2_search_returns_bad_request_when_too_many_modules() throws Exception {
+        ReflectionTestUtils.setField(messageService, "maxModulesPerRequest", 1);
+        mockMvc.perform(post("/messages/v2/_search")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"messageSearchCriteria\":{\"tenantId\":\"pb\",\"locale\":\"en_IN\",\"module\":\"a,b\"}}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(containsString("TOO_MANY_MODULES")));
     }
 }

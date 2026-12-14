@@ -7,8 +7,11 @@ import org.egov.common.contract.response.ResponseInfo;
 import org.egov.domain.model.DuplicateMessageIdentityException;
 import org.egov.domain.model.MessagePersistException;
 import org.egov.domain.model.NotAuthenticatedException;
-import org.egov.tracer.model.CustomException;
+import org.egov.tracer.model.ErrorRes;
 import org.egov.web.exception.InvalidMessageRequest;
+import org.egov.web.exception.MessageSearchValidationException;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -20,15 +23,14 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 /**
- * Maps domain validation failures to eGov {@link ErrorResponse} payloads. Only handles
- * {@code MODULE_REQUIRED} from {@link CustomException}; other custom errors are handled by
- * the tracer module so existing error contracts (for example {@code DUPLICATE_RECORDS}) stay
- * unchanged.
+ * Maps localization domain validation failures to API error payloads. Search validation uses
+ * the tracer {@link ErrorRes} / {@code Errors[]} shape; persistence and binding errors keep
+ * the existing {@link ErrorResponse} contract. {@link org.egov.tracer.model.CustomException}
+ * is not handled here so tracer can format codes such as {@code DUPLICATE_RECORDS}.
  */
 @ControllerAdvice
+@Order(Ordered.HIGHEST_PRECEDENCE)
 public class CustomControllerAdvice {
-
-	private static final String MODULE_REQUIRED = "MODULE_REQUIRED";
 
 	private static final String DUPLICATE_MESSAGE_IDENTITY = "core.DUPLICATE_MESSAGE_IDENTITY";
 	private static final String UNIQUE_MESSAGE = "Combination of tenant, locale, module and code should be unique.";
@@ -40,21 +42,19 @@ public class CustomControllerAdvice {
 	private static final String NOT_AUTHENTICATED_MESSAGE = "Not authenticated";
 
 	/**
-	 * Returns a field-level error when search is attempted without a module. Other
-	 * {@link CustomException} types are rethrown for the tracer exception handler.
-	 *
-	 * @param ex thrown when search validation requires a module
-	 * @return error response with {@code MODULE_REQUIRED}
+	 * @param ex module required, module cap, or module length validation failure
+	 * @return tracer-style error body with a single entry in {@code Errors}
 	 */
-	@ExceptionHandler(CustomException.class)
+	@ExceptionHandler(MessageSearchValidationException.class)
 	@ResponseStatus(HttpStatus.BAD_REQUEST)
 	@ResponseBody
-	public ErrorResponse handleCustomException(CustomException ex) {
-		if (!MODULE_REQUIRED.equals(ex.getCode())) {
-			throw ex;
-		}
-		final ErrorField errorField = new ErrorField(MODULE_REQUIRED, ex.getMessage(), "module");
-		return createErrorResponse(Collections.singletonList(errorField));
+	public ErrorRes handleMessageSearchValidation(MessageSearchValidationException ex) {
+		final org.egov.tracer.model.Error error = new org.egov.tracer.model.Error();
+		error.setCode(ex.getCode());
+		error.setMessage(ex.getMessage());
+		final ErrorRes errorRes = new ErrorRes();
+		errorRes.setErrors(Collections.singletonList(error));
+		return errorRes;
 	}
 
 	@ExceptionHandler(InvalidMessageRequest.class)

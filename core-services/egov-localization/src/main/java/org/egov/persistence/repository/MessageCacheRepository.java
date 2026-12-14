@@ -106,6 +106,12 @@ public class MessageCacheRepository {
 		putMessages(locale, tenant, module, MESSAGES_HASH_KEY, messages);
 	}
 
+	/**
+	 * Drops raw message hash fields for the exact tenant (and its modules), not child city tenants.
+	 *
+	 * @param locale locale of the busted rows
+	 * @param tenant tenant id whose raw cache is cleared
+	 */
 	private void bustRawMessagesCacheEntry(String locale, Tenant tenant) {
 		String messageKey = getKey(locale, tenant.getTenantId());
 		getMatchingHashKeys(MESSAGES_HASH_KEY, messageKey, true)
@@ -132,6 +138,13 @@ public class MessageCacheRepository {
 		return stringRedisTemplate.opsForHash().delete(COMPUTED_MESSAGES_HASH_KEY, cacheKey);
 	}
 
+	/**
+	 * Computed-message hash fields for a tenant and its descendants (locale:tenant prefix).
+	 *
+	 * @param locale locale prefix
+	 * @param tenant parent tenant
+	 * @return stream of matching Redis hash field names
+	 */
 	private Stream<String> getMatchingSubTenantCacheKeys(String locale, Tenant tenant) {
 		String parentCacheKey = getKey(locale, tenant.getTenantId());
 		return getMatchingHashKeys(COMPUTED_MESSAGES_HASH_KEY, parentCacheKey, false);
@@ -159,6 +172,11 @@ public class MessageCacheRepository {
 	/**
 	 * Matches cache hash fields to a locale:tenant bust prefix without false positives such as
 	 * {@code en_IN:pbx} matching {@code en_IN:pb}.
+	 *
+	 * @param hashField Redis hash field name
+	 * @param keyFragment locale:tenant prefix to bust
+	 * @param rawMessagesOnly when {@code true}, child tenants ({@code .}) are excluded
+	 * @return whether this field should be deleted for the bust operation
 	 */
 	private boolean matchesCacheBustKey(String hashField, String keyFragment, boolean rawMessagesOnly) {
 		if (hashField.equals(keyFragment)) {
@@ -173,6 +191,15 @@ public class MessageCacheRepository {
 		return hashField.startsWith(keyFragment + ".");
 	}
 
+	/**
+	 * Reads a cached message list from the given Redis hash.
+	 *
+	 * @param locale message locale
+	 * @param tenant tenant id
+	 * @param module module name
+	 * @param hashKey {@link #MESSAGES_HASH_KEY} or {@link #COMPUTED_MESSAGES_HASH_KEY}
+	 * @return cached messages, or {@code null} on a miss
+	 */
 	private List<Message> getMessages(String locale, Tenant tenant, String module, String hashKey) {
 		String messageKey = getKey(locale, tenant.getTenantId(), module);
 		final String entry = (String) stringRedisTemplate.opsForHash().get(hashKey, messageKey);
@@ -188,6 +215,15 @@ public class MessageCacheRepository {
 		return null;
 	}
 
+	/**
+	 * Serializes and stores a message list in Redis under {@code locale:tenant:module}.
+	 *
+	 * @param locale message locale
+	 * @param tenant tenant id
+	 * @param module module name
+	 * @param hashKey target Redis hash
+	 * @param messages payload to cache
+	 */
 	private void putMessages(String locale, Tenant tenant, String module, String hashKey, List<Message> messages) {
 		String messageKey = getKey(locale, tenant.getTenantId(), module);
 		final MessageCacheEntry messageCacheEntry = new MessageCacheEntry(messages);
