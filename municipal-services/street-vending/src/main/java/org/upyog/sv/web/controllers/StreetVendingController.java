@@ -154,21 +154,7 @@ public class StreetVendingController {
 	 * @param tenantId           optional tenant filter
 	 * @return summary counts of processed, updated, and failed applications
 	 */
-	@RequestMapping(value = "/_backfill", method = RequestMethod.POST)
-	@Operation(summary = "Backfill legacy street vending applications", description = "Backfills vendor_uuid and address IDs from archive tables")
-	public ResponseEntity<Map<String, Object>> backfillLegacyApplications(
-			@RequestBody RequestInfoWrapper requestInfoWrapper,
-			@RequestParam(value = "tenantId", required = false) String tenantId,
-			@RequestParam(value = "limit", defaultValue = "100") int limit) {
-		Map<String, Integer> result = streetVendingService.backfillLegacyApplications(
-				requestInfoWrapper.getRequestInfo(), tenantId, limit);
-		ResponseInfo responseInfo = StreetVendingUtil.createReponseInfo(requestInfoWrapper.getRequestInfo(),
-				StreetVendingConstants.APPLICATIONS_FOUND, StatusEnum.SUCCESSFUL);
-		Map<String, Object> body = new HashMap<>();
-		body.put("ResponseInfo", responseInfo);
-		body.put("backfillSummary", result);
-		return new ResponseEntity<>(body, HttpStatus.OK);
-	}
+
 
 	/**
 	 * Updates an existing street-vending application (workflow transition or renewal).
@@ -208,17 +194,6 @@ public class StreetVendingController {
 		StreetVendingResponse response = StreetVendingResponse.builder().responseInfo(responseInfo).build();
 		return new ResponseEntity<StreetVendingResponse>(response, HttpStatus.OK);
 	}
-
-//	@PostMapping("/_createdemand")
-//	public ResponseEntity<StreetVendingDemandResponse> createDemandForRenewal(
-//		@RequestBody StreetVendingRequest vendingRequest) {
-//		List<Demand> demands = streetVendingService.demandCreation(vendingRequest);
-//		ResponseInfo responseInfo = StreetVendingUtil.createReponseInfo(vendingRequest.getRequestInfo(),
-//				StreetVendingConstants.RENEWAL_DEMAND_CREATED, StatusEnum.SUCCESSFUL);
-//		StreetVendingDemandResponse response = StreetVendingDemandResponse.builder().responseInfo(responseInfo)
-//				.demands(demands).build();
-//		return new ResponseEntity<>(response, HttpStatus.OK);
-//	}
 
 	/**
 	 * Manually triggers the scheduled job that expires eligible street-vending applications.

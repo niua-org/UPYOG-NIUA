@@ -35,17 +35,6 @@ public interface StreetVendingService {
 	public Integer getApplicationsCount(StreetVendingSearchCriteria streetVendingSearchCriteria,
 			RequestInfo requestInfo);
 
-	/**
-	 * Backfills {@code vendor_uuid}, {@code permanent_address_id}, and {@code correspondence_address_id}
-	 * for legacy applications using {@code eg_sv_vendor_detail} and {@code eg_sv_address_detail_archive}.
-	 *
-	 * @param requestInfo standard UPYOG request metadata
-	 * @param tenantId    optional tenant filter
-	 * @param limit       maximum number of applications to process
-	 * @return summary map with {@code processed}, {@code updated}, and {@code failed} counts
-	 */
-	public Map<String, Integer> backfillLegacyApplications(RequestInfo requestInfo, String tenantId, int limit);
-
 	public StreetVendingDetail createStreetVendingDraftApplication(StreetVendingRequest vendingRequest);
 
 	public List<StreetVendingDetail> getStreetVendingDraftApplicationDetails(@NotNull RequestInfo requestInfo,

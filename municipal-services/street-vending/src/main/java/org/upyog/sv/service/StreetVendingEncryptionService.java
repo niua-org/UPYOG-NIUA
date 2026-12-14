@@ -118,6 +118,12 @@ public class StreetVendingEncryptionService {
 		return streetVendingDetails;
 	}
 
+	/**
+	 * Encrypts {@code detail.additionalInfo.primaryVendor} using
+	 * {@link StreetVendingConstants#SV_APPLICANT_DETAIL_ENCRYPTION_KEY} if present.
+	 *
+	 * @param detail application detail containing {@code additionalInfo}
+	 */
 	@SuppressWarnings("unchecked")
 	private void encryptPrimaryVendorAdditionalInfo(StreetVendingDetail detail) {
 		if (detail == null || !(detail.getAdditionalInfo() instanceof Map)) {
@@ -128,13 +134,21 @@ public class StreetVendingEncryptionService {
 		if (!(pvObj instanceof Map)) {
 			return;
 		}
-		VendorDetail pvVendor = mapToVendorDetail((Map<String, Object>) pvObj);
+		Map<String, Object> originalPv = (Map<String, Object>) pvObj;
+		VendorDetail pvVendor = mapToVendorDetail(originalPv);
 		VendorDetail encrypted = encryptionDecryptionUtil.encryptObject(pvVendor,
 				StreetVendingConstants.SV_APPLICANT_DETAIL_ENCRYPTION_KEY, VendorDetail.class);
-		additional.put("primaryVendor", vendorDetailToMap(encrypted));
+		additional.put("primaryVendor", vendorDetailToMap(encrypted, originalPv));
 		detail.setAdditionalInfo(additional);
 	}
 
+	/**
+	 * Decrypts {@code detail.additionalInfo.primaryVendor} using
+	 * {@link StreetVendingConstants#SV_APPLICANT_DETAIL_PLAIN_DECRYPTION_KEY} if present.
+	 *
+	 * @param detail      application detail containing {@code additionalInfo}
+	 * @param requestInfo caller request info for decryption authorization
+	 */
 	@SuppressWarnings("unchecked")
 	private void decryptPrimaryVendorAdditionalInfo(StreetVendingDetail detail, RequestInfo requestInfo) {
 		if (detail == null || !(detail.getAdditionalInfo() instanceof Map)) {
@@ -145,13 +159,21 @@ public class StreetVendingEncryptionService {
 		if (!(pvObj instanceof Map)) {
 			return;
 		}
-		VendorDetail pvVendor = mapToVendorDetail((Map<String, Object>) pvObj);
+		Map<String, Object> originalPv = (Map<String, Object>) pvObj;
+		VendorDetail pvVendor = mapToVendorDetail(originalPv);
 		VendorDetail decrypted = encryptionDecryptionUtil.decryptObject(pvVendor,
 				StreetVendingConstants.SV_APPLICANT_DETAIL_PLAIN_DECRYPTION_KEY, VendorDetail.class, requestInfo);
-		additional.put("primaryVendor", vendorDetailToMap(decrypted));
+		additional.put("primaryVendor", vendorDetailToMap(decrypted, originalPv));
 		detail.setAdditionalInfo(additional);
 	}
 
+	/**
+	 * Maps {@code additionalInfo.primaryVendor} fields into a {@link VendorDetail}
+	 * so existing {@code VendorDetail} encryption/decryption policies apply.
+	 *
+	 * @param pv primary vendor map
+	 * @return populated {@link VendorDetail}
+	 */
 	private VendorDetail mapToVendorDetail(Map<String, Object> pv) {
 		VendorDetail vendor = new VendorDetail();
 		if (pv.get("name") != null) vendor.setName(pv.get("name").toString());
@@ -167,8 +189,19 @@ public class StreetVendingEncryptionService {
 		return vendor;
 	}
 
-	private Map<String, Object> vendorDetailToMap(VendorDetail vendor) {
-		Map<String, Object> pv = new LinkedHashMap<>();
+	/**
+	 * Converts an encrypted/decrypted {@link VendorDetail} back into the
+	 * {@code additionalInfo.primaryVendor} map representation.
+	 * <p>
+	 * Why: {@code additionalInfo.primaryVendor} is used to store SV-specific/alternate
+	 * vendor details when the user does not give consent to update their {@code egov-user}
+	 * profile (not used when consent is given); {@code additional_info} is overwritten on {@code _update}.
+	 *
+	 * @param vendor source {@link VendorDetail}
+	 * @return map of primary vendor fields
+	 */
+	private Map<String, Object> vendorDetailToMap(VendorDetail vendor, Map<String, Object> originalPv) {
+		Map<String, Object> pv = originalPv != null ? new LinkedHashMap<>(originalPv) : new LinkedHashMap<>();
 		if (vendor == null) {
 			return pv;
 		}

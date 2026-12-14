@@ -1,5 +1,7 @@
 package org.upyog.sv.user.mapper;
 
+import java.util.Map;
+
 import java.text.SimpleDateFormat;
 import java.util.Date;
 
@@ -41,7 +43,7 @@ public class UserAddressMapper {
      * @param vendor  target {@link VendorDetail} to populate
      * @param userMap raw user attribute map returned by {@code egov-user}
      */
-    public void enrichVendorFromUserMap(VendorDetail vendor, java.util.Map<String, Object> userMap) {
+    public void enrichVendorFromUserMap(VendorDetail vendor, Map<String, Object> userMap) {
         if (vendor == null || userMap == null) {
             return;
         }

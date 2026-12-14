@@ -3,11 +3,13 @@ package org.upyog.sv.service.impl;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import jakarta.annotation.PostConstruct;
 import jakarta.validation.Valid;
@@ -111,6 +113,10 @@ public class StreetVendingServiceImpl implements StreetVendingService {
 	private Set<String> allowedOnBehalfRoles = Collections.emptySet();
 
 	/** Initializes {@link #allowedOnBehalfRoles} from {@code sv.onbehalf.roles} at construction. */
+	/**
+	 * Parses the configured comma-separated {@code sv.onbehalf.roles} property once
+	 * at startup into an uppercase {@link Set} for fast role-check lookups.
+	 */
 	private void initAllowedOnBehalfRoles() {
 		if (config != null && StringUtils.isNotBlank(config.getOnBehalfRoles())) {
 			allowedOnBehalfRoles = Arrays.stream(config.getOnBehalfRoles().split(","))
@@ -173,7 +179,8 @@ public class StreetVendingServiceImpl implements StreetVendingService {
 		StreetVendingDetail streetVendingDetail = vendingRequest.getStreetVendingDetail();
 		streetVendingDetail.setVendorDetail(originalDetail.getVendorDetail());
 		streetVendingDetail.setBankDetail(originalDetail.getBankDetail());
-		enrichApplicationsFromUserService(Collections.singletonList(streetVendingDetail), vendingRequest.getRequestInfo());
+		streetVendingDetail.setAdditionalInfo(originalDetail.getAdditionalInfo());
+		enrichmentService.enrichApplicationsFromUserService(Collections.singletonList(streetVendingDetail), vendingRequest.getRequestInfo());
 		return streetVendingDetail;
 	}
 
@@ -205,7 +212,7 @@ public class StreetVendingServiceImpl implements StreetVendingService {
 				return new ArrayList<>();
 			}
 			applications = encryptionService.decryptObject(applications, requestInfo);
-			enrichApplicationsFromUserService(applications, requestInfo);
+			enrichmentService.enrichApplicationsFromUserService(applications, requestInfo);
 			
 			 for (StreetVendingDetail detail : applications) {
 			        String tenantId = detail.getLocality();
@@ -359,7 +366,7 @@ public class StreetVendingServiceImpl implements StreetVendingService {
 
 		// Create demand if action is APPROVE (enrich primary vendor from egov-user first)
 		if (StreetVendingConstants.ACTION_APPROVE.equals(detail.getWorkflow().getAction())) {
-			enrichApplicationsFromUserService(Collections.singletonList(detail), vendingRequest.getRequestInfo());
+			enrichmentService.enrichApplicationsFromUserService(Collections.singletonList(detail), vendingRequest.getRequestInfo());
 			demandService.createDemand(vendingRequest);
 		}
 		
@@ -381,6 +388,7 @@ public class StreetVendingServiceImpl implements StreetVendingService {
 		StreetVendingDetail streetVendingDetail = vendingRequest.getStreetVendingDetail();
 		streetVendingDetail.setVendorDetail(originalDetail.getVendorDetail());
 		streetVendingDetail.setBankDetail(originalDetail.getBankDetail());
+		streetVendingDetail.setAdditionalInfo(originalDetail.getAdditionalInfo());
 		
 		return streetVendingDetail;
 	}
@@ -528,12 +536,18 @@ public class StreetVendingServiceImpl implements StreetVendingService {
 		}
 	}
 
+	@SuppressWarnings("unchecked")
 	private StreetVendingDetail copyFieldsToBeEncrypted(StreetVendingDetail detail) {
+		Object copiedAdditionalInfo = detail.getAdditionalInfo() instanceof Map
+				? new LinkedHashMap<>((Map<String, Object>) detail.getAdditionalInfo())
+				: detail.getAdditionalInfo();
 		return StreetVendingDetail.builder()
 				.vendorDetail(detail.getVendorDetail() != null
 						? detail.getVendorDetail().stream().map(VendorDetail::new).collect(Collectors.toList())
 						: null)
-				.bankDetail(detail.getBankDetail() != null ? new BankDetail(detail.getBankDetail()) : null).build();
+				.bankDetail(detail.getBankDetail() != null ? new BankDetail(detail.getBankDetail()) : null)
+				.additionalInfo(copiedAdditionalInfo)
+				.build();
 	}
 
 	/**
@@ -629,6 +643,7 @@ public class StreetVendingServiceImpl implements StreetVendingService {
 					"Address auto-creation is disabled; provide permanentAddressId and correspondenceAddressId");
 		}
 		if (config.isAutoCreateAddressDefault() && !CollectionUtils.isEmpty(addresses)) {
+			boolean sameAsPermanent = isAddressSameInAdditionalInfo(detail.getAdditionalInfo());
 			for (Address addr : addresses) {
 				if (addr == null) {
 					continue;
@@ -644,6 +659,10 @@ public class StreetVendingServiceImpl implements StreetVendingService {
 							userAddressMapper.toAddressV2Input(addr, StreetVendingConstants.ADDRESS_TYPE_PERMANENT, tenantId));
 					detail.setPermanentAddressId(addrId);
 				} else if (StreetVendingConstants.ADDRESS_TYPE_CORRESPONDENCE.equalsIgnoreCase(type)) {
+					if (sameAsPermanent) {
+						// Skip creating a duplicate address in egov-user when correspondence matches permanent
+						continue;
+					}
 					if (detail.getCorrespondenceAddressId() != null) {
 						throw new CustomException(StreetVendingConstants.ADDRESS_CREATION_FAILED,
 								"Duplicate CORRESPONDENCE address provided");
@@ -657,81 +676,25 @@ public class StreetVendingServiceImpl implements StreetVendingService {
 							"Unsupported addressType: " + type);
 				}
 			}
+			if (sameAsPermanent && detail.getCorrespondenceAddressId() == null) {
+				detail.setCorrespondenceAddressId(detail.getPermanentAddressId());
+			}
 		}
 	}
-
+	
 	/**
-	 * Batch-enriches primary vendor details and addresses from {@code egov-user}
-	 * using {@code vendorUuid}, {@code permanentAddressId}, and {@code correspondenceAddressId}
-	 * on {@link StreetVendingDetail}.
+	 * Checks whether {@code additionalInfo.isAddressSame} is {@code true}.
 	 *
-	 * @param applications list of street-vending applications to enrich
-	 * @param requestInfo  standard UPYOG request metadata
+	 * @param additionalInfo application {@code additionalInfo} map
+	 * @return {@code true} if permanent and correspondence addresses are marked as same
 	 */
-	private void enrichApplicationsFromUserService(List<StreetVendingDetail> applications, RequestInfo requestInfo) {
-		if (CollectionUtils.isEmpty(applications)) {
-			return;
+	@SuppressWarnings("unchecked")
+	private boolean isAddressSameInAdditionalInfo(Object additionalInfo) {
+		if (!(additionalInfo instanceof Map)) {
+			return false;
 		}
-		String tenantId = applications.get(0).getTenantId();
-		Set<String> vendorUuids = applications.stream()
-				.map(StreetVendingDetail::getVendorUuid)
-				.filter(StringUtils::isNotBlank)
-				.collect(Collectors.toSet());
-
-		Set<Long> addressIds = applications.stream()
-				.flatMap(app -> java.util.stream.Stream.of(app.getPermanentAddressId(), app.getCorrespondenceAddressId()))
-				.filter(Objects::nonNull)
-				.collect(Collectors.toSet());
-
-		Map<String, Map<String, Object>> usersByUuid = vendorUuids.isEmpty()
-				? Collections.emptyMap()
-				: userIdentityResolutionService.fetchRawUsersByUuids(requestInfo, vendorUuids, tenantId);
-		Map<Long, AddressV2> addressesById = addressIds.isEmpty()
-				? Collections.emptyMap()
-				: userIdentityResolutionService.fetchAddressesByIds(requestInfo, addressIds, tenantId);
-
-		for (StreetVendingDetail app : applications) {
-			if (StringUtils.isNotBlank(app.getVendorUuid())) {
-				Map<String, Object> userMap = usersByUuid.get(app.getVendorUuid());
-				if (userMap != null) {
-					if (app.getVendorDetail() == null) {
-						app.setVendorDetail(new ArrayList<>());
-					}
-					boolean hasVendor = app.getVendorDetail().stream()
-							.anyMatch(v -> StreetVendingConstants.RELATIONSHIP_TYPE_VENDOR
-									.equalsIgnoreCase(v.getRelationshipType()));
-					if (!hasVendor) {
-						VendorDetail primaryVendor = VendorDetail.builder()
-								.applicationId(app.getApplicationId())
-								.relationshipType(StreetVendingConstants.RELATIONSHIP_TYPE_VENDOR)
-								.userUuid(app.getVendorUuid())
-								.build();
-						userAddressMapper.enrichVendorFromUserMap(primaryVendor, userMap);
-						applyAdditionalInfoFallback(primaryVendor, app.getAdditionalInfo());
-						app.getVendorDetail().add(0, primaryVendor);
-					}
-				}
-			}
-
-			List<Address> enrichedAddresses = new ArrayList<>();
-			if (app.getPermanentAddressId() != null) {
-				Address perm = userAddressMapper.toSvAddress(
-						addressesById.get(app.getPermanentAddressId()), app.getVendorUuid());
-				if (perm != null) {
-					enrichedAddresses.add(perm);
-				}
-			}
-			if (app.getCorrespondenceAddressId() != null) {
-				Address corr = userAddressMapper.toSvAddress(
-						addressesById.get(app.getCorrespondenceAddressId()), app.getVendorUuid());
-				if (corr != null) {
-					enrichedAddresses.add(corr);
-				}
-			}
-			if (!enrichedAddresses.isEmpty()) {
-				app.setAddressDetails(enrichedAddresses);
-			}
-		}
+		Object flag = ((Map<String, Object>) additionalInfo).get("isAddressSame");
+		return Boolean.TRUE.equals(flag) || "true".equalsIgnoreCase(String.valueOf(flag));
 	}
 
 	/**
@@ -765,158 +728,6 @@ public class StreetVendingServiceImpl implements StreetVendingService {
 		return requestInfo.getUserInfo().getRoles().stream()
 				.filter(r -> StringUtils.isNotBlank(r.getCode()))
 				.anyMatch(r -> allowedOnBehalfRoles.contains(r.getCode().trim().toUpperCase()));
-	}
-
-	/** {@inheritDoc} */
-	@Override
-	public Map<String, Integer> backfillLegacyApplications(RequestInfo requestInfo, String tenantId, int limit) {
-		if (!config.isBackfillEnabled()) {
-			throw new CustomException(StreetVendingConstants.UNAUTHORIZED_ROLE, "Backfill endpoint is disabled");
-		}
-		if (isCitizenCaller(requestInfo)) {
-			throw new CustomException(StreetVendingConstants.UNAUTHORIZED_ROLE,
-					"Caller is not authorized to run backfill");
-		}
-		int maxLimit = config.getBackfillMaxLimit();
-		if (maxLimit <= 0) {
-			throw new CustomException(StreetVendingConstants.INVALID_APPLICATION,
-					"sv.backfill.max.limit must be greater than 0");
-		}
-		if (limit > maxLimit) {
-			throw new CustomException(StreetVendingConstants.INVALID_APPLICATION,
-					"limit exceeds configured sv.backfill.max.limit (" + maxLimit + ")");
-		}
-		int effectiveLimit = limit > 0 ? limit : maxLimit;
-		List<StreetVendingDetail> candidates = streetVendingRepository.findApplicationsNeedingBackfill(
-				tenantId, effectiveLimit);
-		int updated = 0;
-		int failed = 0;
-
-		for (StreetVendingDetail candidate : candidates) {
-			try {
-				List<StreetVendingDetail> fullApps = streetVendingRepository.getStreetVendingApplications(
-						StreetVendingSearchCriteria.builder()
-								.tenantId(candidate.getTenantId())
-								.applicationNumber(candidate.getApplicationNo())
-								.build());
-				if (CollectionUtils.isEmpty(fullApps)) {
-					continue;
-				}
-				StreetVendingDetail app = fullApps.get(0);
-				encryptionService.decryptObject(app, requestInfo);
-
-				VendorDetail primaryVendor = CollectionUtils.isEmpty(app.getVendorDetail()) ? null
-						: app.getVendorDetail().stream()
-								.filter(v -> StreetVendingConstants.RELATIONSHIP_TYPE_VENDOR
-										.equalsIgnoreCase(v.getRelationshipType()))
-								.findFirst()
-								.orElse(null);
-
-				String vendorUuid = candidate.getVendorUuid();
-				if (StringUtils.isBlank(vendorUuid) && primaryVendor != null) {
-					vendorUuid = userIdentityResolutionService.resolveOrCreateUserUuid(
-							requestInfo,
-							primaryVendor.getUserUuid(),
-							userAddressMapper.toUserInput(primaryVendor),
-							app.getTenantId(),
-							config.isAutoCreateUserDefault());
-				}
-				if (StringUtils.isBlank(vendorUuid)) {
-					failed++;
-					continue;
-				}
-
-				Long permId = candidate.getPermanentAddressId();
-				Long corrId = candidate.getCorrespondenceAddressId();
-				if ((permId == null || corrId == null) && primaryVendor != null) {
-					List<Address> archived = streetVendingRepository.findArchiveAddressesByVendorId(primaryVendor.getId());
-					for (Address addr : archived) {
-						if (permId == null && StreetVendingConstants.ADDRESS_TYPE_PERMANENT
-								.equalsIgnoreCase(addr.getAddressType())) {
-							permId = userIdentityResolutionService.createAddress(requestInfo, vendorUuid,
-									userAddressMapper.toAddressV2Input(addr,
-											StreetVendingConstants.ADDRESS_TYPE_PERMANENT, app.getTenantId()));
-						} else if (corrId == null && StreetVendingConstants.ADDRESS_TYPE_CORRESPONDENCE
-								.equalsIgnoreCase(addr.getAddressType())) {
-							corrId = userIdentityResolutionService.createAddress(requestInfo, vendorUuid,
-									userAddressMapper.toAddressV2Input(addr,
-											StreetVendingConstants.ADDRESS_TYPE_CORRESPONDENCE, app.getTenantId()));
-						}
-					}
-				}
-
-				streetVendingRepository.updateBackfilledIds(app.getApplicationId(), vendorUuid, permId, corrId);
-				updated++;
-			} catch (Exception ex) {
-				log.error("Failed to backfill application {}: {}", candidate.getApplicationNo(), ex.getMessage());
-				failed++;
-			}
-		}
-
-		Map<String, Integer> summary = new java.util.HashMap<>();
-		summary.put("processed", candidates.size());
-		summary.put("updated", updated);
-		summary.put("failed", failed);
-		return summary;
-	}
-
-	/**
-	 * Saves primary vendor personal/SV-specific attributes into {@code detail.additionalInfo.primaryVendor}
-	 * as a fallback when {@code egov-user} profile fields are not updated.
-	 *
-	 * @param detail        target street-vending application
-	 * @param primaryVendor primary vendor details from the create request
-	 */
-	@SuppressWarnings("unchecked")
-	private void storePrimaryVendorInAdditionalInfo(StreetVendingDetail detail, VendorDetail primaryVendor) {
-		if (detail == null || primaryVendor == null) {
-			return;
-		}
-		Map<String, Object> additional = (detail.getAdditionalInfo() instanceof Map)
-				? new java.util.LinkedHashMap<>((Map<String, Object>) detail.getAdditionalInfo())
-				: new java.util.LinkedHashMap<>();
-		Map<String, Object> pv = new java.util.LinkedHashMap<>();
-		if (StringUtils.isNotBlank(primaryVendor.getName())) pv.put("name", primaryVendor.getName());
-		if (StringUtils.isNotBlank(primaryVendor.getFatherName())) pv.put("fatherName", primaryVendor.getFatherName());
-		if (StringUtils.isNotBlank(primaryVendor.getDob())) pv.put("dob", primaryVendor.getDob());
-		if (primaryVendor.getGender() != null) pv.put("gender", primaryVendor.getGender().toString());
-		if (StringUtils.isNotBlank(primaryVendor.getEmailId())) pv.put("emailId", primaryVendor.getEmailId());
-		if (StringUtils.isNotBlank(primaryVendor.getMobileNo())) pv.put("mobileNo", primaryVendor.getMobileNo());
-		if (StringUtils.isNotBlank(primaryVendor.getUserCategory())) pv.put("userCategory", primaryVendor.getUserCategory());
-		if (StringUtils.isNotBlank(primaryVendor.getSpecialCategory())) pv.put("specialCategory", primaryVendor.getSpecialCategory());
-		if (!pv.isEmpty()) {
-			additional.put("primaryVendor", pv);
-			detail.setAdditionalInfo(additional);
-		}
-	}
-
-	/**
-	 * Populates any blank fields on {@code target} from {@code additionalInfo.primaryVendor}
-	 * when {@code egov-user} profile fields are missing.
-	 *
-	 * @param target         enriched primary {@link VendorDetail}
-	 * @param additionalInfo application {@code additionalInfo} map
-	 */
-	@SuppressWarnings("unchecked")
-	private void applyAdditionalInfoFallback(VendorDetail target, Object additionalInfo) {
-		if (target == null || !(additionalInfo instanceof Map)) {
-			return;
-		}
-		Object pvObj = ((Map<String, Object>) additionalInfo).get("primaryVendor");
-		if (!(pvObj instanceof Map)) {
-			return;
-		}
-		Map<String, Object> pv = (Map<String, Object>) pvObj;
-		if (StringUtils.isBlank(target.getName()) && pv.get("name") != null) target.setName(pv.get("name").toString());
-		if (StringUtils.isBlank(target.getFatherName()) && pv.get("fatherName") != null) target.setFatherName(pv.get("fatherName").toString());
-		if (StringUtils.isBlank(target.getDob()) && pv.get("dob") != null) target.setDob(pv.get("dob").toString());
-		if (target.getGender() == null && pv.get("gender") != null && !pv.get("gender").toString().isEmpty()) {
-			target.setGender(pv.get("gender").toString().charAt(0));
-		}
-		if (StringUtils.isBlank(target.getEmailId()) && pv.get("emailId") != null) target.setEmailId(pv.get("emailId").toString());
-		if (StringUtils.isBlank(target.getMobileNo()) && pv.get("alternateMobileNo") != null) target.setMobileNo(pv.get("alternateMobileNo").toString());
-		if (StringUtils.isBlank(target.getUserCategory()) && pv.get("userCategory") != null) target.setUserCategory(pv.get("userCategory").toString());
-		if (StringUtils.isBlank(target.getSpecialCategory()) && pv.get("specialCategory") != null) target.setSpecialCategory(pv.get("specialCategory").toString());
 	}
 
 	/**
