@@ -38,6 +38,7 @@ class StreetVendingQueryBuilderTest {
         String query = queryBuilder.getStreetVendingSearchQuery(criteria, params);
 
         assertThat(query).contains("sv.vendor_uuid IN ( ?)");
+        assertThat(query).doesNotContain("eg_sv_address_detail ");
         assertThat(params).contains("citizen-uuid-1");
     }
 }

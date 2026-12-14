@@ -16,23 +16,11 @@ ALTER TABLE public.eg_sv_vendor_detail_auditdetails
 ALTER TABLE public.eg_sv_document_detail
     ADD COLUMN IF NOT EXISTS additional_info jsonb;
 
-ALTER TABLE public.eg_sv_document_detail_auditdetails
-    ADD COLUMN IF NOT EXISTS additional_info jsonb;
-
 ALTER TABLE public.eg_sv_bank_detail
-    ADD COLUMN IF NOT EXISTS additional_info jsonb;
-
-ALTER TABLE public.eg_sv_bank_detail_auditdetails
     ADD COLUMN IF NOT EXISTS additional_info jsonb;
 
 ALTER TABLE public.eg_sv_operation_time_detail
     ADD COLUMN IF NOT EXISTS additional_info jsonb;
 
-ALTER TABLE public.eg_sv_operation_time_detail_auditdetails
-    ADD COLUMN IF NOT EXISTS additional_info jsonb;
-
 ALTER TABLE public.eg_sv_beneficiary_schemes_detail
-    ADD COLUMN IF NOT EXISTS additional_info jsonb;
-
-ALTER TABLE public.eg_sv_beneficiary_schemes_detail_auditdetails
     ADD COLUMN IF NOT EXISTS additional_info jsonb;

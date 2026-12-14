@@ -134,4 +134,32 @@ class UserIdentityResolutionServiceTest {
 		assertThrows(CustomException.class,
 				() -> service.createAddress(new RequestInfo(), "user-uuid", target));
 	}
+
+	/**
+	 * Verifies that {@code fetchAddressesByIds} does not send {@code status("ALL")}
+	 * (which egov-user rejects/returns empty for), so egov-user defaults to {@code active}.
+	 */
+	@Test
+	void fetchAddressesByIds_omitsStatusSoEgovUserDefaultsToActive_returnsAddress() {
+		when(properties.getUserHost()).thenReturn("http://localhost:8082");
+		when(properties.getUserAddressSearchEndpoint()).thenReturn("/user/address/_search");
+
+		AddressV2 activeAddr = AddressV2.builder().id(101L).type("PERMANENT").pinCode("110001").build();
+		AddressResponse activeResponse = AddressResponse.builder().address(List.of(activeAddr)).build();
+		AddressResponse emptyResponse = AddressResponse.builder().address(List.of()).build();
+
+		when(serviceRequestRepository.fetchResult(any(), any())).thenAnswer(invocation -> {
+			Object req = invocation.getArgument(1);
+			if (req instanceof org.upyog.sv.user.model.AddressSearchRequest searchReq) {
+				if (searchReq.getStatus() == null || "active".equalsIgnoreCase(searchReq.getStatus())) {
+					return objectMapper.convertValue(activeResponse, Map.class);
+				}
+			}
+			return objectMapper.convertValue(emptyResponse, Map.class);
+		});
+
+		Map<Long, AddressV2> result = service.fetchAddressesByIds(new RequestInfo(), List.of(101L), "pg.citya");
+		assertEquals(1, result.size());
+		assertEquals("110001", result.get(101L).getPinCode());
+	}
 }

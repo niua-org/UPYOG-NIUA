@@ -47,6 +47,10 @@ import org.upyog.sv.web.models.workflow.State;
 import lombok.NonNull;
 import lombok.extern.slf4j.Slf4j;
 
+/**
+ * Core service implementation for street-vending application creation, summary/detail search,
+ * workflow updates, drafts, and legacy {@code egov-user} backfill.
+ */
 @Service
 @Slf4j
 public class StreetVendingServiceImpl implements StreetVendingService {
@@ -527,7 +531,7 @@ public class StreetVendingServiceImpl implements StreetVendingService {
 	private StreetVendingDetail copyFieldsToBeEncrypted(StreetVendingDetail detail) {
 		return StreetVendingDetail.builder()
 				.vendorDetail(detail.getVendorDetail() != null
-						? detail.getVendorDetail().stream().map(VendorDetail::new).toList()
+						? detail.getVendorDetail().stream().map(VendorDetail::new).collect(Collectors.toList())
 						: null)
 				.bankDetail(detail.getBankDetail() != null ? new BankDetail(detail.getBankDetail()) : null).build();
 	}
@@ -583,11 +587,9 @@ public class StreetVendingServiceImpl implements StreetVendingService {
 			vendorUuid = callerUuid;
 			detail.setVendorUuid(vendorUuid);
 			if (primaryVendor != null) {
-				storePrimaryVendorInAdditionalInfo(detail, primaryVendor);
 				detail.getVendorDetail().remove(primaryVendor);
 			}
 		} else if (primaryVendor != null) {
-			storePrimaryVendorInAdditionalInfo(detail, primaryVendor);
 			String existingUuid = StringUtils.isNotBlank(detail.getVendorUuid())
 					? detail.getVendorUuid()
 					: primaryVendor.getUserUuid();
@@ -771,6 +773,10 @@ public class StreetVendingServiceImpl implements StreetVendingService {
 		if (!config.isBackfillEnabled()) {
 			throw new CustomException(StreetVendingConstants.UNAUTHORIZED_ROLE, "Backfill endpoint is disabled");
 		}
+		if (isCitizenCaller(requestInfo)) {
+			throw new CustomException(StreetVendingConstants.UNAUTHORIZED_ROLE,
+					"Caller is not authorized to run backfill");
+		}
 		int maxLimit = config.getBackfillMaxLimit();
 		if (maxLimit <= 0) {
 			throw new CustomException(StreetVendingConstants.INVALID_APPLICATION,
@@ -781,7 +787,8 @@ public class StreetVendingServiceImpl implements StreetVendingService {
 					"limit exceeds configured sv.backfill.max.limit (" + maxLimit + ")");
 		}
 		int effectiveLimit = limit > 0 ? limit : maxLimit;
-		List<StreetVendingDetail> candidates = streetVendingRepository.findApplicationsNeedingBackfill(tenantId, effectiveLimit);
+		List<StreetVendingDetail> candidates = streetVendingRepository.findApplicationsNeedingBackfill(
+				tenantId, effectiveLimit);
 		int updated = 0;
 		int failed = 0;
 
@@ -907,7 +914,7 @@ public class StreetVendingServiceImpl implements StreetVendingService {
 			target.setGender(pv.get("gender").toString().charAt(0));
 		}
 		if (StringUtils.isBlank(target.getEmailId()) && pv.get("emailId") != null) target.setEmailId(pv.get("emailId").toString());
-		if (StringUtils.isBlank(target.getMobileNo()) && pv.get("mobileNo") != null) target.setMobileNo(pv.get("mobileNo").toString());
+		if (StringUtils.isBlank(target.getMobileNo()) && pv.get("alternateMobileNo") != null) target.setMobileNo(pv.get("alternateMobileNo").toString());
 		if (StringUtils.isBlank(target.getUserCategory()) && pv.get("userCategory") != null) target.setUserCategory(pv.get("userCategory").toString());
 		if (StringUtils.isBlank(target.getSpecialCategory()) && pv.get("specialCategory") != null) target.setSpecialCategory(pv.get("specialCategory").toString());
 	}

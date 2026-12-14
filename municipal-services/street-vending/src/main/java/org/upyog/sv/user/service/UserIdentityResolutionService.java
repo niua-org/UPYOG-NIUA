@@ -265,15 +265,17 @@ public class UserIdentityResolutionService {
             }
             return response.getAddress().get(0).getId();
         } catch (ServiceCallException e) {
-            if (e.getMessage() != null && e.getMessage().contains(StreetVendingConstants.DUPLICATE_ADDRESS)) {
+            // egov-tracer's ServiceCallException(String) stores the response body in getError() and leaves getMessage() null
+            String errorDetail = e.getError() != null ? e.getError() : e.getMessage();
+            if (errorDetail != null && errorDetail.contains(StreetVendingConstants.DUPLICATE_ADDRESS)) {
                 Long existingId = findExistingAddressId(requestInfo, userUuid, address);
                 if (existingId != null) {
                     return existingId;
                 }
             }
-            log.error("Error calling egov-user /address/_create", e);
+            log.error("Error calling egov-user /address/_create: {}", errorDetail, e);
             throw new CustomException(StreetVendingConstants.ADDRESS_CREATION_FAILED,
-                    "Error creating address in egov-user: " + e.getMessage());
+                    "Error creating address in egov-user: " + errorDetail);
         }
     }
 
@@ -352,7 +354,6 @@ public class UserIdentityResolutionService {
                     .requestInfo(requestInfo)
                     .id(id)
                     .tenantId(tenantId)
-                    .status("ALL")
                     .build();
             try {
                 Object raw = serviceRequestRepository.fetchResult(new StringBuilder(uri), searchRequest);
