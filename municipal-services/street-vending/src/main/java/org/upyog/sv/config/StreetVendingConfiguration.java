@@ -249,7 +249,7 @@ public class StreetVendingConfiguration {
 	private boolean backfillEnabled;
 
 	/** Maximum number of applications processed per backfill request. */
-	@Value("${sv.backfill.max.limit}")
-	private int backfillMaxLimit;
+	@Value("${sv.backfill.batch.size}")
+	private int backfillBatchSize;
  	
 }
