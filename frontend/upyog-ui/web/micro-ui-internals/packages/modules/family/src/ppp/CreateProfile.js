@@ -7,7 +7,6 @@ import {
   Loader,
   TextInput,
   Toast,
-  CardLabelError,
   DatePicker,
   MobileNumber
 } from "@nudmcdgnpm/digit-ui-react-components";
@@ -19,25 +18,21 @@ import { validators } from "../utils/profileValidators";
 import DocumentUploadCard from "../utils/DocumentUploadCard";
 
 /**
- * CreateProfile — Step 1 ("Personal Details") of the Create Family flow.
+ * CreateProfile — Personal Details step of the Create Family / Join Family flow.
+ * Collects the member profile, relationship, identity and supporting documents,
+ * and specially-abled status. Certificate validity and disability percentage
+ * are required and saved only when the specially-abled status is Temporary.
  *
- * Designed according to Figma UI specification:
- * - Profile avatar upload with camera icon (UploadDrawer integration).
- * - Strictly 3-column per row layout across all screen rows.
- * - Missing dropdowns fully integrated:
- *   1. Relationship with HOF (relationWithHof)
- *   2. Identity Proof (identityProof) + document upload
- *   3. Date of Birth Proof (birthDocument) + document upload
- *   4. Caste Certificate (casteDocumentOptions) + document upload
- *   5. Divyang / Specially Abled Proof (disabilityDocumentOptions) + document upload
- * - Save as Draft & Save & Next actions.
- 
- * Maps an MDMS master list into standard Dropdown option objects.
+ * @param {Object} props
+ * @param {Object} props.config - Wizard step configuration, including its data key.
+ * @param {Function} props.onSelect - Saves the step and advances the wizard.
+ * @param {Object} props.formData - Existing profile data used to initialize the form.
+ * @returns {React.ReactElement} Personal Details form step.
  */
 
 
 /**
- * Format date value to YYYY-MM-DD for DatePicker component
+ * Formats a date value as YYYY-MM-DD for the DatePicker component.
  */
 const formatDateForInput = (dob) => {
   if (!dob) return "";
@@ -334,8 +329,8 @@ const CreateProfile = ({ config, onSelect, formData }) => {
 
   const [speciallyAbled, setSpeciallyAbled] = useState(saved.speciallyAbled || null);
   const divyangStatusOptions = [
-    { code: "PERMANENT", name: t("PERMANENT", "Permanent") },
-    { code: "TEMPORARY", name: t("TEMPORARY", "Temporary") },
+    { code: "PERMANENT", name: t("PERMANENT") },
+    { code: "TEMPORARY", name: t("TEMPORARY") },
   ];
   const isTemporaryDivyang = form.divyangStatus?.code === "TEMPORARY";
   // Prefill Birth Location after LocalityType MDMS options are loaded
@@ -714,9 +709,9 @@ const CreateProfile = ({ config, onSelect, formData }) => {
         nextErrors.disabilityPercentage = "PROFILE_DISABILITY_PERCENTAGE_REQUIRED";
       }
       if (!form.disabilityIssuer) nextErrors.disabilityIssuer = "PROFILE_DISABILITY_ISSUER_REQUIRED";
-      if (!form.disabilityValidUntil) {
+      if (isTemporaryDivyang && !form.disabilityValidUntil) {
         nextErrors.disabilityValidUntil = "PROFILE_DISABILITY_VALIDITY_REQUIRED";
-      } else if (getDisabilityValidUntilError(form.disabilityValidUntil)) {
+      } else if (isTemporaryDivyang && getDisabilityValidUntilError(form.disabilityValidUntil)) {
         nextErrors.disabilityValidUntil = getDisabilityValidUntilError(form.disabilityValidUntil);
       }
       if (!disabilityProofType) nextErrors.disabilityProofType = "PROFILE_SELECT_DOC_TYPE";
@@ -766,6 +761,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
     caste,
     divyangStatus: isSpeciallyAbled ? form.divyangStatus : null,
     disabilityPercentage: isSpeciallyAbled && isTemporaryDivyang ? form.disabilityPercentage : "",
+    disabilityValidUntil: isSpeciallyAbled && isTemporaryDivyang ? form.disabilityValidUntil : "",
     casteProof: needsCasteProof ? casteProofFile : null,
     casteProofType,
     speciallyAbled,
@@ -921,7 +917,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
           {/* Row 1 */}
           <FormField
             label={t("PROFILE_FIRST_NAME")}
-            labelSuffix={<span style={{ color: "#A82227" }}> {t("PROFILE_AS_PER_AADHAAR")}</span>}
+            labelSuffix={<span style={{ color: "#A82227" }}> ({t("PROFILE_AS_PER_AADHAAR")})</span>}
             required
             error={errors.firstName}
             t={t}
@@ -938,7 +934,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
 
           <FormField
             label={t("PROFILE_LAST_NAME")}
-            labelSuffix={<span style={{ color: "#A82227" }}> {t("PROFILE_AS_PER_AADHAAR")}</span>}
+            labelSuffix={<span style={{ color: "#A82227" }}> ({t("PROFILE_AS_PER_AADHAAR")})</span>}
             t={t}
           >
             <TextInput
@@ -953,7 +949,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
 
           <FormField
             label={t("CORE_COMMON_PROFILE_GENDER")}
-            labelSuffix={<span style={{ color: "#A82227" }}> {t("PROFILE_AS_PER_AADHAAR")}</span>}
+            labelSuffix={<span style={{ color: "#A82227" }}> ({t("PROFILE_AS_PER_AADHAAR")})</span>}
             required
             error={errors.gender}
             t={t}
@@ -972,7 +968,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
 
           <FormField
             label={t("CORE_COMMON_PROFILE_DOB")}
-            labelSuffix={<span style={{ color: "#A82227" }}> {t("PROFILE_AS_PER_AADHAAR")}</span>}
+            labelSuffix={<span style={{ color: "#A82227" }}> ({t("PROFILE_AS_PER_AADHAAR")})</span>}
             required
             error={errors.dob}
             t={t}
@@ -989,7 +985,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
 
           <FormField
             label={t("PROFILE_AGE")}
-            labelSuffix={<span style={{ color: "#A82227" }}> {t("PROFILE_AS_PER_AADHAAR")}</span>}
+            labelSuffix={<span style={{ color: "#A82227" }}> ({t("PROFILE_AS_PER_AADHAAR")})</span>}
             required
             error={errors.age}
             t={t}
@@ -1000,7 +996,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
           {/* Row 2 */}
           <FormField
             label={t("CORE_COMMON_PROFILE_MOBILE_NUMBER")}
-            labelSuffix={<span style={{ color: "#A82227" }}> {t("PROFILE_AS_PER_AADHAAR")}</span>}
+            labelSuffix={<span style={{ color: "#A82227" }}> ({t("PROFILE_AS_PER_AADHAAR")})</span>}
             required
             error={errors.mobileNumber}
             t={t}
@@ -1022,7 +1018,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
             />
           </FormField>
 
-          <FormField label={t("CORE_COMMON_PROFILE_EMAIL")} labelSuffix={<span style={{ color: "#A82227" }}> {t("PROFILE_AS_PER_AADHAAR")}</span>} required error={errors.emailId} t={t}>
+          <FormField label={t("CORE_COMMON_PROFILE_EMAIL")} labelSuffix={<span style={{ color: "#A82227" }}> ({t("PROFILE_AS_PER_AADHAAR")})</span>} required error={errors.emailId} t={t}>
             <TextInput
               t={t}
               type="email"
@@ -1272,7 +1268,11 @@ const CreateProfile = ({ config, onSelect, formData }) => {
                 selected={form.divyangStatus}
                 select={(value) => {
                   setFieldValue("divyangStatus", value);
-                  if (value?.code !== "TEMPORARY") setFieldValue("disabilityPercentage", "");
+                  if (value?.code !== "TEMPORARY") {
+                    setFieldValue("disabilityPercentage", "");
+                    setFieldValue("disabilityValidUntil", "");
+                    setErrors((prev) => ({ ...prev, disabilityValidUntil: null }));
+                  }
                 }}
                 option={divyangStatusOptions}
                 optionKey="name"
@@ -1327,35 +1327,32 @@ const CreateProfile = ({ config, onSelect, formData }) => {
                   disable={isViewMode}
                 />
               </FormField>
-              <FormField label={t("PROFILE_DISABILITY_VALID_UNTIL")} required t={t}>
-                <DatePicker
-                  date={form.disabilityValidUntil}
-                  onChange={(value) => {
-                    if (value && !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-                      setForm((prev) => ({ ...prev, disabilityValidUntil: "" }));
+              {isTemporaryDivyang && (
+                <FormField label={t("PROFILE_DISABILITY_VALID_UNTIL")} required error={errors.disabilityValidUntil} t={t}>
+                  <DatePicker
+                    date={form.disabilityValidUntil}
+                    onChange={(value) => {
+                      if (value && !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+                        setForm((prev) => ({ ...prev, disabilityValidUntil: "" }));
+                        setErrors((prev) => ({
+                          ...prev,
+                          disabilityValidUntil: "PROFILE_DISABILITY_VALIDITY_REQUIRED",
+                        }));
+                        return;
+                      }
+                      setForm((prev) => ({ ...prev, disabilityValidUntil: value }));
                       setErrors((prev) => ({
                         ...prev,
-                        disabilityValidUntil: "PROFILE_DISABILITY_VALIDITY_REQUIRED",
+                        disabilityValidUntil: getDisabilityValidUntilError(value),
                       }));
-                      return;
-                    }
-                    setForm((prev) => ({ ...prev, disabilityValidUntil: value }));
-                    setErrors((prev) => ({
-                      ...prev,
-                      disabilityValidUntil: getDisabilityValidUntilError(value),
-                    }));
-                  }}
-                  placeholder="DD/MM/YYYY"
-                  min={getTomorrow()}
-                  max="9999-12-31"
-                  disabled={isViewMode}
-                />
-                {errors.disabilityValidUntil && (
-                  <CardLabelError>
-                    {t(errors.disabilityValidUntil)}
-                  </CardLabelError>
-                )}
-              </FormField>
+                    }}
+                    placeholder="DD/MM/YYYY"
+                    min={getTomorrow()}
+                    max="9999-12-31"
+                    disabled={isViewMode}
+                  />
+                </FormField>
+              )}
               <DocumentUploadCard
                 label={t("PROFILE_DISABILITY_PROOF")}
                 required={true}

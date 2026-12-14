@@ -5,28 +5,35 @@ import { FormField } from "../utils";
 import { formatMasterOptions } from "../utils";
 
 /**
- * OtherDetails — Step ("Other Details") of the Create Family flow (PPP).
+ * OtherDetails — Other Details step of the Create Family flow (PPP).
  *
  * Sections:
  *  1. Agriculture Property Details
- *       Do you own agricultural land?* -> Yes -> locality type -> multi-entry list of land parcels.
- *       Each entry: Is land located in State?* -> District*, Ward/Village*, Unit of land*, Land Area*
- *       "+ Add More Agriculture Land" button adds a new blank entry (no max limit).
- *       Delete button on each card (first card cannot be deleted when list has only 1 entry).
+ *       Do you own agricultural land?* -> Yes -> each entry starts with its locality type
+ *       (Urban/Rural), followed by in-state, district, ward/village, unit, and area fields.
+ *       "+ Add More Agriculture Land" is available after the current entry is complete
+ *       and appends a blank entry below it without removing completed entries.
+ *       Entries can be removed individually while retaining at least one entry.
  *  2. Education Details
  *       Highest Education Qualification*, Passing Year (optional when BELOW_10TH),
  *       Bank Account?* -> Yes -> Bank Account Number*, IFSC Code*, Branch Name*, Account Holder Name*, Bank Name*
  *
- * How it works:
- *  - Same step contract as CreateProfile: props `{arker-index=4 reference-tracker> t, config, onSelect, formData }`,
- *    prefills from `formData[config.key]`acker> and returns everything as ONE object via `onSelect(config.key, ...)`.
- *  - Agriculture land stored as `agricultureList` array (same pattern as VehicleDetails vehicleList).
+ * Data and validation:
+ *  - Prefills from `formData[config.key]` and returns the step data through `onSelect`.
+ *  - Agriculture parcels and their locality types are stored in the `agricultureList` array.
  *  - Dropdown values stored as option objects ({ code, name | i18nKey }); payload builders read `.code`.
  *  - Bank fields cleared when "Bank Account" is No; land list reset when ownsAgriculturalLand → No.
  *  - Account number: 9–18 digits. IFSC: 11 chars (AAAA0XXXXXX), auto-uppercased.
  *  - Branch Name auto-filled from IFSC (ifsc.razorpay.com); editable only if lookup unreachable.
- *  - "Save & Next" disabled until all mandatory visible fields are valid.
+ *  - "Save & Next" is disabled until all mandatory visible fields are valid.
  *  - `?mode=view` or `config.isViewMode` renders everything read-only.
+ *
+ * @param {Object} props
+ * @param {Function} props.t - Translation function.
+ * @param {Object} props.config - Wizard step configuration, including its data key.
+ * @param {Function} props.onSelect - Saves the step data and advances the wizard.
+ * @param {Object} props.formData - Existing step data used to initialize the form.
+ * @returns {React.ReactElement} Other Details form step.
  */
 
 const YES_NO_OPTIONS = [
@@ -61,6 +68,7 @@ const fetchBranchByIfsc = async (ifsc, signal) => {
 // Helper to create a blank agriculture land entry
 const createBlankLand = () => ({
   id: `land-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
+  localityType: null,
   landLocatedInState: null,
   district: null,
   wardVillage: null,
@@ -93,12 +101,16 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
   // Agriculture land list — restore from saved.agricultureList or migrate from old flat fields
   const [agricultureList, setAgricultureList] = useState(() => {
     if (Array.isArray(saved.agricultureList) && saved.agricultureList.length > 0) {
-      return saved.agricultureList;
+      return saved.agricultureList.map((land, idx) => ({
+        ...land,
+        localityType: land.localityType || (idx === 0 ? saved.agricultureLocalityType : null),
+      }));
     }
     // backward-compat: old flat fields → single entry
     if (saved.landLocatedInState || saved.district || saved.wardVillage) {
       return [{
         id: "land-initial",
+        localityType: saved.agricultureLocalityType || null,
         landLocatedInState: saved.landLocatedInState || null,
         district: saved.district || null,
         wardVillage: saved.wardVillage || null,
@@ -106,7 +118,10 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
         landArea: saved.landArea || "",
       }];
     }
-    return [createBlankLand()];
+    return [{
+      ...createBlankLand(),
+      localityType: saved.agricultureLocalityType || null,
+    }];
   });
 
   const [landErrors, setLandErrors] = useState({});
@@ -125,13 +140,20 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
   };
 
   const handleAddLand = () => {
-    if (isViewMode) return;
+    const lastLand = agricultureList[agricultureList.length - 1];
+    if (isViewMode || !ownsAgriculturalLand || !lastLand || Object.keys(collectLandErrors(lastLand)).length) return;
     setAgricultureList((prev) => [...prev, createBlankLand()]);
+    setLandErrors({});
   };
 
   const handleRemoveLand = (id) => {
     if (isViewMode || agricultureList.length <= 1) return;
-    setAgricultureList((prev) => prev.filter((l) => l.id !== id));
+    const remainingLand = agricultureList.filter((l) => l.id !== id);
+    setAgricultureList(remainingLand);
+    setForm((prev) => ({
+      ...prev,
+      agricultureLocalityType: remainingLand[0]?.localityType || null,
+    }));
     setLandErrors((prev) => {
       const next = { ...prev };
       delete next[id];
@@ -165,7 +187,6 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
   } = familyDetails;
 
   const ownsAgriculturalLand = form.ownsAgriculturalLand?.code === "YES";
-  const showAgriculturalDetails = ownsAgriculturalLand && !!form.agricultureLocalityType;
   const showBankDetails = form.hasBankAccount?.code === "YES";
   const isBelow10th = form.highestEducation?.code === "BELOW_10TH";
 
@@ -194,6 +215,10 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
   // Validate a single land entry — returns error map for that entry
   const collectLandErrors = (land) => {
     const e = {};
+    if (!land.localityType) {
+      e.localityType = "CORE_COMMON_REQUIRED_ERRMSG";
+      return e;
+    }
     if (!land.landLocatedInState) e.landLocatedInState = "CORE_COMMON_REQUIRED_ERRMSG";
     if (land.landLocatedInState?.code === "YES") {
       if (!land.district) e.district = "CORE_COMMON_REQUIRED_ERRMSG";
@@ -208,9 +233,6 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
   const collectErrors = () => {
     const nextErrors = {};
     if (!form.ownsAgriculturalLand) nextErrors.ownsAgriculturalLand = "CORE_COMMON_REQUIRED_ERRMSG";
-    if (ownsAgriculturalLand && !form.agricultureLocalityType) {
-      nextErrors.agricultureLocalityType = "CORE_COMMON_REQUIRED_ERRMSG";
-    }
     if (!form.highestEducation) nextErrors.highestEducation = "CORE_COMMON_REQUIRED_ERRMSG";
     if (form.highestEducation && !isBelow10th && !form.passingYear) nextErrors.passingYear = "CORE_COMMON_REQUIRED_ERRMSG";
     if (!form.hasBankAccount) nextErrors.hasBankAccount = "CORE_COMMON_REQUIRED_ERRMSG";
@@ -230,9 +252,9 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
 
   // All land entries valid?
   const allLandValid = useMemo(() => {
-    if (!showAgriculturalDetails) return true;
+    if (!ownsAgriculturalLand) return true;
     return agricultureList.every((land) => Object.keys(collectLandErrors(land)).length === 0);
-  }, [agricultureList, showAgriculturalDetails]);
+  }, [agricultureList, ownsAgriculturalLand]);
 
   const isFormComplete = Object.keys(collectErrors()).length === 0 && allLandValid;
 
@@ -241,7 +263,7 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
     setErrors(nextErrors);
     // Validate each land entry and collect per-id errors
     const nextLandErrors = {};
-  if (showAgriculturalDetails) {                    // ← add this guard
+  if (ownsAgriculturalLand) {
     agricultureList.forEach((land) => {
       const e = collectLandErrors(land);
       if (Object.keys(e).length > 0) nextLandErrors[land.id] = e;
@@ -256,7 +278,7 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
     if (isViewMode || validate()) {
       onSelect(config.key, {
         ...form,
-        agricultureList: showAgriculturalDetails ? agricultureList : [],
+        agricultureList: ownsAgriculturalLand ? agricultureList : [],
       });
     }
   };
@@ -299,33 +321,14 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
               disable={isViewMode}
             />
           </FormField>
-          {ownsAgriculturalLand && (
-            <FormField label={t("AGRICULTURE_LAND_PLACE")} required error={errors.agricultureLocalityType} t={t}>
-              <Dropdown
-                selected={form.agricultureLocalityType}
-                select={(value) => {
-                  setForm((prev) => ({ ...prev, agricultureLocalityType: value }));
-                  setErrors((prev) => ({ ...prev, agricultureLocalityType: null }));
-                  setLandErrors({});
-                }}
-                option={localityTypeOptions}
-                optionKey="i18nKey"
-                t={t}
-                placeholder={t("SELECT")}
-                disable={isViewMode}
-              />
-            </FormField>
-          )}
         </div>
 
-        {/* Multi-entry land cards */}
-        {showAgriculturalDetails && agricultureList.map((land, idx) => {
+        {ownsAgriculturalLand && agricultureList.map((land, idx) => {
           const entryErrors = landErrors[land.id] || {};
           const filteredVillageOptions = land.district
             ? VILLAGE_OPTIONS.filter((v) => v.Districts === land.district.code)
             : [];
-
-        const showLandLocation = land.landLocatedInState?.code === "YES";
+          const showLandLocation = land.localityType && land.landLocatedInState?.code === "YES";
 
           return (
             <div key={land.id} className="agriculture-card-container">
@@ -348,6 +351,26 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
               )}
 
         <div className="profile-grid-3col">
+          <FormField label={t("AGRICULTURE_LAND_PLACE")} required error={entryErrors.localityType} t={t}>
+            <Dropdown
+              selected={land.localityType}
+              select={(value) => {
+                updateLandById(land.id, { localityType: value });
+                if (idx === 0) setForm((prev) => ({ ...prev, agricultureLocalityType: value }));
+                setLandErrors((prev) => ({
+                  ...prev,
+                  [land.id]: { ...(prev[land.id] || {}), localityType: null },
+                }));
+              }}
+              option={localityTypeOptions}
+              optionKey="i18nKey"
+              t={t}
+              placeholder={t("SELECT")}
+              disable={isViewMode}
+            />
+          </FormField>
+          {land.localityType && (
+            <>
           <FormField label={t("PROFILE_AGRICULTURAL_LAND_IN_STATE")} required error={entryErrors.landLocatedInState} t={t}>
             <Dropdown
               selected={land.landLocatedInState}
@@ -443,17 +466,20 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
               </FormField>
             </>
           )}
+            </>
+          )}
         </div>
       </div>
     );
-  })}
+        })}
 
         {/* Add More button — same pattern as VehicleDetails */}
-        {showAgriculturalDetails && !isViewMode && (
+        {ownsAgriculturalLand && !isViewMode && (
           <button
             type="button"
             className="profile-tab profile-tab-active"
             onClick={handleAddLand}
+            disabled={!allLandValid}
           >
           {t("PROFILE_ADD_MORE_AGRICULTURE_LAND")}
           </button>

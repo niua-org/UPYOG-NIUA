@@ -9,8 +9,8 @@ import DocumentUploadCard from "../utils/DocumentUploadCard";
  *
  * Features:
  * - Radio selection for "Do you have an income source?" (Yes / No).
- * - Supports adding multiple income entries (no max limit currently; can be capped in future).
- * - "Add More Income" button below income cards.
+ * - Supports adding multiple income entries without a configured entry limit.
+ * - "+ Add More Income" button below the income cards.
  * - Individual Delete button for income cards (Income 1 cannot be removed if Yes).
  * - Independent Occupation, Annual Income, Tax ID validation/proof, and Income Proof upload per card.
  * - Keyed by stable `inc.id` (not index) to prevent async upload race conditions.
@@ -135,7 +135,7 @@ const IncomeDetails = ({ t, config, onSelect, formData }) => {
     setIncomeList((prev) => prev.map((inc) => (inc.id === id ? { ...inc, ...patch } : inc)));
   };
 
-  // Add another income card (no max limit currently; can add max limit condition here later)
+  // Append another income entry to the form.
   const handleAddIncome = () => {
     if (isViewMode) return;
     setIncomeList((prev) => [...prev, createBlankIncome()]);
