@@ -1,5 +1,6 @@
+import ReviewFormStep from "../../../../react-components/src/molecules/FormStep";
 import React, { useEffect, useState } from "react";
-import { FormStep, TextInput, CardLabel, Dropdown, LinkButton, Toast, SubmitBar } from "@nudmcdgnpm/digit-ui-react-components";
+import { FormStep as LegacyFormStep, TextInput, CardLabel, Dropdown, Toast, SubmitBar } from "@nudmcdgnpm/digit-ui-react-components";
 import { Controller, useForm } from "react-hook-form";
 import GIS from "./GIS";
 import Timeline from "../components/Timeline";
@@ -14,6 +15,7 @@ import ApplicationTable from "../components/inbox/ApplicationTable";
  */
 
 const SVBusinessDetails = ({ t, config, onSelect, userType, formData, editdata, previousData }) => {
+  const FormStep = config.inAccordion ? ReviewFormStep : LegacyFormStep;
   let validation = {};
   const user = Digit.UserService.getUser().info;
   const allCities = Digit.Hooks.sv.useTenants();
@@ -110,6 +112,9 @@ const SVBusinessDetails = ({ t, config, onSelect, userType, formData, editdata, 
    1. At least one day of the week is selected.
    2. If a day is selected, both the startTime and endTime for that day are filled.*/
 
+  const hasCompleteHours = daysOfOperation.some((day) => day.isSelected)
+    && daysOfOperation.every((day) => !day.isSelected || (day.startTime && day.endTime));
+
   const validateDaysOfOperation = () => {
     const atLeastOneDaySelected = daysOfOperation.some(day => day.startTime, day => day.endTime);
     return atLeastOneDaySelected;
@@ -162,7 +167,7 @@ const SVBusinessDetails = ({ t, config, onSelect, userType, formData, editdata, 
   // function to handle day time selection
   const onTimeChange = (index, time, value) => {
     let updatedDays = [...daysOfOperation];
-    updatedDays[index][time] = value;
+    updatedDays[index] = { ...updatedDays[index], [time]: value };
 
     if (updatedDays[index].startTime || updatedDays[index].endTime) {
       updatedDays[index].isSelected = true;
@@ -312,9 +317,7 @@ const SVBusinessDetails = ({ t, config, onSelect, userType, formData, editdata, 
     setIsOpen(!isOpen);
   }
 
-  const handleRemove = () => {
-    setIsOpen(!isOpen);
-  }
+  const closeGIS = () => setIsOpen(false);
 
   function onSave(location) {
     setlocation(location);
@@ -322,8 +325,6 @@ const SVBusinessDetails = ({ t, config, onSelect, userType, formData, editdata, 
   }
 
   function selectlocation(e) {
-    formData.businessDetails["location"] = (typeof e === 'object' && e !== null) ? e.target.value : e;
-    // setlocation((typeof e === 'object' && e !== null) ? e.target.value : e);
     setlocation(e.target.value);
   }
 
@@ -600,7 +601,7 @@ const SVBusinessDetails = ({ t, config, onSelect, userType, formData, editdata, 
 
 
   const goNext = () => {
-    if (!validateDaysOfOperation()) {
+    if (config.inAccordion ? !hasCompleteHours : !validateDaysOfOperation()) {
       setShowToast({ error: true, label: t("SV_TIME_OPERATIONS_VALIDATION") });
       return;
     }
@@ -609,7 +610,7 @@ const SVBusinessDetails = ({ t, config, onSelect, userType, formData, editdata, 
 
     businessStep = { ...business, vendingType, vendingZones, location, areaRequired, nameOfAuthority, vendingLiscence, daysOfOperation, isSameForAll, backupDays, vendorLocality, vendingPayment };
     onSelect(config.key, businessStep, false);
-    window.location.href.includes("edit") ? null : handleSaveasDraft();
+    if (!config.inAccordion && !window.location.href.includes("edit")) handleSaveasDraft();
   };
 
   const onSkip = () => onSelect();
@@ -626,7 +627,7 @@ const SVBusinessDetails = ({ t, config, onSelect, userType, formData, editdata, 
     }
   }, [showToast]);
   useEffect(() => {
-    if (userType === "citizen") {
+    if (!config.inAccordion && userType === "citizen") {
       goNext();
     }
   }, [vendingType, vendingZones, location, areaRequired, nameOfAuthority, vendingLiscence, daysOfOperation, vendorLocality, vendingPayment]);
@@ -638,18 +639,19 @@ const SVBusinessDetails = ({ t, config, onSelect, userType, formData, editdata, 
         <Timeline currentStep={2} />
       }
       <div>
-        {isOpen && <GIS t={t} onSelect={onSelect} formData={formData} handleRemove={handleRemove} onSave={onSave} />}
+        {isOpen && <GIS t={t} formData={formData} onClose={closeGIS} onSave={onSave} />}
 
         {!isOpen && <FormStep
           config={config}
           onSelect={goNext}
           onSkip={onSkip}
           t={t}
-          isDisabled={!vendingType || !vendingZones || (vendingType?.code === "STATIONARY" ? !areaRequired : null) || !nameOfAuthority || !daysOfOperation || !vendorLocality || !vendingPayment}
+          isDisabled={!vendingType || !vendingZones || (vendingType?.code === "STATIONARY" ? !areaRequired : null) || !nameOfAuthority || !daysOfOperation || (config.inAccordion && !hasCompleteHours) || !vendorLocality || !vendingPayment}
         >
 
           <div
-            style={{
+            className="sv-booking-field-group sv-booking-fields"
+            style={config.inAccordion ? undefined : {
               border: "solid",
               borderRadius: "5px",
               padding: "10px",
@@ -660,91 +662,92 @@ const SVBusinessDetails = ({ t, config, onSelect, userType, formData, editdata, 
               width: inputStyles,
             }}
           >
-            <CardLabel>{`${t("SV_VENDING_TYPE")}`} <span className="astericColor">*</span></CardLabel>
-            <Controller
-              control={control}
-              name={"vendingType"}
-              defaultValue={vendingType}
-              rules={{ required: t("CORE_COMMON_REQUIRED_ERRMSG") }}
-              render={({ field }) => (
-                <Dropdown
-                  className="form-field"
-                  selected={vendingType}
-                  select={setvendingType}
-                  option={vendingTypeOptions}
-                  optionKey="i18nKey"
-                  t={t}
-                  placeholder={"Select"}
-                />
-              )}
-            />
-            <CardLabel>{`${t("SV_VENDING_LOCALITY")}`} <span className="astericColor">*</span></CardLabel>
-            <Controller
-              control={control}
-              name={"locality"}
-              defaultValue={vendorLocality}
-              rules={{ required: t("CORE_COMMON_REQUIRED_ERRMSG") }}
-              render={({ field }) => (
-                <Dropdown
-                  className="form-field"
-                  selected={vendorLocality}
-                  select={setVendorLocality}
-                  option={allCities}
-                  optionCardStyles={{ overflowY: "auto", maxHeight: "300px" }}
-                  optionKey="i18nKey"
-                  t={t}
-                  placeholder={"Select"}
-                />
-              )}
-            />
-            <CardLabel>{`${t("SV_VENDING_ZONES")}`} <span className="astericColor">*</span></CardLabel>
-            <Controller
-              control={control}
-              name={"vendingZones"}
-              defaultValue={vendingZones}
-              rules={{ required: t("CORE_COMMON_REQUIRED_ERRMSG") }}
-              render={({ field }) => (
-                <Dropdown
-                  className="form-field"
-                  selected={vendingZones}
-                  select={setvendingZones}
-                  option={structuredVendingZone}
-                  optionCardStyles={{ overflowY: "auto", maxHeight: "300px" }}
-                  optionKey="i18nKey"
-                  t={t}
-                  placeholder={"Select"}
-                />
-              )}
-            />
-            <CardLabel>{`${t("SV_LOCATION")}`}</CardLabel>
-            <div>
-              <TextInput
-                isMandatory={false}
-                optionKey="i18nKey"
-                t={t}
-                style={inputStyles}
-                name="location"
-                value={location}
-                onChange={selectlocation}
+            <div className="sv-booking-field">
+              <CardLabel>{`${t("SV_VENDING_TYPE")}`} <span className="astericColor">*</span></CardLabel>
+              <Controller
+                control={control}
+                name={"vendingType"}
+                defaultValue={vendingType}
+                rules={{ required: t("CORE_COMMON_REQUIRED_ERRMSG") }}
+                render={({ field }) => (
+                  <Dropdown
+                    className="form-field"
+                    selected={vendingType}
+                    select={setvendingType}
+                    option={vendingTypeOptions}
+                    optionKey="i18nKey"
+                    t={t}
+                    placeholder={"Select"}
+                  />
+                )}
               />
-              <LinkButton
-                label={
-                  <div>
-                    <span>
-                      <svg
-                        style={{ float: "right", position: "relative", bottom: "25px", marginTop: "-17px", marginRight: "51%" }} width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M11 7C8.79 7 7 8.79 7 11C7 13.21 8.79 15 11 15C13.21 15 15 13.21 15 11C15 8.79 13.21 7 11 7ZM19.94 10C19.48 5.83 16.17 2.52 12 2.06V0H10V2.06C5.83 2.52 2.52 5.83 2.06 10H0V12H2.06C2.52 16.17 5.83 19.48 10 19.94V22H12V19.94C16.17 19.48 19.48 16.17 19.94 12H22V10H19.94ZM11 18C7.13 18 4 14.87 4 11C4 7.13 7.13 4 11 4C14.87 4 18 7.13 18 11C18 14.87 14.87 18 11 18Z" fill="#a82227" />
-                      </svg>
-                    </span>
-                  </div>
-                }
-                onClick={(e) => handleGIS()}
+            </div>
+            <div className="sv-booking-field">
+              <CardLabel>{`${t("SV_VENDING_LOCALITY")}`} <span className="astericColor">*</span></CardLabel>
+              <Controller
+                control={control}
+                name={"locality"}
+                defaultValue={vendorLocality}
+                rules={{ required: t("CORE_COMMON_REQUIRED_ERRMSG") }}
+                render={({ field }) => (
+                  <Dropdown
+                    className="form-field"
+                    selected={vendorLocality}
+                    select={setVendorLocality}
+                    option={allCities}
+                    optionCardStyles={{ overflowY: "auto", maxHeight: "300px" }}
+                    optionKey="i18nKey"
+                    t={t}
+                    placeholder={"Select"}
+                  />
+                )}
               />
+            </div>
+            <div className="sv-booking-field">
+              <CardLabel>{`${t("SV_VENDING_ZONES")}`} <span className="astericColor">*</span></CardLabel>
+              <Controller
+                control={control}
+                name={"vendingZones"}
+                defaultValue={vendingZones}
+                rules={{ required: t("CORE_COMMON_REQUIRED_ERRMSG") }}
+                render={({ field }) => (
+                  <Dropdown
+                    className="form-field"
+                    selected={vendingZones}
+                    select={setvendingZones}
+                    option={structuredVendingZone}
+                    optionCardStyles={{ overflowY: "auto", maxHeight: "300px" }}
+                    optionKey="i18nKey"
+                    t={t}
+                    placeholder={"Select"}
+                  />
+                )}
+              />
+            </div>
+            <div className="sv-booking-field">
+              <CardLabel>{`${t("SV_LOCATION")}`}</CardLabel>
+              <div className="sv-booking-location">
+                <TextInput
+                  isMandatory={false}
+                  optionKey="i18nKey"
+                  t={t}
+                  style={config.inAccordion ? undefined : inputStyles}
+                  name="location"
+                  value={location}
+                  onChange={selectlocation}
+                />
+                <button type="button" className="sv-booking-location-button" onClick={handleGIS} aria-label={t("SV_GIS_LABEL")}>
+                  <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                          <path d="M11 7C8.79 7 7 8.79 7 11C7 13.21 8.79 15 11 15C13.21 15 15 13.21 15 11C15 8.79 13.21 7 11 7ZM19.94 10C19.48 5.83 16.17 2.52 12 2.06V0H10V2.06C5.83 2.52 2.52 5.83 2.06 10H0V12H2.06C2.52 16.17 5.83 19.48 10 19.94V22H12V19.94C16.17 19.48 19.48 16.17 19.94 12H22V10H19.94ZM11 18C7.13 18 4 14.87 4 11C4 7.13 7.13 4 11 4C14.87 4 18 7.13 18 11C18 14.87 14.87 18 11 18Z" fill="#a82227" />
+                        </svg>
+                </button>
+              </div>
             </div>
           </div>
 
           <div
-            style={{
+            className="sv-booking-field-group"
+            style={config.inAccordion ? undefined : {
               border: "solid",
               borderRadius: "5px",
               padding: "10px",
@@ -755,23 +758,77 @@ const SVBusinessDetails = ({ t, config, onSelect, userType, formData, editdata, 
               width: inputStyles,
             }}
           >
-            <CardLabel>{t("SV_DAY_HOUR_OPERATION")} <span className="astericColor">*</span></CardLabel>
-            <ApplicationTable
-              t={t}
-              styles={{ width: "500px" }}
-              data={daysOfOperation}
-              columns={columns}
-              getCellProps={(cellInfo) => ({
-                style: {
-                  padding: "4px 0px 0px 18px",
-                  height: "18px",
-                },
-              })}
-              isPaginationRequired={false}
-            />
+            {config.inAccordion ? (
+              <fieldset className="sv-booking-hours">
+                <legend>{t("SV_DAY_HOUR_OPERATION")} <span className="astericColor">*</span></legend>
+                <div className="sv-booking-hours-toolbar">
+                  <label className="sv-booking-participation">
+                    <input
+                      type="checkbox"
+                      checked={!!isSameForAll}
+                      disabled={!validateDaysOfOperation()}
+                      onChange={handleToggleIsSameForAll}
+                    />
+                    <span>{t("SV_BOOKING_COPY_HOURS")}</span>
+                  </label>
+                  <small>{t("SV_BOOKING_HOURS_HINT")}</small>
+                </div>
+                <div className="sv-booking-hours-list">
+                  <div className="sv-booking-hours-columns" aria-hidden="true">
+                    <span>{t("SV_DAY")}</span>
+                    <span>{t("SV_FROM_TIME")}</span>
+                    <span>{t("SV_TO_TIME")}</span>
+                  </div>
+                  {daysOfOperation.map((day, index) => (
+                    <div key={day.name} className="sv-booking-hours-row" data-selected={day.isSelected}>
+                      <label className="sv-booking-participation sv-booking-hours-day">
+                        <input type="checkbox" checked={!!day.isSelected} onChange={() => handleRowChange(index)} />
+                        <span>{day.name}</span>
+                      </label>
+                      <label className="sv-booking-hours-time">
+                        <span className="sv-booking-hours-time-label" aria-hidden="true">{t("SV_FROM_TIME")}</span>
+                        <input
+                          type="time"
+                          aria-label={`${day.name}, ${t("SV_FROM_TIME")}`}
+                          value={day.startTime || ""}
+                          onChange={(event) => onTimeChange(index, "startTime", event.target.value)}
+                        />
+                      </label>
+                      <label className="sv-booking-hours-time">
+                        <span className="sv-booking-hours-time-label" aria-hidden="true">{t("SV_TO_TIME")}</span>
+                        <input
+                          type="time"
+                          aria-label={`${day.name}, ${t("SV_TO_TIME")}`}
+                          value={day.endTime || ""}
+                          onChange={(event) => onTimeChange(index, "endTime", event.target.value)}
+                        />
+                      </label>
+                    </div>
+                  ))}
+                </div>
+              </fieldset>
+            ) : (
+              <>
+                <CardLabel>{t("SV_DAY_HOUR_OPERATION")} <span className="astericColor">*</span></CardLabel>
+                <ApplicationTable
+                  t={t}
+                  styles={{ width: "500px" }}
+                  data={daysOfOperation}
+                  columns={columns}
+                  getCellProps={(cellInfo) => ({
+                    style: {
+                      padding: "4px 0px 0px 18px",
+                      height: "18px",
+                    },
+                  })}
+                  isPaginationRequired={false}
+                />
+              </>
+            )}
           </div>
           <div
-            style={{
+            className="sv-booking-field-group"
+            style={config.inAccordion ? undefined : {
               border: "solid",
               borderRadius: "5px",
               padding: "10px",
@@ -783,79 +840,82 @@ const SVBusinessDetails = ({ t, config, onSelect, userType, formData, editdata, 
             }}
           >
 
-            {vendingType?.code === "STATIONARY" &&
-              <React.Fragment>
-                <CardLabel>{`${t("SV_AREA_REQUIRED")}`} <span className="astericColor">*</span></CardLabel>
+            {vendingType?.code && (
+              <>
+                <CardLabel>{t("SV_AREA_REQUIRED")} {vendingType.code === "STATIONARY" && <span className="astericColor">*</span>}</CardLabel>
+                <TextInput
+                  t={t}
+                  type="text"
+                  name="areaRequired"
+                  value={areaRequired}
+                  onChange={setAreaRequired}
+                  style={config.inAccordion ? undefined : inputStyles}
+                />
+              </>
+            )}
+
+            <div className="sv-booking-fields sv-booking-business-fields">
+              <div className="sv-booking-field">
+                <CardLabel>{`${t("SV_LOCAL_AUTHORITY_NAME")}`} <span className="astericColor">*</span></CardLabel>
                 <TextInput
                   t={t}
                   type={"text"}
                   isMandatory={false}
                   optionKey="i18nKey"
-                  name="areaRequired"
-                  value={areaRequired}
-                  onChange={setAreaRequired}
-                  style={inputStyles}
+                  name="nameOfAuthority"
+                  value={nameOfAuthority}
+                  onChange={setNameOfAuthority}
+                  style={config.inAccordion ? undefined : inputStyles}
                   ValidationRequired={false}
+                  {...(validation = {
+                    isRequired: true,
+                    pattern: "^[a-zA-Z ]*$",
+                    type: "text",
+                    title: t("SV_INPUT_DID_NOT_MATCH"),
+                  })}
                 />
-              </React.Fragment>
-            }
-
-            <CardLabel>{`${t("SV_LOCAL_AUTHORITY_NAME")}`} <span className="astericColor">*</span></CardLabel>
-            <TextInput
-              t={t}
-              type={"text"}
-              isMandatory={false}
-              optionKey="i18nKey"
-              name="nameOfAuthority"
-              value={nameOfAuthority}
-              onChange={setNameOfAuthority}
-              style={inputStyles}
-              ValidationRequired={false}
-              {...(validation = {
-                isRequired: true,
-                pattern: "^[a-zA-Z ]*$",
-                type: "text",
-                title: t("SV_INPUT_DID_NOT_MATCH"),
-              })}
-            />
-
-            <CardLabel>{`${t("SV_VENDING_PAYMENT")}`} <span className="astericColor">*</span></CardLabel>
-            <Controller
-              control={control}
-              name={"vendingPayment"}
-              defaultValue={vendingPayment}
-              rules={{ required: t("CORE_COMMON_REQUIRED_ERRMSG") }}
-              render={({ field }) => (
-                <Dropdown
-                  className="form-field"
-                  selected={vendingPayment}
-                  select={setVendingPayment}
-                  option={vendingPaymentOptions}
-                  optionKey="i18nKey"
+              </div>
+              <div className="sv-booking-field">
+                <CardLabel>{`${t("SV_VENDING_PAYMENT")}`} <span className="astericColor">*</span></CardLabel>
+                <Controller
+                  control={control}
+                  name={"vendingPayment"}
+                  defaultValue={vendingPayment}
+                  rules={{ required: t("CORE_COMMON_REQUIRED_ERRMSG") }}
+                  render={({ field }) => (
+                    <Dropdown
+                      className="form-field"
+                      selected={vendingPayment}
+                      select={setVendingPayment}
+                      option={vendingPaymentOptions}
+                      optionKey="i18nKey"
+                      t={t}
+                      placeholder={"Select"}
+                    />
+                  )}
+                />
+              </div>
+              <div className="sv-booking-field">
+                <CardLabel>{`${t("SV_VENDING_LISCENCE")}`}</CardLabel>
+                <TextInput
                   t={t}
-                  placeholder={"Select"}
+                  type={"text"}
+                  isMandatory={false}
+                  optionKey="i18nKey"
+                  name="vendingLiscence"
+                  value={vendingLiscence}
+                  onChange={setVendingLiscence}
+                  style={config.inAccordion ? undefined : inputStyles}
+                  ValidationRequired={false}
+                  {...(validation = {
+                    isRequired: false,
+                    pattern: "^[a-zA-Z0-9\\/\\- ]*$",
+                    type: "text",
+                    title: t("PT_NAME_ERROR_MESSAGE"),
+                  })}
                 />
-              )}
-            />
-
-            <CardLabel>{`${t("SV_VENDING_LISCENCE")}`}</CardLabel>
-            <TextInput
-              t={t}
-              type={"text"}
-              isMandatory={false}
-              optionKey="i18nKey"
-              name="vendingLiscence"
-              value={vendingLiscence}
-              onChange={setVendingLiscence}
-              style={inputStyles}
-              ValidationRequired={false}
-              {...(validation = {
-                isRequired: false,
-                pattern: "^[a-zA-Z0-9\\/\\- ]*$",
-                type: "text",
-                title: t("PT_NAME_ERROR_MESSAGE"),
-              })}
-            />
+              </div>
+            </div>
           </div>
 
         </FormStep>}

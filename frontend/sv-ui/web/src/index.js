@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client';
 import { initLibraries } from "@nudmcdgnpm/digit-ui-libraries";
 // import "@upyog/sv-ui-css/dist/index.css";
 import "./index.css";
+import "../micro-ui-internals/packages/css/src/pages/citizen/citizen-sv-application.scss";
 import App from './App';
 
 // Suppress React 19 useEffect warnings for UPYOG libraries
