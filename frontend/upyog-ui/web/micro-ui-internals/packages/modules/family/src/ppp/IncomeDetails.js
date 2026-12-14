@@ -604,7 +604,6 @@ const IncomeDetails = ({ t, config, onSelect, formData }) => {
                   onClick={handleAddIncome}
                   className="income-details-validate-btn"
                 >
-                  <span aria-hidden="true">+</span>{" "}
                   <span>{t("PROFILE_ADD_MORE_INCOME")}</span>
                 </button>
               </div>

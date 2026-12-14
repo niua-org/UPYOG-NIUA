@@ -8,7 +8,7 @@ export const FAMILY_ID_LENGTH = 13;
 export const OTP_LENGTH = 6;
 
 export const PROFILE_ROUTES = {
-  DETAILS: "/upyog-ui/citizen/family/family-dashboard",
+  DETAILS: "/upyog-ui/citizen/profile/profile-details",
   FAMILY_JOINED: "/upyog-ui/citizen/family/family-joined",
   FOUND_FAMILY: "/upyog-ui/citizen/family/found-family",
   PROFILE_JOIN_EXISTING_FAMILY: "/upyog-ui/citizen/family/join-family",
