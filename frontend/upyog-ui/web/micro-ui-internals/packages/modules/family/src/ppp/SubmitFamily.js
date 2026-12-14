@@ -7,14 +7,17 @@ import { buildCreateFamilyPayload } from "../utils/payloads";
 import { PROFILE_ROUTES } from "../utils/constants";
 
 /**
- * Confirms the applicant's declaration and creates the family record.
+ * Confirms the applicant's declaration and creates the family record after the
+ * family members and required self-attested application form are available. Can
+ * render as a standalone step or within the unified Preview page.
  *
  * @param {Object} props
  * @param {Object} props.config - Wizard step configuration containing the header and submit label.
- * @param {Object} props.formData - Wizard data containing the uploaded self-attested certificate.
- * @returns {React.ReactElement} Final declaration and family submission step.
+ * @param {Object} props.formData - Wizard data containing the uploaded self-attested application form.
+ * @param {boolean} [props.embedded=false] - Omits the standalone prerequisite redirect and wraps content for Preview when true.
+ * @returns {React.ReactElement} Declaration and family submission section.
  */
-const SubmitFamily = ({ config, formData }) => {
+const SubmitFamily = ({ config, formData, embedded = false }) => {
   const { t } = useTranslation();
   const navigate = Digit.Hooks.useCustomNavigate();
   const [searchParams] = useSearchParams();
@@ -29,12 +32,13 @@ const SubmitFamily = ({ config, formData }) => {
   const search = searchParams.toString();
 
   useEffect(() => {
+    if (embedded) return;
     if (missingMembers || missingCertificate) {
       const step = missingMembers ? "familyMembers" : "selfAttested";
       const query = search ? `?${search}` : "";
       navigate(`${PROFILE_ROUTES.PROFILE_CREATE_FAMILY}/${step}${query}`, { replace: true });
     }
-  }, [missingMembers, missingCertificate, navigate, search]);
+  }, [embedded, missingMembers, missingCertificate, navigate, search]);
 
   const handleSubmit = async () => {
     if (submitting || !agree || missingCertificate || missingMembers || !selectedHeadUuid) return;
@@ -127,11 +131,11 @@ const SubmitFamily = ({ config, formData }) => {
     }
   };
 
-  if (missingMembers || missingCertificate) return <Loader />;
+  if (!embedded && (missingMembers || missingCertificate)) return <Loader />;
 
-  return (
-    <Card>
-      <CardHeader>{t(config?.texts?.header || "Submit")}</CardHeader>
+  const content = (
+    <>
+      {!embedded && <CardHeader>{t(config?.texts?.header || "FAMILY_SUBMIT_FORM")}</CardHeader>}
       <CheckBox
         label={t("FAMILY_FINAL_DECLARATION_MESSAGE")}
         onChange={(event) => setAgree(event.target.checked)}
@@ -155,7 +159,13 @@ const SubmitFamily = ({ config, formData }) => {
           />
         </div>
       )}
-    </Card>
+    </>
+  );
+
+  return embedded ? (
+    <div className="family-preview-embedded-card">{content}</div>
+  ) : (
+    <Card>{content}</Card>
   );
 };
 

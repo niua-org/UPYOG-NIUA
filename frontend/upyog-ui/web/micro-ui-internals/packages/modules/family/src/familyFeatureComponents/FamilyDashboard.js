@@ -195,7 +195,7 @@ const FamilyDashboard = () => {
                   <div className="family-dashboard-member-info">
                     <div className="family-dashboard-member-name">
                       <span>{name}</span>
-                      {isHead && <span className="profile-hof-badge">{t("CORE_COMMON_HOF", "HOF")}</span>}
+                      {isHead && <span className="profile-hof-badge">{t("CORE_COMMON_HOF")}</span>}
                     </div>
 
                     <div className="family-dashboard-member-relationship">

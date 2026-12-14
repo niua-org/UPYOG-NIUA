@@ -6,17 +6,19 @@ import { PROFILE_ROUTES } from "../utils/constants";
 
 /**
  * @description
- * Final review step before family-member selection in the Create Family / Join Family wizard.
+ * Read-only review step before Preview in the Create Family flow or family matching
+ * in the Join Family flow.
  *
- * Renders a read-only collapsible summary of all 6 preceding wizard steps so the
- * citizen can verify every detail before continuing. Each section exposes a
+ * Renders a read-only collapsible summary of the six preceding detail steps so
+ * the citizen can verify every detail before continuing. Each section exposes a
  * pencil edit icon that navigates back to that specific step with the query param
  * `?returnTo=checkPage` appended, so after the citizen saves that step they are
  * returned directly here instead of continuing the normal forward flow.
  *
  * On "Next" the component calls `onSelect(config.key, {})`. Create Family continues
- * to the family-member, certificate preview, self-attestation, and submit steps;
- * Join Family continues to `PROFILE_ROUTES.FOUND_FAMILY`.
+ * to the unified Preview step, which contains family-member review, certificate
+ * preview/download, self-attested document upload, and family submission. Join
+ * Family continues to `PROFILE_ROUTES.FOUND_FAMILY`.
  *
  * @section Data sources
  * All displayed data comes from `formData` which is the per-member slice of
@@ -318,6 +320,7 @@ const OtherDetailsSection = ({ data, t }) => {
         <div key={land.id || idx}>
           {landList.length > 1 && <SubHeading label={`${t("PROFILE_AGRICULTURE_LAND")} ${idx + 1}`} />}
           <div className="check-page-kv-grid">
+            <KVRow label="AGRICULTURE_LAND_PLACE" value={display(land.localityType, t)} />
             <KVRow label="PROFILE_AGRICULTURAL_LAND_IN_STATE" value={display(land.landLocatedInState, t)} />
             {land.landLocatedInState?.code === "YES" && (
               <>
@@ -413,7 +416,8 @@ export const FamilyMemberDetailsContent = ({ formData }) => {
 };
 
 /**
- * FamilyCheckPage — Final review before the family-member selection step.
+ * FamilyCheckPage — Final review before the unified Preview step in Create Family
+ * or the family-matching step in Join Family.
  *
  * Orchestrates six `SectionCard` instances (one per preceding step) and a
  * a Next SubmitBar. Each section card is independently collapsible and carries
@@ -427,7 +431,7 @@ export const FamilyMemberDetailsContent = ({ formData }) => {
  *                                     Called as `onSelect(config.key, {})` on submit.
  * @param {Object}   props.formData  - Per-member wizard data slice from FamilyCreate.
  *                                     Keys: profileDetails, allFamilyDetails, property,
- *                                     income, vehicles, otherDetails.
+ *                                     income, vehicles, and otherDetails.
  * @returns {React.ReactElement}
  */
 

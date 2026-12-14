@@ -1,8 +1,9 @@
 /**
  * @file createfamilyconfig.js
- * @description Configuration for the Create Family Flow
- * 
- * 
+ * @description Configuration for the Create Family flow, including the detail
+ * review step and the unified Preview step for member review, form preview,
+ * self-attested upload, and submission.
+ *
  * @usage
  * Used to define steps and navigation in the PPP.
  */
@@ -181,7 +182,7 @@ export const createfamilyconfig =
                 "route": "checkPage",
                 "component": "FamilyCheckPage",
                 "key": "checkPage",
-                "nextStep": "familyMembers",
+                "nextStep": "previewDetails",
                 "isMandatory": true,
                 "type": "component",
                 "timeLine": [{ 
@@ -195,78 +196,20 @@ export const createfamilyconfig =
             }]
         },
         {
-            "head": "FAMILY_MEMBER_ADDED_TITLE",
-            "body": [{
-                "route": "familyMembers",
-                "component": "FamilyMemberAdded",
-                "key": "familyMembers",
-                "nextStep": "previewDetails",
-                "isMandatory": true,
-                "type": "component",
-                "timeLine": [{
-                    "currentStep": 9,
-                    "actions": "FAMILY_MEMBER_ADDED_TITLE"
-                }],
-                "texts": {
-                    "submitBarLabel": "COMMON_NEXT",
-                    "header": "FAMILY_MEMBER_ADDED_TITLE"
-                }
-            }]
-        },
-        {
-            "head": "PREVIEW_DETAILS",
+            "head": "FAMILY_PREVIEW",
             "body": [{
                 "route": "previewDetails",
                 "component": "FamilyPreviewDetails",
                 "key": "previewDetails",
-                "nextStep": "selfAttested",
-                "isMandatory": true,
-                "type": "component",
-                "timeLine": [{
-                    "currentStep": 10,
-                    "actions": "PREVIEW_DETAILS"
-                }],
-                "texts": {
-                    "submitBarLabel": "COMMON_NEXT",
-                    "header": "PREVIEW_DETAILS"
-                }
-            }]
-        },
-        {
-            "head": "SELF_ATTESTED",
-            "body": [{
-                "route": "selfAttested",
-                "component": "FamilySelfAttested",
-                "key": "selfAttested",
-                "nextStep": "submitFamily",
-                "isMandatory": true,
-                "type": "component",
-                "timeLine": [{
-                    "currentStep": 11,
-                    "actions": "SELF_ATTESTED"
-                }],
-                "texts": {
-                    "submitBarLabel": "COMMON_NEXT",
-                    "header": "SELF_ATTESTED"
-                }
-            }]
-        },
-        {
-            "head": "SUBMIT_FAMILY",
-            "body": [{
-                "route": "submitFamily",
-                "component": "SubmitFamily",
-                "key": "submitFamily",
                 "nextStep": null,
                 "isMandatory": true,
                 "type": "component",
                 "timeLine": [{
-                    "currentStep": 12,
-                    "actions": "SUBMIT_FAMILY"
+                    "currentStep": 9,
+                    "actions": "FAMILY_PREVIEW"
                 }],
                 "texts": {
-                    "submitBarLabel": "CREATE_FAMILY_ID_BTN",
-                    "header": "SUBMIT_FAMILY"
+                    "header": "FAMILY_PREVIEW"
                 }
             }]
         }

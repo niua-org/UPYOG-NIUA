@@ -5,16 +5,18 @@ import DocumentUploadCard from "../utils/DocumentUploadCard";
 import { profileStyles } from "../utils/profileStyles";
 
 /**
- * Collects the applicant's uploaded, self-attested family certificate.
+ * Collects the required signed copy of the family application form. The component
+ * can render as a standalone wizard step or be embedded in the unified Preview page.
  *
  * @param {Object} props
- * @param {Object} props.config - Wizard step configuration.
- * @param {Function} props.onSelect - Advances the wizard with the uploaded certificate.
- * @param {Function} props.onUpdate - Persists certificate data in the wizard form state.
- * @param {Object} props.formData - Current wizard data, including any previously uploaded certificate.
- * @returns {React.ReactElement} Self-attested document upload step.
+ * @param {Object} props.config - Wizard step configuration; its key identifies the upload data.
+ * @param {Function} [props.onSelect] - Advances the standalone wizard step after upload.
+ * @param {Function} props.onUpdate - Persists the selected self-attested file in wizard form state.
+ * @param {Object} props.formData - Current wizard data, including any previously uploaded file.
+ * @param {boolean} [props.embedded=false] - Renders without standalone card header and Save & Next action when true.
+ * @returns {React.ReactElement} Self-attested application form upload.
  */
-const FamilySelfAttested = ({ config, onSelect, onUpdate, formData }) => {
+const FamilySelfAttested = ({ config, onSelect, onUpdate, formData, embedded = false }) => {
   const { t } = useTranslation();
   const [certificate, setCertificate] = useState(formData?.selfAttested?.certificate || null);
   const stateId = Digit.ULBService.getStateId() || Digit.ULBService.getCurrentTenantId() || "pg";
@@ -24,14 +26,16 @@ const FamilySelfAttested = ({ config, onSelect, onUpdate, formData }) => {
     onUpdate(config.key, { certificate: file });
   };
 
-  return (
-    <Card>
-      <CardHeader>{t("Self Attested")}</CardHeader>
-      <CardText className="primaryColor">
-        {t("FAMILY_SELF_ATTESTED_INSTRUCTIONS")}
-      </CardText>
+  const content = (
+    <>
+      {!embedded && (
+        <CardHeader>
+          {t("FAMILY_UPLOAD_SIGNED_SELF_ATTESTED_FORM")}
+        </CardHeader>
+      )}
+      <CardText className="primaryColor">{t("FAMILY_SELF_ATTESTED_UPLOAD_INSTRUCTIONS")}</CardText>
       <DocumentUploadCard
-        label={t("FAMILY_SELF_ATTESTED_DOCUMENT")}
+        label={t("FAMILY_SELF_ATTESTED_APPLICATION_FORM")}
         required
         showTypeSelector={false}
         file={certificate}
@@ -39,13 +43,23 @@ const FamilySelfAttested = ({ config, onSelect, onUpdate, formData }) => {
         t={t}
         stateId={stateId}
       />
-      <div style={{ ...profileStyles.actions, marginTop: 24 }}>
-        <SubmitBar
-          label={t("COMMON_SAVE_NEXT")}
-          onSubmit={() => onSelect(config.key, { certificate })}
-          disabled={!certificate?.fileStoreId}
-        />
-      </div>
+      {!embedded && (
+        <div style={{ ...profileStyles.actions, marginTop: 24 }}>
+          <SubmitBar
+            label={t("COMMON_SAVE_NEXT")}
+            onSubmit={() => onSelect(config.key, { certificate })}
+            disabled={!certificate?.fileStoreId}
+          />
+        </div>
+      )}
+    </>
+  );
+
+  return embedded ? (
+    <div className="family-preview-embedded-card">{content}</div>
+  ) : (
+    <Card>
+      {content}
     </Card>
   );
 };

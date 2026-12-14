@@ -9,7 +9,8 @@
  *  3. Marital Status  — drives visibility of Spouse section
  *  4. Spouse Details  — same shape as Father (Death Date + Certificate when deceased)
  *  5. Address Details — Type, House No, Street, Line1, Line2, Landmark, City, Locality, Pincode,
- *                       "Do you own the property?" (Yes/No). No address-proof upload.
+ *                       "Do you own the property?" (Yes/No) with an informational disclaimer.
+ *                       No address-proof upload.
  *  6. Electricity Details — Consumer No, Provider, Property Ownership (Owner/Rented),
  *                           [Rented only] Electricity Consume from (Self/Owner)
  *
@@ -18,11 +19,13 @@
  *  - When the HOF fills another member's details, both sections are hidden and sent blank in the payload.
  *  - HOF is detected via getFamilyMembers().find(m => m.isHead === true).
  *
+ * The ownership disclaimer is keyboard/touch accessible and styled responsively.
  * All collected data is stored under `formData.allFamilyDetails`.
  *
  * @param {Object}   props.config    - Step config from the wizard (key, texts, isViewMode, …)
  * @param {Function} props.onSelect  - Wizard callback: onSelect(config.key, payload)
- * @param {Object}   props.formData  - Accumulated wizard form data
+ * @param {Object}   props.formData  - Accumulated wizard form data.
+ * @returns {React.ReactElement} Family Details form step.
  */
 
 import React, { useState, useMemo } from "react";
@@ -153,12 +156,14 @@ const SectionHeader = ({ title, tooltip }) => (
   <div className="profile-section-header create-profile-section-title family-details-section-header">
     <span>{title}</span>
     {tooltip && (
-      <div className="tooltip family-details-tooltip">
-        <InfoBannerIcon />
-        <span className="tooltiptext family-details-tooltip-text">
+      <details className="tooltip family-details-tooltip">
+        <summary aria-label={tooltip}>
+          <InfoBannerIcon />
+        </summary>
+        <span className="tooltiptext family-details-tooltip-text" role="tooltip">
           {tooltip}
         </span>
-      </div>
+      </details>
     )}
   </div>
 );
@@ -405,7 +410,20 @@ const AddressSection = ({ form, errors, setField, t, disabled, allCities, struct
     </FormField>
 
     {/* Last field in Address section — no upload, just ownership question */}
-    <FormField label={t("FAMILY_OWN_PROPERTY_QUESTION")} required error={errors.ownProperty} t={t}>
+    <FormField
+      label={t("FAMILY_OWN_PROPERTY_QUESTION")}
+      labelSuffix={
+        <details className="tooltip family-details-tooltip">
+          <summary aria-label={t("OWN_ADDRESS_TOOLTIP")}>
+            <InfoBannerIcon />
+          </summary>
+          <span className="tooltiptext family-details-tooltip-text" role="tooltip">{t("OWN_ADDRESS_TOOLTIP")}</span>
+        </details>
+      }
+      required
+      error={errors.ownProperty}
+      t={t}
+    >
       <Dropdown
         selected={form.ownProperty}
         select={(v) => setField("ownProperty", v)}

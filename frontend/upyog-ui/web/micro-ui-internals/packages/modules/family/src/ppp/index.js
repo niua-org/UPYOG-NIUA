@@ -8,7 +8,9 @@
  * - Manages session storage cache (`Family_Details`) mapped per `memberId`.
  * - Handles forward and backward multi-step navigation via `goNext`.
  * - Supports two distinct business workflows:
- *   1. Create Family: Completes member, certificate, attestation, and submit steps.
+ *   1. Create Family: Completes member details and review, then continues to the
+ *      unified Preview step for member review, form preview/download, self-attested
+ *      upload, and family submission.
  *   2. Join Family: Navigates to `FOUND_FAMILY` after the review step.
  * - Dynamically renders steps registered in `Digit.ComponentRegistryService`.
  * 
@@ -96,7 +98,7 @@ const FamilyCreate = ({ parentRoute }) => {
       !isJoinFlow &&
       !isViewMode &&
       currentRoute.route === "checkPage" &&
-      nextStep === "familyMembers" &&
+      nextStep === "previewDetails" &&
       memberId !== loggedInUuid
     ) {
       stageVerifiedMember(memberId, params.profileDetails?.relationshipWithHof);
