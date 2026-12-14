@@ -57,6 +57,9 @@ public class VendorDetail {
 
 	private Boolean isInvolved;
 
+	/** UUID of the citizen in {@code egov-user} corresponding to this vendor. */
+	private String userUuid;
+
 	private AuditDetails auditDetails;
 
 	public VendorDetail(VendorDetail vendorDetail) {
@@ -73,6 +76,7 @@ public class VendorDetail {
 		this.userCategory = vendorDetail.getUserCategory();
 		this.specialCategory = vendorDetail.getSpecialCategory();
 		this.isInvolved = vendorDetail.getIsInvolved();
+		this.userUuid = vendorDetail.getUserUuid();
 		this.auditDetails = vendorDetail.getAuditDetails();
 	}
 
