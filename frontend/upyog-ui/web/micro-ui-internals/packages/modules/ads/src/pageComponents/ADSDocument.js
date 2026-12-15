@@ -23,7 +23,7 @@ function ADSDocument({ value = {}, Code, index,showFileName= false }) {
   const PDFSvg = () => (
     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
       <rect width="24" height="24" rx="4" fill="#D32F2F"/>
-      <text x="0" y="16" fontFamily="Arial, sans-serif" fontSize="12" fontWeight="bold" fill="#FFFFFF">PDF</text>
+      <text x="0" y="16" fontFamily="Arial, sans-serif" fontSize="12" fontWeight="bold" fill="var(--white)">PDF</text>
     </svg>
   );
 

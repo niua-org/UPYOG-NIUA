@@ -38,6 +38,7 @@ import useUpdateEvent from "./events/useUpdateEvent";
 import useNewInboxGeneral from "./useInboxGeneral/useNewInbox";
 import useDynamicData from "./useDynamicData";
 import useCitizenAggregate from "./useCitizenAggregate";
+import useThemeConfig from "./useThemeConfig";
 
 import useCreate from "./pgrAi/useCreate";
 import useSearchPGRAI from "./pgrAi/useSearchPGRAI";
@@ -859,6 +860,7 @@ const Hooks = {
   useCustomNavigate,
   useModuleBasePath,
   useCitizenAggregate,
+  useThemeConfig,
   useFamilyQrCode
 };
 

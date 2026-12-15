@@ -156,7 +156,7 @@ const ApplicationDetails = () => {
       </div>
     </div>
     <ApplicationDetailsTemplate applicationDetails={appDetailsToShow?.applicationData} isLoading={isLoading} isDataLoading={isLoading} applicationData={appDetailsToShow?.applicationData?.applicationData} showToast={showToast} setShowToast={setShowToast} closeToast={closeToast} MenuStyle={{
-      color: "#FFFFFF",
+      color: "var(--white)",
       fontSize: "18px"
     }} />
 

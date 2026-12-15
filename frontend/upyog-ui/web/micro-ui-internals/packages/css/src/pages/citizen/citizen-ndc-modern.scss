@@ -7,7 +7,7 @@
   width: 100%;
   max-width: 1080px;
   margin: 0 auto !important;
-  padding: 12px 16px 56px !important;
+  padding: 12px var(--spacing-md) 56px !important;
   box-sizing: border-box;
   background: transparent !important;
   box-shadow: none !important;
@@ -32,27 +32,27 @@
       align-items: center;
       gap: 6px;
       padding: 6px 12px;
-      border-radius: 8px;
-      background: #ffffff;
-      border: 1px solid #e2e8f0;
-      color: #334155;
+      border-radius: var(--border-radius-md);
+      background: var(--white);
+      border: 1px solid var(--slate-200);
+      color: var(--slate-700);
       font-weight: 600;
       font-size: 13.5px;
       transition: all 0.2s ease;
 
       &:hover {
-        background: #f8fafc;
-        border-color: #cbd5e1;
-        color: #0f172a;
+        background: var(--slate-50);
+        border-color: var(--slate-300);
+        color: var(--slate-900);
       }
     }
   }
 
   /* Hero Header Card */
   .citizen-ndc-hero-card {
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: 16px;
+    background: var(--white);
+    border: 1px solid var(--slate-200);
+    border-radius: var(--border-radius-lg);
     padding: 22px 26px;
     margin-bottom: 18px;
     display: flex;
@@ -71,7 +71,7 @@
       left: 0;
       right: 0;
       height: 4px;
-      background: linear-gradient(90deg, #a82227 0%, #ea580c 50%, #10b981 100%);
+      background: linear-gradient(90deg, var(--primary-main) 0%, var(--orange-600) 50%, var(--emerald-500) 100%);
     }
 
     .citizen-ndc-hero-left {
@@ -85,9 +85,9 @@
         width: 48px;
         height: 48px;
         border-radius: 12px;
-        background: #ecfdf5;
-        border: 1px solid #a7f3d0;
-        color: #059669;
+        background: var(--emerald-50);
+        border: 1px solid var(--emerald-200);
+        color: var(--emerald-600);
         display: flex;
         align-items: center;
         justify-content: center;
@@ -107,8 +107,8 @@
         .citizen-ndc-title {
           margin: 0;
           font-size: 22px;
-          font-weight: 700;
-          color: #0f172a;
+          font-weight: var(--weight-bold);
+          color: var(--slate-900);
           line-height: 1.25;
           letter-spacing: -0.01em;
         }
@@ -116,20 +116,20 @@
         .citizen-ndc-subtitle {
           margin: 0;
           font-size: 13.5px;
-          color: #64748b;
+          color: var(--slate-500);
           line-height: 1.45;
         }
       }
     }
 
     .citizen-ndc-step-badge {
-      background: #fff1f2;
-      color: #a82227;
+      background: var(--rose-50);
+      color: var(--primary-main);
       border: 1px solid #fecdd3;
       padding: 6px 14px;
       border-radius: 9999px;
       font-size: 12.5px;
-      font-weight: 700;
+      font-weight: var(--weight-bold);
       letter-spacing: 0.02em;
       white-space: nowrap;
     }
@@ -137,10 +137,10 @@
 
   /* Unified 3-Step Progress Bar */
   .citizen-ndc-stepper-card {
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
+    background: var(--white);
+    border: 1px solid var(--slate-200);
     border-radius: 14px;
-    padding: 16px 24px;
+    padding: var(--spacing-md) var(--spacing-lg);
     margin-bottom: 20px;
     display: flex;
     align-items: center;
@@ -160,7 +160,7 @@
         cursor: pointer;
 
         &:hover {
-          background: #f8fafc;
+          background: var(--slate-50);
         }
       }
 
@@ -172,10 +172,10 @@
         align-items: center;
         justify-content: center;
         font-size: 14px;
-        font-weight: 700;
-        background: #f1f5f9;
-        color: #64748b;
-        border: 2px solid #e2e8f0;
+        font-weight: var(--weight-bold);
+        background: var(--slate-100);
+        color: var(--slate-500);
+        border: 2px solid var(--slate-200);
         flex-shrink: 0;
         transition: all 0.2s ease;
 
@@ -192,44 +192,44 @@
 
         .citizen-ndc-step-title {
           font-size: 13.5px;
-          font-weight: 700;
-          color: #475569;
+          font-weight: var(--weight-bold);
+          color: var(--slate-600);
           line-height: 1.2;
         }
 
         .citizen-ndc-step-desc {
           font-size: 11.5px;
-          color: #94a3b8;
+          color: var(--slate-400);
           line-height: 1.2;
         }
       }
 
       &.is-active {
         .citizen-ndc-step-circle {
-          background: #a82227;
-          color: #ffffff;
-          border-color: #a82227;
-          box-shadow: 0 0 0 4px rgba(168, 34, 39, 0.14);
+          background: var(--primary-main);
+          color: var(--white);
+          border-color: var(--primary-main);
+          box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary-main) 14%, transparent);
         }
 
         .citizen-ndc-step-title {
-          color: #0f172a;
+          color: var(--slate-900);
         }
 
         .citizen-ndc-step-desc {
-          color: #64748b;
+          color: var(--slate-500);
         }
       }
 
       &.is-completed {
         .citizen-ndc-step-circle {
-          background: #10b981;
-          color: #ffffff;
-          border-color: #10b981;
+          background: var(--emerald-500);
+          color: var(--white);
+          border-color: var(--emerald-500);
         }
 
         .citizen-ndc-step-title {
-          color: #059669;
+          color: var(--emerald-600);
         }
       }
     }
@@ -237,12 +237,12 @@
     .citizen-ndc-step-connector {
       flex: 1;
       height: 2px;
-      background: #e2e8f0;
+      background: var(--slate-200);
       border-radius: 2px;
       min-width: 24px;
 
       &.is-completed {
-        background: #10b981;
+        background: var(--emerald-500);
       }
     }
 
@@ -251,7 +251,7 @@
       gap: 8px;
 
       .citizen-ndc-step-item {
-        padding: 4px;
+        padding: var(--spacing-xs);
         gap: 8px;
 
         .citizen-ndc-step-desc {
@@ -282,16 +282,16 @@
     .ndc-summary-card {
       width: 100% !important;
       max-width: 100% !important;
-      background: #ffffff !important;
-      border: 1px solid #e2e8f0 !important;
-      border-radius: 16px !important;
-      padding: 28px 32px !important;
+      background: var(--white) !important;
+      border: 1px solid var(--slate-200) !important;
+      border-radius: var(--border-radius-lg) !important;
+      padding: 28px var(--spacing-xl) !important;
       margin: 0 !important;
       box-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.05) !important;
       box-sizing: border-box !important;
 
       @media (max-width: 640px) {
-        padding: 18px 16px !important;
+        padding: 18px var(--spacing-md) !important;
       }
     }
   }
@@ -302,19 +302,19 @@
     align-items: center;
     gap: 14px;
     padding: 14px 18px;
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
-    border-left: 4px solid #a82227;
+    background: var(--slate-50);
+    border: 1px solid var(--slate-200);
+    border-left: 4px solid var(--primary-main);
     border-radius: 10px;
-    margin-bottom: 24px;
+    margin-bottom: var(--spacing-lg);
 
     .citizen-ndc-section-banner__icon {
       width: 28px;
       height: 28px;
-      border-radius: 8px;
-      background: #fff1f2;
-      color: #a82227;
-      font-weight: 700;
+      border-radius: var(--border-radius-md);
+      background: var(--rose-50);
+      color: var(--primary-main);
+      font-weight: var(--weight-bold);
       font-size: 13px;
       display: flex;
       align-items: center;
@@ -326,14 +326,14 @@
       h3 {
         margin: 0 0 2px;
         font-size: 15px;
-        font-weight: 700;
-        color: #1e293b;
+        font-weight: var(--weight-bold);
+        color: var(--slate-800);
       }
 
       p {
         margin: 0;
         font-size: 12.5px;
-        color: #64748b;
+        color: var(--slate-500);
       }
     }
   }
@@ -381,8 +381,8 @@
     max-width: 100% !important;
     font-size: 13.5px !important;
     font-weight: 600 !important;
-    color: #1e293b !important;
-    margin: 0 0 8px 0 !important;
+    color: var(--slate-800) !important;
+    margin: 0 0 var(--spacing-sm) 0 !important;
     padding: 0 !important;
     line-height: 1.4 !important;
     text-align: left !important;
@@ -421,11 +421,11 @@
       height: 44px !important;
       min-height: 44px !important;
       border-radius: 10px !important;
-      border: 1px solid #cbd5e1 !important;
+      border: 1px solid var(--slate-300) !important;
       padding: 0 14px !important;
       font-size: 14px !important;
-      color: #0f172a !important;
-      background: #ffffff !important;
+      color: var(--slate-900) !important;
+      background: var(--white) !important;
       margin: 0 !important;
       box-sizing: border-box !important;
     }
@@ -474,18 +474,18 @@
       height: 44px !important;
       min-height: 44px !important;
       border-radius: 10px !important;
-      border: 1px solid #cbd5e1 !important;
+      border: 1px solid var(--slate-300) !important;
       padding: 0 48px 0 14px !important;
       font-size: 14px !important;
-      color: #0f172a !important;
-      background: #ffffff !important;
+      color: var(--slate-900) !important;
+      background: var(--white) !important;
       margin: 0 !important;
       box-sizing: border-box !important;
       transition: border-color 0.2s ease, box-shadow 0.2s ease !important;
 
       &:focus {
-        border-color: #a82227 !important;
-        box-shadow: 0 0 0 3px rgba(168, 34, 39, 0.12) !important;
+        border-color: var(--primary-main) !important;
+        box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary-main) 12%, transparent) !important;
         outline: none !important;
       }
     }
@@ -494,22 +494,22 @@
       right: 6px !important;
       width: 34px !important;
       height: 34px !important;
-      border-radius: 8px !important;
-      background: #fff1f2 !important;
+      border-radius: var(--border-radius-md) !important;
+      background: var(--primary-50) !important;
       border: 1px solid #fecdd3 !important;
       transition: all 0.2s ease !important;
 
       svg circle,
       svg path {
-        stroke: #a82227 !important;
+        stroke: var(--primary-main) !important;
       }
 
       &:hover {
-        background: #a82227 !important;
+        background: var(--primary-main) !important;
 
         svg circle,
         svg path {
-          stroke: #ffffff !important;
+          stroke: var(--white) !important;
         }
       }
     }
@@ -525,8 +525,8 @@
     .select {
       height: 44px !important;
       border-radius: 10px !important;
-      border: 1px solid #cbd5e1 !important;
-      background: #ffffff !important;
+      border: 1px solid var(--slate-300) !important;
+      background: var(--white) !important;
     }
   }
 
@@ -540,7 +540,7 @@
     align-items: center !important;
     gap: 12px !important;
     margin-top: 12px !important;
-    margin-bottom: 8px !important;
+    margin-bottom: var(--spacing-sm) !important;
   }
 
   .ndc-action-button,
@@ -554,29 +554,29 @@
     border-radius: 10px !important;
     font-size: 13px !important;
     font-weight: 600 !important;
-    background: linear-gradient(135deg, #a82227 0%, #8f1b20 100%) !important;
-    color: #ffffff !important;
-    box-shadow: 0 2px 6px rgba(168, 34, 39, 0.2) !important;
+    background: linear-gradient(135deg, var(--primary-main) 0%, var(--primary-700) 100%) !important;
+    color: var(--white) !important;
+    box-shadow: 0 2px 6px color-mix(in srgb, var(--primary-main) 20%, transparent) !important;
     transition: transform 0.15s ease, box-shadow 0.15s ease !important;
     margin: 0 !important;
 
     &:hover {
       transform: translateY(-1px);
-      box-shadow: 0 4px 12px rgba(168, 34, 39, 0.28) !important;
+      box-shadow: 0 4px 12px color-mix(in srgb, var(--primary-main) 28%, transparent) !important;
     }
   }
 
   /* Make "Add Water" and "Add Sewerage" buttons clean secondary outline buttons */
   .ndc-add-connection .ndc-action-button,
   .ndc-add-sewerage .ndc-action-button {
-    background: #ffffff !important;
-    color: #a82227 !important;
+    background: var(--white) !important;
+    color: var(--primary-main) !important;
     border: 1.5px dashed #f43f5e !important;
     box-shadow: none !important;
-    font-weight: 700 !important;
+    font-weight: var(--weight-bold) !important;
 
     &:hover {
-      background: #fff1f2 !important;
+      background: var(--primary-50) !important;
       border-style: solid !important;
     }
   }
@@ -592,19 +592,19 @@
     max-width: 100% !important;
     height: 40px !important;
     min-height: 40px !important;
-    padding: 0 16px !important;
-    background: #ecfdf5 !important;
-    color: #047857 !important;
-    border: 1px solid #a7f3d0 !important;
+    padding: 0 var(--spacing-md) !important;
+    background: var(--emerald-50) !important;
+    color: var(--emerald-700) !important;
+    border: 1px solid var(--emerald-200) !important;
     border-radius: 10px !important;
     font-size: 13px !important;
-    font-weight: 700 !important;
+    font-weight: var(--weight-bold) !important;
 
     span,
     p,
     div,
     * {
-      color: #047857 !important;
+      color: var(--emerald-700) !important;
     }
 
     &::before {
@@ -615,11 +615,11 @@
       width: 18px;
       height: 18px;
       border-radius: 50%;
-      background: #10b981;
-      color: #ffffff;
+      background: var(--emerald-500);
+      color: var(--white);
       font-size: 11px;
       font-weight: 800;
-      margin-right: 8px;
+      margin-right: var(--spacing-sm);
       flex-shrink: 0;
     }
   }
@@ -627,12 +627,12 @@
   /* Water & Sewerage Connection Sections */
   .ndc-connection-section,
   .ndc-sewerage-section {
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
+    background: var(--slate-50);
+    border: 1px solid var(--slate-200);
     border-radius: 12px;
     padding: 18px 20px;
     margin-top: 20px !important;
-    margin-bottom: 16px !important;
+    margin-bottom: var(--spacing-md) !important;
   }
 
   .ndc-add-connection {
@@ -641,8 +641,8 @@
   }
 
   .ndc-add-sewerage {
-    margin-top: -4px !important;
-    margin-bottom: 24px !important;
+    margin-top: -var(--spacing-xs) !important;
+    margin-bottom: var(--spacing-lg) !important;
   }
 
   .ndc-connection-list {
@@ -674,7 +674,7 @@
       height: 42px !important;
       min-height: 42px !important;
       border-radius: 10px !important;
-      border: 1px solid #cbd5e1 !important;
+      border: 1px solid var(--slate-300) !important;
       padding: 0 14px !important;
       font-size: 14px !important;
       margin: 0 !important;
@@ -686,9 +686,9 @@
   .ndc-owner-selection {
     width: 100% !important;
     max-width: 100% !important;
-    margin: 24px 0 !important;
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
+    margin: var(--spacing-lg) 0 !important;
+    background: var(--slate-50);
+    border: 1px solid var(--slate-200);
     border-radius: 12px;
     padding: 18px 20px;
 
@@ -696,7 +696,7 @@
       background: #f0fdf4;
       color: #15803d !important;
       border: 1px solid #bbf7d0;
-      border-radius: 8px;
+      border-radius: var(--border-radius-md);
       padding: 10px 14px !important;
       font-size: 13px !important;
       font-weight: 600;
@@ -716,34 +716,34 @@
       max-width: 100% !important;
       border-radius: 10px;
       overflow: hidden;
-      border: 1px solid #e2e8f0;
+      border: 1px solid var(--slate-200);
 
       table {
         width: 100% !important;
         border-collapse: collapse !important;
-        background: #ffffff !important;
+        background: var(--white) !important;
 
         th {
-          background: #f1f5f9 !important;
-          color: #334155 !important;
+          background: var(--slate-100) !important;
+          color: var(--slate-700) !important;
           font-size: 12.5px !important;
-          font-weight: 700 !important;
+          font-weight: var(--weight-bold) !important;
           text-transform: uppercase !important;
           letter-spacing: 0.03em !important;
-          padding: 12px 16px !important;
+          padding: 12px var(--spacing-md) !important;
         }
 
         td {
-          padding: 12px 16px !important;
+          padding: 12px var(--spacing-md) !important;
           font-size: 14px !important;
-          font-weight: 500 !important;
-          color: #1e293b !important;
-          border-top: 1px solid #f1f5f9 !important;
+          font-weight: var(--weight-medium) !important;
+          color: var(--slate-800) !important;
+          border-top: 1px solid var(--slate-100) !important;
 
           input[type="radio"] {
             width: 18px;
             height: 18px;
-            accent-color: #a82227;
+            accent-color: var(--primary-main);
             cursor: pointer;
           }
         }
@@ -800,24 +800,24 @@
         min-height: 44px !important;
         padding: 0 14px !important;
         font-size: 14px !important;
-        color: #0f172a !important;
-        background: #ffffff !important;
-        border: 1px solid #cbd5e1 !important;
+        color: var(--slate-900) !important;
+        background: var(--white) !important;
+        border: 1px solid var(--slate-300) !important;
         border-radius: 10px !important;
         margin: 0 !important;
         box-sizing: border-box !important;
         transition: border-color 0.2s ease, box-shadow 0.2s ease !important;
 
         &:disabled {
-          background: #f8fafc !important;
-          color: #475569 !important;
-          border-color: #e2e8f0 !important;
+          background: var(--slate-50) !important;
+          color: var(--slate-600) !important;
+          border-color: var(--slate-200) !important;
           cursor: not-allowed;
         }
 
         &:focus:not(:disabled) {
-          border-color: #a82227 !important;
-          box-shadow: 0 0 0 3px rgba(168, 34, 39, 0.12) !important;
+          border-color: var(--primary-main) !important;
+          box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary-main) 12%, transparent) !important;
           outline: none !important;
         }
       }
@@ -826,36 +826,36 @@
 
   .citizen-ndc-extra-grid {
     padding-top: 20px;
-    border-top: 1px solid #f1f5f9;
-    margin-bottom: 24px;
+    border-top: 1px solid var(--slate-100);
+    margin-bottom: var(--spacing-lg);
   }
 
   /* Step 2: Documents Upload Cards */
   .ndc-documents-header {
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
-    border-left: 4px solid #a82227;
+    background: var(--slate-50);
+    border: 1px solid var(--slate-200);
+    border-left: 4px solid var(--primary-main);
     border-radius: 12px;
-    padding: 16px 20px;
-    margin-bottom: 24px !important;
+    padding: var(--spacing-md) 20px;
+    margin-bottom: var(--spacing-lg) !important;
 
     .ndc-documents-title {
       font-size: 20px !important;
-      font-weight: 700 !important;
-      color: #0f172a !important;
+      font-weight: var(--weight-bold) !important;
+      color: var(--slate-900) !important;
       margin: 0 0 6px 0 !important;
     }
 
     .ndc-documents-description {
       font-size: 13.5px !important;
-      color: #475569 !important;
-      margin-bottom: 4px !important;
+      color: var(--slate-600) !important;
+      margin-bottom: var(--spacing-xs) !important;
     }
 
     .ndc-documents-instruction {
       font-size: 12.5px !important;
       font-weight: 600 !important;
-      color: #a82227 !important;
+      color: var(--primary-main) !important;
     }
   }
 
@@ -866,15 +866,15 @@
   }
 
   .ndc-document-field {
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
+    background: var(--slate-50);
+    border: 1px solid var(--slate-200);
     border-radius: 12px;
     padding: 18px 20px;
     margin-bottom: 0 !important;
     transition: border-color 0.2s ease, box-shadow 0.2s ease;
 
     &:hover {
-      border-color: #cbd5e1;
+      border-color: var(--slate-300);
       box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
     }
 
@@ -894,7 +894,7 @@
       font-size: 14px !important;
       font-weight: 600 !important;
       line-height: 1.4 !important;
-      color: #1e293b !important;
+      color: var(--slate-800) !important;
       margin: 0 !important;
     }
 
@@ -904,9 +904,9 @@
       min-height: 56px !important;
       height: auto !important;
       padding: 10px 14px !important;
-      border: 1.5px dashed #cbd5e1 !important;
+      border: 1.5px dashed var(--slate-300) !important;
       border-radius: 10px !important;
-      background: #ffffff !important;
+      background: var(--white) !important;
       display: flex !important;
       align-items: center !important;
       box-sizing: border-box !important;
@@ -933,9 +933,9 @@
         max-height: none !important;
         padding: 0 18px !important;
         margin: 0 !important;
-        border-radius: 8px !important;
-        background: #a82227 !important;
-        color: #ffffff !important;
+        border-radius: var(--border-radius-md) !important;
+        background: var(--primary-main) !important;
+        color: var(--white) !important;
         border: none !important;
         display: inline-flex !important;
         align-items: center !important;
@@ -946,7 +946,7 @@
         transition: background 0.2s ease, transform 0.15s ease !important;
 
         &:hover {
-          background: #8f1b20 !important;
+          background: var(--primary-700) !important;
         }
 
         h2 {
@@ -958,7 +958,7 @@
           font-size: 13.5px !important;
           font-weight: 600 !important;
           line-height: 1.2 !important;
-          color: #ffffff !important;
+          color: var(--white) !important;
           white-space: nowrap !important;
           text-align: center !important;
           flex-shrink: 0 !important;
@@ -973,9 +973,9 @@
         margin: 0 !important;
         padding: 0 !important;
         font-size: 13px !important;
-        font-weight: 500 !important;
+        font-weight: var(--weight-medium) !important;
         line-height: 1.4 !important;
-        color: #64748b !important;
+        color: var(--slate-500) !important;
         white-space: normal !important;
         flex: 1 1 auto !important;
       }
@@ -996,9 +996,9 @@
           min-height: 36px !important;
           padding: 6px 12px !important;
           margin: 0 !important;
-          border-radius: 8px !important;
-          background: #f1f5f9 !important;
-          border: 1px solid #e2e8f0 !important;
+          border-radius: var(--border-radius-md) !important;
+          background: var(--slate-100) !important;
+          border: 1px solid var(--slate-200) !important;
           display: inline-flex !important;
           align-items: center !important;
           justify-content: space-between !important;
@@ -1012,9 +1012,9 @@
             height: auto !important;
             max-height: none !important;
             font-size: 13px !important;
-            font-weight: 500 !important;
+            font-weight: var(--weight-medium) !important;
             line-height: 1.3 !important;
-            color: #1e293b !important;
+            color: var(--slate-800) !important;
             white-space: nowrap !important;
             overflow: hidden !important;
             text-overflow: ellipsis !important;
@@ -1037,42 +1037,42 @@
   /* Step 3: Summary & Review Card */
   .ndc-summary-title {
     font-size: 22px !important;
-    font-weight: 700 !important;
-    color: #0f172a !important;
-    margin: 0 0 4px 0 !important;
+    font-weight: var(--weight-bold) !important;
+    color: var(--slate-900) !important;
+    margin: 0 0 var(--spacing-xs) 0 !important;
   }
 
   .ndc-summary-subtitle {
     font-size: 13.5px !important;
-    color: #64748b !important;
-    margin-bottom: 24px !important;
+    color: var(--slate-500) !important;
+    margin-bottom: var(--spacing-lg) !important;
   }
 
   .ndc-summary-section {
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
+    background: var(--slate-50);
+    border: 1px solid var(--slate-200);
     border-radius: 12px;
     padding: 18px 22px;
     margin-bottom: 20px !important;
 
     .ndc-summary-section-header {
-      border-bottom: 1px solid #e2e8f0 !important;
+      border-bottom: 1px solid var(--slate-200) !important;
       padding-bottom: 10px !important;
       margin-bottom: 12px !important;
 
       .ndc-summary-section-title {
         font-size: 15.5px !important;
-        font-weight: 700 !important;
-        color: #0f172a !important;
+        font-weight: var(--weight-bold) !important;
+        color: var(--slate-900) !important;
       }
 
       .ndc-summary-edit-button {
         width: 32px;
         height: 32px;
-        border-radius: 8px;
-        background: #fff1f2;
+        border-radius: var(--border-radius-md);
+        background: var(--primary-50);
         border: 1px solid #fecdd3;
-        color: #a82227;
+        color: var(--primary-main);
         font-size: 15px;
         display: inline-flex;
         align-items: center;
@@ -1080,15 +1080,15 @@
         transition: all 0.2s ease;
 
         &:hover {
-          background: #a82227;
-          color: #ffffff;
+          background: var(--primary-main);
+          color: var(--white);
         }
       }
     }
 
     .ndc-summary-row {
-      padding: 8px 0;
-      border-bottom: 1px dashed #e2e8f0 !important;
+      padding: var(--spacing-sm) 0;
+      border-bottom: 1px dashed var(--slate-200) !important;
 
       &:last-child {
         border-bottom: none !important;
@@ -1097,20 +1097,20 @@
       .ndc-summary-label {
         font-size: 13.5px !important;
         font-weight: 600 !important;
-        color: #64748b !important;
+        color: var(--slate-500) !important;
       }
 
       .ndc-summary-value {
         font-size: 14px !important;
         font-weight: 600 !important;
-        color: #0f172a !important;
+        color: var(--slate-900) !important;
       }
     }
   }
 
   .citizen-ndc-declaration-wrap {
-    background: #fffbeb;
-    border: 1px solid #fde68a;
+    background: var(--amber-50);
+    border: 1px solid var(--amber-200);
     border-radius: 12px;
     padding: 14px 18px;
     margin: 20px 0;
@@ -1122,8 +1122,8 @@
       label {
         font-size: 13.5px !important;
         line-height: 1.5 !important;
-        color: #1e293b !important;
-        font-weight: 500 !important;
+        color: var(--slate-800) !important;
+        font-weight: var(--weight-medium) !important;
       }
     }
   }
@@ -1133,26 +1133,26 @@
     align-items: center !important;
     justify-content: flex-end !important;
     gap: 14px !important;
-    margin-top: 24px !important;
+    margin-top: var(--spacing-lg) !important;
     padding-top: 18px !important;
-    border-top: 1px solid #e2e8f0 !important;
+    border-top: 1px solid var(--slate-200) !important;
 
     .citizen-ndc-back-action-btn {
       height: 44px;
-      padding: 0 24px;
+      padding: 0 var(--spacing-lg);
       border-radius: 10px;
-      background: #ffffff;
-      border: 1px solid #cbd5e1;
-      color: #334155;
+      background: var(--white);
+      border: 1px solid var(--slate-300);
+      color: var(--slate-700);
       font-size: 14px;
       font-weight: 600;
       cursor: pointer;
       transition: all 0.2s ease;
 
       &:hover {
-        background: #f8fafc;
-        border-color: #94a3b8;
-        color: #0f172a;
+        background: var(--slate-50);
+        border-color: var(--slate-400);
+        color: var(--slate-900);
       }
     }
 
@@ -1161,8 +1161,8 @@
       min-width: 180px !important;
       height: 44px !important;
       border-radius: 10px !important;
-      background: linear-gradient(135deg, #a82227 0%, #8f1b20 100%) !important;
-      box-shadow: 0 4px 12px rgba(168, 34, 39, 0.25) !important;
+      background: linear-gradient(135deg, var(--primary-main) 0%, var(--primary-700) 100%) !important;
+      box-shadow: 0 4px 12px color-mix(in srgb, var(--primary-main) 25%, transparent) !important;
     }
   }
 

@@ -9,7 +9,7 @@ const description = {
   description: "PT_SEARCH_OR_DESC",
   descriptionStyles: {
     fontWeight: "300",
-    color: "#505A5F",
+    color: "var(--text-secondary)",
     marginTop: "0px",
     textAlign: "center",
     marginBottom: "20px",
@@ -188,7 +188,7 @@ const SearchProperty = ({ config: propsConfig, onSelect, redirectToUrl }) => {
             <div className="tooltip" /* className="custom-style" */>
               <div className="cmnpt-search-property-flex-container">
                 <h2>{t(property.label)}</h2>
-                <InfoBannerIcon fill="#0b0c0c" />
+                <InfoBannerIcon fill="var(--text-primary)" />
                 <span className="tooltiptext cmnpt-search-property-spacing">
                   {t(property.description) + " " + "PG-PT-xxxx-xxxxxx"}
                 </span>

@@ -55,7 +55,7 @@ body,
 
 .bread-crumb {
   font-size: 14px;
-  color: #505a5f;
+  color: var(--text-secondary);
   display: flex;
   margin-bottom: 10px;
   flex-wrap: wrap
@@ -73,7 +73,7 @@ body,
   }
 
   .last {
-    color: #0b0c0c;
+    color: var(--text-primary);
   }
 }
 

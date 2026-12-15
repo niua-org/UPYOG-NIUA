@@ -164,9 +164,9 @@ const CommonRedirect = () => {
                   </React.Fragment>
                 ) : (
                   <React.Fragment>
-                    <DownloadIcon fill="#ffffff" />
+                    <DownloadIcon fill="var(--white)" />
                     <span>{t("TL_DOWNLOAD_AND_OPEN_CERTIFICATE", "Download & View Certificate")}</span>
-                    <ExternalLinkIcon fill="#ffffff" />
+                    <ExternalLinkIcon fill="var(--white)" />
                   </React.Fragment>
                 )}
               </button>

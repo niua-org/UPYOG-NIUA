@@ -6,6 +6,7 @@ import java.util.List;
 import jakarta.validation.Valid;
 
 import org.egov.common.contract.request.RequestInfo;
+import org.upyog.sv.web.models.Address;
 import org.upyog.sv.web.models.PaymentScheduleStatus;
 import org.upyog.sv.web.models.StreetVendingDetail;
 import org.upyog.sv.web.models.StreetVendingRequest;
@@ -42,7 +43,5 @@ public interface StreetVendingRepository {
 	List<VendorPaymentSchedule> getVendorPaymentScheduleApplication(String applicationNo, PaymentScheduleStatus status);
 	
 	boolean isSchedulePaymentPending(String applicationNo, PaymentScheduleStatus status);
-
-
 
 }

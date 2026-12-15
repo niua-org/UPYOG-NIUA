@@ -562,7 +562,7 @@ app.post(
         null
       );
 
-      resposnseMap.messages.map((item) => {
+      (resposnseMap?.messages || []).forEach((item) => {
         if(unregisteredLocalisationCodes.includes(item.code)){
           var index = unregisteredLocalisationCodes.indexOf(item.code);
           unregisteredLocalisationCodes.splice(index, 1);

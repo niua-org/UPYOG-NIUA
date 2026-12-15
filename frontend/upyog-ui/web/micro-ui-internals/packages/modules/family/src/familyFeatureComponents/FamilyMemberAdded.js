@@ -5,7 +5,6 @@ import {
   CardHeader,
   CardLabel,
   SubmitBar,
-  CheckBox,
   Toast,
   Loader,
   Table,
@@ -14,13 +13,16 @@ import {
   ViewsIcon,
 } from "@nudmcdgnpm/digit-ui-react-components";
 
-import { getFamilyMembers, clearFamilyMembers, setFamilyMembers } from "../utils";
-import { buildCreateFamilyPayload } from "../utils/payloads";
+import { getFamilyMembers, setFamilyMembers } from "../utils";
 import { PROFILE_ROUTES } from "../utils/constants";
 import AadhaarVerificationModal from "../verifications/AadhaarVerificationModal";
 
 /**
- * Helper to retrieve applicant's relationship with HOF chosen in CreateProfile (Step 1).
+ * Retrieves the applicant's relationship with the head of family from the
+ * CreateProfile step data stored in session storage.
+ *
+ * @param {string} uuid - Applicant's user UUID.
+ * @returns {string} Uppercase relationship code or name, or an empty string when unavailable.
  */
 const getApplicantRelationship = (uuid) => {
   try {
@@ -34,10 +36,11 @@ const getApplicantRelationship = (uuid) => {
 };
 
 /**
- * Helper to construct the initial Member #1 (applicant) object from logged-in user info.
- * @param {Object} currentUser - User profile object from Digit.UserService.getUser()?.info
- * @param {string} [relationshipWithHead=""] - Relationship chosen in CreateProfile (e.g. SELF)
- * @returns {Object} Initial applicant member object
+ * Creates the initial family member record for the logged-in applicant.
+ *
+ * @param {Object} currentUser - User profile from `Digit.UserService.getUser()?.info`.
+ * @param {string} [relationshipWithHead=""] - Relationship selected in CreateProfile (for example, `SELF`).
+ * @returns {Object} Applicant member data, including identity, contact, and initial head-of-family status.
  */
 const createInitialApplicant = (currentUser, relationshipWithHead = "") => ({
   userUuid: currentUser?.uuid,
@@ -53,25 +56,25 @@ const createInitialApplicant = (currentUser, relationshipWithHead = "") => ({
 /**
  * FamilyMemberAdded Component
  *
- * Central review and submission screen for creating a new family group.
+ * Renders the Create Family wizard step for reviewing family members and choosing
+ * the head of family. The applicant is seeded from the logged-in user's profile;
+ * saved family members are restored when they belong to that applicant.
  *
- * Core Features:
- * 1. Member Seeding: Automatically seeds Member #1 as the logged-in applicant
- *    from `Digit.UserService.getUser()?.info` and designates them as initial Head.
- * 2. Member Table: Renders all family members in a tabular layout:
- *    - Name: Member full name, flagged with a "(You)" tag for the applicant.
- *    - Relationships: Editable Dropdown for the applicant to define their relationship to Head;
- *      read-only display for subsequently added members (assigned during verification).
- *    - Head of Family (HOF): Interactive radio button to designate any member as Head.
- *    - Actions: Red delete icon to remove added members (applicant row cannot be removed).
- * 3. Add Member Navigation: Outlined button navigating to Aadhaar verification to add more members.
- * 4. Submission & Cleanup: Compiles payload via `buildCreateFamilyPayload`, calls `createFamily`
- *    backend API, clears temporary session keys, and navigates to `FamilyCreatedResponse`.
+ * The table shows each member's name and relationship, allows one member to be
+ * selected as head of family, and provides view/edit actions. Members other than
+ * the applicant can be removed. Additional members are added through the Aadhaar
+ * verification modal. Continuing requires a selected head and a relationship for
+ * every other member; the selection is saved before advancing to the next wizard
+ * step or the family preview.
+ *
+ * @param {Object} props
+ * @param {Object} props.config - Wizard step configuration; its `key` is used when advancing with `onSelect`.
+ * @param {Function} [props.onSelect] - Advances the wizard when provided alongside `config.key`.
+ * @returns {React.ReactElement} Family member review and head-of-family selection step.
  */
-const FamilyMemberAdded = () => {
+const FamilyMemberAdded = ({ config, onSelect }) => {
   const { t } = useTranslation();
   const navigate = Digit.Hooks.useCustomNavigate();
-  const stateId = Digit.ULBService.getStateId() || Digit.ULBService.getCurrentTenantId() || "pg";
   const loggedInUuid = Digit.UserService.getUser()?.info?.uuid;
 
   // Initialize family members list: Read from sessionStorage or seed with logged-in user
@@ -102,16 +105,8 @@ const FamilyMemberAdded = () => {
     return [];
   });
 
-  const [submitting, setSubmitting] = useState(false);
-  // Declaration must be ticked before the family can be submitted
-  const [agree, setAgree] = useState(false);
   const [toast, setToast] = useState(null);
   const [showAddMemberModal, setShowAddMemberModal] = useState(false);
-
-  // Toast notification helper
-  const showToast = (type, message) => {
-    setToast({ type, message, id: Date.now() });
-  };
 
   // Track the userUuid of the member currently designated as Head of Family via radio button
   const [selectedHeadUuid, setSelectedHeadUuid] = useState(() => {
@@ -255,106 +250,23 @@ const FamilyMemberAdded = () => {
     setShowAddMemberModal(true);
   };
 
-  /**
-   * Final Submission Handler:
-   * 1. Validates that the family has at least 2 members.
-   * 2. Validates that non-head members have assigned relationships.
-   * 3. Formats payload using validated React `members` state.
-   * 4. Dispatches createFamily API call.
-   * 5. Handles missing familyId explicitly before navigating.
-   * 6. Clears temporary session storage.
-   * 7. Navigates to FamilyCreatedResponse.
-   */
-  const handleCreateFamilyId = async () => {
-    if (submitting || !selectedHeadUuid) return;
-
-    // 2. Validation: Ensure non-head members have an assigned relationship
+  const handleNext = () => {
+    if (!selectedHeadUuid) return;
     const unassignedMember = members.find((m) => m.userUuid !== selectedHeadUuid && !m.relationshipWithHead);
     if (unassignedMember) {
-      showToast("error", t("ERR_SELECT_RELATIONSHIP_FOR_ALL"));
+      setToast({ type: "error", message: t("ERR_SELECT_RELATIONSHIP_FOR_ALL"), id: Date.now() });
       return;
     }
 
-    setSubmitting(true);
-
-    try {
-      const tenantId = Digit.ULBService.getCitizenCurrentTenant(true) || Digit.ULBService.getCurrentTenantId();
-      const familyDetails = Digit.SessionStorage.get("Family_Details") || {};
-
-      // 3. Use validated `members` React state (avoids state vs. storage divergence)
-      const payload = buildCreateFamilyPayload({
-        membersList: members,
-        tenantId: tenantId,
-        selectedHeadUuid: selectedHeadUuid,
-        familyDetails
-      });
-
-      // API Call: Create Family
-      const res = await Digit.FamilyService.createFamily(payload, tenantId);
-      const createdFamilyId = res?.Families?.[0]?.familyId;
-
-      // 4. Handle missing familyId explicitly
-      if (!createdFamilyId) {
-        throw new Error(
-          t("ERR_FAMILY_ID_NOT_GENERATED")
-        );
-      }
-
-      const acknowledgement = {
-        familyId: createdFamilyId,
-        tenantId,
-        applicationDate: Date.now(),
-        applicantUserUuid: selectedHeadUuid,
-        members: members.map((member) => {
-          const memberDetails = familyDetails[member.userUuid] || {};
-          const profileDetails = memberDetails.profileDetails || {};
-          const property = memberDetails.property || {};
-          return {
-            name: member.name || profileDetails.name,
-            mobileNumber: member.mobileNumber || profileDetails.mobileNumber,
-            emailId: profileDetails.emailId,
-            relationshipWithHead: member.relationshipWithHead || profileDetails.relationshipWithHof?.code,
-            isHead: member.userUuid === selectedHeadUuid,
-            profileDetails: { ...profileDetails },
-            income: { ...(memberDetails.income || {}) },
-            vehicles: { ...(memberDetails.vehicles || {}) },
-            otherDetails: { ...(memberDetails.otherDetails || {}) },
-            property: {
-              ...property,
-              noProperty: property.noProperty,
-              propertiesPortfolio: (property.propertiesPortfolio || []).map((item) => ({ ...item })),
-            },
-          };
-        }),
-      };
-      Digit.SessionStorage.set("PPP_FAMILY_CREATE_ACKNOWLEDGEMENT", acknowledgement);
-
-      // Clear cached family data and temporary verification tokens from session
-      clearFamilyMembers();
-      Digit.SessionStorage.del("Family_Details"); // per-member step data of the Create Family flow
-      try {
-        sessionStorage.removeItem("Digit.family.verifiedMember");
-        sessionStorage.removeItem("Digit.family.aadhaarLast4");
-        sessionStorage.removeItem("Digit.family.cleanAadhaar");
-        sessionStorage.removeItem("Digit.family.maskedMobile");
-      } catch (storageErr) {
-        console.error("Error clearing temporary session keys:", storageErr);
-      }
-
-      // Navigate to success response screen
-      navigate(PROFILE_ROUTES.FAMILY_CREATED, {
-        replace: true,
-        state: { familyId: createdFamilyId, acknowledgement },
-      });
-    } catch (err) {
-      // 5. Fallback string is now localized via t(...)
-      showToast(
-        "error",
-        err?.response?.data?.Errors?.[0]?.message || err?.message || t("ERR_FAILED_TO_CREATE_FAMILY_ID")
-      );
-    } finally {
-      setSubmitting(false);
+    setFamilyMembers(members.map((member) => ({
+      ...member,
+      isHead: member.userUuid === selectedHeadUuid,
+    })));
+    if (onSelect && config?.key) {
+      onSelect(config.key, {});
+      return;
     }
+    navigate(`${PROFILE_ROUTES.PROFILE_CREATE_FAMILY}/previewDetails`);
   };
 
   if (!members.length) return <Loader />;
@@ -394,19 +306,7 @@ const FamilyMemberAdded = () => {
           </button>
         </div>
 
-        {/* Final Submit Bar */}
-        <CheckBox
-          label={t("FAMILY_FINAL_DECLARATION_MESSAGE")}
-          onChange={(e) => setAgree(e.target.checked)}
-          checked={agree}
-          styles={{ height: "auto" }}
-        />
-        <SubmitBar
-          label={t("CREATE_FAMILY_ID_BTN")}
-          onSubmit={handleCreateFamilyId}
-          disabled={submitting || !selectedHeadUuid || !agree}
-        />
-        {submitting && <Loader />}
+        <SubmitBar label={t("COMMON_SAVE_NEXT")} onSubmit={handleNext} disabled={!selectedHeadUuid} />
       </Card>
 
       {/* Toast Notification Container */}
