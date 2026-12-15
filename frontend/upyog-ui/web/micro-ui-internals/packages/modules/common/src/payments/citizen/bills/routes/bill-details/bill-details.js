@@ -299,7 +299,7 @@ const BillDetails = ({ paymentRules, businessService }) => {
         <ArrearSummary bill={bill} />
 
         {/* Payment Amount & Selection */}
-        <div className="cmn-bill-payment-section">
+        <div className={`cmn-bill-payment-section${businessService === "chb-services" ? " cmn-bill-payment-section--chb" : ""}`}>
           <div className="cmn-payment-section-title">{t("CS_COMMON_PAYMENT_AMOUNT")}</div>
 
           {businessService === "FSM.TRIP_CHARGES" ? null : (

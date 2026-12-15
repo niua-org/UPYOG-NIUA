@@ -30,6 +30,7 @@ import org.upyog.family.web.contract.FamilySearchCriteria;
 import org.upyog.family.web.contract.FamilySplitRequest;
 import org.upyog.family.web.contract.UserProperty;
 import org.upyog.family.web.contract.UserVehicleDetail;
+import org.upyog.family.web.contract.Workflow;
 import org.upyog.family.web.contract.workflow.State;
 import org.egov.tracer.model.CustomException;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -76,6 +77,7 @@ public class FamilyServiceImpl implements FamilyService {
     private final WorkflowService workflowService;
     private final ObjectMapper objectMapper;
     private final FamilyMemberAssetService memberAssetService;
+    private static Boolean cachedWorkflowEnabled;
 
     /**
      * Constructs a new {@code FamilyServiceImpl} with all required service dependencies,
@@ -238,13 +240,8 @@ public class FamilyServiceImpl implements FamilyService {
             recordAssetSyncStatus(family, FamilyConstants.ASSET_SYNC_STATUS_NOT_APPLICABLE);
         }
 
-        // 4. Workflow transition integration
-        if (family.getWorkflow() != null) {
-            State state = workflowService.updateWorkflowStatus(request);
-            if (state != null) {
-                family.setApplicationStatus(state.getApplicationStatus());
-            }
-        }
+        // 4. Workflow transition integration (executed only when is.workflow.enabled=true)
+        handleWorkflowTransition(requestInfo, family, family.getWorkflow(), userUuid, now, false);
 
         // 5. Persist to Database via Kafka Persister (standard UPYOG pattern)
         kafkaProducer.push(configuration.getCreateFamilyTopic(), request);
@@ -442,19 +439,8 @@ public class FamilyServiceImpl implements FamilyService {
             existingFamily.setFamilyCertificateId(updatePayload.getFamilyCertificateId());
         }
 
-        // Workflow transition integration
-        if (updatePayload.getWorkflow() != null) {
-            existingFamily.setWorkflow(updatePayload.getWorkflow());
-            State state = workflowService.updateWorkflowStatus(new FamilyRequest(requestInfo, existingFamily));
-            if (state != null) {
-                existingFamily.setApplicationStatus(state.getApplicationStatus());
-            }
-            if (updatePayload.getWorkflow().getAction() != null
-                    && FamilyConstants.ACTION_APPROVE.equalsIgnoreCase(updatePayload.getWorkflow().getAction())) {
-                existingFamily.setApprovedBy(userUuid);
-                existingFamily.setApprovalDate(now);
-            }
-        }
+        // Workflow transition integration (executed only when is.workflow.enabled=true)
+        handleWorkflowTransition(requestInfo, existingFamily, updatePayload.getWorkflow(), userUuid, now, true);
 
         // Asynchronously persist via Kafka Persister (standard UPYOG pattern)
         kafkaProducer.push(configuration.getUpdateFamilyTopic(), new FamilyRequest(requestInfo, existingFamily));
@@ -982,5 +968,55 @@ public class FamilyServiceImpl implements FamilyService {
         details.put(FamilyConstants.KEY_MEMBER_ASSET_SYNC_STATUS, status);
         details.put(FamilyConstants.KEY_MEMBER_ASSET_SYNC_TIMESTAMP, System.currentTimeMillis());
         family.setAdditionalDetails(details);
+    }
+
+    /**
+     * Resolves and statically caches whether workflow integration ({@code is.workflow.enabled}) is active.
+     *
+     * @return cached {@link Boolean#TRUE} when workflow is enabled, {@link Boolean#FALSE} otherwise
+     */
+    private Boolean getCachedWorkflowEnabled() {
+        if (cachedWorkflowEnabled == null) {
+            cachedWorkflowEnabled = Boolean.TRUE.equals(configuration.getIsWorkflowEnabled());
+        }
+        return cachedWorkflowEnabled;
+    }
+
+    /**
+     * Package-private hook for unit tests to clear the static workflow flag cache between test cases.
+     */
+    static void resetCachedWorkflowEnabled() {
+        cachedWorkflowEnabled = null;
+    }
+
+    /**
+     * Executes workflow status transition for family create/update requests when {@code is.workflow.enabled=true}.
+     *
+     * @param requestInfo            UPYOG request context envelope
+     * @param targetFamily           target family entity whose {@code applicationStatus} (and approval audit fields on update) may be updated
+     * @param workflow               incoming workflow action payload
+     * @param userUuid               caller user UUID for approval audit tracking
+     * @param timestamp              current epoch timestamp in milliseconds
+     * @param recordApprovalMetadata whether to populate {@code approvedBy} and {@code approvalDate} on {@code APPROVE} action
+     */
+    private void handleWorkflowTransition(RequestInfo requestInfo, Family targetFamily,
+                                          Workflow workflow, String userUuid, Long timestamp,
+                                          boolean recordApprovalMetadata) {
+        Boolean workflowEnabled = getCachedWorkflowEnabled();
+        if (Boolean.TRUE.equals(workflowEnabled) && workflow != null && workflowService != null) {
+            targetFamily.setWorkflow(workflow);
+            State state = workflowService.updateWorkflowStatus(new FamilyRequest(requestInfo, targetFamily));
+            if (state != null) {
+                targetFamily.setApplicationStatus(state.getApplicationStatus());
+            }
+            if (recordApprovalMetadata && workflow.getAction() != null
+                    && FamilyConstants.ACTION_APPROVE.equalsIgnoreCase(workflow.getAction())) {
+                targetFamily.setApprovedBy(userUuid);
+                targetFamily.setApprovalDate(timestamp);
+            }
+        } else if (Boolean.FALSE.equals(workflowEnabled) && workflow != null) {
+            log.debug("[UPYOG-FAMILY-SERVICE] Skipping workflow transition for familyId={} because is.workflow.enabled=false",
+                    targetFamily.getFamilyId());
+        }
     }
 }

@@ -54,11 +54,18 @@ public class WorkflowService {
     /**
      * Transitions the workflow state for the specified family request.
      *
+     * <p>Returns {@code null} without invoking {@code egov-workflow-v2} when {@code is.workflow.enabled=false}.</p>
+     *
      * @param familyRequest the incoming family request containing family details and workflow action
-     * @return the resulting {@link State} after transition
+     * @return the resulting {@link State} after transition, or {@code null} if workflow is disabled
      * @throws CustomException if familyRequest or family is null, if workflow data is empty or missing, or if workflow transition fails
      */
     public State updateWorkflowStatus(FamilyRequest familyRequest) {
+        if (!Boolean.TRUE.equals(configs.getIsWorkflowEnabled())) {
+            log.debug("[UPYOG-FAMILY-SERVICE] Workflow integration is disabled (is.workflow.enabled=false); skipping transition.");
+            return null;
+        }
+
         if (familyRequest == null || familyRequest.getFamily() == null) {
             throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_FAMILY_WORKFLOW_REQ_NULL);
         }
@@ -138,6 +145,11 @@ public class WorkflowService {
      * @return list of matching {@link ProcessInstance} records, or an empty list if none found
      */
     public List<ProcessInstance> getProcessInstances(RequestInfo requestInfo, String tenantId, String businessId) {
+        if (!Boolean.TRUE.equals(configs.getIsWorkflowEnabled())) {
+            log.debug("[UPYOG-FAMILY-SERVICE] Workflow integration is disabled (is.workflow.enabled=false); returning empty process instances.");
+            return Collections.emptyList();
+        }
+
         String url = UriComponentsBuilder.fromHttpUrl(configs.getWfHost())
                 .path(configs.getWfProcessInstanceSearchPath())
                 .queryParam("tenantId", tenantId)

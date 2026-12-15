@@ -20,7 +20,8 @@ import {
   DeathIcon,
   FirenocIcon,
   LoginIcon,
-  CHBIcon
+  CHBIcon,
+  PersonIcon,
 } from "@nudmcdgnpm/digit-ui-react-components";
 import { Link, useLocation } from "react-router-dom";
 import SideBarMenu from "../../../config/sidebar-menu";
@@ -393,6 +394,14 @@ const CitizenSidebarIcons = {
       </svg>
     </BadgeIcon>
   ),
+  //28. Family Service - PersonIcon
+  family:(
+    <BadgeIcon bg="#F3E8FF" color="#7E22CE">
+       <svg viewBox="0 0 38 24" fill="#ffffff" xmlns="http://www.w3.org/2000/svg">
+        <path d="M25.6667 10.3333C28.4334 10.3333 30.65 8.1 30.65 5.33333C30.65 2.56666 28.4334 0.333328 25.6667 0.333328C22.9 0.333328 20.6667 2.56666 20.6667 5.33333C20.6667 8.1 22.9 10.3333 25.6667 10.3333ZM12.3334 10.3333C15.1 10.3333 17.3167 8.1 17.3167 5.33333C17.3167 2.56666 15.1 0.333328 12.3334 0.333328C9.56669 0.333328 7.33335 2.56666 7.33335 5.33333C7.33335 8.1 9.56669 10.3333 12.3334 10.3333ZM12.3334 13.6667C8.45002 13.6667 0.666687 15.6167 0.666687 19.5V23.6667H24V19.5C24 15.6167 16.2167 13.6667 12.3334 13.6667ZM25.6667 13.6667C25.1834 13.6667 24.6334 13.7 24.05 13.75C25.9834 15.15 27.3334 17.0333 27.3334 19.5V23.6667H37.3334V19.5C37.3334 15.6167 29.55 13.6667 25.6667 13.6667Z" />
+      </svg>
+    </BadgeIcon>
+  )
 };
 
 const IconsObject = {
@@ -414,6 +423,8 @@ const IconsObject = {
   LogoutIcon: <LogoutIcon className="icon" />,
   Phone: CitizenSidebarIcons.helpline,
   LoginIcon: <LoginIcon className="icon" />,
+  PersonIcon: CitizenSidebarIcons.family
+
 };
 
 const resolveSidebarItemIcon = (item) => {
@@ -426,7 +437,7 @@ const resolveSidebarItemIcon = (item) => {
   if (element === "HOME" || iconKey === "HomeIcon" || link.endsWith("/citizen") || link.endsWith("/citizen/")) return CitizenSidebarIcons.home;
   if (element === "PROFILE" || iconKey === "EditPencilIcon" || labelText.includes("edit profile")) return CitizenSidebarIcons.profile;
   if (element === "HELPLINE" || iconKey === "Phone" || item?.id === "help-line") return CitizenSidebarIcons.helpline;
-
+  if (element === "FAMILY" || iconKey === "PersonIcon") return CitizenSidebarIcons.family;
   if (link.includes("ads-home") || moduleKey.includes("ads") || labelText.includes("advertisement")) return CitizenSidebarIcons.ads;
   if (link.includes("bills-home") || moduleKey.includes("bill") || labelText.includes("bills accounting")) return CitizenSidebarIcons.bills;
   if (link.includes("birth-citizen") || moduleKey.includes("birth") || iconKey === "BirthIcon" || labelText === "birth") return CitizenSidebarIcons.birth;
@@ -529,7 +540,7 @@ const StaticCitizenSideBar = ({ linkData, islinkDataLoading, isSidebarCollapsed,
   };
   const showProfilePage = () => {
     if (closeMobileSidebar) closeMobileSidebar();
-    navigate(`${APPLICATION_PATH}/citizen/user/profile`);
+    navigate(`${APPLICATION_PATH}/citizen/profile/profile-details`);
   };
   //const tenantId = Digit.ULBService.getCitizenCurrentTenant();
   const filteredTenantContact = storeData?.tenants.filter((e) => e.code === tenantId)[0]?.contactNumber || storeData?.tenants[0]?.contactNumber;
@@ -629,6 +640,14 @@ const StaticCitizenSideBar = ({ linkData, islinkDataLoading, isSidebarCollapsed,
   if (dynamicModuleItems.length > 0) {
     menuItems.splice(1, 0, ...dynamicModuleItems);
   }
+
+  menuItems.splice(1, 0, {
+    type: "link",
+    text: t("CREATE_FAMILY"),
+    element: "FAMILY",
+    link: `${APPLICATION_PATH}/citizen/profile/profile-details`,
+    icon: "PersonIcon",
+  });
 
   const filteredMenuItems = menuItems.filter((item) => {
     if (!sidebarSearch.trim()) return true;

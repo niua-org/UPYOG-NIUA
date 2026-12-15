@@ -378,6 +378,42 @@ const Urls = {
     create: "/gc-services/garbage-accounts/_create",
     search: "/gc-services/garbage-accounts/_search",
     update: "/gc-services/garbage-accounts/_update",
+  },
+
+  loginV2: {
+    userLogin: "/user/users/v2/_login",
+    validateAadhaar: "/requester-services-dx/aadhaar/v1/_validate",
+    aadharSendOtp: "/requester-services-dx/aadhaar/v1/_sendOtp",
+    verifyAadharOtp: "/requester-services-dx/aadhaar/v1/_verifyOtp"
+  },
+
+  taxVerification: {
+    verifyPan: "/requester-services-dx/pan/v1/_verify",
+    verifyTan: "/requester-services-dx/tan/v1/_verify",
+    searchGst: "/requester-services-dx/gst/v1/_search",
+  },
+
+  profile: {
+    createAddress: "/user/address/_create",
+    updateAddress: "/user/address/_update",
+    createDocument: "/user/document/_create",
+    searchAddress: "/user/address/_search",
+    userSearch: "/user/profile/_search",
+    updateDocument: "/user/document/_update",
+    addFamilyMember: "/family/v1/member/_add",
+    joinFamily: "/family/v1/member/_join",
+    sendFamilyIdOtp: "/family/v1/family/_sendOtp",
+    verifyFamilyOtp: "/family/v1/family/_verifyOtp",
+    verifyProfile: "/user/profile/aadhaar/_verifyProfile",
+    createFamily: "/family/v1/family/_create",
+    updateFamily: "/family/v1/family/_update",
+    familySearch: "/family/v1/family/_search",
+    familyDashboard: "/family/v1/dashboard/_search",
+    isHof: "/family/v1/head/_isHof",
+    checkAadhaarHof: "/family/v1/family/aadhaar/_checkHof",
+    sendUrbanPropertyOtp: "/family/v1/urban-property/otp/_send",
+    verifyUrbanPropertyOtp: "/family/v1/urban-property/otp/_verify",
+    createRuralProperty: "/family/v1/rural-property/_generateId"
   }
 };
 

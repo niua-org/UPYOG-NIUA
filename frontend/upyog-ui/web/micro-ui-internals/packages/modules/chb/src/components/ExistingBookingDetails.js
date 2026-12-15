@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Loader, Card, KeyNote } from "@nudmcdgnpm/digit-ui-react-components";
+import { Loader } from "@nudmcdgnpm/digit-ui-react-components";
 import { useTranslation } from "react-i18next";
 
 /**
@@ -143,50 +143,20 @@ export const ExistingBookingDetails = ({ onSubmit,setExistingDataSet,Searchdata 
   }
 
   const filteredApplications = data?.hallsBookingApplication || [];
-  const applicationContainerStyle = {
-    padding: '10px',
-    margin: '10px 0',
-    border: '1px solid #ccc',
-    transition: 'background-color 0.3s ease, box-shadow 0.3s ease',
-  };
+  if (!filteredApplications.length) return <p>{t("CHB_NO_APPLICATION_FOUND_MSG")}</p>;
 
-  const applicationContainerHoverStyle = {
-    boxShadow: '1px 4px 4px 7px rgba(0, 0, 0, 0.5)', // Black shadow with 50% opacity
-  };
   return (
-    <React.Fragment>
-      <div>
-        {filteredApplications.length > 0 &&
-          filteredApplications.map((application, index) => (
-            <div key={index}> 
-              <Card
-               className="existing-booking-card" style={applicationContainerStyle}
-               onMouseEnter={(e) => {
-                 e.currentTarget.style.backgroundColor = applicationContainerHoverStyle.backgroundColor;
-                 e.currentTarget.style.boxShadow = applicationContainerHoverStyle.boxShadow;
-               }}
-               onMouseLeave={(e) => {
-                 e.currentTarget.style.backgroundColor = '';
-                 e.currentTarget.style.boxShadow = '';
-               }}
-                onClick={() => {
-                  // Trigger the setchbData function with the clicked application data
-                  setchbData(application);
-                }}
-              >
-                <KeyNote keyValue={t("CHB_BOOKING_NO")} note={application?.bookingNo} />
-                <KeyNote keyValue={t("CHB_APPLICANT_NAME")} note={application?.applicantDetail?.applicantName} />
-                <KeyNote keyValue={t("CHB_VENUE_NAME_LABEL")} note={t(`${application?.venueCode}`)} />
-                <KeyNote keyValue={t("PT_COMMON_TABLE_COL_STATUS_LABEL")} note={t(`${application?.bookingStatus}`)} />
-              </Card>
-            </div>
-          ))}
-        {filteredApplications.length === 0 && !isLoading && (
-          <p className="chb-existing-booking-details-top-spacing">
-            {t("CHB_NO_APPLICATION_FOUND_MSG")}
-          </p>
-        )}
-      </div>
-    </React.Fragment>
+    <ul className="chb-existing-bookings">
+      {filteredApplications.map((application) => (
+        <li key={application.bookingNo}>
+          <button type="button" className="chb-existing-booking" onClick={() => setchbData(application)}>
+            <span><small>{t("CHB_BOOKING_NO")}</small><strong>{application.bookingNo}</strong></span>
+            <span><small>{t("PT_COMMON_TABLE_COL_STATUS_LABEL")}</small>{t(application.bookingStatus)}</span>
+            <span><small>{t("CHB_APPLICANT_NAME")}</small>{application.applicantDetail?.applicantName}</span>
+            <span><small>{t("CHB_VENUE_NAME_LABEL")}</small>{t(application.venueCode)}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 };

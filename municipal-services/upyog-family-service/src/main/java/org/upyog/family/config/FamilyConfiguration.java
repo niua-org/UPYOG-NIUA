@@ -193,6 +193,9 @@ public class FamilyConfiguration {
     private Integer maxLimit;
 
     // Workflow Configuration
+    @Value("${is.workflow.enabled}")
+    private Boolean isWorkflowEnabled;
+
     @Value("${egov.workflow.host}")
     private String wfHost;
 
