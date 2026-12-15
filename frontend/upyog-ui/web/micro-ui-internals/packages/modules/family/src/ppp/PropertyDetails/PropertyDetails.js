@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { useSearchParams } from "react-router-dom";
-import { Card, CardHeader, CardLabel, Dropdown, EditIcon, DeleteIcon, Loader, RadioButtons, SubmitBar, Toast } from "@nudmcdgnpm/digit-ui-react-components";
+import { Card, CardHeader, CardLabel, CardText, Dropdown, EditIcon, DeleteIcon, Loader, Modal, RadioButtons, SubmitBar, Toast } from "@nudmcdgnpm/digit-ui-react-components";
 import { formatMasterOptions } from "../../utils";
 import { validators } from "../../utils/profileValidators";
 import RuralPropertyForm from "./RuralForm";
@@ -120,6 +120,7 @@ const PropertyDetails = ({ t, config, onSelect, onUpdate, formData }) => {
   const [properties, setProperties] = useState(initialPortfolio);
   const [noProperty, setNoProperty] = useState(saved.noProperty === true);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [showNoPropertyConfirmation, setShowNoPropertyConfirmation] = useState(false);
   const [editingIndex, setEditingIndex] = useState(null);
   const [localityType, setLocalityType] = useState(null);
   const [draft, setDraft] = useState({});
@@ -289,19 +290,28 @@ const PropertyDetails = ({ t, config, onSelect, onUpdate, formData }) => {
 
   const handlePropertyOwnershipChange = (option) => {
     const selectingNoProperty = option.code === "NO";
-    setNoProperty(selectingNoProperty);
     setToast(null);
 
-    if (selectingNoProperty) {
-      setProperties([]);
-      onUpdate?.(config.key, {
-        propertiesPortfolio: [],
-        localityType: "",
-        noProperty: true,
-      });
-    } else {
-      onUpdate?.(config.key, { noProperty: false });
+    if (selectingNoProperty && properties.length > 0) {
+      setShowNoPropertyConfirmation(true);
+      return;
     }
+
+    setNoProperty(selectingNoProperty);
+    onUpdate?.(config.key, selectingNoProperty
+      ? { propertiesPortfolio: [], localityType: "", noProperty: true }
+      : { noProperty: false });
+  };
+
+  const confirmNoProperty = () => {
+    setNoProperty(true);
+    setProperties([]);
+    setShowNoPropertyConfirmation(false);
+    onUpdate?.(config.key, {
+      propertiesPortfolio: [],
+      localityType: "",
+      noProperty: true,
+    });
   };
 
   const handleFetchLinkedProperties = async () => {
@@ -522,6 +532,20 @@ const PropertyDetails = ({ t, config, onSelect, onUpdate, formData }) => {
       </Card>
 
       {toast && (<Toast key={toast.id} error={toast.error} label={toast.label} duration={5000} onClose={() => setToast(null)} />)}
+      {showNoPropertyConfirmation && (
+        <Modal
+          popupStyles={{ width: "420px", maxWidth: "90vw", height: "250px" }}
+          headerBarMain={<h1 className="heading-m">{t("CS_ACTION_REQUIRED")}</h1>}
+          actionCancelLabel={t("CS_COMMON_NO")}
+          actionCancelOnSubmit={() => setShowNoPropertyConfirmation(false)}
+          actionSaveLabel={t("CS_COMMON_YES")}
+          actionSaveOnSubmit={confirmNoProperty}
+        >
+          <div className="confirmation_box">
+            <CardText>{t("PROFILE_NO_PROPERTY_CONFIRMATION")}</CardText>
+          </div>
+        </Modal>
+      )}
       {drawerOpen && createPortal(
         <div className="profile-citizen">
           <div className="property-details-drawer-overlay" role="dialog" aria-modal="true" aria-label={t("PROFILE_ADD_PROPERTY_DRAWER_ARIA")}>

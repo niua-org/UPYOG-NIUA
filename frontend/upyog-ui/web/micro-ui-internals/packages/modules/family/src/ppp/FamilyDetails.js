@@ -156,14 +156,14 @@ const SectionHeader = ({ title, tooltip }) => (
   <div className="profile-section-header create-profile-section-title family-details-section-header">
     <span>{title}</span>
     {tooltip && (
-      <details className="tooltip family-details-tooltip">
-        <summary aria-label={tooltip}>
+      <span className="tooltip family-details-tooltip" tabIndex={0} aria-label={tooltip}>
+        <span className="family-details-tooltip-icon">
           <InfoBannerIcon />
-        </summary>
+        </span>
         <span className="tooltiptext family-details-tooltip-text" role="tooltip">
           {tooltip}
         </span>
-      </details>
+      </span>
     )}
   </div>
 );
@@ -413,12 +413,12 @@ const AddressSection = ({ form, errors, setField, t, disabled, allCities, struct
     <FormField
       label={t("FAMILY_OWN_PROPERTY_QUESTION")}
       labelSuffix={
-        <details className="tooltip family-details-tooltip">
-          <summary aria-label={t("OWN_ADDRESS_TOOLTIP")}>
+        <span className="tooltip family-details-tooltip" tabIndex={0} aria-label={t("OWN_ADDRESS_TOOLTIP")}>
+          <span className="family-details-tooltip-icon">
             <InfoBannerIcon />
-          </summary>
+          </span>
           <span className="tooltiptext family-details-tooltip-text" role="tooltip">{t("OWN_ADDRESS_TOOLTIP")}</span>
-        </details>
+        </span>
       }
       required
       error={errors.ownProperty}
