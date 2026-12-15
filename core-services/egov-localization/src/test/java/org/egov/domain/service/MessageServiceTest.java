@@ -5,6 +5,8 @@ import org.egov.domain.model.*;
 import org.egov.persistence.repository.MessageCacheRepository;
 import org.egov.persistence.repository.MessageRepository;
 import org.egov.web.exception.MessageSearchValidationException;
+
+import static org.egov.constants.LocalizationConstants.MODULE_REQUIRED;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.InjectMocks;
@@ -49,7 +51,7 @@ public class MessageServiceTest {
             messageService.getFilteredMessages(searchCriteria);
             fail("Expected MODULE_REQUIRED");
         } catch (MessageSearchValidationException exception) {
-            assertEquals("MODULE_REQUIRED", exception.getCode());
+            assertEquals(MODULE_REQUIRED, exception.getCode());
         }
     }
 

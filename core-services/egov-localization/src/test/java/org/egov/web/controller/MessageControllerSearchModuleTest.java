@@ -15,6 +15,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -39,7 +40,7 @@ public class MessageControllerSearchModuleTest {
     public void setUp() {
         messageService = new MessageService(messageRepository, messageCacheRepository);
         mockMvc = MockMvcBuilders.standaloneSetup(new MessageController(messageService))
-                .setControllerAdvice(new CustomControllerAdvice())
+                .setControllerAdvice(new CustomControllerAdvice(null))
                 .build();
     }
 
@@ -76,6 +77,35 @@ public class MessageControllerSearchModuleTest {
         mockMvc.perform(post("/messages/v2/_search")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"messageSearchCriteria\":{\"tenantId\":\"pb\",\"locale\":\"en_IN\",\"module\":\" , \"}}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(containsString("MODULE_REQUIRED")));
+    }
+
+    @Test
+    public void test_get_search_missing_module_includes_module_param() throws Exception {
+        mockMvc.perform(get("/messages")
+                .param("tenantId", TENANT_ID)
+                .param("locale", "en_IN"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(containsString("MODULE_REQUIRED")))
+                .andExpect(content().string(containsString("\"module\"")));
+    }
+
+    @Test
+    public void test_get_search_missing_locale_does_not_use_module_required_code() throws Exception {
+        mockMvc.perform(get("/messages")
+                .param("tenantId", TENANT_ID)
+                .param("module", "rainmaker"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(not(containsString("MODULE_REQUIRED"))));
+    }
+
+    @Test
+    public void test_get_search_empty_module_string_returns_module_required() throws Exception {
+        mockMvc.perform(get("/messages")
+                .param("tenantId", TENANT_ID)
+                .param("locale", "en_IN")
+                .param("module", ""))
                 .andExpect(status().isBadRequest())
                 .andExpect(content().string(containsString("MODULE_REQUIRED")));
     }

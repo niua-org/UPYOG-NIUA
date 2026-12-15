@@ -56,7 +56,9 @@ paths:
           schema:
             $ref: '#/definitions/MessagesResponse'
         '400':
-          description: MODULE_REQUIRED, TOO_MANY_MODULES, or INVALID_MODULE (Errors[])
+          description: |
+            MODULE_REQUIRED when `module` is missing (Errors[0].params includes "module") or blank;
+            TOO_MANY_MODULES or INVALID_MODULE when limits are exceeded (Errors[]).
           schema:
             $ref: 'https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-0-0.yml#/definitions/ErrorRes'
   /v1/_search:
@@ -100,7 +102,9 @@ paths:
             items:
               $ref: '#/definitions/MessagesResponse'
         '400':
-          description: MODULE_REQUIRED, TOO_MANY_MODULES, INVALID_MODULE, or binding error (Errors[])
+          description: |
+            MODULE_REQUIRED when `module` is missing (Errors[0].params includes "module") or blank;
+            TOO_MANY_MODULES, INVALID_MODULE, or binding error otherwise (Errors[]).
           schema:
             $ref: 'https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-0-0.yml#/definitions/ErrorRes'
   /v2/_search:

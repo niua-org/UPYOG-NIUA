@@ -56,13 +56,17 @@ After deploying per-module caching, run **`POST /localization/messages/cache-bus
 
 **`module` is required** on:
 
-- `GET /messages`
-- `POST /messages/v1/_search`
-- `POST /messages/v2/_search` (in `messageSearchCriteria.module`)
+- `GET /messages` — required query parameter
+- `POST /messages/v1/_search` — required query parameter
+- `POST /messages/v2/_search` — required in `messageSearchCriteria.module`
 
 `module` is a **comma-separated** list; each segment is trimmed and empty segments are ignored (for example `rainmaker-common, rainmaker-pt`).
 
+A **missing** `module` on GET/v1 (omitted from the query string) is rejected by Spring before the controller runs; `CustomControllerAdvice` maps that case to `Errors[0].code = MODULE_REQUIRED` with `params: ["module"]`. A **blank** value (`module=` or only commas/whitespace) is rejected in `MessageController.searchMessages` / `MessageService.validateAndParseModules` with the same code. Other missing required parameters (for example `locale`) keep the tracer’s standard missing-parameter error (empty `code`, parameter name in `params`).
+
 Optional `codes` filter limits results to the given message codes within the requested modules.
+
+Search error codes and messages are defined in `org.egov.constants.LocalizationConstants`.
 
 **Search validation errors** (HTTP 400, tracer `Errors[]` body):
 

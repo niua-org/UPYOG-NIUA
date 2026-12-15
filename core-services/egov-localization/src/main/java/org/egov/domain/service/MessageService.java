@@ -13,6 +13,13 @@ import org.egov.persistence.repository.MessageCacheRepository;
 import org.egov.persistence.repository.MessageRepository;
 import org.egov.web.exception.MessageSearchValidationException;
 import org.springframework.beans.factory.annotation.Value;
+
+import static org.egov.constants.LocalizationConstants.INVALID_MODULE;
+import static org.egov.constants.LocalizationConstants.INVALID_MODULE_MESSAGE_FORMAT;
+import static org.egov.constants.LocalizationConstants.MODULE_REQUIRED;
+import static org.egov.constants.LocalizationConstants.MODULE_REQUIRED_MESSAGE;
+import static org.egov.constants.LocalizationConstants.TOO_MANY_MODULES;
+import static org.egov.constants.LocalizationConstants.TOO_MANY_MODULES_MESSAGE_FORMAT;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 
@@ -33,9 +40,6 @@ import org.springframework.util.CollectionUtils;
 public class MessageService {
 
 	private static final String ENGLISH_INDIA = "en_IN";
-	private static final String MODULE_REQUIRED = "MODULE_REQUIRED";
-	private static final String TOO_MANY_MODULES = "TOO_MANY_MODULES";
-	private static final String INVALID_MODULE = "INVALID_MODULE";
 
 	private final MessageRepository messageRepository;
 	private final MessageCacheRepository messageCacheRepository;
@@ -149,17 +153,17 @@ public class MessageService {
 	 */
 	private List<String> validateAndParseModules(MessageSearchCriteria searchCriteria) {
 		if (!searchCriteria.hasEffectiveModule()) {
-			throw new MessageSearchValidationException(MODULE_REQUIRED, "Search requires at least one module name");
+			throw new MessageSearchValidationException(MODULE_REQUIRED, MODULE_REQUIRED_MESSAGE);
 		}
 		final List<String> modules = searchCriteria.parseModuleList();
 		if (modules.size() > maxModulesPerRequest) {
 			throw new MessageSearchValidationException(TOO_MANY_MODULES,
-					"Search accepts at most " + maxModulesPerRequest + " modules per request");
+					String.format(TOO_MANY_MODULES_MESSAGE_FORMAT, maxModulesPerRequest));
 		}
 		for (String module : modules) {
 			if (module.length() > maxModuleNameLength) {
 				throw new MessageSearchValidationException(INVALID_MODULE,
-						"Module name exceeds maximum length of " + maxModuleNameLength);
+						String.format(INVALID_MODULE_MESSAGE_FORMAT, maxModuleNameLength));
 			}
 		}
 		return modules;
