@@ -51,7 +51,7 @@ const WorkbenchCard = () => {
 
   const themeBuilderLinks = filterLinksByRole([
     {
-      label: t("WBH_Employee_ThemeBuilder"), // Theme Configuration for Employee
+      label: t("WBH_EMPLOYEE_THEMEBUILDER"), // Theme Configuration for Employee
       link: `/${window?.contextPath}/employee/workbench/theme-builder`,
       roles: ROLES.THEME,
     },
