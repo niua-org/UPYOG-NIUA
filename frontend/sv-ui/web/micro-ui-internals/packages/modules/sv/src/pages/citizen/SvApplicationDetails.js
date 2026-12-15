@@ -18,6 +18,7 @@ const SvApplicationDetails = () => {
   const { isLoading, error, data } = Digit.Hooks.sv.useSvSearchApplication(
     {
       tenantId,
+      detail: true,
       filters: { applicationNumber: applicationNo, isDraftApplication: false },
     },
   );

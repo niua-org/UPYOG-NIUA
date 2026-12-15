@@ -2,7 +2,7 @@ import React from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft, TickMark } from "@nudmcdgnpm/digit-ui-react-components";
 
-const steps = ["SV_REQ_SCREEN_LABEL", "SV_BOOKING_DETAILS", "SV_SUMMARY_PAGE"];
+const steps = ["SV_REQ_SCREEN_LABEL", "SV_VENDOR_DETAILS", "SV_SUMMARY_PAGE"];
 
 const SVApplicationStep = ({ step, t, children }) => {
   const navigate = useNavigate();
