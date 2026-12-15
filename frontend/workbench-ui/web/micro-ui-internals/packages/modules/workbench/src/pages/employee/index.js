@@ -98,7 +98,7 @@ const WorkbenchBreadCrumb = ({ location, defaultPath }) => {
     {
       // Employee Theme Builder
       path: `/${window?.contextPath}/employee/workbench/theme-builder`,
-      content: t(`WBH_Employee_ThemeBuilder`),
+      content: t(`WBH_EMPLOYEE_THEMEBUILDER`),
       show: pathVar.includes("theme-builder")
     }
 
