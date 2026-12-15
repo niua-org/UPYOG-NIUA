@@ -2,6 +2,7 @@ package org.upyog.family.persistence.repository;
 
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.tracer.model.CustomException;
+import org.egov.tracer.model.ServiceCallException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -9,8 +10,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpEntity;
-import org.springframework.web.client.RestClientException;
-import org.springframework.web.client.RestTemplate;
 import org.upyog.family.config.FamilyConfiguration;
 import org.upyog.family.domain.service.FamilyOtpSessionRegistry;
 import org.upyog.family.util.KafkaProducer;
@@ -32,7 +31,7 @@ import static org.mockito.Mockito.when;
 class OtpClientImplTest {
 
     @Mock
-    private RestTemplate restTemplate;
+    private ServiceRequestRepository serviceRequestRepository;
 
     @Mock
     private FamilyConfiguration configuration;
@@ -49,7 +48,7 @@ class OtpClientImplTest {
     @BeforeEach
     void setUp() {
         sessionRegistry = new FamilyOtpSessionRegistry();
-        otpClient = new OtpClientImpl(restTemplate, configuration, kafkaProducer, sessionRegistry);
+        otpClient = new OtpClientImpl(serviceRequestRepository, configuration, kafkaProducer, sessionRegistry);
         requestInfo = RequestInfo.builder().apiId("rainmaker").build();
     }
 
@@ -61,8 +60,8 @@ class OtpClientImplTest {
         when(configuration.getMockConsentEnabled()).thenReturn(true);
         when(configuration.getFamilyOtpReferenceTtlMs()).thenReturn(600_000L);
         when(configuration.getFamilyOtpVerifyMaxAttempts()).thenReturn(5);
-        when(restTemplate.postForObject(any(String.class), any(HttpEntity.class), eq(Map.class)))
-                .thenThrow(new RestClientException("Connection refused"));
+        when(serviceRequestRepository.fetchResult(any(String.class), any(HttpEntity.class)))
+                .thenThrow(new ServiceCallException("Connection refused"));
 
         String ref = otpClient.sendOtp("9876543210", "pg.citya", requestInfo);
 
@@ -82,8 +81,8 @@ class OtpClientImplTest {
         when(configuration.getOtpHost()).thenReturn("http://localhost:8089");
         when(configuration.getOtpCreatePath()).thenReturn("/otp/v1/_create");
         when(configuration.getFamilyOtpReferenceTtlMs()).thenReturn(600_000L);
-        when(restTemplate.postForObject(any(String.class), any(HttpEntity.class), eq(Map.class)))
-                .thenThrow(new RestClientException("Connection refused"));
+        when(serviceRequestRepository.fetchResult(any(String.class), any(HttpEntity.class)))
+                .thenThrow(new ServiceCallException("Connection refused"));
 
         String ref = otpClient.sendOtp("9876543210", "pg.citya", requestInfo);
         assertTrue(otpClient.validateOtp("9876543210", "123456", "pg.citya", ref, requestInfo));
@@ -109,7 +108,7 @@ class OtpClientImplTest {
         Map<String, Object> otpResponse = new HashMap<>();
         otpResponse.put("otp", innerOtp);
 
-        when(restTemplate.postForObject(eq("http://localhost:8089/otp/v1/_create"), any(HttpEntity.class), eq(Map.class)))
+        when(serviceRequestRepository.fetchResult(eq("http://localhost:8089/otp/v1/_create"), any(HttpEntity.class)))
                 .thenReturn(otpResponse);
 
         String ref = otpClient.sendOtp("9876543210", "pg.citya", requestInfo);
@@ -124,8 +123,8 @@ class OtpClientImplTest {
         when(configuration.getOtpHost()).thenReturn("http://localhost:8089");
         when(configuration.getOtpCreatePath()).thenReturn("/otp/v1/_create");
         when(configuration.getMockConsentEnabled()).thenReturn(false);
-        when(restTemplate.postForObject(any(String.class), any(HttpEntity.class), eq(Map.class)))
-                .thenThrow(new RestClientException("Connection timed out"));
+        when(serviceRequestRepository.fetchResult(any(String.class), any(HttpEntity.class)))
+                .thenThrow(new ServiceCallException("Connection timed out"));
 
         assertThrows(CustomException.class, () -> otpClient.sendOtp("9876543210", "pg.citya", requestInfo));
     }

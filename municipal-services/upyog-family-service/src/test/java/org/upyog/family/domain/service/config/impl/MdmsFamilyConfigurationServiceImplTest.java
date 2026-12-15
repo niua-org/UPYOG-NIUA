@@ -9,8 +9,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.web.client.RestTemplate;
 import org.upyog.family.config.FamilyConfiguration;
+import org.upyog.family.persistence.repository.ServiceRequestRepository;
 import org.upyog.family.web.contract.config.FamilyConfig;
 
 import java.util.ArrayList;
@@ -35,7 +35,7 @@ import static org.mockito.Mockito.when;
 class MdmsFamilyConfigurationServiceImplTest {
 
     @Mock
-    private RestTemplate restTemplate;
+    private ServiceRequestRepository serviceRequestRepository;
 
     @Mock
     private FamilyConfiguration configuration;
@@ -53,7 +53,7 @@ class MdmsFamilyConfigurationServiceImplTest {
         org.mockito.Mockito.lenient().when(configuration.getMdmsConfigurationFilter()).thenReturn("[?(@.active==true)]");
         org.mockito.Mockito.lenient().when(configuration.getConfigurationCacheTtl()).thenReturn(86400000L);
 
-        service = new MdmsFamilyConfigurationServiceImpl(restTemplate, configuration, objectMapper);
+        service = new MdmsFamilyConfigurationServiceImpl(serviceRequestRepository, configuration, objectMapper);
     }
 
     @Test
@@ -76,7 +76,7 @@ class MdmsFamilyConfigurationServiceImplTest {
         mdmsRes.put("Family", commonMasters);
         response.put("MdmsRes", mdmsRes);
 
-        when(restTemplate.postForObject(anyString(), any(), eq(Map.class))).thenReturn(response);
+        when(serviceRequestRepository.fetchResult(anyString(), any())).thenReturn(response);
 
         FamilyConfig config = service.getActiveFamilyConfiguration(new RequestInfo(), "hr");
 
@@ -86,16 +86,16 @@ class MdmsFamilyConfigurationServiceImplTest {
         assertFalse(config.isUpyogInternal());
         assertEquals("STATE_REGISTRY", config.getFamilyType());
 
-        // Subsequent call should hit cache and not restTemplate
+        // Subsequent call should hit cache and not serviceRequestRepository
         FamilyConfig cached = service.getActiveFamilyConfiguration(new RequestInfo(), "hr");
         assertEquals(config.getFamilyType(), cached.getFamilyType());
-        verify(restTemplate, times(1)).postForObject(anyString(), any(), eq(Map.class));
+        verify(serviceRequestRepository, times(1)).fetchResult(anyString(), any());
     }
 
     @Test
     @DisplayName("Should fallback to default UPYOG_INTERNAL config when MDMS returns empty")
     void testGetActiveFamilyConfiguration_FallbackDefault() {
-        when(restTemplate.postForObject(anyString(), any(), eq(Map.class))).thenReturn(null);
+        when(serviceRequestRepository.fetchResult(anyString(), any())).thenReturn(null);
 
         FamilyConfig config = service.getActiveFamilyConfiguration(new RequestInfo(), "pg");
 
@@ -108,7 +108,7 @@ class MdmsFamilyConfigurationServiceImplTest {
     @Test
     @DisplayName("Should allow UPYOG_INTERNAL actions and reject STATE_SYNC when tenant is UPYOG_INTERNAL")
     void testValidateApiAccess_UpyogInternal() {
-        when(restTemplate.postForObject(anyString(), any(), eq(Map.class))).thenReturn(null);
+        when(serviceRequestRepository.fetchResult(anyString(), any())).thenReturn(null);
 
         // Native lifecycle operations should pass
         assertDoesNotThrow(() -> service.validateUpyogNativeFamily(new RequestInfo(), "pg"));
@@ -139,7 +139,7 @@ class MdmsFamilyConfigurationServiceImplTest {
         mdmsRes.put("Family", commonMasters);
         response.put("MdmsRes", mdmsRes);
 
-        when(restTemplate.postForObject(anyString(), any(), eq(Map.class))).thenReturn(response);
+        when(serviceRequestRepository.fetchResult(anyString(), any())).thenReturn(response);
 
         // State wrapper actions should be allowed
         assertDoesNotThrow(() -> service.validateStateRegistryFamily(new RequestInfo(), "hr"));
@@ -170,7 +170,7 @@ class MdmsFamilyConfigurationServiceImplTest {
         mdmsRes.put("Family", commonMasters);
         response.put("MdmsRes", mdmsRes);
 
-        when(restTemplate.postForObject(anyString(), any(), eq(Map.class))).thenReturn(response);
+        when(serviceRequestRepository.fetchResult(anyString(), any())).thenReturn(response);
 
         CustomException ex1 = assertThrows(CustomException.class, () ->
                 service.validateFamilySupported(new RequestInfo(), "ul"));

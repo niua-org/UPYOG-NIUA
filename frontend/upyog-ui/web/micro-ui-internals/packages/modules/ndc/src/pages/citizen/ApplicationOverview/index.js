@@ -4,15 +4,17 @@ import { useTranslation } from "react-i18next";
 import { useParams } from "react-router-dom";
 import NDCDocument from "../../../pageComponents/NDCDocument";
 import getAcknowledgementData from "../../../getAcknowlegment";
-import NewApplicationTimeline from "../../../../../templates/ApplicationDetails/components/NewApplicationTimeline";
-import { EmployeeData, downloadNDCAcknowledgement } from "../../../utils";
+import NDCWFTimeline from "../../../components/NDCWFTimeline";
+import { EmployeeData, downloadNDCAcknowledgement, formatOrderedNdcDetails, getNdcReasonAndRemarks } from "../../../utils";
 import { Loader } from "../../../components/Loader";
 
-// This component is the overview page for the NDC application.
-// It displays the details of the application along with the workflow status and timeline.
-// It also provides options to download the application details and receipt if available.
-// The user can also edit the application if it is in the initiated or citizen action required state.
-// The component also handles the download of the receipt and certificate.
+/**
+ * Citizen application overview page displaying NDC application details, workflow
+ * status/timeline, property & service dues summary, and PDF download actions
+ * (acknowledgement, receipt, and certificate).
+ *
+ * @returns {JSX.Element} Citizen NDC application overview view.
+ */
 const CitizenApplicationOverview = () => {
   const { id } = useParams();
   const { t } = useTranslation();
@@ -69,6 +71,14 @@ const CitizenApplicationOverview = () => {
     { enabled: id ? true : false },
   );
 
+  /**
+   * Generates (if needed) and opens the NDC fee payment receipt PDF in a new browser tab.
+   *
+   * @param {Object} params - Receipt request parameters.
+   * @param {string} params.tenantId - ULB tenant ID.
+   * @param {Object} params.payments - Payment record associated with the NDC application.
+   * @returns {Promise<void>} Resolves after opening the receipt URL or resetting loader on failure.
+   */
   async function getRecieptSearch({ tenantId, payments, ...params }) {
     setLoader(true);
     try {
@@ -93,7 +103,7 @@ const CitizenApplicationOverview = () => {
       const fileStore = await Digit.PaymentService.printReciept(tenantId, {
         fileStoreIds: response.filestoreIds[0],
       });
-      window.open(fileStore[response?.filestoreIds[0]], "_blank");
+      window.open(fileStore[response?.filestoreIds[0]], "_blank", "noopener,noreferrer");
       setLoader(false);
     } catch (error) {
       console.error(error);
@@ -125,6 +135,12 @@ const CitizenApplicationOverview = () => {
     });
   }
 
+  /**
+   * Deduplicates an array of application document records by their `uuid` field.
+   *
+   * @param {Array<Object>} arr - Raw documents array from the NDC application.
+   * @returns {Array<Object>} Deduplicated document entries preserving first occurrence order.
+   */
   const removeDuplicatesByUUID = (arr) => {
     const seen = new Set();
     return arr.filter((item) => {
@@ -146,25 +162,15 @@ const CitizenApplicationOverview = () => {
         name: primaryOwner?.name,
         mobile: primaryOwner?.mobileNumber,
         email: primaryOwner?.emailId,
-        address: primaryOwner?.permanentAddress,
-        // createdDate: ndcObject?.owners?.[0]?.createdtime ? format(new Date(ndcObject?.owners?.[0]?.createdtime), "dd/MM/yyyy") : "",
+        address:
+          ndcObject?.NdcDetails?.[0]?.additionalDetails?.propertyAddress ||
+          primaryOwner?.permanentAddress ||
+          primaryOwner?.correspondenceAddress ||
+          "",
         applicationNo: ndcObject?.applicationNo,
       };
       const Documents = removeDuplicatesByUUID(ndcObject?.Documents || []);
-      const NdcDetails = removeDuplicatesByUUID(ndcObject?.NdcDetails || [])?.map((item) => ({
-        businessService:
-          item?.businessService === "WS"
-            ? "NDC_WATER_SERVICE_CONNECTION"
-            : item?.businessService === "SW"
-              ? "NDC_SEWERAGE_SERVICE_CONNECTION"
-              : item?.businessService === "PT"
-                ? "NDC_PROPERTY_TAX"
-                : item?.businessService,
-        consumerCode: item?.consumerCode || "",
-        status: item?.status || "",
-        dueAmount: item?.dueAmount || 0,
-        propertyType: item?.additionalDetails?.propertyType || "",
-      }));
+      const NdcDetails = formatOrderedNdcDetails(ndcObject?.NdcDetails || []);
 
       setDisplayData({ applicantData, Documents, NdcDetails });
     }
@@ -179,6 +185,11 @@ const CitizenApplicationOverview = () => {
     }
   }, [applicationDetails]);
 
+  /**
+   * Builds and triggers download of the approved/rejected NDC certificate PDF.
+   *
+   * @returns {Promise<void>} Resolves once PDF generation is scheduled.
+   */
   const handleDownloadPdf = async () => {
     try {
       setLoader(true);
@@ -209,7 +220,7 @@ const CitizenApplicationOverview = () => {
 
   useEffect(() => {
     if (displayData) {
-      const checkProperty = displayData?.NdcDetails?.filter((item) => item?.businessService == "NDC_PROPERTY_TAX");
+      const checkProperty = displayData?.NdcDetails?.filter((item) => item?.businessService === "NDC_PROPERTY_TAX");
       setPropertyId(checkProperty?.[0]?.consumerCode);
     }
   }, [displayData]);
@@ -272,8 +283,8 @@ const CitizenApplicationOverview = () => {
           </div>
         </div>
 
-        {(applicationDetails?.Applications?.[0]?.applicationStatus == "INITIATED" ||
-          applicationDetails?.Applications?.[0]?.applicationStatus == "CITIZENACTIONREQUIRED") && (
+        {(applicationDetails?.Applications?.[0]?.applicationStatus === "INITIATED" ||
+          applicationDetails?.Applications?.[0]?.applicationStatus === "CITIZENACTIONREQUIRED") && (
             <ActionBar>
               <SubmitBar
                 label={t("COMMON_EDIT")}
@@ -311,6 +322,17 @@ const CitizenApplicationOverview = () => {
 
       <Card className="ndc_card_main">
         <CardSubHeader className="ndc_label">{t("NDC_APPLICATION_NDC_DETAILS_OVERVIEW")}</CardSubHeader>
+        {(() => {
+          const { discountReason, remarks } = getNdcReasonAndRemarks(applicationDetails?.Applications?.[0]);
+          return (
+            <div className="ndc-application-overview-table">
+              <StatusTable>
+                <Row label={t("CHB_DISCOUNT_REASON")} text={discountReason ? t(`${discountReason}`) : "N/A"} />
+                <Row label={t("Remarks")} text={remarks} />
+              </StatusTable>
+            </div>
+          );
+        })()}
         {displayData?.NdcDetails?.map((detail, index) => {
           const isRed = detail.dueAmount > 0;
           return (
@@ -324,18 +346,8 @@ const CitizenApplicationOverview = () => {
                   <Row label={t("NDC_DUE_AMOUNT")} text={detail.dueAmount?.toString() || "0"} />
                 </div>
                 <Row label={t("NDC_PROPERTY_TYPE")} text={t(detail.propertyType) || detail.propertyType} />
-                {detail?.businessService == "NDC_PROPERTY_TAX" && propertyDetailsFetch?.Properties && (
+                {detail?.businessService === "NDC_PROPERTY_TAX" && propertyDetailsFetch?.Properties && (
                   <>
-                    <Row
-                      label={t("CHB_DISCOUNT_REASON")}
-                      text={t(
-                        `${applicationDetails?.Applications?.[0]?.reason === "OTHERS"
-                          ? applicationDetails?.Applications?.[0]?.NdcDetails?.find((item) => item?.businessService === "PT")?.additionalDetails
-                            ?.reason
-                          : applicationDetails?.Applications?.[0]?.reason
-                        }`,
-                      )}
-                    />
                     <Row label={t("City")} text={propertyDetailsFetch?.Properties?.[0]?.address?.city || "N/A"} />
                     <Row label={t("House No")} text={propertyDetailsFetch?.Properties?.[0]?.address?.doorNo || "N/A"} />
                     {/* <Row label={t("Colony Name")} text={propertyDetailsFetch?.Properties?.[0]?.address?.buildingName || "N/A"} /> */}
@@ -348,13 +360,6 @@ const CitizenApplicationOverview = () => {
                       label={t("Year of creation of Property")}
                       text={propertyDetailsFetch?.Properties?.[0]?.additionalDetails?.yearConstruction}
                     /> */}
-                    <Row
-                      label={t("Remarks")}
-                      text={
-                        applicationDetails?.Applications?.[0]?.NdcDetails?.find((item) => item?.businessService === "PT")?.additionalDetails
-                          ?.remarks || "N/A"
-                      }
-                    />
                   </>
                 )}
               </StatusTable>
@@ -373,7 +378,12 @@ const CitizenApplicationOverview = () => {
           )}
         </div>
       </Card>
-      <NewApplicationTimeline workflowDetails={workflowDetails} t={t} />
+      <NDCWFTimeline
+        workflowDetails={workflowDetails}
+        application={applicationDetails?.Applications?.[0]}
+        userType="citizen"
+        t={t}
+      />
       {(isLoading || isDetailsLoading || checkLoading || getLoader) && <Loader page={true} />}
     </div>
   );

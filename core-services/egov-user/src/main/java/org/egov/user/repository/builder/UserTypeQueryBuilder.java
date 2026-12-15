@@ -150,7 +150,7 @@ public class UserTypeQueryBuilder {
             ".tenantid as " +
             "addr_tenantid, addr.userid as addr_userid, ur.role_code as role_code, ur.role_tenantid as role_tenantid, \n" +
             // below are the additional columns added for V2 in the address table
-            "addr.address2 as addr_address2, addr.houseNumber as addr_houseNumber, addr.houseName as addr_houseName, addr.streetName as addr_streetName, addr.landmark as addr_landmark, addr.locality as addr_locality, addr.latitude as addr_latitude, addr.longitude as addr_longitude, addr.filestore_id as addr_filestore_id, addr.user_uuid as addr_user_uuid, addr.status as addr_status" +
+            "addr.address2 as addr_address2, addr.houseNumber as addr_houseNumber, addr.houseName as addr_houseName, addr.streetName as addr_streetName, addr.landmark as addr_landmark, addr.locality as addr_locality, addr.ward as addr_ward, addr.latitude as addr_latitude, addr.longitude as addr_longitude, addr.filestore_id as addr_filestore_id, addr.user_uuid as addr_user_uuid, addr.status as addr_status" +
             "\tFROM eg_user userdata LEFT OUTER JOIN eg_user_address addr ON userdata.id = addr.userid AND LOWER(addr.status) = 'active' LEFT OUTER JOIN eg_userrole_v1 ur ON userdata.id = ur.user_id AND userdata.tenantid = ur.user_tenantid  ";
 
     // Below is the query to bring the user details along with the addresses and roles part of V2 api endpoints without address

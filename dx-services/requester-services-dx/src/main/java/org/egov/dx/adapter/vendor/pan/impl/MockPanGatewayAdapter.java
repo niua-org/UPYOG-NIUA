@@ -182,14 +182,20 @@ public class MockPanGatewayAdapter implements PanGatewayAdapter {
     private VendorPanVerificationResponse buildCuratedSuccessResponse(String reqId, String maskedPan,
                                                                       String inputFullName, String inputDob,
                                                                       VendorPanVerificationResponse.ResponseParams existing) {
-        String nameMatch = evaluateNameMatch(inputFullName, existing.getFullName());
-        String dobMatch = evaluateDobMatch(inputDob, existing.getDob());
+        String nameMatch = StringUtils.isNotBlank(inputFullName)
+                ? evaluateNameMatch(inputFullName, existing.getFullName())
+                : null;
+        String dobMatch = StringUtils.isNotBlank(inputDob)
+                ? evaluateDobMatch(inputDob, existing.getDob())
+                : null;
 
         VendorPanVerificationResponse.ResponseParams responseParams = VendorPanVerificationResponse.ResponseParams.builder()
                 .pan(existing.getPan())
                 .panStatus(existing.getPanStatus())
                 .fullName(existing.getFullName())
                 .category(existing.getCategory())
+                .dob(existing.getDob())
+                .gender(existing.getGender())
                 .nameMatch(nameMatch)
                 .dobMatch(dobMatch)
                 .seedingStatus(existing.getSeedingStatus())

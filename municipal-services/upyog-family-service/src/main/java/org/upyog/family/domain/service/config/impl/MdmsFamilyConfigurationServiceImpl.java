@@ -12,9 +12,9 @@ import org.egov.mdms.model.ModuleDetail;
 import org.egov.tracer.model.CustomException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.RestTemplate;
 import org.upyog.family.config.FamilyConfiguration;
 import org.upyog.family.domain.service.config.FamilyConfigurationService;
+import org.upyog.family.persistence.repository.ServiceRequestRepository;
 import org.upyog.family.util.FamilyConstants;
 import org.upyog.family.web.contract.config.FamilyConfig;
 
@@ -37,7 +37,7 @@ import java.util.concurrent.ConcurrentHashMap;
 @Slf4j
 public class MdmsFamilyConfigurationServiceImpl implements FamilyConfigurationService {
 
-    private final RestTemplate restTemplate;
+    private final ServiceRequestRepository serviceRequestRepository;
     private final FamilyConfiguration configuration;
     private final ObjectMapper objectMapper;
 
@@ -84,15 +84,15 @@ public class MdmsFamilyConfigurationServiceImpl implements FamilyConfigurationSe
     /**
      * Constructs a MdmsFamilyConfigurationServiceImpl with required dependencies.
      *
-     * @param restTemplate  Spring RestTemplate for remote HTTP calls to MDMS
-     * @param configuration family module configuration
-     * @param objectMapper  Jackson ObjectMapper for JSON deserialization
+     * @param serviceRequestRepository HTTP request repository for remote calls to MDMS
+     * @param configuration            family module configuration
+     * @param objectMapper             Jackson ObjectMapper for JSON deserialization
      */
     @Autowired
-    public MdmsFamilyConfigurationServiceImpl(RestTemplate restTemplate,
+    public MdmsFamilyConfigurationServiceImpl(ServiceRequestRepository serviceRequestRepository,
                                               FamilyConfiguration configuration,
                                               ObjectMapper objectMapper) {
-        this.restTemplate = restTemplate;
+        this.serviceRequestRepository = serviceRequestRepository;
         this.configuration = configuration;
         this.objectMapper = objectMapper != null ? objectMapper : new ObjectMapper();
     }
@@ -239,7 +239,7 @@ public class MdmsFamilyConfigurationServiceImpl implements FamilyConfigurationSe
         MdmsCriteriaReq request = buildMdmsRequest(requestInfo, stateTenant, moduleName, masterName, filter);
 
         try {
-            Object response = restTemplate.postForObject(url, request, Map.class);
+            Object response = serviceRequestRepository.fetchResult(url, request);
             if (response != null) {
                 String jsonPath = "$.MdmsRes." + moduleName + "." + masterName + "[*]";
                 List<Object> rawList = JsonPath.read(response, jsonPath);

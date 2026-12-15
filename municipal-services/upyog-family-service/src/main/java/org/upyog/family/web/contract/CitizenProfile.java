@@ -65,6 +65,60 @@ public class CitizenProfile {
     private String gender;
 
     /**
+     * Aadhaar number (masked or decrypted per user-service ABAC policy).
+     */
+    @JsonProperty("aadhaarNumber")
+    private String aadhaarNumber;
+
+    /**
+     * Permanent Account Number (PAN).
+     */
+    @JsonProperty("pan")
+    private String pan;
+
+    /**
+     * Salutation (e.g. {@code Mr}, {@code Ms}).
+     */
+    @JsonProperty("salutation")
+    private String salutation;
+
+    /**
+     * Alternate landline/contact number.
+     */
+    @JsonProperty("altContactNumber")
+    private String altContactNumber;
+
+    /**
+     * Blood group code.
+     */
+    @JsonProperty("bloodGroup")
+    private String bloodGroup;
+
+    /**
+     * Preferred locale (e.g. {@code en_IN}).
+     */
+    @JsonProperty("locale")
+    private String locale;
+
+    /**
+     * Physical identification mark.
+     */
+    @JsonProperty("identificationMark")
+    private String identificationMark;
+
+    /**
+     * Signature FileStore ID or value.
+     */
+    @JsonProperty("signature")
+    private String signature;
+
+    /**
+     * DigiLocker identifier if linked.
+     */
+    @JsonProperty("digilockerid")
+    private String digilockerid;
+
+    /**
      * Date of birth represented as epoch milliseconds.
      */
     @JsonProperty("dob")
@@ -154,6 +208,15 @@ public class CitizenProfile {
 
     @JsonProperty("identityVerifiedSource")
     private String identityVerifiedSource;
+
+    @JsonProperty("lastResyncDate")
+    private Long lastResyncDate;
+
+    @JsonProperty("edittedCount")
+    private Integer edittedCount;
+
+    @JsonProperty("lastLoginMethod")
+    private String lastLoginMethod;
 
     @JsonProperty("active")
     private Boolean active;

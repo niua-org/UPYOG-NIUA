@@ -73,6 +73,7 @@ class FamilyValidatorTest {
 
     @BeforeEach
     void setUp() {
+        FamilyValidator.resetCachedWorkflowEnabled();
         FamilyMember head = FamilyMember.builder()
                 .userUuid("user-uuid-head")
                 .relationshipWithHead("HEAD")
@@ -564,6 +565,7 @@ class FamilyValidatorTest {
     @Test
     @DisplayName("validateUpdate with workflow APPROVE should succeed for PENDING_FOR_APPROVAL status even when caller is officer")
     void validateUpdate_WithWorkflowAction_SucceedsForPendingApprovalStatus() {
+        when(configuration.getIsWorkflowEnabled()).thenReturn(true);
         Family existingFamily = Family.builder()
                 .familyId("FAM-2026-0001")
                 .tenantId("pg.citya")
@@ -591,6 +593,7 @@ class FamilyValidatorTest {
     @Test
     @DisplayName("validateUpdate with workflow APPROVE should succeed for INACTIVE status when approving newly created family")
     void validateUpdate_WithWorkflowAction_SucceedsForInactiveFamily() {
+        when(configuration.getIsWorkflowEnabled()).thenReturn(true);
         Family existingFamily = Family.builder()
                 .familyId("FAM-2026-0001")
                 .tenantId("pg.citya")
@@ -646,6 +649,7 @@ class FamilyValidatorTest {
     @Test
     @DisplayName("validateCreate should throw exception when workflow action is blank in payload")
     void validateCreate_BlankWorkflowAction_ThrowsException() {
+        when(configuration.getIsWorkflowEnabled()).thenReturn(true);
         family.setWorkflow(Workflow.builder().action("").build());
         CustomException ex = assertThrows(CustomException.class, () -> validator.validateCreate(request));
         assertEquals(FamilyConstants.ERROR_INVALID_REQUEST, ex.getCode());
@@ -655,6 +659,7 @@ class FamilyValidatorTest {
     @Test
     @DisplayName("validateUpdate should throw exception when workflow action is blank in payload")
     void validateUpdate_BlankWorkflowAction_ThrowsException() {
+        when(configuration.getIsWorkflowEnabled()).thenReturn(true);
         Family existingFamily = Family.builder()
                 .familyId("FAM-2026-0001")
                 .tenantId("pg.citya")
@@ -676,5 +681,41 @@ class FamilyValidatorTest {
         CustomException ex = assertThrows(CustomException.class, () -> validator.validateUpdate(updateRequest, existingFamily));
         assertEquals(FamilyConstants.ERROR_INVALID_REQUEST, ex.getCode());
         assertEquals(FamilyConstants.MSG_WORKFLOW_DATA_EMPTY, ex.getMessage());
+    }
+
+    @Test
+    @DisplayName("validateUpdate should enforce HoF check even when workflow payload is supplied if is.workflow.enabled=false")
+    void validateUpdate_WhenWorkflowDisabled_IgnoresWorkflowAndEnforcesHoF() {
+        when(configuration.getIsWorkflowEnabled()).thenReturn(false);
+
+        Family existingFamily = Family.builder()
+                .familyId("FAM-2026-0001")
+                .tenantId("pg.citya")
+                .headUserUuid("user-uuid-head")
+                .status(FamilyStatus.ACTIVE)
+                .build();
+
+        Family updatePayload = Family.builder()
+                .familyId("FAM-2026-0001")
+                .tenantId("pg.citya")
+                .workflow(Workflow.builder().action(FamilyConstants.ACTION_APPROVE).build())
+                .build();
+
+        FamilyRequest updateRequest = FamilyRequest.builder()
+                .family(updatePayload)
+                .requestInfo(RequestInfo.builder().userInfo(User.builder().uuid("random-caller-uuid").build()).build())
+                .build();
+
+        CustomException ex = assertThrows(CustomException.class, () -> validator.validateUpdate(updateRequest, existingFamily));
+        assertEquals(FamilyConstants.ERROR_UNAUTHORIZED_ACCESS, ex.getCode());
+    }
+
+    @Test
+    @DisplayName("validateCreate should ignore blank workflow payload when is.workflow.enabled=false")
+    void validateCreate_WhenWorkflowDisabled_AllowsBlankWorkflowPayload() {
+        when(configuration.getIsWorkflowEnabled()).thenReturn(false);
+        family.setWorkflow(Workflow.builder().action("").build());
+
+        assertDoesNotThrow(() -> validator.validateCreate(request));
     }
 }

@@ -44,12 +44,22 @@ const LocalizationStore = {
     LocalizationStore.setCacheData(LOCALE_LIST(locale), Namespaces);
     LocalizationStore.setAllList(getUnique([...AllNamespaces, ...Namespaces]));
   },
+  /**
+   * @param {string} locale active locale
+   * @param {string[]} modules module names to resolve; when empty, all modules cached for the locale are read
+   * @returns {[string[], object[]]} modules still to fetch from the API, and cached messages to apply to i18next
+   */
   get: (locale, modules) => {
     const storedModules = LocalizationStore.getList(locale);
-    const newModules = modules.filter((module) => !storedModules.includes(module));
+    const newModules =
+      modules.length === 0 ? [] : modules.filter((module) => !storedModules.includes(module));
+    const modulesToRead = modules.length === 0 ? storedModules : modules;
     const messages = [];
-    storedModules.forEach((module) => {
-      messages.push(...LocalizationStore.getCaheData(LOCALE_MODULE(locale, module)));
+    modulesToRead.forEach((module) => {
+      if (storedModules.includes(module)) {
+        const cached = LocalizationStore.getCaheData(LOCALE_MODULE(locale, module)) || [];
+        messages.push(...cached);
+      }
     });
     return [newModules, messages];
   },
@@ -61,11 +71,20 @@ const LocalizationStore = {
 };
 
 export const LocalizationService = {
+  /**
+   * Loads translations for the given modules into i18next, fetching only modules not already cached locally.
+   *
+   * @param {{ modules?: string[], locale?: string, tenantId: string }} options search options
+   * @returns {Promise<object[]>} messages applied to i18next for this request
+   */
   getLocale: async ({ modules = [], locale = "en_IN", tenantId }) => {
     if (locale.indexOf("_IN") === -1) {
       locale += "_IN";
     }
-    const [newModules, messages] = LocalizationStore.get(locale, modules);
+    const requestedModules = modules
+      .map((module) => (module == null ? "" : String(module).trim()))
+      .filter((module) => module.length > 0);
+    const [newModules, messages] = LocalizationStore.get(locale, requestedModules);
     if (newModules.length > 0) {
       const data = await Request({ url: Urls.localization, params: { module: newModules.join(","), locale, tenantId }, useCache: false });
       messages.push(...data.messages);

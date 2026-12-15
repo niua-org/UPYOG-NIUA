@@ -11,13 +11,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.egov.common.contract.response.ResponseInfo;
 import org.egov.tracer.model.Error;
 import org.egov.user.domain.model.User;
-import org.egov.user.domain.service.asset.MemberAssetService;
 import org.egov.user.domain.service.profile.ProfileService;
 import org.egov.user.domain.service.utils.UserConstants;
 import org.egov.user.util.MaskUtils;
 import org.egov.user.web.contract.UserSearchResponseContent;
-import org.egov.user.web.contract.asset.MemberAssetSyncRequest;
-import org.egov.user.web.contract.asset.MemberAssetSyncResponse;
 import org.egov.user.web.contract.profile.AadhaarCitizenVerifyRequest;
 import org.egov.user.web.contract.profile.AadhaarCitizenVerifyResponse;
 import org.egov.user.web.contract.profile.AadhaarEkycMarkVerifiedRequest;
@@ -75,28 +72,15 @@ import java.util.stream.Collectors;
 public class ProfileController {
 
     private final ProfileService profileService;
-    private final MemberAssetService memberAssetService;
 
     /**
-     * Constructs the profile controller with citizen profile and member asset services.
+     * Constructs the profile controller with the citizen profile domain service.
      *
-     * @param profileService     citizen profile domain service
-     * @param memberAssetService citizen member asset domain service
+     * @param profileService citizen profile domain service
      */
     @Autowired
-    public ProfileController(ProfileService profileService,
-                             @Autowired(required = false) MemberAssetService memberAssetService) {
-        this.profileService = profileService;
-        this.memberAssetService = memberAssetService;
-    }
-
-    /**
-     * Backward-compatible constructor for ProfileController without {@link MemberAssetService}.
-     *
-     * @param profileService service handling citizen profile lifecycle operations
-     */
     public ProfileController(ProfileService profileService) {
-        this(profileService, null);
+        this.profileService = profileService;
     }
 
     /**
@@ -176,11 +160,13 @@ public class ProfileController {
             @ApiResponse(responseCode = "500", description = "Internal server error")
     })
     @PostMapping("/_update")
-    public ResponseEntity<ProfileResponse> updateProfile(@RequestBody @Valid ProfileUpdateRequest request) {
-        log.info("[PROFILE-CONTROLLER] Received profile update request. isResync: {}",
-                request != null ? request.getIsResync() : false);
+    public ResponseEntity<ProfileResponse> updateProfile(@RequestBody @Valid ProfileUpdateRequest request,
+                                                         @RequestHeader(required = false) HttpHeaders headers) {
+        boolean interServiceCall = headers != null && isInterServiceCall(headers);
+        log.info("[PROFILE-CONTROLLER] Received profile update request. isResync: {}, interService: {}",
+                request != null ? request.getIsResync() : false, interServiceCall);
 
-        User user = profileService.updateProfile(request);
+        User user = profileService.updateProfile(request, interServiceCall);
         return buildSingleUserResponse(user);
     }
 
@@ -217,7 +203,8 @@ public class ProfileController {
             @ApiResponse(responseCode = "500", description = "Internal server error")
     })
     @PostMapping("/_search")
-    public ResponseEntity<ProfileResponse> searchProfile(@RequestBody @Valid ProfileSearchRequest request) {
+    public ResponseEntity<ProfileResponse> searchProfile(@RequestBody @Valid ProfileSearchRequest request,
+                                                         @RequestHeader(required = false) HttpHeaders headers) {
         log.info("[PROFILE-CONTROLLER] Received profile search request. tenant: {}, mobile: {}, include: {}",
                 request != null ? request.getTenantId() : null,
                 MaskUtils.maskMobile(request != null ? request.getMobileNumber() : null),
@@ -227,9 +214,10 @@ public class ProfileController {
             request.setActive(true);
         }
 
+        boolean interServiceCall = headers != null && isInterServiceCall(headers);
         Set<ProfileIncludeEntity> normalizedIncludes = profileService.resolveIncludes(request != null ? request.getInclude() : null);
         List<Error> enrichmentErrors = new ArrayList<>();
-        List<User> users = profileService.searchProfile(request, normalizedIncludes, enrichmentErrors);
+        List<User> users = profileService.searchProfile(request, normalizedIncludes, enrichmentErrors, interServiceCall);
 
         List<UserSearchResponseContent> contents = users != null
                 ? users.stream().map(u -> new UserSearchResponseContent(u, normalizedIncludes)).collect(Collectors.toList())
@@ -401,41 +389,6 @@ public class ProfileController {
                 .user(contents)
                 .build();
 
-        return new ResponseEntity<>(response, HttpStatus.OK);
-    }
-
-    /**
-     * Inter-service endpoint to synchronize member profile demographics and attached documents
-     * into egov-user core registry.
-     *
-     * @param request member asset sync request payload
-     * @param headers HTTP headers used to validate inter-service origin
-     * @return response summarizing synchronization results for each member
-     */
-    @Operation(
-            summary = "Synchronize Member Demographics and Documents",
-            description = "Synchronizes member profile demographics (father/mother/spouse name, caste, specially-abled status) and attached documents into egov-user core registry. Restricted to trusted internal services."
-    )
-    @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Member assets synchronized successfully",
-                    content = @Content(schema = @Schema(implementation = MemberAssetSyncResponse.class))),
-            @ApiResponse(responseCode = "400", description = "Invalid request payload"),
-            @ApiResponse(responseCode = "401", description = "Unauthorized caller context - inter-service call required"),
-            @ApiResponse(responseCode = "500", description = "Internal server error")
-    })
-    @PostMapping("/_sync-member-assets")
-    public ResponseEntity<MemberAssetSyncResponse> syncMemberAssets(@RequestBody @Valid MemberAssetSyncRequest request,
-                                                                   @RequestHeader HttpHeaders headers) {
-        // Enforce inter-service access guard: reject external ingress calls forwarded through API gateway
-        if (!isInterServiceCall(headers)) {
-            throw new CustomException(UserConstants.ERROR_UNAUTHORIZED_ACCESS, UserConstants.MSG_INTER_SERVICE_REQUIRED);
-        }
-        log.info("[PROFILE-CONTROLLER] Received member asset sync request with {} member(s)",
-                request != null ? request.getNormalizedMembers().size() : 0);
-        if (memberAssetService == null) {
-            throw new CustomException(UserConstants.ERROR_SERVICE_UNAVAILABLE, UserConstants.MSG_SERVICE_UNAVAILABLE_MEMBER_ASSET);
-        }
-        MemberAssetSyncResponse response = memberAssetService.syncMemberAssets(request);
         return new ResponseEntity<>(response, HttpStatus.OK);
     }
 

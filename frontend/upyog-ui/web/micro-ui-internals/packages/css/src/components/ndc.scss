@@ -588,19 +588,25 @@
       gap: 12px !important;
       box-shadow: 0 2px 10px -2px rgba(15, 23, 42, 0.05) !important;
 
-      /* Pin the "Not able to find the application?" footer bar at the bottom */
       &:last-of-type {
-        position: absolute !important;
-        left: 16px !important;
-        right: 16px !important;
-        bottom: 20px !important;
-        width: auto !important;
-        max-width: none !important;
+        margin-top: 20px !important;
+        width: 100% !important;
+        box-sizing: border-box !important;
+        justify-content: flex-end !important;
+        gap: 8px !important;
 
-        @media (max-width: 768px) {
-          left: 12px !important;
-          right: 12px !important;
-          bottom: 16px !important;
+        .link a {
+          background: transparent !important;
+          color: #a82227 !important;
+          padding: 0 !important;
+          border: none !important;
+          box-shadow: none !important;
+          font-weight: 600 !important;
+          text-decoration: none !important;
+
+          &:hover {
+            text-decoration: underline !important;
+          }
         }
       }
 
@@ -993,5 +999,108 @@
         transition: all 0.2s ease !important;
       }
     }
+  }
+}
+
+.ndc-emp-response-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+
+  .ndc-emp-btn-neutral {
+    background-color: #ffffff;
+    color: #334155;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 8px;
+    min-width: 160px;
+    box-shadow: none;
+  }
+
+  .ndc-emp-btn-secondary {
+    background-color: #ffffff;
+    color: #a82227;
+    border: 1.5px solid #a82227;
+    border-radius: 8px;
+    min-width: 140px;
+    box-shadow: none;
+  }
+
+  .ndc-emp-btn-primary {
+    background-color: #a82227;
+    color: #ffffff;
+    border: none;
+    border-radius: 8px;
+    min-width: 160px;
+  }
+}
+
+.ndc-wf-timeline-card {
+  margin-top: 16px;
+
+  .ndc-wf-timeline-header {
+    margin-bottom: 16px;
+  }
+
+  .ndc-wf-timeline-toggle {
+    margin-top: 16px;
+  }
+}
+
+.ndc-wf-caption {
+  margin-top: 6px;
+
+  .ndc-wf-caption-meta {
+    color: #505a5f;
+    font-size: 14px;
+    margin: 2px 0;
+  }
+
+  .ndc-wf-caption-name {
+    font-weight: 600;
+    font-size: 14px;
+    color: #0b0c0c;
+    margin: 2px 0;
+  }
+
+  .ndc-wf-caption-designation {
+    font-weight: 400;
+    color: #505a5f;
+    margin-left: 6px;
+  }
+
+  .ndc-wf-caption-phone {
+    margin: 2px 0;
+  }
+
+  .ndc-wf-caption-block {
+    margin-top: 6px;
+  }
+
+  .ndc-wf-caption-heading {
+    font-weight: 600;
+    font-size: 14px;
+    color: #0b0c0c;
+    margin: 0 0 2px 0;
+  }
+
+  .ndc-wf-caption-comment {
+    color: #505a5f;
+    font-size: 14px;
+    margin: 0;
+    white-space: pre-wrap;
+  }
+
+  .ndc-wf-caption-comment-item {
+    margin: 2px 0;
+  }
+
+  .ndc-wf-caption-attachments {
+    margin-top: 8px;
+  }
+
+  .ndc-wf-caption-attachments-title {
+    margin-bottom: 4px;
   }
 }

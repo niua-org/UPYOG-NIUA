@@ -63,6 +63,17 @@ public interface ProfileService {
     User updateProfile(ProfileUpdateRequest request);
 
     /**
+     * Updates citizen profile with Section 8 non-editable field protection and version tracking,
+     * supporting trusted inter-service caller context.
+     *
+     * @param request            profile update request payload
+     * @param isInterServiceCall true when invoked directly by a trusted backend microservice
+     * @return updated citizen user profile with decrypted details
+     * @throws org.egov.tracer.model.CustomException if non-editable fields are modified without re-sync
+     */
+    User updateProfile(ProfileUpdateRequest request, boolean isInterServiceCall);
+
+    /**
      * Searches citizen profiles by criteria with decrypted PII attributes, resolving requested entity sections.
      *
      * @param request profile search request payload
@@ -93,6 +104,20 @@ public interface ProfileService {
      * @throws org.egov.tracer.model.CustomException if search criteria are empty or malformed
      */
     List<User> searchProfile(ProfileSearchRequest request, Set<ProfileIncludeEntity> includes, List<Error> enrichmentErrors);
+
+    /**
+     * Searches citizen profiles with explicit inter-service caller context.
+     *
+     * @param request            profile search request payload
+     * @param includes           pre-resolved include flags
+     * @param enrichmentErrors   optional list to collect partial enrichment errors
+     * @param isInterServiceCall true when invoked directly by a trusted backend microservice
+     * @return list of matching decrypted citizen profiles
+     */
+    List<User> searchProfile(ProfileSearchRequest request,
+                             Set<ProfileIncludeEntity> includes,
+                             List<Error> enrichmentErrors,
+                             boolean isInterServiceCall);
 
     /**
      * Resolves and normalizes requested entity inclusion flags (PROFILE, ADDRESS, DOCUMENT).

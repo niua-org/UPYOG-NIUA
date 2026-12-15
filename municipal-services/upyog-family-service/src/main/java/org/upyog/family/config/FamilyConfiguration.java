@@ -59,9 +59,6 @@ public class FamilyConfiguration {
     @Value("${egov.user.search.path}")
     private String userSearchPath;
 
-    @Value("${egov.user.search.v2.path}")
-    private String userSearchV2Path;
-
     @Value("${egov.user.aadhaar.search.path}")
     private String userAadhaarSearchPath;
 
@@ -70,6 +67,9 @@ public class FamilyConfiguration {
 
     @Value("${egov.user.create.path}")
     private String userCreatePath;
+
+    @Value("${egov.user.update.path:/user/profile/_update}")
+    private String userUpdatePath;
 
     @Value("${state.level.tenant.id}")
     private String stateLevelTenantId;
@@ -193,6 +193,9 @@ public class FamilyConfiguration {
     private Integer maxLimit;
 
     // Workflow Configuration
+    @Value("${is.workflow.enabled}")
+    private Boolean isWorkflowEnabled;
+
     @Value("${egov.workflow.host}")
     private String wfHost;
 
@@ -211,12 +214,9 @@ public class FamilyConfiguration {
     @Value("${family.workflow.module.name}")
     private String familyModuleName;
 
-    // Rural Property IdGen & User Document Integration
+    // Rural Property IdGen
     @Value("${egov.idgen.rural.property.id.name}")
     private String idGenRuralPropertyIdName;
-
-    @Value("${egov.user.document.search.path}")
-    private String userDocumentSearchPath;
 
     // Asset Authorization & Search Pagination
     @Value("${egov.asset.privileged.roles}")

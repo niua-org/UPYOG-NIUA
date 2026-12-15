@@ -9,7 +9,6 @@ import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Repository;
-import org.springframework.web.client.RestTemplate;
 import org.upyog.family.config.FamilyConfiguration;
 import org.upyog.family.domain.model.FamilyOtpChallenge;
 import org.upyog.family.domain.service.FamilyOtpSessionRegistry;
@@ -33,7 +32,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class OtpClientImpl implements OtpClient {
 
-    private final RestTemplate restTemplate;
+    private final ServiceRequestRepository serviceRequestRepository;
     private final FamilyConfiguration configuration;
     private final KafkaProducer kafkaProducer;
     private final FamilyOtpSessionRegistry sessionRegistry;
@@ -72,7 +71,7 @@ public class OtpClientImpl implements OtpClient {
         HttpEntity<Map<String, Object>> entity = new HttpEntity<>(requestBody, headers);
 
         try {
-            Map<String, Object> response = restTemplate.postForObject(url, entity, Map.class);
+            Map<String, Object> response = (Map<String, Object>) serviceRequestRepository.fetchResult(url, entity);
             if (response != null && response.containsKey("otp")) {
                 Object otpObj = response.get("otp");
                 if (otpObj instanceof Map) {
@@ -211,7 +210,7 @@ public class OtpClientImpl implements OtpClient {
         HttpEntity<Map<String, Object>> entity = new HttpEntity<>(requestBody, headers);
 
         try {
-            Map<String, Object> response = restTemplate.postForObject(url, entity, Map.class);
+            Map<String, Object> response = (Map<String, Object>) serviceRequestRepository.fetchResult(url, entity);
             if (response != null && response.containsKey("otp")) {
                 Object otpObj = response.get("otp");
                 if (otpObj instanceof Map) {

@@ -12,8 +12,6 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.ResultSetExtractor;
 import org.springframework.stereotype.Component;
 import org.upyog.adv.util.BookingUtil;
-import org.upyog.adv.web.models.Address;
-import org.upyog.adv.web.models.ApplicantDetail;
 import org.upyog.adv.web.models.BookingDetail;
 
 import lombok.extern.slf4j.Slf4j;
@@ -42,59 +40,19 @@ public class BookingDetailRowmapper implements ResultSetExtractor<List<BookingDe
 						.receiptNo(rs.getString("receipt_no"))
 						.permissionLetterFilestoreId(rs.getString("permission_letter_filestore_id"))
 						.paymentReceiptFilestoreId(rs.getString("payment_receipt_filestore_id"))
+						.userUuid(rs.getString("user_uuid"))
+						.addressId(rs.getObject("address_id", Long.class))
+						.createdByType(rs.getString("created_by_type"))
 						.auditDetails(BookingUtil.getAuditDetails(rs))
 						.build();
 
 				bookingDetailMap.put(bookingId, currentBooking);
-			} else {
-				currentBooking = bookingDetailMap.get(bookingId);
 			}
-
-			if (bookingDetailMap.isEmpty()) {
-				return bookingDetails;
-			}
-
-			currentBooking.setApplicantDetail(addApplicantDetail(rs));
-			currentBooking.setAddress(addApplicantAddress(rs));
 
 		}
 		bookingDetails.addAll(bookingDetailMap.values());
 		return bookingDetails;
 
-	}
-
-	private ApplicantDetail addApplicantDetail(ResultSet rs) throws SQLException {
-		return ApplicantDetail.builder().applicantDetailId(rs.getString("applicant_detail_id"))
-				.bookingId(rs.getString("booking_id"))
-				.applicantName(rs.getString("applicant_name"))
-				.applicantMobileNo(rs.getString("applicant_mobile_no"))
-				.applicantAlternateMobileNo(rs.getString("applicant_alternate_mobile_no"))
-				.applicantEmailId(rs.getString("applicant_email_id"))
-				.auditDetails(BookingUtil.getAuditDetails(rs)).build();
-	}
-
-    private Address addApplicantAddress(ResultSet rs) throws SQLException {
-
-		/**
-		 * address_id, applicant_detail_id, door_no, house_no, address_line_1,
-		landmark, city, pincode, street_name, locality_code
-		 */
-
-		return Address.builder()
-				.addressId(rs.getString("address_id"))
-				.applicantDetailId(rs.getString("applicant_detail_id"))
-				.doorNo(rs.getString("door_no"))
-				.houseNo(rs.getString("house_no"))
-				.addressLine1(rs.getString("address_line_1"))
-				.addressLine2(rs.getString("address_line_2"))
-				.landmark(rs.getString("landmark"))
-				.city(rs.getString("city"))
-				.cityCode(rs.getString("city_code"))
-				.pincode(rs.getString("pincode"))
-				.streetName(rs.getString("street_name"))
-				.locality(rs.getString("locality"))
-				.localityCode(rs.getString("locality_code"))
-				.build();
 	}
 
 }

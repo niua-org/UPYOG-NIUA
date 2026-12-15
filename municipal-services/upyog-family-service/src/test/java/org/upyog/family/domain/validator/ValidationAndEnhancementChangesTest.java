@@ -10,7 +10,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.client.RestTemplate;
 import org.upyog.family.config.FamilyConfiguration;
 import org.upyog.family.domain.service.FamilyServiceImpl;
 import org.upyog.family.domain.service.WorkflowService;
@@ -23,6 +22,7 @@ import org.upyog.family.persistence.builder.FamilyQueryBuilder;
 import org.upyog.family.persistence.repository.FamilyRepository;
 import org.upyog.family.persistence.repository.FileStoreClient;
 import org.upyog.family.persistence.repository.IdGenRepository;
+import org.upyog.family.persistence.repository.ServiceRequestRepository;
 import org.upyog.family.persistence.repository.UserClient;
 import org.upyog.family.persistence.repository.UserPropertyRepository;
 import org.upyog.family.util.AadhaarNumberUtils;
@@ -178,7 +178,7 @@ class ValidationAndEnhancementChangesTest {
     @Test
     @DisplayName("MDMS validation checks MaritalStatus & LandUnits against Family module")
     void mdmsValidationForNewFamilyMasters() {
-        RestTemplate restTemplate = mock(RestTemplate.class);
+        ServiceRequestRepository serviceRequestRepository = mock(ServiceRequestRepository.class);
         FamilyConfiguration cfg = FamilyConfiguration.builder()
                 .mdmsHost("http://localhost:8097")
                 .mdmsSearchPath("/egov-mdms-service/v1/_search")
@@ -187,20 +187,20 @@ class ValidationAndEnhancementChangesTest {
                 .mdmsRelationshipFilter("[?(@.active==true)]")
                 .relationshipCacheTtl(86400000L)
                 .build();
-        FamilyMasterDataServiceImpl mdms = new FamilyMasterDataServiceImpl(restTemplate, cfg);
+        FamilyMasterDataServiceImpl mdms = new FamilyMasterDataServiceImpl(serviceRequestRepository, cfg);
 
         Map<String, Object> resp = Map.of("MdmsRes", Map.of("Family", Map.of(
                 "MartialStatus", List.of(Map.of("code", "MARRIED"), Map.of("code", "DIVORCED")),
                 "LandUnits", List.of(Map.of("code", "ACRE"), Map.of("code", "BIGHA"))
         )));
-        when(restTemplate.postForObject(anyString(), any(), eq(Map.class))).thenReturn(resp);
+        when(serviceRequestRepository.fetchResult(anyString(), any())).thenReturn(resp);
 
         mdms.validateMaritalStatus(new RequestInfo(), "pg.citya", "divorced");
         mdms.validateLandUnit(new RequestInfo(), "pg.citya", "ACRE");
         assertThrows(CustomException.class, () -> mdms.validateMaritalStatus(new RequestInfo(), "pg.citya", "INVALID_STATUS"));
         assertThrows(CustomException.class, () -> mdms.validateLandUnit(new RequestInfo(), "pg.citya", "KATHA"));
 
-        when(restTemplate.postForObject(anyString(), any(), eq(Map.class))).thenReturn(Map.of("MdmsRes", Map.of()));
+        when(serviceRequestRepository.fetchResult(anyString(), any())).thenReturn(Map.of("MdmsRes", Map.of()));
         assertThrows(CustomException.class, () -> mdms.validateDistrict(new RequestInfo(), "pg.citya", "DISTRICT_1"));
     }
 

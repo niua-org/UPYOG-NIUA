@@ -10,7 +10,6 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpEntity;
-import org.springframework.web.client.RestTemplate;
 import org.upyog.family.config.FamilyConfiguration;
 
 import java.util.*;
@@ -23,7 +22,7 @@ import static org.mockito.Mockito.*;
 class IdGenRepositoryImplTest {
 
     @Mock
-    private RestTemplate restTemplate;
+    private ServiceRequestRepository serviceRequestRepository;
 
     @Mock
     private FamilyConfiguration configuration;
@@ -32,7 +31,7 @@ class IdGenRepositoryImplTest {
 
     @BeforeEach
     void setUp() {
-        idGenRepository = new IdGenRepositoryImpl(restTemplate, configuration);
+        idGenRepository = new IdGenRepositoryImpl(serviceRequestRepository, configuration);
     }
 
     @Test
@@ -47,7 +46,7 @@ class IdGenRepositoryImplTest {
         idRes.put("id", "FAM-2026-000001");
         mockResponse.put("idResponses", Collections.singletonList(idRes));
 
-        when(restTemplate.postForObject(eq("http://localhost:8086/egov-idgen/id/_generate"), any(HttpEntity.class), eq(Map.class)))
+        when(serviceRequestRepository.fetchResult(eq("http://localhost:8086/egov-idgen/id/_generate"), any(HttpEntity.class)))
                 .thenReturn(mockResponse);
 
         String familyId = idGenRepository.generateFamilyId(new RequestInfo(), "pg.citya");
@@ -55,7 +54,7 @@ class IdGenRepositoryImplTest {
         assertEquals("FAM-2026-000001", familyId);
 
         ArgumentCaptor<HttpEntity> captor = ArgumentCaptor.forClass(HttpEntity.class);
-        verify(restTemplate).postForObject(anyString(), captor.capture(), eq(Map.class));
+        verify(serviceRequestRepository).fetchResult(anyString(), captor.capture());
         Map<String, Object> body = (Map<String, Object>) captor.getValue().getBody();
         List<Map<String, Object>> requests = (List<Map<String, Object>>) body.get("idRequests");
         assertEquals(1, requests.size());
@@ -78,7 +77,7 @@ class IdGenRepositoryImplTest {
         idRes2.put("id", "MEM-2026-000002");
         mockResponse.put("idResponses", Arrays.asList(idRes1, idRes2));
 
-        when(restTemplate.postForObject(eq("http://localhost:8086/egov-idgen/id/_generate"), any(HttpEntity.class), eq(Map.class)))
+        when(serviceRequestRepository.fetchResult(eq("http://localhost:8086/egov-idgen/id/_generate"), any(HttpEntity.class)))
                 .thenReturn(mockResponse);
 
         List<String> memberIds = idGenRepository.generateMemberIds(new RequestInfo(), "pg.citya", 2);
@@ -117,7 +116,7 @@ class IdGenRepositoryImplTest {
         idRes.put("id", "APP-2026-000001");
         mockResponse.put("idResponses", Collections.singletonList(idRes));
 
-        when(restTemplate.postForObject(eq("http://localhost:8086/egov-idgen/id/_generate"), any(HttpEntity.class), eq(Map.class)))
+        when(serviceRequestRepository.fetchResult(eq("http://localhost:8086/egov-idgen/id/_generate"), any(HttpEntity.class)))
                 .thenReturn(mockResponse);
 
         String appNo = idGenRepository.generateApplicationNo(new RequestInfo(), "pg.citya");
@@ -148,7 +147,7 @@ class IdGenRepositoryImplTest {
         idRes.put("id", "RP-2026-000001");
         mockResponse.put("idResponses", Collections.singletonList(idRes));
 
-        when(restTemplate.postForObject(eq("http://localhost:8086/egov-idgen/id/_generate"), any(HttpEntity.class), eq(Map.class)))
+        when(serviceRequestRepository.fetchResult(eq("http://localhost:8086/egov-idgen/id/_generate"), any(HttpEntity.class)))
                 .thenReturn(mockResponse);
 
         String ruralId = idGenRepository.generateRuralPropertyId(new RequestInfo(), "pg.citya");
@@ -171,7 +170,7 @@ class IdGenRepositoryImplTest {
         when(configuration.getIdGenHost()).thenReturn("http://localhost:8086");
         when(configuration.getIdGenPath()).thenReturn("/egov-idgen/id/_generate");
 
-        when(restTemplate.postForObject(anyString(), any(HttpEntity.class), eq(Map.class)))
+        when(serviceRequestRepository.fetchResult(anyString(), any(HttpEntity.class)))
                 .thenReturn(Collections.emptyMap());
 
         assertThrows(CustomException.class, () ->

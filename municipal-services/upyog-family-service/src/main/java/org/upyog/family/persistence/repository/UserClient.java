@@ -45,6 +45,20 @@ public interface UserClient {
     CitizenProfile createCitizenProfile(CitizenProfile profile, RequestInfo requestInfo);
 
     /**
+     * Synchronizes mutable citizen demographic details (e.g. email, parent/spouse names,
+     * caste, specially-abled status, alternate mobile, photo) to {@code egov-user} via
+     * the inter-service {@code /profile/_update} endpoint.
+     *
+     * @param profile     citizen demographic profile attributes keyed by {@code uuid}
+     * @param tenantId    tenant identifier
+     * @param requestInfo UPYOG request context envelope
+     * @return updated {@link CitizenProfile}, or null if no updatable details or sync skipped
+     */
+    default CitizenProfile updateCitizenProfile(CitizenProfile profile, String tenantId, RequestInfo requestInfo) {
+        return null;
+    }
+
+    /**
      * Validates that the authenticated caller is verified in the user database.
      * Bypasses internal system users (e.g. SYSTEM_USER) and official employees.
      *

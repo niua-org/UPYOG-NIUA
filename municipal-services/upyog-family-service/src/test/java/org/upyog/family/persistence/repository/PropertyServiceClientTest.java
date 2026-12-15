@@ -7,13 +7,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpEntity;
-import org.springframework.web.client.RestTemplate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -22,19 +22,19 @@ import static org.mockito.Mockito.when;
  */
 public class PropertyServiceClientTest {
 
-    private RestTemplate restTemplate;
+    private ServiceRequestRepository serviceRequestRepository;
     private FamilyConfiguration userConfiguration;
     private PropertyServiceClient client;
 
     @BeforeEach
     void setUp() {
-        restTemplate = mock(RestTemplate.class);
+        serviceRequestRepository = mock(ServiceRequestRepository.class);
         userConfiguration = mock(FamilyConfiguration.class);
 
         when(userConfiguration.getPropertyServiceHost()).thenReturn("http://localhost:8280/");
         when(userConfiguration.getPropertyServiceSearchEndpoint()).thenReturn("property-services/property/_search");
 
-        client = new PropertyServiceClient(restTemplate, userConfiguration, null);
+        client = new PropertyServiceClient(serviceRequestRepository, userConfiguration, null);
     }
 
     /**
@@ -68,7 +68,7 @@ public class PropertyServiceClientTest {
                 "  ]\n" +
                 "}";
 
-        when(restTemplate.postForObject(anyString(), any(HttpEntity.class), any()))
+        when(serviceRequestRepository.fetchResult(anyString(), any(HttpEntity.class), eq(String.class)))
                 .thenReturn(mockResponse);
 
         UrbanPropertyInfo info = client.fetchPropertyById("pb.amritsar", "PT-101", new RequestInfo());
@@ -89,7 +89,7 @@ public class PropertyServiceClientTest {
     @DisplayName("Should return null if empty Properties array is returned")
     void testFetchPropertyById_EmptyList_ReturnsNull() {
         String mockResponse = "{\"Properties\": []}";
-        when(restTemplate.postForObject(anyString(), any(HttpEntity.class), any()))
+        when(serviceRequestRepository.fetchResult(anyString(), any(HttpEntity.class), eq(String.class)))
                 .thenReturn(mockResponse);
 
         UrbanPropertyInfo info = client.fetchPropertyById("pb.amritsar", "PT-101", new RequestInfo());

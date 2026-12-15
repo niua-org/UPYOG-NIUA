@@ -13,6 +13,7 @@ import org.upyog.family.domain.validator.LeaveFamilyValidator;
 import org.upyog.family.persistence.repository.FamilyRepository;
 import org.upyog.family.persistence.repository.IdGenRepository;
 import org.upyog.family.persistence.repository.UserClient;
+import org.upyog.family.util.CitizenProfileEnricher;
 import org.upyog.family.util.FamilyConstants;
 import org.upyog.family.util.FamilyDetailEnricher;
 import org.upyog.family.util.KafkaProducer;
@@ -207,22 +208,19 @@ public class FamilyMemberServiceImpl implements FamilyMemberService {
             newMember.setRelationshipWithHead(request.getRelationshipWithHead());
         }
 
+        boolean newlyCreatedRemoteProfile = false;
         if (StringUtils.isBlank(newMember.getUserUuid()) && StringUtils.isNotBlank(newMember.getMobileNumber())) {
             List<CitizenProfile> profiles = userClient.searchUsersByMobile(newMember.getMobileNumber(), request.getTenantId(), requestInfo);
             if (profiles != null && !profiles.isEmpty()) {
                 newMember.setUserUuid(profiles.get(0).getUuid());
             } else {
-                CitizenProfile created = userClient.createCitizenProfile(
-                        CitizenProfile.builder()
-                                .mobileNumber(newMember.getMobileNumber())
-                                .name(newMember.getName())
-                                .gender(newMember.getGender())
-                                .build(),
-                        requestInfo);
+                CitizenProfile profileToCreate = buildProfileForCreate(newMember, request.getTenantId());
+                CitizenProfile created = userClient.createCitizenProfile(profileToCreate, requestInfo);
                 if (created == null || StringUtils.isBlank(created.getUuid())) {
                     throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, "Unable to create citizen profile for new member");
                 }
                 newMember.setUserUuid(created.getUuid());
+                newlyCreatedRemoteProfile = true;
             }
 
             // Verify exclusivity after resolving user UUID
@@ -284,6 +282,11 @@ public class FamilyMemberServiceImpl implements FamilyMemberService {
         kafkaProducer.push(configuration.getUpdateFamilyTopic(), new FamilyRequest(requestInfo, existingFamily));
         if (memberAssetService != null && hasAddedAssets) {
             memberAssetService.persistMemberAssets(Collections.singletonList(newMember), existingFamily.getTenantId(), requestInfo);
+        }
+
+        if (!newlyCreatedRemoteProfile) {
+            CitizenProfileEnricher.syncMemberProfiles(
+                    Collections.singletonList(newMember), userClient, existingFamily.getTenantId(), requestInfo);
         }
 
         enrichCitizenDemographics(Collections.singletonList(existingFamily), requestInfo);
@@ -608,6 +611,52 @@ public class FamilyMemberServiceImpl implements FamilyMemberService {
                         .lastModifiedTime(now)
                         .build())
                 .build();
+    }
+
+    private CitizenProfile buildProfileForCreate(FamilyMember member, String tenantId) {
+        CitizenProfile source = member.getCitizenDetails();
+        CitizenProfile.CitizenProfileBuilder builder = CitizenProfile.builder();
+        if (source != null) {
+            builder.name(source.getName())
+                    .mobileNumber(source.getMobileNumber())
+                    .gender(source.getGender())
+                    .dob(source.getDob())
+                    .photo(source.getPhoto())
+                    .emailId(source.getEmailId())
+                    .alternateMobileNumber(source.getAlternateMobileNumber())
+                    .fatherName(source.getFatherName())
+                    .motherName(source.getMotherName())
+                    .spouseName(source.getSpouseName())
+                    .guardian(source.getGuardian())
+                    .guardianRelation(source.getGuardianRelation())
+                    .caste(source.getCaste())
+                    .isSpeciallyAbled(source.getIsSpeciallyAbled())
+                    .isIdentityVerified(source.getIsIdentityVerified())
+                    .type(source.getType())
+                    .tenantId(source.getTenantId())
+                    .addresses(source.getAddresses())
+                    .documents(source.getDocuments());
+        }
+        CitizenProfile built = builder.build();
+        if (StringUtils.isBlank(built.getTenantId())) {
+            built.setTenantId(StringUtils.isNotBlank(member.getTenantId()) ? member.getTenantId() : tenantId);
+        }
+        if (StringUtils.isBlank(built.getMobileNumber())) {
+            built.setMobileNumber(member.getMobileNumber());
+        }
+        if (StringUtils.isBlank(built.getName())) {
+            built.setName(member.getName());
+        }
+        if (StringUtils.isBlank(built.getGender())) {
+            built.setGender(member.getGender());
+        }
+        if (built.getDob() == null) {
+            built.setDob(member.getDob());
+        }
+        if (StringUtils.isBlank(built.getPhoto())) {
+            built.setPhoto(member.getPhoto());
+        }
+        return built;
     }
 
     /**
