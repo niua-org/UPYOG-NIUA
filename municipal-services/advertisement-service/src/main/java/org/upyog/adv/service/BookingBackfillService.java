@@ -168,6 +168,12 @@ public class BookingBackfillService {
         return result;
     }
 
+    /**
+     * Validates that the caller is an {@code EMPLOYEE} with at least one role.
+     *
+     * @param requestInfo  request metadata containing caller {@code userInfo}
+     * @param errorMessage error message if authorization fails
+     */
     private void validateEmployeeCaller(RequestInfo requestInfo, String errorMessage) {
         var caller = requestInfo != null ? requestInfo.getUserInfo() : null;
         boolean isAuthorizedEmployee = caller != null

@@ -124,6 +124,8 @@ public class BookingServiceImpl implements BookingService {
 
 		// 2. Resolve or conditionally create citizen userUuid and addressId in egov-user
 		BookingDetail bookingApplication = bookingRequest.getBookingApplication();
+		// Allow-list and encrypt additionalInfo (e.g. emailId) before persisting
+		sanitizeAdditionalInfo(bookingApplication);
 		if (StringUtils.isNotBlank(bookingApplication.getDraftId())
 				&& !bookingRepository.draftExists(bookingApplication.getDraftId(), uuid)) {
 			throw new CustomException(BookingConstants.INVALID_DRAFT_ID, "Draft not found or already used");
@@ -138,14 +140,6 @@ public class BookingServiceImpl implements BookingService {
 					BookingConstants.ADV_APPLICANT_DETAIL_ENCRYPTION_KEY, ApplicantDetail.class);
 			bookingApplication.setAlternateMobileNo(
 					encrypted != null ? encrypted.getApplicantAlternateMobileNo() : null);
-		}
-		if (bookingApplication.getApplicantDetail() != null
-				&& StringUtils.isNotBlank(bookingApplication.getApplicantDetail().getApplicantEmailId())) {
-			Map<String, Object> additionalInfo = bookingApplication.getAdditionalInfo() != null
-					? new HashMap<>(bookingApplication.getAdditionalInfo())
-					: new HashMap<>();
-			additionalInfo.put("emailId", bookingApplication.getApplicantDetail().getApplicantEmailId());
-			bookingApplication.setAdditionalInfo(additionalInfo);
 		}
 		enforceUserUuidAccess(bookingRequest.getRequestInfo(), bookingApplication);
 		boolean autoCreateUser = bookingConfiguration.isAutoCreateUserDefault();
@@ -320,11 +314,24 @@ public class BookingServiceImpl implements BookingService {
 				User user = usersMap.get(booking.getUserUuid());
 				if (user != null) {
 					booking.setApplicantDetail(userAddressMapper.toApplicantDetail(booking.getBookingId(), user));
-					if (!summaryOnly && StringUtils.isBlank(booking.getApplicantDetail().getApplicantEmailId())
-							&& booking.getAdditionalInfo() != null
-							&& booking.getAdditionalInfo().get("emailId") != null) {
-						booking.getApplicantDetail().setApplicantEmailId(
-								String.valueOf(booking.getAdditionalInfo().get("emailId")));
+					// Decrypt additionalInfo.emailId only on detail search (!summaryOnly)
+					if (!summaryOnly && booking.getAdditionalInfo() != null
+							&& booking.getAdditionalInfo().get("emailId") != null
+							&& StringUtils.isNotBlank(String.valueOf(booking.getAdditionalInfo().get("emailId")))) {
+						ApplicantDetail toDecryptEmail = ApplicantDetail.builder()
+								.applicantEmailId(String.valueOf(booking.getAdditionalInfo().get("emailId")))
+								.build();
+						ApplicantDetail decryptedEmail = encryptionDecryptionUtil.decryptObject(toDecryptEmail,
+								BookingConstants.ADV_APPLICANT_DETAIL_PLAIN_DECRYPTION_KEY,
+								ApplicantDetail.class, info);
+						if (decryptedEmail != null && StringUtils.isNotBlank(decryptedEmail.getApplicantEmailId())) {
+							booking.getApplicantDetail().setApplicantEmailId(decryptedEmail.getApplicantEmailId());
+							booking.getAdditionalInfo().put("emailId", decryptedEmail.getApplicantEmailId());
+						} else {
+							log.warn("Failed to decrypt additionalInfo.emailId for bookingId: {}",
+									booking.getBookingId());
+							booking.getAdditionalInfo().remove("emailId");
+						}
 					}
 					if (!summaryOnly && StringUtils.isNotBlank(booking.getAlternateMobileNo())) {
 						bookingsWithAltMobile.add(booking);
@@ -771,8 +778,37 @@ public class BookingServiceImpl implements BookingService {
 	}
 
 	/**
+	 * Restricts {@code bookingApplication.additionalInfo} to allow-listed keys ({@code emailId})
+	 * and enforces a maximum length of 254 characters, clearing {@code additionalInfo} if empty.
+	 */
+	private void sanitizeAdditionalInfo(BookingDetail bookingApplication) {
+		Map<String, Object> raw = bookingApplication.getAdditionalInfo();
+		if (CollectionUtils.isEmpty(raw)) {
+			bookingApplication.setAdditionalInfo(null);
+			return;
+		}
+		Object emailVal = raw.get("emailId");
+		if (emailVal != null && StringUtils.isNotBlank(String.valueOf(emailVal))) {
+			String email = String.valueOf(emailVal).trim();
+			if (email.length() > 254) {
+				throw new CustomException(BookingConstants.INVALID_SEARCH, "additionalInfo.emailId exceeds max length");
+			}
+			Map<String, Object> sanitized = new HashMap<>();
+			ApplicantDetail toEncrypt = ApplicantDetail.builder().applicantEmailId(email).build();
+			ApplicantDetail encrypted = encryptionDecryptionUtil.encryptObject(toEncrypt,
+					BookingConstants.ADV_APPLICANT_DETAIL_ENCRYPTION_KEY, ApplicantDetail.class);
+			sanitized.put("emailId", encrypted != null ? encrypted.getApplicantEmailId() : email);
+			bookingApplication.setAdditionalInfo(sanitized);
+		} else {
+			bookingApplication.setAdditionalInfo(null);
+		}
+	}
+
+	/**
 	 * Enforces caller authorization on {@code bookingApplication.userUuid}:
-	 * citizens may only book for themselves; employees with roles may specify another {@code userUuid}.
+	 * rejects missing {@code userInfo}, verifies {@code CITIZEN} callers exist in {@code egov-user}
+	 * and only book for themselves, and restricts explicit {@code userUuid} for {@code EMPLOYEE}
+	 * callers to roles configured in {@code adv.booking.onbehalf.roles}.
 	 */
 	private void enforceUserUuidAccess(RequestInfo requestInfo, BookingDetail bookingApplication) {
 		User caller = requestInfo != null ? requestInfo.getUserInfo() : null;
@@ -786,27 +822,11 @@ public class BookingServiceImpl implements BookingService {
 				throw new CustomException(BookingConstants.INVALID_USER_UUID,
 						"Citizen caller cannot specify another user's userUuid");
 			}
-			ApplicantDetail applicant = bookingApplication.getApplicantDetail();
-			if (applicant != null && StringUtils.isNotBlank(caller.getUuid())) {
-				Map<String, User> usersMap = userIdentityResolutionService.fetchUsersMap(
-						requestInfo, Collections.singletonList(caller.getUuid()));
-				User citizenUser = usersMap.get(caller.getUuid());
-				if (citizenUser != null) {
-					if (StringUtils.isNotBlank(applicant.getApplicantMobileNo())
-							&& StringUtils.isNotBlank(citizenUser.getMobileNumber())
-							&& !applicant.getApplicantMobileNo().trim()
-									.equals(citizenUser.getMobileNumber().trim())) {
-						throw new CustomException(BookingConstants.INVALID_USER_UUID,
-								"Applicant details mismatched: mobile number does not match logged-in citizen");
-					}
-					if (StringUtils.isNotBlank(applicant.getApplicantName())
-							&& StringUtils.isNotBlank(citizenUser.getName())
-							&& !applicant.getApplicantName().trim()
-									.equalsIgnoreCase(citizenUser.getName().trim())) {
-						throw new CustomException(BookingConstants.INVALID_USER_UUID,
-								"Applicant details mismatched: name does not match logged-in citizen");
-					}
-				}
+			if (StringUtils.isBlank(caller.getUuid()) || !userIdentityResolutionService
+					.fetchUsersMap(requestInfo, Collections.singletonList(caller.getUuid()))
+					.containsKey(caller.getUuid())) {
+				throw new CustomException(BookingConstants.INVALID_USER_UUID,
+						"Logged-in citizen user not found in egov-user");
 			}
 			bookingApplication.setUserUuid(caller.getUuid());
 		} else if (StringUtils.isNotBlank(requestedUuid)) {

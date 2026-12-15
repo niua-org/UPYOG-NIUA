@@ -85,6 +85,11 @@ public class BookingBackfillController {
 	public ResponseEntity<Map<String, Object>> countRemainingBackfill(
 			@RequestBody RequestInfoWrapper requestInfoWrapper) {
 
+		if (!bookingConfiguration.isBackfillEnabled()) {
+			throw new CustomException(BookingConstants.BACKFILL_DISABLED,
+					"Booking backfill endpoint is disabled");
+		}
+
 		return ResponseEntity.ok(bookingBackfillService.getRemainingCount(requestInfoWrapper.getRequestInfo()));
 	}
 

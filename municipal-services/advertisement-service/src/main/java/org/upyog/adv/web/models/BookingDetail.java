@@ -67,6 +67,10 @@ public class BookingDetail {
 
 	private String alternateMobileNo;
 
+	/**
+	 * Optional module-specific metadata stored as JSONB.
+	 * Supported keys: {@code emailId} (optional applicant contact email).
+	 */
 	private Map<String, Object> additionalInfo;
 
 	@NotNull(groups = CreateApplicationGroup.class)

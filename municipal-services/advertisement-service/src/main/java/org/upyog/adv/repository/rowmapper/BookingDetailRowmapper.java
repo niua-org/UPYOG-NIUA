@@ -6,9 +6,9 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.extern.slf4j.Slf4j;
 import java.util.Map;
 
 import org.springframework.dao.DataAccessException;
@@ -22,7 +22,13 @@ import lombok.extern.slf4j.Slf4j;
 @SuppressWarnings("java:S2638")
 @Component
 @Slf4j
+/**
+ * Maps {@code eg_adv_booking_detail} result sets into {@link BookingDetail} instances.
+ */
+@Slf4j
 public class BookingDetailRowmapper implements ResultSetExtractor<List<BookingDetail>> {
+
+	private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
 	@Override
 	public List<BookingDetail> extractData(ResultSet rs) throws SQLException, DataAccessException {
@@ -47,7 +53,7 @@ public class BookingDetailRowmapper implements ResultSetExtractor<List<BookingDe
 						.addressId(rs.getObject("address_id", Long.class))
 						.createdByType(rs.getString("created_by_type"))
 						.alternateMobileNo(rs.getString("alternate_mobile_no"))
-						.additionalInfo(parseAdditionalInfo(rs.getString("additional_info")))
+						.additionalInfo(parseAdditionalInfo(bookingId, rs.getString("additional_info")))
 						.auditDetails(BookingUtil.getAuditDetails(rs))
 						.build();
 
@@ -60,14 +66,18 @@ public class BookingDetailRowmapper implements ResultSetExtractor<List<BookingDe
 
 	}
 
+	/**
+	 * Parses the {@code additional_info} JSONB string into a map, logging a warning on failure.
+	 */
 	@SuppressWarnings("unchecked")
-	private Map<String, Object> parseAdditionalInfo(String json) {
+	private Map<String, Object> parseAdditionalInfo(String bookingId, String json) {
 		if (json == null || json.isBlank()) {
 			return null;
 		}
 		try {
-			return new ObjectMapper().readValue(json, Map.class);
+			return OBJECT_MAPPER.readValue(json, Map.class);
 		} catch (Exception e) {
+			log.warn("Failed to parse additional_info for bookingId={}", bookingId, e);
 			return null;
 		}
 	}
