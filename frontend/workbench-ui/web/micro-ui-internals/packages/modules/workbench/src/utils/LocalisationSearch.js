@@ -26,7 +26,10 @@ const LocalisationSearchUtil = async ({ url, params, body, plainAccessRequest,st
   }
   const data = await CustomService.getResponse({ url, params:updatedParams, body, plainAccessRequest })
 
-  const defaultData = await CustomService.getResponse({ url, params:{...updatedParams,locale:"default"}, body, plainAccessRequest })
+  const defaultData =
+    updatedParams?.locale === "default"
+      ? data
+      : await CustomService.getResponse({ url, params:{...updatedParams,locale:"default"}, body, plainAccessRequest })
 
   const updatedData = Digit?.Customizations?.['commonUiConfig']?.['SearchLocalisationConfig']?.combineData({
     data,

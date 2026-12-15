@@ -597,18 +597,34 @@ export const UICustomizations = {
       }
     },
     combineData: ({ isLoading, isFetching, data, defaultData, refetch, refetchDefault }) => {
-      //TODO: Revisit this logic
-      defaultData?.messages?.forEach((message, idx) => {
-        message.defaultMessage = ""
-        data?.messages?.forEach((defaultMessage, defaultIdx) => {
-          if (message.code === defaultMessage.code) {
-            message.defaultMessage = defaultMessage.message
-            message.originalLocale = defaultMessage.locale
-          }
-        })
-      })
-      return defaultData
+      const mergedByCode = new Map();
 
+      (defaultData?.messages || []).forEach((message) => {
+        mergedByCode.set(message.code, {
+          ...message,
+          defaultMessage: "",
+        });
+      });
+
+      (data?.messages || []).forEach((item) => {
+        const existing = mergedByCode.get(item.code);
+        if (existing) {
+          existing.defaultMessage = item.message;
+          existing.originalLocale = item.locale;
+        } else {
+          mergedByCode.set(item.code, {
+            ...item,
+            message: "",
+            defaultMessage: item.message,
+            originalLocale: item.locale,
+          });
+        }
+      });
+
+      return {
+        ...(defaultData || data),
+        messages: Array.from(mergedByCode.values()),
+      };
     }
   },
   SearchFormBuilderConfig: {
