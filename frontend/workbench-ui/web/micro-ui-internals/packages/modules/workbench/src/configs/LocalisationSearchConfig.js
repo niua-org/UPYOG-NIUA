@@ -59,7 +59,7 @@ export const Config = {
           {
             label: "WBH_LOC_MODULE",
             type: "dropdown",
-            isMandatory: false,
+            isMandatory: true,
             disable: false,
             populators: {
               name: "module",

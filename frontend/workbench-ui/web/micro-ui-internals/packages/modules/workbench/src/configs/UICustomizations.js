@@ -510,10 +510,11 @@ export const UICustomizations = {
   },
   SearchLocalisationConfig: {
     customValidationCheck: (data) => {
-      //checking locale must be present 
-      const { locale } = data;
+      const { locale, module: moduleField } = data;
       if (locale === "")
         return { warning: true, label: "WBH_LOC_WARNING_LOCALE_MUST_BE_PRESENT" };
+      if (!moduleField || moduleField === "")
+        return { warning: true, label: "WBH_LOC_MODULE_MUST_BE_PRESENT" };
 
       return false;
     },
