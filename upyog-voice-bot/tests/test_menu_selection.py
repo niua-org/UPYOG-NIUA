@@ -273,7 +273,7 @@ class TestMenuSelectionAndNumericAmbiguity(unittest.TestCase):
             ),
             patch("services.voice_service.text_to_speech", return_value=""),
         ):
-            for phrase in ("drafts", "show my drafts", "show my saved drafts"):
+            for phrase in ("drafts", "show my drafts", "show my saved drafts", "I want to see my drafts", "Could you list saved drafts?", "Can you display my saved drafts please"):
                 with self.subTest(phrase=phrase):
                     handled, result = handle_pending_multi_draft(
                         phrase, "en", "test-phone", "test-session", {}
@@ -289,3 +289,159 @@ class TestMenuSelectionAndNumericAmbiguity(unittest.TestCase):
         self.addCleanup(_load_generic_initiation_vocab.cache_clear)
 
         self.assertTrue(is_generic_service_initiation("book an adv"))
+
+    def test_exact_draft_choices_accept_common_phrasing_only(self):
+        from services.nlu_lexicon import (
+            is_exact_draft_continue_choice,
+            is_exact_draft_start_new_choice,
+            is_exact_draft_cancel_choice,
+        )
+
+        self.assertTrue(
+            is_exact_draft_continue_choice("I want to continue my application")
+        )
+        self.assertTrue(
+            is_exact_draft_start_new_choice("Please start a new application")
+        )
+        self.assertTrue(
+            is_exact_draft_cancel_choice("Could you delete my draft?")
+        )
+
+        self.assertFalse(is_exact_draft_start_new_choice("I have 2 complaints"))
+        self.assertFalse(is_exact_draft_cancel_choice("3 days ago"))
+
+
+class TestPendingNewServicePicker(unittest.TestCase):
+    def _dispatch_with_pending_picker(self, user_input, intent_data, faq_result=(False, None)):
+        from unittest.mock import patch
+        from services.chat_handlers import dispatch_chat_request
+
+        pending = {"status": "starting_new_from_menu"}
+
+        with (
+            patch(
+                "services.normalizer.normalize_voice_and_text",
+                side_effect=lambda text: (text, False, []),
+            ),
+            patch(
+                "services.chat_handlers.handle_pending_multi_draft",
+                return_value=(False, None),
+            ),
+            patch(
+                "services.chat_handlers.handle_pending_initiation_draft_choice",
+                return_value=(False, None),
+            ),
+            patch(
+                "services.chat_handlers.get_pending_interruption",
+                return_value=pending,
+            ),
+            patch("services.chat_handlers.clear_pending_interruption") as clear_pending,
+            patch(
+                "services.chat_handlers.detect_special_intents",
+                return_value=None,
+            ),
+            patch(
+                "services.intent_service.classify_intent",
+                return_value=intent_data,
+            ),
+            patch(
+                "services.chat_handlers.resolve_active_and_target_plugin",
+                return_value=(None, None, None),
+            ),
+            patch(
+                "services.chat_handlers.handle_workflow_interruption_or_faq",
+                return_value=faq_result,
+            ) as faq_handler,
+            patch(
+                "services.chat_handlers.handle_draft_management",
+                return_value=(True, {"response": "Saved drafts menu"}),
+            ) as draft_handler,
+            patch("services.voice_service.text_to_speech", return_value=""),
+        ):
+            response = dispatch_chat_request(
+                user_input=user_input,
+                user_language="en",
+                detected_script="latin",
+                history=[],
+                session_id="test-session",
+                phone_anchor="test-phone",
+                is_authenticated=True,
+                cached_info=None,
+                workflows={"grievance": object(), "adv_booking": object()},
+                services_registry=[],
+                system_config={},
+            )
+
+        return response, clear_pending, draft_handler, faq_handler
+
+    def test_invalid_reply_reprompts_and_keeps_picker_pending(self):
+        from services.chat_messages import NEW_SERVICE_OPTIONS, NEW_SERVICE_PROMPT
+
+        response, clear_pending, draft_handler, faq_handler = (
+            self._dispatch_with_pending_picker(
+                "I like pizza",
+                {"intent": "unknown", "is_question": False},
+            )
+        )
+
+        self.assertIn("Invalid option", response["response"])
+        self.assertIn(NEW_SERVICE_PROMPT["en"], response["response"])
+        self.assertEqual(response["options"], NEW_SERVICE_OPTIONS["en"])
+        clear_pending.assert_not_called()
+        draft_handler.assert_not_called()
+        faq_handler.assert_not_called()
+
+    def test_question_answers_faq_and_clears_picker(self):
+        response, clear_pending, draft_handler, faq_handler = (
+            self._dispatch_with_pending_picker(
+                "What is property tax?",
+                {"intent": "faq", "is_question": True},
+                faq_result=(True, {"response": "Property tax FAQ"}),
+            )
+        )
+
+        self.assertEqual(response["response"], "Property tax FAQ")
+        clear_pending.assert_called_once_with("test-phone")
+        draft_handler.assert_not_called()
+        faq_handler.assert_called_once()
+
+    def test_drafts_command_returns_to_saved_drafts_menu(self):
+        response, clear_pending, draft_handler, faq_handler = (
+            self._dispatch_with_pending_picker(
+                "drafts",
+                {"intent": "draft_resume", "is_question": False},
+            )
+        )
+
+        self.assertEqual(response["response"], "Saved drafts menu")
+        clear_pending.assert_called_once_with("test-phone")
+        draft_handler.assert_called_once()
+        self.assertEqual(draft_handler.call_args.args[:2], ("draft_resume", "drafts"))
+        faq_handler.assert_not_called()
+
+    def test_service_terms_keep_explicit_plural_aliases_only(self):
+        grievance_terms = MultiDraftSwitcher.service_terms("grievance")
+        advertisement_terms = MultiDraftSwitcher.service_terms("adv_booking")
+
+        self.assertIn("grievance", grievance_terms)
+        self.assertIn("grievances", grievance_terms)
+        self.assertIn("complaints", grievance_terms)
+
+        self.assertIn("ads", advertisement_terms)
+        self.assertNotIn("advertisements", advertisement_terms)
+        self.assertNotIn("hoardings", advertisement_terms)
+
+
+    def test_out_of_domain_keeps_standard_reply_and_clears_picker(self):
+        response, clear_pending, draft_handler, faq_handler = (
+            self._dispatch_with_pending_picker(
+                "I need a pizza",
+                {"intent": "out_of_domain", "is_question": False},
+            )
+        )
+
+        self.assertEqual(response["mode"], "blocked")
+        self.assertIn("UPYOG", response["response"])
+        clear_pending.assert_called_once_with("test-phone")
+        draft_handler.assert_not_called()
+        faq_handler.assert_not_called()

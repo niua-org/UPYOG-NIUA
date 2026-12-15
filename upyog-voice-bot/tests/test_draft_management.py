@@ -1,7 +1,8 @@
 import unittest
-from unittest.mock import patch
+from unittest.mock import patch, MagicMock
 
 from draft_switcher import MultiDraftSwitcher
+from types import SimpleNamespace
 
 
 class TestServiceSpecificDraftRetrieval(unittest.TestCase):
@@ -302,3 +303,96 @@ class TestServiceSpecificDraftRetrieval(unittest.TestCase):
         )
         advertisement_graph.update_state.assert_not_called()
         clear_pending.assert_called_once_with("test-phone")
+
+    def test_other_service_draft_request_leaves_pending_review(self):
+        from services.chat_handlers import handle_pending_initiation_draft_choice
+
+        pending = {
+            "plugin": "adv_booking",
+            "status": "awaiting_initiation_draft_choice",
+            "draft_data": {"location": "Hauz Khas"},
+        }
+        workflows = {"adv_booking": object(), "grievance": object()}
+
+        with (
+            patch("services.chat_handlers.get_pending_interruption", return_value=pending),
+            patch("services.chat_handlers.clear_pending_interruption") as clear_pending,
+            patch(
+                "services.chat_handlers._requested_draft_plugin",
+                return_value="grievance",
+            ),
+            patch(
+                "services.chat_handlers.handle_draft_management",
+                return_value=(True, {"response": "Grievance draft review"}),
+            ) as draft_management,
+        ):
+            handled, result = handle_pending_initiation_draft_choice(
+                "grievance draft",
+                "en",
+                "test-phone",
+                "test-session",
+                workflows,
+            )
+
+        self.assertTrue(handled)
+        self.assertEqual(result["response"], "Grievance draft review")
+        clear_pending.assert_called_once_with("test-phone")
+        self.assertEqual(draft_management.call_args.args[0], "draft_resume")
+        self.assertEqual(draft_management.call_args.args[1], "grievance draft")
+
+
+class TestAbandonedConsentCleanup(unittest.TestCase):
+    def test_resets_empty_consent_pending_workflow(self):
+        from services.chat_handlers import _clear_abandoned_consent_states
+
+        graph = MagicMock()
+        graph.get_state.return_value = SimpleNamespace(
+            values={"draft_grievance": {"_consent_pending": True}}
+        )
+        config = {"configurable": {"thread_id": "test-phone"}}
+
+        with (
+            patch(
+                "services.chat_handlers.get_workflow_draft_key",
+                return_value="draft_grievance",
+            ),
+            patch(
+                "services.chat_handlers.get_workflow_reset_draft",
+                return_value={"category": None},
+            ),
+        ):
+            _clear_abandoned_consent_states(
+                "test-phone", "test-session", {"grievance": graph}
+            )
+
+        graph.update_state.assert_called_once_with(
+            config,
+            {
+                "draft_grievance": {"category": None},
+                "missing_fields": [],
+                "messages": [],
+            },
+        )
+
+    def test_preserves_consent_pending_workflow_with_user_data(self):
+        from services.chat_handlers import _clear_abandoned_consent_states
+
+        graph = MagicMock()
+        graph.get_state.return_value = SimpleNamespace(
+            values={
+                "draft_grievance": {
+                    "_consent_pending": True,
+                    "category": "Road damage",
+                }
+            }
+        )
+
+        with patch(
+            "services.chat_handlers.get_workflow_draft_key",
+            return_value="draft_grievance",
+        ):
+            _clear_abandoned_consent_states(
+                "test-phone", "test-session", {"grievance": graph}
+            )
+
+        graph.update_state.assert_not_called()

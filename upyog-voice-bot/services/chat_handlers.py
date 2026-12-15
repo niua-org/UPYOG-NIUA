@@ -23,7 +23,7 @@ import yaml
 from typing import Dict, Any, Optional, Tuple, List
 from dotenv import load_dotenv
 
-from services.nlu_lexicon import is_start_new_workflow, is_generic_service_initiation, DRAFT_START_NEW_KEYWORDS, DRAFT_CANCEL_KEYWORDS, is_draft_continue, is_draft_start_new, is_draft_cancel, parse_menu_selection, contains_any_word, GENERIC_OPTION_RESPONSES, WORKFLOW_CANCEL_INTENTS, is_question_like, is_draft_menu_refresh
+from services.nlu_lexicon import is_start_new_workflow, is_generic_service_initiation, is_draft_continue, parse_menu_selection, contains_any_word, GENERIC_OPTION_RESPONSES, WORKFLOW_CANCEL_INTENTS, is_question_like, is_draft_menu_refresh, is_exact_draft_continue_choice, is_exact_draft_start_new_choice, is_exact_draft_cancel_choice
 from services.chat_messages import NEW_SERVICE_PROMPT, NEW_SERVICE_OPTIONS, NO_SAVED_DRAFTS_CONTINUE_MSG,NO_SAVED_DRAFTS_RESUME_MSG,GOODBYE_MSG,ALL_DRAFTS_DELETED_MSG,AUTH_REQUIRED_WORKFLOW_MSG, DRAFT_SAVED_MSG, DRAFT_DISCARDED_NEW_MSG, INVALID_MENU_OPTION_MSG, MULTI_QTY_SERVICE_MSG, DRAFT_REVIEW_CHOICE_MSG, DRAFT_REVIEW_CHOICE_OPTIONS
 
 load_dotenv()
@@ -526,7 +526,25 @@ def detect_special_intents(user_input: str) -> Optional[dict]:
 # ====================================================================
 
 def handle_pending_multi_draft(user_input: str, user_language: str, phone: str, session_id: str, workflows: dict, history:Optional[list]=None) -> Tuple[bool, Optional[dict]]:
-    """Resolves pending multi-draft selection menu if active."""
+    """Handle a reply while the generic multi-draft menu is pending.
+
+    A valid draft selection opens that draft's review choices. Start New and
+    Delete All follow their menu actions. Invalid replies return the menu with
+    an error; questions and draft-refresh requests follow their respective
+    routing paths while preserving the pending menu as appropriate.
+
+    Args:
+        user_input: Normalized citizen input.
+        user_language: Language code used for messages and options.
+        phone: Citizen identifier for pending state.
+        session_id: Session identifier used for workflow state.
+        workflows: Registered service workflows.
+        history: Optional conversation history used by downstream routing.
+
+    Returns:
+        A pair of (handled, response). If handled is False, normal routing
+        should continue.
+    """
     pending_multi = get_multi_draft_pending(phone)
     if not (pending_multi and pending_multi.get("status") == "awaiting_multi_draft_choice"):
         return False, None
@@ -568,14 +586,14 @@ def handle_pending_multi_draft(user_input: str, user_language: str, phone: str, 
         }
 
     selected_idx = chosen_num - 1 if chosen_num is not None else -1
-    is_delete_choice = selected_idx == len(drafts) + 1 or (chosen_num is None and is_draft_cancel(ui_check))
+    is_delete_choice = selected_idx == len(drafts) + 1 or (chosen_num is None and is_exact_draft_cancel_choice(ui_check))
 
     if is_delete_choice:
         clear_multi_draft_pending(phone)
         return False, None
 
     # Handle Option 3: "Start a New Service Request"
-    is_new_request_choice = selected_idx == len(drafts) or (chosen_num is None and is_draft_start_new(ui_check))
+    is_new_request_choice = selected_idx == len(drafts) or (chosen_num is None and is_exact_draft_start_new_choice(ui_check))
     if is_new_request_choice:
         clear_multi_draft_pending(phone)
         set_pending_interruption(phone, {"status":"starting_new_from_menu"})
@@ -641,11 +659,8 @@ def handle_pending_multi_draft(user_input: str, user_language: str, phone: str, 
     # to exit the menu; keep everything else (contradictory options, "I want 4 pizzas", etc.) from leaking.
     is_question = is_question_like(ui_check)
     is_greeting = ui_check in {"hi", "hello", "hey", "namaste", "नमस्ते", "हेलो"}
-    has_multi_qty = bool(re.search(
-        r'\b(?:[2-9]|\d{2,})\s+(?:saved\s+|active\s+)?(?:drafts?|applications?|requests?|bookings?|complaints?|items?|questions?)\b',
-        ui_check,
-    ))
-    all_service_terms = set().union(*(MultiDraftSwitcher._service_terms(k) for k in _SERVICES_MAP))
+
+    all_service_terms = set().union(*(MultiDraftSwitcher.service_terms(k) for k in _SERVICES_MAP))
     qty_nouns = {
         "draft", "drafts", "application", "applications",
         "request", "requests", "item", "items", "question", "questions",
@@ -749,8 +764,25 @@ def handle_pending_initiation_draft_choice(
     workflows: dict,
     is_authenticated: bool = True
 ) -> Tuple[bool, Optional[dict]]:
-    """Resolves pending draft review choice presented at workflow initiation:
+    """Handle Continue, Start New, or Cancel for a selected draft.
     Options: [Continue Application], [Start New Application], [Cancel Draft]
+
+    The pending plugin identifies which service the choice applies to.
+    Continue restores and resumes that draft; Start New and Cancel apply only
+    to that service's draft. Questions and requests to view another service's
+    draft follow their corresponding routing paths.
+
+    Args:
+        user_input: Citizen's reply to the draft review card.
+        user_language: Language code used for messages.
+        phone: Citizen identifier for pending state and saved drafts.
+        session_id: Session identifier used for workflow state.
+        workflows: Registered service workflows.
+        is_authenticated: Whether the citizen is authenticated.
+
+    Returns:
+        A pair of (handled, response). If handled is False, normal routing
+        should continue.
     """
     pending = get_pending_interruption(phone)
     if not (pending and pending.get("status") == "awaiting_initiation_draft_choice"):
@@ -759,6 +791,7 @@ def handle_pending_initiation_draft_choice(
     from services.voice_service import text_to_speech
     from services.intent_service import process_user_message
     from storage.qdrant_manager import MemoryManager
+    from draft_switcher import MultiDraftSwitcher, _SERVICES_MAP
 
     target_wf = pending.get("plugin", "grievance")
     draft_data = pending.get("draft_data", {})
@@ -766,11 +799,11 @@ def handle_pending_initiation_draft_choice(
     num= parse_menu_selection(ui_clean, max_options=3)
 
     # Choice 1: Continue Application
-    is_continue = num == 1 or is_draft_continue(ui_clean)
+    is_continue = num == 1 or is_exact_draft_continue_choice(ui_clean)
     # Choice 2: Start New Application
-    is_new = num == 2 or is_draft_start_new(ui_clean)
+    is_new = num == 2 or is_exact_draft_start_new_choice(ui_clean)
     # Choice 3: Cancel / Delete Draft
-    is_cancel = num == 3 or is_draft_cancel(ui_clean)
+    is_cancel = num == 3 or is_exact_draft_cancel_choice(ui_clean)
     if is_continue:
         clear_pending_interruption(phone)
         config_update = {"configurable": {"thread_id": phone if (phone and phone != "default") else session_id}}
@@ -852,9 +885,83 @@ def handle_pending_initiation_draft_choice(
             "mode": "faq",
             "audio": audio
         }
-    # Clear stale initiation prompt so unrelated follow-up messages are not hijacked.
-    clear_pending_interruption(phone)
-    return False, None
+
+    # Let informational questions be answered while keeping this draft choice available for the user's next reply.
+    if is_question_like(ui_clean):
+        return False, None
+
+    requested_plugin = _requested_draft_plugin(
+        ui_clean, workflows, MultiDraftSwitcher
+    )
+
+    # A request for another service's draft is navigation, not an answer to this
+    # draft's Continue / Start New / Cancel choices.
+    # Route it through the existing service-specific retrieval path so it cannot
+    # accidentally show the currently selected service's draft.
+    is_other_service_draft_refresh = (
+        requested_plugin is not None
+        and requested_plugin != target_wf
+        and is_draft_menu_refresh(
+            ui_clean,
+            service_terms=MultiDraftSwitcher.service_terms(requested_plugin),
+        )
+    )
+
+    if is_other_service_draft_refresh:
+        # Consume the old review card before routing the new draft request.
+        clear_pending_interruption(phone)
+        config = {
+            "configurable": {
+                "thread_id": phone if phone and phone != "default" else session_id
+            }
+        }
+        return handle_draft_management(
+            "draft_resume",
+            user_input,
+            user_language,
+            phone,
+            session_id,
+            None,
+            workflows,
+            config,
+        )
+
+    #A clear new-service request leaves the selected draft review.
+    if is_generic_service_initiation(ui_clean):
+        clear_pending_interruption(phone)
+        return False, None
+
+    lang = "hi" if user_language == "hi" else "en"
+    service_info = _SERVICES_MAP.get(target_wf, {})
+    service_display = (
+        service_info.get("name_hi" if lang == "hi" else "name")
+        or target_wf.replace("_", " ").title()
+    )
+    summary = format_draft_summary(draft_data, target_wf)
+    review_msg = DRAFT_REVIEW_CHOICE_MSG[lang].format(
+        summary=summary,
+        service_display=service_display,
+    )
+    is_draft_refresh=is_draft_menu_refresh(
+        ui_clean,
+        service_terms=MultiDraftSwitcher.service_terms(target_wf),
+    )
+    warning=""
+    if not is_draft_refresh:
+        warning = INVALID_MENU_OPTION_MSG.get(
+            user_language, INVALID_MENU_OPTION_MSG["en"]
+        ).format(max_opt=3)
+    msg = warning + review_msg
+
+    return True, {
+        "response": msg,
+        "lang": user_language,
+        "mode": "agent_active",
+        "audio": text_to_speech(msg, user_language),
+        "input_type": "choice",
+        "options": DRAFT_REVIEW_CHOICE_OPTIONS[lang],
+        "show_button": True,
+    }
 
 
 # ====================================================================
@@ -1148,19 +1255,101 @@ def handle_workflow_interruption_or_faq(
 # ====================================================================
 
 def _requested_draft_plugin(user_input: str, workflows: dict,switcher_cls,) -> Optional[str]:
-    """Return a plugin only when the request names exactly one registered service."""
+    """Identify a service named in an explicit draft request.
+
+    Args:
+        user_input: Citizen's draft request.
+        workflows: Registered service workflows.
+        switcher_cls: Draft switcher class that provides configured service terms.
+
+    Returns:
+        The plugin key only when exactly one registered service matches;
+        otherwise None, allowing generic draft retrieval.
+    """
     matches = [
         plugin_name
         for plugin_name in workflows
         if contains_any_word(
             user_input,
-            switcher_cls._service_terms(plugin_name),
+            switcher_cls.service_terms(plugin_name),
         )
     ]
     return matches[0] if len(matches) == 1 else None
 
+def _clear_abandoned_consent_states(
+    phone: str,
+    session_id: str,
+    workflows: dict,
+) -> None:
+    """Reset empty workflows abandoned while waiting for consent.
+
+    Workflows with citizen-entered draft fields are preserved. This is called
+    before draft retrieval so an empty, stale consent prompt does not resume
+    unexpectedly.
+
+    Args:
+        phone: Citizen identifier used for the checkpointer thread.
+        session_id: Fallback thread identifier.
+        workflows: Registered service workflows to inspect.
+
+    Returns:
+        None. May update checkpoint state for an empty consent-pending workflow.
+    """
+    config = {
+        "configurable": {
+            "thread_id": phone if phone and phone != "default" else session_id
+        }
+    }
+
+    for wf_name, wf_graph in workflows.items():
+        draft_key = get_workflow_draft_key(wf_name)
+        if not draft_key:
+            continue
+
+        state = wf_graph.get_state(config)
+        draft = (state.values.get(draft_key) if state and state.values else {}) or {}
+
+        has_real_data = any(
+            value
+            for key, value in draft.items()
+            if not str(key).startswith("_")
+            and not str(key).endswith("_code")
+            and value is not None
+            and str(value).strip() != ""
+        )
+
+        if draft.get("_consent_pending") and not has_real_data:
+            wf_graph.update_state(
+                config,
+                {
+                    draft_key: get_workflow_reset_draft(wf_name),
+                    "missing_fields": [],
+                    "messages": [],
+                },
+            )
+
 def handle_draft_management(intent: str, user_input: str, user_language: str, phone: str, session_id: str, active_plugin: Optional[str], workflows: dict, config: dict, system_config: Optional[dict] = None) -> Tuple[bool, Optional[dict]]:
-    """Handles explicit draft operations (continue, save, resume, delete, profile)."""
+    """Handle explicit draft operations such as resume, continue, save, and delete.
+
+    Service-specific requests are scoped to the named plugin; generic draft
+    requests use the existing all-drafts behavior. Some operations update
+    workflow checkpoint state or saved draft records.
+
+    Args:
+        intent: Draft operation selected by intent routing.
+        user_input: Original citizen message.
+        user_language: Language code used for messages.
+        phone: Citizen identifier for saved drafts and pending state.
+        session_id: Session identifier used for workflow state.
+        active_plugin: Currently active workflow, if any.
+        workflows: Registered service workflows.
+        config: Workflow checkpointer configuration.
+        system_config: Optional system configuration for messages and behavior.
+
+    Returns:
+        A pair of (handled, response). If handled is False, normal routing
+        should continue.
+    """
     from services.intent_service import process_user_message
     from draft_switcher import MultiDraftSwitcher, _SERVICES_MAP
     ui_lower = user_input.lower()
@@ -1298,21 +1487,9 @@ def handle_draft_management(intent: str, user_input: str, user_language: str, ph
         return True, {"response": msg, "lang": user_language, "mode": "faq", "audio": audio}
 
     if intent == "draft_resume":
-        # Clear any abandoned un-consented workflow thread (no real fields filled yet)
-        # so switching to "drafts" mid-consent does not leave a phantom active workflow.
-        cfg = {"configurable": {"thread_id": phone if (phone and phone != "default") else session_id}}
-        for wf_name, wf_graph in workflows.items():
-            d_key = get_workflow_draft_key(wf_name)
-            if not d_key:
-                continue
-            st = wf_graph.get_state(cfg)
-            d_val = (st.values.get(d_key) if st and st.values else {}) or {}
-            has_real_data = any(
-                v for k, v in d_val.items()
-                if not str(k).startswith("_") and not str(k).endswith("_code") and v is not None and str(v).strip() != ""
-            )
-            if d_val.get("_consent_pending") and not has_real_data:
-                wf_graph.update_state(cfg, {d_key: get_workflow_reset_draft(wf_name), "missing_fields": [], "messages": []})
+        # Clear an abandoned empty consent prompt before retrieving drafts.
+        _clear_abandoned_consent_states(phone, session_id, workflows)
+
         switcher_res = MultiDraftSwitcher.inspect_and_render_switcher(phone, user_input=user_input, user_language=user_language, plugin_name=requested_plugin)
         if switcher_res["has_drafts"]:
             msg = switcher_res["menu"]
@@ -1399,9 +1576,11 @@ def handle_draft_management(intent: str, user_input: str, user_language: str, ph
             else:
                 target_plugins = list(workflows.keys())
 
-        is_delete_all = is_explicit_delete_all_option or set(target_plugins) == set(workflows.keys()) or any(w in ui_lower for w in ["all", "drafts", "saare", "sab"])
-
-        is_delete_all = set(target_plugins) == set(workflows.keys()) or any(w in ui_lower for w in ["all", "drafts", "saare", "sab"])
+        is_delete_all = (
+            is_explicit_delete_all_option
+            or set(target_plugins) == set(workflows.keys())
+            or contains_any_word(ui_lower, {"all", "drafts", "saare", "sab"})
+        )
         if is_delete_all:
             MemoryManager.delete_draft_state(phone)
             for wf in workflows.keys():
@@ -1700,10 +1879,16 @@ def dispatch_chat_request(
     # corresponding service button label before classify_intent() runs (prevents "1." from )
     # being misclassifed as draft_continue_application and re-opening the draft menu
     pending_menu = get_pending_interruption(phone)
-    if pending_menu and pending_menu.get("status")=='starting_new_from_menu':
-        menu_choice = parse_menu_selection(working_input, max_options=len(NEW_SERVICE_OPTIONS["en"]))
+    if pending_menu and pending_menu.get("status") == "starting_new_from_menu":
+        # Hindi new-service menu mapping added
+        service_options = NEW_SERVICE_OPTIONS.get(
+            user_language, NEW_SERVICE_OPTIONS["en"]
+        )
+        menu_choice = parse_menu_selection(
+            working_input, max_options=len(service_options)
+        )
         if menu_choice is not None:
-            working_input=NEW_SERVICE_OPTIONS["en"][menu_choice-1]
+            working_input = service_options[menu_choice - 1]
 
     # 2. Fast-Path Keyword Matching (bypass expensive LLM call for exact greetings & login queries)
     clean_in = re.sub(r'[\s_]+', ' ', working_input.strip().lower())
@@ -1850,6 +2035,10 @@ def dispatch_chat_request(
 
     # 7. Out-of-domain conversational queries (Semantic Domain Filter - only when NOT in an active workflow)
     if not active_plugin and intent == "out_of_domain":
+        pending_menu = get_pending_interruption(phone)
+        if pending_menu and pending_menu.get("status") == "starting_new_from_menu":
+            clear_pending_interruption(phone)
+
         sys_blocked = (system_config or {}).get("system_messages", {}).get("blocked", {}) or _SYSTEM_MESSAGES.get("blocked", {})
         if user_language == 'hi':
             blocked_msg = sys_blocked.get("response_hi", "मैं केवल UPYOG और शहरी सरकारी सेवाओं के बारे में सहायता कर सकता हूँ।")
@@ -1863,6 +2052,55 @@ def dispatch_chat_request(
         is_login_handled, login_resp = handle_login_intent(working_input, user_language, is_authenticated, cached_info, detected_intent=intent)
         if is_login_handled:
             return login_resp
+
+    pending_menu = get_pending_interruption(phone)
+    if pending_menu and pending_menu.get("status") == "starting_new_from_menu":
+        if is_draft_menu_refresh(working_input):
+            clear_pending_interruption(phone)
+            draft_handled, draft_response = handle_draft_management(
+                "draft_resume",
+                user_input,
+                user_language,
+                phone,
+                session_id,
+                None,
+                workflows,
+                config,
+                system_config=system_config,
+            )
+            if draft_handled:
+                return draft_response
+        service_request = is_generic_service_initiation(working_input)
+        informational_question = not service_request and (
+            bool(intent_data.get("is_question")
+            or is_question_like(working_input))
+        )
+
+        if informational_question:
+            # Let the FAQ answer through, without leaving a stale picker.
+            clear_pending_interruption(phone)
+
+        elif not service_request:
+            # Keep the picker pending so the citizen can retry.
+            service_options = NEW_SERVICE_OPTIONS.get(
+                user_language, NEW_SERVICE_OPTIONS["en"]
+            )
+            warning = INVALID_MENU_OPTION_MSG.get(
+                user_language, INVALID_MENU_OPTION_MSG["en"]
+            ).format(max_opt=len(service_options))
+            prompt = NEW_SERVICE_PROMPT.get(
+                user_language, NEW_SERVICE_PROMPT["en"]
+            )
+            msg = warning + prompt
+            return {
+                "response": msg,
+                "lang": user_language,
+                "mode": "agent_active",
+                "audio": text_to_speech(msg, user_language),
+                "input_type": "choice",
+                "options": service_options,
+                "show_button": True,
+            }
 
     # 9. Mid-Workflow Interruption / FAQ
     ui_lower = working_input.strip().lower()

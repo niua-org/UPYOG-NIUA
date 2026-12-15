@@ -117,7 +117,7 @@ services:
     description: "file a civic grievance or complaint (water, roads, garbage, etc.)"
     name_hi: "शिकायत दर्ज करें"
     description_hi: "पानी, सड़क, कचरा जैसी नागरिक समस्या की शिकायत दर्ज करें"
-    keywords: ["pgr", "complaint", "complaints", "grievance", "shikayat", "complain", "ticket"]
+    keywords: ["pgr", "complaint", "complaints", "grievance", "grievances", "shikayat", "complain", "ticket"]
     id_prefixes: ["PGR-"]
 
   - key: "faq"

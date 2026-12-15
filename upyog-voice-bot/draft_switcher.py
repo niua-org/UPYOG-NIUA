@@ -2,7 +2,7 @@
 src/workflow/draft_switcher.py — Dynamic Multi-Draft Switcher Engine
 ======================================================================
 Detects active drafts for a citizen across all UPYOG modules (Qdrant DB),
-renders interactive multi-draft selection menus, and manages switching 
+renders interactive multi-draft selection menus, and manages switching
 between active form contexts seamlessly.
 """
 
@@ -44,11 +44,21 @@ class MultiDraftSwitcher:
 
     @staticmethod
     def inspect_and_render_switcher(phone_number: str, user_input: str = "", user_language: str = "en", plugin_name: Optional[str]= None) -> Dict[str, Any]:
+        """Inspect saved drafts and prepare the appropriate draft response.
+
+            Args:
+                phone_number: Citizen identifier used to look up saved drafts.
+                user_input: Original message, used to choose the response wording.
+                user_language: Citizen's language code.
+                plugin_name: If provided, inspect only this service's draft. If None,
+                    inspect all saved drafts.
+
+            Returns:
+                A dictionary containing has_drafts, count, and drafts. When a draft
+                exists, menu contains its display text. A single result also includes
+                single_draft; a multi-draft result includes selectable options.
         """
-        Inspects active drafts for a phone number or only the requested plugin's draft when specified.
-        Returns draft count, single draft payload, or formatted interactive menu in English or Hinglish.
-        """
-        logger.info(f"[MultiDraftSwitcher.inspect_and_render_switcher] Inspecting drafts for phone={phone_number},plugin={plugin_name}, lang={user_language}")
+        logger.info(f"[MultiDraftSwitcher.inspect_and_render_switcher] Inspecting drafts for (plugin=%s, lang=%s)", plugin_name or "all", user_language,)
 
         if plugin_name:
             draft = MemoryManager.get_draft_state(phone_number, plugin_name)
@@ -56,16 +66,16 @@ class MultiDraftSwitcher:
         else:
             drafts = MemoryManager.get_all_draft_states(phone_number)
 
-        
+
         if not drafts:
-            logger.info(f"[MultiDraftSwitcher.inspect_and_render_switcher] 0 active drafts found for phone={phone_number}, plugin={plugin_name}")
+            logger.info(f"[MultiDraftSwitcher.inspect_and_render_switcher] 0 active drafts found for  plugin=%s", plugin_name)
             return {
                 "has_drafts": False,
                 "count": 0,
                 "menu": None,
                 "drafts": []
             }
-            
+
         is_hinglish = any(w in user_input.lower() for w in ["hai", "koi", "btao", "dikhao", "karo", "kya", "mera", "mere", "aap", "haan"]) or user_language == "hi"
 
         if len(drafts) == 1:
@@ -73,8 +83,8 @@ class MultiDraftSwitcher:
             plugin_key = draft.get("plugin_name", "unknown")
             service_info = _SERVICES_MAP.get(plugin_key, {})
             module_title = service_info.get("name", plugin_key.replace("_", " ").title())
-            logger.info(f"[MultiDraftSwitcher.inspect_and_render_switcher] 1 active draft found: {plugin_key} ({module_title}) for {phone_number}")
-            
+            logger.info(f"[MultiDraftSwitcher.inspect_and_render_switcher] 1 active draft found: plugin key=%s (module_title=%s)", plugin_key, module_title)
+
             if is_hinglish:
                 msg = f"Aapka ek saved draft mila hai: **{module_title}**.\nKya aap isey continue karna chahte hain ya naya form start karein?"
             else:
@@ -87,9 +97,9 @@ class MultiDraftSwitcher:
                 "single_draft": draft,
                 "drafts": drafts
             }
-            
+
         # Multiple active drafts exist (> 1) -> Build Dynamic Switcher Menu
-        logger.info(f"[MultiDraftSwitcher.inspect_and_render_switcher] Rendering multi-draft switcher for {len(drafts)} drafts for {phone_number}")
+        logger.info(f"[MultiDraftSwitcher.inspect_and_render_switcher] Rendering multi-draft switcher for {len(drafts)} drafts")
         if is_hinglish:
             menu_lines = [f"Namaste! Aapke **{len(drafts)} active drafts** saved hain. Aap kisey continue karna chahte hain?\n"]
         else:
@@ -100,10 +110,10 @@ class MultiDraftSwitcher:
             plugin_key = draft.get("plugin_name", "unknown")
             service_info = _SERVICES_MAP.get(plugin_key, {})
             module_title = service_info.get("name", plugin_key.replace("_", " ").title())
-            
+
             menu_lines.append(f"{idx}.  **{module_title}**")
             options.append(f"{idx}. {module_title}")
-            
+
         if is_hinglish:
             menu_lines.append(f"{len(drafts) + 1}. **Start a New Service Request**")
             menu_lines.append(f"{len(drafts) + 2}. **Delete All Drafts**")
@@ -115,7 +125,7 @@ class MultiDraftSwitcher:
 
         options.append(f"{len(drafts) + 1}. Start New Service Request")
         options.append(f"{len(drafts) + 2}. Delete All Drafts")
-        
+
         return {
             "has_drafts": True,
             "count": len(drafts),
@@ -124,8 +134,19 @@ class MultiDraftSwitcher:
             "drafts": drafts
         }
     @staticmethod
-    def _service_terms(plugin_key: str) -> set:
-        """Builds lowercase match terms (including Hindi names) for a service key from config.yml."""
+    def service_terms(plugin_key: str) -> set:
+        """Return configured match terms for one service.
+
+        Terms include the service key, its spaced form, configured display names,
+        and configured keywords. Plural forms are included only when explicitly
+        configured; this method does not generate or singularise words.
+
+        Args:
+            plugin_key: Service key from the service configuration.
+
+        Returns:
+            Lowercase terms used to identify or select this service.
+        """
         info = _SERVICES_MAP.get(plugin_key, {})
         base = {
             plugin_key,
@@ -134,13 +155,22 @@ class MultiDraftSwitcher:
             (info.get("name_hi") or "").lower(),
             *[k.lower() for k in info.get("keywords", [])],
         } - {""}
-        return  base | {f"{t}s" for t in base if len(t) >= 4 and not t.endswith("s")}
+        return  base
     @staticmethod
     def resolve_citizen_selection(user_input: str, drafts: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
-        """
-        Parses explicit citizen menu selections (e.g. '1', '2', 'option 1', 'option 2', 'second draft',
-        'continue grievance', 'advertisement booking') using config.yml and nlu_lexicon.
-        Returns None for questions, statements, cancellations or unrecognized inputs.
+        """Resolve an explicit reply to one draft in a displayed multi-draft menu.
+
+        Numeric and ordinal replies select by menu position. Text replies must
+        match a configured service term. Questions, cancellation requests,
+        contradictory selections, and unrecognized text return None.
+
+        Args:
+            user_input: Citizen's reply to the menu.
+            drafts: Draft records shown in that menu, in menu order.
+
+        Returns:
+            The selected draft record, or None when the reply is not a valid
+            draft selection.
         """
 
         clean_input = user_input.strip().lower()
@@ -148,12 +178,12 @@ class MultiDraftSwitcher:
             return None
         #1. Never treat questions as menu selections (e.g. "how to book grievances?")
         if is_question_like(clean_input):
-            logger.info(f"[MultiDraftSwitcher] Question detected '{clean_input}' - bypassing draft selection")
+            logger.info(f"[MultiDraftSwitcher] Question detected  - bypassing draft selection")
             return None
-        
+
         #2. Reuse nlu_lexicon for cancel/delete commads. If user explicitly wants to delete, cancel, or clear, DO NOT resolve as a resume selection!
         if contains_any_word(clean_input, DRAFT_CANCEL_KEYWORDS) or is_explicit_cancel(clean_input):
-            logger.info(f"[MultiDraftSwitcher.resolve_citizen_selection] Input '{clean_input}' contains deletion/cancellation keyword — bypassing resume selection")
+            logger.info(f"[MultiDraftSwitcher.resolve_citizen_selection] Input contains deletion/cancellation keyword — bypassing resume selection")
             return None
 
         # 3. Selection-shaped service match (dynamic from config.yml _SERVICES_MAP)
@@ -175,11 +205,11 @@ class MultiDraftSwitcher:
                 for other in drafts:
                     other_key= other.get("plugin_name","").lower()
                     if other_key!=chosen_key:
-                        other_terms= MultiDraftSwitcher._service_terms(other_key)
+                        other_terms= MultiDraftSwitcher.service_terms(other_key)
                         if contains_any_word(clean_input, other_terms):
                             logger.warning(
-                                f"[MultiDraftSwitcher] Contradictory selection '{user_input}' "
-                                f"(option {chosen_num}='{chosen_key}' vs '{other_key}')"
+                                f"[MultiDraftSwitcher] Contradictory selection rejected"
+                                f"(option=%s, selected_plugin=%s, conflicting_plugin=%s )", chosen_num, chosen_key, other_key,
                             )
                             return None
                 logger.info(f"[MultiDraftSwitcher.resolve_citizen_selection] Resolved by numeric index {idx} -> {chosen.get('plugin_name')}")
@@ -189,11 +219,11 @@ class MultiDraftSwitcher:
         # Check text/keyword selection matching module keys(including Hindi names)
         for draft in drafts:
             plugin_key = draft.get("plugin_name", "").lower()
-            valid_names= MultiDraftSwitcher._service_terms(plugin_key)
+            valid_names= MultiDraftSwitcher.service_terms(plugin_key)
 
             if candidate in valid_names:
                 logger.info(f"[MultiDraftSwitcher.resolve_citizen_selection] Resolved by service name '{candidate}' -> {draft.get('plugin_name')}")
                 return draft
-                
-        logger.warning(f"[MultiDraftSwitcher.resolve_citizen_selection] Could not resolve '{user_input}' to any draft")
+
+        logger.warning(f"[MultiDraftSwitcher.resolve_citizen_selection] Could not resolve to any draft")
         return None

@@ -208,37 +208,120 @@ def is_generic_service_initiation(text: str) -> bool:
 # 7. DRAFT MENU SELECTION KEYWORDS
 # ====================================================================
 DRAFT_CONTINUE_KEYWORDS: Set[str] = {
-    "continue", "resume", "continue application", "resume application", "draft continue", "draft resume",
-    "jaari", "aage", "aage badho", "wahi se", "1", "option 1"
+    "continue", "resume", "continue application", "resume application",
+    "draft continue", "draft resume", "jaari", "aage", "aage badho", "wahi se",
+    "continue my application", "continue with my application", "continue my draft",
+    "continue with my draft", "resume my application", "resume my draft"
 }
 
 DRAFT_START_NEW_KEYWORDS: Set[str] = {
     "start new", "start new application", "new application", "new",
     "fresh", "naya", "nayi", "shuru se", "restart", "start over",
-    "naya application", "nayi shikayat", "new service", "new request", "2", "option 2"
+    "naya application", "nayi shikayat", "new service", "new request",
+    "start a new application", "start a new request", "start a new one"
 }
 
 DRAFT_CANCEL_KEYWORDS: Set[str] = {
     "cancel", "cancel draft", "delete draft", "delete", "discard",
-    "clear", "remove", "hatao", "hata do", "hata", "radd", "mitado", "3", "option 3"
+    "clear", "remove", "hatao", "hata do", "hata", "radd", "mitado",
+    "cancel my draft", "cancel the draft", "delete my draft", "discard my draft"
 }
 
-def _matches_draft_action(text: str, keywords: Set[str]) -> bool:
+def _normalise_draft_choice(text: str) -> str:
+    """Remove common polite wording so a clear draft action can be matched"""
+    clean = re.sub(r"\s+", " ", (text or "").strip().lower())
+
+    #Remove punctuation before and after normalising common introductory wording.
+    clean = re.sub(r"^[.!?,;:]+|[.!?,;:]+$", "", clean).strip()
+
+    clean = re.sub(
+        r"^(?:please|i want to|i would like to|i'd like to|"
+        r"i want|i would like|can you|could you)\s+",
+        "",
+        clean,
+    )
+    clean = re.sub(r"\s+please$", "", clean)
+    return re.sub(r"[.!?,;:]+$", "", clean).strip()
+
+
+def _matches_exact_draft_action(text: str, keywords: Set[str]) -> bool:
+    """Return True only when the complete input matches a text draft action.
+
+    Numeric choices are deliberately excluded: their meaning depends on the
+    menu currently shown, so callers must resolve them with parse_menu_selection().
+    """
+    clean = _normalise_draft_choice(text)
+    text_choices = {
+        _normalise_draft_choice(keyword)
+        for keyword in keywords
+        if not re.fullmatch(r"(?:option\s*)?\d+", keyword.strip(), re.IGNORECASE)
+    }
+    return clean in text_choices
+
+
+def is_exact_draft_continue_choice(text: str) -> bool:
+    """Match a complete text choice to continue or resume a saved draft.
+
+    Examples: "continue", "Continue Application", and "please resume".
+    Does not interpret numeric menu options.
+    """
+    return _matches_exact_draft_action(text, DRAFT_CONTINUE_KEYWORDS)
+
+
+def is_exact_draft_start_new_choice(text: str) -> bool:
+    """Match a complete text choice to start a new application.
+
+    Examples: "start new", "new application", and "please restart".
+    Does not interpret numeric menu options.
+    """
+    return _matches_exact_draft_action(text, DRAFT_START_NEW_KEYWORDS)
+
+
+def is_exact_draft_cancel_choice(text: str) -> bool:
+    """Match a complete text choice to cancel or delete a saved draft.
+
+    Examples: "cancel", "cancel draft", and "please discard".
+    Does not interpret numeric menu options.
+    """
+    return _matches_exact_draft_action(text, DRAFT_CANCEL_KEYWORDS)
+
+
+def _matches_draft_action_prefix(text: str, keywords: Set[str]) -> bool:
+    """Return True when the input equals an action keyword or starts with it.
+
+    Use for general intent detection where a user may add context after the
+    action phrase. Do not use to resolve a menu choice: sentence prefixes can
+    accidentally match draft actions.
+    """
     clean = (text or "").strip().lower()
-    return clean in keywords or any(clean.startswith(k + " ") for k in keywords)
+    return clean in keywords or any(clean.startswith(keyword + " ") for keyword in keywords)
 
 
 def is_draft_continue(text: str) -> bool:
-    return _matches_draft_action(text, DRAFT_CONTINUE_KEYWORDS)
+    """Detect a continue/resume action, allowing extra words after the action.
+
+    Use for general intent detection, not for resolving a displayed menu choice.
+    Numeric options must be handled by parse_menu_selection().
+    """
+    return _matches_draft_action_prefix(text, DRAFT_CONTINUE_KEYWORDS)
 
 
 def is_draft_start_new(text: str) -> bool:
-    return _matches_draft_action(text, DRAFT_START_NEW_KEYWORDS)
+    """Detect a start-new action, allowing extra words after the action.
+
+    Use for general intent detection, not for resolving a displayed menu choice.
+    Numeric options must be handled by parse_menu_selection().
+    """
+    return _matches_draft_action_prefix(text, DRAFT_START_NEW_KEYWORDS)
 
 
 def is_draft_cancel(text: str) -> bool:
-    return _matches_draft_action(text, DRAFT_CANCEL_KEYWORDS)
+    """Detect a cancel/delete action, allowing extra words after the action.
 
+    Use for general intent detection, not for resolving a displayed menu choice.
+    Numeric options must be handled by parse_menu_selection().
+    """
+    return _matches_draft_action_prefix(text, DRAFT_CANCEL_KEYWORDS)
 # ====================================================================
 # 8. GENERIC OPTION RESPONSES & WORKFLOW CANCEL INTENTS
 # ====================================================================
@@ -286,17 +369,30 @@ _QUESTION_LIKE_RE = re.compile(
 )
 
 _DRAFT_MENU_REFRESH_RE = re.compile(
-    r'^(?:please\s+)?'
-    r'(?:(?:show|view|list|open|refresh|display)\s+)?'
+    r'^(?:(?:please|can you|could you)\s+)?'
+    r'(?:(?:i\s+(?:want|would like|need)\s+to)\s+)?'
+    r'(?:(?:show|view|list|open|refresh|display|see)\s+)?'
+    r'(?:me\s+)?'
     r'(?:(?:my|saved|active)\s+)*'
     r'drafts?'
-    r'(?:\s+please)?$',
+    r'(?:\s+please)?[?.!,]*$',
     re.IGNORECASE,
 )
 
 
 def is_question_like(text: str) -> bool:
-    """Identify informational questions, excluding recognized service initiations."""
+    """Heuristically flag text that looks like a question.
+
+    A question mark or a recognized question starter is sufficient. This is a
+    routing hint, not a full intent classifier; action requests ending in '?'
+    may also return True and need service-intent handling to take precedence.
+
+    Args:
+        text: Citizen's input text.
+
+    Returns:
+        True when the text matches the question-like heuristic.
+    """
     clean = (text or "").strip().lower()
     if not clean:
         return False
@@ -304,9 +400,35 @@ def is_question_like(text: str) -> bool:
         return False
     return bool("?" in clean or _QUESTION_LIKE_RE.match(clean))
 
-def is_draft_menu_refresh(text: str) -> bool:
-    """Match short commands that refresh the current saved-drafts menu."""
-    return bool(_DRAFT_MENU_REFRESH_RE.fullmatch((text or "").strip()))
+def is_draft_menu_refresh(text: str, service_terms: Optional[Set[str]]=None,) -> bool:
+    """Recognize a request to show or refresh saved drafts.
+
+    Optionally removes configured service terms before matching, so service-
+    specific phrases such as "show my grievance drafts" can use the same
+    refresh grammar as "show my drafts".
+
+    Args:
+        text: Citizen's draft-refresh request.
+        service_terms: Optional service terms to remove before matching.
+
+    Returns:
+        True when the complete remaining text matches a supported refresh phrase.
+    """
+    clean = (text or "").strip().lower()
+
+    #Remove the selected service's configured name or alias, so
+    #"show my grievance draft" uses the same command grammar as "show my draft".
+    for term in sorted(service_terms or set(), key=len, reverse=True):
+        term=term.strip().lower()
+        if term:
+            clean = re.sub(
+                rf"(?<!\w){re.escape(term)}(?!\w)",
+                " ",
+                clean,
+            )
+    clean = re.sub(r"[/,]+", " ", clean)
+    clean = re.sub(r"\s+", " ", clean).strip()
+    return bool(_DRAFT_MENU_REFRESH_RE.fullmatch(clean))
 
 def parse_menu_selection(text: str, max_options: Optional[int] = None) -> Optional[int]:
     """Extracts a 1-based menu option number ONLY from explicit selections or ordinals.
