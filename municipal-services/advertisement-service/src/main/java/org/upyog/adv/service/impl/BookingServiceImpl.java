@@ -301,6 +301,7 @@ public class BookingServiceImpl implements BookingService {
 				.distinct()
 				.collect(Collectors.toList());
 
+		// Batch-fetch users and addresses once per page to avoid N+1 HTTP calls to egov-user
 		Map<String, User> usersMap = userIdentityResolutionService.fetchUsersMap(info, userUuids);
 		Map<Long, AddressV2> addressesMap = summaryOnly
 				? Collections.emptyMap()

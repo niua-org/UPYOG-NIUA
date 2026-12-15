@@ -32,6 +32,8 @@ serviceMaps:
 
           - jsonPath: $.bookingApplication.auditDetails.lastModifiedTime
 
+          - jsonPath: $.bookingApplication.cartDetails.*.additionalInfo
+
           - jsonPath: $.bookingApplication.userUuid
 
           - jsonPath: $.bookingApplication.addressId
@@ -75,6 +77,8 @@ serviceMaps:
           - jsonPath: $.bookingApplication.auditDetails.lastModifiedBy
 
           - jsonPath: $.bookingApplication.auditDetails.lastModifiedTime
+
+          - jsonPath: $.bookingApplication.cartDetails.*.additionalInfo
           
        - query: INSERT INTO public.eg_adv_document_detail(document_detail_id, booking_id, document_type, filestore_id, createdby,
                lastmodifiedby, createdtime, lastmodifiedtime) VALUES (?, ?, ?, ?, ?, ?, ?, ?);
@@ -95,13 +99,15 @@ serviceMaps:
           - jsonPath: $.bookingApplication.auditDetails.createdTime
 
           - jsonPath: $.bookingApplication.auditDetails.lastModifiedTime
+
+          - jsonPath: $.bookingApplication.cartDetails.*.additionalInfo
           
        - query: INSERT INTO public.eg_adv_booking_detail_audit SELECT * FROM public.eg_adv_booking_detail WHERE booking_id = ?;
          basePath: bookingApplication
          jsonMaps:
             - jsonPath: $.bookingApplication.bookingId
 
-       - query: INSERT INTO public.eg_adv_cart_detail_audit SELECT cart_id, booking_id, booking_date::date, booking_from_time, booking_to_time, add_type, location, face_area, night_light, status, createdby, createdtime, lastmodifiedby, lastmodifiedtime FROM public.eg_adv_cart_detail WHERE cart_id = ?;
+       - query: INSERT INTO public.eg_adv_cart_detail_audit SELECT cart_id, booking_id, booking_date::date, booking_from_time, booking_to_time, add_type, location, face_area, night_light, status, createdby, createdtime, lastmodifiedby, lastmodifiedtime, additional_info FROM public.eg_adv_cart_detail WHERE cart_id = ?;
          basePath: bookingApplication.cartDetails.*
          jsonMaps:
             - jsonPath: $.bookingApplication.cartDetails.*.cartId
@@ -118,6 +124,8 @@ serviceMaps:
           - jsonPath: $.bookingApplication.paymentDate
           - jsonPath: $.bookingApplication.auditDetails.lastModifiedBy
           - jsonPath: $.bookingApplication.auditDetails.lastModifiedTime
+
+          - jsonPath: $.bookingApplication.cartDetails.*.additionalInfo
           - jsonPath: $.bookingApplication.permissionLetterFilestoreId
           - jsonPath: $.bookingApplication.paymentReceiptFilestoreId
           - jsonPath: $.bookingApplication.bookingId
@@ -128,6 +136,8 @@ serviceMaps:
           - jsonPath: $.bookingApplication.cartDetails.*.status
           - jsonPath: $.bookingApplication.auditDetails.lastModifiedBy
           - jsonPath: $.bookingApplication.auditDetails.lastModifiedTime
+
+          - jsonPath: $.bookingApplication.cartDetails.*.additionalInfo
           - jsonPath: $.bookingApplication.cartDetails.*.cartId
 
        - query: INSERT INTO public.eg_adv_booking_detail_audit SELECT * FROM public.eg_adv_booking_detail WHERE booking_id = ?;
@@ -135,7 +145,7 @@ serviceMaps:
          jsonMaps:
           - jsonPath: $.bookingApplication.bookingId
 
-       - query: INSERT INTO public.eg_adv_cart_detail_audit SELECT cart_id, booking_id, booking_date::date, booking_from_time, booking_to_time, add_type, location, face_area, night_light, status, createdby, createdtime, lastmodifiedby, lastmodifiedtime FROM public.eg_adv_cart_detail WHERE cart_id = ?;
+       - query: INSERT INTO public.eg_adv_cart_detail_audit SELECT cart_id, booking_id, booking_date::date, booking_from_time, booking_to_time, add_type, location, face_area, night_light, status, createdby, createdtime, lastmodifiedby, lastmodifiedtime, additional_info FROM public.eg_adv_cart_detail WHERE cart_id = ?;
          basePath: bookingApplication.cartDetails.*
          jsonMaps:
           - jsonPath: $.bookingApplication.cartDetails.*.cartId
@@ -145,7 +155,7 @@ serviceMaps:
    fromTopic: create-draft-advertisement
    isTransaction: true
    queryMaps:
-       - query: INSERT INTO eg_adv_draft_detail(draft_id, tenant_id, user_uuid, draft_application_data, createdby, lastmodifiedby, createdtime, lastmodifiedtime) VALUES (?, ?, ?, cast(? as jsonb), ?, ?, ?, ?);
+       - query: INSERT INTO eg_adv_draft_detail(draft_id, tenant_id, user_uuid, draft_application_data, createdby, lastmodifiedby, createdtime, lastmodifiedtime, additional_info) VALUES (?, ?, ?, cast(? as jsonb), ?, ?, ?, ?, ?);
          basePath: advertisementDraftDetail
          jsonMaps:
           - jsonPath: $.advertisementDraftDetail.draftId
@@ -156,6 +166,10 @@ serviceMaps:
           - jsonPath: $.advertisementDraftDetail.auditDetails.lastModifiedBy
           - jsonPath: $.advertisementDraftDetail.auditDetails.createdTime
           - jsonPath: $.advertisementDraftDetail.auditDetails.lastModifiedTime
+
+          - jsonPath: $.advertisementDraftDetail.additionalInfo
+            type: JSON
+            dbType: JSONB
 
  - version: 1.0
    description: Update Advertisement incomplete draft application
@@ -168,6 +182,10 @@ serviceMaps:
           - jsonPath: $.advertisementDraftDetail.draftApplicationData
           - jsonPath: $.advertisementDraftDetail.auditDetails.lastModifiedBy
           - jsonPath: $.advertisementDraftDetail.auditDetails.lastModifiedTime
+
+          - jsonPath: $.advertisementDraftDetail.additionalInfo
+            type: JSON
+            dbType: JSONB
           - jsonPath: $.advertisementDraftDetail.draftId
 
  - version: 1.0
