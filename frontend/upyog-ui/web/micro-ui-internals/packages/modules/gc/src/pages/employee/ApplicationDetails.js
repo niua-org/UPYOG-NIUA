@@ -119,7 +119,7 @@ const ApplicationDetails = () => {
         timelineStatusPrefix={""}
         forcedActionPrefix={"WF_EMPLOYEE_GC"}
         statusAttribute={"status"}
-        MenuStyle={{ color: "#FFFFFF", fontSize: "18px" }}
+        MenuStyle={{ color: "var(--white)", fontSize: "18px" }}
       />
     </div>
   );

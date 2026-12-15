@@ -246,7 +246,7 @@ const ApplicationDetails = () => {
       </div>
     </div>
     <ApplicationDetailsTemplate applicationDetails={appDetailsToShow} isLoading={isLoading} isDataLoading={isLoading} applicationData={appDetailsToShow?.applicationData} mutate={mutate} id={"timeline"} workflowDetails={workflowDetails} businessService={businessService} moduleCode="PT" showToast={showToast} setShowToast={setShowToast} closeToast={closeToast} timelineStatusPrefix={"ES_PT_COMMON_STATUS_"} forcedActionPrefix={"WF_EMPLOYEE_PT.CREATE"} statusAttribute={"state"} MenuStyle={{
-      color: "#FFFFFF",
+      color: "var(--white)",
       fontSize: "18px"
     }} />
 

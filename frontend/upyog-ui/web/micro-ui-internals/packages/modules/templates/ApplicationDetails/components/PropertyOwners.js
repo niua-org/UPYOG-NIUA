@@ -20,8 +20,8 @@ function PropertyOwners({ owners }) {
   if (checkLocation && Number(checkOwnerLength) > 1) {
     cardStyles = {
       marginTop: "19px",
-      background: "#FAFAFA",
-      border: "1px solid #D6D5D4",
+      background: "var(--grey-light)",
+      border: "1px solid var(--border)",
       borderRadius: "4px",
       padding: "8px",
       lineHeight: "19px",
@@ -50,7 +50,7 @@ function PropertyOwners({ owners }) {
             style={
               checkLocation && Number(checkOwnerLength) > 1
                 ? { marginBottom: "8px", paddingBottom: "9px", color: "#0B0C0C", fontSize: "16px", lineHeight: "19px" }
-                : { marginBottom: "8px", color: "#505A5F", fontSize: "24px" }
+                : { marginBottom: "8px", color: "var(--text-secondary)", fontSize: "24px" }
             }
           >
             {checkLocation && Number(checkOwnerLength) > 1 ? `${t(owner?.title)} ${index + 1}` : t(owner?.title)}

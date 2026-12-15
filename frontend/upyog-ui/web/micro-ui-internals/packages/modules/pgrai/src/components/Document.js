@@ -152,7 +152,7 @@ const Document = ({ t, config, onSelect, formData, setDocumentUploaded }) => {
             style={styles.deleteButton}
             type="button"
           >
-            <DeleteIcon className="delete" fill="#902434" style={styles.deleteIcon} />
+            <DeleteIcon className="delete" fill="var(--primary-700)" style={styles.deleteIcon} />
           </button>
         )}
       </div>

@@ -16,7 +16,7 @@ const allotButtonStyle = (isMobile, isDisabled) => ({
 });
 
 const editButtonStyle = (isMobile) => ({
-  backgroundColor: "#a23c59",
+  backgroundColor: "var(--primary-main)",
   color: "white",
   border: "none",
   padding: isMobile ? "4px 8px" : "6px 10px",

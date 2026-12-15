@@ -472,7 +472,7 @@ const ApplicationBillAmendment = () => {
             {<tr>
               <td className="ws-application-bill-amendment-bold">{t("WS_REBATE_PENALTY")}
                 <div className="tooltip ws-application-bill-amendment-item-8">
-                  <InfoBannerIcon fill="#0b0c0c" style />
+                  <InfoBannerIcon fill="var(--text-primary)" style />
                   <span className="tooltiptext ws-application-bill-amendment-item-9">
                     {`1. ${t(`WS_ADHOC_REBATE_TOOLTIP`)}`}
                     <br /><br />

@@ -1,5 +1,7 @@
 package org.egov.persistence.repository;
 
+import java.util.Collection;
+import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
@@ -28,6 +30,20 @@ public class MessageRepository {
 
 	public List<Message> findByTenantIdAndLocale(Tenant tenant, String locale) {
 		return messageJpaRepository.find(tenant.getTenantId(), locale).stream()
+				.map(org.egov.persistence.entity.Message::toDomain).collect(Collectors.toList());
+	}
+
+	/**
+	 * Messages stored for one tenant, locale, and module. The module predicate keeps the
+	 * query, and the resulting list, to one slice of the catalog.
+	 *
+	 * @param tenant tenant that owns the rows
+	 * @param locale message locale
+	 * @param module message module
+	 * @return domain messages for that slice; empty when none are stored
+	 */
+	public List<Message> findByTenantIdLocaleAndModule(Tenant tenant, String locale, String module) {
+		return messageJpaRepository.find(tenant.getTenantId(), locale, module).stream()
 				.map(org.egov.persistence.entity.Message::toDomain).collect(Collectors.toList());
 	}
 
