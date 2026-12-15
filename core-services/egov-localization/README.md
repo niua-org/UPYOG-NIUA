@@ -47,8 +47,8 @@ After deploying per-module caching, run **`POST /localization/messages/cache-bus
 
 ### Configuration
 
-| Property | Default | Purpose |
-|----------|---------|---------|
+| Property | Value in application.properties | Purpose |
+|----------|----------------------------------|---------|
 | `egov.localization.search.max-modules` | `25` | Maximum comma-separated module names per search request |
 | `egov.localization.search.max-module-name-length` | `255` | Maximum length of each module name after trimming |
 

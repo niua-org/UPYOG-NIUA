@@ -13,15 +13,16 @@ import org.egov.persistence.repository.MessageCacheRepository;
 import org.egov.persistence.repository.MessageRepository;
 import org.egov.web.exception.MessageSearchValidationException;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+import org.springframework.util.CollectionUtils;
 
+import static org.egov.constants.LocalizationConstants.ENGLISH_INDIA;
 import static org.egov.constants.LocalizationConstants.INVALID_MODULE;
 import static org.egov.constants.LocalizationConstants.INVALID_MODULE_MESSAGE_FORMAT;
 import static org.egov.constants.LocalizationConstants.MODULE_REQUIRED;
 import static org.egov.constants.LocalizationConstants.MODULE_REQUIRED_MESSAGE;
 import static org.egov.constants.LocalizationConstants.TOO_MANY_MODULES;
 import static org.egov.constants.LocalizationConstants.TOO_MANY_MODULES_MESSAGE_FORMAT;
-import org.springframework.stereotype.Service;
-import org.springframework.util.CollectionUtils;
 
 /**
  * Creates, updates, deletes, and searches localization messages with tenant/locale hierarchy
@@ -39,16 +40,22 @@ import org.springframework.util.CollectionUtils;
 //@Slf4j
 public class MessageService {
 
-	private static final String ENGLISH_INDIA = "en_IN";
-
 	private final MessageRepository messageRepository;
 	private final MessageCacheRepository messageCacheRepository;
 
-	@Value("${egov.localization.search.max-modules:25}")
-	private int maxModulesPerRequest = 25;
+	/**
+	 * Maximum comma-separated module names accepted per search; set via
+	 * {@code egov.localization.search.max-modules}. Startup fails if the property is missing.
+	 */
+	@Value("${egov.localization.search.max-modules}")
+	private int maxModulesPerRequest;
 
-	@Value("${egov.localization.search.max-module-name-length:255}")
-	private int maxModuleNameLength = 255;
+	/**
+	 * Maximum length of each module name after trimming; set via
+	 * {@code egov.localization.search.max-module-name-length}. Startup fails if the property is missing.
+	 */
+	@Value("${egov.localization.search.max-module-name-length}")
+	private int maxModuleNameLength;
 
 	/**
 	 * @param messageRepository persistence for localization rows

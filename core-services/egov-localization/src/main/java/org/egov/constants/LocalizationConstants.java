@@ -36,4 +36,7 @@ public final class LocalizationConstants {
 	 */
 	public static final String INVALID_MODULE_MESSAGE_FORMAT = "Module name exceeds maximum length of %d";
 
+	/** Fallback locale whose default-tenant messages fill codes missing in the requested locale. */
+	public static final String ENGLISH_INDIA = "en_IN";
+
 }

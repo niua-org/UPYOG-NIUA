@@ -39,6 +39,8 @@ public class MessageControllerSearchModuleTest {
     @Before
     public void setUp() {
         messageService = new MessageService(messageRepository, messageCacheRepository);
+        ReflectionTestUtils.setField(messageService, "maxModulesPerRequest", 25);
+        ReflectionTestUtils.setField(messageService, "maxModuleNameLength", 255);
         mockMvc = MockMvcBuilders.standaloneSetup(new MessageController(messageService))
                 .setControllerAdvice(new CustomControllerAdvice(null))
                 .build();

@@ -7,11 +7,13 @@ import org.egov.persistence.repository.MessageRepository;
 import org.egov.web.exception.MessageSearchValidationException;
 
 import static org.egov.constants.LocalizationConstants.MODULE_REQUIRED;
+import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnitRunner;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.Arrays;
 import java.util.Collections;
@@ -40,6 +42,12 @@ public class MessageServiceTest {
 
     @InjectMocks
     private MessageService messageService;
+
+    @Before
+    public void setUp() {
+        ReflectionTestUtils.setField(messageService, "maxModulesPerRequest", 25);
+        ReflectionTestUtils.setField(messageService, "maxModuleNameLength", 255);
+    }
 
     @Test
     public void test_should_reject_search_when_module_missing() {

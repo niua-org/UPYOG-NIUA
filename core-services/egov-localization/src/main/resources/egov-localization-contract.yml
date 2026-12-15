@@ -6,8 +6,8 @@ info:
   description: |
     egov-localization message APIs. Deployed under context path `/localization`.
     Search requires `module` (comma-separated list; segments trimmed). Limits:
-    `egov.localization.search.max-modules` (default 25),
-    `egov.localization.search.max-module-name-length` (default 255).
+    `egov.localization.search.max-modules` (set in application.properties; shipped value 25),
+    `egov.localization.search.max-module-name-length` (set in application.properties; shipped value 255).
     Validation failures return HTTP 400 with Errors[] codes MODULE_REQUIRED, TOO_MANY_MODULES,
     or INVALID_MODULE. Redis caches raw and computed lists per `locale:tenant:module` hash field.
   contact:
@@ -40,7 +40,7 @@ paths:
           in: query
           required: true
           type: string
-          description: Comma-separated module names (required). At most egov.localization.search.max-modules (default 25); each name at most max-module-name-length (default 255).
+          description: Comma-separated module names (required). At most egov.localization.search.max-modules (set in application.properties; shipped value 25); each name at most max-module-name-length (set in application.properties; shipped value 255).
         - name: codes
           in: query
           required: false
