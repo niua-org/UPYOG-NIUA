@@ -209,7 +209,7 @@ const ApplicationDetails = () => {
         timelineStatusPrefix={"PTR_COMMON_STATUS_"}
         forcedActionPrefix={"EMPLOYEE_PTR"}
         statusAttribute={"state"}
-        MenuStyle={{ color: "#FFFFFF", fontSize: "18px" }}
+        MenuStyle={{ color: "var(--white)", fontSize: "18px" }}
       />
 
       {/* link added for the renewal application */}

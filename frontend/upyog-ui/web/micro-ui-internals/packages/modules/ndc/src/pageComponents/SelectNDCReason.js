@@ -51,7 +51,7 @@ const styles = {
     boxSizing: "border-box",
   },
   required: {
-    color: "#a82227",
+    color: "var(--primary-main)",
     marginLeft: 3,
   },
   control: {

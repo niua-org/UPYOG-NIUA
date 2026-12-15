@@ -142,7 +142,7 @@ const ApplicationDetails = () => {
         timelineStatusPrefix={"FN_COMMON_STATUS_"}
         forcedActionPrefix={"FN"}
         statusAttribute={"state"}
-        MenuStyle={{ color: "#FFFFFF", fontSize: "18px" }}
+        MenuStyle={{ color: "var(--white)", fontSize: "18px" }}
       />
     </div>
   );

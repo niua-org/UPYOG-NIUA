@@ -194,7 +194,7 @@ const SearchConnection = ({
         <div className="tooltip">
           <div className="ws-search-connection-label-flex">
             <CardLabel>{`${t("WS_MYCONNECTIONS_CONSUMER_NO")}`}</CardLabel>
-            <InfoBannerIcon fill="#0b0c0c" />
+            <InfoBannerIcon fill="var(--text-primary)" />
             <span className="tooltiptext ws-search-connection-absolute">
               {t("WS_CONSUMER_NO_DESCRIPTION") + " " + t("WS_CONSUMER_NO_FORMAT")}
             </span>
@@ -210,7 +210,7 @@ const SearchConnection = ({
         {<div className="tooltip">
           <div className="ws-search-connection-label-flex">
             <CardLabel>{`${t("WS_SEARCH_CONNNECTION_OLD_CONSUMER_LABEL")}`}</CardLabel>
-            <InfoBannerIcon fill="#0b0c0c" />
+            <InfoBannerIcon fill="var(--text-primary)" />
             <span className="tooltiptext ws-search-connection-absolute-2">
               {t("WS_CONSUMER_NO_DESCRIPTION") + " " + t("WS_CONSUMER_NO_FORMAT")}
             </span>

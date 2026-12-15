@@ -358,7 +358,7 @@ export const PropertyDetailsForm = ({ config, onSelect, userType, formData, form
     fontSize: "13.5px",
     fontWeight: 600,
     lineHeight: "1.4",
-    color: "#1e293b",
+    color: "var(--slate-800)",
     boxSizing: "border-box",
   };
 

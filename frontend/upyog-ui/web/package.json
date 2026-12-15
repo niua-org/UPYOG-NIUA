@@ -113,6 +113,7 @@
     "start": "vite --config vite.config.js",
     "build": "vite build",
     "preview": "vite preview",
+    "test:theme": "node --test tests/",
     "build:prepare": "./build.sh",
     "packages:build": "node scripts/package-builder.mjs",
     "packages:publish": "node scripts/package-publisher.mjs",

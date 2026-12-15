@@ -2,8 +2,10 @@
   position: fixed;
   top: 0;
   width: 100%;
-  padding: 10px 24px;
-  background: white;
+  padding: 10px var(--spacing-lg);
+  background: var(--header-background, white);
+  color: var(--header-color, inherit);
+  border-bottom: 1px solid var(--header-border, transparent);
   box-shadow: rgba(0, 0, 0, 0.24) 0 1px 4px;
   z-index: 9999999;
   @apply flex items-center;
@@ -12,7 +14,7 @@
     display: inline;
 
     &.city {
-      margin-right: 8px;
+      margin-right: var(--spacing-sm);
       height: 48px;
       width: 48px;
     }
@@ -38,11 +40,11 @@
     }
 
     .user-img-txt {
-      background: #a82227;
+      background: var(--primary-main);
       padding: 10px 15px;
       border-radius: 50%;
       color: white;
-      font-weight: 700;
+      font-weight: var(--weight-bold);
     }
   }
 
@@ -130,10 +132,10 @@
   flex-direction: row;
   padding: 10px;
   column-gap: 10px;
-  color: #505a5f;
+  color: var(--text-secondary);
 
   &:hover {
-    background: #eeeeee;
+    background: var(--grey-mid);
   }
 }
 

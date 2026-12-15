@@ -8,18 +8,18 @@
   }
 
   &-margin-right {
-    margin-right: 16px;
+    margin-right: var(--spacing-md);
   }
 
   &-unit {
     font-size: 12px;
-    font-weight: 400;
-    color: #505a5f;
-    margin-left: 4px;
+    font-weight: var(--weight-regular);
+    color: var(--text-secondary);
+    margin-left: var(--spacing-xs);
   }
 
   &-required {
-    color: #d4351c;
+    color: var(--error);
     margin-left: 2px;
   }
 
@@ -28,7 +28,7 @@
   }
 
   &-group {
-    margin-bottom: 24px;
+    margin-bottom: var(--spacing-lg);
 
     &-children {
       display: flex;
@@ -48,7 +48,7 @@
     align-items: center;
     text-align: left;
     margin-top: 28px;
-    padding-bottom: 24px;
+    padding-bottom: var(--spacing-lg);
     gap: 16px;
 
     // Override global ActionBar `div { width: 100% }` so primary/cancel stay side by side.
@@ -68,7 +68,7 @@
   }
 
   &-error {
-    color: #d4351c;
+    color: var(--error);
     font-size: 12px;
   }
 
@@ -78,8 +78,8 @@
     flex-direction: row;
     gap: 10px;
     align-items: center;
-    margin-top: 16px;
-    margin-bottom: 8px;
+    margin-top: var(--spacing-md);
+    margin-bottom: var(--spacing-sm);
 
     @media (max-width: 768px) {
       flex-direction: column;
@@ -98,14 +98,14 @@
   &-search-clear {
     margin: 0;
     cursor: pointer;
-    color: #a82227;
+    color: var(--primary-main);
     font-size: 16px;
 
     @media (max-width: 768px) {
       width: 100%;
       text-align: center;
       font-size: 14px;
-      margin-top: 4px;
+      margin-top: var(--spacing-xs);
     }
   }
 }
