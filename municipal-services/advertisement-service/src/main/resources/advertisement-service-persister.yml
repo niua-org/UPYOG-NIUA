@@ -203,7 +203,7 @@ serviceMaps:
    fromTopic: save-adv-demand-cancel-failure
    isTransaction: true
    queryMaps:
-       - query: INSERT INTO public.eg_adv_demand_cancel_failure (booking_id, tenant_id, booking_no, error_message, status, created_time, last_modified_time) VALUES (?, ?, ?, ?, ?, ?, ?);
+       - query: INSERT INTO public.eg_adv_demand_cancel_failure (booking_id, tenant_id, booking_no, error_message, status, created_time, last_modified_time, additional_info) VALUES (?, ?, ?, ?, ?, ?, ?, ?);
          basePath: demandCancelFailure
          jsonMaps:
           - jsonPath: $.demandCancelFailure.bookingId
@@ -213,5 +213,8 @@ serviceMaps:
           - jsonPath: $.demandCancelFailure.status
           - jsonPath: $.demandCancelFailure.createdTime
           - jsonPath: $.demandCancelFailure.lastModifiedTime
+          - jsonPath: $.demandCancelFailure.additionalInfo
+            type: JSON
+            dbType: JSONB
 
  
