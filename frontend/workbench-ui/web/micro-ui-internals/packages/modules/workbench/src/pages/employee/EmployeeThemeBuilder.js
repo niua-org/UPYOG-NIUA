@@ -1,5 +1,4 @@
 import React, { useState, useMemo, useEffect, useCallback } from "react";
-import { translateOr } from "../../utils/workbenchUtils";
 import { useTranslation } from "react-i18next";
 import {
     SectionHeader,
@@ -129,11 +128,11 @@ const LiveThemePreviewPanel = React.memo(({ themeExtend, palette }) => {
                     <div className="brand-icon-box" style={{ background: primaryMain }}>
                         U
                     </div>
-                    <span className="brand-name" style={{ fontWeight: fontWeightBold }}>UPYOG Workbench</span>
+                    <span className="brand-name" style={{ fontWeight: fontWeightBold }}>{t("WBH_PREVIEW_BRAND_NAME")}</span>
                 </div>
                 <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                     <span className="portal-tag" style={{ background: "rgba(255,255,255,0.15)", padding: "3px 10px", borderRadius: "12px" }}>
-                        Live UI
+                        {t("WBH_PREVIEW_LIVE_UI")}
                     </span>
                     <span style={{ width: "8px", height: "8px", borderRadius: "50%", background: successColor }} />
                 </div>
@@ -142,10 +141,10 @@ const LiveThemePreviewPanel = React.memo(({ themeExtend, palette }) => {
             {/* Simulated Hero Banner */}
             <div className="preview-hero-banner" style={{ background: primaryGradient }}>
                 <h3 className="hero-title" style={{ fontWeight: fontWeightBold }}>
-                    Theme Live Demonstration
+                    {t("WBH_PREVIEW_HERO_TITLE")}
                 </h3>
                 <p className="hero-subtitle" style={{ fontWeight: fontWeightRegular }}>
-                    Real-time visual reflection of palette, buttons, typography, borders, and shadows.
+                    {t("WBH_PREVIEW_HERO_SUBTITLE")}
                 </p>
             </div>
 
@@ -153,20 +152,20 @@ const LiveThemePreviewPanel = React.memo(({ themeExtend, palette }) => {
                 {/* Buttons Preview Card */}
                 <div className="preview-card-block" style={{ borderRadius: borderRadiusMd, border: `${borderWidthSm} solid ${borderColor}`, boxShadow: boxShadowMd }}>
                     <h4 className="card-block-title" style={{ fontWeight: fontWeightBold, color: textPrimary }}>
-                        Button Actions
+                        {t("WBH_PREVIEW_BUTTON_ACTIONS")}
                     </h4>
                     <div className="buttons-flex-row">
                         <button className="preview-action-btn" style={{ background: btnPrimaryBg, color: btnPrimaryColor, borderRadius: borderRadiusMd, fontWeight: fontWeightMedium }}>
-                            Primary
+                            {t("WBH_PREVIEW_BTN_PRIMARY")}
                         </button>
                         <button className="preview-action-btn" style={{ background: btnSecondaryBg, color: btnSecondaryColor, borderRadius: borderRadiusMd, fontWeight: fontWeightMedium }}>
-                            Secondary
+                            {t("WBH_PREVIEW_BTN_SECONDARY")}
                         </button>
                         <button className="preview-action-btn" style={{ background: btnTertiaryBg, color: btnTertiaryColor, borderRadius: borderRadiusMd, fontWeight: fontWeightMedium }}>
-                            Tertiary
+                            {t("WBH_PREVIEW_BTN_TERTIARY")}
                         </button>
                         <button className="preview-action-btn" style={{ background: btnInverseBg, color: btnInverseColor, border: `1px solid ${borderColor}`, borderRadius: borderRadiusMd, fontWeight: fontWeightMedium }}>
-                            Inverse
+                            {t("WBH_PREVIEW_BTN_INVERSE")}
                         </button>
                     </div>
                 </div>
@@ -175,18 +174,18 @@ const LiveThemePreviewPanel = React.memo(({ themeExtend, palette }) => {
                 <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
                     <div className="preview-card-block" style={{ borderRadius: borderRadiusMd, border: `${borderWidthSm} solid ${borderColor}`, boxShadow: boxShadowMd }}>
                         <h4 style={{ margin: "0 0 8px 0", fontSize: "12.5px", fontWeight: fontWeightBold, color: textPrimary }}>
-                            Inputs & Focus Glow
+                            {t("WBH_PREVIEW_INPUTS_TITLE")}
                         </h4>
                         <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
                             <input
                                 type="text"
-                                value="Standard Field"
+                                value={t("WBH_PREVIEW_STANDARD_FIELD")}
                                 readOnly
                                 style={{ padding: "7px 10px", borderRadius: "6px", border: `1px solid ${inputBorderColor}`, fontSize: "12px", color: textPrimary, width: "100%", boxSizing: "border-box" }}
                             />
                             <input
                                 type="text"
-                                value="Focused Field Glow"
+                                value={t("WBH_PREVIEW_FOCUSED_FIELD")}
                                 readOnly
                                 style={{ padding: "7px 10px", borderRadius: "6px", border: `1.5px solid ${focusColor}`, boxShadow: `0 0 0 3px ${focusColor}22`, fontSize: "12px", color: textPrimary, width: "100%", boxSizing: "border-box" }}
                             />
@@ -195,17 +194,17 @@ const LiveThemePreviewPanel = React.memo(({ themeExtend, palette }) => {
 
                     <div className="preview-card-block" style={{ borderRadius: borderRadiusMd, border: `${borderWidthSm} solid ${borderColor}`, boxShadow: boxShadowMd }}>
                         <h4 style={{ margin: "0 0 8px 0", fontSize: "12.5px", fontWeight: fontWeightBold, color: textPrimary }}>
-                            Status Feedback Badges
+                            {t("WBH_PREVIEW_STATUS_BADGES")}
                         </h4>
                         <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", alignItems: "center" }}>
                             <span style={{ background: `${successColor}15`, color: successColor, border: `1px solid ${successColor}40`, padding: "3px 8px", borderRadius: "10px", fontSize: "11px", fontWeight: fontWeightBold }}>
-                                Success
+                                {t("WBH_PREVIEW_STATUS_SUCCESS")}
                             </span>
                             <span style={{ background: `${errorColor}15`, color: errorColor, border: `1px solid ${errorColor}40`, padding: "3px 8px", borderRadius: "10px", fontSize: "11px", fontWeight: fontWeightBold }}>
-                                Error
+                                {t("WBH_PREVIEW_STATUS_ERROR")}
                             </span>
                             <span style={{ background: `${focusColor}15`, color: focusColor, border: `1px solid ${focusColor}40`, padding: "3px 8px", borderRadius: "10px", fontSize: "11px", fontWeight: fontWeightBold }}>
-                                Active
+                                {t("WBH_PREVIEW_STATUS_ACTIVE")}
                             </span>
                         </div>
                     </div>
@@ -214,10 +213,10 @@ const LiveThemePreviewPanel = React.memo(({ themeExtend, palette }) => {
                 {/* Typography & Link */}
                 <div className="preview-card-block" style={{ borderRadius: borderRadiusMd, border: `${borderWidthSm} solid ${borderColor}`, boxShadow: boxShadowLg }}>
                     <h4 style={{ margin: "0 0 4px 0", fontSize: "14px", fontWeight: fontWeightBold, color: textPrimary }}>
-                        Typography & Hyperlinks
+                        {t("WBH_PREVIEW_TYPOGRAPHY_TITLE")}
                     </h4>
                     <p style={{ margin: "0 0 8px 0", fontSize: "12px", color: textSecondary, fontWeight: fontWeightRegular }}>
-                        Body text sample. <a href="#preview" onClick={(e) => e.preventDefault()} style={{ color: linkNormal, fontWeight: fontWeightMedium, textDecoration: "underline" }}>Interactive Link</a>.
+                        {t("WBH_PREVIEW_BODY_SAMPLE")} <a href="#preview" onClick={(e) => e.preventDefault()} style={{ color: linkNormal, fontWeight: fontWeightMedium, textDecoration: "underline" }}>{t("WBH_PREVIEW_INTERACTIVE_LINK")}</a>.
                     </p>
                     <div style={{ background: secondaryGradient, height: "6px", borderRadius: "3px" }} />
                 </div>
@@ -250,15 +249,6 @@ const setNestedValue = (obj, keys, value) => {
  */
 const EmployeeThemeBuilder = () => {
     const { t } = useTranslation();
-
-    /**
-     * Localization helper: returns translation if key exists in locale bundle,
-     * otherwise returns human-readable fallback string.
-     */
-    const getI18nText = useCallback((key, fallback) => {
-        const translated = t(key);
-        return translated && translated !== key ? translated : fallback;
-    }, [t]);
 
     // Load default base structure from ThemeConfig
     const initialConfig = useMemo(() => {
@@ -432,7 +422,7 @@ const EmployeeThemeBuilder = () => {
         if (!themeName || !themeName.trim()) {
             setToast({
                 key: "error",
-                label: getI18nText("WBH_THEME_NAME_REQUIRED", "Please enter a theme name."),
+                label: t("WBH_THEME_NAME_REQUIRED"),
             });
             return;
         }
@@ -440,7 +430,7 @@ const EmployeeThemeBuilder = () => {
         if (!compiledFullConfig.tenantId) {
             setToast({
                 key: "error",
-                label: getI18nText("WBH_THEME_TENANT_MISSING", "Tenant could not be determined. Please log in again."),
+                label: t("WBH_THEME_TENANT_MISSING"),
             });
             return;
         }
@@ -458,7 +448,7 @@ const EmployeeThemeBuilder = () => {
             setShowSaveModal(false);
             setToast({
                 key: "success",
-                label: getI18nText("WBH_EMPLOYEE_THEME_SAVE_SUCCESS", "Employee theme submitted for approval. It goes live once a config admin approves it."),
+                label: t("WBH_EMPLOYEE_THEME_SAVE_SUCCESS"),
             });
 
             if (openPreviewAfterSave) {
@@ -471,14 +461,14 @@ const EmployeeThemeBuilder = () => {
                 err?.response?.data?.Errors?.[0]?.message ||
                 err?.response?.data?.Errors?.[0]?.code ||
                 err?.message ||
-                getI18nText("WBH_EMPLOYEE_THEME_SAVE_ERROR", "Failed to save theme configuration.");
+                t("WBH_EMPLOYEE_THEME_SAVE_ERROR");
 
             setToast({
                 key: "error",
                 label: errorMessage,
             });
         }
-    }, [themeName, isDefaultTheme, compiledFullConfig, getI18nText, openPreviewAfterSave, previewUrl]);
+    }, [themeName, isDefaultTheme, compiledFullConfig, t, openPreviewAfterSave, previewUrl]);
 
     return (
         <div className="employee-theme-builder-wrapper">
@@ -486,10 +476,10 @@ const EmployeeThemeBuilder = () => {
             <div className="theme-builder-header-banner">
                 <div className="header-text-container">
                     <h2 className="header-title">
-                        {translateOr(t, "WBH_EMPLOYEE_THEME_BUILDER", "Employee Theme Builder")}
+                        {t("WBH_EMPLOYEE_THEME_BUILDER")}
                     </h2>
                     <p className="header-description">
-                        {translateOr(t, "WBH_THEME_BUILDER_DESC", "Define your 15-color palette tokens (Color01 to Color15) and assign them across component styles seamlessly.")}
+                        {t("WBH_THEME_BUILDER_DESC")}
                     </p>
                 </div>
 
@@ -499,10 +489,10 @@ const EmployeeThemeBuilder = () => {
                         className="preview-json-btn"
                         type="button"
                         disabled={!previewUrl}
-                        title={previewUrl ? undefined : getI18nText("WBH_PREVIEW_URL_NOT_CONFIGURED", "Preview is unavailable: UPYOG_EMPLOYEE_URL is not configured.")}
+                        title={previewUrl ? undefined : t("WBH_PREVIEW_URL_NOT_CONFIGURED")}
                     >
                         <ThemePreviewIcon fill="#FFFFFF" width="16" height="16" />
-                        {getI18nText("WBH_PREVIEW", "Preview")}
+                        {t("WBH_PREVIEW")}
                     </button>
                     <button
                         onClick={() => setShowJsonModal(true)}
@@ -510,10 +500,10 @@ const EmployeeThemeBuilder = () => {
                         type="button"
                     >
                         <ThemePreviewIcon fill="#FFFFFF" width="16" height="16" />
-                        {translateOr(t, "WBH_PREVIEW_JSON", "Preview JSON")}
+                        {t("WBH_PREVIEW_JSON")}
                     </button>
                     <SubmitButton
-                        label={translateOr(t, "WBH_SAVE_THEME", "SAVE THEME CONFIG")}
+                        label={t("WBH_SAVE_THEME")}
                         onClick={handleSaveTheme}
                     />
                 </div>
@@ -522,13 +512,13 @@ const EmployeeThemeBuilder = () => {
             {/* Sleek Modern Pill Tabs with upyog-ui support status badges */}
             <div className="theme-builder-tabs-container">
                 {[
-                    { id: "palette", label: getI18nText("WBH_TAB_PALETTE", "1. Palette (Color01 - Color15)"), badge: "Live", badgeBg: "#DCFCE7", badgeColor: "#166534", hint: "All palette colors reflect in upyog-ui via Theme Colors" },
-                    { id: "colors", label: getI18nText("WBH_TAB_COLORS", "2. Theme Colors"), badge: "Live", badgeBg: "#DCFCE7", badgeColor: "#166534", hint: "Reflects in upyog-ui (primary.main, secondary, text, link, border, error, success)" },
-                    { id: "gradients", label: getI18nText("WBH_TAB_GRADIENTS", "3. Gradients"), badge: "Not Wired", badgeBg: "#F1F5F9", badgeColor: "#64748B", hint: "Not wired in upyog-ui CSS yet" },
-                    { id: "typography", label: getI18nText("WBH_TAB_TYPOGRAPHY", "4. Typography"), badge: "Partial", badgeBg: "#FEF3C7", badgeColor: "#92400E", hint: "fontFamily & fontWeight reflect in upyog-ui; fontSize is not used" },
-                    { id: "layout", label: getI18nText("WBH_TAB_LAYOUT", "5. Spacing, Border & Radius"), badge: "Partial", badgeBg: "#FEF3C7", badgeColor: "#92400E", hint: "spacing & borderRadius reflect in upyog-ui; borderWidth & borderColor are not used" },
-                    { id: "shadows", label: getI18nText("WBH_TAB_SHADOWS", "6. Shadows"), badge: "Not Wired", badgeBg: "#F1F5F9", badgeColor: "#64748B", hint: "Not wired in upyog-ui CSS yet" },
-                    { id: "buttons", label: getI18nText("WBH_TAB_BUTTONS", "7. Buttons & Actions"), badge: "Partial", badgeBg: "#FEF3C7", badgeColor: "#92400E", hint: "Primary Button reflects in upyog-ui (.submit-bar); Secondary/Tertiary/Inverse are not wired yet" },
+                    { id: "palette", label: t("WBH_TAB_PALETTE"), badge: t("WBH_BADGE_LIVE"), badgeBg: "#DCFCE7", badgeColor: "#166534", hint: t("WBH_TAB_PALETTE_HINT") },
+                    { id: "colors", label: t("WBH_TAB_COLORS"), badge: t("WBH_BADGE_LIVE"), badgeBg: "#DCFCE7", badgeColor: "#166534", hint: t("WBH_TAB_COLORS_HINT") },
+                    { id: "gradients", label: t("WBH_TAB_GRADIENTS"), badge: t("WBH_BADGE_NOT_WIRED"), badgeBg: "#F1F5F9", badgeColor: "#64748B", hint: t("WBH_TAB_GRADIENTS_HINT") },
+                    { id: "typography", label: t("WBH_TAB_TYPOGRAPHY"), badge: t("WBH_BADGE_PARTIAL"), badgeBg: "#FEF3C7", badgeColor: "#92400E", hint: t("WBH_TAB_TYPOGRAPHY_HINT") },
+                    { id: "layout", label: t("WBH_TAB_LAYOUT"), badge: t("WBH_BADGE_PARTIAL"), badgeBg: "#FEF3C7", badgeColor: "#92400E", hint: t("WBH_TAB_LAYOUT_HINT") },
+                    { id: "shadows", label: t("WBH_TAB_SHADOWS"), badge: t("WBH_BADGE_NOT_WIRED"), badgeBg: "#F1F5F9", badgeColor: "#64748B", hint: t("WBH_TAB_SHADOWS_HINT") },
+                    { id: "buttons", label: t("WBH_TAB_BUTTONS"), badge: t("WBH_BADGE_PARTIAL"), badgeBg: "#FEF3C7", badgeColor: "#92400E", hint: t("WBH_TAB_BUTTONS_HINT") },
                 ].map((tab) => {
                     const isActive = activeTab === tab.id;
                     return (
@@ -561,12 +551,12 @@ const EmployeeThemeBuilder = () => {
             {/* ── STEP 1: Color01 to Color15 Palette Configuration ───────────────────────────────── */}
             {activeTab === "palette" && (
                 <div>
-                    <SectionHeader number={1} title={t("Color01 to Color15 Predefined Color Palette")} />
+                    <SectionHeader number={1} title={t("WBH_PALETTE_SECTION_TITLE")} />
                     <Card className="theme-card-margin">
                         <CardTitle
                             icon={<ThemeBrandIcon fill="#000000" width="20" height="20" />}
-                            title={t("Base Color Swatches (Color01 – Color15)")}
-                            description={t("Define your 15 generic color slots using color pickers. Theme components will select from these predefined slots.")}
+                            title={t("WBH_PALETTE_CARD_TITLE")}
+                            description={t("WBH_PALETTE_CARD_DESC")}
                         />
                         <div className="palette-grid-container">
                             {Object.keys(DEFAULT_PALETTE).map((cKey) => {
@@ -614,9 +604,9 @@ const EmployeeThemeBuilder = () => {
             {/* ── STEP 2: Theme Colors Mapping (Predefined Palette Dropdowns) ──────────── */}
             {activeTab === "colors" && (
                 <div>
-                    <SectionHeader number={2} title={t("Theme Color Assignment")} />
+                    <SectionHeader number={2} title={t("WBH_THEME_COLOR_ASSIGNMENT")} />
                     <Card className="theme-card-margin">
-                        <CardTitle icon={<ThemeBrandIcon fill="#000000" width="20" height="20" />} title={t("Primary Colors")} description={t("Select predefined palette colors for main brand attributes")} />
+                        <CardTitle icon={<ThemeBrandIcon fill="#000000" width="20" height="20" />} title={t("WBH_PRIMARY_COLORS")} description={t("WBH_PRIMARY_COLORS_DESC")} />
                         <PaletteFieldGroup
                             fields={PRIMARY_COLOR_FIELDS}
                             themeExtend={themeExtend}
@@ -628,7 +618,7 @@ const EmployeeThemeBuilder = () => {
                     </Card>
 
                     <Card className="theme-card-margin">
-                        <CardTitle icon={<ThemeTextIcon fill="#000000" width="20" height="20" />} title={t("Text & Links")} description={t("Select predefined palette colors for text and hyperlinks")} />
+                        <CardTitle icon={<ThemeTextIcon fill="#000000" width="20" height="20" />} title={t("WBH_TEXT_AND_LINKS")} description={t("WBH_TEXT_AND_LINKS_DESC")} />
                         <PaletteFieldGroup
                             fields={TEXT_LINK_COLOR_FIELDS}
                             themeExtend={themeExtend}
@@ -640,7 +630,7 @@ const EmployeeThemeBuilder = () => {
                     </Card>
 
                     <Card className="theme-card-margin">
-                        <CardTitle icon={<ThemeBorderIcon fill="#000000" width="20" height="20" />} title={t("Borders & Feedback")} description={t("Select predefined palette colors for inputs, focus, and feedback states")} />
+                        <CardTitle icon={<ThemeBorderIcon fill="#000000" width="20" height="20" />} title={t("WBH_BORDERS_AND_FEEDBACK")} description={t("WBH_BORDERS_AND_FEEDBACK_DESC")} />
                         <PaletteFieldGroup
                             fields={BORDER_FEEDBACK_COLOR_FIELDS}
                             themeExtend={themeExtend}
@@ -656,14 +646,14 @@ const EmployeeThemeBuilder = () => {
             {/* ── STEP 3: Gradients Configuration ────────────────────────────────────── */}
             {activeTab === "gradients" && (
                 <div>
-                    <SectionHeader number={3} title={t("Gradients Configuration")} />
+                    <SectionHeader number={3} title={t("WBH_GRADIENTS_CONFIG")} />
                     {[
-                        { key: "primary", title: t("Primary Gradient"), fallback1: "Color01", fallback2: "Color02" },
-                        { key: "secondary", title: t("Secondary Gradient"), fallback1: "Color04", fallback2: "Color06" },
-                        { key: "tertiary", title: t("Tertiary Gradient"), fallback1: "Color03", fallback2: "Color02" },
-                        { key: "quaternary", title: t("Quaternary Gradient"), fallback1: "Color06", fallback2: "Color14" },
-                        { key: "quinary", title: t("Quinary Gradient"), fallback1: "Color14", fallback2: "Color15" },
-                        { key: "senary", title: t("Senary Gradient"), fallback1: "Color15", fallback2: "Color09" },
+                        { key: "primary", title: t("WBH_GRADIENT_PRIMARY"), fallback1: "Color01", fallback2: "Color02" },
+                        { key: "secondary", title: t("WBH_GRADIENT_SECONDARY"), fallback1: "Color04", fallback2: "Color06" },
+                        { key: "tertiary", title: t("WBH_GRADIENT_TERTIARY"), fallback1: "Color03", fallback2: "Color02" },
+                        { key: "quaternary", title: t("WBH_GRADIENT_QUATERNARY"), fallback1: "Color06", fallback2: "Color14" },
+                        { key: "quinary", title: t("WBH_GRADIENT_QUINARY"), fallback1: "Color14", fallback2: "Color15" },
+                        { key: "senary", title: t("WBH_GRADIENT_SENARY"), fallback1: "Color15", fallback2: "Color09" },
                     ].map((gItem) => {
                         const currentGradientStr = themeExtend?.gradient?.[gItem.key] || `linear-gradient(to right, ${palette[gItem.fallback1] || DEFAULT_PALETTE[gItem.fallback1]}, ${palette[gItem.fallback2] || DEFAULT_PALETTE[gItem.fallback2]})`;
                         const { direction, color1, color2 } = parseGradientDetails(currentGradientStr, gItem.fallback1, gItem.fallback2);
@@ -673,7 +663,7 @@ const EmployeeThemeBuilder = () => {
                                 <CardTitle
                                     icon={<ThemeGradientsIcon fill="#000000" width="20" height="20" />}
                                     title={gItem.title}
-                                    description={t("Configure gradient direction and select two palette colors.")}
+                                    description={t("WBH_GRADIENT_CARD_DESC")}
                                 />
                                 {/* Gradient Live Swatch Banner */}
                                 <div
@@ -699,25 +689,25 @@ const EmployeeThemeBuilder = () => {
                                 </div>
                                 <FieldsRow>
                                     <SelectField
-                                        label={t("Gradient Direction")}
+                                        label={t("WBH_GRADIENT_DIRECTION")}
                                         value={direction}
                                         options={[
-                                            { label: t("To Right (→)"), value: "to right" },
-                                            { label: t("To Left (←)"), value: "to left" },
-                                            { label: t("To Top (↑)"), value: "to top" },
-                                            { label: t("To Bottom (↓)"), value: "to bottom" }
+                                            { label: t("WBH_GRADIENT_DIR_RIGHT"), value: "to right" },
+                                            { label: t("WBH_GRADIENT_DIR_LEFT"), value: "to left" },
+                                            { label: t("WBH_GRADIENT_DIR_TOP"), value: "to top" },
+                                            { label: t("WBH_GRADIENT_DIR_BOTTOM"), value: "to bottom" }
                                         ]}
                                         onChange={(newDir) => handleGradientChange(gItem.key, newDir, color1, color2)}
                                     />
                                     <PaletteSelectField
-                                        label={t("Start Color (Color 1)")}
+                                        label={t("WBH_GRADIENT_START_COLOR")}
                                         value={color1}
                                         palette={palette}
                                         paletteDescriptions={PALETTE_DESCRIPTIONS}
                                         onChange={(newC1) => handleGradientChange(gItem.key, direction, newC1, color2)}
                                     />
                                     <PaletteSelectField
-                                        label={t("End Color (Color 2)")}
+                                        label={t("WBH_GRADIENT_END_COLOR")}
                                         value={color2}
                                         palette={palette}
                                         paletteDescriptions={PALETTE_DESCRIPTIONS}
@@ -733,21 +723,21 @@ const EmployeeThemeBuilder = () => {
             {/* ── STEP 4: Typography ─────────────────────────────────────────────────── */}
             {activeTab === "typography" && (
                 <div>
-                    <SectionHeader number={4} title={t("Typography Settings")} />
+                    <SectionHeader number={4} title={t("WBH_TYPOGRAPHY_SETTINGS")} />
                     <div style={{ margin: "0 0 12px 0", padding: "8px 12px", borderRadius: "6px", background: "#FEF3C7", color: "#92400E", fontSize: "12.5px" }}>
-                        <strong>upyog-ui status:</strong> <code>Font Family</code> and <code>Font Weight</code> reflect in upyog-ui. <code>Font Size</code> is not used (upyog-ui uses semantic typography tokens).
+                        {t("WBH_TYPOGRAPHY_STATUS_NOTE")}
                     </div>
                     <Card className="theme-card-margin">
-                        <CardTitle icon={<ThemeTypographyIcon fill="#000000" width="20" height="20" />} title={t("Font Family")} description={t("Primary and secondary font faces")} />
+                        <CardTitle icon={<ThemeTypographyIcon fill="#000000" width="20" height="20" />} title={t("WBH_FONT_FAMILY")} description={t("WBH_FONT_FAMILY_DESC")} />
                         <FieldsRow>
                             <SelectField
-                                label={t("Sans Font Family")}
+                                label={t("WBH_SANS_FONT_FAMILY")}
                                 value={themeExtend?.fontFamily?.sans?.[0] || "Roboto"}
                                 options={["Roboto", "Inter", "Open Sans", "Poppins", "Nunito", "Montserrat"]}
                                 onChange={(v) => handleThemeFieldChange("fontFamily.sans", [v, "sans-serif"])}
                             />
                             <SelectField
-                                label={t("Condensed Font Family")}
+                                label={t("WBH_CONDENSED_FONT_FAMILY")}
                                 value={themeExtend?.fontFamily?.rc?.[0] || "Roboto Condensed"}
                                 options={["Roboto Condensed", "Arial Narrow", "Oswald"]}
                                 onChange={(v) => handleThemeFieldChange("fontFamily.rc", [v, "sans-serif"])}
@@ -756,20 +746,20 @@ const EmployeeThemeBuilder = () => {
                     </Card>
 
                     <Card className="theme-card-margin">
-                        <CardTitle icon={<ThemeTypographyIcon fill="#000000" width="20" height="20" />} title={t("Font Weights")} description={t("Easily increase or decrease numeric font weight values for regular, medium, and bold text")} />
+                        <CardTitle icon={<ThemeTypographyIcon fill="#000000" width="20" height="20" />} title={t("WBH_FONT_WEIGHTS")} description={t("WBH_FONT_WEIGHTS_DESC")} />
                         <FieldsRow>
                             <NumberField
-                                label={t("Regular Weight")}
+                                label={t("WBH_REGULAR_WEIGHT")}
                                 value={themeExtend?.fontWeight?.regular || "400"}
                                 onChange={(v) => handleThemeFieldChange("fontWeight.regular", String(v))}
                             />
                             <NumberField
-                                label={t("Medium Weight")}
+                                label={t("WBH_MEDIUM_WEIGHT")}
                                 value={themeExtend?.fontWeight?.medium || "500"}
                                 onChange={(v) => handleThemeFieldChange("fontWeight.medium", String(v))}
                             />
                             <NumberField
-                                label={t("Bold Weight")}
+                                label={t("WBH_BOLD_WEIGHT")}
                                 value={themeExtend?.fontWeight?.bold || "700"}
                                 onChange={(v) => handleThemeFieldChange("fontWeight.bold", String(v))}
                             />
@@ -777,12 +767,12 @@ const EmployeeThemeBuilder = () => {
                     </Card>
 
                     <Card className="theme-card-margin">
-                        <CardTitle icon={<ThemeTypographyIcon fill="#000000" width="20" height="20" />} title={t("Font Sizes (px)")} description={t("Heading and body scale tokens")} />
+                        <CardTitle icon={<ThemeTypographyIcon fill="#000000" width="20" height="20" />} title={t("WBH_FONT_SIZES")} description={t("WBH_FONT_SIZES_DESC")} />
                         <FieldsRow>
                             {Object.entries(themeExtend?.fontSize || {}).map(([sKey, sVal]) => (
                                 <NumberField
                                     key={sKey}
-                                    label={t(`Size ${sKey.toUpperCase()}`)}
+                                    label={`${t("WBH_SIZE")} ${sKey.toUpperCase()}`}
                                     value={sVal}
                                     unit="px"
                                     onChange={(v) => handleThemeFieldChange(`fontSize.${sKey}`, v)}
@@ -796,19 +786,19 @@ const EmployeeThemeBuilder = () => {
             {/* ── STEP 5: Spacing, Border & Radius ─────────────────────────────────── */}
             {activeTab === "layout" && (
                 <div>
-                    <SectionHeader number={5} title={t("Spacing, Border & Radius")} />
+                    <SectionHeader number={5} title={t("WBH_LAYOUT_SETTINGS")} />
                     <div style={{ margin: "0 0 12px 0", padding: "8px 12px", borderRadius: "6px", background: "#FEF3C7", color: "#92400E", fontSize: "12.5px" }}>
-                        <strong>upyog-ui status:</strong> <code>Spacing</code> and <code>Border Radius</code> reflect in upyog-ui. <code>Border Width</code> and <code>Border Color</code> tokens are not used yet.
+                        {t("WBH_LAYOUT_STATUS_NOTE")}
                     </div>
                     <Card className="theme-card-margin">
-                        <CardTitle icon={<ThemeBorderIcon fill="#000000" width="20" height="20" />} title={t("Spacing Tokens")} description={t("Margins and padding utilities")} />
+                        <CardTitle icon={<ThemeBorderIcon fill="#000000" width="20" height="20" />} title={t("WBH_SPACING_TOKENS")} description={t("WBH_SPACING_TOKENS_DESC")} />
                         <FieldsRow>
                             {Object.entries(themeExtend?.spacing || {}).map(([spKey, spVal]) => {
                                 if (spKey.includes("/")) return null;
                                 return (
                                     <NumberField
                                         key={spKey}
-                                        label={t(`Spacing ${spKey.toUpperCase()}`)}
+                                        label={`${t("WBH_SPACING")} ${spKey.toUpperCase()}`}
                                         value={spVal}
                                         unit="px"
                                         onChange={(v) => handleThemeFieldChange(`spacing.${spKey}`, v)}
@@ -819,12 +809,12 @@ const EmployeeThemeBuilder = () => {
                     </Card>
 
                     <Card className="theme-card-margin">
-                        <CardTitle icon={<ThemeRadiusIcon fill="#000000" width="20" height="20" />} title={t("Border Radius Tokens (px)")} description={t("Corner rounding options")} />
+                        <CardTitle icon={<ThemeRadiusIcon fill="#000000" width="20" height="20" />} title={t("WBH_BORDER_RADIUS_TOKENS")} description={t("WBH_BORDER_RADIUS_TOKENS_DESC")} />
                         <FieldsRow>
                             {Object.entries(themeExtend?.borderRadius || {}).map(([rKey, rVal]) => (
                                 <NumberField
                                     key={rKey}
-                                    label={t(`Radius ${rKey.toUpperCase()}`)}
+                                    label={`${t("WBH_RADIUS")} ${rKey.toUpperCase()}`}
                                     value={rVal}
                                     unit="px"
                                     onChange={(v) => handleThemeFieldChange(`borderRadius.${rKey}`, v)}
@@ -834,12 +824,12 @@ const EmployeeThemeBuilder = () => {
                     </Card>
 
                     <Card className="theme-card-margin">
-                        <CardTitle icon={<ThemeBorderIcon fill="#000000" width="20" height="20" />} title={t("Border Width Tokens (px)")} description={t("Stroke thickness scale")} />
+                        <CardTitle icon={<ThemeBorderIcon fill="#000000" width="20" height="20" />} title={t("WBH_BORDER_WIDTH_TOKENS")} description={t("WBH_BORDER_WIDTH_TOKENS_DESC")} />
                         <FieldsRow>
                             {Object.entries(themeExtend?.borderWidth || {}).map(([wKey, wVal]) => (
                                 <NumberField
                                     key={wKey}
-                                    label={t(`Width ${wKey.toUpperCase()}`)}
+                                    label={`${t("WBH_WIDTH")} ${wKey.toUpperCase()}`}
                                     value={wVal}
                                     unit="px"
                                     onChange={(v) => handleThemeFieldChange(`borderWidth.${wKey}`, v)}
@@ -849,7 +839,7 @@ const EmployeeThemeBuilder = () => {
                     </Card>
 
                     <Card className="theme-card-margin">
-                        <CardTitle icon={<ThemeBorderIcon fill="#000000" width="20" height="20" />} title={t("Border Colors")} description={t("Select predefined palette colors for border tokens")} />
+                        <CardTitle icon={<ThemeBorderIcon fill="#000000" width="20" height="20" />} title={t("WBH_BORDER_COLORS")} description={t("WBH_BORDER_COLORS_DESC")} />
                         <PaletteFieldGroup
                             fields={BORDER_COLOR_TOKENS}
                             themeExtend={themeExtend}
@@ -865,12 +855,12 @@ const EmployeeThemeBuilder = () => {
             {/* ── STEP 6: Shadows ────────────────────────────────────────────────────── */}
             {activeTab === "shadows" && (
                 <div>
-                    <SectionHeader number={6} title={t("Box Shadows")} />
+                    <SectionHeader number={6} title={t("WBH_BOX_SHADOWS")} />
                     {Object.entries(themeExtend?.boxShadow || {}).map(([shKey, shVal]) => (
                         <Card key={shKey} className="theme-card-margin">
-                            <CardTitle icon={<ThemeShadowsIcon fill="#000000" width="20" height="20" />} title={t(`Shadow ${shKey.toUpperCase()}`)} description={t("Elevation box-shadow declaration")} />
+                            <CardTitle icon={<ThemeShadowsIcon fill="#000000" width="20" height="20" />} title={`${t("WBH_SHADOW")} ${shKey.toUpperCase()}`} description={t("WBH_SHADOW_CARD_DESC")} />
                             <ShadowField
-                                label={t(`Shadow ${shKey.toUpperCase()}`)}
+                                label={`${t("WBH_SHADOW")} ${shKey.toUpperCase()}`}
                                 value={shVal}
                                 palette={palette}
                                 paletteDescriptions={PALETTE_DESCRIPTIONS}
@@ -892,13 +882,13 @@ const EmployeeThemeBuilder = () => {
                                 }}
                             >
                                 <span style={{ fontWeight: "700", fontSize: "13.5px", color: themeExtend?.colors?.text?.primary || "#1E293B" }}>
-                                    Live Elevation Preview
+                                    {t("WBH_LIVE_ELEVATION_PREVIEW")}
                                 </span>
                             </div>
                         </Card>
                     ))}
                     <Card className="theme-card-margin">
-                        <CardTitle icon={<ThemeShadowsIcon fill="#000000" width="20" height="20" />} title={t("Box Shadow Colors")} description={t("Select predefined palette colors for box shadow color tokens")} />
+                        <CardTitle icon={<ThemeShadowsIcon fill="#000000" width="20" height="20" />} title={t("WBH_BOX_SHADOW_COLORS")} description={t("WBH_BOX_SHADOW_COLORS_DESC")} />
                         <PaletteFieldGroup
                             fields={BOX_SHADOW_COLOR_TOKENS}
                             themeExtend={themeExtend}
@@ -910,7 +900,7 @@ const EmployeeThemeBuilder = () => {
                     </Card>
 
                     <Card className="theme-card-margin">
-                        <CardTitle icon={<ThemeShadowsIcon fill="#000000" width="20" height="20" />} title={t("Box Shadow Opacity")} description={t("Opacity scale values for shadow levels")} />
+                        <CardTitle icon={<ThemeShadowsIcon fill="#000000" width="20" height="20" />} title={t("WBH_BOX_SHADOW_OPACITY")} description={t("WBH_BOX_SHADOW_OPACITY_DESC")} />
                         <FieldsRow>
                             {Object.entries(themeExtend?.boxShadowOpacity || {
                                 sm: "0.05",
@@ -921,7 +911,7 @@ const EmployeeThemeBuilder = () => {
                             }).map(([opKey, opVal]) => (
                                 <NumberField
                                     key={opKey}
-                                    label={t(`Opacity ${opKey.toUpperCase()}`)}
+                                    label={`${t("WBH_OPACITY")} ${opKey.toUpperCase()}`}
                                     value={opVal}
                                     step="0.01"
                                     onChange={(v) => handleThemeFieldChange(`boxShadowOpacity.${opKey}`, String(v))}
@@ -935,12 +925,12 @@ const EmployeeThemeBuilder = () => {
             {/* ── STEP 7: Buttons (Predefined Palette Dropdowns) ────────────────────── */}
             {activeTab === "buttons" && (
                 <div>
-                    <SectionHeader number={7} title={t("Button Styles")} />
+                    <SectionHeader number={7} title={t("WBH_BUTTON_STYLES")} />
                     <div style={{ margin: "0 0 12px 0", padding: "8px 12px", borderRadius: "6px", background: "#FEF3C7", color: "#92400E", fontSize: "12.5px" }}>
-                        <strong>upyog-ui status:</strong> <code>Primary Button</code> reflects in upyog-ui (<code>.submit-bar</code>). Secondary, Tertiary &amp; Inverse buttons are not wired yet.
+                        {t("WBH_BUTTONS_STATUS_NOTE")}
                     </div>
                     <Card className="theme-card-margin">
-                        <CardTitle icon={<ThemeTextIcon fill="#000000" width="20" height="20" />} title={t("Primary Button")} description={t("Select predefined palette colors for primary action button")} />
+                        <CardTitle icon={<ThemeTextIcon fill="#000000" width="20" height="20" />} title={t("WBH_PRIMARY_BUTTON")} description={t("WBH_PRIMARY_BUTTON_DESC")} />
                         <PaletteFieldGroup
                             fields={BUTTON_PRIMARY_FIELDS}
                             themeExtend={themeExtend}
@@ -952,7 +942,7 @@ const EmployeeThemeBuilder = () => {
                     </Card>
 
                     <Card className="theme-card-margin">
-                        <CardTitle icon={<ThemeTextIcon fill="#000000" width="20" height="20" />} title={t("Secondary Button")} description={t("Select predefined palette colors for secondary action button")} />
+                        <CardTitle icon={<ThemeTextIcon fill="#000000" width="20" height="20" />} title={t("WBH_SECONDARY_BUTTON")} description={t("WBH_SECONDARY_BUTTON_DESC")} />
                         <PaletteFieldGroup
                             fields={BUTTON_SECONDARY_FIELDS}
                             themeExtend={themeExtend}
@@ -964,7 +954,7 @@ const EmployeeThemeBuilder = () => {
                     </Card>
 
                     <Card className="theme-card-margin">
-                        <CardTitle icon={<ThemeTextIcon fill="#000000" width="20" height="20" />} title={t("Tertiary Button")} description={t("Select predefined palette colors for tertiary action button")} />
+                        <CardTitle icon={<ThemeTextIcon fill="#000000" width="20" height="20" />} title={t("WBH_TERTIARY_BUTTON")} description={t("WBH_TERTIARY_BUTTON_DESC")} />
                         <PaletteFieldGroup
                             fields={BUTTON_TERTIARY_FIELDS}
                             themeExtend={themeExtend}
@@ -976,7 +966,7 @@ const EmployeeThemeBuilder = () => {
                     </Card>
 
                     <Card className="theme-card-margin">
-                        <CardTitle icon={<ThemeTextIcon fill="#000000" width="20" height="20" />} title={t("Inverse Button")} description={t("Select predefined palette colors for inverse action button")} />
+                        <CardTitle icon={<ThemeTextIcon fill="#000000" width="20" height="20" />} title={t("WBH_INVERSE_BUTTON")} description={t("WBH_INVERSE_BUTTON_DESC")} />
                         <PaletteFieldGroup
                             fields={BUTTON_INVERSE_FIELDS}
                             themeExtend={themeExtend}
@@ -992,16 +982,16 @@ const EmployeeThemeBuilder = () => {
             {/* ── Save Theme Confirmation Modal ────────────────────────────────────── */}
             {showSaveModal && (
                 <Modal
-                    headerBarMain={<h3 className="modal-header-title">{getI18nText("WBH_SAVE_THEME_TITLE", "Save Theme Configuration")}</h3>}
-                    actionCancelLabel={getI18nText("WBH_CANCEL", "Cancel")}
+                    headerBarMain={<h3 className="modal-header-title">{t("WBH_SAVE_THEME_TITLE")}</h3>}
+                    actionCancelLabel={t("WBH_CANCEL")}
                     actionCancelOnSubmit={() => {
                         setOpenPreviewAfterSave(false);
                         setShowSaveModal(false);
                     }}
                     actionSaveLabel={
                         openPreviewAfterSave
-                            ? getI18nText("WBH_SAVE_AND_PREVIEW_SUBMIT", "Save & Preview")
-                            : getI18nText("WBH_SAVE_THEME_SUBMIT", "Save Theme")
+                            ? t("WBH_SAVE_AND_PREVIEW_SUBMIT")
+                            : t("WBH_SAVE_THEME_SUBMIT")
                     }
                     actionSaveOnSubmit={handleConfirmSaveTheme}
                     popupStyles={{ width: "500px", minHeight: "unset", height: "auto", borderRadius: "12px" }}
@@ -1011,13 +1001,13 @@ const EmployeeThemeBuilder = () => {
                         {/* Theme Name Input */}
                         <div className="modal-form-group">
                             <label className="modal-field-label">
-                                {getI18nText("WBH_THEME_NAME", "Theme Name")} <span className="required-asterisk">*</span>
+                                {t("WBH_THEME_NAME")} <span className="required-asterisk">*</span>
                             </label>
                             <input
                                 type="text"
                                 value={themeName}
                                 onChange={(e) => setThemeName(e.target.value)}
-                                placeholder={getI18nText("WBH_THEME_NAME_PLACEHOLDER", "Enter theme name (e.g., Default Employee Theme)")}
+                                placeholder={t("WBH_THEME_NAME_PLACEHOLDER")}
                                 className="modal-text-input"
                             />
                         </div>
@@ -1025,15 +1015,15 @@ const EmployeeThemeBuilder = () => {
                         {/* Set as Default Theme Radio Buttons */}
                         <div className="modal-form-group">
                             <label className="modal-field-label">
-                                {getI18nText("WBH_SET_AS_DEFAULT_THEME", "Set as Default Theme?")}
+                                {t("WBH_SET_AS_DEFAULT_THEME")}
                             </label>
                             <RadioButtons
                                 options={[
-                                    { code: "YES", label: getI18nText("WBH_YES", "Yes"), value: true },
-                                    { code: "NO", label: getI18nText("WBH_NO", "No"), value: false }
+                                    { code: "YES", label: t("WBH_YES"), value: true },
+                                    { code: "NO", label: t("WBH_NO"), value: false }
                                 ]}
                                 optionsKey="label"
-                                selectedOption={isDefaultTheme ? { code: "YES", label: getI18nText("WBH_YES", "Yes"), value: true } : { code: "NO", label: getI18nText("WBH_NO", "No"), value: false }}
+                                selectedOption={isDefaultTheme ? { code: "YES", label: t("WBH_YES"), value: true } : { code: "NO", label: t("WBH_NO"), value: false }}
                                 onSelect={(val) => setIsDefaultTheme(val.value)}
                                 className="modal-radio-container"
                                 innerStyles={{ transform: "scale(0.7)", transformOrigin: "left center", display: "inline-flex", alignItems: "center" }}
@@ -1047,10 +1037,10 @@ const EmployeeThemeBuilder = () => {
             {/* ── JSON Preview Modal ─────────────────────────────────────────────────── */}
             {showJsonModal && (
                 <Modal
-                    headerBarMain={<h3 className="modal-header-title">{translateOr(t, "WBH_THEME_CONFIG_JSON", "Compiled Employee Theme JSON")}</h3>}
-                    actionCancelLabel={t("CLOSE") || "Close"}
+                    headerBarMain={<h3 className="modal-header-title">{t("WBH_THEME_CONFIG_JSON")}</h3>}
+                    actionCancelLabel={t("WBH_CLOSE")}
                     actionCancelOnSubmit={() => setShowJsonModal(false)}
-                    actionSaveLabel={copiedJson ? t("COPIED!") || "Copied!" : t("COPY_JSON") || "Copy JSON"}
+                    actionSaveLabel={copiedJson ? t("WBH_COPIED") : t("WBH_COPY_JSON")}
                     actionSaveOnSubmit={handleCopyJson}
                 >
                     <div className="json-preview-container">
