@@ -860,7 +860,7 @@ const Hooks = {
   useCustomNavigate,
   useModuleBasePath,
   useCitizenAggregate,
-  useThemeConfig
+  useThemeConfig,
   useFamilyQrCode
 };
 
