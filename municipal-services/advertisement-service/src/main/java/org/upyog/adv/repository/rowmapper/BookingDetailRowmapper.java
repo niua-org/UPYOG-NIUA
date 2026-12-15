@@ -8,6 +8,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.Map;
+
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.ResultSetExtractor;
 import org.springframework.stereotype.Component;
@@ -43,6 +46,8 @@ public class BookingDetailRowmapper implements ResultSetExtractor<List<BookingDe
 						.userUuid(rs.getString("user_uuid"))
 						.addressId(rs.getObject("address_id", Long.class))
 						.createdByType(rs.getString("created_by_type"))
+						.alternateMobileNo(rs.getString("alternate_mobile_no"))
+						.additionalInfo(parseAdditionalInfo(rs.getString("additional_info")))
 						.auditDetails(BookingUtil.getAuditDetails(rs))
 						.build();
 
@@ -53,6 +58,18 @@ public class BookingDetailRowmapper implements ResultSetExtractor<List<BookingDe
 		bookingDetails.addAll(bookingDetailMap.values());
 		return bookingDetails;
 
+	}
+
+	@SuppressWarnings("unchecked")
+	private Map<String, Object> parseAdditionalInfo(String json) {
+		if (json == null || json.isBlank()) {
+			return null;
+		}
+		try {
+			return new ObjectMapper().readValue(json, Map.class);
+		} catch (Exception e) {
+			return null;
+		}
 	}
 
 }

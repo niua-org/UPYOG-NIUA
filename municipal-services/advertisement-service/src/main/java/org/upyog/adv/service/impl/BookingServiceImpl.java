@@ -139,6 +139,14 @@ public class BookingServiceImpl implements BookingService {
 			bookingApplication.setAlternateMobileNo(
 					encrypted != null ? encrypted.getApplicantAlternateMobileNo() : null);
 		}
+		if (bookingApplication.getApplicantDetail() != null
+				&& StringUtils.isNotBlank(bookingApplication.getApplicantDetail().getApplicantEmailId())) {
+			Map<String, Object> additionalInfo = bookingApplication.getAdditionalInfo() != null
+					? new HashMap<>(bookingApplication.getAdditionalInfo())
+					: new HashMap<>();
+			additionalInfo.put("emailId", bookingApplication.getApplicantDetail().getApplicantEmailId());
+			bookingApplication.setAdditionalInfo(additionalInfo);
+		}
 		enforceUserUuidAccess(bookingRequest.getRequestInfo(), bookingApplication);
 		boolean autoCreateUser = bookingConfiguration.isAutoCreateUserDefault();
 		boolean autoCreateAddress = bookingConfiguration.isAutoCreateAddressDefault();
@@ -312,6 +320,12 @@ public class BookingServiceImpl implements BookingService {
 				User user = usersMap.get(booking.getUserUuid());
 				if (user != null) {
 					booking.setApplicantDetail(userAddressMapper.toApplicantDetail(booking.getBookingId(), user));
+					if (!summaryOnly && StringUtils.isBlank(booking.getApplicantDetail().getApplicantEmailId())
+							&& booking.getAdditionalInfo() != null
+							&& booking.getAdditionalInfo().get("emailId") != null) {
+						booking.getApplicantDetail().setApplicantEmailId(
+								String.valueOf(booking.getAdditionalInfo().get("emailId")));
+					}
 					if (!summaryOnly && StringUtils.isNotBlank(booking.getAlternateMobileNo())) {
 						bookingsWithAltMobile.add(booking);
 						toDecryptList.add(ApplicantDetail.builder()
@@ -771,6 +785,28 @@ public class BookingServiceImpl implements BookingService {
 			if (StringUtils.isNotBlank(requestedUuid) && !requestedUuid.trim().equals(caller.getUuid())) {
 				throw new CustomException(BookingConstants.INVALID_USER_UUID,
 						"Citizen caller cannot specify another user's userUuid");
+			}
+			ApplicantDetail applicant = bookingApplication.getApplicantDetail();
+			if (applicant != null && StringUtils.isNotBlank(caller.getUuid())) {
+				Map<String, User> usersMap = userIdentityResolutionService.fetchUsersMap(
+						requestInfo, Collections.singletonList(caller.getUuid()));
+				User citizenUser = usersMap.get(caller.getUuid());
+				if (citizenUser != null) {
+					if (StringUtils.isNotBlank(applicant.getApplicantMobileNo())
+							&& StringUtils.isNotBlank(citizenUser.getMobileNumber())
+							&& !applicant.getApplicantMobileNo().trim()
+									.equals(citizenUser.getMobileNumber().trim())) {
+						throw new CustomException(BookingConstants.INVALID_USER_UUID,
+								"Applicant details mismatched: mobile number does not match logged-in citizen");
+					}
+					if (StringUtils.isNotBlank(applicant.getApplicantName())
+							&& StringUtils.isNotBlank(citizenUser.getName())
+							&& !applicant.getApplicantName().trim()
+									.equalsIgnoreCase(citizenUser.getName().trim())) {
+						throw new CustomException(BookingConstants.INVALID_USER_UUID,
+								"Applicant details mismatched: name does not match logged-in citizen");
+					}
+				}
 			}
 			bookingApplication.setUserUuid(caller.getUuid());
 		} else if (StringUtils.isNotBlank(requestedUuid)) {

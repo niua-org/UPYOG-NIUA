@@ -88,6 +88,21 @@ public class ADVNotificationService {
 						userAddressMapper.toApplicantDetail(bookingDetail.getBookingId(), user));
 			}
 		}
+		Object additionalEmail = bookingDetail.getAdditionalInfo() != null
+				? bookingDetail.getAdditionalInfo().get("emailId")
+				: null;
+		if (bookingDetail.getApplicantDetail() != null && additionalEmail != null
+				&& StringUtils.isNotBlank(String.valueOf(additionalEmail))) {
+			bookingDetail.getApplicantDetail().setApplicantEmailId(String.valueOf(additionalEmail));
+		} else if (bookingDetail.getApplicantDetail() != null
+				&& StringUtils.isNotBlank(bookingDetail.getUserUuid())) {
+			var usersMap = userIdentityResolutionService.fetchUsersMap(requestInfo,
+					List.of(bookingDetail.getUserUuid()));
+			var user = usersMap.get(bookingDetail.getUserUuid());
+			if (user != null) {
+				bookingDetail.getApplicantDetail().setApplicantEmailId(user.getEmailId());
+			}
+		}
 
 		log.info("Processing notification for booking no : " + bookingDetail.getBookingNo() + " with status : "
 				+ status);

@@ -2,6 +2,7 @@ package org.upyog.adv.web.models;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import org.upyog.adv.validator.CreateApplicationGroup;
 
@@ -65,6 +66,8 @@ public class BookingDetail {
 	private String createdByType;
 
 	private String alternateMobileNo;
+
+	private Map<String, Object> additionalInfo;
 
 	@NotNull(groups = CreateApplicationGroup.class)
 	@Valid
