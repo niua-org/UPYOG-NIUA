@@ -1,160 +1,127 @@
-import { Header, Loader, TextInput, Dropdown, SubmitBar, CardLabel, Card, MobileNumber } from "@nudmcdgnpm/digit-ui-react-components";
-import React, { useState, useEffect } from "react";
+import { ArrowLeft, Loader, SearchIconSvg, TextInput, Toast } from "@nudmcdgnpm/digit-ui-react-components";
+import React, { useEffect, useLayoutEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import StreetVendingApplication from "./StreetVendingApplication";
-
-/**
- * SVMyApplications Component
-This component is responsible for displaying the street vending applications submitted by the user.
-It fetches the applications using a custom hook and send it as a props in StreetVendingApplication component so that component show the data in list format .
-If there are no applications found, a message is displayed informing the user.
-The component also provides a link to load more applications if available, 
-and a link for the user to apply for a new street vending application.*/
+import translations from "./translations";
 
 export const SVMyApplications = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const navigate = Digit.Hooks.useCustomNavigate();
   const tenantId = Digit.ULBService.getCitizenCurrentTenant(true) || Digit.ULBService.getCurrentTenantId();
-  const user = Digit.UserService.getUser().info;
-
+  const user = Digit.UserService.getUser()?.info;
   const [searchTerm, setSearchTerm] = useState("");
-  const [mobileTerm, setMobileTerm] = useState("")
-  const [filters, setFilters] = useState(null);
-  const [applicationsList, setApplicationsList] = useState([]);
+  const [mobileTerm, setMobileTerm] = useState("");
+  const [search, setSearch] = useState({});
+  const [discardedIds, setDiscardedIds] = useState([]);
+  const [showToast, setShowToast] = useState(false);
+  const [translationsReady, setTranslationsReady] = useState(false);
 
+  useLayoutEffect(() => {
+    Object.entries(translations).forEach(([locale, messages]) => {
+      i18n.addResourceBundle(locale, "translations", messages, true, false);
+    });
+    setTranslationsReady(true);
+  }, [i18n]);
 
-
-  let filter = window.location.href.split("/").pop();
-  let t1;
-  let off;
-  if (!isNaN(parseInt(filter))) {
-    off = filter;
-    t1 = parseInt(filter) + 50;
-  } else {
-    t1 = 4;
-  }
-
-  let initialFilters = { limit: "4", sortOrder: "ASC", sortBy: "createdTime", offset: "0", tenantId, isDraftApplication: false, mobileNumber: user?.mobileNumber };
 
   useEffect(() => {
-    setFilters(initialFilters);
-  }, [filter]);
+    if (!showToast) return;
+    const timer = setTimeout(() => setShowToast(false), 2000);
+    return () => clearTimeout(timer);
+  }, [showToast]);
 
-  const { isLoading: isNonDraftLoading, data: nonDraftData } = Digit.Hooks.sv.useSvSearchApplication({
-    filters: { ...filters, isDraftApplication: false },
+  const filters = {
+    sortBy: "createdTime",
+    tenantId,
+    applicationNumber: search.applicationNumber,
+    mobileNumber: search.mobileNumber || user?.mobileNumber,
+  };
+  const submitted = Digit.Hooks.sv.useSvSearchApplication({
+    filters: { ...filters, isDraftApplication: false, sortOrder: "ASC" },
   });
-
-  const { isLoading: isDraftLoading, data: draftData } = Digit.Hooks.sv.useSvSearchApplication({
+  const draft = Digit.Hooks.sv.useSvSearchApplication({
     filters: { ...filters, isDraftApplication: true, sortOrder: "DESC" },
   });
 
-  const previousDraftId = draftData?.SVDetail?.[0]?.draftId;
+  const drafts = (draft.data?.SVDetail || []).filter((application) => !discardedIds.includes(application.draftId));
+  const submittedApplications = submitted.data?.SVDetail || [];
+  const applications = [...drafts, ...submittedApplications];
+  const loading = submitted.isLoading || draft.isLoading;
+  const error = submitted.error || draft.error;
 
-
-  useEffect(() => {
-    if (draftData?.SVDetail && nonDraftData?.SVDetail) {
-      setApplicationsList([
-        ...(draftData.SVDetail || []),
-        ...(nonDraftData.SVDetail || [])
-      ]);
-    }
-  }, [draftData, nonDraftData]);
-
-  // Handle discarding a draft application
-  const handleDiscardApplication = (applicationToRemove) => {
-    // Update the applications list by filtering out the discarded application
-    setApplicationsList(prevApplications =>
-      prevApplications.filter(app => app !== applicationToRemove)
-    );
+  const handleSearch = (event) => {
+    event.preventDefault();
+    setSearch({ applicationNumber: searchTerm.trim() || undefined, mobileNumber: mobileTerm.trim() });
   };
 
-  if (isNonDraftLoading || isDraftLoading) {
-    return <Loader />;
-  }
-
-  const handleSearch = () => {
-    const trimmedSearchTerm = searchTerm.trim();
-    const searchFilters = {
-      ...initialFilters,
-      applicationNumber: trimmedSearchTerm || null,
-      mobileNumber: mobileTerm || null,
-    };
-
-    // Update the filters state to trigger refetch
-    setFilters(searchFilters);
+  const clearSearch = () => {
+    setSearchTerm("");
+    setMobileTerm("");
+    setSearch({});
   };
 
+  const handleDiscard = (draftId) => {
+    setDiscardedIds((ids) => [...ids, draftId]);
+    setShowToast(true);
+    draft.revalidate?.();
+  };
+
+  if (!translationsReady) return <Loader />;
 
   return (
-    <React.Fragment>
-      <Header>{`${t("SV_MY_APPLICATIONS")} ${applicationsList ? `(${applicationsList.length})` : ""}`}</Header>
+    <div className="sv-citizen-surface sv-citizen-applications">
+      <button type="button" className="sv-application-back sv-application-list-back" onClick={() => navigate(-1)}>
+        <span aria-hidden="true"><ArrowLeft /></span>
+        {t("CS_COMMON_BACK")}
+      </button>
+      <header className="sv-citizen-application-heading">
+        <h1 id="sv-my-applications-title">
+          {t("SV_MY_APPLICATIONS")}<span aria-live="polite">{!loading && !error && ` (${applications.length})`}</span>
+        </h1>
+        <Link className="sv-application-list-button sv-application-list-primary" to="/sv-ui/citizen/sv/apply/info">
+          <span aria-hidden="true">+</span> {t("SV_APPLICATIONS_NEW")}
+        </Link>
+      </header>
 
-      <Card>
-        <div style={{ marginLeft: "16px" }}>
-          <div className="svsearchbox" >
-            <div style={{ flex: 1 }}>
-              <div className="svsearchfield" >
-                <CardLabel>{t("SV_APPLICATION_NUMBER")}</CardLabel>
-                <TextInput
-                  placeholder={t("Enter Application No.")}
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  style={{ width: "100%", padding: "8px", height: "150%" }}
-                />
-              </div>
-            </div>
-            <div style={{ flex: 1 }}>
-              <div className="svsearchfield" >
-                <CardLabel>{t("SV_REGISTERED_MOB_NUMBER")}</CardLabel>
-                <TextInput
-                  placeholder={t("Enter Mobile No.")}
-                  value={mobileTerm}
-                  onChange={(e) => setMobileTerm(e.target.value)}
-                  style={{ width: "100%", padding: "8px", height: "150%" }}
-                />
-              </div>
+      <section className="sv-citizen-application-panel" aria-labelledby="sv-application-filters">
+        <h2 id="sv-application-filters" className="sv-citizen-application-panel-heading">{t("SV_APPLICATIONS_FILTERS", { defaultValue: "Application filters" })}</h2>
+        <form className="sv-citizen-application-search" onSubmit={handleSearch}>
+          <div className="sv-citizen-application-search-fields">
+            <div>
+              <label className="card-label" htmlFor="sv-search-number">{t("SV_APPLICATION_NUMBER")}</label>
+              <TextInput id="sv-search-number" placeholder={t("Enter Application No.")} value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} />
             </div>
             <div>
-              <div style={{ marginTop: "17%" }}>
-                <SubmitBar label={t("ES_COMMON_SEARCH")} onSubmit={handleSearch} />
-                <p
-                  className="link svclearall"
-                  onClick={() => {
-                    setSearchTerm(""), setMobileTerm("");
-                  }}
-                >
-                  {t(`ES_COMMON_CLEAR_ALL`)}
-                </p>
-              </div>
+              <label className="card-label" htmlFor="sv-search-mobile">{t("SV_REGISTERED_MOB_NUMBER")}</label>
+              <TextInput id="sv-search-mobile" type="tel" placeholder={t("Enter Mobile No.")} value={mobileTerm} onChange={(event) => setMobileTerm(event.target.value)} />
             </div>
           </div>
-        </div>
-      </Card>
-
-      <div>
-        {applicationsList?.length > 0 &&
-          applicationsList.map((application, index) => (
-            <div key={index}>
-              <StreetVendingApplication application={application} tenantId={user?.permanentCity} buttonLabel={t("SV_TRACK")} previousDraftId={previousDraftId} onDiscard={handleDiscardApplication} />
-            </div>
-          ))}
-        {!applicationsList?.length > 0 && <p style={{ marginLeft: "16px", marginTop: "16px" }}>{t("SV_NO_APPLICATION_FOUND_MSG")}</p>}
-
-        {applicationsList?.length !== 0 && (
-          <div>
-            <p style={{ marginLeft: "16px", marginTop: "16px" }}>
-              <span className="link">{<Link to={`/sv-ui/citizen/sv/my-applications/${t1}`}>{t("SV_LOAD_MORE_MSG")}</Link>}</span>
-            </p>
+          <div className="sv-citizen-application-actions">
+            <button className="sv-application-list-button" type="button" onClick={clearSearch}>{t("ES_COMMON_CLEAR_ALL")}</button>
+            <button className="sv-application-list-button sv-application-list-primary" type="submit"><span className="sv-application-list-search-icon" aria-hidden="true"><SearchIconSvg /></span>{t("ES_COMMON_SEARCH")}</button>
           </div>
+        </form>
+      </section>
+
+      <section aria-labelledby="sv-my-applications-title">
+        {loading ? <Loader /> : error ? (
+          <p className="sv-citizen-application-notice" role="alert">{t("CS_SOMETHING_WENT_WRONG")}</p>
+        ) : applications.length ? (
+          <div className="sv-citizen-application-list">
+            {applications.map((application) => (
+              <StreetVendingApplication
+                key={application.applicationNo || application.draftId || application.applicationId}
+                application={application}
+                onDiscard={handleDiscard}
+              />
+            ))}
+          </div>
+        ) : (
+          <p className="sv-citizen-application-notice">{t("SV_NO_APPLICATION_FOUND_MSG")}</p>
         )}
-      </div>
-
-      <p style={{ marginLeft: "16px", marginTop: "16px" }}>
-        {t("SV_NO_APPLICATION_FOUND")}{" "}
-        <span className="link" style={{ display: "block" }}>
-          <Link to="/sv-ui/citizen/sv/apply/info">{t("SV_CLICK_TO_APPLY_NEW_APPLICATION")}</Link>
-        </span>
-      </p>
-    </React.Fragment>
+      </section>
+      {showToast && <Toast label={t("SV_DISCARD_MESSAGE")} onClose={() => setShowToast(false)} />}
+    </div>
   );
 };

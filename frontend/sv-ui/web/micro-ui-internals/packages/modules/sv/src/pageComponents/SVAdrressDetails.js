@@ -1,5 +1,6 @@
+import ReviewFormStep from "../../../../react-components/src/molecules/FormStep";
 import React, { useEffect, useState } from "react";
-import { FormStep, TextInput, CardLabel, CardHeader, Dropdown, TextArea, CheckBox } from "@nudmcdgnpm/digit-ui-react-components";
+import { FormStep as LegacyFormStep, TextInput, CardLabel, CardHeader, Dropdown, TextArea, CheckBox } from "@nudmcdgnpm/digit-ui-react-components";
 import { useForm, Controller } from "react-hook-form";
 import { useLocation } from "react-router-dom";
 import Timeline from "../components/Timeline";
@@ -20,10 +21,12 @@ import { pinCodeValidation } from "../utils";
  * @param {Object} props.editdata - Data for editing mode
  * @param {Object} props.previousData - Previously saved data
  */
-const SVAdrressDetails = ({ t, config, onSelect, userType, formData, editdata, previousData }) => {
+const SVAdrressDetails = ({ t, config, onSelect, userType, formData, editdata, previousData, onAddressChange }) => {
+  const FormStep = config.inAccordion ? ReviewFormStep : LegacyFormStep;
   const allCities = Digit.Hooks.sv.useTenants();
   const convertToObject = (String) => String ? { i18nKey: String, code: String, value: String } : null;
   const { pathname } = useLocation();
+  const isCorrespondence = config.inAccordion ? config.key === "correspondenceAddress" : pathname.includes("correspondence");
   let validation = {};
   const user = Digit.UserService.getUser().info;
   const [pincode, setPincode] = useState(formData?.address?.pincode || previousData?.addressDetails?.[0]?.pincode || editdata?.addressDetails?.[0]?.pincode || "");
@@ -43,6 +46,22 @@ const SVAdrressDetails = ({ t, config, onSelect, userType, formData, editdata, p
   const [caddressline1, setCAddressline1] = useState(formData?.correspondenceAddress?.caddressline1 || previousData?.addressDetails?.[1]?.addressLine1 || editdata?.addressDetails?.[1]?.addressLine1 || "");
   const [caddressline2, setCAddressline2] = useState(formData?.correspondenceAddress?.caddressline2 || previousData?.addressDetails?.[1]?.addressLine2 || editdata?.addressDetails?.[1]?.addressLine2 || "");
   const [isAddressSame, setIsAddressSame] = useState(formData?.correspondenceAddress?.isAddressSame || previousData?.addressDetails?.[1]?.isAddressSame || editdata?.addressDetails?.[1]?.isAddressSame || false)
+
+  useEffect(() => {
+    onAddressChange?.({ pincode, city, locality, houseNo, landmark, addressline1, addressline2 });
+  }, [onAddressChange, pincode, city, locality, houseNo, landmark, addressline1, addressline2]);
+
+  useEffect(() => {
+    if (!config.inAccordion || !isCorrespondence || !isAddressSame) return;
+    const permanent = formData?.address;
+    setCPincode(permanent?.pincode || "");
+    setCCity(permanent?.city || "");
+    setCLocality(permanent?.locality || "");
+    setCHouseNo(permanent?.houseNo || "");
+    setCLandmark(permanent?.landmark || "");
+    setCAddressline1(permanent?.addressline1 || "");
+    setCAddressline2(permanent?.addressline2 || "");
+  }, [config.inAccordion, isCorrespondence, isAddressSame, formData?.address]);
 
   const { control } = useForm();
   const inputStyles = { width: user.type === "EMPLOYEE" ? "50%" : "86%" };
@@ -398,15 +417,15 @@ const SVAdrressDetails = ({ t, config, onSelect, userType, formData, editdata, p
     /** Saves the data of the fields in the formdata based on if its correspondence data or not
      * Saves data with different keys
      */
-    if (!pathname.includes("correspondence")) {
+    if (!isCorrespondence) {
       let ownerStep = { ...owner, pincode, city, locality, houseNo, landmark, addressline1, addressline2 };
       onSelect(config.key, { ...formData[config.key], ...ownerStep }, false);
-      window.location.href.includes("edit") ? null : handleSaveasDraft();
+      if (!config.inAccordion && !window.location.href.includes("edit")) handleSaveasDraft();
     } else {
       owner = formData?.correspondenceAddress;
       let ownerStep = { ...owner, cpincode, ccity, clocality, chouseNo, clandmark, caddressline1, caddressline2, isAddressSame };
       onSelect(config.key, { ...formData[config.key], ...ownerStep }, false);
-      window.location.href.includes("edit") ? null : handleSaveasDraft();
+      if (!config.inAccordion && !window.location.href.includes("edit")) handleSaveasDraft();
     }
   };
 
@@ -414,7 +433,7 @@ const SVAdrressDetails = ({ t, config, onSelect, userType, formData, editdata, p
   const onSkip = () => onSelect();
 
   useEffect(() => {
-    if (userType === "citizen") {
+    if (!config.inAccordion && userType === "citizen") {
       goNext();
     }
   }, [pincode, city, locality, houseNo, landmark, addressline1, addressline2, ccity, chouseNo, clocality, caddressline1, caddressline2]);
@@ -423,7 +442,7 @@ const SVAdrressDetails = ({ t, config, onSelect, userType, formData, editdata, p
   /**
    * Renders the fields for permanent address or correspondence address
    */
-  if (!pathname.includes("correspondence")) {
+  if (!isCorrespondence) {
     return (
       <React.Fragment>
         {window.location.href.includes("/citizen") ? <Timeline currentStep={3} /> : null}
@@ -434,144 +453,155 @@ const SVAdrressDetails = ({ t, config, onSelect, userType, formData, editdata, p
           t={t}
           isDisabled={!city || !houseNo || !locality || !addressline1 || !addressline2 || !pincode}
         >
-          <div>
-            <CardLabel>{`${t("SV_HOUSE_NO")}`} <span className="astericColor">*</span></CardLabel>
-            <TextInput
-              t={t}
-              type={"text"}
-              isMandatory={false}
-              optionKey="i18nKey"
-              name="houseNo"
-              value={houseNo}
-              placeholder={"Enter House No"}
-              onChange={sethouseNo}
-              style={inputStyles}
-              ValidationRequired={true}
-              {...(validation = {
-                isRequired: true,
-                pattern: "^[a-zA-Z0-9\\/\\- ]*$",
-                type: "text",
-                title: t("SV_HOUSE_NO_ERROR_MESSAGE"),
-              })}
-            />
+          <div className="sv-booking-fields sv-booking-address-fields">
+            <div className="sv-booking-field">
+              <CardLabel>{`${t("SV_HOUSE_NO")}`} <span className="astericColor">*</span></CardLabel>
+              <TextInput
+                t={t}
+                type={"text"}
+                isMandatory={false}
+                optionKey="i18nKey"
+                name="houseNo"
+                value={houseNo}
+                placeholder={"Enter House No"}
+                onChange={sethouseNo}
+                style={config.inAccordion ? undefined : inputStyles}
+                ValidationRequired={true}
+                {...(validation = {
+                  isRequired: true,
+                  pattern: "^[a-zA-Z0-9\\/\\- ]*$",
+                  type: "text",
+                  title: t("SV_HOUSE_NO_ERROR_MESSAGE"),
+                })}
+              />
+            </div>
+            <div className="sv-booking-field">
+              <CardLabel>{`${t("SV_ADDRESS_LINE1")}`} <span className="astericColor">*</span></CardLabel>
+              <TextInput
+                t={t}
+                type={"text"}
+                isMandatory={false}
+                optionKey="i18nKey"
+                name="addressline1"
+                value={addressline1}
+                placeholder={"Enter Address"}
+                onChange={setaddressline1}
+                style={config.inAccordion ? undefined : inputStyles}
+                ValidationRequired={true}
+                {...(validation = {
+                  isRequired: false,
+                  pattern: "^[a-zA-Z0-9\\/\\- ]*$",
+                  type: "textarea",
+                  title: t("SV_LANDMARK_ERROR_MESSAGE"),
+                })}
 
-            <CardLabel>{`${t("SV_ADDRESS_LINE1")}`} <span className="astericColor">*</span></CardLabel>
-            <TextInput
-              t={t}
-              type={"text"}
-              isMandatory={false}
-              optionKey="i18nKey"
-              name="addressline1"
-              value={addressline1}
-              placeholder={"Enter Address"}
-              onChange={setaddressline1}
-              style={inputStyles}
-              ValidationRequired={true}
-              {...(validation = {
-                isRequired: false,
-                pattern: "^[a-zA-Z0-9\\/\\- ]*$",
-                type: "textarea",
-                title: t("SV_LANDMARK_ERROR_MESSAGE"),
-              })}
-
-            />
-
-            <CardLabel>{`${t("SV_ADDRESS_LINE2")}`} <span className="astericColor">*</span></CardLabel>
-            <TextInput
-              t={t}
-              type={"text"}
-              isMandatory={false}
-              optionKey="i18nKey"
-              name="addressline2"
-              value={addressline2}
-              placeholder={"Enter Address"}
-              onChange={setaddressline2}
-              style={inputStyles}
-              ValidationRequired={true}
-              {...(validation = {
-                isRequired: false,
-                pattern: "^[a-zA-Z0-9\\/\\- ]*$",
-                type: "textarea",
-                title: t("SV_LANDMARK_ERROR_MESSAGE"),
-              })}
-            />
-            <CardLabel>{`${t("SV_LANDMARK")}`}</CardLabel>
-            <TextInput
-              t={t}
-              type={"text"}
-              isMandatory={false}
-              optionKey="i18nKey"
-              name="landmark"
-              value={landmark}
-              placeholder={"Enter Landmark"}
-              onChange={setlandmark}
-              style={inputStyles}
-              ValidationRequired={true}
-              {...(validation = {
-                isRequired: false,
-                pattern: "^[a-zA-Z0-9\\/\\- ]*$",
-                type: "text",
-                title: t("SV_LANDMARK_ERROR_MESSAGE"),
-              })}
-            />
-
-            <CardLabel>{`${t("SV_CITY")}`} <span className="astericColor">*</span></CardLabel>
-            <Controller
-              control={control}
-              name={"city"}
-              defaultValue={city}
-              rules={{ required: t("CORE_COMMON_REQUIRED_ERRMSG") }}
-              render={({ field }) => (
-                <Dropdown
-                  className="form-field"
-                  selected={city}
-                  select={setCity}
-                  option={allCities}
-                  optionKey="i18nKey"
-                  t={t}
-                  placeholder={"Select"}
-                />
-              )}
-            />
-            <CardLabel>{`${t("SV_LOCALITY")}`} <span className="astericColor">*</span></CardLabel>
-            <Controller
-              control={control}
-              name={"locality"}
-              defaultValue={locality}
-              rules={{ required: t("CORE_COMMON_REQUIRED_ERRMSG") }}
-              render={({ field }) => (
-                <Dropdown
-                  className="form-field"
-                  selected={locality}
-                  select={setLocality}
-                  option={structuredLocality}
-                  optionCardStyles={{ overflowY: "auto", maxHeight: "300px" }}
-                  optionKey="i18nKey"
-                  t={t}
-                  placeholder={"Select"}
-                />
-              )}
-            />
-            <CardLabel>{`${t("SV_ADDRESS_PINCODE")}`} <span className="astericColor">*</span></CardLabel>
-            <TextInput
-              t={t}
-              type="number"
-              isMandatory={false}
-              optionKey="i18nKey"
-              name="pincode"
-              value={pincode}
-              onChange={setAddressPincode}
-              placeholder="Enter Pincode"
-              style={inputStyles}
-              ValidationRequired={true}
-              validation={{
-                required: true,
-                pattern: "^[0-9]{6}$",
-                type: "tel",
-                title: t("SV_ADDRESS_PINCODE_INVALID"),
-              }}
-              maxLength={6}
-            />
+              />
+            </div>
+            <div className="sv-booking-field">
+              <CardLabel>{`${t("SV_ADDRESS_LINE2")}`} <span className="astericColor">*</span></CardLabel>
+              <TextInput
+                t={t}
+                type={"text"}
+                isMandatory={false}
+                optionKey="i18nKey"
+                name="addressline2"
+                value={addressline2}
+                placeholder={"Enter Address"}
+                onChange={setaddressline2}
+                style={config.inAccordion ? undefined : inputStyles}
+                ValidationRequired={true}
+                {...(validation = {
+                  isRequired: false,
+                  pattern: "^[a-zA-Z0-9\\/\\- ]*$",
+                  type: "textarea",
+                  title: t("SV_LANDMARK_ERROR_MESSAGE"),
+                })}
+              />
+            </div>
+            <div className="sv-booking-field">
+              <CardLabel>{`${t("SV_CITY")}`} <span className="astericColor">*</span></CardLabel>
+              <Controller
+                control={control}
+                name={"city"}
+                defaultValue={city}
+                rules={{ required: t("CORE_COMMON_REQUIRED_ERRMSG") }}
+                render={({ field }) => (
+                  <Dropdown
+                    className="form-field"
+                    selected={city}
+                    select={setCity}
+                    option={allCities}
+                    optionKey="i18nKey"
+                    t={t}
+                    placeholder={"Select"}
+                  />
+                )}
+              />
+            </div>
+            <div className="sv-booking-field">
+              <CardLabel>{`${t("SV_LOCALITY")}`} <span className="astericColor">*</span></CardLabel>
+              <Controller
+                control={control}
+                name={"locality"}
+                defaultValue={locality}
+                rules={{ required: t("CORE_COMMON_REQUIRED_ERRMSG") }}
+                render={({ field }) => (
+                  <Dropdown
+                    className="form-field"
+                    selected={locality}
+                    select={setLocality}
+                    option={structuredLocality}
+                    optionCardStyles={{ overflowY: "auto", maxHeight: "300px" }}
+                    optionKey="i18nKey"
+                    t={t}
+                    placeholder={"Select"}
+                  />
+                )}
+              />
+            </div>
+            <div className="sv-booking-field">
+              <CardLabel>{`${t("SV_ADDRESS_PINCODE")}`} <span className="astericColor">*</span></CardLabel>
+              <TextInput
+                t={t}
+                type="number"
+                isMandatory={false}
+                optionKey="i18nKey"
+                name="pincode"
+                value={pincode}
+                onChange={setAddressPincode}
+                placeholder="Enter Pincode"
+                style={config.inAccordion ? undefined : inputStyles}
+                ValidationRequired={true}
+                validation={{
+                  required: true,
+                  pattern: "^[0-9]{6}$",
+                  type: "tel",
+                  title: t("SV_ADDRESS_PINCODE_INVALID"),
+                }}
+                maxLength={6}
+              />
+            </div>
+            <div className="sv-booking-field sv-booking-field-wide sv-booking-landmark">
+              <CardLabel>{`${t("SV_LANDMARK")}`}</CardLabel>
+              <TextInput
+                t={t}
+                type={"text"}
+                isMandatory={false}
+                optionKey="i18nKey"
+                name="landmark"
+                value={landmark}
+                placeholder={"Enter Landmark"}
+                onChange={setlandmark}
+                style={config.inAccordion ? undefined : inputStyles}
+                ValidationRequired={true}
+                {...(validation = {
+                  isRequired: false,
+                  pattern: "^[a-zA-Z0-9\\/\\- ]*$",
+                  type: "text",
+                  title: t("SV_LANDMARK_ERROR_MESSAGE"),
+                })}
+              />
+            </div>
           </div>
         </FormStep>
       </React.Fragment>
@@ -587,154 +617,172 @@ const SVAdrressDetails = ({ t, config, onSelect, userType, formData, editdata, p
           t={t}
           isDisabled={!ccity || !chouseNo || !clocality || !caddressline1 || !caddressline2 || !cpincode}
         >
-          <div>
-            <CheckBox
-              label={t("SV_SAME_AS_PERMANENT_ADDRESS")}
-              onChange={(e) => selectChecked(e)}
-              checked={isAddressSame}
-              style={{ paddingBottom: "10px" }}
-            />
-
-            <CardLabel>{`${t("SV_HOUSE_NO")}`} <span className="astericColor">*</span></CardLabel>
-            <TextInput
-              t={t}
-              type={"text"}
-              isMandatory={false}
-              optionKey="i18nKey"
-              name="chouseNo"
-              value={chouseNo}
-              placeholder={"Enter House No"}
-              onChange={setchouseNo}
-              style={{ width: user.type === "EMPLOYEE" ? "50%" : "86%" }}
-              ValidationRequired={false}
-              {...(validation = {
-                isRequired: true,
-                pattern: "^[a-zA-Z0-9\\/\\- ]*$",
-                type: "text",
-                title: t("SV_HOUSE_NO_ERROR_MESSAGE"),
-              })}
-            />
-
-            <CardLabel>{`${t("SV_ADDRESS_LINE1")}`} <span className="astericColor">*</span></CardLabel>
-            <TextInput
-              t={t}
-              type={"text"}
-              isMandatory={false}
-              optionKey="i18nKey"
-              name="caddressline1"
-              value={caddressline1}
-              placeholder={"Enter Address"}
-              onChange={setcaddressline1}
-              style={{ width: user.type === "EMPLOYEE" ? "50%" : "86%" }}
-              ValidationRequired={true}
-              {...(validation = {
-                isRequired: false,
-                pattern: "^[a-zA-Z0-9\\/\\- ]*$",
-                type: "textarea",
-                title: t("SV_LANDMARK_ERROR_MESSAGE"),
-              })}
-
-            />
-
-            <CardLabel>{`${t("SV_ADDRESS_LINE2")}`} <span className="astericColor">*</span></CardLabel>
-            <TextInput
-              t={t}
-              type={"text"}
-              isMandatory={false}
-              optionKey="i18nKey"
-              name="caddressline2"
-              value={caddressline2}
-              placeholder={"Enter Address"}
-              onChange={setcaddressline2}
-              style={{ width: user.type === "EMPLOYEE" ? "50%" : "86%" }}
-              ValidationRequired={true}
-              {...(validation = {
-                isRequired: false,
-                pattern: "^[a-zA-Z0-9\\/\\- ]*$",
-                type: "textarea",
-                title: t("SV_LANDMARK_ERROR_MESSAGE"),
-              })}
-            />
-            <CardLabel>{`${t("SV_LANDMARK")}`}</CardLabel>
-            <TextArea
-              t={t}
-              type={"textarea"}
-              isMandatory={false}
-              optionKey="i18nKey"
-              name="clandmark"
-              value={clandmark}
-              placeholder={"Enter Landmark"}
-              onChange={setclandmark}
-              style={{ width: "50%" }}
-              ValidationRequired={true}
-              {...(validation = {
-                isRequired: false,
-                pattern: "^[a-zA-Z0-9\\/\\- ]*$",
-                type: "textarea",
-                title: t("SV_LANDMARK_ERROR_MESSAGE"),
-              })}
-            />
-
-            <CardLabel>{`${t("SV_CITY")}`} <span className="astericColor">*</span></CardLabel>
-            <Controller
-              control={control}
-              name={"ccity"}
-              defaultValue={ccity}
-              rules={{ required: t("CORE_COMMON_REQUIRED_ERRMSG") }}
-              render={({ field }) => (
-                <Dropdown
-                  className="form-field"
-                  selected={ccity}
-                  select={setCCity}
-                  option={allCities}
-                  optionKey="i18nKey"
-                  t={t}
-                  placeholder={"Select"}
+          <div className="sv-booking-fields sv-booking-address-fields">
+            <div className="sv-booking-field-wide">
+              {config.inAccordion ? (
+                <label className="sv-booking-participation">
+                  <input type="checkbox" checked={isAddressSame} onChange={selectChecked} />
+                  <span>{t("SV_SAME_AS_PERMANENT_ADDRESS")}</span>
+                </label>
+              ) : (
+                <CheckBox
+                  label={t("SV_SAME_AS_PERMANENT_ADDRESS")}
+                  onChange={(e) => selectChecked(e)}
+                  checked={isAddressSame}
+                  style={{ paddingBottom: "10px" }}
                 />
               )}
-            />
-            <CardLabel>{`${t("SV_LOCALITY")}`} <span className="astericColor">*</span></CardLabel>
-            <Controller
-              control={control}
-              name={"clocality"}
-              defaultValue={clocality}
-              rules={{ required: t("CORE_COMMON_REQUIRED_ERRMSG") }}
-              render={({ field }) => (
-                <Dropdown
-                  className="form-field"
-                  selected={clocality}
-                  select={setCLocality}
-                  option={structuredLocality}
-                  optionCardStyles={{ overflowY: "auto", maxHeight: "300px" }}
-                  optionKey="i18nKey"
-                  t={t}
-                  placeholder={"Select"}
-                />
-              )}
-            />
-            <CardLabel>{`${t("SV_ADDRESS_PINCODE")}`} <span className="astericColor">*</span></CardLabel>
-            <TextInput
-              t={t}
-              type="number"
-              isMandatory={false}
-              optionKey="i18nKey"
-              name="cpincode"
-              value={cpincode}
-              onChange={setcAddressPincode}
-              placeholder="Enter Pincode"
-              style={{ width: user.type === "EMPLOYEE" ? "50%" : "86%" }}
-              ValidationRequired={true}
-              validation={{
-                required: true,
-                pattern: "^[0-9]{6}$",
-                type: "number",
-                title: t("SV_ADDRESS_PINCODE_INVALID"),
-              }}
-              minLength={6}
-              maxLength={6}
-            />
+            </div>
 
+            <div className="sv-booking-field">
+              <CardLabel>{`${t("SV_HOUSE_NO")}`} <span className="astericColor">*</span></CardLabel>
+              <TextInput
+                t={t}
+                type={"text"}
+                isMandatory={false}
+                optionKey="i18nKey"
+                name="chouseNo"
+                value={chouseNo}
+                placeholder={"Enter House No"}
+                onChange={setchouseNo}
+                style={config.inAccordion ? undefined : inputStyles}
+                ValidationRequired={false}
+                {...(validation = {
+                  isRequired: true,
+                  pattern: "^[a-zA-Z0-9\\/\\- ]*$",
+                  type: "text",
+                  title: t("SV_HOUSE_NO_ERROR_MESSAGE"),
+                })}
+              />
+            </div>
+            <div className="sv-booking-field">
+              <CardLabel>{`${t("SV_ADDRESS_LINE1")}`} <span className="astericColor">*</span></CardLabel>
+              <TextInput
+                t={t}
+                type={"text"}
+                isMandatory={false}
+                optionKey="i18nKey"
+                name="caddressline1"
+                value={caddressline1}
+                placeholder={"Enter Address"}
+                onChange={setcaddressline1}
+                style={config.inAccordion ? undefined : inputStyles}
+                ValidationRequired={true}
+                {...(validation = {
+                  isRequired: false,
+                  pattern: "^[a-zA-Z0-9\\/\\- ]*$",
+                  type: "textarea",
+                  title: t("SV_LANDMARK_ERROR_MESSAGE"),
+                })}
 
+              />
+            </div>
+            <div className="sv-booking-field">
+              <CardLabel>{`${t("SV_ADDRESS_LINE2")}`} <span className="astericColor">*</span></CardLabel>
+              <TextInput
+                t={t}
+                type={"text"}
+                isMandatory={false}
+                optionKey="i18nKey"
+                name="caddressline2"
+                value={caddressline2}
+                placeholder={"Enter Address"}
+                onChange={setcaddressline2}
+                style={config.inAccordion ? undefined : inputStyles}
+                ValidationRequired={true}
+                {...(validation = {
+                  isRequired: false,
+                  pattern: "^[a-zA-Z0-9\\/\\- ]*$",
+                  type: "textarea",
+                  title: t("SV_LANDMARK_ERROR_MESSAGE"),
+                })}
+              />
+            </div>
+            <div className="sv-booking-field">
+              <CardLabel>{`${t("SV_CITY")}`} <span className="astericColor">*</span></CardLabel>
+              <Controller
+                control={control}
+                name={"ccity"}
+                defaultValue={ccity}
+                rules={{ required: t("CORE_COMMON_REQUIRED_ERRMSG") }}
+                render={({ field }) => (
+                  <Dropdown
+                    className="form-field"
+                    selected={ccity}
+                    select={setCCity}
+                    option={allCities}
+                    optionKey="i18nKey"
+                    t={t}
+                    placeholder={"Select"}
+                  />
+                )}
+              />
+            </div>
+            <div className="sv-booking-field">
+              <CardLabel>{`${t("SV_LOCALITY")}`} <span className="astericColor">*</span></CardLabel>
+              <Controller
+                control={control}
+                name={"clocality"}
+                defaultValue={clocality}
+                rules={{ required: t("CORE_COMMON_REQUIRED_ERRMSG") }}
+                render={({ field }) => (
+                  <Dropdown
+                    className="form-field"
+                    selected={clocality}
+                    select={setCLocality}
+                    option={structuredLocality}
+                    optionCardStyles={{ overflowY: "auto", maxHeight: "300px" }}
+                    optionKey="i18nKey"
+                    t={t}
+                    placeholder={"Select"}
+                  />
+                )}
+              />
+            </div>
+            <div className="sv-booking-field">
+              <CardLabel>{`${t("SV_ADDRESS_PINCODE")}`} <span className="astericColor">*</span></CardLabel>
+              <TextInput
+                t={t}
+                type="number"
+                isMandatory={false}
+                optionKey="i18nKey"
+                name="cpincode"
+                value={cpincode}
+                onChange={setcAddressPincode}
+                placeholder="Enter Pincode"
+                style={config.inAccordion ? undefined : inputStyles}
+                ValidationRequired={true}
+                validation={{
+                  required: true,
+                  pattern: "^[0-9]{6}$",
+                  type: "number",
+                  title: t("SV_ADDRESS_PINCODE_INVALID"),
+                }}
+                minLength={6}
+                maxLength={6}
+              />
+            </div>
+            <div className="sv-booking-field sv-booking-field-wide sv-booking-landmark">
+              <CardLabel>{`${t("SV_LANDMARK")}`}</CardLabel>
+              <TextArea
+                t={t}
+                type={"textarea"}
+                isMandatory={false}
+                optionKey="i18nKey"
+                name="clandmark"
+                value={clandmark}
+                placeholder={"Enter Landmark"}
+                onChange={setclandmark}
+                style={config.inAccordion ? undefined : { width: "50%" }}
+                ValidationRequired={true}
+                {...(validation = {
+                  isRequired: false,
+                  pattern: "^[a-zA-Z0-9\\/\\- ]*$",
+                  type: "textarea",
+                  title: t("SV_LANDMARK_ERROR_MESSAGE"),
+                })}
+              />
+            </div>
           </div>
         </FormStep>
       </React.Fragment>

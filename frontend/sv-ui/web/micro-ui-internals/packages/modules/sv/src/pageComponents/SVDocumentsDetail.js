@@ -1,5 +1,6 @@
-import React, { useEffect, useState, Fragment } from "react";
-import { CardLabel, Dropdown, UploadFile, Toast, Loader, FormStep, LabelFieldPair } from "@nudmcdgnpm/digit-ui-react-components";
+import ReviewFormStep from "../../../../react-components/src/molecules/FormStep";
+import React, { useEffect, useId, useRef, useState } from "react";
+import { CardLabel, Dropdown, UploadFile, Toast, Loader, FormStep as LegacyFormStep, LabelFieldPair } from "@nudmcdgnpm/digit-ui-react-components";
 import Timeline from "../components/Timeline";
 
 
@@ -12,14 +13,21 @@ import Timeline from "../components/Timeline";
  * Error handling is implemented to inform users of any issues during file upload.
  */
 
+const matchesDocumentGroup = (group, type) =>
+  group.dropdownData?.some(({ code }) => code === type) || type === group.code || type?.startsWith(`${group.code}.`);
+
 const SVDocumentsDetail = ({ t, config, onSelect, formData, editdata, previousData }) => {
+  const FormStep = config.inAccordion ? ReviewFormStep : LegacyFormStep;
   const [documents, setDocuments] = useState(formData?.documents?.documents || []);
   const [error, setError] = useState(null);
-  const [enableSubmit, setEnableSubmit] = useState(true);
-  const [checkRequiredFields, setCheckRequiredFields] = useState(true);
+  const [pendingUploads, setPendingUploads] = useState(0);
 
   const stateId = Digit.ULBService.getStateId();
   const { isLoading, data } = Digit.Hooks.sv.useSVDoc(stateId, "StreetVending", "Documents");
+  const groups = data?.StreetVending?.Documents || [];
+  const isIncomplete = pendingUploads > 0 || !documents.length || groups.some(
+    (group) => group.required && !documents.some(({ documentType }) => matchesDocumentGroup(group, documentType))
+  );
 
 
   // Utility function to transform documents array into required format
@@ -297,20 +305,10 @@ const SVDocumentsDetail = ({ t, config, onSelect, formData, editdata, previousDa
   const handleSubmit = () => {
     let documentStep = { ...formData.documents, documents };
     onSelect(config.key, documentStep);
-    window.location.href.includes("edit") ? null : handleSaveasDraft();
+    if (!config.inAccordion && !window.location.href.includes("edit")) handleSaveasDraft();
   };
 
   const onSkip = () => onSelect();
-
-  useEffect(() => {
-    let count = 0;
-    data?.StreetVending?.Documents.forEach((doc) => {
-      doc.hasDropdown = true;
-      let isRequired = documents.some((data) => doc.required && data?.documentType.includes(doc.code));
-      if (!isRequired && doc.required) count += 1;
-    });
-    setEnableSubmit(!(count === 0 && documents.length > 0));
-  }, [documents, checkRequiredFields, data]);
 
   // effect for toast, each toast will render for 2 seconds only
   useEffect(() => {
@@ -323,20 +321,30 @@ const SVDocumentsDetail = ({ t, config, onSelect, formData, editdata, previousDa
     <div>
       <Timeline currentStep={5} />
       {!isLoading ? (
-        <FormStep t={t} config={config} onSelect={handleSubmit} onSkip={onSkip} isDisabled={enableSubmit}>
-          {data?.StreetVending?.Documents?.map((document, index) => (
+        <FormStep t={t} config={config} onSelect={handleSubmit} onSkip={onSkip} isDisabled={isIncomplete}>
+          {config.inAccordion && (
+            <div className="sv-booking-document-guidance">
+              <h3>{t("SV_BOOKING_DOCUMENT_PROOF")}</h3>
+              {groups.some(({ required }) => required) && (
+                <p className="sv-booking-proof-list">
+                  {groups.filter(({ required }) => required).map(({ code }) => t(code.replaceAll(".", "_"))).join(", ")}
+                </p>
+              )}
+              <p>{t("SV_BOOKING_DOCUMENT_FORMAT")}</p>
+            </div>
+          )}
+          {groups.map((document) => (
             <SVDocuments
-              key={index}
+              key={document.code}
               document={document}
               t={t}
-              error={error}
               setError={setError}
               setDocuments={setDocuments}
+              setPendingUploads={setPendingUploads}
               documents={documents}
-              setCheckRequiredFields={setCheckRequiredFields}
-              formData={formData}
               editdata={editdata}
               previousData={previousData}
+              inAccordion={config.inAccordion}
             />
           ))}
           {error && <Toast label={error} onClose={() => setError(null)} error />}
@@ -348,212 +356,157 @@ const SVDocumentsDetail = ({ t, config, onSelect, formData, editdata, previousDa
   );
 };
 
-/**
- * SVDocuments is a React component for handling document selection and file upload functionality
- * in the Street Vending module. It manages document dropdowns, file uploads, and updates the parent
- * state with the selected and uploaded documents.
- *
- * @component
- * @param {Object} props - The component props.
- * @param {function} props.t - Translation function for i18n.
- * @param {Object} props.document - The document configuration object for the current field.
- * @param {function} props.setDocuments - Setter function to update the documents array in parent state.
- * @param {function} props.setError - Setter function to update error messages in parent state.
- * @param {Array<Object>} props.documents - The current list of uploaded documents.
- * @param {Object} props.formData - The form data object (not directly used in this component).
- * @param {string|number} props.id - Unique identifier for the upload input.
- * @param {Object} props.editdata - Data for editing an existing application.
- * @param {Object} props.previousData - Data from a previous draft or application.
- *
- * @returns {JSX.Element} The rendered document upload and selection UI.
- */
-function SVDocuments({
-  t,
-  document: doc,
-  setDocuments,
-  setError,
-  documents,
-  formData,
-  id,
-  editdata,
-  previousData
-
-}) {
-
-  const filteredDocument = documents?.find((item) => item?.documentType?.includes(doc?.code));
-  const previousDocument = previousData?.documentDetails?.find((item) => item?.documentType?.includes(doc?.code));
-  const editdatas = editdata?.documentDetails?.find((item) => item?.documentType?.includes(doc?.code));
+function SVDocuments({ t, document: doc, setDocuments, setPendingUploads, setError, documents, editdata, previousData, inAccordion }) {
+  const id = useId();
   const user = Digit.UserService.getUser().info;
-  const getDocumentData = (document) => {
-    return document
-      ? {
-        ...document,
-        active: doc?.active === true,
-        code: document?.documentType,
-        i18nKey: document?.documentType,
-      }
-      : null;
-  };
-
-  const initialDocument =
-    getDocumentData(previousDocument) ||
-    getDocumentData(editdatas) ||
-    getDocumentData(filteredDocument) ||
-    (doc?.dropdownData?.length === 1 ? doc?.dropdownData[0] : {});
-
-  const [selectedDocument, setSelectedDocument] = useState(initialDocument);
-  const [file, setFile] = useState(null);
-  const [uploadedFile, setUploadedFile] = useState(initialDocument?.fileStoreId || null);
-  const [isUploading, setIsUploading] = useState(false);
-
-  const handleSVSelectDocument = (value) => {
-    setSelectedDocument(value);
-  }
-
-  const handleFileUpload = (e) => {
-    const file = e.target.files[0];
-    setFile(file);
-  };
-
-
-  useEffect(() => {
-    const docs = previousData?.documentDetails || editdata?.documentDetails || [];
-
-    docs?.documentDetails?.map((row, index) => {
-      row?.documentType.includes(doc?.code) ? setUploadedFile(row) : null;
-    })
-  }, [editdata?.documentDetails, previousData?.documentDetails, doc?.code]);
-
-  useEffect(() => {
-    if (file) {
-      if (file.size >= 5242880) {
-        setError(t("CS_MAXIMUM_UPLOAD_SIZE_EXCEEDED"));
-      } else {
-        setUploadedFile(null);
-        setIsUploading(true);
-        Digit.UploadServices.Filestorage("StreetVending", file, Digit.ULBService.getStateId())
-          .then(response => {
-            if (response?.data?.files?.length > 0) {
-              setUploadedFile(response.data.files[0].fileStoreId);
-            } else {
-              setError(t("CS_FILE_UPLOAD_ERROR"));
-            }
-          })
-          .catch(() => setError(t("CS_FILE_UPLOAD_ERROR")))
-          .finally(() => { setIsUploading(false) });
-      }
-    }
-  }, [file, t]);
-  useEffect(() => {
-    if (selectedDocument?.code && previousData?.draftId?.length > 1) {
-      setDocuments((prev) => {
-        const filteredDocumentsByDocumentType = prev?.filter((item) => item?.documentType !== selectedDocument?.code);
-        if (!uploadedFile) {
-          return filteredDocumentsByDocumentType;
-        }
-        const filteredDocumentsByFileStoreId = filteredDocumentsByDocumentType?.filter((item) => item?.fileStoreId !== uploadedFile);
-        return [
-          ...filteredDocumentsByFileStoreId,
-          {
-            documentType: selectedDocument?.code,
-            fileStoreId: uploadedFile,
-            documentUid: uploadedFile,
-          },
-        ];
-      });
-    }
-    else if (selectedDocument?.code && editdata?.applicationNo) {
-      setDocuments((prev) => {
-        const filteredDocumentsByDocumentType = prev?.filter((item) => item?.documentType !== selectedDocument?.code);
-        if (!uploadedFile) {
-          return filteredDocumentsByDocumentType;
-        }
-        const filteredDocumentsByFileStoreId = filteredDocumentsByDocumentType?.filter((item) => item?.fileStoreId !== uploadedFile);
-        return [
-          ...filteredDocumentsByFileStoreId,
-          {
-            documentType: selectedDocument?.code,
-            fileStoreId: uploadedFile,
-            documentUid: uploadedFile,
-          },
-        ];
-      });
-    }
-    else if (selectedDocument?.code) {
-      setDocuments((prev) => {
-        const filteredDocumentsByDocumentType = prev?.filter((item) => item?.documentType !== selectedDocument?.code);
-        if (!uploadedFile) {
-          return filteredDocumentsByDocumentType;
-        }
-        const filteredDocumentsByFileStoreId = filteredDocumentsByDocumentType?.filter((item) => item?.fileStoreId !== uploadedFile);
-        return [
-          ...filteredDocumentsByFileStoreId,
-          {
-            documentType: selectedDocument?.code,
-            fileStoreId: uploadedFile,
-            documentUid: uploadedFile,
-          },
-        ];
-      });
-    }
-  }, [uploadedFile, selectedDocument, setDocuments]);
-
-  const { dropdownData } = doc;
-  let dropDownData = dropdownData;
-  const LoadingSpinner = () => (
-    <div className="loading-spinner"
-    />
+  const options = (doc.dropdownData || []).map((option) => ({
+    ...option,
+    i18nKey: option.code?.replaceAll(".", "_"),
+  }));
+  const groupLabel = t(doc.code.replaceAll(".", "_"));
+  const familyPhoto = doc.code.replaceAll(".", "_") === "FAMILY_PHOTO";
+  const savedDocument = [documents, previousData?.documentDetails, editdata?.documentDetails]
+    .map((records) => records?.find(({ documentType }) => matchesDocumentGroup(doc, documentType)))
+    .find(Boolean);
+  const savedType = savedDocument?.documentType;
+  const savedFile = savedDocument?.fileStoreId;
+  const [selectedDocument, setSelectedDocument] = useState(() =>
+    options.find(({ code }) => code === savedType) || (options.length === 1 ? options[0] : null)
   );
+  const [uploadedFile, setUploadedFile] = useState(savedFile || null);
+  const [isUploading, setIsUploading] = useState(false);
+  const touched = useRef(false);
+  const uploadInProgress = useRef(false);
 
+  const updateDocument = (code, fileStoreId) => {
+    setUploadedFile(fileStoreId);
+    setDocuments((current) => {
+      const otherDocuments = current.filter(({ documentType }) => !matchesDocumentGroup(doc, documentType));
+      return fileStoreId ? [...otherDocuments, { documentType: code, fileStoreId, documentUid: fileStoreId }] : otherDocuments;
+    });
+  };
+
+  useEffect(() => {
+    if (touched.current || !savedType || !savedFile) return;
+    const option = options.find(({ code }) => code === savedType);
+    if (!option) return;
+
+    setSelectedDocument(option);
+    setUploadedFile(savedFile);
+    setDocuments((current) => current.some(({ documentType }) => matchesDocumentGroup(doc, documentType))
+      ? current
+      : [...current, { documentType: savedType, fileStoreId: savedFile, documentUid: savedFile }]);
+  }, [savedType, savedFile]);
+
+  const selectDocument = (option) => {
+    if (uploadInProgress.current || selectedDocument?.code === option?.code) return;
+    touched.current = true;
+    setSelectedDocument(option);
+    updateDocument(option?.code, null);
+  };
+
+  const handleFileUpload = async (event) => {
+    const file = event.target.files?.[0];
+    if (!file || !selectedDocument?.code || uploadInProgress.current) return;
+    const allowedFile = familyPhoto ? /\.(?:jpe?g|png)$/i : /\.(?:pdf|jpe?g|png)$/i;
+    if (!allowedFile.test(file.name)) {
+      setError(t(familyPhoto ? "SV_ONLY_JPEG_PNG_ALLOWED" : "SV_DOCUMENT_ACCEPTED_PDF_JPG_PNG"));
+      return;
+    }
+    if (file.size >= 5242880) {
+      setError(t("CS_MAXIMUM_UPLOAD_SIZE_EXCEEDED"));
+      return;
+    }
+
+    touched.current = true;
+    uploadInProgress.current = true;
+    setIsUploading(true);
+    setPendingUploads((count) => count + 1);
+    setError(null);
+    const code = selectedDocument.code;
+    try {
+      const response = await Digit.UploadServices.Filestorage("StreetVending", file, Digit.ULBService.getStateId());
+      const fileStoreId = response?.data?.files?.[0]?.fileStoreId;
+      if (fileStoreId) updateDocument(code, fileStoreId);
+      else setError(t("CS_FILE_UPLOAD_ERROR"));
+    } catch {
+      setError(t("CS_FILE_UPLOAD_ERROR"));
+    } finally {
+      uploadInProgress.current = false;
+      setIsUploading(false);
+      setPendingUploads((count) => count - 1);
+    }
+  };
+
+  const canUpload = !!selectedDocument?.code && !isUploading;
+  const accept = familyPhoto ? ".jpeg,.jpg,.png" : ".pdf,.jpeg,.jpg,.png";
+  const uploadStatus = isUploading ? t("SV_BOOKING_DOCUMENT_UPLOADING")
+    : uploadedFile ? `1 ${t("CS_ACTION_FILEUPLOADED")}` : t("CS_ACTION_NO_FILEUPLOADED");
+  const clearUpload = () => {
+    if (uploadInProgress.current) return;
+    touched.current = true;
+    updateDocument(selectedDocument?.code, null);
+  };
 
   return (
-    <div style={{ marginBottom: "24px" }}>
-      {doc?.hasDropdown && (
-        <LabelFieldPair>
-          {/* Condition to check if the current doc is family photo or not and then add a message along with it */}
-          <CardLabel className="card-label-smaller" style={{ display: "inline-block", whiteSpace: "normal", width: user?.type === "EMPLOYEE" ? "30%" : "100%" }}>
-            <span style={{ display: "flex", alignItems: "center", gap: "0.25rem", flexWrap: "wrap" }}>
-              {t(doc?.code.replaceAll(".", "_"))}&nbsp;<span className="astericColor">*</span>
-              {doc?.code?.replaceAll(".", "_") === "FAMILY_PHOTO" && (
-                <span style={{ color: "#b0242c" }}>{t("SV_ONLY_JPEG_PNG_ALLOWED")}</span>
-              )}
-            </span>
-          </CardLabel>
-          <Dropdown
-            className="form-field"
-            selected={selectedDocument}
-            select={handleSVSelectDocument}
-            style={{ width: user?.type === "EMPLOYEE" ? "50%" : "100%" }}
-            option={dropDownData.map((e) => ({ ...e, i18nKey: e.code?.replaceAll(".", "_") }))}
-            optionKey="i18nKey"
-            t={t}
-            placeholder={"Select"}
-          />
-        </LabelFieldPair>
-      )}
+    <div className="sv-booking-document" style={{ marginBottom: "24px" }}>
       <LabelFieldPair>
-        <div className="field" style={{ marginLeft: user?.type === "EMPLOYEE" ? "30%" : null }}>
-          <UploadFile
-            onUpload={handleFileUpload}
-            onDelete={() => {
-              setUploadedFile(null);
-            }}
-            id={id}
-            message={isUploading ? (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <LoadingSpinner />
-                <span>Uploading...</span>
-              </div>
-            ) : uploadedFile ? "1 File Uploaded" : "No File Uploaded"}
-            textStyles={{ width: "100%" }}
-            inputStyles={{ width: "280px" }}
-            accept={
-              doc?.code?.replaceAll(".", "_") === "FAMILY_PHOTO"
-                ? ".jpeg, .jpg, .png"
-                : ".pdf, .jpeg, .jpg, .png"
-            } buttonType="button"
-            error={!uploadedFile}
-          />
+        <CardLabel className="card-label-smaller" style={{ whiteSpace: "normal", width: user?.type === "EMPLOYEE" ? "30%" : "100%" }}>
+          {groupLabel} {doc.required && <span className="astericColor">*</span>}
+          {familyPhoto && <small className="sv-booking-document-note">{t("SV_ONLY_JPEG_PNG_ALLOWED")}</small>}
+        </CardLabel>
+        <Dropdown
+          className="form-field"
+          selected={selectedDocument}
+          select={selectDocument}
+          disable={isUploading}
+          style={{ width: user?.type === "EMPLOYEE" ? "50%" : "100%" }}
+          option={options}
+          optionKey="i18nKey"
+          t={t}
+          placeholder={inAccordion ? t("SV_BOOKING_SELECT_DOCUMENT", { document: groupLabel }) : "Select"}
+        />
+      </LabelFieldPair>
+      <LabelFieldPair>
+        <div className="field sv-booking-document-upload" style={{ marginLeft: user?.type === "EMPLOYEE" ? "30%" : null }}>
+          {inAccordion ? (
+            <div className="sv-booking-upload-control" data-disabled={!canUpload}>
+              {canUpload && (
+                <label className="sv-booking-choose-file">
+                  <span>{t("SV_BOOKING_CHOOSE_FILE")}</span>
+                  <input
+                    key={`${selectedDocument.code}-${uploadedFile || "empty"}`}
+                    id={id}
+                    type="file"
+                    accept={accept}
+                    aria-label={`${t("SV_BOOKING_CHOOSE_FILE")}: ${groupLabel}`}
+                    onChange={handleFileUpload}
+                    onClick={(event) => { event.currentTarget.value = ""; }}
+                  />
+                </label>
+              )}
+              <span className="sv-booking-upload-status" role="status">{uploadStatus}</span>
+              {uploadedFile && !isUploading && (
+                <button type="button" className="sv-booking-document-remove" onClick={clearUpload}>
+                  {t("SV_BOOKING_REMOVE")}
+                </button>
+              )}
+            </div>
+          ) : (
+            <UploadFile
+              key={`${selectedDocument?.code || "unselected"}-${uploadedFile || "empty"}`}
+              disabled={!canUpload}
+              onUpload={handleFileUpload}
+              onDelete={clearUpload}
+              id={id}
+              message={uploadStatus}
+              textStyles={{ width: "100%" }}
+              inputStyles={{ width: "280px" }}
+              accept={accept}
+              buttonType="button"
+              error={!uploadedFile || isUploading}
+            />
+          )}
         </div>
       </LabelFieldPair>
     </div>
