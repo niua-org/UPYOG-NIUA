@@ -138,7 +138,7 @@ public class GarbageRepositoryImpl implements GarbageRepository {
             java.sql.Date effTo = rs.getDate("effective_to");
             return GarbageConnectionLog.builder()
                     .id(rs.getString("id"))
-                    .garbageId(rs.getLong("garbage_id"))
+                    .garbageId(rs.getString("garbage_id"))
                     .applicationNo(rs.getString("application_no"))
                     .requestNo(rs.getString("request_no"))
                     .requestType(rs.getString("request_type"))
@@ -181,7 +181,7 @@ public class GarbageRepositoryImpl implements GarbageRepository {
             java.sql.Date periodTo = rs.getDate("period_to");
             return GarbageMonthlyRentPayment.builder()
                     .id(rs.getString("id"))
-                    .garbageId(rs.getLong("garbage_id"))
+                    .garbageId(rs.getString("garbage_id"))
                     .applicationNo(rs.getString("application_no"))
                     .billNo(rs.getString("bill_no"))
                     .demandId(rs.getString("demand_id"))
@@ -212,8 +212,4 @@ public class GarbageRepositoryImpl implements GarbageRepository {
         return rs.wasNull() ? null : val;
     }
 
-    @Override
-    public Long getNextSequence() {
-        return jdbcTemplate.queryForObject(GarbageQueryBuilder.SELECT_NEXT_SEQUENCE, Long.class);
-    }
 }

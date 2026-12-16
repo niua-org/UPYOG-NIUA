@@ -10,7 +10,6 @@ serviceMaps:
             INSERT INTO ug_gc_application
             (
               id,
-              uuid,
               owner_uuid,
               tenant_uuid,
               application_no,
@@ -37,14 +36,13 @@ serviceMaps:
             )
             VALUES
             (
-              ?,?,?,?,?,?,?,?,?,?,
+              ?,?,?,?,?,?,?,?,?,
               ?,?,?,?,?,?,TO_DATE(NULLIF(?, ''), 'DD-MM-YYYY'),?,?,?,
               ?::JSONB,?,?,?,?
             );
           basePath: $.garbageApplications.*
           jsonMaps:
             - jsonPath: $.garbageApplications.*.id
-            - jsonPath: $.garbageApplications.*.uuid
             - jsonPath: $.garbageApplications.*.ownerUuid
             - jsonPath: $.garbageApplications.*.tenantUuid
             - jsonPath: $.garbageApplications.*.applicationNo

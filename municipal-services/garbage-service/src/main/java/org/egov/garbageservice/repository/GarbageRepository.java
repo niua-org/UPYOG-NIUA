@@ -33,5 +33,4 @@ public interface GarbageRepository {
 
     List<GarbageMonthlyRentPayment> getMonthlyPayments(String applicationNo, String tenantId);
 
-    Long getNextSequence();
 }

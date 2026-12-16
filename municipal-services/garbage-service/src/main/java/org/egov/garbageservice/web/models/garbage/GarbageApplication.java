@@ -28,15 +28,11 @@ import java.util.List;
 @NoArgsConstructor
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @JsonIgnoreProperties(ignoreUnknown = true)
-@EqualsAndHashCode(exclude = {"id", "uuid", "auditDetails", "workflow", "childGarbageApplications", "connectionLogs"})
+@EqualsAndHashCode(exclude = {"id", "auditDetails", "workflow", "childGarbageApplications", "connectionLogs"})
 public class GarbageApplication {
 
     @JsonProperty("id")
-    private Long id;
-
-    @CustomSafeHtml
-    @JsonProperty("uuid")
-    private String uuid;
+    private String id;
 
     @CustomSafeHtml
     @JsonProperty("ownerUuid")
@@ -159,11 +155,11 @@ public class GarbageApplication {
     private String parentApplicationNo;
 
     // Backward compatibility helper fields / getters
-    public Long getGarbageId() {
+    public String getGarbageId() {
         return id;
     }
 
-    public void setGarbageId(Long garbageId) {
+    public void setGarbageId(String garbageId) {
         if (this.id == null) {
             this.id = garbageId;
         }

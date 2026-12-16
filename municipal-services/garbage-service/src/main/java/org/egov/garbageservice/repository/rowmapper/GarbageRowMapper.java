@@ -35,13 +35,13 @@ public class GarbageRowMapper implements ResultSetExtractor<List<GarbageApplicat
 
     @Override
     public List<GarbageApplication> extractData(ResultSet rs) throws SQLException, DataAccessException {
-        Map<Long, GarbageApplication> applicationMap = new LinkedHashMap<>();
-        Map<Long, Set<String>> documentIdMap = new HashMap<>();
-        Map<Long, Set<String>> connectionLogIdMap = new HashMap<>();
+        Map<String, GarbageApplication> applicationMap = new LinkedHashMap<>();
+        Map<String, Set<String>> documentIdMap = new HashMap<>();
+        Map<String, Set<String>> connectionLogIdMap = new HashMap<>();
 
         while (rs.next()) {
-            Long appId = rs.getLong("app_id");
-            if (rs.wasNull() || appId == null) {
+            String appId = rs.getString("app_id");
+            if (StringUtils.isBlank(appId)) {
                 continue;
             }
 
@@ -75,7 +75,6 @@ public class GarbageRowMapper implements ResultSetExtractor<List<GarbageApplicat
 
                 currentApplication = GarbageApplication.builder()
                         .id(appId)
-                        .uuid(rs.getString("app_uuid"))
                         .ownerUuid(rs.getString("app_owner_uuid"))
                         .tenantUuid(rs.getString("app_tenant_uuid"))
                         .applicationNo(rs.getString("app_application_no"))

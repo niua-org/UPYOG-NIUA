@@ -94,11 +94,8 @@ public class GarbageServiceImpl implements GarbageService {
         String commonParentApplicationNo = null;
 
         for (GarbageApplication app : garbageRequest.getGarbageApplications()) {
-            if (app.getId() == null) {
-                app.setId(garbageRepository.getNextSequence());
-            }
-            if (StringUtils.isBlank(app.getUuid())) {
-                app.setUuid(UUID.randomUUID().toString());
+            if (StringUtils.isBlank(app.getId())) {
+                app.setId(UUID.randomUUID().toString());
             }
 
             if (StringUtils.isBlank(app.getApplicationNo())) {
@@ -351,7 +348,6 @@ public class GarbageServiceImpl implements GarbageService {
         boolean isEditAction = GrbgConstants.ACTION_EDIT.equalsIgnoreCase(action);
 
         app.setId(existingApp.getId());
-        app.setUuid(existingApp.getUuid());
         app.setApplicationNo(existingApp.getApplicationNo());
         app.setParentApplicationNo(existingApp.getParentApplicationNo());
         app.setGarbageNo(existingApp.getGarbageNo());

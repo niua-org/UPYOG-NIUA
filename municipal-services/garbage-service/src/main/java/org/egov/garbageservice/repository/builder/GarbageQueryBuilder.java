@@ -17,10 +17,8 @@ import java.util.List;
 @Slf4j
 public class GarbageQueryBuilder {
 
-    public static final String SELECT_NEXT_SEQUENCE = "SELECT nextval('seq_ug_gc_application_id')";
-
     private static final String SELECT_COLUMNS = "SELECT "
-            + "app.id as app_id, app.uuid as app_uuid, app.owner_uuid as app_owner_uuid, app.tenant_uuid as app_tenant_uuid, "
+            + "app.id as app_id, app.owner_uuid as app_owner_uuid, app.tenant_uuid as app_tenant_uuid, "
             + "app.application_no as app_application_no, app.parent_application_no as app_parent_application_no, "
             + "app.old_garbage_no as app_old_garbage_no, app.garbage_no as app_garbage_no, "
             + "app.property_id as app_property_id, app.floor_no as app_floor_no, app.status as app_status, "

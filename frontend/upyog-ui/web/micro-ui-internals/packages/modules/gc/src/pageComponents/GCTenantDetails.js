@@ -392,7 +392,6 @@ const GCTenantDetails = ({
 
               {!isEmployee && tenant.existingUser && (
                 <div className="gc-tenant-user-choice">
-                  <span className="gc-tenant-user-choice-title">{t("GC_UPDATE_USER")}</span>
                   <CheckBox
                     label={t("GC_TENANT_UPDATE_USER_CONSENT")}
                     checked={Boolean(tenant.updateConsent)}
@@ -404,7 +403,6 @@ const GCTenantDetails = ({
 
               {!isEmployee && !tenant.existingUser && tenant.consent === "create" && tenant.mobileNumber?.length === 10 && (
                 <div className="gc-tenant-user-choice">
-                  <span className="gc-tenant-user-choice-title">{t("GC_CREATE_USER")}</span>
                   <CheckBox
                     label={t("GC_TENANT_CREATE_USER_CONSENT")}
                     checked={Boolean(tenant.createConsent)}

@@ -117,9 +117,6 @@ public class GarbageSearchCriteria {
     @JsonProperty("ids")
     private List<Long> ids;
 
-    @JsonProperty("uuids")
-    private List<String> uuids;
-
     @JsonProperty("isOwner")
     private Boolean isOwner;
 
