@@ -1,6 +1,7 @@
 package org.upyog.adv.web.models;
 
 import java.time.LocalDate;
+import java.util.Map;
 import java.time.LocalTime;
 
 import org.upyog.adv.util.BookingUtil;
@@ -60,5 +61,10 @@ public class CartDetail {
 	private String status = null;
 
 	private AuditDetails auditDetails;
+
+	/**
+	 * Optional module-specific metadata stored as JSONB.
+	 */
+	private Map<String, Object> additionalInfo;
 
 }
