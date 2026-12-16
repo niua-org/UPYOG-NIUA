@@ -6,6 +6,8 @@ import jakarta.validation.constraints.NotNull;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -124,6 +126,15 @@ public class BookingServiceImpl implements BookingService {
 
 		// 2. Resolve or conditionally create citizen userUuid and addressId in egov-user
 		BookingDetail bookingApplication = bookingRequest.getBookingApplication();
+		// Populate additionalInfo from applicantDetail before sanitizing & encrypting
+		if (bookingApplication.getApplicantDetail() != null
+				&& StringUtils.isNotBlank(bookingApplication.getApplicantDetail().getApplicantEmailId())) {
+			if (bookingApplication.getAdditionalInfo() == null) {
+				bookingApplication.setAdditionalInfo(new LinkedHashMap<>());
+			}
+			bookingApplication.getAdditionalInfo().putIfAbsent(
+					"emailId", bookingApplication.getApplicantDetail().getApplicantEmailId());
+		}
 		// Allow-list and encrypt additionalInfo (e.g. emailId) before persisting
 		sanitizeAdditionalInfo(bookingApplication);
 		if (StringUtils.isNotBlank(bookingApplication.getDraftId())
@@ -327,11 +338,13 @@ public class BookingServiceImpl implements BookingService {
 								ApplicantDetail.class, info);
 						if (decryptedEmail != null && StringUtils.isNotBlank(decryptedEmail.getApplicantEmailId())) {
 							booking.getApplicantDetail().setApplicantEmailId(decryptedEmail.getApplicantEmailId());
-							booking.getAdditionalInfo().put("emailId", decryptedEmail.getApplicantEmailId());
 						} else {
 							log.warn("Failed to decrypt additionalInfo.emailId for bookingId: {}",
 									booking.getBookingId());
-							booking.getAdditionalInfo().remove("emailId");
+						}
+						booking.getAdditionalInfo().remove("emailId");
+						if (booking.getAdditionalInfo().isEmpty()) {
+							booking.setAdditionalInfo(null);
 						}
 					}
 					if (!summaryOnly && StringUtils.isNotBlank(booking.getAlternateMobileNo())) {
@@ -779,21 +792,16 @@ public class BookingServiceImpl implements BookingService {
 	}
 
 	/**
-	 * Restricts {@code bookingApplication.additionalInfo} to allow-listed keys ({@code emailId})
-	 * and enforces a maximum length of 254 characters, clearing {@code additionalInfo} if empty.
+	 * Restricts {@code bookingApplication.additionalInfo} to allow-listed keys and encrypts
+	 * {@code applicantDetail.applicantEmailId} (if non-blank) into {@code additionalInfo.emailId}.
 	 */
 	private void sanitizeAdditionalInfo(BookingDetail bookingApplication) {
-		Map<String, Object> raw = bookingApplication.getAdditionalInfo();
-		if (CollectionUtils.isEmpty(raw)) {
-			bookingApplication.setAdditionalInfo(null);
-			return;
+		String email = null;
+		if (bookingApplication.getApplicantDetail() != null
+				&& StringUtils.isNotBlank(bookingApplication.getApplicantDetail().getApplicantEmailId())) {
+			email = bookingApplication.getApplicantDetail().getApplicantEmailId().trim();
 		}
-		Object emailVal = raw.get("emailId");
-		if (emailVal != null && StringUtils.isNotBlank(String.valueOf(emailVal))) {
-			String email = String.valueOf(emailVal).trim();
-			if (email.length() > 254) {
-				throw new CustomException(BookingConstants.INVALID_SEARCH, "additionalInfo.emailId exceeds max length");
-			}
+		if (StringUtils.isNotBlank(email)) {
 			Map<String, Object> sanitized = new HashMap<>();
 			ApplicantDetail toEncrypt = ApplicantDetail.builder().applicantEmailId(email).build();
 			ApplicantDetail encrypted = encryptionDecryptionUtil.encryptObject(toEncrypt,

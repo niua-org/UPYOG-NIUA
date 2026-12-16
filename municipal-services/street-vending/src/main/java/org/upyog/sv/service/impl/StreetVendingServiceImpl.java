@@ -536,6 +536,39 @@ public class StreetVendingServiceImpl implements StreetVendingService {
 		}
 	}
 
+	/**
+	 * Copies non-blank fields from the {@code VENDOR} entry into
+	 * {@code detail.additionalInfo.primaryVendor} so they are encrypted and persisted
+	 * even when {@code egov-user} is not updated.
+	 *
+	 * @param detail        target street-vending application
+	 * @param primaryVendor primary {@code VENDOR} entry from {@code vendorDetail}
+	 */
+	@SuppressWarnings("unchecked")
+	private void populatePrimaryVendorAdditionalInfo(StreetVendingDetail detail, VendorDetail primaryVendor) {
+		if (detail == null || primaryVendor == null) {
+			return;
+		}
+		Map<String, Object> additional = detail.getAdditionalInfo() instanceof Map
+				? new LinkedHashMap<>((Map<String, Object>) detail.getAdditionalInfo())
+				: new LinkedHashMap<>();
+		Map<String, Object> pv = additional.get("primaryVendor") instanceof Map
+				? new LinkedHashMap<>((Map<String, Object>) additional.get("primaryVendor"))
+				: new LinkedHashMap<>();
+		if (StringUtils.isNotBlank(primaryVendor.getName())) pv.put("name", primaryVendor.getName());
+		if (StringUtils.isNotBlank(primaryVendor.getFatherName())) pv.put("fatherName", primaryVendor.getFatherName());
+		if (StringUtils.isNotBlank(primaryVendor.getDob())) pv.put("dob", primaryVendor.getDob());
+		if (primaryVendor.getGender() != null) pv.put("gender", primaryVendor.getGender().toString());
+		if (StringUtils.isNotBlank(primaryVendor.getEmailId())) pv.put("emailId", primaryVendor.getEmailId());
+		if (StringUtils.isNotBlank(primaryVendor.getMobileNo())) pv.put("alternateMobileNo", primaryVendor.getMobileNo());
+		if (StringUtils.isNotBlank(primaryVendor.getUserCategory())) pv.put("userCategory", primaryVendor.getUserCategory());
+		if (StringUtils.isNotBlank(primaryVendor.getSpecialCategory())) pv.put("specialCategory", primaryVendor.getSpecialCategory());
+		if (!pv.isEmpty()) {
+			additional.put("primaryVendor", pv);
+			detail.setAdditionalInfo(additional);
+		}
+	}
+
 	@SuppressWarnings("unchecked")
 	private StreetVendingDetail copyFieldsToBeEncrypted(StreetVendingDetail detail) {
 		Object copiedAdditionalInfo = detail.getAdditionalInfo() instanceof Map
@@ -601,9 +634,11 @@ public class StreetVendingServiceImpl implements StreetVendingService {
 			vendorUuid = callerUuid;
 			detail.setVendorUuid(vendorUuid);
 			if (primaryVendor != null) {
+				populatePrimaryVendorAdditionalInfo(detail, primaryVendor);
 				detail.getVendorDetail().remove(primaryVendor);
 			}
 		} else if (primaryVendor != null) {
+			populatePrimaryVendorAdditionalInfo(detail, primaryVendor);
 			String existingUuid = StringUtils.isNotBlank(detail.getVendorUuid())
 					? detail.getVendorUuid()
 					: primaryVendor.getUserUuid();

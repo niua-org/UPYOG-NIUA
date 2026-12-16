@@ -8,7 +8,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import lombok.extern.slf4j.Slf4j;
 import java.util.Map;
 
 import org.springframework.dao.DataAccessException;
@@ -21,7 +20,6 @@ import lombok.extern.slf4j.Slf4j;
 
 @SuppressWarnings("java:S2638")
 @Component
-@Slf4j
 /**
  * Maps {@code eg_adv_booking_detail} result sets into {@link BookingDetail} instances.
  */

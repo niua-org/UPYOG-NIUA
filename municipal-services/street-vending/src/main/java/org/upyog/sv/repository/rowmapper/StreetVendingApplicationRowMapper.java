@@ -1,5 +1,8 @@
 package org.upyog.sv.repository.rowmapper;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.extern.slf4j.Slf4j;
+
 import java.sql.Date;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -29,8 +32,11 @@ import org.upyog.sv.web.models.VendorDetail;
 import org.upyog.sv.web.models.common.AuditDetails;
 
 @Component
+@Slf4j
 @SuppressWarnings({ "java:S3437", "java:S2143", "java:S2638" })
 public class StreetVendingApplicationRowMapper implements ResultSetExtractor<List<StreetVendingDetail>> {
+
+	private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
 	private final StreetVendingUtil streetVendingUtil;
 
@@ -113,7 +119,7 @@ public class StreetVendingApplicationRowMapper implements ResultSetExtractor<Lis
 						.vendorUuid(rs.getString("SVVENDORUUID"))
 						.permanentAddressId(rs.getObject("SVPERMANENTADDRESSID", Long.class))
 						.correspondenceAddressId(rs.getObject("SVCORRESPONDENCEADDRESSID", Long.class))
-						.additionalInfo(parseJson(rs.getString("SVADDITIONALINFO")))
+						.additionalInfo(parseJson(rs.getString("SVADDITIONALINFO"), applicationId))
 						.build();
 
 				streetVendingApplicationMap.put(applicationId, streetVendingDetail);
@@ -228,16 +234,18 @@ public class StreetVendingApplicationRowMapper implements ResultSetExtractor<Lis
 	/**
 	 * Parses a JSONB column string into a Java object, returning {@code null} for blank values.
 	 *
-	 * @param json raw JSON string from JDBC
+	 * @param json          raw JSON string from JDBC
+	 * @param applicationId application ID for warning logs on parse failure
 	 * @return parsed object or raw string if parsing fails
 	 */
-	private Object parseJson(String json) {
+	private Object parseJson(String json, String applicationId) {
 		if (json == null || json.isBlank()) {
 			return null;
 		}
 		try {
-			return new ObjectMapper().readValue(json, Object.class);
+			return OBJECT_MAPPER.readValue(json, Object.class);
 		} catch (Exception e) {
+			log.warn("Failed to parse additional_info for application {}: {}", applicationId, e.getMessage());
 			return json;
 		}
 	}
