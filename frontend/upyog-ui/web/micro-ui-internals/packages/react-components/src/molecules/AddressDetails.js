@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { CardLabel, TextInput, TextArea, Dropdown, FormStep, UploadFile } from "../index";  //imported all from our common library
-import { CardLabel, TextInput, TextArea, Dropdown, FormStep, UploadFile } from "../index";  //imported all from our common library
 import { useLocation } from "react-router-dom";
 
 
@@ -91,8 +90,6 @@ const AddressDetails = ({  t, config = {}, onSelect, formData, isEdit, addressDa
 
   const inputStyles = { width: user.type === "EMPLOYEE" ? "50%" : "100%" };
 
-  const inputStyles = { width: user.type === "EMPLOYEE" ? "50%" : "100%" };
-
   const availableAddressTypeOptions = useMemo(() => {
     const allOptions = [
       { name: "Correspondence", code: "CORRESPONDENCE", i18nKey: "COMMON_ADDRESS_TYPE_CORRESPONDENCE" },
@@ -137,38 +134,17 @@ const AddressDetails = ({  t, config = {}, onSelect, formData, isEdit, addressDa
     onSelect((prev) => ({ ...prev, addressProof: file }));
   };
 
-  // Handle the uploading of Address Details
-  const handleProofUpload = (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    const allowed = ["image/jpeg", "image/png", "image/jpg", "application/pdf"];
-    if (!allowed.includes(file.type)) {
-      setFileError(t("PROFILE_ADDRESS_PROOF_INVALID_TYPE"));
-      return;
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      setFileError(t("PROFILE_ADDRESS_PROOF_SIZE_EXCEEDED"));
-      return;
-    }
-    setFileError("");
-    setAddressProof(file);
-    onSelect((prev) => ({ ...prev, addressProof: file }));
-  };
-
   let structuredLocality = [];
   fetchedLocalities &&
     fetchedLocalities.map((local, index) => {
       structuredLocality.push({ i18nKey: local.i18nkey, code: local.code, label: local.label, area: local.area, boundaryNum: local.boundaryNum });
     });
 
-
   const goNext = () => {
     let ownerAddress = formData.address;
     let addressStep = { ...ownerAddress, pincode, city, locality, houseNo, landmark, addressLine1, addressLine2, streetName, addressType };
     onSelect(config.key, { ...formData[config.key], ...addressStep }, false);
     // Checks if the `config` is undefined, and if so, calls the `onSelect` function with the `addressStep` object.
-    // This ensures that the address step is selected when no specific configuration is provided.
-    if (config === undefined) {
     // This ensures that the address step is selected when no specific configuration is provided.
     if (config === undefined) {
       onSelect(addressStep);
@@ -181,12 +157,8 @@ const AddressDetails = ({  t, config = {}, onSelect, formData, isEdit, addressDa
     onSelect((prev) => ({...prev, addressType, houseNo, streetName, addressLine1, addressLine2, landmark, city, locality, pincode}));
   }, [addressType, houseNo, streetName, addressLine1, addressLine2, landmark, city, locality, pincode]);
 
-    onSelect((prev) => ({...prev, addressType, houseNo, streetName, addressLine1, addressLine2, landmark, city, locality, pincode}));
-  }, [addressType, houseNo, streetName, addressLine1, addressLine2, landmark, city, locality, pincode]);
-
   return (
     <React.Fragment>
-      <FormStep
       <FormStep
         config={config}
         onSelect={goNext}
