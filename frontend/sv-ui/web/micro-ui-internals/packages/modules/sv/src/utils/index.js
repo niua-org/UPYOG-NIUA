@@ -307,7 +307,7 @@ export const svPayloadData = (data) =>{
         addressId: "",
         addressLine1: data?.address?.addressline1,
         addressLine2: data?.address?.addressline2,
-        addressType: "",
+        addressType: "PERMANENT",
         city: data?.address?.city?.name||data?.address?.city?.code,
         cityCode: data?.address?.city?.code||data?.tenantId,
         doorNo: "",
@@ -323,7 +323,7 @@ export const svPayloadData = (data) =>{
         addressId: "",
         addressLine1: data?.correspondenceAddress?.caddressline1,
         addressLine2: data?.correspondenceAddress?.caddressline2,
-        addressType: "",
+        addressType: "CORRESPONDENCE",
         city: data?.correspondenceAddress?.ccity?.name||data?.correspondenceAddress?.ccity?.code,
         cityCode:  data?.correspondenceAddress?.ccity?.code||data?.tenantId,
         doorNo: "",
@@ -415,6 +415,24 @@ export const svPayloadData = (data) =>{
   },
   draftApplication:false,
   };
+  const detail = formdata.streetVendingDetail;
+  const { vendorUuid, permanentAddressId, correspondenceAddressId } = data?.profileReferences || {};
+  if (vendorUuid && permanentAddressId && correspondenceAddressId) {
+    Object.assign(detail, { vendorUuid, permanentAddressId, correspondenceAddressId });
+    delete detail.addressDetails;
+  } else if (vendorUuid) {
+    detail.userUuid = vendorUuid;
+  }
+
+  if (data?.profileConsentDeclined) {
+    const vendor = createVendorObject(data);
+    const { name, fatherName, dob, gender, emailId, userCategory, specialCategory } = vendor;
+    detail.additionalInfo = {
+      primaryVendor: { name, fatherName, dob, gender, emailId, userCategory, specialCategory },
+      isAddressSame: Boolean(data?.correspondenceAddress?.isAddressSame),
+    };
+  }
+
   return formdata;
 }
 

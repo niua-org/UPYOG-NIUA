@@ -1,11 +1,13 @@
-import React, { useLayoutEffect, useState } from "react";
+import React, { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Route, Routes, useLocation, Navigate } from "react-router-dom";
+import { Loader } from "@nudmcdgnpm/digit-ui-react-components";
 import { Config } from "../../../config/config";
 import SVApplicationStep from "./SVApplicationStep";
 import SVApplyForm from "./SVApplyForm";
 import bookingTranslations from "./bookingTranslations";
+import { getCitizenProfileChanges, loadCitizenProfile, prefillCitizenProfile, saveCitizenProfileChanges } from "../../../utils/citizenProfile";
 /**
  * Main Parent Component which is handling all the sub / Child components 
  * in this page it is taking config file to render all the componets one by one and also 
@@ -38,25 +40,55 @@ const SVCreate = ({ parentRoute }) => {
   const basePath = flowIndex !== -1 ? pathParts.slice(0, flowIndex + 1).join("/") : pathParts.slice(0, -1).join("/");
 
   const isNewApplication = pathParts[flowIndex] === "apply";
+  const user = Digit.UserService.getUser()?.info;
+  const profileTenant = user?.tenantId || stateId;
+  const profileQuery = useQuery({
+    queryKey: ["svCitizenProfile", profileTenant, user?.uuid],
+    queryFn: () => loadCitizenProfile(user.uuid, profileTenant),
+    enabled: isNewApplication && !!user?.uuid,
+    retry: false,
+  });
+  const profile = profileQuery.data;
+  const profileDefaults = profile ? prefillCitizenProfile(profile) : {};
+  const consentDialog = useRef(null);
+  const consentInProgress = useRef(false);
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [profileError, setProfileError] = useState(false);
+
 
   const vendingApplicationNo=sessionStorage.getItem("vendingApplicationID")?sessionStorage.getItem("vendingApplicationID"):null;
-  const { data: vendingApplicationData } = Digit.Hooks.sv.useSvSearchApplication(
+  const { data: vendingApplicationData, isLoading: vendingDetailsLoading } = Digit.Hooks.sv.useSvSearchApplication(
     {
       tenantId:Digit.ULBService.getCitizenCurrentTenant(true),
-      filters: { applicationNumber: vendingApplicationNo,isDraftApplication:false },
-        enabled: vendingApplicationNo?true:false
+      detail: true,
+      filters: { applicationNumber: vendingApplicationNo, isDraftApplication: false },
     },
+    { enabled: !!vendingApplicationNo },
   );
-  // addin the Ids of both spouse and dependent if both exist so that while updating the data we can send the Ids to update the correct details
-  const vendorSpouseDetails = vendingApplicationData?.SVDetail?.[0]?.vendorDetail?.find((item)=>item.relationshipType==="SPOUSE") || {};
-  const vendorDependentDetails = vendingApplicationData?.SVDetail?.[0]?.vendorDetail?.filter(item => item.relationshipType === "DEPENDENT") || [];  const spouseId = vendorSpouseDetails?.id; 
-  const dependentIds = vendorDependentDetails.map(dep => dep.id);
+  const vendingData = vendingApplicationData?.SVDetail?.[0];
+  useLayoutEffect(() => {
+    if (isNewApplication || !vendingData) return;
+    const vendor = vendingData.vendorDetail?.find(({ relationshipType }) => relationshipType === "VENDOR");
+    const spouse = vendingData.vendorDetail?.find(({ relationshipType }) => relationshipType === "SPOUSE");
+    const dependents = vendingData.vendorDetail?.filter(({ relationshipType }) => relationshipType === "DEPENDENT") || [];
+    const ids = {
+      ApplicationId: vendingData.applicationId,
+      applicationStatus: vendingData.applicationStatus,
+      addressIdOne: vendingData.addressDetails?.[0]?.addressId,
+      addressIdTwo: vendingData.addressDetails?.[1]?.addressId,
+      vendorIds: vendingData.addressDetails?.[0]?.vendorId,
+      bankIds: vendingData.bankDetail?.id,
+      venId: vendor?.id,
+      spouseId: spouse?.id,
+    };
+    Object.entries(ids).forEach(([key, id]) => {
+      if (id != null) sessionStorage.setItem(key, id);
+      else sessionStorage.removeItem(key);
+    });
+    sessionStorage.setItem("dependentIds", JSON.stringify(dependents.map(({ id }) => id)));
+  }, [isNewApplication, vendingData]);
 
-  sessionStorage.setItem("spouseId",spouseId) || null;
-  sessionStorage.setItem("dependentIds",JSON.stringify(dependentIds));  
-  const vendingData=vendingApplicationData?.SVDetail?.[0]
-
-  const { data: vendingDraftData } = Digit.Hooks.sv.useSvSearchApplication(
+  const { data: vendingDraftData, isLoading: vendingDraftLoading } = Digit.Hooks.sv.useSvSearchApplication(
     {
       tenantId:Digit.ULBService.getCitizenCurrentTenant(true),
       filters: {isDraftApplication:true} ,
@@ -129,8 +161,55 @@ const SVCreate = ({ parentRoute }) => {
       queryClient.invalidateQueries({ queryKey: ["SV_CREATES"] });
     }
 
-  const svcreate = async () => {
+  const submitApplication = (profileReferences, profileConsentDeclined = false) => {
+    setParams({ ...params, profileReferences, profileConsentDeclined });
     history(`${basePath}/acknowledgement`, { replace: true });
+  };
+
+  const svcreate = () => {
+    if (!isNewApplication) {
+      history(`${basePath}/acknowledgement`, { replace: true });
+      return;
+    }
+    if (profileQuery.isFetching || consentInProgress.current) return;
+    const changes = profile && getCitizenProfileChanges(profile, params);
+    if (!changes || changes.changed) {
+      setProfileError(false);
+      consentDialog.current?.showModal();
+      return;
+    }
+    const [permanent, correspondence] = changes.addresses;
+    submitApplication({
+      vendorUuid: profile.uuid,
+      permanentAddressId: permanent.previous?.uuid,
+      correspondenceAddressId: correspondence.previous?.uuid,
+    });
+  };
+
+  const resolveConsent = async (consented) => {
+    if (consentInProgress.current) return;
+    if (!consented) {
+      consentDialog.current?.close();
+      submitApplication({ vendorUuid: profile?.uuid || user?.uuid }, true);
+      return;
+    }
+    if (!profile) return;
+
+    consentInProgress.current = true;
+    setSavingProfile(true);
+    setProfileError(false);
+    try {
+      const references = await saveCitizenProfileChanges(profile, getCitizenProfileChanges(profile, params), profileTenant);
+      consentDialog.current?.close();
+      queryClient.invalidateQueries({ queryKey: ["svCitizenProfile", profileTenant, user.uuid] });
+      submitApplication(references);
+    } catch {
+      setProfileError(true);
+      await profileQuery.refetch();
+    } finally {
+      consentInProgress.current = false;
+      setSavingProfile(false);
+    }
   };
 
   function handleSelect(key, data, skipStep, index, isAddMultiple = false) {
@@ -202,7 +281,11 @@ const SVCreate = ({ parentRoute }) => {
         onAddressChange={key === "address" ? review?.setPermanentAddress : undefined}
         onSkip={handleSkip}
         t={t}
-        formData={key === "correspondenceAddress" && review?.permanentAddress ? { ...params, address: review.permanentAddress } : params}
+        formData={{
+          ...(isNewApplication && !vending_draft_data ? profileDefaults : {}),
+          ...params,
+          ...(key === "correspondenceAddress" && review?.permanentAddress ? { address: review.permanentAddress } : {}),
+        }}
         onAdd={handleMultiple}
         userType={Digit.UserService.getUser().info.type}
         editdata={isNewApplication ? {} : vendingData}
@@ -213,6 +296,7 @@ const SVCreate = ({ parentRoute }) => {
   };
 
   if (isNewApplication && !bookingTranslationsReady) return null;
+  if (!isNewApplication && vendingDetailsLoading) return <Loader />;
 
   return (
     <Routes>
@@ -231,7 +315,7 @@ const SVCreate = ({ parentRoute }) => {
         <Route
           path={currentSection === "booking-details" ? "booking-details" : ":section"}
           element={renderStep(1,
-            <SVApplyForm
+            profileQuery.isLoading || vendingDraftLoading ? <Loader /> : <SVApplyForm
               sections={formRoutes}
               initialSection={sectionIndex > 0 || state?.reviewSection ? formRoutes[sectionIndex]?.key : undefined}
               renderSection={renderSection}
@@ -248,13 +332,35 @@ const SVCreate = ({ parentRoute }) => {
       <Route
         path="check/:isPayment?"
         element={renderStep(2,
-          <SVCheckPage
-            onSubmit={svcreate}
-            value={params}
-            applicationWizard={isNewApplication}
-            editdata={pathname.includes("apply") ? {} : vendingData}
-            renewalData={pathname.includes("apply") ? {} : vendingData}
-          />
+          <>
+            <SVCheckPage
+              onSubmit={svcreate}
+              value={params}
+              applicationWizard={isNewApplication}
+              editdata={pathname.includes("apply") ? {} : vendingData}
+              renewalData={pathname.includes("apply") ? {} : vendingData}
+            />
+            {isNewApplication && (
+              <dialog className="sv-citizen-dialog" ref={consentDialog} aria-labelledby="sv-profile-consent-title"
+                onCancel={(event) => { if (consentInProgress.current) event.preventDefault(); }}>
+                <div className="sv-review-body" style={{ padding: 20 }}>
+                  <h2 id="sv-profile-consent-title">{t("SV_PROFILE_CONSENT_TITLE")}</h2>
+                  <p>{t(profile ? "SV_PROFILE_CONSENT_MESSAGE" : "SV_PROFILE_UNAVAILABLE")}</p>
+                  {profileError && <p role="alert">{t("SV_PROFILE_UPDATE_FAILED")}</p>}
+                  <div className="sv-citizen-actions">
+                    <button className="sv-citizen-secondary-action" type="button" disabled={savingProfile} onClick={() => resolveConsent(false)}>
+                      {t("SV_PROFILE_CONSENT_NO")}
+                    </button>
+                    {profile && (
+                      <button className="submit-bar" type="button" disabled={savingProfile} onClick={() => resolveConsent(true)}>
+                        {t("SV_PROFILE_CONSENT_YES")}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </dialog>
+            )}
+          </>
         )}
       />
       <Route
