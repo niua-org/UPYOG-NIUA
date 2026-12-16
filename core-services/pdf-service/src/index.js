@@ -1097,7 +1097,8 @@ const generateQRCodes = async (
     'request-service.mobile_toilet-receipt',
     'chbpermissionletter',
     'advpermissionletter',
-    'family-certificate'
+    'family-certificate',
+    'garbage-service-receipt'
   ];
 
   for (var i = 0, len = qrcodeMappings.length; i < len; i++) {
