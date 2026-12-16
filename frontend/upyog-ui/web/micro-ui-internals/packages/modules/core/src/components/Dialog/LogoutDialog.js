@@ -23,7 +23,7 @@ const CloseBtn = (props) => {
     </div>
   )
 };
-const LogoutDialog = ({ onSelect, onCancel, onDismiss }) => {
+const LogoutDialog = ({ onSelect, onCancel, onDismiss, switchFrom }) => {
   const { t } = useTranslation();
   const mobileDeviceWidth = 780;
   const [isMobileView, setIsMobileView] = React.useState(window.innerWidth <= mobileDeviceWidth);
@@ -77,7 +77,9 @@ const LogoutDialog = ({ onSelect, onCancel, onDismiss }) => {
         formId="modal-action">
         <div>
           <CardText className="core-logout-dialog-card">
-            {t("CORE_LOGOUT_MOBILE_CONFIRMATION_MESSAGE") + " "}
+            {switchFrom
+              ? t(`CORE_LOGIN_SWITCH_CONFIRMATION_${switchFrom.toUpperCase()}`)
+              : t("CORE_LOGOUT_MOBILE_CONFIRMATION_MESSAGE") + " "}
           </CardText>
         </div>
       </Modal>
@@ -94,8 +96,9 @@ const LogoutDialog = ({ onSelect, onCancel, onDismiss }) => {
         formId="modal-action">
         <div>
           <CardText className="core-logout-dialog-card-2">
-            {t("CORE_LOGOUT_WEB_CONFIRMATION_MESSAGE") + " "}
-            <strong>{t("CORE_LOGOUT_MESSAGE")}?</strong>
+            {switchFrom
+              ? t(`CORE_LOGIN_SWITCH_CONFIRMATION_${switchFrom.toUpperCase()}`)
+              : <>{t("CORE_LOGOUT_WEB_CONFIRMATION_MESSAGE") + " "}<strong>{t("CORE_LOGOUT_MESSAGE")}?</strong></>}
           </CardText>
         </div>
       </Modal>}

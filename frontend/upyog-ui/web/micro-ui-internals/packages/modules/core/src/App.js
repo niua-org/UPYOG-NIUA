@@ -1,15 +1,48 @@
-import React, { useEffect } from "react";
-import { Routes, Route, Navigate, useLocation } from "react-router-dom";
+import React, { useEffect, useRef, useState } from "react";
+import { Routes, Route, Navigate, useLocation, useNavigate } from "react-router-dom";
 import EmployeeApp from "./pages/employee";
 import CitizenApp from "./pages/citizen";
+import LogoutDialog from "./components/Dialog/LogoutDialog";
 
 export const DigitApp = ({ stateCode, modules, appTenants, logoUrl, initData }) => {
   const location = useLocation();
+  const navigate = useNavigate();
   const { pathname } = location;
+  const previousPathRef = useRef(pathname);
+  const [pendingArea, setPendingArea] = useState(null);
 
   const innerWidth = window.innerWidth;
   const cityDetails = Digit.ULBService.getCurrentUlb();
   const userDetails = Digit.UserService.getUser();
+  const isAuthenticated = Boolean(userDetails?.info && userDetails?.access_token);
+
+  useEffect(() => {
+    const previousPath = previousPathRef.current;
+    const previousArea = previousPath?.includes("/employee/") || previousPath?.endsWith("/employee") ? "employee" : "citizen";
+    const currentArea = pathname?.includes("/employee/") || pathname?.endsWith("/employee") ? "employee" : "citizen";
+    const loggedInAsCitizen = userDetails?.info?.type === "CITIZEN";
+    const accountAreaMismatch = currentArea === "employee" ? loggedInAsCitizen : !loggedInAsCitizen;
+
+    if (isAuthenticated && (previousArea !== currentArea || accountAreaMismatch)) {
+      setPendingArea(currentArea);
+      const returnPath = previousArea !== currentArea
+        ? previousPath
+        : loggedInAsCitizen
+          ? "/upyog-ui/citizen"
+          : "/upyog-ui/employee";
+      navigate(returnPath, { replace: true });
+      return;
+    }
+
+    previousPathRef.current = pathname;
+  }, [isAuthenticated, navigate, pathname, userDetails?.info?.type]);
+
+  const cancelAreaSwitch = () => setPendingArea(null);
+  const confirmAreaSwitch = () => {
+    if (!pendingArea) return;
+    const loginPath = pendingArea === "employee" ? "/upyog-ui/employee/user/login" : "/upyog-ui/citizen";
+    Digit.UserService.logout(loginPath);
+  };
   const { data: storeData } = Digit.Hooks.useStore.getInitData();
   const { stateInfo } = storeData || {};
   const DSO = Digit.UserService.hasAccess(["FSM_DSO"]);
@@ -69,6 +102,7 @@ export const DigitApp = ({ stateCode, modules, appTenants, logoUrl, initData }) 
     initData,
   };
   return (
+    <>
     <Routes>
       <Route
         path="/upyog-ui/employee/*"
@@ -83,5 +117,14 @@ export const DigitApp = ({ stateCode, modules, appTenants, logoUrl, initData }) 
         element={<Navigate to="/upyog-ui/citizen" />}
       />
     </Routes>
+    {pendingArea && (
+      <LogoutDialog
+        onSelect={confirmAreaSwitch}
+        onCancel={cancelAreaSwitch}
+        onDismiss={cancelAreaSwitch}
+        switchFrom={userDetails?.info?.type === "CITIZEN" ? "citizen" : "employee"}
+      />
+    )}
+    </>
   );
 };
