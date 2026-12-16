@@ -64,7 +64,7 @@ const uploadWithRetry = async (module, file, tenant, maxRetries = 2) => {
  * @param {string}   [props.error]           - External error message to display below the file box.
  * @param {Function} props.t                 - i18n translation function.
  * @param {string}   props.stateId           - State ID passed to Digit Filestorage for upload scoping.
- * @param {string}   [props.uploadModule="profile"] - Filestorage module name.
+ * @param {string}   [props.uploadModule="profile"] - Filestorage module name; supported values include "profile" and "property-upload".
  * @param {boolean}  [props.disabled=false]  - Disables the dropdown and file picker when true.
  *
  * @returns {JSX.Element}

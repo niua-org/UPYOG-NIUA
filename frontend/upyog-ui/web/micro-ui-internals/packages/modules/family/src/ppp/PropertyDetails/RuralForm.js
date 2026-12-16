@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { Dropdown, TextInput, RadioButtons, CardLabelError } from "@nudmcdgnpm/digit-ui-react-components";
+import { FormField } from "../../utils";
 import { validators } from "../../utils/profileValidators";
 import DocumentUploadCard from "../../utils/DocumentUploadCard";
 
@@ -411,14 +412,17 @@ const RuralPropertyForm = ({
         </div>
         <div className="rural-property-field-row profile-property-rural-row">
           <div className="rural-property-field">
-            <Dropdown
-              option={documentTypeOptions}
-              optionKey="name"
-              selected={documentType}
-              select={documentTypeChange}
-              placeholder={t("PROFILE_DOCUMENT_TYPE")}
-              optionCardStyles={{ overflowY: "auto", maxHeight: "300px" }}
-            />
+            <FormField label={t("PROFILE_DOCUMENT_TYPE")} required t={t}>
+              <Dropdown
+                option={documentTypeOptions}
+                optionKey="name"
+                selected={documentType}
+                select={documentTypeChange}
+                placeholder={t("PROFILE_DOCUMENT_TYPE")}
+                optionCardStyles={{ overflowY: "auto", maxHeight: "300px" }}
+                disable={disabled}
+              />
+            </FormField>
 
             <DocumentUploadCard
               label={t("PROFILE_PROPERTY_PROOF")}

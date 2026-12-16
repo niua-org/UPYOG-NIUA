@@ -84,6 +84,27 @@ const isRented = (opt) => opt?.code === "RENTED";
 const blankFor = (key) =>
   /Alive$|Certificate$|Proof$|^maritalStatus$|City$|Locality$|Type$|Ownership$|ConsumeFrom$|ownProperty$/.test(key) ? null : "";
 
+const InfoTooltip = ({ text }) => {
+  const [isOpen, setIsOpen] = useState(false);
+
+  return (
+    <button
+      type="button"
+      className={`tooltip family-details-tooltip${isOpen ? " is-open" : ""}`}
+      aria-label={text}
+      aria-expanded={isOpen}
+      onClick={() => setIsOpen((open) => !open)}
+    >
+      <span className="family-details-tooltip-icon">
+        <InfoBannerIcon />
+      </span>
+      <span className="tooltiptext family-details-tooltip-text" role="tooltip">
+        {text}
+      </span>
+    </button>
+  );
+};
+
 const todayISO = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -155,16 +176,7 @@ const buildInitialForm = (saved = {}, profile = {}) => {
 const SectionHeader = ({ title, tooltip }) => (
   <div className="profile-section-header create-profile-section-title family-details-section-header">
     <span>{title}</span>
-    {tooltip && (
-      <span className="tooltip family-details-tooltip" tabIndex={0} aria-label={tooltip}>
-        <span className="family-details-tooltip-icon">
-          <InfoBannerIcon />
-        </span>
-        <span className="tooltiptext family-details-tooltip-text" role="tooltip">
-          {tooltip}
-        </span>
-      </span>
-    )}
+    {tooltip && <InfoTooltip text={tooltip} />}
   </div>
 );
 
@@ -412,14 +424,7 @@ const AddressSection = ({ form, errors, setField, t, disabled, allCities, struct
     {/* Last field in Address section — no upload, just ownership question */}
     <FormField
       label={t("FAMILY_OWN_PROPERTY_QUESTION")}
-      labelSuffix={
-        <span className="tooltip family-details-tooltip" tabIndex={0} aria-label={t("OWN_ADDRESS_TOOLTIP")}>
-          <span className="family-details-tooltip-icon">
-            <InfoBannerIcon />
-          </span>
-          <span className="tooltiptext family-details-tooltip-text" role="tooltip">{t("OWN_ADDRESS_TOOLTIP")}</span>
-        </span>
-      }
+      labelSuffix={<InfoTooltip text={t("OWN_ADDRESS_TOOLTIP")} />}
       required
       error={errors.ownProperty}
       t={t}

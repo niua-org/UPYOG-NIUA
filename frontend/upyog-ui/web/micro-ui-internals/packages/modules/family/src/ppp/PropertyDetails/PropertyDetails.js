@@ -49,6 +49,8 @@ const getPropertyAddress = (property) => {
  *  3. Rural / Urban Property Details
  *  5. Owner Name
  *  6. Property Address
+ * Choosing "No property" while properties exist opens a confirmation; the portfolio and locality
+ * type are cleared only after the user confirms.
  *
  * @param {object} props Component props.
  * @param {Function} props.t Translation function.
@@ -303,6 +305,10 @@ const PropertyDetails = ({ t, config, onSelect, onUpdate, formData }) => {
       : { noProperty: false });
   };
 
+  /**
+   * Confirms that the family has no property, clears the full portfolio and locality type,
+   * persists the choice, and closes the confirmation modal.
+   */
   const confirmNoProperty = () => {
     setNoProperty(true);
     setProperties([]);
@@ -534,7 +540,7 @@ const PropertyDetails = ({ t, config, onSelect, onUpdate, formData }) => {
       {toast && (<Toast key={toast.id} error={toast.error} label={toast.label} duration={5000} onClose={() => setToast(null)} />)}
       {showNoPropertyConfirmation && (
         <Modal
-          popupStyles={{ width: "420px", maxWidth: "90vw", height: "250px" }}
+          popupStyles={{ width: "420px", maxWidth: "90vw", minHeight: "250px", height: "auto" }}
           headerBarMain={<h1 className="heading-m">{t("CS_ACTION_REQUIRED")}</h1>}
           actionCancelLabel={t("CS_COMMON_NO")}
           actionCancelOnSubmit={() => setShowNoPropertyConfirmation(false)}
