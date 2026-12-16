@@ -159,7 +159,7 @@ const SvApplicationDetails = () => {
       </header>
       {isLoading ? <Loader /> : !application ? (
         <p className="sv-citizen-application-notice" role={error ? "alert" : undefined}>
-          {t(error ? "CS_SOMETHING_WENT_WRONG" : "SV_NO_APPLICATION_FOUND_MSG")}
+          {t(error ? "CS_SOMETHING_WENT_WRONG" : "SV_NO_APPLICATION_FOUND")}
         </p>
       ) : (
         <>

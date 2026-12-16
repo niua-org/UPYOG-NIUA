@@ -1,17 +1,22 @@
-import { ArrowLeft, Loader, SearchIconSvg, TextInput, Toast } from "@nudmcdgnpm/digit-ui-react-components";
+import { ArrowLeft, Dropdown, Loader, SearchIconSvg, TextInput, Toast } from "@nudmcdgnpm/digit-ui-react-components";
 import React, { useEffect, useLayoutEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import StreetVendingApplication from "./StreetVendingApplication";
 import translations from "./translations";
+import { applicationStatuses } from "../../../config/applicationStatuses";
+
+const STATUS_OPTIONS = [
+  { code: "DRAFT", i18nKey: "SV_APPLICATIONS_DRAFT" },
+  ...applicationStatuses.map(({ i18nKey }) => ({ code: i18nKey, i18nKey })),
+];
 
 export const SVMyApplications = () => {
   const { t, i18n } = useTranslation();
   const navigate = Digit.Hooks.useCustomNavigate();
   const tenantId = Digit.ULBService.getCitizenCurrentTenant(true) || Digit.ULBService.getCurrentTenantId();
-  const user = Digit.UserService.getUser()?.info;
   const [searchTerm, setSearchTerm] = useState("");
-  const [mobileTerm, setMobileTerm] = useState("");
+  const [statusTerm, setStatusTerm] = useState("");
   const [search, setSearch] = useState({});
   const [discardedIds, setDiscardedIds] = useState([]);
   const [showToast, setShowToast] = useState(false);
@@ -35,29 +40,42 @@ export const SVMyApplications = () => {
     sortBy: "createdTime",
     tenantId,
     applicationNumber: search.applicationNumber,
-    mobileNumber: search.mobileNumber || user?.mobileNumber,
   };
+  const draftOnly = search.status === "DRAFT";
+  const submittedStatus = !draftOnly && search.status;
   const submitted = Digit.Hooks.sv.useSvSearchApplication({
-    filters: { ...filters, isDraftApplication: false, sortOrder: "ASC" },
-  });
+    filters: {
+      ...filters,
+      ...(submittedStatus && { status: submittedStatus }),
+      isDraftApplication: false,
+      sortOrder: "ASC",
+    },
+  }, { enabled: !draftOnly });
   const draft = Digit.Hooks.sv.useSvSearchApplication({
     filters: { ...filters, isDraftApplication: true, sortOrder: "DESC" },
-  });
+  }, { enabled: !submittedStatus });
 
   const drafts = (draft.data?.SVDetail || []).filter((application) => !discardedIds.includes(application.draftId));
   const submittedApplications = submitted.data?.SVDetail || [];
-  const applications = [...drafts, ...submittedApplications];
+  const applications = [...drafts, ...submittedApplications].filter((application) => {
+    if (!search.status) return true;
+    const status = application.applicationNo ? application.applicationStatus : "DRAFT";
+    return (status === "INPECTIONPENDING" ? "INSPECTIONPENDING" : status) === search.status;
+  });
   const loading = submitted.isLoading || draft.isLoading;
-  const error = submitted.error || draft.error;
+  const error = (!draftOnly && submitted.error) || (!submittedStatus && draft.error);
+
+  const canSearch = Boolean(searchTerm.trim() || statusTerm);
 
   const handleSearch = (event) => {
     event.preventDefault();
-    setSearch({ applicationNumber: searchTerm.trim() || undefined, mobileNumber: mobileTerm.trim() });
+    if (!canSearch) return;
+    setSearch({ applicationNumber: searchTerm.trim() || undefined, ...(statusTerm && { status: statusTerm }) });
   };
 
   const clearSearch = () => {
     setSearchTerm("");
-    setMobileTerm("");
+    setStatusTerm("");
     setSearch({});
   };
 
@@ -93,13 +111,23 @@ export const SVMyApplications = () => {
               <TextInput id="sv-search-number" placeholder={t("Enter Application No.")} value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} />
             </div>
             <div>
-              <label className="card-label" htmlFor="sv-search-mobile">{t("SV_REGISTERED_MOB_NUMBER")}</label>
-              <TextInput id="sv-search-mobile" type="tel" placeholder={t("Enter Mobile No.")} value={mobileTerm} onChange={(event) => setMobileTerm(event.target.value)} />
+              <div className="card-label" id="sv-search-status-label">{t("SV_APPLICATION_STATUS")}</div>
+              <div role="group" aria-labelledby="sv-search-status-label">
+                <Dropdown
+                  selected={STATUS_OPTIONS.find(({ code }) => code === statusTerm)}
+                  select={({ code }) => setStatusTerm(code)}
+                  option={STATUS_OPTIONS}
+                  placeholder="Select"
+                  optionKey="i18nKey"
+                  style={{ width: "100%", marginBottom: 0 }}
+                  t={t}
+                />
+              </div>
             </div>
           </div>
           <div className="sv-citizen-application-actions">
-            <button className="sv-application-list-button" type="button" onClick={clearSearch}>{t("ES_COMMON_CLEAR_ALL")}</button>
-            <button className="sv-application-list-button sv-application-list-primary" type="submit"><span className="sv-application-list-search-icon" aria-hidden="true"><SearchIconSvg /></span>{t("ES_COMMON_SEARCH")}</button>
+            <button className="sv-application-list-button" type="button" disabled={!canSearch && !search.applicationNumber && !search.status} onClick={clearSearch}>{t("ES_COMMON_CLEAR_ALL")}</button>
+            <button className="sv-application-list-button sv-application-list-primary" type="submit" disabled={!canSearch}><span className="sv-application-list-search-icon" aria-hidden="true"><SearchIconSvg /></span>{t("ES_COMMON_SEARCH")}</button>
           </div>
         </form>
       </section>
@@ -118,7 +146,7 @@ export const SVMyApplications = () => {
             ))}
           </div>
         ) : (
-          <p className="sv-citizen-application-notice">{t("SV_NO_APPLICATION_FOUND_MSG")}</p>
+          <p className="sv-citizen-application-notice">{t("SV_NO_APPLICATION_FOUND")}</p>
         )}
       </section>
       {showToast && <Toast label={t("SV_DISCARD_MESSAGE")} onClose={() => setShowToast(false)} />}

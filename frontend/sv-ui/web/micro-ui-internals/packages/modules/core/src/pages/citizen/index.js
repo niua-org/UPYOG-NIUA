@@ -136,7 +136,7 @@ const Home = ({
   });
 
   return (
-    <div className={classname}>
+    <div className={`${classname} sv-application-flow-wrapper`}>
       <TopBarSideBar
         t={t}
         stateInfo={stateInfo}
