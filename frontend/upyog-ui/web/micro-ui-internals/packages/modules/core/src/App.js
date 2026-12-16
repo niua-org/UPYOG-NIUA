@@ -25,6 +25,8 @@ import LogoutDialog from "./components/Dialog/LogoutDialog";
 export const DigitApp = ({ stateCode, modules, appTenants, logoUrl, initData }) => {
   const location = useLocation();
   const navigate = Digit.Hooks.useCustomNavigate();
+  const navigateRef = useRef(navigate);
+  navigateRef.current = navigate;
   const { pathname } = location;
   const previousPathRef = useRef(pathname);
   const [pendingArea, setPendingArea] = useState(null);
@@ -48,14 +50,20 @@ export const DigitApp = ({ stateCode, modules, appTenants, logoUrl, initData }) 
         : loggedInAsCitizen
           ? "/upyog-ui/citizen"
           : "/upyog-ui/employee";
-      navigate(returnPath, { replace: true });
+      // Track the destination before navigation so the next effect run does not
+      // interpret the corrective redirect as another area switch.
+      previousPathRef.current = returnPath;
+      navigateRef.current(returnPath, { replace: true });
       return;
     }
 
     previousPathRef.current = pathname;
-  }, [isAuthenticated, navigate, pathname, userDetails?.info?.type]);
+  }, [isAuthenticated, pathname, userDetails?.info?.type]);
 
+  /** Closes the area-switch prompt and keeps the user in their current area. */
   const cancelAreaSwitch = () => setPendingArea(null);
+
+  /** Logs out the current account and redirects to the login area the user selected. */
   const confirmAreaSwitch = () => {
     if (!pendingArea) return;
     const loginPath = pendingArea === "employee" ? "/upyog-ui/employee/user/login" : "/upyog-ui/citizen";
