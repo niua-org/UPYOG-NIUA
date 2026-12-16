@@ -65,6 +65,7 @@ public class GarbageRepositoryImpl implements GarbageRepository {
         }
     }
 
+    /** {@inheritDoc} */
     @Override
     public void saveGarbageApplication(GarbageRequest garbageRequest) {
         log.info("Publishing save-garbage-application event for applications count: {}",
@@ -72,6 +73,7 @@ public class GarbageRepositoryImpl implements GarbageRepository {
         producer.push(config.getSaveGarbageApplicationTopic(), toPersisterPayload(garbageRequest));
     }
 
+    /** {@inheritDoc} */
     @Override
     public void updateGarbageApplication(GarbageRequest garbageRequest) {
         log.info("Publishing update-garbage-application event for applications count: {}",
@@ -79,12 +81,14 @@ public class GarbageRepositoryImpl implements GarbageRepository {
         producer.push(config.getUpdateGarbageApplicationTopic(), toPersisterPayload(garbageRequest));
     }
 
+    /** {@inheritDoc} */
     @Override
     public void saveConnectionLog(GarbageConnectionLog connectionLog) {
         log.info("Publishing save-garbage-connection-log for requestNo: {}", connectionLog.getRequestNo());
         producer.push(config.getSaveConnectionLogTopic(), toPersisterPayload(connectionLog));
     }
 
+    /** {@inheritDoc} */
     @Override
     public void updateConnectionLog(GarbageConnectionLog connectionLog) {
         log.info("Publishing update-garbage-connection-log for requestNo: {}, workflowStatus: {}",
@@ -92,18 +96,21 @@ public class GarbageRepositoryImpl implements GarbageRepository {
         producer.push(config.getUpdateConnectionLogTopic(), toPersisterPayload(connectionLog));
     }
 
+    /** {@inheritDoc} */
     @Override
     public void saveMonthlyBill(GarbageMonthlyRentPayment monthlyRentPayment) {
         log.info("Publishing save-garbage-monthly-bill for billNo: {}", monthlyRentPayment.getBillNo());
         producer.push(config.getMonthlyRentPaymentSaveTopic(), toPersisterPayload(monthlyRentPayment));
     }
 
+    /** {@inheritDoc} */
     @Override
     public void saveBillGenerate(GarbageBillGenerate billGenerate) {
         log.info("Publishing save-garbage-scheduler-log for garbageId: {}", billGenerate.getGarbageId());
         producer.push(config.getSchedulerLogTopic(), toPersisterPayload(billGenerate));
     }
 
+    /** {@inheritDoc} */
     @Override
     public List<GarbageApplication> getGarbageApplications(GarbageSearchCriteria criteria) {
         List<Object> params = new ArrayList<>();
@@ -112,6 +119,7 @@ public class GarbageRepositoryImpl implements GarbageRepository {
         return jdbcTemplate.query(query, rowMapper, params.toArray());
     }
 
+    /** {@inheritDoc} */
     @Override
     public Integer getApplicationsCount(GarbageSearchCriteria criteria) {
         List<Object> params = new ArrayList<>();
@@ -120,6 +128,7 @@ public class GarbageRepositoryImpl implements GarbageRepository {
         return jdbcTemplate.queryForObject(query, Integer.class, params.toArray());
     }
 
+    /** {@inheritDoc} */
     @Override
     public List<GarbageConnectionLog> getConnectionLogs(String propertyId, String applicationNo) {
         StringBuilder query = new StringBuilder("SELECT * FROM ug_gc_connection_log WHERE 1=1 ");
@@ -165,6 +174,7 @@ public class GarbageRepositoryImpl implements GarbageRepository {
         }, params.toArray());
     }
 
+    /** {@inheritDoc} */
     @Override
     public List<GarbageMonthlyRentPayment> getMonthlyPayments(String applicationNo, String tenantId) {
         StringBuilder query = new StringBuilder("SELECT * FROM ug_gc_monthly_rent_payment WHERE application_no = ? ");

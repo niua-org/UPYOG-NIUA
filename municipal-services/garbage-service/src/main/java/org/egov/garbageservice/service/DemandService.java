@@ -33,6 +33,9 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.*;
 
+/**
+ * Creates and updates billing demands for garbage rent, penalty, and rebate.
+ */
 @Service
 @Slf4j
 public class DemandService {

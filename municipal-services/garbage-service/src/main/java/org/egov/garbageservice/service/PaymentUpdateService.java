@@ -41,6 +41,13 @@ public class PaymentUpdateService {
     @Autowired
     private WorkflowService workflowService;
 
+    /**
+     * Converts a Kafka payment record and applies it to the matching garbage bill.
+     *
+     * @param record payment-create message body
+     * @param topic source topic
+     * @throws JsonProcessingException when the record cannot be read as a payment
+     */
     public void process(HashMap<String, Object> record, String topic) throws JsonProcessingException {
         try {
             PaymentRequest paymentRequest = mapper.convertValue(record, PaymentRequest.class);
@@ -51,6 +58,12 @@ public class PaymentUpdateService {
         }
     }
 
+    /**
+     * Records a garbage-service collection payment and marks the application paid.
+     *
+     * @param paymentRequest collection payment
+     * @param topic source topic
+     */
     public void process(PaymentRequest paymentRequest, String topic) {
         if (paymentRequest == null || paymentRequest.getPayment() == null
                 || paymentRequest.getPayment().getPaymentDetails() == null

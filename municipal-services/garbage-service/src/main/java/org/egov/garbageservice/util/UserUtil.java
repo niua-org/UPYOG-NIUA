@@ -92,6 +92,13 @@ public class UserUtil {
         }
     }
 
+    /**
+     * Parses a date string into epoch milliseconds.
+     *
+     * @param date date text
+     * @param format {@link java.text.SimpleDateFormat} pattern
+     * @return epoch milliseconds, or null when date is null or cannot be parsed
+     */
     public Long dateToLong(String date, String format) {
         if (date == null) return null;
         try {
@@ -117,6 +124,11 @@ public class UserUtil {
         userInfo.setUserName(mobileNumber);
     }
 
+    /**
+     * Returns the citizen role attached to a newly created garbage user.
+     *
+     * @return citizen role
+     */
     public Role getCitizenRole() {
         Role role = new Role();
         role.setCode(GrbgConstants.ROLE_CITIZEN_CODE);

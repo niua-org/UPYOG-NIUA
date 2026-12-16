@@ -13,6 +13,12 @@ public class Producer {
 
     private final KafkaTemplate<String, Object> kafkaTemplate;
 
+    /**
+     * Sends one message to a Kafka topic.
+     *
+     * @param topic destination topic
+     * @param value message body
+     */
     public void push(String topic, Object value) {
         kafkaTemplate.send(topic, value);
     }

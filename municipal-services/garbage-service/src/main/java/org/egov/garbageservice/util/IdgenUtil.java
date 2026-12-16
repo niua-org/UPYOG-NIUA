@@ -54,10 +54,27 @@ public class IdgenUtil {
         this.idGenRepository = idGenRepository;
     }
 
+    /**
+     * Asks the idgen service for the next formatted ids.
+     *
+     * @param requestInfo caller context
+     * @param tenantId tenant id
+     * @param idName idgen name
+     * @param idFormat idgen format
+     * @param count number of ids
+     * @return generated ids
+     */
     public List<String> getIdList(RequestInfo requestInfo, String tenantId, String idName, String idFormat, Integer count) {
         return idGenRepository.getIdList(requestInfo, tenantId, idName, idFormat, count);
     }
 
+    /**
+     * Generates one garbage application number.
+     *
+     * @param requestInfo caller context
+     * @param tenantId tenant id
+     * @return application number
+     */
     public String generateApplicationNumber(RequestInfo requestInfo, String tenantId) {
         List<String> ids = getIdList(requestInfo, tenantId, applicationNumName, applicationNumFormat, 1);
         if (CollectionUtils.isEmpty(ids)) {
@@ -67,6 +84,13 @@ public class IdgenUtil {
         return ids.get(0);
     }
 
+    /**
+     * Generates one garbage number.
+     *
+     * @param requestInfo caller context
+     * @param tenantId tenant id
+     * @return garbage number
+     */
     public String generateGarbageNumber(RequestInfo requestInfo, String tenantId) {
         List<String> ids = getIdList(requestInfo, tenantId, garbageNumName, garbageNumFormat, 1);
         if (CollectionUtils.isEmpty(ids)) {
@@ -76,6 +100,14 @@ public class IdgenUtil {
         return ids.get(0);
     }
 
+    /**
+     * Generates a disconnect, reconnect, or permanent-disconnect request number.
+     *
+     * @param requestInfo caller context
+     * @param tenantId tenant id
+     * @param type connection request type
+     * @return request number used as the workflow business id
+     */
     public String generateRequestNumber(RequestInfo requestInfo, String tenantId, String type) {
         String idName = disconnectionNumName;
         String idFormat = disconnectionNumFormat;

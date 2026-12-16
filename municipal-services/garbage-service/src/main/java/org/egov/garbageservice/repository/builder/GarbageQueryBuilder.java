@@ -54,6 +54,14 @@ public class GarbageQueryBuilder {
     private static final String COUNT_QUERY = "SELECT count(DISTINCT app.id) FROM ug_gc_application app "
             + "LEFT OUTER JOIN ug_gc_specification spec ON spec.garbage_id = app.id ";
 
+    /**
+     * Builds the application search SQL and appends bind values to params.
+     * Scheduler calls return every matching row. Other calls page distinct applications first.
+     *
+     * @param criteria search filters
+     * @param params bind values, appended in query order
+     * @return SQL text
+     */
     public String buildSearchQuery(GarbageSearchCriteria criteria, List<Object> params) {
         String orderDirection = "ASC".equalsIgnoreCase(criteria.getOrderBy()) ? "ASC" : "DESC";
 
@@ -85,6 +93,13 @@ public class GarbageQueryBuilder {
                 + " ORDER BY app.created_time " + orderDirection + ", clog.created_time DESC";
     }
 
+    /**
+     * Builds the distinct-application count SQL and appends bind values to params.
+     *
+     * @param criteria search filters
+     * @param params bind values, appended in query order
+     * @return SQL text
+     */
     public String buildCountQuery(GarbageSearchCriteria criteria, List<Object> params) {
         StringBuilder query = new StringBuilder(COUNT_QUERY);
         buildWhereClause(query, criteria, params);

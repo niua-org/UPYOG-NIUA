@@ -244,6 +244,12 @@ public class UserService {
         return userUtil.userCall(userSearchRequest, uri);
     }
 
+    /**
+     * Loads users for the given search request.
+     *
+     * @param userSearchRequest user search criteria
+     * @return matching users
+     */
     public UserDetailResponse getUser(UserSearchRequest userSearchRequest) {
         return searchUser(userSearchRequest);
     }
@@ -282,6 +288,14 @@ public class UserService {
         enrichApplicationWithUserDetails(application, criteria, null);
     }
 
+    /**
+     * Fills applicant name and contact from the user service.
+     * Tenant applications use tenantUuid. Owner applications use ownerUuid.
+     *
+     * @param application application to enrich
+     * @param criteria search criteria used for the tenant when the application has none
+     * @param requestInfo caller context forwarded to the user service
+     */
     public void enrichApplicationWithUserDetails(GarbageApplication application, GarbageSearchCriteria criteria, RequestInfo requestInfo) {
         Set<String> uuidsToFetch = new HashSet<>();
         if (StringUtils.isNotBlank(application.getTenantUuid())) {
@@ -325,6 +339,15 @@ public class UserService {
         }
     }
 
+    /**
+     * Maps a user-service user onto the applicant shown with a garbage application.
+     *
+     * @param user user-service record
+     * @param applicantUuid owner or tenant uuid
+     * @param applicationNo garbage application number
+     * @param auditDetails audit details carried with the applicant
+     * @return applicant detail, or null when user is null
+     */
     public ApplicantDetail convertUserToApplicantDetail(User user, String applicantUuid, String applicationNo, AuditDetails auditDetails) {
         if (user == null) {
             return null;
@@ -345,6 +368,13 @@ public class UserService {
                 .build();
     }
 
+    /**
+     * Builds a citizen user search for one tenant.
+     *
+     * @param tenantId tenant id
+     * @param requestInfo caller context
+     * @return search request limited to active citizens
+     */
     public UserSearchRequest getBaseUserSearchRequest(String tenantId, RequestInfo requestInfo) {
         return UserSearchRequest.builder()
                 .requestInfo(requestInfo)

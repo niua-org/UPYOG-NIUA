@@ -71,6 +71,7 @@ public class GarbageServiceImpl implements GarbageService {
         this.objectMapper = objectMapper;
     }
 
+    /** {@inheritDoc} */
     @Override
     public GarbageResponse create(GarbageRequest garbageRequest) {
         if (garbageRequest != null && !CollectionUtils.isEmpty(garbageRequest.getGarbageApplications())) {
@@ -244,6 +245,7 @@ public class GarbageServiceImpl implements GarbageService {
         return GarbageResponse.of(responseInfo, garbageRequest.getGarbageApplications());
     }
 
+    /** {@inheritDoc} */
     @Override
     public GarbageResponse update(GarbageRequest garbageRequest) {
         log.info("Processing update GarbageRequest for applications count: {}",
@@ -637,6 +639,7 @@ public class GarbageServiceImpl implements GarbageService {
         }
     }
 
+    /** {@inheritDoc} */
     @Override
     public GarbageResponse search(GarbageSearchCriteria criteria, RequestInfo requestInfo) {
         log.info("Searching garbage applications with criteria: {}", criteria);
@@ -785,6 +788,7 @@ public class GarbageServiceImpl implements GarbageService {
         return response;
     }
 
+    /** {@inheritDoc} */
     @Override
     public Integer getApplicationsCount(GarbageSearchCriteria criteria, RequestInfo requestInfo) {
         return garbageRepository.getApplicationsCount(criteria);
@@ -1003,11 +1007,13 @@ public class GarbageServiceImpl implements GarbageService {
     }
 
 
+    /** {@inheritDoc} */
     @Override
     public List<GarbageConnectionLog> searchConnectionHistory(String propertyId, String applicationNo, RequestInfo requestInfo) {
         return garbageRepository.getConnectionLogs(propertyId, applicationNo);
     }
 
+    /** {@inheritDoc} */
     @Override
     public List<GarbageMonthlyRentPayment> searchBills(String applicationNo, String tenantId, RequestInfo requestInfo) {
         if (StringUtils.isBlank(applicationNo)) {

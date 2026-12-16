@@ -33,6 +33,12 @@ public class GarbageRowMapper implements ResultSetExtractor<List<GarbageApplicat
         this.objectMapper = objectMapper;
     }
 
+    /**
+     * Groups joined application, specification, document, and connection-log rows into applications.
+     *
+     * @param rs search result
+     * @return one application per id, with child rows attached
+     */
     @Override
     public List<GarbageApplication> extractData(ResultSet rs) throws SQLException, DataAccessException {
         Map<String, GarbageApplication> applicationMap = new LinkedHashMap<>();

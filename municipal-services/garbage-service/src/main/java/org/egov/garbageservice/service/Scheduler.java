@@ -37,6 +37,10 @@ public class Scheduler {
     private final DemandService demandService;
     private final UserService userService;
 
+    /**
+     * Nightly job that creates monthly demands for active approved applications.
+     * Disconnected and permanently disconnected connections are skipped.
+     */
     @Scheduled(cron = "${gc.scheduler.cron:${grbg.scheduler.cron:0 0 1 * * ?}}")
     @SchedulerLock(name = "GarbageScheduler_generateDemand", lockAtLeastFor = "PT10M", lockAtMostFor = "PT30M")
     public void generateDemands() {
@@ -45,6 +49,13 @@ public class Scheduler {
         process(today, RequestInfo.builder().build());
     }
 
+    /**
+     * Runs the same billing pass as the nightly job for one date.
+     *
+     * @param requestInfo caller context
+     * @param billingDate billing date, or today when null
+     * @return summary of the run
+     */
     public String triggerManually(RequestInfo requestInfo, LocalDate billingDate) {
         LocalDate date = (billingDate != null ? billingDate : LocalDate.now());
         log.info("Manual scheduler trigger for date: {}", date);

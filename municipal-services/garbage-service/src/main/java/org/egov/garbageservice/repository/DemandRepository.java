@@ -84,6 +84,13 @@ public class DemandRepository {
     @Autowired
     private ObjectMapper objectMapper;
 
+    /**
+     * Creates demands in the billing service.
+     *
+     * @param requestInfo caller context
+     * @param demands demands to create
+     * @return demands returned by the billing service
+     */
     public List<Demand> saveDemand(RequestInfo requestInfo, List<Demand> demands) {
         StringBuilder url = new StringBuilder(config.getBillingHost());
         url.append(config.getDemandCreateEndpoint());
@@ -98,6 +105,13 @@ public class DemandRepository {
         return response.getDemands();
     }
 
+    /**
+     * Updates existing demands in the billing service.
+     *
+     * @param requestInfo caller context
+     * @param demands demands to update
+     * @return demands returned by the billing service
+     */
     public List<Demand> updateDemand(RequestInfo requestInfo, List<Demand> demands) {
         StringBuilder url = new StringBuilder(config.getBillingHost());
         url.append(config.getDemandUpdateEndpoint());
