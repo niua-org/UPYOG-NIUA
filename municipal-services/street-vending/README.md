@@ -280,3 +280,29 @@ The **Street Vending (SV)** module enables urban local bodies (ULBs) to manage a
 
 The README now accurately reflects the current state of your codebase with all the modern Spring Boot 3.x features and security enhancements you've implemented.
 
+
+
+---
+
+## Citizen Identity & Address Integration (`egov-user`)
+
+### Database Changes
+- **`eg_sv_street_vending_detail`** & **`eg_sv_street_vending_detail_auditdetails`** (`V20261207163500__sv_add_user_uuid_and_address_ids.sql`):
+  - Added `vendor_uuid`, `permanent_address_id`, and `correspondence_address_id` (with indexes).
+- **`eg_sv_vendor_detail`** & **`eg_sv_vendor_detail_auditdetails`**:
+  - Dropped self-referential FK `eg_sv_vendor_detail_vendor_id_fk` and renamed `vendor_id` to `vendor_user_uuid`.
+  - Stores dependent/family member rows (`SPOUSE`, `DEPENDENT`, etc.); the primary `VENDOR` identity is stored in `egov-user` via `vendor_uuid`.
+- Personal addresses (`PERMANENT` and `CORRESPONDENCE`) are stored in `eg_user_address` via `egov-user` instead of `eg_sv_address_detail`.
+
+### Search Endpoints
+- **`POST /street-vending/_search`**: Returns a lightweight summary list (`applicationId`, `tenantId`, `applicationNo`, primary `VENDOR` `name`, `vendingActivity`, `vendingZone`, `vendingZoneValue`, `applicationStatus`, `validityDate`).
+- **`POST /street-vending/_detailsearch`**: Requires `applicationNumber` and returns the full application detail with primary vendor fields and personal addresses enriched from `egov-user`.
+
+### Configuration Properties (`application.properties`)
+```properties
+egov.user.address.create.path=user/address/_create
+egov.user.address.search.path=user/address/_search
+egov.user.auto.create=true
+egov.user.address.auto.create=true
+sv.onbehalf.roles=SVCEMP
+```

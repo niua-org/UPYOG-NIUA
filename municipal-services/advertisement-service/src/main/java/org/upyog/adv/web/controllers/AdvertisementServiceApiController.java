@@ -7,9 +7,6 @@ import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
 import org.egov.tracer.model.CustomException;
 import org.springframework.util.CollectionUtils;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.upyog.adv.config.BookingConfiguration;
-import java.util.Map;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -55,8 +52,6 @@ public class AdvertisementServiceApiController {
 	private final AdvertisementValidationService validationService;
 	private final BookingService bookingService;
 	private final DemandService demandService;
-	private final BookingBackfillService bookingBackfillService;
-	private final BookingConfiguration bookingConfiguration;
 
 	@Operation(summary = "Create Advertisement Booking", description = "Creates a new advertisement booking with all the required details")
 	@RequestMapping(value = "/v1/_create", method = RequestMethod.POST)

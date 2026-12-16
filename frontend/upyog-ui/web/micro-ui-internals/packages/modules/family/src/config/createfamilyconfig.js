@@ -1,8 +1,9 @@
 /**
  * @file createfamilyconfig.js
- * @description Configuration for the Create Family Flow
- * 
- * 
+ * @description Configuration for the Create Family flow, including the detail
+ * review step and the unified Preview step for member review, form preview,
+ * self-attested upload, and submission.
+ *
  * @usage
  * Used to define steps and navigation in the PPP.
  */
@@ -181,7 +182,7 @@ export const createfamilyconfig =
                 "route": "checkPage",
                 "component": "FamilyCheckPage",
                 "key": "checkPage",
-                "nextStep": null,
+                "nextStep": "previewDetails",
                 "isMandatory": true,
                 "type": "component",
                 "timeLine": [{ 
@@ -191,6 +192,24 @@ export const createfamilyconfig =
                 "texts": { 
                     "submitBarLabel": "COMMON_NEXT", 
                     "header": "ES_TITLE_CHECK_YOUR_DETAILS" 
+                }
+            }]
+        },
+        {
+            "head": "FAMILY_PREVIEW",
+            "body": [{
+                "route": "previewDetails",
+                "component": "FamilyPreviewDetails",
+                "key": "previewDetails",
+                "nextStep": null,
+                "isMandatory": true,
+                "type": "component",
+                "timeLine": [{
+                    "currentStep": 9,
+                    "actions": "FAMILY_PREVIEW"
+                }],
+                "texts": {
+                    "header": "FAMILY_PREVIEW"
                 }
             }]
         }

@@ -19,10 +19,14 @@ import java.util.Arrays;
 import java.util.List;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+
+import org.egov.tracer.model.CustomException;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -43,17 +47,30 @@ public class MessageControllerTest {
     private MessageService messageService;
 
     @Test
+    public void test_duplicate_records_custom_exception_returns_tracer_errors_shape() throws Exception {
+        when(messageService.getFilteredMessages(any(MessageSearchCriteria.class)))
+                .thenThrow(new CustomException("DUPLICATE_RECORDS", "duplicate row"));
+        mockMvc.perform(get("/messages")
+                .param("tenantId", TENANT_ID)
+                .param("locale", LOCALE)
+                .param("module", "wcms"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.Errors[0].code").value("DUPLICATE_RECORDS"));
+    }
+
+    @Test
     public void test_should_fetch_messages_for_given_locale_via_get_endpoint() throws Exception {
         final List<Message> modelMessages = getModelMessages();
         final MessageSearchCriteria searchCriteria = MessageSearchCriteria.builder()
             .locale(LOCALE)
             .tenantId(new Tenant(TENANT_ID))
-            .module(null)
+            .module("wcms")
             .build();
         when(messageService.getFilteredMessages(searchCriteria)).thenReturn(modelMessages);
         mockMvc.perform(get("/messages")
             .param("tenantId", TENANT_ID)
-            .param("locale", LOCALE))
+            .param("locale", LOCALE)
+            .param("module", "wcms"))
             .andExpect(status().isOk())
             .andExpect(content().contentType(MediaType.APPLICATION_JSON_UTF8))
             .andExpect(content().json(getFileContents("messagesResponse.json")));
@@ -119,11 +136,11 @@ public class MessageControllerTest {
             .contentType(MediaType.APPLICATION_JSON_UTF8))
             .andExpect(status().isBadRequest())
             .andExpect(content().contentType(MediaType.APPLICATION_JSON_UTF8))
-            .andExpect(content().string(containsString("createMessages.messageRequest.messages[1].message: may not be empty")))
-            .andExpect(content().string(containsString("createMessages.messageRequest.messages[1].module: may not be empty")))
-            .andExpect(content().string(containsString("createMessages.messageRequest.messages[1].code: may not be empty")))
-            .andExpect(content().string(containsString("createMessages.messageRequest.messages[1].locale: may not be empty")))
-            .andExpect(content().string(containsString("createMessages.messageRequest.tenantId: may not be empty")));
+            .andExpect(content().string(containsString("createMessages.messageRequest.messages[1].message: must not be empty")))
+            .andExpect(content().string(containsString("createMessages.messageRequest.messages[1].module: must not be empty")))
+            .andExpect(content().string(containsString("createMessages.messageRequest.messages[1].code: must not be empty")))
+            .andExpect(content().string(containsString("createMessages.messageRequest.messages[1].locale: must not be empty")))
+            .andExpect(content().string(containsString("createMessages.messageRequest.tenantId: must not be empty")));
     }
 
     @Test
@@ -147,11 +164,11 @@ public class MessageControllerTest {
             .contentType(MediaType.APPLICATION_JSON_UTF8))
             .andExpect(status().isBadRequest())
             .andExpect(content().contentType(MediaType.APPLICATION_JSON_UTF8))
-            .andExpect(content().string(containsString("update.messageRequest.messages[1].message: may not be empty")))
-            .andExpect(content().string(containsString("update.messageRequest.messages[1].code: may not be empty")))
-            .andExpect(content().string(containsString("update.messageRequest.locale: may not be empty")))
-            .andExpect(content().string(containsString("update.messageRequest.tenantId: may not be empty")))
-            .andExpect(content().string(containsString("update.messageRequest.module: may not be empty")));
+            .andExpect(content().string(containsString("update.messageRequest.messages[1].message: must not be empty")))
+            .andExpect(content().string(containsString("update.messageRequest.messages[1].code: must not be empty")))
+            .andExpect(content().string(containsString("update.messageRequest.locale: must not be empty")))
+            .andExpect(content().string(containsString("update.messageRequest.tenantId: must not be empty")))
+            .andExpect(content().string(containsString("update.messageRequest.module: must not be empty")));
     }
 
     @Test

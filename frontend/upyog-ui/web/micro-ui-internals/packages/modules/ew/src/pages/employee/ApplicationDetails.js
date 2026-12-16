@@ -137,7 +137,7 @@ const EWApplicationDetails = () => {
         timelineStatusPrefix={"EW_COMMON_STATUS_"}
         forcedActionPrefix={"EMPLOYEE_EW"}
         statusAttribute={"state"}
-        MenuStyle={{ color: "#FFFFFF", fontSize: "18px" }}
+        MenuStyle={{ color: "var(--white)", fontSize: "18px" }}
       />
     </div>
   );

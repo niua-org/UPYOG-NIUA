@@ -279,6 +279,7 @@ public class UserIdentityResolutionService {
     /**
      * Batch-fetches users by UUID in a single {@code /user/_search} call.
      */
+    // Batch-fetches users in a single /user/_search call to avoid N+1 HTTP calls
     public Map<String, User> fetchUsersMap(RequestInfo requestInfo, Collection<String> uuids) {
         if (CollectionUtils.isEmpty(uuids)) {
             return Collections.emptyMap();

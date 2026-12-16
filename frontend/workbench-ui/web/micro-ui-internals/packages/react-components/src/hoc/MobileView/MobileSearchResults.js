@@ -56,10 +56,10 @@ const MobileSearchResults = ({ config, data, isLoading, isFetching,fullConfig })
         limit: 10, 
     },
 });
-
+//  We don't need to register offset and limit as they are already registered in useForm's defaultValues. But if you want to register them explicitly, you can do so in a useEffect hook like this:
     useEffect(() => {
-      register("offset", 0);
-      register("limit", 10);
+      register("offset");
+      register("limit");
   }, [register]);
 
     function onPageSizeChange(e) {

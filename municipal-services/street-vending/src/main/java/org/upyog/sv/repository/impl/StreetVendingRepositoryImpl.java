@@ -13,6 +13,7 @@ import org.springframework.stereotype.Repository;
 import org.upyog.sv.config.StreetVendingConfiguration;
 import org.upyog.sv.kafka.producer.Producer;
 import org.upyog.sv.repository.StreetVendingRepository;
+import org.upyog.sv.web.models.Address;
 import org.upyog.sv.repository.querybuilder.StreetVendingQueryBuilder;
 import org.upyog.sv.repository.rowmapper.StreetVendingApplicationRowMapper;
 import org.upyog.sv.repository.rowmapper.StreetVendingDraftApplicationRowMapper;
@@ -228,5 +229,4 @@ public class StreetVendingRepositoryImpl implements StreetVendingRepository {
 	    return !result.isEmpty();
 	}
 
-	
 }

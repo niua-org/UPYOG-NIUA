@@ -115,7 +115,9 @@ public class StreetyVendingNotificationServiceImpl implements StreetyVendingNoti
 		String tenantId = request.getStreetVendingDetail().getTenantId();
 		List<String> toUsers = new ArrayList<>();
 		StreetVendingDetail	decryptedDetail = decrypt.decryptObject(request.getStreetVendingDetail(), request.getRequestInfo());
-		String mobileNumber = decryptedDetail.getVendorDetail().get(0).getMobileNo();
+		String mobileNumber = (decryptedDetail.getVendorDetail() != null && !decryptedDetail.getVendorDetail().isEmpty())
+				? decryptedDetail.getVendorDetail().get(0).getMobileNo()
+				: null;
 		log.info("mobileNumber for SV EVENT: " +  mobileNumber);
 		Map<String, String> mapOfPhoneNoAndUUIDs = util.fetchUserUUIDs(mobileNumber, request.getRequestInfo(), tenantId, request.getStreetVendingDetail());
 

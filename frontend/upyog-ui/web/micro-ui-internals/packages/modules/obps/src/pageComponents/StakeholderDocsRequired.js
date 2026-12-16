@@ -31,7 +31,7 @@ const StakeholderDocsRequired = ({ onSelect, onSkip, config }) => {
       {/* <div style={isopenlink?{marginTop:"60px", width:isCitizenUrl?"100%":"70%", marginLeft:"auto",marginRight:"auto"}:{}}> */}
       <Card>
         <CardHeader>{t(`BPA_NEW_BUILDING_HEADER`)}</CardHeader>
-        {/* <CitizenInfoLabel className="custom-style" textStyle={{color:"#0B0C0C"}} text={t(`BPA_DOCS_REQUIRED_TIME`)} showInfo={false} /> */}
+        {/* <CitizenInfoLabel className="custom-style" textStyle={{color:"var(--text-primary)"}} text={t(`BPA_DOCS_REQUIRED_TIME`)} showInfo={false} /> */}
         <CardText className="obps-docs-required-card">{t(`BPA_NEW_BUILDING_PERMIT_DESCRIPTION`)}</CardText>
         {isLoading ?
           <Loader /> :
