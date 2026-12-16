@@ -131,4 +131,7 @@ public class GarbageServiceConfig {
 
     @Value("${gc.action.reconnection}")
     private List<String> reconnectionActions;
+
+    @Value("${gc.employee.roles}")
+    private List<String> employeeRoles;
 }

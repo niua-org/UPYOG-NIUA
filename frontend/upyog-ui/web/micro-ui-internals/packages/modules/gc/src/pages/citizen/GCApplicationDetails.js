@@ -173,11 +173,6 @@ const GCTenantsSection = ({ childApps, isEmployee }) => {
   );
 };
 
-const historyLabel = (t, key, fallback) => {
-  const value = t(key);
-  return value && value !== key ? value : fallback;
-};
-
 const HistoryIcon = ({ type }) => {
   if (type === "PAYMENT") {
     return (
@@ -206,22 +201,22 @@ const HistoryIcon = ({ type }) => {
 
 const GCHistorySection = ({ onOpenModal }) => {
   const { t } = useTranslation();
-  const viewLabel = historyLabel(t, "GC_VIEW_DETAILS", "View details");
+  const viewLabel = t("GC_VIEW_DETAILS");
   const cards = [
     {
       type: "PAYMENT",
-      title: historyLabel(t, "GC_PAYMENT_HISTORY", "Payment history"),
-      subtitle: historyLabel(t, "GC_PAYMENT_HISTORY_DESC_SHORT", "Bills and receipts for this connection"),
+      title: t("GC_PAYMENT_HISTORY"),
+      subtitle: t("GC_PAYMENT_HISTORY_DESC_SHORT"),
     },
     {
       type: "RECONNECTION",
-      title: historyLabel(t, "GC_RECONNECTION_HISTORY", "Reconnection history"),
-      subtitle: historyLabel(t, "GC_RECONNECTION_HISTORY_DESC_SHORT", "Times this connection was restored"),
+      title: t("GC_RECONNECTION_HISTORY"),
+      subtitle: t("GC_RECONNECTION_HISTORY_DESC_SHORT"),
     },
     {
       type: "DISCONNECTION",
-      title: historyLabel(t, "GC_DISCONNECTION_HISTORY", "Disconnection history"),
-      subtitle: historyLabel(t, "GC_DISCONNECTION_HISTORY_DESC_SHORT", "Times this connection was disconnected"),
+      title: t("GC_DISCONNECTION_HISTORY"),
+      subtitle: t("GC_DISCONNECTION_HISTORY_DESC_SHORT"),
     },
   ];
 
@@ -231,7 +226,7 @@ const GCHistorySection = ({ onOpenModal }) => {
         <div className="app-details-section-title-wrap">
           <span className="app-details-section-accent-bar" />
           <CardSectionHeader className="app-details-section-title">
-            {historyLabel(t, "GC_HISTORY", "History")}
+            {t("GC_HISTORY")}
           </CardSectionHeader>
         </div>
       </div>

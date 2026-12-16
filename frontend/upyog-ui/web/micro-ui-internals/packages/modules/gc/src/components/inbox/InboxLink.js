@@ -44,14 +44,6 @@ const InboxLinks = ({ parentRoute, businessService }) => {
     setLinks(linksToShow);
   }, []);
 
-  const linkLabel = (key) => {
-    const value = t(key);
-    if (value && value !== key) return value;
-    if (key === "GC_APPLICATION_SEARCH") return "Search application";
-    if (key === "GC_NEW_APPLICATION") return "New application";
-    return key;
-  };
-
   const GetLogo = () => (
     <div className="header">
       <span className="logo">
@@ -71,7 +63,7 @@ const InboxLinks = ({ parentRoute, businessService }) => {
           {links.map(({ link, text, hyperlink = false, roles = [] }, index) => {
             return (
               <span className="link" key={index}>
-                {hyperlink ? <a href={link}>{linkLabel(text)}</a> : <Link to={link}>{linkLabel(text)}</Link>}
+                {hyperlink ? <a href={link}>{t(text)}</a> : <Link to={link}>{t(text)}</Link>}
               </span>
             );
           })}

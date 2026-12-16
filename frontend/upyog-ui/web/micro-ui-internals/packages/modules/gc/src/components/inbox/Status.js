@@ -17,19 +17,6 @@ import StatusCount from "./StatusCount";
  * - `businessServices`: Array of business service codes to fetch statuses for
  * - `statusMap`: Map of status UUIDs to their count for display
  */
-const readableStatus = (code = "") =>
-  String(code)
-    .toLowerCase()
-    .split("_")
-    .filter(Boolean)
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(" ");
-
-const translatedOr = (t, key, fallback) => {
-  const value = t(key);
-  return value && value !== key ? value : fallback;
-};
-
 const Status = ({ onAssignmentChange, searchParams, businessServices, statusMap }) => {
   const { t } = useTranslation();
   const [moreStatus, showMoreStatus] = useState(false);
@@ -37,7 +24,7 @@ const Status = ({ onAssignmentChange, searchParams, businessServices, statusMap 
   const { data: statusData, isLoading } = Digit.Hooks.useApplicationStatusGeneral({ businessServices }, {});
   const { userRoleStates } = statusData || {};
 
-  const translateState = (state) => translatedOr(t, `GC_STATUS_${state.applicationStatus}`, readableStatus(state.applicationStatus));
+  const translateState = (state) => t(`GC_STATUS_${state.applicationStatus}`);
 
   const statusOptions = (userRoleStates || [])
     .filter((state) => !state.isTerminateState && state.applicationStatus)
@@ -58,7 +45,7 @@ const Status = ({ onAssignmentChange, searchParams, businessServices, statusMap 
   return statusOptions.length > 0 ? (
     <div className="status-container">
       <div className="filter-label gc-status-text-style">
-        {translatedOr(t, "GC_COMMON_TABLE_COL_STATUS_LABEL", "Status")}
+        {t("GC_COMMON_TABLE_COL_STATUS_LABEL")}
       </div>
       {statusOptions.slice(0, 4).map((option) => (
         <StatusCount
@@ -85,7 +72,7 @@ const Status = ({ onAssignmentChange, searchParams, businessServices, statusMap 
             ))}
 
           <div className="filter-button" onClick={() => showMoreStatus(!moreStatus)}>
-            {moreStatus ? translatedOr(t, "ES_COMMON_LESS", "Less") : translatedOr(t, "ES_COMMON_MORE", "More")}
+            {moreStatus ? t("ES_COMMON_LESS") : t("ES_COMMON_MORE")}
           </div>
         </React.Fragment>
       )}

@@ -721,6 +721,8 @@ public class GarbageServiceImpl implements GarbageService {
             propertyService.enrichApplicationWithPropertyDetails(application, requestInfo);
         }
 
+        boolean detailSearch = isDetailSearch(criteria);
+        if (detailSearch) {
         // Link child tenant applications into owner's childGarbageApplications
         Map<String, List<GarbageApplication>> tenantAppsByProp = applications.stream()
                 .filter(a -> a.getGarbageSpecification() != null && GrbgConstants.PROPERTY_TYPE_TENANT.equalsIgnoreCase(a.getGarbageSpecification().getPropertyType()))
@@ -756,8 +758,29 @@ public class GarbageServiceImpl implements GarbageService {
                 }
             }
         }
+        }
 
-        Integer totalCount = garbageRepository.getApplicationsCount(criteria);
+        boolean citizenRestricted = isCitizenSearch(criteria, requestInfo);
+        if (citizenRestricted) {
+            String callerUuid = requestInfo.getUserInfo().getUuid();
+            applications = applications.stream()
+                    .filter(app -> matchesCitizenUuid(app, callerUuid))
+                    .collect(Collectors.toList());
+            if (CollectionUtils.isEmpty(applications)) {
+                ResponseInfo responseInfo = responseInfoFactory.createResponseInfoFromRequestInfo(requestInfo, true);
+                GarbageResponse emptyResp = GarbageResponse.of(responseInfo, Collections.emptyList());
+                emptyResp.setTotalCount(0);
+                return emptyResp;
+            }
+        }
+
+        if (!detailSearch) {
+            for (GarbageApplication application : applications) {
+                retainBasicDetails(application);
+            }
+        }
+
+        Integer totalCount = citizenRestricted ? applications.size() : garbageRepository.getApplicationsCount(criteria);
         ResponseInfo responseInfo = responseInfoFactory.createResponseInfoFromRequestInfo(requestInfo, true);
         GarbageResponse response = GarbageResponse.of(responseInfo, applications);
         if (totalCount != null) {
@@ -769,6 +792,69 @@ public class GarbageServiceImpl implements GarbageService {
     @Override
     public Integer getApplicationsCount(GarbageSearchCriteria criteria, RequestInfo requestInfo) {
         return garbageRepository.getApplicationsCount(criteria);
+    }
+
+    private boolean isCitizenSearch(GarbageSearchCriteria criteria, RequestInfo requestInfo) {
+        if (criteria != null && Boolean.TRUE.equals(criteria.getIsSchedulerCall())) {
+            return false;
+        }
+        if (requestInfo == null || requestInfo.getUserInfo() == null) {
+            return false;
+        }
+        return !hasWorkflowRole(requestInfo.getUserInfo());
+    }
+
+    private boolean hasWorkflowRole(org.egov.common.contract.request.User user) {
+        if (user == null || CollectionUtils.isEmpty(user.getRoles()) || CollectionUtils.isEmpty(config.getEmployeeRoles())) {
+            return false;
+        }
+        for (Role role : user.getRoles()) {
+            if (role == null || StringUtils.isBlank(role.getCode())) {
+                continue;
+            }
+            for (String employeeRole : config.getEmployeeRoles()) {
+                if (StringUtils.isNotBlank(employeeRole) && role.getCode().equalsIgnoreCase(employeeRole.trim())) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private boolean isDetailSearch(GarbageSearchCriteria criteria) {
+        return criteria != null && (!CollectionUtils.isEmpty(criteria.getResolvedApplicationNumbers())
+                || !CollectionUtils.isEmpty(criteria.getResolvedGarbageNumbers()));
+    }
+
+    private void retainBasicDetails(GarbageApplication app) {
+        if (app == null) {
+            return;
+        }
+        app.setDocuments(new ArrayList<>());
+        app.setConnectionLogs(new ArrayList<>());
+        app.setChildGarbageApplications(new ArrayList<>());
+        app.setAdditionalDetail(null);
+    }
+
+    private boolean matchesCitizenUuid(GarbageApplication app, String callerUuid) {
+        if (app == null || StringUtils.isBlank(callerUuid)) {
+            return false;
+        }
+        if (callerUuid.equalsIgnoreCase(app.getOwnerUuid()) || callerUuid.equalsIgnoreCase(app.getTenantUuid())) {
+            return true;
+        }
+        if (app.getAuditDetails() != null && callerUuid.equalsIgnoreCase(app.getAuditDetails().getCreatedBy())) {
+            return true;
+        }
+        if (app.getAdditionalDetail() != null && app.getAdditionalDetail().has("coOwners")
+                && app.getAdditionalDetail().get("coOwners").isArray()) {
+            for (com.fasterxml.jackson.databind.JsonNode coOwner : app.getAdditionalDetail().get("coOwners")) {
+                if (callerUuid.equalsIgnoreCase(coOwner.path("uuid").asText(null))) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private void validateOwnerAuthorization(GarbageApplication existingApp, RequestInfo requestInfo) {
