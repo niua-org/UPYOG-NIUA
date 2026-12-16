@@ -546,25 +546,24 @@
     margin-left: 8px;
     display: inline-block;
     vertical-align: middle;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
 
-    > summary {
+    > .family-details-tooltip-icon {
       display: flex;
       align-items: center;
       justify-content: center;
       width: 16px;
       height: 16px;
-      cursor: pointer;
-      list-style: none;
+    }
 
-      &::-webkit-details-marker {
-        display: none;
-      }
-
-      &:focus-visible {
-        outline: 2px solid #a82227;
-        outline-offset: 2px;
-        border-radius: 50%;
-      }
+    &:focus-visible .family-details-tooltip-icon {
+      outline: 2px solid var(--primary-main);
+      outline-offset: 2px;
+      border-radius: 50%;
     }
   }
 
@@ -583,16 +582,21 @@
     margin: 0;
   }
 
-  .family-details-tooltip[open] .family-details-tooltip-text {
-    visibility: visible;
-    opacity: 1;
-  }
-
   @media (hover: hover) {
     .family-details-tooltip:hover .family-details-tooltip-text {
       visibility: visible;
       opacity: 1;
     }
+  }
+
+  .family-details-tooltip:focus-visible .family-details-tooltip-text {
+    visibility: visible;
+    opacity: 1;
+  }
+
+  .family-details-tooltip.is-open .family-details-tooltip-text {
+    visibility: visible;
+    opacity: 1;
   }
 
   @media (max-width: 600px) {
@@ -1538,6 +1542,12 @@
 
   .urban-property-form-field {
     margin-bottom: 24px;
+  }
+
+  .urban-property-otp-sent {
+    font-size: 14px !important;
+    line-height: 22px;
+    margin: 0 0 8px;
   }
 
   .urban-property-resend-prompt {

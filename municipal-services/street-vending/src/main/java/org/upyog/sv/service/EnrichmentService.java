@@ -2,6 +2,7 @@ package org.upyog.sv.service;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -213,7 +214,7 @@ public class EnrichmentService {
 								.userUuid(app.getVendorUuid())
 								.build();
 						userAddressMapper.enrichVendorFromUserMap(primaryVendor, userMap);
-						applyAdditionalInfoFallback(primaryVendor, app.getAdditionalInfo());
+						applyAdditionalInfoFallback(primaryVendor, app);
 						app.getVendorDetail().add(0, primaryVendor);
 					}
 				}
@@ -242,17 +243,19 @@ public class EnrichmentService {
 
 	/**
 	 * Populates any blank fields on {@code target} from {@code additionalInfo.primaryVendor}
-	 * when {@code egov-user} profile fields are missing.
+	 * when {@code egov-user} profile fields are missing, and removes {@code primaryVendor}
+	 * from {@code additionalInfo} so duplicate/encrypted PII is not exposed in the response.
 	 *
-	 * @param target         enriched primary {@link VendorDetail}
-	 * @param additionalInfo application {@code additionalInfo} map
+	 * @param target enriched primary {@link VendorDetail}
+	 * @param app    application whose {@code additionalInfo} is read and sanitized
 	 */
 	@SuppressWarnings("unchecked")
-	private void applyAdditionalInfoFallback(VendorDetail target, Object additionalInfo) {
-		if (target == null || !(additionalInfo instanceof Map)) {
+	private void applyAdditionalInfoFallback(VendorDetail target, StreetVendingDetail app) {
+		if (target == null || app == null || !(app.getAdditionalInfo() instanceof Map)) {
 			return;
 		}
-		Object pvObj = ((Map<String, Object>) additionalInfo).get("primaryVendor");
+		Map<String, Object> additional = new LinkedHashMap<>((Map<String, Object>) app.getAdditionalInfo());
+		Object pvObj = additional.get("primaryVendor");
 		if (!(pvObj instanceof Map)) {
 			return;
 		}
@@ -267,6 +270,9 @@ public class EnrichmentService {
 		if (StringUtils.isBlank(target.getMobileNo()) && pv.get("alternateMobileNo") != null) target.setMobileNo(pv.get("alternateMobileNo").toString());
 		if (StringUtils.isBlank(target.getUserCategory()) && pv.get("userCategory") != null) target.setUserCategory(pv.get("userCategory").toString());
 		if (StringUtils.isBlank(target.getSpecialCategory()) && pv.get("specialCategory") != null) target.setSpecialCategory(pv.get("specialCategory").toString());
+
+		additional.remove("primaryVendor");
+		app.setAdditionalInfo(additional.isEmpty() ? null : additional);
 	}
 
 }

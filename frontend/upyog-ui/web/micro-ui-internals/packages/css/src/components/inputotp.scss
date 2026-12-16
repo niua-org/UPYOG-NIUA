@@ -1,8 +1,25 @@
 .input-otp-wrap {
+  display: flex;
+  gap: 6px;
   @apply mb-lg;
 
   input {
-    @apply border-2 border-solid border-input-border outline-none h-10 w-10 text-form-field text-text-primary mr-sm mb-sm text-center;
+    @apply border-solid border-input-border outline-none text-form-field text-text-primary text-center;
+    flex: 0 0 32px;
+    width: 32px;
+    height: 36px;
+    aspect-ratio: auto;
+    margin: 0;
+    border-width: 1px;
+    border-radius: var(--border-radius-md);
+    font-size: 18px;
+    font-weight: 600;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+
+    &:focus {
+      border-color: var(--primary-main);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary-main) 12%, transparent);
+    }
   }
   input::-webkit-outer-spin-button,
   input::-webkit-inner-spin-button {

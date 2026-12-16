@@ -3,6 +3,9 @@ package org.upyog.adv.service;
 
 import lombok.extern.slf4j.Slf4j;
 import org.egov.common.contract.request.RequestInfo;
+import org.egov.tracer.model.CustomException;
+import org.springframework.util.CollectionUtils;
+import org.upyog.adv.constants.BookingConstants;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -93,6 +96,7 @@ public class BookingBackfillService {
     public Map<String, Object> backfill(RequestInfo requestInfo, int batchSize, String lastBookingId) {
 
         Objects.requireNonNull(requestInfo, "RequestInfo must not be null");
+        validateEmployeeCaller(requestInfo, "Caller is not authorized to run backfill");
 
         if (batchSize <= 0) {
             throw new IllegalArgumentException("Batch size must be greater than zero");
@@ -146,6 +150,38 @@ public class BookingBackfillService {
                 remaining != null ? remaining : 0);
 
         return summary;
+    }
+
+    /**
+     * Returns the count of legacy booking records still pending backfill.
+     *
+     * @param requestInfo request metadata for employee authorization
+     * @return map containing {@code remainingNullCount}
+     */
+    public Map<String, Object> getRemainingCount(RequestInfo requestInfo) {
+        validateEmployeeCaller(requestInfo, "Caller is not authorized to view backfill count");
+        Integer remaining = jdbcTemplate.queryForObject(
+                BookingBackfillQueryBuilder.COUNT_REMAINING,
+                Integer.class);
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("remainingNullCount", remaining != null ? remaining : 0);
+        return result;
+    }
+
+    /**
+     * Validates that the caller is an {@code EMPLOYEE} with at least one role.
+     *
+     * @param requestInfo  request metadata containing caller {@code userInfo}
+     * @param errorMessage error message if authorization fails
+     */
+    private void validateEmployeeCaller(RequestInfo requestInfo, String errorMessage) {
+        var caller = requestInfo != null ? requestInfo.getUserInfo() : null;
+        boolean isAuthorizedEmployee = caller != null
+                && BookingConstants.EMPLOYEE.equalsIgnoreCase(caller.getType())
+                && !CollectionUtils.isEmpty(caller.getRoles());
+        if (!isAuthorizedEmployee) {
+            throw new CustomException(BookingConstants.UNAUTHORIZED_USER_UUID, errorMessage);
+        }
     }
 
     /**
