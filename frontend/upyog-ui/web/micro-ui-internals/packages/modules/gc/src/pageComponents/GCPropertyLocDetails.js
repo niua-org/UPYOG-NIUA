@@ -245,7 +245,7 @@ const GCPropertyLocDetails = ({ t, config, onSelect, formData, renewApplication 
               isMandatory={true}
               name="propertyId"
               value={propertyId}
-              placeholder="e.g. PG-PT-1013-001154"
+              placeholder="PG-PT-1013-001154"
               onChange={handlePropertyIdChange}
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
@@ -346,8 +346,8 @@ const GCPropertyLocDetails = ({ t, config, onSelect, formData, renewApplication 
                           </span>
                           <span className={`gc-multi-owner-select-pill ${isSelected ? "selected" : ""}`}>
                             {isSelected
-                              ? `✓ ${t("GC_PRIMARY_APPLICANT")}`
-                              : t("GC_SELECT_PRIMARY_APPLICANT")}
+                              ? `✓ ${t("GC_PRIMARY_OWNER")}`
+                              : t("GC_SELECT_PRIMARY_OWNER")}
                           </span>
                         </div>
                       )}

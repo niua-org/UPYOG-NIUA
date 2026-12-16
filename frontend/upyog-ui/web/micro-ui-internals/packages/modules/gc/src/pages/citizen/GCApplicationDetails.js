@@ -153,7 +153,7 @@ const GCTenantsSection = ({ childApps, isEmployee }) => {
                       documents={[
                         {
                           values: childDocs.map((doc) => ({
-                            title: `GC_${doc?.documentType?.split(".").slice(0, 5).join("_")}`,
+                            title: doc?.documentType,
                             documentType: doc?.documentType,
                             documentUid: doc?.documentUid,
                             fileStoreId: doc?.fileStoreId,

@@ -79,12 +79,12 @@ const GCDocumentDetails = ({ t, config, onSelect, userType, formData, renewAppli
       })
       .map((doc) => ({
         code: doc.code,
-        label: t(`GC_OWNER_${doc.code.replaceAll(".", "_")}`),
+        label: t(doc.code),
         required: doc.required ?? true,
         dropdownData: doc.dropdownData?.map((d) => ({
           code: d.code,
           i18nKey: d.code,
-          name: t(d.code),
+          name: d.code,
         })) || [],
       }));
   }, [documentsMDMS, isInheritance, hasSpecialCategory, specialCategoryCode, t]);
@@ -93,12 +93,12 @@ const GCDocumentDetails = ({ t, config, onSelect, userType, formData, renewAppli
   const tenantDocRequirements = useMemo(() => {
     return (tenantDocumentsMDMS || []).map((doc) => ({
       code: doc.code,
-      label: t(`GC_TENANT_${doc.code.replaceAll(".", "_")}`),
+      label: t(doc.code),
       required: doc.required ?? true,
       dropdownData: doc.dropdownData?.map((d) => ({
         code: d.code,
         i18nKey: d.code,
-        name: t(d.code),
+        name: d.code,
       })) || [],
     }));
   }, [tenantDocumentsMDMS, t]);
@@ -238,14 +238,7 @@ function SingleDocumentUploadField({ requirement: req, cardId, t, setError, docu
   const user = Digit.UserService.getUser().info;
   const filteredDoc = documents?.find((item) => item?.documentType?.startsWith(req.code));
 
-  const dropDownData = useMemo(() => {
-    return (
-      req.dropdownData?.map((item) => ({
-        ...item,
-        i18nKey: item.i18nKey || "GC_" + item.code?.replaceAll(".", "_"),
-      })) || []
-    );
-  }, [req.dropdownData]);
+  const dropDownData = req.dropdownData || [];
 
   const [selectedSubtype, setSelectedSubtype] = useState(() => {
     if (filteredDoc && dropDownData.length > 0) {

@@ -122,7 +122,7 @@ const GCCheckPage = ({ onSubmit, value = {} }) => {
       values: (docs || [])
         .filter((doc) => doc?.fileStoreId)
         .map((doc) => ({
-          title: `GC_${String(doc.documentType || "").split(".").slice(0, 5).join("_")}`,
+          title: doc.documentType,
           documentType: doc.documentType,
           documentUid: doc.documentUid,
           fileStoreId: doc.fileStoreId,

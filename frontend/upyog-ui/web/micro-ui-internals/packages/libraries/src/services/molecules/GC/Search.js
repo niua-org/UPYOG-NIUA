@@ -136,7 +136,7 @@ export const GCSearch = {
                 documents: [
                   {
                     values: app.documents.map((document) => ({
-                      title: `GC_${document?.documentType?.split(".").slice(0, 5).join("_")}`,
+                      title: document?.documentType,
                       documentType: document?.documentType,
                       documentUid: document?.documentUid,
                       fileStoreId: document?.fileStoreId,

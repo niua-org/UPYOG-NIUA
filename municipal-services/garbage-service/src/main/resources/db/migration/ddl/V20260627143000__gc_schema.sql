@@ -5,11 +5,6 @@
 -- "Garbage Service: Final Design (UPYOG)" specification.
 -- ============================================================
 
--- Clean up legacy sequences if they exist
-DROP SEQUENCE IF EXISTS seq_ug_grbg_application_id;
-DROP SEQUENCE IF EXISTS seq_ug_grbg_account_id;
-DROP SEQUENCE IF EXISTS seq_ug_grbg_account_audit;
-
 -- ============================================================
 -- 1. SEQUENCES
 -- ============================================================
@@ -56,7 +51,8 @@ CREATE INDEX IF NOT EXISTS idx_ug_gc_status ON ug_gc_application(status);
 CREATE INDEX IF NOT EXISTS idx_ug_gc_conn_status ON ug_gc_application(connection_status);
 CREATE INDEX IF NOT EXISTS idx_ug_gc_tenant ON ug_gc_application(tenant);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_ug_gc_prop_floor ON ug_gc_application(property_id, floor_no)
-    WHERE connection_status != 'PERMANENTLY_DISCONNECTED';
+    WHERE connection_status != 'PERMANENTLY_DISCONNECTED'
+      AND status != 'REJECTED';
 
 -- ============================================================
 -- 3. TABLE: ug_gc_specification (Garbage Details & Spec)
