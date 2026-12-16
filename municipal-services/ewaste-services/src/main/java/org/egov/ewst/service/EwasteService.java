@@ -287,6 +287,7 @@ public class EwasteService {
 
 		EwasteApplication payloadApplication = ewasteRegistrationRequest.getEwasteApplication().get(0);
 		EwasteApplication existingApplication = validator.validateApplicationExistence(payloadApplication);
+		validateUpdateAuthorization(ewasteRegistrationRequest.getRequestInfo(), existingApplication);
 
 		existingApplication.setTransactionId(payloadApplication.getTransactionId());
 		existingApplication.setPaymentMode(payloadApplication.getPaymentMode());
@@ -340,6 +341,30 @@ public class EwasteService {
 		}
 		if ("COMPLETEREQUEST".equals(action)) {
 			existingApplication.setRequestStatus(Status.REQUESTCOMPLETED.toString());
+		}
+	}
+
+	/**
+	 * Ensures only authenticated employees can update e-waste request status, and citizens cannot
+	 * modify other citizens' applications.
+	 *
+	 * @param requestInfo         request metadata containing caller {@code userInfo}
+	 * @param existingApplication persisted application being updated
+	 */
+	private void validateUpdateAuthorization(RequestInfo requestInfo, EwasteApplication existingApplication) {
+		var caller = requestInfo != null ? requestInfo.getUserInfo() : null;
+		if (caller == null || StringUtils.isBlank(caller.getUuid())) {
+			throw new CustomException(EwasteConstants.CALLER_UNAUTHORIZED,
+					"Authenticated user is required to update request");
+		}
+		if (EwasteConstants.USER_TYPE_CITIZEN.equalsIgnoreCase(caller.getType())) {
+			if (StringUtils.isNotBlank(existingApplication.getUserUuid())
+					&& !Objects.equals(existingApplication.getUserUuid(), caller.getUuid())) {
+				throw new CustomException(EwasteConstants.CALLER_UNAUTHORIZED,
+						"Citizen cannot update another citizen's application");
+			}
+			throw new CustomException(EwasteConstants.CALLER_UNAUTHORIZED,
+					"Only employees can update e-waste request status");
 		}
 	}
 

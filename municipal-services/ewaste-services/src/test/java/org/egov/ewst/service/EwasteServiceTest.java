@@ -141,4 +141,23 @@ class EwasteServiceTest {
         assertThat(result).hasSize(1);
         assertThat(result.get(0).getPaymentMode()).isEqualTo("UPI");
     }
+
+    /** Verifies citizen callers are rejected when attempting to update request status. */
+    @Test
+    void updateEwasteRequest_citizenCaller_throwsUnauthorized() {
+        EwasteApplication existing = EwasteApplication.builder()
+                .id("app-1").tenantId("pg.citya").userUuid("cit-1").requestStatus("REQUESTCREATED").build();
+        EwasteApplication payload = EwasteApplication.builder()
+                .id("app-1").tenantId("pg.citya")
+                .workflow(Workflow.builder().action("VERIFYPRODUCT").build()).build();
+        EwasteRegistrationRequest req = EwasteRegistrationRequest.builder()
+                .requestInfo(RequestInfo.builder().userInfo(User.builder().uuid("cit-2").type("CITIZEN").build()).build())
+                .ewasteApplication(List.of(payload)).build();
+
+        when(validator.validateApplicationExistence(payload)).thenReturn(existing);
+
+        assertThatThrownBy(() -> ewasteService.updateEwasteRequest(req))
+                .isInstanceOf(CustomException.class)
+                .hasMessageContaining("Citizen cannot update another citizen's application");
+    }
 }
