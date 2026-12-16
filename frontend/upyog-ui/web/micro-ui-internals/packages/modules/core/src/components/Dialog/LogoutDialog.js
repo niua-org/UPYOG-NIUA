@@ -3,6 +3,23 @@ import React from "react";
 import ReactDOM from "react-dom";
 import { useTranslation } from "react-i18next";
 
+/**
+ * LogoutDialog
+ *
+ * Renders the shared logout confirmation modal. It supports both a regular
+ * logout prompt and a prompt shown when a signed-in user tries to switch
+ * between the citizen and employee areas. For an area switch, `switchFrom`
+ * selects the matching localized message for the current account type.
+ *
+ * @param {Object} props
+ * @param {Function} props.onSelect - Called when the user confirms logout.
+ * @param {Function} props.onCancel - Called when the user cancels the dialog.
+ * @param {Function} props.onDismiss - Called when the user closes the dialog.
+ * @param {"citizen"|"employee"} [props.switchFrom] - Current account area;
+ *   when provided, the dialog shows the area-switch confirmation message.
+ * @returns {JSX.Element} The logout confirmation modal.
+ */
+
 const Heading = (props) => {
   return <h1 className="heading-m">{props.label}</h1>;
 };
