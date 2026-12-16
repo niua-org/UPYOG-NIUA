@@ -5,9 +5,15 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.EnableScheduling;
+
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Centralized configuration class managing application properties for the egov-user service.
@@ -49,6 +55,12 @@ public class UserConfiguration {
 
     @Value("${address.types.allowed}")
     private String allowedAddressTypes;
+
+    @Value("${user.address.mandatory.fields.enabled}")
+    private Boolean addressMandatoryFieldsEnabled;
+
+    @Value("${user.address.update.strategy}")
+    private Boolean addressSoftUpdateFlag;
 
     // Cache Configuration
     @Value("${address.type.cache.ttl.millis}")
@@ -92,6 +104,13 @@ public class UserConfiguration {
     @Value("${aadhaar.otp.max.attempts}")
     private Integer aadhaarOtpMaxAttempts;
 
+    @Value("${aadhaar.mock.enabled}")
+    private Boolean aadhaarMockEnabled;
+
+    public Boolean getAadhaarGatewayMockEnabled() {
+        return this.aadhaarMockEnabled;
+    }
+
     @Value("${requester.service.host}")
     private String requesterServiceHost;
 
@@ -110,14 +129,35 @@ public class UserConfiguration {
     @Value("${filestore.validation.enabled}")
     private Boolean filestoreValidationEnabled;
 
-    @Value("${family.service.host}")
-    private String familyServiceHost;
+    @Value("${egov.user.oauth.token.endpoint}")
+    private String userOauthTokenEndpoint;
 
-    @Value("${family.service.state.jit.endpoint}")
-    private String familyServiceStateJitEndpoint;
+    @Value("${egov.user.host}")
+    private String userHost;
 
-    @Value("${family.service.search.endpoint}")
-    private String familyServiceSearchEndpoint;
+    @Value("${account.unlock.cool.down.period.minutes}")
+    private Long accountUnlockCoolDownPeriod;
+
+    @Value("${max.invalid.login.attempts.period.minutes}")
+    private Long maxInvalidLoginAttemptsPeriod;
+
+    @Value("${create.user.validate.name}")
+    private Boolean createUserValidateName;
+
+    @Value("${max.invalid.login.attempts}")
+    private Long maxInvalidLoginAttempts;
+
+    @Value("${egov.user.pwd.pattern}")
+    private String pwdRegex;
+
+    @Value("${egov.user.pwd.pattern.min.length}")
+    private Integer pwdMinLength;
+
+    @Value("${egov.user.pwd.pattern.max.length}")
+    private Integer pwdMaxLength;
+
+    @Value("${default.password.expiry.in.days}")
+    private Integer defaultPasswordExpiryInDays;
 
     // DigiLocker Configuration
     @Value("${digilocker.register}")
@@ -141,4 +181,37 @@ public class UserConfiguration {
 
     @Value("${citizen.registration.withlogin.enabled}")
     private Boolean citizenRegistrationWithLoginEnabled;
+
+    // IDGen Configuration
+    @Value("${egov.idgen.host}")
+    private String idGenHost;
+
+    @Value("${egov.idgen.path}")
+    private String idGenPath;
+
+    @Value("${egov.idgen.citizen.id.name}")
+    private String idGenCitizenIdName;
+
+    @Value("${egov.idgen.user.doc.id.name}")
+    private String idGenUserDocIdName;
+
+    // Asset Authorization Configuration
+    @Value("${egov.asset.privileged.roles}")
+    private String assetPrivilegedRoles;
+
+    /**
+     * Resolves the configured set of privileged role codes permitted to access citizen assets.
+     *
+     * @return set of uppercase role codes
+     */
+    public Set<String> getAssetPrivilegedRoles() {
+        if (StringUtils.isBlank(assetPrivilegedRoles)) {
+            return Collections.emptySet();
+        }
+        return Arrays.stream(assetPrivilegedRoles.split(","))
+                .map(String::trim)
+                .filter(StringUtils::isNotBlank)
+                .map(String::toUpperCase)
+                .collect(Collectors.toSet());
+    }
 }

@@ -26,7 +26,7 @@ public class GarbageSpecification {
     private String id;
 
     @JsonProperty("garbageId")
-    private Long garbageId;
+    private String garbageId;
 
     @CustomSafeHtml
     @JsonProperty("oldGarbageNo")

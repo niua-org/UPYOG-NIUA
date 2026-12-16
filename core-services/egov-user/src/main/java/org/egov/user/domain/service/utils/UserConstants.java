@@ -1,5 +1,7 @@
 package org.egov.user.domain.service.utils;
 
+import org.egov.user.domain.service.multiauth.MockAadhaarRecordService;
+
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -14,6 +16,9 @@ import java.util.List;
  */
 public final class UserConstants {
 
+    /**
+     * Private constructor to prevent direct instantiation of constant utility class.
+     */
     private UserConstants() {
         // Utility class - prevent instantiation
     }
@@ -24,6 +29,8 @@ public final class UserConstants {
     public static final String USER_TYPE_CITIZEN = "CITIZEN";
     public static final String USER_TYPE_EMPLOYEE = "EMPLOYEE";
     public static final String USER_TYPE_SYSTEM = "SYSTEM";
+    public static final String SYSTEM_USER_UUID = "SYSTEM";
+    public static final String ROLE_INTERNAL_SYSTEM = "INTERNAL_SYSTEM";
     public static final String USER_ENCRYPTION_KEY = "User";
     public static final String USER_ADDRESS_ENCRYPTION_KEY = "Address";
     public static final String USER_DOCUMENT_ENCRYPTION_KEY = "UserDocument";
@@ -33,8 +40,10 @@ public final class UserConstants {
     // 2. Status Constants
     // =========================================================================
     public static final String STATUS_ACTIVE = "active";
+    public static final String STATUS_ACTIVE_UPPERCASE = "ACTIVE";
     public static final String STATUS_INACTIVE = "inactive";
     public static final String STATUS_SUCCESS = "SUCCESS";
+    public static final String STATUS_PARTIAL_SUCCESS = "PARTIAL_SUCCESS";
     public static final String STATUS_FAILED = "FAILED";
     public static final String ADDRESS_ACTIVE_STATUS = "active";
     public static final String ADDRESS_INACTIVE_STATUS = "inactive";
@@ -65,6 +74,11 @@ public final class UserConstants {
     public static final String ERROR_INVALID_MOBILE_NUMBER = "INVALID_MOBILE_NUMBER";
     public static final String ERROR_AADHAAR_NUMBER_REQUIRED = "AADHAAR_NUMBER_REQUIRED";
     public static final String ERROR_INVALID_AADHAAR_NUMBER = "INVALID_AADHAAR_NUMBER";
+    public static final String ERROR_INVALID_AADHAAR_FORMAT = "INVALID_AADHAAR_FORMAT";
+    public static final String ERROR_CITIZEN_NOT_FOUND = "CITIZEN_NOT_FOUND";
+    public static final String ERROR_FAMILY_NOT_MAPPED = "FAMILY_NOT_MAPPED";
+    public static final String ERROR_FAMILY_NOT_FOUND = "FAMILY_NOT_FOUND";
+    public static final String ERROR_NOT_HEAD_OF_FAMILY = "NOT_HEAD_OF_FAMILY";
     public static final String ERROR_AADHAAR_CANNOT_BE_CHANGED = "AADHAAR_CANNOT_BE_CHANGED";
     public static final String ERROR_FAMILY_ID_REQUIRED = "FAMILY_ID_REQUIRED";
     public static final String ERROR_INVALID_FAMILY_ID = "INVALID_FAMILY_ID";
@@ -84,6 +98,8 @@ public final class UserConstants {
     public static final String ERROR_INVALID_SEARCH_CRITERIA = "INVALID_SEARCH_CRITERIA";
     public static final String ERROR_USER_UUID_REQUIRED = "USER_UUID_REQUIRED";
     public static final String ERROR_INVALID_REQUEST = "INVALID_REQUEST";
+    public static final String ERROR_CALLER_INFO_REQUIRED = "CALLER_INFO_REQUIRED";
+    public static final String MSG_CALLER_INFO_REQUIRED = "Authenticated caller details in RequestInfo.userInfo are required for member asset synchronization.";
     public static final String ERROR_INVALID_TENANT_ID = "INVALID_TENANT_ID";
     public static final String ERROR_INVALID_AADHAAR_IDENTIFIER = "INVALID_AADHAAR_IDENTIFIER";
     public static final String ERROR_AUTHENTICATION_FAILED = "AUTHENTICATION_FAILED";
@@ -120,6 +136,7 @@ public final class UserConstants {
     public static final String UG_USER_ADDRESS_LANDMARK_MANDATORY = "UG_USER_ADDRESS_LANDMARK_MANDATORY";
     public static final String UG_USER_ADDRESS_PIN_CODE_MANDATORY = "UG_USER_ADDRESS_PIN_CODE_MANDATORY";
     public static final String UG_USER_ADDRESS_TYPE_MANDATORY = "UG_USER_ADDRESS_TYPE_MANDATORY";
+    public static final String UG_USER_ADDRESS_FILESTORE_ID_MANDATORY = "UG_USER_ADDRESS_FILESTORE_ID_MANDATORY";
 
     // Address Non-Editable Fields
     public static final String UG_USER_ADDRESS_NON_EDITABLE_CITY = "UG_USER_ADDRESS_NON_EDITABLE_CITY";
@@ -192,6 +209,7 @@ public final class UserConstants {
     public static final String MSG_PIN_CODE_MANDATORY = "Pin Code is mandatory for address creation.";
     public static final String MSG_ADDRESS_TYPE_MANDATORY = "Address Type is mandatory for address creation.";
     public static final String MSG_INVALID_ADDRESS_TYPE = "Address type is not valid according to configured master data.";
+    public static final String MSG_ADDRESS_FILESTORE_ID_MANDATORY = "Address Proof is mandatory for address creation.";
 
     // Section 8 Non-Editable Field Modification Messages
     public static final String MSG_NON_EDITABLE_MOBILE = "Mobile Number is non-editable and cannot be changed.";
@@ -208,7 +226,9 @@ public final class UserConstants {
     public static final String MSG_NON_EDITABLE_PIN_CODE = "Pin Code is non-editable and cannot be changed for an address.";
 
     public static final String MSG_OTP_MANDATORY_FOR_RESYNC = "OTP is mandatory for Aadhaar re-sync operation";
-    public static final String MSG_EMPTY_SEARCH_CRITERIA = "At least one search filter (tenantId, uuid, id, mobileNumber, or aadhaarNumber) must be provided";
+    public static final String MSG_EMPTY_SEARCH_CRITERIA = "At least one search filter (tenantId, uuid, mobileNumber, or aadhaarNumber) must be provided";
+    public static final String MSG_MULTIPLE_USERS_SEARCH_NOT_SUPPORTED = "Only a single user profile can be searched at a time. Searching for multiple users is not supported.";
+    public static final String MSG_USER_ID_SEARCH_NOT_SUPPORTED = "Searching by userId is not supported. Only uuid can be used to search citizen profiles.";
     public static final String MSG_AADHAAR_MANDATORY_FOR_RESYNC = "12-digit Aadhaar number is mandatory for Aadhaar re-sync";
     public static final String MSG_AADHAAR_MISMATCH = "Cannot re-sync profile with a different Aadhaar number than previously registered";
     public static final String MSG_USER_IDENTIFIER_REQUIRED = "uuid, id, or mobileNumber is required to locate citizen";
@@ -223,6 +243,7 @@ public final class UserConstants {
     public static final String MSG_MOBILE_AUTH_MOBILE_REQUIRED = "mobileNumber is required for MOBILE channel authentication";
     public static final String MSG_AADHAAR_IDENTIFIER_REQUIRED = "At least one of aadhaarNumber, txnId, or referenceId is required for AADHAAR channel authentication";
     public static final String MSG_FAMILY_ID_REQUIRED = "familyId is required for FAMILY_ID channel authentication";
+    public static final String MSG_FAMILY_NOT_FOUND = "No active family found with the provided familyId";
     public static final String MSG_FAMILY_MEMBER_MOBILE_REQUIRED = "Member mobileNumber is required for FAMILY_ID channel authentication";
     public static final String MSG_SELECTED_USER_NOT_FOUND = "Selected citizen account not found";
     public static final String MSG_AUTH_FAILED_NULL_USER = "Failed to resolve authenticated user";
@@ -290,9 +311,6 @@ public final class UserConstants {
     // =========================================================================
     // 7. External Service Endpoints & Integration Keys
     // =========================================================================
-    public static final String AADHAAR_SEND_OTP_PATH = "/aadhaar/v1/_sendOtp";
-    public static final String AADHAAR_VERIFY_OTP_PATH = "/aadhaar/v1/_verifyOtp";
-
     public static final String JSON_KEY_DEMOGRAPHICS = "demographics";
     public static final String JSON_KEY_NAME = "name";
     public static final String JSON_KEY_GENDER = "gender";
@@ -311,8 +329,41 @@ public final class UserConstants {
     public static final String IDENTITY_SOURCE_FAMILY_ID = "FAMILY_ID";
     public static final String IDENTITY_SOURCE_SYSTEM = "SYSTEM";
     public static final String AADHAAR_USERNAME_PREFIX = "AADHAAR_";
+    public static final String CITIZEN_USERNAME_PREFIX = "CITIZEN_";
     public static final String DEFAULT_AADHAAR_CITIZEN_NAME = "Aadhaar Verified Citizen";
-    public static final String DEFAULT_REQUESTER_AADHAAR_VERIFY_ENDPOINT = "requester-services-dx/aadhaar/v1/_verifyOtp";
+
+    public static final List<String> MOCK_CITIZEN_NAMES = Collections.unmodifiableList(Arrays.asList(
+            "Aarav Sharma",
+            "Priya Patel",
+            "Rohan Verma",
+            "Ananya Gupta",
+            "Vikram Singh",
+            "Sneha Reddy",
+            "Rahul Kumar",
+            "Pooja Joshi",
+            "Amitabh Das",
+            "Neha Malhotra",
+            "Rajesh Iyer",
+            "Sunita Meena",
+            "Suresh Nair",
+            "Kavita Rao",
+            "Manish Choudhary",
+            "Deepika Sen",
+            "Aditya Mishra",
+            "Divya Bhat",
+            "Arjun Kapoor",
+            "Ritu Mukherjee"
+    ));
+
+    /**
+     * Retrieves a sequential citizen name from the 500+ mock Aadhaar dataset.
+     * Guaranteed to cycle through all records before repeating.
+     *
+     * @return next citizen name string
+     */
+    public static String getRandomCitizenName() {
+        return MockAadhaarRecordService.getNextRecord().getName();
+    }
 
     // =========================================================================
     // 9. Family Service Integration Constants
@@ -321,13 +372,57 @@ public final class UserConstants {
     public static final String FAMILY_STATUS_ACTIVE = "ACTIVE";
     public static final String FIELD_FAMILY_ID = "familyId";
     public static final String FIELD_FAMILY_STATUS = "status";
-    public static final String DEFAULT_FAMILY_SEARCH_ENDPOINT = "family/v1/family/_search";
     public static final String FAMILY_PARAM_MEMBER_USER_UUID = "memberUserUuid";
     public static final String FAMILY_PARAM_MEMBER_USER_UUIDS = "memberUserUuids";
+    public static final String FAMILY_PARAM_HEAD_USER_UUID = "headUserUuid";
+    public static final String FAMILY_PARAM_IS_HEAD = "isHead";
     public static final String PARAM_TENANT_ID = "tenantId";
     public static final String JSON_KEY_FAMILIES_UPPER = "Families";
     public static final String JSON_KEY_FAMILIES_LOWER = "families";
     public static final String JSON_KEY_MEMBERS = "members";
     public static final String JSON_KEY_ACTIVE = "active";
     public static final String JSON_KEY_USER_UUID = "userUuid";
+
+    // =========================================================================
+    // 10. Date Format & Contract Property Constants
+    // =========================================================================
+    public static final String DATE_FORMAT_DATETIME = "dd-MM-yyyy HH:mm:ss";
+    public static final String DATE_FORMAT_DOB = "dd/MM/yyyy";
+    public static final String JSON_PROPERTY_FATHER_OR_HUSBAND_NAME = "fatherOrHusbandName";
+    public static final String JSON_PROPERTY_RELATIONSHIP = "relationship";
+
+    public static final String DEFAULT_TENANT_ID = "pg.citya";
+    public static final String DEFAULT_CITIZEN_NAME = "Citizen";
+
+    // =========================================================================
+    // 12. Additional JSON Keys & Verification Messages
+    // =========================================================================
+    public static final String JSON_KEY_REQUEST_INFO = "RequestInfo";
+    public static final String JSON_KEY_TXN_ID = "txnId";
+    public static final String JSON_KEY_REFERENCE_ID = "referenceId";
+    public static final String JSON_KEY_OTP = "otp";
+    public static final String JSON_KEY_IS_RESYNC = "isResync";
+    public static final String JSON_KEY_IS_VERIFIED = "isVerified";
+
+    public static final String MSG_INTER_SERVICE_REQUIRED = "Inter-service call required";
+    public static final String MSG_SEARCH_CITIZEN_BY_AADHAAR_RESTRICTED = "Searching citizen by Aadhaar is restricted to trusted internal services";
+    public static final String MSG_TENANT_ID_UNDETERMINED = "Tenant ID cannot be determined: state-level tenant ID is not configured";
+
+    public static final String MSG_DOCUMENT_NOT_FOUND_PREFIX = "Document not found with ID: ";
+    public static final String MSG_REQUESTER_HOST_NOT_CONFIGURED = "requester.service.host is not configured";
+    public static final String MSG_REQUESTER_VERIFY_ENDPOINT_NOT_CONFIGURED = "requester.aadhaar.verify.endpoint is not configured";
+    public static final String MSG_ROLES_STATE_LEVEL_NOT_CONFIGURED = "roles.state.level.enabled is not configured";
+    public static final String MSG_AADHAAR_OTP_MAX_ATTEMPTS_NOT_CONFIGURED = "aadhaar.otp.max.attempts is not configured";
+    public static final String GENDER_FEMALE_CODE = "F";
+    public static final String DEFAULT_MOCK_DOB = "1990-01-01";
+
+    // =========================================================================
+    // 13. Aadhaar HoF Check Constants
+    // =========================================================================
+    public static final String MSG_INVALID_AADHAAR_FORMAT = "Aadhaar number must be a valid 12-digit numeric identifier";
+    public static final String MSG_CITIZEN_NOT_FOUND_FOR_AADHAAR = "No citizen profile found associated with the provided Aadhaar number";
+    public static final String MSG_CITIZEN_NOT_MAPPED_TO_FAMILY = "Citizen is not mapped to any active family unit";
+    public static final String MSG_CITIZEN_NOT_HEAD_OF_FAMILY = "Citizen is not the designated Head of Family (HoF) for their household";
+    public static final String MSG_CITIZEN_HOF_VERIFIED_SUCCESS = "Citizen is verified as Head of Family";
+    public static final String MSG_FAMILY_SERVICE_COMMUNICATION_ERROR = "Failed to communicate with Family service. Please try again later.";
 }

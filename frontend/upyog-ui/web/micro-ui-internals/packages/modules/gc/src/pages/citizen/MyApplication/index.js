@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from "react";
-import { Header, Loader, TextInput, Dropdown, SubmitBar, CardLabel, Card, RadioButtons } from "@nudmcdgnpm/digit-ui-react-components";
+import { Header, Loader, TextInput, Dropdown, SubmitBar, CardLabel, Card } from "@nudmcdgnpm/digit-ui-react-components";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import GCApplication from "./gc-application";
-import { useGCStatusOptions } from "../../../utils";
+import { useGCStatusOptions, useGCPaymentStatusOptions, useGCConnectionStatusOptions } from "../../../utils";
 
 /**
  * GCMyApplications Component
@@ -31,6 +31,8 @@ export const GCMyApplications = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [garbageSearchTerm, setGarbageSearchTerm] = useState("");
   const [status, setStatus] = useState(null);
+  const [paymentStatus, setPaymentStatus] = useState(null);
+  const [connectionStatus, setConnectionStatus] = useState(null);
 
   let filter = window.location.href.split("/").pop();
   let t1;
@@ -42,7 +44,14 @@ export const GCMyApplications = () => {
     t1 = 4;
   }
 
-  const getFilterPayload = (ownerType = selectedOwnerType, appNo = searchTerm, grbgNo = garbageSearchTerm, statusObj = status) => {
+  const getFilterPayload = (
+    ownerType = selectedOwnerType,
+    appNo = searchTerm,
+    grbgNo = garbageSearchTerm,
+    statusObj = status,
+    paymentStatusObj = paymentStatus,
+    connectionStatusObj = connectionStatus
+  ) => {
     const trimmedApp = appNo.trim();
     const trimmedGrbg = grbgNo.trim();
     return {
@@ -50,40 +59,52 @@ export const GCMyApplications = () => {
       ownerType: ownerType,
       limit: !isNaN(parseInt(filter)) ? "50" : "50",
       offset: !isNaN(parseInt(filter)) ? off : "0",
-      ...(trimmedApp && { applicationNumber: trimmedApp }),
-      ...(trimmedGrbg && { garbageNumber: trimmedGrbg }),
-      ...(statusObj?.code && { status: statusObj.code }),
+      ...(trimmedApp && { applicationNumber: [trimmedApp] }),
+      ...(trimmedGrbg && { garbageNumber: [trimmedGrbg] }),
+      ...(statusObj?.code && { status: [statusObj.code] }),
+      ...(paymentStatusObj?.code && { paymentStatus: paymentStatusObj.code }),
+      ...(connectionStatusObj?.code && { connectionStatus: connectionStatusObj.code }),
     };
   };
 
-  const [filters, setFilters] = useState(getFilterPayload("OWNER", "", "", null));
+  const [filters, setFilters] = useState(getFilterPayload("OWNER", "", "", null, null, null));
 
   useEffect(() => {
-    setFilters(getFilterPayload(selectedOwnerType, searchTerm, garbageSearchTerm, status));
+    setFilters(getFilterPayload(selectedOwnerType, searchTerm, garbageSearchTerm, status, paymentStatus, connectionStatus));
   }, [filter]);
 
   const { isLoading, data } = Digit.Hooks.gc.useGCSearch({
     tenantId,
-    filters: filters,
+    filters: {},
+    data: {
+      searchCriteria: {
+        tenantId,
+        ...filters,
+      },
+    },
   });
   const statusOptions = useGCStatusOptions(t);
+  const paymentStatusOptions = useGCPaymentStatusOptions(t);
+  const connectionStatusOptions = useGCConnectionStatusOptions(t);
 
   const handleOwnerTypeChange = (option) => {
     const newOwnerType = option?.code || "OWNER";
     setSelectedOwnerType(newOwnerType);
-    setFilters(getFilterPayload(newOwnerType, searchTerm, garbageSearchTerm, status));
+    setFilters(getFilterPayload(newOwnerType, searchTerm, garbageSearchTerm, status, paymentStatus, connectionStatus));
   };
 
   const handleSearch = () => {
-    setFilters(getFilterPayload(selectedOwnerType, searchTerm, garbageSearchTerm, status));
+    setFilters(getFilterPayload(selectedOwnerType, searchTerm, garbageSearchTerm, status, paymentStatus, connectionStatus));
   };
 
   const clearAll = () => {
     setSearchTerm("");
     setGarbageSearchTerm("");
     setStatus(null);
+    setPaymentStatus(null);
+    setConnectionStatus(null);
     setSelectedOwnerType("OWNER");
-    setFilters(getFilterPayload("OWNER", "", "", null));
+    setFilters(getFilterPayload("OWNER", "", "", null, null, null));
   };
 
   if (isLoading) {
@@ -91,7 +112,7 @@ export const GCMyApplications = () => {
   }
 
   const filteredApplications = data?.garbageApplications || [];
-  const totalCount = data?.applicationCount || data?.count || 0;
+  const totalCount = data?.totalCount ?? filteredApplications.length;
 
   return (
     <div className="pt-citizen-my-properties-container">
@@ -121,18 +142,27 @@ export const GCMyApplications = () => {
 
       {/* Filter / Search Card */}
       <Card className="gc-filter-card">
-        {/* Top Owner / Tenant Persona Selector */}
+        {/* Top Owner / Tenant Persona Switcher */}
         <div className="gc-filter-persona-row">
-          <span className="gc-filter-persona-label">
-            {t("GC_USER_TYPE")}:
-          </span>
-          <RadioButtons
-            onSelect={handleOwnerTypeChange}
-            selectedOption={ownerTypeOptions.find((opt) => opt.code === selectedOwnerType)}
-            optionsKey="name"
-            options={ownerTypeOptions}
-            className="gc-filter-radio-group"
-          />
+          <div className="gc-filter-persona-left">
+            <span className="gc-filter-persona-label">
+              {t("GC_USER_TYPE")}:
+            </span>
+            <div className="gc-persona-segmented" role="tablist">
+              {ownerTypeOptions.map((opt) => (
+                <button
+                  key={opt.code}
+                  type="button"
+                  role="tab"
+                  aria-selected={selectedOwnerType === opt.code}
+                  className={`gc-persona-tab ${selectedOwnerType === opt.code ? "active" : ""}`}
+                  onClick={() => handleOwnerTypeChange(opt)}
+                >
+                  {opt.name}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
 
         {/* Search by Application Number, Garbage Number, and Status */}
@@ -156,7 +186,7 @@ export const GCMyApplications = () => {
             />
           </div>
           <div className="gc-filter-field">
-            <CardLabel className="gc-filter-label">{t("PT_COMMON_TABLE_COL_STATUS_LABEL")}</CardLabel>
+            <CardLabel className="gc-filter-label">{t("GC_COMMON_TABLE_COL_STATUS_LABEL")}</CardLabel>
             <Dropdown
               className="desktop-w-full gc-filter-dropdown"
               selected={status}
@@ -167,21 +197,46 @@ export const GCMyApplications = () => {
               t={t}
             />
           </div>
+          <div className="gc-filter-field">
+            <CardLabel className="gc-filter-label">{t("GC_PAYMENT_STATUS")}</CardLabel>
+            <Dropdown
+              className="desktop-w-full gc-filter-dropdown"
+              selected={paymentStatus}
+              select={setPaymentStatus}
+              option={paymentStatusOptions}
+              placeholder={t("GC_SELECT_PAYMENT_STATUS")}
+              optionKey="value"
+              t={t}
+            />
+          </div>
+          <div className="gc-filter-field">
+            <CardLabel className="gc-filter-label">{t("GC_CONNECTION_STATUS")}</CardLabel>
+            <Dropdown
+              className="desktop-w-full gc-filter-dropdown"
+              selected={connectionStatus}
+              select={setConnectionStatus}
+              option={connectionStatusOptions}
+              placeholder={t("GC_SELECT_CONNECTION_STATUS")}
+              optionKey="value"
+              t={t}
+            />
+          </div>
           <div className="gc-filter-actions">
             <SubmitBar label={t("ES_COMMON_SEARCH")} onSubmit={handleSearch} className="gc-filter-search-btn" />
-            <p
-              className="link gc-filter-clear-link"
+            <button
+              type="button"
+              className="gc-filter-clear-link"
               onClick={clearAll}
             >
               {t(`ES_COMMON_CLEAR_ALL`)}
-            </p>
+            </button>
           </div>
         </div>
       </Card>
 
-      {/* Applications Grid: Cards rendered in the same responsive grid as Property Tax */}
+      {/* Applications Grid */}
       {filteredApplications.length > 0 ? (
-        <div className="pt-citizen-properties-grid">
+        <div className="gc-apps-grid">
           {filteredApplications.map((application, index) => (
             <GCApplication
               key={application.applicationNo || index}
@@ -202,7 +257,7 @@ export const GCMyApplications = () => {
               </svg>
             </div>
             <h3 className="pt-citizen-empty-title">{t("GC_NO_APPLICATION_FOUND_MSG")}</h3>
-            <p className="pt-citizen-empty-subtitle">{t("PT_TEXT_NOT_ABLE_TO_FIND_THE_APPLICATION")}</p>
+            <p className="pt-citizen-empty-subtitle">{t("GC_TEXT_NOT_ABLE_TO_FIND_THE_APPLICATION")}</p>
             <Link
               to="/upyog-ui/citizen/gc/new-registration"
               className="pt-citizen-register-prop-btn"
@@ -225,7 +280,7 @@ export const GCMyApplications = () => {
             </Link>
           </div>
           <div className="pt-citizen-help-text">
-            <span>{t("PT_TEXT_NOT_ABLE_TO_FIND_THE_APPLICATION")}</span>{" "}
+            <span>{t("GC_TEXT_NOT_ABLE_TO_FIND_THE_APPLICATION")}</span>{" "}
             <Link
               to="/upyog-ui/citizen/gc/new-registration"
               className="pt-citizen-help-link"

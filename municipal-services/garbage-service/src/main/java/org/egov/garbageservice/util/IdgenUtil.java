@@ -32,6 +32,24 @@ public class IdgenUtil {
     @Value("${egov.idgen.garbageservice.garbageNum.format}")
     private String garbageNumFormat;
 
+    @Value("${egov.idgen.garbageservice.disconnectionNum.name}")
+    private String disconnectionNumName;
+
+    @Value("${egov.idgen.garbageservice.disconnectionNum.format}")
+    private String disconnectionNumFormat;
+
+    @Value("${egov.idgen.garbageservice.reconnectionNum.name}")
+    private String reconnectionNumName;
+
+    @Value("${egov.idgen.garbageservice.reconnectionNum.format}")
+    private String reconnectionNumFormat;
+
+    @Value("${egov.idgen.garbageservice.permanentDisconnectionNum.name}")
+    private String permanentDisconnectionNumName;
+
+    @Value("${egov.idgen.garbageservice.permanentDisconnectionNum.format}")
+    private String permanentDisconnectionNumFormat;
+
     public IdgenUtil(IdGenRepository idGenRepository) {
         this.idGenRepository = idGenRepository;
     }
@@ -59,26 +77,21 @@ public class IdgenUtil {
     }
 
     public String generateRequestNumber(RequestInfo requestInfo, String tenantId, String type) {
-        String idName = GrbgConstants.IDGEN_DISCONNECTION_NAME;
+        String idName = disconnectionNumName;
+        String idFormat = disconnectionNumFormat;
         if (GrbgConstants.REQUEST_TYPE_RECONNECTION.equalsIgnoreCase(type)) {
-            idName = GrbgConstants.IDGEN_RECONNECTION_NAME;
+            idName = reconnectionNumName;
+            idFormat = reconnectionNumFormat;
         } else if (GrbgConstants.REQUEST_TYPE_PERMANENT_DISCONNECTION.equalsIgnoreCase(type)) {
-            idName = GrbgConstants.IDGEN_PERMANENT_DISCONNECTION_NAME;
+            idName = permanentDisconnectionNumName;
+            idFormat = permanentDisconnectionNumFormat;
         }
-        try {
-            List<String> ids = getIdList(requestInfo, tenantId, idName, null, 1);
-            if (!CollectionUtils.isEmpty(ids)) {
-                return ids.get(0);
-            }
-        } catch (Exception e) {
-            log.warn("IDGen service unavailable for request number {}, generating timestamp sequence: {}", type, e.getMessage());
+        List<String> ids = getIdList(requestInfo, tenantId, idName, idFormat, 1);
+        if (CollectionUtils.isEmpty(ids)) {
+            log.error("IDGen service returned no ID for request type {} with name: {}", type, idName);
+            throw new CustomException(GrbgConstants.ERROR_IDGEN,
+                    "No ids returned from idgen Service for request number: " + idName);
         }
-        String prefix = GrbgConstants.PREFIX_DISCONNECTION;
-        if (GrbgConstants.REQUEST_TYPE_RECONNECTION.equalsIgnoreCase(type)) {
-            prefix = GrbgConstants.PREFIX_RECONNECTION;
-        } else if (GrbgConstants.REQUEST_TYPE_PERMANENT_DISCONNECTION.equalsIgnoreCase(type)) {
-            prefix = GrbgConstants.PREFIX_PERMANENT_DISCONNECTION;
-        }
-        return prefix + System.currentTimeMillis();
+        return ids.get(0);
     }
 }

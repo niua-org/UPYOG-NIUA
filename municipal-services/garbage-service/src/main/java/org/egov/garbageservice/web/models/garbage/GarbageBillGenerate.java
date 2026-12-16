@@ -28,7 +28,6 @@ public class GarbageBillGenerate {
     @JsonProperty("id")
     private String id;
 
-    @CustomSafeHtml
     @JsonProperty("garbageId")
     private String garbageId;
 

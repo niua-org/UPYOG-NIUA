@@ -25,8 +25,12 @@ const GCActionModal = ({ t, action, tenantId, closeModal, submitAction, applicat
   const [isUploading, setIsUploading] = useState(false);
 
   function selectFile(e) {
-    setIsUploading(true);
-    setFile(e.target.files[0]);
+    const selectedFile = e?.target?.files?.[0];
+    if (!selectedFile) {
+      setIsUploading(false);
+      return;
+    }
+    setFile(selectedFile);
   }
 
   useEffect(() => {
@@ -35,19 +39,21 @@ const GCActionModal = ({ t, action, tenantId, closeModal, submitAction, applicat
       if (file) {
         if (file.size >= 5242880) {
           setError(t("CS_MAXIMUM_UPLOAD_SIZE_EXCEEDED"));
-        } else {
-          try {
-            const response = await Digit.UploadServices.Filestorage("GC", file, tenantId);
-            if (response?.data?.files?.length > 0) {
-              setUploadedFile(response.data.files[0].fileStoreId);
-            } else {
-              setError(t("CS_FILE_UPLOAD_ERROR"));
-            }
-          } catch (err) {
+          setIsUploading(false);
+          return;
+        }
+        setIsUploading(true);
+        try {
+          const response = await Digit.UploadServices.Filestorage("GC", file, tenantId);
+          if (response?.data?.files?.length > 0) {
+            setUploadedFile(response.data.files[0].fileStoreId);
+          } else {
             setError(t("CS_FILE_UPLOAD_ERROR"));
-          } finally {
-            setIsUploading(false);
           }
+        } catch (err) {
+          setError(t("CS_FILE_UPLOAD_ERROR"));
+        } finally {
+          setIsUploading(false);
         }
       }
     })();

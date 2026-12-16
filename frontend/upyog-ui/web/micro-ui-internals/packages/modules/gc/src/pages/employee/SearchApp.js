@@ -34,15 +34,32 @@ const SearchApp = () => {
         const newPayload = Object.keys(data).reduce((acc, key) => {
             const value = data[key];
             if (!value || (typeof value === "string" && !value.trim())) return acc;
-            return { ...acc, [key]: typeof value === "object" ? value.code : value };
+            return { ...acc, [key]: typeof value === "object" && !Array.isArray(value) ? value.code : value };
         }, {});
 
-        // Backend uses applicationNumber (List) and status (List)
         if (newPayload.applicationNo) {
-            newPayload.applicationNumber = newPayload.applicationNo;
+            const appNo = typeof newPayload.applicationNo === "string" ? newPayload.applicationNo.trim() : newPayload.applicationNo;
+            newPayload.applicationNumber = Array.isArray(appNo) ? appNo : [appNo];
             delete newPayload.applicationNo;
         }
-        // status stays as-is — backend field is `status`
+        if (newPayload.garbageNo) {
+            const garbageNo = typeof newPayload.garbageNo === "string" ? newPayload.garbageNo.trim() : newPayload.garbageNo;
+            newPayload.garbageNumber = Array.isArray(garbageNo) ? garbageNo : [garbageNo];
+            delete newPayload.garbageNo;
+        }
+        if (newPayload.status) {
+            newPayload.status = Array.isArray(newPayload.status) ? newPayload.status : [newPayload.status];
+        }
+        if (newPayload.paymentStatus) {
+            newPayload.paymentStatus = Array.isArray(newPayload.paymentStatus)
+                ? newPayload.paymentStatus[0]
+                : newPayload.paymentStatus;
+        }
+        if (newPayload.connectionStatus) {
+            newPayload.connectionStatus = Array.isArray(newPayload.connectionStatus)
+                ? newPayload.connectionStatus[0]
+                : newPayload.connectionStatus;
+        }
 
         const hasSearchFields = Object.keys(newPayload).length > 0;
 
@@ -51,15 +68,22 @@ const SearchApp = () => {
         } else if ((newPayload.fromDate && !newPayload.toDate) || (!newPayload.fromDate && newPayload.toDate)) {
             setShowToast({ warning: true, label: "ERR_PROVIDE_BOTH_FORM_TO_DATE" });
         } else {
+            Digit.SessionStorage.set("GC_SEARCH_APPLICATION_DETAIL", _data);
             setPayload({ ...newPayload, limit: limit || 10, offset: offset || 0 });
             setPageConfig({ limit: limit || 10, offset: offset || 0 });
         }
     }
 
     const onClear = () => {
+        Digit.SessionStorage.set("GC_SEARCH_APPLICATION_DETAIL", null);
         setPayload({});
         setPageConfig({ limit: 10, offset: 0 });
     };
+
+    useEffect(() => {
+        const stored = Digit.SessionStorage.get("GC_SEARCH_APPLICATION_DETAIL");
+        if (stored) onSubmit(stored);
+    }, []);
 
     useEffect(() => {
         if (showToast) {
@@ -71,13 +95,16 @@ const SearchApp = () => {
     const config = { enabled: !!(payload && Object.keys(payload).length > 0) };
 
     const { isLoading, isSuccess, data } = Digit.Hooks.gc.useGCSearch(
-        { tenantId, filters: payload },
+        {
+            tenantId,
+            filters: {},
+            data: config.enabled ? { searchCriteria: { tenantId, ...payload } } : {},
+        },
         config
     );
 
     const searchResult = data?.garbageApplications || [];
-    const count = searchResult?.length || 0;
-    const paginatedResult = searchResult.slice(pageConfig.offset, pageConfig.offset + pageConfig.limit);
+    const count = data?.totalCount ?? searchResult.length;
 
     return (
         <React.Fragment>
@@ -88,7 +115,7 @@ const SearchApp = () => {
                 setShowToast={setShowToast}
                 onSubmit={onSubmit}
                 onClear={onClear}
-                data={isSuccess && !isLoading ? (paginatedResult.length > 0 ? paginatedResult : { display: "ES_COMMON_NO_DATA" }) : ""}
+                data={isSuccess && !isLoading ? (searchResult.length > 0 ? searchResult : { display: "ES_COMMON_NO_DATA" }) : ""}
                 count={count}
             />
             {showToast && <Toast error={showToast.error} warning={showToast.warning} label={t(showToast.label)} onClose={() => setShowToast(null)} />}

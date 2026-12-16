@@ -81,6 +81,9 @@ public class GarbageServiceConfig {
     @Value("${kafka.topics.save.connection.log}")
     private String saveConnectionLogTopic;
 
+    @Value("${kafka.topics.update.connection.log}")
+    private String updateConnectionLogTopic;
+
     @Value("${kafka.topics.notification.sms}")
     private String notificationSmsTopic;
 
@@ -89,6 +92,12 @@ public class GarbageServiceConfig {
 
     @Value("${egov.user.search.endpoint}")
     private String userSearchEndpoint;
+
+    @Value("${egov.user.context.path}")
+    private String userContextPath;
+
+    @Value("${egov.user.update.path}")
+    private String userUpdatePath;
 
     @Value("${egov.pt.host}")
     private String ptHost;
@@ -122,4 +131,7 @@ public class GarbageServiceConfig {
 
     @Value("${gc.action.reconnection}")
     private List<String> reconnectionActions;
+
+    @Value("${gc.employee.roles}")
+    private List<String> employeeRoles;
 }

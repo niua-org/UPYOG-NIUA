@@ -5,7 +5,7 @@
  * application creation flow as requested:
  * - Step 1: Property Location & PT Validation (GCPropertyLocDetails)
  * - Step 2: Owner Details (ApplicantDetails)
- * - Step 3: Address Details (AddressDetails)
+ * - Step 3: Property Location Details (GCAddressDetails)
  * - Step 4: Specifications, Floor Detection & Tenant Add-On (GCSpecifications)
  * - Step 5: Multi-Card Document Uploads (GCDocumentDetails)
  * - Step 6: Application Review Summary (CheckPage)
@@ -47,7 +47,13 @@ export const commonConfig = [
                     header: "GC_OWNER_DETAILS"
                 },
                 labels: {
-                    applicantName: "GC_OWNER_NAME"
+                    applicantName: "GC_OWNER_NAME",
+                    mobileNumber: "GC_MOBILE_NUMBER",
+                    alternateNumber: "GC_ALT_MOBILE_NUMBER",
+                    gender: "GC_GENDER",
+                    guardianName: "GC_GUARDIAN_NAME",
+                    relationShipType: "GC_RELATIONSHIP",
+                    emailId: "GC_EMAIL_ID"
                 },
                 disableFields: {
                     applicantName: true,
@@ -69,12 +75,12 @@ export const commonConfig = [
                 timeLine: [{
                     currentStep: 2,
                     totalSteps: 6,
-                    actions: "ES_TITILE_OWNER_DETAILS"
+                    actions: "GC_OWNER_DETAILS"
                 }]
             },
             {
                 route: "address-details",
-                component: "AddressDetails",
+                component: "GCAddressDetails",
                 withoutLabel: true,
                 key: "address",
                 type: "component",
@@ -83,23 +89,15 @@ export const commonConfig = [
                 isMandatory: true,
                 texts: {
                     submitBarLabel: "COMMON_SAVE_NEXT",
-                    header: "ES_ADDRESS_DETAILS"
+                    header: "GC_ADDRESS_DETAILS"
                 },
                 disableFields: {
-                    // addressType: true,
-                    // houseNo: true,
-                    // streetName: true,
-                    // addressLine1: true,
-                    // addressLine2: true,
-                    // landmark: true,
-                    // city: true,
-                    // locality: true,
-                    // pincode: true
+                    address: true
                 },
                 timeLine: [{
                     currentStep: 3,
                     totalSteps: 6,
-                    actions: "ES_ADDRESS_DETAILS"
+                    actions: "GC_ADDRESS_DETAILS"
                 }]
             },
             {
@@ -151,12 +149,12 @@ export const commonConfig = [
                 isMandatory: true,
                 texts: {
                     submitBarLabel: "COMMON_SAVE_NEXT",
-                    header: "CS_COMMON_SUMMARY"
+                    header: "GC_APPLICATION_SUMMARY"
                 },
                 timeLine: [{
                     currentStep: 6,
                     totalSteps: 6,
-                    actions: "COMMON_SUMMARY"
+                    actions: "GC_APPLICATION_SUMMARY"
                 }]
             }
         ]

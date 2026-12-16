@@ -47,15 +47,20 @@ public class UserSearchCriteria {
     private String addressStatus; // This field is used to search address with particular status
     private String aadhaarNumber;
 
+    // Bulk criteria — when non-empty, produce SQL "IN (...)" and take
+    // precedence over the scalar userName/mobileNumber counterparts.
+    private List<String> userNames;
+    private List<String> mobileNumbers;
+
     /**
      * Validates that the search criteria conforms to service security rules and contains necessary criteria.
      * <p>
      * <b>Validation Rules:</b>
      * <ul>
      *   <li><b>External Requests:</b> At least one identifying criterion ({@code userName}, {@code name},
-     *       {@code mobileNumber}, {@code emailId}, {@code uuid}, or {@code aadhaarNumber}) must be specified.
+     *       {@code mobileNumber}, {@code emailId}, or {@code uuid}) must be specified. Aadhaar is strictly disallowed from external searches.
      *       Furthermore, {@code tenantId} is mandatory if searching by {@code userName}, {@code name}, or {@code mobileNumber}.</li>
-     *   <li><b>Inter-Service Requests:</b> Additional criteria such as {@code id} or {@code roleCodes} are permitted
+     *   <li><b>Inter-Service Requests:</b> Additional criteria such as {@code id}, {@code roleCodes}, or internal {@code aadhaarNumber} are permitted
      *       as primary filters. Tenant ID is mandatory if searching by {@code roleCodes}.</li>
      * </ul>
      *
@@ -81,7 +86,8 @@ public class UserSearchCriteria {
                     CollectionUtils.isEmpty(uuid) && CollectionUtils.isEmpty(id) && CollectionUtils.isEmpty(roleCodes) && isEmpty(aadhaarNumber);
         else
             return isEmpty(userName) && isEmpty(name) && isEmpty(mobileNumber) && isEmpty(emailId) &&
-                    CollectionUtils.isEmpty(uuid) && isEmpty(aadhaarNumber);
+            		CollectionUtils.isEmpty(uuid) &&
+                    CollectionUtils.isEmpty(userNames) && CollectionUtils.isEmpty(mobileNumbers);
     }
 
     private boolean validateIfTenantIdExists(boolean isInterServiceCall) {
@@ -93,10 +99,12 @@ public class UserSearchCriteria {
          */
         if (isInterServiceCall)
             return (!isEmpty(userName) || !isEmpty(name) || !isEmpty(mobileNumber) ||
-                    !CollectionUtils.isEmpty(roleCodes))
+            		!CollectionUtils.isEmpty(roleCodes) ||
+                    !CollectionUtils.isEmpty(userNames) || !CollectionUtils.isEmpty(mobileNumbers))
                     && isEmpty(tenantId);
         else
-            return (!isEmpty(userName) || !isEmpty(name) || !isEmpty(mobileNumber))
+        	return (!isEmpty(userName) || !isEmpty(name) || !isEmpty(mobileNumber) ||
+                    !CollectionUtils.isEmpty(userNames) || !CollectionUtils.isEmpty(mobileNumbers))
                     && isEmpty(tenantId);
 
     }

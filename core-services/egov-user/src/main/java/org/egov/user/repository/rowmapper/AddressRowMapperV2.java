@@ -38,6 +38,10 @@ public class AddressRowMapperV2 implements RowMapper<Address> {
             }
         }
 
+        if (hasColumn(rs, "ward")) {
+            address.setWard(rs.getString("ward"));
+        }
+
         if (hasColumn(rs, "user_uuid")) {
             address.setUserUuid(rs.getString("user_uuid"));
         }

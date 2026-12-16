@@ -7,11 +7,11 @@ import getGcAcknowledgementData from "../../../getGcAcknowledgementData";
 const GetActionMessage = (props) => {
   const { t } = useTranslation();
   if (props?.isSuccess) {
-    return t("ES_GC_RESPONSE_CREATE_ACTION") || "Application Submitted Successfully";
+    return t("GC_RESPONSE_CREATE_ACTION");
   } else if (props?.isLoading) {
-    return t("CS_GC_APPLICATION_PENDING") || "Submission in Progress...";
+    return t("GC_APPLICATION_PENDING");
   }
-  return t("CS_GC_APPLICATION_FAILED") || "Application Submission Failed";
+  return t("GC_APPLICATION_FAILED");
 };
 
 /**
@@ -41,9 +41,10 @@ const GCAcknowledgement = () => {
   const isSuccess = state?.isSuccess && !!primaryAppNo;
   const isLoading = !state;
 
-  const handleDownloadPdf = async (appToDownload = primaryApp) => {
+  const handleDownloadPdf = async (appToDownload = state?.data || primaryApp) => {
     try {
-      const tenantInfo = tenants.find((tenant) => tenant.code === (appToDownload?.tenantId || tenantId));
+      const targetTenantId = appToDownload?.garbageApplications?.[0]?.tenantId || appToDownload?.tenantId || tenantId;
+      const tenantInfo = tenants.find((tenant) => tenant.code === targetTenantId);
       const acknowledgementData = await getGcAcknowledgementData(appToDownload, tenantInfo, t);
       Digit.Utils.pdf.generate(acknowledgementData);
     } catch (error) {
@@ -68,7 +69,7 @@ const GCAcknowledgement = () => {
       <Banner
         message={GetActionMessage({ isSuccess, isLoading })}
         applicationNumber={primaryAppNo}
-        info={isSuccess ? t("GC_APPLICATION_NO") || "Application No" : ""}
+        info={isSuccess ? t("GC_APPLICATION_NO") : ""}
         successful={isSuccess}
         className="gc-gcacknowledgement-fullwidth"
       />
@@ -76,20 +77,20 @@ const GCAcknowledgement = () => {
       {isSuccess && (
         <div style={{ marginTop: "24px" }}>
           <CardSubHeader style={{ fontSize: "18px", color: "#0b0c0c" }}>
-            {t("GC_GENERATED_APPLICATIONS") || "Generated Garbage Applications"}
+            {t("GC_GENERATED_APPLICATIONS")}
           </CardSubHeader>
           <p style={{ margin: "4px 0 16px 0", color: "#505a5f", fontSize: "14px" }}>
-            {t("GC_MULTI_APP_SUCCESS_MSG") || "The following individual applications have been created for your property:"}
+            {t("GC_MULTI_APP_SUCCESS_MSG")}
           </p>
 
           <StatusTable>
             {appList.map((app, idx) => {
               const appNo = getAppNo(app);
-              const isOwner = idx === 0 || app?.garbageSpecification?.propertyType === "OWNER";
-              const floor = app?.garbageSpecification?.floorNo;
+              const isOwner = app?.garbageSpecification?.propertyType === "OWNER";
+              const floor = app?.floorNo;
               const label = isOwner
-                ? `${t("GC_OWNER_APPLICATION") || "Owner Application"}`
-                : `${t("GC_TENANT_APPLICATION") || "Tenant Application"} (Floor: ${floor || idx})`;
+                ? t("GC_OWNER_APPLICATION")
+                : `${t("GC_TENANT_APPLICATION")} (${t("GC_FLOOR_UNIT")}: ${floor || idx})`;
 
               return (
                 <Row
@@ -105,20 +106,22 @@ const GCAcknowledgement = () => {
       )}
 
       {isSuccess && (
-        <SubmitBar
-          label={t("CS_COMMON_DOWNLOAD_ACKNOWLEDGEMENT") || "Download Acknowledgement"}
-          onSubmit={() => handleDownloadPdf(primaryApp)}
-        />
+        <div className="gc-ack-submit-wrap">
+          <SubmitBar
+            label={t("CS_COMMON_DOWNLOAD_ACKNOWLEDGEMENT")}
+            onSubmit={() => handleDownloadPdf(state?.data || primaryApp)}
+          />
+        </div>
       )}
 
       <div style={{ marginTop: "16px" }}>
         {user?.type === "CITIZEN" ? (
           <Link to={`/upyog-ui/citizen`}>
-            <LinkButton label={t("CORE_COMMON_GO_TO_HOME") || "Go to Home"} />
+            <LinkButton label={t("CORE_COMMON_GO_TO_HOME")} />
           </Link>
         ) : (
           <Link to={`/upyog-ui/employee`}>
-            <LinkButton label={t("CORE_COMMON_GO_TO_HOME") || "Go to Home"} />
+            <LinkButton label={t("CORE_COMMON_GO_TO_HOME")} />
           </Link>
         )}
       </div>

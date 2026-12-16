@@ -81,9 +81,9 @@ const GCCreate = () => {
     queryClient.invalidateQueries("GC_Create");
   };
 
-  const handleSubmit = async () => {
+  const handleSubmit = async (options = {}) => {
     try {
-      const formdata = GCDataConvert(params);
+      const formdata = GCDataConvert({ ...params, updateOwnerUser: Boolean(options?.updateOwner) });
       
       mutation.mutate(formdata, {
         onSuccess: (response) => {
@@ -112,6 +112,9 @@ const GCCreate = () => {
   };
 
   function handleSelect(key, data, skipStep, index, isAddMultiple = false) {
+    if (typeof key !== "string") {
+      return;
+    }
     if (key === "owners") {
       let owners = params.owners || [];
       owners[index] = data;
@@ -124,9 +127,8 @@ const GCCreate = () => {
       let ownerUpdate = {};
       if (data?.ownerInfo) {
         const o = data.ownerInfo;
-        const currentOwner = params.owner || {};
-        const genderVal = o.gender || currentOwner.gender || "";
-        const relVal = o.relationship || currentOwner.relationShipType || "";
+        const genderVal = o.gender || "";
+        const relVal = o.relationship || "";
         ownerUpdate = {
           applicantName: o.name || "",
           mobileNumber: o.mobileNumber || "",
@@ -135,11 +137,12 @@ const GCCreate = () => {
           guardianName: o.fatherOrHusbandName || "",
           alternateNumber: o.altContactNumber || "",
           relationShipType: relVal ? (typeof relVal === "object" ? relVal : { name: relVal, code: String(relVal).toUpperCase(), i18nKey: `COMMON_${String(relVal).toUpperCase()}` }) : "",
-          dateOfBirth: o.dateOfBirth || (o.dob ? new Date(o.dob).toISOString().split("T")[0] : "")
+          dateOfBirth: o.dateOfBirth || ""
         };
       }
       const currentAddress = params.address || {};
       const addressUpdate = {
+        fullAddress: data?.fullAddress || "",
         pincode: data?.pincode || "",
         city: data?.city || "",
         locality: data?.locality || "",
@@ -175,7 +178,7 @@ const GCCreate = () => {
   config.indexRoute = "garbage-propertyLocation";
 
   return (
-    <React.Fragment>
+    <div className="gc-wizard-container">
       <Timeline config={config} />
       <Routes>
       {config.filter(r => r.route !== "check").map((routeObj, index) => {
@@ -205,7 +208,7 @@ const GCCreate = () => {
         <Route path="acknowledgement/*" element={<GCAcknowledgement />} />
         <Route path="/*" element={<Navigate to={`${config.indexRoute}`} replace />} />
       </Routes>
-    </React.Fragment>
+    </div>
   );
 };
 

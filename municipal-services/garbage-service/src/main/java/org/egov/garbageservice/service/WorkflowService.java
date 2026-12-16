@@ -32,7 +32,7 @@ import java.util.LinkedHashMap;
  * Notes:
  * - Does not store workflow state locally; persistence is on the workflow service.
  * - callWf throws {@link CustomException} WORKFLOW_RESPONSE_NULL when the response cannot be parsed.
- * - getValidAction logs errors and may return an empty {@link ValidActionResponce} on non-2xx responses.
+ * - getValidAction logs errors and may return an empty {@link ValidActionResponse} on non-2xx responses.
  */
 @Slf4j
 @Service
@@ -99,10 +99,10 @@ public class WorkflowService {
      * @param tenantId        the context tenant ID
      * @param businessService the workflow business service to evaluate against
      * @param action          the proposed workflow action string
-     * @return a {@link ValidActionResponce} containing the validation result
+     * @return a {@link ValidActionResponse} containing the validation result
      */
 
-    public ValidActionResponce getValidAction(RequestInfo requestInfo, String businessId, String tenantId) {
+    public ValidActionResponse getValidAction(RequestInfo requestInfo, String businessId, String tenantId) {
 
         try {
             UriComponentsBuilder uriBuilder = UriComponentsBuilder
@@ -118,35 +118,44 @@ public class WorkflowService {
 
             String url = uriBuilder.toUriString();
 
-            ResponseEntity<ValidActionResponce> response = restTemplate.postForEntity(url.toString(),
-                    RequestInfoWrapper.builder().requestInfo(requestInfo).build(), ValidActionResponce.class);
-            // Check the response status and return the body
-            if (response.getStatusCode().is2xxSuccessful()) {
+            ResponseEntity<ValidActionResponse> response = restTemplate.postForEntity(url.toString(),
+                    RequestInfoWrapper.builder().requestInfo(requestInfo).build(), ValidActionResponse.class);
+            if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
                 return response.getBody();
-            } else {
             }
+            throw new CustomException(GrbgConstants.ERROR_WORKFLOW_RESPONSE_NULL,
+                    "Failed to fetch valid workflow actions for businessId: " + businessId);
 
+        } catch (CustomException ce) {
+            throw ce;
         } catch (Exception e) {
             log.error("Exception while calling wf action: ", e);
             throw new CustomException(GrbgConstants.ERROR_TECHNICAL, "Invalid response format from external API");
         }
-        return ValidActionResponce.builder().build();
     }
 
 
 
     /**
-     * Updates workflow status for a garbage application, aligned with tp-services pattern.
+     * Updates workflow status for a garbage application using its applicationNo as businessId.
      */
     public State updateWorkflowStatus(RequestInfo requestInfo, org.egov.garbageservice.web.models.garbage.GarbageApplication application) {
-        if (application == null || application.getWorkflow() == null || org.apache.commons.lang3.StringUtils.isBlank(application.getWorkflow().getAction())) {
+        String businessId = application != null ? application.getApplicationNo() : null;
+        return updateWorkflowStatus(requestInfo, application, businessId);
+    }
+
+    /**
+     * Updates workflow status for a garbage application or lifecycle request using the given businessId.
+     */
+    public State updateWorkflowStatus(RequestInfo requestInfo, org.egov.garbageservice.web.models.garbage.GarbageApplication application, String businessId) {
+        if (application == null || application.getWorkflow() == null || StringUtils.isBlank(application.getWorkflow().getAction())) {
             return null;
         }
-        org.egov.garbageservice.web.models.workflow.WorkflowRequest wf = application.getWorkflow();
+        WorkflowRequest wf = application.getWorkflow();
         java.util.List<Document> wfDocuments = null;
         if (!org.springframework.util.CollectionUtils.isEmpty(wf.getDocuments())) {
             wfDocuments = new java.util.ArrayList<>();
-            for (org.egov.garbageservice.web.models.garbage.GarbageDocument gd : wf.getDocuments()) {
+            for (GarbageDocument gd : wf.getDocuments()) {
                 if (gd != null) {
                     wfDocuments.add(Document.builder()
                             .documentType(gd.getDocumentType())
@@ -157,13 +166,31 @@ public class WorkflowService {
             }
         }
 
+        java.util.List<org.egov.common.contract.request.User> wfAssignes = null;
+        if (!org.springframework.util.CollectionUtils.isEmpty(wf.getAssignes())) {
+            wfAssignes = new java.util.ArrayList<>();
+            for (String assigneeId : wf.getAssignes()) {
+                if (StringUtils.isNotBlank(assigneeId)) {
+                    org.egov.common.contract.request.User assignee = new org.egov.common.contract.request.User();
+                    assignee.setUuid(assigneeId);
+                    wfAssignes.add(assignee);
+                }
+            }
+        }
+
+        String resolvedBusinessId = StringUtils.isNotBlank(businessId) ? businessId : application.getApplicationNo();
+        String resolvedBusinessService = StringUtils.isNotBlank(application.getBusinessService())
+                ? application.getBusinessService()
+                : garbageServiceConfig.getBusinessService();
+
         ProcessInstance processInstance = ProcessInstance.builder()
                 .tenantId(application.getTenantId())
-                .businessService(org.apache.commons.lang3.StringUtils.isNotBlank(application.getBusinessService()) ? application.getBusinessService() : garbageServiceConfig.getBusinessService())
+                .businessService(resolvedBusinessService)
                 .moduleName(garbageServiceConfig.getModuleName())
-                .businessId(application.getApplicationNo())
+                .businessId(resolvedBusinessId)
                 .action(wf.getAction())
                 .comment(wf.getComments())
+                .assignes(wfAssignes)
                 .documents(wfDocuments)
                 .build();
 
@@ -181,10 +208,16 @@ public class WorkflowService {
                 }
                 return state;
             }
+            throw new CustomException(GrbgConstants.ERROR_WORKFLOW_RESPONSE_NULL,
+                    "Workflow transition returned no process instance for " + resolvedBusinessId);
+        } catch (CustomException ce) {
+            log.error("Workflow transition error for businessId {}: {}", resolvedBusinessId, ce.getMessage());
+            throw ce;
         } catch (Exception e) {
-            log.error("Workflow transition error for app {}: {}", application.getApplicationNo(), e.getMessage());
+            log.error("Workflow transition error for businessId {}: {}", resolvedBusinessId, e.getMessage());
+            throw new CustomException(GrbgConstants.ERROR_TECHNICAL,
+                    "Workflow transition failed for " + resolvedBusinessId + ": " + e.getMessage());
         }
-        return null;
     }
 
 }

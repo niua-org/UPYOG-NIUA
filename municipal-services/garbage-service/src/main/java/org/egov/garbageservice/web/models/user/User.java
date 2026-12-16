@@ -154,6 +154,11 @@ public class User {
 
     @Size(max = 32)
     @CustomSafeHtml
+    @JsonProperty("relationship")
+    private String relationship;
+
+    @Size(max = 32)
+    @CustomSafeHtml
     @JsonProperty("bloodGroup")
     private String bloodGroup;
 

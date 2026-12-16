@@ -69,6 +69,9 @@ public class UserUtil {
 		try {
 			Map<String, Object> responseMap = (Map<String, Object>) serviceRequestRepository.fetchResult(uri,
 					userRequest);
+			if (responseMap == null) {
+				return null;
+			}
 			parseResponse(responseMap, dobFormat);
 			return mapper.convertValue(responseMap, UserDetailResponse.class);
 		} catch (IllegalArgumentException e) {

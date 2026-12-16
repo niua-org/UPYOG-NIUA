@@ -1,4 +1,4 @@
-import { CitizenHomeCard, ApplicantDetails, AddressDetails, PTIcon } from "@nudmcdgnpm/digit-ui-react-components";
+import { ApplicantDetails, AddressDetails } from "@nudmcdgnpm/digit-ui-react-components";
 import React, { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import "./css/gc.scss";
@@ -8,9 +8,9 @@ import CitizenApp from "./pages/citizen";
 import GCCard from "./components/GCCard";
 import GCSpecifications from "./pageComponents/GCSpecifications";
 import GCPropertyLocDetails from "./pageComponents/GCPropertyLocDetails";
+import GCAddressDetails from "./pageComponents/GCAddressDetails";
 import CheckPage from "./pages/citizen/Create/CheckPage"
 import GCAcknowledgement from "./pages/citizen/Create/GCAcknowledgement";
-import GCDocuments from "./pageComponents/GCDocuments";
 import GCDocumentDetails from "./pageComponents/GCDocumentDetails";
 import GCTenantDetails, { AddTenant } from "./pageComponents/GCTenantDetails";
 import GCApplicationDetails from "./pages/citizen/GCApplicationDetails";
@@ -28,11 +28,11 @@ const componentsToRegister = {
   GCCard,
   ApplicantDetails,
   AddressDetails,
+  GCAddressDetails,
   GCSpecifications,
   GCPropertyLocDetails,
   CheckPage,
   GCAcknowledgement,
-  GCDocuments,
   GCDocumentDetails,
   GCTenantDetails,
   AddTenant,

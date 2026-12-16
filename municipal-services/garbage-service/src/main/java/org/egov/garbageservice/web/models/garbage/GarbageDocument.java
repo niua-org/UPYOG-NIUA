@@ -26,7 +26,7 @@ public class GarbageDocument {
     private String documentDetailId;
 
     @JsonProperty("garbageId")
-    private Long garbageId;
+    private String garbageId;
 
     @CustomSafeHtml
     @JsonProperty("documentType")

@@ -1,26 +1,10 @@
--- ============================================================
--- DDL MIGRATION SCRIPT FOR UPYOG GARBAGE SERVICE REVAMP
--- File: V20260627143000__gc_schema.sql
--- Description: Consolidated 7-table schema as defined in
--- "Garbage Service: Final Design (UPYOG)" specification.
--- ============================================================
 
--- Clean up legacy sequences if they exist
-DROP SEQUENCE IF EXISTS seq_ug_grbg_application_id;
-DROP SEQUENCE IF EXISTS seq_ug_grbg_account_id;
-DROP SEQUENCE IF EXISTS seq_ug_grbg_account_audit;
 
 -- ============================================================
--- 1. SEQUENCES
--- ============================================================
-CREATE SEQUENCE IF NOT EXISTS seq_ug_gc_application_id START WITH 1 INCREMENT BY 1 NO MINVALUE NO MAXVALUE CACHE 1;
-
--- ============================================================
--- 2. TABLE: ug_gc_application (Main Garbage Application)
+--  TABLE: ug_gc_application (Main Garbage Application)
 -- ============================================================
 CREATE TABLE IF NOT EXISTS ug_gc_application (
-    id                      BIGINT PRIMARY KEY,
-    uuid                    VARCHAR(64),
+    id                      VARCHAR(64) PRIMARY KEY,
     owner_uuid              VARCHAR(64),
     tenant_uuid             VARCHAR(64),
     application_no          VARCHAR(64) NOT NULL,
@@ -56,14 +40,15 @@ CREATE INDEX IF NOT EXISTS idx_ug_gc_status ON ug_gc_application(status);
 CREATE INDEX IF NOT EXISTS idx_ug_gc_conn_status ON ug_gc_application(connection_status);
 CREATE INDEX IF NOT EXISTS idx_ug_gc_tenant ON ug_gc_application(tenant);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_ug_gc_prop_floor ON ug_gc_application(property_id, floor_no)
-    WHERE connection_status != 'PERMANENTLY_DISCONNECTED';
+    WHERE connection_status != 'PERMANENTLY_DISCONNECTED'
+      AND status != 'REJECTED';
 
 -- ============================================================
--- 3. TABLE: ug_gc_specification (Garbage Details & Spec)
+--  TABLE: ug_gc_specification (Garbage Details & Spec)
 -- ============================================================
 CREATE TABLE IF NOT EXISTS ug_gc_specification (
     id                  VARCHAR(64) PRIMARY KEY,
-    garbage_id          BIGINT NOT NULL,
+    garbage_id          VARCHAR(64) NOT NULL,
     old_garbage_no      VARCHAR(64),
     collection_type     VARCHAR(100),
     property_type       VARCHAR(100),
@@ -85,11 +70,11 @@ CREATE INDEX IF NOT EXISTS idx_ug_gc_spec_garbage_id ON ug_gc_specification(garb
 CREATE INDEX IF NOT EXISTS idx_ug_gc_spec_prop_type ON ug_gc_specification(property_type);
 
 -- ============================================================
--- 4. TABLE: ug_gc_document (Uploaded Verification Documents)
+-- TABLE: ug_gc_document (Uploaded Verification Documents)
 -- ============================================================
 CREATE TABLE IF NOT EXISTS ug_gc_document (
     document_detail_id  VARCHAR(64) PRIMARY KEY,
-    garbage_id          BIGINT NOT NULL,
+    garbage_id          VARCHAR(64) NOT NULL,
     document_type       VARCHAR(100),
     file_store_id       VARCHAR(100),
     created_by          VARCHAR(64),
@@ -102,11 +87,11 @@ CREATE TABLE IF NOT EXISTS ug_gc_document (
 CREATE INDEX IF NOT EXISTS idx_ug_gc_doc_garbage_id ON ug_gc_document(garbage_id);
 
 -- ============================================================
--- 5. TABLE: ug_gc_connection_log (Lifecycle Request Header)
+-- TABLE: ug_gc_connection_log (Lifecycle Request Header)
 -- ============================================================
 CREATE TABLE IF NOT EXISTS ug_gc_connection_log (
     id                  VARCHAR(64) PRIMARY KEY,
-    garbage_id          BIGINT NOT NULL,
+    garbage_id          VARCHAR(64) NOT NULL,
     application_no      VARCHAR(64) NOT NULL,
     request_no          VARCHAR(64) UNIQUE NOT NULL,
     request_type        VARCHAR(30) NOT NULL, -- DISCONNECTION, RECONNECTION, PERMANENT_DISCONNECTION
@@ -139,12 +124,12 @@ CREATE INDEX IF NOT EXISTS idx_ug_gc_conn_status ON ug_gc_connection_log(status)
 CREATE INDEX IF NOT EXISTS idx_ug_gc_conn_created_time ON ug_gc_connection_log(created_time DESC);
 
 -- ============================================================
--- 6. TABLE: ug_gc_connection_log_target (Lifecycle Target Applications)
+-- TABLE: ug_gc_connection_log_target (Lifecycle Target Applications)
 -- ============================================================
 CREATE TABLE IF NOT EXISTS ug_gc_connection_log_target (
     id                      VARCHAR(64) PRIMARY KEY,
     connection_log_id       VARCHAR(64) NOT NULL,
-    garbage_id              BIGINT NOT NULL,
+    garbage_id              VARCHAR(64) NOT NULL,
     application_no          VARCHAR(64) NOT NULL,
     prev_connection_status  VARCHAR(50),
     created_time            BIGINT,
@@ -156,11 +141,11 @@ CREATE INDEX IF NOT EXISTS idx_ug_gc_target_app_no ON ug_gc_connection_log_targe
 CREATE INDEX IF NOT EXISTS idx_ug_gc_target_garbage_id ON ug_gc_connection_log_target(garbage_id);
 
 -- ============================================================
--- 7. TABLE: ug_gc_monthly_rent_payment (Monthly Billing & Demand Records)
+-- TABLE: ug_gc_monthly_rent_payment (Monthly Billing & Demand Records)
 -- ============================================================
 CREATE TABLE IF NOT EXISTS ug_gc_monthly_rent_payment (
     id                  VARCHAR(64) PRIMARY KEY,
-    garbage_id          BIGINT NOT NULL,
+    garbage_id          VARCHAR(64) NOT NULL,
     application_no      VARCHAR(64) NOT NULL,
     bill_no             VARCHAR(64) UNIQUE NOT NULL,
     demand_id           VARCHAR(64),
@@ -190,11 +175,11 @@ CREATE INDEX IF NOT EXISTS idx_ug_gc_bill_demand ON ug_gc_monthly_rent_payment(d
 CREATE INDEX IF NOT EXISTS idx_ug_gc_bill_period_from ON ug_gc_monthly_rent_payment(period_from DESC);
 
 -- ============================================================
--- 8. TABLE: ug_gc_bill_generate (Scheduler Execution Logs)
+-- TABLE: ug_gc_bill_generate (Scheduler Execution Logs)
 -- ============================================================
 CREATE TABLE IF NOT EXISTS ug_gc_bill_generate (
     id                  VARCHAR(64) PRIMARY KEY,
-    garbage_id          BIGINT NOT NULL,
+    garbage_id          VARCHAR(64) NOT NULL,
     tenant_id           VARCHAR(100) NOT NULL,
     billing_date        DATE NOT NULL,
     billing_period_from BIGINT NOT NULL,

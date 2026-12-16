@@ -2,6 +2,8 @@ package org.egov.garbageservice.service;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import digit.models.coremodels.BillDetail;
+import digit.models.coremodels.PaymentDetail;
 import digit.models.coremodels.PaymentRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -9,18 +11,14 @@ import org.egov.garbageservice.config.GarbageServiceConfig;
 import org.egov.garbageservice.repository.GarbageRepository;
 import org.egov.garbageservice.util.GrbgConstants;
 import org.egov.garbageservice.web.models.garbage.*;
-import org.egov.garbageservice.web.models.user.*;
-import org.egov.garbageservice.web.models.workflow.*;
-import org.egov.garbageservice.web.models.billing.*;
-import org.egov.garbageservice.web.models.workflow.ProcessInstance;
-import org.egov.garbageservice.web.models.workflow.ProcessInstanceRequest;
-import org.egov.garbageservice.service.WorkflowService;
+import org.egov.tracer.model.CustomException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.*;
 
 /**
@@ -54,28 +52,42 @@ public class PaymentUpdateService {
     }
 
     public void process(PaymentRequest paymentRequest, String topic) {
-        try {
-            if (paymentRequest == null || paymentRequest.getPayment() == null
-                    || paymentRequest.getPayment().getPaymentDetails() == null
-                    || paymentRequest.getPayment().getPaymentDetails().isEmpty()) {
-                return;
+        if (paymentRequest == null || paymentRequest.getPayment() == null
+                || paymentRequest.getPayment().getPaymentDetails() == null
+                || paymentRequest.getPayment().getPaymentDetails().isEmpty()) {
+            return;
+        }
+
+        String tenantId = paymentRequest.getPayment().getTenantId();
+        String userUuid = paymentRequest.getRequestInfo() != null && paymentRequest.getRequestInfo().getUserInfo() != null
+                && StringUtils.isNotBlank(paymentRequest.getRequestInfo().getUserInfo().getUuid())
+                ? paymentRequest.getRequestInfo().getUserInfo().getUuid()
+                : GrbgConstants.USER_TYPE_SYSTEM;
+        String paymentMode = paymentRequest.getPayment().getPaymentMode() != null
+                ? paymentRequest.getPayment().getPaymentMode().toString()
+                : null;
+        long now = Instant.now().toEpochMilli();
+        LocalDate today = LocalDate.now();
+
+        for (PaymentDetail paymentDetail : paymentRequest.getPayment().getPaymentDetails()) {
+            if (paymentDetail == null || !config.getBusinessService().equals(paymentDetail.getBusinessService())) {
+                continue;
+            }
+            if (paymentDetail.getBill() == null || StringUtils.isBlank(paymentDetail.getBill().getConsumerCode())) {
+                throw new CustomException(GrbgConstants.ERROR_INVALID_REQUEST,
+                        "Payment bill or consumerCode missing for businessService: " + paymentDetail.getBusinessService());
             }
 
-            String businessService = paymentRequest.getPayment().getPaymentDetails().get(0).getBusinessService();
-            if (!config.getBusinessService().equals(businessService)) {
-                log.debug("Ignoring payment for different businessService: {}", businessService);
-                return;
+            String consumerCode = paymentDetail.getBill().getConsumerCode();
+            BigDecimal paidAmount = paymentDetail.getTotalAmountPaid() != null ? paymentDetail.getTotalAmountPaid() : BigDecimal.ZERO;
+            BigDecimal totalDue = paymentDetail.getTotalDue() != null ? paymentDetail.getTotalDue() : paidAmount;
+            String billNo = paymentDetail.getBill().getBillNumber();
+            if (StringUtils.isBlank(billNo)) {
+                throw new CustomException(GrbgConstants.ERROR_INVALID_REQUEST,
+                        "Bill number missing in payment for consumerCode: " + consumerCode);
             }
 
-            String consumerCode = paymentRequest.getPayment().getPaymentDetails().get(0).getBill().getConsumerCode();
-            BigDecimal paidAmount = paymentRequest.getPayment().getPaymentDetails().get(0).getTotalAmountPaid();
-            String tenantId = paymentRequest.getPayment().getTenantId();
-            String userUuid = paymentRequest.getRequestInfo() != null && paymentRequest.getRequestInfo().getUserInfo() != null
-                    ? paymentRequest.getRequestInfo().getUserInfo().getUuid() : GrbgConstants.USER_TYPE_SYSTEM;
-            long now = Instant.now().toEpochMilli();
-            LocalDate today = LocalDate.now();
-
-            log.info("Processing garbage payment for consumerCode: {}, amount: {}", consumerCode, paidAmount);
+            log.info("Processing garbage payment for consumerCode: {}, paidAmount: {}, totalDue: {}", consumerCode, paidAmount, totalDue);
 
             GarbageSearchCriteria searchCriteria = GarbageSearchCriteria.builder()
                     .tenantId(tenantId)
@@ -83,64 +95,85 @@ public class PaymentUpdateService {
                     .build();
 
             List<GarbageApplication> applications = garbageRepository.getGarbageApplications(searchCriteria);
+            if (applications.isEmpty()) {
+                throw new CustomException(GrbgConstants.ERROR_APPLICATION_NOT_FOUND,
+                        "No garbage application found for consumerCode: " + consumerCode);
+            }
 
-            String billNo = "BILL-" + System.currentTimeMillis();
-            try {
-                if (paymentRequest.getPayment().getPaymentDetails().get(0).getBill() != null
-                        && paymentRequest.getPayment().getPaymentDetails().get(0).getBill().getBillNumber() != null) {
-                    billNo = paymentRequest.getPayment().getPaymentDetails().get(0).getBill().getBillNumber();
+            GarbageApplication app = applications.get(0);
+            Long appId = app.getId();
+
+            LocalDate periodFrom = today.withDayOfMonth(1);
+            LocalDate periodTo = today.plusMonths(1).withDayOfMonth(1).minusDays(1);
+            String demandId = null;
+            List<BillDetail> billDetails = paymentDetail.getBill().getBillDetails();
+            if (billDetails != null && !billDetails.isEmpty()) {
+                Long minFrom = null;
+                Long maxTo = null;
+                for (BillDetail bd : billDetails) {
+                    if (bd == null) continue;
+                    if (StringUtils.isBlank(demandId) && StringUtils.isNotBlank(bd.getDemandId())) {
+                        demandId = bd.getDemandId();
+                    }
+                    if (bd.getFromPeriod() != null && (minFrom == null || bd.getFromPeriod() < minFrom)) {
+                        minFrom = bd.getFromPeriod();
+                    }
+                    if (bd.getToPeriod() != null && (maxTo == null || bd.getToPeriod() > maxTo)) {
+                        maxTo = bd.getToPeriod();
+                    }
                 }
-            } catch (Exception e) {
-                log.debug("Unable to extract bill number: {}", e.getMessage());
+                if (minFrom != null) {
+                    periodFrom = Instant.ofEpochMilli(minFrom).atZone(ZoneId.systemDefault()).toLocalDate();
+                }
+                if (maxTo != null) {
+                    periodTo = Instant.ofEpochMilli(maxTo).atZone(ZoneId.systemDefault()).toLocalDate();
+                }
             }
 
-            Long appId = null;
-            if (!applications.isEmpty()) {
-                appId = applications.get(0).getId();
-            }
+            BigDecimal remainingBalance = totalDue.subtract(paidAmount);
+            boolean fullyPaid = remainingBalance.compareTo(BigDecimal.ZERO) <= 0;
+            String paymentStatus = fullyPaid ? GrbgConstants.STATUS_PAID : GrbgConstants.STATUS_PENDING_FOR_PAYMENT;
+            Long paidDate = paymentDetail.getReceiptDate() != null ? paymentDetail.getReceiptDate() : now;
 
-            // Insert into ug_gc_monthly_rent_payment (HLD Section 11.5)
             GarbageMonthlyRentPayment rentPayment = GarbageMonthlyRentPayment.builder()
                     .id(UUID.randomUUID().toString())
-                    .garbageId(appId != null ? appId : 0L)
+                    .garbageId(appId)
                     .applicationNo(consumerCode)
                     .billNo(billNo)
-                    .demandId(null)
+                    .demandId(demandId)
                     .billDate(today)
-                    .periodFrom(today.withDayOfMonth(1))
-                    .periodTo(today.plusMonths(1).withDayOfMonth(1).minusDays(1))
-                    .billAmount(paidAmount)
-                    .paymentStatus(GrbgConstants.STATUS_PAID)
+                    .periodFrom(periodFrom)
+                    .periodTo(periodTo)
+                    .billAmount(totalDue)
+                    .paymentStatus(paymentStatus)
+                    .receiptNo(paymentDetail.getReceiptNumber())
+                    .paidAmount(paidAmount)
+                    .paidDate(paidDate)
+                    .paymentMode(paymentMode)
+                    .paidByUuid(userUuid)
+                    .penaltyAmount(BigDecimal.ZERO)
                     .tenant(tenantId)
-                    .auditDetails(AuditDetails.builder().createdBy(userUuid).createdTime(now).build())
+                    .auditDetails(AuditDetails.builder().createdBy(userUuid).createdTime(now).lastModifiedBy(userUuid).lastModifiedTime(now).build())
                     .build();
 
             garbageRepository.saveMonthlyBill(rentPayment);
-            log.info("Logged payment to ug_gc_monthly_rent_payment for consumerCode: {}", consumerCode);
+            log.info("Logged payment to ug_gc_monthly_rent_payment for consumerCode: {}, status: {}", consumerCode, paymentStatus);
 
-            // Update application status to PAID
-            if (!applications.isEmpty()) {
-                GarbageApplication app = applications.get(0);
-                app.setPaymentStatus(GrbgConstants.STATUS_PAID);
-                app.setPaymentAmount(BigDecimal.ZERO);
+            app.setPaymentStatus(paymentStatus);
+            app.setPaymentAmount(fullyPaid ? BigDecimal.ZERO : remainingBalance);
 
-                AuditDetails auditDetails = app.getAuditDetails() != null ? app.getAuditDetails() : AuditDetails.builder().build();
-                auditDetails.setLastModifiedBy(userUuid);
-                auditDetails.setLastModifiedTime(now);
-                app.setAuditDetails(auditDetails);
+            AuditDetails auditDetails = app.getAuditDetails() != null ? app.getAuditDetails() : AuditDetails.builder().build();
+            auditDetails.setLastModifiedBy(userUuid);
+            auditDetails.setLastModifiedTime(now);
+            app.setAuditDetails(auditDetails);
 
-                GarbageRequest garbageRequest = GarbageRequest.builder()
-                        .requestInfo(paymentRequest.getRequestInfo())
-                        .garbageApplications(Collections.singletonList(app))
-                        .build();
+            GarbageRequest garbageRequest = GarbageRequest.builder()
+                    .requestInfo(paymentRequest.getRequestInfo())
+                    .garbageApplications(Collections.singletonList(app))
+                    .build();
 
-                garbageRepository.updateGarbageApplication(garbageRequest);
-                log.info("Updated Garbage Application payment status to PAID for application: {}", consumerCode);
-            }
-
-        } catch (Exception e) {
-            log.error("Error processing payment update for Garbage: {}", e.getMessage(), e);
-            throw new RuntimeException("Error processing payment: " + e.getMessage(), e);
+            garbageRepository.updateGarbageApplication(garbageRequest);
+            log.info("Updated Garbage Application payment status to {} for application: {}", paymentStatus, consumerCode);
         }
     }
 }

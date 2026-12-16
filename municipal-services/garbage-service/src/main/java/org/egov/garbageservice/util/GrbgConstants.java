@@ -14,8 +14,9 @@ public class GrbgConstants {
 
     public static final String MDMS_MASTER_NAME_FEE_STRUCTURE = "CalculationType";
 
-    // Workflow Statuses
+    // Application / workflow statuses (ug_gc_application.status) — MDMS: Garbage.ApplicationStatus
     public static final String STATUS_INITIATED = "INITIATED";
+    public static final String STATUS_APPLICATION_CREATED = "APPLICATION_CREATED";
     public static final String STATUS_PENDING_FOR_VERIFICATION = "PENDING_FOR_VERIFICATION";
     public static final String STATUS_PENDING_FOR_APPROVAL = "PENDING_FOR_APPROVAL";
     public static final String STATUS_EDIT_APPLICATION = "EDIT_APPLICATION";
@@ -62,6 +63,9 @@ public class GrbgConstants {
     public static final String BUSINESS_SERVICE_GB_EMPLOYEE = "garbage-service";
     public static final String BUSINESS_SERVICE_GARBAGE = "garbage-service";
     public static final String BUSINESS_SERVICE_DISCONNECTION = "DisconnectGarbageConnection";
+    public static final String BUSINESS_SERVICE_RECONNECTION = "garbage-reconnection";
+
+    public static final String LOG_STATUS_INITIATED = "INITIATED";
 
     public static final String WORKFLOW_MODULE_NAME = "GC";
 
@@ -91,16 +95,16 @@ public class GrbgConstants {
     public static final String DISCONNECTION_REASON = "disconnectionReason";
     public static final String DISCONNECTION_HISTORY = "disconnectionHistory";
     public static final String RECONNECTION_DATE = "reconnectionDate";
+    // Connection statuses (ug_gc_application.connection_status) — MDMS: Garbage.ConnectionStatus
     public static final String SERVICE_STATUS_ACTIVE = "ACTIVE";
     public static final String SERVICE_STATUS_INACTIVE = "INACTIVE";
+    public static final String STATUS_ACTIVE = "ACTIVE";
 
     // Property Types
     public static final String PROPERTY_TYPE_OWNER = "OWNER";
     public static final String PROPERTY_TYPE_TENANT = "TENANT";
 
-    // Application Statuses (Static fallback constants)
-    public static final String STATUS_APPLICATION_CREATED = "APPLICATION_CREATED";
-    public static final String STATUS_ACTIVE = "ACTIVE";
+    // Payment statuses (ug_gc_application.payment_status) — MDMS: Garbage.PaymentStatus
     public static final String STATUS_PAID = "PAID";
     public static final String STATUS_PENDING_FOR_PAYMENT = "PENDING_FOR_PAYMENT";
 

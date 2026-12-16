@@ -33,7 +33,7 @@ public class GarbageConnectionLog {
     private String id;
 
     @JsonProperty("garbageId")
-    private Long garbageId;
+    private String garbageId;
 
     @CustomSafeHtml
     @JsonProperty("applicationNo")

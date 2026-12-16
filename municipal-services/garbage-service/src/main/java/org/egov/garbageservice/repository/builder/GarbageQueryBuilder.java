@@ -17,10 +17,8 @@ import java.util.List;
 @Slf4j
 public class GarbageQueryBuilder {
 
-    public static final String SELECT_NEXT_SEQUENCE = "SELECT nextval('seq_ug_gc_application_id')";
-
-    private static final String BASE_QUERY = "SELECT "
-            + "app.id as app_id, app.uuid as app_uuid, app.owner_uuid as app_owner_uuid, app.tenant_uuid as app_tenant_uuid, "
+    private static final String SELECT_COLUMNS = "SELECT "
+            + "app.id as app_id, app.owner_uuid as app_owner_uuid, app.tenant_uuid as app_tenant_uuid, "
             + "app.application_no as app_application_no, app.parent_application_no as app_parent_application_no, "
             + "app.old_garbage_no as app_old_garbage_no, app.garbage_no as app_garbage_no, "
             + "app.property_id as app_property_id, app.floor_no as app_floor_no, app.status as app_status, "
@@ -36,6 +34,8 @@ public class GarbageQueryBuilder {
             + "spec.floor_no as spec_floor_no, spec.is_inheritance as spec_is_inheritance, "
             + "doc.document_detail_id as doc_document_detail_id, doc.garbage_id as doc_garbage_id, "
             + "doc.document_type as doc_document_type, doc.file_store_id as doc_file_store_id, "
+            + "doc.created_by as doc_created_by, doc.created_time as doc_created_time, "
+            + "doc.last_modified_by as doc_last_modified_by, doc.last_modified_time as doc_last_modified_time, "
             + "clog.id as clog_id, clog.garbage_id as clog_garbage_id, clog.application_no as clog_application_no, "
             + "clog.request_no as clog_request_no, clog.status as clog_status, clog.reason as clog_reason, "
             + "clog.request_type as clog_request_type, clog.scope as clog_scope, clog.property_id as clog_property_id, "
@@ -44,9 +44,10 @@ public class GarbageQueryBuilder {
             + "clog.rejection_reason as clog_rejection_reason, "
             + "clog.reason_details as clog_reason_details, "
             + "clog.effective_from as clog_effective_from, clog.effective_to as clog_effective_to, "
-            + "clog.fee_charged as clog_fee_charged, clog.created_by as clog_created_by, clog.created_time as clog_created_time "
-            + "FROM ug_gc_application app "
-            + "LEFT OUTER JOIN ug_gc_specification spec ON spec.garbage_id = app.id "
+            + "clog.fee_charged as clog_fee_charged, clog.created_by as clog_created_by, clog.created_time as clog_created_time, "
+            + "clog.last_modified_by as clog_last_modified_by, clog.last_modified_time as clog_last_modified_time ";
+
+    private static final String JOINS = "LEFT OUTER JOIN ug_gc_specification spec ON spec.garbage_id = app.id "
             + "LEFT OUTER JOIN ug_gc_document doc ON doc.garbage_id = app.id "
             + "LEFT OUTER JOIN ug_gc_connection_log clog ON clog.garbage_id = app.id ";
 
@@ -54,20 +55,34 @@ public class GarbageQueryBuilder {
             + "LEFT OUTER JOIN ug_gc_specification spec ON spec.garbage_id = app.id ";
 
     public String buildSearchQuery(GarbageSearchCriteria criteria, List<Object> params) {
-        StringBuilder query = new StringBuilder(BASE_QUERY);
-        buildWhereClause(query, criteria, params);
+        String orderDirection = "ASC".equalsIgnoreCase(criteria.getOrderBy()) ? "ASC" : "DESC";
 
-        query.append(" ORDER BY app.created_time ").append(criteria.getOrderBy() != null ? criteria.getOrderBy() : "DESC");
-
-        if (!Boolean.TRUE.equals(criteria.getIsSchedulerCall())) {
-            long limit = criteria.getLimit() != null ? criteria.getLimit() : 50;
-            long offset = criteria.getOffset() != null ? criteria.getOffset() : 0;
-            query.append(" LIMIT ? OFFSET ?");
-            params.add(limit);
-            params.add(offset);
+        if (Boolean.TRUE.equals(criteria.getIsSchedulerCall())) {
+            StringBuilder query = new StringBuilder(SELECT_COLUMNS)
+                    .append("FROM ug_gc_application app ")
+                    .append(JOINS);
+            buildWhereClause(query, criteria, params);
+            query.append(" ORDER BY app.created_time ").append(orderDirection).append(", clog.created_time DESC");
+            return query.toString();
         }
 
-        return query.toString();
+        StringBuilder innerWhere = new StringBuilder();
+        buildWhereClause(innerWhere, criteria, params);
+
+        long limit = criteria.getLimit() != null ? criteria.getLimit() : 50;
+        long offset = criteria.getOffset() != null ? criteria.getOffset() : 0;
+        params.add(limit);
+        params.add(offset);
+
+        return SELECT_COLUMNS
+                + "FROM (SELECT app.id FROM ug_gc_application app "
+                + "LEFT OUTER JOIN ug_gc_specification spec ON spec.garbage_id = app.id "
+                + innerWhere
+                + " GROUP BY app.id, app.created_time "
+                + " ORDER BY app.created_time " + orderDirection + " LIMIT ? OFFSET ?) paged_app "
+                + "INNER JOIN ug_gc_application app ON app.id = paged_app.id "
+                + JOINS
+                + " ORDER BY app.created_time " + orderDirection + ", clog.created_time DESC";
     }
 
     public String buildCountQuery(GarbageSearchCriteria criteria, List<Object> params) {
@@ -91,9 +106,12 @@ public class GarbageQueryBuilder {
 
         List<String> appNos = criteria.getResolvedApplicationNumbers();
         if (!CollectionUtils.isEmpty(appNos)) {
-            query.append(" AND app.application_no IN (")
+            query.append(" AND (app.application_no IN (")
                     .append(createQueryPlaceholders(appNos.size()))
-                    .append(") ");
+                    .append(") OR EXISTS (SELECT 1 FROM ug_gc_connection_log cl_search WHERE cl_search.garbage_id = app.id AND cl_search.request_no IN (")
+                    .append(createQueryPlaceholders(appNos.size()))
+                    .append("))) ");
+            params.addAll(appNos);
             params.addAll(appNos);
         }
 
@@ -125,25 +143,20 @@ public class GarbageQueryBuilder {
         String resolvedOwnerType = criteria.getResolvedOwnerType();
         if (GrbgConstants.PROPERTY_TYPE_OWNER.equalsIgnoreCase(resolvedOwnerType)) {
             if (!CollectionUtils.isEmpty(ownerUuids)) {
-                query.append(" AND app.owner_uuid IN (")
+                query.append(" AND (app.owner_uuid IN (")
                         .append(createQueryPlaceholders(ownerUuids.size()))
-                        .append(") ");
+                        .append(") OR app.created_by IN (")
+                        .append(createQueryPlaceholders(ownerUuids.size()))
+                        .append(")) ");
+                params.addAll(ownerUuids);
                 params.addAll(ownerUuids);
             }
         } else if (GrbgConstants.PROPERTY_TYPE_TENANT.equalsIgnoreCase(resolvedOwnerType)) {
             if (!CollectionUtils.isEmpty(tenantUuids)) {
-                query.append(" AND (app.tenant_uuid IN (")
+                query.append(" AND app.tenant_uuid IN (")
                         .append(createQueryPlaceholders(tenantUuids.size()))
                         .append(") ");
                 params.addAll(tenantUuids);
-                if (StringUtils.isNotBlank(criteria.getMobileNumber())) {
-                    query.append(" OR (app.tenant_uuid IS NULL AND app.additional_detail::text LIKE ?) ");
-                    params.add("%" + criteria.getMobileNumber() + "%");
-                }
-                query.append(") ");
-            } else if (StringUtils.isNotBlank(criteria.getMobileNumber())) {
-                query.append(" AND (app.additional_detail::text LIKE ?) ");
-                params.add("%" + criteria.getMobileNumber() + "%");
             }
             query.append(" AND (spec.property_type = '").append(GrbgConstants.PROPERTY_TYPE_TENANT).append("' OR app.tenant_uuid IS NOT NULL OR app.parent_application_no IS NOT NULL) ");
         } else {
@@ -175,9 +188,20 @@ public class GarbageQueryBuilder {
             params.addAll(criteria.getStatus());
         }
 
-        if (StringUtils.isNotBlank(criteria.getConnectionStatus())) {
-            query.append(" AND app.connection_status = ? ");
-            params.add(criteria.getConnectionStatus());
+        List<String> connectionStatuses = criteria.getResolvedConnectionStatuses();
+        if (!CollectionUtils.isEmpty(connectionStatuses)) {
+            query.append(" AND app.connection_status IN (")
+                    .append(createQueryPlaceholders(connectionStatuses.size()))
+                    .append(") ");
+            params.addAll(connectionStatuses);
+        }
+
+        List<String> paymentStatuses = criteria.getResolvedPaymentStatuses();
+        if (!CollectionUtils.isEmpty(paymentStatuses)) {
+            query.append(" AND app.payment_status IN (")
+                    .append(createQueryPlaceholders(paymentStatuses.size()))
+                    .append(") ");
+            params.addAll(paymentStatuses);
         }
 
         if (StringUtils.isNotBlank(criteria.getChannel())) {

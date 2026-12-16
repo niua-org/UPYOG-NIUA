@@ -1,0 +1,2 @@
+ALTER TABLE eg_user_address
+    ADD COLUMN IF NOT EXISTS ward VARCHAR(255);

@@ -6,6 +6,7 @@ import org.egov.common.contract.request.RequestInfo;
 import org.egov.garbageservice.web.models.garbage.AmountCalculationResult;
 import org.egov.garbageservice.web.models.garbage.GarbageApplication;
 import org.egov.garbageservice.util.MdmsUtil;
+import org.egov.tracer.model.CustomException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
@@ -48,18 +49,25 @@ public class GarbageCalculationService {
         Object mdmsResponse = mdmsService.fetchGarbageFeeFromMdms(requestInfo, application.getTenantId());
         List<String> errorList = new ArrayList<>();
         ObjectNode calculationBreakdown = objectMapper.createObjectNode();
-        BigDecimal monthlyAmount = mdmsService.fetchGarbageAmountFromMDMSResponse(
+        BigDecimal unitRate = mdmsService.fetchGarbageAmountFromMDMSResponse(
                 mdmsResponse, application, errorList, calculationBreakdown
         );
-        if (monthlyAmount == null) {
-            monthlyAmount = BigDecimal.ZERO;
+        if (unitRate == null) {
+            throw new CustomException("MDMS_FEE_NOT_FOUND", "Unable to calculate monthly garbage fee from MDMS");
         }
 
+        int noOfUnits = 1;
         String specialCategory = null;
         if (!CollectionUtils.isEmpty(application.getGrbgCollectionUnits())
                 && application.getGrbgCollectionUnits().get(0) != null) {
+            Integer configuredUnits = application.getGrbgCollectionUnits().get(0).getNo_of_units();
+            if (configuredUnits != null && configuredUnits > 0) {
+                noOfUnits = configuredUnits;
+            }
             specialCategory = application.getGrbgCollectionUnits().get(0).getSpecialCategory();
         }
+
+        BigDecimal monthlyAmount = unitRate.multiply(BigDecimal.valueOf(noOfUnits));
 
         BigDecimal rebateRate = mdmsUtil.getRebateRate(requestInfo, application.getTenantId(), specialCategory);
         if (rebateRate == null) {

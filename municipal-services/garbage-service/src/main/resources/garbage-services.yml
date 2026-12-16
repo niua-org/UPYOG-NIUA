@@ -10,7 +10,6 @@ serviceMaps:
             INSERT INTO ug_gc_application
             (
               id,
-              uuid,
               owner_uuid,
               tenant_uuid,
               application_no,
@@ -37,14 +36,13 @@ serviceMaps:
             )
             VALUES
             (
-              ?,?,?,?,?,?,?,?,?,?,
-              ?,?,?,?,?,?,?,?,?,?,
+              ?,?,?,?,?,?,?,?,?,
+              ?,?,?,?,?,?,TO_DATE(NULLIF(?, ''), 'DD-MM-YYYY'),?,?,?,
               ?::JSONB,?,?,?,?
             );
           basePath: $.garbageApplications.*
           jsonMaps:
             - jsonPath: $.garbageApplications.*.id
-            - jsonPath: $.garbageApplications.*.uuid
             - jsonPath: $.garbageApplications.*.ownerUuid
             - jsonPath: $.garbageApplications.*.tenantUuid
             - jsonPath: $.garbageApplications.*.applicationNo
@@ -150,12 +148,17 @@ serviceMaps:
         - query: >
             UPDATE ug_gc_application
             SET
+              floor_no = ?,
+              old_garbage_no = ?,
+              owner_uuid = ?,
+              tenant_uuid = ?,
               status = ?,
               connection_status = ?,
+              business_service = ?,
               arrears = ?,
               payment_status = ?,
               payment_amount = ?,
-              due_date = ?,
+              due_date = TO_DATE(NULLIF(?, ''), 'DD-MM-YYYY'),
               approval_date = ?,
               additional_detail = ?::JSONB,
               last_modified_by = ?,
@@ -163,8 +166,13 @@ serviceMaps:
             WHERE application_no = ?;
           basePath: $.garbageApplications.*
           jsonMaps:
+            - jsonPath: $.garbageApplications.*.floorNo
+            - jsonPath: $.garbageApplications.*.oldGarbageNo
+            - jsonPath: $.garbageApplications.*.ownerUuid
+            - jsonPath: $.garbageApplications.*.tenantUuid
             - jsonPath: $.garbageApplications.*.status
             - jsonPath: $.garbageApplications.*.connectionStatus
+            - jsonPath: $.garbageApplications.*.businessService
             - jsonPath: $.garbageApplications.*.arrears
             - jsonPath: $.garbageApplications.*.paymentStatus
             - jsonPath: $.garbageApplications.*.paymentAmount
@@ -176,6 +184,70 @@ serviceMaps:
             - jsonPath: $.garbageApplications.*.auditDetails.lastModifiedBy
             - jsonPath: $.garbageApplications.*.auditDetails.lastModifiedTime
             - jsonPath: $.garbageApplications.*.applicationNo
+
+        - query: >
+            UPDATE ug_gc_specification
+            SET
+              old_garbage_no = ?,
+              collection_type = ?,
+              property_type = ?,
+              sub_category = ?,
+              sub_category_type = ?,
+              category = ?,
+              no_of_units = ?,
+              special_category = ?,
+              floor_no = ?,
+              is_inheritance = ?,
+              last_modified_by = ?,
+              last_modified_time = ?
+            WHERE garbage_id = ?;
+          basePath: $.garbageApplications.*.garbageSpecification
+          jsonMaps:
+            - jsonPath: $.garbageApplications.*.garbageSpecification.oldGarbageNo
+            - jsonPath: $.garbageApplications.*.garbageSpecification.collectionType
+            - jsonPath: $.garbageApplications.*.garbageSpecification.propertyType
+            - jsonPath: $.garbageApplications.*.garbageSpecification.subCategory
+            - jsonPath: $.garbageApplications.*.garbageSpecification.subCategoryType
+            - jsonPath: $.garbageApplications.*.garbageSpecification.category
+            - jsonPath: $.garbageApplications.*.garbageSpecification.no_of_units
+            - jsonPath: $.garbageApplications.*.garbageSpecification.specialCategory
+            - jsonPath: $.garbageApplications.*.garbageSpecification.floorNo
+            - jsonPath: $.garbageApplications.*.garbageSpecification.isInheritance
+            - jsonPath: $.garbageApplications.*.garbageSpecification.auditDetails.lastModifiedBy
+            - jsonPath: $.garbageApplications.*.garbageSpecification.auditDetails.lastModifiedTime
+            - jsonPath: $.garbageApplications.*.garbageSpecification.garbageId
+
+        - query: >
+            INSERT INTO ug_gc_document
+            (
+              document_detail_id,
+              garbage_id,
+              document_type,
+              file_store_id,
+              created_by,
+              created_time,
+              last_modified_by,
+              last_modified_time
+            )
+            VALUES
+            (
+              ?,?,?,?,?,?,?,?
+            )
+            ON CONFLICT (document_detail_id) DO UPDATE SET
+              document_type = EXCLUDED.document_type,
+              file_store_id = EXCLUDED.file_store_id,
+              last_modified_by = EXCLUDED.last_modified_by,
+              last_modified_time = EXCLUDED.last_modified_time;
+          basePath: $.garbageApplications.*.documents.*
+          jsonMaps:
+            - jsonPath: $.garbageApplications.*.documents.*.documentDetailId
+            - jsonPath: $.garbageApplications.*.documents.*.garbageId
+            - jsonPath: $.garbageApplications.*.documents.*.documentType
+            - jsonPath: $.garbageApplications.*.documents.*.fileStoreId
+            - jsonPath: $.garbageApplications.*.documents.*.auditDetails.createdBy
+            - jsonPath: $.garbageApplications.*.documents.*.auditDetails.createdTime
+            - jsonPath: $.garbageApplications.*.documents.*.auditDetails.lastModifiedBy
+            - jsonPath: $.garbageApplications.*.documents.*.auditDetails.lastModifiedTime
 
     - version: 1.0
       description: Persists Disconnection / Reconnection connection log into ug_gc_connection_log and targets
@@ -212,7 +284,7 @@ serviceMaps:
             VALUES
             (
               ?,?,?,?,?,?,?,?,?,?,
-              ?,?,?::JSONB,?,?,?,?,?,?,?,
+              ?,?,?::JSONB,?,?,?,TO_DATE(NULLIF(?, ''), 'YYYY-MM-DD'),TO_DATE(NULLIF(?, ''), 'YYYY-MM-DD'),?,?,
               ?,?,?
             );
           basePath: $
@@ -264,6 +336,33 @@ serviceMaps:
             - jsonPath: $.targets.*.createdTime
 
     - version: 1.0
+      description: Updates Disconnection / Reconnection connection log status and approval metadata
+      fromTopic: update-garbage-connection-log
+      isTransaction: true
+      queryMaps:
+        - query: >
+            UPDATE ug_gc_connection_log
+            SET
+              workflow_status = ?,
+              status = ?,
+              approved_by_uuid = ?,
+              approved_time = ?,
+              rejection_reason = ?,
+              last_modified_by = ?,
+              last_modified_time = ?
+            WHERE request_no = ?;
+          basePath: $
+          jsonMaps:
+            - jsonPath: $.workflowStatus
+            - jsonPath: $.status
+            - jsonPath: $.approvedByUuid
+            - jsonPath: $.approvedTime
+            - jsonPath: $.rejectionReason
+            - jsonPath: $.auditDetails.lastModifiedBy
+            - jsonPath: $.auditDetails.lastModifiedTime
+            - jsonPath: $.requestNo
+
+    - version: 1.0
       description: Persists monthly rent and bill payments into ug_gc_monthly_rent_payment
       fromTopic: save-garbage-monthly-bill
       isTransaction: true
@@ -281,6 +380,12 @@ serviceMaps:
               period_to,
               bill_amount,
               payment_status,
+              receipt_no,
+              paid_amount,
+              paid_date,
+              payment_mode,
+              paid_by_uuid,
+              penalty_amount,
               tenant,
               created_by,
               created_time,
@@ -289,9 +394,24 @@ serviceMaps:
             )
             VALUES
             (
-              ?,?,?,?,?,?,?,?,?,?,
-              ?,?,?,?,?
-            );
+              ?,?,?,?,?,TO_DATE(NULLIF(?, ''), 'YYYY-MM-DD'),TO_DATE(NULLIF(?, ''), 'YYYY-MM-DD'),TO_DATE(NULLIF(?, ''), 'YYYY-MM-DD'),?,?,
+              ?,?,?,?,?,?,?,?,?,?,?
+            )
+            ON CONFLICT (garbage_id, period_from) DO UPDATE SET
+              bill_no = EXCLUDED.bill_no,
+              demand_id = COALESCE(EXCLUDED.demand_id, ug_gc_monthly_rent_payment.demand_id),
+              bill_date = EXCLUDED.bill_date,
+              period_to = EXCLUDED.period_to,
+              bill_amount = EXCLUDED.bill_amount,
+              payment_status = EXCLUDED.payment_status,
+              receipt_no = COALESCE(EXCLUDED.receipt_no, ug_gc_monthly_rent_payment.receipt_no),
+              paid_amount = COALESCE(EXCLUDED.paid_amount, ug_gc_monthly_rent_payment.paid_amount),
+              paid_date = COALESCE(EXCLUDED.paid_date, ug_gc_monthly_rent_payment.paid_date),
+              payment_mode = COALESCE(EXCLUDED.payment_mode, ug_gc_monthly_rent_payment.payment_mode),
+              paid_by_uuid = COALESCE(EXCLUDED.paid_by_uuid, ug_gc_monthly_rent_payment.paid_by_uuid),
+              penalty_amount = COALESCE(EXCLUDED.penalty_amount, ug_gc_monthly_rent_payment.penalty_amount),
+              last_modified_by = EXCLUDED.last_modified_by,
+              last_modified_time = EXCLUDED.last_modified_time;
           basePath: $
           jsonMaps:
             - jsonPath: $.id
@@ -304,6 +424,12 @@ serviceMaps:
             - jsonPath: $.periodTo
             - jsonPath: $.billAmount
             - jsonPath: $.paymentStatus
+            - jsonPath: $.receiptNo
+            - jsonPath: $.paidAmount
+            - jsonPath: $.paidDate
+            - jsonPath: $.paymentMode
+            - jsonPath: $.paidByUuid
+            - jsonPath: $.penaltyAmount
             - jsonPath: $.tenant
             - jsonPath: $.auditDetails.createdBy
             - jsonPath: $.auditDetails.createdTime
@@ -335,7 +461,7 @@ serviceMaps:
             )
             VALUES
             (
-              ?,?,?,?,?,?,?,?,?,?,
+              ?,?,?,TO_DATE(NULLIF(?, ''), 'YYYY-MM-DD'),?,?,?,?,?,?,
               ?,?,?,?
             );
           basePath: $

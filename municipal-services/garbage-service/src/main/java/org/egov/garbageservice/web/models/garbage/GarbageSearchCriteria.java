@@ -68,12 +68,31 @@ public class GarbageSearchCriteria {
     @JsonProperty("mobileNumber")
     private String mobileNumber;
 
+    /**
+     * Filters on ug_gc_application.status (workflow / application status).
+     */
     @JsonProperty("status")
     private List<String> status;
 
+    /**
+     * Filters on ug_gc_application.connection_status.
+     */
     @CustomSafeHtml
     @JsonProperty("connectionStatus")
     private String connectionStatus;
+
+    @JsonProperty("connectionStatuses")
+    private List<String> connectionStatuses;
+
+    /**
+     * Filters on ug_gc_application.payment_status.
+     */
+    @CustomSafeHtml
+    @JsonProperty("paymentStatus")
+    private String paymentStatus;
+
+    @JsonProperty("paymentStatuses")
+    private List<String> paymentStatuses;
 
     @CustomSafeHtml
     @JsonProperty("channel")
@@ -97,9 +116,6 @@ public class GarbageSearchCriteria {
 
     @JsonProperty("ids")
     private List<Long> ids;
-
-    @JsonProperty("uuids")
-    private List<String> uuids;
 
     @JsonProperty("isOwner")
     private Boolean isOwner;
@@ -194,5 +210,25 @@ public class GarbageSearchCriteria {
             return isOwner ? "OWNER" : "TENANT";
         }
         return null;
+    }
+
+    public List<String> getResolvedConnectionStatuses() {
+        if (connectionStatuses != null && !connectionStatuses.isEmpty()) {
+            return connectionStatuses;
+        }
+        if (StringUtils.isNotBlank(connectionStatus)) {
+            return Collections.singletonList(connectionStatus);
+        }
+        return Collections.emptyList();
+    }
+
+    public List<String> getResolvedPaymentStatuses() {
+        if (paymentStatuses != null && !paymentStatuses.isEmpty()) {
+            return paymentStatuses;
+        }
+        if (StringUtils.isNotBlank(paymentStatus)) {
+            return Collections.singletonList(paymentStatus);
+        }
+        return Collections.emptyList();
     }
 }

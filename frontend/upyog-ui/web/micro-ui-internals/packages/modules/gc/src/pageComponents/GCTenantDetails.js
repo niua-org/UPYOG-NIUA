@@ -1,6 +1,22 @@
-import React from "react";
+import React, { useRef } from "react";
+
+const GENDER_OPTIONS = [
+  { code: "MALE", name: "MALE", i18nKey: "COMMON_GENDER_MALE" },
+  { code: "FEMALE", name: "FEMALE", i18nKey: "COMMON_GENDER_FEMALE" },
+  { code: "TRANSGENDER", name: "TRANSGENDER", i18nKey: "COMMON_GENDER_TRANSGENDER" },
+];
+
+const RELATION_OPTIONS = [
+  { code: "FATHER", name: "FATHER", i18nKey: "COMMON_FATHER" },
+  { code: "MOTHER", name: "MOTHER", i18nKey: "COMMON_MOTHER" },
+  { code: "HUSBAND", name: "HUSBAND", i18nKey: "COMMON_HUSBAND" },
+  { code: "OTHER", name: "OTHER", i18nKey: "COMMON_OTHER" },
+];
+
+const codeOf = (value) => (value && typeof value === "object" ? value.code || value.name || "" : value || "");
 import {
   CardLabel,
+  CheckBox,
   TextInput,
   Dropdown,
   CardSubHeader,
@@ -25,8 +41,39 @@ const GCTenantDetails = ({
   setToast,
 }) => {
   const isEmployee = user?.type === "EMPLOYEE";
+  const tenantsRef = useRef(tenants);
+  tenantsRef.current = tenants;
+  const updateTenantById = (id, patch) => {
+    const next = (tenantsRef.current || []).map((tenant) =>
+      tenant.id === id ? { ...tenant, ...patch } : tenant
+    );
+    tenantsRef.current = next;
+    setTenants(next);
+    return next;
+  };
 
-  const maxAllowedTenants = Math.max(detectedFloorCount || 1, 10);
+  const occupiedOwnerFloors =
+    ownerFloor && ownerFloor !== "NONE"
+      ? String(ownerFloor)
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : [];
+
+  const selectableFloorOptions =
+    occupiedOwnerFloors.length > 0
+      ? floorOptions.filter((f) => !occupiedOwnerFloors.includes(String(f.code)))
+      : floorOptions;
+
+  const effectiveFloorLimit =
+    occupiedOwnerFloors.length > 0
+      ? (detectedFloorCount <= 1 ? 1 : Math.max(0, detectedFloorCount - occupiedOwnerFloors.length))
+      : Math.max(1, detectedFloorCount || 1);
+
+  const maxAllowedTenants =
+    selectableFloorOptions.length > 0
+      ? Math.min(effectiveFloorLimit, selectableFloorOptions.length)
+      : effectiveFloorLimit;
 
   const handleAddTenant = () => {
     if (tenants.length >= maxAllowedTenants) {
@@ -40,11 +87,11 @@ const GCTenantDetails = ({
     }
 
     const usedFloors = [
-      ...(ownerFloor && ownerFloor !== "NONE" ? [String(ownerFloor)] : []),
+      ...occupiedOwnerFloors,
       ...tenants.map((tn) => String(tn.floorNo)).filter(Boolean),
     ];
     const nextAvailableFloor =
-      floorOptions.find((f) => !usedFloors.includes(String(f.code)))?.code || String(tenants.length);
+      selectableFloorOptions.find((f) => !usedFloors.includes(String(f.code)))?.code || "";
 
     setTenants([
       ...tenants,
@@ -54,17 +101,23 @@ const GCTenantDetails = ({
         name: "",
         mobileNumber: "",
         email: "",
+        profileLocked: false,
+        existingUser: null,
+        consent: null,
+        updateConsent: false,
+        createConsent: false,
+        declinedCreate: false,
       },
     ]);
   };
 
   const handleAddAllFloors = () => {
     const usedFloors = [
-      ...(ownerFloor && ownerFloor !== "NONE" ? [String(ownerFloor)] : []),
+      ...occupiedOwnerFloors,
       ...tenants.map((tn) => String(tn.floorNo)).filter(Boolean),
     ];
-    const availableFloorOptions = floorOptions.filter((f) => !usedFloors.includes(String(f.code)));
-    const remainingSlots = maxAllowedTenants - tenants.length;
+    const availableFloorOptions = selectableFloorOptions.filter((f) => !usedFloors.includes(String(f.code)));
+    const remainingSlots = Math.max(0, maxAllowedTenants - tenants.length);
     const floorsToAdd = availableFloorOptions.slice(0, remainingSlots);
 
     if (floorsToAdd.length === 0) return;
@@ -75,6 +128,12 @@ const GCTenantDetails = ({
       name: "",
       mobileNumber: "",
       email: "",
+      profileLocked: false,
+      existingUser: null,
+      consent: null,
+      updateConsent: false,
+      createConsent: false,
+      declinedCreate: false,
     }));
 
     setTenants([...tenants, ...newTenants]);
@@ -89,6 +148,73 @@ const GCTenantDetails = ({
     const updated = [...tenants];
     updated[index] = { ...updated[index], [field]: value };
     setTenants(updated);
+    return updated;
+  };
+
+  const lookupTenantByMobile = async (tenantId, mobile) => {
+    if (!/^[5-9]\d{9}$/.test(mobile)) return;
+    try {
+      const stateId = Digit.ULBService.getStateId();
+      const usersResponse = await Digit.UserService.userSearch(
+        stateId,
+        { userName: mobile, mobileNumber: mobile, userType: "CITIZEN" },
+        {}
+      );
+      const current = (tenantsRef.current || []).find((tenant) => tenant.id === tenantId);
+      if (!current || current.mobileNumber !== mobile) return;
+
+      const foundUser = usersResponse?.user?.[0];
+      if (!foundUser) {
+        updateTenantById(tenantId, {
+          name: "",
+          email: "",
+          gender: "",
+          guardianName: "",
+          relationShipType: "",
+          address: "",
+          profileLocked: false,
+          existingUser: null,
+          consent: isEmployee ? null : "create",
+          updateConsent: false,
+          createConsent: false,
+          declinedCreate: false,
+        });
+        return;
+      }
+
+      updateTenantById(tenantId, {
+        name: foundUser.name || "",
+        email: foundUser.emailId || "",
+        gender: codeOf(foundUser.gender),
+        guardianName: foundUser.fatherOrHusbandName || "",
+        relationShipType: codeOf(foundUser.relationship),
+        address: foundUser.permanentAddress || "",
+        profileLocked: false,
+        existingUser: foundUser,
+        consent: null,
+        updateConsent: false,
+        createConsent: false,
+        declinedCreate: false,
+      });
+    } catch (err) {
+      console.error("Tenant user search failed:", err);
+    }
+  };
+
+  const onUpdateConsentChange = (tenant) => {
+    updateTenantById(tenant.id, { updateConsent: !tenant.updateConsent });
+  };
+
+  const onCreateConsentChange = (tenant) => {
+    updateTenantById(tenant.id, { createConsent: !tenant.createConsent });
+  };
+
+  const handleProfileChange = (tenant, field, value) => {
+    const nextValue = field === "name" || field === "guardianName" ? value.replace(/[^A-Za-z ]/g, "") : field === "address" ? value : value.trim();
+    updateTenantById(tenant.id, {
+      [field]: nextValue,
+      updateConsent: false,
+    });
   };
 
   return (
@@ -103,15 +229,14 @@ const GCTenantDetails = ({
           </p>
         </div>
 
-        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+        <div className="gc-tenant-actions">
           {tenants.length === 0 && maxAllowedTenants > 1 && (
             <button
               type="button"
-              className="gc-tenant-add-btn"
-              style={{ background: "#00703c", borderColor: "#00703c" }}
+              className="gc-tenant-add-btn gc-tenant-add-all-btn"
               onClick={handleAddAllFloors}
             >
-              + {t("GC_ADD_ALL_FLOORS_BTN") || `Add All Floors (${maxAllowedTenants})`}
+              + {t("GC_ADD_ALL_FLOORS_BTN")} ({maxAllowedTenants})
             </button>
           )}
           <button
@@ -152,23 +277,12 @@ const GCTenantDetails = ({
                   {t("GC_FLOOR_UNIT")} <span className="astericColor">*</span>
                 </CardLabel>
                 <Dropdown
-                  option={floorOptions}
+                  option={selectableFloorOptions}
                   optionKey="name"
                   selected={selectedFloor}
                   select={(val) => handleTenantFieldChange(idx, "floorNo", val.code)}
                   placeholder={t("GC_SELECT_FLOOR")}
                   t={t}
-                />
-              </div>
-
-              <div>
-                <CardLabel>
-                  {t("GC_TENANT_NAME")} <span className="astericColor">*</span>
-                </CardLabel>
-                <TextInput
-                  value={tenant.name}
-                  placeholder={t("GC_ENTER_TENANT_NAME")}
-                  onChange={(e) => handleTenantFieldChange(idx, "name", e.target.value.replace(/[^A-Za-z ]/g, ""))}
                 />
               </div>
 
@@ -183,9 +297,33 @@ const GCTenantDetails = ({
                   value={tenant.mobileNumber}
                   placeholder={t("GC_ENTER_MOBILE_NO")}
                   onChange={(e) => {
-                    let value = e.target.value.replace(/\D/g, "").slice(0, 10);
-                    if (value.length > 0 && !/^[5-9]/.test(value)) value = "";
-                    handleTenantFieldChange(idx, "mobileNumber", value);
+                    const value = e.target.value.replace(/\D/g, "");
+                    if (value.length > 10) return;
+                    if (value.length > 0 && !/^[5-9]/.test(value)) return;
+                    const previous = tenants[idx]?.mobileNumber || "";
+                    if (value === previous) return;
+                    const updated = [...tenants];
+                    updated[idx] = {
+                      ...updated[idx],
+                      mobileNumber: value,
+                      name: "",
+                      email: "",
+                      gender: "",
+                      guardianName: "",
+                      relationShipType: "",
+                      address: "",
+                      profileLocked: false,
+                      existingUser: null,
+                      consent: null,
+                      updateConsent: false,
+                      createConsent: false,
+                      declinedCreate: false,
+                    };
+                    tenantsRef.current = updated;
+                    setTenants(updated);
+                    if (value.length === 10) {
+                      lookupTenantByMobile(tenant.id, value);
+                    }
                   }}
                 />
                 <span className="gc-tenant-subtext">
@@ -194,14 +332,85 @@ const GCTenantDetails = ({
               </div>
 
               <div>
+                <CardLabel>
+                  {t("GC_TENANT_NAME")} <span className="astericColor">*</span>
+                </CardLabel>
+                <TextInput
+                  value={tenant.name}
+                  placeholder={t("GC_ENTER_TENANT_NAME")}
+                  onChange={(e) => handleProfileChange(tenant, "name", e.target.value)}
+                />
+              </div>
+
+              <div>
                 <CardLabel>{t("GC_TENANT_EMAIL_ID")}</CardLabel>
                 <TextInput
                   type="text"
                   value={tenant.email}
-                  placeholder={t("ENTER_EMAIL_ID")}
-                  onChange={(e) => handleTenantFieldChange(idx, "email", e.target.value.trim())}
+                  placeholder={t("GC_ENTER_EMAIL_ID")}
+                  onChange={(e) => handleProfileChange(tenant, "email", e.target.value)}
                 />
               </div>
+
+              <div>
+                <CardLabel>{t("GC_GENDER")}</CardLabel>
+                <Dropdown
+                  option={GENDER_OPTIONS}
+                  optionKey="i18nKey"
+                  selected={GENDER_OPTIONS.find((option) => option.code === codeOf(tenant.gender))}
+                  select={(val) => updateTenantById(tenant.id, { gender: val?.code || "", updateConsent: false })}
+                  t={t}
+                />
+              </div>
+
+              <div>
+                <CardLabel>{t("GC_GUARDIAN_NAME")}</CardLabel>
+                <TextInput
+                  value={tenant.guardianName || ""}
+                  onChange={(e) => handleProfileChange(tenant, "guardianName", e.target.value)}
+                />
+              </div>
+
+              <div>
+                <CardLabel>{t("GC_RELATIONSHIP")}</CardLabel>
+                <Dropdown
+                  option={RELATION_OPTIONS}
+                  optionKey="i18nKey"
+                  selected={RELATION_OPTIONS.find((option) => option.code === codeOf(tenant.relationShipType))}
+                  select={(val) => updateTenantById(tenant.id, { relationShipType: val?.code || "", updateConsent: false })}
+                  t={t}
+                />
+              </div>
+
+              <div className="gc-tenant-span">
+                <CardLabel>{t("GC_ADDRESS")}</CardLabel>
+                <TextInput
+                  value={tenant.address || ""}
+                  onChange={(e) => handleProfileChange(tenant, "address", e.target.value)}
+                />
+              </div>
+
+              {!isEmployee && tenant.existingUser && (
+                <div className="gc-tenant-user-choice">
+                  <CheckBox
+                    label={t("GC_TENANT_UPDATE_USER_CONSENT")}
+                    checked={Boolean(tenant.updateConsent)}
+                    onChange={() => onUpdateConsentChange(tenant)}
+                    styles={{ height: "auto" }}
+                  />
+                </div>
+              )}
+
+              {!isEmployee && !tenant.existingUser && tenant.consent === "create" && tenant.mobileNumber?.length === 10 && (
+                <div className="gc-tenant-user-choice">
+                  <CheckBox
+                    label={t("GC_TENANT_CREATE_USER_CONSENT")}
+                    checked={Boolean(tenant.createConsent)}
+                    onChange={() => onCreateConsentChange(tenant)}
+                    styles={{ height: "auto" }}
+                  />
+                </div>
+              )}
             </div>
           </div>
         );

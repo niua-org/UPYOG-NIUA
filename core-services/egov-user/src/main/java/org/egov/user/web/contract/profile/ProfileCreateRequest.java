@@ -115,8 +115,20 @@ public class ProfileCreateRequest {
     @Schema(description = "Upload profile picture URL or filestore ID (Optional)")
     private String photo;
 
+    @Schema(description = "Socio-economic caste classification code (Optional)", example = "GENERAL")
+    @Size(max = 50)
+    private String caste;
+
+    @Schema(description = "Specially abled indicator flag (Optional)", example = "false")
+    @JsonProperty("isSpeciallyAbled")
+    private Boolean isSpeciallyAbled;
+
     @Schema(description = "Citizen 12-digit Aadhaar number (Optional)", example = "XXXXXXXX1234")
     private String aadhaarNumber;
+
+    @Schema(description = "Permanent Account Number (PAN) (Optional)", example = "ABCDE1234F")
+    @Size(max = 10)
+    private String pan;
 
     @Schema(description = "Citizen address details (Mandatory)", requiredMode = Schema.RequiredMode.REQUIRED)
     @NotNull(message = "Address details are mandatory for profile creation")
@@ -242,8 +254,17 @@ public class ProfileCreateRequest {
         if ((this.photo == null || this.photo.trim().isEmpty()) && userMap.get("photo") != null) {
             this.photo = String.valueOf(userMap.get("photo"));
         }
+        if ((this.caste == null || this.caste.trim().isEmpty()) && userMap.get("caste") != null) {
+            this.caste = String.valueOf(userMap.get("caste"));
+        }
+        if (this.isSpeciallyAbled == null && userMap.get("isSpeciallyAbled") != null) {
+            this.isSpeciallyAbled = Boolean.valueOf(String.valueOf(userMap.get("isSpeciallyAbled")));
+        }
         if ((this.aadhaarNumber == null || this.aadhaarNumber.trim().isEmpty()) && userMap.get("aadhaarNumber") != null) {
             this.aadhaarNumber = String.valueOf(userMap.get("aadhaarNumber"));
+        }
+        if ((this.pan == null || this.pan.trim().isEmpty()) && userMap.get("pan") != null) {
+            this.pan = String.valueOf(userMap.get("pan"));
         }
         if (this.dob == null && userMap.get("dob") != null) {
             this.dob = parseDateHelper(userMap.get("dob"));

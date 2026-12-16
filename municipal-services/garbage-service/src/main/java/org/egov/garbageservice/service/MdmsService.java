@@ -13,6 +13,7 @@ import org.egov.mdms.model.MasterDetail;
 import org.egov.mdms.model.MdmsCriteria;
 import org.egov.mdms.model.MdmsCriteriaReq;
 import org.egov.mdms.model.ModuleDetail;
+import org.egov.tracer.model.CustomException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
@@ -91,10 +92,22 @@ public class MdmsService {
 
     public BigDecimal fetchGarbageAmountFromMDMSResponse(Object mdmsResponse, GarbageApplication garbageApplication,
                                                          List<String> errorList, ObjectNode calculationBreakdown) {
+        if (mdmsResponse == null) {
+            throw new CustomException("MDMS_ERROR", "MDMS fee structure response is null");
+        }
 
         AtomicReference<BigDecimal> taxAmount = new AtomicReference<>(null);
         List<LinkedHashMap<Object, Object>> feeStructureList = JsonPath.read(
                 mdmsResponse, "$.MdmsRes.Garbage.CalculationType");
+
+        if (CollectionUtils.isEmpty(feeStructureList)) {
+            throw new CustomException("MDMS_FEE_NOT_FOUND", "No CalculationType fee structure configured in MDMS");
+        }
+
+        String targetCategory = !CollectionUtils.isEmpty(garbageApplication.getGrbgCollectionUnits())
+                && garbageApplication.getGrbgCollectionUnits().get(0) != null
+                ? garbageApplication.getGrbgCollectionUnits().get(0).getCategory()
+                : null;
 
         feeStructureList.forEach(obj -> {
             Object categoryObj = obj.get("categories");
@@ -104,11 +117,8 @@ public class MdmsService {
                 return;
             }
 
-            if (!CollectionUtils.isEmpty(garbageApplication.getGrbgCollectionUnits())
-                    && categoryObj.toString().equalsIgnoreCase(
-                    garbageApplication.getGrbgCollectionUnits().get(0).getCategory())) {
-
-                BigDecimal fee = BigDecimal.valueOf(Double.parseDouble(amountObj.toString()));
+            if (targetCategory != null && categoryObj.toString().equalsIgnoreCase(targetCategory)) {
+                BigDecimal fee = new BigDecimal(amountObj.toString());
                 calculationBreakdown.put("fee", fee.toString());
                 calculationBreakdown.put("serviceType", String.valueOf(obj.get("serviceType")));
                 calculationBreakdown.put("feeType", String.valueOf(obj.get("feeType")));
@@ -119,9 +129,11 @@ public class MdmsService {
 
         if (taxAmount.get() == null) {
             errorList.add("Category mismatch");
-        } else {
-            calculationBreakdown.put("final_amount", taxAmount.get().toString());
+            throw new CustomException("MDMS_FEE_NOT_FOUND",
+                    "No garbage fee configured in MDMS for category: " + targetCategory);
         }
+
+        calculationBreakdown.put("final_amount", taxAmount.get().toString());
         return taxAmount.get();
     }
 }

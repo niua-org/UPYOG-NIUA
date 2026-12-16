@@ -22,6 +22,7 @@ import java.util.List;
  */
 @Slf4j
 @Tag(name = "Garbage Service", description = "APIs for managing garbage collection applications and connection lifecycle")
+@CrossOrigin("http://localhost:3000")
 @RestController
 public class GarbageController {
 
@@ -105,6 +106,21 @@ public class GarbageController {
         org.egov.common.contract.request.RequestInfo requestInfo = requestInfoWrapper != null ? requestInfoWrapper.getRequestInfo() : null;
         List<GarbageConnectionLog> logs = garbageService.searchConnectionHistory(propertyId, applicationNo, requestInfo);
         return ResponseEntity.ok(logs);
+    }
+
+    /**
+     * Fetches monthly rent bills and payment history for a garbage application.
+     */
+    @Operation(summary = "Search garbage bills and payment history")
+    @PostMapping("/garbage/v1/_bill")
+    public ResponseEntity<List<GarbageMonthlyRentPayment>> searchBills(
+            @RequestParam String applicationNo,
+            @RequestParam(required = false) String tenantId,
+            @RequestBody(required = false) RequestInfoWrapper requestInfoWrapper) {
+        log.info("REST request for garbage bills: applicationNo={}, tenantId={}", applicationNo, tenantId);
+        org.egov.common.contract.request.RequestInfo requestInfo = requestInfoWrapper != null ? requestInfoWrapper.getRequestInfo() : null;
+        List<GarbageMonthlyRentPayment> bills = garbageService.searchBills(applicationNo, tenantId, requestInfo);
+        return ResponseEntity.ok(bills);
     }
 
     /**

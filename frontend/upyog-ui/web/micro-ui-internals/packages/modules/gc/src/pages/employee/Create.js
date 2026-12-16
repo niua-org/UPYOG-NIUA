@@ -77,26 +77,23 @@ const CreateApplication = () => {
     redirectWithHistory(nextPage);
   };
 
-  if (params && Object.keys(params).length > 0 && window.location.href.includes("/garbage-propertyLocation") && sessionStorage.getItem("docReqScreenByBack") !== "true") {
-    clearParams();
-    queryClient.invalidateQueries("GC_Create_Emp");
-  }
-
   const clearSession = () => {
     clearParams();
     queryClient.invalidateQueries("GC_Create_Emp");
   };
 
-  const handleSubmit = async () => {
+  const handleSubmit = async (options = {}) => {
     try {
-      const formdata = GCDataConvert(params);
+      const formdata = GCDataConvert({ ...params, updateOwnerUser: Boolean(options?.updateOwner) });
       const apps = formdata?.garbageApplications || [];
 
       apps.forEach((targetApp) => {
         targetApp.tenantId = tenantId;
         if (targetApp.propertyLocation) {
           targetApp.propertyLocation.tenantId = tenantId;
-          targetApp.propertyLocation.city = tenantId;
+          if (!targetApp.propertyLocation.city) {
+            targetApp.propertyLocation.city = tenantId;
+          }
         }
         targetApp.workflow = { action: "APPLY" };
       });
@@ -128,6 +125,9 @@ const CreateApplication = () => {
   };
 
   function handleSelect(key, data, skipStep, index, isAddMultiple = false) {
+    if (typeof key !== "string") {
+      return;
+    }
     if (key === "owners") {
       let owners = params.owners || [];
       owners[index] = data;
@@ -140,30 +140,31 @@ const CreateApplication = () => {
       let ownerUpdate = {};
       if (data?.ownerInfo) {
         const o = data.ownerInfo;
-        const currentOwner = params.owner || {};
-        const genderVal = o.gender || currentOwner.gender || "";
-        const relVal = o.relationship || currentOwner.relationShipType || "";
+        const genderVal = o.gender || "";
+        const relVal = o.relationship || "";
         ownerUpdate = {
-          applicantName: o.name || currentOwner.applicantName || "",
-          mobileNumber: o.mobileNumber || currentOwner.mobileNumber || "",
-          emailId: o.emailId || currentOwner.emailId || "",
+          applicantName: o.name || "",
+          mobileNumber: o.mobileNumber || "",
+          emailId: o.emailId || "",
           gender: genderVal ? (typeof genderVal === "object" ? genderVal : { code: genderVal, i18nKey: genderVal, name: genderVal }) : "",
-          guardianName: o.fatherOrHusbandName || o.guardianName || currentOwner.guardianName || "",
-          alternateNumber: o.altContactNumber || o.alternatemobilenumber || currentOwner.alternateNumber || "",
-          relationShipType: relVal ? (typeof relVal === "object" ? relVal : { name: relVal, code: String(relVal).toUpperCase(), i18nKey: `COMMON_${String(relVal).toUpperCase()}` }) : ""
+          guardianName: o.fatherOrHusbandName || "",
+          alternateNumber: o.altContactNumber || "",
+          relationShipType: relVal ? (typeof relVal === "object" ? relVal : { name: relVal, code: String(relVal).toUpperCase(), i18nKey: `COMMON_${String(relVal).toUpperCase()}` }) : "",
+          dateOfBirth: o.dateOfBirth || ""
         };
       }
       const currentAddress = params.address || {};
       const addressUpdate = {
-        pincode: data?.pincode || currentAddress.pincode || "",
-        city: data?.city || currentAddress.city || "",
-        locality: data?.locality || currentAddress.locality || "",
-        streetName: data?.streetName || currentAddress.streetName || "",
-        houseNo: data?.houseNo || currentAddress.houseNo || "",
-        landmark: data?.landmark || currentAddress.landmark || "",
-        houseName: data?.houseName || currentAddress.houseName || "",
-        addressLine1: data?.addressline1 || data?.addressLine1 || currentAddress.addressLine1 || "",
-        addressLine2: data?.addressline2 || data?.addressLine2 || data?.streetName || data?.landmark || currentAddress.addressLine2 || "N/A",
+        fullAddress: data?.fullAddress || "",
+        pincode: data?.pincode || "",
+        city: data?.city || "",
+        locality: data?.locality || "",
+        streetName: data?.streetName || "",
+        houseNo: data?.houseNo || "",
+        landmark: data?.landmark || "",
+        houseName: data?.houseName || "",
+        addressLine1: data?.addressline1 || "",
+        addressLine2: data?.addressline2 || "",
         addressType: currentAddress.addressType || { name: "Permanent", code: "PERMANENT", i18nKey: "COMMON_ADDRESS_TYPE_PERMANENT" }
       };
       setParams({
@@ -190,7 +191,7 @@ const CreateApplication = () => {
   config.indexRoute = "garbage-propertyLocation";
 
   return (
-    <React.Fragment>
+    <div className="gc-wizard-container gc-wizard-employee">
       <div className="gc-create-bottom-spacing">
         <Timeline config={config} />
       </div>
@@ -225,7 +226,7 @@ const CreateApplication = () => {
           <Route path="/*" element={<Navigate to={`${config.indexRoute}`} replace />} />
         </Routes>
       </div>
-    </React.Fragment>
+    </div>
   );
 };
 

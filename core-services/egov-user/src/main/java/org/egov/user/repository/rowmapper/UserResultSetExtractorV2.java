@@ -203,6 +203,9 @@ public class UserResultSetExtractorV2 implements ResultSetExtractor<List<User>> 
                 .locality(rs.getString("addr_locality"))
                 .build();
 
+        if (hasColumn(rs, "addr_ward")) {
+            address.setWard(rs.getString("addr_ward"));
+        }
         if (hasColumn(rs, "addr_latitude")) {
             double lat = rs.getDouble("addr_latitude");
             if (!rs.wasNull()) address.setLatitude(lat);
