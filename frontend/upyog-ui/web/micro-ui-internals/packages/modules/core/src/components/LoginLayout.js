@@ -57,16 +57,16 @@ const LoginLayout = ({ children, heroContent, footer, layout }) => {
 								<style type="text/css">
 									{`
 										.st0 {
-											fill:var(--primary-800);
+											fill: #212180;
 										}
 										.st1 {
-											fill:var(--primary-main);
+											fill: #3333AB;
 										}
-										.st2{
-											fill:var(--primary-main);
+										.st2 {
+											fill: #2C269B;
 										}
-										.st3{
-											fill:#87DAE1;
+										.st3 {
+											fill: #87DAE1;
 										}
 										.logo-text {
 											transition: opacity 200ms ease-in-out;
