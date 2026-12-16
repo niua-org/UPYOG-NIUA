@@ -1,12 +1,12 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Routes, Route, Navigate, useLocation, useNavigate } from "react-router-dom";
+import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import EmployeeApp from "./pages/employee";
 import CitizenApp from "./pages/citizen";
 import LogoutDialog from "./components/Dialog/LogoutDialog";
 
 export const DigitApp = ({ stateCode, modules, appTenants, logoUrl, initData }) => {
   const location = useLocation();
-  const navigate = useNavigate();
+  const navigate = Digit.Hooks.useCustomNavigate();
   const { pathname } = location;
   const previousPathRef = useRef(pathname);
   const [pendingArea, setPendingArea] = useState(null);
