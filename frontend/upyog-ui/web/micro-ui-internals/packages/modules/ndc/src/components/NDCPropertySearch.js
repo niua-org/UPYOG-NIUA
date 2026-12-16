@@ -51,10 +51,6 @@ export const PropertySearchNSummary = ({ config, onSelect, formData }) => {
   const isCitizen = userType === "citizen";
 
   // Helper for safe translation with fallback
-  const tr = (key, fallback) => {
-    const res = t(key);
-    return res && res !== key ? res : fallback;
-  };
 
   const isEditScreen = pathname.includes("/modify-application/");
 
@@ -122,8 +118,8 @@ export const PropertySearchNSummary = ({ config, onSelect, formData }) => {
   // Radio Options: "I know my Property ID" vs "I want to search using Door Number"
   const radioOptions = useMemo(
     () => [
-      { code: "0", name: tr("PT_KNOW_PTID", "I know my Property ID") },
-      { code: "1", name: tr("PT_SEARCH_DOOR_NO", "I want to search using Door Number") },
+      { code: "0", name: t("PT_KNOW_PTID") },
+      { code: "1", name: t("PT_SEARCH_DOOR_NO") },
     ],
     [t]
   );
@@ -351,7 +347,7 @@ export const PropertySearchNSummary = ({ config, onSelect, formData }) => {
       setBillFetchError(true);
       setShowToast({
         error: true,
-        label: tr("NDC_MESSAGE_FETCH_FAILED"),
+        label: t("NDC_MESSAGE_FETCH_FAILED"),
       });
     }
   };
@@ -366,14 +362,14 @@ export const PropertySearchNSummary = ({ config, onSelect, formData }) => {
   const handleSearch = async () => {
     const currentCityCode = selectedCity?.code;
     if (!currentCityCode) {
-      setShowToast({ error: true, label: tr("NDC_PLEASE_SELECT_CITY", "Please select city") });
+      setShowToast({ error: true, label: t("NDC_PLEASE_SELECT_CITY") });
       return;
     }
 
     const filters = {};
     if (selectedMode?.code === "0") {
       if (!mobileNumber?.trim() && !propertyIdSearch?.trim() && !oldPropertyId?.trim()) {
-        setShowToast({ error: true, label: tr("PT_PROVIDE_ONE_MORE_PARAM", "Provide atleast one search parameter") });
+        setShowToast({ error: true, label: t("PT_PROVIDE_ONE_MORE_PARAM") });
         return;
       }
       if (mobileNumber?.trim()) filters.mobileNumber = mobileNumber.trim();
@@ -381,7 +377,7 @@ export const PropertySearchNSummary = ({ config, onSelect, formData }) => {
       if (oldPropertyId?.trim()) filters.oldPropertyId = oldPropertyId.trim();
     } else {
       if (!selectedLocality && !doorNumber?.trim() && !ownerName?.trim()) {
-        setShowToast({ error: true, label: tr("PT_PROVIDE_ONE_MORE_PARAM", "Provide atleast one search parameter") });
+        setShowToast({ error: true, label: t("PT_PROVIDE_ONE_MORE_PARAM") });
         return;
       }
       if (selectedLocality?.code) filters.locality = selectedLocality.code;
@@ -432,7 +428,7 @@ export const PropertySearchNSummary = ({ config, onSelect, formData }) => {
       if (properties.length === 0 && !isCitizen) {
         setShowToast({
           error: true,
-          label: tr("CS_PT_NO_PROPERTIES_FOUND", "No properties found for the given criteria"),
+          label: t("CS_PT_NO_PROPERTIES_FOUND"),
         });
       }
       setIsSearching(false);
@@ -441,7 +437,7 @@ export const PropertySearchNSummary = ({ config, onSelect, formData }) => {
       setIsSearching(false);
       setShowToast({
         error: true,
-        label: err?.response?.data?.Errors?.[0]?.message || tr("PT_SEARCH_ERROR", "Failed to search property"),
+        label: err?.response?.data?.Errors?.[0]?.message || t("PT_SEARCH_ERROR"),
       });
     }
   };
@@ -554,23 +550,23 @@ export const PropertySearchNSummary = ({ config, onSelect, formData }) => {
                     fill="#00703C"
                   />
                 </svg>
-                <span>{tr("PT_SELECTED_PROPERTY", "Selected Property")}</span>
+                <span>{t("PT_SELECTED_PROPERTY")}</span>
               </div>
               <button type="button" className="ndc-change-prop-btn" onClick={handleChangeProperty}>
-                {tr("PT_CHANGE_PROPERTY", "Change Property")}
+                {t("PT_CHANGE_PROPERTY")}
               </button>
             </div>
 
             <div className="ndc-selected-prop-grid">
               <div>
-                <strong>{tr("PT_PROPERTY_ID", "Property ID")}:</strong> {selectedProperty.propertyId}
+                <strong>{t("PT_PROPERTY_ID")}:</strong> {selectedProperty.propertyId}
               </div>
               <div>
-                <strong>{tr("PT_OWNER_NAME", "Owner Name")}:</strong>{" "}
-                {selectedProperty.owners?.map((o) => o.name).filter(Boolean).join(", ") || tr("NA", "NA")}
+                <strong>{t("PT_OWNER_NAME")}:</strong>{" "}
+                {selectedProperty.owners?.map((o) => o.name).filter(Boolean).join(", ") || t("NA")}
               </div>
               <div className="ndc-selected-prop-full">
-                <strong>{tr("PT_ADDRESS", "Address")}:</strong> {getAddress(selectedProperty.address, t)}
+                <strong>{t("PT_ADDRESS")}:</strong> {getAddress(selectedProperty.address, t)}
               </div>
             </div>
 
@@ -579,7 +575,7 @@ export const PropertySearchNSummary = ({ config, onSelect, formData }) => {
               {(getLoader || (!getNoDue && !getPayDuesButton && !billFetchError)) && (
                 <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                   <Loader />
-                  <span>{tr("CS_INBOX_SEARCH_LOADING", "Checking property dues...")}</span>
+                  <span>{t("CS_INBOX_SEARCH_LOADING")}</span>
                 </div>
               )}
 
@@ -590,13 +586,13 @@ export const PropertySearchNSummary = ({ config, onSelect, formData }) => {
                   style={{ width: "auto", minWidth: "120px", padding: "0 16px" }}
                   onClick={() => fetchBill(selectedProperty.propertyId, selectedProperty.tenantId || selectedCity?.code || defaultTenantId)}
                 >
-                  {tr("CS_COMMON_RETRY")}
+                  {t("CS_COMMON_RETRY")}
                 </button>
               )}
 
               {!getLoader && getNoDue && (
                 <div className="ndc-badge-no-dues">
-                  ✓ {tr("NO_DUES_FOUND_FOR_PROPERTY", "No dues found for property")}
+                  ✓ {t("NO_DUES_FOUND_FOR_PROPERTY")}
                 </div>
               )}
 
@@ -611,7 +607,7 @@ export const PropertySearchNSummary = ({ config, onSelect, formData }) => {
                 return (
                   <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
                     <div className="ndc-badge-dues-pending">
-                      {tr("PT_DUES_PENDING", "Dues Pending")}: Rs. {propertyDues?.dues?.totalAmount}
+                      {t("PT_DUES_PENDING")}: Rs. {propertyDues?.dues?.totalAmount}
                     </div>
                     <Link
                       to={payDuesPath}
@@ -619,7 +615,7 @@ export const PropertySearchNSummary = ({ config, onSelect, formData }) => {
                       rel="noreferrer"
                     >
                       <button type="button" className="submit-bar ndc-action-button">
-                        {tr("PAY_DUES", "Pay Dues")}
+                        {t("PAY_DUES")}
                       </button>
                     </Link>
                   </div>
@@ -633,7 +629,7 @@ export const PropertySearchNSummary = ({ config, onSelect, formData }) => {
           ====================================================== */
           <div>
             <div className="ndc-generic-search-title">
-              {tr("SEARCH_PROPERTY", "Search Property")}
+              {t("SEARCH_PROPERTY")}
             </div>
 
             {/* Radio Mode Selection */}
@@ -653,7 +649,7 @@ export const PropertySearchNSummary = ({ config, onSelect, formData }) => {
             {/* City Dropdown */}
             <div className="ndc-search-city-container">
               <label>
-                {tr("PT_SELECT_CITY", "City")} <span style={{ color: "#a82227" }}>*</span>
+                {t("PT_SELECT_CITY")} <span style={{ color: "#a82227" }}>*</span>
               </label>
               <Dropdown
                 selected={selectedCity}
@@ -664,7 +660,7 @@ export const PropertySearchNSummary = ({ config, onSelect, formData }) => {
                 }}
                 option={allCities || []}
                 optionKey="i18nKey"
-                placeholder={tr("NDC_SELECT_CITY_PLACEHOLDER", "Select City")}
+                placeholder={t("NDC_SELECT_CITY_PLACEHOLDER")}
                 t={t}
               />
             </div>
@@ -672,43 +668,43 @@ export const PropertySearchNSummary = ({ config, onSelect, formData }) => {
             {/* Search Parameters Box */}
             <div className="ndc-generic-search-box">
               <div className="ndc-generic-search-box-title">
-                {tr("PT_PROVIDE_ONE_MORE_PARAM", "Provide atleast one search parameter")}
+                {t("PT_PROVIDE_ONE_MORE_PARAM")}
               </div>
 
               {selectedMode?.code === "0" ? (
                 /* Mode 0: Mobile / Property ID / Old ID */
                 <div>
                   <div className="ndc-search-input-group">
-                    <label>{tr("PT_OWNER_MOB_NO_LABEL", "Owner's mobile number")}</label>
+                    <label>{t("PT_OWNER_MOB_NO_LABEL")}</label>
                     <TextInput
                       type="mobileNumber"
                       value={mobileNumber}
                       onChange={(e) => setMobileNumber(e.target.value)}
-                      placeholder={tr("CORE_COMMON_MOBILE_NUMBER_PLACEHOLDER", "Enter 10 digit mobile number")}
+                      placeholder={t("CORE_COMMON_MOBILE_NUMBER_PLACEHOLDER")}
                     />
                   </div>
 
                   <div className="ndc-search-or-text">(or)</div>
 
                   <div className="ndc-search-input-group">
-                    <label>{tr("PT_PROPERTY_ID", "Property ID")}</label>
+                    <label>{t("PT_PROPERTY_ID")}</label>
                     <TextInput
                       type="text"
                       value={propertyIdSearch}
                       onChange={(e) => setPropertyIdSearch(e.target.value)}
-                      placeholder={tr("PT_PROPERTY_ID_PLACEHOLDER", "Enter Property ID")}
+                      placeholder={t("PT_PROPERTY_ID_PLACEHOLDER")}
                     />
                   </div>
 
                   <div className="ndc-search-or-text">(or)</div>
 
                   <div className="ndc-search-input-group">
-                    <label>{tr("PT_PROPERTY_ADDRESS_OLDPID", "Old property ID")}</label>
+                    <label>{t("PT_PROPERTY_ADDRESS_OLDPID")}</label>
                     <TextInput
                       type="text"
                       value={oldPropertyId}
                       onChange={(e) => setOldPropertyId(e.target.value)}
-                      placeholder={tr("PT_OLD_PROPERTY_ID_PLACEHOLDER", "Enter Old Property ID")}
+                      placeholder={t("PT_OLD_PROPERTY_ID_PLACEHOLDER")}
                     />
                   </div>
                 </div>
@@ -717,7 +713,7 @@ export const PropertySearchNSummary = ({ config, onSelect, formData }) => {
                 <div>
                   <div className="ndc-search-input-group">
                     <label>
-                      {tr("PT_SELECT_LOCALITY", "Select Locality")} <span style={{ color: "#a82227" }}>*</span>
+                      {t("PT_SELECT_LOCALITY")} <span style={{ color: "#a82227" }}>*</span>
                     </label>
                     <Localities
                       selectLocality={(d) => setSelectedLocality(d)}
@@ -732,22 +728,22 @@ export const PropertySearchNSummary = ({ config, onSelect, formData }) => {
                   </div>
 
                   <div className="ndc-search-input-group" style={{ marginTop: "14px" }}>
-                    <label>{tr("PT_DOOR_NUM_LABEL", "Door Number")}</label>
+                    <label>{t("PT_DOOR_NUM_LABEL")}</label>
                     <TextInput
                       type="text"
                       value={doorNumber}
                       onChange={(e) => setDoorNumber(e.target.value)}
-                      placeholder={tr("PT_DOOR_NUMBER_PLACEHOLDER", "Enter Door Number")}
+                      placeholder={t("PT_DOOR_NUMBER_PLACEHOLDER")}
                     />
                   </div>
 
                   <div className="ndc-search-input-group">
-                    <label>{tr("PT_COMMON_PAYEE_NAME", "Owner's Name")}</label>
+                    <label>{t("PT_COMMON_PAYEE_NAME")}</label>
                     <TextInput
                       type="text"
                       value={ownerName}
                       onChange={(e) => setOwnerName(e.target.value)}
-                      placeholder={tr("PT_OWNER_NAME_PLACEHOLDER", "Enter Owner Name")}
+                      placeholder={t("PT_OWNER_NAME_PLACEHOLDER")}
                     />
                   </div>
                 </div>
@@ -761,7 +757,7 @@ export const PropertySearchNSummary = ({ config, onSelect, formData }) => {
                   onClick={handleSearch}
                   disabled={isSearching}
                 >
-                  {isSearching ? tr("CS_INBOX_SEARCH_LOADING", "Searching...") : tr("PT_HOME_SEARCH_RESULTS_BUTTON_SEARCH", "Search")}
+                  {isSearching ? t("CS_INBOX_SEARCH_LOADING") : t("PT_HOME_SEARCH_RESULTS_BUTTON_SEARCH")}
                 </button>
               </div>
             </div>
@@ -777,7 +773,7 @@ export const PropertySearchNSummary = ({ config, onSelect, formData }) => {
             {!isSearching && searchResults.length > 0 && (
               <div className="ndc-search-results-wrapper">
                 <div className="ndc-search-results-header">
-                  {tr("CS_SEARCH_RESULTS", "Search Results")} ({searchResults.length})
+                  {t("CS_SEARCH_RESULTS")} ({searchResults.length})
                 </div>
 
                 {searchResults.map((prop, idx) => (
@@ -785,15 +781,15 @@ export const PropertySearchNSummary = ({ config, onSelect, formData }) => {
                     <div style={{ flex: 1 }}>
                       <div className="ndc-prop-info-title">{prop.propertyId}</div>
                       <div className="ndc-prop-info-detail">
-                        <strong>{tr("PT_OWNER_NAME", "Owner")}:</strong>{" "}
-                        {prop.owners?.map((o) => o.name).filter(Boolean).join(", ") || tr("NA", "NA")}
+                        <strong>{t("PT_OWNER_NAME")}:</strong>{" "}
+                        {prop.owners?.map((o) => o.name).filter(Boolean).join(", ") || t("NA")}
                       </div>
                       <div className="ndc-prop-info-detail">
-                        <strong>{tr("CORE_COMMON_MOBILE_NUMBER", "Mobile")}:</strong>{" "}
-                        {maskMobileNumber(prop.owners?.[0]?.mobileNumber) || tr("NA", "NA")}
+                        <strong>{t("CORE_COMMON_MOBILE_NUMBER")}:</strong>{" "}
+                        {maskMobileNumber(prop.owners?.[0]?.mobileNumber) || t("NA")}
                       </div>
                       <div className="ndc-prop-info-detail">
-                        <strong>{tr("PT_ADDRESS", "Address")}:</strong> {getAddress(prop.address, t)}
+                        <strong>{t("PT_ADDRESS")}:</strong> {getAddress(prop.address, t)}
                       </div>
                     </div>
 
@@ -802,7 +798,7 @@ export const PropertySearchNSummary = ({ config, onSelect, formData }) => {
                       className="ndc-prop-select-btn"
                       onClick={() => selectProperty(prop)}
                     >
-                      {tr("CS_COMMON_SELECT", "Select")}
+                      {t("CS_COMMON_SELECT")}
                     </button>
                   </div>
                 ))}
@@ -813,8 +809,8 @@ export const PropertySearchNSummary = ({ config, onSelect, formData }) => {
             {!isSearching && hasSearched && searchResults.length === 0 && (
               <div style={{ padding: "12px", background: "#fff3cd", border: "1px solid #ffeeba", borderRadius: "4px", color: "#856404", fontSize: "13px", marginTop: "10px" }}>
                 {isCitizen
-                  ? tr("NDC_SEARCH_WITH_LOGIN_MOBILE", "You can only search for properties linked to your logged-in mobile number.")
-                  : tr("CS_PT_NO_PROPERTIES_FOUND", "No properties found for the given search criteria.")}
+                  ? t("NDC_SEARCH_WITH_LOGIN_MOBILE")
+                  : t("CS_PT_NO_PROPERTIES_FOUND")}
               </div>
             )}
           </div>
