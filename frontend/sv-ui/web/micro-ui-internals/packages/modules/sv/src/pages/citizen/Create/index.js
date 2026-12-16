@@ -182,11 +182,11 @@ const SVCreate = ({ parentRoute }) => {
       return;
     }
     if (profileQuery.isFetching || consentInProgress.current) return;
-    const missingLandmarkSection = !params.address?.landmark?.trim()
+    const incompleteAddressSection = (!params.address?.landmark?.trim() || !params.address?.streetName?.trim())
       ? "address-details"
-      : !params.correspondenceAddress?.clandmark?.trim() && "correspondence-address-details";
-    if (missingLandmarkSection) {
-      history(`${basePath}/${missingLandmarkSection}`, { state: { reviewSection: missingLandmarkSection } });
+      : (!params.correspondenceAddress?.clandmark?.trim() || !params.correspondenceAddress?.cstreetName?.trim()) && "correspondence-address-details";
+    if (incompleteAddressSection) {
+      history(`${basePath}/${incompleteAddressSection}`, { state: { reviewSection: incompleteAddressSection } });
       return;
     }
     const changes = profile && getCitizenProfileChanges(profile, params);

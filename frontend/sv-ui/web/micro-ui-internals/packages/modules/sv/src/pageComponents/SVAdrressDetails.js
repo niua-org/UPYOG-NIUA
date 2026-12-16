@@ -456,7 +456,7 @@ const SVAdrressDetails = ({ t, config, onSelect, userType, formData, editdata, p
           onSelect={goNext}
           onSkip={onSkip}
           t={t}
-          isDisabled={!city || !houseNo || !locality || !addressline1 || !addressline2 || !pincode || !landmark.trim()}
+          isDisabled={!city || !houseNo || !locality || !addressline1 || !addressline2 || !pincode || !landmark.trim() || !streetName.trim()}
         >
           <div className="sv-booking-fields sv-booking-address-fields">
             <div className="sv-booking-field">
@@ -524,10 +524,11 @@ const SVAdrressDetails = ({ t, config, onSelect, userType, formData, editdata, p
               />
             </div>
             <div className="sv-booking-field">
-              <label className="card-label" htmlFor="streetName">{t("STREET_NAME")}</label>
+              <label className="card-label" htmlFor="streetName">{t("STREET_NAME")} <span className="astericColor">*</span></label>
               <TextInput
                 id="streetName"
                 name="streetName"
+                isRequired
                 value={streetName}
                 onChange={(event) => setStreetName(event.target.value)}
                 style={config.inAccordion ? undefined : inputStyles}
@@ -630,7 +631,7 @@ const SVAdrressDetails = ({ t, config, onSelect, userType, formData, editdata, p
           onSelect={goNext}
           onSkip={onSkip}
           t={t}
-          isDisabled={!ccity || !chouseNo || !clocality || !caddressline1 || !caddressline2 || !cpincode || !clandmark.trim()}
+          isDisabled={!ccity || !chouseNo || !clocality || !caddressline1 || !caddressline2 || !cpincode || !clandmark.trim() || !cstreetName.trim()}
         >
           <div className="sv-booking-fields sv-booking-address-fields">
             <div className="sv-booking-field-wide">
@@ -714,10 +715,11 @@ const SVAdrressDetails = ({ t, config, onSelect, userType, formData, editdata, p
               />
             </div>
             <div className="sv-booking-field">
-              <label className="card-label" htmlFor="cstreetName">{t("STREET_NAME")}</label>
+              <label className="card-label" htmlFor="cstreetName">{t("STREET_NAME")} <span className="astericColor">*</span></label>
               <TextInput
                 id="cstreetName"
                 name="cstreetName"
+                isRequired
                 value={cstreetName}
                 onChange={(event) => setCStreetName(event.target.value)}
                 style={config.inAccordion ? undefined : inputStyles}
