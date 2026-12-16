@@ -53,6 +53,9 @@ public class EwasteApplicationSearchCriteria {
 	@JsonProperty("offset")
 	private Integer offset;
 
+	@JsonProperty("userUuid")
+	private String userUuid;
+
 	@JsonProperty("limit")
 	private Integer limit;
 

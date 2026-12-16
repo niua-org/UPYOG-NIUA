@@ -23,8 +23,10 @@ public class EwasteApplicationQueryBuilder {
 
 	// Base query for EwasteApplication
 	private static final String BASE_EW_QUERY = "SELECT RQ.id AS rqid, RQ.tenantId AS rqtenantid, RQ.requestId AS rqrequestid, RQ.calculatedAmount AS rqcalculatedamount, "
-			+ "RQ.vendorUuid AS rqvendoruuid, RQ.transactionId AS rqtransactionid, RQ.pickUpDate AS rqpickupdate, RQ.finalAmount AS rqfinalamount, "
-			+ "RQ.requestStatus AS rqrequeststatus, RQ.createdBy AS rqcreatedby, RQ.lastModifiedBy AS rqlastmodifiedby, RQ.createdTime AS rqcreatedtime, "
+			+ "RQ.vendorUuid AS rqvendoruuid, RQ.transactionId AS rqtransactionid, RQ.payment_mode AS rqpaymentmode, RQ.pickUpDate AS rqpickupdate, RQ.finalAmount AS rqfinalamount, "
+			+ "RQ.requestStatus AS rqrequeststatus, RQ.user_uuid AS rquseruuid, RQ.address_id AS rqaddressid, "
+			+ "RQ.alternate_mobile_no AS rqalternatemobileno, RQ.additional_info AS rqadditionalinfo, "
+			+ "RQ.createdBy AS rqcreatedby, RQ.lastModifiedBy AS rqlastmodifiedby, RQ.createdTime AS rqcreatedtime, "
 			+ "RQ.lastModifiedTime AS rqlastmodifiedtime, ";
 
 	// Query for selecting Ewaste details
@@ -46,9 +48,8 @@ public class EwasteApplicationQueryBuilder {
 			+ "DOC.createdTime AS doccreatedtime, DOC.lastModifiedTime AS doclastmodifiedtime ";
 
 	// Joins for the tables involved in the query
-	private static final String FROM_TABLES = " FROM EG_EW_REQUESTS RQ LEFT JOIN EG_EW_APPLICANTDETAILS APP ON APP.ewId = RQ.id "
+	private static final String FROM_TABLES = " FROM EG_EW_REQUESTS RQ "
 			+ "LEFT JOIN EG_EW_EWASTEDETAILS EWD ON EWD.ewId = RQ.id "
-			+ "LEFT JOIN EG_EW_ADDRESS ADR ON ADR.ewId = RQ.id "
 			+ "LEFT JOIN EG_EW_EWASTEDOCUMENTS DOC ON DOC.ewId = RQ.id ";
 
 	private static final String PAGINATION_WRAPPER =
@@ -65,8 +66,6 @@ public class EwasteApplicationQueryBuilder {
 	public String getEwasteApplicationSearchQuery(EwasteApplicationSearchCriteria criteria, List<Object> preparedStmtList) {
 		StringBuilder query = new StringBuilder(BASE_EW_QUERY);
 		query.append(EWASTE_SELECT_QUERY);
-		query.append(APPLICANT_SELECT_QUERY);
-		query.append(ADDRESS_SELECT_QUERY);
 		query.append(DOCUMENTS_SELECT_QUERY);
 		query.append(FROM_TABLES);
 
@@ -80,6 +79,12 @@ public class EwasteApplicationQueryBuilder {
 			addClauseIfRequired(query, preparedStmtList);
 			query.append(" app.mobilenumber = ? ");
 			preparedStmtList.add(criteria.getMobileNumber());
+		}
+
+		if (!ObjectUtils.isEmpty(criteria.getUserUuid())) {
+			addClauseIfRequired(query, preparedStmtList);
+			query.append(" rq.user_uuid = ? ");
+			preparedStmtList.add(criteria.getUserUuid());
 		}
 		if (!ObjectUtils.isEmpty(criteria.getRequestId())) {
 			addClauseIfRequired(query, preparedStmtList);

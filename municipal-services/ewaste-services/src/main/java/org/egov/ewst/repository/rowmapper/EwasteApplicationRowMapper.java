@@ -62,6 +62,11 @@ public class EwasteApplicationRowMapper implements ResultSetExtractor<List<Ewast
 						.emailId(rs.getString("appemailid"))
 						.build();
 
+				Long addressId = rs.getLong("rqaddressid");
+				if (rs.wasNull()) {
+					addressId = null;
+				}
+
 				// Extract EwasteApplication details
 				ewasteApplication = EwasteApplication.builder()
 						.id(rs.getString("rqid"))
@@ -69,10 +74,15 @@ public class EwasteApplicationRowMapper implements ResultSetExtractor<List<Ewast
 						.calculatedAmount(rs.getString("rqcalculatedamount"))
 						.pickUpDate(rs.getString("rqpickupdate"))
 						.transactionId(rs.getString("rqtransactionid"))
+						.paymentMode(rs.getString("rqpaymentmode"))
 						.finalAmount(rs.getString("rqfinalamount"))
 						.requestStatus(rs.getString("rqrequeststatus"))
 						.tenantId(rs.getString("rqtenantid"))
 						.vendorUuid(rs.getString("rqvendoruuid"))
+						.userUuid(rs.getString("rquseruuid"))
+						.addressId(addressId)
+						.alternateMobileNo(rs.getString("rqalternatemobileno"))
+						.additionalInfo(rs.getString("rqadditionalinfo"))
 						.transactionId(rs.getString("rqtransactionid"))
 						.auditDetails(auditdetails)
 						.applicant(applicant)
