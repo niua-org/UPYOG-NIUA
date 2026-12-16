@@ -122,16 +122,86 @@ public class UserService {
         return createdUser;
     }
 
+    /**
+     * Updates an existing citizen with the applicant name and email supplied on the application.
+     *
+     * @param requestInfo request context
+     * @param existing user already registered for this mobile number
+     * @param applicantDetail name and email captured on the garbage application
+     * @param tenantId ULB tenant
+     * @return updated user
+     */
+    public User updateUserHandler(RequestInfo requestInfo, User existing, ApplicantDetail applicantDetail, String tenantId) {
+        if (existing == null) {
+            return null;
+        }
+        String stateTenantId = UserUtil.getStateLevelTenant(tenantId);
+        if (applicantDetail != null && StringUtils.isNotBlank(applicantDetail.getApplicantName())) {
+            existing.setName(applicantDetail.getApplicantName().trim());
+        }
+        if (applicantDetail != null && StringUtils.isNotBlank(applicantDetail.getEmailId())) {
+            existing.setEmailId(applicantDetail.getEmailId().trim());
+        }
+        if (applicantDetail != null && StringUtils.isNotBlank(applicantDetail.getGender())) {
+            existing.setGender(applicantDetail.getGender().trim());
+        }
+        if (applicantDetail != null && StringUtils.isNotBlank(applicantDetail.getGuardianName())) {
+            existing.setFatherOrHusbandName(applicantDetail.getGuardianName().trim());
+        }
+        if (applicantDetail != null && StringUtils.isNotBlank(applicantDetail.getRelationShipType())) {
+            existing.setRelationship(applicantDetail.getRelationShipType().trim());
+        }
+        if (applicantDetail != null && StringUtils.isNotBlank(applicantDetail.getPermanentAddress())) {
+            existing.setPermanentAddress(applicantDetail.getPermanentAddress().trim());
+        }
+        if (StringUtils.isBlank(existing.getUserName()) && StringUtils.isNotBlank(existing.getMobileNumber())) {
+            existing.setUserName(existing.getMobileNumber());
+        }
+        if (StringUtils.isBlank(existing.getTenantId())) {
+            existing.setTenantId(stateTenantId);
+        }
+        if (existing.getActive() == null) {
+            existing.setActive(true);
+        }
+        if (StringUtils.isBlank(existing.getType())) {
+            existing.setType(GrbgConstants.USER_TYPE_CITIZEN);
+        }
+        if (CollectionUtils.isEmpty(existing.getRoles())) {
+            Role role = userUtil.getCitizenRole();
+            role.setTenantId(stateTenantId);
+            existing.setRoles(Collections.singletonList(role));
+        }
+
+        StringBuilder uri = new StringBuilder(config.getUserServiceHostUrl())
+                .append(config.getUserContextPath())
+                .append(config.getUserUpdatePath());
+
+        CreateUserRequest userRequest = CreateUserRequest.builder()
+                .requestInfo(requestInfo)
+                .user(existing)
+                .build();
+
+        UserDetailResponse userDetailResponse = userUtil.userCall(userRequest, uri);
+        if (ObjectUtils.isEmpty(userDetailResponse) || CollectionUtils.isEmpty(userDetailResponse.getUser())) {
+            throw new CustomException(GrbgConstants.ERROR_INVALID_USER_RESPONSE,
+                    "User update failed for mobile number: " + existing.getMobileNumber());
+        }
+        User updatedUser = userDetailResponse.getUser().get(0);
+        log.info("Updated user with uuid: {}", updatedUser.getUuid());
+        return updatedUser;
+    }
+
     private User convertApplicantToUserRequest(ApplicantDetail applicant, Role role, String tenantId) {
         User user = new User();
-        String name = StringUtils.isNotBlank(applicant.getName()) ? applicant.getName() : applicant.getApplicantName();
-        user.setName(name);
+        user.setName(applicant.getApplicantName());
         user.setUserName(applicant.getMobileNumber());
         user.setMobileNumber(applicant.getMobileNumber());
         user.setAltContactNumber(applicant.getAlternateNumber());
         user.setEmailId(applicant.getEmailId());
         user.setGender(applicant.getGender());
         user.setFatherOrHusbandName(applicant.getGuardianName());
+        user.setRelationship(applicant.getRelationShipType());
+        user.setPermanentAddress(applicant.getPermanentAddress());
         if (StringUtils.isNotBlank(applicant.getDateOfBirth())) {
             Long dobEpoch = parseDateToEpoch(applicant.getDateOfBirth());
             if (dobEpoch != null) {
@@ -263,7 +333,6 @@ public class UserService {
                 ? java.time.Instant.ofEpochMilli(user.getDob()).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString()
                 : null;
         return ApplicantDetail.builder()
-                .name(user.getName())
                 .applicantName(user.getName())
                 .emailId(user.getEmailId())
                 .mobileNumber(user.getMobileNumber())
@@ -271,6 +340,8 @@ public class UserService {
                 .gender(user.getGender())
                 .dateOfBirth(dobStr)
                 .guardianName(user.getFatherOrHusbandName())
+                .relationShipType(user.getRelationship())
+                .permanentAddress(user.getPermanentAddress())
                 .build();
     }
 

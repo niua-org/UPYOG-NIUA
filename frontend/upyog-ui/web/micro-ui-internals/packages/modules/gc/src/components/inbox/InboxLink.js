@@ -20,13 +20,13 @@ const InboxLinks = ({ parentRoute, businessService }) => {
 
   const allLinks = [
     {
-      text: "ES_NEW_APPLICATION",
+      text: "GC_NEW_APPLICATION",
       link: "/upyog-ui/employee/gc/new-application",
       businessService: "garbage-service",
       roles: ["GC_CEMP"],
     },
     {
-      text: "ES_COMMON_APPLICATION_SEARCH",
+      text: "GC_APPLICATION_SEARCH",
       link: `/upyog-ui/employee/gc/search`,
       businessService: "garbage-service",
       roles: [],
@@ -43,6 +43,14 @@ const InboxLinks = ({ parentRoute, businessService }) => {
       .filter(({ roles }) => roles.some((e) => userRoles.map(({ code }) => code).includes(e)) || !roles?.length);
     setLinks(linksToShow);
   }, []);
+
+  const linkLabel = (key) => {
+    const value = t(key);
+    if (value && value !== key) return value;
+    if (key === "GC_APPLICATION_SEARCH") return "Search application";
+    if (key === "GC_NEW_APPLICATION") return "New application";
+    return key;
+  };
 
   const GetLogo = () => (
     <div className="header">
@@ -63,7 +71,7 @@ const InboxLinks = ({ parentRoute, businessService }) => {
           {links.map(({ link, text, hyperlink = false, roles = [] }, index) => {
             return (
               <span className="link" key={index}>
-                {hyperlink ? <a href={link}>{text}</a> : <Link to={link}>{t(text)}</Link>}
+                {hyperlink ? <a href={link}>{linkLabel(text)}</a> : <Link to={link}>{linkLabel(text)}</Link>}
               </span>
             );
           })}

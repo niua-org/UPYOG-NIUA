@@ -118,7 +118,10 @@ public class UserUtil {
     }
 
     public Role getCitizenRole() {
-        return Role.builder().code(GrbgConstants.ROLE_CITIZEN_CODE).name(GrbgConstants.ROLE_CITIZEN_NAME).build();
+        Role role = new Role();
+        role.setCode(GrbgConstants.ROLE_CITIZEN_CODE);
+        role.setName(GrbgConstants.ROLE_CITIZEN_NAME);
+        return role;
     }
 
     /**

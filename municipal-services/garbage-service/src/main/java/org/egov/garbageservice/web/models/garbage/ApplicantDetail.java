@@ -7,7 +7,6 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import org.apache.commons.lang3.StringUtils;
 import org.egov.tracer.annotations.CustomSafeHtml;
 
 @AllArgsConstructor
@@ -16,16 +15,14 @@ import org.egov.tracer.annotations.CustomSafeHtml;
 @NoArgsConstructor
 /**
  * Applicant person details from the payload structure (applicantDetails array).
- * Supports both String values and object wrappers for gender and relationShipType.
+ * Canonical person name field is {@code applicantName}.
+ * Gender and relationShipType accept a plain string or an object with {@code code}.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class ApplicantDetail {
 
     @CustomSafeHtml
     private String applicantName;
-
-    @CustomSafeHtml
-    private String name;
 
     @CustomSafeHtml
     private String mobileNumber;
@@ -48,19 +45,18 @@ public class ApplicantDetail {
     @CustomSafeHtml
     private String emailId;
 
+    @CustomSafeHtml
+    private String permanentAddress;
+
+    /** Request-only. When true, garbage-service updates the existing user from these details. */
+    private Boolean updateUser;
+
+    /** Request-only. When false, garbage-service does not create a user for a new mobile number. */
+    private Boolean createUser;
+
     @JsonProperty("gender")
     public void setGender(JsonNode node) {
-        if (node == null || node.isNull()) {
-            this.gender = null;
-        } else if (node.isTextual()) {
-            this.gender = node.asText();
-        } else if (node.has("code")) {
-            this.gender = node.get("code").asText();
-        } else if (node.has("name")) {
-            this.gender = node.get("name").asText();
-        } else {
-            this.gender = node.asText();
-        }
+        this.gender = extractCodeOrText(node);
     }
 
     public void setGender(String gender) {
@@ -69,36 +65,23 @@ public class ApplicantDetail {
 
     @JsonProperty("relationShipType")
     public void setRelationShipType(JsonNode node) {
-        if (node == null || node.isNull()) {
-            this.relationShipType = null;
-        } else if (node.isTextual()) {
-            this.relationShipType = node.asText();
-        } else if (node.has("code")) {
-            this.relationShipType = node.get("code").asText();
-        } else if (node.has("name")) {
-            this.relationShipType = node.get("name").asText();
-        } else {
-            this.relationShipType = node.asText();
-        }
+        this.relationShipType = extractCodeOrText(node);
     }
 
     public void setRelationShipType(String relationShipType) {
         this.relationShipType = relationShipType;
     }
 
-    @JsonProperty("applicantName")
-    public void setApplicantName(String applicantName) {
-        this.applicantName = applicantName;
-        if (StringUtils.isBlank(this.name)) {
-            this.name = applicantName;
+    private static String extractCodeOrText(JsonNode node) {
+        if (node == null || node.isNull()) {
+            return null;
         }
-    }
-
-    @JsonProperty("name")
-    public void setName(String name) {
-        this.name = name;
-        if (StringUtils.isBlank(this.applicantName)) {
-            this.applicantName = name;
+        if (node.isTextual()) {
+            return node.asText();
         }
+        if (node.has("code") && !node.get("code").isNull()) {
+            return node.get("code").asText();
+        }
+        return null;
     }
 }

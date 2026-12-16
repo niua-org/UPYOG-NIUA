@@ -114,12 +114,18 @@ const Filter = ({ searchParams, onFilterChange, defaultSearchParams, statusMap, 
                 statusMap={statusMap}
                 moduleCode={moduleCode}
                 onAssignmentChange={(e, status) => {
+                  const group = status.groupedStates?.length ? status.groupedStates : [status];
+                  const groupIds = new Set(group.map((item) => item.uuid));
                   const currentStatuses = _searchParams?.applicationStatus || [];
                   if (e.target.checked) {
-                    localParamChange({ applicationStatus: [...currentStatuses, status] });
+                    const selectedIds = new Set(currentStatuses.map((item) => item.uuid));
+                    localParamChange({
+                      applicationStatus: [...currentStatuses, ...group.filter((item) => !selectedIds.has(item.uuid))],
+                    });
                   } else {
-                    const applicationStatus = currentStatuses.filter((item) => item.uuid !== status.uuid);
-                    localParamChange({ applicationStatus });
+                    localParamChange({
+                      applicationStatus: currentStatuses.filter((item) => !groupIds.has(item.uuid)),
+                    });
                   }
                 }}
               />

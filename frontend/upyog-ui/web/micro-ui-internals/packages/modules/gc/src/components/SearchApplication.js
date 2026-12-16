@@ -15,7 +15,7 @@ import {
   Header,
 } from "@nudmcdgnpm/digit-ui-react-components";
 import { Link } from "react-router-dom";
-import { useGCStatusOptions } from "../utils";
+import { useGCStatusOptions, useGCPaymentStatusOptions, useGCConnectionStatusOptions } from "../utils";
 
 /**
  * `GCSearchApplication` component provides a search interface for Garbage Collection (GC) applications.
@@ -34,15 +34,20 @@ import { useGCStatusOptions } from "../utils";
  */
 const GCSearchApplication = ({ tenantId, isLoading, t, onSubmit, onClear, data, count, setShowToast }) => {
   const isMobile = window.Digit.Utils.browser.isMobile();
+  const storedSearch = Digit.SessionStorage.get("GC_SEARCH_APPLICATION_DETAIL") || {};
   const { register, control, handleSubmit, setValue, getValues, reset, formState } = useForm({
     defaultValues: {
       applicationNo: "",
+      garbageNo: "",
       status: undefined,
+      paymentStatus: undefined,
+      connectionStatus: undefined,
       mobileNumber: "",
       fromDate: "",
       toDate: "",
       offset: 0,
       limit: !isMobile && 10,
+      ...storedSearch,
     },
   });
   const user = Digit.UserService.getUser().info;
@@ -67,11 +72,16 @@ const GCSearchApplication = ({ tenantId, isLoading, t, onSubmit, onClear, data, 
       },
     },
     {
-      Header: t("GC_APPLICANT_NAME"),
+      Header: t("GC_GARBAGE_NUMBER_LABEL"),
+      disableSortBy: true,
+      Cell: ({ row }) => GetCell(row.original?.garbageNo || t("CS_NA")),
+    },
+    {
+      Header: t("GC_OWNER_NAME"),
       disableSortBy: true,
       Cell: ({ row }) => {
         const owners = row.original?.applicantDetails || [];
-        const name = owners?.map((o) => o?.name || o?.applicantName)?.filter(Boolean)?.join(", ");
+        const name = owners?.map((o) => o?.applicantName)?.filter(Boolean)?.join(", ") || row.original?.name;
         return GetCell(name || t("CS_NA"));
       },
     },
@@ -80,21 +90,39 @@ const GCSearchApplication = ({ tenantId, isLoading, t, onSubmit, onClear, data, 
       disableSortBy: true,
       Cell: ({ row }) => {
         const owners = row.original?.applicantDetails || [];
-        const mobile = owners?.map((o) => o?.mobileNumber)?.filter(Boolean)?.join(", ");
+        const mobile = owners?.map((o) => o?.mobileNumber)?.filter(Boolean)?.join(", ") || row.original?.mobileNumber;
         return GetCell(mobile || t("CS_NA"));
       },
     },
     {
-      Header: t("PT_COMMON_TABLE_COL_STATUS_LABEL"),
+      Header: t("GC_COMMON_TABLE_COL_STATUS_LABEL"),
       disableSortBy: true,
       Cell: ({ row }) => {
         const status = row.original?.status;
         return GetCell(status ? t(`GC_STATUS_${status}`) : t("CS_NA"));
       },
     },
+    {
+      Header: t("GC_PAYMENT_STATUS"),
+      disableSortBy: true,
+      Cell: ({ row }) => {
+        const paymentStatus = row.original?.paymentStatus;
+        return GetCell(paymentStatus ? t(`GC_PAYMENT_${paymentStatus}`) : t("CS_NA"));
+      },
+    },
+    {
+      Header: t("GC_CONNECTION_STATUS"),
+      disableSortBy: true,
+      Cell: ({ row }) => {
+        const connectionStatus = row.original?.connectionStatus;
+        return GetCell(connectionStatus ? t(`GC_STATUS_${connectionStatus}`) : t("CS_NA"));
+      },
+    },
   ], [t]);
 
   const statusOptions = useGCStatusOptions(t);
+  const paymentStatusOptions = useGCPaymentStatusOptions(t);
+  const connectionStatusOptions = useGCConnectionStatusOptions(t);
 
   const onSort = useCallback((args) => {
     if (args.length === 0) return;
@@ -130,14 +158,26 @@ const GCSearchApplication = ({ tenantId, isLoading, t, onSubmit, onClear, data, 
           <span className="gc-search-application-bottom-spacing">{t("PROVIDE_ATLEAST_ONE_PARAMETERS")}</span>
         )}
 
-        <SearchForm onSubmit={onSubmit} handleSubmit={handleSubmit}>
+        <SearchForm className="gc-employee-search" onSubmit={onSubmit} handleSubmit={handleSubmit}>
           <SearchField>
             <label>{t("GC_APPLICATION_NUMBER_LABEL")}</label>
             <Controller control={control} name="applicationNo" render={({ field }) => <TextInput name={field.name} value={field.value} onChange={field.onChange} onBlur={field.onBlur} inputRef={field.ref} />} />
           </SearchField>
           <SearchField>
-            <label>{t("PT_COMMON_TABLE_COL_STATUS_LABEL")}</label>
+            <label>{t("GC_GARBAGE_NUMBER_LABEL")}</label>
+            <Controller control={control} name="garbageNo" render={({ field }) => <TextInput name={field.name} value={field.value} onChange={field.onChange} onBlur={field.onBlur} inputRef={field.ref} />} />
+          </SearchField>
+          <SearchField>
+            <label>{t("GC_COMMON_TABLE_COL_STATUS_LABEL")}</label>
             <Controller control={control} name="status" render={({ field }) => <Dropdown selected={field.value} select={field.onChange} onBlur={field.onBlur} option={statusOptions} optionKey="i18nKey" t={t} disable={false} />} />
+          </SearchField>
+          <SearchField>
+            <label>{t("GC_PAYMENT_STATUS")}</label>
+            <Controller control={control} name="paymentStatus" render={({ field }) => <Dropdown selected={field.value} select={field.onChange} onBlur={field.onBlur} option={paymentStatusOptions} optionKey="i18nKey" t={t} disable={false} />} />
+          </SearchField>
+          <SearchField>
+            <label>{t("GC_CONNECTION_STATUS")}</label>
+            <Controller control={control} name="connectionStatus" render={({ field }) => <Dropdown selected={field.value} select={field.onChange} onBlur={field.onBlur} option={connectionStatusOptions} optionKey="i18nKey" t={t} disable={false} />} />
           </SearchField>
           <SearchField>
             <label>{t("GC_MOBILE_NUMBER")}</label>
@@ -152,10 +192,9 @@ const GCSearchApplication = ({ tenantId, isLoading, t, onSubmit, onClear, data, 
             <label>{t("TO_DATE")}</label>
             <Controller render={({ field }) => <DatePicker date={field.value} disabled={false} onChange={field.onChange} />} name="toDate" control={control} />
           </SearchField>
-          <SearchField></SearchField>
           <SearchField className="submit">
             <SubmitBar label={t("ES_COMMON_SEARCH")} submit />
-            <p className="gc-search-application-clickable" onClick={() => { reset({ applicationNo: "", fromDate: "", toDate: "", mobileNumber: "", status: undefined, offset: 0, limit: 10 }); setShowToast(null); onClear(); }}>
+            <p className="gc-search-application-clickable" onClick={() => { reset({ applicationNo: "", garbageNo: "", fromDate: "", toDate: "", mobileNumber: "", status: undefined, paymentStatus: undefined, connectionStatus: undefined, offset: 0, limit: 10 }); setShowToast(null); onClear(); }}>
               {t(`ES_COMMON_CLEAR_ALL`)}
             </p>
           </SearchField>

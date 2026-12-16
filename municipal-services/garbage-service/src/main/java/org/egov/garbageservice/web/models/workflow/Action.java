@@ -25,7 +25,7 @@ import java.util.List;
  * - Maps to/from JSON with Jackson for workflow search and transition responses.
  *
  * Notes:
- * - Also returned in {@link ValidActionResponce#getNextValidAction()} for UI/action validation.
+ * - Also returned in {@link ValidActionResponse#getNextValidAction()} for UI/action validation.
  * - active flag indicates whether the transition is currently enabled in the definition.
  * - Data-only model; transition execution is done via {@link WorkflowService#callWf}.
  */

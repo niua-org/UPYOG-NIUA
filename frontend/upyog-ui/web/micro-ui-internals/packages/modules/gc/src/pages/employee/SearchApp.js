@@ -37,14 +37,28 @@ const SearchApp = () => {
             return { ...acc, [key]: typeof value === "object" && !Array.isArray(value) ? value.code : value };
         }, {});
 
-        // Backend uses applicationNumber (List) and status (List) in searchCriteria
         if (newPayload.applicationNo) {
             const appNo = typeof newPayload.applicationNo === "string" ? newPayload.applicationNo.trim() : newPayload.applicationNo;
             newPayload.applicationNumber = Array.isArray(appNo) ? appNo : [appNo];
             delete newPayload.applicationNo;
         }
+        if (newPayload.garbageNo) {
+            const garbageNo = typeof newPayload.garbageNo === "string" ? newPayload.garbageNo.trim() : newPayload.garbageNo;
+            newPayload.garbageNumber = Array.isArray(garbageNo) ? garbageNo : [garbageNo];
+            delete newPayload.garbageNo;
+        }
         if (newPayload.status) {
             newPayload.status = Array.isArray(newPayload.status) ? newPayload.status : [newPayload.status];
+        }
+        if (newPayload.paymentStatus) {
+            newPayload.paymentStatus = Array.isArray(newPayload.paymentStatus)
+                ? newPayload.paymentStatus[0]
+                : newPayload.paymentStatus;
+        }
+        if (newPayload.connectionStatus) {
+            newPayload.connectionStatus = Array.isArray(newPayload.connectionStatus)
+                ? newPayload.connectionStatus[0]
+                : newPayload.connectionStatus;
         }
 
         const hasSearchFields = Object.keys(newPayload).length > 0;
@@ -54,15 +68,22 @@ const SearchApp = () => {
         } else if ((newPayload.fromDate && !newPayload.toDate) || (!newPayload.fromDate && newPayload.toDate)) {
             setShowToast({ warning: true, label: "ERR_PROVIDE_BOTH_FORM_TO_DATE" });
         } else {
+            Digit.SessionStorage.set("GC_SEARCH_APPLICATION_DETAIL", _data);
             setPayload({ ...newPayload, limit: limit || 10, offset: offset || 0 });
             setPageConfig({ limit: limit || 10, offset: offset || 0 });
         }
     }
 
     const onClear = () => {
+        Digit.SessionStorage.set("GC_SEARCH_APPLICATION_DETAIL", null);
         setPayload({});
         setPageConfig({ limit: 10, offset: 0 });
     };
+
+    useEffect(() => {
+        const stored = Digit.SessionStorage.get("GC_SEARCH_APPLICATION_DETAIL");
+        if (stored) onSubmit(stored);
+    }, []);
 
     useEffect(() => {
         if (showToast) {

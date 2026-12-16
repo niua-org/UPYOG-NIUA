@@ -56,20 +56,20 @@ export const TableConfig = (t) => ({
         mobileCell: (original) => GetMobCell(original.searchData?.applicationNo),
       },
       {
-        Header: t("GC_APPLICANT_NAME"),
+        Header: t("GC_OWNER_NAME"),
         Cell: ({ row }) => {
-          const name = row.original.searchData?.applicantDetails?.[0]?.name || row.original.searchData?.applicantDetails?.[0]?.applicantName;
+          const name = row.original.searchData?.applicantDetails?.[0]?.applicantName || row.original.searchData?.name;
           return GetCell(name || t("CS_NA"));
         },
-        mobileCell: (original) => GetMobCell(original.searchData?.applicantDetails?.[0]?.name || original.searchData?.applicantDetails?.[0]?.applicantName || t("CS_NA")),
+        mobileCell: (original) => GetMobCell(original.searchData?.applicantDetails?.[0]?.applicantName || original.searchData?.name || t("CS_NA")),
       },
       {
         Header: t("GC_MOBILE_NUMBER"),
         Cell: ({ row }) => {
-          const mobile = row.original.searchData?.applicantDetails?.[0]?.mobileNumber;
+          const mobile = row.original.searchData?.applicantDetails?.[0]?.mobileNumber || row.original.searchData?.mobileNumber;
           return GetCell(mobile || t("CS_NA"));
         },
-        mobileCell: (original) => GetMobCell(original.searchData?.applicantDetails?.[0]?.mobileNumber || t("CS_NA")),
+        mobileCell: (original) => GetMobCell(original.searchData?.applicantDetails?.[0]?.mobileNumber || original.searchData?.mobileNumber || t("CS_NA")),
       },
       {
         Header: t("ES_INBOX_LOCALITY"),
@@ -83,7 +83,7 @@ export const TableConfig = (t) => ({
         },
       },
       {
-        Header: t("PT_COMMON_TABLE_COL_STATUS_LABEL"),
+        Header: t("GC_COMMON_TABLE_COL_STATUS_LABEL"),
         Cell: ({ row }) => {
           const status = row.original.workflowData?.state?.applicationStatus || row.original.searchData?.status;
           return GetCell(status ? t(`GC_STATUS_${status}`) : t("CS_NA"));

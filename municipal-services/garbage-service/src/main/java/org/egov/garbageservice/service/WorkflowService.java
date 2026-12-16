@@ -32,7 +32,7 @@ import java.util.LinkedHashMap;
  * Notes:
  * - Does not store workflow state locally; persistence is on the workflow service.
  * - callWf throws {@link CustomException} WORKFLOW_RESPONSE_NULL when the response cannot be parsed.
- * - getValidAction logs errors and may return an empty {@link ValidActionResponce} on non-2xx responses.
+ * - getValidAction logs errors and may return an empty {@link ValidActionResponse} on non-2xx responses.
  */
 @Slf4j
 @Service
@@ -99,10 +99,10 @@ public class WorkflowService {
      * @param tenantId        the context tenant ID
      * @param businessService the workflow business service to evaluate against
      * @param action          the proposed workflow action string
-     * @return a {@link ValidActionResponce} containing the validation result
+     * @return a {@link ValidActionResponse} containing the validation result
      */
 
-    public ValidActionResponce getValidAction(RequestInfo requestInfo, String businessId, String tenantId) {
+    public ValidActionResponse getValidAction(RequestInfo requestInfo, String businessId, String tenantId) {
 
         try {
             UriComponentsBuilder uriBuilder = UriComponentsBuilder
@@ -118,8 +118,8 @@ public class WorkflowService {
 
             String url = uriBuilder.toUriString();
 
-            ResponseEntity<ValidActionResponce> response = restTemplate.postForEntity(url.toString(),
-                    RequestInfoWrapper.builder().requestInfo(requestInfo).build(), ValidActionResponce.class);
+            ResponseEntity<ValidActionResponse> response = restTemplate.postForEntity(url.toString(),
+                    RequestInfoWrapper.builder().requestInfo(requestInfo).build(), ValidActionResponse.class);
             if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
                 return response.getBody();
             }
@@ -168,10 +168,14 @@ public class WorkflowService {
 
         java.util.List<org.egov.common.contract.request.User> wfAssignes = null;
         if (!org.springframework.util.CollectionUtils.isEmpty(wf.getAssignes())) {
-            wfAssignes = wf.getAssignes().stream()
-                    .filter(StringUtils::isNotBlank)
-                    .map(uuid -> org.egov.common.contract.request.User.builder().uuid(uuid).build())
-                    .collect(java.util.stream.Collectors.toList());
+            wfAssignes = new java.util.ArrayList<>();
+            for (String assigneeId : wf.getAssignes()) {
+                if (StringUtils.isNotBlank(assigneeId)) {
+                    org.egov.common.contract.request.User assignee = new org.egov.common.contract.request.User();
+                    assignee.setUuid(assigneeId);
+                    wfAssignes.add(assignee);
+                }
+            }
         }
 
         String resolvedBusinessId = StringUtils.isNotBlank(businessId) ? businessId : application.getApplicationNo();

@@ -76,90 +76,104 @@ export const pdfDownloadLink = (documents = {}, fileStoreId = "", format = "") =
   return fileURL;
 };
 
+const extractCode = (val) => {
+  if (val && typeof val === "object") return val.code || "";
+  return val || "";
+};
+
 /**
- * Applicant Details
+ * Applicant Details — accepts data.owners[] or a single data.owner object.
+ * Canonical person name field: applicantName.
  */
 export const setApplicantDetails = (data) => {
   let owners = [];
   if (Array.isArray(data?.owners)) {
     owners = data.owners;
-  } else if (Array.isArray(data?.owner?.owner)) {
-    owners = data.owner.owner;
-  } else if (Array.isArray(data?.owner)) {
-    owners = data.owner;
-  } else if (data?.owner && typeof data.owner === 'object') {
-    if (data.owner.name || data.owner.mobileNumber || data.owner.applicantName) {
-      owners = [data.owner];
-    } else {
-      owners = Object.values(data.owner).filter(o => o?.name || o?.mobileNumber || o?.applicantName);
-    }
+  } else if (data?.owner && typeof data.owner === "object" && !Array.isArray(data.owner)) {
+    owners = [data.owner];
   }
 
-  data.owners = owners.map(owner => {
-    const resolvedName = owner?.applicantName || owner?.name || "";
-    const gender = typeof owner?.gender === "object" ? (owner?.gender?.code || "") : (owner?.gender || "");
-    const relationShipType = typeof owner?.relationShipType === "object"
-      ? (owner?.relationShipType?.code || "")
-      : (owner?.relationShipType || "");
-    const guardianName = owner?.guardianName || "";
-
-    return {
-      ...owner,
-      applicantName: resolvedName,
-      name: resolvedName,
-      gender,
-      relationShipType,
-      guardianName,
-    };
-  });
+  data.owners = owners.map((owner) => ({
+    ...owner,
+    applicantName: owner?.applicantName || "",
+    gender: extractCode(owner?.gender),
+    relationShipType: extractCode(owner?.relationShipType),
+    guardianName: owner?.guardianName || "",
+  }));
   return data;
 };
 
 /**
- * Property Location Details
+ * Formats an address object into a single comma-separated string for display.
+ * Prefers form addressLine1 / composed PT parts; does not alias addressline1 here.
+ * @param {object} address
+ * @returns {string}
+ */
+export const formatPropertyAddress = (address = {}) => {
+  if (!address || typeof address !== "object") return "";
+
+  const addressLine1 = String(address?.addressLine1 ?? "").trim();
+  if (addressLine1) return addressLine1;
+
+  const fullAddress = String(address?.fullAddress ?? "").trim();
+  if (fullAddress) return fullAddress;
+
+  const houseNo = String(address?.houseNo ?? address?.doorNo ?? "").trim();
+  const buildingName = String(address?.houseName ?? address?.buildingName ?? "").trim();
+  const street = String(address?.streetName ?? address?.street ?? "").trim();
+  const rawLocality = address?.locality;
+  const locality = String(
+    typeof rawLocality === "object" ? rawLocality?.code ?? "" : rawLocality ?? ""
+  ).trim();
+  const landmark = String(address?.landmark ?? "").trim();
+  const rawCity = address?.city;
+  const cityStr = String(typeof rawCity === "object" ? rawCity?.code ?? "" : rawCity ?? "").trim();
+  const city = cityStr && !cityStr.includes(".") ? cityStr : "";
+  const pincode = String(address?.pincode ?? "").trim();
+
+  return [houseNo, buildingName, street, locality, landmark, city, pincode].filter(Boolean).join(", ");
+};
+
+/**
+ * Maps form address fields to backend propertyLocation (addressline1 / addressline2).
  */
 export const setPropertyLocationDetails = (data) => {
   const gcpropertylocdetails = data?.gcpropertylocdetails || {};
   const address = data?.address || {};
-  const merged = { ...gcpropertylocdetails, ...address };
+  const addressLine1 = address?.fullAddress || address?.addressLine1 || formatPropertyAddress({ ...gcpropertylocdetails, ...address });
 
-  const propertyLocation = {
-    propertyId: gcpropertylocdetails?.propertyId || merged?.propertyId,
-    houseNo: merged?.houseNo,
-    houseName: merged?.houseName || gcpropertylocdetails?.buildingName,
-    streetName: merged?.streetName,
-    addressline1: merged?.addressLine1 ?? merged?.addressline1,
-    addressline2: merged?.addressLine2 ?? merged?.addressline2,
-    landmark: merged?.landmark,
-    city: merged?.city?.code || merged?.city,
-    locality: merged?.locality?.code || merged?.locality,
-    pincode: merged?.pincode,
+  data.propertyLocation = {
+    propertyId: gcpropertylocdetails?.propertyId,
+    houseNo: address?.houseNo ?? gcpropertylocdetails?.houseNo,
+    houseName: address?.houseName ?? gcpropertylocdetails?.houseName,
+    streetName: address?.streetName ?? gcpropertylocdetails?.streetName,
+    addressline1: addressLine1,
+    addressline2: address?.addressLine2 ?? "",
+    landmark: address?.landmark ?? gcpropertylocdetails?.landmark,
+    city: extractCode(address?.city) || gcpropertylocdetails?.city,
+    locality: extractCode(address?.locality) || gcpropertylocdetails?.locality,
+    pincode: address?.pincode ?? gcpropertylocdetails?.pincode,
   };
-
-  data.propertyLocation = propertyLocation;
   return data;
 };
 
 /**
- * Garbage Specification Details
+ * Garbage Specification Details — dropdown objects reduced to .code at this boundary.
  */
 export const setGarbageSpecificationDetails = (data) => {
-  const gcspecifications = data?.gcspecifications || data?.GCSpecifications || {};
-  const specialCategoryVal = gcspecifications?.specialCategory;
+  const gcspecifications = data?.gcspecifications || {};
 
-  const garbageSpecification = {
+  data.garbageSpecification = {
     oldGarbageNo: gcspecifications?.oldGarbageId || "",
-    collectionType: gcspecifications?.typeOfCollection?.code || gcspecifications?.typeOfCollection,
-    propertyType: gcspecifications?.propertyOwnerType?.code || gcspecifications?.propertyOwnerType || "OWNER",
-    category: gcspecifications?.category?.code || gcspecifications?.category,
-    subCategory: gcspecifications?.subCategory?.code || gcspecifications?.subCategory,
-    subCategoryType: gcspecifications?.subCategoryType?.code || gcspecifications?.subCategoryType,
+    collectionType: extractCode(gcspecifications?.typeOfCollection),
+    propertyType: extractCode(gcspecifications?.propertyOwnerType) || "OWNER",
+    category: extractCode(gcspecifications?.category),
+    subCategory: extractCode(gcspecifications?.subCategory),
+    subCategoryType: extractCode(gcspecifications?.subCategoryType),
     no_of_units: Number(gcspecifications?.no_of_units) || 1,
     isInheritance: Boolean(gcspecifications?.isInheritance),
-    specialCategory: specialCategoryVal?.code || specialCategoryVal || "",
+    specialCategory: extractCode(gcspecifications?.specialCategory),
   };
-
-  data.garbageSpecification = garbageSpecification;
   return data;
 };
 
@@ -167,16 +181,14 @@ export const setGarbageSpecificationDetails = (data) => {
  * Document Details
  */
 export const setDocumentsDetails = (data) => {
-  const docs = data?.gcdocuments?.ownerDocuments || data?.gcdocuments?.documents || [];
+  const docs = data?.gcdocuments?.ownerDocuments || [];
 
-  const documents = docs.map((doc) => ({
+  data.documents = docs.map((doc) => ({
     uuid: doc?.uuid,
     documentType: doc?.documentType,
     fileStoreId: doc?.fileStoreId,
     documentUid: doc?.documentUid || doc?.fileStoreId,
   }));
-
-  data.documents = documents;
   return data;
 };
 
@@ -186,12 +198,15 @@ export const setDocumentsDetails = (data) => {
  */
 export const GCDataConvert = (data) => {
   data = setApplicantDetails(data);
+  if (data?.updateOwnerUser && Array.isArray(data.owners)) {
+    data.owners = data.owners.map((owner) => ({ ...owner, updateUser: true }));
+  }
   data = setPropertyLocationDetails(data);
   data = setGarbageSpecificationDetails(data);
   data = setDocumentsDetails(data);
 
   const specs = data?.gcspecifications || {};
-  const typeCode = specs?.typeOfCollection?.code || specs?.typeOfCollection;
+  const typeCode = extractCode(specs?.typeOfCollection);
   const isMulti = multiUnits.includes(typeCode);
   const tenants = isMulti && specs?.occupancyType !== "FULL_OWNER" && Array.isArray(specs?.tenants) ? specs.tenants : [];
   const tenantDocsMap = data?.gcdocuments?.tenantDocuments || {};
@@ -199,13 +214,26 @@ export const GCDataConvert = (data) => {
 
   const ownerFloor = specs?.ownerFloor;
   const isOwnerNotOnFloor = ownerFloor === "NONE" || specs?.occupancyType === "FULLY_RENTED";
-  const ownerFloorNo = isOwnerNotOnFloor ? null : (ownerFloor !== undefined && ownerFloor !== null ? String(ownerFloor) : "0");
+  const ownerFloorNo =
+    isOwnerNotOnFloor || ownerFloor === undefined || ownerFloor === null || ownerFloor === ""
+      ? null
+      : String(ownerFloor);
   const ownerFloorList = ownerFloorNo ? ownerFloorNo.split(",").map((s) => s.trim()).filter(Boolean) : [];
   const ownerUnitCount = tenants.length > 0
     ? (!isOwnerNotOnFloor && ownerFloorList.length > 0 ? ownerFloorList.length : 1)
     : (data?.garbageSpecification?.no_of_units || 1);
 
-  // 1. Owner Application (Master Application)
+  const ownersInfo = Array.isArray(data?.gcpropertylocdetails?.ownersInfo) ? data.gcpropertylocdetails.ownersInfo : [];
+  const additionalDetail =
+    ownersInfo.length > 1
+      ? {
+          coOwners: ownersInfo,
+          ...(data?.gcpropertylocdetails?.ownershipCategory
+            ? { ownershipCategory: data.gcpropertylocdetails.ownershipCategory }
+            : {}),
+        }
+      : undefined;
+
   const ownerApp = {
     tenantId,
     isOwner: true,
@@ -214,6 +242,7 @@ export const GCDataConvert = (data) => {
     propertyId: data?.propertyLocation?.propertyId,
     applicantDetails: data?.owners,
     propertyLocation: data.propertyLocation,
+    ...(additionalDetail ? { additionalDetail } : {}),
     garbageSpecification: {
       ...data.garbageSpecification,
       no_of_units: ownerUnitCount,
@@ -227,8 +256,7 @@ export const GCDataConvert = (data) => {
     },
   };
 
-  // 2. Tenant Applications (Child Applications)
-  const tenantApps = tenants.map((tenant, idx) => {
+  const tenantApps = tenants.map((tenant) => {
     const tFloorNo = String(tenant.floorNo);
     const rawDocs = tenant?.id ? (tenantDocsMap[tenant.id] || []) : [];
     const tDocs = rawDocs.map((doc) => ({
@@ -246,9 +274,14 @@ export const GCDataConvert = (data) => {
       applicantDetails: [
         {
           applicantName: tenant?.name || "",
-          name: tenant?.name || "",
           mobileNumber: tenant?.mobileNumber || "",
           emailId: tenant?.email || "",
+          gender: extractCode(tenant?.gender),
+          guardianName: tenant?.guardianName || "",
+          relationShipType: extractCode(tenant?.relationShipType),
+          permanentAddress: tenant?.address || "",
+          ...(tenant?.existingUser && tenant?.updateConsent ? { updateUser: true } : {}),
+          ...(!tenant?.existingUser && tenant?.consent === "create" ? { createUser: Boolean(tenant.createConsent) } : {}),
         },
       ],
       propertyLocation: data.propertyLocation,
@@ -267,13 +300,22 @@ export const GCDataConvert = (data) => {
     };
   });
 
-  const applications = [ownerApp, ...tenantApps];
-
   return {
-    garbageApplications: applications,
+    garbageApplications: [ownerApp, ...tenantApps],
   };
 };
 
+const mapMdmsStatusOptions = (list = [], t, i18nPrefix) =>
+  (list || [])
+    .filter((s) => s?.active !== false && s?.code)
+    .map((s) => ({
+      code: s.code,
+      i18nKey: `${i18nPrefix}${s.code}`,
+      value: t(`${i18nPrefix}${s.code}`),
+      name: s.name || s.code,
+    }));
+
+/** Application / workflow status options — MDMS Garbage.ApplicationStatus → searchCriteria.status */
 export const useGCStatusOptions = (t) => {
   const stateId = Digit.ULBService.getStateId();
   const { data: { ApplicationStatus = [] } = {} } = Digit.Hooks.useEnabledMDMS(
@@ -283,13 +325,33 @@ export const useGCStatusOptions = (t) => {
     { select: (data) => data?.Garbage || {} }
   );
 
-  return useMemo(() => {
-    return (ApplicationStatus || []).map((s) => ({
-      code: s.code,
-      i18nKey: `GC_STATUS_${s.code}`,
-      value: t(`GC_STATUS_${s.code}`),
-    }));
-  }, [ApplicationStatus, t]);
+  return useMemo(() => mapMdmsStatusOptions(ApplicationStatus, t, "GC_STATUS_"), [ApplicationStatus, t]);
+};
+
+/** Payment status options — MDMS Garbage.PaymentStatus → searchCriteria.paymentStatus */
+export const useGCPaymentStatusOptions = (t) => {
+  const stateId = Digit.ULBService.getStateId();
+  const { data: { PaymentStatus = [] } = {} } = Digit.Hooks.useEnabledMDMS(
+    stateId,
+    "Garbage",
+    [{ name: "PaymentStatus" }],
+    { select: (data) => data?.Garbage || {} }
+  );
+
+  return useMemo(() => mapMdmsStatusOptions(PaymentStatus, t, "GC_PAYMENT_"), [PaymentStatus, t]);
+};
+
+/** Connection status options — MDMS Garbage.ConnectionStatus → searchCriteria.connectionStatus */
+export const useGCConnectionStatusOptions = (t) => {
+  const stateId = Digit.ULBService.getStateId();
+  const { data: { ConnectionStatus = [] } = {} } = Digit.Hooks.useEnabledMDMS(
+    stateId,
+    "Garbage",
+    [{ name: "ConnectionStatus" }],
+    { select: (data) => data?.Garbage || {} }
+  );
+
+  return useMemo(() => mapMdmsStatusOptions(ConnectionStatus, t, "GC_STATUS_"), [ConnectionStatus, t]);
 };
 
 export const downloadGCReceipt = async (tenantId, payments) => {
@@ -317,7 +379,7 @@ export const GCApiToFormParams = (application) => {
   const loc = application?.propertyLocation || {};
   const spec = application?.garbageSpecification || {};
   const childApps = Array.isArray(application?.childGarbageApplications) ? application.childGarbageApplications : [];
-  const rawFloor = application?.floorNo ?? spec?.floorNo;
+  const rawFloor = application?.floorNo;
   const isOwnerNotResiding = rawFloor === null || rawFloor === undefined || rawFloor === "";
   const isMulti = multiUnits.includes(spec?.collectionType);
 
@@ -337,10 +399,14 @@ export const GCApiToFormParams = (application) => {
     const cApplicant = child?.applicantDetails?.[0] || {};
     return {
       id: child?.applicationNo || String(child?.id || ""),
-      floorNo: child?.floorNo || child?.garbageSpecification?.floorNo || "",
-      name: cApplicant?.applicantName || cApplicant?.name || "",
+      floorNo: child?.floorNo || "",
+      name: cApplicant?.applicantName || "",
       mobileNumber: cApplicant?.mobileNumber || "",
       email: cApplicant?.emailId || "",
+      gender: cApplicant?.gender || "",
+      guardianName: cApplicant?.guardianName || "",
+      relationShipType: cApplicant?.relationShipType || "",
+      address: cApplicant?.permanentAddress || "",
     };
   });
 
@@ -353,21 +419,33 @@ export const GCApiToFormParams = (application) => {
   });
 
   const ownerDocs = application?.documents || [];
+  const addressLine1 = loc?.addressline1 || "";
+  const fullAddress = addressLine1 || formatPropertyAddress({
+    addressLine1,
+    houseNo: loc?.houseNo,
+    houseName: loc?.houseName,
+    streetName: loc?.streetName,
+    locality: loc?.locality,
+    landmark: loc?.landmark,
+    city: loc?.city,
+    pincode: loc?.pincode,
+  });
 
   return {
     gcpropertylocdetails: {
       propertyId: application?.propertyId || loc?.propertyId || "",
+      fullAddress,
       houseNo: loc?.houseNo || "",
       houseName: loc?.houseName || "",
       streetName: loc?.streetName || "",
-      addressline1: loc?.addressline1 || "",
+      addressline1: addressLine1,
       addressline2: loc?.addressline2 || "",
       landmark: loc?.landmark || "",
       city: loc?.city || "",
       locality: loc?.locality ? { code: loc.locality, name: loc.locality, label: loc.locality, i18nKey: loc.locality } : "",
       pincode: loc?.pincode || "",
       ownerInfo: {
-        name: applicant?.name || applicant?.applicantName || "",
+        name: applicant?.applicantName || "",
         mobileNumber: applicant?.mobileNumber || "",
         altContactNumber: applicant?.alternateNumber || "",
         emailId: applicant?.emailId || "",
@@ -378,7 +456,7 @@ export const GCApiToFormParams = (application) => {
       },
     },
     owner: {
-      applicantName: applicant?.applicantName || applicant?.name || "",
+      applicantName: applicant?.applicantName || "",
       mobileNumber: applicant?.mobileNumber || "",
       alternateNumber: applicant?.alternateNumber || "",
       emailId: applicant?.emailId || "",
@@ -388,10 +466,11 @@ export const GCApiToFormParams = (application) => {
       relationShipType: wrapCode(applicant?.relationShipType, "COMMON_"),
     },
     address: {
+      fullAddress,
       houseNo: loc?.houseNo || "",
       houseName: loc?.houseName || "",
       streetName: loc?.streetName || "",
-      addressLine1: loc?.addressline1 || "",
+      addressLine1: addressLine1,
       addressLine2: loc?.addressline2 || "",
       landmark: loc?.landmark || "",
       city: wrapCode(loc?.city || application?.tenantId),
@@ -400,7 +479,7 @@ export const GCApiToFormParams = (application) => {
       addressType: { name: "Permanent", code: "PERMANENT", i18nKey: "COMMON_ADDRESS_TYPE_PERMANENT" },
     },
     gcspecifications: {
-      oldGarbageId: application?.oldGarbageNo || spec?.oldGarbageNo || "",
+      oldGarbageId: spec?.oldGarbageNo || "",
       typeOfCollection: wrapCode(spec?.collectionType),
       category: wrapCode(spec?.category),
       subCategory: wrapCode(spec?.subCategory),
@@ -420,34 +499,32 @@ export const GCApiToFormParams = (application) => {
   };
 };
 
-export const GCAPIToFormData = (application, params) => {
+export const GCApiToFormData = (application, params) => {
   const updatedApplication = { ...application };
-  const extractCode = (val) => (val && typeof val === "object" ? val.code || "" : val || "");
 
-  // 1. Applicant Details (normalize owner step)
   const existingApplicant = application?.applicantDetails?.[0] || {};
   const ownerInput = params?.owner || {};
-  const resolvedName = ownerInput.applicantName || ownerInput.name || existingApplicant.applicantName || existingApplicant.name || "";
-  const mergedApplicant = {
-    ...existingApplicant,
-    ...ownerInput,
-    applicantName: resolvedName,
-    name: resolvedName,
-    gender: extractCode(ownerInput.gender) || existingApplicant.gender || "",
-    relationShipType: extractCode(ownerInput.relationShipType) || existingApplicant.relationShipType || "",
-    guardianName: ownerInput.guardianName ?? existingApplicant.guardianName ?? "",
-    mobileNumber: ownerInput.mobileNumber ?? existingApplicant.mobileNumber ?? "",
-    alternateNumber: ownerInput.alternateNumber ?? existingApplicant.alternateNumber ?? "",
-    emailId: ownerInput.emailId ?? existingApplicant.emailId ?? "",
-    dateOfBirth: ownerInput.dateOfBirth ?? existingApplicant.dateOfBirth ?? "",
-  };
-  updatedApplication.applicantDetails = [mergedApplicant];
+  const resolvedName = ownerInput.applicantName ?? existingApplicant.applicantName ?? "";
+  updatedApplication.applicantDetails = [
+    {
+      ...existingApplicant,
+      ...ownerInput,
+      applicantName: resolvedName,
+      gender: extractCode(ownerInput.gender) || existingApplicant.gender || "",
+      relationShipType: extractCode(ownerInput.relationShipType) || existingApplicant.relationShipType || "",
+      guardianName: ownerInput.guardianName ?? existingApplicant.guardianName ?? "",
+      mobileNumber: ownerInput.mobileNumber ?? existingApplicant.mobileNumber ?? "",
+      alternateNumber: ownerInput.alternateNumber ?? existingApplicant.alternateNumber ?? "",
+      emailId: ownerInput.emailId ?? existingApplicant.emailId ?? "",
+      dateOfBirth: ownerInput.dateOfBirth ?? existingApplicant.dateOfBirth ?? "",
+      ...(params?.updateOwnerUser ? { updateUser: true } : {}),
+    },
+  ];
 
-  // 2. Property Location Details (merge gcpropertylocdetails + address step into propertyLocation)
   const existingLoc = application?.propertyLocation || {};
   const locInput = params?.gcpropertylocdetails || {};
   const addrInput = params?.address || {};
-  const mergedPropertyLocation = {
+  updatedApplication.propertyLocation = {
     ...existingLoc,
     propertyId: locInput.propertyId || existingLoc.propertyId || "",
     city: extractCode(addrInput.city) || existingLoc.city || "",
@@ -456,13 +533,11 @@ export const GCAPIToFormData = (application, params) => {
     houseNo: addrInput.houseNo ?? existingLoc.houseNo ?? "",
     houseName: addrInput.houseName ?? existingLoc.houseName ?? "",
     streetName: addrInput.streetName ?? existingLoc.streetName ?? "",
-    addressline1: addrInput.addressLine1 ?? addrInput.addressline1 ?? existingLoc.addressline1 ?? "",
-    addressline2: addrInput.addressLine2 ?? addrInput.addressline2 ?? existingLoc.addressline2 ?? "",
+    addressline1: addrInput.fullAddress || addrInput.addressLine1 || existingLoc.addressline1 || "",
+    addressline2: addrInput.addressLine2 ?? existingLoc.addressline2 ?? "",
     landmark: addrInput.landmark ?? existingLoc.landmark ?? "",
   };
-  updatedApplication.propertyLocation = mergedPropertyLocation;
 
-  // 3. Garbage Specification Details
   const existingSpec = application?.garbageSpecification || {};
   const specInput = params?.gcspecifications || {};
   let ownerFloor = null;
@@ -492,14 +567,10 @@ export const GCAPIToFormData = (application, params) => {
     isInheritance: specInput.isInheritance !== undefined ? Boolean(specInput.isInheritance) : Boolean(existingSpec.isInheritance),
   };
 
-  // 4. Documents
   const editedDocs = params?.gcdocuments?.ownerDocuments || params?.gcdocuments?.documents;
   if (Array.isArray(editedDocs)) {
     updatedApplication.documents = editedDocs.map((doc) => {
-      const prefix = doc.documentType?.split(".")[0];
-      const existing =
-        application?.documents?.find((d) => d.documentType === doc.documentType) ||
-        application?.documents?.find((d) => prefix && d.documentType?.split(".")[0] === prefix);
+      const existing = application?.documents?.find((d) => d.documentType === doc.documentType);
       return {
         ...existing,
         ...doc,
@@ -515,3 +586,266 @@ export const GCAPIToFormData = (application, params) => {
 };
 
 export const multiUnits = ["HOUSEHOLD_MULTI_COLLECTION", "COMMERCIAL_MULTI_COLLECTION", "MIX_PROPERTY"];
+
+/** Post-approval values of ug_gc_application.status (not paymentStatus / connectionStatus). */
+export const APPROVED_APPLICATION_STATUSES = [
+  "APPROVED",
+  "RECONNECTED",
+  "DISCONNECTED",
+  "PERMANENTLY_DISCONNECTED",
+];
+
+/**
+ * Checks whether an application status represents a post-approval operational state.
+ * @param {string} status
+ * @returns {boolean}
+ */
+export const isApprovedApplicationStatus = (status) => APPROVED_APPLICATION_STATUSES.includes(status);
+
+export const isPaymentPendingStatus = (paymentStatus) =>
+  paymentStatus === "PENDING" || paymentStatus === "PENDING_FOR_PAYMENT";
+
+/**
+ * Maps an application or connection status to its UI badge modifier class.
+ * @param {string} status
+ * @returns {string}
+ */
+export const getStatusBadgeClass = (status) => {
+  const upper = String(status || "").toUpperCase();
+  if (["APPROVED", "RECONNECTED", "ACTIVE", "PAID"].includes(upper)) {
+    return "status-badge-success";
+  }
+  if (["REJECTED", "DISCONNECTED", "PERMANENTLY_DISCONNECTED", "CANCELLED"].includes(upper)) {
+    return "status-badge-danger";
+  }
+  if (upper.includes("PENDING") || upper.includes("INITIATED")) {
+    return "status-badge-warning";
+  }
+  if (upper.includes("VERIF") || upper.includes("IN_PROGRESS") || upper.includes("EDIT")) {
+    return "status-badge-info";
+  }
+  return "status-badge-neutral";
+};
+
+/**
+ * Formats epoch timestamps or ISO date strings for display.
+ * @param {number|string} val
+ * @param {function} t
+ * @returns {string}
+ */
+export const formatDisplayDate = (val, t) => {
+  if (!val) return t("CS_NA");
+  try {
+    if (typeof val === "number" || (!isNaN(Number(val)) && !String(val).includes("-") && !String(val).includes("/"))) {
+      const num = Number(val);
+      if (!isNaN(num) && num > 0) {
+        if (Digit?.DateUtils?.ConvertEpochToDate) {
+          return Digit.DateUtils.ConvertEpochToDate(num);
+        }
+        return new Date(num).toLocaleDateString("en-IN");
+      }
+    }
+    const d = new Date(val);
+    if (!isNaN(d.getTime())) {
+      return d.toLocaleDateString("en-IN");
+    }
+    return String(val);
+  } catch (e) {
+    return String(val || t("CS_NA"));
+  }
+};
+
+/**
+ * Formats a single floor token ("0", "0-B", "1", "2", ...) into a display label.
+ * @param {string|number} floorStr
+ * @param {function} t
+ * @returns {string}
+ */
+export const formatSingleFloor = (floorStr, t) => {
+  const s = String(floorStr).trim();
+  if (s === "0") return t("GC_FLOOR_GROUND");
+  if (s === "0-B") return t("GC_FLOOR_0_UNIT_2");
+  const num = Number(s);
+  if (!Number.isNaN(num) && String(num) === s) {
+    const suffix = num === 1 ? "st" : num === 2 ? "nd" : num === 3 ? "rd" : "th";
+    return `${num}${suffix} Floor`;
+  }
+  return `${s} Floor`;
+};
+
+/**
+ * Formats a comma-separated floor list into a readable label.
+ * @param {string|number|null|undefined} floor
+ * @param {function} t
+ * @returns {string}
+ */
+export const formatFloor = (floor, t) => {
+  if (floor === null || floor === undefined || floor === "") return t("CS_NA");
+  return String(floor)
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .map((token) => formatSingleFloor(token, t))
+    .join(", ");
+};
+
+/**
+ * Builds dropdown/pill floor options bounded to detected floor count.
+ * @param {number} floorCount
+ * @param {function} t
+ * @param {object} opts
+ * @returns {Array}
+ */
+export const buildFloorOptions = (floorCount, t, { includeUnit2 = false } = {}) => {
+  const maxFloors = Math.max(1, Number(floorCount) || 1);
+  const options = [{ code: "0", i18nKey: "GC_FLOOR_0", name: t("GC_FLOOR_GROUND"), value: "0" }];
+
+  if (includeUnit2 && maxFloors === 1) {
+    options.push({ code: "0-B", i18nKey: "GC_FLOOR_0_UNIT_2", name: t("GC_FLOOR_0_UNIT_2"), value: "0-B" });
+  }
+
+  for (let i = 1; i < maxFloors; i++) {
+    const suffix = i === 1 ? "st" : i === 2 ? "nd" : i === 3 ? "rd" : "th";
+    options.push({
+      code: String(i),
+      i18nKey: `GC_FLOOR_${i}`,
+      name: `${i}${suffix} Floor (${i})`,
+      value: String(i),
+    });
+  }
+  return options;
+};
+
+/**
+ * Returns the active INITIATED connection log, if present.
+ * @param {object} application
+ * @returns {object|null}
+ */
+export const getActiveConnectionLog = (application) =>
+  (application?.connectionLogs || []).find((l) => l?.status === "INITIATED") || null;
+
+/**
+ * Resolves the workflow businessId (requestNo for lifecycle flows, applicationNo otherwise).
+ * @param {object} application
+ * @param {string} applicationNo
+ * @returns {string}
+ */
+export const getWorkflowBusinessId = (application, applicationNo) => {
+  const businessService = application?.businessService;
+  const activeLog = getActiveConnectionLog(application);
+  const latestLog = (application?.connectionLogs || [])[0] || null;
+  const targetLog = activeLog || latestLog;
+  if (businessService && businessService !== "garbage-service" && targetLog?.requestNo) {
+    return targetLog.requestNo;
+  }
+  return application?.applicationNo || applicationNo;
+};
+
+/**
+ * Formats a PT owner DOB epoch/date into YYYY-MM-DD, returning "" if invalid, missing, or <= 0.
+ * @param {number|string|null|undefined} dob
+ * @returns {string}
+ */
+export const formatOwnerDob = (dob) => {
+  if (dob === null || dob === undefined || dob === "") return "";
+  const isNumeric = typeof dob === "number" || /^-?\d+$/.test(String(dob).trim());
+  if (isNumeric) {
+    const epoch = Number(dob);
+    if (Number.isNaN(epoch) || epoch <= 0) return "";
+    const parsed = new Date(epoch);
+    if (Number.isNaN(parsed.getTime())) return "";
+    const year = parsed.getFullYear();
+    const month = String(parsed.getMonth() + 1).padStart(2, "0");
+    const day = String(parsed.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  }
+  const parsed = new Date(dob);
+  return !Number.isNaN(parsed.getTime()) ? parsed.toISOString().split("T")[0] : "";
+};
+
+/**
+ * Extracts active property owners from a PT Property object sorted by ownerSequence.
+ * When PT `additionalDetails.owners` is present, it is treated as the source of truth
+ * for owner profile fields (name, email, gender, guardian, relationship, permanentAddress)
+ * while retaining identity metadata (uuid, ownerInfoUuid, status) from top-level `owners`.
+ * @param {object} property
+ * @returns {Array}
+ */
+export const getActivePropertyOwners = (property) => {
+  const rawOwners = Array.isArray(property?.owners) ? property.owners : [];
+  const activeOnly = rawOwners.filter((o) => o?.status === "ACTIVE");
+  const baseList = activeOnly.length > 0 ? activeOnly : rawOwners;
+  const detailOwners = Array.isArray(property?.additionalDetails?.owners)
+    ? property.additionalDetails.owners
+    : [];
+
+  const mergedList =
+    baseList.length > 0
+      ? baseList.map((rawOwner, idx) => {
+          const rawSeq = rawOwner?.additionalDetails?.ownerSequence;
+          const detailOwner =
+            rawSeq !== undefined && rawSeq !== null
+              ? detailOwners.find((d) => d?.additionalDetails?.ownerSequence === rawSeq)
+              : detailOwners[idx];
+
+          if (detailOwner) {
+            return {
+              uuid: rawOwner?.uuid,
+              ownerInfoUuid: rawOwner?.ownerInfoUuid,
+              status: rawOwner?.status,
+              active: rawOwner?.active,
+              isPrimaryOwner: rawOwner?.isPrimaryOwner,
+              ownerShipPercentage: rawOwner?.ownerShipPercentage,
+              tenantId: rawOwner?.tenantId,
+              ...detailOwner,
+              name: typeof detailOwner.name === "string" ? detailOwner.name.trim() : "",
+              mobileNumber: detailOwner.mobileNumber || "",
+              emailId: detailOwner.emailId || "",
+              gender: detailOwner.gender || "",
+              fatherOrHusbandName: detailOwner.fatherOrHusbandName || "",
+              relationship: detailOwner.relationship || "",
+              altContactNumber: detailOwner.altContactNumber || "",
+              dob: detailOwner.dob ?? null,
+              additionalDetails: {
+                ...(rawOwner?.additionalDetails || {}),
+                ...(detailOwner?.additionalDetails || {}),
+              },
+            };
+          }
+
+          return {
+            ...rawOwner,
+            name: typeof rawOwner?.name === "string" ? rawOwner.name.trim() : "",
+            altContactNumber: rawOwner?.altContactNumber || "",
+          };
+        })
+      : detailOwners.map((d) => ({
+          ...d,
+          name: typeof d?.name === "string" ? d.name.trim() : "",
+        }));
+
+  return mergedList
+    .slice()
+    .sort((a, b) => (a?.additionalDetails?.ownerSequence ?? 0) - (b?.additionalDetails?.ownerSequence ?? 0));
+};
+
+/**
+ * Maps a PT owner object to normalized GC ownerInfo payload.
+ * @param {object} owner
+ * @returns {object|null}
+ */
+export const mapPtOwnerToOwnerInfo = (owner) => {
+  if (!owner) return null;
+  return {
+    ...owner,
+    name: owner.name || "",
+    mobileNumber: owner.mobileNumber || "",
+    alternateNumber: owner.altContactNumber || "",
+    emailId: owner.emailId || "",
+    gender: owner.gender || "",
+    dateOfBirth: formatOwnerDob(owner.dob),
+    guardianName: owner.fatherOrHusbandName || "",
+    fatherOrHusbandName: owner.fatherOrHusbandName || "",
+    relationship: owner.relationship || "",
+  };
+};

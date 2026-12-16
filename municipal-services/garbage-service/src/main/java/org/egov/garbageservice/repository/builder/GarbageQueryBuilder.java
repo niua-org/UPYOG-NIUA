@@ -190,9 +190,20 @@ public class GarbageQueryBuilder {
             params.addAll(criteria.getStatus());
         }
 
-        if (StringUtils.isNotBlank(criteria.getConnectionStatus())) {
-            query.append(" AND app.connection_status = ? ");
-            params.add(criteria.getConnectionStatus());
+        List<String> connectionStatuses = criteria.getResolvedConnectionStatuses();
+        if (!CollectionUtils.isEmpty(connectionStatuses)) {
+            query.append(" AND app.connection_status IN (")
+                    .append(createQueryPlaceholders(connectionStatuses.size()))
+                    .append(") ");
+            params.addAll(connectionStatuses);
+        }
+
+        List<String> paymentStatuses = criteria.getResolvedPaymentStatuses();
+        if (!CollectionUtils.isEmpty(paymentStatuses)) {
+            query.append(" AND app.payment_status IN (")
+                    .append(createQueryPlaceholders(paymentStatuses.size()))
+                    .append(") ");
+            params.addAll(paymentStatuses);
         }
 
         if (StringUtils.isNotBlank(criteria.getChannel())) {

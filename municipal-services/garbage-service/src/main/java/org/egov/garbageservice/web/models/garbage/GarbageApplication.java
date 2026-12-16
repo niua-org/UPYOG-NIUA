@@ -216,17 +216,16 @@ public class GarbageApplication {
 
     public String getName() {
         if (!applicantDetails.isEmpty() && applicantDetails.get(0) != null) {
-            String name = applicantDetails.get(0).getName();
-            return StringUtils.isNotBlank(name) ? name : applicantDetails.get(0).getApplicantName();
+            return applicantDetails.get(0).getApplicantName();
         }
         return null;
     }
 
     public void setName(String name) {
         if (applicantDetails.isEmpty()) {
-            applicantDetails.add(ApplicantDetail.builder().name(name).build());
+            applicantDetails.add(ApplicantDetail.builder().applicantName(name).build());
         } else {
-            applicantDetails.get(0).setName(name);
+            applicantDetails.get(0).setApplicantName(name);
         }
     }
 

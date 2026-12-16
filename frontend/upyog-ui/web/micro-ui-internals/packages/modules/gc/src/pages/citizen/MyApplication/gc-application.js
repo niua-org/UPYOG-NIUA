@@ -1,6 +1,7 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
+import { isApprovedApplicationStatus, isPaymentPendingStatus, getStatusBadgeClass } from "../../../utils";
 
 /**
  * GCApplication Component (Preview Card)
@@ -18,35 +19,31 @@ const GCApplication = ({ application, tenantId }) => {
   const navigate = Digit.Hooks.useCustomNavigate();
 
   const applicant = application?.applicantDetails?.[0] || {};
-  const name = applicant?.name || applicant?.applicantName || t("CS_NA");
-  const mobileNumber = applicant?.mobileNumber || t("CS_NA");
+  const mobileNumber = applicant?.mobileNumber || application?.mobileNumber || t("CS_NA");
 
   const appNo = application?.applicationNo || t("CS_NA");
   const garbageNo = application?.garbageNo || null;
-  const oldGarbageNo = application?.oldGarbageNo || application?.garbageSpecification?.oldGarbageNo || null;
   const appStatus = application?.status || t("CS_NA");
   const connectionStatus = application?.connectionStatus || null;
 
   const propertyId = application?.propertyId;
   const collectionUnit = application?.garbageSpecification || {};
+  const oldGarbageNo = collectionUnit?.oldGarbageNo || collectionUnit?.oldGarbageId || null;
   const category = collectionUnit?.category;
-  const typeOfCollection = collectionUnit?.collectionType;
-  const propertyType = collectionUnit?.propertyType || (application?.tenantUuid ? "TENANT" : "OWNER");
+  const typeOfCollection = collectionUnit?.collectionType || collectionUnit?.typeOfCollection;
+  const propertyType = collectionUnit?.propertyType || collectionUnit?.propertyOwnerType;
+  const isTenantApp = propertyType === "TENANT" || application?.isOwner === false;
+  const coOwners = Array.isArray(application?.additionalDetail?.coOwners) ? application.additionalDetail.coOwners : [];
+  const primaryOwner = coOwners.find((co) => co?.isPrimary) || coOwners[0];
+  const personName = applicant?.applicantName || application?.name || primaryOwner?.name || t("CS_NA");
   const dueDate = application?.dueDate;
   const paymentStatus = application?.paymentStatus;
   const paymentAmount = application?.paymentAmount;
 
-  const isApplicationApproved = [
-    // "APPROVED",
-    // "RECONNECTED",
-    // "ACTIVE",
-    // "PENDING_FOR_PAYMENT",
-    // "PAID",
-    // "DISCONNECTED",
-    // "PERMANENTLY_DISCONNECTED",
-  ].includes(appStatus);
+  const isApplicationApproved = isApprovedApplicationStatus(appStatus);
 
-  const hasDue = paymentAmount !== undefined && paymentAmount !== null && Number(paymentAmount) > 0;
+  const isPaymentPending = isPaymentPendingStatus(paymentStatus);
+  const hasDue = isPaymentPending && paymentAmount !== undefined && paymentAmount !== null && Number(paymentAmount) > 0;
 
   const handleMakePayment = () => {
     navigate(`/upyog-ui/citizen/payment/my-bills/garbage-service/${appNo}`);
@@ -54,23 +51,6 @@ const GCApplication = ({ application, tenantId }) => {
 
   const handleEditApplication = () => {
     navigate(`/upyog-ui/citizen/gc/edit/${appNo}`);
-  };
-
-  const getStatusBadgeClass = (status) => {
-    const upper = String(status || "").toUpperCase();
-    if (["APPROVED", "RECONNECTED", "ACTIVE", "PAID"].includes(upper)) {
-      return "status-badge-success";
-    }
-    if (["REJECTED", "DISCONNECTED", "PERMANENTLY_DISCONNECTED", "CANCELLED"].includes(upper)) {
-      return "status-badge-danger";
-    }
-    if (upper.includes("PENDING") || upper.includes("INITIATED")) {
-      return "status-badge-warning";
-    }
-    if (upper.includes("VERIF") || upper.includes("IN_PROGRESS") || upper.includes("EDIT")) {
-      return "status-badge-info";
-    }
-    return "status-badge-neutral";
   };
 
   const renderField = (label, value, isMuted = false) => (
@@ -92,9 +72,11 @@ const GCApplication = ({ application, tenantId }) => {
           <span className="app-details-header-label">{t("GC_APPLICATION_NUMBER_LABEL")}</span>
           <div className="gc-app-card-id-row">
             <span className="gc-app-card-number">{appNo}</span>
-            <span className={`gc-role-pill ${propertyType === "OWNER" ? "primary" : "success"}`}>
-              {propertyType}
-            </span>
+            {propertyType && (
+              <span className={`gc-role-pill ${propertyType === "OWNER" ? "primary" : "success"}`}>
+                {propertyType}
+              </span>
+            )}
           </div>
         </div>
 
@@ -112,7 +94,9 @@ const GCApplication = ({ application, tenantId }) => {
 
         {oldGarbageNo && renderField(t("GC_OLD_GARBAGE_ID"), oldGarbageNo)}
 
-        {renderField(t("GC_APPLICANT_NAME"), name, name === t("CS_NA"))}
+        {isTenantApp
+          ? renderField(t("GC_TENANT_NAME"), personName, personName === t("CS_NA"))
+          : renderField(t("GC_OWNER_NAME"), personName, personName === t("CS_NA"))}
 
         {renderField(t("GC_MOBILE_NUMBER"), mobileNumber, mobileNumber === t("CS_NA"))}
 
@@ -172,11 +156,7 @@ const GCApplication = ({ application, tenantId }) => {
           >
             {t("CS_VIEW_DETAILS")}
           </Link>
-          {isApplicationApproved &&
-            (appStatus === "PENDING_FOR_PAYMENT" ||
-              paymentStatus === "PENDING" ||
-              paymentStatus === "PENDING_FOR_PAYMENT" ||
-              hasDue) && (
+          {isApplicationApproved && isPaymentPending && (
             <button
               type="button"
               className="gc-app-btn pay"

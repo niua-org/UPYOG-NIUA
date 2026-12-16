@@ -18,7 +18,7 @@ const GCBreadCrumb = ({ location }) => {
     },
     {
       path: `/upyog-ui/employee/gc/application-details`,
-      content: t("ES_GC_APPLICATION_DETAILS"),
+      content: t("GC_APPLICATION_DETAILS"),
       show: location.pathname.includes("application-details"),
     }
   ];

@@ -187,13 +187,12 @@ const AddressDetails = ({  t, config = {}, onSelect, formData, isEdit, addressDa
             optionKey="i18nKey"
             name="houseNo"
             value={houseNo}
-            disable={isEdit}
+            disable={isEdit || disableFields?.houseNo}
             style={inputStyles}
             placeholder={"Enter House No"}
             onChange={(e) => {
               setHouseNo(e.target.value);
             }}
-        disable={disableFields?.houseNo}
             ValidationRequired={true}
             validation={{
               isRequired: true,
@@ -301,14 +300,13 @@ const AddressDetails = ({  t, config = {}, onSelect, formData, isEdit, addressDa
                 selected={city}
                 select={setCity}
                 option={allCities}
-            disable={disableFields?.city}
+                disable={isEdit || disableFields?.city}
                 optionCardStyles={{ overflowY: "auto", maxHeight: "300px" }}
                 optionKey="i18nKey"
                 t={t}
                 style={inputStyles}
                 placeholder={"Select"}
-                disable={isEdit}
-          />
+              />
             )}
           />
 
@@ -324,14 +322,13 @@ const AddressDetails = ({  t, config = {}, onSelect, formData, isEdit, addressDa
                 selected={locality}
                 select={setLocality}
                 option={structuredLocality}
-            disable={disableFields?.locality}
+                disable={isEdit || disableFields?.locality}
                 optionCardStyles={{ overflowY: "auto", maxHeight: "300px" }}
                 optionKey="i18nKey"
                 t={t}
                 style={inputStyles}
                 placeholder={"Select"}
-                disable={isEdit}
-          />
+              />
             )}
           />
 
@@ -347,7 +344,7 @@ const AddressDetails = ({  t, config = {}, onSelect, formData, isEdit, addressDa
               const val = e.target.value.replace(/\D/g, "").slice(0, 6);
               setPincode(val);
             }}
-        disable={disableFields?.pincode}
+            disable={isEdit || disableFields?.pincode}
             style={inputStyles}
             placeholder="Enter Pincode"
             ValidationRequired={true}
@@ -358,7 +355,6 @@ const AddressDetails = ({  t, config = {}, onSelect, formData, isEdit, addressDa
             }}
             minlength={6}
             maxLength={6}
-              disable={isEdit}
       />
       <CardLabel>{t("PROFILE_ADDRESS_PROOF")} <span className="check-page-link-button">*</span></CardLabel>
       <UploadFile

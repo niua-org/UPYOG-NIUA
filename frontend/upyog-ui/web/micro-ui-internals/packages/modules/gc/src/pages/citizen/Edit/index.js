@@ -4,13 +4,13 @@ import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
 import { Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { commonConfig } from "../../../config/Create/citizenconfig";
-import { GCAPIToFormData, GCApiToFormParams } from "../../../utils";
+import { GCApiToFormData, GCApiToFormParams } from "../../../utils";
 import CheckPage from "../Create/CheckPage";
 import GCAcknowledgement from "../Create/GCAcknowledgement";
 
 /**
- * GCEdIt Component — GC Edit Wizard
- * 
+ * GCEdit Component — GC Edit Wizard
+ *
  * Handles the edit flow for an existing GC application in an editable status.
  * Flow:
  *  - Reads applicationNo from URL params
@@ -18,10 +18,10 @@ import GCAcknowledgement from "../Create/GCAcknowledgement";
  *  - Pre-fills the wizard form using session storage
  *  - Submits updated payload via GC update service
  *  - Handles workflow actions (resubmit via "EDIT" action) for applications in "EDIT_APPLICATION" status
- * 
+ *
  * Reuses the same wizard config and check/acknowledgement pages from the create flow.
  */
-const GCEdIt = () => {
+const GCEdit = () => {
   const queryClient = useQueryClient();
   const { t } = useTranslation();
   const { pathname } = useLocation();
@@ -131,9 +131,9 @@ const GCEdIt = () => {
     setParams(formParams);
   }, [application, setParams]);
 
-  const handleSubmit = async () => {
+  const handleSubmit = async (options = {}) => {
     try {
-      const formdata = GCAPIToFormData(application, params);
+      const formdata = GCApiToFormData(application, { ...params, updateOwnerUser: Boolean(options?.updateOwner) });
       const applicationStatus = application?.status;
 
       if (applicationStatus === "EDIT_APPLICATION") {
@@ -188,30 +188,30 @@ const GCEdIt = () => {
       let ownerUpdate = {};
       if (data?.ownerInfo) {
         const o = data.ownerInfo;
-        const currentOwner = params.owner || {};
-        const genderVal = o.gender || currentOwner.gender || "";
-        const relVal = o.relationship || currentOwner.relationShipType || "";
+        const genderVal = o.gender || "";
+        const relVal = o.relationship || "";
         ownerUpdate = {
-          applicantName: o.name || currentOwner.applicantName || "",
-          mobileNumber: o.mobileNumber || currentOwner.mobileNumber || "",
-          emailId: o.emailId || currentOwner.emailId || "",
+          applicantName: o.name || "",
+          mobileNumber: o.mobileNumber || "",
+          emailId: o.emailId || "",
           gender: genderVal ? (typeof genderVal === "object" ? genderVal : { code: genderVal, i18nKey: genderVal, name: genderVal }) : "",
-          guardianName: o.fatherOrHusbandName || o.guardianName || currentOwner.guardianName || "",
-          alternateNumber: o.altContactNumber || o.alternatemobilenumber || currentOwner.alternateNumber || "",
+          guardianName: o.fatherOrHusbandName || "",
+          alternateNumber: o.altContactNumber || "",
           relationShipType: relVal ? (typeof relVal === "object" ? relVal : { name: relVal, code: String(relVal).toUpperCase(), i18nKey: `COMMON_${String(relVal).toUpperCase()}` }) : ""
         };
       }
       const currentAddress = params.address || {};
       const addressUpdate = {
-        pincode: data?.pincode || currentAddress.pincode || "",
-        city: data?.city || currentAddress.city || "",
-        locality: data?.locality || currentAddress.locality || "",
-        streetName: data?.streetName || currentAddress.streetName || "",
-        houseNo: data?.houseNo || currentAddress.houseNo || "",
-        landmark: data?.landmark || currentAddress.landmark || "",
-        houseName: data?.houseName || currentAddress.houseName || "",
-        addressLine1: data?.addressline1 || data?.addressLine1 || currentAddress.addressLine1 || "",
-        addressLine2: data?.addressline2 || data?.addressLine2 || currentAddress.addressLine2 || "",
+        fullAddress: data?.fullAddress || "",
+        pincode: data?.pincode || "",
+        city: data?.city || "",
+        locality: data?.locality || "",
+        streetName: data?.streetName || "",
+        houseNo: data?.houseNo || "",
+        landmark: data?.landmark || "",
+        houseName: data?.houseName || "",
+        addressLine1: data?.addressline1 || "",
+        addressLine2: data?.addressline2 || "",
         addressType: currentAddress.addressType || { name: "Permanent", code: "PERMANENT", i18nKey: "COMMON_ADDRESS_TYPE_PERMANENT" }
       };
       nextParams = {
@@ -281,4 +281,4 @@ const GCEdIt = () => {
   );
 };
 
-export default GCEdIt;
+export default GCEdit;

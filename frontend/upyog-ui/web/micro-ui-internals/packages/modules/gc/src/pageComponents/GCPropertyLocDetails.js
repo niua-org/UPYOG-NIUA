@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import {
   FormStep,
   TextInput,
@@ -11,6 +11,12 @@ import {
   StatusTable,
   Row,
 } from "@nudmcdgnpm/digit-ui-react-components";
+import {
+  getActivePropertyOwners,
+  mapPtOwnerToOwnerInfo,
+  formatOwnerDob,
+  formatPropertyAddress,
+} from "../utils";
 
 const PROPERTY_ID_PATTERN = /^[A-Z]{2}-PT-\d{4}-\d{6}$/;
 
@@ -35,9 +41,16 @@ const GCPropertyLocDetails = ({ t, config, onSelect, formData, renewApplication 
 
   const [propertyId, setPropertyId] = useState(initialData.propertyId || renewApplication?.propertyId || "");
   const [property, setProperty] = useState(initialData.propertyDetails || null);
+  const [selectedOwnerIndex, setSelectedOwnerIndex] = useState(
+    typeof initialData.selectedOwnerIndex === "number" ? initialData.selectedOwnerIndex : 0
+  );
   const [isSearching, setIsSearching] = useState(false);
   const [searchError, setSearchError] = useState(null);
   const [showToast, setShowToast] = useState(null);
+
+  const activeOwners = useMemo(() => getActivePropertyOwners(property), [property]);
+  const safeOwnerIndex = selectedOwnerIndex >= 0 && selectedOwnerIndex < activeOwners.length ? selectedOwnerIndex : 0;
+  const owner = activeOwners[safeOwnerIndex] || null;
 
   const handlePropertyIdChange = (e) => {
     if (isEditMode) return;
@@ -69,6 +82,32 @@ const GCPropertyLocDetails = ({ t, config, onSelect, formData, renewApplication 
     try {
       const tenantId = Digit.ULBService.getCitizenCurrentTenant(true) || Digit.ULBService.getCurrentTenantId();
 
+      const gcResponse = await Digit.GCServices.search({
+        tenantId,
+        data: {
+          searchCriteria: {
+            tenantId,
+            propertyId: [formattedPropertyId],
+          },
+        },
+      });
+      const existingApps = gcResponse?.garbageApplications || [];
+      const currentApplicationNo = renewApplication?.applicationNo;
+      const alreadyExists = existingApps.some(
+        (app) => app?.applicationNo && app.applicationNo !== currentApplicationNo
+      );
+      if (alreadyExists) {
+        setSearchError("ALREADY_EXISTS");
+        setProperty(null);
+        if (!silent) {
+          setShowToast({
+            error: true,
+            label: t("GC_PROPERTY_APPLICATION_ALREADY_EXISTS"),
+          });
+        }
+        return;
+      }
+
       const ptResponse = await Digit.PTService.search({
         tenantId,
         filters: { propertyIds: formattedPropertyId },
@@ -90,7 +129,14 @@ const GCPropertyLocDetails = ({ t, config, onSelect, formData, renewApplication 
         return;
       }
 
+      const resolvedOwners = getActivePropertyOwners(prop);
+      const matchedIdx = resolvedOwners.findIndex(
+        (o) =>
+          (user?.uuid && o?.uuid && o.uuid === user.uuid) ||
+          (user?.mobileNumber && o?.mobileNumber && String(o.mobileNumber) === String(user.mobileNumber))
+      );
       setProperty(prop);
+      setSelectedOwnerIndex(matchedIdx >= 0 ? matchedIdx : 0);
       if (!silent) setShowToast({ warning: false, label: t("GC_PROPERTY_VERIFIED_SUCCESS") });
     } catch (err) {
       console.error("Property fetch error:", err);
@@ -115,31 +161,44 @@ const GCPropertyLocDetails = ({ t, config, onSelect, formData, renewApplication 
     }
   }, [showToast]);
 
-  const owner = property?.owners?.[0];
   const address = property?.address || {};
   const localityName = address.locality?.name || "";
-  const addressLine1 = address.doorNo && address.street ? `${address.doorNo}, ${address.street}` : (address.doorNo || address.street || "");
+  const fullAddress = useMemo(() => formatPropertyAddress(address), [address]);
+  const detectedFloorCount = useMemo(
+    () =>
+      Number(property?.noOfFloors) ||
+      (Array.isArray(property?.units) && property.units.length > 0
+        ? Math.max(1, Math.max(...property.units.map((u) => Number(u.floorNo) || 0)) + 1)
+        : 1),
+    [property]
+  );
 
   const goNext = () => {
+    if (user?.type !== "EMPLOYEE") {
+      const loginMobile = String(user?.mobileNumber || "").trim();
+      const selectedOwnerMobile = String(owner?.mobileNumber || "").trim();
+      if (!loginMobile || !selectedOwnerMobile || loginMobile !== selectedOwnerMobile) {
+        setShowToast({
+          error: true,
+          label: t("GC_PRIMARY_OWNER_MOBILE_MISMATCH"),
+        });
+        return;
+      }
+    }
+
+    const ownersInfo = activeOwners.map((o, idx) => ({
+      ...mapPtOwnerToOwnerInfo(o),
+      isPrimary: idx === safeOwnerIndex,
+    }));
     const payload = {
-      propertyId: property?.propertyId || propertyId,
+      propertyId: property.propertyId,
       propertyDetails: property,
-      ownerInfo: {
-        ...owner,
-        name: owner?.name || "",
-        mobileNumber: owner?.mobileNumber || "",
-        alternateNumber: owner?.altContactNumber || "",
-        emailId: owner?.emailId || "",
-        gender: owner?.gender || "",
-        dateOfBirth: owner?.dob ? new Date(owner.dob).toISOString().split("T")[0] : "",
-        guardianName: owner?.fatherOrHusbandName || "",
-        fatherOrHusbandName: owner?.fatherOrHusbandName || "",
-        relationship: owner?.relationship || "",
-      },
-      detectedFloorCount: Number(property?.noOfFloors) ||
-        (Array.isArray(property?.units) && property.units.length > 0
-          ? Math.max(...property.units.map((u) => Number(u.floorNo) || 0)) + 1
-          : 1),
+      ownershipCategory: property?.ownershipCategory || "",
+      selectedOwnerIndex: safeOwnerIndex,
+      ownerInfo: mapPtOwnerToOwnerInfo(owner),
+      ownersInfo,
+      detectedFloorCount,
+      fullAddress,
       houseNo: address.doorNo || "",
       doorNo: address.doorNo || "",
       streetName: address.street || "",
@@ -147,7 +206,7 @@ const GCPropertyLocDetails = ({ t, config, onSelect, formData, renewApplication 
       houseName: address.buildingName || "",
       buildingName: address.buildingName || "",
       landmark: address.landmark || "",
-      city: property?.tenantId || address.city || "",
+      city: property?.tenantId || "",
       locality: {
         code: address.locality?.code || "",
         name: localityName,
@@ -155,7 +214,7 @@ const GCPropertyLocDetails = ({ t, config, onSelect, formData, renewApplication 
         i18nKey: address.locality?.code || "",
       },
       pincode: address.pincode || "",
-      addressline1: addressLine1,
+      addressline1: fullAddress,
       addressline2: localityName,
       addressType: "PERMANENT",
     };
@@ -242,49 +301,75 @@ const GCPropertyLocDetails = ({ t, config, onSelect, formData, renewApplication 
                   </span>
                 </div>
                 <span className="gc-verified-badge">
-                  {t("GC_DETECTED_FLOORS")}: {property.noOfFloors || 1}
+                  {t("GC_DETECTED_FLOORS")}: {detectedFloorCount}
                 </span>
               </div>
 
-              {/* Owner Details Section */}
+              {/* Owner Details Section (supports single and multiple owners) */}
               <div className="gc-owner-section">
-                <CardSectionHeader className="gc-section-header">
-                  {t("ES_TITILE_OWNER_DETAILS")}
-                </CardSectionHeader>
-                <StatusTable>
-                  <Row label={t("GC_APPLICANT_NAME")} text={owner?.name || t("CS_NA")} />
-                  <Row label={t("GC_MOBILE_NUMBER")} text={owner?.mobileNumber || t("CS_NA")} />
-                  <Row label={t("GC_ALT_MOBILE_NUMBER")} text={owner?.altContactNumber || t("CS_NA")} />
-                  <Row label={t("GC_EMAIL")} text={owner?.emailId || t("CS_NA")} />
-                  <Row label={t("GC_GENDER")} text={owner?.gender ? t(`COMMON_GENDER_${owner.gender}`) : t("CS_NA")} />
-                  <Row label={t("CORE_COMMON_DOB")} text={owner?.dob ? new Date(owner.dob).toISOString().split("T")[0] : t("CS_NA")} />
-                  <Row label={t("PT_FORM3_GUARDIAN_NAME")} text={owner?.fatherOrHusbandName || t("CS_NA")} />
-                  <Row label={t("PT_FORM3_RELATIONSHIP")} text={owner?.relationship ? t(`COMMON_RELATION_${owner.relationship}`) : t("CS_NA")} />
-                </StatusTable>
-              </div>
+                <div className="gc-multi-owner-header-row">
+                  <CardSectionHeader className="gc-section-header">
+                    {t("GC_OWNER_DETAILS")}
+                  </CardSectionHeader>
+                  {activeOwners.length > 1 && (
+                    <span className="gc-multi-owner-count-badge">
+                      {t("GC_MULTIPLE_OWNERS")}: {activeOwners.length}
+                    </span>
+                  )}
+                </div>
 
-              {/* Address Details Section */}
-              <div>
-                <CardSectionHeader className="gc-section-header">
-                  {t("PT_PROPERTY_ADDRESS_SUB_HEADER")}
-                </CardSectionHeader>
-                <StatusTable>
-                  <Row label={t("GC_PROPERTY_ID")} text={property?.propertyId || t("CS_NA")} />
-                  <Row label={t("COMMON_ADDRESS_TYPE")} text={t("COMMON_ADDRESS_TYPE_PERMANENT")} />
-                  <Row label={t("GC_HOUSE_NO")} text={address?.doorNo || t("CS_NA")} />
-                  <Row label={t("GC_HOUSE_NAME")} text={address?.buildingName || t("CS_NA")} />
-                  <Row label={t("GC_STREET_NAME")} text={address?.street || t("CS_NA")} />
-                  <Row label={t("GC_ADDRESS_LINE1")} text={addressLine1 || t("CS_NA")} />
-                  <Row label={t("GC_ADDRESS_LINE2")} text={localityName || t("CS_NA")} />
-                  <Row label={t("GC_LANDMARK")} text={address?.landmark || t("CS_NA")} />
-                  <Row label={t("GC_CITY")} text={address?.city || t("CS_NA")} />
-                  <Row label={t("GC_LOCALITY")} text={localityName || t("CS_NA")} />
-                  <Row label={t("GC_ADDRESS_PINCODE")} text={address?.pincode || t("CS_NA")} />
-                </StatusTable>
-              </div>
-
-              <div className="gc-address-runtime-note">
-                <span>{t("GC_ADDRESS_RUNTIME_NOTE")}</span>
+                {activeOwners.map((ownerItem, oIdx) => {
+                  const isSelected = oIdx === safeOwnerIndex;
+                  const dobDisplay = formatOwnerDob(ownerItem?.dob);
+                  return (
+                    <div
+                      key={ownerItem?.ownerInfoUuid || oIdx}
+                      className={activeOwners.length > 1 ? `gc-multi-owner-card ${isSelected ? "selected" : ""}` : ""}
+                      onClick={activeOwners.length > 1 ? () => setSelectedOwnerIndex(oIdx) : undefined}
+                      role={activeOwners.length > 1 ? "button" : undefined}
+                      tabIndex={activeOwners.length > 1 ? 0 : undefined}
+                      onKeyDown={
+                        activeOwners.length > 1
+                          ? (e) => {
+                              if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                setSelectedOwnerIndex(oIdx);
+                              }
+                            }
+                          : undefined
+                      }
+                    >
+                      {activeOwners.length > 1 && (
+                        <div className="gc-multi-owner-card-bar">
+                          <span className="gc-multi-owner-label">
+                            {`${t("GC_OWNER")} ${oIdx + 1} - ${ownerItem?.name || t("CS_NA")}`}
+                          </span>
+                          <span className={`gc-multi-owner-select-pill ${isSelected ? "selected" : ""}`}>
+                            {isSelected
+                              ? `✓ ${t("GC_PRIMARY_APPLICANT")}`
+                              : t("GC_SELECT_PRIMARY_APPLICANT")}
+                          </span>
+                        </div>
+                      )}
+                      <StatusTable>
+                        <Row label={t("GC_OWNER_NAME")} text={ownerItem?.name || t("CS_NA")} />
+                        <Row label={t("GC_MOBILE_NUMBER")} text={ownerItem?.mobileNumber || t("CS_NA")} />
+                        {ownerItem?.altContactNumber && (
+                          <Row label={t("GC_ALT_MOBILE_NUMBER")} text={ownerItem.altContactNumber} />
+                        )}
+                        <Row label={t("GC_EMAIL")} text={ownerItem?.emailId || t("CS_NA")} />
+                        <Row label={t("GC_GENDER")} text={ownerItem?.gender ? t(`COMMON_GENDER_${ownerItem.gender}`) : t("CS_NA")} />
+                        {dobDisplay && <Row label={t("GC_DOB")} text={dobDisplay} />}
+                        <Row label={t("GC_GUARDIAN_NAME")} text={ownerItem?.fatherOrHusbandName || t("CS_NA")} />
+                        <Row label={t("GC_RELATIONSHIP")} text={ownerItem?.relationship ? t(`GC_RELATION_${ownerItem.relationship}`) : t("CS_NA")} />
+                        <Row
+                          label={t("GC_ADDRESS")}
+                          text={ownerItem?.permanentAddress || t("CS_NA")}
+                        />
+                      </StatusTable>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}

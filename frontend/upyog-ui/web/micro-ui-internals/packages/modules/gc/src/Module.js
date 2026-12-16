@@ -8,6 +8,7 @@ import CitizenApp from "./pages/citizen";
 import GCCard from "./components/GCCard";
 import GCSpecifications from "./pageComponents/GCSpecifications";
 import GCPropertyLocDetails from "./pageComponents/GCPropertyLocDetails";
+import GCAddressDetails from "./pageComponents/GCAddressDetails";
 import CheckPage from "./pages/citizen/Create/CheckPage"
 import GCAcknowledgement from "./pages/citizen/Create/GCAcknowledgement";
 import GCDocuments from "./pageComponents/GCDocuments";
@@ -28,6 +29,7 @@ const componentsToRegister = {
   GCCard,
   ApplicantDetails,
   AddressDetails,
+  GCAddressDetails,
   GCSpecifications,
   GCPropertyLocDetails,
   CheckPage,

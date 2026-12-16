@@ -44,14 +44,14 @@ const GCDocumentDetails = ({ t, config, onSelect, userType, formData, renewAppli
   const propertyLoc = formData?.gcpropertylocdetails || {};
   const ownerForm = formData?.owner || {};
   const ownerInfo = propertyLoc?.ownerInfo || {};
-  const ownerName = ownerForm?.applicantName || ownerForm?.name || ownerInfo?.name || "";
-  const ownerMobile = ownerForm?.mobileNumber || ownerInfo?.mobileNumber || "";
+  const ownerName = ownerForm?.applicantName || "";
+  const ownerMobile = ownerForm?.mobileNumber || "";
 
   const specifications = formData?.gcspecifications || {};
-  const typeOfCollectionCode = specifications?.typeOfCollection?.code || specifications?.typeOfCollection;
+  const typeOfCollectionCode = specifications?.typeOfCollection?.code || "";
   const isMultiCollection = multiUnits.includes(typeOfCollectionCode);
   const tenants = isMultiCollection && specifications?.occupancyType !== "FULL_OWNER" ? (specifications?.tenants || []) : [];
-  const specialCategoryCode = specifications?.specialCategory?.code || specifications?.specialCategory || "NONE";
+  const specialCategoryCode = specifications?.specialCategory?.code || "NONE";
   const hasSpecialCategory = specialCategoryCode && specialCategoryCode !== "NONE";
   const isInheritance = specifications?.isInheritance === true || specifications?.isInheritance === "true";
 
@@ -60,6 +60,13 @@ const GCDocumentDetails = ({ t, config, onSelect, userType, formData, renewAppli
   const [ownerDocs, setOwnerDocs] = useState(savedGcdocuments?.ownerDocuments || []);
   const [tenantDocs, setTenantDocs] = useState(savedGcdocuments?.tenantDocuments || {});
   const [error, setError] = useState(null);
+
+  useEffect(() => {
+    if (error) {
+      const timer = setTimeout(() => setError(null), 3000);
+      return () => clearTimeout(timer);
+    }
+  }, [error]);
 
   // 1. Dynamic Owner Document Schema from Documents.json
   const ownerDocRequirements = useMemo(() => {
@@ -72,7 +79,7 @@ const GCDocumentDetails = ({ t, config, onSelect, userType, formData, renewAppli
       })
       .map((doc) => ({
         code: doc.code,
-        label: t(`GC_OWNER_${doc.code.replaceAll(".", "_")}`) || t(doc.code),
+        label: t(`GC_OWNER_${doc.code.replaceAll(".", "_")}`),
         required: doc.required ?? true,
         dropdownData: doc.dropdownData?.map((d) => ({
           code: d.code,
@@ -86,7 +93,7 @@ const GCDocumentDetails = ({ t, config, onSelect, userType, formData, renewAppli
   const tenantDocRequirements = useMemo(() => {
     return (tenantDocumentsMDMS || []).map((doc) => ({
       code: doc.code,
-      label: t(`GC_TENANT_${doc.code.replaceAll(".", "_")}`) || t(doc.code),
+      label: t(`GC_TENANT_${doc.code.replaceAll(".", "_")}`),
       required: doc.required ?? true,
       dropdownData: doc.dropdownData?.map((d) => ({
         code: d.code,
@@ -150,18 +157,18 @@ const GCDocumentDetails = ({ t, config, onSelect, userType, formData, renewAppli
         isDisabled={!isAllRequiredUploaded}
       >
         <div>
-          <CardSubHeader>{t("GC_PROOF_OF_DOCUMENTS") || "Document Upload"}</CardSubHeader>
-          <CardLabelDesc>{t("GC_UPLOAD_RESTRICTIONS_TYPES") || "Supported formats: PDF, JPEG, JPG, PNG"}</CardLabelDesc>
-          <CardLabelDesc>{t("GC_UPLOAD_RESTRICTIONS_SIZE") || "Maximum file size: 5 MB"}</CardLabelDesc>
+          <CardSubHeader>{t("GC_PROOF_OF_DOCUMENTS")}</CardSubHeader>
+          <CardLabelDesc>{t("GC_UPLOAD_RESTRICTIONS_TYPES")}</CardLabelDesc>
+          <CardLabelDesc>{t("GC_UPLOAD_RESTRICTIONS_SIZE")}</CardLabelDesc>
 
           {/* Card 1: Owner Documents Card */}
           <div className="gc-doc-card-owner">
             <div className="gc-doc-card-header owner">
               <span className="gc-doc-card-title owner">
-                1. {t("GC_OWNER_DOCUMENTS_TITLE") || "Card 1: Owner Documents"} ({ownerName} — {ownerMobile || "Registered Mobile"})
+                1. {t("GC_OWNER_DOCUMENTS_TITLE")} ({ownerName} — {ownerMobile || t("CS_NA")})
               </span>
               <span className="gc-doc-card-badge owner">
-                {t("GC_OWNER") || "Owner"}
+                {t("GC_OWNER")}
               </span>
             </div>
 
@@ -194,10 +201,10 @@ const GCDocumentDetails = ({ t, config, onSelect, userType, formData, renewAppli
               <div key={tenant.id || tIdx} className="gc-doc-card-tenant">
                 <div className="gc-doc-card-header tenant">
                   <span className="gc-doc-card-title tenant">
-                    {t("GC_TENANT_CARD") || `Card ${tIdx + 2}: Tenant #${tIdx + 1} Documents`} ({tenant.name || "Tenant"} — {tenant.mobileNumber || "Mobile"} | Floor: {tenant.floorNo})
+                    {t("GC_TENANT_CARD")} ({tenant.name || t("GC_TENANT")} — {tenant.mobileNumber || t("CS_NA")} | {t("GC_FLOOR_UNIT")}: {tenant.floorNo})
                   </span>
                   <span className="gc-doc-card-badge tenant">
-                    {t("GC_TENANT") || "Tenant"}
+                    {t("GC_TENANT")}
                   </span>
                 </div>
 
@@ -277,11 +284,11 @@ function SingleDocumentUploadField({ requirement: req, cardId, t, setError, docu
       if (file) {
         const validTypes = ["application/pdf", "image/jpeg", "image/png", "image/jpg"];
         if (!validTypes.includes(file.type)) {
-          setError(t("CS_INVALID_FILE_TYPE") || "Invalid file format. Upload PDF, JPEG, JPG, or PNG.");
+          setError(t("CS_INVALID_FILE_TYPE"));
           return;
         }
         if (file.size >= 5242880) {
-          setError(t("CS_MAXIMUM_UPLOAD_SIZE_EXCEEDED") || "File exceeds maximum size of 5 MB.");
+          setError(t("CS_MAXIMUM_UPLOAD_SIZE_EXCEEDED"));
           return;
         }
 
@@ -292,10 +299,10 @@ function SingleDocumentUploadField({ requirement: req, cardId, t, setError, docu
           if (response?.data?.files?.length > 0) {
             setUploadedFile(response.data.files[0]?.fileStoreId);
           } else {
-            setError(t("CS_FILE_UPLOAD_ERROR") || "File upload failed.");
+            setError(t("CS_FILE_UPLOAD_ERROR"));
           }
         } catch (err) {
-          setError(t("CS_FILE_UPLOAD_ERROR") || "File upload failed.");
+          setError(t("CS_FILE_UPLOAD_ERROR"));
         } finally {
           setIsUploading(false);
         }
@@ -347,8 +354,6 @@ function SingleDocumentUploadField({ requirement: req, cardId, t, setError, docu
                 "No File Uploaded"
               )
             }
-            textStyles={{ width: "100%" }}
-            inputStyles={{ width: "280px" }}
             accept=".pdf, .jpeg, .jpg, .png"
             buttonType="button"
             error={!uploadedFile && req.required}

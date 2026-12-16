@@ -1,6 +1,7 @@
 import { CardSectionHeader, CheckPoint, ConnectingCheckPoints, Loader, TelePhone, DisplayPhotos } from "@nudmcdgnpm/digit-ui-react-components";
 import React, { Fragment } from "react";
 import { useTranslation } from "react-i18next";
+import { getWorkflowBusinessId } from "../utils";
 
 /**
  * GCWFCaption Component
@@ -56,15 +57,8 @@ const GCWFCaption = ({ data, OpenImage }) => {
  */
 const GCWFApplicationTimeline = ({ application }) => {
   const { t } = useTranslation();
-  const businessService = application?.businessService || "garbage-service";
-  const baseAppNo = application?.applicationNo;
-  const activeConnLog =
-    (application?.connectionLogs || []).find((l) => l?.status === "INITIATED") ||
-    (application?.connectionLogs || [])[0];
-  const workflowBusinessId =
-    businessService !== "garbage-service" && activeConnLog?.requestNo
-      ? activeConnLog.requestNo
-      : baseAppNo;
+  const businessService = application?.businessService;
+  const workflowBusinessId = getWorkflowBusinessId(application, application?.applicationNo);
 
   const { isLoading, data } = Digit.Hooks.useWorkflowDetails({
     tenantId: application?.tenantId,

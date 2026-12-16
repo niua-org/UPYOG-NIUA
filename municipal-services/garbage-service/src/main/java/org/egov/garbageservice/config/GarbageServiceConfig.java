@@ -93,6 +93,12 @@ public class GarbageServiceConfig {
     @Value("${egov.user.search.endpoint}")
     private String userSearchEndpoint;
 
+    @Value("${egov.user.context.path}")
+    private String userContextPath;
+
+    @Value("${egov.user.update.path}")
+    private String userUpdatePath;
+
     @Value("${egov.pt.host}")
     private String ptHost;
 

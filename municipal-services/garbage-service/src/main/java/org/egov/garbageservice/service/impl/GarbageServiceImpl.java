@@ -138,6 +138,8 @@ public class GarbageServiceImpl implements GarbageService {
                     User ownerUser = userService.fetchExistingUser(app.getTenantId(), primaryApplicant, requestInfo);
                     if (ownerUser == null) {
                         ownerUser = userService.createUserHandler(requestInfo, primaryApplicant, app.getTenantId());
+                    } else if (Boolean.TRUE.equals(primaryApplicant.getUpdateUser())) {
+                        ownerUser = userService.updateUserHandler(requestInfo, ownerUser, primaryApplicant, app.getTenantId());
                     }
                     if (ownerUser != null) {
                         app.setOwnerUuid(ownerUser.getUuid());
@@ -169,7 +171,11 @@ public class GarbageServiceImpl implements GarbageService {
                 if (primaryApplicant != null && StringUtils.isNotBlank(primaryApplicant.getMobileNumber())) {
                     User tenantUser = userService.fetchExistingUser(app.getTenantId(), primaryApplicant, requestInfo);
                     if (tenantUser == null) {
-                        tenantUser = userService.createUserHandler(requestInfo, primaryApplicant, app.getTenantId());
+                        if (!Boolean.FALSE.equals(primaryApplicant.getCreateUser())) {
+                            tenantUser = userService.createUserHandler(requestInfo, primaryApplicant, app.getTenantId());
+                        }
+                    } else if (Boolean.TRUE.equals(primaryApplicant.getUpdateUser())) {
+                        tenantUser = userService.updateUserHandler(requestInfo, tenantUser, primaryApplicant, app.getTenantId());
                     }
                     if (tenantUser != null) {
                         app.setTenantUuid(tenantUser.getUuid());
@@ -265,6 +271,19 @@ public class GarbageServiceImpl implements GarbageService {
             }
 
             GarbageApplication existingApp = existingApps.get(0);
+
+            ApplicantDetail primaryApplicant = CollectionUtils.isEmpty(app.getApplicantDetails())
+                    ? null
+                    : app.getApplicantDetails().get(0);
+            if (primaryApplicant != null
+                    && Boolean.TRUE.equals(primaryApplicant.getUpdateUser())
+                    && StringUtils.isNotBlank(primaryApplicant.getMobileNumber())) {
+                String userTenantId = StringUtils.isNotBlank(app.getTenantId()) ? app.getTenantId() : existingApp.getTenantId();
+                User existingOwner = userService.fetchExistingUser(userTenantId, primaryApplicant, requestInfo);
+                if (existingOwner != null) {
+                    userService.updateUserHandler(requestInfo, existingOwner, primaryApplicant, userTenantId);
+                }
+            }
 
             // Guard against modifying permanently disconnected applications
             if (GrbgConstants.STATUS_PERMANENTLY_DISCONNECTED.equalsIgnoreCase(existingApp.getStatus())
@@ -475,6 +494,7 @@ public class GarbageServiceImpl implements GarbageService {
                         "Garbage connection must be APPROVED and ACTIVE to apply for disconnection. Current status: "
                                 + appStatus + ", connectionStatus: " + connStatus);
             }
+            validateArrearsCleared(existingApp, requestInfo, action);
         } else if (GrbgConstants.ACTION_PERMANENT_DISCONNECT.equalsIgnoreCase(action)) {
             boolean isEligibleStatus = GrbgConstants.STATUS_APPROVED.equalsIgnoreCase(appStatus)
                     || GrbgConstants.STATUS_RECONNECTED.equalsIgnoreCase(appStatus)
@@ -487,13 +507,14 @@ public class GarbageServiceImpl implements GarbageService {
                         "Garbage connection must be ACTIVE or temporarily DISCONNECTED for permanent disconnection. Current status: "
                                 + appStatus + ", connectionStatus: " + connStatus);
             }
+            validateArrearsCleared(existingApp, requestInfo, action);
         } else if (GrbgConstants.ACTION_RECONNECT.equalsIgnoreCase(action)) {
             if (!GrbgConstants.STATUS_DISCONNECTED.equalsIgnoreCase(connStatus)
                     && !GrbgConstants.STATUS_DISCONNECTED.equalsIgnoreCase(appStatus)) {
                 throw new CustomException(GrbgConstants.ERROR_INVALID_REQUEST,
                         "Garbage connection must be temporarily DISCONNECTED to apply for reconnection. Current connectionStatus: " + connStatus);
             }
-            validateArrearsCleared(existingApp, requestInfo);
+            validateArrearsCleared(existingApp, requestInfo, action);
         }
     }
 
@@ -782,12 +803,26 @@ public class GarbageServiceImpl implements GarbageService {
             }
         }
 
+        if (existingApp.getAdditionalDetail() != null && existingApp.getAdditionalDetail().has("coOwners")) {
+            com.fasterxml.jackson.databind.JsonNode coOwnersNode = existingApp.getAdditionalDetail().get("coOwners");
+            if (coOwnersNode != null && coOwnersNode.isArray()) {
+                for (com.fasterxml.jackson.databind.JsonNode coOwner : coOwnersNode) {
+                    String coUuid = coOwner.path("uuid").asText(null);
+                    String coMobile = coOwner.path("mobileNumber").asText(null);
+                    if ((StringUtils.isNotBlank(callerUuid) && callerUuid.equals(coUuid))
+                            || (StringUtils.isNotBlank(callerMobile) && callerMobile.equals(coMobile))) {
+                        return;
+                    }
+                }
+            }
+        }
+
         log.warn("Unauthorized connection action attempt by user {} on application {}", callerUuid, existingApp.getApplicationNo());
         throw new CustomException(GrbgConstants.ERROR_UNAUTHORIZED_CONNECTION_ACTION,
                 "Disconnection, Reconnection, and Permanent Disconnection can ONLY be performed by the registered PROPERTY OWNER.");
     }
 
-    private void validateArrearsCleared(GarbageApplication app, RequestInfo requestInfo) {
+    private void validateArrearsCleared(GarbageApplication app, RequestInfo requestInfo, String action) {
         List<Demand> demands = demandRepository.searchAllDemands(requestInfo, app.getTenantId(),
                 app.getApplicationNo(), config.getBusinessService(), true);
         if (!CollectionUtils.isEmpty(demands)) {
@@ -806,8 +841,13 @@ public class GarbageServiceImpl implements GarbageService {
                         }
                     }
                     if (totalDue.compareTo(BigDecimal.ZERO) > 0) {
+                        String verb = GrbgConstants.ACTION_RECONNECT.equalsIgnoreCase(action)
+                                ? "reconnect"
+                                : GrbgConstants.ACTION_PERMANENT_DISCONNECT.equalsIgnoreCase(action)
+                                ? "permanently disconnect"
+                                : "disconnect";
                         throw new CustomException(GrbgConstants.ERROR_PENDING_ARREARS_EXIST,
-                                "Cannot reconnect service with pending unpaid arrears of Rs " + totalDue.toPlainString());
+                                "Please clear previous due of Rs " + totalDue.toPlainString() + " before you can " + verb + " the service.");
                     }
                 }
             }
@@ -933,12 +973,9 @@ public class GarbageServiceImpl implements GarbageService {
                 boolean isOwner = Boolean.TRUE.equals(app.getIsOwner());
                 if (isOwner) {
                     String floor = app.getFloorNo();
-                    if (GrbgConstants.FLOOR_NONE.equalsIgnoreCase(floor) || GrbgConstants.FLOOR_NULL.equalsIgnoreCase(floor)) {
+                    if (GrbgConstants.FLOOR_NONE.equalsIgnoreCase(floor) || GrbgConstants.FLOOR_NULL.equalsIgnoreCase(floor)
+                            || StringUtils.isBlank(floor)) {
                         floor = null;
-                    }
-                    // Only default to "0" if single application (no tenants) and floor is blank
-                    if (StringUtils.isBlank(floor) && propApps.size() == 1) {
-                        floor = GrbgConstants.FLOOR_ZERO;
                     }
                     app.setFloorNo(floor);
                     if (app.getGarbageSpecification() != null) {

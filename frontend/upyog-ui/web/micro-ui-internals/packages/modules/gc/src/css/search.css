@@ -6,45 +6,108 @@
   margin-left: 24px !important;
 }
 
+.search-container .search-complaint-container .complaint-input-container.for-pt.gc-inbox-input-container,
 .complaint-input-container.for-pt.gc-inbox-input-container {
   width: 100% !important;
   display: grid !important;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)) !important;
-  gap: 20px !important;
-  align-items: start !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 16px 18px !important;
+  align-items: end !important;
 }
 
-.complaint-input-container.for-pt.gc-inbox-input-container.is-inbox {
-  grid-template-columns: 1fr 1fr 1fr !important;
+.complaint-input-container.for-pt.gc-inbox-input-container .input-fields,
+.complaint-input-container.for-pt.gc-inbox-input-container .mobile-input {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  margin: 0 !important;
 }
 
+.complaint-input-container.for-pt.gc-inbox-input-container .text-input,
+.complaint-input-container.for-pt.gc-inbox-input-container .text-input-width,
+.complaint-input-container.for-pt.gc-inbox-input-container .field-container {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+  box-sizing: border-box !important;
+}
+
+.complaint-input-container.for-pt.gc-inbox-input-container .text-input input,
+.complaint-input-container.for-pt.gc-inbox-input-container input.employee-card-input {
+  width: 100% !important;
+  max-width: 100% !important;
+  height: 40px !important;
+  min-height: 40px !important;
+  margin: 0 !important;
+  padding: 0 12px !important;
+  border-radius: 6px !important;
+  border: 1px solid #cbd5e1 !important;
+  box-sizing: border-box !important;
+  font-size: 14px !important;
+  line-height: 40px !important;
+}
+
+.complaint-input-container.for-pt.gc-inbox-input-container .field-container {
+  display: flex !important;
+  align-items: stretch !important;
+  height: 40px !important;
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 6px !important;
+  overflow: hidden !important;
+  background: #ffffff !important;
+}
+
+.complaint-input-container.for-pt.gc-inbox-input-container .field-container .employee-card-input--front {
+  width: auto !important;
+  flex: 0 0 auto !important;
+  height: 40px !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-right: 1px solid #cbd5e1 !important;
+  border-radius: 0 !important;
+  background: #f8fafc !important;
+}
+
+.complaint-input-container.for-pt.gc-inbox-input-container .field-container .text-input input {
+  border: 0 !important;
+  border-radius: 0 !important;
+  height: 100% !important;
+}
+
+.search-container .search-complaint-container .complaint-input-container.for-pt .search-submit-wrapper.gc-search-submit-wrapper,
 .complaint-input-container.for-pt .search-submit-wrapper.gc-search-submit-wrapper {
   display: flex !important;
-  flex-direction: column !important;
+  flex-direction: row !important;
   align-items: center !important;
   justify-content: flex-start !important;
-  margin-top: 56px !important;
+  gap: 12px !important;
+  margin: 0 !important;
   width: 100% !important;
   max-width: 100% !important;
   margin-left: 0 !important;
 }
 
+.search-container .search-complaint-container .complaint-input-container.for-pt.gc-inbox-input-container .search-submit-wrapper.gc-search-submit-wrapper.is-inbox,
 .complaint-input-container.for-pt .search-submit-wrapper.gc-search-submit-wrapper.is-inbox {
-  grid-column: 3 / 4 !important;
+  grid-column: 4 / 5 !important;
   grid-row: 1 !important;
 }
 
+.search-container .search-complaint-container .complaint-input-container.for-pt .search-submit-wrapper.gc-search-submit-wrapper .submit-bar-search,
 .complaint-input-container.for-pt .search-submit-wrapper.gc-search-submit-wrapper .submit-bar-search {
-  width: 90% !important;
+  width: auto !important;
+  min-width: 112px !important;
   max-width: 100% !important;
+  height: 40px !important;
   margin: 0 !important;
-  margin-top: 3px !important;
-  margin-bottom: 0 !important;
+  border-radius: 6px !important;
 }
 
+.search-container .search-complaint-container .complaint-input-container.for-pt .search-submit-wrapper.gc-search-submit-wrapper .clear-search,
 .complaint-input-container.for-pt .search-submit-wrapper.gc-search-submit-wrapper .clear-search {
-  margin-top: 8px !important;
-  text-align: center !important;
+  margin: 0 !important;
+  text-align: left !important;
   cursor: pointer !important;
 }
 

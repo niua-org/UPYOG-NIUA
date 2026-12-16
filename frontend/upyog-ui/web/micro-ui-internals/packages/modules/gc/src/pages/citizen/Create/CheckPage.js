@@ -1,6 +1,5 @@
 import React, { useState } from "react";
 import {
-  Card,
   CardHeader,
   CardSectionHeader,
   CheckBox,
@@ -8,7 +7,8 @@ import {
 } from "@nudmcdgnpm/digit-ui-react-components";
 import { useTranslation } from "react-i18next";
 import { useLocation } from "react-router-dom";
-import { multiUnits } from "../../../utils";
+import PropertyDocuments from "../../../../../templates/ApplicationDetails/components/PropertyDocuments";
+import { multiUnits, formatFloor } from "../../../utils";
 
 const EditStepBtn = ({ jumpTo, title }) => {
   const navigate = Digit.Hooks.useCustomNavigate();
@@ -85,6 +85,7 @@ const SectionCard = ({ title, badge, jumpTo, editTitle, children }) => (
 const GCCheckPage = ({ onSubmit, value = {} }) => {
   const { t } = useTranslation();
   const [agree, setAgree] = useState(false);
+  const [updateOwnerConsent, setUpdateOwnerConsent] = useState(false);
   const [collapsedTenants, setCollapsedTenants] = useState({});
 
   const location = value?.gcpropertylocdetails || {};
@@ -96,19 +97,17 @@ const GCCheckPage = ({ onSubmit, value = {} }) => {
 
   const ownerForm = value?.owner || {};
   const ownerInfo = location?.ownerInfo || {};
-  const ownerName = ownerForm?.applicantName || ownerInfo?.name || t("CS_NA");
+  const ownerName = ownerForm?.applicantName || t("CS_NA");
   const ownerMobile = ownerForm?.mobileNumber || ownerInfo?.mobileNumber || t("CS_NA");
   const ownerEmail = ownerForm?.emailId || ownerInfo?.emailId || t("CS_NA");
-  const ownerGender =
-    (typeof ownerForm?.gender === "object" ? ownerForm?.gender?.code : ownerForm?.gender) ||
-    ownerInfo?.gender ||
-    "";
-  const ownerGuardian = ownerForm?.guardianName || ownerInfo?.fatherOrHusbandName || "";
+  const ownerGender = typeof ownerForm?.gender === "object" ? ownerForm?.gender?.code : ownerForm?.gender;
+  const ownerGuardian = ownerForm?.guardianName || "";
   const ownerRelationship =
-    (typeof ownerForm?.relationShipType === "object"
-      ? ownerForm?.relationShipType?.name || ownerForm?.relationShipType?.code
-      : ownerForm?.relationShipType) || "";
+    typeof ownerForm?.relationShipType === "object"
+      ? ownerForm?.relationShipType?.code
+      : ownerForm?.relationShipType;
   const ownerAltMobile = ownerForm?.alternateNumber || "";
+  const ownerAddress = ownerInfo?.permanentAddress || address?.fullAddress || "";
 
   const typeCode = specifications?.typeOfCollection?.code || specifications?.typeOfCollection;
   const isMulti = multiUnits.includes(typeCode);
@@ -117,42 +116,19 @@ const GCCheckPage = ({ onSubmit, value = {} }) => {
       ? specifications?.tenants || []
       : [];
 
-  const formatSingleFloor = (val) => {
-    const str = String(val).trim();
-    if (str === "0") return t("GC_FLOOR_GROUND");
-    if (str === "0-B") return t("GC_FLOOR_0_UNIT_2");
-    const num = Number(str);
-    if (!Number.isNaN(num) && String(num) === str) {
-      const suffix = num === 1 ? "st" : num === 2 ? "nd" : num === 3 ? "rd" : "th";
-      return `${num}${suffix} Floor (${num})`;
-    }
-    return str;
-  };
-
-  const formatFloor = (floorNo) => {
-    if (floorNo === null || floorNo === undefined || floorNo === "") return t("CS_NA");
-    return String(floorNo)
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean)
-      .map(formatSingleFloor)
-      .join(", ");
-  };
-
-  const GCDocuments = Digit?.ComponentRegistryService?.getComponent("GCDocuments");
-
-  const getTranslatedValue = (val) => {
-    if (!val) return t("CS_NA");
-    if (typeof val === "object") {
-      return (
-        val?.name ||
-        (val?.label && val?.label !== "Locality" ? val.label : null) ||
-        (val?.i18nKey ? t(val.i18nKey) : val?.code) ||
-        t("CS_NA")
-      );
-    }
-    return t(String(val));
-  };
+  const formatFloorLabel = (floorNo) => formatFloor(floorNo, t);
+  const toDocumentCards = (docs) => [
+    {
+      values: (docs || [])
+        .filter((doc) => doc?.fileStoreId)
+        .map((doc) => ({
+          title: `GC_${String(doc.documentType || "").split(".").slice(0, 5).join("_")}`,
+          documentType: doc.documentType,
+          documentUid: doc.documentUid,
+          fileStoreId: doc.fileStoreId,
+        })),
+    },
+  ];
 
   const getOccupancyLabel = () => {
     if (specifications?.occupancyType === "FULL_OWNER") {
@@ -167,6 +143,7 @@ const GCCheckPage = ({ onSubmit, value = {} }) => {
   const toggleTenant = (idx) => {
     setCollapsedTenants((prev) => ({ ...prev, [idx]: !prev[idx] }));
   };
+
 
   return (
     <div className="gc-check-wrapper">
@@ -212,7 +189,7 @@ const GCCheckPage = ({ onSubmit, value = {} }) => {
           {specifications?.typeOfCollection && (
             <div className="app-details-status-badge status-badge-info">
               <span className="app-details-status-dot" />
-              <span>{getTranslatedValue(specifications.typeOfCollection)}</span>
+              <span>{t(specifications.typeOfCollection?.code)}</span>
             </div>
           )}
         </div>
@@ -230,53 +207,24 @@ const GCCheckPage = ({ onSubmit, value = {} }) => {
             labelKey="GC_DETECTED_FLOORS"
             value={location?.detectedFloorCount ? String(location.detectedFloorCount) : "1"}
           />
-          <KVCell labelKey="GC_HOUSE_NO" value={location?.houseNo} />
-          <KVCell labelKey="GC_HOUSE_NAME" value={location?.houseName} />
-          <KVCell labelKey="GC_STREET_NAME" value={location?.streetName} />
-          <KVCell labelKey="GC_ADDRESS_LINE1" value={location?.addressline1} />
-          {location?.addressline2 && <KVCell labelKey="GC_ADDRESS_LINE2" value={location.addressline2} />}
-          <KVCell labelKey="GC_LANDMARK" value={location?.landmark} />
-          <KVCell labelKey="GC_CITY" value={location?.city ? getTranslatedValue(location.city) : null} />
-          <KVCell labelKey="GC_LOCALITY" value={location?.locality ? getTranslatedValue(location.locality) : null} />
-          <KVCell labelKey="GC_ADDRESS_PINCODE" value={location?.pincode} />
         </div>
       </SectionCard>
 
       {/* 2. Owner Details */}
       <SectionCard
-        title={t("ES_TITILE_OWNER_DETAILS")}
+        title={t("GC_OWNER_DETAILS")}
         jumpTo="applicant-details"
         editTitle={t("CORE_COMMON_EDIT")}
       >
         <div className="gc-details-kv-grid">
-          <KVCell labelKey="GC_APPLICANT_NAME" value={ownerName} />
+          <KVCell labelKey="GC_OWNER_NAME" value={ownerName} />
           <KVCell labelKey="GC_MOBILE_NUMBER" value={ownerMobile} />
           <KVCell labelKey="GC_EMAIL" value={ownerEmail} />
           {ownerAltMobile && <KVCell labelKey="GC_ALT_MOBILE_NUMBER" value={ownerAltMobile} />}
-          {ownerGender && <KVCell labelKey="GC_GENDER" value={t(ownerGender)} />}
-          {ownerGuardian && <KVCell labelKey="PT_FORM3_GUARDIAN_NAME" value={ownerGuardian} />}
-          {ownerRelationship && <KVCell labelKey="PT_FORM3_RELATIONSHIP" value={t(ownerRelationship)} />}
-        </div>
-      </SectionCard>
-
-      {/* 3. Property Address */}
-      <SectionCard
-        title={t("PT_PROPERTY_ADDRESS_SUB_HEADER")}
-        jumpTo="address-details"
-        editTitle={t("CORE_COMMON_EDIT")}
-      >
-        <div className="gc-details-kv-grid">
-          {address?.addressType && (
-            <KVCell labelKey="COMMON_ADDRESS_TYPE" value={getTranslatedValue(address.addressType)} />
-          )}
-          <KVCell labelKey="GC_HOUSE_NO" value={address?.houseNo} />
-          <KVCell labelKey="GC_STREET_NAME" value={address?.streetName} />
-          <KVCell labelKey="GC_ADDRESS_LINE1" value={address?.addressLine1} />
-          {address?.addressLine2 && <KVCell labelKey="GC_ADDRESS_LINE2" value={address.addressLine2} />}
-          {address?.landmark && <KVCell labelKey="GC_LANDMARK" value={address.landmark} />}
-          <KVCell labelKey="GC_CITY" value={address?.city ? getTranslatedValue(address.city) : null} />
-          <KVCell labelKey="GC_LOCALITY" value={address?.locality ? getTranslatedValue(address.locality) : null} />
-          <KVCell labelKey="GC_ADDRESS_PINCODE" value={address?.pincode} />
+          {ownerGender && <KVCell labelKey="GC_GENDER" value={t(`COMMON_GENDER_${ownerGender}`)} />}
+          {ownerGuardian && <KVCell labelKey="GC_GUARDIAN_NAME" value={ownerGuardian} />}
+          {ownerRelationship && <KVCell labelKey="GC_RELATIONSHIP" value={t(`GC_RELATION_${ownerRelationship}`)} />}
+          <KVCell labelKey="GC_ADDRESS" value={ownerAddress} />
         </div>
       </SectionCard>
 
@@ -287,21 +235,21 @@ const GCCheckPage = ({ onSubmit, value = {} }) => {
         editTitle={t("CORE_COMMON_EDIT")}
       >
         <div className="gc-details-kv-grid">
-          <KVCell labelKey="GC_TYPE_OF_COLLECTION" value={getTranslatedValue(specifications?.typeOfCollection)} />
-          <KVCell labelKey="GC_CATEGORY" value={getTranslatedValue(specifications?.category)} />
-          <KVCell labelKey="GC_SUB_CATEGORY" value={getTranslatedValue(specifications?.subCategory)} />
-          <KVCell labelKey="GC_SUB_CATEGORY_TYPE" value={getTranslatedValue(specifications?.subCategoryType)} />
-          <KVCell labelKey="GC_SPECIAL_CATEGORY" value={getTranslatedValue(specifications?.specialCategory)} />
+          <KVCell labelKey="GC_TYPE_OF_COLLECTION" value={specifications?.typeOfCollection?.code ? t(specifications.typeOfCollection.code) : null} />
+          <KVCell labelKey="GC_CATEGORY" value={specifications?.category?.code ? t(specifications.category.code) : null} />
+          <KVCell labelKey="GC_SUB_CATEGORY" value={specifications?.subCategory?.code ? t(specifications.subCategory.code) : null} />
+          <KVCell labelKey="GC_SUB_CATEGORY_TYPE" value={specifications?.subCategoryType?.code ? t(specifications.subCategoryType.code) : null} />
+          <KVCell labelKey="GC_SPECIAL_CATEGORY" value={specifications?.specialCategory?.code ? t(specifications.specialCategory.code) : null} />
           {specifications?.oldGarbageId && <KVCell labelKey="GC_OLD_GARBAGE_ID" value={specifications.oldGarbageId} />}
           <KVCell labelKey="GC_IS_INHERITANCE" value={specifications?.isInheritance ? t("YES") : t("NO")} />
           {isMulti && <KVCell labelKey="GC_BUILDING_OCCUPANCY" value={getOccupancyLabel()} />}
           {isMulti && specifications?.occupancyType !== "FULLY_RENTED" && specifications?.ownerFloor !== "NONE" && (
             <KVCell
               labelKey="GC_OWNER_OCCUPIED_FLOOR"
-              value={formatFloor(specifications?.ownerFloor ?? "0")}
+              value={formatFloorLabel(specifications?.ownerFloor)}
             />
           )}
-          {isMulti && <KVCell labelKey="GC_NO_OF_UNITS" value={String(specifications?.no_of_units || 1)} />}
+          {isMulti && <KVCell labelKey="GC_NO_OF_UNITS" value={specifications?.no_of_units ? String(specifications.no_of_units) : t("CS_NA")} />}
         </div>
       </SectionCard>
 
@@ -312,18 +260,7 @@ const GCCheckPage = ({ onSubmit, value = {} }) => {
         editTitle={t("CORE_COMMON_EDIT")}
       >
         {ownerDocs.length > 0 ? (
-          <Card className="chb-doc-card">
-            {ownerDocs.map((doc, index) => (
-              <div key={`owner-doc-${index}`} className="chb-doc-item">
-                <CardSectionHeader>{t("GC_" + doc?.documentType?.replaceAll(".", "_"))}</CardSectionHeader>
-                {GCDocuments ? (
-                  <GCDocuments value={ownerDocs} Code={doc?.documentType} index={index} />
-                ) : (
-                  <span>{doc?.documentType}</span>
-                )}
-              </div>
-            ))}
-          </Card>
+          <PropertyDocuments documents={toDocumentCards(ownerDocs)} />
         ) : (
           <p className="gc-check-empty-text">{t("CS_NA")}</p>
         )}
@@ -332,7 +269,7 @@ const GCCheckPage = ({ onSubmit, value = {} }) => {
       {/* 6. Collapsible Tenant Cards & Documents (matching Member cards in Family Application Details) */}
       {tenants.map((tenant, idx) => {
         const thisTenantDocs = tenantDocsMap[tenant.id] || [];
-        const floorLabel = formatFloor(tenant.floorNo);
+        const floorLabel = formatFloorLabel(tenant.floorNo);
         const isExpanded = !collapsedTenants[idx];
 
         return (
@@ -377,6 +314,16 @@ const GCCheckPage = ({ onSubmit, value = {} }) => {
                   <KVCell labelKey="GC_TENANT_NAME" value={tenant.name} />
                   <KVCell labelKey="GC_TENANT_MOBILE_NO" value={tenant.mobileNumber} />
                   <KVCell labelKey="GC_TENANT_EMAIL_ID" value={tenant.email} />
+                  <KVCell
+                    labelKey="GC_GENDER"
+                    value={tenant.gender ? t(`COMMON_GENDER_${typeof tenant.gender === "object" ? tenant.gender.code : tenant.gender}`) : ""}
+                  />
+                  <KVCell labelKey="GC_GUARDIAN_NAME" value={tenant.guardianName} />
+                  <KVCell
+                    labelKey="GC_RELATIONSHIP"
+                    value={tenant.relationShipType ? t(`GC_RELATION_${typeof tenant.relationShipType === "object" ? tenant.relationShipType.code : tenant.relationShipType}`) : ""}
+                  />
+                  <KVCell labelKey="GC_ADDRESS" value={tenant.address} />
                 </div>
 
                 {thisTenantDocs.length > 0 && (
@@ -387,18 +334,7 @@ const GCCheckPage = ({ onSubmit, value = {} }) => {
                       </CardSectionHeader>
                       <EditStepBtn jumpTo="garbage-documents" title={t("CORE_COMMON_EDIT")} />
                     </div>
-                    <Card className="chb-doc-card">
-                      {thisTenantDocs.map((doc, dIdx) => (
-                        <div key={`tdoc-${dIdx}`} className="chb-doc-item">
-                          <CardSectionHeader>{t("GC_" + doc?.documentType?.replaceAll(".", "_"))}</CardSectionHeader>
-                          {GCDocuments ? (
-                            <GCDocuments value={thisTenantDocs} Code={doc?.documentType} index={dIdx} />
-                          ) : (
-                            <span>{doc?.documentType}</span>
-                          )}
-                        </div>
-                      ))}
-                    </Card>
+                    <PropertyDocuments documents={toDocumentCards(thisTenantDocs)} />
                   </div>
                 )}
               </div>
@@ -409,6 +345,14 @@ const GCCheckPage = ({ onSubmit, value = {} }) => {
 
       {/* 7. Declaration & Submit */}
       <div className="app-details-section-card gc-check-submit-card">
+        <div className="gc-check-owner-consent">
+          <CheckBox
+            label={t("GC_OWNER_UPDATE_USER_CONSENT")}
+            checked={updateOwnerConsent}
+            onChange={() => setUpdateOwnerConsent((checked) => !checked)}
+            styles={{ height: "auto" }}
+          />
+        </div>
         <CheckBox
           label={t("GC_FINAL_DECLARATION_MESSAGE")}
           onChange={() => setAgree(!agree)}
@@ -417,7 +361,7 @@ const GCCheckPage = ({ onSubmit, value = {} }) => {
         />
         <SubmitBar
           label={t("GC_COMMON_BUTTON_SUBMIT")}
-          onSubmit={onSubmit}
+          onSubmit={() => onSubmit({ updateOwner: updateOwnerConsent })}
           disabled={!agree}
         />
       </div>

@@ -26,12 +26,11 @@ import java.util.List;
  * - Deserialized from POST response in {@link WorkflowService#getValidAction}.
  *
  * Notes:
- * - Class name uses legacy spelling {@code Responce} (Response); kept for API compatibility.
  * - On failure, WorkflowService may return an empty builder instance rather than throwing.
  * - Used to drive UI/action buttons before submitting a {@link ProcessInstanceRequest}.
  */
 @Data
-public class ValidActionResponce {
+public class ValidActionResponse {
     @JsonProperty("ResponseInfo")
     private ResponseInfo responseInfo;
 
