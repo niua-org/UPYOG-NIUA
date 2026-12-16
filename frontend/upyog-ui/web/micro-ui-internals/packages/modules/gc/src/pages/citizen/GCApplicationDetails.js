@@ -186,15 +186,15 @@ const HistoryIcon = ({ type }) => {
   if (type === "RECONNECTION") {
     return (
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M21 12a9 9 0 1 1-2.6-6.3" />
-        <path d="M21 4v6h-6" />
+        <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+        <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
       </svg>
     );
   }
   return (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M9 11V7a3 3 0 0 1 6 0v4" />
-      <path d="M5 11h14v8a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-8z" />
+      <path d="M18 6L6 18" />
+      <path d="M6 6l12 12" />
     </svg>
   );
 };
@@ -604,21 +604,33 @@ const GCApplicationDetails = ({ isEmployee = false }) => {
     });
   }
 
+  const collectionPayments = reciept_data?.Payments || [];
   const paymentHistoryList = Array.isArray(rawBillLogs)
-    ? rawBillLogs.map((p, idx) => ({
-        id: p?.id || idx,
-        billPeriod:
-          p?.periodFrom && p?.periodTo
-            ? `${formatDisplayDate(p.periodFrom, t)} to ${formatDisplayDate(p.periodTo, t)}`
-            : t("CS_NA"),
-        billNo: p?.billNo || t("CS_NA"),
-        receiptNo: p?.receiptNo || t("CS_NA"),
-        paymentDate: p?.paidDate || p?.billDate || p?.auditDetails?.createdTime,
-        amount: p?.paidAmount ?? p?.billAmount ?? 0,
-        paymentMode: p?.paymentMode || t("CS_NA"),
-        status: p?.paymentStatus || t("CS_NA"),
-        rawPayment: p,
-      }))
+    ? rawBillLogs.map((p, idx) => {
+        const receiptNo = p?.receiptNo;
+        const billNo = p?.billNo;
+        const collectionPayment = collectionPayments.find((payment) =>
+          (payment?.paymentDetails || []).some(
+            (detail) =>
+              (receiptNo && detail?.receiptNumber === receiptNo) ||
+              (billNo && detail?.bill?.billNumber === billNo)
+          )
+        );
+        return {
+          id: p?.id || idx,
+          billPeriod:
+            p?.periodFrom && p?.periodTo
+              ? `${formatDisplayDate(p.periodFrom, t)} to ${formatDisplayDate(p.periodTo, t)}`
+              : t("CS_NA"),
+          billNo: billNo || t("CS_NA"),
+          receiptNo: receiptNo || t("CS_NA"),
+          paymentDate: p?.paidDate || p?.billDate || p?.auditDetails?.createdTime,
+          amount: p?.paidAmount ?? p?.billAmount ?? 0,
+          paymentMode: p?.paymentMode || t("CS_NA"),
+          status: p?.paymentStatus || t("CS_NA"),
+          collectionPayment,
+        };
+      })
     : [];
 
   const connLogsForReconn = Array.isArray(rawReconnLogs) ? rawReconnLogs : [];
@@ -921,24 +933,27 @@ const GCApplicationDetails = ({ isEmployee = false }) => {
                                 </span>
                               </td>
                               <td>
-                                <LinkButton
-                                  className="gc-receipt-download-btn"
-                                  label={
-                                    <React.Fragment>
-                                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                                        <polyline points="7 10 12 15 17 10" />
-                                        <line x1="12" y1="15" x2="12" y2="3" />
-                                      </svg>
-                                      {t("GC_DOWNLOAD_RECEIPT")}
-                                    </React.Fragment>
-                                  }
-                                  onClick={() => {
-                                    if (item.rawPayment) {
-                                      downloadGCReceipt(item.rawPayment.tenantId || tenantId, item.rawPayment);
-                                    }
-                                  }}
-                                />
+                                {item.status === "PAID" && item.collectionPayment && (
+                                    <LinkButton
+                                      className="gc-receipt-download-btn"
+                                      label={
+                                        <React.Fragment>
+                                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                                            <polyline points="7 10 12 15 17 10" />
+                                            <line x1="12" y1="15" x2="12" y2="3" />
+                                          </svg>
+                                          {t("GC_DOWNLOAD_RECEIPT")}
+                                        </React.Fragment>
+                                      }
+                                      onClick={() =>
+                                        downloadGCReceipt(
+                                          item.collectionPayment.tenantId || tenantId,
+                                          item.collectionPayment
+                                        )
+                                      }
+                                    />
+                                  )}
                               </td>
                             </tr>
                           ))}

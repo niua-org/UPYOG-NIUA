@@ -6,9 +6,13 @@ import org.egov.inbox.service.handler.InboxContext;
 import org.egov.inbox.service.handler.ModuleInboxHandler;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.json.JSONArray;
+import org.json.JSONObject;
 import org.springframework.util.CollectionUtils;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import static org.egov.inbox.util.GarbageConstants.*;
 
@@ -86,6 +90,40 @@ public class GCModuleHandler implements ModuleInboxHandler {
     @Override
     public String getApplicationIdParamKey() {
         return GC_APPLICATION_NUMBER_PARAM;
+    }
+
+    /**
+     * Indexes each application by its application number and by every connection-log
+     * request number, so a disconnect or reconnect workflow business id still opens
+     * the approved application.
+     */
+    @Override
+    public Map<String, Object> buildBusinessMap(JSONArray businessObjects, String businessIdParam) {
+        Map<String, Object> businessMap = new LinkedHashMap<>();
+        if (businessObjects == null) {
+            return businessMap;
+        }
+        for (int i = 0; i < businessObjects.length(); i++) {
+            JSONObject application = businessObjects.optJSONObject(i);
+            if (application == null) {
+                continue;
+            }
+            if (!application.isNull(businessIdParam)) {
+                businessMap.put(String.valueOf(application.get(businessIdParam)), application);
+            }
+            JSONArray logs = application.optJSONArray(CONNECTION_LOGS);
+            if (logs == null) {
+                continue;
+            }
+            for (int j = 0; j < logs.length(); j++) {
+                JSONObject log = logs.optJSONObject(j);
+                if (log == null || log.isNull(REQUEST_NO)) {
+                    continue;
+                }
+                businessMap.put(log.getString(REQUEST_NO), application);
+            }
+        }
+        return businessMap;
     }
 
     /**

@@ -44,8 +44,6 @@ export const GCSearch = {
       .join(", ");
     const ownerAddress = applicant?.permanentAddress || primaryCoOwner?.permanentAddress || address?.addressline1 || formattedAddress;
 
-    const appNo = app?.applicationNo || t("CS_NA");
-    const appStatus = app?.status || null;
     const connStatus = app?.connectionStatus || null;
     const activeConnLog =
       (app?.connectionLogs || []).find((l) => l?.status === "INITIATED") ||
@@ -83,13 +81,11 @@ export const GCSearch = {
         title: "GC_APPLICATION_DETAILS",
         asSectionHeader: true,
         values: [
-          { title: "GC_APPLICATION_NUMBER_LABEL", value: appNo },
           { title: "GC_PROPERTY_ID", value: app?.propertyId || t("CS_NA") },
           ...(activeConnLog?.requestNo ? [{ title: "GC_REQUEST_NO", value: activeConnLog.requestNo }] : []),
           ...(activeConnLog?.requestType ? [{ title: "GC_REQUEST_TYPE", value: activeConnLog.requestType }] : []),
           ...(activeConnLog?.reason ? [{ title: "GC_REASON", value: t(`GC_REASON_${activeConnLog.reason}`) }] : []),
           ...(app?.garbageNo ? [{ title: "GC_GARBAGE_NUMBER_LABEL", value: app.garbageNo }] : []),
-          { title: "GC_APPLICATION_STATUS_LABEL", value: appStatus ? t(`GC_STATUS_${appStatus}`) : t("CS_NA") },
           ...(connStatus ? [{ title: "GC_CONNECTION_STATUS", value: t(`GC_STATUS_${connStatus}`) }] : []),
           { title: "GC_PROPERTY_TYPE", value: propertyType || t("CS_NA") },
           ...(hasFloor ? [{ title: "GC_FLOOR_UNIT", value: floorDisplay }] : []),

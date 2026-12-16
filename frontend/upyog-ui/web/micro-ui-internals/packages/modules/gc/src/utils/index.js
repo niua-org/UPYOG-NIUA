@@ -49,33 +49,6 @@ export const stringReplaceAll = (str = "", searcher = "", replaceWith = "") => {
   return str;
 };
 
-/**
- * Extracts the original file download URL from a document object.
- * Filters out thumbnail variants (large, medium, small) to get the full-size link.
- * @param {object} documents - Object mapping fileStoreId to comma-separated URLs
- * @param {string} fileStoreId - The file store ID to look up
- * @param {string} format - Optional format filter
- * @returns {string} - The full-size file download URL
- */
-export const pdfDownloadLink = (documents = {}, fileStoreId = "", format = "") => {
-  let downloadLink = documents[fileStoreId] || "";
-  let differentFormats = downloadLink?.split(",") || [];
-  let fileURL = "";
-
-  differentFormats.length > 0 &&
-    differentFormats.forEach((link) => {
-      if (
-        !link.includes("large") &&
-        !link.includes("medium") &&
-        !link.includes("small")
-      ) {
-        fileURL = link;
-      }
-    });
-
-  return fileURL;
-};
-
 const extractCode = (val) => {
   if (val && typeof val === "object") return val.code || "";
   return val || "";
@@ -731,12 +704,9 @@ export const getActiveConnectionLog = (application) =>
  * @returns {string}
  */
 export const getWorkflowBusinessId = (application, applicationNo) => {
-  const businessService = application?.businessService;
   const activeLog = getActiveConnectionLog(application);
-  const latestLog = (application?.connectionLogs || [])[0] || null;
-  const targetLog = activeLog || latestLog;
-  if (businessService && businessService !== "garbage-service" && targetLog?.requestNo) {
-    return targetLog.requestNo;
+  if (activeLog?.requestNo) {
+    return activeLog.requestNo;
   }
   return application?.applicationNo || applicationNo;
 };
