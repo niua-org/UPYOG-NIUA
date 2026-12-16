@@ -42,7 +42,7 @@ public class PetApplicationQueryBuilder {
 
 	// FROM_TABLES query
 	private static final String FROM_TABLES = " FROM eg_ptr_registration ptr "
-			+ "LEFT JOIN eg_ptr_address add ON ptr.id = add.registrationid "
+			+ "LEFT JOIN eg_ptr_address_archive add ON ptr.id = add.registrationid "
 			+ "LEFT JOIN eg_ptr_petdetails pet on ptr.id = pet.petDetailsId "
 			+ "LEFT JOIN eg_ptr_applicationdocuments doc on ptr.id = doc.petApplicationId ";
 
