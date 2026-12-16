@@ -43,7 +43,8 @@ public class UserAddressMapper {
 		String locality = addr.getLocality() == null ? null
 				: addr.getLocality().getCode() != null ? addr.getLocality().getCode() : addr.getLocality().getName();
 		return AddressV2.builder().type(PTRConstants.ADDRESS_TYPE_OTHER).addressType(PTRConstants.ADDRESS_TYPE_OTHER)
-				.houseName(addr.getBuildingName()).streetName(addr.getStreet()).address(addr.getAddressLine1())
+				.houseNumber(addr.getHouseNo()).houseName(addr.getBuildingName())
+				.streetName(addr.getStreet()).address(addr.getAddressLine1())
 				.address2(addr.getAddressLine2()).landmark(addr.getLandmark()).locality(locality)
 				.city(addr.getCity()).pinCode(addr.getPincode()).tenantId(tenantId).build();
 	}
@@ -58,6 +59,7 @@ public class UserAddressMapper {
 	 */
 	public Address overlay(AddressV2 resolved, Address target) {
 		Address address = target != null ? target : new Address();
+		address.setHouseNo(resolved.getHouseNumber());
 		address.setBuildingName(resolved.getHouseName());
 		address.setStreet(resolved.getStreetName());
 		address.setAddressLine1(resolved.getAddress());

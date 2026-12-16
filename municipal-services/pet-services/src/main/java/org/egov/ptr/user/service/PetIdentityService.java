@@ -244,7 +244,8 @@ public class PetIdentityService {
 			return null;
 		}
 		return Address.builder().id(source.getId()).tenantId(source.getTenantId())
-				.registrationId(source.getRegistrationId()).doorNo(source.getDoorNo()).latitude(source.getLatitude())
+				.registrationId(source.getRegistrationId()).doorNo(source.getDoorNo()).houseNo(source.getHouseNo())
+				.latitude(source.getLatitude())
 				.longitude(source.getLongitude()).addressId(source.getAddressId())
 				.addressNumber(source.getAddressNumber()).type(source.getType()).addressLine1(source.getAddressLine1())
 				.addressLine2(source.getAddressLine2()).landmark(source.getLandmark()).city(source.getCity())
