@@ -3,9 +3,8 @@ import React, { useEffect, useState, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useParams } from "react-router-dom";
 import NDCDocument from "../../../pageComponents/NDCDocument";
-import getAcknowledgementData from "../../../getAcknowlegment";
 import NDCWFTimeline from "../../../components/NDCWFTimeline";
-import { EmployeeData, downloadNDCAcknowledgement, formatOrderedNdcDetails, getNdcReasonAndRemarks } from "../../../utils";
+import { EmployeeData, downloadNDCAcknowledgement, downloadNDCCertificate, formatOrderedNdcDetails, getNdcReasonAndRemarks } from "../../../utils";
 import { Loader } from "../../../components/Loader";
 
 /**
@@ -193,24 +192,10 @@ const CitizenApplicationOverview = () => {
   const handleDownloadPdf = async () => {
     try {
       setLoader(true);
-      const Property = applicationDetails;
-      const owners = propertyDetailsFetch?.Properties?.[0]?.owners || [];
-      const propertyOwnerNames = owners.map((owner) => owner?.name).filter(Boolean);
-
-      Property.propertyOwnerNames = propertyOwnerNames;
-
-      const tenantInfo = tenants?.find((tenant) => tenant?.code === Property?.Applications?.[0]?.tenantId);
-      const ulbType = tenantInfo?.city?.ulbType;
-      let acknowledgementData;
-
-      if (empData) {
-        acknowledgementData = await getAcknowledgementData(Property, formattedAddress, tenantInfo, t, approver, ulbType, empData, approverStatement);
-      }
-      setTimeout(() => {
-        Digit.Utils.pdf.generateNDC(acknowledgementData);
-      }, 0);
+      const application = applicationDetails?.Applications?.[0];
+      await downloadNDCCertificate(application?.tenantId || tenantId, application);
     } catch (error) {
-      console.error("Error generating acknowledgement:", error);
+      console.error("Error generating NDC certificate:", error);
     } finally {
       setLoader(false);
     }
@@ -298,7 +283,7 @@ const CitizenApplicationOverview = () => {
       </div>
 
       <Card className="ndc_card_main">
-        <CardSubHeader className="ndc_label">{t("NDC_APPLICATION_DETAILS_OVERVIEW")}</CardSubHeader>
+        <CardSubHeader className="ndc_label">{t("NDC_APPLICANT_DETAILS_OVERVIEW")}</CardSubHeader>
         <StatusTable>
           <Row label={t(`Name`)} text={ownerNames} />
           {displayData?.applicantData &&
@@ -327,7 +312,7 @@ const CitizenApplicationOverview = () => {
           return (
             <div className="ndc-application-overview-table">
               <StatusTable>
-                <Row label={t("CHB_DISCOUNT_REASON")} text={discountReason ? t(`${discountReason}`) : "N/A"} />
+                <Row label={t("NDC_REASON")} text={discountReason ? t(`${discountReason}`) : "N/A"} />
                 <Row label={t("Remarks")} text={remarks} />
               </StatusTable>
             </div>

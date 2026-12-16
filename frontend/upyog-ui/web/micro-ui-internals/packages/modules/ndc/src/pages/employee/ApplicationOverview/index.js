@@ -23,8 +23,7 @@ import NDCDocument from "../../../pageComponents/NDCDocument";
 import NDCModal from "../../../pageComponents/NDCModal";
 import { Loader } from "../../../components/Loader";
 import NDCWFTimeline from "../../../components/NDCWFTimeline";
-import getAcknowledgementData from "../../../getAcknowlegment";
-import { EmployeeData, downloadNDCAcknowledgement, formatOrderedNdcDetails, hasNdcPtVerifierAccess, getNdcReasonAndRemarks } from "../../../utils";
+import { EmployeeData, downloadNDCAcknowledgement, downloadNDCCertificate, formatOrderedNdcDetails, hasNdcPtVerifierAccess, getNdcReasonAndRemarks } from "../../../utils";
 const availableOptions = [
   { code: "yes", name: "Yes" },
   { code: "no", name: "No" },
@@ -232,7 +231,7 @@ const ApplicationOverview = () => {
   const hasWS_SW = ndcDetailsList.some(
     (item) =>
       item?.businessService === "WS" ||
-      item?.businessService === "SW" 
+      item?.businessService === "SW"
   );
 
   const appStatus = applicationDetails?.Applications?.[0]?.applicationStatus;
@@ -253,15 +252,15 @@ const ApplicationOverview = () => {
         ? rawActions.filter((item) => item?.action === "APPROVE")
         : []
       : rawActions.filter((item) => {
-          const act = item?.action;
-          if (act === "FORWARD_TL") return hasTL;
-          if (act === "FORWARD_WS_SW") return hasWS_SW;
-          // Hide FORWARD_BPA since the NDC application flow does not collect BPA details
-          if (act === "FORWARD_BPA") return false;
-          // Hide FORWARD_PT since PT verification already runs via PT_NDC_EMP before PENDINGAPPROVAL
-          if (act === "FORWARD_PT") return false;
-          return true;
-        });
+        const act = item?.action;
+        if (act === "FORWARD_TL") return hasTL;
+        if (act === "FORWARD_WS_SW") return hasWS_SW;
+        // Hide FORWARD_BPA since the NDC application flow does not collect BPA details
+        if (act === "FORWARD_BPA") return false;
+        // Hide FORWARD_PT since PT verification already runs via PT_NDC_EMP before PENDINGAPPROVAL
+        if (act === "FORWARD_PT") return false;
+        return true;
+      });
 
   const closeMenu = () => {
     setDisplayMenu(false);
@@ -324,24 +323,11 @@ const ApplicationOverview = () => {
   const handleDownloadPdf = async () => {
     try {
       setLoader(true);
-      const Property = applicationDetails;
-      const owners = propertyDetailsFetch?.Properties?.[0]?.owners || [];
-      const propertyOwnerNames = owners.map((owner) => owner?.name).filter(Boolean);
-
-      Property.propertyOwnerNames = propertyOwnerNames;
-
-      const tenantInfo = tenants?.find((tenant) => tenant?.code === Property?.Applications?.[0]?.tenantId);
-      const ulbType = tenantInfo?.city?.ulbType;
-      let acknowledgementData;
-
-      if (empData) {
-        acknowledgementData = await getAcknowledgementData(Property, formattedAddress, tenantInfo, t, approver, ulbType, empData, approverStatement);
-      }
-      setTimeout(() => {
-        Digit.Utils.pdf.generateNDC(acknowledgementData);
-        setLoader(false);
-      }, 0);
+      const application = applicationDetails?.Applications?.[0];
+      await downloadNDCCertificate(application?.tenantId || tenantId, application);
     } catch (error) {
+      console.error("Error generating NDC certificate:", error);
+    } finally {
       setLoader(false);
     }
   };
@@ -586,7 +572,7 @@ const ApplicationOverview = () => {
         </div>
       </div>
       <Card>
-        <CardSubHeader>{t("NDC_APPLICATION_DETAILS_OVERVIEW")}</CardSubHeader>
+        <CardSubHeader>{t("NDC_APPLICANT_DETAILS_OVERVIEW")}</CardSubHeader>
         <StatusTable>
           {displayData?.applicantData &&
             Object.entries(displayData?.applicantData)?.map(([key, value]) => (
@@ -611,7 +597,7 @@ const ApplicationOverview = () => {
           return (
             <div className="ndc-emp-app-overview">
               <StatusTable>
-                <Row label={t("CHB_DISCOUNT_REASON")} text={discountReason ? t(`${discountReason}`) : "N/A"} />
+                <Row label={t("NDC_REASON")} text={discountReason ? t(`${discountReason}`) : "N/A"} />
                 <Row label={t("Remarks")} text={remarks} />
               </StatusTable>
             </div>

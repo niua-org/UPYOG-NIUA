@@ -1,4 +1,4 @@
-import { BreadCrumb, PrivateRoute, BackButton } from "@nudmcdgnpm/digit-ui-react-components";
+import { BreadCrumb, PrivateRoute } from "@nudmcdgnpm/digit-ui-react-components";
 import React, { Fragment } from "react";
 import { useTranslation } from "react-i18next";
 import { Routes, Route, useLocation } from "react-router-dom";
@@ -79,7 +79,6 @@ const EmployeeApp = ({ path }) => {
       <div className="ground-container">
         {!isResponse ? (
           <div style={{ display: "flex", alignItems: "center" }}>
-            {!isInbox && <BackButton location={location} />}
             <NDCBreadCrumbs location={location} />
           </div>
         ) : null}

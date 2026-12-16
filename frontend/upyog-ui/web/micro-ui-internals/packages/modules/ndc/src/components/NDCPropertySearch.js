@@ -389,17 +389,13 @@ export const PropertySearchNSummary = ({ config, onSelect, formData }) => {
       if (ownerName?.trim()) filters.name = ownerName.trim();
     }
 
-    // Scope non-propertyId citizen searches on the server using the logged-in user's mobile
+    // Scope all citizen searches (including propertyId searches) on the server using the logged-in user's mobile
     // so other owners' PII is never fetched into the browser
-    if (isCitizen && !filters.propertyIds) {
+    if (isCitizen) {
       const loggedInMobile = userInfo?.mobileNumber ? String(userInfo.mobileNumber).trim() : "";
       if (!loggedInMobile || (filters.mobileNumber && filters.mobileNumber !== loggedInMobile)) {
         setHasSearched(true);
         setSearchResults([]);
-        setShowToast({
-          error: true,
-          label: tr("CS_PT_NO_PROPERTIES_FOUND", "No properties found for the given criteria"),
-        });
         return;
       }
       filters.mobileNumber = loggedInMobile;
@@ -418,8 +414,8 @@ export const PropertySearchNSummary = ({ config, onSelect, formData }) => {
 
       let properties = response?.Properties || [];
 
-      // For citizen flow, limit results to the logged-in user's properties unless searching by exact Property ID
-      if (isCitizen && !filters.propertyIds) {
+      // For citizen flow, always limit results to the logged-in user's properties
+      if (isCitizen) {
         const loggedInMobile = userInfo?.mobileNumber;
         const loggedInUuid = userInfo?.uuid;
 
@@ -433,7 +429,7 @@ export const PropertySearchNSummary = ({ config, onSelect, formData }) => {
       }
 
       setSearchResults(properties);
-      if (properties.length === 0) {
+      if (properties.length === 0 && !isCitizen) {
         setShowToast({
           error: true,
           label: tr("CS_PT_NO_PROPERTIES_FOUND", "No properties found for the given criteria"),
@@ -816,7 +812,9 @@ export const PropertySearchNSummary = ({ config, onSelect, formData }) => {
             {/* Zero Results Feedback */}
             {!isSearching && hasSearched && searchResults.length === 0 && (
               <div style={{ padding: "12px", background: "#fff3cd", border: "1px solid #ffeeba", borderRadius: "4px", color: "#856404", fontSize: "13px", marginTop: "10px" }}>
-                {tr("CS_PT_NO_PROPERTIES_FOUND", "No properties found for the given search criteria.")}
+                {isCitizen
+                  ? tr("NDC_SEARCH_WITH_LOGIN_MOBILE", "You can only search for properties linked to your logged-in mobile number.")
+                  : tr("CS_PT_NO_PROPERTIES_FOUND", "No properties found for the given search criteria.")}
               </div>
             )}
           </div>

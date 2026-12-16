@@ -338,3 +338,23 @@ export const formatOrderedNdcDetails = (list = []) => {
     isDuePending: item?.isDuePending,
   }));
 };
+
+
+/**
+ * Generates and opens the NDC Certificate PDF via `pdf-service` (`ndc-certificate`).
+ *
+ * @param {string} tenantId - Current tenant ID (e.g. `pg.citya`).
+ * @param {Object} application - Approved NDC application object from `_search`.
+ * @returns {Promise<void>} Resolves once the generated PDF URL is opened.
+ */
+export const downloadNDCCertificate = async (tenantId, application) => {
+  if (!tenantId || !application) return;
+  const response = await Digit.PaymentService.generatePdf(tenantId, { Applications: [application] }, "ndc-certificate");
+  const fileStoreId = response?.filestoreIds?.[0];
+  if (!fileStoreId) return;
+  const fileStore = await Digit.PaymentService.printReciept(tenantId, { fileStoreIds: fileStoreId });
+  const pdfUrl = fileStore?.[fileStoreId];
+  if (pdfUrl) {
+    window.open(pdfUrl, "_blank", "noopener,noreferrer");
+  }
+};
