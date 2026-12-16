@@ -119,6 +119,7 @@ const SvApplicationDetails = () => {
       ["SV_HOUSE_NO", address.houseNo],
       ["SV_ADDRESS_LINE1", address.addressLine1],
       ["SV_ADDRESS_LINE2", address.addressLine2],
+      ["STREET_NAME", address.streetName],
       ["SV_ADDRESS_PINCODE", address.pincode],
       ["SV_CITY", address.city],
       ["SV_LOCALITY", address.locality],

@@ -507,6 +507,77 @@
   padding: 16px clamp(16px, 3vw, 24px) 20px;
 }
 
+.sv-profile-consent {
+  --sv-consent-accent: #79243a;
+  width: min(540px, calc(100% - 32px));
+
+  .sv-citizen-dialog-header {
+    padding-block: 18px;
+    background: #f8eff2;
+  }
+
+  .sv-citizen-dialog-body {
+    padding-block: 20px;
+    color: #514b59;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  .sv-profile-consent-error {
+    margin-top: 12px;
+    color: #a32032;
+    font-weight: 500;
+  }
+}
+
+.sv-profile-consent-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 16px clamp(16px, 3vw, 24px);
+  border-top: 1px solid #e7e4e9;
+
+  button {
+    min-height: 44px;
+    max-width: 100%;
+    padding: 10px 16px;
+    border: 1px solid var(--sv-consent-accent);
+    border-radius: 6px;
+    background: #fff;
+    color: var(--sv-consent-accent);
+    font-weight: 700;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+
+    &:hover:not(:disabled) {
+      background: #f8eff2;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--sv-consent-accent);
+      outline-offset: 2px;
+    }
+
+    &:disabled {
+      opacity: 0.6;
+    }
+  }
+
+  .sv-profile-consent-primary {
+    background: var(--sv-consent-accent);
+    color: #fff;
+
+    &:hover:not(:disabled) {
+      background: #601b2d;
+    }
+  }
+
+  @media (max-width: 480px) {
+    flex-direction: column;
+  }
+}
+
 .sv-citizen-map-overlay {
   position: fixed;
   z-index: 1000;

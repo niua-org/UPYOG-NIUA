@@ -22,7 +22,7 @@ const VendingParticipation = ({ inAccordion, label, checked, onChange }) => {
   );
 };
 
-const SVApplicantDetails = ({ t, config, onSelect, userType, formData, editdata, previousData }) => {
+const SVApplicantDetails = ({ t, config, onSelect, userType, formData, editdata, previousData, profileVendorFields }) => {
   const FormStep = config.inAccordion ? ReviewFormStep : LegacyFormStep;
   const birthFieldId = useId();
   const dependentFocus = useRef(null);
@@ -70,7 +70,7 @@ const SVApplicantDetails = ({ t, config, onSelect, userType, formData, editdata,
   const vendorPersonalDetails = previousData?.vendorDetail?.find((item) => item.relationshipType === UPYOG_CONSTANTS.VENDOR) || editdata?.vendorDetail?.find((item) => item.relationshipType === UPYOG_CONSTANTS.VENDOR) || {};
   const vendorSpouseDetails = previousData?.vendorDetail?.find((item) => item.relationshipType === UPYOG_CONSTANTS.SPOUSE) || editdata?.vendorDetail?.find((item) => item.relationshipType === UPYOG_CONSTANTS.SPOUSE) || {};
   const vendorDependentDetails = previousData?.vendorDetail?.filter((item) => item.relationshipType === UPYOG_CONSTANTS.DEPENDENT) || editdata?.vendorDetail?.filter((item) => item.relationshipType === UPYOG_CONSTANTS.DEPENDENT) || [];
-  const [vendorDetails, setVendorDetails] = useState(() =>
+  const [editableVendorDetails, setVendorDetails] = useState(() =>
     formData?.owner?.vendorDetails || {
       vendorName: (vendorPersonalDetails?.name || (user?.type === "CITIZEN" ? user?.name : "") || ""),
       userCategory: (Objectconvert(vendorPersonalDetails?.userCategory) || ""),
@@ -80,6 +80,16 @@ const SVApplicantDetails = ({ t, config, onSelect, userType, formData, editdata,
       email: (vendorPersonalDetails?.emailId || (user?.type === "CITIZEN" ? user?.emailId : "") || ""),
       mobileNumber: (vendorPersonalDetails?.mobileNo || (user?.type === "CITIZEN" ? user?.mobileNumber : "") || "")
     });
+
+  const vendorDetails = profileVendorFields ? { ...editableVendorDetails, ...profileVendorFields } : editableVendorDetails;
+
+  const [originalVendorFields, setOriginalVendorFields] = useState(() => formData?.owner?.originalVendorFields || {});
+  const trackVendorEdit = (field) => {
+    if (!profileVendorFields || profileVendorFields[field]) return;
+    setOriginalVendorFields((original) => Object.hasOwn(original, field)
+      ? original
+      : { ...original, [field]: vendorDetails[field] ?? "" });
+  };
 
   const [spouseDetails, setSpouseDetails] = useState(() =>
     formData?.owner?.spouseDetails || {
@@ -227,6 +237,7 @@ const SVApplicantDetails = ({ t, config, onSelect, userType, formData, editdata,
   };
 
   function selectvendorName(e) {
+    trackVendorEdit("vendorName");
     if (/\d/.test(e.target.value)) {
       setShowToast({ error: true, label: t("SV_CITIZEN_VALIDATION_FORMAT") });
     }
@@ -236,6 +247,7 @@ const SVApplicantDetails = ({ t, config, onSelect, userType, formData, editdata,
     setVendorDetails(units);
   }
   function selectvendorDateOfBirth(e) {
+    trackVendorEdit("vendorDateOfBirth");
     let units = { ...vendorDetails };
     units.vendorDateOfBirth = e.target.value;
     setvendorDateOfBirth(e.target.value);
@@ -243,18 +255,21 @@ const SVApplicantDetails = ({ t, config, onSelect, userType, formData, editdata,
     validateAge(e.target.value, "vendor");
   }
   function selectgender(value) {
+    trackVendorEdit("gender");
     let units = { ...vendorDetails };
     units.gender = value;
     setgender(value);
     setVendorDetails(units);
   }
   function selectownertype(value) {
+    trackVendorEdit("userCategory");
     let units = { ...vendorDetails };
     units.userCategory = value;
     setownerTypeCategory(value);
     setVendorDetails(units);
   }
   function selectfatherName(e) {
+    trackVendorEdit("fatherName");
     if (/\d/.test(e.target.value)) {
       setShowToast({ error: true, label: t("SV_CITIZEN_VALIDATION_FORMAT") });
     }
@@ -275,6 +290,7 @@ const SVApplicantDetails = ({ t, config, onSelect, userType, formData, editdata,
   }
 
   function selectmobileNumber(e) {
+    trackVendorEdit("mobileNumber");
     let units = { ...vendorDetails };
     units.mobileNumber = e;
     setmobileNumber(e);
@@ -315,6 +331,7 @@ const SVApplicantDetails = ({ t, config, onSelect, userType, formData, editdata,
   }
 
   function selectemail(e) {
+    trackVendorEdit("email");
     let units = { ...vendorDetails };
     units.email = e.target.value;
     const value = e.target.value
@@ -443,7 +460,7 @@ const SVApplicantDetails = ({ t, config, onSelect, userType, formData, editdata,
           locality: "",
           localityCode: "",
           pincode: "",
-          streetName: "",
+          streetName: formData?.address?.streetName ?? previousData?.addressDetails?.[0]?.streetName ?? "",
           vendorId: ""
         },
         { // sending correspondence address here
@@ -459,7 +476,7 @@ const SVApplicantDetails = ({ t, config, onSelect, userType, formData, editdata,
           locality: "",
           localityCode: "",
           pincode: "",
-          streetName: "",
+          streetName: formData?.correspondenceAddress?.cstreetName ?? previousData?.addressDetails?.[1]?.streetName ?? "",
           vendorId: "",
           isAddressSame: ""
         }
@@ -597,6 +614,7 @@ const SVApplicantDetails = ({ t, config, onSelect, userType, formData, editdata,
     let ownerStep = {
       ...ownerDetails,
       vendorDetails,
+      ...(profileVendorFields ? { originalVendorFields } : {}),
       spouseDetails,
       dependentDetails,
       spouseDependentChecked,
@@ -644,7 +662,7 @@ const SVApplicantDetails = ({ t, config, onSelect, userType, formData, editdata,
                 name="vendorName"
                 value={vendorDetails?.vendorName}
                 onChange={(e) => selectvendorName(e)}
-                disable={false}
+                disable={!!profileVendorFields?.vendorName}
                 ValidationRequired={true}
                 {...(validation = {
                   isRequired: true,
@@ -656,24 +674,28 @@ const SVApplicantDetails = ({ t, config, onSelect, userType, formData, editdata,
             </div>
             <div className="sv-booking-field">
               <CardLabel>{`${t("SV_OWNER_CATEGORY")}`} <span className="astericColor">*</span></CardLabel>
-              <Controller
-                control={control}
-                name={`userCategory`}
-                defaultValue={userCategory}
-                rules={{ required: t("CORE_COMMON_REQUIRED_ERRMSG") }}
-                render={({ field }) => (
-                  <Dropdown
-                    className="form-field"
-                    style={{ width: "100%" }}
-                    selected={vendorDetails?.userCategory}
-                    select={(e) => selectownertype(e)}
-                    option={category_Options}
-                    optionKey="i18nKey"
-                    t={t}
-                    placeholder={"Select"}
-                  />
-                )}
-              />
+              {profileVendorFields?.userCategory ? (
+                <TextInput name="userCategory" value={t(category_Options.find((option) => option.code === vendorDetails.userCategory.code)?.i18nKey || vendorDetails.userCategory.i18nKey)} disable />
+              ) : (
+                <Controller
+                  control={control}
+                  name={`userCategory`}
+                  defaultValue={userCategory}
+                  rules={{ required: t("CORE_COMMON_REQUIRED_ERRMSG") }}
+                  render={({ field }) => (
+                    <Dropdown
+                      className="form-field"
+                      style={{ width: "100%" }}
+                      selected={vendorDetails?.userCategory}
+                      select={(e) => selectownertype(e)}
+                      option={category_Options}
+                      optionKey="i18nKey"
+                      t={t}
+                      placeholder={"Select"}
+                    />
+                  )}
+                />
+              )}
             </div>
             <div className="sv-booking-field">
               <CardLabel>{`${t("SV_REGISTERED_MOB_NUMBER")}`} <span className="astericColor">*</span></CardLabel>
@@ -682,6 +704,7 @@ const SVApplicantDetails = ({ t, config, onSelect, userType, formData, editdata,
                 value={vendorDetails?.mobileNumber}
                 name="mobileNumber"
                 onChange={(e) => selectmobileNumber(e)}
+                disable={!!profileVendorFields?.mobileNumber}
                 {...{
                   required: true,
                   pattern: "[6-9]{1}[0-9]{9}",
@@ -701,7 +724,7 @@ const SVApplicantDetails = ({ t, config, onSelect, userType, formData, editdata,
                 name="email"
                 value={vendorDetails?.email}
                 onChange={(e) => selectemail(e)}
-                disable={false}
+                disable={!!profileVendorFields?.email}
               />
               {error && <p style={{ color: "red", fontSize: "12px" }}>{error}</p>}
             </div>
@@ -717,7 +740,7 @@ const SVApplicantDetails = ({ t, config, onSelect, userType, formData, editdata,
                 id={`${birthFieldId}-vendor`}
                 value={vendorDetails?.vendorDateOfBirth}
                 onChange={(e) => selectvendorDateOfBirth(e)}
-                disable={false}
+                disable={!!profileVendorFields?.vendorDateOfBirth}
                 max={new Date().toISOString().split('T')[0]}
                 rules={{
                   required: t("CORE_COMMON_REQUIRED_ERRMSG"),
@@ -736,7 +759,7 @@ const SVApplicantDetails = ({ t, config, onSelect, userType, formData, editdata,
                 name="fatherName"
                 value={vendorDetails?.fatherName}
                 onChange={(e) => selectfatherName(e)}
-                disable={false}
+                disable={!!profileVendorFields?.fatherName}
                 ValidationRequired={true}
                 {...(validation = {
                   isRequired: true,
@@ -748,19 +771,23 @@ const SVApplicantDetails = ({ t, config, onSelect, userType, formData, editdata,
             </div>
             <div className="sv-booking-field sv-booking-field-wide sv-booking-gender">
               <CardLabel>{`${t("SV_GENDER")}`} <span className="astericColor">*</span></CardLabel>
-              <RadioButtons
-                t={t}
-                options={common}
-                style={{ display: "flex", flexWrap: "wrap", maxHeight: config.inAccordion ? undefined : "30px" }}
-                innerStyles={{ minWidth: "24%" }}
-                optionsKey="i18nKey"
-                name={`gender`}
-                value={vendorDetails?.gender}
-                selectedOption={vendorDetails?.gender}
-                onSelect={(e) => selectgender(e)}
-                labelKey="i18nKey"
-                isPTFlow={true}
-              />
+              {profileVendorFields?.gender ? (
+                <TextInput name="gender" value={t(common.find((option) => option.code === vendorDetails.gender.code)?.i18nKey || vendorDetails.gender.i18nKey)} disable />
+              ) : (
+                <RadioButtons
+                  t={t}
+                  options={common}
+                  style={{ display: "flex", flexWrap: "wrap", maxHeight: config.inAccordion ? undefined : "30px" }}
+                  innerStyles={{ minWidth: "24%" }}
+                  optionsKey="i18nKey"
+                  name={`gender`}
+                  value={vendorDetails?.gender}
+                  selectedOption={vendorDetails?.gender}
+                  onSelect={(e) => selectgender(e)}
+                  labelKey="i18nKey"
+                  isPTFlow={true}
+                />
+              )}
             </div>
           </div>
 

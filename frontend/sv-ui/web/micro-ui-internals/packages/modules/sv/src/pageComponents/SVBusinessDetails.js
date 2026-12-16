@@ -478,7 +478,7 @@ const SVBusinessDetails = ({ t, config, onSelect, userType, formData, editdata, 
           locality: "",
           localityCode: "",
           pincode: "",
-          streetName: "",
+          streetName: formData?.address?.streetName ?? previousData?.addressDetails?.[0]?.streetName ?? "",
           vendorId: ""
         },
         { // sending correspondence address here
@@ -494,7 +494,7 @@ const SVBusinessDetails = ({ t, config, onSelect, userType, formData, editdata, 
           locality: "",
           localityCode: "",
           pincode: "",
-          streetName: "",
+          streetName: formData?.correspondenceAddress?.cstreetName ?? previousData?.addressDetails?.[1]?.streetName ?? "",
           vendorId: "",
           isAddressSame: ""
         }
@@ -840,21 +840,20 @@ const SVBusinessDetails = ({ t, config, onSelect, userType, formData, editdata, 
             }}
           >
 
-            {vendingType?.code && (
-              <>
-                <CardLabel>{t("SV_AREA_REQUIRED")} {vendingType.code === "STATIONARY" && <span className="astericColor">*</span>}</CardLabel>
-                <TextInput
-                  t={t}
-                  type="text"
-                  name="areaRequired"
-                  value={areaRequired}
-                  onChange={setAreaRequired}
-                  style={config.inAccordion ? undefined : inputStyles}
-                />
-              </>
-            )}
-
             <div className="sv-booking-fields sv-booking-business-fields">
+              {vendingType?.code && (
+                <div className="sv-booking-field sv-booking-field-wide">
+                  <CardLabel>{t("SV_AREA_REQUIRED")} {vendingType.code === "STATIONARY" && <span className="astericColor">*</span>}</CardLabel>
+                  <TextInput
+                    t={t}
+                    type="text"
+                    name="areaRequired"
+                    value={areaRequired}
+                    onChange={setAreaRequired}
+                    style={config.inAccordion ? undefined : inputStyles}
+                  />
+                </div>
+              )}
               <div className="sv-booking-field">
                 <CardLabel>{`${t("SV_LOCAL_AUTHORITY_NAME")}`} <span className="astericColor">*</span></CardLabel>
                 <TextInput

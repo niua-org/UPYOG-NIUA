@@ -36,6 +36,7 @@ const SVAdrressDetails = ({ t, config, onSelect, userType, formData, editdata, p
   const [landmark, setLandmark] = useState(formData?.address?.landmark || previousData?.addressDetails?.[0]?.landmark || editdata?.addressDetails?.[0]?.landmark || "");
   const [addressline1, setAddressline1] = useState(formData?.address?.addressline1 || previousData?.addressDetails?.[0]?.addressLine1 || editdata?.addressDetails?.[0]?.addressLine1 || "");
   const [addressline2, setAddressline2] = useState(formData?.address?.addressline2 || previousData?.addressDetails?.[0]?.addressLine2 || editdata?.addressDetails?.[0]?.addressLine2 || "");
+  const [streetName, setStreetName] = useState(formData?.address?.streetName ?? previousData?.addressDetails?.[0]?.streetName ?? editdata?.addressDetails?.[0]?.streetName ?? "");
 
   // states for the correspondence address input fields
   const [cpincode, setCPincode] = useState(formData?.correspondenceAddress?.cpincode || previousData?.addressDetails?.[1]?.pincode || editdata?.addressDetails?.[1]?.pincode || "");
@@ -45,11 +46,12 @@ const SVAdrressDetails = ({ t, config, onSelect, userType, formData, editdata, p
   const [clandmark, setCLandmark] = useState(formData?.correspondenceAddress?.clandmark || previousData?.addressDetails?.[1]?.landmark || editdata?.addressDetails?.[1]?.landmark || "");
   const [caddressline1, setCAddressline1] = useState(formData?.correspondenceAddress?.caddressline1 || previousData?.addressDetails?.[1]?.addressLine1 || editdata?.addressDetails?.[1]?.addressLine1 || "");
   const [caddressline2, setCAddressline2] = useState(formData?.correspondenceAddress?.caddressline2 || previousData?.addressDetails?.[1]?.addressLine2 || editdata?.addressDetails?.[1]?.addressLine2 || "");
-  const [isAddressSame, setIsAddressSame] = useState(formData?.correspondenceAddress?.isAddressSame || previousData?.addressDetails?.[1]?.isAddressSame || editdata?.addressDetails?.[1]?.isAddressSame || false)
+  const [cstreetName, setCStreetName] = useState(formData?.correspondenceAddress?.cstreetName ?? previousData?.addressDetails?.[1]?.streetName ?? editdata?.addressDetails?.[1]?.streetName ?? "");
+  const [isAddressSame, setIsAddressSame] = useState(formData?.correspondenceAddress?.isAddressSame ?? previousData?.addressDetails?.[1]?.isAddressSame ?? editdata?.addressDetails?.[1]?.isAddressSame ?? false);
 
   useEffect(() => {
-    onAddressChange?.({ pincode, city, locality, houseNo, landmark, addressline1, addressline2 });
-  }, [onAddressChange, pincode, city, locality, houseNo, landmark, addressline1, addressline2]);
+    onAddressChange?.({ pincode, city, locality, houseNo, landmark, streetName, addressline1, addressline2 });
+  }, [onAddressChange, pincode, city, locality, houseNo, landmark, streetName, addressline1, addressline2]);
 
   useEffect(() => {
     if (!config.inAccordion || !isCorrespondence || !isAddressSame) return;
@@ -59,6 +61,7 @@ const SVAdrressDetails = ({ t, config, onSelect, userType, formData, editdata, p
     setCLocality(permanent?.locality || "");
     setCHouseNo(permanent?.houseNo || "");
     setCLandmark(permanent?.landmark || "");
+    setCStreetName(permanent?.streetName ?? "");
     setCAddressline1(permanent?.addressline1 || "");
     setCAddressline2(permanent?.addressline2 || "");
   }, [config.inAccordion, isCorrespondence, isAddressSame, formData?.address]);
@@ -92,6 +95,7 @@ const SVAdrressDetails = ({ t, config, onSelect, userType, formData, editdata, p
       setCLocality(locality);
       setCHouseNo(houseNo);
       setCLandmark(landmark);
+      setCStreetName(streetName);
       setCAddressline1(addressline1);
       setCAddressline2(addressline2);
     }
@@ -102,6 +106,7 @@ const SVAdrressDetails = ({ t, config, onSelect, userType, formData, editdata, p
       setCLocality("");
       setCHouseNo("");
       setCLandmark("");
+      setCStreetName("");
       setCAddressline1("");
       setCAddressline2("");
     }
@@ -292,7 +297,7 @@ const SVAdrressDetails = ({ t, config, onSelect, userType, formData, editdata, p
           locality: formData?.address?.locality?.i18nKey || locality?.i18nKey,
           localityCode: formData?.address?.locality?.code || locality?.code,
           pincode: formData?.address?.pincode || pincode,
-          streetName: "",
+          streetName,
           vendorId: ""
         },
         { // sending correspondence address here
@@ -308,7 +313,7 @@ const SVAdrressDetails = ({ t, config, onSelect, userType, formData, editdata, p
           locality: clocality?.i18nKey,
           localityCode: clocality?.code,
           pincode: cpincode,
-          streetName: "",
+          streetName: cstreetName,
           vendorId: "",
           isAddressSame: isAddressSame
         }
@@ -418,12 +423,12 @@ const SVAdrressDetails = ({ t, config, onSelect, userType, formData, editdata, p
      * Saves data with different keys
      */
     if (!isCorrespondence) {
-      let ownerStep = { ...owner, pincode, city, locality, houseNo, landmark, addressline1, addressline2 };
+      let ownerStep = { ...owner, pincode, city, locality, houseNo, landmark, streetName, addressline1, addressline2 };
       onSelect(config.key, { ...formData[config.key], ...ownerStep }, false);
       if (!config.inAccordion && !window.location.href.includes("edit")) handleSaveasDraft();
     } else {
       owner = formData?.correspondenceAddress;
-      let ownerStep = { ...owner, cpincode, ccity, clocality, chouseNo, clandmark, caddressline1, caddressline2, isAddressSame };
+      let ownerStep = { ...owner, cpincode, ccity, clocality, chouseNo, clandmark, cstreetName, caddressline1, caddressline2, isAddressSame };
       onSelect(config.key, { ...formData[config.key], ...ownerStep }, false);
       if (!config.inAccordion && !window.location.href.includes("edit")) handleSaveasDraft();
     }
@@ -436,7 +441,7 @@ const SVAdrressDetails = ({ t, config, onSelect, userType, formData, editdata, p
     if (!config.inAccordion && userType === "citizen") {
       goNext();
     }
-  }, [pincode, city, locality, houseNo, landmark, addressline1, addressline2, ccity, chouseNo, clocality, caddressline1, caddressline2]);
+  }, [pincode, city, locality, houseNo, landmark, streetName, addressline1, addressline2, ccity, chouseNo, clocality, cstreetName, caddressline1, caddressline2]);
 
 
   /**
@@ -451,7 +456,7 @@ const SVAdrressDetails = ({ t, config, onSelect, userType, formData, editdata, p
           onSelect={goNext}
           onSkip={onSkip}
           t={t}
-          isDisabled={!city || !houseNo || !locality || !addressline1 || !addressline2 || !pincode}
+          isDisabled={!city || !houseNo || !locality || !addressline1 || !addressline2 || !pincode || !landmark.trim()}
         >
           <div className="sv-booking-fields sv-booking-address-fields">
             <div className="sv-booking-field">
@@ -519,6 +524,16 @@ const SVAdrressDetails = ({ t, config, onSelect, userType, formData, editdata, p
               />
             </div>
             <div className="sv-booking-field">
+              <label className="card-label" htmlFor="streetName">{t("STREET_NAME")}</label>
+              <TextInput
+                id="streetName"
+                name="streetName"
+                value={streetName}
+                onChange={(event) => setStreetName(event.target.value)}
+                style={config.inAccordion ? undefined : inputStyles}
+              />
+            </div>
+            <div className="sv-booking-field">
               <CardLabel>{`${t("SV_CITY")}`} <span className="astericColor">*</span></CardLabel>
               <Controller
                 control={control}
@@ -559,7 +574,7 @@ const SVAdrressDetails = ({ t, config, onSelect, userType, formData, editdata, p
                 )}
               />
             </div>
-            <div className="sv-booking-field">
+            <div className="sv-booking-field sv-booking-field-wide">
               <CardLabel>{`${t("SV_ADDRESS_PINCODE")}`} <span className="astericColor">*</span></CardLabel>
               <TextInput
                 t={t}
@@ -582,7 +597,7 @@ const SVAdrressDetails = ({ t, config, onSelect, userType, formData, editdata, p
               />
             </div>
             <div className="sv-booking-field sv-booking-field-wide sv-booking-landmark">
-              <CardLabel>{`${t("SV_LANDMARK")}`}</CardLabel>
+              <CardLabel>{t("SV_LANDMARK")} <span className="astericColor">*</span></CardLabel>
               <TextInput
                 t={t}
                 type={"text"}
@@ -595,7 +610,7 @@ const SVAdrressDetails = ({ t, config, onSelect, userType, formData, editdata, p
                 style={config.inAccordion ? undefined : inputStyles}
                 ValidationRequired={true}
                 {...(validation = {
-                  isRequired: false,
+                  isRequired: true,
                   pattern: "^[a-zA-Z0-9\\/\\- ]*$",
                   type: "text",
                   title: t("SV_LANDMARK_ERROR_MESSAGE"),
@@ -615,7 +630,7 @@ const SVAdrressDetails = ({ t, config, onSelect, userType, formData, editdata, p
           onSelect={goNext}
           onSkip={onSkip}
           t={t}
-          isDisabled={!ccity || !chouseNo || !clocality || !caddressline1 || !caddressline2 || !cpincode}
+          isDisabled={!ccity || !chouseNo || !clocality || !caddressline1 || !caddressline2 || !cpincode || !clandmark.trim()}
         >
           <div className="sv-booking-fields sv-booking-address-fields">
             <div className="sv-booking-field-wide">
@@ -699,6 +714,16 @@ const SVAdrressDetails = ({ t, config, onSelect, userType, formData, editdata, p
               />
             </div>
             <div className="sv-booking-field">
+              <label className="card-label" htmlFor="cstreetName">{t("STREET_NAME")}</label>
+              <TextInput
+                id="cstreetName"
+                name="cstreetName"
+                value={cstreetName}
+                onChange={(event) => setCStreetName(event.target.value)}
+                style={config.inAccordion ? undefined : inputStyles}
+              />
+            </div>
+            <div className="sv-booking-field">
               <CardLabel>{`${t("SV_CITY")}`} <span className="astericColor">*</span></CardLabel>
               <Controller
                 control={control}
@@ -739,7 +764,7 @@ const SVAdrressDetails = ({ t, config, onSelect, userType, formData, editdata, p
                 )}
               />
             </div>
-            <div className="sv-booking-field">
+            <div className="sv-booking-field sv-booking-field-wide">
               <CardLabel>{`${t("SV_ADDRESS_PINCODE")}`} <span className="astericColor">*</span></CardLabel>
               <TextInput
                 t={t}
@@ -763,7 +788,7 @@ const SVAdrressDetails = ({ t, config, onSelect, userType, formData, editdata, p
               />
             </div>
             <div className="sv-booking-field sv-booking-field-wide sv-booking-landmark">
-              <CardLabel>{`${t("SV_LANDMARK")}`}</CardLabel>
+              <CardLabel>{t("SV_LANDMARK")} <span className="astericColor">*</span></CardLabel>
               <TextArea
                 t={t}
                 type={"textarea"}
@@ -776,7 +801,7 @@ const SVAdrressDetails = ({ t, config, onSelect, userType, formData, editdata, p
                 style={config.inAccordion ? undefined : { width: "50%" }}
                 ValidationRequired={true}
                 {...(validation = {
-                  isRequired: false,
+                  isRequired: true,
                   pattern: "^[a-zA-Z0-9\\/\\- ]*$",
                   type: "textarea",
                   title: t("SV_LANDMARK_ERROR_MESSAGE"),
