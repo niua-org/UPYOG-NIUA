@@ -22,7 +22,6 @@ import java.util.List;
  */
 @Slf4j
 @Tag(name = "Garbage Service", description = "APIs for managing garbage collection applications and connection lifecycle")
-@CrossOrigin("http://localhost:3000")
 @RestController
 public class GarbageController {
 
