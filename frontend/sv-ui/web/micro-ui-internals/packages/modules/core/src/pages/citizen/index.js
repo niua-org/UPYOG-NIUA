@@ -148,7 +148,6 @@ const Home = ({
         logoUrl={logoUrl}
         showSidebar={true}
         linkData={linkData}
-        islinkDataLoading={islinkDataLoading}
       />
 
       <div className={`main center-container citizen-home-container mb-25`}>

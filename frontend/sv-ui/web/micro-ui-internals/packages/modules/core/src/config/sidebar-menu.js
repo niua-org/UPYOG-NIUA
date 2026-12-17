@@ -3,7 +3,7 @@ import { HomeIcon, LanguageIcon, LogoutIcon, AddressBookIcon, LocationIcon, Logi
 import ChangeLanguage from "../components/ChangeLanguage";
 
 const SideBarMenu = (t, closeSidebar, redirectToLoginPage, isEmployee, storeData, tenantId) => {
-  let filteredTenantData = storeData?.tenants.filter((e) => e.code === tenantId)[0]?.contactNumber || storeData?.tenants[0]?.contactNumber;
+  let filteredTenantData = storeData?.tenants?.find((e) => e.code === tenantId)?.contactNumber || storeData?.tenants?.[0]?.contactNumber;
   return [
     {
       type: isEmployee ? "link" : "external-link",

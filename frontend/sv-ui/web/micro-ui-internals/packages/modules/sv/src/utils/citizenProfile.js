@@ -102,41 +102,13 @@ export function getCitizenProfileChanges(profile, values) {
     if (current && current !== normalizeField(original[field])) demographics[key] = current;
   }
 
-  const permanent = values.address || {};
-  const correspondence = values.correspondenceAddress || {};
-  const current = correspondence.isAddressSame ? permanent : {
-    addressline1: correspondence.caddressline1,
-    addressline2: correspondence.caddressline2,
-    houseNo: correspondence.chouseNo,
-    landmark: correspondence.clandmark,
-    pincode: correspondence.cpincode,
-    city: correspondence.ccity,
-    locality: correspondence.clocality,
-  };
-
-  const addresses = addressesOf(profile).map((previous, index) => {
-    const value = index === 0 ? permanent : current;
-    const address = {
-      addressType: index === 0 ? "PERMANENT" : "CORRESPONDENCE",
-      address: normalize(value.addressline1),
-      address2: normalize(value.addressline2),
-      houseNumber: normalize(value.houseNo),
-      landmark: normalize(value.landmark),
-      streetName: normalize(index === 0 ? permanent.streetName : correspondence.cstreetName ?? current.streetName),
-      pinCode: normalize(value.pincode),
-      city: normalize(value.city?.code),
-      locality: normalize(value.locality?.code),
-    };
-    const changed = Object.entries(address).some(([key, entry]) => key !== "addressType" && entry !== normalize(previous?.[key]));
-    return { previous, address, changed };
-  });
-
-  // Use inline application addresses whenever either address differs from the profile.
   const references = { vendorUuid: profile.uuid };
-  if (addresses.every(({ previous, changed }) => previous?.uuid && !changed)) {
-    references.permanentAddressId = addresses[0].previous.uuid;
-    references.correspondenceAddressId = addresses[1].previous.uuid;
-  }
+  const permanentAddressId = values.address?.savedAddressId;
+  const correspondenceAddressId = values.correspondenceAddress?.isAddressSame
+    ? permanentAddressId
+    : values.correspondenceAddress?.savedAddressId;
+  if (permanentAddressId) references.permanentAddressId = permanentAddressId;
+  if (correspondenceAddressId) references.correspondenceAddressId = correspondenceAddressId;
   return { demographics, references };
 }
 
