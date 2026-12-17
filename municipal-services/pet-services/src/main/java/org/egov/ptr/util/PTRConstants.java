@@ -313,6 +313,15 @@ public class PTRConstants {
 	public static final String USER_ENRICHMENT_FAILED = "USER_ENRICHMENT_FAILED";
 	public static final String USER_ENRICHMENT_FAILED_MESSAGE =
 			"Applicant details could not be loaded from egov-user for demand creation";
+	public static final String INVALID_ADDITIONAL_INFO = "INVALID_ADDITIONAL_INFO";
+	public static final String INVALID_ADDITIONAL_INFO_MESSAGE =
+			"additionalInfo may contain only emailId and alternateMobileNo string values";
+	public static final String PET_CONTACT_ENCRYPTION_FAILED = "PET_CONTACT_ENCRYPTION_FAILED";
+	public static final String PET_CONTACT_ENCRYPTION_FAILED_MESSAGE =
+			"Failed to encrypt additional contact details";
+	public static final String PET_CONTACT_DECRYPTION_FAILED = "PET_CONTACT_DECRYPTION_FAILED";
+	public static final String PET_CONTACT_DECRYPTION_FAILED_MESSAGE =
+			"Failed to decrypt additional contact details";
 	public static final String BACKFILL_DISABLED = "BACKFILL_DISABLED";
 	public static final String INVALID_BACKFILL_BATCH_SIZE = "INVALID_BACKFILL_BATCH_SIZE";
 	public static final String UNAUTHORIZED_BACKFILL = "UNAUTHORIZED_BACKFILL";

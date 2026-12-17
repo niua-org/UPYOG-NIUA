@@ -145,6 +145,7 @@ public class PetRegistrationService {
 		}
 
 		identityService.enrich(applications, requestInfo, false);
+		identityService.decryptAdditionalInfo(applications, requestInfo);
 		return applications;
 	}
 
@@ -166,6 +167,8 @@ public class PetRegistrationService {
 		State state = wfService.updateWorkflowStatus(petRegistrationRequest);
 		enrichmentService.enrichPetApplicationUponUpdate(state.getApplicationStatus(), petRegistrationRequest);
 		producer.push(config.getUpdatePtrTopic(), petRegistrationRequest);
+		identityService.decryptAdditionalInfo(petRegistrationRequest.getPetRegistrationApplications(),
+				petRegistrationRequest.getRequestInfo());
 		return petRegistrationRequest.getPetRegistrationApplications().get(0);
 	}
 

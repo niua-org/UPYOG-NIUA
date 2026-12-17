@@ -1,6 +1,7 @@
 package org.egov.ptr.user.service;
 
 import java.util.List;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 import org.apache.commons.lang3.StringUtils;
@@ -32,17 +33,20 @@ public class PetIdentityService {
 	private final UserIdentityResolutionService resolutionService;
 	private final UserAddressMapper userAddressMapper;
 	private final PetConfiguration configuration;
+	private final PetAdditionalInfoEncryptionService additionalInfoEncryptionService;
 
 	/**
 	 * @param resolutionService egov-user search and create
 	 * @param userAddressMapper address and applicant mapping
 	 * @param configuration     auto-create flags
+	 * @param additionalInfoEncryptionService validates and encrypts application-only contact details
 	 */
 	public PetIdentityService(UserIdentityResolutionService resolutionService, UserAddressMapper userAddressMapper,
-			PetConfiguration configuration) {
+			PetConfiguration configuration, PetAdditionalInfoEncryptionService additionalInfoEncryptionService) {
 		this.resolutionService = resolutionService;
 		this.userAddressMapper = userAddressMapper;
 		this.configuration = configuration;
+		this.additionalInfoEncryptionService = additionalInfoEncryptionService;
 	}
 
 	/**
@@ -57,6 +61,12 @@ public class PetIdentityService {
 	 */
 	public IdentitySnapshot resolveAndStrip(RequestInfo requestInfo, PetRegistrationApplication application) {
 		Address address = application.getAddress();
+		Map<String, Object> additionalInfo = additionalInfoEncryptionService.sanitize(application.getAdditionalInfo());
+		Map<String, Object> encryptedAdditionalInfo = additionalInfoEncryptionService.encrypt(additionalInfo,
+				application.getId());
+		if (additionalInfo != null && additionalInfo.containsKey("emailId")) {
+			application.setEmailId(null);
+		}
 		User userInput = userAddressMapper.toUserInput(application);
 		AddressV2 addressInput = userAddressMapper.toAddressV2Input(address, application.getTenantId());
 
@@ -71,10 +81,11 @@ public class PetIdentityService {
 		application.setUserUuid(userUuid);
 		application.setAddressId(addressId);
 
-		IdentitySnapshot snapshot = IdentitySnapshot.from(application, copyOf(address));
+		IdentitySnapshot snapshot = IdentitySnapshot.from(application, copyOf(address), additionalInfo);
 		application.setApplicantName(null);
 		application.setEmailId(null);
 		application.setMobileNumber(null);
+		application.setAdditionalInfo(encryptedAdditionalInfo);
 		if (addressId != null) {
 			application.setAddress(null);
 		}
@@ -97,6 +108,7 @@ public class PetIdentityService {
 		application.setApplicantName(snapshot.name());
 		application.setEmailId(snapshot.email());
 		application.setMobileNumber(snapshot.mobile());
+		application.setAdditionalInfo(snapshot.additionalInfo());
 		application.setAddress(snapshot.address());
 	}
 
@@ -148,6 +160,22 @@ public class PetIdentityService {
 			}
 		} catch (RuntimeException ex) {
 			log.warn("egov-user enrichment failed; pet applications will use legacy applicant columns");
+		}
+	}
+
+	/**
+	 * Decrypts application-only contact fields for authorized detail responses.
+	 *
+	 * @param applications detail results already scoped to the caller
+	 * @param requestInfo caller context for the encryption service
+	 */
+	public void decryptAdditionalInfo(List<PetRegistrationApplication> applications, RequestInfo requestInfo) {
+		if (CollectionUtils.isEmpty(applications)) {
+			return;
+		}
+		for (PetRegistrationApplication application : applications) {
+			application.setAdditionalInfo(additionalInfoEncryptionService.decrypt(application.getAdditionalInfo(),
+					application.getId(), requestInfo));
 		}
 	}
 
@@ -260,23 +288,27 @@ public class PetIdentityService {
 	 * @param name      applicant name
 	 * @param email     applicant email
 	 * @param mobile    applicant mobile
-	 * @param address   personal address submitted on the request
-	 * @param userUuid  resolved egov-user uuid
-	 * @param addressId resolved egov-user address id
+	 * @param address        personal address submitted on the request
+	 * @param userUuid       resolved egov-user uuid
+	 * @param addressId      resolved egov-user address id
+	 * @param additionalInfo plaintext application-only contact fields
 	 */
 	public record IdentitySnapshot(String name, String email, String mobile, Address address, String userUuid,
-			Long addressId) {
+			Long addressId, Map<String, Object> additionalInfo) {
 
 		/**
 		 * Captures the fields that must not be persisted as copies.
 		 *
 		 * @param application application on the request, already carrying the resolved references
-		 * @param address     copy of the personal address submitted on the request
+		 * @param address        copy of the personal address submitted on the request
+		 * @param additionalInfo plaintext application-only contact fields
 		 * @return snapshot of those values
 		 */
-		public static IdentitySnapshot from(PetRegistrationApplication application, Address address) {
+		public static IdentitySnapshot from(PetRegistrationApplication application, Address address,
+				Map<String, Object> additionalInfo) {
 			return new IdentitySnapshot(application.getApplicantName(), application.getEmailId(),
-					application.getMobileNumber(), address, application.getUserUuid(), application.getAddressId());
+					application.getMobileNumber(), address, application.getUserUuid(), application.getAddressId(),
+					additionalInfo == null ? null : new LinkedHashMap<>(additionalInfo));
 		}
 	}
 }

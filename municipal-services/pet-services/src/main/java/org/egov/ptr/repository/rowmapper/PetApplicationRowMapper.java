@@ -1,11 +1,14 @@
 package org.egov.ptr.repository.rowmapper;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.egov.ptr.models.*;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.ResultSetExtractor;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 
+import java.io.IOException;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -18,6 +21,8 @@ import java.util.Map;
  */
 @Component
 public class PetApplicationRowMapper implements ResultSetExtractor<List<PetRegistrationApplication>> {
+
+	private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
 	/**
 	 * Extracts data from the ResultSet and maps it to a list of PetRegistrationApplication objects.
@@ -79,6 +84,7 @@ public class PetApplicationRowMapper implements ResultSetExtractor<List<PetRegis
 					    .propertyId(rs.getString("ppropertyid"))
 					    .userUuid(rs.getString("puseruuid"))
 					    .addressId(getNullableLong(rs, "paddressid"))
+					    .additionalInfo(parseAdditionalInfo(rs.getString("padditionalinfo")))
 					    .petDetails(petdetails)
 					    .auditDetails(auditdetails)
 					    .build();
@@ -92,6 +98,17 @@ public class PetApplicationRowMapper implements ResultSetExtractor<List<PetRegis
 			petRegistrationApplicationMap.put(uuid, petRegistrationApplication);
 		}
 		return new ArrayList<>(petRegistrationApplicationMap.values());
+	}
+
+	private Map<String, Object> parseAdditionalInfo(String json) throws SQLException {
+		if (json == null || json.isBlank()) {
+			return null;
+		}
+		try {
+			return OBJECT_MAPPER.readValue(json, new TypeReference<Map<String, Object>>() {});
+		} catch (IOException ex) {
+			throw new SQLException("Failed to parse eg_ptr_registration.additional_info JSON", ex);
+		}
 	}
 
 	private Long getNullableLong(ResultSet rs, String column) throws SQLException {

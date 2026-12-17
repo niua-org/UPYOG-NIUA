@@ -2,26 +2,39 @@
 package org.egov.ptr.repository.rowmapper;
 
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
+import java.sql.ResultSet;
+import java.util.List;
+import java.util.Map;
 
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@ExtendWith(MockitoExtension.class)
 class PetApplicationRowMapperTest {
 
+	private PetApplicationRowMapper subject;
 
-    @InjectMocks
-    private PetApplicationRowMapper subject;
+	@BeforeEach
+	void setUp() {
+		subject = new PetApplicationRowMapper();
+	}
 
+	@Test
+	void extractData_mapsAdditionalInfoJson() throws Exception {
+		ResultSet rs = Mockito.mock(ResultSet.class);
+		Mockito.when(rs.next()).thenReturn(true, false);
+		Mockito.when(rs.getString("papplicationnumber")).thenReturn("PTR-1");
+		Mockito.when(rs.getString("padditionalinfo"))
+				.thenReturn("{\"emailId\":\"encrypted-email\",\"alternateMobileNo\":\"encrypted-mobile\"}");
+		Mockito.when(rs.getString("did")).thenReturn(null);
 
-    @Test
-    void extractData_whenSubjectReady_subjectIsNotNull() {
-        assertThat(subject).isNotNull();
-    }
+		List<org.egov.ptr.models.PetRegistrationApplication> applications = subject.extractData(rs);
 
+		assertThat(applications).hasSize(1);
+		assertThat(applications.get(0).getAdditionalInfo()).containsExactly(
+				Map.entry("emailId", "encrypted-email"),
+				Map.entry("alternateMobileNo", "encrypted-mobile"));
+	}
 }

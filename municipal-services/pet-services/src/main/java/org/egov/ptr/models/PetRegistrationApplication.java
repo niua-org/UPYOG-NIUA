@@ -2,6 +2,7 @@ package org.egov.ptr.models;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import jakarta.validation.Valid;
 
@@ -56,6 +57,10 @@ public class PetRegistrationApplication {
 
 	@JsonProperty("emailId")
 	private String emailId = null;
+
+	@Schema(description = "Contact details that must stay with this application instead of being synced to egov-user")
+	@JsonProperty("additionalInfo")
+	private Map<String, Object> additionalInfo = null;
 
 	@JsonProperty("address")
 	private Address address = null;

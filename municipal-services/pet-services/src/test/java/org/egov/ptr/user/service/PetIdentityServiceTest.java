@@ -29,6 +29,7 @@ import org.egov.ptr.user.model.CitizenUser;
 import org.egov.ptr.user.service.PetIdentityService.IdentitySnapshot;
 import org.egov.ptr.util.PTRConstants;
 import org.egov.tracer.model.CustomException;
+import org.egov.encryption.EncryptionService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -44,13 +45,19 @@ class PetIdentityServiceTest {
 	@Mock
 	private UserIdentityResolutionService resolutionService;
 
+	@Mock
+	private EncryptionService encryptionService;
+
 	private PetIdentityService service;
 	private final RequestInfo requestInfo = RequestInfo.builder().build();
 
 	@BeforeEach
 	void setUp() {
 		PetConfiguration config = PetConfiguration.builder().userAutoCreate(true).addressAutoCreate(true).build();
-		service = new PetIdentityService(resolutionService, new UserAddressMapper(), config);
+		PetAdditionalInfoEncryptionService additionalInfoEncryptionService =
+				new PetAdditionalInfoEncryptionService(encryptionService, "pg", false);
+		service = new PetIdentityService(resolutionService, new UserAddressMapper(), config,
+				additionalInfoEncryptionService);
 	}
 
 	private PetRegistrationApplication application() {

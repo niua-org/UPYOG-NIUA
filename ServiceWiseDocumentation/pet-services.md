@@ -121,7 +121,7 @@ sequenceDiagram
 ## Database
 
 - **Tables detected from migrations:** eg_ptr_address, eg_ptr_applicationdocuments, eg_ptr_petdetails, eg_ptr_registration, eg_ptr_renewalauditdetails, shedlock
-- **Migration files:** 7
+- **Migration files:** 8
 - **Repositories/JDBC classes:** 5
 - **Entity/table-mapped classes:** 0
 
@@ -137,7 +137,8 @@ sequenceDiagram
 - Deploy the service migration that adds `user_uuid` and `address_id`, then restart egov-persister with [upyog-configs #82](https://github.com/niua-org/upyog-configs/pull/82) so new applications stop writing personal address data to the legacy table.
 - Enable `ptr.backfill.enabled` only for the migration window. Run `/_backfill/count`, then bounded `/_backfill` batches as a state-level PTR_APPROVER; review failed IDs and remaining count. Retry failed rows from an empty cursor before disabling the flag.
 - Apply [MDMS #380](https://github.com/niua-org/upyog-mdms-data-niuatt/pull/380) before clients use `/_detailsearch`. Keep the legacy address table until external report/PDF consumers have been checked and the backfill is complete; archive it in a later coordinated migration.
-- PET applicant name, mobile, and email use standard egov-user fields. No separate `additional_info` payload is needed unless a PET-specific data requirement is identified.
+- Applicant contact details a citizen declines to sync to egov-user can be submitted under `additionalInfo.emailId` and/or `additionalInfo.alternateMobileNo`. These allow-listed values are encrypted before being written to `eg_ptr_registration.additional_info` and decrypted for application responses; list summaries omit `additionalInfo`. If `additionalInfo.emailId` is supplied, the service does not send the root `emailId` to egov-user; clients should place declined email there instead of in the root field.
+- The encryption models for these fields are included in MDMS PR #380 alongside the detail-search access mappings.
 
 ### Repository locations
 

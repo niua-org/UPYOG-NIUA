@@ -18,7 +18,8 @@ class PetApplicationQueryBuilderTest {
 		String query = builder.getPetApplicationSearchQuery(PetApplicationSearchCriteria.builder().build(),
 				new ArrayList<>());
 
-		assertThat(query).contains("ptr.user_uuid as puseruuid").contains("ptr.address_id as paddressid");
+		assertThat(query).contains("ptr.user_uuid as puseruuid").contains("ptr.address_id as paddressid")
+				.contains("ptr.additional_info as padditionalinfo");
 	}
 
 	@Test
