@@ -26,7 +26,7 @@ class TestServiceSpecificDraftRetrieval(unittest.TestCase):
                 "storage.qdrant_manager.MemoryManager.get_all_draft_states",
                 return_value=[advertisement_draft],
             ) as get_all,
-            patch("services.voice_service.text_to_speech", return_value=""),
+            patch("services.chat_handlers.text_to_speech", return_value=""),
         ):
             handled, result = handle_draft_management(
                 "draft_resume",
@@ -106,7 +106,7 @@ class TestServiceSpecificDraftRetrieval(unittest.TestCase):
                 ],
             ) as get_all,
             patch("services.chat_handlers.set_pending_interruption") as set_pending,
-            patch("services.voice_service.text_to_speech", return_value=""),
+            patch("services.chat_handlers.text_to_speech", return_value=""),
         ):
             handled, _ = handle_draft_management(
                 "draft_resume",
@@ -200,6 +200,7 @@ class TestServiceSpecificDraftRetrieval(unittest.TestCase):
                 side_effect=[None, "draft_adv_booking"],
             ),
             patch("services.intent_service.process_user_message", return_value={"response": "Resumed"}) as process,
+            patch("services.chat_handlers.text_to_speech", return_value=""),
             patch("services.voice_service.text_to_speech", return_value=""),
         ):
             handled, review = handle_draft_management(
@@ -339,6 +340,191 @@ class TestServiceSpecificDraftRetrieval(unittest.TestCase):
         clear_pending.assert_called_once_with("test-phone")
         self.assertEqual(draft_management.call_args.args[0], "draft_resume")
         self.assertEqual(draft_management.call_args.args[1], "grievance draft")
+
+    def test_service_specific_delete_preserves_other_service_draft(self):
+        from services.chat_handlers import handle_draft_management
+
+        grievance_draft = {
+            "plugin_name": "grievance",
+            "draft_data": {"category": "Water"},
+        }
+        advertisement_draft = {
+            "plugin_name": "adv_booking",
+            "draft_data": {"location": "Green Park"},
+        }
+        grievance_graph = MagicMock()
+        advertisement_graph = MagicMock()
+        workflows = {
+            "grievance": grievance_graph,
+            "adv_booking": advertisement_graph,
+        }
+
+        with (
+            patch(
+                "storage.qdrant_manager.MemoryManager.get_all_draft_states",
+                side_effect=[
+                    [grievance_draft, advertisement_draft],
+                    [advertisement_draft],
+                ],
+            ),
+            patch(
+                "storage.qdrant_manager.MemoryManager.delete_draft_state"
+            ) as delete_draft,
+            patch(
+                "services.chat_handlers.get_workflow_draft_key",
+                side_effect=lambda wf: {
+                    "grievance": "draft_grievance",
+                    "adv_booking": "draft_adv_booking",
+                }[wf],
+            ),
+            patch(
+                "services.chat_handlers.get_workflow_reset_draft",
+                return_value={"category": None},
+            ),
+            patch("services.chat_handlers.get_pending_interruption", return_value=None),
+            patch("services.chat_handlers.clear_pending_interruption"),
+            patch("services.chat_handlers.clear_multi_draft_pending"),
+            patch("storage.redis_manager.clear_short_term_memory"),
+            patch("services.chat_handlers.text_to_speech", return_value=""),
+        ):
+            handled, result = handle_draft_management(
+                "draft_delete",
+                "delete my grievance drafts",
+                "en",
+                "test-phone",
+                "test-session",
+                None,
+                workflows,
+                {},
+            )
+
+        self.assertTrue(handled)
+        self.assertIn("Grievance", result["response"])
+        delete_draft.assert_called_once_with("test-phone", "grievance")
+        grievance_graph.update_state.assert_called_once()
+        advertisement_graph.update_state.assert_not_called()
+    def test_out_of_range_delete_number_keeps_pending_menu_and_drafts(self):
+        from services.chat_handlers import handle_draft_management
+
+        drafts = [
+            {
+                "plugin_name": "grievance",
+                "draft_data": {"category": "Water"},
+            },
+            {
+                "plugin_name": "adv_booking",
+                "draft_data": {"location": "Green Park"},
+            },
+        ]
+
+        with (
+            patch(
+                "storage.qdrant_manager.MemoryManager.get_all_draft_states",
+                return_value=drafts,
+            ),
+            patch(
+                "storage.qdrant_manager.MemoryManager.delete_draft_state"
+            ) as delete_draft,
+            patch(
+                "draft_switcher.MultiDraftSwitcher.inspect_and_render_switcher",
+                return_value={
+                    "menu": "Draft menu",
+                    "options": ["1. Grievance", "2. Advertisement"],
+                },
+            ),
+            patch(
+                "services.chat_handlers.get_pending_interruption",
+                return_value={"status": "awaiting_multi_draft_choice"},
+            ),
+            patch(
+                "services.chat_handlers.clear_pending_interruption"
+            ) as clear_pending,
+            patch(
+                "services.chat_handlers.clear_multi_draft_pending"
+            ) as clear_multi,
+            patch("storage.redis_manager.clear_short_term_memory") as clear_memory,
+            patch("services.chat_handlers.text_to_speech", return_value=""),
+        ):
+            handled, result = handle_draft_management(
+                "draft_delete",
+                "delete 7",
+                "en",
+                "test-phone",
+                "test-session",
+                None,
+                {"grievance": MagicMock(), "adv_booking": MagicMock()},
+                {},
+            )
+
+        self.assertTrue(handled)
+        self.assertIn("Invalid option", result["response"])
+        self.assertIn("Draft menu", result["response"])
+        delete_draft.assert_not_called()
+        clear_pending.assert_not_called()
+        clear_multi.assert_not_called()
+        clear_memory.assert_not_called()
+    def test_generic_delete_my_drafts_still_deletes_all(self):
+        from services.chat_handlers import handle_draft_management
+
+        drafts = [
+            {
+                "plugin_name": "grievance",
+                "draft_data": {"category": "Water"},
+            },
+            {
+                "plugin_name": "adv_booking",
+                "draft_data": {"location": "Green Park"},
+            },
+        ]
+        workflows = {
+            "grievance": MagicMock(),
+            "adv_booking": MagicMock(),
+        }
+
+        with (
+            patch(
+                "storage.qdrant_manager.MemoryManager.get_all_draft_states",
+                return_value=drafts,
+            ),
+            patch(
+                "storage.qdrant_manager.MemoryManager.delete_draft_state"
+            ) as delete_draft,
+            patch(
+                "services.chat_handlers.get_workflow_draft_key",
+                side_effect=lambda wf: {
+                    "grievance": "draft_grievance",
+                    "adv_booking": "draft_adv_booking",
+                }[wf],
+            ),
+            patch(
+                "services.chat_handlers.get_workflow_reset_draft",
+                return_value={},
+            ),
+            patch("services.chat_handlers.get_pending_interruption", return_value=None),
+            patch("services.chat_handlers.clear_pending_interruption"),
+            patch("services.chat_handlers.clear_multi_draft_pending"),
+            patch("storage.redis_manager.clear_short_term_memory"),
+            patch("services.chat_handlers.text_to_speech", return_value=""),
+        ):
+            handled, result = handle_draft_management(
+                "draft_delete",
+                "delete my drafts",
+                "en",
+                "test-phone",
+                "test-session",
+                None,
+                workflows,
+                {},
+            )
+
+        self.assertTrue(handled)
+        self.assertEqual(
+            result["response"],
+            "Your saved drafts have been deleted successfully.",
+        )
+        delete_draft.assert_called_once_with("test-phone")
+        for graph in workflows.values():
+            graph.update_state.assert_called_once()
 
 
 class TestAbandonedConsentCleanup(unittest.TestCase):

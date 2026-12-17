@@ -205,6 +205,20 @@ def _pgr_localities() -> list:
 
 # Checks if the user wants to cancel the current complaint or view past complaints
 def intent_and_ui_node(state: GrievanceState):
+    """Handle grievance control commands and complaint-history requests.
+
+    Explicit cancellation is not reset here while consent is pending or final
+    confirmation is active. Consent-pending cancellation is handled by the
+    consent node; final-confirmation handling remains in the confirmation path. The draft-management cancellation
+    token resets the grievance draft directly.
+
+    Args:
+        state: Current grievance workflow state, including messages, phone
+            number, draft data, and missing fields.
+
+    Returns:
+        Grievance state updates, or a complaint-history response when requested.
+    """
     messages     = state.get("messages", [])
     phone_number = state.get("phone_number", "default")
     draft        = dict(state.get("draft_grievance", {}))

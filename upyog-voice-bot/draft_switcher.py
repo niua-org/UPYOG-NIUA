@@ -58,7 +58,7 @@ class MultiDraftSwitcher:
                 exists, menu contains its display text. A single result also includes
                 single_draft; a multi-draft result includes selectable options.
         """
-        logger.info(f"[MultiDraftSwitcher.inspect_and_render_switcher] Inspecting drafts for (plugin=%s, lang=%s)", plugin_name or "all", user_language,)
+        logger.info("[MultiDraftSwitcher.inspect_and_render_switcher] Inspecting drafts for (plugin=%s, lang=%s)", plugin_name or "all", user_language)
 
         if plugin_name:
             draft = MemoryManager.get_draft_state(phone_number, plugin_name)
@@ -68,7 +68,7 @@ class MultiDraftSwitcher:
 
 
         if not drafts:
-            logger.info(f"[MultiDraftSwitcher.inspect_and_render_switcher] 0 active drafts found for  plugin=%s", plugin_name)
+            logger.info("[MultiDraftSwitcher.inspect_and_render_switcher] 0 active drafts found for plugin=%s", plugin_name)
             return {
                 "has_drafts": False,
                 "count": 0,
@@ -83,7 +83,7 @@ class MultiDraftSwitcher:
             plugin_key = draft.get("plugin_name", "unknown")
             service_info = _SERVICES_MAP.get(plugin_key, {})
             module_title = service_info.get("name", plugin_key.replace("_", " ").title())
-            logger.info(f"[MultiDraftSwitcher.inspect_and_render_switcher] 1 active draft found: plugin key=%s (module_title=%s)", plugin_key, module_title)
+            logger.info("[MultiDraftSwitcher.inspect_and_render_switcher] 1 active draft found: plugin key=%s (module_title=%s)", plugin_key, module_title)
 
             if is_hinglish:
                 msg = f"Aapka ek saved draft mila hai: **{module_title}**.\nKya aap isey continue karna chahte hain ya naya form start karein?"
@@ -178,12 +178,12 @@ class MultiDraftSwitcher:
             return None
         #1. Never treat questions as menu selections (e.g. "how to book grievances?")
         if is_question_like(clean_input):
-            logger.info(f"[MultiDraftSwitcher] Question detected  - bypassing draft selection")
+            logger.info("[MultiDraftSwitcher] Question detected  - bypassing draft selection")
             return None
 
         #2. Reuse nlu_lexicon for cancel/delete commads. If user explicitly wants to delete, cancel, or clear, DO NOT resolve as a resume selection!
         if contains_any_word(clean_input, DRAFT_CANCEL_KEYWORDS) or is_explicit_cancel(clean_input):
-            logger.info(f"[MultiDraftSwitcher.resolve_citizen_selection] Input contains deletion/cancellation keyword — bypassing resume selection")
+            logger.info("[MultiDraftSwitcher.resolve_citizen_selection] Input contains deletion/cancellation keyword — bypassing resume selection")
             return None
 
         # 3. Selection-shaped service match (dynamic from config.yml _SERVICES_MAP)
@@ -208,8 +208,8 @@ class MultiDraftSwitcher:
                         other_terms= MultiDraftSwitcher.service_terms(other_key)
                         if contains_any_word(clean_input, other_terms):
                             logger.warning(
-                                f"[MultiDraftSwitcher] Contradictory selection rejected"
-                                f"(option=%s, selected_plugin=%s, conflicting_plugin=%s )", chosen_num, chosen_key, other_key,
+                                "[MultiDraftSwitcher] Contradictory selection rejected"
+                                "(option=%s, selected_plugin=%s, conflicting_plugin=%s )", chosen_num, chosen_key, other_key,
                             )
                             return None
                 logger.info(f"[MultiDraftSwitcher.resolve_citizen_selection] Resolved by numeric index {idx} -> {chosen.get('plugin_name')}")
@@ -225,5 +225,5 @@ class MultiDraftSwitcher:
                 logger.info(f"[MultiDraftSwitcher.resolve_citizen_selection] Resolved by service name '{candidate}' -> {draft.get('plugin_name')}")
                 return draft
 
-        logger.warning(f"[MultiDraftSwitcher.resolve_citizen_selection] Could not resolve to any draft")
+        logger.warning("[MultiDraftSwitcher.resolve_citizen_selection] Could not resolve to any draft")
         return None

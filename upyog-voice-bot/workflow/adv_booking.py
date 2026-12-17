@@ -514,6 +514,19 @@ def extract_date_range_from_text(text: str) -> tuple[Optional[str], Optional[str
 
 # Uses LLM (AI) to read the user's English sentence and extract the actual data (like Date or Location) into our draft memory
 def extraction_node(state: AdvBookingState):
+    """Extract booking details and handle profile-confirmation choices.
+
+    Structured UI payloads and the message that granted consent are not sent
+    through ordinary field extraction. Profile confirmation and edit choices
+    update the booking draft before normal extraction continues.
+
+    Args:
+        state: Current advertisement-booking state, including messages and
+            draft data.
+
+    Returns:
+        State updates containing the booking draft and any related flags.
+    """
     draft_booking = state.get("draft_booking") or {}
     if not isinstance(draft_booking, dict):
         draft_booking = {}

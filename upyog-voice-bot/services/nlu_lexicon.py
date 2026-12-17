@@ -132,7 +132,17 @@ _GENERIC_FILLER_WORDS = {
 
 @lru_cache(maxsize=1)
 def _load_generic_initiation_vocab() -> Tuple[Set[str], Set[str], Set[str]]:
-    """Loads initiation triggers, service terms and standalone service names from config.yml"""
+    """Load and cache service-initiation vocabulary from config.yml.
+
+    Args:
+        None.
+
+    Returns:
+        A tuple of trigger words, service terms, and standalone service names.
+        If configuration cannot be loaded, the built-in triggers are returned
+        with any vocabulary collected before the error.
+    """
+
     triggers={
         "file", "register", "lodge", "start", "create", "make", "submit", "book", "apply", "new", "raise",
         "open", "karna", "karni", "karein", "karo", "darj",
@@ -175,7 +185,18 @@ def _load_generic_initiation_vocab() -> Tuple[Set[str], Set[str], Set[str]]:
 
 
 def is_generic_service_initiation(text: str) -> bool:
-    """Returns True if user input is a generic service initiation phrase without detailed form values."""
+    """Check whether text requests a service without supplying form details.
+
+    Recognizes configured service names and aliases combined with initiation
+    wording, as well as standalone service names.
+
+    Args:
+        text: Citizen's message.
+
+    Returns:
+        True when the message is recognized as a generic service initiation;
+        otherwise, False.
+    """
     clean = re.sub(r'\s*\([^)]*\)', '', (text or "").strip().lower())
     clean = re.sub(r'[?.!,]+$', '', clean).strip()
     if not clean:
@@ -228,7 +249,17 @@ DRAFT_CANCEL_KEYWORDS: Set[str] = {
 }
 
 def _normalise_draft_choice(text: str) -> str:
-    """Remove common polite wording so a clear draft action can be matched"""
+    """Normalize a draft-action phrase before exact matching.
+
+    Lowercases and collapses whitespace, removes surrounding punctuation, and
+    strips supported polite introductory or trailing wording.
+
+    Args:
+        text: Citizen input or a configured action phrase.
+
+    Returns:
+        The normalized phrase. Empty or None input becomes an empty string.
+    """
     clean = re.sub(r"\s+", " ", (text or "").strip().lower())
 
     #Remove punctuation before and after normalising common introductory wording.
@@ -245,10 +276,18 @@ def _normalise_draft_choice(text: str) -> str:
 
 
 def _matches_exact_draft_action(text: str, keywords: Set[str]) -> bool:
-    """Return True only when the complete input matches a text draft action.
+    """Match a complete text phrase against draft-action keywords.
 
-    Numeric choices are deliberately excluded: their meaning depends on the
-    menu currently shown, so callers must resolve them with parse_menu_selection().
+    Numeric choices are excluded because their meaning depends on the active
+    menu and must be handled by parse_menu_selection().
+
+    Args:
+        text: Citizen's input.
+        keywords: Text phrases for one draft action.
+
+    Returns:
+        True only when the normalized input exactly matches a normalized
+        non-numeric keyword.
     """
     clean = _normalise_draft_choice(text)
     text_choices = {
@@ -260,66 +299,97 @@ def _matches_exact_draft_action(text: str, keywords: Set[str]) -> bool:
 
 
 def is_exact_draft_continue_choice(text: str) -> bool:
-    """Match a complete text choice to continue or resume a saved draft.
+    """Check whether the complete input requests continuing a saved draft.
 
-    Examples: "continue", "Continue Application", and "please resume".
-    Does not interpret numeric menu options.
+    Args:
+        text: Citizen's input.
+
+    Returns:
+        True for an exact supported continue/resume phrase; otherwise, False.
+        Numeric menu options are not interpreted here.
     """
     return _matches_exact_draft_action(text, DRAFT_CONTINUE_KEYWORDS)
 
 
 def is_exact_draft_start_new_choice(text: str) -> bool:
-    """Match a complete text choice to start a new application.
+    """Check whether the complete input requests starting a new application.
 
-    Examples: "start new", "new application", and "please restart".
-    Does not interpret numeric menu options.
+    Args:
+        text: Citizen's input.
+
+    Returns:
+        True for an exact supported start-new phrase; otherwise, False.
+        Numeric menu options are not interpreted here.
     """
     return _matches_exact_draft_action(text, DRAFT_START_NEW_KEYWORDS)
 
 
 def is_exact_draft_cancel_choice(text: str) -> bool:
-    """Match a complete text choice to cancel or delete a saved draft.
+    """Check whether the complete input requests cancelling a saved draft.
 
-    Examples: "cancel", "cancel draft", and "please discard".
-    Does not interpret numeric menu options.
+    Args:
+        text: Citizen's input.
+
+    Returns:
+        True for an exact supported cancel/delete phrase; otherwise, False.
+        Numeric menu options are not interpreted here.
     """
     return _matches_exact_draft_action(text, DRAFT_CANCEL_KEYWORDS)
 
 
 def _matches_draft_action_prefix(text: str, keywords: Set[str]) -> bool:
-    """Return True when the input equals an action keyword or starts with it.
+    """Match an action keyword at the start of text.
 
-    Use for general intent detection where a user may add context after the
-    action phrase. Do not use to resolve a menu choice: sentence prefixes can
-    accidentally match draft actions.
+    This permits additional words after the action phrase. Do not use it to
+    resolve a displayed menu choice; use exact-choice helpers there.
+
+    Args:
+        text: Citizen's input.
+        keywords: Text phrases for one draft action.
+
+    Returns:
+        True when normalized input equals a keyword or starts with a keyword
+        followed by whitespace; otherwise, False.
     """
     clean = (text or "").strip().lower()
     return clean in keywords or any(clean.startswith(keyword + " ") for keyword in keywords)
 
 
 def is_draft_continue(text: str) -> bool:
-    """Detect a continue/resume action, allowing extra words after the action.
+    """Detect a continue/resume intent, allowing words after the action.
 
-    Use for general intent detection, not for resolving a displayed menu choice.
-    Numeric options must be handled by parse_menu_selection().
+    Args:
+        text: Citizen's input.
+
+    Returns:
+        True when input begins with a supported continue/resume phrase;
+        otherwise, False. This does not parse numeric menu choices.
     """
     return _matches_draft_action_prefix(text, DRAFT_CONTINUE_KEYWORDS)
 
 
 def is_draft_start_new(text: str) -> bool:
-    """Detect a start-new action, allowing extra words after the action.
+    """Detect a start-new intent, allowing words after the action.
 
-    Use for general intent detection, not for resolving a displayed menu choice.
-    Numeric options must be handled by parse_menu_selection().
+    Args:
+        text: Citizen's input.
+
+    Returns:
+        True when input begins with a supported start-new phrase; otherwise,
+        False. This does not parse numeric menu choices.
     """
     return _matches_draft_action_prefix(text, DRAFT_START_NEW_KEYWORDS)
 
 
 def is_draft_cancel(text: str) -> bool:
-    """Detect a cancel/delete action, allowing extra words after the action.
+    """Detect a cancel/delete intent, allowing words after the action.
 
-    Use for general intent detection, not for resolving a displayed menu choice.
-    Numeric options must be handled by parse_menu_selection().
+    Args:
+        text: Citizen's input.
+
+    Returns:
+        True when input begins with a supported cancel/delete phrase;
+        otherwise, False. This does not parse numeric menu choices.
     """
     return _matches_draft_action_prefix(text, DRAFT_CANCEL_KEYWORDS)
 # ====================================================================
@@ -426,6 +496,9 @@ def is_draft_menu_refresh(text: str, service_terms: Optional[Set[str]]=None,) ->
                 " ",
                 clean,
             )
+    # The normalizer can expand an alias to "Advertisement (ADV)".
+    # Once the configured terms are removed, discard the empty parentheses.
+    clean = re.sub(r"\(\s*\)", " ", clean)
     clean = re.sub(r"[/,]+", " ", clean)
     clean = re.sub(r"\s+", " ", clean).strip()
     return bool(_DRAFT_MENU_REFRESH_RE.fullmatch(clean))
@@ -462,6 +535,16 @@ def parse_menu_selection(text: str, max_options: Optional[int] = None) -> Option
 
 
 def contains_any_word(text: str, words: Iterable[str]) -> bool:
-    """Word-boundary keyword match (supports Devanagari combining marks; prevents 'ad' matching 'already')."""
+    """Check whether text contains any supplied term as a whole word.
+
+    Word boundaries prevent partial matches such as "ad" inside "already".
+
+    Args:
+        text: Text to search.
+        words: Terms to search for.
+
+    Returns:
+        True if any term matches at word boundaries; otherwise, False.
+    """
     clean = (text or "").strip().lower()
     return any(re.search(rf'(?<!\w){re.escape(w)}(?!\w)', clean) for w in words)

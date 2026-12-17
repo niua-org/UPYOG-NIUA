@@ -77,3 +77,8 @@ DRAFT_REVIEW_CHOICE_OPTIONS = {
         "3. ड्राफ्ट रद्द करें",
     ],
 }
+
+DRAFT_REVIEW_DECLINED_MSG = {
+    "en": "Okay. Your saved draft is unchanged. How else can I help?",
+    "hi": "ठीक है। आपका सहेजा हुआ ड्राफ्ट सुरक्षित है। मैं आपकी और कैसे सहायता कर सकता हूँ?",
+}

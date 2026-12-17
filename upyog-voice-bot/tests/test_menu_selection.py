@@ -49,6 +49,8 @@ class TestMenuSelectionAndNumericAmbiguity(unittest.TestCase):
         self.assertTrue(is_question_like("What is option 1?"))
         self.assertTrue(is_question_like("how to book an ad"))
         self.assertFalse(is_question_like("option 2"))
+        self.assertTrue(is_question_like("2?"))
+        self.assertIsNone(parse_menu_selection("2?", max_options=4))
 
     def test_service_names_checked_before_fillers(self):
         self.assertTrue(is_generic_service_initiation("advertisement booking"))
@@ -134,6 +136,23 @@ class TestMenuSelectionAndNumericAmbiguity(unittest.TestCase):
         self.assertIsNone(
             MultiDraftSwitcher.resolve_citizen_selection("5", self.drafts)
         )
+
+    def test_third_draft_number_is_selectable_when_three_drafts_exist(self):
+        drafts = self.drafts + [
+            {
+                "plugin_name": "trade_license",
+                "draft_data": {"license_number": "TL-123"},
+            }
+        ]
+
+        for phrase in ("3", "option 3"):
+            with self.subTest(phrase=phrase):
+                selected = MultiDraftSwitcher.resolve_citizen_selection(
+                    phrase,
+                    drafts,
+                )
+                self.assertIsNotNone(selected)
+                self.assertEqual(selected["plugin_name"], "trade_license")
 
     def test_drafts_command_is_not_a_selection(self):
         for phrase in [
@@ -310,6 +329,19 @@ class TestMenuSelectionAndNumericAmbiguity(unittest.TestCase):
         self.assertFalse(is_exact_draft_start_new_choice("I have 2 complaints"))
         self.assertFalse(is_exact_draft_cancel_choice("3 days ago"))
 
+    def test_normalized_adv_alias_is_a_service_draft_refresh(self):
+        from services.normalizer import normalize_voice_and_text
+
+        normalized, _, _ = normalize_voice_and_text("show my adv draft")
+
+        self.assertTrue(
+            is_draft_menu_refresh(
+                normalized,
+                service_terms=MultiDraftSwitcher.service_terms("adv_booking"),
+            )
+        )
+
+
 
 class TestPendingNewServicePicker(unittest.TestCase):
     def _dispatch_with_pending_picker(self, user_input, intent_data, faq_result=(False, None)):
@@ -356,7 +388,7 @@ class TestPendingNewServicePicker(unittest.TestCase):
                 "services.chat_handlers.handle_draft_management",
                 return_value=(True, {"response": "Saved drafts menu"}),
             ) as draft_handler,
-            patch("services.voice_service.text_to_speech", return_value=""),
+            patch("services.chat_handlers.text_to_speech", return_value=""),
         ):
             response = dispatch_chat_request(
                 user_input=user_input,
@@ -419,6 +451,122 @@ class TestPendingNewServicePicker(unittest.TestCase):
         self.assertEqual(draft_handler.call_args.args[:2], ("draft_resume", "drafts"))
         faq_handler.assert_not_called()
 
+    def test_service_specific_draft_request_exits_pending_new_service_picker(self):
+        cases = (
+            ("show my grievance draft", "grievance_candidate"),
+            ("show my complaint draft", "grievance_candidate"),
+            ("show my ad draft", "adv_candidate"),
+            ("show my adv draft", "adv_candidate"),
+            ("show my advertisement draft", "adv_candidate"),
+        )
+
+        for phrase, intent in cases:
+            with self.subTest(phrase=phrase):
+                response, clear_pending, draft_handler, faq_handler = (
+                    self._dispatch_with_pending_picker(
+                        phrase,
+                        {"intent": intent, "is_question": False},
+                    )
+                )
+
+                self.assertEqual(response["response"], "Saved drafts menu")
+                self.assertNotIn("Invalid option", response["response"])
+                clear_pending.assert_called_once_with("test-phone")
+                draft_handler.assert_called_once()
+                self.assertEqual(
+                    draft_handler.call_args.args[:2],
+                    ("draft_resume", phrase),
+                )
+                faq_handler.assert_not_called()
+    def test_hindi_new_service_picker_number_uses_hindi_option(self):
+        from unittest.mock import patch
+        from services.chat_handlers import dispatch_chat_request
+        from services.chat_messages import NEW_SERVICE_OPTIONS
+
+        pending = {"status": "starting_new_from_menu"}
+        workflows = {
+            "grievance": object(),
+            "adv_booking": object(),
+        }
+
+        with (
+            patch(
+                "services.normalizer.normalize_voice_and_text",
+                side_effect=lambda text: (text, False, []),
+            ),
+            patch(
+                "services.chat_handlers.handle_pending_multi_draft",
+                return_value=(False, None),
+            ),
+            patch(
+                "services.chat_handlers.get_pending_interruption",
+                return_value=pending,
+            ),
+            patch("services.chat_handlers.clear_pending_interruption"),
+            patch(
+                "services.chat_handlers.detect_special_intents",
+                return_value=None,
+            ),
+            patch(
+                "services.intent_service.classify_intent",
+                return_value={
+                    "intent": "grievance_candidate",
+                    "service": "grievance",
+                    "is_question": False,
+                },
+            ) as classify,
+            patch(
+                "services.chat_handlers.resolve_active_and_target_plugin",
+                return_value=(None, None, "grievance"),
+            ),
+            patch(
+                "services.chat_handlers.get_workflow_draft_key",
+                return_value=None,
+            ),
+            patch(
+                "storage.qdrant_manager.MemoryManager.delete_draft_state"
+            ),
+            patch(
+                "services.chat_handlers.execute_workflow_plugin",
+                return_value={"response": "Grievance workflow reached"},
+            ) as execute_workflow,
+            patch(
+                "services.chat_handlers.handle_workflow_interruption_or_faq",
+                return_value=(False, None),
+            ),
+            patch(
+                "services.chat_handlers.handle_draft_management",
+                return_value=(False, None),
+            ),
+            patch("services.chat_handlers.text_to_speech", return_value=""),
+            patch("services.voice_service.text_to_speech", return_value=""),
+        ):
+            response = dispatch_chat_request(
+                user_input="1",
+                user_language="hi",
+                detected_script="devanagari",
+                history=[],
+                session_id="test-session",
+                phone_anchor="test-phone",
+                is_authenticated=True,
+                cached_info=None,
+                workflows=workflows,
+                services_registry=[],
+                system_config={
+                    "system_messages": {
+                        "workflow_intents": ["grievance_candidate"],
+                    }
+                },
+            )
+
+        self.assertEqual(
+            classify.call_args.args[0],
+            NEW_SERVICE_OPTIONS["hi"][0],
+        )
+        self.assertEqual(response["response"], "Grievance workflow reached")
+        execute_workflow.assert_called_once()
+        self.assertEqual(execute_workflow.call_args.args[0], "grievance")
+
     def test_service_terms_keep_explicit_plural_aliases_only(self):
         grievance_terms = MultiDraftSwitcher.service_terms("grievance")
         advertisement_terms = MultiDraftSwitcher.service_terms("adv_booking")
@@ -445,3 +593,233 @@ class TestPendingNewServicePicker(unittest.TestCase):
         clear_pending.assert_called_once_with("test-phone")
         draft_handler.assert_not_called()
         faq_handler.assert_not_called()
+
+class TestPendingDraftReviewRouting(unittest.TestCase):
+    def _dispatch(
+        self,
+        user_input,
+        intent_data,
+        target_result=(None, None, None),
+        system_config=None,
+    ):
+        from unittest.mock import patch
+        from services.chat_handlers import dispatch_chat_request
+
+        pending = {
+            "plugin": "grievance",
+            "status": "awaiting_initiation_draft_choice",
+            "draft_data": {"category": "Roads"},
+        }
+
+        with (
+            patch(
+                "services.normalizer.normalize_voice_and_text",
+                side_effect=lambda text: (text, False, []),
+            ),
+            patch(
+                "services.chat_handlers.handle_pending_multi_draft",
+                return_value=(False, None),
+            ),
+            patch(
+                "services.chat_handlers.get_pending_interruption",
+                return_value=pending,
+            ),
+            patch("services.chat_handlers.clear_pending_interruption") as clear_pending,
+            patch(
+                "services.chat_handlers.detect_special_intents",
+                return_value=None,
+            ),
+            patch(
+                "services.intent_service.classify_intent",
+                return_value=intent_data,
+            ),
+            patch(
+                "services.chat_handlers.resolve_active_and_target_plugin",
+                return_value=target_result,
+            ),
+            patch(
+                "services.chat_handlers.handle_pending_initiation_draft_choice"
+            ) as review_handler,
+            patch(
+                "services.chat_handlers.handle_workflow_interruption_or_faq",
+                return_value=(False, None),
+            ),
+            patch(
+                "services.chat_handlers.handle_draft_management",
+                return_value=(False, None),
+            ),
+            patch(
+                "services.chat_handlers.is_informational_question",
+                return_value=False,
+            ),
+            patch(
+                "services.chat_handlers.execute_workflow_plugin",
+                return_value={"response": "Grievance workflow reached"},
+            ) as execute_workflow,
+            patch(
+                "services.intent_service.build_greeting_response",
+                return_value="Hello",
+            ),
+            patch("services.voice_service.text_to_speech", return_value=""),
+            patch(
+                "services.chat_handlers.handle_pending_initiation_draft_choice",
+                return_value=(
+                    True,
+                    {
+                        "response": (
+                            "I couldn't find any saved drafts for your account."
+                        )
+                    },
+                ),
+            ) as review_handler,
+            patch("services.chat_handlers.text_to_speech", return_value=""),
+        ):
+            response = dispatch_chat_request(
+                user_input=user_input,
+                user_language="en",
+                detected_script="latin",
+                history=[],
+                session_id="test-session",
+                phone_anchor="test-phone",
+                is_authenticated=True,
+                cached_info=None,
+                workflows={"grievance": object(), "adv_booking": object()},
+                services_registry=[],
+                system_config=system_config or {},
+            )
+
+        return response, clear_pending, review_handler, execute_workflow
+
+    def test_greeting_exits_pending_draft_review(self):
+        response, clear_pending, review_handler, _ = self._dispatch(
+            "hi",
+            {"intent": "greeting", "is_question": False},
+        )
+
+        self.assertEqual(response["response"], "Hello")
+        clear_pending.assert_called_once_with("test-phone")
+        review_handler.assert_not_called()
+
+    def test_bye_exits_pending_draft_review(self):
+        response, clear_pending, review_handler, _ = self._dispatch(
+            "bye",
+            {"intent": "end_conversation", "is_question": False},
+        )
+
+        self.assertNotIn("Invalid option", response["response"])
+        clear_pending.assert_called_once_with("test-phone")
+        review_handler.assert_not_called()
+
+    def test_login_exits_pending_draft_review(self):
+        from unittest.mock import patch
+
+        with patch(
+            "services.chat_handlers.handle_login_intent",
+            return_value=(True, {"response": "Login guidance"}),
+        ) as login_handler:
+            response, clear_pending, review_handler, _ = self._dispatch(
+                "login",
+                {"intent": "login_query", "is_question": True},
+            )
+
+        self.assertEqual(response["response"], "Login guidance")
+        clear_pending.assert_called_once_with("test-phone")
+        review_handler.assert_not_called()
+        login_handler.assert_called_once()
+
+    def test_no_declines_pending_draft_review_without_deleting_draft(self):
+        from services.chat_messages import DRAFT_REVIEW_DECLINED_MSG
+
+        response, clear_pending, review_handler, _ = self._dispatch(
+            "no",
+            {"intent": "faq", "is_question": False},
+        )
+
+        self.assertEqual(
+            response["response"],
+            DRAFT_REVIEW_DECLINED_MSG["en"],
+        )
+        clear_pending.assert_called_once_with("test-phone")
+        review_handler.assert_not_called()
+
+    def test_new_grievance_description_exits_pending_draft_review(self):
+        response, clear_pending, review_handler, execute_workflow = self._dispatch(
+            "there is garbage near my house",
+            {"intent": "grievance_candidate", "is_question": False},
+            target_result=(None, None, "grievance"),
+            system_config={
+                "system_messages": {
+                    "workflow_intents": ["grievance_candidate"],
+                }
+            },
+        )
+
+        self.assertEqual(response["response"], "Grievance workflow reached")
+        clear_pending.assert_called_once_with("test-phone")
+        review_handler.assert_not_called()
+        execute_workflow.assert_called_once()
+
+    def test_question_mark_draft_refresh_routes_to_draft_retrieval(self):
+        from unittest.mock import patch
+        from services.chat_handlers import handle_pending_initiation_draft_choice
+
+        pending = {
+            "plugin": "grievance",
+            "status": "awaiting_initiation_draft_choice",
+            "draft_data": {"category": "Roads"},
+        }
+
+        with (
+            patch(
+                "services.chat_handlers.get_pending_interruption",
+                return_value=pending,
+            ),
+            patch(
+                "services.chat_handlers.clear_pending_interruption"
+            ) as clear_pending,
+            patch(
+                "services.chat_handlers.is_question_like",
+                return_value=True,
+            ),
+            patch(
+                "services.chat_handlers.handle_draft_management",
+                return_value=(True, {"response": "Saved drafts menu"}),
+            ) as draft_management,
+        ):
+            handled, response = handle_pending_initiation_draft_choice(
+                "show my drafts?",
+                "en",
+                "test-phone",
+                "test-session",
+                {"grievance": object(), "adv_booking": object()},
+            )
+
+        self.assertTrue(handled)
+        self.assertEqual(response["response"], "Saved drafts menu")
+        clear_pending.assert_called_once_with("test-phone")
+        draft_management.assert_called_once()
+        self.assertEqual(
+            draft_management.call_args.args[:2],
+            ("draft_resume", "show my drafts?"),
+        )
+    def test_service_draft_request_precedes_candidate_intent_exit(self):
+        from services.normalizer import normalize_voice_and_text
+
+        normalized, _, _ = normalize_voice_and_text("show my adv draft")
+        response, _, review_handler, execute_workflow = self._dispatch(
+            normalized,
+            {
+                "intent": "adv_candidate",
+                "service": "adv_booking",
+                "is_question": False,
+            },
+            target_result=(None, None, "adv_booking"),
+        )
+
+        self.assertEqual(
+            response["response"],
+            "I couldn't find any saved drafts for your account.",
+        )
+        self.assertNotIn("Invalid option", response["response"])
+        review_handler.assert_called_once()
+        execute_workflow.assert_not_called()
