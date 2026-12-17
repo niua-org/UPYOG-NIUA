@@ -44,7 +44,7 @@ export const UserService = {
   getUser: () => {
     return Digit.SessionStorage.get("User");
   },
-  logout: async () => {
+  logout: async (redirectUrl) => {
     const currentUrl = (window.location.pathname || window.location.href || "").toLowerCase();
     const isCitizenUrl = currentUrl.includes("citizen");
     const isEmployeeUrl = currentUrl.includes("employee");
@@ -55,7 +55,9 @@ export const UserService = {
     } finally {
       window.localStorage.clear();
       window.sessionStorage.clear();
-      if (isCitizenUrl) {
+      if (redirectUrl) {
+        window.location.replace(redirectUrl);
+      } else if (isCitizenUrl) {
         window.location.replace("/upyog-ui/citizen");
       } else if (isEmployeeUrl) {
         window.location.replace("/upyog-ui/employee/user/login");

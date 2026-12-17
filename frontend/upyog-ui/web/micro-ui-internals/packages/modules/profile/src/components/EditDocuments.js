@@ -359,7 +359,7 @@ const EditDocuments = ({ userDetails, onDocumentsUpdate }) => {
             key={toast.id}
             error={toast.type === "error"}
             label={toast.msg}
-            duration={5000}
+            duration={2000}
             onClose={() => setToast(null)}
           />
         </div>

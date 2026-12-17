@@ -117,7 +117,7 @@ const VendorDocuments = ({ t, config, onSelect, formData }) => {
 
               {/* {index > 0 && (
                 <button className="custom-style" onClick={() => removeFileField(index)}>
-                  <DeleteIcon className="delete" fill="#a82227" className="custom-style" />
+                  <DeleteIcon className="delete" fill="var(--primary-main)" className="custom-style" />
                 </button>
               )} */}
             </div>

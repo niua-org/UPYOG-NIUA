@@ -171,7 +171,7 @@ const EditProfileForm = ({ stateCode, userType, cityDetails, userDetails, onProf
             key={toast.id}
             error={toast.key === "error"}
             label={t(toast.key === "success" ? "CORE_COMMON_PROFILE_UPDATE_SUCCESS" : toast.action)}
-            duration={5000}
+            duration={2000}
             onClose={() => setToast(null)}
           />
         </div>

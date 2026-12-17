@@ -72,6 +72,9 @@ public class ADVNotificationService {
 	/**
 	 * Sends SMS, email, and user-event notifications for the given booking status.
 	 *
+	 * <p>Resolves recipient email in order: {@code additionalInfo.emailId}, then
+	 * {@code applicantDetail.applicantEmailId} / {@code egov-user} profile email.
+	 *
 	 * @param bookingRequest booking request containing booking details and request metadata
 	 * @param status         current booking status / notification action
 	 */
@@ -86,6 +89,22 @@ public class ADVNotificationService {
 			if (user != null) {
 				bookingDetail.setApplicantDetail(
 						userAddressMapper.toApplicantDetail(bookingDetail.getBookingId(), user));
+			}
+		}
+		Object additionalEmail = bookingDetail.getAdditionalInfo() != null
+				? bookingDetail.getAdditionalInfo().get("emailId")
+				: null;
+		if (bookingDetail.getApplicantDetail() != null && additionalEmail != null
+				&& StringUtils.isNotBlank(String.valueOf(additionalEmail))) {
+			bookingDetail.getApplicantDetail().setApplicantEmailId(String.valueOf(additionalEmail));
+		} else if (bookingDetail.getApplicantDetail() != null
+				&& StringUtils.isBlank(bookingDetail.getApplicantDetail().getApplicantEmailId())
+				&& StringUtils.isNotBlank(bookingDetail.getUserUuid())) {
+			var usersMap = userIdentityResolutionService.fetchUsersMap(requestInfo,
+					List.of(bookingDetail.getUserUuid()));
+			var user = usersMap.get(bookingDetail.getUserUuid());
+			if (user != null && StringUtils.isNotBlank(user.getEmailId())) {
+				bookingDetail.getApplicantDetail().setApplicantEmailId(user.getEmailId());
 			}
 		}
 

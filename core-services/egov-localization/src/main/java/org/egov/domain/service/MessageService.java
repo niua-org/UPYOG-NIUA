@@ -11,47 +11,68 @@ import org.egov.domain.model.MessageSearchCriteria;
 import org.egov.domain.model.Tenant;
 import org.egov.persistence.repository.MessageCacheRepository;
 import org.egov.persistence.repository.MessageRepository;
+import org.egov.web.exception.MessageSearchValidationException;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 
+import static org.egov.constants.LocalizationConstants.ENGLISH_INDIA;
+import static org.egov.constants.LocalizationConstants.INVALID_MODULE;
+import static org.egov.constants.LocalizationConstants.INVALID_MODULE_MESSAGE_FORMAT;
+import static org.egov.constants.LocalizationConstants.MODULE_REQUIRED;
+import static org.egov.constants.LocalizationConstants.MODULE_REQUIRED_MESSAGE;
+import static org.egov.constants.LocalizationConstants.TOO_MANY_MODULES;
+import static org.egov.constants.LocalizationConstants.TOO_MANY_MODULES_MESSAGE_FORMAT;
+
 /**
- * Responsible for creating, updating and computing localization message list.
+ * Creates, updates, deletes, and searches localization messages with tenant/locale hierarchy
+ * and per-module Redis caching.
  *
- * For the search request: locale: mr_IN, tenant: mh.panvel the computed message
- * list is based on the below logic - 1) Retrieve messages for locale: en_IN and
- * tenant: default 2) Retrieve messages for locale: mr_IN and tenant mh 3)
- * Override messages of step 1 with messages from step 2. 4) Retrieve messages
- * from locale: mr_IN and tenant mh.panvel 5) Override messages from step 3 with
- * messages from step 4.
+ * <p>For a search with locale {@code mr_IN} and tenant {@code mh.panvel}, computed messages are
+ * built by loading each requested module separately: messages are merged up the tenant hierarchy,
+ * overridden by more specific tenants, and augmented with English defaults for missing codes.
  *
- * The items cached in Redis are - 1) The final computed message list. 2) The
- * raw messages ready from PostGres for every locale and tenant combination.
- *
- * Cache bust logic - a) For a create/update request to locale: mr_IN and
- * tenant: mh.panvel - 1) In validate cache entry for raw messages with key
- * mr_IN:mh.panvel 2) In validate cache entry for computed messages with key
- * mr_IN:mh.panvel
- *
- * b) For a create/update request to locale: mr_IN and tenant: mh - 1) In
- * validate cache entry for raw messages with key mr_IN:mh 2) In validate cache
- * entry for computed messages with key mr_IN:mh.panvel and mr_IN:mh
- *
- * c) For a create/update request to locale: <locale> and tenant: default- 1) In
- * validate all computed messages entries. 2) In validate cache entry for raw
- * messages with key <locale>:default
+ * <p>Redis stores raw Postgres rows and computed lists per {@code locale:tenant:module}. Cache
+ * bust on create/update/delete invalidates entries for the affected locale and tenant (and
+ * derived computed caches for child tenants).
  */
 @Service
 //@Slf4j
 public class MessageService {
-	private static final String ENGLISH_INDIA = "en_IN";
-	private MessageRepository messageRepository;
-	private MessageCacheRepository messageCacheRepository;
 
+	private final MessageRepository messageRepository;
+	private final MessageCacheRepository messageCacheRepository;
+
+	/**
+	 * Maximum comma-separated module names accepted per search; set via
+	 * {@code egov.localization.search.max-modules}. Startup fails if the property is missing.
+	 */
+	@Value("${egov.localization.search.max-modules}")
+	private int maxModulesPerRequest;
+
+	/**
+	 * Maximum length of each module name after trimming; set via
+	 * {@code egov.localization.search.max-module-name-length}. Startup fails if the property is missing.
+	 */
+	@Value("${egov.localization.search.max-module-name-length}")
+	private int maxModuleNameLength;
+
+	/**
+	 * @param messageRepository persistence for localization rows
+	 * @param messageCacheRepository Redis cache for raw and computed per-module lists
+	 */
 	public MessageService(MessageRepository messageRepository, MessageCacheRepository messageCacheRepository) {
 		this.messageRepository = messageRepository;
 		this.messageCacheRepository = messageCacheRepository;
 	}
 
+	/**
+	 * Upserts messages for the tenant carried on the first message and busts affected cache keys.
+	 *
+	 * @param tenant tenant scope for the operation
+	 * @param messages messages to upsert (must be non-empty; module/locale taken from the first row)
+	 * @param user authenticated caller
+	 */
 	public void upsert(Tenant tenant, List<Message> messages, AuthenticatedUser user) {
 
 		Message message = messages.get(0);
@@ -59,11 +80,25 @@ public class MessageService {
 		bustCacheEntriesForMessages(tenant, messages);
 	}
 
+	/**
+	 * Persists new messages and busts cache for their locales.
+	 *
+	 * @param tenant tenant scope
+	 * @param messages rows to insert
+	 * @param user authenticated caller
+	 */
 	public void create(Tenant tenant, List<Message> messages, AuthenticatedUser user) {
 		messageRepository.save(messages, user);
 		bustCacheEntriesForMessages(tenant, messages);
 	}
 
+	/**
+	 * Replaces all messages for a single module at the tenant/locale of the first row.
+	 *
+	 * @param tenant tenant scope
+	 * @param messages replacement rows for one module
+	 * @param user authenticated caller
+	 */
 	public void updateMessagesForModule(Tenant tenant, List<Message> messages, AuthenticatedUser user) {
 		if (CollectionUtils.isEmpty(messages)) {
 			throw new IllegalArgumentException("update message list cannot be empty");
@@ -73,57 +108,72 @@ public class MessageService {
 		bustCacheEntriesForMessages(tenant, messages);
 	}
 
+	/** Clears all raw and computed localization caches in Redis. */
 	public void bustCache() {
 		messageCacheRepository.bustCache();
 	}
 
+	/**
+	 * Returns localization messages for the search locale and tenant. Requires a non-empty
+	 * {@link MessageSearchCriteria#getModule()} value (comma-separated names are trimmed and
+	 * split). Each module is loaded and merged separately to bound heap use.
+	 *
+	 * @param searchCriteria locale, tenant, required module list, and optional codes filter
+	 * @return matching messages sorted by code when more than one module is requested
+	 * @throws MessageSearchValidationException {@code MODULE_REQUIRED}, {@code TOO_MANY_MODULES}, or
+	 *         {@code INVALID_MODULE} when the request is not acceptable
+	 */
 	public List<Message> getFilteredMessages(MessageSearchCriteria searchCriteria) {
-		List<Message> messages = getMessages(searchCriteria);
-		if (searchCriteria.isModuleAbsent() && !CollectionUtils.isEmpty(searchCriteria.getCodes())) {
-
-		    /*if(!CollectionUtils.isEmpty(searchCriteria.getCodes()))
-		        throw new CustomException("INVALID_SEARCH_CRITERIA","ModuleName should be provided when searching on codes");*/
-
-            Set<String> codes = searchCriteria.getCodes();
-
-			return messages.stream()
-					.filter(e -> e.getLocale().equals(searchCriteria.getLocale())
-							&& e.getTenant().equals(searchCriteria.getTenantId().getTenantId())
-                            && codes.contains(e.getCode()))
-					.collect(Collectors.toList());
-		} else if(searchCriteria.isModuleAbsent() && CollectionUtils.isEmpty(searchCriteria.getCodes())){
-            return messages.parallelStream()
-                .filter(e -> e.getLocale().equals(searchCriteria.getLocale())
-                    && e.getTenant().equals(searchCriteria.getTenantId().getTenantId()))
-                .collect(Collectors.toList());
-        } else {
-			List<String> modules = Arrays.asList(searchCriteria.getModule().split("[,]"));
-
-			if(CollectionUtils.isEmpty(searchCriteria.getCodes()))
-                messages = messages.stream()
-                    .filter(message -> modules.contains(message.getModule())
-                        && message.getLocale().equals(searchCriteria.getLocale())
-                        && message.getTenant().equals(searchCriteria.getTenantId().getTenantId()))
-                    .collect(Collectors.toList());
-			else {
-			    Set<String> codes = searchCriteria.getCodes();
-                messages = messages.stream()
-                    .filter(message -> modules.contains(message.getModule())
-                        && codes.contains(message.getCode())
-                        && message.getLocale().equals(searchCriteria.getLocale())
-                        && message.getTenant().equals(searchCriteria.getTenantId().getTenantId()))
-                    .collect(Collectors.toList());
-            }
-
+		final List<String> modules = validateAndParseModules(searchCriteria);
+		List<Message> messages = new ArrayList<>();
+		for (String module : modules) {
+			for (Message message : getMessagesForModule(searchCriteria, module)) {
+				if (matchesSearchCriteria(message, searchCriteria)) {
+					messages.add(message);
+				}
+			}
+		}
+		if (modules.size() > 1) {
+			messages.sort(Comparator.comparing(Message::getCode));
 		}
 		return messages;
 	}
 
+	/**
+	 * Deletes messages by identity and busts cache per affected tenant/locale.
+	 *
+	 * @param messageIdentities rows to remove
+	 */
 	public void delete(List<MessageIdentity> messageIdentities) {
 		final Map<Tenant, List<MessageIdentity>> tenantToMessageIdentitiesMap = messageIdentities.stream()
 				.collect(Collectors.groupingBy(MessageIdentity::getTenant));
 		tenantToMessageIdentitiesMap.keySet()
 				.forEach(tenant -> deleteMessagesForGivenTenant(tenantToMessageIdentitiesMap, tenant));
+	}
+
+	/**
+	 * Ensures the search has a valid module list within configured limits.
+	 *
+	 * @param searchCriteria incoming search parameters
+	 * @return distinct trimmed module names to load
+	 * @throws MessageSearchValidationException when module is missing or violates limits
+	 */
+	private List<String> validateAndParseModules(MessageSearchCriteria searchCriteria) {
+		if (!searchCriteria.hasEffectiveModule()) {
+			throw new MessageSearchValidationException(MODULE_REQUIRED, MODULE_REQUIRED_MESSAGE);
+		}
+		final List<String> modules = searchCriteria.parseModuleList();
+		if (modules.size() > maxModulesPerRequest) {
+			throw new MessageSearchValidationException(TOO_MANY_MODULES,
+					String.format(TOO_MANY_MODULES_MESSAGE_FORMAT, maxModulesPerRequest));
+		}
+		for (String module : modules) {
+			if (module.length() > maxModuleNameLength) {
+				throw new MessageSearchValidationException(INVALID_MODULE,
+						String.format(INVALID_MODULE_MESSAGE_FORMAT, maxModuleNameLength));
+			}
+		}
+		return modules;
 	}
 
 	private void bustCacheEntriesForMessages(Tenant tenant, List<Message> messages) {
@@ -141,16 +191,43 @@ public class MessageService {
 		messageCacheRepository.bustCacheEntry(locale, tenant);
 	}
 
-	private List<Message> getMessages(MessageSearchCriteria searchCriteria) {
+	/**
+	 * Whether a computed message belongs in the response. The locale and tenant must match
+	 * the request. When codes are present, the message code must be one of them.
+	 *
+	 * @param message candidate from the module's computed list
+	 * @param searchCriteria search locale, tenant, and optional codes
+	 * @return {@code true} when the message should be returned
+	 */
+	private boolean matchesSearchCriteria(Message message, MessageSearchCriteria searchCriteria) {
+		if (!searchCriteria.getLocale().equals(message.getLocale())
+				|| !searchCriteria.getTenantId().getTenantId().equals(message.getTenant())) {
+			return false;
+		}
+		return CollectionUtils.isEmpty(searchCriteria.getCodes()) || searchCriteria.getCodes().contains(message.getCode());
+	}
+
+	/**
+	 * Computed messages for a single module. Returns the per-module Redis entry when present,
+	 * and otherwise merges Postgres rows for that module and caches the result. Holding one
+	 * module at a time keeps the search heap bounded by that module rather than the catalog.
+	 *
+	 * @param searchCriteria locale and tenant used as the cache identity
+	 * @param module module to load
+	 * @return computed messages for that module, including English fallbacks for missing codes
+	 */
+	private List<Message> getMessagesForModule(MessageSearchCriteria searchCriteria, String module) {
 		final List<Message> cachedMessages = messageCacheRepository.getComputedMessages(searchCriteria.getLocale(),
-				searchCriteria.getTenantId());
+				searchCriteria.getTenantId(), module);
 		if (cachedMessages != null) {
 			return cachedMessages;
 		}
 		final List<Message> computedMessages = computeMessageList(searchCriteria.getLocale(),
-				searchCriteria.getTenantId());
-		messageCacheRepository.cacheComputedMessages(searchCriteria.getLocale(), searchCriteria.getTenantId(),
-				computedMessages);
+				searchCriteria.getTenantId(), module);
+		if (!computedMessages.isEmpty()) {
+			messageCacheRepository.cacheComputedMessages(searchCriteria.getLocale(), searchCriteria.getTenantId(),
+					module, computedMessages);
+		}
 		return computedMessages;
 	}
 
@@ -184,16 +261,31 @@ public class MessageService {
 		return messageIdentitiesForGivenModule.stream().map(MessageIdentity::getCode).collect(Collectors.toList());
 	}
 
-	private List<Message> computeMessageList(String locale, Tenant tenant) {
-		final Collection<Message> messagesForGivenLocale = getMessagesForGivenLocale(locale, tenant);
-		List<Message> defaultMessages = getDefaultMessagesForMissingCodes(messagesForGivenLocale);
+	/**
+	 * Merges tenant-hierarchy messages for one module with English defaults for missing codes.
+	 *
+	 * @param locale requested locale
+	 * @param tenant tenant whose hierarchy is walked
+	 * @param module module to compute
+	 * @return sorted computed messages for the module
+	 */
+	private List<Message> computeMessageList(String locale, Tenant tenant, String module) {
+		final Collection<Message> messagesForGivenLocale = getMessagesForGivenLocale(locale, tenant, module);
+		List<Message> defaultMessages = getDefaultMessagesForMissingCodes(messagesForGivenLocale, module);
 		return Stream.concat(messagesForGivenLocale.stream(), defaultMessages.stream())
 				.sorted(Comparator.comparing(Message::getCode)).collect(Collectors.toList());
 	}
 
-	private List<Message> getDefaultMessagesForMissingCodes(Collection<Message> messagesForGivenLocale) {
+	/**
+	 * English default-tenant messages for codes not present in the requested locale.
+	 *
+	 * @param messagesForGivenLocale messages already resolved for the locale
+	 * @param module module being computed
+	 * @return fallback messages in English
+	 */
+	private List<Message> getDefaultMessagesForMissingCodes(Collection<Message> messagesForGivenLocale, String module) {
 		final List<Message> messagesInEnglishForDefaultTenant = fetchMessageFromRepository(ENGLISH_INDIA,
-				new Tenant(Tenant.DEFAULT_TENANT));
+				new Tenant(Tenant.DEFAULT_TENANT), module);
 
         Set<String> messageCodesInGivenLanguage = new HashSet<>();
 
@@ -205,10 +297,18 @@ public class MessageService {
 				messagesInEnglishForDefaultTenant);
 	}
 
-	private Collection<Message> getMessagesForGivenLocale(String locale, Tenant tenant) {
+	/**
+	 * Applies tenant-hierarchy precedence for one module at the given locale.
+	 *
+	 * @param locale message locale
+	 * @param tenant search tenant
+	 * @param module module name
+	 * @return de-duplicated messages with more specific tenants winning
+	 */
+	private Collection<Message> getMessagesForGivenLocale(String locale, Tenant tenant, String module) {
 		final Map<String, Message> codeToMessageMap = new HashMap<>();
 		final List<Message> messages = tenant.getTenantHierarchy().stream()
-				.map(tenantItem -> fetchMessageFromRepository(locale, tenantItem)).flatMap(List::stream)
+				.map(tenantItem -> fetchMessageFromRepository(locale, tenantItem, module)).flatMap(List::stream)
 				.collect(Collectors.toList());
 
 		messages.forEach(message -> {
@@ -231,13 +331,26 @@ public class MessageService {
 				.collect(Collectors.toList());
 	}
 
-	private List<Message> fetchMessageFromRepository(String locale, Tenant tenant) {
-		final List<Message> cachedMessages = messageCacheRepository.getMessages(locale, tenant);
+	/**
+	 * Loads raw Postgres rows for a locale/tenant/module, using Redis when populated.
+	 *
+	 * @param locale row locale
+	 * @param tenant row tenant
+	 * @param module row module
+	 * @return messages from cache or database (empty lists are not cached)
+	 */
+	private List<Message> fetchMessageFromRepository(String locale, Tenant tenant, String module) {
+		final List<Message> cachedMessages = messageCacheRepository.getMessages(locale, tenant, module);
 		if (cachedMessages != null) {
 			return cachedMessages;
 		}
-		final List<Message> messages = messageRepository.findByTenantIdAndLocale(tenant, locale);
-		messageCacheRepository.cacheMessages(locale, tenant, messages);
+		List<Message> messages = messageRepository.findByTenantIdLocaleAndModule(tenant, locale, module);
+		if (messages == null) {
+			messages = Collections.emptyList();
+		}
+		if (!messages.isEmpty()) {
+			messageCacheRepository.cacheMessages(locale, tenant, module, messages);
+		}
 		return messages;
 	}
 

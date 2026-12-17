@@ -78,7 +78,7 @@ class AdvertisementServiceApiControllerTest {
 	@BeforeEach
 	void setUp() {
 		AdvertisementServiceApiController controller = new AdvertisementServiceApiController(validationService,
-				bookingService, demandService, bookingBackfillService, bookingConfiguration);
+				bookingService, demandService);
 		mockMvc = MockMvcBuilders.standaloneSetup(controller).setValidator(NO_OP_VALIDATOR).build();
 	}
 

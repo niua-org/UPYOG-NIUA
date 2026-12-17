@@ -10,7 +10,6 @@
 const NAME_REGEX = /^[a-zA-Z ]+$/;
 const MOBILE_REGEX = /^[6-9]{1}[0-9]{9}$/;
 const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-z.-]+\.(com|org|in)$/;
-const EPIC_REGEX = /^[A-Z]{3}[0-9]{7}$/;
 
 const mobileError = (value) => (MOBILE_REGEX.test(value) ? null : "CORE_COMMON_PROFILE_MOBILE_NUMBER_INVALID");
 
@@ -18,8 +17,7 @@ const mobileError = (value) => (MOBILE_REGEX.test(value) ? null : "CORE_COMMON_P
 export const validators = {
   name: (value) => (NAME_REGEX.test(value) && value.length <= 50 ? null : "CORE_COMMON_PROFILE_NAME_INVALID"),
   email: (value) => (!value || EMAIL_REGEX.test(value) ? null : "CORE_COMMON_PROFILE_EMAIL_INVALID"),
-  altMobileNumber: mobileError,
-  voterIdNumber: (value) => (EPIC_REGEX.test(value) ? null : "ERR_DEFAULT_INPUT_FIELD_MSG"),
+  altMobileNumber: mobileError
 };
 
 // Validates the whole form on save, returns { field: errorKey | null }
