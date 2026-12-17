@@ -93,9 +93,10 @@ public class GCModuleHandler implements ModuleInboxHandler {
     }
 
     /**
-     * Indexes each application by its application number and by every connection-log
-     * request number, so a disconnect or reconnect workflow business id still opens
-     * the approved application.
+     * Indexes each application by its application number and by the connection-log
+     * request that is still in progress. A closed disconnect or reconnect keeps its
+     * own process instance, and mapping that request number would show it again as
+     * a separate inbox row for the same application.
      */
     @Override
     public Map<String, Object> buildBusinessMap(JSONArray businessObjects, String businessIdParam) {
@@ -111,19 +112,30 @@ public class GCModuleHandler implements ModuleInboxHandler {
             if (!application.isNull(businessIdParam)) {
                 businessMap.put(String.valueOf(application.get(businessIdParam)), application);
             }
-            JSONArray logs = application.optJSONArray(CONNECTION_LOGS);
-            if (logs == null) {
-                continue;
-            }
-            for (int j = 0; j < logs.length(); j++) {
-                JSONObject log = logs.optJSONObject(j);
-                if (log == null || log.isNull(REQUEST_NO)) {
-                    continue;
-                }
-                businessMap.put(log.getString(REQUEST_NO), application);
+            String openRequestNo = openRequestNo(application);
+            if (openRequestNo != null) {
+                businessMap.put(openRequestNo, application);
             }
         }
         return businessMap;
+    }
+
+    /**
+     * Returns the connection-log request number that is still INITIATED.
+     */
+    private String openRequestNo(JSONObject application) {
+        JSONArray logs = application.optJSONArray(CONNECTION_LOGS);
+        if (logs == null) {
+            return null;
+        }
+        for (int j = 0; j < logs.length(); j++) {
+            JSONObject log = logs.optJSONObject(j);
+            if (log == null || log.isNull(REQUEST_NO) || !LOG_STATUS_INITIATED.equalsIgnoreCase(log.optString(LOG_STATUS))) {
+                continue;
+            }
+            return log.getString(REQUEST_NO);
+        }
+        return null;
     }
 
     /**
