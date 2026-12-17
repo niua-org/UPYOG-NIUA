@@ -1,0 +1,41 @@
+package org.upyog.family.notification.support;
+
+import org.junit.jupiter.api.Test;
+import org.upyog.family.notification.model.NotificationContext;
+import org.upyog.family.notification.model.NotificationRecipient;
+
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+class PlaceholderMessageRendererTest {
+
+    private final PlaceholderMessageRenderer renderer = new PlaceholderMessageRenderer();
+
+    @Test
+    void replacesApplicationAndRecipientTokens() {
+        NotificationContext context = NotificationContext.builder()
+                .placeholders(Map.of(
+                        "APPLICATION_NUMBER", "FAM-APP-1",
+                        "FAMILY_ID", "FAM-1",
+                        "STATUS", "APPROVED"))
+                .build();
+        NotificationRecipient recipient = NotificationRecipient.builder()
+                .name("Asha")
+                .mobileNumber("9999999999")
+                .emailId("asha@example.com")
+                .build();
+
+        String rendered = renderer.render(
+                "Dear {APPLICANT_NAME}, application {APPLICATION_NUMBER} for {FAMILY_ID} is {STATUS}. Call {MOBILE_NUMBER}.",
+                context,
+                recipient);
+
+        assertEquals("Dear Asha, application FAM-APP-1 for FAM-1 is APPROVED. Call 9999999999.", rendered);
+    }
+
+    @Test
+    void blankTemplateStaysBlank() {
+        assertEquals("", renderer.render("  ", null, null));
+    }
+}

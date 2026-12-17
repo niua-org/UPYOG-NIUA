@@ -1,0 +1,31 @@
+{
+  "tenantId": "pg",
+  "module": "family-service",
+  "locale": "en_IN",
+  "messages": [
+    {
+      "code": "family.en.apply.pending_for_approval",
+      "message": "Dear {APPLICANT_NAME}, family application {APPLICATION_NUMBER} ({FAMILY_ID}) has been submitted and is {STATUS}. Track it at {PORTAL_LINK}."
+    },
+    {
+      "code": "family.en.apply.pending_for_approval.email",
+      "message": "<h2>Family application {APPLICATION_NUMBER} submitted</h2><p>Dear {APPLICANT_NAME}, your family registration {FAMILY_ID} is {STATUS}. Track it at {PORTAL_LINK}.</p>"
+    },
+    {
+      "code": "family.en.approve.approved",
+      "message": "Dear {APPLICANT_NAME}, family application {APPLICATION_NUMBER} ({FAMILY_ID}) has been approved."
+    },
+    {
+      "code": "family.en.approve.approved.email",
+      "message": "<h2>Family application {APPLICATION_NUMBER} approved</h2><p>Dear {APPLICANT_NAME}, family {FAMILY_ID} is now {STATUS}.</p>"
+    },
+    {
+      "code": "family.en.reject.rejected",
+      "message": "Dear {APPLICANT_NAME}, family application {APPLICATION_NUMBER} ({FAMILY_ID}) has been rejected."
+    },
+    {
+      "code": "family.en.reject.rejected.email",
+      "message": "<h2>Family application {APPLICATION_NUMBER} rejected</h2><p>Dear {APPLICANT_NAME}, family {FAMILY_ID} is {STATUS}.</p>"
+    }
+  ]
+}
