@@ -72,7 +72,6 @@ const EmployeeApp = ({ path }) => {
   const EnhancedReport = Digit?.ComponentRegistryService?.getComponent("EnhancedReport");
 
   const isResponse = window.location.href.includes("/response");
-  const isInbox = location.pathname.includes("/ndc/inbox") || location.pathname.includes("/ndc/pt-inbox");
 
   return (
     <Fragment>

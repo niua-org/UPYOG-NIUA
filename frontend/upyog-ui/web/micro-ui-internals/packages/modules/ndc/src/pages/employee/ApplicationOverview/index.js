@@ -23,7 +23,7 @@ import NDCDocument from "../../../pageComponents/NDCDocument";
 import NDCModal from "../../../pageComponents/NDCModal";
 import { Loader } from "../../../components/Loader";
 import NDCWFTimeline from "../../../components/NDCWFTimeline";
-import { EmployeeData, downloadNDCAcknowledgement, downloadNDCCertificate, formatOrderedNdcDetails, hasNdcPtVerifierAccess, getNdcReasonAndRemarks } from "../../../utils";
+import { downloadNDCAcknowledgement, downloadNDCCertificate, formatOrderedNdcDetails, hasNdcPtVerifierAccess, getNdcReasonAndRemarks } from "../../../utils";
 const availableOptions = [
   { code: "yes", name: "Yes" },
   { code: "no", name: "No" },
@@ -64,8 +64,6 @@ const ApplicationOverview = () => {
   const [selectedAction, setSelectedAction] = useState(null);
   const [showModal, setShowModal] = useState(false);
   const [getPropertyId, setPropertyId] = useState(null);
-  const [approver, setApprover] = useState(null);
-  const [approverStatement, setApproverStatement] = useState(null);
 
   const [showOptions, setShowOptions] = useState(false);
   const handleMarkPending = (consumerCode, value, index) => {
@@ -144,7 +142,6 @@ const ApplicationOverview = () => {
     })();
   }, [tenantId]);
 
-  const empData = EmployeeData(tenantId, approver);
 
   const { data: reciept_data, isLoading: recieptDataLoading } = Digit.Hooks.useRecieptSearch(
     {
@@ -196,10 +193,7 @@ const ApplicationOverview = () => {
     });
   }
 
-  if (
-    applicationDetails?.Applications?.[0]?.applicationStatus === "APPROVED" ||
-    applicationDetails?.Applications?.[0]?.applicationStatus === "REJECTED"
-  ) {
+  if (applicationDetails?.Applications?.[0]?.applicationStatus === "APPROVED") {
     dowloadOptions.push({
       label: t("DOWNLOAD_CERTIFICATE"),
       onClick: () => handleDownloadPdf(),
@@ -315,10 +309,9 @@ const ApplicationOverview = () => {
   }, [applicationDetails]);
 
   /**
-   * Generates and opens the final NDC approval certificate PDF using resolved property owner
-   * and final approver details.
+   * Generates and opens the approved NDC certificate PDF via `pdf-service`.
    *
-   * @returns {Promise<void>}
+   * @returns {Promise<void>} Resolves once the PDF download is triggered.
    */
   const handleDownloadPdf = async () => {
     try {
@@ -534,20 +527,6 @@ const ApplicationOverview = () => {
       document.removeEventListener("mousedown", handleClickOutside);
     };
   }, [showToast]);
-  let address, formattedAddress;
-
-  if (!checkLoading && propertyDetailsFetch?.Properties?.length > 0) {
-    address = propertyDetailsFetch.Properties[0].address;
-    formattedAddress = [
-      address?.doorNo,
-      address?.buildingName, // colony/building
-      address?.street,
-      address?.locality?.name, // locality name
-      address?.city,
-    ]
-      .filter(Boolean)
-      .join(", ");
-  }
 
   if (isLoading || isDetailsLoading || recieptDataLoading) {
     return <Loader />;

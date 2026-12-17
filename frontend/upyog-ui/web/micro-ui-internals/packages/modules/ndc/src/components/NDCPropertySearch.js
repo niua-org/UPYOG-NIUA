@@ -31,7 +31,7 @@ const maskMobileNumber = (mobile) => {
  * Side effects:
  * - Calls `onSelect(config.key, ...)` and dispatches `updateNDCForm(config.key, ...)` to sync selected property and dues into Redux.
  * - Calls `onSelect("PropertyDetails", ...)` to populate or reset `PropertyDetails` (owner contact details, `propertyBillData`, and `waterConnection`, `sewerageConnection`, `tradeLicense` arrays).
- * - In the citizen flow, restricts search results to the logged-in user's properties (scoping non-`propertyIds` server queries with `mobileNumber`) and masks owner mobile numbers in search results.
+ * - In the citizen flow, restricts all search results to the logged-in user's properties (scoping all server queries with `mobileNumber`, including `propertyIds` searches) and masks owner mobile numbers in search results.
  * - Requires explicit City dropdown selection before searching on a new application; restores saved city/property when returning from payment redirection or editing an existing application.
  * - Reads and consumes the user-scoped `NDC_LAST_PROPERTY_ID_<uuid>` session key when pre-filling from payment redirection (skipping storage access when `uuid` is absent).
  *
@@ -392,6 +392,10 @@ export const PropertySearchNSummary = ({ config, onSelect, formData }) => {
       if (!loggedInMobile || (filters.mobileNumber && filters.mobileNumber !== loggedInMobile)) {
         setHasSearched(true);
         setSearchResults([]);
+        setShowToast({
+          error: true,
+          label: t("NDC_SEARCH_WITH_LOGIN_MOBILE"),
+        });
         return;
       }
       filters.mobileNumber = loggedInMobile;
@@ -425,10 +429,10 @@ export const PropertySearchNSummary = ({ config, onSelect, formData }) => {
       }
 
       setSearchResults(properties);
-      if (properties.length === 0 && !isCitizen) {
+      if (properties.length === 0) {
         setShowToast({
           error: true,
-          label: t("CS_PT_NO_PROPERTIES_FOUND"),
+          label: isCitizen ? t("NDC_SEARCH_WITH_LOGIN_MOBILE") : t("CS_PT_NO_PROPERTIES_FOUND"),
         });
       }
       setIsSearching(false);
@@ -678,8 +682,9 @@ export const PropertySearchNSummary = ({ config, onSelect, formData }) => {
                     <label>{t("PT_OWNER_MOB_NO_LABEL")}</label>
                     <TextInput
                       type="mobileNumber"
+                      maxLength={10}
                       value={mobileNumber}
-                      onChange={(e) => setMobileNumber(e.target.value)}
+                      onChange={(e) => setMobileNumber(e.target.value.replace(/\D/g, "").slice(0, 10))}
                       placeholder={t("CORE_COMMON_MOBILE_NUMBER_PLACEHOLDER")}
                     />
                   </div>
@@ -805,14 +810,6 @@ export const PropertySearchNSummary = ({ config, onSelect, formData }) => {
               </div>
             )}
 
-            {/* Zero Results Feedback */}
-            {!isSearching && hasSearched && searchResults.length === 0 && (
-              <div style={{ padding: "12px", background: "#fff3cd", border: "1px solid #ffeeba", borderRadius: "4px", color: "#856404", fontSize: "13px", marginTop: "10px" }}>
-                {isCitizen
-                  ? t("NDC_SEARCH_WITH_LOGIN_MOBILE")
-                  : t("CS_PT_NO_PROPERTIES_FOUND")}
-              </div>
-            )}
           </div>
         )}
 

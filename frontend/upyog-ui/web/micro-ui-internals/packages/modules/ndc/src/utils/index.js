@@ -348,13 +348,18 @@ export const formatOrderedNdcDetails = (list = []) => {
  * @returns {Promise<void>} Resolves once the generated PDF URL is opened.
  */
 export const downloadNDCCertificate = async (tenantId, application) => {
-  if (!tenantId || !application) return;
+  if (!tenantId || !application) {
+    throw new Error("NDC_CERTIFICATE_DOWNLOAD_FAILED");
+  }
   const response = await Digit.PaymentService.generatePdf(tenantId, { Applications: [application] }, "ndc-certificate");
   const fileStoreId = response?.filestoreIds?.[0];
-  if (!fileStoreId) return;
+  if (!fileStoreId) {
+    throw new Error("NDC_CERTIFICATE_DOWNLOAD_FAILED");
+  }
   const fileStore = await Digit.PaymentService.printReciept(tenantId, { fileStoreIds: fileStoreId });
   const pdfUrl = fileStore?.[fileStoreId];
-  if (pdfUrl) {
-    window.open(pdfUrl, "_blank", "noopener,noreferrer");
+  if (!pdfUrl) {
+    throw new Error("NDC_CERTIFICATE_DOWNLOAD_FAILED");
   }
+  window.open(pdfUrl, "_blank", "noopener,noreferrer");
 };
