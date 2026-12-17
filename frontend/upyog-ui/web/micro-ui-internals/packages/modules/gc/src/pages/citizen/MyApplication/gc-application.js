@@ -18,7 +18,7 @@ const GCApplication = ({ application, tenantId }) => {
   const { t } = useTranslation();
   const navigate = Digit.Hooks.useCustomNavigate();
 
-  const applicant = application?.applicantDetails?.[0] || {};
+  const applicant = application?.ownerDetails?.[0] || {};
   const mobileNumber = applicant?.mobileNumber || application?.mobileNumber || t("CS_NA");
 
   const appNo = application?.applicationNo || t("CS_NA");

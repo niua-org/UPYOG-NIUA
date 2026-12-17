@@ -131,9 +131,9 @@ const GCEdit = () => {
     setParams(formParams);
   }, [application, setParams]);
 
-  const handleSubmit = async (options = {}) => {
+  const handleSubmit = async () => {
     try {
-      const formdata = GCApiToFormData(application, { ...params, updateOwnerUser: Boolean(options?.updateOwner) });
+      const formdata = GCApiToFormData(application, params);
       const applicationStatus = application?.status;
 
       if (applicationStatus === "EDIT_APPLICATION") {

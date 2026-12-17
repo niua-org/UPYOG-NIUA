@@ -82,9 +82,9 @@ const CreateApplication = () => {
     queryClient.invalidateQueries("GC_Create_Emp");
   };
 
-  const handleSubmit = async (options = {}) => {
+  const handleSubmit = async () => {
     try {
-      const formdata = GCDataConvert({ ...params, updateOwnerUser: Boolean(options?.updateOwner) });
+      const formdata = GCDataConvert(params);
       const apps = formdata?.garbageApplications || [];
 
       apps.forEach((targetApp) => {

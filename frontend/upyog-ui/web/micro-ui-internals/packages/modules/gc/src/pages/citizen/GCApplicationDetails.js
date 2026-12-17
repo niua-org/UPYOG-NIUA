@@ -25,6 +25,7 @@ import {
   isApprovedApplicationStatus,
   formatDisplayDate,
   formatFloor,
+  formatDobDisplay,
   getWorkflowBusinessId,
 } from "../../utils";
 
@@ -54,11 +55,12 @@ const GCTenantsSection = ({ childApps, isEmployee }) => {
       {childApps.map((child, cIdx) => {
         const childAppNo = child?.applicationNo || t("CS_NA");
         const childFloor = child?.floorNo;
-        const childApplicant = child?.applicantDetails?.[0] || {};
+        const childApplicant = child?.ownerDetails?.[0] || {};
         const childName = childApplicant?.applicantName || child?.name || t("CS_NA");
         const childMobile = childApplicant?.mobileNumber || child?.mobileNumber || t("CS_NA");
         const childEmail = childApplicant?.emailId || child?.emailId || null;
         const childGender = childApplicant?.gender || "";
+        const childDob = formatDobDisplay(childApplicant?.dateOfBirth);
         const childGuardian = childApplicant?.guardianName || "";
         const childRelationship = childApplicant?.relationShipType || "";
         const childLocation = child?.propertyLocation || {};
@@ -132,6 +134,7 @@ const GCTenantsSection = ({ childApps, isEmployee }) => {
                   {renderKVCell("GC_FLOOR_UNIT", formatFloor(childFloor, t))}
                   {renderKVCell("GC_MOBILE_NUMBER", childMobile)}
                   {childEmail && renderKVCell("GC_EMAIL_ID", childEmail)}
+                  {renderKVCell("GC_DOB", childDob)}
                   {renderKVCell("GC_GENDER", childGender ? t(`COMMON_GENDER_${childGender}`) : "")}
                   {renderKVCell("GC_GUARDIAN_NAME", childGuardian)}
                   {renderKVCell("GC_RELATIONSHIP", childRelationship ? t(`GC_RELATION_${childRelationship}`) : "")}
@@ -416,7 +419,7 @@ const GCApplicationDetails = ({ isEmployee = false }) => {
   const connStatus = appData?.connectionStatus || null;
   const specs = appData?.garbageSpecification || {};
   const propertyType = specs?.propertyType || null;
-  const ownerMobileOnApp = appData?.applicantDetails?.[0]?.mobileNumber;
+  const ownerMobileOnApp = appData?.ownerDetails?.[0]?.mobileNumber;
   const coOwners = Array.isArray(appData?.additionalDetail?.coOwners) ? appData.additionalDetail.coOwners : [];
   const isCoOwnerMatch =
     propertyType === "OWNER" &&

@@ -81,9 +81,9 @@ const GCCreate = () => {
     queryClient.invalidateQueries("GC_Create");
   };
 
-  const handleSubmit = async (options = {}) => {
+  const handleSubmit = async () => {
     try {
-      const formdata = GCDataConvert({ ...params, updateOwnerUser: Boolean(options?.updateOwner) });
+      const formdata = GCDataConvert(params);
       
       mutation.mutate(formdata, {
         onSuccess: (response) => {

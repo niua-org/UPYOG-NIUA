@@ -139,17 +139,22 @@ const ApplicantDetails = ({ t, config, onSelect, formData, renewApplication = {}
     onSelect(config.key, applicantDetails, false);
   };
 
+  const isDisabled =
+    !applicantName ||
+    !mobileNumber ||
+    !emailId ||
+    (config?.additionaFields?.gender && !gender) ||
+    (config?.additionaFields?.dateofBirth && !dateOfBirth) ||
+    (config?.additionaFields?.guardianName && !guardianName) ||
+    (config?.additionaFields?.guardianName && !relationShipType);
+
   return (
     <React.Fragment>
     <FormStep
       config={config}
       onSelect={goNext}
       t={t}
-      isDisabled={!applicantName || 
-        !mobileNumber || 
-        (config?.additionaFields?.guardianName)?!guardianName:null  || 
-        (config?.additionaFields?.dateofBirth) ? !dateOfBirth:null  || 
-        (config?.additionaFields?.gender) ? !gender:null}
+      isDisabled={isDisabled}
     >
       <div>
         <CardLabel>{`${t(labels?.applicantName || "COMMON_APPLICANT_NAME")}`} <span className="astericColor">*</span></CardLabel>

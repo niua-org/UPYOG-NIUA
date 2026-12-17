@@ -58,18 +58,18 @@ export const TableConfig = (t) => ({
       {
         Header: t("GC_OWNER_NAME"),
         Cell: ({ row }) => {
-          const name = row.original.searchData?.applicantDetails?.[0]?.applicantName || row.original.searchData?.name;
+          const name = row.original.searchData?.ownerDetails?.[0]?.applicantName || row.original.searchData?.name;
           return GetCell(name || t("CS_NA"));
         },
-        mobileCell: (original) => GetMobCell(original.searchData?.applicantDetails?.[0]?.applicantName || original.searchData?.name || t("CS_NA")),
+        mobileCell: (original) => GetMobCell(original.searchData?.ownerDetails?.[0]?.applicantName || original.searchData?.name || t("CS_NA")),
       },
       {
         Header: t("GC_MOBILE_NUMBER"),
         Cell: ({ row }) => {
-          const mobile = row.original.searchData?.applicantDetails?.[0]?.mobileNumber || row.original.searchData?.mobileNumber;
+          const mobile = row.original.searchData?.ownerDetails?.[0]?.mobileNumber || row.original.searchData?.mobileNumber;
           return GetCell(mobile || t("CS_NA"));
         },
-        mobileCell: (original) => GetMobCell(original.searchData?.applicantDetails?.[0]?.mobileNumber || original.searchData?.mobileNumber || t("CS_NA")),
+        mobileCell: (original) => GetMobCell(original.searchData?.ownerDetails?.[0]?.mobileNumber || original.searchData?.mobileNumber || t("CS_NA")),
       },
       {
         Header: t("ES_INBOX_LOCALITY"),

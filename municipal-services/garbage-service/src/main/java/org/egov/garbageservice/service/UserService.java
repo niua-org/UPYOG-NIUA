@@ -1,5 +1,6 @@
 package org.egov.garbageservice.service;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -26,8 +27,8 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 /**
- * Service managing user creation, lookup, and search enrichment via eGov User Service.
- * Method naming and patterns aligned with tp-services.
+ * Service managing user creation, lookup, and search enrichment via user v2.
+ * Calls run only when {@code egov.user.v2.enabled} is true.
  */
 @Service
 @Slf4j
@@ -70,7 +71,7 @@ public class UserService {
      * @return User object or null
      */
     public User fetchExistingUserByMobile(String tenantId, String mobileNumber, RequestInfo requestInfo) {
-        if (StringUtils.isBlank(mobileNumber)) {
+        if (!userV2Enabled() || StringUtils.isBlank(mobileNumber)) {
             return null;
         }
 
@@ -78,8 +79,7 @@ public class UserService {
         userSearchRequest.setMobileNumber(mobileNumber);
         userSearchRequest.setUserType(GrbgConstants.USER_TYPE_CITIZEN);
 
-        StringBuilder uri = new StringBuilder(config.getUserServiceHostUrl())
-                .append(config.getUserSearchEndpoint());
+        StringBuilder uri = userV2Uri(config.getUserV2SearchPath());
 
         UserDetailResponse userDetailResponse = userUtil.userCall(userSearchRequest, uri);
         if (userDetailResponse == null || CollectionUtils.isEmpty(userDetailResponse.getUser())) {
@@ -98,14 +98,16 @@ public class UserService {
      * @return created User
      */
     public User createUserHandler(RequestInfo requestInfo, ApplicantDetail applicantDetail, String tenantId) {
+        if (!userV2Enabled()) {
+            log.info("User v2 is disabled. Skipping user create");
+            return null;
+        }
         String stateTenantId = UserUtil.getStateLevelTenant(tenantId);
         Role role = userUtil.getCitizenRole();
         role.setTenantId(stateTenantId);
         User user = convertApplicantToUserRequest(applicantDetail, role, stateTenantId);
 
-        StringBuilder uri = new StringBuilder(config.getUserServiceHostUrl())
-                .append(config.getUserContextPath())
-                .append(config.getUserCreatePath());
+        StringBuilder uri = userV2Uri(config.getUserV2CreatePath());
 
         CreateUserRequest userRequest = CreateUserRequest.builder()
                 .requestInfo(requestInfo)
@@ -124,7 +126,7 @@ public class UserService {
     }
 
     /**
-     * Updates an existing citizen with the applicant name and email supplied on the application.
+     * Updates an existing citizen through /user/users/_updatenovalidate.
      *
      * @param requestInfo request context
      * @param existing user already registered for this mobile number
@@ -136,6 +138,10 @@ public class UserService {
         if (existing == null) {
             return null;
         }
+        if (!userV2Enabled()) {
+            log.info("User v2 is disabled. Skipping user update");
+            return existing;
+        }
         String stateTenantId = UserUtil.getStateLevelTenant(tenantId);
         if (applicantDetail != null && StringUtils.isNotBlank(applicantDetail.getApplicantName())) {
             existing.setName(applicantDetail.getApplicantName().trim());
@@ -145,6 +151,12 @@ public class UserService {
         }
         if (applicantDetail != null && StringUtils.isNotBlank(applicantDetail.getGender())) {
             existing.setGender(applicantDetail.getGender().trim());
+        }
+        if (applicantDetail != null && StringUtils.isNotBlank(applicantDetail.getDateOfBirth())) {
+            Long dobEpoch = parseDateToEpoch(applicantDetail.getDateOfBirth());
+            if (dobEpoch != null) {
+                existing.setDob(dobEpoch);
+            }
         }
         if (applicantDetail != null && StringUtils.isNotBlank(applicantDetail.getGuardianName())) {
             existing.setFatherOrHusbandName(applicantDetail.getGuardianName().trim());
@@ -173,9 +185,7 @@ public class UserService {
             existing.setRoles(Collections.singletonList(role));
         }
 
-        StringBuilder uri = new StringBuilder(config.getUserServiceHostUrl())
-                .append(config.getUserContextPath())
-                .append(config.getUserUpdatePath());
+        StringBuilder uri = userV2Uri(config.getUserV2UpdatePath());
 
         CreateUserRequest userRequest = CreateUserRequest.builder()
                 .requestInfo(requestInfo)
@@ -198,6 +208,7 @@ public class UserService {
         user.setUserName(applicant.getMobileNumber());
         user.setMobileNumber(applicant.getMobileNumber());
         user.setAltContactNumber(applicant.getAlternateNumber());
+        user.setAlternatemobilenumber(applicant.getAlternateNumber());
         user.setEmailId(applicant.getEmailId());
         user.setGender(applicant.getGender());
         user.setFatherOrHusbandName(applicant.getGuardianName());
@@ -240,8 +251,14 @@ public class UserService {
      * @return UserDetailResponse
      */
     public UserDetailResponse searchUser(UserSearchRequest userSearchRequest) {
-        StringBuilder uri = new StringBuilder(config.getUserServiceHostUrl())
-                .append(config.getUserSearchEndpoint());
+        if (!userV2Enabled()) {
+            log.debug("User v2 is disabled. Skipping user search");
+            return new UserDetailResponse();
+        }
+        if (userSearchRequest != null && !userSearchRequest.isExcludeAddressDetails()) {
+            userSearchRequest.setExcludeAddressDetails(true);
+        }
+        StringBuilder uri = userV2Uri(config.getUserV2SearchPath());
         return userUtil.userCall(userSearchRequest, uri);
     }
 
@@ -306,37 +323,55 @@ public class UserService {
             uuidsToFetch.add(application.getOwnerUuid());
         }
 
-        if (uuidsToFetch.isEmpty()) {
+        if (!uuidsToFetch.isEmpty()) {
+            String stateTenantId = UserUtil.getStateLevelTenant(
+                    StringUtils.isNotBlank(application.getTenantId()) ? application.getTenantId()
+                            : (criteria != null ? criteria.getTenantId() : null));
+
+            UserSearchRequest userSearchRequest = UserSearchRequest.builder()
+                    .requestInfo(requestInfo != null ? requestInfo : RequestInfo.builder().build())
+                    .tenantId(stateTenantId)
+                    .uuid(uuidsToFetch)
+                    .build();
+
+            UserDetailResponse userDetailResponse = getUser(userSearchRequest);
+            if (userDetailResponse != null && !CollectionUtils.isEmpty(userDetailResponse.getUser())) {
+                Map<String, User> userMap = userDetailResponse.getUser().stream()
+                        .filter(u -> u != null && u.getUuid() != null)
+                        .collect(Collectors.toMap(User::getUuid, (User u) -> u, (a, b) -> a));
+
+                // If tenant application, primary applicant is tenant; otherwise owner
+                String targetUuid = StringUtils.isNotBlank(application.getTenantUuid())
+                        ? application.getTenantUuid()
+                        : application.getOwnerUuid();
+
+                User primaryUser = userMap.get(targetUuid);
+                if (primaryUser != null) {
+                    ApplicantDetail applicantDetail = convertUserToApplicantDetail(primaryUser, targetUuid,
+                            application.getApplicationNo(), application.getAuditDetails());
+                    application.setApplicantDetails(Collections.singletonList(applicantDetail));
+                }
+            }
+        }
+        applyStoredOwnerDetails(application);
+    }
+
+    /**
+     * Uses owner details saved on the application when they are present.
+     * Temporary until the user record and the owner name are the same.
+     */
+    private void applyStoredOwnerDetails(GarbageApplication application) {
+        if (application == null || application.getAdditionalDetail() == null) {
             return;
         }
-
-        String stateTenantId = UserUtil.getStateLevelTenant(
-                StringUtils.isNotBlank(application.getTenantId()) ? application.getTenantId()
-                        : (criteria != null ? criteria.getTenantId() : null));
-
-        UserSearchRequest userSearchRequest = UserSearchRequest.builder()
-                .requestInfo(requestInfo != null ? requestInfo : RequestInfo.builder().build())
-                .tenantId(stateTenantId)
-                .uuid(uuidsToFetch)
-                .build();
-
-        UserDetailResponse userDetailResponse = getUser(userSearchRequest);
-        if (userDetailResponse != null && !CollectionUtils.isEmpty(userDetailResponse.getUser())) {
-            Map<String, User> userMap = userDetailResponse.getUser().stream()
-                    .filter(u -> u != null && u.getUuid() != null)
-                    .collect(Collectors.toMap(User::getUuid, (User u) -> u, (a, b) -> a));
-
-            // If tenant application, primary applicant is tenant; otherwise owner
-            String targetUuid = StringUtils.isNotBlank(application.getTenantUuid())
-                    ? application.getTenantUuid()
-                    : application.getOwnerUuid();
-
-            User primaryUser = userMap.get(targetUuid);
-            if (primaryUser != null) {
-                ApplicantDetail applicantDetail = convertUserToApplicantDetail(primaryUser, targetUuid,
-                        application.getApplicationNo(), application.getAuditDetails());
-                application.setApplicantDetails(Collections.singletonList(applicantDetail));
-            }
+        JsonNode stored = application.getAdditionalDetail().get("ownerDetails");
+        if (stored == null || !stored.isArray() || stored.isEmpty()) {
+            return;
+        }
+        List<ApplicantDetail> owners = mapper.convertValue(stored,
+                mapper.getTypeFactory().constructCollectionType(List.class, ApplicantDetail.class));
+        if (!CollectionUtils.isEmpty(owners)) {
+            application.setApplicantDetails(owners);
         }
     }
 
@@ -382,6 +417,17 @@ public class UserService {
                 .userType(GrbgConstants.USER_TYPE_CITIZEN)
                 .tenantId(tenantId)
                 .active(true)
+                .excludeAddressDetails(true)
                 .build();
+    }
+
+    private boolean userV2Enabled() {
+        return config.isUserV2Enabled();
+    }
+
+    private StringBuilder userV2Uri(String path) {
+        return new StringBuilder(config.getUserServiceHostUrl())
+                .append(config.getUserContextPath())
+                .append(path);
     }
 }

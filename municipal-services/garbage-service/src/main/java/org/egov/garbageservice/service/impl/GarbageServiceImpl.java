@@ -1,6 +1,7 @@
 package org.egov.garbageservice.service.impl;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.egov.common.contract.request.RequestInfo;
@@ -134,13 +135,7 @@ public class GarbageServiceImpl implements GarbageService {
 
                 if (primaryApplicant != null && StringUtils.isNotBlank(primaryApplicant.getMobileNumber())) {
                     User ownerUser = userService.fetchExistingUser(app.getTenantId(), primaryApplicant, requestInfo);
-                    if (ownerUser == null) {
-                        ownerUser = userService.createUserHandler(requestInfo, primaryApplicant, app.getTenantId());
-                    } else if (Boolean.TRUE.equals(primaryApplicant.getUpdateUser())) {
-                        assertCallerCanUpdateUser(requestInfo, ownerUser);
-                        ownerUser = userService.updateUserHandler(requestInfo, ownerUser, primaryApplicant, app.getTenantId());
-                    }
-                    if (ownerUser != null) {
+                    if (ownerUser != null && StringUtils.isNotBlank(ownerUser.getUuid())) {
                         app.setOwnerUuid(ownerUser.getUuid());
                         commonOwnerUuid = ownerUser.getUuid();
                     }
@@ -216,6 +211,7 @@ public class GarbageServiceImpl implements GarbageService {
                 app.setWorkflow(WorkflowRequest.builder().action(GrbgConstants.ACTION_APPLY).build());
             }
             app.setConnectionStatus(GrbgConstants.SERVICE_STATUS_INACTIVE);
+            storeOwnerDetails(app);
             workflowService.updateWorkflowStatus(requestInfo, app);
             if (GrbgConstants.STATUS_APPROVED.equalsIgnoreCase(app.getStatus())) {
                 app.setConnectionStatus(GrbgConstants.STATUS_ACTIVE);
@@ -276,7 +272,8 @@ public class GarbageServiceImpl implements GarbageService {
             ApplicantDetail primaryApplicant = CollectionUtils.isEmpty(app.getApplicantDetails())
                     ? null
                     : app.getApplicantDetails().get(0);
-            if (primaryApplicant != null
+            if (!Boolean.TRUE.equals(existingApp.getIsOwner())
+                    && primaryApplicant != null
                     && Boolean.TRUE.equals(primaryApplicant.getUpdateUser())
                     && StringUtils.isNotBlank(primaryApplicant.getMobileNumber())) {
                 String userTenantId = StringUtils.isNotBlank(app.getTenantId()) ? app.getTenantId() : existingApp.getTenantId();
@@ -296,6 +293,7 @@ public class GarbageServiceImpl implements GarbageService {
 
             String action = app.getWorkflow() != null ? app.getWorkflow().getAction() : null;
             mergePreservedApplicationFields(app, existingApp, action, userUuid, now);
+            storeOwnerDetails(app);
 
             if (GrbgConstants.ACTION_DISCONNECT.equalsIgnoreCase(action)) {
                 validateLifecycleInitiation(existingApp, GrbgConstants.ACTION_DISCONNECT, requestInfo);
@@ -347,6 +345,20 @@ public class GarbageServiceImpl implements GarbageService {
         }
         ResponseInfo responseInfo = responseInfoFactory.createResponseInfoFromRequestInfo(requestInfo, true);
         return GarbageResponse.of(responseInfo, garbageRequest.getGarbageApplications());
+    }
+
+    /**
+     * Keeps the submitted owner details on the application until the user name and owner name match.
+     */
+    private void storeOwnerDetails(GarbageApplication app) {
+        if (app == null || CollectionUtils.isEmpty(app.getApplicantDetails())) {
+            return;
+        }
+        ObjectNode details = app.getAdditionalDetail() != null && app.getAdditionalDetail().isObject()
+                ? ((ObjectNode) app.getAdditionalDetail()).deepCopy()
+                : objectMapper.createObjectNode();
+        details.set("ownerDetails", objectMapper.valueToTree(app.getApplicantDetails()));
+        app.setAdditionalDetail(details);
     }
 
     private void mergePreservedApplicationFields(GarbageApplication app, GarbageApplication existingApp,
@@ -873,13 +885,15 @@ public class GarbageServiceImpl implements GarbageService {
             throw new CustomException(GrbgConstants.ERROR_UNAUTHORIZED_CONNECTION_ACTION,
                     "User context is required to update a user profile");
         }
+        String callerType = requestInfo.getUserInfo().getType();
         if (hasWorkflowRole(requestInfo.getUserInfo())
-                || GrbgConstants.USER_TYPE_EMPLOYEE.equalsIgnoreCase(requestInfo.getUserInfo().getType())
+                || GrbgConstants.USER_TYPE_EMPLOYEE.equalsIgnoreCase(callerType)
+                || GrbgConstants.USER_TYPE_CITIZEN.equalsIgnoreCase(callerType)
                 || user.getUuid().equalsIgnoreCase(requestInfo.getUserInfo().getUuid())) {
             return;
         }
         throw new CustomException(GrbgConstants.ERROR_UNAUTHORIZED_CONNECTION_ACTION,
-                "A profile can be updated only by that user or a garbage employee");
+                "A profile can be updated only by a citizen, that user, or a garbage employee");
     }
 
     private void assertLinkedApplicationUser(GarbageApplication existingApp, User user) {

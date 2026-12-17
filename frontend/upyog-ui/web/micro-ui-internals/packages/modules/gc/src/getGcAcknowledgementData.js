@@ -1,4 +1,4 @@
-import { formatFloor } from "./utils";
+import { formatFloor, formatDobDisplay } from "./utils";
 
 const capitalize = (text = "") => text.charAt(0).toUpperCase() + text.slice(1);
 
@@ -32,7 +32,7 @@ const getGcAcknowledgementData = async (application = {}, tenantInfo, t) => {
       ? appObj.childGarbageApplications
       : [];
 
-  const applicant = appObj?.applicantDetails?.[0] || {};
+  const applicant = appObj?.ownerDetails?.[0] || {};
   const propertyLocation = appObj?.propertyLocation || {};
   const garbageSpec = appObj?.garbageSpecification || {};
   const isTenantApplication =
@@ -78,6 +78,7 @@ const getGcAcknowledgementData = async (application = {}, tenantInfo, t) => {
           ? [{ title: t("GC_ALT_MOBILE_NUMBER"), value: getValue(applicant.alternateNumber, t) }]
           : []),
         { title: t(isTenantApplication ? "GC_TENANT_EMAIL_ID" : "GC_EMAIL_ID"), value: getValue(applicant?.emailId || appObj?.emailId, t) },
+        { title: t("GC_DOB"), value: formatDobDisplay(applicant?.dateOfBirth) || t("CS_NA") },
         {
           title: t("GC_GENDER"),
           value: applicant?.gender ? t(`COMMON_GENDER_${applicant.gender}`) : t("CS_NA"),
@@ -104,7 +105,7 @@ const getGcAcknowledgementData = async (application = {}, tenantInfo, t) => {
       ],
     },
     ...tenantApps.map((tApp, idx) => {
-      const tApplicant = tApp?.applicantDetails?.[0] || {};
+      const tApplicant = tApp?.ownerDetails?.[0] || {};
       const tSpec = tApp?.garbageSpecification || {};
       const tFloor = tApp?.floorNo;
       return {

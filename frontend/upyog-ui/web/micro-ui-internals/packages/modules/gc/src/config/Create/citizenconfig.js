@@ -51,24 +51,25 @@ export const commonConfig = [
                     mobileNumber: "GC_MOBILE_NUMBER",
                     alternateNumber: "GC_ALT_MOBILE_NUMBER",
                     gender: "GC_GENDER",
+                    dateOfBirth: "GC_DOB",
                     guardianName: "GC_GUARDIAN_NAME",
                     relationShipType: "GC_RELATIONSHIP",
                     emailId: "GC_EMAIL_ID"
                 },
                 disableFields: {
-                    applicantName: true,
+                    applicantName: false,
                     mobileNumber: true,
-                    alternateNumber: true,
-                    gender: true,
-                    dateOfBirth: true,
-                    dateofBirth: true,
-                    guardianName: true,
-                    relationShipType: true,
-                    emailId: true
+                    alternateNumber: false,
+                    gender: false,
+                    dateOfBirth: false,
+                    dateofBirth: false,
+                    guardianName: false,
+                    relationShipType: false,
+                    emailId: false
                 },
                 additionaFields: {
                     gender: true,
-                    dateofBirth: false,
+                    dateofBirth: true,
                     guardianName: true,
                     relationShipType: true
                 },

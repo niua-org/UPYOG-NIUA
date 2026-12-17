@@ -14,7 +14,7 @@ import org.egov.tracer.annotations.CustomSafeHtml;
 @Builder(toBuilder = true)
 @NoArgsConstructor
 /**
- * Applicant person details from the payload structure (applicantDetails array).
+ * Person details from the garbage payload ownerDetails array.
  * Canonical person name field is {@code applicantName}.
  * Gender and relationShipType accept a plain string or an object with {@code code}.
  */

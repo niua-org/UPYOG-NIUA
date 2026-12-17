@@ -66,13 +66,18 @@ export const setApplicantDetails = (data) => {
     owners = [data.owner];
   }
 
-  data.owners = owners.map((owner) => ({
-    ...owner,
-    applicantName: owner?.applicantName || "",
-    gender: extractCode(owner?.gender),
-    relationShipType: extractCode(owner?.relationShipType),
-    guardianName: owner?.guardianName || "",
-  }));
+  data.owners = owners.map((owner) => {
+    const ownerFields = { ...(owner || {}) };
+    delete ownerFields.updateUser;
+    delete ownerFields.createUser;
+    return {
+      ...ownerFields,
+      applicantName: owner?.applicantName || "",
+      gender: extractCode(owner?.gender),
+      relationShipType: extractCode(owner?.relationShipType),
+      guardianName: owner?.guardianName || "",
+    };
+  });
   return data;
 };
 
@@ -171,9 +176,6 @@ export const setDocumentsDetails = (data) => {
  */
 export const GCDataConvert = (data) => {
   data = setApplicantDetails(data);
-  if (data?.updateOwnerUser && Array.isArray(data.owners)) {
-    data.owners = data.owners.map((owner) => ({ ...owner, updateUser: true }));
-  }
   data = setPropertyLocationDetails(data);
   data = setGarbageSpecificationDetails(data);
   data = setDocumentsDetails(data);
@@ -207,13 +209,17 @@ export const GCDataConvert = (data) => {
         }
       : undefined;
 
+  const sessionUser = Digit.UserService.getUser()?.info || {};
+  const ownerUuid = sessionUser.type === "CITIZEN" ? sessionUser.uuid : undefined;
+
   const ownerApp = {
     tenantId,
     isOwner: true,
+    ...(ownerUuid ? { ownerUuid } : {}),
     floorNo: ownerFloorNo,
     oldGarbageNo: data.garbageSpecification?.oldGarbageNo || undefined,
     propertyId: data?.propertyLocation?.propertyId,
-    applicantDetails: data?.owners,
+    ownerDetails: data?.owners,
     propertyLocation: data.propertyLocation,
     ...(additionalDetail ? { additionalDetail } : {}),
     garbageSpecification: {
@@ -244,12 +250,13 @@ export const GCDataConvert = (data) => {
       isOwner: false,
       floorNo: tFloorNo,
       propertyId: data?.propertyLocation?.propertyId,
-      applicantDetails: [
+      ownerDetails: [
         {
           applicantName: tenant?.name || "",
           mobileNumber: tenant?.mobileNumber || "",
           emailId: tenant?.email || "",
           gender: extractCode(tenant?.gender),
+          dateOfBirth: tenant?.dateOfBirth || "",
           guardianName: tenant?.guardianName || "",
           relationShipType: extractCode(tenant?.relationShipType),
           permanentAddress: tenant?.address || "",
@@ -349,7 +356,7 @@ export const downloadGCAcknowledgement = async (application, tenants, t) => {
 /** Maps a garbage application from the API into wizard form values. */
 export const GCApiToFormParams = (application) => {
   if (!application) return {};
-  const applicant = application?.applicantDetails?.[0] || {};
+  const applicant = application?.ownerDetails?.[0] || {};
   const loc = application?.propertyLocation || {};
   const spec = application?.garbageSpecification || {};
   const childApps = Array.isArray(application?.childGarbageApplications) ? application.childGarbageApplications : [];
@@ -370,7 +377,7 @@ export const GCApiToFormParams = (application) => {
     code ? { code, name: code, value: code, i18nKey: i18nPrefix ? `${i18nPrefix}${String(code).toUpperCase()}` : code } : "";
 
   const tenants = childApps.map((child) => {
-    const cApplicant = child?.applicantDetails?.[0] || {};
+    const cApplicant = child?.ownerDetails?.[0] || {};
     return {
       id: child?.applicationNo || String(child?.id || ""),
       floorNo: child?.floorNo || "",
@@ -378,6 +385,7 @@ export const GCApiToFormParams = (application) => {
       mobileNumber: cApplicant?.mobileNumber || "",
       email: cApplicant?.emailId || "",
       gender: cApplicant?.gender || "",
+      dateOfBirth: cApplicant?.dateOfBirth || "",
       guardianName: cApplicant?.guardianName || "",
       relationShipType: cApplicant?.relationShipType || "",
       address: cApplicant?.permanentAddress || "",
@@ -477,10 +485,10 @@ export const GCApiToFormParams = (application) => {
 export const GCApiToFormData = (application, params) => {
   const updatedApplication = { ...application };
 
-  const existingApplicant = application?.applicantDetails?.[0] || {};
+  const existingApplicant = application?.ownerDetails?.[0] || {};
   const ownerInput = params?.owner || {};
   const resolvedName = ownerInput.applicantName ?? existingApplicant.applicantName ?? "";
-  updatedApplication.applicantDetails = [
+  updatedApplication.ownerDetails = [
     {
       ...existingApplicant,
       ...ownerInput,
@@ -492,7 +500,6 @@ export const GCApiToFormData = (application, params) => {
       alternateNumber: ownerInput.alternateNumber ?? existingApplicant.alternateNumber ?? "",
       emailId: ownerInput.emailId ?? existingApplicant.emailId ?? "",
       dateOfBirth: ownerInput.dateOfBirth ?? existingApplicant.dateOfBirth ?? "",
-      ...(params?.updateOwnerUser ? { updateUser: true } : {}),
     },
   ];
 
@@ -737,6 +744,40 @@ export const formatOwnerDob = (dob) => {
 };
 
 /**
+ * Formats a date of birth for display as dd-mm-yyyy, for example 15-05-1995.
+ * Accepts an epoch, yyyy-mm-dd, dd/mm/yyyy, or dd-mm-yyyy. Returns "" when missing or invalid.
+ * Stored form and API values stay yyyy-mm-dd.
+ * @param {number|string|null|undefined} dob
+ * @returns {string}
+ */
+export const formatDobDisplay = (dob) => {
+  if (dob === null || dob === undefined || dob === "") return "";
+  const raw = String(dob).trim();
+  const dayFirst = raw.match(/^(\d{2})[-/](\d{2})[-/](\d{4})$/);
+  if (dayFirst) {
+    const [, day, month, year] = dayFirst;
+    return isCalendarDate(year, month, day) ? `${day}-${month}-${year}` : "";
+  }
+  const yearFirst = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (yearFirst) {
+    const [, year, month, day] = yearFirst;
+    return isCalendarDate(year, month, day) ? `${day}-${month}-${year}` : "";
+  }
+  const iso = formatOwnerDob(dob);
+  if (!iso) return "";
+  const [year, month, day] = iso.split("-");
+  return `${day}-${month}-${year}`;
+};
+
+const isCalendarDate = (year, month, day) => {
+  const y = Number(year);
+  const m = Number(month);
+  const d = Number(day);
+  const probe = new Date(y, m - 1, d);
+  return probe.getFullYear() === y && probe.getMonth() === m - 1 && probe.getDate() === d;
+};
+
+/**
  * Extracts active property owners from a PT Property object sorted by ownerSequence.
  * When PT `additionalDetails.owners` is present, it is treated as the source of truth
  * for owner profile fields (name, email, gender, guardian, relationship, permanentAddress)
@@ -778,7 +819,7 @@ export const getActivePropertyOwners = (property) => {
               fatherOrHusbandName: detailOwner.fatherOrHusbandName || "",
               relationship: detailOwner.relationship || "",
               altContactNumber: detailOwner.altContactNumber || "",
-              dob: detailOwner.dob ?? null,
+              dob: detailOwner.dob ?? detailOwner.dateOfBirth ?? rawOwner?.dob ?? null,
               additionalDetails: {
                 ...(rawOwner?.additionalDetails || {}),
                 ...(detailOwner?.additionalDetails || {}),
@@ -821,4 +862,80 @@ export const mapPtOwnerToOwnerInfo = (owner) => {
     fatherOrHusbandName: owner.fatherOrHusbandName || "",
     relationship: owner.relationship || "",
   };
+};
+
+/**
+ * Updates the logged-in owner profile from the garbage owner form.
+ * Posts to /user/profile/_update and writes the saved fields back into the session.
+ *
+ * @param {object} owner owner form values from the check page
+ * @returns {Promise<object>} profile update response
+ */
+export const updateOwnerProfile = async (owner = {}) => {
+  const userInfo = Digit.UserService.getUser()?.info || {};
+  const stateCode = Digit.ULBService.getStateId();
+  const gender = extractCode(owner.gender) || userInfo.gender;
+  const dateOfBirth = formatOwnerDob(owner.dateOfBirth);
+  const dob = dateOfBirth ? dateOfBirth.split("-").reverse().join("/") : userInfo.dob;
+  const payload = {
+    id: userInfo.id,
+    uuid: userInfo.uuid,
+    userName: userInfo.userName,
+    name: owner.applicantName || userInfo.name || "",
+    mobileNumber: userInfo.mobileNumber,
+    emailId: owner.emailId ?? userInfo.emailId ?? "",
+    locale: Digit.StoreData.getCurrentLanguage(),
+    type: userInfo.type,
+    roles: userInfo.roles || [],
+    active: userInfo.active ?? true,
+    tenantId: userInfo.tenantId,
+    permanentCity: userInfo.permanentCity ?? null,
+    fatherName: userInfo.fatherName ?? "",
+    motherName: userInfo.motherName ?? "",
+    spouseName: userInfo.spouseName ?? "",
+    isIdentityVerified: userInfo.isIdentityVerified ?? false,
+    identityVerifiedDate: userInfo.identityVerifiedDate ?? null,
+    identityVerifiedSource: userInfo.identityVerifiedSource ?? null,
+    lastResyncDate: userInfo.lastResyncDate ?? null,
+    edittedCount: userInfo.edittedCount ?? null,
+    lastLoginMethod: userInfo.lastLoginMethod ?? null,
+    isProfileCompleted: userInfo.isProfileCompleted ?? false,
+    dob,
+    gender,
+    altContactNumber: owner.alternateNumber ?? userInfo.altContactNumber ?? "",
+    photo: userInfo.photo ?? "",
+    guardianName: owner.guardianName || userInfo.guardianName || "",
+  };
+
+  try {
+    const response = await Digit.UserService.updateUser(payload, stateCode);
+    const status = response?.responseInfo?.status;
+    if (status !== "SUCCESS" && status !== "200" && !response?.user) {
+      throw response;
+    }
+    const sessionUser = Digit.UserService.getUser();
+    if (sessionUser) {
+      Digit.UserService.setUser({
+        ...sessionUser,
+        info: {
+          ...sessionUser.info,
+          name: payload.name,
+          emailId: payload.emailId,
+          gender: payload.gender,
+          dob: payload.dob,
+          altContactNumber: payload.altContactNumber,
+          guardianName: payload.guardianName,
+        },
+      });
+    }
+    return response;
+  } catch (error) {
+    const message =
+      error?.response?.data?.Errors?.[0]?.message ||
+      error?.Errors?.[0]?.message ||
+      error?.response?.data?.Errors?.[0]?.description ||
+      error?.Errors?.[0]?.description ||
+      "CORE_COMMON_PROFILE_UPDATE_ERROR";
+    throw new Error(message);
+  }
 };

@@ -1,4 +1,5 @@
 import { GCServices } from "../../elements/GC";
+import { formatDobDisplay } from "../../atoms/Utils/Date";
 
 /**
  * GCSearch
@@ -21,7 +22,7 @@ export const GCSearch = {
     const app = application || {};
     const address = app?.propertyLocation || {};
     const collectionUnit = app?.garbageSpecification || {};
-    const applicant = app?.applicantDetails?.[0] || {};
+    const applicant = app?.ownerDetails?.[0] || {};
     const coOwners = Array.isArray(app?.additionalDetail?.coOwners) ? app.additionalDetail.coOwners : [];
     const primaryCoOwner = coOwners.find((co) => co?.isPrimary) || coOwners[0] || {};
     const propertyTypeCode = String(collectionUnit?.propertyType || collectionUnit?.propertyOwnerType || "").toUpperCase();
@@ -31,6 +32,7 @@ export const GCSearch = {
     const ownerAltMobile = applicant?.alternateNumber || primaryCoOwner?.alternateNumber || primaryCoOwner?.altContactNumber || "";
     const ownerEmail = applicant?.emailId || app?.emailId || primaryCoOwner?.emailId || t("CS_NA");
     const ownerGender = applicant?.gender || primaryCoOwner?.gender || "";
+    const ownerDob = formatDobDisplay(applicant?.dateOfBirth || primaryCoOwner?.dateOfBirth || primaryCoOwner?.dob);
     const ownerGuardian = applicant?.guardianName || primaryCoOwner?.guardianName || primaryCoOwner?.fatherOrHusbandName || "";
     const ownerRelationship = applicant?.relationShipType || primaryCoOwner?.relationship || primaryCoOwner?.relationShipType || "";
     const formattedAddress = [
@@ -101,6 +103,7 @@ export const GCSearch = {
           { title: isTenantApp ? "GC_TENANT_MOBILE_NO" : "GC_MOBILE_NUMBER", value: ownerMobile },
           ...(ownerAltMobile ? [{ title: "GC_ALT_MOBILE_NUMBER", value: ownerAltMobile }] : []),
           { title: isTenantApp ? "GC_TENANT_EMAIL_ID" : "GC_EMAIL_ID", value: ownerEmail },
+          { title: "GC_DOB", value: ownerDob || t("CS_NA") },
           { title: "GC_GENDER", value: ownerGender ? t(`COMMON_GENDER_${ownerGender}`) : t("CS_NA") },
           { title: "GC_GUARDIAN_NAME", value: ownerGuardian || t("CS_NA") },
           { title: "GC_RELATIONSHIP", value: ownerRelationship ? t(`GC_RELATION_${ownerRelationship}`) : t("CS_NA") },

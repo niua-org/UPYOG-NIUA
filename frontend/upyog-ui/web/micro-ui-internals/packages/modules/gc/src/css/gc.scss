@@ -1388,13 +1388,6 @@
   }
 }
 
-.gc-check-owner-consent {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-}
-
 .gc-check-user-consent {
   display: flex;
   align-items: center;
@@ -2231,10 +2224,10 @@
 .gc-tenant-notice-banner {
   padding: 12px;
   background-color: #f3f2f1;
-  border-left: 4px solid #9f1239;
+  border-left: 4px solid #d4351c;
   margin-bottom: 24px;
   font-size: 14px;
-  color: #9f1239;
+  color: #d4351c;
 }
 
 .gc-history-section {

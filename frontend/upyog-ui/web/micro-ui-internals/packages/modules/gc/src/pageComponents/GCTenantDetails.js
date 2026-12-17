@@ -14,6 +14,7 @@ const RELATION_OPTIONS = [
 ];
 
 const codeOf = (value) => (value && typeof value === "object" ? value.code || value.name || "" : value || "");
+const today = () => new Date().toISOString().split("T")[0];
 import {
   CardLabel,
   CheckBox,
@@ -22,6 +23,7 @@ import {
   CardSubHeader,
   LinkButton,
 } from "@nudmcdgnpm/digit-ui-react-components";
+import { formatOwnerDob } from "../utils";
 
 /**
  * GCTenantDetails Component
@@ -101,6 +103,7 @@ const GCTenantDetails = ({
         name: "",
         mobileNumber: "",
         email: "",
+        dateOfBirth: "",
         profileLocked: false,
         existingUser: null,
         consent: null,
@@ -128,6 +131,7 @@ const GCTenantDetails = ({
       name: "",
       mobileNumber: "",
       email: "",
+      dateOfBirth: "",
       profileLocked: false,
       existingUser: null,
       consent: null,
@@ -169,6 +173,7 @@ const GCTenantDetails = ({
           name: "",
           email: "",
           gender: "",
+          dateOfBirth: "",
           guardianName: "",
           relationShipType: "",
           address: "",
@@ -186,6 +191,7 @@ const GCTenantDetails = ({
         name: foundUser.name || "",
         email: foundUser.emailId || "",
         gender: codeOf(foundUser.gender),
+        dateOfBirth: formatOwnerDob(foundUser.dob),
         guardianName: foundUser.fatherOrHusbandName || "",
         relationShipType: codeOf(foundUser.relationship),
         address: foundUser.permanentAddress || "",
@@ -309,6 +315,7 @@ const GCTenantDetails = ({
                       name: "",
                       email: "",
                       gender: "",
+                      dateOfBirth: "",
                       guardianName: "",
                       relationShipType: "",
                       address: "",
@@ -349,6 +356,19 @@ const GCTenantDetails = ({
                   value={tenant.email}
                   placeholder={t("GC_ENTER_EMAIL_ID")}
                   onChange={(e) => handleProfileChange(tenant, "email", e.target.value)}
+                />
+              </div>
+
+              <div>
+                <CardLabel>
+                  {t("GC_DOB")} <span className="astericColor">*</span>
+                </CardLabel>
+                <TextInput
+                  type="date"
+                  name="dateOfBirth"
+                  value={tenant.dateOfBirth || ""}
+                  max={today()}
+                  onChange={(e) => updateTenantById(tenant.id, { dateOfBirth: e.target.value, updateConsent: false })}
                 />
               </div>
 

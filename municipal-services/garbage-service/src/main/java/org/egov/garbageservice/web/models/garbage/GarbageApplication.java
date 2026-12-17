@@ -132,7 +132,7 @@ public class GarbageApplication {
     @JsonProperty("connectionLog")
     private GarbageConnectionLog connectionLog;
 
-    @JsonProperty("applicantDetails")
+    @JsonProperty("ownerDetails")
     @Builder.Default
     private List<ApplicantDetail> applicantDetails = new ArrayList<>();
 

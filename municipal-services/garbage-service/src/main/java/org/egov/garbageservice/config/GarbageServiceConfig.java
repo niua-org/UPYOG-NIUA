@@ -90,17 +90,20 @@ public class GarbageServiceConfig {
     @Value("${egov.user.host}")
     private String userServiceHostUrl;
 
-    @Value("${egov.user.search.endpoint}")
-    private String userSearchEndpoint;
-
     @Value("${egov.user.context.path}")
     private String userContextPath;
 
-    @Value("${egov.user.update.path}")
-    private String userUpdatePath;
+    @Value("${egov.user.v2.enabled:true}")
+    private boolean userV2Enabled;
 
-    @Value("${egov.user.create.path}")
-    private String userCreatePath;
+    @Value("${egov.user.v2.search.path}")
+    private String userV2SearchPath;
+
+    @Value("${egov.user.v2.create.path}")
+    private String userV2CreatePath;
+
+    @Value("${egov.user.v2.update.path}")
+    private String userV2UpdatePath;
 
     @Value("${egov.pt.host}")
     private String ptHost;

@@ -44,8 +44,9 @@ public class UserUtil {
      */
     @SuppressWarnings("unchecked")
     public UserDetailResponse userCall(Object userRequest, StringBuilder uri) {
-        String dobFormat = null;
-        if (uri.toString().contains(config.getUserSearchEndpoint())) {
+        String path = uri.toString();
+        String dobFormat;
+        if (path.contains(config.getUserV2SearchPath()) || path.contains(config.getUserV2UpdatePath())) {
             dobFormat = "yyyy-MM-dd";
         } else {
             dobFormat = "dd/MM/yyyy";

@@ -3,12 +3,14 @@ import {
   CardHeader,
   CardSectionHeader,
   CheckBox,
+  CloseSvg,
+  Modal,
   SubmitBar,
 } from "@nudmcdgnpm/digit-ui-react-components";
 import { useTranslation } from "react-i18next";
 import { useLocation } from "react-router-dom";
 import PropertyDocuments from "../../../../../templates/ApplicationDetails/components/PropertyDocuments";
-import { multiUnits, formatFloor } from "../../../utils";
+import { multiUnits, formatFloor, formatDobDisplay, updateOwnerProfile } from "../../../utils";
 
 /** Edit button that jumps back to one wizard step. */
 const EditStepBtn = ({ jumpTo, title }) => {
@@ -88,7 +90,9 @@ const SectionCard = ({ title, badge, jumpTo, editTitle, children }) => (
 const GCCheckPage = ({ onSubmit, value = {} }) => {
   const { t } = useTranslation();
   const [agree, setAgree] = useState(false);
-  const [updateOwnerConsent, setUpdateOwnerConsent] = useState(false);
+  const [showOwnerUpdate, setShowOwnerUpdate] = useState(false);
+  const [updatingProfile, setUpdatingProfile] = useState(false);
+  const [popupError, setPopupError] = useState(null);
   const [collapsedTenants, setCollapsedTenants] = useState({});
 
   const location = value?.gcpropertylocdetails || {};
@@ -110,7 +114,26 @@ const GCCheckPage = ({ onSubmit, value = {} }) => {
       ? ownerForm?.relationShipType?.code
       : ownerForm?.relationShipType;
   const ownerAltMobile = ownerForm?.alternateNumber || "";
+  const ownerDob = formatDobDisplay(ownerForm?.dateOfBirth || ownerInfo?.dateOfBirth || ownerInfo?.dob);
   const ownerAddress = ownerInfo?.permanentAddress || address?.fullAddress || "";
+
+  const submitApplication = () => {
+    setShowOwnerUpdate(false);
+    onSubmit();
+  };
+
+  const confirmOwnerProfileUpdate = async () => {
+    if (updatingProfile) return;
+    setUpdatingProfile(true);
+    try {
+      await updateOwnerProfile(ownerForm);
+      submitApplication();
+    } catch (error) {
+      setPopupError(t(error?.message || "CORE_COMMON_PROFILE_UPDATE_ERROR"));
+    } finally {
+      setUpdatingProfile(false);
+    }
+  };
 
   const typeCode = specifications?.typeOfCollection?.code || specifications?.typeOfCollection;
   const isMulti = multiUnits.includes(typeCode);
@@ -225,6 +248,7 @@ const GCCheckPage = ({ onSubmit, value = {} }) => {
           <KVCell labelKey="GC_EMAIL" value={ownerEmail} />
           {ownerAltMobile && <KVCell labelKey="GC_ALT_MOBILE_NUMBER" value={ownerAltMobile} />}
           {ownerGender && <KVCell labelKey="GC_GENDER" value={t(`COMMON_GENDER_${ownerGender}`)} />}
+          <KVCell labelKey="GC_DOB" value={ownerDob} />
           {ownerGuardian && <KVCell labelKey="GC_GUARDIAN_NAME" value={ownerGuardian} />}
           {ownerRelationship && <KVCell labelKey="GC_RELATIONSHIP" value={t(`GC_RELATION_${ownerRelationship}`)} />}
           <KVCell labelKey="GC_ADDRESS" value={ownerAddress} />
@@ -317,6 +341,7 @@ const GCCheckPage = ({ onSubmit, value = {} }) => {
                   <KVCell labelKey="GC_TENANT_NAME" value={tenant.name} />
                   <KVCell labelKey="GC_TENANT_MOBILE_NO" value={tenant.mobileNumber} />
                   <KVCell labelKey="GC_TENANT_EMAIL_ID" value={tenant.email} />
+                  <KVCell labelKey="GC_DOB" value={formatDobDisplay(tenant.dateOfBirth)} />
                   <KVCell
                     labelKey="GC_GENDER"
                     value={tenant.gender ? t(`COMMON_GENDER_${typeof tenant.gender === "object" ? tenant.gender.code : tenant.gender}`) : ""}
@@ -348,14 +373,6 @@ const GCCheckPage = ({ onSubmit, value = {} }) => {
 
       {/* 7. Declaration & Submit */}
       <div className="app-details-section-card gc-check-submit-card">
-        <div className="gc-check-owner-consent">
-          <CheckBox
-            label={t("GC_OWNER_UPDATE_USER_CONSENT")}
-            checked={updateOwnerConsent}
-            onChange={() => setUpdateOwnerConsent((checked) => !checked)}
-            styles={{ height: "auto" }}
-          />
-        </div>
         <CheckBox
           label={t("GC_FINAL_DECLARATION_MESSAGE")}
           onChange={() => setAgree(!agree)}
@@ -364,11 +381,37 @@ const GCCheckPage = ({ onSubmit, value = {} }) => {
         />
         <SubmitBar
           label={t("GC_COMMON_BUTTON_SUBMIT")}
-          onSubmit={() => onSubmit({ updateOwner: updateOwnerConsent })}
-          disabled={!agree}
+          onSubmit={() => setShowOwnerUpdate(true)}
+          disabled={!agree || updatingProfile}
         />
       </div>
       </div>
+      {showOwnerUpdate && (
+        <Modal
+          headerBarMain={t("GC_OWNER_DETAILS")}
+          headerBarEnd={
+            <div
+              className="gc-cursor-pointer"
+              onClick={() => {
+                if (updatingProfile) return;
+                setPopupError(null);
+                setShowOwnerUpdate(false);
+              }}
+            >
+              <CloseSvg />
+            </div>
+          }
+          actionCancelLabel={t("CS_COMMON_NO")}
+          actionCancelOnSubmit={submitApplication}
+          actionSaveLabel={t("CS_COMMON_YES")}
+          actionSaveOnSubmit={confirmOwnerProfileUpdate}
+          isDisabled={updatingProfile}
+          error={popupError}
+          setError={setPopupError}
+        >
+          <p>{t("GC_UPDATE_OWNER_DETAILS_CONFIRM")}</p>
+        </Modal>
+      )}
     </div>
   );
 };

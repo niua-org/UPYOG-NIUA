@@ -80,7 +80,7 @@ const GCSearchApplication = ({ tenantId, isLoading, t, onSubmit, onClear, data, 
       Header: t("GC_OWNER_NAME"),
       disableSortBy: true,
       Cell: ({ row }) => {
-        const owners = row.original?.applicantDetails || [];
+        const owners = row.original?.ownerDetails || [];
         const name = owners?.map((o) => o?.applicantName)?.filter(Boolean)?.join(", ") || row.original?.name;
         return GetCell(name || t("CS_NA"));
       },
@@ -89,7 +89,7 @@ const GCSearchApplication = ({ tenantId, isLoading, t, onSubmit, onClear, data, 
       Header: t("GC_MOBILE_NUMBER"),
       disableSortBy: true,
       Cell: ({ row }) => {
-        const owners = row.original?.applicantDetails || [];
+        const owners = row.original?.ownerDetails || [];
         const mobile = owners?.map((o) => o?.mobileNumber)?.filter(Boolean)?.join(", ") || row.original?.mobileNumber;
         return GetCell(mobile || t("CS_NA"));
       },

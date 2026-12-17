@@ -175,6 +175,11 @@ const GCSpecifications = ({ t, config, onSelect, formData }) => {
             return;
         }
 
+        if (activeTenants.some((tenant) => !/^\d{4}-\d{2}-\d{2}$/.test(String(tenant.dateOfBirth || "")) || tenant.dateOfBirth > new Date().toISOString().split("T")[0])) {
+            setToast({ error: true, label: t("GC_TENANT_DOB_REQUIRED") });
+            return;
+        }
+
         if (isMultiCollection && occupancyType === "FULLY_RENTED" && activeTenants.length === 0) {
             setToast({
                 error: true,

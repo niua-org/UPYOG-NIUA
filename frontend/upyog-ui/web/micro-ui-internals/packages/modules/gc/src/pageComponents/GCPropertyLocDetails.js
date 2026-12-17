@@ -14,7 +14,7 @@ import {
 import {
   getActivePropertyOwners,
   mapPtOwnerToOwnerInfo,
-  formatOwnerDob,
+  formatDobDisplay,
   formatPropertyAddress,
 } from "../utils";
 
@@ -82,30 +82,29 @@ const GCPropertyLocDetails = ({ t, config, onSelect, formData, renewApplication 
     try {
       const tenantId = Digit.ULBService.getCitizenCurrentTenant(true) || Digit.ULBService.getCurrentTenantId();
 
-      const gcResponse = await Digit.GCServices.search({
-        tenantId,
-        data: {
-          searchCriteria: {
-            tenantId,
-            propertyId: [formattedPropertyId],
+      if (!isEditMode) {
+        const gcResponse = await Digit.GCServices.search({
+          tenantId,
+          data: {
+            searchCriteria: {
+              tenantId,
+              propertyId: [formattedPropertyId],
+            },
           },
-        },
-      });
-      const existingApps = gcResponse?.garbageApplications || [];
-      const currentApplicationNo = renewApplication?.applicationNo;
-      const alreadyExists = existingApps.some(
-        (app) => app?.applicationNo && app.applicationNo !== currentApplicationNo
-      );
-      if (alreadyExists) {
-        setSearchError("ALREADY_EXISTS");
-        setProperty(null);
-        if (!silent) {
-          setShowToast({
-            error: true,
-            label: t("GC_PROPERTY_APPLICATION_ALREADY_EXISTS"),
-          });
+        });
+        const existingApps = gcResponse?.garbageApplications || [];
+        const alreadyExists = existingApps.some((app) => app?.applicationNo);
+        if (alreadyExists) {
+          setSearchError("ALREADY_EXISTS");
+          setProperty(null);
+          if (!silent) {
+            setShowToast({
+              error: true,
+              label: t("GC_PROPERTY_APPLICATION_ALREADY_EXISTS"),
+            });
+          }
+          return;
         }
-        return;
       }
 
       const ptResponse = await Digit.PTService.search({
@@ -320,7 +319,7 @@ const GCPropertyLocDetails = ({ t, config, onSelect, formData, renewApplication 
 
                 {activeOwners.map((ownerItem, oIdx) => {
                   const isSelected = oIdx === safeOwnerIndex;
-                  const dobDisplay = formatOwnerDob(ownerItem?.dob);
+                  const dobDisplay = formatDobDisplay(ownerItem?.dob || ownerItem?.dateOfBirth);
                   return (
                     <div
                       key={ownerItem?.ownerInfoUuid || oIdx}
@@ -359,7 +358,7 @@ const GCPropertyLocDetails = ({ t, config, onSelect, formData, renewApplication 
                         )}
                         <Row label={t("GC_EMAIL")} text={ownerItem?.emailId || t("CS_NA")} />
                         <Row label={t("GC_GENDER")} text={ownerItem?.gender ? t(`COMMON_GENDER_${ownerItem.gender}`) : t("CS_NA")} />
-                        {dobDisplay && <Row label={t("GC_DOB")} text={dobDisplay} />}
+                        <Row label={t("GC_DOB")} text={dobDisplay || t("CS_NA")} />
                         <Row label={t("GC_GUARDIAN_NAME")} text={ownerItem?.fatherOrHusbandName || t("CS_NA")} />
                         <Row label={t("GC_RELATIONSHIP")} text={ownerItem?.relationship ? t(`GC_RELATION_${ownerItem.relationship}`) : t("CS_NA")} />
                         <Row
