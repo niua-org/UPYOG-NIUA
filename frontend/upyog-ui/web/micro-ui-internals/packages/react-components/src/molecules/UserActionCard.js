@@ -17,14 +17,14 @@ const statusStyles = {
     border: "1px solid #f0b9b1",
   },
   neutral: {
-    background: "#f1edf8",
-    color: "#5b4d7d",
-    border: "1px solid #dfd5ee",
+    background: "var(--primary-100)",
+    color: "var(--primary-main)",
+    border: "1px solid var(--primary-200)",
   },
   primary: {
     background: "#e4ebff",
-    color: "#4355d1",
-    border: "1px solid #c9d4ff",
+    color: "var(--primary-main)",
+    border: "1px solid var(--primary-200)",
   },
 };
 

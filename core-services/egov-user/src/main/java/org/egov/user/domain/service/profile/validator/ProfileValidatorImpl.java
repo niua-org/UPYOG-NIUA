@@ -176,25 +176,26 @@ public class ProfileValidatorImpl implements ProfileValidator {
             }
         }
 
-        // 3. Mandatory Document Proofs Validation
-        // Address Proof: Each address has its own address proof in the address object (filestoreId)
-        // or fallback to request-level addressProofFileStoreId / documents list
+        // 3. Document Proofs Validation
+        // Address Proof (optional): attach fallback request-level addressProofFileStoreId / documents entry when provided
         String fallbackAddressProof = StringUtils.isNotBlank(request.getAddressProofFileStoreId())
                 ? request.getAddressProofFileStoreId()
                 : findFilestoreIdForDocType(request.getDocuments(), UserConstants.ADDRESS_PROOF_TYPES);
 
         for (Address addr : effectiveAddrs) {
-            if (addr != null) {
-                if (StringUtils.isBlank(addr.getFilestoreId())) {
-                    if (StringUtils.isNotBlank(fallbackAddressProof)) {
-                        addr.setFilestoreId(fallbackAddressProof);
-                    } else {
-                        String typeStr = addr.getType() != null ? addr.getType().name() : (addr.getAddressType() != null ? addr.getAddressType() : "Address");
-                        log.error("[PROFILE-VALIDATOR] Upload Address Proof is mandatory for address: {}", typeStr);
-                        throw new CustomException(UserConstants.UG_USER_DOC_ADDRESS_PROOF_MANDATORY,
-                                "Upload Address Proof is mandatory for " + typeStr + ".");
-                    }
+            if (addr != null && StringUtils.isBlank(addr.getFilestoreId())) {
+                if (StringUtils.isNotBlank(fallbackAddressProof)) {
+                    addr.setFilestoreId(fallbackAddressProof);
                 }
+                // TODO: Uncomment when address proof document becomes mandatory for profile creation
+                /*
+                else {
+                    String typeStr = addr.getType() != null ? addr.getType().name() : (addr.getAddressType() != null ? addr.getAddressType() : "Address");
+                    log.error("[PROFILE-VALIDATOR] Upload Address Proof is mandatory for address: {}", typeStr);
+                    throw new CustomException(UserConstants.UG_USER_DOC_ADDRESS_PROOF_MANDATORY,
+                            "Upload Address Proof is mandatory for " + typeStr + ".");
+                }
+                */
             }
         }
 
@@ -215,6 +216,11 @@ public class ProfileValidatorImpl implements ProfileValidator {
 
     @Override
     public void validateUpdate(ProfileUpdateRequest request, User existingUser) {
+        validateUpdate(request, existingUser, false);
+    }
+
+    @Override
+    public void validateUpdate(ProfileUpdateRequest request, User existingUser, boolean isInterServiceCall) {
         if (request == null) {
             log.error("[PROFILE-VALIDATOR] Profile update failed: request body is null");
             throw new CustomException(UserConstants.ERROR_INVALID_UPDATE_REQUEST, "Profile update request body cannot be null");
@@ -246,8 +252,10 @@ public class ProfileValidatorImpl implements ProfileValidator {
                     "Data mismatch: Provided uuid " + incomingProfile.getUuid() + " does not match target citizen uuid " + existingUser.getUuid());
         }
 
-        // Caller authorization: If caller is a CITIZEN as per DB, they can only update their own profile
-        if (request.getRequestInfo() != null && request.getRequestInfo().getUserInfo() != null
+        // Caller authorization: External citizen callers can only update their own profile.
+        // Inter-service calls from trusted backend services (e.g. family-service) may update family members.
+        if (!isInterServiceCall
+                && request.getRequestInfo() != null && request.getRequestInfo().getUserInfo() != null
                 && isCallerCitizen(request.getRequestInfo().getUserInfo())) {
             org.egov.common.contract.request.User caller = request.getRequestInfo().getUserInfo();
             String callerUuid = caller.getUuid();
@@ -272,20 +280,20 @@ public class ProfileValidatorImpl implements ProfileValidator {
             throw new CustomException(UserConstants.UG_USER_PROFILE_NON_EDITABLE_MOBILE, UserConstants.MSG_NON_EDITABLE_MOBILE);
         }
 
-        // B. Father's Name (Non-Editable)
-        if (isFieldModified(incomingProfile.getFatherName(), existingUser.getFatherName())) {
+        // B. Father's Name (Non-Editable for external callers; updatable via trusted inter-service sync)
+        if (!isInterServiceCall && isFieldModified(incomingProfile.getFatherName(), existingUser.getFatherName())) {
             log.error("[PROFILE-VALIDATOR] Non-editable restriction violated: Cannot edit Father's Name: uuid={}", existingUser.getUuid());
             throw new CustomException(UserConstants.UG_USER_PROFILE_NON_EDITABLE_FATHER_NAME, UserConstants.MSG_NON_EDITABLE_FATHER_NAME);
         }
 
-        // C. Mother's Name (Non-Editable)
-        if (isFieldModified(incomingProfile.getMotherName(), existingUser.getMotherName())) {
+        // C. Mother's Name (Non-Editable for external callers; updatable via trusted inter-service sync)
+        if (!isInterServiceCall && isFieldModified(incomingProfile.getMotherName(), existingUser.getMotherName())) {
             log.error("[PROFILE-VALIDATOR] Non-editable restriction violated: Cannot edit Mother's Name: uuid={}", existingUser.getUuid());
             throw new CustomException(UserConstants.UG_USER_PROFILE_NON_EDITABLE_MOTHER_NAME, UserConstants.MSG_NON_EDITABLE_MOTHER_NAME);
         }
 
-        // D. Email ID (Non-Editable)
-        if (isFieldModified(incomingProfile.getEmailId(), existingUser.getEmailId())) {
+        // D. Email ID (Non-Editable for external callers; updatable via trusted inter-service sync)
+        if (!isInterServiceCall && isFieldModified(incomingProfile.getEmailId(), existingUser.getEmailId())) {
             log.error("[PROFILE-VALIDATOR] Non-editable restriction violated: Cannot edit Email ID: uuid={}", existingUser.getUuid());
             throw new CustomException(UserConstants.UG_USER_PROFILE_NON_EDITABLE_EMAIL, UserConstants.MSG_NON_EDITABLE_EMAIL);
         }
@@ -344,6 +352,11 @@ public class ProfileValidatorImpl implements ProfileValidator {
 
     @Override
     public void validateSearch(ProfileSearchRequest request) {
+        validateSearch(request, false);
+    }
+
+    @Override
+    public void validateSearch(ProfileSearchRequest request, boolean isInterServiceCall) {
         if (request == null) {
             log.error("[PROFILE-VALIDATOR] Profile search failed: request body is null");
             throw new CustomException(UserConstants.ERROR_INVALID_SEARCH_REQUEST, "Profile search request body cannot be null");
@@ -356,7 +369,7 @@ public class ProfileValidatorImpl implements ProfileValidator {
                     UserConstants.MSG_USER_ID_SEARCH_NOT_SUPPORTED);
         }
 
-        // Rejection rule 2: searching for multiple users at one time via array of UUIDs is not supported
+        // Rejection rule 2: searching for multiple users at one time via array of UUIDs on 'uuid' is not supported
         if (request.isMultipleUuidsProvided()) {
             log.error("[PROFILE-VALIDATOR] Profile search failed: UUID list provided. Only a single uuid string can be sent.");
             throw new CustomException(UserConstants.ERROR_INVALID_SEARCH_CRITERIA,
@@ -370,8 +383,9 @@ public class ProfileValidatorImpl implements ProfileValidator {
                     "Searching citizen by Aadhaar is not permitted on this general endpoint. Please use the dedicated /profile/aadhaar/_search API.");
         }
 
+        List<String> targetUuids = request.resolveSearchUuids();
         boolean hasFilter = StringUtils.isNotBlank(request.getTenantId())
-                || StringUtils.isNotBlank(request.getUuid())
+                || !CollectionUtils.isEmpty(targetUuids)
                 || StringUtils.isNotBlank(request.getMobileNumber())
                 || StringUtils.isNotBlank(request.getName());
 
@@ -380,16 +394,19 @@ public class ProfileValidatorImpl implements ProfileValidator {
             throw new CustomException(UserConstants.ERROR_EMPTY_SEARCH_CRITERIA, UserConstants.MSG_EMPTY_SEARCH_CRITERIA);
         }
 
-        // CITIZEN authorization: A citizen (as per DB ground truth) is only permitted to search for their own profile
-        if (request.getRequestInfo() != null && request.getRequestInfo().getUserInfo() != null
+        // CITIZEN authorization: A citizen (as per DB ground truth) is only permitted to search for their own profile,
+        // unless invoked directly by a trusted backend microservice (inter-service call).
+        if (!isInterServiceCall
+                && request.getRequestInfo() != null
+                && request.getRequestInfo().getUserInfo() != null
                 && isCallerCitizen(request.getRequestInfo().getUserInfo())) {
             validateCitizenSelfSearch(request.getRequestInfo().getUserInfo(),
-                    request.getUuid(), request.getMobileNumber());
+                    targetUuids, request.getMobileNumber());
         }
     }
 
     private void validateCitizenSelfSearch(org.egov.common.contract.request.User caller,
-                                          String targetUuid, String mobileNumber) {
+                                          List<String> targetUuids, String mobileNumber) {
         User callerDbUser = null;
         if (userRepository != null && StringUtils.isNotBlank(caller.getUuid())) {
             try {
@@ -415,7 +432,7 @@ public class ProfileValidatorImpl implements ProfileValidator {
         String callerUserName = (callerDbUser != null && StringUtils.isNotBlank(callerDbUser.getUsername()))
                 ? callerDbUser.getUsername() : caller.getUserName();
 
-        boolean hasUuid = StringUtils.isNotBlank(targetUuid);
+        boolean hasUuid = !CollectionUtils.isEmpty(targetUuids);
         boolean hasMobile = StringUtils.isNotBlank(mobileNumber);
 
         // Citizen must supply at least one identifying criterion (uuid or mobileNumber)
@@ -424,15 +441,17 @@ public class ProfileValidatorImpl implements ProfileValidator {
             throw new CustomException(UserConstants.ERROR_UNAUTHORIZED_CITIZEN_SEARCH, UserConstants.MSG_UNAUTHORIZED_CITIZEN_SEARCH);
         }
 
-        // Validate UUID: must match caller's UUID
+        // Validate UUIDs: every requested UUID must match caller's UUID
         if (hasUuid) {
             if (StringUtils.isBlank(callerUuid)) {
                 log.error("[PROFILE-VALIDATOR] Unauthorized search: Calling citizen has no UUID in request context.");
                 throw new CustomException(UserConstants.ERROR_UNAUTHORIZED_CITIZEN_SEARCH, UserConstants.MSG_UNAUTHORIZED_CITIZEN_SEARCH);
             }
-            if (!targetUuid.trim().equalsIgnoreCase(callerUuid.trim())) {
-                log.error("[PROFILE-VALIDATOR] Unauthorized search: Citizen caller {} attempted to search for uuid: {}", callerUuid, targetUuid);
-                throw new CustomException(UserConstants.ERROR_UNAUTHORIZED_CITIZEN_SEARCH, UserConstants.MSG_UNAUTHORIZED_CITIZEN_SEARCH);
+            for (String targetUuid : targetUuids) {
+                if (!targetUuid.equalsIgnoreCase(callerUuid.trim())) {
+                    log.error("[PROFILE-VALIDATOR] Unauthorized search: Citizen caller {} attempted to search for uuid: {}", callerUuid, targetUuid);
+                    throw new CustomException(UserConstants.ERROR_UNAUTHORIZED_CITIZEN_SEARCH, UserConstants.MSG_UNAUTHORIZED_CITIZEN_SEARCH);
+                }
             }
         }
 

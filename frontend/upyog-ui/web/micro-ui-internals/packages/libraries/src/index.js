@@ -72,6 +72,9 @@ import { ChallanGenerationService } from "./services/elements/ChallanGeneration"
 import { UpyogBotService } from "./services/elements/UpyogBot";
 import { GCServices } from "./services/elements/GC";
 import { AggregationService } from "./services/elements/Aggregation";
+import { ThemeService } from "./services/elements/Theme";
+import {FamilyService} from "./services/elements/Family";
+import { TaxVerificationService } from "./services/elements/TaxVerification";
 
 
 
@@ -154,6 +157,9 @@ const initLibraries = () => {
   setupLibraries("UpyogBotService", UpyogBotService);
   setupLibraries("GCServices", GCServices);
   setupLibraries("AggregationService", AggregationService);
+  setupLibraries("ThemeService", ThemeService);
+  setupLibraries("FamilyService", FamilyService);
+  setupLibraries("TaxVerificationService", TaxVerificationService);
 
   return new Promise((resolve) => {
     initI18n(resolve);

@@ -52,12 +52,30 @@ public interface ProfileValidator {
     void validateUpdate(ProfileUpdateRequest request, User existingUser);
 
     /**
+     * Validates profile update parameters with explicit inter-service caller trust context.
+     *
+     * @param request            profile update request
+     * @param existingUser       existing user in database
+     * @param isInterServiceCall true when invoked directly by another trusted backend microservice
+     * @throws org.egov.tracer.model.CustomException if validation or non-editable restrictions fail
+     */
+    void validateUpdate(ProfileUpdateRequest request, User existingUser, boolean isInterServiceCall);
+
+    /**
      * Validates profile search criteria ensuring at least one valid search parameter is supplied.
      *
      * @param request profile search request
      * @throws org.egov.tracer.model.CustomException if search request is empty or criteria missing
      */
     void validateSearch(ProfileSearchRequest request);
+
+    /**
+     * Validates profile search criteria with explicit inter-service caller trust flag.
+     *
+     * @param request            profile search request
+     * @param isInterServiceCall true when invoked directly by another trusted backend microservice
+     */
+    void validateSearch(ProfileSearchRequest request, boolean isInterServiceCall);
 
     /**
      * Validates profile re-sync request ensuring OTP and tenantId are present and target user exists.

@@ -20,7 +20,8 @@ import {
   DeathIcon,
   FirenocIcon,
   LoginIcon,
-  CHBIcon
+  CHBIcon,
+  PersonIcon,
 } from "@nudmcdgnpm/digit-ui-react-components";
 import { Link, useLocation } from "react-router-dom";
 import SideBarMenu from "../../../config/sidebar-menu";
@@ -91,7 +92,7 @@ const Profile = ({ info, stateName, t, profilePhotoUrl, isSidebarCollapsed, onPr
   );
 };
 
-const BadgeIcon = ({ bg = "#eef2ff", color = "#4f46e5", children }) => (
+const BadgeIcon = ({ bg = "var(--primary-100)", color = "var(--primary-main)", children }) => (
   <span
     className="icon citizen-sidebar-icon-badge"
     style={{ "--cs-icon-bg": bg, "--cs-icon-color": color }}
@@ -103,7 +104,7 @@ const BadgeIcon = ({ bg = "#eef2ff", color = "#4f46e5", children }) => (
 const CitizenSidebarIcons = {
   // 1. Home -> House with roof & door
   home: (
-    <BadgeIcon bg="#EEF2FF" color="#4F46E5">
+    <BadgeIcon bg="var(--primary-100)" color="var(--primary-main)">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <path d="M3 10.5L12 3l9 7.5" />
         <path d="M5 9.5V19a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9.5" />
@@ -140,7 +141,7 @@ const CitizenSidebarIcons = {
   ),
   // 4. Birth -> Baby stroller / carriage
   birth: (
-    <BadgeIcon bg="#FDF2F8" color="#DB2777">
+    <BadgeIcon bg="var(--primary-50)" color="var(--primary-main)">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <path d="M4 12h15a7 7 0 0 1-14 0z" />
         <path d="M19 12V5a7 7 0 0 0-7 7" />
@@ -152,7 +153,7 @@ const CitizenSidebarIcons = {
   ),
   // 5. Community Hall Booking -> Calendar with star event
   chb: (
-    <BadgeIcon bg="#FAF5FF" color="#9333EA">
+    <BadgeIcon bg="var(--primary-50)" color="var(--primary-main)">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <rect x="3" y="4" width="18" height="17" rx="2" />
         <line x1="16" y1="2" x2="16" y2="6" />
@@ -290,7 +291,7 @@ const CitizenSidebarIcons = {
   ),
   // 18. PGR-AI -> AI Robot with antenna
   pgrai: (
-    <BadgeIcon bg="#FDF4FF" color="#C026D3">
+    <BadgeIcon bg="var(--primary-50)" color="var(--primary-main)">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <rect x="4" y="8" width="16" height="12" rx="3" />
         <line x1="12" y1="3" x2="12" y2="8" />
@@ -303,7 +304,7 @@ const CitizenSidebarIcons = {
   ),
   // 19. Property Tax Assessment and Payment -> Indian Rupee (₹) tax badge
   pt: (
-    <BadgeIcon bg="#F5F3FF" color="#7C3AED">
+    <BadgeIcon bg="var(--primary-50)" color="var(--primary-main)">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <path d="M7 5h10" />
         <path d="M7 9.5h10" />
@@ -337,7 +338,7 @@ const CitizenSidebarIcons = {
   ),
   // 22. Trade License Issuance and Payment -> Storefront Shop Awning
   tl: (
-    <BadgeIcon bg="#EDE9FE" color="#6D28D9">
+    <BadgeIcon bg="var(--primary-100)" color="var(--primary-main)">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <path d="M3 9l2-5h14l2 5" />
         <path d="M3 9c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 3 3s3-1.3 3-3" />
@@ -367,7 +368,7 @@ const CitizenSidebarIcons = {
   ),
   // 25. Request Service -> Service Bell (Concierge Bell)
   wt: (
-    <BadgeIcon bg="#E0E7FF" color="#4338CA">
+    <BadgeIcon bg="var(--primary-100)" color="var(--primary-main)">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <path d="M10 4h4" />
         <line x1="12" y1="4" x2="12" y2="7" />
@@ -378,7 +379,7 @@ const CitizenSidebarIcons = {
   ),
   // 26. Edit Profile -> Pencil writing
   profile: (
-    <BadgeIcon bg="#F3E8FF" color="#7E22CE">
+    <BadgeIcon bg="var(--primary-100)" color="var(--primary-main)">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <path d="M12 20h9" />
         <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
@@ -393,6 +394,14 @@ const CitizenSidebarIcons = {
       </svg>
     </BadgeIcon>
   ),
+  //28. Family Service - PersonIcon
+  family:(
+    <BadgeIcon bg="#F3E8FF" color="#7E22CE">
+       <svg viewBox="0 0 38 24" fill="#ffffff" xmlns="http://www.w3.org/2000/svg">
+        <path d="M25.6667 10.3333C28.4334 10.3333 30.65 8.1 30.65 5.33333C30.65 2.56666 28.4334 0.333328 25.6667 0.333328C22.9 0.333328 20.6667 2.56666 20.6667 5.33333C20.6667 8.1 22.9 10.3333 25.6667 10.3333ZM12.3334 10.3333C15.1 10.3333 17.3167 8.1 17.3167 5.33333C17.3167 2.56666 15.1 0.333328 12.3334 0.333328C9.56669 0.333328 7.33335 2.56666 7.33335 5.33333C7.33335 8.1 9.56669 10.3333 12.3334 10.3333ZM12.3334 13.6667C8.45002 13.6667 0.666687 15.6167 0.666687 19.5V23.6667H24V19.5C24 15.6167 16.2167 13.6667 12.3334 13.6667ZM25.6667 13.6667C25.1834 13.6667 24.6334 13.7 24.05 13.75C25.9834 15.15 27.3334 17.0333 27.3334 19.5V23.6667H37.3334V19.5C37.3334 15.6167 29.55 13.6667 25.6667 13.6667Z" />
+      </svg>
+    </BadgeIcon>
+  )
 };
 
 const IconsObject = {
@@ -414,6 +423,8 @@ const IconsObject = {
   LogoutIcon: <LogoutIcon className="icon" />,
   Phone: CitizenSidebarIcons.helpline,
   LoginIcon: <LoginIcon className="icon" />,
+  PersonIcon: CitizenSidebarIcons.family
+
 };
 
 const resolveSidebarItemIcon = (item) => {
@@ -426,7 +437,7 @@ const resolveSidebarItemIcon = (item) => {
   if (element === "HOME" || iconKey === "HomeIcon" || link.endsWith("/citizen") || link.endsWith("/citizen/")) return CitizenSidebarIcons.home;
   if (element === "PROFILE" || iconKey === "EditPencilIcon" || labelText.includes("edit profile")) return CitizenSidebarIcons.profile;
   if (element === "HELPLINE" || iconKey === "Phone" || item?.id === "help-line") return CitizenSidebarIcons.helpline;
-
+  if (element === "FAMILY" || iconKey === "PersonIcon") return CitizenSidebarIcons.family;
   if (link.includes("ads-home") || moduleKey.includes("ads") || labelText.includes("advertisement")) return CitizenSidebarIcons.ads;
   if (link.includes("bills-home") || moduleKey.includes("bill") || labelText.includes("bills accounting")) return CitizenSidebarIcons.bills;
   if (link.includes("birth-citizen") || moduleKey.includes("birth") || iconKey === "BirthIcon" || labelText === "birth") return CitizenSidebarIcons.birth;
@@ -529,7 +540,7 @@ const StaticCitizenSideBar = ({ linkData, islinkDataLoading, isSidebarCollapsed,
   };
   const showProfilePage = () => {
     if (closeMobileSidebar) closeMobileSidebar();
-    navigate(`${APPLICATION_PATH}/citizen/user/profile`);
+    navigate(`${APPLICATION_PATH}/citizen/profile/profile-details`);
   };
   //const tenantId = Digit.ULBService.getCitizenCurrentTenant();
   const filteredTenantContact = storeData?.tenants.filter((e) => e.code === tenantId)[0]?.contactNumber || storeData?.tenants[0]?.contactNumber;
@@ -629,6 +640,14 @@ const StaticCitizenSideBar = ({ linkData, islinkDataLoading, isSidebarCollapsed,
   if (dynamicModuleItems.length > 0) {
     menuItems.splice(1, 0, ...dynamicModuleItems);
   }
+
+  menuItems.splice(1, 0, {
+    type: "link",
+    text: t("CREATE_FAMILY"),
+    element: "FAMILY",
+    link: `${APPLICATION_PATH}/citizen/profile/profile-details`,
+    icon: "PersonIcon",
+  });
 
   const filteredMenuItems = menuItems.filter((item) => {
     if (!sidebarSearch.trim()) return true;

@@ -1,7 +1,9 @@
 package org.egov.ewst.repository.builder;
 
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
+import org.springframework.util.CollectionUtils;
 
 import org.egov.ewst.config.EwasteConfiguration;
 import org.egov.ewst.models.EwasteApplicationSearchCriteria;
@@ -23,22 +25,14 @@ public class EwasteApplicationQueryBuilder {
 
 	// Base query for EwasteApplication
 	private static final String BASE_EW_QUERY = "SELECT RQ.id AS rqid, RQ.tenantId AS rqtenantid, RQ.requestId AS rqrequestid, RQ.calculatedAmount AS rqcalculatedamount, "
-			+ "RQ.vendorUuid AS rqvendoruuid, RQ.transactionId AS rqtransactionid, RQ.pickUpDate AS rqpickupdate, RQ.finalAmount AS rqfinalamount, "
-			+ "RQ.requestStatus AS rqrequeststatus, RQ.createdBy AS rqcreatedby, RQ.lastModifiedBy AS rqlastmodifiedby, RQ.createdTime AS rqcreatedtime, "
+			+ "RQ.vendorUuid AS rqvendoruuid, RQ.transactionId AS rqtransactionid, RQ.payment_mode AS rqpaymentmode, RQ.pickUpDate AS rqpickupdate, RQ.finalAmount AS rqfinalamount, "
+			+ "RQ.requestStatus AS rqrequeststatus, RQ.user_uuid AS rquseruuid, RQ.address_id AS rqaddressid, "
+			+ "RQ.alternate_mobile_no AS rqalternatemobileno, RQ.additional_info AS rqadditionalinfo, "
+			+ "RQ.createdBy AS rqcreatedby, RQ.lastModifiedBy AS rqlastmodifiedby, RQ.createdTime AS rqcreatedtime, "
 			+ "RQ.lastModifiedTime AS rqlastmodifiedtime, ";
 
 	// Query for selecting Ewaste details
 	private static final String EWASTE_SELECT_QUERY = "EWD.id AS ewdid, EWD.productId AS ewdproductid, EWD.productName AS ewdproductname, EWD.quantity AS ewdquantity, EWD.price AS ewdprice, ";
-
-	// Query for selecting applicant details
-	private static final String APPLICANT_SELECT_QUERY = "APP.id AS appid, APP.applicantName AS appapplicantname, APP.mobileNumber AS appmobilenumber, APP.altMobileNumber AS appaltmobilenumber, "
-			+ "APP.emailId AS appemailid,";
-
-	// Query for selecting address details
-	private static final String ADDRESS_SELECT_QUERY = "ADR.id AS adrid, ADR.tenantId AS adrtenantid, ADR.doorNo AS adrdoorno, ADR.latitude AS adrlatitude, ADR.longitude AS adrlongitude, "
-			+ "ADR.buildingName AS adrbuildingname, ADR.addressId AS adraddressid, ADR.addressNumber AS adraddressnumber, ADR.type AS adrtype, "
-			+ "ADR.addressLine1 AS adraddressline1, ADR.addressLine2 AS adraddressline2, ADR.landmark AS adrlandmark, ADR.street AS adrstreet, "
-			+ "ADR.city AS adrcity, ADR.locality AS adrlocality, ADR.pincode AS adrpincode, ADR.detail AS adrdetail, ";
 
 	// Query for selecting document details
 	private static final String DOCUMENTS_SELECT_QUERY = "DOC.id AS docid, DOC.tenantId AS doctenantid, DOC.documentType AS docdocumenttype, DOC.filestoreId AS docfilestoreid, "
@@ -46,9 +40,8 @@ public class EwasteApplicationQueryBuilder {
 			+ "DOC.createdTime AS doccreatedtime, DOC.lastModifiedTime AS doclastmodifiedtime ";
 
 	// Joins for the tables involved in the query
-	private static final String FROM_TABLES = " FROM EG_EW_REQUESTS RQ LEFT JOIN EG_EW_APPLICANTDETAILS APP ON APP.ewId = RQ.id "
+	private static final String FROM_TABLES = " FROM EG_EW_REQUESTS RQ "
 			+ "LEFT JOIN EG_EW_EWASTEDETAILS EWD ON EWD.ewId = RQ.id "
-			+ "LEFT JOIN EG_EW_ADDRESS ADR ON ADR.ewId = RQ.id "
 			+ "LEFT JOIN EG_EW_EWASTEDOCUMENTS DOC ON DOC.ewId = RQ.id ";
 
 	private static final String PAGINATION_WRAPPER =
@@ -65,8 +58,6 @@ public class EwasteApplicationQueryBuilder {
 	public String getEwasteApplicationSearchQuery(EwasteApplicationSearchCriteria criteria, List<Object> preparedStmtList) {
 		StringBuilder query = new StringBuilder(BASE_EW_QUERY);
 		query.append(EWASTE_SELECT_QUERY);
-		query.append(APPLICANT_SELECT_QUERY);
-		query.append(ADDRESS_SELECT_QUERY);
 		query.append(DOCUMENTS_SELECT_QUERY);
 		query.append(FROM_TABLES);
 
@@ -76,10 +67,18 @@ public class EwasteApplicationQueryBuilder {
 			query.append(" rq.tenantid = ? ");
 			preparedStmtList.add(criteria.getTenantId());
 		}
-		if (!ObjectUtils.isEmpty(criteria.getMobileNumber())) {
+		if (!CollectionUtils.isEmpty(criteria.getUserUuids())) {
 			addClauseIfRequired(query, preparedStmtList);
-			query.append(" app.mobilenumber = ? ");
-			preparedStmtList.add(criteria.getMobileNumber());
+			query.append(" rq.user_uuid IN (")
+					.append(String.join(",", Collections.nCopies(criteria.getUserUuids().size(), "?")))
+					.append(") ");
+			preparedStmtList.addAll(criteria.getUserUuids());
+		}
+
+		if (!ObjectUtils.isEmpty(criteria.getUserUuid())) {
+			addClauseIfRequired(query, preparedStmtList);
+			query.append(" rq.user_uuid = ? ");
+			preparedStmtList.add(criteria.getUserUuid());
 		}
 		if (!ObjectUtils.isEmpty(criteria.getRequestId())) {
 			addClauseIfRequired(query, preparedStmtList);

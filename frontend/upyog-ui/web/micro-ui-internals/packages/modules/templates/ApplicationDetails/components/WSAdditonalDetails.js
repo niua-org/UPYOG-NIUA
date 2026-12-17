@@ -57,8 +57,8 @@ const WSAdditonalDetails = ({ wsAdditionalDetails, oldValue }) => {
                       key={`road-cutting-${value?.title || value?.values?.[0]?.value || index}`}
                       style={roadCuttingDetails?.length > 1
                         ? {
-                          border: "1px solid #D6D5D4",
-                          background: "#FAFAFA",
+                          border: "1px solid var(--border)",
+                          background: "var(--grey-light)",
                           borderRadius: "4px",
                           padding: "10px 10px 0px 10px",
                           margin: "5px 0px",

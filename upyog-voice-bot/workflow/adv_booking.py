@@ -16,6 +16,15 @@ from prompts.workflow_prompts import (
     build_adv_question_prompt,
     build_adv_past_booking_filter_prompt,
 )
+from services.nlu_lexicon import (
+    is_bare_negation,
+    is_start_new_workflow,
+    is_generic_service_initiation,
+    is_explicit_cancel,
+    EXCLUDED_FIELD_WORDS,
+    NIGHTLIGHT_YES_VALUES,
+    NIGHTLIGHT_NO_VALUES
+)
 
 from services.validator import validate_field
 
@@ -48,9 +57,6 @@ class AdvBookingState(BaseAgentState):
     # Example: ["faceArea", "start_date", "end_date"] means these 3 are still needed.
 
 from mcp_tools import create_booking, mdms_get, slot_search, search_ads
-
-NIGHTLIGHT_YES_VALUES = {"yes", "haan", "ha", "y", "true", "required", "need", "needed", "yes please", "ji haan", "ji ha"}
-NIGHTLIGHT_NO_VALUES = {"no", "nahi", "nahin", "n", "false", "not required", "none", "no thanks", "ji nahi"}
 
 
 def get_adv_cancellation_message(user_language: str = "en") -> str:
@@ -171,13 +177,13 @@ def _slot_search(draft: dict, phone_number: str = "default") -> list:
         return []
 
 # ==========================================
-_this_dir = os.path.dirname(os.path.abspath(__file__))
+_this_dir = os.path.dirname(os.path.abspath(__file__)) 
 config_path = os.path.join(os.path.dirname(_this_dir), "config.yml")
 if not os.path.exists(config_path):
     config_path = os.path.join(_this_dir, "config.yml")
 
 try:
-    with open(config_path, "r") as f:
+    with open(config_path, "r", encoding="utf-8") as f:
         _raw_cfg = yaml.safe_load(f)
 except Exception as e:
     logger.error(f"Failed to load config.yml: {e}")
@@ -235,6 +241,9 @@ def intent_and_ui_node(state: AdvBookingState) -> dict:
     raw_draft = state.get("draft_booking")
     draft_booking = dict(raw_draft) if isinstance(raw_draft, dict) else {}
     draft_booking.pop("_cancelled", None)
+    draft_booking.pop("_confirmed", None)
+    if not all(draft_booking.get(f) for f in ALL_FIELDS):
+        draft_booking.pop("_awaiting_confirm", None)
         
     # 3. Extract the very last message sent by the user
     user_msg = messages[-1].content if messages else ""
@@ -291,26 +300,56 @@ def intent_and_ui_node(state: AdvBookingState) -> dict:
             # 17. Replace the user's message with "continue" to auto-trigger the next question
             user_msg = "continue"
 
-    # 18. Check if the user wants to clear their current booking progress and cancel
-    is_cancel_command = False
     clean_um = user_msg.strip().lower()
+     # 18. UI-triggered draft cancellation: resets all fields when the frontend sends the [CANCEL_DRAFT] control message
     if user_msg.strip() == "[CANCEL_DRAFT]":
-        is_cancel_command = True
-    elif len(clean_um.split()) <= 4:
-        cancel_pattern = r'\b(?:start over|new booking|cancel booking|start new|restart|cancel|clear draft|delete draft|don\'t submit|dont submit|do not submit|rehne do|abort)\b'
-        if re.search(cancel_pattern, clean_um) or (re.search(r'\bstop\b', clean_um) and "bus" not in clean_um):
-            is_cancel_command = True
+        logger.info(f"[adv_booking.intent_and_ui] Received UI [CANCEL_DRAFT] for phone={phone_number}")
+        reset_draft = {f: None for f in ALL_FIELDS}
+        reset_draft["selected_slots"] = None
+        reset_draft["applicant_details"] = None
+        reset_draft.pop("_awaiting_confirm", None)
+        reset_draft["_consent_pending"] = False
+        reset_draft["_consent_granted"] = False
+        reset_draft["_steps_communicated"] = False
+        reset_draft["_profile_handled"] = None
+        try:
+            MemoryManager.delete_draft_state(phone_number, "adv_booking")
+        except Exception as e:
+            logger.warning(f"[adv_booking] Qdrant delete draft failed: {e}")
+        return {"draft_booking": reset_draft, "missing_fields": ALL_FIELDS}
 
-    if is_cancel_command:
-        draft_booking = {f: None for f in ALL_FIELDS}
-        draft_booking["selected_slots"] = None
-        draft_booking["applicant_details"] = None
-        draft_booking["_awaiting_confirm"] = None
-        draft_booking["_consent_pending"] = False
-        draft_booking["_consent_granted"] = False
-        draft_booking["_steps_communicated"] = False
-        draft_booking["_profile_handled"] = None
-        draft_booking["_cancelled"] = True
+    # 19. Start fresh / new booking: "new booking", "start over", "start new"
+    # Wipes draft and routes straight to ask_next_node to ask for Advertisement Type
+    if is_start_new_workflow(clean_um):
+        logger.info(f"[adv_booking.intent_and_ui] Citizen requested fresh booking: '{user_msg}'. Discarding old draft.")
+        reset_draft = {f: None for f in ALL_FIELDS}
+        reset_draft["selected_slots"] = None
+        reset_draft["applicant_details"] = None
+        reset_draft.pop("_awaiting_confirm", None)
+        reset_draft["_consent_pending"] = False
+        reset_draft["_consent_granted"] = False
+        reset_draft["_steps_communicated"] = False
+        reset_draft["_profile_handled"] = None
+        try:
+            MemoryManager.delete_draft_state(phone_number, "adv_booking")
+        except Exception as e:
+            logger.warning(f"[adv_booking] Qdrant delete draft failed: {e}")
+        return {"draft_booking": reset_draft, "missing_fields": ALL_FIELDS}
+
+    # 20. Natural language cancellation: "cancel", "abort", "leave it", "rehne do"
+    # Wipes draft, deletes Qdrant state, and returns conversational cancellation message
+    if is_explicit_cancel(clean_um) and not draft_booking.get("_awaiting_confirm"):
+        logger.info(f"[adv_booking.intent_and_ui] Explicit cancel command '{user_msg}' for phone={phone_number}")
+        reset_draft = {f: None for f in ALL_FIELDS}
+        reset_draft["selected_slots"] = None
+        reset_draft["applicant_details"] = None
+        reset_draft.pop("_awaiting_confirm", None)
+        reset_draft["_consent_pending"] = False
+        reset_draft["_consent_granted"] = False
+        reset_draft["_steps_communicated"] = False
+        reset_draft["_profile_handled"] = None
+        reset_draft["_cancelled"] = True
+
         try:
             MemoryManager.delete_draft_state(phone_number, "adv_booking")
         except Exception as e:
@@ -318,7 +357,7 @@ def intent_and_ui_node(state: AdvBookingState) -> dict:
 
         user_lang = state.get("user_language") or ("hi" if any('ऀ' <= c <= 'ॿ' for c in user_msg) else "en")
         msg = get_adv_cancellation_message(user_lang)
-        return {"messages": [AIMessage(content=msg)], "draft_booking": draft_booking, "missing_fields": []}
+        return {"messages": [AIMessage(content=msg)], "draft_booking": reset_draft, "missing_fields": []}    
 
     # 3. Resume logic — 'continue' alone (sent by draft switcher) always resumes
     resume_keywords = ["resume", "proceed", "continue", "previous left", "start with previous"]
@@ -440,7 +479,7 @@ def intent_router(state: AdvBookingState) -> str:
         # The last message is from the AI (bot already responded in intent_and_ui_node).
         # e.g. Bot sent back a booking history table. No more processing needed this turn.
         return END      
-    return "consent"  
+    return "consent"
 
 
 def extract_date_range_from_text(text: str) -> tuple[Optional[str], Optional[str]]:
@@ -538,6 +577,12 @@ def extraction_node(state: AdvBookingState):
     generic_confirmations = ["yes", "yeah", "sure", "ok", "okay", "yep", "start", "begin", "y"]
     if not draft_booking and user_msg.strip().lower() in generic_confirmations:
         user_msg = ""
+        
+    # Navigation / resume commands should NEVER be extracted as form field values
+    meta_commands = ["continue", "proceed", "next", "resume", "aage", "aage badho", "jaari", "start", "begin"]
+    if user_msg.strip().lower() in meta_commands or is_generic_service_initiation(user_msg):
+        logger.info(f"[adv_booking extract_node] User message '{user_msg}' is a navigation command; skipping extraction.")
+        return {"draft_booking": draft_booking}
 
     # Detect if user's message is a question/FAQ query rather than a form answer
     question_triggers = ["?", "what is", "what does", "explain", "meaning", "kya hai", "kaise", "kyun", "tell me about"]
@@ -569,6 +614,7 @@ def extraction_node(state: AdvBookingState):
     cleaned_input = re.sub(r'^\d+[\.\)]\s*', '', user_msg).strip()
 
     did_fast_extract = False
+
     if curr_field and curr_field in llm_extractable_fields:
         field_def = next((item for item in FORM_FIELDS if item["id"] == curr_field), None)
         if field_def and field_def.get("mdms"):
@@ -582,11 +628,11 @@ def extraction_node(state: AdvBookingState):
             if ui_clean in NIGHTLIGHT_YES_VALUES:
                 draft_booking["nightLight"] = "Yes"
                 did_fast_extract = True
-                logger.info("[extract_node] Fast-path match for nightLight: Yes")
-            elif ui_clean in NIGHTLIGHT_NO_VALUES:
+                logger.info("[extract_node] Citizen selected 'Yes' for nightLight facility.")
+            elif ui_clean in NIGHTLIGHT_NO_VALUES or is_bare_negation(ui_clean):
                 draft_booking["nightLight"] = "No"
                 did_fast_extract = True
-                logger.info("[extract_node] Fast-path match for nightLight: No")
+                logger.info("[extract_node] Citizen selected 'No' for nightLight facility.")
         elif curr_field in ["start_date", "end_date"]:
             f_def = next((item for item in FORM_FIELDS if item["id"] == curr_field), {"id": curr_field, "type": "date"})
             is_valid, _, clean_d = validate_field(f_def, user_msg.strip(), draft=draft_booking)
@@ -594,6 +640,21 @@ def extraction_node(state: AdvBookingState):
                 draft_booking[curr_field] = clean_d
                 did_fast_extract = True
                 logger.info(f"[extract_node] Fast-path valid date match for {curr_field}: {clean_d}")
+
+    # Refusal guard: If citizen entered a refusal / bare negation ("no", "nahi") for a mandatory field
+    # Note: nightLight is handled above and will have did_fast_extract=True for "no".
+    if not did_fast_extract and curr_field and (is_bare_negation(ui_clean) or ui_clean in EXCLUDED_FIELD_WORDS):
+        field_def = next((item for item in FORM_FIELDS if item["id"] == curr_field), {})
+        field_name = field_def.get("label", curr_field)
+        draft_booking.setdefault("_failed_fields", [])
+        if curr_field not in draft_booking["_failed_fields"]:
+            draft_booking["_failed_fields"].append(curr_field)
+        draft_booking.setdefault("_field_errors", {})[curr_field] = (
+            f"**{field_name} is required** to search and book advertisement slots. "
+            "Please select an option from the list below, or type **'cancel'** to exit."
+        )
+        logger.info(f"[extract_node] Refusal detected for mandatory field '{curr_field}'. Prompting with required warning.")
+        return {"draft_booking": draft_booking}
 
     # Deterministic date-range extraction if dates are mentioned anywhere in user message
     if ("start_date" in llm_extractable_fields or "end_date" in llm_extractable_fields) and not draft_booking.get("selected_slots"):
@@ -609,13 +670,14 @@ def extraction_node(state: AdvBookingState):
                 did_fast_extract = True
                 logger.info(f"[extract_node] Fast-path date range match: {clean_s} to {clean_e}")
 
+
     # Recalculate remaining missing fields
     if not is_edit_query and not draft_booking.get("_awaiting_confirm"):
         llm_extractable_fields = [
             f for f in llm_extractable_fields
             if not draft_booking.get(f)
         ]
-    
+    draft_before_llm=dict(draft_booking)
     if user_msg and llm_extractable_fields and llm:
         schema_hints = {}
         for f in llm_extractable_fields:
@@ -664,7 +726,13 @@ def extraction_node(state: AdvBookingState):
                     #1. Look up field configuration from config.yml to determine if it has predefined options
                     field_def = next((item for item in FORM_FIELDS if item["id"] == field), {})
                     options = _mdms_get(*field_def["mdms"]) if field_def.get("mdms") else None
-                    
+                                      # Normalize LLM phrasing (e.g. "required") to canonical "Yes"/"No" before option validation
+                    if field=="nightLight":
+                        nl_norm=str(val).strip().lower()
+                        if nl_norm in NIGHTLIGHT_YES_VALUES:
+                            val="Yes"
+                        elif nl_norm in NIGHTLIGHT_NO_VALUES or is_bare_negation(nl_norm):
+                            val="No"
                     #2. Call Validator.py to check the value 
                     is_valid, err_msg, clean_val = validate_field(field_def, val, draft=draft_booking, valid_options=options)
                     if is_valid:
@@ -710,6 +778,37 @@ def extraction_node(state: AdvBookingState):
                     elif ui_clean in NIGHTLIGHT_NO_VALUES:
                         draft_booking["nightLight"] = "No"
                         logger.info("[extract_node fallback] Recovered nightLight = No during error")
+
+    # If the bot was waiting for a specific dropdown (MDMS) field and extraction left it empty,
+    # run validate_field on the user's input: accepts similar/fuzzy matches or sets a clear warning.
+    if (
+        curr_field
+        and not draft_booking.get(curr_field)
+        and user_msg.strip()
+        and not is_edit_query
+        and not draft_booking.get("_awaiting_confirm")
+    ):
+        curr_def = next((item for item in FORM_FIELDS if item["id"] == curr_field), None)
+        if curr_def and curr_def.get("mdms"):
+            curr_opts = _mdms_get(*curr_def["mdms"])
+            is_valid, err_msg, clean_val = validate_field(
+                curr_def, cleaned_input, draft=draft_booking, valid_options=curr_opts
+            )
+            if is_valid and clean_val:
+                draft_booking[curr_field] = clean_val
+                if curr_field in draft_booking.get("_failed_fields", []):
+                    draft_booking["_failed_fields"].remove(curr_field)
+                draft_booking.get("_field_errors", {}).pop(curr_field, None)
+                logger.info(f"[extract_node] Matched similar/fuzzy option for '{curr_field}': {clean_val}")
+                          # Roll back accidental side-extractions (e.g. address) when the prompted dropdown input was invalid
+            elif err_msg:
+                draft_booking.clear()
+                draft_booking.update(draft_before_llm)
+                draft_booking.setdefault("_failed_fields", [])
+                if curr_field not in draft_booking["_failed_fields"]:
+                    draft_booking["_failed_fields"].append(curr_field)
+                draft_booking.setdefault("_field_errors", {})[curr_field] = err_msg
+                logger.info(f"[extract_node] Invalid option '{user_msg}' for dropdown '{curr_field}': {err_msg}")
             
     # Date constraint enforcement: bookings cannot start today or in the past
     from datetime import datetime, timedelta
@@ -725,6 +824,17 @@ def extraction_node(state: AdvBookingState):
         if e_date <= today_str:
             draft_booking["end_date"] = tomorrow_str
             logger.info(f"[extract_node] end_date was today/past ({e_date}), updated to tomorrow ({tomorrow_str})")
+
+    # Auto-Save to Qdrant Disk Store on every turn if fields are present
+    # Why this is required: Ensures that typing "show my drafts" at any point
+    # immediately finds this active advertisement booking draft in Qdrant!
+    phone_number = state.get("phone_number", "default")
+    if draft_booking and any(v for k, v in draft_booking.items() if not k.startswith("_") and v is not None) and phone_number and phone_number != "default":
+        try:
+            MemoryManager.save_draft_state(phone_number, "adv_booking", draft_booking)
+            logger.info(f"[adv_booking.extract_node] Auto-saved active draft to Qdrant for {phone_number}")
+        except Exception as e:
+            logger.warning(f"[adv_booking.extract_node] Qdrant auto-save draft failed: {e}")
 
     return {"draft_booking": draft_booking}
 
@@ -872,7 +982,7 @@ def ask_next_node(state: AdvBookingState):
         "messages": [AIMessage(content=resp)],
         "draft_booking": draft_booking,
         "missing_fields": [f for f in ALL_FIELDS if not draft_booking.get(f)], 
-        "input_type": out_input_type, 
+        "input_type": out_input_type,
         "options": options if ui_type == "dropdown" else []
     }
 
@@ -971,10 +1081,12 @@ def create_booking_node(state: AdvBookingState):
     reset_draft["selected_slots"] = None
     reset_draft["applicant_details"] = None
     reset_draft["_awaiting_confirm"] = None
+    reset_draft["_cancelled"] = False  # Must NOT be left True for future sessions!
     reset_draft["_steps_communicated"] = None
     reset_draft["_consent_granted"] = None
     reset_draft["_consent_pending"] = None
     reset_draft["_profile_handled"] = None
+
     
     # Delete from Qdrant since it's now a completed booking, no longer a draft
     MemoryManager.delete_draft_state(phone_number, "adv_booking")
@@ -1036,6 +1148,12 @@ def router(state: AdvBookingState) -> str:
     draft_booking = state.get("draft_booking", {})
     messages = state.get("messages", [])
     user_msg = messages[-1].content if messages else ""
+
+    # DEFENSIVE GUARD: If form fields failed to load, cancel safely
+    # instead of evaluating all([]) as True and jumping to confirmation
+    if not ALL_FIELDS:
+        logger.error("[adv_booking.router] Route -> cancel: ALL_FIELDS is empty")
+        return "cancel"
 
     if draft_booking.get("_cancelled"):
         logger.info("[adv_booking.router] Route -> cancel")

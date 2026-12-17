@@ -116,6 +116,16 @@ PDF generation service read these such files at start-up to support PDF generati
 }
 ```
 If the format field in not specified in date variable declaration then in PDF date is shown with default format of `DD/MM/YYYY`.
+
+### Localisation integration
+
+PDF generation calls **egov-localization** `POST .../messages/v2/_search` with one or more **module** names from the PDF format config (`localisation.module` / `moduleList`). The localization service requires:
+
+- **`module`** — comma-separated list (trimmed); at least one module whenever translatable codes are collected.
+- Limits enforced by localization: `egov.localization.search.max-modules` (default 25) and `egov.localization.search.max-module-name-length` (default 255).
+
+`findLocalisation` in `src/utils/commons.js` skips the HTTP call when there are no codes and no modules, returning `{ messages: [] }`. If codes are present but the module list is empty after trimming, it throws before calling the API. PDF mapping code must use a non-empty module list for any field with `localisation.required: true`.
+
 ### API Details
 
 `BasePath` /pdf-service/v1/[API endpoint]

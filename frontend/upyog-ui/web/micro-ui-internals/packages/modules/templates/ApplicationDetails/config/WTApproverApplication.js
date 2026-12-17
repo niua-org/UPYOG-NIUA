@@ -52,7 +52,7 @@ export const configWTApproverApplication = ({
               zIndex: 1000,
               maxHeight: "200px",
               overflowY: "auto",
-              background: "#ffffff",
+              background: "var(--white)",
               boxShadow: "0 10px 25px -5px rgba(0, 0, 0, 0.15), 0 8px 10px -6px rgba(0, 0, 0, 0.1)",
             }}
             option={vendorDescription} // Pass the array of objects
@@ -82,7 +82,7 @@ export const configWTApproverApplication = ({
               zIndex: 1000,
               maxHeight: "200px",
               overflowY: "auto",
-              background: "#ffffff",
+              background: "var(--white)",
               boxShadow: "0 10px 25px -5px rgba(0, 0, 0, 0.15), 0 8px 10px -6px rgba(0, 0, 0, 0.1)",
             }}
             option={vehicleDescription} // Pass the array of objects

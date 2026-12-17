@@ -73,7 +73,7 @@ import {
         accessor: "delete",
         Cell: ({ row }) => (
           <button onClick={() => handleDelete(row.index)}>
-            <DeleteIcon className="delete ads-check-page-icon-action-ml-md" fill="#a82227" />
+            <DeleteIcon className="delete ads-check-page-icon-action-ml-md" fill="var(--primary-main)" />
           </button>
         ),
       },

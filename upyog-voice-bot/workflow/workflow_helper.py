@@ -311,6 +311,7 @@ def build_consent_node(
 
     if draft.get("_consent_granted") or um_lower in ("continue", "resume", "[resume_draft]"):
         draft["_consent_granted"] = True
+        draft["_consent_pending"] = False
         return None
 
     phone = state.get("phone_number", "default")

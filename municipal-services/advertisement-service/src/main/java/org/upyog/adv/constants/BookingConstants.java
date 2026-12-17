@@ -46,6 +46,11 @@ public class BookingConstants {
 
 	public static final String EMPLOYEE = "EMPLOYEE";
 	public static final String CITIZEN = "CITIZEN";
+	public static final String USER_UUID_REQUIRED = "USER_UUID_REQUIRED";
+	public static final String USER_CREATE_FAILED = "USER_CREATE_FAILED";
+	public static final String ADDRESS_ID_REQUIRED = "ADDRESS_ID_REQUIRED";
+	public static final String ADDRESS_CREATE_FAILED = "ADDRESS_CREATE_FAILED";
+	public static final String ADDRESS_TYPE_OTHER = "OTHER";
 
 	public static final String ADVERTISEMENT_BOOKING_UPDATED = "Your advertisement booking updated successfully";
 
@@ -126,6 +131,18 @@ public class BookingConstants {
 	public static final String MESSAGE_TEXT = "MESSAGE_TEXT";
 	
 	public static final String NOTIFICATION_EMAIL = "{EMAIL_ID}";
+
+	public static final String INVALID_BATCH_SIZE = "INVALID_BATCH_SIZE";
+
+	public static final String INVALID_ADDRESS_ID = "INVALID_ADDRESS_ID";
+
+	public static final String INVALID_DRAFT_ID = "INVALID_DRAFT_ID";
+
+	public static final String INVALID_USER_UUID = "INVALID_USER_UUID";
+
+	public static final String UNAUTHORIZED_USER_UUID = "UNAUTHORIZED_USER_UUID";
+
+	public static final String BACKFILL_DISABLED = "BACKFILL_DISABLED";
 
 
 }

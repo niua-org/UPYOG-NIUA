@@ -116,7 +116,7 @@ class AddressServiceImplTest {
     }
 
     @Test
-    void createAddress_missingAddressProof_throwsMandatoryError() {
+    void createAddress_missingAddressProof_succeedsWithoutFilestoreId() {
         Address address = validAddress();
         address.setFilestoreId(null);
         AddressRequest request = AddressRequest.builder()
@@ -127,11 +127,19 @@ class AddressServiceImplTest {
 
         when(userRepository.getUserIdByUuid("citizen-uuid")).thenReturn(42L);
         when(userRepository.getTenantIdByUserId(42L)).thenReturn("pb.amritsar");
+        when(addressRepository.getAddressV2(any(AddressSearchCriteria.class))).thenReturn(Collections.emptyList());
+        when(addressRepository.createAddressV2(any(Address.class), eq(42L), eq("pb.amritsar")))
+                .thenAnswer(inv -> {
+                    Address saved = inv.getArgument(0);
+                    saved.setId(101L);
+                    return saved;
+                });
 
-        assertThatThrownBy(() -> service.createAddress(request))
-                .isInstanceOf(CustomException.class)
-                .extracting(ex -> ((CustomException) ex).getCode())
-                .isEqualTo(UserConstants.UG_USER_ADDRESS_FILESTORE_ID_MANDATORY);
+        Address result = service.createAddress(request);
+
+        assertThat(result.getId()).isEqualTo(101L);
+        assertThat(result.getFilestoreId()).isNull();
+        verify(addressRepository).createAddressV2(any(Address.class), eq(42L), eq("pb.amritsar"));
     }
 
     private static Address validAddress() {

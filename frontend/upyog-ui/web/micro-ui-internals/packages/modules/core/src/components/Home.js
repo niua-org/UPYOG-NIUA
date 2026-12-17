@@ -93,21 +93,21 @@ const iconSelector = (code) => {
 const moduleColorMap = {
   PT: { color: "#1d4ed8", bg: "#eff6ff", border: "#dbeafe" },
   WS: { color: "#0f766e", bg: "#f0fdfa", border: "#ccfbf1" },
-  TL: { color: "#059669", bg: "#ecfdf5", border: "#d1fae5" },
-  OBPS: { color: "#7c3aed", bg: "#f5f3ff", border: "#ede9fe" },
-  BPA: { color: "#7c3aed", bg: "#f5f3ff", border: "#ede9fe" },
-  OBPAS: { color: "#7c3aed", bg: "#f5f3ff", border: "#ede9fe" },
-  PGR: { color: "#ea580c", bg: "#fff7ed", border: "#ffedd5" },
-  MCollect: { color: "#86198f", bg: "#fdf4ff", border: "#fae8ff" },
-  mCollect: { color: "#86198f", bg: "#fdf4ff", border: "#fae8ff" },
-  PTR: { color: "#db2777", bg: "#fdf2f8", border: "#fce7f3" },
-  FSM: { color: "#d97706", bg: "#fffbeb", border: "#fef3c7" },
+  TL: { color: "var(--emerald-600)", bg: "#ecfdf5", border: "#d1fae5" },
+  OBPS: { color: "var(--primary-main)", bg: "var(--primary-50)", border: "var(--primary-100)" },
+  BPA: { color: "var(--primary-main)", bg: "var(--primary-50)", border: "var(--primary-100)" },
+  OBPAS: { color: "var(--primary-main)", bg: "var(--primary-50)", border: "var(--primary-100)" },
+  PGR: { color: "var(--orange-600)", bg: "#fff7ed", border: "var(--orange-100)" },
+  MCollect: { color: "var(--primary-800)", bg: "var(--primary-50)", border: "var(--primary-100)" },
+  mCollect: { color: "var(--primary-800)", bg: "var(--primary-50)", border: "var(--primary-100)" },
+  PTR: { color: "var(--primary-main)", bg: "var(--primary-50)", border: "var(--primary-100)" },
+  FSM: { color: "var(--amber-600)", bg: "#fffbeb", border: "var(--amber-100)" },
   Ewaste: { color: "#0891b2", bg: "#ecfeff", border: "#cffafe" },
   EWASTE: { color: "#0891b2", bg: "#ecfeff", border: "#cffafe" },
   EW: { color: "#0891b2", bg: "#ecfeff", border: "#cffafe" },
-  ADS: { color: "#dc2626", bg: "#fef2f2", border: "#fee2e2" },
-  ADV: { color: "#dc2626", bg: "#fef2f2", border: "#fee2e2" },
-  CHB: { color: "#dc2626", bg: "#fef2f2", border: "#fee2e2" },
+  ADS: { color: "var(--danger-600)", bg: "#fef2f2", border: "var(--danger-100)" },
+  ADV: { color: "var(--danger-600)", bg: "#fef2f2", border: "var(--danger-100)" },
+  CHB: { color: "var(--danger-600)", bg: "#fef2f2", border: "var(--danger-100)" },
   Bills: { color: "#2563eb", bg: "#eff6ff", border: "#dbeafe" },
   Payment: { color: "#2563eb", bg: "#eff6ff", border: "#dbeafe" },
 };
@@ -171,7 +171,7 @@ const CitizenHome = ({ modules = [], getCitizenMenu, fetchedCitizen, isLoading }
       }));
       const rawHeader = mdmsDataObj?.header;
       const header = rawHeader ? (t(rawHeader) !== rawHeader ? t(rawHeader) : rawHeader.replace("ACTION_TEST_", "").replace(/_/g, " ")) : code;
-      const theme = moduleColorMap[code] || { color: "#1F1887", bg: "#EEF2FF", border: "#E0E7FF" };
+      const theme = moduleColorMap[code] || { color: "var(--primary-800)", bg: "var(--primary-100)", border: "var(--primary-100)" };
 
       return {
         code,

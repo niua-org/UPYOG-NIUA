@@ -175,7 +175,7 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
   const isProd = mode === "production";
 
-  const proxyTarget = env.REACT_APP_PROXY_API || "https://upyog-sandbox.niua.org";
+  const proxyTarget = env.REACT_APP_PROXY_API || "https://niuatt.niua.in";
   const assetsTarget = env.REACT_APP_PROXY_ASSETS || proxyTarget;
 
   const apiPaths = [
@@ -242,6 +242,12 @@ export default defineConfig(({ mode }) => {
       });
     }
 
+    // Also register top-level workspace packages (libraries, react-components, css)
+    ["libraries", "react-components", "css"].forEach((pkg) => {
+      const pkgDir = path.join(packagesRoot, pkg);
+      if (fs.existsSync(pkgDir)) register(pkgDir);
+    });
+
     return aliases;
   }
 
@@ -252,7 +258,7 @@ export default defineConfig(({ mode }) => {
   apiPaths.forEach((path) => {
     proxy[path] = { target: proxyTarget, changeOrigin: true };
   });
-  proxy["/pb-egov-assets"] = { target: assetsTarget, changeOrigin: true };
+  proxy["/pg-egov-assets"] = { target: assetsTarget, changeOrigin: true };
 
   return {
     plugins: [
@@ -274,7 +280,8 @@ export default defineConfig(({ mode }) => {
 
     resolve: {
       alias: moduleAliases,
-      dedupe: ["react", "react-dom", "@tanstack/react-query", "react-router-dom", "i18next", "react-i18next"],
+      preserveSymlinks: true,
+      dedupe: ["react", "react-dom", "@tanstack/react-query", "react-router-dom", "i18next", "react-i18next", "@nudmcdgnpm/digit-ui-react-components"],
     },
 
     esbuild: {

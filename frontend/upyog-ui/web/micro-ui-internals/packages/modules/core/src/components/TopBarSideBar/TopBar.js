@@ -109,7 +109,7 @@ const TopBar = ({
   const loggedin = userDetails?.access_token ? true : false;
   return (
     <div className="topbar">
-      {mobileView ? <Hamburger handleClick={toggleSidebar} color="#9E9E9E" /> : null}
+      {mobileView ? <Hamburger handleClick={toggleSidebar} color="var(--grey-dark)" /> : null}
       <img className="city" src="https://in-egov-assets.s3.ap-south-1.amazonaws.com/images/Upyog-logo.png" />
       <span className="core-top-bar-fullwidth">
         {loggedin &&

@@ -18,7 +18,6 @@ import org.egov.user.domain.service.multiauth.MockAadhaarRecordService;
 import org.egov.user.domain.service.multiauth.MockAadhaarRecordService.MockCitizenRecord;
 import org.egov.user.domain.service.utils.EncryptionDecryptionUtil;
 import org.egov.user.domain.service.utils.UserConstants;
-import org.egov.user.persistence.repository.FamilyRestRepository;
 import org.egov.user.persistence.repository.UserRepository;
 import org.egov.user.util.AadhaarNumberUtils;
 import org.egov.user.util.MaskUtils;
@@ -65,7 +64,6 @@ public class AadhaarAuthStrategy implements MultiAuthStrategy {
     private final EncryptionDecryptionUtil encryptionDecryptionUtil;
 
     private final UserConfiguration userConfiguration;
-    private final FamilyRestRepository familyRestRepository;
     private final Map<String, Integer> otpAttemptsByRefId = new ConcurrentHashMap<>();
 
     /**
@@ -77,7 +75,6 @@ public class AadhaarAuthStrategy implements MultiAuthStrategy {
      * @param objectMapper             JSON mapper for response parsing
      * @param encryptionDecryptionUtil utility for encrypted search and decryption
      * @param userConfiguration        application properties
-     * @param familyRestRepository     repository for resolving familyId from family-service
      */
     @Autowired
     public AadhaarAuthStrategy(UserService userService,
@@ -85,34 +82,13 @@ public class AadhaarAuthStrategy implements MultiAuthStrategy {
                                RestTemplate restTemplate,
                                ObjectMapper objectMapper,
                                @Autowired(required = false) EncryptionDecryptionUtil encryptionDecryptionUtil,
-                               @Autowired(required = false) UserConfiguration userConfiguration,
-                               @Autowired(required = false) FamilyRestRepository familyRestRepository) {
+                               @Autowired(required = false) UserConfiguration userConfiguration) {
         this.userService = userService;
         this.userRepository = userRepository;
         this.restTemplate = restTemplate;
         this.objectMapper = objectMapper;
         this.encryptionDecryptionUtil = encryptionDecryptionUtil;
         this.userConfiguration = userConfiguration;
-        this.familyRestRepository = familyRestRepository;
-    }
-
-    /**
-     * Constructor for AadhaarAuthStrategy with encryption utility and without family REST repository.
-     *
-     * @param userService core user domain service
-     * @param userRepository repository for querying and saving users
-     * @param restTemplate HTTP REST client
-     * @param objectMapper Jackson JSON object mapper
-     * @param encryptionDecryptionUtil utility for encrypting/decrypting sensitive fields
-     * @param userConfiguration configuration settings
-     */
-    public AadhaarAuthStrategy(UserService userService,
-                               UserRepository userRepository,
-                               RestTemplate restTemplate,
-                               ObjectMapper objectMapper,
-                               EncryptionDecryptionUtil encryptionDecryptionUtil,
-                               UserConfiguration userConfiguration) {
-        this(userService, userRepository, restTemplate, objectMapper, encryptionDecryptionUtil, userConfiguration, null);
     }
 
     /**
@@ -329,11 +305,6 @@ public class AadhaarAuthStrategy implements MultiAuthStrategy {
                         existingUser.getId(), e.getMessage());
             }
 
-            if (familyRestRepository != null && StringUtils.isNotBlank(existingUser.getUuid())) {
-                String familyId = familyRestRepository.getActiveFamilyIdByUserUuid(existingUser.getUuid(), stateTenant, request.getRequestInfo());
-                existingUser.setFamilyId(familyId);
-            }
-
             return AuthenticatedUserResult.builder()
                     .user(existingUser)
                     .isNewUser(false)
@@ -385,11 +356,6 @@ public class AadhaarAuthStrategy implements MultiAuthStrategy {
         if (!Boolean.TRUE.equals(createdUser.getActive())) {
             log.error("[AADHAAR-AUTH-STRATEGY] Existing citizen account ID {} is inactive", createdUser.getId());
             throw new CustomException(UserConstants.ERROR_ACCOUNT_INACTIVE, UserConstants.MSG_ACCOUNT_INACTIVE);
-        }
-
-        if (familyRestRepository != null && StringUtils.isNotBlank(createdUser.getUuid())) {
-            String familyId = familyRestRepository.getActiveFamilyIdByUserUuid(createdUser.getUuid(), stateTenant, request.getRequestInfo());
-            createdUser.setFamilyId(familyId);
         }
 
         return AuthenticatedUserResult.builder()
