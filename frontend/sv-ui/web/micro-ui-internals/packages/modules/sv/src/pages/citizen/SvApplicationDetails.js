@@ -119,6 +119,7 @@ const SvApplicationDetails = () => {
       ["SV_HOUSE_NO", address.houseNo],
       ["SV_ADDRESS_LINE1", address.addressLine1],
       ["SV_ADDRESS_LINE2", address.addressLine2],
+      ["STREET_NAME", address.streetName],
       ["SV_ADDRESS_PINCODE", address.pincode],
       ["SV_CITY", address.city],
       ["SV_LOCALITY", address.locality],
@@ -158,7 +159,7 @@ const SvApplicationDetails = () => {
       </header>
       {isLoading ? <Loader /> : !application ? (
         <p className="sv-citizen-application-notice" role={error ? "alert" : undefined}>
-          {t(error ? "CS_SOMETHING_WENT_WRONG" : "SV_NO_APPLICATION_FOUND_MSG")}
+          {t(error ? "CS_SOMETHING_WENT_WRONG" : "SV_NO_APPLICATION_FOUND")}
         </p>
       ) : (
         <>

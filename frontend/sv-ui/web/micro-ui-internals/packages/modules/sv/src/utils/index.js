@@ -312,11 +312,11 @@ export const svPayloadData = (data) =>{
         cityCode: data?.address?.city?.code||data?.tenantId,
         doorNo: "",
         houseNo: data?.address?.houseNo,
-        landmark: data?.address?.landmark,
+        landmark: data?.address?.landmark?.trim(),
         locality: draftID?.SVDetail?.[0]?.addressDetails?.[0]?.locality||data?.address?.locality?.i18nKey,
         localityCode: draftID?.SVDetail?.[0]?.addressDetails?.[0]?.localityCode||data?.address?.locality?.code,
         pincode: data?.address?.pincode,
-        streetName: "",
+        streetName: data?.address?.streetName ?? "",
         vendorId: ""
       },
       { // sending correspondence address here
@@ -328,11 +328,11 @@ export const svPayloadData = (data) =>{
         cityCode:  data?.correspondenceAddress?.ccity?.code||data?.tenantId,
         doorNo: "",
         houseNo: data?.correspondenceAddress?.chouseNo,
-        landmark: data?.correspondenceAddress?.clandmark,
+        landmark: data?.correspondenceAddress?.clandmark?.trim(),
         locality: draftID?.SVDetail?.[0]?.addressDetails?.[1]?.locality||data?.correspondenceAddress?.clocality?.i18nKey,
         localityCode: draftID?.SVDetail?.[0]?.addressDetails?.[1]?.localityCode||data?.correspondenceAddress?.clocality?.code,
         pincode: data?.correspondenceAddress?.cpincode,
-        streetName: "",
+        streetName: data?.correspondenceAddress?.cstreetName ?? "",
         vendorId: "",
         isAddressSame: data?.correspondenceAddress?.isAddressSame
       }
@@ -384,7 +384,7 @@ export const svPayloadData = (data) =>{
     termsAndCondition: "Y",
     tradeLicenseNo: data?.owner?.units?.[0]?.tradeNumber,
     vendingActivity: data?.businessDetails?.vendingType?.code,
-    vendingArea: data?.businessDetails?.areaRequired||"0",
+    vendingArea: String(data?.businessDetails?.areaRequired || "0"),
     vendingLicenseCertificateId: "",
     vendingOperationTimeDetails,
     vendingZone:  data?.businessDetails?.vendingZones?.code,
@@ -424,12 +424,16 @@ export const svPayloadData = (data) =>{
     detail.userUuid = vendorUuid;
   }
 
-  if (data?.profileConsentDeclined) {
-    const vendor = createVendorObject(data);
-    const { name, fatherName, dob, gender, emailId, userCategory, specialCategory } = vendor;
+  const profileChanges = data?.applicationProfileChanges;
+  if (profileChanges && Object.keys(profileChanges).length) {
+    const { mobileNumber, gender, ...personalDetails } = profileChanges;
     detail.additionalInfo = {
-      primaryVendor: { name, fatherName, dob, gender, emailId, userCategory, specialCategory },
-      isAddressSame: Boolean(data?.correspondenceAddress?.isAddressSame),
+      primaryVendor: {
+        ...personalDetails,
+        ...(mobileNumber !== undefined ? { mobileNo: mobileNumber } : {}),
+        ...(gender !== undefined ? { gender: gender.charAt(0) } : {}),
+      },
+      isAddressSame: String(Boolean(data?.correspondenceAddress?.isAddressSame)),
     };
   }
 
@@ -568,11 +572,11 @@ export const svUpdatePayload = (data) =>{
         cityCode: data?.address?.city?.code,
         doorNo: "",
         houseNo: data?.address?.houseNo,
-        landmark: data?.address?.landmark,
+        landmark: data?.address?.landmark?.trim(),
         locality: data?.address?.locality?.i18nKey,
         localityCode: data?.address?.locality?.code,
         pincode: data?.address?.pincode,
-        streetName: "",
+        streetName: data?.address?.streetName ?? "",
         vendorId: sessionStorage.getItem("vendorIds")
       },
       { // sending correspondence address here
@@ -584,11 +588,11 @@ export const svUpdatePayload = (data) =>{
         cityCode: data?.correspondenceAddress?.ccity?.code,
         doorNo: "",
         houseNo: data?.correspondenceAddress?.chouseNo,
-        landmark: data?.correspondenceAddress?.clandmark,
+        landmark: data?.correspondenceAddress?.clandmark?.trim(),
         locality: data?.correspondenceAddress?.clocality?.i18nKey,
         localityCode: data?.correspondenceAddress?.clocality?.code,
         pincode: data?.correspondenceAddress?.cpincode,
-        streetName: "",
+        streetName: data?.correspondenceAddress?.cstreetName ?? "",
         vendorId: sessionStorage.getItem("vendorIds"),
         isAddressSame: data?.correspondenceAddress?.isAddressSame
       }
@@ -638,7 +642,7 @@ export const svUpdatePayload = (data) =>{
     termsAndCondition: "Y",
     tradeLicenseNo: data?.owner?.units?.[0]?.tradeNumber,
     vendingActivity: data?.businessDetails?.vendingType?.code,
-    vendingArea: data?.businessDetails?.areaRequired||"0",
+    vendingArea: String(data?.businessDetails?.areaRequired || "0"),
     vendingLicenseCertificateId: "",
     vendingOperationTimeDetails,
     vendingZone:  data?.businessDetails?.vendingZones?.code,

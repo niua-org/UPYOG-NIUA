@@ -90,6 +90,7 @@ const WizardReview = ({ value, documents, previews, agree, onDeclarationChange, 
     ["SV_HOUSE_NO", details.houseNo],
     ["SV_ADDRESS_LINE1", details.addressline1],
     ["SV_ADDRESS_LINE2", details.addressline2],
+    ["STREET_NAME", details.streetName],
     ["SV_CITY", option(details.city?.city || details.city)],
     ["SV_LOCALITY", option(details.locality)],
     ["SV_ADDRESS_PINCODE", details.pincode],
@@ -170,8 +171,8 @@ const WizardReview = ({ value, documents, previews, agree, onDeclarationChange, 
       route: "correspondence-address-details",
       title: "SV_CORRESPONDENCE_ADDRESS_DETAILS",
       fields: [
-        ...addressFields(current.isAddressSame ? address : {
-          houseNo: current.chouseNo, addressline1: current.caddressline1, addressline2: current.caddressline2,
+        ...addressFields(current.isAddressSame ? { ...address, streetName: current.cstreetName ?? address.streetName } : {
+          houseNo: current.chouseNo, addressline1: current.caddressline1, addressline2: current.caddressline2, streetName: current.cstreetName,
           city: current.ccity, locality: current.clocality, pincode: current.cpincode, landmark: current.clandmark,
         }),
       ],
@@ -508,6 +509,10 @@ const SVCheckPage = ({ onSubmit, editdata, value = {}, renewalData, applicationW
             <Row
               label={t("SV_ADDRESS_LINE2")}
               text={`${t(checkForNA((isRenew && isMakePayment) ? renewalData?.addressDetails?.[0]?.addressLine2 : address?.addressline2))}`}
+            />
+            <Row
+              label={t("STREET_NAME")}
+              text={checkForNA((isRenew && isMakePayment) ? renewalData?.addressDetails?.[0]?.streetName : address?.streetName)}
             />
             <Row
               label={t("SV_CITY")}

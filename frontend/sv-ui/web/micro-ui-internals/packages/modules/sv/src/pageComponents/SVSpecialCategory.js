@@ -297,7 +297,7 @@ const SVSpecialCategory = ({ t, config, onSelect, userType, formData, editdata, 
           locality: formData?.address?.locality?.i18nKey,
           localityCode: formData?.address?.locality?.code,
           pincode: formData?.address?.pincode,
-          streetName: "",
+          streetName: formData?.address?.streetName ?? "",
           vendorId: ""
         },
         { // sending correspondence address here
@@ -313,7 +313,7 @@ const SVSpecialCategory = ({ t, config, onSelect, userType, formData, editdata, 
           locality: formData?.correspondenceAddress?.clocality?.i18nKey,
           localityCode: formData?.correspondenceAddress?.clocality?.code,
           pincode: formData?.correspondenceAddress?.cpincode,
-          streetName: "",
+          streetName: formData?.correspondenceAddress?.cstreetName ?? "",
           vendorId: "",
           isAddressSame: formData?.correspondenceAddress?.isAddressSame
         }

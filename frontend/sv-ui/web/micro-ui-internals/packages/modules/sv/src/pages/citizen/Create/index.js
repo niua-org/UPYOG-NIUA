@@ -32,7 +32,7 @@ const SVCreate = ({ parentRoute }) => {
   const history = Digit.Hooks.useCustomNavigate();
   const stateId = Digit.ULBService.getStateId();
   let config = [];
-  const [params, setParams, clearParams] = Digit.Hooks.useSessionStorage("SV_CREATES", {});
+  const [savedParams, setParams, clearParams] = Digit.Hooks.useSessionStorage("SV_CREATES", {});
 
   const FLOW_SEGMENTS = ["apply", "edit", "renew-application"];
   const pathParts = pathname.split("/");
@@ -50,6 +50,16 @@ const SVCreate = ({ parentRoute }) => {
   });
   const profile = profileQuery.data;
   const profileDefaults = profile ? prefillCitizenProfile(profile) : {};
+  const profileVendorFields = Object.fromEntries(
+    Object.entries(profileDefaults.owner?.vendorDetails || {}).filter(([, value]) => value)
+  );
+  const params = savedParams?.owner?.vendorDetails ? {
+    ...savedParams,
+    owner: {
+      ...savedParams.owner,
+      vendorDetails: { ...savedParams.owner.vendorDetails, ...profileVendorFields },
+    },
+  } : savedParams;
   const consentDialog = useRef(null);
   const consentInProgress = useRef(false);
   const [savingProfile, setSavingProfile] = useState(false);
@@ -161,8 +171,8 @@ const SVCreate = ({ parentRoute }) => {
       queryClient.invalidateQueries({ queryKey: ["SV_CREATES"] });
     }
 
-  const submitApplication = (profileReferences, profileConsentDeclined = false) => {
-    setParams({ ...params, profileReferences, profileConsentDeclined });
+  const submitApplication = (profileReferences, applicationProfileChanges) => {
+    setParams({ ...params, profileReferences, applicationProfileChanges });
     history(`${basePath}/acknowledgement`, { replace: true });
   };
 
@@ -172,34 +182,36 @@ const SVCreate = ({ parentRoute }) => {
       return;
     }
     if (profileQuery.isFetching || consentInProgress.current) return;
+    const incompleteAddressSection = (!params.address?.landmark?.trim() || !params.address?.streetName?.trim())
+      ? "address-details"
+      : (!params.correspondenceAddress?.clandmark?.trim() || !params.correspondenceAddress?.cstreetName?.trim()) && "correspondence-address-details";
+    if (incompleteAddressSection) {
+      history(`${basePath}/${incompleteAddressSection}`, { state: { reviewSection: incompleteAddressSection } });
+      return;
+    }
     const changes = profile && getCitizenProfileChanges(profile, params);
-    if (!changes || changes.changed) {
+    if (changes && Object.keys(changes.demographics).length > 0) {
       setProfileError(false);
       consentDialog.current?.showModal();
       return;
     }
-    const [permanent, correspondence] = changes.addresses;
-    submitApplication({
-      vendorUuid: profile.uuid,
-      permanentAddressId: permanent.previous?.uuid,
-      correspondenceAddressId: correspondence.previous?.uuid,
-    });
+    submitApplication(changes?.references || { vendorUuid: user?.uuid });
   };
 
   const resolveConsent = async (consented) => {
-    if (consentInProgress.current) return;
+    if (!profile || consentInProgress.current) return;
+    const changes = getCitizenProfileChanges(profile, params);
     if (!consented) {
       consentDialog.current?.close();
-      submitApplication({ vendorUuid: profile?.uuid || user?.uuid }, true);
+      submitApplication(changes.references, changes.demographics);
       return;
     }
-    if (!profile) return;
 
     consentInProgress.current = true;
     setSavingProfile(true);
     setProfileError(false);
     try {
-      const references = await saveCitizenProfileChanges(profile, getCitizenProfileChanges(profile, params), profileTenant);
+      const references = await saveCitizenProfileChanges(profile, changes, profileTenant);
       consentDialog.current?.close();
       queryClient.invalidateQueries({ queryKey: ["svCitizenProfile", profileTenant, user.uuid] });
       submitApplication(references);
@@ -287,6 +299,7 @@ const SVCreate = ({ parentRoute }) => {
           ...(key === "correspondenceAddress" && review?.permanentAddress ? { address: review.permanentAddress } : {}),
         }}
         onAdd={handleMultiple}
+        profileVendorFields={key === "owner" ? profileVendorFields : undefined}
         userType={Digit.UserService.getUser().info.type}
         editdata={isNewApplication ? {} : vendingData}
         previousData={vending_draft_data}
@@ -340,24 +353,29 @@ const SVCreate = ({ parentRoute }) => {
               editdata={pathname.includes("apply") ? {} : vendingData}
               renewalData={pathname.includes("apply") ? {} : vendingData}
             />
-            {isNewApplication && (
-              <dialog className="sv-citizen-dialog" ref={consentDialog} aria-labelledby="sv-profile-consent-title"
-                onCancel={(event) => { if (consentInProgress.current) event.preventDefault(); }}>
-                <div className="sv-review-body" style={{ padding: 20 }}>
+            {isNewApplication && profile && (
+              <dialog
+                className="sv-citizen-dialog sv-profile-consent"
+                ref={consentDialog}
+                aria-labelledby="sv-profile-consent-title"
+                aria-describedby="sv-profile-consent-description"
+                onCancel={(event) => { if (consentInProgress.current) event.preventDefault(); }}
+              >
+                <header className="sv-citizen-dialog-header">
                   <h2 id="sv-profile-consent-title">{t("SV_PROFILE_CONSENT_TITLE")}</h2>
-                  <p>{t(profile ? "SV_PROFILE_CONSENT_MESSAGE" : "SV_PROFILE_UNAVAILABLE")}</p>
-                  {profileError && <p role="alert">{t("SV_PROFILE_UPDATE_FAILED")}</p>}
-                  <div className="sv-citizen-actions">
-                    <button className="sv-citizen-secondary-action" type="button" disabled={savingProfile} onClick={() => resolveConsent(false)}>
-                      {t("SV_PROFILE_CONSENT_NO")}
-                    </button>
-                    {profile && (
-                      <button className="submit-bar" type="button" disabled={savingProfile} onClick={() => resolveConsent(true)}>
-                        {t("SV_PROFILE_CONSENT_YES")}
-                      </button>
-                    )}
-                  </div>
+                </header>
+                <div className="sv-citizen-dialog-body">
+                  <p id="sv-profile-consent-description">{t("SV_PROFILE_CONSENT_MESSAGE")}</p>
+                  {profileError && <p className="sv-profile-consent-error" role="alert">{t("SV_PROFILE_UPDATE_FAILED")}</p>}
                 </div>
+                <footer className="sv-profile-consent-actions">
+                  <button type="button" disabled={savingProfile} onClick={() => resolveConsent(false)}>
+                    {t("SV_PROFILE_CONSENT_NO")}
+                  </button>
+                  <button className="sv-profile-consent-primary" type="button" disabled={savingProfile} onClick={() => resolveConsent(true)}>
+                    {t("SV_PROFILE_CONSENT_YES")}
+                  </button>
+                </footer>
               </dialog>
             )}
           </>
