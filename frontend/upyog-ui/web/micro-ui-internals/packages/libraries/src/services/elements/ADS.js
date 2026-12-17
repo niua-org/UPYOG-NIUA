@@ -69,15 +69,4 @@ export const ADSServices= {
       params: {},
       auth: true,
     }),
-  searchAddress: (details) =>
-    Request({
-      url: Urls.UserProfileSearch,
-      data: details,
-      useCache: false,
-      setTimeParam: false,
-      userService: true,
-      method: "POST",
-      params: {},
-      auth: true,
-    }),
 };

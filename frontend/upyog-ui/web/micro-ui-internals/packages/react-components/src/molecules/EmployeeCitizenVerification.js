@@ -10,6 +10,18 @@ import TextInput from "../atoms/TextInput";
 import Toast from "../atoms/Toast";
 import CardLabelError from "../atoms/CardLabelError";
 
+/**
+ * EmployeeCitizenVerification component allows employees to verify an existing citizen
+ * via OTP or register a new citizen account when creating an application on their behalf.
+ *
+ * @param {Object} props
+ * @param {Function} props.t - Translation function.
+ * @param {string} [props.mobileNumber=""] - Citizen mobile number input value.
+ * @param {Function} props.onMobileChange - Callback invoked when the mobile number changes.
+ * @param {Function} props.onCitizenVerified - Callback invoked with verified citizen details (`{ uuid, name, mobileNumber, emailId }`).
+ * @param {Function} [props.onReset] - Optional callback invoked when resetting the verified citizen.
+ * @param {boolean} [props.isVerified=false] - Whether the citizen mobile number has been verified.
+ */
 const EmployeeCitizenVerification = ({
   t,
   mobileNumber = "",
@@ -20,6 +32,7 @@ const EmployeeCitizenVerification = ({
 }) => {
   const stateId = Digit.ULBService.getStateId();
   const today = new Date();
+  // Minimum age cutoff (18 years) for new citizen registration
   const cutoff18Date = new Date(today.getFullYear() - 18, today.getMonth(), today.getDate());
   const maxDobDate = cutoff18Date.toISOString().split("T")[0];
   const isUnder18 = (dobStr) => (dobStr ? new Date(dobStr) > cutoff18Date : false);
@@ -37,6 +50,7 @@ const EmployeeCitizenVerification = ({
 
   const isValidMobile = /^[6-9][0-9]{9}$/.test(mobileNumber);
 
+  // Send login OTP and look up matching citizen profiles; open registration modal if not found
   const handleSendOtp = async () => {
     if (!isValidMobile) return;
     setIsLoading(true);
@@ -71,6 +85,7 @@ const EmployeeCitizenVerification = ({
     }
   };
 
+  // Authenticate selected citizen with OTP and emit verified user details
   const handleVerifyOtp = async () => {
     if (!otp || otp.length < 6) return;
     setIsLoading(true);
@@ -100,6 +115,7 @@ const EmployeeCitizenVerification = ({
     }
   };
 
+  // Send registration OTP before creating a new citizen profile
   const handleSendRegisterOtp = async () => {
     if (!newName || !newDob || isUnder18(newDob)) return;
     setIsLoading(true);
@@ -127,6 +143,7 @@ const EmployeeCitizenVerification = ({
     }
   };
 
+  // Register a new citizen account using the verified OTP and emit created user details
   const handleCreateCitizen = async () => {
     if (!newName || !newDob || !registerOtp || registerOtp.length < 6) return;
     setIsLoading(true);

@@ -96,9 +96,9 @@ export const UserService = {
       params: { tenantId: stateCode },
     }),
   updateUser: async (details, stateCode) =>
-    Request({
+    ServiceRequest({
+      serviceName: "updateUser",
       url: Urls.UserProfileUpdate,
-      method: "POST",
       auth: true,
       userService: true,
       data: {

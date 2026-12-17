@@ -53,12 +53,14 @@ const ADSAddress = ({
       if (!targetUserUuid) return;
       setIsLoadingAddresses(true);
       try {
-        const response = await Digit.ADSServices.searchAddress({
-          tenantId: tenantId,
-          uuid: targetUserUuid,
-          include: ["ADDRESS"],
-          pageSize: "100",
-        });
+        const response = await Digit.UserService.userProfileSearch(
+          tenantId,
+          {
+            uuid: targetUserUuid,
+            include: ["ADDRESS"],
+          },
+          {}
+        );
         const addresses = response?.user?.[0]?.addresses || [];
         const activeAddresses = addresses.filter((addr) => addr && addr.status !== "inactive");
         setSavedAddresses(activeAddresses);

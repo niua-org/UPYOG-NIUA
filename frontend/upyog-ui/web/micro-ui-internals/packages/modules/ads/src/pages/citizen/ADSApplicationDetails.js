@@ -17,11 +17,8 @@ import { size } from "lodash";
 const ADSApplicationDetails = () => {
   const { t } = useTranslation();
   const navigate = Digit.Hooks.useCustomNavigate();
-  const { acknowledgementIds, tenantId: paramTenantId } = useParams();
-  const tenantId =
-    paramTenantId && paramTenantId !== "null" && paramTenantId !== "undefined"
-      ? paramTenantId
-      : Digit.ULBService.getCitizenCurrentTenant(true) || Digit.ULBService.getCurrentTenantId();
+  const { acknowledgementIds } = useParams();
+  const tenantId = Digit.ULBService.getCitizenCurrentTenant(true) || Digit.ULBService.getCurrentTenantId();
   const [acknowldgementData, setAcknowldgementData] = useState([]);
   const [showOptions, setShowOptions] = useState(false);
   const [popup, setpopup] = useState(false);
