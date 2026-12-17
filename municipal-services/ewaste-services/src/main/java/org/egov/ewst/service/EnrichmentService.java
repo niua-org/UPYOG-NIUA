@@ -32,6 +32,14 @@ public class EnrichmentService {
 	private final UserIdentityResolutionService userIdentityResolutionService;
 	private final UserAddressMapper userAddressMapper;
 
+	/**
+	 * Constructs {@link EnrichmentService} with configuration, utility, and user/address resolution collaborators.
+	 *
+	 * @param config                        service configuration
+	 * @param ewasteUtil                    e-waste utility helper
+	 * @param userIdentityResolutionService user and address resolution service
+	 * @param userAddressMapper             user and address DTO mapper
+	 */
 	public EnrichmentService(EwasteConfiguration config, EwasteUtil ewasteUtil,
 			UserIdentityResolutionService userIdentityResolutionService, UserAddressMapper userAddressMapper) {
 		this.config = config;
@@ -58,7 +66,8 @@ public class EnrichmentService {
 		String mobileNumber = eApplication.getApplicant() != null ? eApplication.getApplicant().getMobileNumber() : null;
 		String applicantName = eApplication.getApplicant() != null ? eApplication.getApplicant().getApplicantName() : null;
 		String authorizedUuid = userIdentityResolutionService.validateCallerAuthorization(
-				ewasteRegistrationRequest.getRequestInfo(), eApplication.getUserUuid(), mobileNumber, applicantName);
+				ewasteRegistrationRequest.getRequestInfo(), eApplication.getUserUuid(), mobileNumber, applicantName,
+				eApplication.getTenantId());
 
 		User userInput = userAddressMapper.toUserInput(eApplication.getApplicant());
 		AddressV2 addressInput = userAddressMapper.toAddressV2Input(eApplication.getAddress(), eApplication.getTenantId());
@@ -97,11 +106,15 @@ public class EnrichmentService {
 				.createdTime(System.currentTimeMillis()).lastModifiedBy(null).lastModifiedTime(null).build();
 		eApplication.setAuditDetails(auditDetails);
 		eApplication.setId(UUID.randomUUID().toString());
-		eApplication.getAddress().setRegistrationId(eApplication.getId());
-		eApplication.getAddress().setId(UUID.randomUUID().toString());
-		eApplication.getAddress().setAuditDetails(auditDetails);
-		eApplication.getApplicant().setEwId(eApplication.getId());
-		eApplication.getApplicant().setId(UUID.randomUUID().toString());
+		if (eApplication.getAddress() != null) {
+			eApplication.getAddress().setRegistrationId(eApplication.getId());
+			eApplication.getAddress().setId(UUID.randomUUID().toString());
+			eApplication.getAddress().setAuditDetails(auditDetails);
+		}
+		if (eApplication.getApplicant() != null) {
+			eApplication.getApplicant().setEwId(eApplication.getId());
+			eApplication.getApplicant().setId(UUID.randomUUID().toString());
+		}
 		eApplication.setRequestId(customIds.get(0));
 		eApplication.setRequestStatus(Status.NEWREQUEST.toString());
 		for (EwasteDetails detail : eApplication.getEwasteDetails()) {

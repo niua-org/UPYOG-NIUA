@@ -50,6 +50,19 @@ public class EwasteService {
 	private final EwasteEncryptionService encryptionService;
 	private final ObjectMapper objectMapper;
 
+	/**
+	 * Constructs {@link EwasteService} with all required collaborators.
+	 *
+	 * @param producer                      Kafka producer
+	 * @param config                        service configuration
+	 * @param enrichmentService             application enrichment service
+	 * @param validator                     request validator
+	 * @param wfService                     workflow service
+	 * @param ewasteApplicationRepository   application repository
+	 * @param userIdentityResolutionService user and address resolution service
+	 * @param userAddressMapper             user and address DTO mapper
+	 * @param ewasteEncryptionService       encryption/decryption service
+	 */
 	public EwasteService(Producer producer, EwasteConfiguration config, EnrichmentService enrichmentService,
 			EwasteRequestValidator validator, WorkflowService wfService,
 			EwasteApplicationRepository ewasteApplicationRepository,
@@ -97,6 +110,7 @@ public class EwasteService {
 		producer.push(config.getCreateEwasteTopic(), ewasteRegistrationRequest);
 		for (EwasteApplication app : ewasteRegistrationRequest.getEwasteApplication()) {
 			app.setAlternateMobileNo(null);
+			app.setAdditionalInfo(null);
 		}
 
 		return ewasteRegistrationRequest.getEwasteApplication();
@@ -118,13 +132,23 @@ public class EwasteService {
 			ewasteApplicationSearchCriteria.setMobileNumber(null);
 		}
 
+		if (StringUtils.isNotBlank(ewasteApplicationSearchCriteria.getMobileNumber())
+				&& CollectionUtils.isEmpty(ewasteApplicationSearchCriteria.getUserUuids())) {
+			List<String> resolvedUuids = userIdentityResolutionService.findUserUuidsByMobile(
+					requestInfo, ewasteApplicationSearchCriteria.getMobileNumber(),
+					ewasteApplicationSearchCriteria.getTenantId());
+			if (resolvedUuids.isEmpty()) {
+				return new ArrayList<>();
+			}
+			ewasteApplicationSearchCriteria.setUserUuids(resolvedUuids);
+		}
 		List<EwasteApplication> applications = ewasteApplicationRepository
 				.getApplication(ewasteApplicationSearchCriteria);
 
 		if (CollectionUtils.isEmpty(applications))
 			return new ArrayList<>();
 
-		enrichApplicationsWithUsers(requestInfo, applications, ewasteApplicationSearchCriteria.getTenantId());
+		enrichApplicationsWithUsers(requestInfo, applications, ewasteApplicationSearchCriteria.getTenantId(), false);
 		return applications.stream().map(this::toSummaryApplication).collect(Collectors.toList());
 	}
 
@@ -147,12 +171,22 @@ public class EwasteService {
 			ewasteApplicationSearchCriteria.setUserUuid(requestInfo.getUserInfo().getUuid());
 			ewasteApplicationSearchCriteria.setMobileNumber(null);
 		}
+		if (StringUtils.isNotBlank(ewasteApplicationSearchCriteria.getMobileNumber())
+				&& CollectionUtils.isEmpty(ewasteApplicationSearchCriteria.getUserUuids())) {
+			List<String> resolvedUuids = userIdentityResolutionService.findUserUuidsByMobile(
+					requestInfo, ewasteApplicationSearchCriteria.getMobileNumber(),
+					ewasteApplicationSearchCriteria.getTenantId());
+			if (resolvedUuids.isEmpty()) {
+				return new ArrayList<>();
+			}
+			ewasteApplicationSearchCriteria.setUserUuids(resolvedUuids);
+		}
 		List<EwasteApplication> applications = ewasteApplicationRepository
 				.getApplication(ewasteApplicationSearchCriteria);
 		if (CollectionUtils.isEmpty(applications)) {
 			return new ArrayList<>();
 		}
-		enrichApplicationsWithUsers(requestInfo, applications, ewasteApplicationSearchCriteria.getTenantId());
+		enrichApplicationsWithUsers(requestInfo, applications, ewasteApplicationSearchCriteria.getTenantId(), true);
 		return applications;
 	}
 
@@ -206,15 +240,16 @@ public class EwasteService {
 	}
 
 	/**
-	 * Batch-enriches a page of {@link EwasteApplication} records with citizen identity and address
-	 * details from {@code egov-user}, falling back to legacy columns if enrichment fails.
+	 * Batch-enriches a page of {@link EwasteApplication} records with citizen identity and, when
+	 * {@code includeDetails} is {@code true}, address and decrypted PII details.
 	 *
-	 * @param requestInfo  the request metadata
-	 * @param applications the list of applications to enrich
-	 * @param tenantId     the tenant identifier
+	 * @param requestInfo    the request metadata
+	 * @param applications   the list of applications to enrich
+	 * @param tenantId       the tenant identifier
+	 * @param includeDetails {@code true} to fetch addresses and decrypt PII; {@code false} for summary search
 	 */
 	private void enrichApplicationsWithUsers(RequestInfo requestInfo, List<EwasteApplication> applications,
-			String tenantId) {
+			String tenantId, boolean includeDetails) {
 		Set<String> userUuids = applications.stream()
 				.map(EwasteApplication::getUserUuid)
 				.filter(StringUtils::isNotBlank)
@@ -226,8 +261,9 @@ public class EwasteService {
 		try {
 			Map<String, User> usersByUuid = userIdentityResolutionService.fetchUsersByUuids(
 					requestInfo, userUuids, effectiveTenantId);
-			Map<Long, AddressV2> addressesById = userIdentityResolutionService.fetchAddressesByUuids(
-					requestInfo, userUuids, effectiveTenantId);
+			Map<Long, AddressV2> addressesById = includeDetails
+					? userIdentityResolutionService.fetchAddressesByUuids(requestInfo, userUuids, effectiveTenantId)
+					: Collections.emptyMap();
 
 			for (EwasteApplication app : applications) {
 				if (StringUtils.isNotBlank(app.getUserUuid())) {
@@ -236,7 +272,7 @@ public class EwasteService {
 						app.setApplicant(userAddressMapper.toApplicant(app.getId(), user));
 					}
 				}
-				if (app.getAddressId() != null) {
+				if (includeDetails && app.getAddressId() != null) {
 					AddressV2 addr = addressesById.get(app.getAddressId());
 					if (addr == null) {
 						addr = userIdentityResolutionService.fetchAddressById(
@@ -246,8 +282,17 @@ public class EwasteService {
 						app.setAddress(userAddressMapper.toEwasteAddress(addr));
 					}
 				}
+				if (!includeDetails) {
+					continue;
+				}
+			}
+			if (!includeDetails) {
+				return;
+			}
+			List<String> ciphers = new ArrayList<>();
+			for (EwasteApplication app : applications) {
 				if (StringUtils.isNotBlank(app.getAlternateMobileNo())) {
-					app.setAlternateMobileNo(encryptionService.decrypt(app.getAlternateMobileNo()));
+					ciphers.add(app.getAlternateMobileNo());
 				}
 				if (app.getAdditionalInfo() instanceof String cipher && StringUtils.isNotBlank(cipher)) {
 					String rawCipher = cipher;
@@ -257,7 +302,20 @@ public class EwasteService {
 						} catch (Exception ignored) {
 						}
 					}
-					String decryptedJson = encryptionService.decrypt(rawCipher);
+					ciphers.add(rawCipher);
+				}
+			}
+			if (ciphers.isEmpty()) {
+				return;
+			}
+			List<String> decrypted = encryptionService.decryptBatch(ciphers);
+			int idx = 0;
+			for (EwasteApplication app : applications) {
+				if (StringUtils.isNotBlank(app.getAlternateMobileNo())) {
+					app.setAlternateMobileNo(idx < decrypted.size() ? decrypted.get(idx++) : null);
+				}
+				if (app.getAdditionalInfo() instanceof String cipher && StringUtils.isNotBlank(cipher)) {
+					String decryptedJson = idx < decrypted.size() ? decrypted.get(idx++) : null;
 					if (StringUtils.isNotBlank(decryptedJson)) {
 						try {
 							Applicant fallback = objectMapper.readValue(
@@ -290,14 +348,16 @@ public class EwasteService {
 		validateUpdateAuthorization(ewasteRegistrationRequest.getRequestInfo(), existingApplication);
 
 		existingApplication.setTransactionId(payloadApplication.getTransactionId());
-		existingApplication.setPaymentMode(payloadApplication.getPaymentMode());
+		if (StringUtils.isNotBlank(payloadApplication.getPaymentMode())) {
+			existingApplication.setPaymentMode(payloadApplication.getPaymentMode());
+		}
 		existingApplication.setPickUpDate(payloadApplication.getPickUpDate());
 		existingApplication.setFinalAmount(payloadApplication.getFinalAmount());
 		if (!CollectionUtils.isEmpty(payloadApplication.getEwasteDetails())
 				&& hasEwasteDetailsChanged(existingApplication.getEwasteDetails(),
 						payloadApplication.getEwasteDetails())) {
 			if (!Status.NEWREQUEST.toString().equalsIgnoreCase(existingApplication.getRequestStatus())
-					&& !"REQUESTCREATED".equalsIgnoreCase(existingApplication.getRequestStatus())) {
+					&& !EwasteConstants.STATUS_REQUEST_CREATED.equalsIgnoreCase(existingApplication.getRequestStatus())) {
 				throw new CustomException(EwasteConstants.INVALID_SEARCH_CRITERIA,
 						"Products can only be updated when the request is in initial state");
 			}
@@ -366,6 +426,11 @@ public class EwasteService {
 			throw new CustomException(EwasteConstants.CALLER_UNAUTHORIZED,
 					"Only employees can update e-waste request status");
 		}
+		if (StringUtils.isNotBlank(caller.getType())
+				&& !EwasteConstants.USER_TYPE_EMPLOYEE.equalsIgnoreCase(caller.getType())) {
+			throw new CustomException(EwasteConstants.CALLER_UNAUTHORIZED,
+					"Only employees can update e-waste request status");
+		}
 	}
 
 	/**
@@ -377,20 +442,26 @@ public class EwasteService {
 	 */
 	private boolean hasEwasteDetailsChanged(List<EwasteDetails> existingDetails,
 			List<EwasteDetails> payloadDetails) {
-		if (existingDetails == null || existingDetails.size() != payloadDetails.size()) {
+		if (existingDetails == null || payloadDetails == null
+				|| existingDetails.size() != payloadDetails.size()) {
 			return true;
 		}
-		for (int i = 0; i < existingDetails.size(); i++) {
-			EwasteDetails existing = existingDetails.get(i);
-			EwasteDetails payload = payloadDetails.get(i);
-			if (!Objects.equals(existing.getProductId(), payload.getProductId())
-					|| !Objects.equals(existing.getProductName(), payload.getProductName())
-					|| !Objects.equals(existing.getQuantity(), payload.getQuantity())
-					|| !Objects.equals(existing.getPrice(), payload.getPrice())) {
-				return true;
-			}
-		}
-		return false;
+		List<String> existingNormalized = existingDetails.stream()
+				.map(this::normalizeDetailKey)
+				.sorted()
+				.collect(Collectors.toList());
+		List<String> payloadNormalized = payloadDetails.stream()
+				.map(this::normalizeDetailKey)
+				.sorted()
+				.collect(Collectors.toList());
+		return !existingNormalized.equals(payloadNormalized);
+	}
+
+	private String normalizeDetailKey(EwasteDetails detail) {
+		return Objects.toString(detail.getProductId(), "") + "|"
+				+ Objects.toString(detail.getProductName(), "") + "|"
+				+ Objects.toString(detail.getQuantity(), "") + "|"
+				+ Objects.toString(detail.getPrice(), "");
 	}
 
 }

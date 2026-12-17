@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.egov.common.contract.request.RequestInfo;
+import org.egov.common.contract.request.Role;
 import org.egov.ewst.config.EwasteConfiguration;
 import org.egov.ewst.models.user.CreateUserRequest;
 import org.egov.ewst.models.user.User;
@@ -22,11 +23,13 @@ import org.springframework.util.CollectionUtils;
 import org.springframework.web.client.HttpClientErrorException;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Objects;
@@ -73,6 +76,25 @@ public class UserIdentityResolutionService {
                                               String requestedUuid,
                                               String mobileNumber,
                                               String applicantName) {
+        return validateCallerAuthorization(requestInfo, requestedUuid, mobileNumber, applicantName, null);
+    }
+
+    /**
+     * Validates caller authorization and optionally verifies an employee-supplied {@code requestedUuid}
+     * against {@code egov-user} and {@code ewaste.booking.onbehalf.roles}.
+     *
+     * @param requestInfo   request metadata containing caller info
+     * @param requestedUuid explicit {@code userUuid} if provided
+     * @param mobileNumber  applicant mobile number
+     * @param applicantName applicant name
+     * @param tenantId      tenant identifier for {@code egov-user} verification
+     * @return authorized {@code userUuid} for CITIZEN callers, or verified {@code requestedUuid} for EMPLOYEE callers
+     */
+    public String validateCallerAuthorization(RequestInfo requestInfo,
+                                              String requestedUuid,
+                                              String mobileNumber,
+                                              String applicantName,
+                                              String tenantId) {
         if (requestInfo == null || requestInfo.getUserInfo() == null) {
             throw new CustomException(EwasteConstants.CALLER_UNAUTHORIZED, "Caller userInfo is required");
         }
@@ -98,8 +120,19 @@ public class UserIdentityResolutionService {
         }
 
         if (EwasteConstants.USER_TYPE_EMPLOYEE.equalsIgnoreCase(userType)) {
+            validateEmployeeOnBehalfRole(caller.getRoles());
             if (StringUtils.isNotBlank(requestedUuid)) {
-                return requestedUuid.trim();
+                String trimmedUuid = requestedUuid.trim();
+                String lookupTenant = StringUtils.isNotBlank(tenantId) ? tenantId : caller.getTenantId();
+                if (StringUtils.isNotBlank(lookupTenant)) {
+                    Map<String, User> resolved = fetchUsersByUuids(
+                            requestInfo, Collections.singleton(trimmedUuid), lookupTenant);
+                    if (!resolved.containsKey(trimmedUuid)) {
+                        throw new CustomException(EwasteConstants.CALLER_UNAUTHORIZED,
+                                "Provided userUuid does not exist in egov-user");
+                    }
+                }
+                return trimmedUuid;
             }
             return null;
         }
@@ -108,9 +141,45 @@ public class UserIdentityResolutionService {
     }
 
     /**
+     * Validates that an {@code EMPLOYEE} caller holds at least one role configured in
+     * {@code ewaste.booking.onbehalf.roles} when creating requests on behalf of citizens.
+     *
+     * @param callerRoles the authenticated employee's assigned roles
+     */
+    private void validateEmployeeOnBehalfRole(List<Role> callerRoles) {
+        String configuredRoles = config.getOnBehalfRoles();
+        if (StringUtils.isBlank(configuredRoles)) {
+            return;
+        }
+        Set<String> allowedRoles = Arrays.stream(configuredRoles.split(","))
+                .map(String::trim)
+                .filter(StringUtils::isNotBlank)
+                .collect(Collectors.toSet());
+        if (allowedRoles.isEmpty()) {
+            return;
+        }
+        boolean hasAllowedRole = callerRoles != null && callerRoles.stream()
+                .map(Role::getCode)
+                .filter(StringUtils::isNotBlank)
+                .anyMatch(allowedRoles::contains);
+        if (!hasAllowedRole) {
+            throw new CustomException(EwasteConstants.CALLER_UNAUTHORIZED,
+                    "Employee does not have permission to create request on behalf of citizen");
+        }
+    }
+
+    /**
      * Resolves an existing {@code userUuid} or, when {@code autoCreateFlag} is {@code true}
      * and user details are provided, searches by mobile and creates via {@code v2/_create}
      * (including {@code addresses} when {@code addressInput} is provided).
+     *
+     * @param requestInfo      the request metadata
+     * @param existingUserUuid an already-known user UUID, if any
+     * @param userInput        the user details to search or create
+     * @param addressInput     optional address to attach when creating a new user
+     * @param tenantId         the tenant identifier
+     * @param autoCreateFlag   whether to auto-create the user if not found
+     * @return the resolved or newly created user UUID, or {@code null} if not resolved and auto-create is disabled
      */
     @SuppressWarnings("unchecked")
     public String resolveOrCreateUserUuid(RequestInfo requestInfo,
@@ -170,6 +239,14 @@ public class UserIdentityResolutionService {
     /**
      * Resolves an existing {@code addressId} or, when {@code autoCreateFlag} is {@code true}
      * and address details are provided, creates the address via {@code /address/_create}.
+     *
+     * @param requestInfo       the request metadata
+     * @param existingAddressId an already-known address ID, if any
+     * @param userUuid          the owning user's UUID
+     * @param addressInput      the address details to create
+     * @param tenantId          the tenant identifier
+     * @param autoCreateFlag    whether to auto-create the address if {@code existingAddressId} is null
+     * @return the resolved or newly created address ID, or {@code null} if not resolved
      */
     public Long resolveOrCreateAddressId(RequestInfo requestInfo,
                                          Long existingAddressId,
@@ -228,6 +305,11 @@ public class UserIdentityResolutionService {
 
     /**
      * Batch-fetches {@code egov-user} records for a collection of {@code userUuid}s in a single call.
+     *
+     * @param requestInfo the request metadata
+     * @param userUuids   the collection of user UUIDs to fetch
+     * @param tenantId    the tenant identifier
+     * @return a map of user UUID to {@link User}
      */
     public Map<String, User> fetchUsersByUuids(RequestInfo requestInfo,
                                                Collection<String> userUuids,
@@ -253,6 +335,11 @@ public class UserIdentityResolutionService {
 
     /**
      * Batch-fetches addresses for distinct {@code userUuid}s.
+     *
+     * @param requestInfo the request metadata
+     * @param userUuids   the collection of user UUIDs whose addresses to fetch
+     * @param tenantId    the tenant identifier
+     * @return a map of address ID to {@link AddressV2}
      */
     public Map<Long, AddressV2> fetchAddressesByUuids(RequestInfo requestInfo,
                                                       Collection<String> userUuids,
@@ -278,6 +365,11 @@ public class UserIdentityResolutionService {
 
     /**
      * Fetches a single address by its ID (including inactive SCD Type 2 versions).
+     *
+     * @param requestInfo the request metadata
+     * @param addressId   the address ID to fetch
+     * @param tenantId    the tenant identifier
+     * @return the matching {@link AddressV2}, or {@code null} if not found
      */
     public AddressV2 fetchAddressById(RequestInfo requestInfo, Long addressId, String tenantId) {
         if (addressId == null) {
@@ -335,6 +427,32 @@ public class UserIdentityResolutionService {
             log.warn("Address search failed for addressId={}: {}", id, ex.getMessage());
             return Collections.emptyList();
         }
+    }
+
+    /**
+     * Resolves all {@code egov-user} UUIDs matching {@code mobileNumber} in the state-level tenant.
+     *
+     * @param requestInfo  request metadata
+     * @param mobileNumber citizen mobile number
+     * @param tenantId     tenant identifier
+     * @return list of matching user UUIDs (empty if none found)
+     */
+    public List<String> findUserUuidsByMobile(RequestInfo requestInfo, String mobileNumber, String tenantId) {
+        if (StringUtils.isBlank(mobileNumber)) {
+            return Collections.emptyList();
+        }
+        String stateTenantId = toStateTenant(tenantId);
+        List<User> users = searchUsers(requestInfo, mobileNumber, null, null, stateTenantId);
+        if (users == null || users.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<String> uuids = new ArrayList<>();
+        for (User u : users) {
+            if (u != null && StringUtils.isNotBlank(u.getUuid())) {
+                uuids.add(u.getUuid());
+            }
+        }
+        return uuids;
     }
 
     /** Searches users in {@code egov-user} by mobile number, uuid, and tenantId. */

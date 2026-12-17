@@ -1,5 +1,6 @@
 package org.egov.ewst.service;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -7,6 +8,7 @@ import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.egov.ewst.config.EwasteConfiguration;
+import org.egov.tracer.model.CustomException;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
 
@@ -44,7 +46,9 @@ public class EwasteEncryptionService {
         if (StringUtils.isBlank(value)) {
             return null;
         }
-        String effectiveTenant = StringUtils.isNotBlank(tenantId) ? tenantId : config.getStateLevelTenantId();
+        String effectiveTenant = StringUtils.isNotBlank(config.getStateLevelTenantId())
+                ? config.getStateLevelTenantId()
+                : tenantId;
         Map<String, Object> encReq = new LinkedHashMap<>();
         encReq.put("tenantId", effectiveTenant);
         encReq.put("type", "Normal");
@@ -58,7 +62,7 @@ public class EwasteEncryptionService {
         if (list != null && !list.isEmpty() && list.get(0) instanceof String cipher) {
             return cipher;
         }
-        return value;
+        throw new CustomException("EW_ENCRYPTION_FAILED", "Unexpected response from egov-enc-service");
     }
 
     /**
@@ -83,5 +87,32 @@ public class EwasteEncryptionService {
             log.warn("Failed to decrypt sensitive field: {}", ex.getMessage());
         }
         return null;
+    }
+
+    /**
+     * Batch-decrypts a list of ciphertext values in a single call to {@code egov-enc-service}.
+     *
+     * @param cipherTexts list of encrypted values
+     * @return list of decrypted plaintexts in the same order (or {@code null} entries on failure)
+     */
+    @SuppressWarnings("unchecked")
+    public List<String> decryptBatch(List<String> cipherTexts) {
+        if (cipherTexts == null || cipherTexts.isEmpty()) {
+            return Collections.emptyList();
+        }
+        try {
+            StringBuilder uri = new StringBuilder(config.getEncHost()).append(config.getEncDecryptEndpoint());
+            List<?> list = restTemplate.postForObject(uri.toString(), cipherTexts, List.class);
+            if (list != null && list.size() == cipherTexts.size()) {
+                List<String> result = new ArrayList<>(list.size());
+                for (Object item : list) {
+                    result.add(item instanceof String plain ? plain : null);
+                }
+                return result;
+            }
+        } catch (Exception ex) {
+            log.warn("Failed to batch-decrypt sensitive fields: {}", ex.getMessage());
+        }
+        return Collections.nCopies(cipherTexts.size(), null);
     }
 }

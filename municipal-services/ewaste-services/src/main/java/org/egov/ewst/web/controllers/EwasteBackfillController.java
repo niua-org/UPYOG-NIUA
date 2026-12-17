@@ -29,6 +29,12 @@ public class EwasteBackfillController {
     private final EwasteBackfillService backfillService;
     private final EwasteConfiguration config;
 
+    /**
+     * Constructs {@link EwasteBackfillController} with backfill service and configuration.
+     *
+     * @param backfillService backfill service
+     * @param config          service configuration
+     */
     public EwasteBackfillController(EwasteBackfillService backfillService, EwasteConfiguration config) {
         this.backfillService = backfillService;
         this.config = config;
@@ -53,11 +59,13 @@ public class EwasteBackfillController {
         validateBackfillAccess(requestInfoWrapper);
 
         int cappedBatch = Math.min(Math.max(batchSize, 1), config.getBackfillMaxBatchSize());
+        Map<String, Object> summary = backfillService.backfillBatchSummary(
+                requestInfoWrapper.getRequestInfo(), tenantId, cappedBatch, lastId);
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("tenantId", tenantId);
         result.put("batchSize", cappedBatch);
-        result.put("processed", backfillService.backfillBatch(
-                requestInfoWrapper.getRequestInfo(), tenantId, cappedBatch, lastId));
+        result.putAll(summary);
+        result.put("remaining", backfillService.countPending(tenantId));
         return new ResponseEntity<>(result, HttpStatus.OK);
     }
 

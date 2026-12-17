@@ -4,7 +4,7 @@ serviceMaps:
     - version: 1.0
       description: Persists Ewaste details in tables
       fromTopic: save-ewaste-request
-      isTransaction: true	
+      isTransaction: true
       queryMaps:
 
         - query: INSERT INTO eg_ew_requests(id,tenantid,requestId,calculatedAmount,vendorUuid,transactionId,payment_mode,pickUpDate,finalAmount,requestStatus,user_uuid,address_id,alternate_mobile_no,additional_info,createdby,lastmodifiedby,createdtime,lastmodifiedtime) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);

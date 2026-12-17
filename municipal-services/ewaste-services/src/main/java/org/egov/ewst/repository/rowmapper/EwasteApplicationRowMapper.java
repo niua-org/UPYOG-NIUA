@@ -53,15 +53,6 @@ public class EwasteApplicationRowMapper implements ResultSetExtractor<List<Ewast
 						.lastModifiedTime(lastModifiedTime)
 						.build();
 
-				// Extract applicant details
-				Applicant applicant = Applicant.builder()
-						.id(rs.getString("appid"))
-						.applicantName(rs.getString("appapplicantname"))
-						.mobileNumber(rs.getString("appmobilenumber"))
-						.altMobileNumber(rs.getString("appaltmobilenumber"))
-						.emailId(rs.getString("appemailid"))
-						.build();
-
 				Long addressId = rs.getLong("rqaddressid");
 				if (rs.wasNull()) {
 					addressId = null;
@@ -83,9 +74,7 @@ public class EwasteApplicationRowMapper implements ResultSetExtractor<List<Ewast
 						.addressId(addressId)
 						.alternateMobileNo(rs.getString("rqalternatemobileno"))
 						.additionalInfo(rs.getString("rqadditionalinfo"))
-						.transactionId(rs.getString("rqtransactionid"))
 						.auditDetails(auditdetails)
-						.applicant(applicant)
 						.build();
 
 				ewasteMap.put(uuid, ewasteApplication);
@@ -107,7 +96,6 @@ public class EwasteApplicationRowMapper implements ResultSetExtractor<List<Ewast
 	 * @throws SQLException If an SQL error occurs.
 	 */
 	private void addEwasteOverallDetails(ResultSet rs, EwasteApplication ewasteApplication) throws SQLException {
-		addAddressToApplication(rs, ewasteApplication);
 		addDocToEwasteApplication(rs, ewasteApplication);
 		addEwasteDetailsToEwasteApplication(rs, ewasteApplication);
 	}
@@ -202,6 +190,7 @@ public class EwasteApplicationRowMapper implements ResultSetExtractor<List<Ewast
 		}
 
 		EwasteDetails ewasteDetails = EwasteDetails.builder()
+				.id(ewid)
 				.productId(rs.getString("ewdproductid"))
 				.productName(rs.getString("ewdproductname"))
 				.price(rs.getString("ewdprice"))

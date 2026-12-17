@@ -10,12 +10,8 @@ public class EwasteBackfillQueryBuilder {
 
     /** Parameterized keyset-paginated SQL query to fetch legacy {@code eg_ew_requests} rows. */
     public static final String SELECT_LEGACY_ROWS_QUERY =
-            "SELECT rq.id, rq.tenantid, app.applicantname, app.mobilenumber, app.emailid, "
-                    + "adr.buildingname, adr.street, adr.addressline1, adr.addressline2, "
-                    + "adr.landmark, adr.city, adr.pincode "
+            "SELECT rq.id, rq.tenantid, rq.createdby "
                     + "FROM eg_ew_requests rq "
-                    + "LEFT JOIN eg_ew_applicantdetails_archive app ON app.ewid = rq.id "
-                    + "LEFT JOIN eg_ew_address_archive adr ON adr.ewid = rq.id "
                     + "WHERE rq.tenantid = ? AND rq.user_uuid IS NULL AND (CAST(? AS VARCHAR) IS NULL OR rq.id > CAST(? AS VARCHAR)) "
                     + "ORDER BY rq.id ASC LIMIT ?";
 

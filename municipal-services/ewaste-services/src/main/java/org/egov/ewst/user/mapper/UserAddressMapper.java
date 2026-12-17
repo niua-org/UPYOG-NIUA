@@ -1,6 +1,8 @@
 package org.egov.ewst.user.mapper;
 
+import org.apache.commons.lang3.StringUtils;
 import org.egov.ewst.models.Address;
+import org.egov.ewst.models.Boundary;
 import org.egov.ewst.models.Applicant;
 import org.egov.ewst.models.user.User;
 import org.egov.ewst.user.model.AddressV2;
@@ -95,11 +97,14 @@ public class UserAddressMapper {
         }
         return Address.builder()
                 .addressId(addr.getId() != null ? String.valueOf(addr.getId()) : null)
+                .doorNo(addr.getHouseNumber())
+                .addressNumber(addr.getHouseNumber())
                 .buildingName(addr.getHouseName())
                 .street(addr.getStreetName())
                 .addressLine1(addr.getAddress())
                 .addressLine2(addr.getAddress2())
                 .landmark(addr.getLandmark())
+                .locality(StringUtils.isNotBlank(addr.getLocality()) ? Boundary.builder().code(addr.getLocality()).build() : null)
                 .city(addr.getCity())
                 .pincode(addr.getPinCode())
                 .latitude(addr.getLatitude())
