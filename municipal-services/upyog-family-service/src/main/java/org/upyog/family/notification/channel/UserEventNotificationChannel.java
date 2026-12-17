@@ -16,6 +16,7 @@ import org.upyog.family.notification.payload.UserEventRequest;
 import org.upyog.family.notification.payload.UserEventSource;
 import org.upyog.family.notification.spi.NotificationChannel;
 import org.upyog.family.notification.support.KafkaNotificationPublisher;
+import org.upyog.family.notification.support.NotificationUiLinks;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -27,8 +28,7 @@ import java.util.Map;
 
 /**
  * Publishes in-app user events. Statuses listed in
- * {@code egov.usr.events.view.application.triggers} get a view-application action,
- * the same trigger mechanism trade license uses for pay and view links.
+ * {@code egov.usr.events.view.application.triggers} get a view-application action link.
  */
 @Component
 @Slf4j
@@ -37,6 +37,10 @@ public class UserEventNotificationChannel implements NotificationChannel {
     private final NotificationSettings settings;
     private final KafkaNotificationPublisher publisher;
 
+    /**
+     * @param settings  notification configuration
+     * @param publisher Kafka publisher for user-event payloads
+     */
     public UserEventNotificationChannel(NotificationSettings settings, KafkaNotificationPublisher publisher) {
         this.settings = settings;
         this.publisher = publisher;
@@ -57,7 +61,8 @@ public class UserEventNotificationChannel implements NotificationChannel {
             noticeByUser.putIfAbsent(notice.getRecipient().getUserUuid(), notice);
         }
         if (noticeByUser.isEmpty()) {
-            log.info("[FAMILY-NOTIFICATION] No user UUIDs for an in-app event on {}", context.getApplicationNumber());
+            log.info("{} No user UUIDs for an in-app event on {}", settings.resolvedLogTag(),
+                    context.getApplicationNumber());
             return;
         }
 
@@ -76,15 +81,15 @@ public class UserEventNotificationChannel implements NotificationChannel {
                     .recepient(UserEventRecipient.builder()
                             .toUsers(Collections.singletonList(recipient.getUserUuid()))
                             .build())
-                    .actions(viewable ? viewAction(context, recipient) : null)
+                    .actions(viewable ? viewAction(context) : null)
                     .build());
         }
         publisher.publish(settings.getUserEventTopic(), UserEventRequest.builder()
                 .requestInfo(context.getRequestInfo())
                 .events(events)
                 .build());
-        log.info("[FAMILY-NOTIFICATION] Queued {} user event(s) for application {}",
-                events.size(), context.getApplicationNumber());
+        log.info("{} Queued {} user event(s) for application {}",
+                settings.resolvedLogTag(), events.size(), context.getApplicationNumber());
     }
 
     private boolean isViewTrigger(String status) {
@@ -96,19 +101,8 @@ public class UserEventNotificationChannel implements NotificationChannel {
                 .anyMatch(status.trim().toUpperCase(Locale.ROOT)::equals);
     }
 
-    private UserEventAction viewAction(NotificationContext context, NotificationRecipient recipient) {
-        String link = StringUtils.defaultString(settings.getViewApplicationLink());
-        link = link.replace("$mobile", StringUtils.defaultString(recipient.getMobileNumber()))
-                .replace("$applicationNo", StringUtils.defaultString(context.getApplicationNumber()))
-                .replace("$tenantId", StringUtils.defaultString(context.getTenantId()))
-                .replace("$businessService", StringUtils.defaultString(context.getBusinessService()));
-        if (!link.startsWith("http")) {
-            String host = StringUtils.defaultString(settings.getUiHost());
-            if (StringUtils.isNotBlank(host) && !host.endsWith("/") && !link.startsWith("/")) {
-                host = host + "/";
-            }
-            link = host + link;
-        }
+    private UserEventAction viewAction(NotificationContext context) {
+        String link = NotificationUiLinks.resolveViewLink(settings, settings.getViewApplicationLink(), context);
         return UserEventAction.builder()
                 .actionUrls(Collections.singletonList(UserEventActionItem.builder()
                         .actionUrl(link)

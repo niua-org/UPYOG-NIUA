@@ -34,10 +34,16 @@ public class NotificationContext {
     private final String eventName;
     private final String eventPostedBy;
 
+    /**
+     * @return shared placeholder map; never {@code null}
+     */
     public Map<String, String> getPlaceholders() {
         return placeholders == null ? Collections.emptyMap() : placeholders;
     }
 
+    /**
+     * @return notification recipients; never {@code null}
+     */
     public List<NotificationRecipient> getRecipients() {
         return recipients == null ? Collections.emptyList() : recipients;
     }

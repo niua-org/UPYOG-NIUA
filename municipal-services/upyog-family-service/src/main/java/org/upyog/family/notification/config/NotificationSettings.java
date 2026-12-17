@@ -2,6 +2,7 @@ package org.upyog.family.notification.config;
 
 import lombok.Getter;
 import lombok.Setter;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -27,6 +28,12 @@ public class NotificationSettings {
 
     @Value("${notification.user.event.enabled}")
     private boolean userEventEnabled;
+
+    @Value("${notification.log.tag:[NOTIFICATION]}")
+    private String logTag;
+
+    @Value("${notification.recipients:ALL_MEMBERS}")
+    private String recipientsScope;
 
     @Value("${kafka.topics.notification.sms}")
     private String smsTopic;
@@ -85,7 +92,7 @@ public class NotificationSettings {
     @Value("${notification.mdms.channel.cache.ttl.millis}")
     private long mdmsCacheTtlMillis;
 
-    @Value("${notification.ui.host}")
+    @Value("${notification.ui.host:}")
     private String uiHost;
 
     @Value("${egov.usr.events.view.application.triggers}")
@@ -108,4 +115,47 @@ public class NotificationSettings {
 
     @Value("${notification.email.default.subject}")
     private String defaultEmailSubject;
+
+    /**
+     * @return configured log prefix, never blank
+     */
+    public String resolvedLogTag() {
+        return StringUtils.defaultIfBlank(logTag, "[NOTIFICATION]");
+    }
+
+    /**
+     * @return which family members should receive notifications
+     */
+    public NotificationRecipientScope recipientScope() {
+        return NotificationRecipientScope.fromProperty(recipientsScope);
+    }
+
+    /**
+     * @return UI host without a trailing slash
+     */
+    public String normalizedUiHost() {
+        String host = StringUtils.defaultString(uiHost).trim();
+        while (host.endsWith("/")) {
+            host = host.substring(0, host.length() - 1);
+        }
+        return host;
+    }
+
+    /**
+     * Joins a relative UI path to {@link #normalizedUiHost()}, or returns a root-relative path when the host is empty.
+     *
+     * @param relativePath path without leading slash
+     * @return absolute or root-relative URL
+     */
+    public String joinUiPath(String relativePath) {
+        String path = StringUtils.defaultString(relativePath).trim();
+        if (path.startsWith("/")) {
+            path = path.substring(1);
+        }
+        String host = normalizedUiHost();
+        if (StringUtils.isBlank(host)) {
+            return "/" + path;
+        }
+        return host + "/" + path;
+    }
 }

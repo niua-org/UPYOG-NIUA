@@ -35,7 +35,7 @@ class FamilyNotificationMapperTest {
         settings.setBusinessService("family-service");
         settings.setEventName("Family");
         settings.setEventPostedBy("SYSTEM-FAMILY");
-        settings.setUiHost("https://upyog.niua.org/");
+        settings.setUiHost("https://staging.example.org");
         userClient = mock(UserClient.class);
         mapper = new FamilyNotificationMapper(settings, userClient);
     }
@@ -45,7 +45,21 @@ class FamilyNotificationMapperTest {
         FamilyRequest request = FamilyRequest.builder()
                 .family(Family.builder().familyId("FAM-1").tenantId("pg.citya").build())
                 .build();
-        assertTrue(mapper.from(request).isEmpty());
+        assertTrue(mapper.map(request).isEmpty());
+    }
+
+    @Test
+    void skipsWhenApplicationStatusIsBlankEvenIfActionIsPresent() {
+        Family family = Family.builder()
+                .tenantId("pg.citya")
+                .familyId("FAM-1")
+                .members(List.of(FamilyMember.builder().userUuid("user-1").active(true).mobileNumber("111").build()))
+                .workflow(Workflow.builder().action("APPROVE").build())
+                .build();
+        assertTrue(mapper.map(FamilyRequest.builder()
+                .requestInfo(new RequestInfo())
+                .family(family)
+                .build()).isEmpty());
     }
 
     @Test
@@ -62,6 +76,8 @@ class FamilyNotificationMapperTest {
                 .userUuid("user-1")
                 .isHead(true)
                 .active(true)
+                .mobileNumber("0000000000")
+                .name("Spoofed Name")
                 .build();
         Family family = Family.builder()
                 .tenantId("pg.citya")
@@ -73,7 +89,7 @@ class FamilyNotificationMapperTest {
                 .workflow(Workflow.builder().action("APPLY").build())
                 .build();
 
-        Optional<NotificationContext> context = mapper.from(FamilyRequest.builder()
+        Optional<NotificationContext> context = mapper.map(FamilyRequest.builder()
                 .requestInfo(new RequestInfo())
                 .family(family)
                 .build());
@@ -85,6 +101,9 @@ class FamilyNotificationMapperTest {
         assertEquals("family-service", notification.getModuleCode());
         assertEquals("FAM-APP-1", notification.getPlaceholders().get("APPLICATION_NUMBER"));
         assertEquals("9999999999", notification.getRecipients().get(0).getMobileNumber());
+        assertEquals("Asha", notification.getRecipients().get(0).getName());
         assertEquals("asha@example.com", notification.getRecipients().get(0).getEmailId());
+        assertEquals("https://staging.example.org/upyog-ui/citizen/family/family-summary/FAM-1",
+                notification.getPlaceholders().get("PORTAL_LINK"));
     }
 }

@@ -22,6 +22,11 @@ public class IntersectingChannelPolicy implements ChannelPolicy {
     private final MdmsChannelCatalog mdmsChannelCatalog;
     private final NotificationSettings settings;
 
+    /**
+     * @param configFlagChannelPolicy configuration channel switches
+     * @param mdmsChannelCatalog      MDMS {@code Channel.channelList} reader
+     * @param settings                notification configuration (MDMS fallback flag)
+     */
     public IntersectingChannelPolicy(ConfigFlagChannelPolicy configFlagChannelPolicy,
                                      MdmsChannelCatalog mdmsChannelCatalog,
                                      NotificationSettings settings) {

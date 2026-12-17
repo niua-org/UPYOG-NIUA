@@ -1,31 +1,87 @@
 {
+  "RequestInfo": {
+    "apiId": "Rainmaker",
+    "ver": "1.0",
+    "ts": 0,
+    "action": "_upsert",
+    "did": "1",
+    "key": "",
+    "msgId": "20170310130900|en_IN",
+    "authToken": "<AUTH_TOKEN>"
+  },
   "tenantId": "pg",
-  "module": "family-service",
-  "locale": "en_IN",
   "messages": [
     {
-      "code": "family.en.apply.pending_for_approval",
-      "message": "Dear {APPLICANT_NAME}, family application {APPLICATION_NUMBER} ({FAMILY_ID}) has been submitted and is {STATUS}. Track it at {PORTAL_LINK}."
+      "code": "FAMILY_NOTIFICATION.apply.pending_for_approval",
+      "message": "Dear {APPLICANT_NAME}, family application {APPLICATION_NUMBER} ({FAMILY_ID}) has been submitted and is {STATUS}. Track it at {PORTAL_LINK}.",
+      "module": "rainmaker-family",
+      "locale": "en_IN"
     },
     {
-      "code": "family.en.apply.pending_for_approval.email",
-      "message": "<h2>Family application {APPLICATION_NUMBER} submitted</h2><p>Dear {APPLICANT_NAME}, your family registration {FAMILY_ID} is {STATUS}. Track it at {PORTAL_LINK}.</p>"
+      "code": "FAMILY_NOTIFICATION.apply.pending_for_approval.email",
+      "message": "<h2>Family application {APPLICATION_NUMBER} submitted</h2><p>Dear {APPLICANT_NAME}, your family registration {FAMILY_ID} is {STATUS}. Track it at {PORTAL_LINK}.</p>",
+      "module": "rainmaker-family",
+      "locale": "en_IN"
     },
     {
-      "code": "family.en.approve.approved",
-      "message": "Dear {APPLICANT_NAME}, family application {APPLICATION_NUMBER} ({FAMILY_ID}) has been approved."
+      "code": "FAMILY_NOTIFICATION.approve.approved",
+      "message": "Dear {APPLICANT_NAME}, family application {APPLICATION_NUMBER} ({FAMILY_ID}) has been approved.",
+      "module": "rainmaker-family",
+      "locale": "en_IN"
     },
     {
-      "code": "family.en.approve.approved.email",
-      "message": "<h2>Family application {APPLICATION_NUMBER} approved</h2><p>Dear {APPLICANT_NAME}, family {FAMILY_ID} is now {STATUS}.</p>"
+      "code": "FAMILY_NOTIFICATION.approve.approved.email",
+      "message": "<h2>Family application {APPLICATION_NUMBER} approved</h2><p>Dear {APPLICANT_NAME}, family {FAMILY_ID} is now {STATUS}.</p>",
+      "module": "rainmaker-family",
+      "locale": "en_IN"
     },
     {
-      "code": "family.en.reject.rejected",
-      "message": "Dear {APPLICANT_NAME}, family application {APPLICATION_NUMBER} ({FAMILY_ID}) has been rejected."
+      "code": "FAMILY_NOTIFICATION.reject.rejected",
+      "message": "Dear {APPLICANT_NAME}, family application {APPLICATION_NUMBER} ({FAMILY_ID}) has been rejected.",
+      "module": "rainmaker-family",
+      "locale": "en_IN"
     },
     {
-      "code": "family.en.reject.rejected.email",
-      "message": "<h2>Family application {APPLICATION_NUMBER} rejected</h2><p>Dear {APPLICANT_NAME}, family {FAMILY_ID} is {STATUS}.</p>"
+      "code": "FAMILY_NOTIFICATION.reject.rejected.email",
+      "message": "<h2>Family application {APPLICATION_NUMBER} rejected</h2><p>Dear {APPLICANT_NAME}, family {FAMILY_ID} is {STATUS}.</p>",
+      "module": "rainmaker-family",
+      "locale": "en_IN"
+    },
+    {
+      "code": "FAMILY_NOTIFICATION.apply.pending_for_approval",
+      "message": "प्रिय {APPLICANT_NAME}, परिवार आवेदन {APPLICATION_NUMBER} ({FAMILY_ID}) जमा हो गया है और {STATUS} है। {PORTAL_LINK} पर देखें।",
+      "module": "rainmaker-family",
+      "locale": "hi_IN"
+    },
+    {
+      "code": "FAMILY_NOTIFICATION.apply.pending_for_approval.email",
+      "message": "<h2>परिवार आवेदन {APPLICATION_NUMBER} जमा</h2><p>प्रिय {APPLICANT_NAME}, आपका परिवार पंजीकरण {FAMILY_ID} {STATUS} है। {PORTAL_LINK} पर देखें।</p>",
+      "module": "rainmaker-family",
+      "locale": "hi_IN"
+    },
+    {
+      "code": "FAMILY_NOTIFICATION.approve.approved",
+      "message": "प्रिय {APPLICANT_NAME}, परिवार आवेदन {APPLICATION_NUMBER} ({FAMILY_ID}) स्वीकृत हो गया है।",
+      "module": "rainmaker-family",
+      "locale": "hi_IN"
+    },
+    {
+      "code": "FAMILY_NOTIFICATION.approve.approved.email",
+      "message": "<h2>परिवार आवेदन {APPLICATION_NUMBER} स्वीकृत</h2><p>प्रिय {APPLICANT_NAME}, परिवार {FAMILY_ID} अब {STATUS} है।</p>",
+      "module": "rainmaker-family",
+      "locale": "hi_IN"
+    },
+    {
+      "code": "FAMILY_NOTIFICATION.reject.rejected",
+      "message": "प्रिय {APPLICANT_NAME}, परिवार आवेदन {APPLICATION_NUMBER} ({FAMILY_ID}) अस्वीकृत कर दिया गया है।",
+      "module": "rainmaker-family",
+      "locale": "hi_IN"
+    },
+    {
+      "code": "FAMILY_NOTIFICATION.reject.rejected.email",
+      "message": "<h2>परिवार आवेदन {APPLICATION_NUMBER} अस्वीकृत</h2><p>प्रिय {APPLICANT_NAME}, परिवार {FAMILY_ID} {STATUS} है।</p>",
+      "module": "rainmaker-family",
+      "locale": "hi_IN"
     }
   ]
 }
