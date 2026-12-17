@@ -51,7 +51,7 @@ const GCAddressDetails = ({ t, config = {}, onSelect, formData, addressData }) =
             name="fullAddress"
             value={fullAddress}
             onChange={(e) => setFullAddress(e.target.value)}
-            disabled={false}
+            disabled={true}
           />
         </div>
       </div>

@@ -57,12 +57,11 @@ export const commonConfig = [
                     emailId: "GC_EMAIL_ID"
                 },
                 disableFields: {
-                    applicantName: false,
+                    applicantName: true,
                     mobileNumber: true,
                     alternateNumber: false,
                     gender: false,
                     dateOfBirth: false,
-                    dateofBirth: false,
                     guardianName: false,
                     relationShipType: false,
                     emailId: false
