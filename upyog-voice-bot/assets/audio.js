@@ -137,6 +137,12 @@ function ensureBargeInController() {
   return bargeInController;
 }
 
+/**
+ * Shows or hides the "Listening..." badge during Stage 2 PAUSED_CHECK confirmation.
+ *
+ * @param {boolean} show - True to display the indicator; false to hide it.
+ * @returns {void}
+ */
 function showListeningCheckIndicator(show) {
   const el = document.getElementById('barge-listening-indicator');
   if (el) {
@@ -250,6 +256,12 @@ function getSelectedSpeechLang() {
   return (typeof currentLang !== 'undefined' && (currentLang === 'hi' || currentLang === 'en')) ? currentLang : 'en';
 }
 
+/**
+ * Increments recognitionGen, clears any pending restart timer, and aborts the
+ * active Web Speech API instance so stale callbacks cannot fire after state changes.
+ *
+ * @returns {void}
+ */
 function destroyRecognition() {
   recognitionGen++;
   clearRecognitionStartTimer();
@@ -359,6 +371,12 @@ function createRecognition(lang) {
   return recognition;
 }
 
+/**
+ * Starts Channel A (Web Speech API) in LISTENING state using the current
+ * speech language (en-IN in Hands-Free mode, or selected English/Hindi otherwise).
+ *
+ * @returns {void}
+ */
 function createAndStartRecognition() {
   const lang = getSelectedSpeechLang();
   createRecognition(lang);
@@ -436,6 +454,12 @@ async function attemptSend(text) {
   sendQuery(merged.trim());
 }
 
+/**
+ * Called when bot TTS playback finishes: stops Channel B mic monitoring and
+ * returns to LISTENING (if sessionActive) or IDLE.
+ *
+ * @returns {void}
+ */
 function onTurnComplete() {
   turnCount++;
   finalTranscript = '';
@@ -581,6 +605,12 @@ function hideInterruptBtn() {
   if (interruptWrapper) interruptWrapper.classList.remove('visible');
 }
 
+/**
+ * Manual Stop handler: aborts in-flight fetch, sends per-session POST /stop,
+ * clears AudioQueue, stops Channel B monitoring, and ends the session to IDLE.
+ *
+ * @returns {void}
+ */
 function handleStopVoiceClick() {
   console.log('[UPYOG STOP] handleStopVoiceClick invoked — stopping audio and ending session');
   playbackStopRequested = true;
@@ -625,6 +655,12 @@ function handleStopVoiceClick() {
   setState(States.IDLE);
 }
 
+/**
+ * Manual Interrupt handler: during PAUSED_CHECK resumes playback; during SPEAKING
+ * or PROCESSING stops playback/fetch and returns to LISTENING or IDLE.
+ *
+ * @returns {void}
+ */
 function handleInterruptClick() {
   const now = Date.now();
   if (now - lastInterruptAt < 300) {

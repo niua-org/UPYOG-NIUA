@@ -60,10 +60,22 @@ registerProcessor('upyog-vad-processor', UpyogVadProcessor);
 `;
 
 
+/**
+ * Checks whether Barge-In v2 (Hands-Free voice interruption) is currently enabled.
+ *
+ * @returns {boolean} True if BARGE_IN_V2 is defined and enabled; otherwise false.
+ */
 function isBargeInV2Enabled() {
   return Boolean(typeof BARGE_IN_V2 !== 'undefined' && BARGE_IN_V2.enabled);
 }
 
+/**
+ * Logs a timestamped [BARGE] diagnostic message to the console.
+ *
+ * @param {string} msg - The log message to output.
+ * @param {...*} args - Optional additional values to log.
+ * @returns {void}
+ */
 function bargeLog(msg, ...args) {
   const ts = new Date().toISOString();
   console.log(`[BARGE] ${ts} ${msg}`, ...args);
@@ -71,6 +83,13 @@ function bargeLog(msg, ...args) {
 
 bargeLog(`flag enabled=${isBargeInV2Enabled()}`);
 
+/**
+ * Creates (if needed) and updates the on-screen [BARGE] debug badge showing
+ * current state, monitoring status, VAD probability, RMS, and dynamic threshold.
+ *
+ * @param {Object} [patch={}] - Partial state fields to merge into the badge.
+ * @returns {void}
+ */
 function updateBargeDebugBadge(patch = {}) {
   if (typeof document === 'undefined') return;
   if (!isBargeInV2Enabled()) {
@@ -121,12 +140,23 @@ function updateBargeDebugBadge(patch = {}) {
   }
 }
 
+/**
+ * Safely retrieves the active conversation session ID for per-session backend calls.
+ *
+ * @returns {string} Active session ID, or "default" if none is set.
+ */
 function getSessionIdSafe() {
   if (typeof ensureSessionId === 'function') return ensureSessionId();
   if (typeof conversationSessionId !== 'undefined' && conversationSessionId) return conversationSessionId;
   return 'default';
 }
 
+/**
+ * Sends a fire-and-forget POST /stop request for the active session_id
+ * to halt backend TTS synthesis without affecting other sessions.
+ *
+ * @returns {void}
+ */
 function sendStopToBackend() {
   const sid = getSessionIdSafe();
   const base = (typeof API_URL !== 'undefined') ? API_URL : '';
@@ -137,6 +167,12 @@ function sendStopToBackend() {
   }).catch(() => { });
 }
 
+/**
+ * Converts a base64-encoded WAV or MP3 audio string into an object Blob URL.
+ *
+ * @param {string} base64 - Base64-encoded audio payload.
+ * @returns {string} Object URL suitable for HTMLAudioElement.src.
+ */
 function base64ToAudioBlobUrl(base64) {
   const mimeType = base64.startsWith('UklGR') ? 'audio/wav' : 'audio/mp3';
   const byteCharacters = atob(base64);
@@ -151,6 +187,11 @@ function base64ToAudioBlobUrl(base64) {
 
 // ============== AUDIO QUEUE (SENTENCE-LEVEL PLAYBACK) ==============
 class AudioQueue {
+  /**
+   * Initializes an empty sentence-level AudioQueue.
+   *
+   * @param {Object} [callbacks={}] - Optional lifecycle callbacks (onSentenceStart, onSentenceEnd, onQueueComplete, onError).
+   */
   constructor(callbacks = {}) {
     this.items = [];
     this.currentSentenceIndex = 0;
@@ -165,10 +206,21 @@ class AudioQueue {
     this.callbacks = callbacks || {};
   }
 
+  /**
+   * Returns the zero-based index of the sentence currently playing or paused.
+   *
+   * @returns {number} Current sentence index.
+   */
   getCurrentSentenceIndex() {
     return this.currentSentenceIndex;
   }
 
+  /**
+   * Updates the current sentence index.
+   *
+   * @param {number} idx - Zero-based sentence index to set.
+   * @returns {void}
+   */
   setCurrentSentenceIndex(idx) {
     if (typeof idx === 'number' && idx >= 0 && idx < this.items.length) {
       this.currentSentenceIndex = idx;
@@ -177,6 +229,12 @@ class AudioQueue {
     }
   }
 
+  /**
+   * Appends synthesized sentence audio chunks to the playback queue.
+   *
+   * @param {Array<{sentence_index?: number, text?: string, audio_base64: string, is_last?: boolean}>} chunks - Sentence chunks from /tts.
+   * @returns {void}
+   */
   enqueue(chunks) {
     if (!Array.isArray(chunks)) return;
     for (const chunk of chunks) {
@@ -191,14 +249,29 @@ class AudioQueue {
     }
   }
 
+  /**
+   * Checks whether the queue is currently playing and not paused.
+   *
+   * @returns {boolean} True if playing.
+   */
   isPlaying() {
     return this._playing && !this._paused;
   }
 
+  /**
+   * Checks whether playback is currently paused (e.g. during Stage 1 soft pause).
+   *
+   * @returns {boolean} True if paused.
+   */
   isPaused() {
     return this._paused;
   }
 
+  /**
+   * Starts sequential sentence playback from currentSentenceIndex.
+   *
+   * @returns {Promise<void>} Resolves when the queue finishes, pauses, or is cleared.
+   */
   async play() {
     if (this._stopped) this._stopped = false;
     this._paused = false;
@@ -215,6 +288,13 @@ class AudioQueue {
     await this._playIndex(this.currentSentenceIndex, token);
   }
 
+  /**
+   * Plays the sentence chunk at the given index and advances recursively until complete.
+   *
+   * @param {number} idx - Zero-based sentence index to play.
+   * @param {number} token - Playback generation token used to ignore superseded runs.
+   * @returns {Promise<void>}
+   */
   async _playIndex(idx, token) {
     if (this._stopped || this._paused || token !== this._playToken) return;
     if (idx >= this.items.length) {
@@ -262,6 +342,13 @@ class AudioQueue {
     }
   }
 
+  /**
+   * Awaits completion of an HTMLAudioElement, resolving on ended, error, pause, or replacement.
+   *
+   * @param {HTMLAudioElement} audio - Audio element to monitor.
+   * @param {boolean} [startPlay=false] - Whether to invoke audio.play() immediately.
+   * @returns {Promise<string>} Resolution reason ("ended", "error", "paused", or "replaced").
+   */
   _awaitAudioCompletion(audio, startPlay = false) {
     this._resolvePendingWait('replaced');
     return new Promise((resolve) => {
@@ -293,6 +380,12 @@ class AudioQueue {
     });
   }
 
+  /**
+   * Resolves any pending _awaitAudioCompletion wait with the specified reason.
+   *
+   * @param {string} reason - Reason string passed to the waiting promise.
+   * @returns {void}
+   */
   _resolvePendingWait(reason) {
     if (this._resolveWait) {
       const fn = this._resolveWait;
@@ -301,12 +394,23 @@ class AudioQueue {
     }
   }
 
+  /**
+   * Creates a Blob URL from base64 audio and tracks it for later revocation.
+   *
+   * @param {string} base64 - Base64-encoded audio payload.
+   * @returns {string} Created Blob URL.
+   */
   _createBlobUrl(base64) {
     const url = base64ToAudioBlobUrl(base64);
     this._blobUrls.push(url);
     return url;
   }
 
+  /**
+   * Stops, detaches event handlers from, and revokes the currently active Audio element.
+   *
+   * @returns {void}
+   */
   _cleanupActiveAudioOnly() {
     if (this._activeAudio) {
       this._activeAudio.onended = null;
@@ -367,6 +471,11 @@ class AudioQueue {
     await this._playIndex(this.currentSentenceIndex, token);
   }
 
+  /**
+   * Stops playback, revokes all tracked Blob URLs, and resets queue state to index 0.
+   *
+   * @returns {void}
+   */
   clear() {
     this._stopped = true;
     this._playing = false;
@@ -385,6 +494,11 @@ class AudioQueue {
 
 // ============== BARGE-IN CONTROLLER (CHANNEL B + TWO-STAGE REVERSIBLE) ==============
 class BargeInController {
+  /**
+   * Creates a BargeInController for Channel B mic monitoring and two-stage barge-in gating.
+   *
+   * @param {Object} [options={}] - Configuration overrides, AudioQueue instance, and lifecycle callbacks.
+   */
   constructor(options = {}) {
     const cfg = (typeof BARGE_IN_V2 !== 'undefined') ? BARGE_IN_V2 : {
       calibrationMs: 1000,
@@ -470,10 +584,21 @@ class BargeInController {
       : null;
   }
 
+  /**
+   * Returns the current monotonic timestamp in milliseconds.
+   *
+   * @returns {number} Current time in milliseconds.
+   */
   _now() {
     return this.callbacks.now();
   }
 
+  /**
+   * Builds getUserMedia audio constraints with echoCancellation, noiseSuppression,
+   * autoGainControl disabled, mono channel, and 16 kHz sample rate.
+   *
+   * @returns {MediaStreamConstraints} Constraints object for navigator.mediaDevices.getUserMedia.
+   */
   getMicConstraints() {
     return {
       audio: {
@@ -486,6 +611,12 @@ class BargeInController {
     };
   }
 
+  /**
+   * Appends a 16 kHz PCM frame into the rolling ~1500 ms pre-roll ring buffer.
+   *
+   * @param {Float32Array} frame - Audio frame samples.
+   * @returns {void}
+   */
   appendRingBuffer(frame) {
     if (!frame || frame.length === 0) return;
     for (let i = 0; i < frame.length; i++) {
@@ -495,6 +626,12 @@ class BargeInController {
     }
   }
 
+  /**
+   * Extracts the most recent durationMs of 16 kHz mic audio from the rolling ring buffer.
+   *
+   * @param {number} [durationMs=1500] - Duration in milliseconds to extract.
+   * @returns {Float32Array} Contiguous Float32Array of recent PCM samples.
+   */
   getRecentAudio(durationMs = 1500) {
     const count = Math.min(this.ringFilled, Math.floor((this.sampleRate * durationMs) / 1000));
     const out = new Float32Array(count);
@@ -505,6 +642,11 @@ class BargeInController {
     return out;
   }
 
+  /**
+   * Resets per-session barge-in state, including calibration, false-pause history, and autoDisable.
+   *
+   * @returns {void}
+   */
   resetSession() {
     this.stopMonitoring();
     this.calibrated = false;
@@ -517,10 +659,21 @@ class BargeInController {
     this.ringFilled = 0;
   }
 
+  /**
+   * Records the start time of a new TTS sentence to guard against onset echo.
+   *
+   * @returns {void}
+   */
   notifySentenceStart() {
     this.lastSentenceStartTime = this._now();
   }
 
+  /**
+   * Ensures a VAD engine is initialized: loads local Silero VAD ONNX/WASM,
+   * or falls back to FallbackSpectralVAD if ONNX/WASM fails.
+   *
+   * @returns {Promise<void>}
+   */
   async _ensureVadReady() {
     if (this._ortSession || this.useFallbackVad) return;
     if (this._vadLoadPromise) return this._vadLoadPromise;
@@ -570,6 +723,11 @@ class BargeInController {
     return this._vadLoadPromise;
   }
 
+  /**
+   * Resets Silero VAD LSTM hidden state and context tensors between turns.
+   *
+   * @returns {void}
+   */
   _resetSileroState() {
     if (typeof window !== 'undefined' && window.ort) {
       this._sileroState = new window.ort.Tensor('float32', new Float32Array(2 * 1 * 128), [2, 1, 128]);
@@ -577,6 +735,12 @@ class BargeInController {
     this._sileroContext = new Float32Array(64);
   }
 
+  /**
+   * Runs voice activity detection on a single 512-sample 16 kHz frame.
+   *
+   * @param {Float32Array} frame - 16 kHz PCM audio frame.
+   * @returns {Promise<number>} Speech probability in [0, 1].
+   */
   async _inferVad(frame) {
     let sumSq = 0;
     for (let i = 0; i < frame.length; i++) sumSq += frame[i] * frame[i];
@@ -616,10 +780,22 @@ class BargeInController {
     return { probability: rms > this.dynamicThreshold ? 0.75 : 0.0, rms };
   }
 
+  /**
+   * Computes the dynamic RMS speech threshold from the calibrated ambient noise floor.
+   *
+   * @param {number} noiseFloor - Measured ambient RMS noise floor.
+   * @returns {number} Dynamic RMS threshold.
+   */
   computeThresholdFromNoiseFloor(noiseFloor) {
     return Math.max(0.008, noiseFloor * 3 + 0.01);
   }
 
+  /**
+   * Measures ~1000 ms of ambient microphone RMS at session start to calibrate noiseFloor
+   * and dynamicThreshold.
+   *
+   * @returns {Promise<number>} Calibrated dynamicThreshold.
+   */
   async startCalibration() {
     if (this.calibrated || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       return this.dynamicThreshold;
@@ -682,6 +858,12 @@ class BargeInController {
     return this.dynamicThreshold;
   }
 
+  /**
+   * Starts Channel B raw microphone monitoring during SPEAKING using getUserMedia,
+   * AudioWorklet (UpyogVadProcessor), and Silero/Fallback VAD.
+   *
+   * @returns {Promise<void>}
+   */
   async startMonitoring() {
     bargeLog(`startMonitoring called (autoDisabled=${this.autoDisabled}, monitoring=${this.monitoring})`);
     if (this.autoDisabled) return false;
@@ -819,6 +1001,14 @@ class BargeInController {
     }
   }
 
+  /**
+   * Dynamically recalibrates noiseFloor if non-speech ambient RMS rises by >50% for 2 seconds.
+   *
+   * @param {number} rms - Current frame RMS.
+   * @param {number} probability - Current frame VAD probability.
+   * @param {number} now - Current timestamp in milliseconds.
+   * @returns {void}
+   */
   _updateAmbientCalibration(rms, probability, now) {
     // Only update ambient noise floor when NOT speech
     if (probability >= this.config.vadThreshold) {
@@ -844,6 +1034,15 @@ class BargeInController {
     }
   }
 
+  /**
+   * Core two-stage barge-in state machine: evaluates each VAD frame against grace period,
+   * dynamicThreshold, Stage 1 softPause (250 ms), and Stage 2 hardCancel (500 ms) or resume.
+   *
+   * @param {number} probability - Speech probability in [0, 1].
+   * @param {number} rms - Frame RMS loudness.
+   * @param {number|null} [nowOverride=null] - Optional timestamp override for deterministic tests.
+   * @returns {void}
+   */
   processVadFrame(probability, rms, nowOverride = null) {
     if (!this.monitoring || this.autoDisabled) return;
     const now = (nowOverride !== null) ? nowOverride : this._now();
@@ -917,11 +1116,23 @@ class BargeInController {
     }
   }
 
+  /**
+   * Marks the start of sustained speech when VAD crosses threshold.
+   *
+   * @param {number|null} [nowOverride=null] - Optional timestamp override.
+   * @returns {void}
+   */
   onVadSpeechStart(nowOverride = null) {
     if (!this.monitoring || this.isPausedCheck || this.autoDisabled) return;
     this.softPause(nowOverride);
   }
 
+  /**
+   * Clears active speech onset tracking when VAD drops below threshold.
+   *
+   * @param {number|null} [nowOverride=null] - Optional timestamp override.
+   * @returns {void}
+   */
   onVadSpeechEnd(nowOverride = null) {
     if (!this.isPausedCheck) return;
     const now = (nowOverride !== null) ? nowOverride : this._now();
@@ -930,6 +1141,13 @@ class BargeInController {
     }
   }
 
+  /**
+   * Stage 1 (Soft Pause): pauses AudioQueue immediately at the current sentence,
+   * enters PAUSED_CHECK, and schedules Stage 2 confirmation.
+   *
+   * @param {number|null} [nowOverride=null] - Optional timestamp override.
+   * @returns {void}
+   */
   softPause(nowOverride = null) {
     if (!this.monitoring || this.isPausedCheck || this.autoDisabled) return;
     const now = (nowOverride !== null) ? nowOverride : this._now();
@@ -958,6 +1176,14 @@ class BargeInController {
     }, this.config.confirmWindowMs);
   }
 
+  /**
+   * Stage 2 confirmation handler for Web Speech API interim/final transcripts.
+   * Triggers hardCancel() only if >=2 words are recognized with confidence >= 0.4.
+   *
+   * @param {string} transcript - Recognized speech text.
+   * @param {number} [confidence=1.0] - Recognition confidence in [0, 1].
+   * @returns {void}
+   */
   onConfirmTranscript(transcript, confidence = 1.0) {
     if (!this.isPausedCheck) return;
     // Ignore low-confidence ASR transcripts (< 0.4) when confidence score is supplied
@@ -971,6 +1197,11 @@ class BargeInController {
     }
   }
 
+  /**
+   * Stage 2 (Hard Cancel): clears AudioQueue, stops mic monitoring, and invokes onHardCancel.
+   *
+   * @returns {void}
+   */
   hardCancel() {
     if (!this.monitoring && !this.isPausedCheck) return;
     bargeLog('hard confirm=yes -> cancelling playback');
@@ -985,6 +1216,12 @@ class BargeInController {
     }
   }
 
+  /**
+   * Stage 2 (False Pause Recovery): reverses soft pause, records a false pause,
+   * and resumes AudioQueue from the exact same sentence index.
+   *
+   * @returns {void}
+   */
   resume() {
     if (!this.isPausedCheck) return;
     bargeLog('hard confirm=no, resume=yes -> resuming same sentence');
@@ -1014,6 +1251,12 @@ class BargeInController {
     }
   }
 
+  /**
+   * Records a false pause timestamp within a 60s sliding window and triggers
+   * autoDisable() if maxFalsePausesPerMinute (3) is reached.
+   *
+   * @returns {void}
+   */
   recordFalsePause() {
     const now = this._now();
     this.falsePauseTimestamps.push(now);
@@ -1025,6 +1268,11 @@ class BargeInController {
     return false;
   }
 
+  /**
+   * Disables automatic barge-in for the remainder of the session after repeated false pauses.
+   *
+   * @returns {void}
+   */
   autoDisable() {
     if (this.autoDisabled) return;
     this.autoDisabled = true;
@@ -1036,6 +1284,11 @@ class BargeInController {
     }
   }
 
+  /**
+   * Clears any active Stage 2 confirmation or resume timers.
+   *
+   * @returns {void}
+   */
   _clearConfirmTimers() {
     if (this.confirmTimer) {
       clearTimeout(this.confirmTimer);
@@ -1047,6 +1300,12 @@ class BargeInController {
     }
   }
 
+  /**
+   * Stops mic monitoring and releases all audio resources (AudioWorklet, AudioContext,
+   * MediaStreamTracks, Blob URL, and timers).
+   *
+   * @returns {void}
+   */
   stopMonitoring() {
     this.monitoring = false;
     this.isPausedCheck = false;

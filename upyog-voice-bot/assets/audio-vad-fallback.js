@@ -27,11 +27,22 @@
       }
     }
 
+    /**
+     * Resets previous frame magnitudes and smoothed spectral flux between turns.
+     *
+     * @returns {void}
+     */
     reset() {
       this.prevMagnitudes = null;
       this.smoothedFlux = 0;
     }
 
+    /**
+     * Computes Root Mean Square (RMS) loudness of a 16 kHz PCM audio frame.
+     *
+     * @param {Float32Array} frame - Audio frame samples.
+     * @returns {number} RMS amplitude.
+     */
     computeRMS(frame) {
       if (!frame || frame.length === 0) return 0;
       let sum = 0;
@@ -42,6 +53,12 @@
       return Math.sqrt(sum / frame.length);
     }
 
+    /**
+     * Computes Zero-Crossing Rate (ZCR) to help distinguish speech from steady hums.
+     *
+     * @param {Float32Array} frame - Audio frame samples.
+     * @returns {number} Normalized zero-crossing rate in [0, 1].
+     */
     computeZeroCrossingRate(frame) {
       if (!frame || frame.length < 2) return 0;
       let crossings = 0;
@@ -143,6 +160,14 @@
       };
     }
 
+    /**
+     * Scores a 16 kHz audio frame using RMS energy, ZCR, 300-3400 Hz band ratio,
+     * and spectral flux to estimate speech probability when Silero ONNX is unavailable.
+     *
+     * @param {Float32Array} frame - Audio frame samples.
+     * @param {number} [noiseFloor=0.005] - Calibrated ambient RMS noise floor.
+     * @returns {Promise<{probability: number, rms: number, zcr: number, speechBandRatio: number, spectralFlux: number}>}
+     */
     async processFrame(frame, noiseFloor = 0.005) {
       const rms = this.computeRMS(frame);
       const zcr = this.computeZeroCrossingRate(frame);

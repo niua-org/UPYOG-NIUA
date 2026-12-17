@@ -623,6 +623,12 @@ function _renderThinkingLabel() {
   textEl.textContent = _thinkingPhaseLabel;
 }
 
+/**
+ * Displays the animated thinking/voice-conversion indicator bubble in chat.
+ *
+ * @param {string} [label="Thinking..."] - Status text to display.
+ * @returns {void}
+ */
 function showThinkingIndicator(label = 'Thinking...') {
   console.log('[UPYOG UI] Displaying Thinking indicator bubble:', label);
   removeThinkingIndicator();
@@ -652,6 +658,12 @@ function showThinkingIndicator(label = 'Thinking...') {
   chatContainer.scrollTop = chatContainer.scrollHeight;
 }
 
+/**
+ * Updates the existing thinking indicator bubble text (e.g. to "Converting to voice...").
+ *
+ * @param {string} label - Updated status text.
+ * @returns {void}
+ */
 function updateThinkingIndicator(label) {
   const indicator = document.getElementById('thinking-indicator');
   if (!indicator) {
@@ -666,6 +678,11 @@ function updateThinkingIndicator(label) {
   _renderThinkingLabel();
 }
 
+/**
+ * Removes the thinking/voice-conversion indicator bubble from the chat container.
+ *
+ * @returns {void}
+ */
 function removeThinkingIndicator() {
   const indicator = document.getElementById('thinking-indicator');
   if (indicator) {
@@ -1795,6 +1812,13 @@ function syncBargeInV2Ui() {
   }
 }
 
+/**
+ * Toggles Hands-Free (Barge-In v2) mode ON or OFF, stops any active voice session
+ * cleanly, persists the preference in localStorage, and syncs the top-bar UI.
+ *
+ * @param {boolean} enabled - True to enable Hands-Free mode; false for language-button mode.
+ * @returns {void}
+ */
 function setBargeInV2Enabled(enabled) {
   if (typeof BARGE_IN_V2 === 'undefined') return;
   const nextVal = Boolean(enabled);
