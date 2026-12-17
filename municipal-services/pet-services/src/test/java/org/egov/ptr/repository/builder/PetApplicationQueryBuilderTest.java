@@ -21,6 +21,17 @@ class PetApplicationQueryBuilderTest {
 		assertThat(query).contains("ptr.user_uuid as puseruuid").contains("ptr.address_id as paddressid");
 	}
 
+	@Test
+	void countQuery_doesNotHaveTrailingCommaBeforeFrom() {
+		PetApplicationSearchCriteria criteria = PetApplicationSearchCriteria.builder().build();
+		criteria.setCountCall(true);
+
+		String query = builder.getPetApplicationSearchQuery(criteria, new ArrayList<>());
+
+		assertThat(query).doesNotContain(", FROM");
+		assertThat(query).contains("ptr.lastmodifiedtime as plastmodifiedtime FROM eg_ptr_registration");
+	}
+
 	/** Without resolved citizens the mobile filter is the legacy column only. */
 	@Test
 	void mobileFilter_withoutUuids_usesLegacyColumn() {

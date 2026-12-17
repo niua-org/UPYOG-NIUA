@@ -21,10 +21,10 @@ public class PetApplicationQueryBuilder {
 			+ "ptr.applicantname as papplicantname, ptr.fathername as pfathername, ptr.mobileNumber as pmobileNumber, "
 			+ "ptr.emailId as pemailId, ptr.applicationType as papplicationtype, ptr.validityDate as pvaliditydate, "
 			+ "ptr.status as pstatus, ptr.expireFlag as pexpireflag, ptr.petToken as ppettoken, ptr.previousApplicationNumber as ppreviousapplicationnumber, ptr.propertyId as ppropertyId, ptr.user_uuid as puseruuid, ptr.address_id as paddressid, "
-			+ "ptr.createdby as pcreatedby, ptr.lastmodifiedby as plastmodifiedby, ptr.createdtime as pcreatedtime, ptr.lastmodifiedtime as plastmodifiedtime ,";
+			+ "ptr.createdby as pcreatedby, ptr.lastmodifiedby as plastmodifiedby, ptr.createdtime as pcreatedtime, ptr.lastmodifiedtime as plastmodifiedtime";
 
 	// PET_SELECT_QUERY
-	private static final String PET_SELECT_QUERY = " pet.id as ptid, pet.petName as ptpetname, pet.petType as ptpettype, "
+	private static final String PET_SELECT_QUERY = ", pet.id as ptid, pet.petName as ptpetname, pet.petType as ptpettype, "
 			+ "pet.breedType as ptbreedtype, pet.petAge as ptpetage, pet.petGender as ptpetgender, pet.clinicName as ptclinicname, "
 			+ "pet.doctorName as ptdoctorname, pet.lastVaccineDate as ptlastvaccinedate, pet.petDetailsId as ptpetdetails, "
 			+ "pet.vaccinationNumber as ptvaccinationnumber, pet.petColor as ptpetcolor, pet.adoptionDate as ptadoptiondate, "
