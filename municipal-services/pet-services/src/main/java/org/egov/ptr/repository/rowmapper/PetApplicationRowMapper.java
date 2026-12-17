@@ -84,6 +84,7 @@ public class PetApplicationRowMapper implements ResultSetExtractor<List<PetRegis
 					    .propertyId(rs.getString("ppropertyid"))
 					    .userUuid(rs.getString("puseruuid"))
 					    .addressId(getNullableLong(rs, "paddressid"))
+					    .alternateMobileNo(rs.getString("palternatemobileno"))
 					    .additionalInfo(parseAdditionalInfo(rs.getString("padditionalinfo")))
 					    .petDetails(petdetails)
 					    .auditDetails(auditdetails)

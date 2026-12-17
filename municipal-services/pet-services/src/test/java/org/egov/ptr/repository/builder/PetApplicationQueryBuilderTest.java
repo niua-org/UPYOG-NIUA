@@ -19,6 +19,7 @@ class PetApplicationQueryBuilderTest {
 				new ArrayList<>());
 
 		assertThat(query).contains("ptr.user_uuid as puseruuid").contains("ptr.address_id as paddressid")
+				.contains("ptr.alternate_mobile_no as palternatemobileno")
 				.contains("ptr.additional_info as padditionalinfo");
 	}
 

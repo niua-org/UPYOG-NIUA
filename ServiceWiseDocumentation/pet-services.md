@@ -134,11 +134,11 @@ sequenceDiagram
 ### Identity migration rollout
 
 - A single Flyway migration adds the identity references and keeps `eg_ptr_address` available for old reads and backfill, restoring its original name if an archive rename has already run.
-- Deploy the service migration that adds `user_uuid` and `address_id`, then restart egov-persister with [upyog-configs #82](https://github.com/niua-org/upyog-configs/pull/82) so new applications stop writing personal address data to the legacy table.
+- Deploy the service migrations that add `user_uuid`, `address_id`, `additional_info`, and `alternate_mobile_no`, then restart egov-persister with [upyog-configs #82](https://github.com/niua-org/upyog-configs/pull/82) so new applications stop writing personal address data to the legacy table.
 - Enable `ptr.backfill.enabled` only for the migration window. Run `/_backfill/count`, then bounded `/_backfill` batches as a state-level PTR_APPROVER; review failed IDs and remaining count. Retry failed rows from an empty cursor before disabling the flag.
 - Apply [MDMS #380](https://github.com/niua-org/upyog-mdms-data-niuatt/pull/380) before clients use `/_detailsearch`. Keep the legacy address table until external report/PDF consumers have been checked and the backfill is complete; archive it in a later coordinated migration.
-- Applicant contact details a citizen declines to sync to egov-user can be submitted under `additionalInfo.emailId` and/or `additionalInfo.alternateMobileNo`. These allow-listed values are encrypted before being written to `eg_ptr_registration.additional_info` and decrypted for application responses; list summaries omit `additionalInfo`. If `additionalInfo.emailId` is supplied, the service does not send the root `emailId` to egov-user; clients should place declined email there instead of in the root field.
-- The encryption models for these fields are included in MDMS PR #380 alongside the detail-search access mappings.
+- An email a citizen declines to sync to egov-user can be submitted under `additionalInfo.emailId`; it is encrypted in `eg_ptr_registration.additional_info` and decrypted for detail responses. If supplied, the service withholds the root `emailId` from egov-user. Alternate mobile is sent as `alternateMobileNo`, encrypted separately in `eg_ptr_registration.alternate_mobile_no`, and restored in detail responses. List summaries omit both fields.
+- The PET contact encryption models are included in MDMS PR #380 alongside the detail-search access mappings.
 
 ### Repository locations
 

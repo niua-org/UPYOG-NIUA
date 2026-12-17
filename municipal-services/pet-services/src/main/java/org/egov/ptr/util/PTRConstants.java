@@ -315,7 +315,10 @@ public class PTRConstants {
 			"Applicant details could not be loaded from egov-user for demand creation";
 	public static final String INVALID_ADDITIONAL_INFO = "INVALID_ADDITIONAL_INFO";
 	public static final String INVALID_ADDITIONAL_INFO_MESSAGE =
-			"additionalInfo may contain only emailId and alternateMobileNo string values";
+			"additionalInfo may contain only an emailId string value";
+	public static final String INVALID_ALTERNATE_MOBILE_NO = "INVALID_ALTERNATE_MOBILE_NO";
+	public static final String INVALID_ALTERNATE_MOBILE_NO_MESSAGE =
+			"alternateMobileNo must not exceed 32 characters";
 	public static final String PET_CONTACT_ENCRYPTION_FAILED = "PET_CONTACT_ENCRYPTION_FAILED";
 	public static final String PET_CONTACT_ENCRYPTION_FAILED_MESSAGE =
 			"Failed to encrypt additional contact details";

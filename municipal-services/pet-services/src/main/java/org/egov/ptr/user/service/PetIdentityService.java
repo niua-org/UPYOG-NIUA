@@ -64,6 +64,10 @@ public class PetIdentityService {
 		Map<String, Object> additionalInfo = additionalInfoEncryptionService.sanitize(application.getAdditionalInfo());
 		Map<String, Object> encryptedAdditionalInfo = additionalInfoEncryptionService.encrypt(additionalInfo,
 				application.getId());
+		String alternateMobileNo = additionalInfoEncryptionService
+				.sanitizeAlternateMobileNo(application.getAlternateMobileNo());
+		String encryptedAlternateMobileNo = additionalInfoEncryptionService.encryptAlternateMobileNo(
+				alternateMobileNo, application.getId());
 		if (additionalInfo != null && additionalInfo.containsKey("emailId")) {
 			application.setEmailId(null);
 		}
@@ -81,11 +85,13 @@ public class PetIdentityService {
 		application.setUserUuid(userUuid);
 		application.setAddressId(addressId);
 
-		IdentitySnapshot snapshot = IdentitySnapshot.from(application, copyOf(address), additionalInfo);
+		IdentitySnapshot snapshot = IdentitySnapshot.from(application, copyOf(address), additionalInfo,
+				alternateMobileNo);
 		application.setApplicantName(null);
 		application.setEmailId(null);
 		application.setMobileNumber(null);
 		application.setAdditionalInfo(encryptedAdditionalInfo);
+		application.setAlternateMobileNo(encryptedAlternateMobileNo);
 		if (addressId != null) {
 			application.setAddress(null);
 		}
@@ -108,6 +114,7 @@ public class PetIdentityService {
 		application.setApplicantName(snapshot.name());
 		application.setEmailId(snapshot.email());
 		application.setMobileNumber(snapshot.mobile());
+		application.setAlternateMobileNo(snapshot.alternateMobileNo());
 		application.setAdditionalInfo(snapshot.additionalInfo());
 		application.setAddress(snapshot.address());
 	}
@@ -176,6 +183,8 @@ public class PetIdentityService {
 		for (PetRegistrationApplication application : applications) {
 			application.setAdditionalInfo(additionalInfoEncryptionService.decrypt(application.getAdditionalInfo(),
 					application.getId(), requestInfo));
+			application.setAlternateMobileNo(additionalInfoEncryptionService.decryptAlternateMobileNo(
+					application.getAlternateMobileNo(), application.getId(), requestInfo));
 		}
 	}
 
@@ -291,24 +300,26 @@ public class PetIdentityService {
 	 * @param address        personal address submitted on the request
 	 * @param userUuid       resolved egov-user uuid
 	 * @param addressId      resolved egov-user address id
-	 * @param additionalInfo plaintext application-only contact fields
+	 * @param additionalInfo plaintext application-only email
+	 * @param alternateMobileNo plaintext application-only alternate mobile
 	 */
 	public record IdentitySnapshot(String name, String email, String mobile, Address address, String userUuid,
-			Long addressId, Map<String, Object> additionalInfo) {
+			Long addressId, Map<String, Object> additionalInfo, String alternateMobileNo) {
 
 		/**
 		 * Captures the fields that must not be persisted as copies.
 		 *
 		 * @param application application on the request, already carrying the resolved references
 		 * @param address        copy of the personal address submitted on the request
-		 * @param additionalInfo plaintext application-only contact fields
+		 * @param additionalInfo plaintext application-only email
+		 * @param alternateMobileNo plaintext application-only alternate mobile
 		 * @return snapshot of those values
 		 */
 		public static IdentitySnapshot from(PetRegistrationApplication application, Address address,
-				Map<String, Object> additionalInfo) {
+				Map<String, Object> additionalInfo, String alternateMobileNo) {
 			return new IdentitySnapshot(application.getApplicantName(), application.getEmailId(),
 					application.getMobileNumber(), address, application.getUserUuid(), application.getAddressId(),
-					additionalInfo == null ? null : new LinkedHashMap<>(additionalInfo));
+					additionalInfo == null ? null : new LinkedHashMap<>(additionalInfo), alternateMobileNo);
 		}
 	}
 }

@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.List;
 import java.util.Map;
 
 import org.egov.common.contract.request.RequestInfo;
@@ -49,12 +50,14 @@ class PetIdentityServiceAdditionalInfoTest {
 		PetRegistrationApplication application = PetRegistrationApplication.builder().id("PTR-1")
 				.tenantId("pg.citya").applicantName("Citizen").mobileNumber("9876543210")
 				.emailId("citizen@example.com")
-				.additionalInfo(Map.of("emailId", "citizen@example.com", "alternateMobileNo", "9876500000"))
-				.build();
-		PetAdditionalContactInfo encrypted = PetAdditionalContactInfo.builder().id("PTR-1")
-				.emailId("encrypted-email").alternateMobileNo("encrypted-mobile").build();
+				.alternateMobileNo("9876500000")
+				.additionalInfo(Map.of("emailId", "citizen@example.com")).build();
+		PetAdditionalContactInfo encryptedEmail = PetAdditionalContactInfo.builder().id("PTR-1")
+				.emailId("encrypted-email").build();
+		PetAdditionalContactInfo encryptedMobile = PetAdditionalContactInfo.builder().id("PTR-1")
+				.alternateMobileNo("encrypted-mobile").build();
 		when(encryptionService.encryptJson(any(PetAdditionalContactInfo.class), eq("PTRApplicantContactInfo"),
-				eq("pg"), eq(PetAdditionalContactInfo.class))).thenReturn(encrypted);
+				eq("pg"), eq(PetAdditionalContactInfo.class))).thenReturn(encryptedEmail, encryptedMobile);
 		when(resolutionService.resolveOrCreateUserUuid(any(), isNull(), any(User.class), isNull(), eq("pg.citya"),
 				eq(true))).thenReturn("user-1");
 
@@ -64,9 +67,31 @@ class PetIdentityServiceAdditionalInfoTest {
 		verify(resolutionService).resolveOrCreateUserUuid(eq(requestInfo), isNull(), userInput.capture(), isNull(),
 				eq("pg.citya"), eq(true));
 		assertThat(userInput.getValue().getEmailId()).isNull();
-		assertThat(application.getAdditionalInfo()).containsEntry("emailId", "encrypted-email")
-				.containsEntry("alternateMobileNo", "encrypted-mobile");
-		assertThat(snapshot.additionalInfo()).containsEntry("emailId", "citizen@example.com")
-				.containsEntry("alternateMobileNo", "9876500000");
+		assertThat(application.getAdditionalInfo()).containsExactly(Map.entry("emailId", "encrypted-email"));
+		assertThat(application.getAlternateMobileNo()).isEqualTo("encrypted-mobile");
+		assertThat(snapshot.additionalInfo()).containsExactly(Map.entry("emailId", "citizen@example.com"));
+		assertThat(snapshot.alternateMobileNo()).isEqualTo("9876500000");
+
+		service.restoreResponse(application, snapshot);
+
+		assertThat(application.getAlternateMobileNo()).isEqualTo("9876500000");
+	}
+
+	@Test
+	void decryptAdditionalInfo_decryptsEmailAndSeparateAlternateMobileColumn() throws Exception {
+		PetRegistrationApplication application = PetRegistrationApplication.builder().id("PTR-1")
+				.additionalInfo(Map.of("emailId", "encrypted-email")).alternateMobileNo("encrypted-mobile").build();
+		PetAdditionalContactInfo decryptedEmail = PetAdditionalContactInfo.builder().id("PTR-1")
+				.emailId("citizen@example.com").build();
+		PetAdditionalContactInfo decryptedMobile = PetAdditionalContactInfo.builder().id("PTR-1")
+				.alternateMobileNo("9876500000").build();
+		when(encryptionService.decryptJson(any(RequestInfo.class), any(), eq("PTRApplicantContactInfoDecrypDisabled"),
+				eq("PTRApplicantContactInfoDecryptionDisabled"), eq(PetAdditionalContactInfo.class)))
+				.thenReturn(List.of(decryptedEmail), List.of(decryptedMobile));
+
+		service.decryptAdditionalInfo(List.of(application), requestInfo);
+
+		assertThat(application.getAdditionalInfo()).containsExactly(Map.entry("emailId", "citizen@example.com"));
+		assertThat(application.getAlternateMobileNo()).isEqualTo("9876500000");
 	}
 }

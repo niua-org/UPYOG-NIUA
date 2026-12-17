@@ -26,15 +26,14 @@ class PetApplicationRowMapperTest {
 		ResultSet rs = Mockito.mock(ResultSet.class);
 		Mockito.when(rs.next()).thenReturn(true, false);
 		Mockito.when(rs.getString("papplicationnumber")).thenReturn("PTR-1");
-		Mockito.when(rs.getString("padditionalinfo"))
-				.thenReturn("{\"emailId\":\"encrypted-email\",\"alternateMobileNo\":\"encrypted-mobile\"}");
+		Mockito.when(rs.getString("padditionalinfo")).thenReturn("{\"emailId\":\"encrypted-email\"}");
+		Mockito.when(rs.getString("palternatemobileno")).thenReturn("encrypted-mobile");
 		Mockito.when(rs.getString("did")).thenReturn(null);
 
 		List<org.egov.ptr.models.PetRegistrationApplication> applications = subject.extractData(rs);
 
 		assertThat(applications).hasSize(1);
-		assertThat(applications.get(0).getAdditionalInfo()).containsExactly(
-				Map.entry("emailId", "encrypted-email"),
-				Map.entry("alternateMobileNo", "encrypted-mobile"));
+		assertThat(applications.get(0).getAdditionalInfo()).containsExactly(Map.entry("emailId", "encrypted-email"));
+		assertThat(applications.get(0).getAlternateMobileNo()).isEqualTo("encrypted-mobile");
 	}
 }

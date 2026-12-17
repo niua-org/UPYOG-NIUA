@@ -58,7 +58,10 @@ public class PetRegistrationApplication {
 	@JsonProperty("emailId")
 	private String emailId = null;
 
-	@Schema(description = "Contact details that must stay with this application instead of being synced to egov-user")
+	@JsonProperty("alternateMobileNo")
+	private String alternateMobileNo = null;
+
+	@Schema(description = "Optional application metadata, including email withheld from egov-user")
 	@JsonProperty("additionalInfo")
 	private Map<String, Object> additionalInfo = null;
 
