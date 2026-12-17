@@ -100,6 +100,7 @@ export const UserService = {
       serviceName: "updateUser",
       url: Urls.UserProfileUpdate,
       auth: true,
+      userService: true,
       data: {
         user: details,
       },
