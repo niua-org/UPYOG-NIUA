@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from "react";
 import PropTypes from "prop-types";
-import Hamburger from "./Hamburger";
-import { NotificationBell } from "./svgindex";
+import { HamburgerIcon, NotificationBell } from "./svgindex";
 import { useLocation } from "react-router-dom";
 import BackButton from "./BackButton";
 
@@ -11,6 +10,7 @@ const TopBar = ({
   logoUrl,
   onLogout,
   toggleSidebar,
+  isSidebarOpen,
   ulb,
   userDetails,
   notificationCount,
@@ -30,10 +30,20 @@ const TopBar = ({
   //   }
   // };
   return (
-    <div className="navbar">
+    <div className="navbar sv-citizen-navbar">
       <div className="center-container back-wrapper" style={{display:"flex",marginRight:"2rem",marginLeft:"2rem",justifyContent:"space-between"}}>
         <div className="hambuger-back-wrapper" style={{display:"flex"}}>
-          {window.innerWidth <= 660  && <Hamburger handleClick={toggleSidebar} />}
+          {toggleSidebar && (
+            <button
+              type="button"
+              className="sv-citizen-menu-toggle"
+              aria-label="Menu"
+              aria-expanded={isSidebarOpen}
+              onClick={toggleSidebar}
+            >
+              <HamburgerIcon />
+            </button>
+          )}
           <a href={window.location.href.includes("citizen")?"/upyog-ui/citizen":"/upyog-ui/employee"}><img
             className="city"
             id="topbar-logo"

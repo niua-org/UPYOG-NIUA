@@ -634,6 +634,7 @@ const SVAdrressDetails = ({ t, config, onSelect, userType, formData, editdata, p
           isDisabled={!ccity || !chouseNo || !clocality || !caddressline1 || !caddressline2 || !cpincode || !clandmark.trim() || !cstreetName.trim()}
         >
           <div className="sv-booking-fields sv-booking-address-fields">
+            {!config.hideSameAsPermanent && (
             <div className="sv-booking-field-wide">
               {config.inAccordion ? (
                 <label className="sv-booking-participation">
@@ -649,6 +650,7 @@ const SVAdrressDetails = ({ t, config, onSelect, userType, formData, editdata, p
                 />
               )}
             </div>
+            )}
 
             <div className="sv-booking-field">
               <CardLabel>{`${t("SV_HOUSE_NO")}`} <span className="astericColor">*</span></CardLabel>

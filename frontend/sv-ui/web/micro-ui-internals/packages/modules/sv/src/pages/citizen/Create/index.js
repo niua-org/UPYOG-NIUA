@@ -1,3 +1,4 @@
+import SVSavedAddress from "./SVSavedAddress";
 import React, { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -7,6 +8,7 @@ import { Config } from "../../../config/config";
 import SVApplicationStep from "./SVApplicationStep";
 import SVApplyForm from "./SVApplyForm";
 import bookingTranslations from "./bookingTranslations";
+import translations from "./translations";
 import { getCitizenProfileChanges, loadCitizenProfile, prefillCitizenProfile, saveCitizenProfileChanges } from "../../../utils/citizenProfile";
 /**
  * Main Parent Component which is handling all the sub / Child components 
@@ -24,7 +26,7 @@ const SVCreate = ({ parentRoute }) => {
   const [bookingTranslationsReady, setBookingTranslationsReady] = useState(false);
   useLayoutEffect(() => {
     Object.entries(bookingTranslations).forEach(([locale, messages]) => {
-      i18n.addResourceBundle(locale, "translations", messages, true, false);
+      i18n.addResourceBundle(locale, "translations", { ...messages, ...translations[locale] }, true, false);
     });
     setBookingTranslationsReady(true);
   }, [i18n]);
@@ -182,9 +184,9 @@ const SVCreate = ({ parentRoute }) => {
       return;
     }
     if (profileQuery.isFetching || consentInProgress.current) return;
-    const incompleteAddressSection = (!params.address?.landmark?.trim() || !params.address?.streetName?.trim())
+    const incompleteAddressSection = (!params.address?.savedAddressId && (!params.address?.landmark?.trim() || !params.address?.streetName?.trim()))
       ? "address-details"
-      : (!params.correspondenceAddress?.clandmark?.trim() || !params.correspondenceAddress?.cstreetName?.trim()) && "correspondence-address-details";
+      : (!params.correspondenceAddress?.savedAddressId && !(params.correspondenceAddress?.isAddressSame && params.address?.savedAddressId) && (!params.correspondenceAddress?.clandmark?.trim() || !params.correspondenceAddress?.cstreetName?.trim())) && "correspondence-address-details";
     if (incompleteAddressSection) {
       history(`${basePath}/${incompleteAddressSection}`, { state: { reviewSection: incompleteAddressSection } });
       return;
@@ -279,7 +281,7 @@ const SVCreate = ({ parentRoute }) => {
   const renderSection = ({ component, texts, inputs, key }, review = null) => {
     const inAccordion = !!review;
     const Component = typeof component === "string" ? Digit.ComponentRegistryService.getComponent(component) : component;
-    return (
+    const renderForm = (addressValues) => (
       <Component
         key={key}
         config={{
@@ -288,6 +290,7 @@ const SVCreate = ({ parentRoute }) => {
           key,
           inAccordion,
           registerReview: review?.register,
+          hideSameAsPermanent: key === "correspondenceAddress" && !!addressValues,
         }}
         onSelect={review?.collect || handleSelect}
         onAddressChange={key === "address" ? review?.setPermanentAddress : undefined}
@@ -296,16 +299,34 @@ const SVCreate = ({ parentRoute }) => {
         formData={{
           ...(isNewApplication && !vending_draft_data ? profileDefaults : {}),
           ...params,
+          ...(addressValues && { [key]: addressValues }),
           ...(key === "correspondenceAddress" && review?.permanentAddress ? { address: review.permanentAddress } : {}),
         }}
         onAdd={handleMultiple}
         profileVendorFields={key === "owner" ? profileVendorFields : undefined}
         userType={Digit.UserService.getUser().info.type}
         editdata={isNewApplication ? {} : vendingData}
-        previousData={vending_draft_data}
+        previousData={addressValues === undefined ? vending_draft_data : undefined}
         applicationWizard={isNewApplication && !inAccordion}
       />
     );
+    if (inAccordion && isNewApplication && (key === "address" || key === "correspondenceAddress")) {
+      const addresses = [...new Map((profile?.addresses || []).filter(({ id }) => id != null).map((address) => [address.id, address])).values()];
+      if (addresses.length) {
+        const addressType = key === "address" ? "PERMANENT" : "CORRESPONDENCE";
+        const draftAddress = vending_draft_data?.addressDetails?.find((address) => address.addressType === addressType);
+        const matchingAddress = draftAddress && addresses.find((address) =>
+          String(address.id) === String(draftAddress.addressId) ||
+          (address.address && address.address === draftAddress.addressLine1 && String(address.pinCode) === String(draftAddress.pincode))
+        );
+        const defaultAddress = matchingAddress || addresses.find((address) => (address.addressType || address.type) === addressType);
+        const savedValue = params[key] || (draftAddress?.isAddressSame ? { isAddressSame: true }
+          : defaultAddress ? { savedAddressId: defaultAddress.id } : undefined);
+        return <SVSavedAddress addresses={addresses} section={key} savedValue={savedValue} review={review} renderForm={renderForm} t={t} />;
+      }
+    }
+    return renderForm();
+
   };
 
   if (isNewApplication && !bookingTranslationsReady) return null;

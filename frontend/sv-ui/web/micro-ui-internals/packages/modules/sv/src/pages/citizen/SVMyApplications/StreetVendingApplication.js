@@ -54,7 +54,8 @@ const StreetVendingApplication = ({ application, onDiscard }) => {
   }
 
 
-  const status = application.applicationStatus;
+  const status = isDraft ? "DRAFT" : application.applicationStatus;
+  const statusLabel = isDraft ? "SV_APPLICATIONS_DRAFT" : status;
   const vendorName = application.vendorDetail?.[0]?.name;
   const title = application.applicationNo || vendorName;
   const details = [
@@ -75,7 +76,11 @@ const StreetVendingApplication = ({ application, onDiscard }) => {
             {application.applicationNo && <small>{t("SV_APPLICATION_NUMBER")}</small>}
             {title && <h3>{title}</h3>}
           </div>
-          {status && <span className="sv-citizen-application-status">{t(status)}</span>}
+          {status && (
+            <span className="sv-citizen-application-status" data-status={status}>
+              {t(statusLabel)}
+            </span>
+          )}
         </header>
       )}
       <dl className="sv-citizen-application-fields">

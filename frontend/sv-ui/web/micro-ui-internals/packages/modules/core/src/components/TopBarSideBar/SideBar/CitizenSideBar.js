@@ -1,6 +1,5 @@
-import {
-  Loader, NavBar
-} from "@nudmcdgnpm/digit-ui-react-components";
+import { Loader } from "@nudmcdgnpm/digit-ui-react-components";
+import NavBar from "../../../../../../react-components/src/atoms/NavBar";
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation } from "react-router-dom";
@@ -90,7 +89,7 @@ const PoweredBy = () => (
 /* 
 Feature :: Citizen Webview sidebar
 */
-export const CitizenSideBar = ({ isOpen, isMobile = false, toggleSidebar, onLogout, isEmployee = false, linkData, islinkDataLoading, isSideBarScroll }) => {
+export const CitizenSideBar = ({ isOpen, isMobile = false, toggleSidebar, onLogout, isEmployee = false, linkData }) => {
   const { data: storeData, isFetched } = Digit.Hooks.useStore.getInitData();
   const { stateInfo } = storeData || {};
   const user = Digit.UserService.getUser();
@@ -99,10 +98,7 @@ export const CitizenSideBar = ({ isOpen, isMobile = false, toggleSidebar, onLogo
   const { t } = useTranslation();
   const navigate = Digit.Hooks.useCustomNavigate();
   const location = useLocation();
-  const closeSidebar = () => {
-    Digit.clikOusideFired = true;
-    toggleSidebar(false);
-  };
+  const closeSidebar = () => toggleSidebar(false);
 
   const { isLoading, data } = Digit.Hooks.useAccessControl();
   const tenantId = Digit.ULBService.getCitizenCurrentTenant();
@@ -126,10 +122,10 @@ export const CitizenSideBar = ({ isOpen, isMobile = false, toggleSidebar, onLogo
     return null;
   }
 
-  if (islinkDataLoading || isLoading || !isFetched) {
+  if (isEmployee && (isLoading || !isFetched)) {
     return <Loader />;
   }
-  const filteredTenantContact = storeData?.tenants.filter((e) => e.code === tenantId)[0]?.contactNumber || storeData?.tenants[0]?.contactNumber;
+  const filteredTenantContact = storeData?.tenants?.find((e) => e.code === tenantId)?.contactNumber || storeData?.tenants?.[0]?.contactNumber;
 
   let menuItems = [...SideBarMenu(t, closeSidebar, redirectToLoginPage, isEmployee, storeData, tenantId)];
   let profileItem;
@@ -181,7 +177,7 @@ export const CitizenSideBar = ({ isOpen, isMobile = false, toggleSidebar, onLogo
       })
       linkData.FSM = FSM;
     }
-    Object.keys(linkData)
+    Object.keys(linkData || {})
       ?.sort((x, y) => y.localeCompare(x))
       ?.map((key) => {
         if (linkData[key][0]?.sidebar === "digit-ui-links")
@@ -266,7 +262,6 @@ export const CitizenSideBar = ({ isOpen, isMobile = false, toggleSidebar, onLogo
       toggleSidebar={toggleSidebar}
       profileItem={profileItem}
       onClose={closeSidebar}
-      isSideBarScroll={isSideBarScroll}
       menuItems={menuItems}
       Footer={<PoweredBy />}
       isEmployee={isEmployee}

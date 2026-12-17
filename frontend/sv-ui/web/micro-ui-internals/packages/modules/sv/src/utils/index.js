@@ -417,9 +417,13 @@ export const svPayloadData = (data) =>{
   };
   const detail = formdata.streetVendingDetail;
   const { vendorUuid, permanentAddressId, correspondenceAddressId } = data?.profileReferences || {};
-  if (vendorUuid && permanentAddressId && correspondenceAddressId) {
-    Object.assign(detail, { vendorUuid, permanentAddressId, correspondenceAddressId });
-    delete detail.addressDetails;
+  if (vendorUuid && (permanentAddressId || correspondenceAddressId)) {
+    detail.vendorUuid = vendorUuid;
+    if (permanentAddressId) detail.permanentAddressId = permanentAddressId;
+    if (correspondenceAddressId) detail.correspondenceAddressId = correspondenceAddressId;
+    detail.addressDetails = detail.addressDetails.filter(({ addressType }) =>
+      addressType === "PERMANENT" ? !permanentAddressId : !correspondenceAddressId);
+    if (!detail.addressDetails.length) delete detail.addressDetails;
   } else if (vendorUuid) {
     detail.userUuid = vendorUuid;
   }

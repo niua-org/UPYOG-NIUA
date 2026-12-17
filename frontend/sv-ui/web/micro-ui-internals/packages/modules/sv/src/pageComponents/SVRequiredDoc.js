@@ -20,6 +20,9 @@ const SVRequiredDoc = ({ t, onSelect, applicationWizard }) => {
         <div className="sv-application-documents-panel">
           <p>{t("SV_DOC_REQ_SCREEN_LABEL_TEXT")}</p>
           <p className="sv-application-documents-format">{t("SV_DOCUMENT_ACCEPTED_PDF_JPG_PNG")}</p>
+          <p className="sv-application-documents-format">
+            {t("SV_DOCUMENT_MAX_FILE_SIZE")}
+          </p>
           {isLoading && <Loader />}
           {Array.isArray(docs) && (
             <div className="sv-application-document-groups">
