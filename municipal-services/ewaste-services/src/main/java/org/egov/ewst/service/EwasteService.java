@@ -62,6 +62,7 @@ public class EwasteService {
 	 * @param userIdentityResolutionService user and address resolution service
 	 * @param userAddressMapper             user and address DTO mapper
 	 * @param ewasteEncryptionService       encryption/decryption service
+	 * @param objectMapper                  JSON object mapper
 	 */
 	public EwasteService(Producer producer, EwasteConfiguration config, EnrichmentService enrichmentService,
 			EwasteRequestValidator validator, WorkflowService wfService,

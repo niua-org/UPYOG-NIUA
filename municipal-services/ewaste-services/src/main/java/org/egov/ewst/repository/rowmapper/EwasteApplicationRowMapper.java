@@ -102,34 +102,6 @@ public class EwasteApplicationRowMapper implements ResultSetExtractor<List<Ewast
 
 	/**
 	 * Adds address details to the EwasteApplication.
-	 *
-	 * @param rs The ResultSet containing the query results.
-	 * @param ewasteApplication The EwasteApplication object to update.
-	 * @throws SQLException If an SQL error occurs.
-	 */
-	private void addAddressToApplication(ResultSet rs, EwasteApplication ewasteApplication) throws SQLException {
-		Address address = Address.builder()
-				.id(rs.getString("adrid"))
-				.tenantId(rs.getString("adrtenantid"))
-				.doorNo(rs.getString("adrdoorno"))
-				.latitude(rs.getDouble("adrlatitude"))
-				.longitude(rs.getDouble("adrlongitude"))
-				.buildingName(rs.getString("adrbuildingname"))
-				.addressId(rs.getString("adraddressid"))
-				.addressNumber(rs.getString("adraddressnumber"))
-				.type(rs.getString("adrtype"))
-				.addressLine1(rs.getString("adraddressline1"))
-				.addressLine2(rs.getString("adraddressline2"))
-				.landmark(rs.getString("adrlandmark"))
-				.street(rs.getString("adrstreet"))
-				.city(rs.getString("adrcity"))
-				.pincode(rs.getString("adrpincode"))
-				.detail(rs.getString("adrdetail"))
-				.build();
-
-		ewasteApplication.setAddress(address);
-	}
-
 	/**
 	 * Adds document details to the EwasteApplication.
 	 *
