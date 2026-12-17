@@ -21,6 +21,9 @@ import org.springframework.stereotype.Service;
 
 import lombok.extern.slf4j.Slf4j;
 
+/**
+ * Migrates legacy pet applicant identity and address data to egov-user references.
+ */
 @Service
 @Slf4j
 public class PetBackfillService {
@@ -29,6 +32,13 @@ public class PetBackfillService {
 	private final UserIdentityResolutionService identityResolutionService;
 	private final UserAddressMapper userAddressMapper;
 
+	/**
+	 * Creates the backfill service.
+	 *
+	 * @param jdbcTemplate database access for selecting and updating registrations
+	 * @param identityResolutionService egov-user identity and address resolution
+	 * @param userAddressMapper maps legacy registration data to egov-user requests
+	 */
 	public PetBackfillService(JdbcTemplate jdbcTemplate,
 			UserIdentityResolutionService identityResolutionService, UserAddressMapper userAddressMapper) {
 		this.jdbcTemplate = jdbcTemplate;
@@ -36,6 +46,14 @@ public class PetBackfillService {
 		this.userAddressMapper = userAddressMapper;
 	}
 
+	/**
+	 * Processes one keyset-paginated batch of legacy registrations.
+	 *
+	 * @param requestInfo authenticated employee request metadata
+	 * @param batchSize maximum rows to process
+	 * @param lastRegistrationId exclusive registration ID cursor, or null to start
+	 * @return counts, failed IDs, cursor, and remaining work
+	 */
 	public PetBackfillResponse backfill(RequestInfo requestInfo, int batchSize, String lastRegistrationId) {
 		if (requestInfo == null || requestInfo.getUserInfo() == null) {
 			throw new CustomException(PTRConstants.UNAUTHORIZED_BACKFILL, "An authenticated employee is required");
@@ -119,11 +137,22 @@ public class PetBackfillService {
 				failedRegistrationIds, failedAddressRegistrationIds, nextCursor, countRemaining());
 	}
 
+	/**
+	 * Counts registrations that still lack an identity or address reference.
+	 *
+	 * @return number of registrations remaining
+	 */
 	public int countRemaining() {
 		Integer count = jdbcTemplate.queryForObject(PetBackfillQueryBuilder.COUNT_REMAINING, Integer.class);
 		return count == null ? 0 : count;
 	}
 
+	/**
+	 * Maps the selected legacy address columns into the module address model.
+	 *
+	 * @param row selected registration and legacy-address values
+	 * @return mapped legacy address
+	 */
 	private Address toLegacyAddress(Map<String, Object> row) {
 		String locality = getString(row, "locality");
 		return Address.builder()
@@ -144,11 +173,25 @@ public class PetBackfillService {
 				.build();
 	}
 
+	/**
+	 * Reads a selected value as a string without converting null.
+	 *
+	 * @param row selected database row
+	 * @param column selected column alias
+	 * @return string value or null
+	 */
 	private String getString(Map<String, Object> row, String column) {
 		Object value = row.get(column);
 		return value == null ? null : value.toString();
 	}
 
+	/**
+	 * Reads a selected value as a long without converting null.
+	 *
+	 * @param row selected database row
+	 * @param column selected column alias
+	 * @return long value or null
+	 */
 	private Long getLong(Map<String, Object> row, String column) {
 		Object value = row.get(column);
 		if (value instanceof Number number) {
@@ -157,6 +200,13 @@ public class PetBackfillService {
 		return value == null ? null : Long.valueOf(value.toString());
 	}
 
+	/**
+	 * Reads a selected value as a double without converting null.
+	 *
+	 * @param row selected database row
+	 * @param column selected column alias
+	 * @return double value or null
+	 */
 	private Double getDouble(Map<String, Object> row, String column) {
 		Object value = row.get(column);
 		if (value instanceof Number number) {

@@ -40,6 +40,12 @@ public class PetRegistrationRepository {
 	@Autowired
 	private PetApplicationRowMapper rowMapper;
 
+	/**
+	 * Retrieves applications matching the supplied search criteria.
+	 *
+	 * @param searchCriteria filters and pagination for the search
+	 * @return matching pet applications
+	 */
 	public List<PetRegistrationApplication> getApplications(PetApplicationSearchCriteria searchCriteria) {
 		List<Object> preparedStmtList = new ArrayList<>();
 		String query = queryBuilder.getPetApplicationSearchQuery(searchCriteria, preparedStmtList);
@@ -47,6 +53,12 @@ public class PetRegistrationRepository {
 		return jdbcTemplate.query(query, preparedStmtList.toArray(), rowMapper);
 	}
 
+	/**
+	 * Counts applications matching the supplied criteria without changing its prior count-call state.
+	 *
+	 * @param searchCriteria filters for the count
+	 * @return number of matching applications
+	 */
 	public Integer getApplicationCount(PetApplicationSearchCriteria searchCriteria) {
 		boolean countCall = searchCriteria.isCountCall();
 		searchCriteria.setCountCall(true);
@@ -60,6 +72,11 @@ public class PetRegistrationRepository {
 		}
 	}
 
+	/**
+	 * Retrieves distinct tenant IDs used by the expiry scheduler.
+	 *
+	 * @return tenant IDs present in pet registrations
+	 */
 	public List<String> fetchPetApplicationTenantIds() {
 		List<Object> preparedStmtList = new ArrayList<>();
 		return jdbcTemplate.query(queryBuilder.TENANTIDQUERY, preparedStmtList.toArray(),

@@ -48,6 +48,13 @@ public class PetApplicationQueryBuilder {
 
 	private final String ORDERBY_CREATEDTIME = " ORDER BY ptr.createdtime DESC ";
 
+	/**
+	 * Builds the paginated application search query or its count variant.
+	 *
+	 * @param criteria filters and pagination for the search
+	 * @param preparedStmtList receives the values for query placeholders
+	 * @return SQL query for the requested search
+	 */
 	public String getPetApplicationSearchQuery(PetApplicationSearchCriteria criteria, List<Object> preparedStmtList) {
 		StringBuilder query = new StringBuilder(BASE_PTR_QUERY);
 		if (!criteria.isCountCall()) {
@@ -69,6 +76,13 @@ public class PetApplicationQueryBuilder {
 		return query.toString();
 	}
 
+	/**
+	 * Appends all supported search filters and their parameter values.
+	 *
+	 * @param criteria search filters
+	 * @param query query being built
+	 * @param preparedStmtList receives values for query placeholders
+	 */
 	private void appendSearchFilters(PetApplicationSearchCriteria criteria, StringBuilder query,
 			List<Object> preparedStmtList) {
 		if (!ObjectUtils.isEmpty(criteria.getTenantId())) {
@@ -139,6 +153,13 @@ public class PetApplicationQueryBuilder {
 		}
 	}
 
+	/**
+	 * Adds an owner predicate when a citizen search has been scoped to a user.
+	 *
+	 * @param criteria search criteria containing the internal owner UUID
+	 * @param query query being built
+	 * @param preparedStmtList receives the owner UUID parameters
+	 */
 	private void appendCitizenOwnerFilter(PetApplicationSearchCriteria criteria, StringBuilder query,
 			List<Object> preparedStmtList) {
 		if (StringUtils.isBlank(criteria.getCitizenOwnerUuid())) {
@@ -150,6 +171,12 @@ public class PetApplicationQueryBuilder {
 		preparedStmtList.add(criteria.getCitizenOwnerUuid());
 	}
 
+	/**
+	 * Appends a WHERE or AND keyword based on whether a filter has already been added.
+	 *
+	 * @param query query being built
+	 * @param preparedStmtList values already added for preceding filters
+	 */
 	private void addClauseIfRequired(StringBuilder query, List<Object> preparedStmtList) {
 		if (preparedStmtList.isEmpty()) {
 			query.append(" WHERE ");
@@ -158,6 +185,12 @@ public class PetApplicationQueryBuilder {
 		}
 	}
 
+	/**
+	 * Creates one parameter placeholder for each supplied value.
+	 *
+	 * @param ids values to bind
+	 * @return comma-separated SQL placeholders
+	 */
 	private String createQuery(List<String> ids) {
 		StringBuilder builder = new StringBuilder();
 		int length = ids.size();
@@ -169,6 +202,12 @@ public class PetApplicationQueryBuilder {
 		return builder.toString();
 	}
 
+	/**
+	 * Appends values in the same order as their query placeholders.
+	 *
+	 * @param preparedStmtList destination parameter list
+	 * @param ids values to append
+	 */
 	private void addToPreparedStatement(List<Object> preparedStmtList, List<String> ids) {
 		ids.forEach(id -> {
 			preparedStmtList.add(id);

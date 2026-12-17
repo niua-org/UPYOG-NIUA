@@ -47,9 +47,9 @@ public class PetIdentityService {
 
 	/**
 	 * Resolves {@code userUuid} and {@code addressId}, then clears copied identity so the persister does not
-	 * write a second copy. Door number, coordinates and the father name stay on the application. The personal
-	 * When {@code addressId} is set, the module address object is dropped so egov-user is the only copy of personal
-	 * address fields (door number and coordinates may still be stored on legacy rows when {@code addressId} is null).
+	 * write a second copy. Door number, coordinates and father name stay on the application. When
+	 * {@code addressId} is set, the module address object is dropped so egov-user is the only copy of personal
+	 * address fields. If no address ID is available, the legacy address remains on the application.
 	 *
 	 * @param requestInfo caller context
 	 * @param application application after validation
