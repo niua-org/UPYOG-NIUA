@@ -35,6 +35,7 @@ const Urls = {
   UserCreate: "/user/users/_createnovalidate",
   UserUpdateAddressV2: "/user/_updateAddress",
   UserSearchNewV2: "/user/users/v2/_search",
+  UserProfileSearch: "/user/profile/_search",
   Shortener: "/egov-url-shortening/shortener",
   UserCreateAddressV2: "/user/_createAddress",
   employeeDashboardSearch: "/employee-dashboard/_search",
@@ -262,7 +263,8 @@ const Urls = {
     search: "/adv-services/booking/v1/_search",
     update: "/adv-services/booking/v1/_update",
     slot_search: "/adv-services/booking/v1/_slot-search",
-    estimateCreate: "/adv-services/booking/v1/_estimate"
+    estimateCreate: "/adv-services/booking/v1/_estimate",
+    detailSearch: "/adv-services/booking/v1/_detailsearch"
 
   },
 

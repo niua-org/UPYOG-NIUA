@@ -96,10 +96,11 @@ export const UserService = {
       params: { tenantId: stateCode },
     }),
   updateUser: async (details, stateCode) =>
-    ServiceRequest({
-      serviceName: "updateUser",
+    Request({
       url: Urls.UserProfileUpdate,
+      method: "POST",
       auth: true,
+      userService: true,
       data: {
         user: details,
       },

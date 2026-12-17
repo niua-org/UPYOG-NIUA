@@ -17,7 +17,11 @@ import { size } from "lodash";
 const ADSApplicationDetails = () => {
   const { t } = useTranslation();
   const navigate = Digit.Hooks.useCustomNavigate();
-  const { acknowledgementIds, tenantId } = useParams();
+  const { acknowledgementIds, tenantId: paramTenantId } = useParams();
+  const tenantId =
+    paramTenantId && paramTenantId !== "null" && paramTenantId !== "undefined"
+      ? paramTenantId
+      : Digit.ULBService.getCitizenCurrentTenant(true) || Digit.ULBService.getCurrentTenantId();
   const [acknowldgementData, setAcknowldgementData] = useState([]);
   const [showOptions, setShowOptions] = useState(false);
   const [popup, setpopup] = useState(false);
@@ -39,7 +43,8 @@ const ADSApplicationDetails = () => {
     tenantId,
     filters: {
       bookingNo: acknowledgementIds
-    }
+    },
+    isDetailSearch: true
   });
   const mutation = Digit.Hooks.ads.useADSCreateAPI(tenantId, false);
   const [billData, setBillData] = useState(null);
@@ -72,7 +77,7 @@ const ADSApplicationDetails = () => {
       audit: true
     }
   }, {
-    enabled: true
+    enabled: Boolean(adsId && typeof adsId === "string")
   });
   const {
     data: reciept_data,
@@ -244,8 +249,9 @@ const ADSApplicationDetails = () => {
           <Row className="border-none" label={t("ADS_ADDRESS_LINE1")} text={ads_details?.address?.addressLine1 || t("CS_NA")} />
           <Row className="border-none" label={t("ADS_ADDRESS_LINE2")} text={ads_details?.address?.addressLine2 || t("CS_NA")} />
           <Row className="border-none" label={t("ADS_LANDMARK")} text={ads_details?.address?.landmark || t("CS_NA")} />
-          <Row className="border-none" label={t("ADS_CITY")} text={ads_details?.address?.city || t("CS_NA")} />
-          <Row className="border-none" label={t("ADS_LOCALITY")} text={ads_details?.address?.locality || t("CS_NA")} />
+          <Row className="border-none" label={t("ADS_CITY")} text={ads_details?.address?.cityCode || t("CS_NA")} />
+          <Row className="border-none" label={t("ADS_LOCALITY")} text={ads_details?.address?.localityCode || t("CS_NA")} />
+          <Row className="border-none" label={t("ADS_WARD")} text={ads_details?.address?.ward || t("CS_NA")} />
           <Row className="border-none" label={t("ADS_ADDRESS_PINCODE")} text={ads_details?.address?.pincode || t("CS_NA")} />
         </StatusTable>
         <CardSubHeader className="ads-application-details-title-lg">{t("ADS_CART_DETAILS")}</CardSubHeader>

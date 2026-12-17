@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { queryTemplate } from "../../common/queryTemplate";
 
 const useADSSearch = (
-  { tenantId, filters, auth },
+  { tenantId, filters, auth, isDetailSearch = false },
   config = {}
 ) => {
   const client = useQueryClient();
@@ -16,9 +16,13 @@ const useADSSearch = (
     tenantId,
     JSON.stringify(filters),
     auth,
+    isDetailSearch,
   ];
 
-  const queryFn = () => Digit.ADSServices.search(args);
+  const queryFn = () =>
+    isDetailSearch
+      ? Digit.ADSServices.detailSearch(args)
+      : Digit.ADSServices.search(args);
 
   const select = (data) => {
     if (data?.bookingApplication?.length > 0) {

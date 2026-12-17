@@ -26,6 +26,16 @@ export const ADSServices= {
       params: { tenantId, ...filters },
     }),
 
+    detailSearch: ({ tenantId, filters, auth }) =>
+    Request({
+      url: Urls.ads.detailSearch,
+      useCache: false,
+      method: "POST",
+      auth: auth === false ? auth : true,
+      userService: auth === false ? auth : true,
+      params: { tenantId, ...filters },
+    }),
+
     slot_search: (details, tenantId) =>
       Request({
         url: Urls.ads.slot_search,
@@ -58,5 +68,16 @@ export const ADSServices= {
       method: "POST",
       params: {},
       auth: true,
-    }),  
+    }),
+  searchAddress: (details) =>
+    Request({
+      url: Urls.UserProfileSearch,
+      data: details,
+      useCache: false,
+      setTimeParam: false,
+      userService: true,
+      method: "POST",
+      params: {},
+      auth: true,
+    }),
 };
