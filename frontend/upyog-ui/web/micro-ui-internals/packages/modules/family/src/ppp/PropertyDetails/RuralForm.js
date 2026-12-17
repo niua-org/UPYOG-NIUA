@@ -1,6 +1,8 @@
 import React, { useState } from "react";
-import { Dropdown, TextInput, RadioButtons, UploadFile, CardLabelError } from "@nudmcdgnpm/digit-ui-react-components";
+import { Dropdown, TextInput, RadioButtons, CardLabelError } from "@nudmcdgnpm/digit-ui-react-components";
+import { FormField } from "../../utils";
 import { validators } from "../../utils/profileValidators";
+import DocumentUploadCard from "../../utils/DocumentUploadCard";
 
 /**
  * Collects and updates rural property details for a family member.
@@ -28,8 +30,6 @@ const RuralPropertyForm = ({
   documentTypeOptions = [],
 }) => {
   const stateId = Digit.ULBService.getStateId() || Digit.ULBService.getCurrentTenantId() || "pg";
-  const maxUploadSize = 5 * 1024 * 1024;
-  const allowedFileExtensions = [".jpg", ".jpeg", ".png", ".pdf"];
   const { data: ownershipOptions = [] } = Digit.Hooks.useEnabledMDMS(
     stateId,
     "Family",
@@ -89,8 +89,6 @@ const RuralPropertyForm = ({
   const [village, setVillage] = useState(data.village || null);
   const [ward, setWard] = useState(data.ward || null);
   const [propertyDocument, setPropertyDocument] = useState(data.propertyDocument || null);
-  const [fileUploadError, setFileUploadError] = useState(null);
-  const [isUploading, setIsUploading] = useState(false);
   const [propertyAddress, setPropertyAddress] = useState(data.propertyAddress || null);
   const [documentType, setDocumentType] = useState(data.documentType || null);
   const [propertyType, setPropertyType] = useState(data.propertyType || null);
@@ -169,49 +167,9 @@ const RuralPropertyForm = ({
     setOwnerMobileTouched(true);
   };
 
-  const handlePropertyDocumentChange = async (event) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-
-    const extension = file.name.slice(file.name.lastIndexOf(".")).toLowerCase();
-    if (!allowedFileExtensions.includes(extension) || file.size > maxUploadSize) {
-      setPropertyDocument(null);
-      updateField("propertyDocument", null);
-      setFileUploadError(t("CS_MAXIMUM_UPLOAD_SIZE_EXCEEDED"));
-      event.target.value = "";
-      return;
-    }
-
+  const handlePropertyDocumentChange = (file) => {
     setPropertyDocument(file);
-    setFileUploadError(null);
-    updateField("propertyDocument", null);
-    setIsUploading(true);
-
-    try {
-      const response = await Digit.UploadServices.Filestorage(
-        "property-upload",
-        file,
-        Digit.ULBService.getStateId()
-      );
-      const fileStoreId = response?.data?.files?.[0]?.fileStoreId;
-      if (!fileStoreId) {
-        throw new Error("File upload failed: filestoreId not received");
-      }
-
-      const uploadedDocument = { name: file.name, fileStoreId };
-      setPropertyDocument(uploadedDocument);
-      updateField("propertyDocument", uploadedDocument);
-    } catch {
-      setFileUploadError(t("CS_FILE_UPLOAD_ERROR"));
-    } finally {
-      setIsUploading(false);
-    }
-  };
-
-  const handlePropertyDocumentDelete = () => {
-    setPropertyDocument(null);
-    setFileUploadError(null);
-    updateField("propertyDocument", null);
+    updateField("propertyDocument", file);
   };
   const documentTypeChange = (value) => {
     setDocumentType(value);
@@ -448,39 +406,37 @@ const RuralPropertyForm = ({
           </div>
         )}
       </div>
-      <div className="rural-property-field">
+      <div className="rural-property-section">
         <div className="rural-property-section-title">
           {t("PROFILE_DOCUMENT_UPLOAD")}
         </div>
-        <label className="profile-form-label">
-          {t("PROFILE_PROPERTY_PROOF")}{" "}
-          <span className="profile-form-required">*</span>
-        </label>
-        <Dropdown
-          option={documentTypeOptions}
-          optionKey="name"
-          selected={documentType}
-          select={documentTypeChange}
-          placeholder={t("PROFILE_DOCUMENT_TYPE")}
-          optionCardStyles={{ overflowY: "auto", maxHeight: "300px" }}
-        />
+        <div className="rural-property-field-row profile-property-rural-row">
+          <div className="rural-property-field">
+            <FormField label={t("PROFILE_DOCUMENT_TYPE")} required t={t}>
+              <Dropdown
+                option={documentTypeOptions}
+                optionKey="name"
+                selected={documentType}
+                select={documentTypeChange}
+                placeholder={t("PROFILE_DOCUMENT_TYPE")}
+                optionCardStyles={{ overflowY: "auto", maxHeight: "300px" }}
+                disable={disabled}
+              />
+            </FormField>
 
-        <UploadFile
-          onUpload={handlePropertyDocumentChange}
-          onDelete={handlePropertyDocumentDelete}
-          file={propertyDocument}
-          message={
-            fileUploadError ||
-            (isUploading ? t("UPLOADING") : propertyDocument?.name || t("PROFILE_NO_FILE_SELECTED"))
-          }
-          error={fileUploadError}
-          disabled={isUploading}
-          accept=".pdf,.jpg,.jpeg,.png"
-        />
-        <div className="document-upload-file-restriction">
-        {t("CS_FILE_SIZE_RESTRICTIONS")}
-      </div>
-
+            <DocumentUploadCard
+              label={t("PROFILE_PROPERTY_PROOF")}
+              required
+              showTypeSelector={false}
+              file={propertyDocument}
+              onFileChange={handlePropertyDocumentChange}
+              t={t}
+              stateId={stateId}
+              uploadModule="property-upload"
+              disabled={disabled}
+            />
+          </div>
+        </div>
       </div>
     </div>
   );

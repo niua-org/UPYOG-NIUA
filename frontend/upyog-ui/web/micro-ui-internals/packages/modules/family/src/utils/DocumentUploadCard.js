@@ -64,6 +64,7 @@ const uploadWithRetry = async (module, file, tenant, maxRetries = 2) => {
  * @param {string}   [props.error]           - External error message to display below the file box.
  * @param {Function} props.t                 - i18n translation function.
  * @param {string}   props.stateId           - State ID passed to Digit Filestorage for upload scoping.
+ * @param {string}   [props.uploadModule="profile"] - Filestorage module name; supported values include "profile" and "property-upload".
  * @param {boolean}  [props.disabled=false]  - Disables the dropdown and file picker when true.
  *
  * @returns {JSX.Element}
@@ -80,6 +81,7 @@ const DocumentUploadCard = ({
   error,
   t,
   stateId,
+  uploadModule = "profile",
   disabled = false,
   showTypeSelector = true,
 }) => {
@@ -111,7 +113,7 @@ const DocumentUploadCard = ({
     setUploading(true);
     try {
       const uploadTenant = stateId || Digit.ULBService.getStateId() || Digit.ULBService.getCurrentTenantId() || "pg";
-      const uploadedFile = await uploadWithRetry("profile", selectedFile, uploadTenant);
+      const uploadedFile = await uploadWithRetry(uploadModule, selectedFile, uploadTenant);
       onFileChange(uploadedFile);
     } catch (err) {
       console.error("Document upload error in DocumentUploadCard:", err);

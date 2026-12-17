@@ -424,7 +424,7 @@ const UrbanPropertyForm = ({ data = {}, onChange, disabled = false, existingProp
           )}
           {otpReference && (
             <div className="urban-property-form-field">
-              <CardLabel>
+              <CardLabel className="urban-property-otp-sent">
                 {t("PROFILE_PROPERTY_OTP_SENT", {
                   mobile: maskedMobile,
                   defaultValue: `OTP sent to registered owner mobile ending in ${maskedMobile.slice(-4)}.`,

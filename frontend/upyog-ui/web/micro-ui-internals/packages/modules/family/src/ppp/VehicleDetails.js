@@ -1,7 +1,8 @@
 import React, { useState, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
-import { FormStep, Dropdown, TextInput, UploadFile, DatePicker, RadioButtons, DeleteIcon } from "@nudmcdgnpm/digit-ui-react-components";
+import { FormStep, Dropdown, TextInput, DatePicker, RadioButtons, DeleteIcon } from "@nudmcdgnpm/digit-ui-react-components";
 import { FormField, formatMasterOptions } from "../utils";
+import DocumentUploadCard from "../utils/DocumentUploadCard";
 
 /**
  * VehicleDetails — Step component in the Create Family Flow.
@@ -17,9 +18,12 @@ import { FormField, formatMasterOptions } from "../utils";
  * - Independent validation and independent RC document upload for each vehicle.
  * - Stores state in `vehicleList` array in `Family_Details` session storage.
  * - View mode support: read-only inspection.
- * - RC upload keyed by stable veh.id (not index) to prevent mid-upload race condition.
+ * - Uses DocumentUploadCard for RC file validation, upload, retry, and deletion, keyed by stable veh.id.
  *
- * @param {Object} props
+ * @param {Function} props.t - Translation function.
+ * @param {Object} props.config - Wizard step configuration.
+ * @param {Function} props.onSelect - Wizard callback for saving the step.
+ * @param {Object} props.formData - Accumulated wizard form data.
  * @returns {React.ReactElement}
  */
 
@@ -40,7 +44,6 @@ const createBlankVehicle = () => ({
   purchaseYear: "",
   uploadedRCFile: null,
   vehicleRc: null,
-  fileError: null,
 });
 
 const VehicleDetails = ({ t, config, onSelect, formData }) => {
@@ -89,7 +92,6 @@ const VehicleDetails = ({ t, config, onSelect, formData }) => {
           purchaseYear: saved.purchaseYear || "",
           uploadedRCFile: saved.uploadedRCFile || null,
           vehicleRc: saved.uploadedRCFile ? { name: t("PROFILE_FILE_UPLOADED") } : null,
-          fileError: null,
         },
       ];
     }
@@ -140,29 +142,6 @@ const VehicleDetails = ({ t, config, onSelect, formData }) => {
     } else {
       updateVehicleById(veh.id, { vehicleNoValidated: false, vehicleNoValidateStatus: "error", vehicleNoError: t("PROFILE_INVALID_VEHICLE_NO") });
     }
-  };
-
-  // id captured at call time — index shift during upload cannot corrupt wrong vehicle
-  const handleFileSelect = (id, e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (file.size >= 5242880) {
-      updateVehicleById(id, { fileError: t("CS_MAXIMUM_UPLOAD_SIZE_EXCEEDED") });
-      return;
-    }
-    updateVehicleById(id, { fileError: null, vehicleRc: file });
-    (async () => {
-      try {
-        const response = await Digit.UploadServices.Filestorage("profile", file, Digit.ULBService.getStateId());
-        if (response?.data?.files?.length > 0) {
-          updateVehicleById(id, { uploadedRCFile: response.data.files[0].fileStoreId });
-        } else {
-          updateVehicleById(id, { fileError: t("CS_FILE_UPLOAD_ERROR") });
-        }
-      } catch {
-        updateVehicleById(id, { fileError: t("CS_FILE_UPLOAD_ERROR") });
-      }
-    })();
   };
 
   const isVehicleComplete = (veh) => veh.vehicleType && veh.vehicleCategory && veh.fuelType && veh.vehicleNo && veh.purchaseYear && veh.uploadedRCFile;
@@ -348,17 +327,19 @@ const VehicleDetails = ({ t, config, onSelect, formData }) => {
                       />
                     </FormField>
 
-                    <FormField label={t("PROFILE_VEHICLE_RC")} required t={t} error={veh.fileError}>
-                      <UploadFile
-                        onUpload={(e) => handleFileSelect(veh.id, e)}
-                        onDelete={isViewMode ? undefined : () => updateVehicleById(veh.id, { vehicleRc: null, uploadedRCFile: null, fileError: null })}
-                        message={veh.vehicleRc ? veh.vehicleRc.name : t("PROFILE_NO_FILE_SELECTED")}
-                        accept=".pdf,.jpg,.jpeg,.png"
-                        iserror={veh.fileError}
-                        disabled={isViewMode}
-                      />
-                      <p className="document-upload-file-restriction">{t("CS_FILE_SIZE_RESTRICTIONS")}</p>
-                    </FormField>
+                    <DocumentUploadCard
+                      label={t("PROFILE_VEHICLE_RC")}
+                      required
+                      showTypeSelector={false}
+                      file={veh.vehicleRc}
+                      onFileChange={(file) => updateVehicleById(veh.id, {
+                        vehicleRc: file,
+                        uploadedRCFile: file?.fileStoreId || null,
+                      })}
+                      t={t}
+                      stateId={stateId}
+                      disabled={isViewMode}
+                    />
                   </div>
                 </div>
               );

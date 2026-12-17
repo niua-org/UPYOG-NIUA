@@ -747,6 +747,7 @@ public class BookingRepositoryImpl implements BookingRepository {
 				failureRecord.put("status", "PENDING");
 				failureRecord.put("createdTime", now);
 				failureRecord.put("lastModifiedTime", now);
+				failureRecord.put("additionalInfo", null);
 				producer.push(bookingConfiguration.getDemandCancelFailureSaveTopic(),
 						Map.of("demandCancelFailure", failureRecord));
 			} catch (Exception pushEx) {
