@@ -10,8 +10,8 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
-import org.springframework.context.annotation.FilterType;
 import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
@@ -25,8 +25,7 @@ import net.javacrumbs.shedlock.spring.annotation.EnableSchedulerLock;
 
 @SpringBootApplication
 @ComponentScan(basePackages = { "org.egov.ptr", "org.egov.ptr.web.controllers", "org.egov.ptr.config",
-		"org.egov.ptr.repository", "org.egov.encryption", "org.egov.common" }, excludeFilters = @ComponentScan.Filter(
-				type = FilterType.REGEX, pattern = "org\\.egov\\.(encryption|common).*\\.Producer.*"))
+		"org.egov.ptr.repository", "org.egov.encryption", "org.egov.common" })
 @Import({ TracerConfiguration.class })
 @EnableScheduling
 public class PetApplication {
@@ -34,7 +33,8 @@ public class PetApplication {
 	@Value("${app.timezone}")
 	private String timeZone;
 
-	@Bean
+	@Bean("ptrObjectMapper")
+	@Primary
 	public ObjectMapper objectMapper() {
 		return new ObjectMapper()
 //				.configure(MapperFeature.ACCEPT_CASE_INSENSITIVE_PROPERTIES, true)
