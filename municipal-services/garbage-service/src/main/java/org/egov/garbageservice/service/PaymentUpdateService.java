@@ -94,11 +94,6 @@ public class PaymentUpdateService {
             String consumerCode = paymentDetail.getBill().getConsumerCode();
             BigDecimal paidAmount = paymentDetail.getTotalAmountPaid() != null ? paymentDetail.getTotalAmountPaid() : BigDecimal.ZERO;
             BigDecimal totalDue = paymentDetail.getTotalDue() != null ? paymentDetail.getTotalDue() : paidAmount;
-            String billNo = paymentDetail.getBill().getBillNumber();
-            if (StringUtils.isBlank(billNo)) {
-                throw new CustomException(GrbgConstants.ERROR_INVALID_REQUEST,
-                        "Bill number missing in payment for consumerCode: " + consumerCode);
-            }
 
             log.info("Processing garbage payment for consumerCode: {}, paidAmount: {}, totalDue: {}", consumerCode, paidAmount, totalDue);
 
@@ -114,7 +109,7 @@ public class PaymentUpdateService {
             }
 
             GarbageApplication app = applications.get(0);
-            Long appId = app.getId();
+            String appId = app.getId();
 
             LocalDate periodFrom = today.withDayOfMonth(1);
             LocalDate periodTo = today.plusMonths(1).withDayOfMonth(1).minusDays(1);
@@ -148,6 +143,25 @@ public class PaymentUpdateService {
             String paymentStatus = fullyPaid ? GrbgConstants.STATUS_PAID : GrbgConstants.STATUS_PENDING_FOR_PAYMENT;
             Long paidDate = paymentDetail.getReceiptDate() != null ? paymentDetail.getReceiptDate() : now;
 
+            GarbageMonthlyRentPayment openBill = findOpenMonthlyBill(consumerCode, tenantId, demandId, periodFrom);
+            if (openBill != null) {
+                if (openBill.getPeriodFrom() != null) {
+                    periodFrom = openBill.getPeriodFrom();
+                }
+                if (openBill.getPeriodTo() != null) {
+                    periodTo = openBill.getPeriodTo();
+                }
+                if (StringUtils.isBlank(demandId)) {
+                    demandId = openBill.getDemandId();
+                }
+            }
+            String billNo = openBill != null && StringUtils.isNotBlank(openBill.getBillNo())
+                    ? openBill.getBillNo()
+                    : "GC-BILL-" + consumerCode + "-" + periodFrom;
+            BigDecimal penaltyAmount = openBill != null && openBill.getPenaltyAmount() != null
+                    ? openBill.getPenaltyAmount()
+                    : BigDecimal.ZERO;
+
             GarbageMonthlyRentPayment rentPayment = GarbageMonthlyRentPayment.builder()
                     .id(UUID.randomUUID().toString())
                     .garbageId(appId)
@@ -164,7 +178,7 @@ public class PaymentUpdateService {
                     .paidDate(paidDate)
                     .paymentMode(paymentMode)
                     .paidByUuid(userUuid)
-                    .penaltyAmount(BigDecimal.ZERO)
+                    .penaltyAmount(penaltyAmount)
                     .tenant(tenantId)
                     .auditDetails(AuditDetails.builder().createdBy(userUuid).createdTime(now).lastModifiedBy(userUuid).lastModifiedTime(now).build())
                     .build();
@@ -188,5 +202,32 @@ public class PaymentUpdateService {
             garbageRepository.updateGarbageApplication(garbageRequest);
             log.info("Updated Garbage Application payment status to {} for application: {}", paymentStatus, consumerCode);
         }
+    }
+
+    private GarbageMonthlyRentPayment findOpenMonthlyBill(String applicationNo, String tenantId, String demandId, LocalDate periodFrom) {
+        List<GarbageMonthlyRentPayment> bills = garbageRepository.getMonthlyPayments(applicationNo, tenantId);
+        if (bills == null || bills.isEmpty()) {
+            return null;
+        }
+        if (StringUtils.isNotBlank(demandId)) {
+            for (GarbageMonthlyRentPayment bill : bills) {
+                if (demandId.equals(bill.getDemandId())) {
+                    return bill;
+                }
+            }
+        }
+        if (periodFrom != null) {
+            for (GarbageMonthlyRentPayment bill : bills) {
+                if (periodFrom.equals(bill.getPeriodFrom())) {
+                    return bill;
+                }
+            }
+        }
+        for (GarbageMonthlyRentPayment bill : bills) {
+            if (!GrbgConstants.STATUS_PAID.equalsIgnoreCase(bill.getPaymentStatus())) {
+                return bill;
+            }
+        }
+        return null;
     }
 }

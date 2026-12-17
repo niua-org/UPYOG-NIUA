@@ -7,6 +7,9 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+/**
+ * User list returned by the user service.
+ */
 @AllArgsConstructor
 @NoArgsConstructor
 @Getter

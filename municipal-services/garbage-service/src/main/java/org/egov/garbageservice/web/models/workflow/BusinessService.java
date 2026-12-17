@@ -26,8 +26,8 @@ import java.util.List;
  * - {@link #addStatesItem(State)} appends a state; {@link #getStateFromUuid(String)} finds a state by uuid.
  *
  * Notes:
- * - Fetched via {@link WorkflowService#businessServiceSearch} and used in GarbageAccountService to resolve
- *   valid application statuses and transitions for garbage accounts.
+ * - Fetched via {@link org.egov.garbageservice.service.WorkflowService#businessServiceSearch} and used to resolve
+ *   valid application statuses and transitions for a garbage application.
  * - Data-only model; workflow execution is handled by the external workflow engine.
  * - equals/hashCode uses tenantId and businessService only.
  */

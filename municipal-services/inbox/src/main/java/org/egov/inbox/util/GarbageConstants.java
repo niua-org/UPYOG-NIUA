@@ -1,5 +1,8 @@
 package org.egov.inbox.util;
 
+/**
+ * Field names and business-service codes used by the garbage inbox.
+ */
 public class GarbageConstants extends CommonConstants {
 
     public static final String GARBAGE_SERVICE = "garbage-service";

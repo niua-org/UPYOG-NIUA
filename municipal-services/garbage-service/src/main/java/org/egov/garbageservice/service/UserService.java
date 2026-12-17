@@ -83,7 +83,7 @@ public class UserService {
 
         UserDetailResponse userDetailResponse = userUtil.userCall(userSearchRequest, uri);
         if (userDetailResponse == null || CollectionUtils.isEmpty(userDetailResponse.getUser())) {
-            log.info("No existing user found for mobile number: {}", mobileNumber);
+            log.info("No existing user found for the supplied mobile number");
             return null;
         }
         return userDetailResponse.getUser().get(0);
@@ -104,7 +104,8 @@ public class UserService {
         User user = convertApplicantToUserRequest(applicantDetail, role, stateTenantId);
 
         StringBuilder uri = new StringBuilder(config.getUserServiceHostUrl())
-                .append("/user/users/_createnovalidate");
+                .append(config.getUserContextPath())
+                .append(config.getUserCreatePath());
 
         CreateUserRequest userRequest = CreateUserRequest.builder()
                 .requestInfo(requestInfo)

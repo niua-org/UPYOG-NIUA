@@ -12,19 +12,11 @@ import org.springframework.stereotype.Component;
 public class ResponseInfoFactory {
 
     /**
-     * Handles REST API request to register a new garbage account.
+     * Builds the response metadata for a garbage application API call.
      *
-     * <p>The operation performs the following steps:
-     * <ol>
-     *   <li>Validates the incoming request payload and authentication headers.</li>
-     *   <li>Delegates account creation and workflow initialization logic.</li>
-     *   <li>Constructs standardized response headers.</li>
-     *   <li>Returns HTTP response containing created entity details.</li>
-     * </ol>
-     *
-     * @param requestInfo the request information containing user session details
-     * @param success     the success parameter
-     * @return the output result
+     * @param requestInfo caller request metadata
+     * @param success     true when the call succeeded
+     * @return response info copied from the request, with status successful or failed
      */
 
     public ResponseInfo createResponseInfoFromRequestInfo(final RequestInfo requestInfo, final Boolean success) {

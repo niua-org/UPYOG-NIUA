@@ -10,6 +10,9 @@ import org.egov.common.contract.response.ResponseInfo;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * Demand list returned by the billing service.
+ */
 @Getter
 @Setter
 @NoArgsConstructor

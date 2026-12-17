@@ -64,7 +64,7 @@ public class DemandService {
     private NotificationService notificationService;
 
     /**
-     * Generates a monthly billing demand for the specified garbage account.
+     * Generates a monthly billing demand for the specified garbage application.
      *
      * <p>The demand generation process follows these steps:
      * <ol>
@@ -75,11 +75,11 @@ public class DemandService {
      *   <li>Assembles the {@link DemandDetail} elements (tax, penalty, and rebate).</li>
      *   <li>Saves the new demand and optionally updates the history of unpaid demands.</li>
      *   <li>Logs the generation event to Kafka for asynchronous tracking.</li>
-     *   <li>Updates the garbage account with the new due date, pending payment status, archives previous disconnection history, and pushes the updated account to Kafka.</li>
+     *   <li>Updates the garbage application with the new due date and pending payment status, archives previous disconnection history, and publishes the update.</li>
      * </ol>
      *
      * @param requestInfo    the contextual information for the API request
-     * @param garbageAccount the garbage account for which the demand is being generated
+     * @param garbageApplication the {@link GarbageApplication} for which the demand is being generated
      * @param billingDate    the date for which the billing cycle applies
      */
 
@@ -118,7 +118,7 @@ public class DemandService {
 
         if (alreadyGenerated) {
             log.info(
-                    "Demand already exists for garbage account {}, period {} to {}",
+                    "Demand already exists for garbage application {}, period {} to {}",
                     consumerCode,
                     periodFrom,
                     periodTo);
@@ -130,7 +130,7 @@ public class DemandService {
                 calculationService.calculateAmount(requestInfo, garbageApplication);
 
         log.info(
-                "Generating demand for garbage account {}, period {} to {}, amount {}",
+                "Generating demand for garbage application {}, period {} to {}, amount {}",
                 consumerCode,
                 periodFrom,
                 periodTo,
@@ -157,7 +157,12 @@ public class DemandService {
             BigDecimal previousUnpaid =
                     unpaidDemands.stream()
                             .flatMap(d -> d.getDemandDetails().stream())
-                            .map(DemandDetail::getTaxAmount)
+                            .map(detail -> {
+                                BigDecimal tax = detail.getTaxAmount() != null ? detail.getTaxAmount() : BigDecimal.ZERO;
+                                BigDecimal collected = detail.getCollectionAmount() != null ? detail.getCollectionAmount() : BigDecimal.ZERO;
+                                BigDecimal outstanding = tax.subtract(collected);
+                                return outstanding.signum() < 0 ? BigDecimal.ZERO : outstanding;
+                            })
                             .reduce(BigDecimal.ZERO, BigDecimal::add);
 
             rentalFeeAmount =
@@ -313,20 +318,20 @@ public class DemandService {
         log.info("Updated Garbage Application due date to {}, payment status to PENDING_FOR_PAYMENT, payment amount to {} for Application No: {}", periodTo, finalAmount, consumerCode);
 
         log.info(
-                "Demand generated successfully for garbage account {}",
+                "Demand generated successfully for garbage application {}",
                 consumerCode);
         return true;
     }
 
     /**
-     * Updates and archives the disconnection history log when a garbage account resumes billing or service.
+     * Updates and archives the disconnection history when a garbage application resumes billing.
      *
      * <p>Checks if active disconnection fields exist in {@code additionalDetail}. If found,
      * appends the disconnection cycle (disconnection date, reason, and reconnection date) into
      * the {@code disconnectionHistory} array, clears the active disconnection attributes, resets
-     * the service status to {@code ACTIVE}, and persists the updated account state.
+     * the connection status to {@code ACTIVE}, and keeps the updated application state.
      *
-     * @param garbageAccount the {@link GarbageAccount} whose disconnection history is being updated
+     * @param garbageApplication the {@link GarbageApplication} whose disconnection history is being updated
      * @param userUuid       the UUID of the user triggering the update
      * @param requestInfo    the {@link RequestInfo} providing request metadata and user context
      */

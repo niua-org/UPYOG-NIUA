@@ -8,6 +8,9 @@ import org.egov.common.contract.request.RequestInfo;
 
 import java.util.List;
 
+/**
+ * Request sent to the billing service to create or update demands.
+ */
 @Getter
 @Setter
 @NoArgsConstructor

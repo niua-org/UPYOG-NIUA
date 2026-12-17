@@ -74,6 +74,8 @@ Id formats:
 | Reconnect | `GC-REC-[CITY.CODE]-[fy:yyyy-yy]-[SEQ_GC_REC_NUM]` |
 | Permanent disconnect | `GC-PDISC-[CITY.CODE]-[fy:yyyy-yy]-[SEQ_GC_PDISC_NUM]` |
 
+The workflow JSON files under `src/main/resources/Workflow` are loaded by posting them to egov-workflow-v2. They are not applied on service startup.
+
 Workflow business services:
 
 | Flow | Business service |

@@ -8,6 +8,9 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+/**
+ * Request sent to the user service to create a user.
+ */
 @AllArgsConstructor
 @Getter
 @NoArgsConstructor

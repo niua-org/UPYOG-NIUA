@@ -43,6 +43,7 @@ public class GarbageRequest {
     @JsonProperty("createChildAccountOnly")
     private Boolean createChildAccountOnly = false;
 
+    /** Returns the applications on this request, creating the list when it is missing. */
     public List<GarbageApplication> getGarbageApplications() {
         if (garbageApplications == null) {
             garbageApplications = new ArrayList<>();

@@ -346,6 +346,7 @@ export const downloadGCAcknowledgement = async (application, tenants, t) => {
   Digit.Utils.pdf.generate(ackData);
 };
 
+/** Maps a garbage application from the API into wizard form values. */
 export const GCApiToFormParams = (application) => {
   if (!application) return {};
   const applicant = application?.applicantDetails?.[0] || {};
@@ -472,6 +473,7 @@ export const GCApiToFormParams = (application) => {
   };
 };
 
+/** Writes wizard form values back onto a garbage application. */
 export const GCApiToFormData = (application, params) => {
   const updatedApplication = { ...application };
 
@@ -575,6 +577,7 @@ export const APPROVED_APPLICATION_STATUSES = [
  */
 export const isApprovedApplicationStatus = (status) => APPROVED_APPLICATION_STATUSES.includes(status);
 
+/** Returns true when the payment status is still pending. */
 export const isPaymentPendingStatus = (paymentStatus) =>
   paymentStatus === "PENDING" || paymentStatus === "PENDING_FOR_PAYMENT";
 

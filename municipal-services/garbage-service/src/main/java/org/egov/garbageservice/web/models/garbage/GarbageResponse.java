@@ -31,6 +31,13 @@ public class GarbageResponse {
     @JsonProperty("totalCount")
     private Integer totalCount;
 
+    /**
+     * Builds a response for the given applications.
+     *
+     * @param responseInfo response metadata
+     * @param applications applications to return
+     * @return response whose total count is the list size
+     */
     public static GarbageResponse of(ResponseInfo responseInfo, List<GarbageApplication> applications) {
         return GarbageResponse.builder()
                 .responseInfo(responseInfo)

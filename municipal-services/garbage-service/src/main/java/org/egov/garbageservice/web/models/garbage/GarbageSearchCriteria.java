@@ -148,7 +148,7 @@ public class GarbageSearchCriteria {
     @JsonProperty("createdBy")
     private List<String> createdBy;
 
-    // Helper normalization methods
+    /** Returns application numbers from the list, or from the single application number. */
     public List<String> getResolvedApplicationNumbers() {
         if (applicationNumber != null && !applicationNumber.isEmpty()) {
             return applicationNumber;
@@ -159,6 +159,7 @@ public class GarbageSearchCriteria {
         return Collections.emptyList();
     }
 
+    /** Returns property ids from the list, or from the single property id. */
     public List<String> getResolvedPropertyIds() {
         if (propertyId != null && !propertyId.isEmpty()) {
             return propertyId;
@@ -169,6 +170,7 @@ public class GarbageSearchCriteria {
         return Collections.emptyList();
     }
 
+    /** Returns garbage numbers from the list, or from the single garbage number. */
     public List<String> getResolvedGarbageNumbers() {
         if (garbageNumber != null && !garbageNumber.isEmpty()) {
             return garbageNumber;
@@ -179,6 +181,7 @@ public class GarbageSearchCriteria {
         return Collections.emptyList();
     }
 
+    /** Returns owner uuids from the list, or from the single owner uuid. */
     public List<String> getResolvedOwnerUuids() {
         if (ownerUuids != null && !ownerUuids.isEmpty()) {
             return ownerUuids;
@@ -189,6 +192,7 @@ public class GarbageSearchCriteria {
         return Collections.emptyList();
     }
 
+    /** Returns tenant uuids from the list, or from the single tenant uuid. */
     public List<String> getResolvedTenantUuids() {
         if (tenantUuids != null && !tenantUuids.isEmpty()) {
             return tenantUuids;
@@ -199,6 +203,7 @@ public class GarbageSearchCriteria {
         return Collections.emptyList();
     }
 
+    /** Returns OWNER or TENANT from owner type, property type, or the owner flag. */
     public String getResolvedOwnerType() {
         if (StringUtils.isNotBlank(ownerType)) {
             return ownerType.toUpperCase();
@@ -212,6 +217,7 @@ public class GarbageSearchCriteria {
         return null;
     }
 
+    /** Returns connection statuses from the list, or from the single status. */
     public List<String> getResolvedConnectionStatuses() {
         if (connectionStatuses != null && !connectionStatuses.isEmpty()) {
             return connectionStatuses;
@@ -222,6 +228,7 @@ public class GarbageSearchCriteria {
         return Collections.emptyList();
     }
 
+    /** Returns payment statuses from the list, or from the single status. */
     public List<String> getResolvedPaymentStatuses() {
         if (paymentStatuses != null && !paymentStatuses.isEmpty()) {
             return paymentStatuses;

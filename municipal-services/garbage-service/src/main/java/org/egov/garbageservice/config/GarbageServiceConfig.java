@@ -99,6 +99,9 @@ public class GarbageServiceConfig {
     @Value("${egov.user.update.path}")
     private String userUpdatePath;
 
+    @Value("${egov.user.create.path}")
+    private String userCreatePath;
+
     @Value("${egov.pt.host}")
     private String ptHost;
 

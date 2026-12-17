@@ -14,7 +14,7 @@ import org.egov.tracer.annotations.CustomSafeHtml;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 /**
  * Holds property and address details from the new payload structure.
- * propertyId is mapped to GarbageAccount.propertyId during enrichment.
+ * propertyId is mapped onto {@link GarbageApplication#getPropertyId()} during enrichment.
  */
 public class PropertyLocation {
 

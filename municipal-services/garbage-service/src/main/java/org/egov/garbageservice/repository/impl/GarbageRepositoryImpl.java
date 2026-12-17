@@ -48,6 +48,7 @@ public class GarbageRepositoryImpl implements GarbageRepository {
         this.persisterMapper = objectMapper.copy()
                 .setSerializationInclusion(JsonInclude.Include.ALWAYS)
                 .setAnnotationIntrospector(new JacksonAnnotationIntrospector() {
+                    /** Keeps null fields so the persister writes every column. */
                     @Override
                     public JsonInclude.Value findPropertyInclusion(Annotated a) {
                         return JsonInclude.Value.construct(JsonInclude.Include.ALWAYS, JsonInclude.Include.ALWAYS);
@@ -115,7 +116,7 @@ public class GarbageRepositoryImpl implements GarbageRepository {
     public List<GarbageApplication> getGarbageApplications(GarbageSearchCriteria criteria) {
         List<Object> params = new ArrayList<>();
         String query = queryBuilder.buildSearchQuery(criteria, params);
-        log.info("Executing getGarbageApplications query: {} with params: {}", query, params);
+        log.info("Executing getGarbageApplications query: {}", query);
         return jdbcTemplate.query(query, rowMapper, params.toArray());
     }
 
@@ -124,7 +125,7 @@ public class GarbageRepositoryImpl implements GarbageRepository {
     public Integer getApplicationsCount(GarbageSearchCriteria criteria) {
         List<Object> params = new ArrayList<>();
         String query = queryBuilder.buildCountQuery(criteria, params);
-        log.info("Executing count query: {} with params: {}", query, params);
+        log.info("Executing count query: {}", query);
         return jdbcTemplate.queryForObject(query, Integer.class, params.toArray());
     }
 

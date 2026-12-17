@@ -70,7 +70,7 @@ public class NotificationService {
                         .build();
 
                 producer.push(config.getNotificationSmsTopic(), smsRequest);
-                log.info("Dispatched APPLY SMS to {} for application {}", mobileNumber, appNo);
+                log.info("Dispatched APPLY SMS for application {}", appNo);
             } catch (Exception e) {
                 log.error("Failed to send APPLY notification for app {}: {}", app.getApplicationNo(), e.getMessage());
             }
@@ -95,7 +95,7 @@ public class NotificationService {
                     .build();
 
             producer.push(config.getNotificationSmsTopic(), smsRequest);
-            log.info("Dispatched APPROVAL SMS to {} for application {}", app.getMobileNumber(), app.getApplicationNo());
+            log.info("Dispatched APPROVAL SMS for application {}", app.getApplicationNo());
         } catch (Exception e) {
             log.error("Failed to send APPROVE notification: {}", e.getMessage());
         }
@@ -120,7 +120,7 @@ public class NotificationService {
                     .build();
 
             producer.push(config.getNotificationSmsTopic(), smsRequest);
-            log.info("Dispatched DISCONNECT SMS to {}", app.getMobileNumber());
+            log.info("Dispatched DISCONNECT SMS for application {}", app.getApplicationNo());
         } catch (Exception e) {
             log.error("Failed to send DISCONNECT notification: {}", e.getMessage());
         }
@@ -144,7 +144,7 @@ public class NotificationService {
                     .build();
 
             producer.push(config.getNotificationSmsTopic(), smsRequest);
-            log.info("Dispatched RECONNECT SMS to {}", app.getMobileNumber());
+            log.info("Dispatched RECONNECT SMS for application {}", app.getApplicationNo());
         } catch (Exception e) {
             log.error("Failed to send RECONNECT notification: {}", e.getMessage());
         }
@@ -168,7 +168,7 @@ public class NotificationService {
                     .build();
 
             producer.push(config.getNotificationSmsTopic(), smsRequest);
-            log.info("Dispatched BILL_GENERATED SMS to {}", app.getMobileNumber());
+            log.info("Dispatched BILL_GENERATED SMS for application {}", app.getApplicationNo());
         } catch (Exception e) {
             log.error("Failed to send BILL_GENERATED notification: {}", e.getMessage());
         }

@@ -7,6 +7,9 @@ import lombok.NoArgsConstructor;
 import org.egov.common.contract.response.ResponseInfo;
 import java.util.List;
 
+/**
+ * Address list returned by the user service.
+ */
 @AllArgsConstructor
 @NoArgsConstructor
 @Getter

@@ -4,8 +4,11 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.egov.common.contract.request.RequestInfo;
+import org.egov.common.contract.request.Role;
+import org.egov.garbageservice.config.GarbageServiceConfig;
 import org.egov.garbageservice.repository.GarbageRepository;
 import org.egov.garbageservice.util.GrbgConstants;
+import org.egov.tracer.model.CustomException;
 import org.egov.garbageservice.web.models.garbage.*;
 import org.egov.garbageservice.web.models.user.*;
 import org.egov.garbageservice.web.models.workflow.*;
@@ -36,12 +39,13 @@ public class Scheduler {
     private final GarbageRepository garbageRepository;
     private final DemandService demandService;
     private final UserService userService;
+    private final GarbageServiceConfig config;
 
     /**
      * Nightly job that creates monthly demands for active approved applications.
      * Disconnected and permanently disconnected connections are skipped.
      */
-    @Scheduled(cron = "${gc.scheduler.cron:${grbg.scheduler.cron:0 0 1 * * ?}}")
+    @Scheduled(cron = "${gc.scheduler.cron:0 0 1 * * ?}")
     @SchedulerLock(name = "GarbageScheduler_generateDemand", lockAtLeastFor = "PT10M", lockAtMostFor = "PT30M")
     public void generateDemands() {
         LocalDate today = LocalDate.now();
@@ -57,9 +61,31 @@ public class Scheduler {
      * @return summary of the run
      */
     public String triggerManually(RequestInfo requestInfo, LocalDate billingDate) {
+        if (!hasEmployeeRole(requestInfo)) {
+            throw new CustomException(GrbgConstants.ERROR_UNAUTHORIZED_CONNECTION_ACTION,
+                    "Only a garbage employee can run billing");
+        }
         LocalDate date = (billingDate != null ? billingDate : LocalDate.now());
         log.info("Manual scheduler trigger for date: {}", date);
         return process(date, requestInfo);
+    }
+
+    private boolean hasEmployeeRole(RequestInfo requestInfo) {
+        if (requestInfo == null || requestInfo.getUserInfo() == null || requestInfo.getUserInfo().getRoles() == null
+                || config.getEmployeeRoles() == null) {
+            return false;
+        }
+        for (Role role : requestInfo.getUserInfo().getRoles()) {
+            if (role == null || role.getCode() == null) {
+                continue;
+            }
+            for (String employeeRole : config.getEmployeeRoles()) {
+                if (employeeRole != null && role.getCode().equalsIgnoreCase(employeeRole.trim())) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private String process(LocalDate billingDate, RequestInfo requestInfo) {

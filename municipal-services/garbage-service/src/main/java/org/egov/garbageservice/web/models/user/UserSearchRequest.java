@@ -12,6 +12,9 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+/**
+ * Search filters sent to the user service.
+ */
 @Getter
 @Setter
 @NoArgsConstructor

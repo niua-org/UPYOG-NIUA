@@ -54,20 +54,24 @@ public class ApplicantDetail {
     /** Request-only. When false, garbage-service does not create a user for a new mobile number. */
     private Boolean createUser;
 
+    /** Accepts gender as a code object or as plain text. */
     @JsonProperty("gender")
     public void setGender(JsonNode node) {
         this.gender = extractCodeOrText(node);
     }
 
+    /** Sets gender from a plain text value. */
     public void setGender(String gender) {
         this.gender = gender;
     }
 
+    /** Accepts relationship as a code object or as plain text. */
     @JsonProperty("relationShipType")
     public void setRelationShipType(JsonNode node) {
         this.relationShipType = extractCodeOrText(node);
     }
 
+    /** Sets relationship from a plain text value. */
     public void setRelationShipType(String relationShipType) {
         this.relationShipType = relationShipType;
     }

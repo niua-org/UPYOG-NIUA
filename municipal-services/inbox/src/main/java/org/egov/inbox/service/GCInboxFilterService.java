@@ -25,6 +25,9 @@ import java.util.Map;
 import static org.egov.inbox.util.CommonConstants.*;
 import static org.egov.inbox.util.GarbageConstants.GC_APPLICATION_NUMBER_PARAM;
 
+/**
+ * Builds the garbage inbox search used by the employee inbox.
+ */
 @Slf4j
 @Service
 public class GCInboxFilterService {

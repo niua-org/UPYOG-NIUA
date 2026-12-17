@@ -19,6 +19,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Payment consumer on `egov.collection.payment-create` that writes `ug_gc_monthly_rent_payment`
 - Search by application number or connection-log request number
 - Role-limited search: `GC_CEMP`, `GC_VERIFIER`, and `GC_APPROVER` see every application; other users see only their own
+- Search, count, bills, connection history, and manual billing require the caller. A client cannot skip that check with `isSchedulerCall`
+- Profile updates from an application are limited to the owner or tenant, and only that user or a garbage employee can submit them
 - JavaDoc on the public service, repository, billing, scheduler, and idgen methods
 
 ### Changed

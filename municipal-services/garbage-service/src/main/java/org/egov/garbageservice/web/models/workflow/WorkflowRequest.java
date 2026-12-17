@@ -19,7 +19,7 @@ import java.util.List;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 /**
  * Holds workflow action and documents from the new payload structure.
- * action and documents are mapped to GarbageAccount fields during enrichment.
+ * action and documents are mapped onto the {@link org.egov.garbageservice.web.models.garbage.GarbageApplication} during enrichment.
  */
 public class WorkflowRequest {
 

@@ -28,6 +28,7 @@ import {
   getWorkflowBusinessId,
 } from "../../utils";
 
+/** Lists tenant applications under the owner application. */
 const GCTenantsSection = ({ childApps, isEmployee }) => {
   const { t } = useTranslation();
   const [expandedChildApps, setExpandedChildApps] = useState({ 0: true });
@@ -173,6 +174,7 @@ const GCTenantsSection = ({ childApps, isEmployee }) => {
   );
 };
 
+/** Icon for a payment, reconnection, or disconnection history card. */
 const HistoryIcon = ({ type }) => {
   if (type === "PAYMENT") {
     return (
@@ -199,6 +201,7 @@ const HistoryIcon = ({ type }) => {
   );
 };
 
+/** Payment and connection history cards on the application page. */
 const GCHistorySection = ({ onOpenModal }) => {
   const { t } = useTranslation();
   const viewLabel = t("GC_VIEW_DETAILS");
@@ -400,6 +403,7 @@ const GCApplicationDetails = ({ isEmployee = false }) => {
     };
   }, [activeHistoryModal, applicationNo, tenantId]);
 
+  /** Closes the history modal. */
   const CloseBtn = (props) => (
     <div onClick={props.onClick} className="gc-cursor-pointer">
       <CloseSvg />

@@ -21,6 +21,9 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
 
+/**
+ * User profile used when garbage-service creates or updates an owner or tenant.
+ */
 @Validated
 @Getter
 @Setter
@@ -201,6 +204,7 @@ public class User {
     @JsonProperty("addresses")
     private List<AddressV2> addresses;
 
+    /** Adds one address and returns this user. */
     public User addAddressItem(AddressV2 addressItem) {
         if (this.addresses == null) {
             this.addresses = new ArrayList<>();
@@ -209,6 +213,7 @@ public class User {
         return this;
     }
 
+    /** Adds one role and returns this user. */
     public User addRolesItem(Role rolesItem) {
         if (this.roles == null) {
             this.roles = new ArrayList<>();

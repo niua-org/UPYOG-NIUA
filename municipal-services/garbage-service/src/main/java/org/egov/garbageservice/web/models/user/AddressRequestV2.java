@@ -8,6 +8,9 @@ import lombok.NoArgsConstructor;
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.garbageservice.web.models.garbage.ApplicantDetail;
 
+/**
+ * Request to create or update a user address.
+ */
 @AllArgsConstructor
 @NoArgsConstructor
 @Getter

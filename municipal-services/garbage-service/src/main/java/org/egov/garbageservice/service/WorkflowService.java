@@ -21,7 +21,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 import java.util.LinkedHashMap;
 
 /**
- * Client service that calls the external eGov workflow engine for garbage account processes.
+ * Client service that calls the external eGov workflow engine for garbage applications.
  * <p>
  * Behavior:
  * - {@link #callWf(ProcessInstanceRequest)} — POST workflow transition; returns {@link ProcessInstanceResponse}.

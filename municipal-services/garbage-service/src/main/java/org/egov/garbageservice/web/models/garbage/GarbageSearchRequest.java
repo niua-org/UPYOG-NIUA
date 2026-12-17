@@ -30,10 +30,12 @@ public class GarbageSearchRequest {
     @JsonAlias({"searchCriteriaGarbageAccount"})
     private GarbageSearchCriteria searchCriteria;
 
+    /** Returns the search criteria. Kept for the older searchCriteriaGarbageAccount field name. */
     public GarbageSearchCriteria getSearchCriteriaGarbageAccount() {
         return searchCriteria;
     }
 
+    /** Sets the search criteria from the older searchCriteriaGarbageAccount field name. */
     public void setSearchCriteriaGarbageAccount(GarbageSearchCriteria searchCriteria) {
         this.searchCriteria = searchCriteria;
     }

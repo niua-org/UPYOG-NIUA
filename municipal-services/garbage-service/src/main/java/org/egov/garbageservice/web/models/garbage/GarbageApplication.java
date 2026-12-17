@@ -62,6 +62,7 @@ public class GarbageApplication {
     @JsonProperty("floorNo")
     private String floorNo;
 
+    /** Returns the property id from this application, or from the property location when it is blank. */
     public String getPropertyId() {
         if (StringUtils.isNotBlank(propertyId)) {
             return propertyId;
@@ -154,33 +155,39 @@ public class GarbageApplication {
     @JsonProperty("parentApplicationNo")
     private String parentApplicationNo;
 
-    // Backward compatibility helper fields / getters
+    /** Returns the application id. Kept so older payloads that send garbageId still bind. */
     public String getGarbageId() {
         return id;
     }
 
+    /** Sets the application id when it is not already set. */
     public void setGarbageId(String garbageId) {
         if (this.id == null) {
             this.id = garbageId;
         }
     }
 
+    /** Returns the application number. Kept for the older grbgApplicationNumber field name. */
     public String getGrbgApplicationNumber() {
         return applicationNo;
     }
 
+    /** Sets the application number from the older grbgApplicationNumber field name. */
     public void setGrbgApplicationNumber(String grbgApplicationNumber) {
         this.applicationNo = grbgApplicationNumber;
     }
 
+    /** Returns the previous garbage number. */
     public String getOldGarbageId() {
         return oldGarbageNo;
     }
 
+    /** Sets the previous garbage number. */
     public void setOldGarbageId(String oldGarbageId) {
         this.oldGarbageNo = oldGarbageId;
     }
 
+    /** Returns true when this application is for the property owner. */
     @JsonIgnore
     public Boolean getIsOwner() {
         if (garbageSpecification != null && StringUtils.isNotBlank(garbageSpecification.getPropertyType())) {
@@ -189,12 +196,14 @@ public class GarbageApplication {
         return tenantUuid == null;
     }
 
+    /** Sets the specification property type to OWNER or TENANT. */
     public void setIsOwner(Boolean isOwner) {
         if (garbageSpecification != null && isOwner != null) {
             garbageSpecification.setPropertyType(isOwner ? "OWNER" : "TENANT");
         }
     }
 
+    /** Returns the floor from this application, or from the specification when it is blank. */
     public String getFloorNo() {
         if (StringUtils.isNotBlank(floorNo)) {
             return floorNo;
@@ -202,6 +211,7 @@ public class GarbageApplication {
         return garbageSpecification != null ? garbageSpecification.getFloorNo() : null;
     }
 
+    /** Sets the floor on the application and on the specification. */
     public void setFloorNo(String floorNo) {
         this.floorNo = floorNo;
         if (garbageSpecification == null) {
@@ -210,6 +220,7 @@ public class GarbageApplication {
         garbageSpecification.setFloorNo(floorNo);
     }
 
+    /** Returns the first applicant name. */
     public String getName() {
         if (!applicantDetails.isEmpty() && applicantDetails.get(0) != null) {
             return applicantDetails.get(0).getApplicantName();
@@ -217,6 +228,7 @@ public class GarbageApplication {
         return null;
     }
 
+    /** Sets the first applicant name. */
     public void setName(String name) {
         if (applicantDetails.isEmpty()) {
             applicantDetails.add(ApplicantDetail.builder().applicantName(name).build());
@@ -225,6 +237,7 @@ public class GarbageApplication {
         }
     }
 
+    /** Returns the first applicant mobile number. */
     public String getMobileNumber() {
         if (!applicantDetails.isEmpty() && applicantDetails.get(0) != null) {
             return applicantDetails.get(0).getMobileNumber();
@@ -232,6 +245,7 @@ public class GarbageApplication {
         return null;
     }
 
+    /** Sets the first applicant mobile number. */
     public void setMobileNumber(String mobileNumber) {
         if (applicantDetails.isEmpty()) {
             applicantDetails.add(ApplicantDetail.builder().mobileNumber(mobileNumber).build());
@@ -240,6 +254,7 @@ public class GarbageApplication {
         }
     }
 
+    /** Returns the first applicant email. */
     public String getEmailId() {
         if (!applicantDetails.isEmpty() && applicantDetails.get(0) != null) {
             return applicantDetails.get(0).getEmailId();
@@ -247,6 +262,7 @@ public class GarbageApplication {
         return null;
     }
 
+    /** Sets the first applicant email. */
     public void setEmailId(String emailId) {
         if (applicantDetails.isEmpty()) {
             applicantDetails.add(ApplicantDetail.builder().emailId(emailId).build());
@@ -255,6 +271,7 @@ public class GarbageApplication {
         }
     }
 
+    /** Returns the specification as the older collection-unit list. */
     @JsonProperty("grbgCollectionUnits")
     public List<GarbageSpecification> getGrbgCollectionUnits() {
         if (garbageSpecification != null) {
@@ -263,6 +280,7 @@ public class GarbageApplication {
         return new ArrayList<>();
     }
 
+    /** Sets the specification from the first item of the older collection-unit list. */
     @JsonProperty("grbgCollectionUnits")
     public void setGrbgCollectionUnits(List<GarbageSpecification> grbgCollectionUnits) {
         if (grbgCollectionUnits != null && !grbgCollectionUnits.isEmpty()) {
@@ -270,6 +288,7 @@ public class GarbageApplication {
         }
     }
 
+    /** Returns true while the connection is not disconnected. */
     @JsonIgnore
     public Boolean getIsActive() {
         return !"DISCONNECTED".equalsIgnoreCase(connectionStatus) && !"PERMANENTLY_DISCONNECTED".equalsIgnoreCase(connectionStatus);

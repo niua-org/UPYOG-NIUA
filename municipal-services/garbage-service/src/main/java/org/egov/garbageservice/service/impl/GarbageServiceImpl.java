@@ -137,6 +137,7 @@ public class GarbageServiceImpl implements GarbageService {
                     if (ownerUser == null) {
                         ownerUser = userService.createUserHandler(requestInfo, primaryApplicant, app.getTenantId());
                     } else if (Boolean.TRUE.equals(primaryApplicant.getUpdateUser())) {
+                        assertCallerCanUpdateUser(requestInfo, ownerUser);
                         ownerUser = userService.updateUserHandler(requestInfo, ownerUser, primaryApplicant, app.getTenantId());
                     }
                     if (ownerUser != null) {
@@ -173,6 +174,7 @@ public class GarbageServiceImpl implements GarbageService {
                             tenantUser = userService.createUserHandler(requestInfo, primaryApplicant, app.getTenantId());
                         }
                     } else if (Boolean.TRUE.equals(primaryApplicant.getUpdateUser())) {
+                        assertCallerCanUpdateUser(requestInfo, tenantUser);
                         tenantUser = userService.updateUserHandler(requestInfo, tenantUser, primaryApplicant, app.getTenantId());
                     }
                     if (tenantUser != null) {
@@ -280,6 +282,8 @@ public class GarbageServiceImpl implements GarbageService {
                 String userTenantId = StringUtils.isNotBlank(app.getTenantId()) ? app.getTenantId() : existingApp.getTenantId();
                 User existingOwner = userService.fetchExistingUser(userTenantId, primaryApplicant, requestInfo);
                 if (existingOwner != null) {
+                    assertLinkedApplicationUser(existingApp, existingOwner);
+                    assertCallerCanUpdateUser(requestInfo, existingOwner);
                     userService.updateUserHandler(requestInfo, existingOwner, primaryApplicant, userTenantId);
                 }
             }
@@ -333,10 +337,10 @@ public class GarbageServiceImpl implements GarbageService {
             }
         }
 
-        garbageRepository.updateGarbageApplication(garbageRequest);
         for (GarbageApplication approvedApp : newlyApprovedApps) {
             generateInitialDemandOnApproval(requestInfo, approvedApp);
         }
+        garbageRepository.updateGarbageApplication(garbageRequest);
         for (GarbageApplication updatedApp : garbageRequest.getGarbageApplications()) {
             userService.enrichApplicationWithUserDetails(updatedApp, null, requestInfo);
             propertyService.enrichApplicationWithPropertyDetails(updatedApp, requestInfo);
@@ -563,13 +567,8 @@ public class GarbageServiceImpl implements GarbageService {
     }
 
     private void generateInitialDemandOnApproval(RequestInfo requestInfo, GarbageApplication app) {
-        try {
-            boolean generated = demandService.generateDemand(requestInfo, app, LocalDate.now());
-            log.info("Initial demand generation on approval for {}: {}", app.getApplicationNo(), generated);
-        } catch (Exception e) {
-            log.error("Failed to generate initial demand on approval for applicationNo {}: {}",
-                    app.getApplicationNo(), e.getMessage(), e);
-        }
+        boolean generated = demandService.generateDemand(requestInfo, app, LocalDate.now());
+        log.info("Initial demand generation on approval for {}: {}", app.getApplicationNo(), generated);
     }
 
     private void handleWorkflowTransitionResult(GarbageApplication app, GarbageApplication existingApp,
@@ -642,11 +641,13 @@ public class GarbageServiceImpl implements GarbageService {
     /** {@inheritDoc} */
     @Override
     public GarbageResponse search(GarbageSearchCriteria criteria, RequestInfo requestInfo) {
-        log.info("Searching garbage applications with criteria: {}", criteria);
+        log.info("Searching garbage applications");
+        requireCaller(requestInfo, "User context is required to search garbage applications");
 
         if (criteria == null) {
             criteria = new GarbageSearchCriteria();
         }
+        criteria.setIsSchedulerCall(false);
 
         // Persona Search Routing (HLD Section 17 & 18)
         String resolvedOwnerType = criteria.getResolvedOwnerType();
@@ -759,7 +760,7 @@ public class GarbageServiceImpl implements GarbageService {
         }
         }
 
-        boolean citizenRestricted = isCitizenSearch(criteria, requestInfo);
+        boolean citizenRestricted = isCitizenSearch(requestInfo);
         if (citizenRestricted) {
             String callerUuid = requestInfo.getUserInfo().getUuid();
             applications = applications.stream()
@@ -791,17 +792,26 @@ public class GarbageServiceImpl implements GarbageService {
     /** {@inheritDoc} */
     @Override
     public Integer getApplicationsCount(GarbageSearchCriteria criteria, RequestInfo requestInfo) {
-        return garbageRepository.getApplicationsCount(criteria);
+        requireCaller(requestInfo, "User context is required to count garbage applications");
+        if (criteria == null) {
+            criteria = new GarbageSearchCriteria();
+        }
+        if (!hasWorkflowRole(requestInfo.getUserInfo())) {
+            criteria.setLimit(100000L);
+            criteria.setOffset(0L);
+        }
+        GarbageResponse response = search(criteria, requestInfo);
+        return response.getTotalCount() == null ? 0 : response.getTotalCount();
     }
 
-    private boolean isCitizenSearch(GarbageSearchCriteria criteria, RequestInfo requestInfo) {
-        if (criteria != null && Boolean.TRUE.equals(criteria.getIsSchedulerCall())) {
-            return false;
-        }
-        if (requestInfo == null || requestInfo.getUserInfo() == null) {
-            return false;
-        }
+    private boolean isCitizenSearch(RequestInfo requestInfo) {
         return !hasWorkflowRole(requestInfo.getUserInfo());
+    }
+
+    private void requireCaller(RequestInfo requestInfo, String message) {
+        if (requestInfo == null || requestInfo.getUserInfo() == null) {
+            throw new CustomException(GrbgConstants.ERROR_UNAUTHORIZED_CONNECTION_ACTION, message);
+        }
     }
 
     private boolean hasWorkflowRole(org.egov.common.contract.request.User user) {
@@ -855,6 +865,31 @@ public class GarbageServiceImpl implements GarbageService {
             }
         }
         return false;
+    }
+
+    private void assertCallerCanUpdateUser(RequestInfo requestInfo, User user) {
+        requireCaller(requestInfo, "User context is required to update a user profile");
+        if (user == null || StringUtils.isBlank(user.getUuid())) {
+            throw new CustomException(GrbgConstants.ERROR_UNAUTHORIZED_CONNECTION_ACTION,
+                    "User context is required to update a user profile");
+        }
+        if (hasWorkflowRole(requestInfo.getUserInfo())
+                || GrbgConstants.USER_TYPE_EMPLOYEE.equalsIgnoreCase(requestInfo.getUserInfo().getType())
+                || user.getUuid().equalsIgnoreCase(requestInfo.getUserInfo().getUuid())) {
+            return;
+        }
+        throw new CustomException(GrbgConstants.ERROR_UNAUTHORIZED_CONNECTION_ACTION,
+                "A profile can be updated only by that user or a garbage employee");
+    }
+
+    private void assertLinkedApplicationUser(GarbageApplication existingApp, User user) {
+        boolean linked = user != null && StringUtils.isNotBlank(user.getUuid())
+                && (user.getUuid().equalsIgnoreCase(existingApp.getOwnerUuid())
+                || user.getUuid().equalsIgnoreCase(existingApp.getTenantUuid()));
+        if (!linked) {
+            throw new CustomException(GrbgConstants.ERROR_UNAUTHORIZED_CONNECTION_ACTION,
+                    "The mobile number does not belong to the owner or tenant of this application");
+        }
     }
 
     private void validateOwnerAuthorization(GarbageApplication existingApp, RequestInfo requestInfo) {
@@ -1010,14 +1045,54 @@ public class GarbageServiceImpl implements GarbageService {
     /** {@inheritDoc} */
     @Override
     public List<GarbageConnectionLog> searchConnectionHistory(String propertyId, String applicationNo, RequestInfo requestInfo) {
-        return garbageRepository.getConnectionLogs(propertyId, applicationNo);
+        requireCaller(requestInfo, "User context is required to search connection history");
+        if (StringUtils.isBlank(propertyId) && StringUtils.isBlank(applicationNo)) {
+            throw new CustomException(GrbgConstants.ERROR_INVALID_REQUEST, "propertyId or applicationNo is required");
+        }
+        List<GarbageConnectionLog> logs = garbageRepository.getConnectionLogs(propertyId, applicationNo);
+        if (hasWorkflowRole(requestInfo.getUserInfo())) {
+            return logs;
+        }
+        GarbageSearchCriteria criteria = GarbageSearchCriteria.builder()
+                .propertyId(StringUtils.isBlank(propertyId) ? null : Collections.singletonList(propertyId))
+                .applicationNumber(StringUtils.isBlank(applicationNo) ? null : Collections.singletonList(applicationNo))
+                .isSchedulerCall(true)
+                .build();
+        String callerUuid = requestInfo.getUserInfo().getUuid();
+        Set<String> allowedApplicationNos = garbageRepository.getGarbageApplications(criteria).stream()
+                .filter(app -> matchesCitizenUuid(app, callerUuid))
+                .map(GarbageApplication::getApplicationNo)
+                .filter(StringUtils::isNotBlank)
+                .collect(Collectors.toSet());
+        if (allowedApplicationNos.isEmpty()) {
+            throw new CustomException(GrbgConstants.ERROR_UNAUTHORIZED_CONNECTION_ACTION,
+                    "Connection history is limited to the owner, tenant, or co-owner of the application");
+        }
+        return logs.stream()
+                .filter(logEntry -> allowedApplicationNos.contains(logEntry.getApplicationNo()))
+                .collect(Collectors.toList());
     }
 
     /** {@inheritDoc} */
     @Override
     public List<GarbageMonthlyRentPayment> searchBills(String applicationNo, String tenantId, RequestInfo requestInfo) {
+        requireCaller(requestInfo, "User context is required to search bills");
         if (StringUtils.isBlank(applicationNo)) {
             throw new CustomException(GrbgConstants.ERROR_INVALID_REQUEST, "applicationNo is required to search bills");
+        }
+        if (!hasWorkflowRole(requestInfo.getUserInfo())) {
+            GarbageSearchCriteria criteria = GarbageSearchCriteria.builder()
+                    .tenantId(tenantId)
+                    .applicationNumber(Collections.singletonList(applicationNo))
+                    .isSchedulerCall(true)
+                    .build();
+            String callerUuid = requestInfo.getUserInfo().getUuid();
+            boolean allowed = garbageRepository.getGarbageApplications(criteria).stream()
+                    .anyMatch(app -> matchesCitizenUuid(app, callerUuid));
+            if (!allowed) {
+                throw new CustomException(GrbgConstants.ERROR_UNAUTHORIZED_CONNECTION_ACTION,
+                        "Bills are limited to the owner, tenant, or co-owner of the application");
+            }
         }
         return garbageRepository.getMonthlyPayments(applicationNo, tenantId);
     }

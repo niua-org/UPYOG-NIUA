@@ -10,6 +10,7 @@ import { useLocation } from "react-router-dom";
 import PropertyDocuments from "../../../../../templates/ApplicationDetails/components/PropertyDocuments";
 import { multiUnits, formatFloor } from "../../../utils";
 
+/** Edit button that jumps back to one wizard step. */
 const EditStepBtn = ({ jumpTo, title }) => {
   const navigate = Digit.Hooks.useCustomNavigate();
   const { pathname } = useLocation();
@@ -45,6 +46,7 @@ const EditStepBtn = ({ jumpTo, title }) => {
   );
 };
 
+/** Label and value cell used on the check page. */
 const KVCell = ({ labelKey, value }) => {
   const { t } = useTranslation();
   const na = t("CS_NA");
@@ -58,6 +60,7 @@ const KVCell = ({ labelKey, value }) => {
   );
 };
 
+/** Check-page section with a title, optional badge, and edit action. */
 const SectionCard = ({ title, badge, jumpTo, editTitle, children }) => (
   <div className="app-details-section-card">
     <div className="app-details-section-header-wrap">

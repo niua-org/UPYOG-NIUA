@@ -63,6 +63,7 @@
 import React, { useEffect, useState } from "react";
 import { FormStep, TextInput, CardLabel, MobileNumber, RadioButtons, Dropdown } from "../index";
 
+/** Applicant name, mobile, gender, and contact fields shared by service forms. */
 const ApplicantDetails = ({ t, config, onSelect, formData, renewApplication = {}, applicantData, labels = {}, disableFields = {} }) => {
   const user = Digit.UserService.getUser().info;
   const inputStyles = { width: user.type === "EMPLOYEE" ? "50%" : "100%" };
