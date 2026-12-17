@@ -32,6 +32,8 @@ serviceMaps:
 
           - jsonPath: $.bookingApplication.auditDetails.lastModifiedTime
 
+          - jsonPath: $.bookingApplication.cartDetails.*.additionalInfo
+
           - jsonPath: $.bookingApplication.userUuid
 
           - jsonPath: $.bookingApplication.addressId
@@ -45,7 +47,7 @@ serviceMaps:
             dbType: JSONB
           
        - query: INSERT INTO public.eg_adv_cart_detail(cart_id, booking_id, add_type, location, face_area, night_light, booking_date, booking_from_time, booking_to_time, status, 
-               createdby, createdtime, lastmodifiedby, lastmodifiedtime, additional_info) VALUES (?, ?, ?, ?, ?, ?, ?::DATE, ?::TIME, ?::TIME, ?, ?, ?, ?, ?, ?);
+               createdby, createdtime, lastmodifiedby, lastmodifiedtime) VALUES (?, ?, ?, ?, ?, ?, ?::DATE, ?::TIME, ?::TIME, ?, ?, ?, ?, ?);
          basePath: bookingApplication.cartDetails.*
          jsonMaps:
           - jsonPath: $.bookingApplication.cartDetails.*.cartId
@@ -77,8 +79,6 @@ serviceMaps:
           - jsonPath: $.bookingApplication.auditDetails.lastModifiedTime
 
           - jsonPath: $.bookingApplication.cartDetails.*.additionalInfo
-            type: JSON
-            dbType: JSONB
           
        - query: INSERT INTO public.eg_adv_document_detail(document_detail_id, booking_id, document_type, filestore_id, createdby,
                lastmodifiedby, createdtime, lastmodifiedtime) VALUES (?, ?, ?, ?, ?, ?, ?, ?);
@@ -101,8 +101,6 @@ serviceMaps:
           - jsonPath: $.bookingApplication.auditDetails.lastModifiedTime
 
           - jsonPath: $.bookingApplication.cartDetails.*.additionalInfo
-            type: JSON
-            dbType: JSONB
           
        - query: INSERT INTO public.eg_adv_booking_detail_audit SELECT * FROM public.eg_adv_booking_detail WHERE booking_id = ?;
          basePath: bookingApplication
@@ -128,8 +126,6 @@ serviceMaps:
           - jsonPath: $.bookingApplication.auditDetails.lastModifiedTime
 
           - jsonPath: $.bookingApplication.cartDetails.*.additionalInfo
-            type: JSON
-            dbType: JSONB
           - jsonPath: $.bookingApplication.permissionLetterFilestoreId
           - jsonPath: $.bookingApplication.paymentReceiptFilestoreId
           - jsonPath: $.bookingApplication.bookingId
@@ -142,8 +138,6 @@ serviceMaps:
           - jsonPath: $.bookingApplication.auditDetails.lastModifiedTime
 
           - jsonPath: $.bookingApplication.cartDetails.*.additionalInfo
-            type: JSON
-            dbType: JSONB
           - jsonPath: $.bookingApplication.cartDetails.*.cartId
 
        - query: INSERT INTO public.eg_adv_booking_detail_audit SELECT * FROM public.eg_adv_booking_detail WHERE booking_id = ?;
