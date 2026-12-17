@@ -55,6 +55,10 @@ public class EwasteApplication {
 	@JsonProperty("transactionId")
 	private String transactionId = null;
 
+	/** Payment mode recorded when the request is completed (e.g., UPI, CASH). */
+	@JsonProperty("paymentMode")
+	private String paymentMode = null;
+
 	@JsonProperty("finalAmount")
 	private String finalAmount = null;
 
@@ -81,6 +85,18 @@ public class EwasteApplication {
 	@Valid
 	@JsonProperty("workflow")
 	private Workflow workflow = null;
+
+	@JsonProperty("userUuid")
+	private String userUuid = null;
+
+	@JsonProperty("addressId")
+	private Long addressId = null;
+
+	@JsonProperty("alternateMobileNo")
+	private String alternateMobileNo = null;
+
+	@JsonProperty("additionalInfo")
+	private Object additionalInfo = null;
 
 	/**
 	 * Adds a document to the list of documents associated with the application.
