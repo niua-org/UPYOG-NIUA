@@ -107,7 +107,7 @@ public class GCInboxFilterService {
             String jsonString = null;
             try {
                 jsonString = mapper.writeValueAsString(result);
-                applicationNumbers = JsonPath.read(jsonString, "$.garbageAccounts[*].application_no");
+                applicationNumbers = JsonPath.read(jsonString, "$.garbageApplications[*].application_no");
                 log.info("GC Application Numbers: " + applicationNumbers);
             } catch (Exception e) {
                 log.error("Error while parsing GC searcher results", e);
