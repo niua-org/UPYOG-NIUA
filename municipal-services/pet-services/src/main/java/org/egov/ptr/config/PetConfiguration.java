@@ -240,4 +240,10 @@ public class PetConfiguration {
 
 	@Value("${ptr.search.pagination.max.search.limit}")
 	private int maxSearchLimit;
+
+	@Value("${ptr.backfill.enabled:false}")
+	private boolean backfillEnabled;
+
+	@Value("${ptr.backfill.max.batch.size:100}")
+	private int backfillMaxBatchSize;
 }

@@ -4,19 +4,31 @@ package org.egov.ptr.web.controllers;
 import java.util.Collections;
 import java.util.List;
 
-
+import org.apache.commons.lang3.StringUtils;
+import org.egov.common.contract.request.RequestInfo;
+import org.egov.common.contract.request.Role;
+import org.egov.common.contract.request.User;
 import org.egov.common.contract.response.ResponseInfo;
+import org.egov.ptr.config.PetConfiguration;
+import org.egov.ptr.models.PetBackfillCountResponse;
+import org.egov.ptr.models.PetBackfillResponse;
 import org.egov.ptr.models.PetApplicationSearchCriteria;
 import org.egov.ptr.models.PetRegistrationApplication;
 import org.egov.ptr.models.PetRegistrationRequest;
 import org.egov.ptr.models.PetRegistrationResponse;
+import org.egov.ptr.service.PetBackfillService;
 import org.egov.ptr.service.PetRegistrationService;
 import org.egov.ptr.service.PetSchedulerService;
+import org.egov.ptr.util.PTRConstants;
 import org.egov.ptr.util.ResponseInfoFactory;
 import org.egov.ptr.web.contracts.RequestInfoWrapper;
+import org.egov.tracer.model.CustomException;
+import org.springframework.util.CollectionUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -47,6 +59,12 @@ public class PetController {
 
 	@Autowired
 	private ResponseInfoFactory responseInfoFactory;
+
+	@Autowired
+	private PetBackfillService petBackfillService;
+
+	@Autowired
+	private PetConfiguration petConfiguration;
 
 	/**
 	 * Handles the creation of new pet registration applications.
@@ -114,6 +132,61 @@ public class PetController {
 		PetRegistrationResponse response = PetRegistrationResponse.builder().petRegistrationApplications(applications)
 				.count(count).responseInfo(responseInfo).build();
 		return new ResponseEntity<>(response, HttpStatus.OK);
+	}
+
+	/**
+	 * Backfills legacy applicant identity and address references in bounded batches.
+	 */
+	@Operation(summary = "Backfill legacy pet applications", description = "Populates user_uuid and address_id for legacy applications")
+	@PostMapping("/_backfill")
+	public ResponseEntity<PetBackfillResponse> backfillLegacyApplications(
+			@RequestBody RequestInfoWrapper requestInfoWrapper,
+			@RequestParam("batchSize") Integer batchSize,
+			@RequestParam(value = "lastRegistrationId", required = false, defaultValue = "") String lastRegistrationId) {
+		authorizeBackfill(requestInfoWrapper);
+		int maxBatchSize = petConfiguration.getBackfillMaxBatchSize();
+		if (batchSize == null || batchSize <= 0 || batchSize > maxBatchSize) {
+			throw new CustomException(PTRConstants.INVALID_BACKFILL_BATCH_SIZE,
+					"batchSize must be between 1 and " + maxBatchSize);
+		}
+		return ResponseEntity.ok(petBackfillService.backfill(requestInfoWrapper.getRequestInfo(), batchSize,
+				lastRegistrationId));
+	}
+
+	/**
+	 * Reports the number of legacy applications that still need identity/address references.
+	 */
+	@Operation(summary = "Count legacy pet applications pending backfill")
+	@PostMapping("/_backfill/count")
+	public ResponseEntity<PetBackfillCountResponse> countLegacyApplicationsPendingBackfill(
+			@RequestBody RequestInfoWrapper requestInfoWrapper) {
+		authorizeBackfill(requestInfoWrapper);
+		return ResponseEntity.ok(new PetBackfillCountResponse(petBackfillService.countRemaining()));
+	}
+
+	private void authorizeBackfill(RequestInfoWrapper requestInfoWrapper) {
+		if (!petConfiguration.isBackfillEnabled()) {
+			throw new CustomException(PTRConstants.BACKFILL_DISABLED, "Pet application backfill is disabled");
+		}
+		RequestInfo requestInfo = requestInfoWrapper == null ? null : requestInfoWrapper.getRequestInfo();
+		User user = requestInfo == null ? null : requestInfo.getUserInfo();
+		boolean authorized = user != null && "EMPLOYEE".equalsIgnoreCase(user.getType())
+				&& !CollectionUtils.isEmpty(user.getRoles())
+				&& user.getRoles().stream().anyMatch(this::isBackfillApproverRole);
+		if (!authorized) {
+			throw new CustomException(PTRConstants.UNAUTHORIZED_BACKFILL,
+					"An employee with PTR_APPROVER role is required");
+		}
+	}
+
+	private boolean isBackfillApproverRole(Role role) {
+		if (role == null || !PTRConstants.BACKFILL_EMPLOYEE_ROLE.equalsIgnoreCase(role.getCode())) {
+			return false;
+		}
+		String stateTenantId = petConfiguration.getStateLevelTenantId();
+		String roleTenantId = role.getTenantId();
+		return StringUtils.isNotBlank(stateTenantId) && StringUtils.isNotBlank(roleTenantId)
+				&& (roleTenantId.equals(stateTenantId) || roleTenantId.startsWith(stateTenantId + "."));
 	}
 
 

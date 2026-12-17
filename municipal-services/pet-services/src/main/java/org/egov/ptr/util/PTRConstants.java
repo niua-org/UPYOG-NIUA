@@ -313,5 +313,9 @@ public class PTRConstants {
 	public static final String USER_ENRICHMENT_FAILED = "USER_ENRICHMENT_FAILED";
 	public static final String USER_ENRICHMENT_FAILED_MESSAGE =
 			"Applicant details could not be loaded from egov-user for demand creation";
+	public static final String BACKFILL_DISABLED = "BACKFILL_DISABLED";
+	public static final String INVALID_BACKFILL_BATCH_SIZE = "INVALID_BACKFILL_BATCH_SIZE";
+	public static final String UNAUTHORIZED_BACKFILL = "UNAUTHORIZED_BACKFILL";
+	public static final String BACKFILL_EMPLOYEE_ROLE = "PTR_APPROVER";
 
 }

@@ -67,6 +67,8 @@ Pet registration service.
 | --- | --- | --- | --- | --- | --- | --- |
 | ANY | /pet-registration/_create | PetController.java | Request body follows service model/Swagger contract; validation is typically Bean Validation plus service validators. | Response follows DIGIT ResponseInfo pattern or service-specific model. | Gateway-authenticated unless listed in gateway open/mixed whitelist or explicitly anonymous. | Controller/service/repository/custom validation exceptions propagate through tracer/global handlers. |
 | ANY | /pet-registration/_search | PetController.java | Request body follows service model/Swagger contract; validation is typically Bean Validation plus service validators. | Response follows DIGIT ResponseInfo pattern or service-specific model. | Gateway-authenticated unless listed in gateway open/mixed whitelist or explicitly anonymous. | Controller/service/repository/custom validation exceptions propagate through tracer/global handlers. |
+| POST | /pet-registration/_backfill | PetController.java | RequestInfo plus `batchSize`; optional `lastRegistrationId` query parameter resumes keyset paging. | Processed/updated counts, failed registration IDs, cursor, and remaining count. | Disabled unless `ptr.backfill.enabled=true`; additionally requires an EMPLOYEE with the state-level PTR_APPROVER role. | Disabled feature, invalid batch size, or unauthorized caller returns a domain exception. |
+| POST | /pet-registration/_backfill/count | PetController.java | RequestInfo. | Count of legacy registrations still missing a user or address reference. | Same feature flag and role checks as `/_backfill`. | Disabled feature or unauthorized caller returns a domain exception. |
 | ANY | /pet-registration/_update | PetController.java | Request body follows service model/Swagger contract; validation is typically Bean Validation plus service validators. | Response follows DIGIT ResponseInfo pattern or service-specific model. | Gateway-authenticated unless listed in gateway open/mixed whitelist or explicitly anonymous. | Controller/service/repository/custom validation exceptions propagate through tracer/global handlers. |
 | ANY | /pet-registration/trigger-expire-petapplications | PetController.java | Request body follows service model/Swagger contract; validation is typically Bean Validation plus service validators. | Response follows DIGIT ResponseInfo pattern or service-specific model. | Gateway-authenticated unless listed in gateway open/mixed whitelist or explicitly anonymous. | Controller/service/repository/custom validation exceptions propagate through tracer/global handlers. |
 | ANY | /pet-registration/trigger-advance-notification | PetController.java | Request body follows service model/Swagger contract; validation is typically Bean Validation plus service validators. | Response follows DIGIT ResponseInfo pattern or service-specific model. | Gateway-authenticated unless listed in gateway open/mixed whitelist or explicitly anonymous. | Controller/service/repository/custom validation exceptions propagate through tracer/global handlers. |
@@ -128,6 +130,14 @@ sequenceDiagram
 - `municipal-services/pet-services/src/main/resources/db/migration`
 - `municipal-services/pet-services/src/main/resources/db/migration/main`
 - `municipal-services/pet-services/src/main/resources/db/migration/seed`
+
+### Identity migration rollout
+
+- The legacy `eg_ptr_address` table remains available for old reads and backfill; a forward Flyway migration restores its original name if the archive rename has already run.
+- Deploy the service migration that adds `user_uuid` and `address_id`, then restart egov-persister with [upyog-configs #82](https://github.com/niua-org/upyog-configs/pull/82) so new applications stop writing personal address data to the legacy table.
+- Enable `ptr.backfill.enabled` only for the migration window. Run `/_backfill/count`, then bounded `/_backfill` batches as a state-level PTR_APPROVER; review failed IDs and remaining count. Retry failed rows from an empty cursor before disabling the flag.
+- Apply [MDMS #380](https://github.com/niua-org/upyog-mdms-data-niuatt/pull/380) before clients use `/_detailsearch`. Keep the legacy address table until external report/PDF consumers have been checked and the backfill is complete; archive it in a later coordinated migration.
+- PET applicant name, mobile, and email use standard egov-user fields. No separate `additional_info` payload is needed unless a PET-specific data requirement is identified.
 
 ### Repository locations
 
