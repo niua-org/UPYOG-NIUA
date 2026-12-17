@@ -18,14 +18,12 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Reads {@code Channel.channelList} from MDMS v1, the same master trade license uses
- * to decide SMS, email, and user-event delivery per workflow action.
+ * Reads {@code Channel.channelList} from MDMS v1 to decide SMS, email, and user-event delivery per workflow action.
  */
 @Component
 @Slf4j
@@ -35,6 +33,10 @@ public class MdmsChannelCatalog {
     private final NotificationSettings settings;
     private final Map<String, CacheEntry> cache = new ConcurrentHashMap<>();
 
+    /**
+     * @param serviceRequestRepository HTTP client for MDMS search
+     * @param settings                 notification configuration
+     */
     public MdmsChannelCatalog(ServiceRequestRepository serviceRequestRepository, NotificationSettings settings) {
         this.serviceRequestRepository = serviceRequestRepository;
         this.settings = settings;
@@ -86,13 +88,16 @@ public class MdmsChannelCatalog {
      * Intersects configuration-enabled channels with an MDMS selection.
      * When the master or the module is missing and fallback is allowed, configuration wins.
      * When the module is configured but the action is absent, no channel is sent.
+     *
+     * @param configured       channels enabled in application configuration
+     * @param selection        MDMS selection for the action
+     * @param fallbackToConfig whether to use configuration when MDMS is unavailable
+     * @return channels that may fire
      */
     public static Set<NotificationChannelType> combine(Set<NotificationChannelType> configured,
                                                        ChannelSelection selection,
                                                        boolean fallbackToConfig) {
-        Set<NotificationChannelType> enabled = configured == null
-                ? EnumSet.noneOf(NotificationChannelType.class)
-                : EnumSet.copyOf(configured);
+        Set<NotificationChannelType> enabled = copyChannelSet(configured);
         if (selection == null || !selection.isMasterAvailable() || !selection.isModuleConfigured()) {
             return fallbackToConfig ? enabled : EnumSet.noneOf(NotificationChannelType.class);
         }
@@ -105,6 +110,18 @@ public class MdmsChannelCatalog {
         return allowed;
     }
 
+    private static Set<NotificationChannelType> copyChannelSet(Set<NotificationChannelType> configured) {
+        if (configured == null || configured.isEmpty()) {
+            return EnumSet.noneOf(NotificationChannelType.class);
+        }
+        if (configured instanceof EnumSet<?>) {
+            @SuppressWarnings("unchecked")
+            EnumSet<NotificationChannelType> enumSet = (EnumSet<NotificationChannelType>) configured;
+            return EnumSet.copyOf(enumSet);
+        }
+        return EnumSet.copyOf(configured);
+    }
+
     @SuppressWarnings("unchecked")
     private List<Map<String, Object>> rowsFor(NotificationContext context) {
         String stateTenant = stateTenant(context.getTenantId());
@@ -115,7 +132,7 @@ public class MdmsChannelCatalog {
         }
 
         if (StringUtils.isBlank(settings.getMdmsHost()) || StringUtils.isBlank(settings.getMdmsSearchPath())) {
-            log.warn("[FAMILY-NOTIFICATION] MDMS host or search path is not configured");
+            log.warn("{} MDMS host or search path is not configured", settings.resolvedLogTag());
             return null;
         }
 
@@ -139,8 +156,8 @@ public class MdmsChannelCatalog {
             cache.put(stateTenant, new CacheEntry(rows, System.currentTimeMillis()));
             return rows;
         } catch (Exception ex) {
-            log.warn("[FAMILY-NOTIFICATION] Unable to read Channel.channelList from MDMS for tenant {}: {}",
-                    stateTenant, ex.getMessage());
+            log.warn("{} Unable to read Channel.channelList from MDMS for tenant {}: {}",
+                    settings.resolvedLogTag(), stateTenant, ex.getMessage());
             return null;
         }
     }

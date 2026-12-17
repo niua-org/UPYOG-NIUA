@@ -16,6 +16,12 @@ public enum UserEventSource {
         return name();
     }
 
+    /**
+     * Parses a user-event source from JSON, ignoring case.
+     *
+     * @param value serialized enum name
+     * @return matching source or {@code null} when unknown
+     */
     @JsonCreator
     public static UserEventSource fromValue(String value) {
         if (value == null) {

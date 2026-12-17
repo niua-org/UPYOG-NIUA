@@ -3,6 +3,7 @@ package org.upyog.family.notification.support;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Component;
+import org.upyog.family.notification.config.NotificationSettings;
 import org.upyog.family.util.KafkaProducer;
 
 /**
@@ -13,9 +14,15 @@ import org.upyog.family.util.KafkaProducer;
 public class KafkaNotificationPublisher {
 
     private final KafkaProducer kafkaProducer;
+    private final NotificationSettings settings;
 
-    public KafkaNotificationPublisher(KafkaProducer kafkaProducer) {
+    /**
+     * @param kafkaProducer family-service Kafka producer
+     * @param settings      notification configuration (log tag)
+     */
+    public KafkaNotificationPublisher(KafkaProducer kafkaProducer, NotificationSettings settings) {
         this.kafkaProducer = kafkaProducer;
+        this.settings = settings;
     }
 
     /**
@@ -24,10 +31,10 @@ public class KafkaNotificationPublisher {
      */
     public void publish(String topic, Object payload) {
         if (StringUtils.isBlank(topic) || payload == null) {
-            log.warn("[FAMILY-NOTIFICATION] Skipping publish; topic or payload is empty");
+            log.warn("{} Skipping publish; topic or payload is empty", settings.resolvedLogTag());
             return;
         }
         kafkaProducer.push(topic, payload);
-        log.info("[FAMILY-NOTIFICATION] Published notification to {}", topic);
+        log.info("{} Published notification to {}", settings.resolvedLogTag(), topic);
     }
 }

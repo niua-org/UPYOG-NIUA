@@ -26,17 +26,17 @@ class LocalizationMessageTemplateSourceTest {
         ServiceRequestRepository repository = mock(ServiceRequestRepository.class);
         when(repository.fetchResult(anyString(), any())).thenReturn(Map.of(
                 "messages", List.of(
-                        Map.of("code", "family.en.apply.pending_for_approval", "message", "sms text"),
-                        Map.of("code", "family.en.apply.pending_for_approval.email", "message", "<h2>subject</h2>email"))));
+                        Map.of("code", "FAMILY_NOTIFICATION.apply.pending_for_approval", "message", "sms text"),
+                        Map.of("code", "FAMILY_NOTIFICATION.apply.pending_for_approval.email", "message", "<h2>subject</h2>email"))));
 
         NotificationSettings settings = new NotificationSettings();
         settings.setLocalizationHost("http://localhost:8085");
         settings.setLocalizationContextPath("/localization/messages/v1");
         settings.setLocalizationSearchEndpoint("/_search");
         settings.setLocalizationStateLevel(true);
-        settings.setLocalizationModule("family-service");
+        settings.setLocalizationModule("rainmaker-family");
         settings.setLocalizationLocale("en_IN");
-        settings.setLocalizationCodePrefix("family.en");
+        settings.setLocalizationCodePrefix("FAMILY_NOTIFICATION");
         settings.setLocalizationCacheTtlMillis(60000);
 
         LocalizationMessageTemplateSource source = new LocalizationMessageTemplateSource(
@@ -57,5 +57,19 @@ class LocalizationMessageTemplateSourceTest {
         assertEquals("sms text", event.orElseThrow());
         assertTrue(source.codeFor(context, NotificationChannelType.EMAIL)
                 .endsWith("apply.pending_for_approval.email"));
+    }
+
+    @Test
+    void rejectsUnsafeLocalizationCodesWithoutJsonPathInjection() {
+        ServiceRequestRepository repository = mock(ServiceRequestRepository.class);
+        NotificationSettings settings = new NotificationSettings();
+        settings.setLocalizationCodePrefix("FAMILY_NOTIFICATION");
+        LocalizationMessageTemplateSource source = new LocalizationMessageTemplateSource(
+                repository, settings, new ObjectMapper());
+        NotificationContext context = NotificationContext.builder()
+                .action("APPLY\"")
+                .applicationStatus("PENDING")
+                .build();
+        assertTrue(source.template(context, NotificationChannelType.SMS).isEmpty());
     }
 }
