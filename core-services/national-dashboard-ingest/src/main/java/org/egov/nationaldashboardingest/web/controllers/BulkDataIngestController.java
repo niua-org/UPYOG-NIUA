@@ -1,6 +1,7 @@
 package org.egov.nationaldashboardingest.web.controllers;
 
 import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.egov.common.contract.response.ResponseInfo;
 import org.egov.nationaldashboardingest.service.BulkIngestService;
@@ -8,7 +9,6 @@ import org.egov.nationaldashboardingest.utils.ResponseInfoFactory;
 import org.egov.nationaldashboardingest.web.models.BulkIngestInitRequest;
 import org.egov.nationaldashboardingest.web.models.BulkIngestInitResponse;
 import org.egov.nationaldashboardingest.web.models.BulkIngestStatus;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -29,10 +29,10 @@ import org.springframework.web.bind.annotation.RestController;
 @Slf4j
 @RestController
 @RequestMapping("/bulk/v1")
+@RequiredArgsConstructor
 public class BulkDataIngestController {
 
-    @Autowired
-    private BulkIngestService bulkIngestService;
+    private final BulkIngestService bulkIngestService;
 
     /**
      * Endpoint to initialize asynchronous bulk data ingestion for an S3 spreadsheet file.

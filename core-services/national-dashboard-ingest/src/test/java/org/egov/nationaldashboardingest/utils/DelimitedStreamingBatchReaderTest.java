@@ -139,6 +139,77 @@ class DelimitedStreamingBatchReaderTest {
     }
 
     @Test
+    void testEmptyFileAndBatchFlush() throws IOException {
+        File empty = File.createTempFile("empty", ".csv");
+        empty.deleteOnExit();
+        assertEquals(0, delimitedStreamingBatchReader.processDelimitedFileInBatches(empty, null, list -> {
+        }));
+
+        when(applicationProperties.getBatchSize()).thenReturn(1);
+        File twoRows = File.createTempFile("two", ".csv");
+        twoRows.deleteOnExit();
+        try (FileWriter writer = new FileWriter(twoRows)) {
+            writer.write("date,module,state,ulb,ward,region,val\n");
+            writer.write("01-01-2024,PT,S,U,W,R,1\n");
+            writer.write("02-01-2024,PT,S,U,W,R,2\n");
+        }
+        java.util.concurrent.atomic.AtomicInteger batches = new java.util.concurrent.atomic.AtomicInteger();
+        assertEquals(2, delimitedStreamingBatchReader.processDelimitedFileInBatches(twoRows, ",", batch -> batches.incrementAndGet()));
+        assertTrue(batches.get() >= 2);
+    }
+
+    @Test
+    void testTabSemicolonAndTwoPartDotHeaders() throws IOException {
+        File tab = File.createTempFile("tab", ".tsv");
+        tab.deleteOnExit();
+        try (FileWriter w = new FileWriter(tab)) {
+            w.write("date\tmodule\tstate\tulb\tward\tregion\tcess.RESIDENTIAL\n");
+            w.write("01-01-2024\tPT\tS\tU\tW\tR\t9.5\n");
+        }
+        assertEquals(1, delimitedStreamingBatchReader.processDelimitedFileInBatches(tab, null, list -> {
+        }));
+
+        File semi = File.createTempFile("semi", ".txt");
+        semi.deleteOnExit();
+        try (FileWriter w = new FileWriter(semi)) {
+            w.write("date;module;state;ulb;ward;region;flag\n");
+            w.write("01-01-2024;PT;S;U;W;R;true\n");
+        }
+        assertEquals(1, delimitedStreamingBatchReader.processDelimitedFileInBatches(semi, null, list -> {
+        }));
+
+        File json = File.createTempFile("json", ".csv");
+        json.deleteOnExit();
+        try (FileWriter w = new FileWriter(json)) {
+            w.write("date,module,state,ulb,ward,region,metrics\n");
+            w.write("01-01-2024,PT,S,U,W,R,\"{\\\"transactions\\\":5}\"\n");
+        }
+        assertEquals(1, delimitedStreamingBatchReader.processDelimitedFileInBatches(json, ",", list -> {
+        }));
+    }
+
+    @Test
+    void testTenantIdAndUserUuidHeaders() throws IOException {
+        File tenant = File.createTempFile("tenant", ".csv");
+        tenant.deleteOnExit();
+        try (FileWriter w = new FileWriter(tenant)) {
+            w.write("date,module,state,tenantid,ward,region,metric\n");
+            w.write("01-01-2024,PT,S,ulb.tenant,W,R,9\n");
+        }
+        assertEquals(1, delimitedStreamingBatchReader.processDelimitedFileInBatches(tenant, ",", list -> {
+        }));
+
+        File uuid = File.createTempFile("uuid", ".csv");
+        uuid.deleteOnExit();
+        try (FileWriter w = new FileWriter(uuid)) {
+            w.write("date,module,state,ulb,user_uuid,region,metric\n");
+            w.write("01-01-2024,PT,S,U,uuid-1,R,9\n");
+        }
+        assertEquals(1, delimitedStreamingBatchReader.processDelimitedFileInBatches(uuid, ",", list -> {
+        }));
+    }
+
+    @Test
     void testProcessDelimitedFileInBatches_WithUuidColumn_Success() throws IOException {
         File tempFile = File.createTempFile("pt_uuid_", ".psv");
         tempFile.deleteOnExit();

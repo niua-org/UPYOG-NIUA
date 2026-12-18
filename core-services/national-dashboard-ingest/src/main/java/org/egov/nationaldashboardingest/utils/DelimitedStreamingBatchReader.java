@@ -7,8 +7,9 @@ import org.apache.commons.lang3.math.NumberUtils;
 import org.egov.nationaldashboardingest.config.ApplicationProperties;
 import org.egov.nationaldashboardingest.web.models.Data;
 import org.egov.nationaldashboardingest.web.models.IngestRowData;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
+
+import lombok.RequiredArgsConstructor;
 
 import java.io.BufferedReader;
 import java.io.File;
@@ -35,13 +36,11 @@ import java.util.function.Consumer;
  */
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class DelimitedStreamingBatchReader {
 
-    @Autowired
-    private ObjectMapper objectMapper;
-
-    @Autowired
-    private ApplicationProperties applicationProperties;
+    private final ObjectMapper objectMapper;
+    private final ApplicationProperties applicationProperties;
 
     /**
      * Reads a delimited text file line-by-line in memory-efficient streaming

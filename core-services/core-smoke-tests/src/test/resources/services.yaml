@@ -36,8 +36,8 @@ services:
     healthPath: ""
     versionPath: ""
     managementPath: ""
-    readPath: ""
-    writePath: ""
+    readPath: "/bulk/v1/_init"
+    writePath: "/bulk/v1/_init"
     authPath: ""
     tenantPath: ""
   - name: egov-indexer

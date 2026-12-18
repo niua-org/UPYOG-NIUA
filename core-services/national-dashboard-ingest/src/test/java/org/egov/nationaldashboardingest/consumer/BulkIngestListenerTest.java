@@ -9,7 +9,6 @@ import org.egov.nationaldashboardingest.service.IngestService;
 import org.egov.nationaldashboardingest.service.impl.BatchIngestionProcessorImpl;
 import org.egov.nationaldashboardingest.service.impl.BulkFileProcessorServiceImpl;
 import org.egov.nationaldashboardingest.utils.ExcelStreamingBatchReader;
-import org.egov.nationaldashboardingest.utils.ResponseInfoFactory;
 import org.egov.nationaldashboardingest.utils.S3FileDownloader;
 import org.egov.nationaldashboardingest.web.models.BulkIngestInitDetail;
 import org.egov.nationaldashboardingest.web.models.Data;
@@ -59,9 +58,6 @@ class BulkIngestListenerTest {
     private org.egov.nationaldashboardingest.repository.BulkIngestJobRepository bulkIngestJobRepository;
 
     @Spy
-    private ResponseInfoFactory responseInfoFactory = new ResponseInfoFactory();
-
-    @Spy
     private ObjectMapper objectMapper = new ObjectMapper();
 
     @Mock
@@ -106,6 +102,8 @@ class BulkIngestListenerTest {
         ReflectionTestUtils.setField(bulkFileProcessorService, "batchIngestionProcessor", batchIngestionProcessor);
         ReflectionTestUtils.setField(bulkFileProcessorService, "bulkIngestJobRepository", bulkIngestJobRepository);
         ReflectionTestUtils.setField(batchIngestionProcessor, "integrationAuditLogger", integrationAuditLogger);
+        ReflectionTestUtils.setField(batchIngestionProcessor, "ingestService", ingestService);
+        ReflectionTestUtils.setField(batchIngestionProcessor, "applicationProperties", applicationProperties);
     }
 
     /**
