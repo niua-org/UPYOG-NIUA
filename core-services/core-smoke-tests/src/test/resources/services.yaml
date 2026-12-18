@@ -126,7 +126,7 @@ services:
     healthPath: ""
     versionPath: ""
     managementPath: /
-    readPath: ""
+    readPath: /v1/_search
     writePath: ""
     authPath: ""
     tenantPath: ""
