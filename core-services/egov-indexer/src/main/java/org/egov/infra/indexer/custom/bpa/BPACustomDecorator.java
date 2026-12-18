@@ -16,11 +16,9 @@ import org.egov.mdms.model.MasterDetail;
 import org.egov.mdms.model.MdmsCriteria;
 import org.egov.mdms.model.MdmsCriteriaReq;
 import org.egov.mdms.model.ModuleDetail;
-import org.egov.tracer.model.CustomException;
 import org.egov.tracer.model.ServiceCallException;
 import org.json.JSONObject;
 import org.springframework.beans.BeanUtils;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
@@ -36,11 +34,18 @@ import static com.jayway.jsonpath.Filter.filter;
 @Slf4j
 public class BPACustomDecorator {
 
-	@Autowired
-	private RestTemplate restTemplate;
+	private static final String TENANT_ID_PARAM = "tenantId=";
+	private static final String LOG_FETCH_EDCR_FROM_BPA = "Exception while fetching edcr number from bpa response ";
+	private static final String LOG_BPA_EMPTY_RESPONSE = "The response from BPA service is empty or null";
 
-	@Autowired
-	private ObjectMapper mapper;
+	private final RestTemplate restTemplate;
+
+	private final ObjectMapper mapper;
+
+	public BPACustomDecorator(RestTemplate restTemplate, ObjectMapper mapper) {
+		this.restTemplate = restTemplate;
+		this.mapper = mapper;
+	}
 
 	@Value("${egov.mdms.host}")
 	private String mdmsHost;
@@ -97,12 +102,9 @@ public class BPACustomDecorator {
 			if(!StringUtils.isBlank(unit.getUsageCategory())) {
 			String[] usageCategory = unit.getUsageCategory().split(",");
 			usageCategorySet = new HashSet<>(Arrays.asList(usageCategory));
-			}else
-			{
-				 usageCategorySet = new HashSet<String>();
+			} else {
+				 usageCategorySet = new HashSet<>();
 			}
-			//fetching occupancy type based on suboccupancy type
-		//	Set<String> occupancyType = fetchOccupancyCode(bpaRequest.getRequestInfo(),bpaRequest.getBPA().getTenantId(),usageCategory);
 			Set<String>	occupancyType = fetchOccupancyNames(bpaRequest.getRequestInfo(),bpaRequest.getBPA().getTenantId(),ocTypeSet);
 
 			EnrichedUnit enrichedUnit = EnrichedUnit.builder()
@@ -164,12 +166,10 @@ public class BPACustomDecorator {
 				.additionalDetails(bpa.getAdditionalDetails())
 				.build();
 
-        EnrichedBPARequest enrichedBPARequest = EnrichedBPARequest.builder()
-				.BPA(enrichedBPA)
+		return EnrichedBPARequest.builder()
+				.bpa(enrichedBPA)
 				.requestInfo(bpaRequest.getRequestInfo())
 				.build();
-
-		return enrichedBPARequest;
 	}
 
 	/**
@@ -184,7 +184,7 @@ public class BPACustomDecorator {
 		
 		StringBuilder uri = new StringBuilder(bpaHost);
 		uri.append(bpaEndpoint);
-		uri.append("?").append("tenantId=").append(bpaObject.getTenantId());
+		uri.append("?").append(TENANT_ID_PARAM).append(bpaObject.getTenantId());
 		uri.append("&").append("approvalNo=").append(bpaObject.getApprovalNo());
 
 		Map<String, Object> apiRequest = new HashMap<>();
@@ -193,23 +193,22 @@ public class BPACustomDecorator {
 
 		RequestInfo bpaRequestInfo = new RequestInfo();
 		BeanUtils.copyProperties(requestInfo, bpaRequestInfo);
-		LinkedHashMap responseMap = null;
+		LinkedHashMap<String, Object> responseMap = null;
 		try {
-			responseMap = (LinkedHashMap) fetchResult(uri,
+			responseMap = (LinkedHashMap<String, Object>) fetchResult(uri,
 					new RequestInfoWrapper(bpaRequestInfo));
 		} catch (Exception e) {
-			log.error("Exception while fetching edcr number from bpa response ",e);
+			log.error(LOG_FETCH_EDCR_FROM_BPA, e);
 		}
 
 		if (CollectionUtils.isEmpty(responseMap)) {
-			log.error("The response from BPA service is empty or null");
+			log.error(LOG_BPA_EMPTY_RESPONSE);
 			return "";
 		}
 
 		String jsonString = new JSONObject(responseMap).toString();
-		log.error("Exception while fetching edcr number from bpa response "+jsonString);
+		log.error(LOG_FETCH_EDCR_FROM_BPA + jsonString);
 		DocumentContext context = JsonPath.using(Configuration.defaultConfiguration()).parse(jsonString);
-		//edcrNumber = context.read("BPA[0].edcrNumber");
 		 edcrNumber = context.read("$.BPA[0].edcrNumber");
 
 		return edcrNumber;
@@ -227,20 +226,20 @@ public class BPACustomDecorator {
 		Integer plotArea=null;
 
 		uri.append(getPlanEndPoint);
-		uri.append("?").append("tenantId=").append(bpa.getTenantId());
+		uri.append("?").append(TENANT_ID_PARAM).append(bpa.getTenantId());
 		uri.append("&").append("edcrNumber=").append(edcrNo);
 
 		RequestInfo edcrRequestInfo = new RequestInfo();
 		BeanUtils.copyProperties(requestInfo, edcrRequestInfo);
-		LinkedHashMap responseMap = null;
+		LinkedHashMap<String, Object> responseMap = null;
 		try {
-			responseMap = (LinkedHashMap) fetchResult(uri,
+			responseMap = (LinkedHashMap<String, Object>) fetchResult(uri,
 					new RequestInfoWrapper(edcrRequestInfo));
 		} catch (Exception e) {
 			log.error("Exception while fetching plot area from edcr response ",e);
 		}
 		if (CollectionUtils.isEmpty(responseMap)) {
-			log.error("The response from BPA service is empty or null");
+			log.error(LOG_BPA_EMPTY_RESPONSE);
 			return null;
 		}
 		String jsonString = new JSONObject(responseMap).toString();
@@ -262,20 +261,20 @@ public class BPACustomDecorator {
 		Double plotArea=null;
 
 		uri.append(getPlanEndPoint);
-		uri.append("?").append("tenantId=").append(bpa.getTenantId());
+		uri.append("?").append(TENANT_ID_PARAM).append(bpa.getTenantId());
 		uri.append("&").append("edcrNumber=").append(edcrNo);
 
 		RequestInfo edcrRequestInfo = new RequestInfo();
 		BeanUtils.copyProperties(requestInfo, edcrRequestInfo);
-		LinkedHashMap responseMap = null;
+		LinkedHashMap<String, Object> responseMap = null;
 		try {
-			responseMap = (LinkedHashMap) fetchResult(uri,
+			responseMap = (LinkedHashMap<String, Object>) fetchResult(uri,
 					new RequestInfoWrapper(edcrRequestInfo));
 		} catch (Exception e) {
 			log.error("Exception while fetching plot area from edcr response ",e);
 		}
 		if (CollectionUtils.isEmpty(responseMap)) {
-			log.error("The response from BPA service is empty or null");
+			log.error(LOG_BPA_EMPTY_RESPONSE);
 			return null;
 		}
 		String jsonString = new JSONObject(responseMap).toString();
@@ -304,7 +303,7 @@ public class BPACustomDecorator {
 				Filter masterDataFilter = filter(
 						where("code").is(subOccupancyType));
 				jsonarray = JsonPath.parse(response).read("$.MdmsRes.BPA.SubOccupancyType[?]",masterDataFilter);
-				LinkedHashMap map = (LinkedHashMap) jsonarray.get(0);
+				LinkedHashMap<String, Object> map = (LinkedHashMap<String, Object>) jsonarray.get(0);
 				occupancyType.add((String) map.get("occupancyType"));
 			}
 		}catch(Exception e) {
@@ -353,7 +352,7 @@ public class BPACustomDecorator {
 				Filter masterDataFilter = filter(
 						where("code").is(occupancyTypeCode));
 				jsonarray = JsonPath.parse(response).read("$.MdmsRes.BPA.OccupancyType[?]",masterDataFilter);
-				LinkedHashMap map = (LinkedHashMap) jsonarray.get(0);
+				LinkedHashMap<String, Object> map = (LinkedHashMap<String, Object>) jsonarray.get(0);
 				finalOccupancyType.add((String) map.get("name"));
 			}
 		}catch(Exception e) {
@@ -412,36 +411,25 @@ public class BPACustomDecorator {
 	{
 		StringBuilder uri = new StringBuilder(bpaHost);
 		uri.append(bpaEndpoint);
-		uri.append("?").append("tenantId=").append(bpa.getTenantId());
+		uri.append("?").append(TENANT_ID_PARAM).append(bpa.getTenantId());
 		uri.append("&").append("applicationNo=").append(bpa.getApplicationNo());
-
-		Map<String, Object> apiRequest = new HashMap<>();
-		apiRequest.put("RequestInfo", requestInfo);
-		
 
 		RequestInfo bpaRequestInfo = new RequestInfo();
 		BeanUtils.copyProperties(requestInfo, bpaRequestInfo);
-		LinkedHashMap responseMap = null;
+		LinkedHashMap<String, Object> responseMap = null;
 		try {
-			responseMap = (LinkedHashMap) fetchResult(uri,
+			responseMap = (LinkedHashMap<String, Object>) fetchResult(uri,
 					new RequestInfoWrapper(bpaRequestInfo));
 		} catch (Exception e) {
-			log.error("Exception while fetching edcr number from bpa response ",e);
+			log.error(LOG_FETCH_EDCR_FROM_BPA, e);
 		}
 
 		if (CollectionUtils.isEmpty(responseMap)) {
-			log.error("The response from BPA service is empty or null");
+			log.error(LOG_BPA_EMPTY_RESPONSE);
 			return null;
 		}
 
-		String jsonString = new JSONObject(responseMap).toString();
-		
-		ArrayList<BPA> bpaInfo = new ArrayList<BPA>();
-
-		bpaInfo = (ArrayList<BPA>) responseMap.get("BPA");
-		   BPA bpaData = mapper.convertValue(bpaInfo.get(0), BPA.class);
-	
-
-		return bpaData;
+		ArrayList<BPA> bpaInfo = (ArrayList<BPA>) responseMap.get("BPA");
+		return mapper.convertValue(bpaInfo.get(0), BPA.class);
 	}
 }

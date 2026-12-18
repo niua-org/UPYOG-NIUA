@@ -7,7 +7,7 @@ import lombok.ToString;
 @Setter
 @Getter
 @ToString
-public class indexMap {
+public class IndexMap {
 	
 	private String inJsonPath;
 	private String outJsonPath;

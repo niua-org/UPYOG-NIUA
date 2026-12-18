@@ -23,7 +23,7 @@ public class EnrichedBPARequest {
   private RequestInfo requestInfo = null;
 
   @JsonProperty("BPA")
-  private EnrichedBPA BPA = null;
+  private EnrichedBPA bpa = null;
 
   public EnrichedBPARequest requestInfo(RequestInfo requestInfo) {
     this.requestInfo = requestInfo;
@@ -44,8 +44,8 @@ public class EnrichedBPARequest {
     this.requestInfo = requestInfo;
   }
 
-  public EnrichedBPARequest BPA(EnrichedBPA BPA) {
-    this.BPA = BPA;
+  public EnrichedBPARequest bpa(EnrichedBPA bpa) {
+    this.bpa = bpa;
     return this;
   }
 
@@ -55,12 +55,13 @@ public class EnrichedBPARequest {
   **/
 
     @Valid
+    @JsonProperty("BPA")
     public EnrichedBPA getBPA() {
-    return BPA;
+    return bpa;
   }
 
-  public void setBPA(EnrichedBPA BPA) {
-    this.BPA = BPA;
+  public void setBPA(EnrichedBPA bpa) {
+    this.bpa = bpa;
   }
 
 
@@ -74,12 +75,12 @@ public class EnrichedBPARequest {
     }
     EnrichedBPARequest bpARequest = (EnrichedBPARequest) o;
     return Objects.equals(this.requestInfo, bpARequest.requestInfo) &&
-        Objects.equals(this.BPA, bpARequest.BPA);
+        Objects.equals(this.bpa, bpARequest.bpa);
   }
 
   @Override
   public int hashCode() {
-    return Objects.hash(requestInfo, BPA);
+    return Objects.hash(requestInfo, bpa);
   }
 
   @Override
@@ -88,7 +89,7 @@ public class EnrichedBPARequest {
     sb.append("class BPARequest {\n");
     
     sb.append("    requestInfo: ").append(toIndentedString(requestInfo)).append("\n");
-    sb.append("    BPA: ").append(toIndentedString(BPA)).append("\n");
+    sb.append("    BPA: ").append(toIndentedString(bpa)).append("\n");
     sb.append("}");
     return sb.toString();
   }

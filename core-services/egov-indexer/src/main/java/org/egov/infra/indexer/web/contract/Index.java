@@ -2,9 +2,7 @@ package org.egov.infra.indexer.web.contract;
 
 import java.util.List;
 
-import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.fasterxml.jackson.annotation.JsonValue;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -46,6 +44,6 @@ public class Index {
 	  private TypeConfig typeConfig;
 	  
 	  @JsonProperty("customJsonMapping")
-	  public CustomJsonMapping customJsonMapping;
+	  private CustomJsonMapping customJsonMapping;
 	 
 }

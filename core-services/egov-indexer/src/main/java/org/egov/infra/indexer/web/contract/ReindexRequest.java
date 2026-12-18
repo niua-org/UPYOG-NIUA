@@ -41,11 +41,11 @@ public class ReindexRequest {
 	@JsonProperty("batchSize")
 	public Integer batchSize;
 	
-	public String jobId;
+	private String jobId;
 	
-	public Long startTime;
+	private Long startTime;
 	
-	public Integer totalRecords;
+	private Integer totalRecords;
 	
 }
 

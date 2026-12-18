@@ -13,17 +13,17 @@ import lombok.NoArgsConstructor;
 @Builder
 public class ReindexResponse {
 	
-	public ResponseInfo responseInfo;
+	private ResponseInfo responseInfo;
 	
-	public String url;
+	private String url;
 	
-	public Integer totalRecordsToBeIndexed;
+	private Integer totalRecordsToBeIndexed;
 	
-	public String estimatedTime;
+	private String estimatedTime;
 	
-	public String message;
+	private String message;
 	
-	public String jobId;
+	private String jobId;
 
 
 }
