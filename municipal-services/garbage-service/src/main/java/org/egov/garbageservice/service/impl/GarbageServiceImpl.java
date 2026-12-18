@@ -608,7 +608,7 @@ public class GarbageServiceImpl implements GarbageService {
                     app.setApprovalDate(now);
                 }
                 userService.enrichApplicationWithUserDetails(app, null, requestInfo);
-                notificationService.processApprovalNotification(app);
+                notificationService.processApprovalNotification(app, requestInfo);
                 newlyApprovedApps.add(app);
             }
             return;
@@ -628,7 +628,7 @@ public class GarbageServiceImpl implements GarbageService {
                 activeLog.setApprovedByUuid(userUuid);
                 activeLog.setApprovedTime(now);
                 userService.enrichApplicationWithUserDetails(existingApp, null, requestInfo);
-                notificationService.processDisconnectNotification(existingApp, LocalDate.now());
+                notificationService.processDisconnectNotification(existingApp, LocalDate.now(), requestInfo);
             } else if (GrbgConstants.STATUS_RECONNECTED.equalsIgnoreCase(newStatus)
                     || GrbgConstants.STATUS_APPROVED.equalsIgnoreCase(newStatus)
                     || GrbgConstants.STATUS_ACTIVE.equalsIgnoreCase(newStatus)) {
@@ -639,7 +639,7 @@ public class GarbageServiceImpl implements GarbageService {
                 activeLog.setApprovedByUuid(userUuid);
                 activeLog.setApprovedTime(now);
                 userService.enrichApplicationWithUserDetails(existingApp, null, requestInfo);
-                notificationService.processReconnectNotification(existingApp);
+                notificationService.processReconnectNotification(existingApp, requestInfo);
             } else if (GrbgConstants.STATUS_REJECTED.equalsIgnoreCase(newStatus)) {
                 activeLog.setStatus(GrbgConstants.STATUS_REJECTED);
                 activeLog.setRejectionReason(comments);

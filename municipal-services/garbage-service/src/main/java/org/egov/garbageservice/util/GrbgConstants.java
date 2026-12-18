@@ -129,6 +129,23 @@ public class GrbgConstants {
     public static final String REASON_WORKFLOW_PERMANENT_DISCONNECTION = "WORKFLOW_PERMANENT_DISCONNECTION";
     public static final String NOTIFICATION_CATEGORY_TRANSACTION = "TRANSACTION";
 
+    /** Localization module for GC SMS templates (en_IN / hi_IN). */
+    public static final String NOTIFICATION_MODULE = "rainmaker-gc";
+
+    public static final String NOTIF_APPLY_OWNER = "GC_NOTIF_APPLY_OWNER";
+    public static final String NOTIF_APPLY_TENANT = "GC_NOTIF_APPLY_TENANT";
+    public static final String NOTIF_APPROVE = "GC_NOTIF_APPROVE";
+    public static final String NOTIF_DISCONNECT = "GC_NOTIF_DISCONNECT";
+    public static final String NOTIF_RECONNECT = "GC_NOTIF_RECONNECT";
+    public static final String NOTIF_BILL = "GC_NOTIF_BILL";
+
+    public static final String PH_OWNER_NAME = "{OWNER_NAME}";
+    public static final String PH_APP_NO = "{APP_NO}";
+    public static final String PH_PROPERTY_ID = "{PROPERTY_ID}";
+    public static final String PH_DATE = "{DATE}";
+    public static final String PH_AMOUNT = "{AMOUNT}";
+    public static final String PH_MONTH = "{MONTH}";
+
     // Billing & Scheduler Constants
     public static final String BILL_STATUS_GENERATED = "GENERATED";
     public static final String BILL_STATUS_PENDING = "PENDING";

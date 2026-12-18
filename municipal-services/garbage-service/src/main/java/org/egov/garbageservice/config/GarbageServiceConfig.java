@@ -111,6 +111,18 @@ public class GarbageServiceConfig {
     @Value("${egov.pt.search.endpoint}")
     private String ptSearchEndpoint;
 
+    @Value("${egov.localization.host}")
+    private String localizationHost;
+
+    @Value("${egov.localization.context.path}")
+    private String localizationContextPath;
+
+    @Value("${egov.localization.search.endpoint}")
+    private String localizationSearchEndpoint;
+
+    @Value("${egov.localization.statelevel:true}")
+    private Boolean isLocalizationStateLevel;
+
     // ==============================================================================
     // GROUPED WORKFLOW LIFECYCLE STATUSES & ACTIONS
     // ==============================================================================

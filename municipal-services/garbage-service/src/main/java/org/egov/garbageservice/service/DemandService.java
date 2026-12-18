@@ -319,7 +319,7 @@ public class DemandService {
         }
         GarbageRequest garbageRequest = new GarbageRequest(requestInfo, List.of(garbageApplication));
         garbageRepository.updateGarbageApplication(garbageRequest);
-        notificationService.processBillGeneratedNotification(garbageApplication, finalAmount, periodFrom.getMonth().name());
+        notificationService.processBillGeneratedNotification(garbageApplication, finalAmount, periodFrom.getMonth().name(), requestInfo);
         log.info("Updated Garbage Application due date to {}, payment status to PENDING_FOR_PAYMENT, payment amount to {} for Application No: {}", periodTo, finalAmount, consumerCode);
 
         log.info(
