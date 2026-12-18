@@ -339,6 +339,34 @@ class AssetServiceAdapterTest {
     }
 
     @Test
+    void transformToGenericEntity_additionalDetailsWithoutGeometryKey_skipsPolygon() {
+        Map<String, Object> asset = Map.of(
+                "additionalDetails", Map.of("remarks", "no geometry"));
+
+        assertThat(adapter.transformToGenericEntity(asset).getAttributes()).doesNotContainKey("polygonGeometry");
+    }
+
+    @Test
+    void transformToGenericEntity_nullInnerGeometry_skipsPolygon() {
+        Map<String, Object> geometryWrapper = new HashMap<>();
+        geometryWrapper.put("geometry", null);
+        Map<String, Object> additionalDetails = Map.of("geometry", geometryWrapper);
+        Map<String, Object> asset = Map.of("additionalDetails", additionalDetails);
+
+        assertThat(adapter.transformToGenericEntity(asset).getAttributes()).doesNotContainKey("polygonGeometry");
+    }
+
+    @Test
+    void transformToGenericEntity_geometryWithoutPolygonType_skipsPolygon() {
+        Map<String, Object> geometry = new HashMap<>();
+        geometry.put("type", "LineString");
+        Map<String, Object> geometryWrapper = Map.of("geometry", geometry);
+        Map<String, Object> asset = Map.of("additionalDetails", Map.of("geometry", geometryWrapper));
+
+        assertThat(adapter.transformToGenericEntity(asset).getAttributes()).doesNotContainKey("polygonGeometry");
+    }
+
+    @Test
     void transformToGenericEntity_nonPolygonGeometry_omitsPolygonGeometry() {
         Map<String, Object> point = Map.of("type", "Point");
         Map<String, Object> geometryWrapper = Map.of("geometry", point);
