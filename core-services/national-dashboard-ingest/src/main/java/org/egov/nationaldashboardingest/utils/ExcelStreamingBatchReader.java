@@ -86,13 +86,11 @@ public class ExcelStreamingBatchReader {
                 List<IngestRowData> dataRows = parseDataRowsFromRow(row, commonRequestInfoHolder);
                 if (dataRows != null && !dataRows.isEmpty()) {
                     for (IngestRowData rowData : dataRows) {
-                        if (rowData.getRequestInfo() == null && commonRequestInfoHolder.get() != null) {
-                            rowData.setRequestInfo(commonRequestInfoHolder.get());
-                        }
                         currentBatch.add(rowData);
                         totalRowsProcessed++;
 
                         if (currentBatch.size() == applicationProperties.getBatchSize()) {
+                            applyRequestInfoBackfill(currentBatch, commonRequestInfoHolder);
                             batchProcessor.accept(new ArrayList<>(currentBatch));
                             currentBatch.clear();
                         }
@@ -102,13 +100,7 @@ public class ExcelStreamingBatchReader {
 
             // Process final remaining batch
             if (!currentBatch.isEmpty()) {
-                if (commonRequestInfoHolder.get() != null) {
-                    for (IngestRowData r : currentBatch) {
-                        if (r.getRequestInfo() == null) {
-                            r.setRequestInfo(commonRequestInfoHolder.get());
-                        }
-                    }
-                }
+                applyRequestInfoBackfill(currentBatch, commonRequestInfoHolder);
                 batchProcessor.accept(new ArrayList<>(currentBatch));
                 currentBatch.clear();
             }
@@ -174,8 +166,8 @@ public class ExcelStreamingBatchReader {
                                 }
                                 return rowDataList;
                             }
-                        } catch (Exception e) {
-                            log.debug("Cell {} is not a valid IngestRequest JSON: {}", i, e.getMessage());
+                        } catch (Exception ignored) {
+                            // not ingest JSON; fall through to Data / tabular parsing
                         }
                     }
 
@@ -187,8 +179,8 @@ public class ExcelStreamingBatchReader {
                                     .data(dataObj)
                                     .build());
                         }
-                    } catch (Exception e) {
-                        log.debug("Cell {} is not a valid Data JSON: {}", i, e.getMessage());
+                    } catch (Exception ignored) {
+                        // not Data JSON; continue scanning / tabular fallback
                     }
                 }
             }
@@ -266,6 +258,18 @@ public class ExcelStreamingBatchReader {
      * @param row the Apache POI {@link Row} to check
      * @return {@code true} if row is null or contains only blank cells; {@code false} if non-blank data exists
      */
+    void applyRequestInfoBackfill(List<IngestRowData> batch,
+            java.util.concurrent.atomic.AtomicReference<org.egov.common.contract.request.RequestInfo> holder) {
+        if (holder.get() == null) {
+            return;
+        }
+        for (IngestRowData rowData : batch) {
+            if (rowData.getRequestInfo() == null) {
+                rowData.setRequestInfo(holder.get());
+            }
+        }
+    }
+
     private boolean isRowEmpty(Row row) {
         if (row == null) {
             return true;

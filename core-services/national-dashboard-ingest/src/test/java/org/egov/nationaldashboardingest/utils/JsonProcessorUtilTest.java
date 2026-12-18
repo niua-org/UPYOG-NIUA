@@ -34,8 +34,16 @@ class JsonProcessorUtilTest {
         assertEquals(3, base.get("count").asInt());
         assertEquals("x", base.get("label").asText());
         assertEquals(2.5, base.get("amount").asDouble());
+        assertEquals(2.5, util.convertJsonNodeToNativeType(mapper.getNodeFactory().numberNode(2.5d)));
 
         var boolNode = mapper.readTree("{\"flag\":true}");
         assertEquals(Boolean.TRUE, util.convertJsonNodeToNativeType(boolNode.get("flag")));
+
+        var longNode = mapper.getNodeFactory().numberNode(9223372036854775806L);
+        assertEquals(9223372036854775806L, util.convertJsonNodeToNativeType(longNode));
+
+        var falseNode = mapper.readTree("{\"flag\":false}");
+        assertEquals(Boolean.FALSE, util.convertJsonNodeToNativeType(falseNode.get("flag")));
+
     }
 }

@@ -253,9 +253,7 @@ public class DelimitedStreamingBatchReader {
                     case METRICS_JSON:
                         if (StringUtils.isNotBlank(val) && val.startsWith("{")) {
                             Map<String, Object> parsedJson = objectMapper.readValue(val, HashMap.class);
-                            if (parsedJson != null) {
-                                metricsMap.putAll(parsedJson);
-                            }
+                            metricsMap.putAll(parsedJson);
                         }
                         break;
                     case SCALAR_METRIC:

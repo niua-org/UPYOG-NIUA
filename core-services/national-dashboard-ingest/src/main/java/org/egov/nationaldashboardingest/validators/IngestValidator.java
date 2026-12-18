@@ -284,7 +284,10 @@ public class IngestValidator {
             return false;
         }
         String[] dateArr = date.split("-");
-        return dateArr.length == 3 && dateArr[0].length() == 2 && dateArr[1].length() == 2 && dateArr[2].length() == 4;
+        if (dateArr.length != 3) {
+            return false;
+        }
+        return dateArr[0].length() == 2 && dateArr[1].length() == 2 && dateArr[2].length() == 4;
     }
 
     public void verifyMasterDataStructure(MasterData masterData) {
@@ -485,14 +488,12 @@ public class IngestValidator {
         if (usageCategory.isEmpty()) {
             return false;
         }
-        int validCounts = 0;
         for (String uc : usageCategory) {
             if (!usageList.contains(uc)) {
                 return false;
             }
-            validCounts++;
         }
-        return validCounts == usageCategory.size();
+        return true;
     }
 
     public Boolean verifyPayment(Data ingestData, Set<String> paymentChannelList) {
@@ -555,14 +556,12 @@ public class IngestValidator {
         if (paymentChannel.isEmpty()) {
             return false;
         }
-        int validCounts = 0;
         for (String pc : paymentChannel) {
             if (!paymentChannelList.contains(pc)) {
                 return false;
             }
-            validCounts++;
         }
-        return validCounts == paymentChannel.size();
+        return true;
     }
 
     public Set<String> verifyPropertyType(RequestInfo requestInfo) {
