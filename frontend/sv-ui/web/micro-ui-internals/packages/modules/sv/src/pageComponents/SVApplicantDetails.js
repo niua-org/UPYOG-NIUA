@@ -62,7 +62,6 @@ const SVApplicantDetails = ({ t, config, onSelect, userType, formData, editdata,
 
   const [spouseDependentChecked, setSpouseDependentChecked] = useState(formData?.owner?.spouseDependentChecked || editdata?.vendorDetail?.[1]?.isInvolved || false);
   const [dependentNameChecked, setDependentNameChecked] = useState(formData?.owner?.dependentNameChecked || editdata?.vendorDetail?.[2]?.isInvolved || false);
-  const inputStyles = user.type === "EMPLOYEE" ? "50%" : "86%";
   const [showToast, setShowToast] = useState(null);
   const { control } = useForm();
 
@@ -636,26 +635,16 @@ const SVApplicantDetails = ({ t, config, onSelect, userType, formData, editdata,
         t={t}
         isDisabled={(config.inAccordion && !!error) || !vendorDetails.vendorName || !vendorDetails.userCategory || !vendorDetails.vendorDateOfBirth || !vendorDetails.gender || !vendorDetails.fatherName || (spouseDependentChecked && !spouseDetails.spouseName) || (dependentNameChecked && !dependentDetails[0].dependentName)}
       >
-        <div>
+        <div className={config.inAccordion ? undefined : user.type === "EMPLOYEE" ? "sv-applicant-standalone sv-applicant-employee" : "sv-applicant-standalone"}>
 
           <div
             className="sv-booking-field-group sv-booking-fields sv-booking-personal-fields"
-            style={config.inAccordion ? undefined : {
-              border: "solid",
-              borderRadius: "5px",
-              padding: "10px",
-              paddingTop: "20px",
-              marginTop: "10px",
-              borderColor: "#f3f3f3",
-              background: "#FAFAFA",
-              width: inputStyles,
-            }}
           >
             <div className="sv-booking-field">
               <CardLabel>{`${t("SV_VENDOR_NAME")}`} <span className="astericColor">*</span></CardLabel>
 
               <TextInput
-                style={config.inAccordion ? undefined : { background: "#FAFAFA" }}
+                className="sv-applicant-shaded-input"
                 type={"text"}
                 isMandatory={false}
                 optionKey="i18nKey"
@@ -684,8 +673,7 @@ const SVApplicantDetails = ({ t, config, onSelect, userType, formData, editdata,
                   rules={{ required: t("CORE_COMMON_REQUIRED_ERRMSG") }}
                   render={({ field }) => (
                     <Dropdown
-                      className="form-field"
-                      style={{ width: "100%" }}
+                      className="form-field sv-applicant-category"
                       selected={vendorDetails?.userCategory}
                       select={(e) => selectownertype(e)}
                       option={category_Options}
@@ -700,7 +688,7 @@ const SVApplicantDetails = ({ t, config, onSelect, userType, formData, editdata,
             <div className="sv-booking-field">
               <CardLabel>{`${t("SV_REGISTERED_MOB_NUMBER")}`} <span className="astericColor">*</span></CardLabel>
               <MobileNumber
-                style={config.inAccordion ? undefined : { background: "#FAFAFA" }}
+                className="sv-applicant-shaded-input"
                 value={vendorDetails?.mobileNumber}
                 name="mobileNumber"
                 onChange={(e) => selectmobileNumber(e)}
@@ -716,7 +704,7 @@ const SVApplicantDetails = ({ t, config, onSelect, userType, formData, editdata,
             <div className="sv-booking-field">
               <CardLabel>{`${t("SV_EMAIL")}`}</CardLabel>
               <TextInput
-                style={config.inAccordion ? undefined : { background: "#FAFAFA" }}
+                className="sv-applicant-shaded-input"
                 t={t}
                 type={"text"}
                 isMandatory={false}
@@ -726,12 +714,12 @@ const SVApplicantDetails = ({ t, config, onSelect, userType, formData, editdata,
                 onChange={(e) => selectemail(e)}
                 disable={!!profileVendorFields?.email}
               />
-              {error && <p style={{ color: "red", fontSize: "12px" }}>{error}</p>}
+              {error && <p className="sv-applicant-email-error">{error}</p>}
             </div>
             <div className="sv-booking-field">
               <label className="card-label sv-booking-birth-label" htmlFor={`${birthFieldId}-vendor`}>{`${t("SV_DATE_OF_BIRTH")}`} <span className="astericColor">*</span></label>
               <TextInput
-                style={config.inAccordion ? undefined : { background: "#FAFAFA" }}
+                className="sv-applicant-shaded-input"
                 t={t}
                 type={"date"}
                 isMandatory={false}
@@ -751,7 +739,7 @@ const SVApplicantDetails = ({ t, config, onSelect, userType, formData, editdata,
             <div className="sv-booking-field">
               <CardLabel>{`${t("SV_FATHER_NAME")}`} <span className="astericColor">*</span></CardLabel>
               <TextInput
-                style={config.inAccordion ? undefined : { background: "#FAFAFA" }}
+                className="sv-applicant-shaded-input"
                 t={t}
                 type={"text"}
                 isMandatory={false}
@@ -777,8 +765,7 @@ const SVApplicantDetails = ({ t, config, onSelect, userType, formData, editdata,
                 <RadioButtons
                   t={t}
                   options={common}
-                  style={{ display: "flex", flexWrap: "wrap", maxHeight: config.inAccordion ? undefined : "30px" }}
-                  innerStyles={{ minWidth: "24%" }}
+                  additionalWrapperClass="sv-applicant-radio sv-applicant-primary-radio"
                   optionsKey="i18nKey"
                   name={`gender`}
                   value={vendorDetails?.gender}
@@ -793,19 +780,9 @@ const SVApplicantDetails = ({ t, config, onSelect, userType, formData, editdata,
 
           <div
             className="sv-booking-field-group sv-booking-fields sv-booking-family-fields"
-            style={config.inAccordion ? undefined : {
-              border: "solid",
-              borderRadius: "5px",
-              padding: "10px",
-              paddingTop: "20px",
-              marginTop: "10px",
-              borderColor: "#f3f3f3",
-              background: "#FAFAFA",
-              width: inputStyles,
-            }}
           >
             <div>
-              <div className="sv-booking-family-label" style={config.inAccordion ? undefined : { display: "flex", gap: "22px" }}>
+              <div className="sv-booking-family-label">
                 <CardLabel>{`${t("SV_SPOUSE_NAME")}`} {spouseDependentChecked && <span className="astericColor">*</span>}</CardLabel>
                 <VendingParticipation
                   inAccordion={config.inAccordion}
@@ -815,7 +792,7 @@ const SVApplicantDetails = ({ t, config, onSelect, userType, formData, editdata,
                 />
               </div>
               <TextInput
-                style={config.inAccordion ? undefined : { background: "#FAFAFA" }}
+                className="sv-applicant-shaded-input"
                 t={t}
                 type={"text"}
                 isMandatory={false}
@@ -837,7 +814,7 @@ const SVApplicantDetails = ({ t, config, onSelect, userType, formData, editdata,
             <div>
               <label className="card-label sv-booking-birth-label" htmlFor={`${birthFieldId}-spouse`}>{`${t("SV_SPOUSE_DATE_OF_BIRTH")}`} {spouseDependentChecked && <span className="astericColor">*</span>}</label>
               <TextInput
-                style={config.inAccordion ? undefined : { background: "#FAFAFA" }}
+                className="sv-applicant-shaded-input"
                 t={t}
                 type={"date"}
                 isMandatory={false}
@@ -900,21 +877,11 @@ const SVApplicantDetails = ({ t, config, onSelect, userType, formData, editdata,
                   </div>
                   <div
                     className="sv-booking-field-group sv-booking-fields sv-booking-dependent-fields"
-                    style={config.inAccordion ? undefined : {
-                      border: "solid",
-                      borderRadius: "5px",
-                      padding: "10px",
-                      paddingTop: "20px",
-                      marginTop: "10px",
-                      borderColor: "#f3f3f3",
-                      background: "#FAFAFA",
-                      width: inputStyles,
-                    }}
                   >
                     <div>
                       <label className="card-label sv-booking-dependent-name-label" htmlFor={`${birthFieldId}-dependent-name-${index}`}>{t("SV_DEPENDENT_NAME")} {dependentNameChecked && <span className="astericColor">*</span>}</label>
                       <TextInput
-                        style={config.inAccordion ? undefined : { background: "#FAFAFA" }}
+                        className="sv-applicant-shaded-input"
                         t={t}
                         type={"text"}
                         isMandatory={false}
@@ -937,7 +904,7 @@ const SVApplicantDetails = ({ t, config, onSelect, userType, formData, editdata,
                     <div>
                       <label className="card-label sv-booking-birth-label" htmlFor={`${birthFieldId}-dependent-${index}`}>{`${t("SV_DEPENDENT_DATE_OF_BIRTH")}`} {dependentNameChecked && <span className="astericColor">*</span>}</label>
                       <TextInput
-                        style={config.inAccordion ? undefined : { background: "#FAFAFA" }}
+                        className="sv-applicant-shaded-input"
                         t={t}
                         type={"date"}
                         isMandatory={false}
@@ -959,8 +926,7 @@ const SVApplicantDetails = ({ t, config, onSelect, userType, formData, editdata,
                       <RadioButtons
                         t={t}
                         options={common}
-                        style={{ display: "flex", flexWrap: "wrap", maxHeight: config.inAccordion ? undefined : "30px" }}
-                        innerStyles={config.inAccordion ? undefined : { minWidth: "24%" }}
+                        additionalWrapperClass="sv-applicant-radio"
                         optionsKey="i18nKey"
                         name={`dependentGender-${index}`}
                         value={dependentDetails?.[index]?.dependentGender}
@@ -980,7 +946,7 @@ const SVApplicantDetails = ({ t, config, onSelect, userType, formData, editdata,
           </section>
 
           {!config.inAccordion && dependentDetails.length < 4 &&
-            <div className="astericColor sv-booking-dependent-actions" style={{ display: "flex", paddingBottom: "15px", color: "#FF8C00", marginTop: "10px" }}>
+            <div className="astericColor sv-booking-dependent-actions">
               <button type="button" className="sv-booking-add-dependent" onClick={handleAdd}>
                 {t("SV_ADD_DEPENDENT")}
               </button>

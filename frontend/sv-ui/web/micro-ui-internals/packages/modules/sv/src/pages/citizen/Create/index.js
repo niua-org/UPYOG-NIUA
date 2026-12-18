@@ -7,8 +7,6 @@ import { Loader } from "@nudmcdgnpm/digit-ui-react-components";
 import { Config } from "../../../config/config";
 import SVApplicationStep from "./SVApplicationStep";
 import SVApplyForm from "./SVApplyForm";
-import bookingTranslations from "./bookingTranslations";
-import translations from "./translations";
 import { getCitizenProfileChanges, loadCitizenProfile, prefillCitizenProfile, saveCitizenProfileChanges } from "../../../utils/citizenProfile";
 /**
  * Main Parent Component which is handling all the sub / Child components 
@@ -22,14 +20,7 @@ import { getCitizenProfileChanges, loadCitizenProfile, prefillCitizenProfile, sa
  */
 const SVCreate = ({ parentRoute }) => {
   const queryClient = useQueryClient();
-  const { t, i18n } = useTranslation();
-  const [bookingTranslationsReady, setBookingTranslationsReady] = useState(false);
-  useLayoutEffect(() => {
-    Object.entries(bookingTranslations).forEach(([locale, messages]) => {
-      i18n.addResourceBundle(locale, "translations", { ...messages, ...translations[locale] }, true, false);
-    });
-    setBookingTranslationsReady(true);
-  }, [i18n]);
+  const { t } = useTranslation();
   const { pathname, state } = useLocation();
   const history = Digit.Hooks.useCustomNavigate();
   const stateId = Digit.ULBService.getStateId();
@@ -329,7 +320,6 @@ const SVCreate = ({ parentRoute }) => {
 
   };
 
-  if (isNewApplication && !bookingTranslationsReady) return null;
   if (!isNewApplication && vendingDetailsLoading) return <Loader />;
 
   return (

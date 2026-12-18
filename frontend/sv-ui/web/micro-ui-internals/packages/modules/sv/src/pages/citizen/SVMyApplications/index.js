@@ -1,9 +1,8 @@
 import { ArrowLeft, Dropdown, Loader, SearchIconSvg, TextInput, Toast } from "@nudmcdgnpm/digit-ui-react-components";
-import React, { useEffect, useLayoutEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import StreetVendingApplication from "./StreetVendingApplication";
-import translations from "./translations";
 import { applicationStatuses } from "../../../config/applicationStatuses";
 
 const STATUS_OPTIONS = [
@@ -12,7 +11,7 @@ const STATUS_OPTIONS = [
 ];
 
 export const SVMyApplications = () => {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const navigate = Digit.Hooks.useCustomNavigate();
   const tenantId = Digit.ULBService.getCitizenCurrentTenant(true) || Digit.ULBService.getCurrentTenantId();
   const [searchTerm, setSearchTerm] = useState("");
@@ -20,14 +19,6 @@ export const SVMyApplications = () => {
   const [search, setSearch] = useState({});
   const [discardedIds, setDiscardedIds] = useState([]);
   const [showToast, setShowToast] = useState(false);
-  const [translationsReady, setTranslationsReady] = useState(false);
-
-  useLayoutEffect(() => {
-    Object.entries(translations).forEach(([locale, messages]) => {
-      i18n.addResourceBundle(locale, "translations", messages, true, false);
-    });
-    setTranslationsReady(true);
-  }, [i18n]);
 
 
   useEffect(() => {
@@ -85,7 +76,6 @@ export const SVMyApplications = () => {
     draft.revalidate?.();
   };
 
-  if (!translationsReady) return <Loader />;
 
   return (
     <div className="sv-citizen-surface sv-citizen-applications">
@@ -119,7 +109,7 @@ export const SVMyApplications = () => {
                   option={STATUS_OPTIONS}
                   placeholder="Select"
                   optionKey="i18nKey"
-                  style={{ width: "100%", marginBottom: 0 }}
+                  className="sv-application-status-filter"
                   t={t}
                 />
               </div>
