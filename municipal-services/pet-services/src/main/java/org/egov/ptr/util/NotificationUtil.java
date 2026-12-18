@@ -395,14 +395,14 @@ public class NotificationUtil {
 	}
 
 	private String getMessageWithNumberAndPetDetails(PetRegistrationApplication petApplication, String message) {
-		message = message.replace("{1}", petApplication.getApplicantName());
+		message = message.replace("{1}", Objects.toString(petApplication.getApplicantName(), ""));
 		message = message.replace("{2}", petApplication.getPetDetails().getPetName());
 		message = message.replace("{3}", petApplication.getApplicationNumber());
 		return message;
 	}
 
 	private String getMessageWithNumberAndPetDetailsAndExpiryDate(PetRegistrationApplication petApplication, String message) {
-		message = message.replace("{1}", petApplication.getApplicantName());
+		message = message.replace("{1}", Objects.toString(petApplication.getApplicantName(), ""));
 		message = message.replace("{2}", petApplication.getPetDetails().getPetName());
 		message = message.replace("{3}", petApplication.getApplicationNumber());
 		message = message.replace("{4}", commonUtils.getFinancialYearEndDate());;

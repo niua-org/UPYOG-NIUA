@@ -2,12 +2,14 @@ package org.egov.ptr.models;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import jakarta.validation.Valid;
 
 import org.javers.core.metamodel.annotation.DiffIgnore;
 import org.springframework.validation.annotation.Validated;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -39,6 +41,12 @@ public class PetRegistrationApplication {
 	@JsonProperty("applicationNumber")
 	private String applicationNumber = null;
 
+	@JsonProperty("userUuid")
+	private String userUuid = null;
+
+	@JsonProperty("addressId")
+	private Long addressId = null;
+
 	@JsonProperty("applicantName")
 	private String applicantName = null;
 
@@ -50,6 +58,18 @@ public class PetRegistrationApplication {
 
 	@JsonProperty("emailId")
 	private String emailId = null;
+
+	@Schema(description = "Optional applicant date of birth in yyyy-MM-dd format; not persisted by PET")
+	@JsonProperty("dob")
+	private String dob = null;
+
+	@JsonProperty("alternateMobileNo")
+	@JsonAlias("alternateNumber")
+	private String alternateMobileNo = null;
+
+	@Schema(description = "Optional application metadata, including the application email")
+	@JsonProperty("additionalInfo")
+	private Map<String, Object> additionalInfo = null;
 
 	@JsonProperty("address")
 	private Address address = null;

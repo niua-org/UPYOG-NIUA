@@ -6,7 +6,7 @@ import org.springframework.stereotype.Service;
 
 import lombok.extern.slf4j.Slf4j;
 
-@Service
+@Service("ptrProducer")
 @Slf4j
 public class Producer {
 

@@ -35,6 +35,9 @@ public class PetRegistrationResponse {
 	@Valid
 	private List<PetRegistrationApplication> petRegistrationApplications = null;
 
+	@JsonProperty("count")
+	private Integer count;
+
 	public PetRegistrationResponse addPetRegistrationApplicationsItem(
 			PetRegistrationApplication petRegistrationApplicationsItem) {
 		if (this.petRegistrationApplications == null) {

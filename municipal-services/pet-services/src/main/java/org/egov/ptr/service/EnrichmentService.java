@@ -120,6 +120,9 @@ public class EnrichmentService {
 	 */
 	private void enrichAddress(PetRegistrationApplication application) {
 		Address address = application.getAddress();
+		if (address == null) {
+			return;
+		}
 		address.setRegistrationId(application.getId());
 		address.setId(UUID.randomUUID().toString());
 	}

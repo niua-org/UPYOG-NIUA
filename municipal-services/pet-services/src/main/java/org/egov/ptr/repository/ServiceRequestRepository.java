@@ -36,9 +36,7 @@ public class ServiceRequestRepository {
 		Object response = null;
 		log.info("URI: " + uri.toString());
 		try {
-			log.info("Request: " + request);
 			response = restTemplate.postForObject(uri.toString(), request, Map.class);
-			log.info("Response: " + response);
 		} catch (HttpClientErrorException e) {
 
 			log.error("External Service threw an Exception: ", e);

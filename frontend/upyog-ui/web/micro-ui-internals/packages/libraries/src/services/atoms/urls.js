@@ -102,6 +102,7 @@ const Urls = {
 
     create: "/pet-services/pet-registration/_create",
     search: "/pet-services/pet-registration/_search",
+    detailSearch: "/pet-services/pet-registration/_detailsearch",
     update: "/pet-services/pet-registration/_update",
     fetch_payment_details: "/billing-service/bill/v2/_fetchbill",
     payment_search: "/collection-services/payments/pet-services/_search",

@@ -1,7 +1,7 @@
 import { queryTemplate } from "../../common/queryTemplate";
 import { useQueryClient } from "../../common/queryClientTemplate";
 
-const usePTRSearch = ({ tenantId, filters, auth, searchedFrom = "" }, config = {}) => {
+const usePTRSearch = ({ tenantId, filters, auth, searchedFrom = "", detail = false }, config = {}) => {
   const client = useQueryClient();
 
   const args = tenantId ? { tenantId, filters, auth } : { filters, auth };
@@ -11,9 +11,9 @@ const usePTRSearch = ({ tenantId, filters, auth, searchedFrom = "" }, config = {
     return data;
   };
 
-  const { isLoading, error, data, isSuccess } = queryTemplate({ queryKey: ["ptrSearchList", tenantId, filters, auth, config], queryFn: () => Digit.PTRService.search(args), select: defaultSelect, config });
+  const { isLoading, error, data, isSuccess, isError } = queryTemplate({ queryKey: ["ptrSearchList", tenantId, filters, auth, detail, config], queryFn: () => detail ? Digit.PTRService.detailSearch(args) : Digit.PTRService.search(args), select: defaultSelect, config });
 
-  return { isLoading, error, data, isSuccess, revalidate: () => client.invalidateQueries({ queryKey: ["ptrSearchList", tenantId, filters, auth] }) };
+  return { isLoading, error, data, isSuccess, isError, revalidate: () => client.invalidateQueries({ queryKey: ["ptrSearchList", tenantId, filters, auth, detail] }) };
 };
 
 export default usePTRSearch;
