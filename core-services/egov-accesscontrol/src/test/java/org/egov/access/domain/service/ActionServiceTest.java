@@ -30,18 +30,6 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.MockitoJUnitRunner;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
-
-import java.io.UnsupportedEncodingException;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.Assert.assertEquals;
-import static org.mockito.Mockito.when;
-
 @RunWith(MockitoJUnitRunner.class)
 public class ActionServiceTest {
 
@@ -56,12 +44,6 @@ public class ActionServiceTest {
 
 	private ActionService actionService;
 
-	@Mock
-	private JdbcTemplate jdbcTemplate;
-
-	@Mock
-	private NamedParameterJdbcTemplate namedParameterJdbcTemplat;
-
 	@Before
 	public void before() {
 
@@ -69,12 +51,11 @@ public class ActionServiceTest {
 	}
 
 	@Test
-	public void testShouldReturnActionsForUserRole() throws Exception {
+	public void testShouldReturnActionsForUserRole() {
 
 		ActionSearchCriteria actionSearchCriteria = ActionSearchCriteria.builder().build();
 
-		List<Object> actionsExpected = getActions();
-		ActionFinderQueryBuilder queryBuilder = new ActionFinderQueryBuilder(actionSearchCriteria);
+		List<Action> actionsExpected = getActions();
 		when(repository.run(Mockito.any(ActionFinderQueryBuilder.class), Mockito.any(ActionRowMapper.class)))
 				.thenReturn(actionsExpected);
 
@@ -88,11 +69,11 @@ public class ActionServiceTest {
 		when(repository.run(Mockito.any(ValidateActionQueryBuilder.class),
 				Mockito.any(ActionValidationRowMapper.class))).thenReturn(Arrays.asList(expectedValidation));
 
-		assert (actionService.validate(ValidateActionCriteria.builder().build()).isAllowed());
+		assertThat(actionService.validate(ValidateActionCriteria.builder().build()).isAllowed()).isTrue();
 	}
 
-	private List<Object> getActions() {
-		List<Object> actions = new ArrayList<>();
+	private List<Action> getActions() {
+		List<Action> actions = new ArrayList<>();
 		Action action1 = Action.builder().id(1L).name("Create Complaint").displayName("Create Complaint").createdBy(1L)
 				.lastModifiedBy(1L).url("/createcomplaint").build();
 		Action action2 = Action.builder().id(2L).name("Update Complaint").displayName("Update Complaint").createdBy(1L)
@@ -154,6 +135,23 @@ public class ActionServiceTest {
 
 		assertThat(actions).isEqualTo(actionRequest.getActions());
 
+	}
+
+	@Test
+	public void testGetAllMDMSActionsDelegatesToRepository() throws Exception {
+		ActionRequest request = new ActionRequest();
+		when(actionRepository.getAllMDMSActions(request)).thenReturn(getActionList());
+		assertThat(actionService.getAllMDMSActions(request)).hasSize(2);
+	}
+
+	@Test
+	public void testGetAllActionsBasedOnRolesDelegatesToRepository() {
+		ActionRequest request = new ActionRequest();
+		org.egov.access.web.contract.action.ActionService service =
+				new org.egov.access.web.contract.action.ActionService();
+		service.setModules(List.of());
+		when(actionRepository.getAllActionsBasedOnRoles(request)).thenReturn(service);
+		assertThat(actionService.getAllActionsBasedOnRoles(request)).isEmpty();
 	}
 
 	@Test

@@ -18,7 +18,6 @@ import org.egov.common.contract.response.ErrorField;
 import org.egov.common.contract.response.ResponseInfo;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.BindingResult;
@@ -34,14 +33,18 @@ public class RoleActionController {
 
 	private static final Logger logger = LoggerFactory.getLogger(RoleActionController.class);
 
-	@Autowired
-	private RoleActionService roleActionService;
+	private final RoleActionService roleActionService;
 
-	@Autowired
-	private ResponseInfoFactory responseInfoFactory;
+	private final ResponseInfoFactory responseInfoFactory;
 
+	public RoleActionController(RoleActionService roleActionService, ResponseInfoFactory responseInfoFactory) {
+		this.roleActionService = roleActionService;
+		this.responseInfoFactory = responseInfoFactory;
+	}
+
+	
 	@PostMapping(value = "_create")
-	public ResponseEntity<?> createRoleActions(@RequestBody @Valid final RoleActionsRequest roleActionRequest,
+	public ResponseEntity<Object> createRoleActions(@RequestBody @Valid final RoleActionsRequest roleActionRequest,
 			final BindingResult errors) {
 
 		if (errors.hasErrors()) {
@@ -49,7 +52,7 @@ public class RoleActionController {
 			return new ResponseEntity<>(errRes, HttpStatus.BAD_REQUEST);
 		}
 
-		logger.info("Create Role Actions Type Request::" + roleActionRequest);
+		logger.info("Create Role Actions Type Request::{}", roleActionRequest);
 
 		final List<ErrorResponse> errorResponses = validateRoleActionsRequest(roleActionRequest);
 
@@ -61,7 +64,7 @@ public class RoleActionController {
 		return getSuccessResponse(roleActions, roleActionRequest.getRequestInfo());
 	}
 
-	private ResponseEntity<?> getSuccessResponse(final List<RoleAction> roleActions, final RequestInfo requestInfo) {
+	private ResponseEntity<Object> getSuccessResponse(final List<RoleAction> roleActions, final RequestInfo requestInfo) {
 		final RoleActionsResponse roleActionResponse = new RoleActionsResponse();
 		final ResponseInfo responseInfo = responseInfoFactory.createResponseInfoFromRequestInfo(requestInfo, true);
 		responseInfo.setStatus(HttpStatus.OK.toString());
@@ -126,7 +129,7 @@ public class RoleActionController {
 			final List<ErrorField> errorFields) {
 
 		if (!(roleActionRequest.getRole() != null && roleActionRequest.getRole().getCode() != null
-				&& roleActionRequest.getRole().getCode() != "")) {
+				&& !roleActionRequest.getRole().getCode().isEmpty())) {
 			final ErrorField errorField = ErrorField.builder().code(AccessControlConstants.ROLE_CODE_MANDATORY_CODE)
 					.message(AccessControlConstants.ROLE_CODE_MANADATORY_ERROR_MESSAGE)
 					.field(AccessControlConstants.ROLE_CODE_MANADATORY_FIELD_NAME).build();
@@ -150,7 +153,7 @@ public class RoleActionController {
 	private void addRolesLengthValidationErrors(final RoleActionsRequest roleActionRequest,
 			final List<ErrorField> errorFields) {
 
-		if (!(roleActionRequest.getRole() != null)) {
+		if (roleActionRequest.getRole() == null) {
 
 			final ErrorField errorField = ErrorField.builder().code(AccessControlConstants.ROLE_MANDATORY_CODE)
 					.message(AccessControlConstants.ROLE_MANADATORY_ERROR_MESSAGE)

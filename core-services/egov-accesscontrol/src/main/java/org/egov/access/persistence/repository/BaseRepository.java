@@ -19,9 +19,11 @@ public class BaseRepository {
         this.jdbcTemplate = jdbcTemplate;
     }
 
-    public List<Object> run(BaseQueryBuilder queryBuilder, RowMapper rowMapper) {
+    public <T> List<T> run(BaseQueryBuilder queryBuilder, RowMapper<T> rowMapper) {
         String query = queryBuilder.build();
-        log.debug("Query : " + query);
+        if (log.isDebugEnabled()) {
+            log.debug("Query : {}", query);
+        }
         return jdbcTemplate.query(query, rowMapper, queryBuilder.getParameters());
     }
 }

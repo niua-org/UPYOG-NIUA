@@ -123,6 +123,70 @@ paths:
       tags: 
        - Action
   #####################################################
+  /access/v1/actions/_list:
+    post:
+      summary: Get module tree of actions for roles.
+      tags:
+        - Action
+      parameters:
+        - name: actionRequest
+          in: body
+          required: true
+          schema:
+            $ref: '#/definitions/ActionRequest'
+      responses:
+        '200':
+          description: Successful response
+          schema:
+            $ref: '#/definitions/ActionSearchResponse'
+  /access/v1/actions/_get:
+    post:
+      summary: Get flat list of actions for roles.
+      tags:
+        - Action
+      parameters:
+        - name: actionRequest
+          in: body
+          required: true
+          schema:
+            $ref: '#/definitions/ActionRequest'
+      responses:
+        '200':
+          description: Successful response
+          schema:
+            $ref: '#/definitions/ActionSearchResponse'
+  /access/v1/actions/mdms/_get:
+    post:
+      summary: Get actions for roles from MDMS.
+      tags:
+        - Action
+      parameters:
+        - name: actionRequest
+          in: body
+          required: true
+          schema:
+            $ref: '#/definitions/ActionRequest'
+      responses:
+        '200':
+          description: Successful response
+          schema:
+            $ref: '#/definitions/ActionSearchResponse'
+  /access/v1/actions/_authorize:
+    post:
+      summary: Authorize a URI for tenant roles.
+      tags:
+        - Action
+      parameters:
+        - name: authorizationRequestWrapper
+          in: body
+          required: true
+          schema:
+            $ref: '#/definitions/AuthorizationRequestWrapper'
+      responses:
+        '200':
+          description: Authorized
+        '401':
+          description: Unauthorized
   /access/v1/actions/_validate:
     # This is a HTTP operation
     post:

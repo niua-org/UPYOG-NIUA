@@ -19,7 +19,6 @@ import org.egov.common.contract.response.ResponseInfo;
 import org.json.JSONException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.BindingResult;
@@ -38,28 +37,28 @@ public class ActionController {
 
 	private static final Logger logger = LoggerFactory.getLogger(ActionController.class);
 
-	@Autowired
-	private ActionService actionService;
+	private final ActionService actionService;
 
-	@Autowired
-	private ResponseInfoFactory responseInfoFactory;
+	private final ResponseInfoFactory responseInfoFactory;
 
+	private static final String OBJECT_SUFFIX = " Object";
+
+	public ActionController(ActionService actionService, ResponseInfoFactory responseInfoFactory) {
+		this.actionService = actionService;
+		this.responseInfoFactory = responseInfoFactory;
+	}
+
+	
 	private static final String[] taskAction = { "create", "update" };
 
-	/*@PostMapping(value = "_search")
-	public ActionResponse getActionsBasedOnRoles(@RequestBody final ActionRequest actionRequest) {
-		List<Action> actionsList = actionService.getActions(actionRequest.toDomain());
-		return getSuccessResponse(actionsList);
-	}*/
-	
-	@PostMapping(value = "_search")
+		@PostMapping(value = "_search")
 	public ActionResponse getActionsBasedOnRoles(@RequestBody @Valid final ActionRequest actionRequest) throws UnsupportedEncodingException, JSONException {
 		List<Action> actionsList = actionService.getAllMDMSActions(actionRequest);
 		return getSuccessResponse(actionsList);
 	}
 
 	@PostMapping(value = "_list")
-	public ResponseEntity<?> getAllActionsBasedOnRoles(@RequestBody @Valid final ActionRequest actionRequest) {
+	public ResponseEntity<Object> getAllActionsBasedOnRoles(@RequestBody @Valid final ActionRequest actionRequest) {
 
 		final List<ErrorResponse> errorResponses = validateActionRequest(actionRequest, "list");
 
@@ -73,7 +72,7 @@ public class ActionController {
 	}
 
 	@PostMapping(value = "_get")
-	public ResponseEntity<?> getAllActions(@RequestBody @Valid final ActionRequest actionRequest){
+	public ResponseEntity<Object> getAllActions(@RequestBody @Valid final ActionRequest actionRequest){
 
 		final List<ErrorResponse> errorResponses = validateActionRequest(actionRequest, "get");
 
@@ -86,7 +85,7 @@ public class ActionController {
 	}
 	
 	@PostMapping(value = "mdms/_get")
-	public ResponseEntity<?> getAllMDMSActions(@RequestBody @Valid final ActionRequest actionRequest) throws JSONException, UnsupportedEncodingException{
+	public ResponseEntity<Object> getAllMDMSActions(@RequestBody @Valid final ActionRequest actionRequest) throws JSONException, UnsupportedEncodingException{
 
 		final List<ErrorResponse> errorResponses = validateActionRequest(actionRequest, "get");
 
@@ -115,7 +114,7 @@ public class ActionController {
 			return new ResponseEntity<>(HttpStatus.UNAUTHORIZED);
 	}
 
-	private ResponseEntity<?> getListSuccessResponse(final RequestInfo requestInfo, final List<Module> moduleList) {
+	private ResponseEntity<Object> getListSuccessResponse(final RequestInfo requestInfo, final List<Module> moduleList) {
 
 		ResponseInfo responseInfo = responseInfoFactory.createResponseInfoFromRequestInfo(requestInfo, true);
 		responseInfo.setStatus(HttpStatus.OK.toString());
@@ -125,7 +124,7 @@ public class ActionController {
 		return new ResponseEntity<>(response, HttpStatus.OK);
 	}
 
-	private ResponseEntity<?> getNewListSuccessResponse(final RequestInfo requestInfo, final List<Action> actionList) {
+	private ResponseEntity<Object> getNewListSuccessResponse(final RequestInfo requestInfo, final List<Action> actionList) {
 
 		ResponseInfo responseInfo = responseInfoFactory.createResponseInfoFromRequestInfo(requestInfo, true);
 		responseInfo.setStatus(HttpStatus.OK.toString());
@@ -148,7 +147,7 @@ public class ActionController {
 	}
 
 	@PostMapping(value = "_create")
-	public ResponseEntity<?> createAction(@RequestBody @Valid final ActionRequest actionRequest,
+	public ResponseEntity<Object> createAction(@RequestBody @Valid final ActionRequest actionRequest,
 			final BindingResult errors) {
 
 		if (errors.hasErrors()) {
@@ -156,7 +155,7 @@ public class ActionController {
 			return new ResponseEntity<>(errRes, HttpStatus.BAD_REQUEST);
 		}
 
-		logger.info("Create Action Type Request::" + actionRequest);
+		logger.info("Create Action Type Request::{}", actionRequest);
 
 		final List<ErrorResponse> errorResponses = validateActionRequest(actionRequest, taskAction[0]);
 
@@ -169,7 +168,7 @@ public class ActionController {
 	}
 
 	@PostMapping(value = "_update")
-	public ResponseEntity<?> updateAction(@RequestBody @Valid final ActionRequest actionRequest,
+	public ResponseEntity<Object> updateAction(@RequestBody @Valid final ActionRequest actionRequest,
 			final BindingResult errors) {
 
 		if (errors.hasErrors()) {
@@ -177,7 +176,7 @@ public class ActionController {
 			return new ResponseEntity<>(errRes, HttpStatus.BAD_REQUEST);
 		}
 
-		logger.info("Update Action Request::" + actionRequest);
+		logger.info("Update Action Request::{}", actionRequest);
 
 		final List<ErrorResponse> errorResponses = validateActionRequest(actionRequest, taskAction[1]);
 
@@ -189,7 +188,7 @@ public class ActionController {
 		return getSuccessResponse(actions, actionRequest.getRequestInfo());
 	}
 
-	private ResponseEntity<?> getSuccessResponse(final List<Action> actionList, final RequestInfo requestInfo) {
+	private ResponseEntity<Object> getSuccessResponse(final List<Action> actionList, final RequestInfo requestInfo) {
 		final ActionResponse actionres = new ActionResponse();
 		final ResponseInfo responseInfo = responseInfoFactory.createResponseInfoFromRequestInfo(requestInfo, true);
 		responseInfo.setStatus(HttpStatus.OK.toString());
@@ -266,7 +265,7 @@ public class ActionController {
 				final ErrorField errorField = ErrorField.builder()
 						.code(AccessControlConstants.ACTION_NAME_MANDATORY_CODE)
 						.message(AccessControlConstants.ACTION_NAME_MANADATORY_ERROR_MESSAGE + " in " + (i + 1)
-								+ " Object")
+								+ OBJECT_SUFFIX)
 						.field(AccessControlConstants.ACTION_NAME_MANADATORY_FIELD_NAME).build();
 				errorFields.add(errorField);
 			}
@@ -281,7 +280,7 @@ public class ActionController {
 				final ErrorField errorField = ErrorField.builder()
 						.code(AccessControlConstants.ACTION_NAME_DUPLICATE_CODE)
 						.message(AccessControlConstants.ACTION_NAME_DUPLICATE_ERROR_MESSAGE + " in " + (i + 1)
-								+ " Object")
+								+ OBJECT_SUFFIX)
 						.field(AccessControlConstants.ACTION_NAME_DUPLICATEFIELD_NAME).build();
 				errorFields.add(errorField);
 			}
@@ -296,7 +295,7 @@ public class ActionController {
 				final ErrorField errorField = ErrorField.builder()
 						.code(AccessControlConstants.ACTION_NAME_DOESNOT_EXIT_CODE)
 						.message(AccessControlConstants.ACTION_NAME_DOESNOT_EXIT_ERROR_MESSAGE + " in " + (i + 1)
-								+ " Object")
+								+ OBJECT_SUFFIX)
 						.field(AccessControlConstants.ACTION_NAME_DOESNOT_EXIT_FIELD_NAME).build();
 				errorFields.add(errorField);
 			}
@@ -312,7 +311,7 @@ public class ActionController {
 				final ErrorField errorField = ErrorField.builder()
 						.code(AccessControlConstants.ACTION_URL_QUERYPARAMS_UNIQUE_CODE)
 						.message(AccessControlConstants.ACTION_URL_QUERYPARAMS_UNIQUE_ERROR_MESSAGE + " in " + (i + 1)
-								+ " Object")
+								+ OBJECT_SUFFIX)
 						.field(AccessControlConstants.ACTION_URL_QUERYPARAMS_UNIQUE_FIELD_NAME).build();
 				errorFields.add(errorField);
 			}

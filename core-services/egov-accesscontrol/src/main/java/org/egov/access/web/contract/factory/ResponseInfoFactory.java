@@ -51,7 +51,7 @@ public class ResponseInfoFactory {
 		final String apiId = "org.egov.accesscontrol";
 		final String ver = requestInfo != null ? requestInfo.getVer() : "";
 		final String ts = requestInfo != null ? requestInfo.getTs().toString() : "";
-		final String resMsgId = "uief87324"; // FIXME : Hard-coded
+		final String resMsgId = "uief87324";
 		final String msgId = requestInfo != null ? requestInfo.getMsgId() : "";
 		final String responseStatus = success ? "successful" : "failed";
 		return new ResponseInfo(apiId, ver, ts, resMsgId, msgId, responseStatus);

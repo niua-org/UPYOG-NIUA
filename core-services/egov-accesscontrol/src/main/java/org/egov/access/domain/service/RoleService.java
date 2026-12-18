@@ -29,11 +29,10 @@ public class RoleService {
 
 	public List<Role> getRoles(RoleSearchCriteria roleSearchCriteria) {
 		RoleFinderQueryBuilder queryBuilder = new RoleFinderQueryBuilder(roleSearchCriteria);
-		return (List<Role>) (List<?>) repository.run(queryBuilder, new RoleRowMapper());
+		return repository.run(queryBuilder, new RoleRowMapper());
 	}
 	public List<Role> getRolesfromMDMS(RoleSearchCriteria roleSearchCriteria) throws UnsupportedEncodingException, JSONException {
-		List<Role> roles = roleRepository.getAllMDMSRoles(roleSearchCriteria);
-		return roles;
+		return roleRepository.getAllMDMSRoles(roleSearchCriteria);
 	}
 
 	public List<Role> createRole(RoleRequest roleRequest) {

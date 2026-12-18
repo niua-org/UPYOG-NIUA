@@ -49,10 +49,10 @@ public class RoleServiceTest {
 	}
 
 	@Test
-	public void testShouldReturnRolesForCodes() throws Exception {
+	public void testShouldReturnRolesForCodes() {
 
 		RoleSearchCriteria roleSearchCriteria = RoleSearchCriteria.builder().build();
-		List<Object> expectedRoles = getRoles();
+		List<Role> expectedRoles = getRoles();
 		when(repository.run(Mockito.any(RoleFinderQueryBuilder.class), Mockito.any(RoleRowMapper.class)))
 				.thenReturn(expectedRoles);
 
@@ -60,8 +60,8 @@ public class RoleServiceTest {
 		assertEquals(expectedRoles, actualActions);
 	}
 
-	private List<Object> getRoles() {
-		List<Object> roles = new ArrayList<>();
+	private List<Role> getRoles() {
+		List<Role> roles = new ArrayList<>();
 		Role role1 = Role.builder().id(1L).name("Employee").code("EMP").description("Employee of an org").build();
 		Role role2 = Role.builder().id(1L).name("Another Employee").code("EMP").description("Employee of an org")
 				.build();

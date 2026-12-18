@@ -47,9 +47,9 @@ public class RoleControllerTest {
 		RoleSearchCriteria criteria = RoleSearchCriteria.builder().codes(Arrays.asList("CITIZEN", "EMPLOYEE")).tenantId("default").build();
 		when(roleService.getRoles(criteria)).thenReturn(roles);
 
-		mockMvc.perform(post("/v1/roles/_search").contentType(MediaType.APPLICATION_JSON_UTF8)
+		mockMvc.perform(post("/v1/roles/_search").contentType(MediaType.APPLICATION_JSON)
 				.content(new Resources().getFileContents("roleRequest.json")).param("code", "CITIZEN,EMPLOYEE").param("tenantId", "default"))
-				.andExpect(status().isOk()).andExpect(content().contentType(MediaType.APPLICATION_JSON_UTF8))
+				.andExpect(status().isOk()).andExpect(content().contentType(MediaType.APPLICATION_JSON))
 				.andExpect(content().json(new Resources().getFileContents("roleResponse.json")));
 
 	}
@@ -60,9 +60,9 @@ public class RoleControllerTest {
 		RoleSearchCriteria criteria = RoleSearchCriteria.builder().codes(Arrays.asList("CITIZEN", "EMPLOYEE")).tenantId("default").build();
 		when(roleService.getRoles(criteria)).thenReturn(roles);
 
-		mockMvc.perform(post("/v1/roles/_search").contentType(MediaType.APPLICATION_JSON_UTF8)
+		mockMvc.perform(post("/v1/roles/_search").contentType(MediaType.APPLICATION_JSON)
 				.content(new Resources().getFileContents("roleRequest.json")).param("code", "  CITIZEN,   EMPLOYEE   ").param("tenantId", "default"))
-				.andExpect(status().isOk()).andExpect(content().contentType(MediaType.APPLICATION_JSON_UTF8))
+				.andExpect(status().isOk()).andExpect(content().contentType(MediaType.APPLICATION_JSON))
 				.andExpect(content().json(new Resources().getFileContents("roleResponse.json")));
 
 	}
@@ -79,9 +79,9 @@ public class RoleControllerTest {
 		when(responseInfoFactory.createResponseInfoFromRequestInfo(any(RequestInfo.class), any(Boolean.class)))
 				.thenReturn(responseInfo);
 
-		mockMvc.perform(post("/v1/roles/_create").contentType(MediaType.APPLICATION_JSON_UTF8)
+		mockMvc.perform(post("/v1/roles/_create").contentType(MediaType.APPLICATION_JSON)
 				.content(new Resources().getFileContents("roleRequest.json"))).andExpect(status().isOk())
-				.andExpect(content().contentType(MediaType.APPLICATION_JSON_UTF8))
+				.andExpect(content().contentType(MediaType.APPLICATION_JSON))
 				.andExpect(content().json(new Resources().getFileContents("roleResponse.json")));
 
 	}
@@ -98,9 +98,9 @@ public class RoleControllerTest {
 		when(responseInfoFactory.createResponseInfoFromRequestInfo(any(RequestInfo.class), any(Boolean.class)))
 				.thenReturn(responseInfo);
 
-		mockMvc.perform(post("/v1/roles/_create").contentType(MediaType.APPLICATION_JSON_UTF8)
+		mockMvc.perform(post("/v1/roles/_create").contentType(MediaType.APPLICATION_JSON)
 				.content(new Resources().getFileContents("roleRequestWithoutRoles.json")))
-				.andExpect(status().isBadRequest()).andExpect(content().contentType(MediaType.APPLICATION_JSON_UTF8))
+				.andExpect(status().isBadRequest()).andExpect(content().contentType(MediaType.APPLICATION_JSON))
 				.andExpect(content().json(new Resources().getFileContents("roleResponseWithoutRoles.json")));
 
 	}
@@ -115,7 +115,7 @@ public class RoleControllerTest {
 		when(responseInfoFactory.createResponseInfoFromRequestInfo(any(RequestInfo.class), any(Boolean.class)))
 				.thenReturn(responseInfo);
 
-		mockMvc.perform(post("/v1/roles/_create").contentType(MediaType.APPLICATION_JSON_UTF8)
+		mockMvc.perform(post("/v1/roles/_create").contentType(MediaType.APPLICATION_JSON)
 				.content(new Resources().getFileContents("roleCreateRequestWithWrongRequestInfo.json")))
 				.andExpect(status().isBadRequest());
 	}
@@ -132,9 +132,9 @@ public class RoleControllerTest {
 		when(responseInfoFactory.createResponseInfoFromRequestInfo(any(RequestInfo.class), any(Boolean.class)))
 				.thenReturn(responseInfo);
 
-		mockMvc.perform(post("/v1/roles/_update").contentType(MediaType.APPLICATION_JSON_UTF8)
+		mockMvc.perform(post("/v1/roles/_update").contentType(MediaType.APPLICATION_JSON)
 				.content(new Resources().getFileContents("roleUpdateRequest.json"))).andExpect(status().isBadRequest())
-				.andExpect(content().contentType(MediaType.APPLICATION_JSON_UTF8))
+				.andExpect(content().contentType(MediaType.APPLICATION_JSON))
 				.andExpect(content().json(new Resources().getFileContents("roleUpdateResponse.json")));
 
 	}
@@ -149,7 +149,7 @@ public class RoleControllerTest {
 		when(responseInfoFactory.createResponseInfoFromRequestInfo(any(RequestInfo.class), any(Boolean.class)))
 				.thenReturn(responseInfo);
 
-		mockMvc.perform(post("/v1/roles/_update").contentType(MediaType.APPLICATION_JSON_UTF8)
+		mockMvc.perform(post("/v1/roles/_update").contentType(MediaType.APPLICATION_JSON)
 				.content(new Resources().getFileContents("roleCreateRequestWithWrongRequestInfo.json")))
 				.andExpect(status().isBadRequest());
 	}
@@ -180,9 +180,9 @@ public class RoleControllerTest {
 		when(responseInfoFactory.createResponseInfoFromRequestInfo(any(RequestInfo.class), any(Boolean.class)))
 				.thenReturn(responseInfo);
 
-		mockMvc.perform(post("/v1/roles/_update").contentType(MediaType.APPLICATION_JSON_UTF8)
+		mockMvc.perform(post("/v1/roles/_update").contentType(MediaType.APPLICATION_JSON)
 				.content(new Resources().getFileContents("roleUpdateRequest.json"))).andExpect(status().isOk())
-				.andExpect(content().contentType(MediaType.APPLICATION_JSON_UTF8))
+				.andExpect(content().contentType(MediaType.APPLICATION_JSON))
 				.andExpect(content().json(new Resources().getFileContents("roleUpdateSuccessResponse.json")));
 
 	}
@@ -199,9 +199,9 @@ public class RoleControllerTest {
 		when(responseInfoFactory.createResponseInfoFromRequestInfo(any(RequestInfo.class), any(Boolean.class)))
 				.thenReturn(responseInfo);
 
-		mockMvc.perform(post("/v1/roles/_update").contentType(MediaType.APPLICATION_JSON_UTF8)
+		mockMvc.perform(post("/v1/roles/_update").contentType(MediaType.APPLICATION_JSON)
 				.content(new Resources().getFileContents("roleUpdateRequestWithoutName.json")))
-				.andExpect(status().isBadRequest()).andExpect(content().contentType(MediaType.APPLICATION_JSON_UTF8))
+				.andExpect(status().isBadRequest()).andExpect(content().contentType(MediaType.APPLICATION_JSON))
 				.andExpect(content().json(new Resources().getFileContents("roleUpdateResponseWithoutName.json")));
 
 	}

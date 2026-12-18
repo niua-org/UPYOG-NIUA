@@ -45,7 +45,7 @@ public class ActionService {
 
 	public List<Action> getActions(ActionSearchCriteria actionSearchCriteria) {
 		ActionFinderQueryBuilder queryBuilder = new ActionFinderQueryBuilder(actionSearchCriteria);
-		return (List<Action>) (List<?>) repository.run(queryBuilder, new ActionRowMapper());
+		return repository.run(queryBuilder, new ActionRowMapper());
 	}
 
 	public ActionValidation validate(ValidateActionCriteria criteria) {
@@ -115,9 +115,8 @@ public class ActionService {
 
 		boolean isAuthorized = uris.contains(uriToBeAuthorized) || containsRegexUri(regexUris, uriToBeAuthorized);
 
-		log.info("Request tenant ids:  " + authorizeRequest.getTenantIds());
-		log.info("Role {} has access to requested URI {} : {}", applicableRoles, uriToBeAuthorized,
-                isAuthorized);
+		log.info("Request tenant ids: {}", authorizeRequest.getTenantIds());
+		log.info("Role {} has access to requested URI {} : {}", applicableRoles, uriToBeAuthorized, isAuthorized);
 
 		return isAuthorized;
 	}
