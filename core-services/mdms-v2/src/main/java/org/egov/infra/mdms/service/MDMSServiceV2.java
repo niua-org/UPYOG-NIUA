@@ -10,6 +10,7 @@ import org.egov.infra.mdms.utils.FallbackUtil;
 import org.egov.infra.mdms.utils.SchemaUtil;
 import org.json.JSONObject;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.egov.tracer.model.CustomException;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 
@@ -94,7 +95,7 @@ public class MDMSServiceV2 {
     }
 
     
-    public List<Mdms> delete(MdmsRequest mdmsRequest, String schemaCode) {
+    public List<Mdms> delete(MdmsRequest mdmsRequest) {
 
     String tenantId = multiStateInstanceUtil.getStateLevelTenant(
             mdmsRequest.getMdms().getTenantId());
@@ -104,7 +105,7 @@ public class MDMSServiceV2 {
             mdmsRequest.getMdms().getId());
 
     if (existing == null) {
-        throw new RuntimeException("Master data not found");
+        throw new CustomException("MASTER_DATA_NOT_FOUND", "Master data not found");
     }
 
     // Use state-level tenant for delete operation.
@@ -140,7 +141,7 @@ mdmsDataRepository.delete(mdmsRequest);
         mdmsRequest.getMdms().getId());
 
 if (existing == null) {
-    throw new RuntimeException("Master data not found");
+    throw new CustomException("MASTER_DATA_NOT_FOUND", "Master data not found");
 }
 
 mdmsRequest.getMdms().setTenantId(existing.getTenantId());

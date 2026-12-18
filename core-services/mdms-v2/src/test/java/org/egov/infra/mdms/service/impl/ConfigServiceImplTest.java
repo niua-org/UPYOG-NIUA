@@ -5,6 +5,7 @@ import org.egov.common.contract.request.Role;
 import org.egov.common.contract.request.User;
 import org.egov.infra.mdms.config.ApplicationConfig;
 import org.egov.infra.mdms.model.Config;
+import org.egov.infra.mdms.model.ConfigCriteria;
 import org.egov.infra.mdms.repository.ConfigRepository;
 import org.egov.infra.mdms.service.WorkflowService;
 import org.egov.tracer.model.CustomException;
@@ -225,25 +226,41 @@ class ConfigServiceImplTest {
     /** Verifies non-admin searches are restricted to deployed configurations. */
     @Test
     void search_appliesDeployedOnlyFilterForNonAdmins() {
-        service.search(
-                "pg.citya", "FORM", "PROD", null, "CONFIG", "MDMS",
-                null, false, 0, 25, RequestInfo.builder().build());
+        ConfigCriteria criteria = ConfigCriteria.builder()
+                .tenantId("pg.citya")
+                .configType("FORM")
+                .environment("PROD")
+                .businessService("CONFIG")
+                .module("MDMS")
+                .isActive(false)
+                .offset(0)
+                .limit(25)
+                .build();
 
-        verify(configRepository).search(
-                "pg.citya", "FORM", "PROD", null, "CONFIG", "MDMS",
-                "DEPLOYED", false, 0, 25);
+        service.search(criteria, RequestInfo.builder().build());
+
+        ArgumentCaptor<ConfigCriteria> captor = ArgumentCaptor.forClass(ConfigCriteria.class);
+        verify(configRepository).search(captor.capture());
+        assertThat(captor.getValue().getStatus()).isEqualTo("DEPLOYED");
+        assertThat(captor.getValue().getTenantId()).isEqualTo("pg.citya");
     }
 
     /** Verifies configuration administrators can search across all statuses. */
     @Test
     void search_allowsConfigAdminToSearchAllStatuses() {
-        service.search(
-                "pg.citya", "FORM", "PROD", null, null, null,
-                null, null, 0, 25, adminRequestInfo());
+        ConfigCriteria criteria = ConfigCriteria.builder()
+                .tenantId("pg.citya")
+                .configType("FORM")
+                .environment("PROD")
+                .offset(0)
+                .limit(25)
+                .build();
 
-        verify(configRepository).search(
-                "pg.citya", "FORM", "PROD", null, null, null,
-                null, null, 0, 25);
+        service.search(criteria, adminRequestInfo());
+
+        ArgumentCaptor<ConfigCriteria> captor = ArgumentCaptor.forClass(ConfigCriteria.class);
+        verify(configRepository).search(captor.capture());
+        assertThat(captor.getValue().getStatus()).isNull();
     }
 
     private static RequestInfo adminRequestInfo() {

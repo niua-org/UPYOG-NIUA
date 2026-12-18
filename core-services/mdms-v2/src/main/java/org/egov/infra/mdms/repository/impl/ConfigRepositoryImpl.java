@@ -4,6 +4,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.egov.infra.mdms.config.ApplicationConfig;
 import org.egov.infra.mdms.model.Config;
+import org.egov.infra.mdms.model.ConfigCriteria;
+import org.egov.infra.mdms.utils.QueryUtil;
 import org.egov.infra.mdms.producer.Producer;
 import org.egov.infra.mdms.repository.ConfigRepository;
 import org.egov.infra.mdms.constants.ConfigConstants;
@@ -252,36 +254,26 @@ public class ConfigRepositoryImpl implements ConfigRepository {
 
     /** Searches configurations with scope, status, active-state and paging filters. */
     @Override
-    public List<Config> search(
-            String tenantId,
-            String configType,
-            String environment,
-            String themeType,
-            String businessService,
-            String module,
-            String status,
-            Boolean isActive,
-            int offset,
-            int limit) {
+    public List<Config> search(ConfigCriteria criteria) {
         StringBuilder sql = new StringBuilder(SEARCH_BASE_QUERY);
         List<Object> parameters = new ArrayList<>();
-        parameters.add(tenantId);
-        parameters.add(configType);
-        parameters.add(environment);
+        parameters.add(criteria.getTenantId());
+        parameters.add(criteria.getConfigType());
+        parameters.add(criteria.getEnvironment());
 
-        appendFilter(sql, parameters, "themetype", themeType);
-        appendFilter(sql, parameters, "businessservice", businessService);
-        appendFilter(sql, parameters, "module", module);
-        appendFilter(sql, parameters, "status", status);
-        if (isActive != null) {
+        appendFilter(sql, parameters, "themetype", criteria.getThemeType());
+        appendFilter(sql, parameters, "businessservice", criteria.getBusinessService());
+        appendFilter(sql, parameters, "module", criteria.getModule());
+        appendFilter(sql, parameters, "status", criteria.getStatus());
+        if (criteria.getIsActive() != null) {
             sql.append(" AND isactive = ?");
-            parameters.add(isActive);
+            parameters.add(criteria.getIsActive());
         }
         sql.append(" ORDER BY createdtime ASC LIMIT ? OFFSET ?");
-        parameters.add(limit);
-        parameters.add(offset);
+        parameters.add(criteria.getLimit());
+        parameters.add(criteria.getOffset());
 
-        return jdbcTemplate.query(sql.toString(), configRowMapper(), parameters.toArray());
+        return QueryUtil.query(jdbcTemplate, sql.toString(), parameters, configRowMapper());
     }
 
     private void appendFilter(StringBuilder sql, List<Object> parameters, String column, String value) {
@@ -335,7 +327,7 @@ public class ConfigRepositoryImpl implements ConfigRepository {
         try {
             String json = rs.getString("config");
             if (json != null) {
-                config.setConfig(objectMapper.readValue(json, Map.class));
+                config.setConfigData(objectMapper.readValue(json, Map.class));
             }
             String additionalDetails = rs.getString("additionaldetails");
             if (additionalDetails != null) {

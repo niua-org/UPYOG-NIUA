@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -31,5 +32,24 @@ class MdmsDataQueryBuilderTest {
         assertThat(sql).contains("data.tenantid LIKE ?");
         assertThat(sql).contains("data.isactive = ?");
         assertThat(params).contains("pg.citya%", true);
+    }
+
+    @Test
+    void getMdmsDataSearchQuery_withIdsAndUniqueIdentifierAndSchemaCodes() {
+        MdmsCriteria criteria = MdmsCriteria.builder()
+                .tenantId("pg")
+                .ids(new java.util.LinkedHashSet<>(List.of("id-1")))
+                .uniqueIdentifier("uid-1")
+                .schemaCodeFilterMap(Map.of("common.StateInfo", "x"))
+                .build();
+        List<Object> params = new ArrayList<>();
+
+        String sql = queryBuilder.getMdmsDataSearchQuery(criteria, params);
+
+        assertThat(sql).contains("data.id IN");
+        assertThat(sql).contains("data.uniqueidentifier = ?");
+        assertThat(sql).contains("data.schemacode IN");
+        assertThat(sql).contains("order by data.createdtime desc");
+        assertThat(params).contains("pg%", "id-1", "uid-1", "common.StateInfo");
     }
 }

@@ -3,7 +3,6 @@ package org.egov.infra.mdms.repository.querybuilder;
 import org.egov.infra.mdms.config.ApplicationConfig;
 import org.egov.infra.mdms.model.MdmsCriteriaV2;
 import org.egov.infra.mdms.utils.QueryUtil;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.ObjectUtils;
@@ -13,8 +12,11 @@ import java.util.*;
 @Component
 public class MdmsDataQueryBuilderV2 {
 
-    @Autowired
-    private ApplicationConfig config;
+    private final ApplicationConfig applicationConfig;
+
+    public MdmsDataQueryBuilderV2(ApplicationConfig applicationConfig) {
+        this.applicationConfig = applicationConfig;
+    }
 
     private static final String SEARCH_MDMS_DATA_QUERY = "SELECT data.id, data.tenantid, data.uniqueidentifier, data.schemacode, data.data, data.isactive, data.createdby, data.lastmodifiedby, data.createdtime, data.lastmodifiedtime" +
             " FROM eg_mdms_data data ";
@@ -92,11 +94,11 @@ public class MdmsDataQueryBuilderV2 {
 
         // Append offset
         paginatedQuery.append(" OFFSET ? ");
-        preparedStmtList.add(ObjectUtils.isEmpty(mdmsCriteriaV2.getOffset()) ? config.getDefaultOffset() : mdmsCriteriaV2.getOffset());
+        preparedStmtList.add(ObjectUtils.isEmpty(mdmsCriteriaV2.getOffset()) ? applicationConfig.getDefaultOffset() : mdmsCriteriaV2.getOffset());
 
     
         // Append limit - if not passed in request, use defaultLimit (50)
-        Integer limit = ObjectUtils.isEmpty(mdmsCriteriaV2.getLimit()) ? config.getDefaultLimit() : mdmsCriteriaV2.getLimit();
+        Integer limit = ObjectUtils.isEmpty(mdmsCriteriaV2.getLimit()) ? applicationConfig.getDefaultLimit() : mdmsCriteriaV2.getLimit();
         paginatedQuery.append(" LIMIT ? ");
         preparedStmtList.add(limit);
         

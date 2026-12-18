@@ -6,6 +6,9 @@ import org.springframework.stereotype.Component;
 @Component
 public class MDMSConstants {
 
+    private MDMSConstants() {
+    }
+
     public static final String X_UNIQUE_KEY = "x-unique";
     public static final String X_REFERENCE_SCHEMA_KEY = "x-ref-schema";
     public static final String REQUIRED_KEY = "required";

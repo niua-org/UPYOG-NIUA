@@ -2,6 +2,7 @@ package org.egov.infra.mdms.repository;
 
 import java.util.List;
 import org.egov.infra.mdms.model.Config;
+import org.egov.infra.mdms.model.ConfigCriteria;
 
 /**
  * Persistence and event-publishing operations for generic configurations.
@@ -45,16 +46,6 @@ public interface ConfigRepository {
     /** Deploys an approved configuration and records an audit snapshot. */
     void deployConfig(Config config);
 
-    /** Searches configurations with scope, status, active-state and paging filters. */
-    List<Config> search(
-            String tenantId,
-            String configType,
-            String environment,
-            String themeType,
-            String businessService,
-            String module,
-            String status,
-            Boolean isActive,
-            int offset,
-            int limit);
+    /** Searches configurations using scope, status, active-state and paging filters. */
+    List<Config> search(ConfigCriteria criteria);
 }

@@ -6,6 +6,7 @@ import lombok.RequiredArgsConstructor;
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.infra.mdms.config.ApplicationConfig;
 import org.egov.infra.mdms.model.Config;
+import org.egov.infra.mdms.model.ConfigCriteria;
 import org.egov.infra.mdms.repository.ConfigRepository;
 import org.egov.infra.mdms.constants.ConfigConstants;
 import org.egov.infra.mdms.service.ConfigService;
@@ -153,61 +154,69 @@ public class ConfigServiceImpl implements ConfigService {
         Config config = findStoredConfig(requestConfig.getId(), requestConfig.getTenantId());
 
         if (isPrivilegedAction(operation)) {
-            requireConfigAdmin(requestInfo);
-            applyActor(config, requestInfo);
-            if (DEACTIVATE.equals(operation)) {
-                if (!isFormConfig(config)) {
-                    throw configError(
-                            ConfigConstants.CONFIG_ACTION_INVALID,
-                            ConfigConstants.CONFIG_ACTION_UNSUPPORTED_MESSAGE);
-                }
-                configRepository.setFormActive(config, false);
-                config.setIsActive(false);
-                return config;
-            }
-
-            if (ACTIVATE.equals(operation) || DEPLOY.equals(operation)) {
-                if (isFormConfig(config)) {
-                    configRepository.setFormActive(config, true);
-                    config.setIsActive(true);
-                } else {
-                    configRepository.deployConfig(config);
-                    config.setStatus(DEPLOYED);
-                    config.setIsActive(true);
-                }
-                return config;
-            }
-
-            if (!APPROVED.equalsIgnoreCase(config.getStatus())) {
-                throw configError(
-                        ConfigConstants.CONFIG_STATE_INVALID,
-                        ConfigConstants.CONFIG_APPROVED_REQUIRED_DEFAULT);
-            }
-            configRepository.setDefaultConfig(config);
-            config.setIsActive(true);
-            config.setStatus(DEPLOYED);
-            return config;
+            return applyPrivilegedWorkflowAction(config, operation, requestInfo);
         }
 
+        return applyStandardWorkflowAction(config, operation, requestInfo);
+    }
+
+    private Config applyPrivilegedWorkflowAction(Config config, String operation, RequestInfo requestInfo) {
+        requireConfigAdmin(requestInfo);
+        applyActor(config, requestInfo);
+        if (DEACTIVATE.equals(operation)) {
+            return deactivateFormConfiguration(config);
+        }
+        if (ACTIVATE.equals(operation) || DEPLOY.equals(operation)) {
+            return activateOrDeployConfiguration(config);
+        }
+        return markConfigurationAsDefault(config);
+    }
+
+    private Config deactivateFormConfiguration(Config config) {
+        if (!isFormConfig(config)) {
+            throw configError(
+                    ConfigConstants.CONFIG_ACTION_INVALID,
+                    ConfigConstants.CONFIG_ACTION_UNSUPPORTED_MESSAGE);
+        }
+        configRepository.setFormActive(config, false);
+        config.setIsActive(false);
+        return config;
+    }
+
+    private Config activateOrDeployConfiguration(Config config) {
+        if (isFormConfig(config)) {
+            configRepository.setFormActive(config, true);
+            config.setIsActive(true);
+        } else {
+            configRepository.deployConfig(config);
+            config.setStatus(DEPLOYED);
+            config.setIsActive(true);
+        }
+        return config;
+    }
+
+    private Config markConfigurationAsDefault(Config config) {
+        if (!APPROVED.equalsIgnoreCase(config.getStatus())) {
+            throw stateInvalidError(ConfigConstants.CONFIG_APPROVED_REQUIRED_DEFAULT);
+        }
+        configRepository.setDefaultConfig(config);
+        config.setIsActive(true);
+        config.setStatus(DEPLOYED);
+        return config;
+    }
+
+    private Config applyStandardWorkflowAction(Config config, String operation, RequestInfo requestInfo) {
         if (!APPROVE.equals(operation) && !REJECT.equals(operation)) {
             throw configError(
                     ConfigConstants.CONFIG_ACTION_INVALID,
                     ConfigConstants.CONFIG_ACTION_UNSUPPORTED);
         }
         if (!PENDING.equalsIgnoreCase(config.getStatus())) {
-            throw configError(
-                    ConfigConstants.CONFIG_STATE_INVALID,
-                    ConfigConstants.CONFIG_PENDING_REQUIRED_ACTION);
+            throw stateInvalidError(ConfigConstants.CONFIG_PENDING_REQUIRED_ACTION);
         }
 
         if (APPROVE.equals(operation)) {
-            if (isFormConfig(config) || (isThemeConfig(config) && configRepository.isFirstConfig(config.getId()))) {
-                config.setStatus(DEPLOYED);
-                config.setIsActive(true);
-            } else {
-                config.setStatus(APPROVED);
-                config.setIsActive(false);
-            }
+            applyApprovalOutcome(config);
         } else {
             config.setStatus(REJECTED);
             config.setIsActive(false);
@@ -217,6 +226,20 @@ public class ConfigServiceImpl implements ConfigService {
         config.setWorkflowId(workflowService.transitionWorkflow(config, requestInfo, operation));
         configRepository.update(config, operation);
         return config;
+    }
+
+    private void applyApprovalOutcome(Config config) {
+        if (isFormConfig(config) || (isThemeConfig(config) && configRepository.isFirstConfig(config.getId()))) {
+            config.setStatus(DEPLOYED);
+            config.setIsActive(true);
+        } else {
+            config.setStatus(APPROVED);
+            config.setIsActive(false);
+        }
+    }
+
+    private CustomException stateInvalidError(String message) {
+        return configError(ConfigConstants.CONFIG_STATE_INVALID, message);
     }
 
     /**
@@ -236,32 +259,23 @@ public class ConfigServiceImpl implements ConfigService {
      * @return matching configurations
      */
     @Override
-    public List<Config> search(
-            String tenantId,
-            String configType,
-            String environment,
-            String themeType,
-            String businessService,
-            String module,
-            String status,
-            Boolean isActive,
-            int offset,
-            int limit,
-            RequestInfo requestInfo) {
-        if (isBlank(tenantId) || isBlank(configType)) {
+    public List<Config> search(ConfigCriteria criteria, RequestInfo requestInfo) {
+        if (criteria == null || isBlank(criteria.getTenantId()) || isBlank(criteria.getConfigType())) {
             throw configError(
                     ConfigConstants.CONFIG_SEARCH_SCOPE_REQUIRED,
                     ConfigConstants.CONFIG_SEARCH_SCOPE_REQUIRED_MESSAGE);
         }
+        int offset = criteria.getOffset() == null ? 0 : criteria.getOffset();
+        int limit = criteria.getLimit() == null ? MAX_SEARCH_LIMIT : criteria.getLimit();
         if (offset < 0 || limit < 1 || limit > MAX_SEARCH_LIMIT) {
             throw configError(
                     ConfigConstants.CONFIG_SEARCH_PAGING_INVALID,
                     "offset must be non-negative and limit must be between 1 and " + MAX_SEARCH_LIMIT);
         }
 
-        String safeStatus = status;
+        String safeStatus = criteria.getStatus();
         if (!hasConfigAdminRole(requestInfo)) {
-            if (!isBlank(status) && !DEPLOYED.equalsIgnoreCase(status)) {
+            if (!isBlank(criteria.getStatus()) && !DEPLOYED.equalsIgnoreCase(criteria.getStatus())) {
                 throw configError(
                         ConfigConstants.CONFIG_ADMIN_REQUIRED,
                         "CONFIG_ADMIN role is required to search unpublished configs");
@@ -269,17 +283,22 @@ public class ConfigServiceImpl implements ConfigService {
             safeStatus = DEPLOYED;
         }
 
-        return configRepository.search(
-                tenantId,
-                configType,
-                isBlank(environment) ? DEFAULT_ENVIRONMENT : environment.trim().toUpperCase(Locale.ROOT),
-                themeType,
-                businessService,
-                module,
-                safeStatus,
-                isActive,
-                offset,
-                limit);
+        ConfigCriteria queryCriteria = ConfigCriteria.builder()
+                .tenantId(criteria.getTenantId())
+                .configType(criteria.getConfigType())
+                .environment(isBlank(criteria.getEnvironment())
+                        ? DEFAULT_ENVIRONMENT
+                        : criteria.getEnvironment().trim().toUpperCase(Locale.ROOT))
+                .themeType(criteria.getThemeType())
+                .businessService(criteria.getBusinessService())
+                .module(criteria.getModule())
+                .status(safeStatus)
+                .isActive(criteria.getIsActive())
+                .offset(offset)
+                .limit(limit)
+                .build();
+
+        return configRepository.search(queryCriteria);
     }
 
     /**
@@ -416,9 +435,7 @@ public class ConfigServiceImpl implements ConfigService {
      */
     private void requireDraft(Config config) {
         if (!DRAFT.equalsIgnoreCase(config.getStatus())) {
-            throw configError(
-                    ConfigConstants.CONFIG_STATE_INVALID,
-                    ConfigConstants.CONFIG_DRAFT_REQUIRED);
+            throw stateInvalidError(ConfigConstants.CONFIG_DRAFT_REQUIRED);
         }
     }
 

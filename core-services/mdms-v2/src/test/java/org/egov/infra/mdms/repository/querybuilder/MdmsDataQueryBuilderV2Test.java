@@ -72,4 +72,20 @@ class MdmsDataQueryBuilderV2Test {
         assertThat(sql).contains("data.data @> CAST( ? AS jsonb )");
         assertThat(params).contains(5, 10);
     }
+
+    @Test
+    void getMdmsDataSearchQuery_uniqueIdentifiersAndRefVerification() {
+        MdmsCriteriaV2 criteria = MdmsCriteriaV2.builder()
+                .uniqueIdentifiers(new java.util.LinkedHashSet<>(List.of("u1", "u2")))
+                .uniqueIdentifiersForRefVerification(new java.util.LinkedHashSet<>(List.of("ref-1")))
+                .filterMap(Map.of("nested.field", "v"))
+                .build();
+        List<Object> params = new ArrayList<>();
+
+        String sql = queryBuilder.getMdmsDataSearchQuery(criteria, params);
+
+        assertThat(sql).contains("data.uniqueidentifier IN");
+        assertThat(sql).contains("data.data @> CAST( ? AS jsonb )");
+        assertThat(params).hasSizeGreaterThan(2);
+    }
 }

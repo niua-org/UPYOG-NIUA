@@ -5,6 +5,9 @@ import org.springframework.stereotype.Component;
 @Component
 public class ErrorCodes {
 
+    private ErrorCodes() {
+    }
+
     public static final String DUPLICATE_SCHEMA_CODE = "DUPLICATE_SCHEMA_CODE";
 
     public static final String DUPLICATE_SCHEMA_CODE_MSG = "Schema code already exists";

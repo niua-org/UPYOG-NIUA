@@ -13,6 +13,7 @@ import org.egov.infra.mdms.repository.querybuilder.MdmsDataQueryBuilder;
 import org.egov.infra.mdms.repository.querybuilder.MdmsDataQueryBuilderV2;
 import org.egov.infra.mdms.repository.rowmapper.MdmsDataRowMapper;
 import org.egov.infra.mdms.repository.rowmapper.MdmsDataRowMapperV2;
+import org.egov.infra.mdms.utils.QueryUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -103,7 +104,7 @@ public void delete(MdmsRequest mdmsRequest) {
         List<Object> preparedStmtList = new ArrayList<>();
         String query = mdmsDataQueryBuilderV2.getMdmsDataSearchQuery(mdmsCriteriaV2, preparedStmtList);
         log.info(query);
-        return jdbcTemplate.query(query, preparedStmtList.toArray(), mdmsDataRowMapperV2);
+        return QueryUtil.query(jdbcTemplate, query, preparedStmtList, mdmsDataRowMapperV2);
     }
 
     /**
@@ -115,6 +116,6 @@ public void delete(MdmsRequest mdmsRequest) {
         List<Object> preparedStmtList = new ArrayList<>();
         String query = mdmsDataQueryBuilder.getMdmsDataSearchQuery(mdmsCriteria, preparedStmtList);
         log.info(query);
-        return jdbcTemplate.query(query, preparedStmtList.toArray(), mdmsDataRowMapper);
+        return QueryUtil.query(jdbcTemplate, query, preparedStmtList, mdmsDataRowMapper);
     }
 }

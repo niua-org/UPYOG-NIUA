@@ -29,8 +29,8 @@ public class MDMSController {
      * @param body
      * @return
      */
-    @RequestMapping(value="_search", method = RequestMethod.POST)
-    public ResponseEntity<?> search(@Valid @RequestBody MdmsCriteriaReq body) {
+    @PostMapping(value="_search")
+    public ResponseEntity<MdmsResponse> search(@Valid @RequestBody MdmsCriteriaReq body) {
         Map<String,Map<String,JSONArray>>  moduleMasterMap = mdmsService.search(body);
         MdmsResponse mdmsResponse = MdmsResponse.builder()
                 .mdmsRes(moduleMasterMap)

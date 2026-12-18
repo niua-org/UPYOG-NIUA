@@ -10,6 +10,7 @@ import org.egov.infra.mdms.producer.Producer;
 import org.egov.infra.mdms.repository.SchemaDefinitionRepository;
 import org.egov.infra.mdms.repository.querybuilder.SchemaDefinitionQueryBuilder;
 import org.egov.infra.mdms.repository.rowmapper.SchemaDefinitionRowMapper;
+import org.egov.infra.mdms.utils.QueryUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -40,61 +41,42 @@ public class SchemaDefinitionDbRepositoryImpl implements SchemaDefinitionReposit
         this.schemaDefinitionQueryBuilder = schemaDefinitionQueryBuilder;
     }
 
-    /**
-     * This method emits schema definition create request on kafka for async persistence
-     * @param schemaDefinitionRequest
-     */
     @Override
     public void create(SchemaDefinitionRequest schemaDefinitionRequest) {
         producer.push(applicationConfig.getSaveSchemaDefinitionTopicName(), schemaDefinitionRequest);
     }
 
-    /**
-     * This method queries the database and returns schema definition search response based on
-     * the provided criteria.
-     * @param schemaDefCriteria
-     */
     @Override
     public List<SchemaDefinition> search(SchemaDefCriteria schemaDefCriteria) {
         List<Object> preparedStatementList = new ArrayList<>();
 
-        // Invoke query builder to generate query based on the provided criteria
         String query = schemaDefinitionQueryBuilder.getSchemaSearchQuery(schemaDefCriteria, preparedStatementList);
-        log.info("Schema definition search query: " + query);
+        log.info("Schema definition search query: {}", query);
 
-        // Query the database to fetch schema definitions
-        return jdbcTemplate.query(query, preparedStatementList.toArray(), rowMapper);
+        return QueryUtil.query(jdbcTemplate, query, preparedStatementList, rowMapper);
     }
 
-
-    /**
-     * Skeleton method for update as update API has not been implemented
-     * @param schemaDefinitionRequest
-     */
     /**
      * Publishes schema delete request to Kafka.
-     * Persister is responsible for audit logging
-     * and deleting the schema.
+     * Persister is responsible for audit logging and deleting the schema.
      */
     public void delete(SchemaDeleteRequest request) {
         producer.push(applicationConfig.getDeleteSchemaTopicName(), request);
     }
 
     public Integer getTotalMastersCount(String tenantId) {
+        String query = """
+                SELECT COUNT(DISTINCT split_part(code, '.', 1))
+                FROM eg_mdms_schema_definition
+                WHERE tenantid = ?
+                """;
 
-    String query = "SELECT COUNT(DISTINCT split_part(code, '.', 1))\n"
-    		+ "FROM eg_mdms_schema_definition\n"
-    		+ "WHERE tenantid = ?";
-
-    return jdbcTemplate.queryForObject(
-            query,
-            new Object[]{tenantId},
-            Integer.class
-    );
-}
+        return QueryUtil.queryForObject(jdbcTemplate, query, List.of(tenantId), Integer.class);
+    }
     
     @Override
     public void update(SchemaDefinitionRequest schemaDefinitionRequest) {
+        // Intentionally empty: schema update API is not implemented yet.
     }
 
 }

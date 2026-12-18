@@ -29,7 +29,7 @@ public class SchemaDefinitionEnricher {
     }
 
     public AuditDetails getAuditDetail(RequestInfo requestInfo, AuditDetails auditDetails, Boolean isCreateRequest) {
-        if(isCreateRequest) {
+        if(Boolean.TRUE.equals(isCreateRequest)) {
             auditDetails = AuditDetails.builder().createdBy(requestInfo.getUserInfo().getUuid()).
                     createdTime(System.currentTimeMillis()).lastModifiedBy(requestInfo.getUserInfo().getUuid()).
                     lastModifiedTime(System.currentTimeMillis()).build();
