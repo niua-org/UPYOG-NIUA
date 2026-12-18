@@ -1,4 +1,4 @@
-import { Row, StatusTable, Card, CardSubHeader, ActionBar, SubmitBar, MultiLink, Header } from "@nudmcdgnpm/digit-ui-react-components";
+import { Row, StatusTable, Card, CardSubHeader, ActionBar, SubmitBar, MultiLink, Header, Toast } from "@nudmcdgnpm/digit-ui-react-components";
 import React, { useEffect, useState, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useParams } from "react-router-dom";
@@ -25,6 +25,7 @@ const CitizenApplicationOverview = () => {
 
   const [displayData, setDisplayData] = useState({});
   const [getLoader, setLoader] = useState(false);
+  const [showToast, setShowToast] = useState(null);
 
   const [isDetailsLoading, setIsDetailsLoading] = useState(false);
 
@@ -189,7 +190,10 @@ const CitizenApplicationOverview = () => {
       const application = applicationDetails?.Applications?.[0];
       await downloadNDCCertificate(application?.tenantId || tenantId, application);
     } catch (error) {
-      console.error("Error generating NDC certificate:", error);
+      setShowToast({
+        error: true,
+        label: t(error?.message || "NDC_CERTIFICATE_DOWNLOAD_FAILED"),
+      });
     } finally {
       setLoader(false);
     }
@@ -349,6 +353,14 @@ const CitizenApplicationOverview = () => {
         userType="citizen"
         t={t}
       />
+      {showToast && (
+        <Toast
+          error={showToast.error}
+          label={showToast.label}
+          isDleteBtn={true}
+          onClose={() => setShowToast(null)}
+        />
+      )}
       {(isLoading || isDetailsLoading || checkLoading || getLoader) && <Loader page={true} />}
     </div>
   );

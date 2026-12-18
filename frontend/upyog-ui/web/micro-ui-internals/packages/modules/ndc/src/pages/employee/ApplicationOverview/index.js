@@ -319,7 +319,9 @@ const ApplicationOverview = () => {
       const application = applicationDetails?.Applications?.[0];
       await downloadNDCCertificate(application?.tenantId || tenantId, application);
     } catch (error) {
-      console.error("Error generating NDC certificate:", error);
+      setLable(t(error?.message || "NDC_CERTIFICATE_DOWNLOAD_FAILED"));
+      setError(true);
+      setShowToast(true);
     } finally {
       setLoader(false);
     }
