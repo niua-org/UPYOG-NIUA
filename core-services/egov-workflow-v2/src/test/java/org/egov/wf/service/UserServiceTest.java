@@ -21,7 +21,6 @@ import org.egov.wf.config.WorkflowConfig;
 import org.egov.wf.repository.ServiceRequestRepository;
 import org.egov.wf.web.models.user.UserDetailResponse;
 import org.egov.wf.web.models.user.UserSearchRequest;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -347,4 +346,3 @@ class UserServiceTest {
         verify(userSearchRequest).setUuid((List<String>) any());
     }
 }
-

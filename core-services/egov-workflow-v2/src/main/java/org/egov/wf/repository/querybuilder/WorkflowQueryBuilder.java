@@ -5,7 +5,6 @@ import static java.util.Objects.isNull;
 import java.util.ArrayList;
 import java.util.List;
 
-import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.wf.config.WorkflowConfig;
@@ -14,7 +13,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
-import org.springframework.util.ObjectUtils;
 
 @Component
 public class WorkflowQueryBuilder {
@@ -31,7 +29,6 @@ public class WorkflowQueryBuilder {
 
     private static final String INNER_JOIN = " INNER JOIN ";
     private static final String LEFT_OUTER_JOIN = " LEFT OUTER JOIN ";
-    private static final String CONCAT = " CONCAT ";
 
     private static final String QUERY = " SELECT pi.*,st.*,ac.*,doc.*,pi.id as wf_id,pi.lastModifiedTime as wf_lastModifiedTime,pi.createdTime as wf_createdTime,"
             + "       pi.createdBy as wf_createdBy,pi.lastModifiedBy as wf_lastModifiedBy,pi.status as pi_status, pi.tenantid as pi_tenantid, "
@@ -50,13 +47,11 @@ public class WorkflowQueryBuilder {
     private static final String STATUS_COUNT_WRAPPER = "select  count(DISTINCT wf_id),cq.applicationStatus,cq.businessservice,cq.PI_STATUS as statusId from ({INTERNAL_QUERY}) as cq GROUP BY cq.applicationStatus,cq.businessservice,cq.PI_STATUS";
 
 
-    private final String paginationWrapper = "SELECT * FROM "
+    private static final String PAGINATION_WRAPPER = "SELECT * FROM "
             + "(SELECT *, DENSE_RANK() OVER (ORDER BY wf_createdTime DESC,wf_id) offset_ FROM " + "({})"
             + " result) result_offset " + "WHERE offset_ > ? AND offset_ <= ?";
 
-    private final String ORDERBY_CREATEDTIME = " ORDER BY result_offset.wf_createdTime DESC ";
-
-    private final String LATEST_RECORD = " pi.lastmodifiedTime  IN  (SELECT max(lastmodifiedTime) from eg_wf_processinstance_v2 GROUP BY businessid) ";
+    private static final String LATEST_RECORD = " pi.lastmodifiedTime  IN  (SELECT max(lastmodifiedTime) from eg_wf_processinstance_v2 GROUP BY businessid) ";
 
     private static final String COUNT_WRAPPER = "select count(DISTINCT wf_id) from ({INTERNAL_QUERY}) as count";
     private static final String COUNT_WRAPPER_ESCALATED = "select count(DISTINCT businessid) from ({INTERNAL_QUERY}) as count";
@@ -76,10 +71,10 @@ public class WorkflowQueryBuilder {
 
         StringBuilder builder = new StringBuilder(QUERY);
 
-        if (!criteria.getHistory())
+        if (!Boolean.TRUE.equals(criteria.getHistory()))
             builder.append(LATEST_RECORD);
 
-        if (criteria.getHistory())
+        if (Boolean.TRUE.equals(criteria.getHistory()))
             builder.append(" pi.tenantid=? ");
         else
             builder.append(" AND pi.tenantid=? ");
@@ -116,9 +111,9 @@ public class WorkflowQueryBuilder {
             addToPreparedStatement(preparedStmtList, statuses);
         }
         
-        if(!ObjectUtils.isEmpty(criteria.getIsNearingSlaCount()) && criteria.getIsNearingSlaCount()){
+        if (Boolean.TRUE.equals(criteria.getIsNearingSlaCount())) {
             builder.append(" AND ((select extract(epoch from current_timestamp)) * 1000 - pi.lastmodifiedTime) BETWEEN ? AND ? ");
-             preparedStmtList.add(0l);
+             preparedStmtList.add(0L);
              preparedStmtList.add(criteria.getSlotPercentageSlaLimit());
          }
         
@@ -139,14 +134,14 @@ public class WorkflowQueryBuilder {
         StringBuilder with_query_builder = new StringBuilder(WITH_CLAUSE);
 
 
-        if (!criteria.getHistory()) {
+        if (!Boolean.TRUE.equals(criteria.getHistory())) {
             with_query_builder.append(" pi_outer.lastmodifiedTime = (" +
                     "SELECT max(lastmodifiedTime) from eg_wf_processinstance_v2 as pi_inner where pi_inner.businessid = pi_outer.businessid and tenantid = ? " +
                     ") ");
             preparedStmtList.add(criteria.getTenantId());
         }
 
-        if (criteria.getHistory())
+        if (Boolean.TRUE.equals(criteria.getHistory()))
             with_query_builder.append(" pi_outer.tenantid=? ");
         else
             with_query_builder.append(" AND pi_outer.tenantid=? ");
@@ -262,7 +257,7 @@ public class WorkflowQueryBuilder {
                                         ProcessInstanceSearchCriteria criteria) {
         int limit = config.getDefaultLimit();
         int offset = config.getDefaultOffset();
-        String finalQuery = paginationWrapper.replace("{}", query);
+        String finalQuery = PAGINATION_WRAPPER.replace("{}", query);
 
         if (criteria.getLimit() != null && criteria.getLimit() <= config.getMaxSearchLimit())
             limit = criteria.getLimit();
@@ -302,7 +297,7 @@ public class WorkflowQueryBuilder {
         List<String> tenantSpecificStatus = criteria.getTenantSpecifiStatus();
         StringBuilder with_query_builder = new StringBuilder(with_query);
 
-        if(criteria.getIsAssignedToMeCount()!=null && criteria.getIsAssignedToMeCount())
+        if (Boolean.TRUE.equals(criteria.getIsAssignedToMeCount()))
         {
             with_query_builder.append(" AND id in (select processinstanceid from eg_wf_assignee_v2 asg_inner where asg_inner.assignee = ?) AND pi_outer.tenantid = ? ");
             preparedStmtList.add(criteria.getAssignee());
@@ -346,9 +341,9 @@ public class WorkflowQueryBuilder {
             preparedStmtList.add(criteria.getBusinessService());
         }
         
-        if(!ObjectUtils.isEmpty(criteria.getIsNearingSlaCount()) && criteria.getIsNearingSlaCount()){
+        if (Boolean.TRUE.equals(criteria.getIsNearingSlaCount())) {
             with_query_builder.append(" AND ((select extract(epoch from current_timestamp)) * 1000 - pi_outer.lastmodifiedTime) BETWEEN ? AND ? ");
-            preparedStmtList.add(0l);
+            preparedStmtList.add(0L);
             preparedStmtList.add(criteria.getSlotPercentageSlaLimit());
         }
         
@@ -514,10 +509,8 @@ public class WorkflowQueryBuilder {
             preparedStmtList.add(requestInfo.getUserInfo().getUuid());
         }
 
-        if(!ObjectUtils.isEmpty(criteria.getIsEscalatedCount())) {
-            if (!criteria.getIsEscalatedCount()) {
-                addPagination(builder,preparedStmtList,criteria);
-            }
+        if (Boolean.FALSE.equals(criteria.getIsEscalatedCount())) {
+            addPagination(builder, preparedStmtList, criteria);
         }
 
         return builder.toString();
@@ -538,13 +531,6 @@ public class WorkflowQueryBuilder {
             preparedStmtList.add(criteria.getTenantId());
         }
 
-//        List<String> businessIds = criteria.getBusinessIds();
-//        if(!CollectionUtils.isEmpty(criteria.getBusinessIds())){
-//            addClauseIfRequired(query, preparedStmtList);
-//            query.append(" businessid IN ( ").append(createQuery(businessIds)).append(" )");
-//            addToPreparedStatement(preparedStmtList, businessIds);
-//        }
-
         List<String> businessIds = criteria.getBusinessIds();
         if (!CollectionUtils.isEmpty(businessIds)) {
             if(isFuzzyEnabled) {
@@ -556,13 +542,6 @@ public class WorkflowQueryBuilder {
                 addToPreparedStatement(preparedStmtList, businessIds);
             }
         }
-
-//        List<String> uuidsOfAutoEscalationEmployees = criteria.getMultipleAssignees();
-//        if(!CollectionUtils.isEmpty(uuidsOfAutoEscalationEmployees)){
-//            addClauseIfRequired(query, preparedStmtList);
-//            query.append(" createdby IN ( ").append(createQuery(uuidsOfAutoEscalationEmployees)).append(" )");
-//            addToPreparedStatement(preparedStmtList, uuidsOfAutoEscalationEmployees);
-//        }
 
         if(!isNull(criteria.getBusinessService())){
             addClauseIfRequired(query, preparedStmtList);

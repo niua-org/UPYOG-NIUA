@@ -12,7 +12,6 @@ import org.egov.wf.web.models.ProcessInstanceResponse;
 import org.egov.wf.web.models.ProcessInstanceSearchCriteria;
 import org.egov.wf.web.models.RequestInfoWrapper;
 import org.egov.wf.web.models.StatusCountRequest;
-import org.egov.wf.web.models.DashboardProcessInstance;
 import org.egov.wf.web.models.DashboardProcessInstanceResponse;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;

@@ -10,7 +10,6 @@ import static org.mockito.Mockito.when;
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.wf.config.WorkflowConfig;
 import org.egov.wf.repository.ServiceRequestRepository;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 class MDMSServiceTest {
@@ -111,4 +110,3 @@ class MDMSServiceTest {
         verify(workflowConfig).getMdmsHost();
     }
 }
-

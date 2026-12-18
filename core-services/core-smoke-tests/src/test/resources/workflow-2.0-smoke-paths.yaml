@@ -1,0 +1,6 @@
+# Subset of core-services/docs/worfklow-2.0.yml used for offline smoke path checks.
+paths:
+  - /process/_transition
+  - /_search
+  - /businessservice/_search
+  - /businessservice/_create

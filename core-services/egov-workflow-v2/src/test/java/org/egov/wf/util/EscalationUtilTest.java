@@ -10,7 +10,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
-import java.util.List;
 
 import org.egov.tracer.model.CustomException;
 
@@ -20,7 +19,6 @@ import org.egov.wf.web.models.AuditDetails;
 import org.egov.wf.web.models.BusinessService;
 import org.egov.wf.web.models.Escalation;
 import org.egov.wf.web.models.State;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -163,4 +161,3 @@ class EscalationUtilTest {
         assertNull(this.escalationUtil.daysToMillisecond(null));
     }
 }
-

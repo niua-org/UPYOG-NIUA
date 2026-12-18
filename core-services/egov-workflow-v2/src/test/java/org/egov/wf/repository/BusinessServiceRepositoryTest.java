@@ -14,9 +14,7 @@ import org.egov.wf.config.WorkflowConfig;
 import org.egov.wf.repository.querybuilder.BusinessServiceQueryBuilder;
 import org.egov.wf.repository.rowmapper.BusinessServiceRowMapper;
 import org.egov.wf.service.MDMSService;
-import org.egov.wf.util.WorkflowUtil;
 import org.egov.wf.web.models.BusinessServiceSearchCriteria;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -161,4 +159,3 @@ class BusinessServiceRepositoryTest {
 
     }
 }
-
