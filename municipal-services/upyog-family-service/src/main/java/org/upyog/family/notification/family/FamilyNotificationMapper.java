@@ -5,12 +5,14 @@ import org.apache.commons.lang3.StringUtils;
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.common.contract.request.User;
 import org.springframework.stereotype.Component;
+import org.upyog.family.notification.NotificationPlaceholderKeys;
 import org.upyog.family.notification.config.NotificationRecipientScope;
 import org.upyog.family.notification.config.NotificationSettings;
 import org.upyog.family.notification.model.NotificationContext;
 import org.upyog.family.notification.model.NotificationRecipient;
 import org.upyog.family.notification.model.NotificationRecipientAudience;
 import org.upyog.family.notification.spi.NotificationContextMapper;
+import org.upyog.family.notification.support.NotificationPortalLinks;
 import org.upyog.family.notification.support.NotificationRecipientNames;
 import org.upyog.family.persistence.repository.UserClient;
 import org.upyog.family.util.FamilyConstants;
@@ -88,14 +90,22 @@ public class FamilyNotificationMapper implements NotificationContextMapper<Famil
             return Optional.empty();
         }
 
-        String portalPath = "upyog-ui/citizen/family/family-summary/" + StringUtils.defaultString(family.getFamilyId());
+        NotificationContext linkContext = NotificationContext.builder()
+                .tenantId(family.getTenantId())
+                .applicationNumber(family.getApplicationNo())
+                .referenceId(family.getFamilyId())
+                .businessService(settings.getBusinessService())
+                .build();
+
         Map<String, String> placeholders = new LinkedHashMap<>();
-        placeholders.put("APPLICATION_NUMBER", StringUtils.defaultString(family.getApplicationNo()));
-        placeholders.put("FAMILY_ID", StringUtils.defaultString(family.getFamilyId()));
-        placeholders.put("STATUS", status);
-        placeholders.put("ACTION", action);
-        placeholders.put("TENANT", StringUtils.defaultString(family.getTenantId()));
-        placeholders.put("PORTAL_LINK", settings.joinUiPath(portalPath));
+        placeholders.put(NotificationPlaceholderKeys.APPLICATION_NUMBER,
+                StringUtils.defaultString(family.getApplicationNo()));
+        placeholders.put(NotificationPlaceholderKeys.FAMILY_ID, StringUtils.defaultString(family.getFamilyId()));
+        placeholders.put(NotificationPlaceholderKeys.STATUS, status);
+        placeholders.put(NotificationPlaceholderKeys.ACTION, action);
+        placeholders.put(NotificationPlaceholderKeys.TENANT, StringUtils.defaultString(family.getTenantId()));
+        placeholders.put(NotificationPlaceholderKeys.PORTAL_LINK,
+                NotificationPortalLinks.portalLink(settings, linkContext));
 
         return Optional.of(NotificationContext.builder()
                 .requestInfo(request.getRequestInfo())

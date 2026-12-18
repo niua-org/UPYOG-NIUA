@@ -3,6 +3,7 @@ package org.upyog.family.notification.family;
 import org.egov.common.contract.request.RequestInfo;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.upyog.family.notification.NotificationPlaceholderKeys;
 import org.upyog.family.notification.config.NotificationSettings;
 import org.upyog.family.notification.model.NotificationContext;
 import org.upyog.family.persistence.repository.UserClient;
@@ -37,6 +38,7 @@ class FamilyNotificationMapperTest {
         settings.setEventName("Family");
         settings.setEventPostedBy("SYSTEM-FAMILY");
         settings.setUiHost("https://staging.example.org");
+        settings.setViewApplicationLink("upyog-ui/citizen/family/family-summary/$familyId");
         userClient = mock(UserClient.class);
         mapper = new FamilyNotificationMapper(settings, userClient);
     }
@@ -100,12 +102,46 @@ class FamilyNotificationMapperTest {
         assertEquals("APPLY", notification.getAction());
         assertEquals("PENDING_FOR_APPROVAL", notification.getApplicationStatus());
         assertEquals("family-service", notification.getModuleCode());
-        assertEquals("FAM-APP-1", notification.getPlaceholders().get("APPLICATION_NUMBER"));
+        assertEquals("FAM-APP-1",
+                notification.getPlaceholders().get(NotificationPlaceholderKeys.APPLICATION_NUMBER));
         assertEquals("9999999999", notification.getRecipients().get(0).getMobileNumber());
         assertEquals("Asha", notification.getRecipients().get(0).getName());
         assertEquals("asha@example.com", notification.getRecipients().get(0).getEmailId());
         assertEquals("https://staging.example.org/upyog-ui/citizen/family/family-summary/FAM-1",
-                notification.getPlaceholders().get("PORTAL_LINK"));
+                notification.getPlaceholders().get(NotificationPlaceholderKeys.PORTAL_LINK));
+    }
+
+    @Test
+    void portalLinkUsesViewApplicationLinkProperty() {
+        when(userClient.searchUsersByUuids(anyList(), any())).thenReturn(Map.of(
+                "user-1", CitizenProfile.builder().uuid("user-1").name("Asha").mobileNumber("9999999999").build()));
+
+        NotificationSettings linkSettings = new NotificationSettings();
+        linkSettings.setBusinessModule("family-service");
+        linkSettings.setBusinessService("family-service");
+        linkSettings.setUiHost("https://custom.portal");
+        linkSettings.setViewApplicationLink("custom-path/family/$familyId/details");
+        FamilyNotificationMapper linkMapper = new FamilyNotificationMapper(linkSettings, userClient);
+
+        Family family = Family.builder()
+                .tenantId("pg.citya")
+                .familyId("FAM-99")
+                .applicationNo("APP-99")
+                .applicationStatus("APPROVED")
+                .headUserUuid("user-1")
+                .members(List.of(FamilyMember.builder().userUuid("user-1").isHead(true).active(true).build()))
+                .workflow(Workflow.builder().action("APPROVE").build())
+                .build();
+
+        String portalLink = linkMapper.map(FamilyRequest.builder()
+                        .requestInfo(new RequestInfo())
+                        .family(family)
+                        .build())
+                .orElseThrow()
+                .getPlaceholders()
+                .get(NotificationPlaceholderKeys.PORTAL_LINK);
+
+        assertEquals("https://custom.portal/custom-path/family/FAM-99/details", portalLink);
     }
 
     @Test

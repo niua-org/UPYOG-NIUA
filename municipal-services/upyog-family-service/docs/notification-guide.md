@@ -147,7 +147,12 @@ Never commit real tokens. Include `hi_IN` (and other locale) rows in the same `m
 
 ## Citizen view link
 
-In-app “view application” actions use `egov.usr.events.view.application.link`, defaulting to `upyog-ui/citizen/family/family-summary/$familyId`, which matches the UI route `FAMILY_SUMMARY` in the family module. `$mobile` is not substituted (avoids PII in persisted URLs).
+Configure the summary path once with `egov.usr.events.view.application.link` (default `upyog-ui/citizen/family/family-summary/$familyId`, matching UI `FAMILY_SUMMARY`). The same property drives:
+
+- in-app user-event view URLs (`NotificationUiLinks`); and
+- the `{PORTAL_LINK}` placeholder in SMS/email templates (`NotificationPortalLinks`).
+
+Supported tokens in the property value: `$familyId`, `$applicationNo`, `$tenantId`, `$businessService`. `$mobile` is not substituted.
 
 ## Recipient placeholders (citizens and employees)
 
