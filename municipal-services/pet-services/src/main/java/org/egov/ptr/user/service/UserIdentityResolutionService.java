@@ -85,6 +85,15 @@ public class UserIdentityResolutionService {
 	 */
 	public String resolveOrCreateUserUuid(RequestInfo requestInfo, String existingUserUuid, User userInput,
 			AddressV2 addressInput, String tenantId, boolean autoCreateFlag, String dob) {
+		User caller = requestInfo == null ? null : requestInfo.getUserInfo();
+		if (caller != null && PTRConstants.CITIZEN.equalsIgnoreCase(caller.getType())) {
+			String callerUuid = StringUtils.trimToNull(caller.getUuid());
+			if (callerUuid == null || (StringUtils.isNotBlank(existingUserUuid)
+					&& !callerUuid.equals(existingUserUuid.trim()))) {
+				throw new CustomException("UNAUTHORIZED_USER_UUID", "Caller is not authorized to specify userUuid");
+			}
+			existingUserUuid = callerUuid;
+		}
 		if (StringUtils.isNotBlank(existingUserUuid)) {
 			String uuid = existingUserUuid.trim();
 			if (StringUtils.isBlank(tenantId)) {
@@ -132,7 +141,7 @@ public class UserIdentityResolutionService {
 	private void authorizeSuppliedUserUuid(RequestInfo requestInfo, String uuid, String tenantId) {
 		User caller = requestInfo == null ? null : requestInfo.getUserInfo();
 		if (caller != null && PTRConstants.CITIZEN.equalsIgnoreCase(caller.getType())
-				&& uuid.equals(caller.getUuid())) {
+				&& uuid.equals(StringUtils.trimToNull(caller.getUuid()))) {
 			return;
 		}
 		if (caller != null && "EMPLOYEE".equalsIgnoreCase(caller.getType())

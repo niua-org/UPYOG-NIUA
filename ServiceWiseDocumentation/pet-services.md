@@ -142,6 +142,7 @@ sequenceDiagram
 - Create and detail responses return the decrypted email in `emailId`, not duplicated in `additionalInfo`. Configure `ptr.decryption.abac.enabled` explicitly for the deployment's decryption policy.
 - PET create requests without `userUuid` require applicant `dob` as `yyyy-MM-dd`. It is converted to egov-user's `dd/MM/yyyy` format only when a new citizen account is created, then removed from the PET persistence payload; existing citizen matches do not receive a DOB update.
 - To reuse an existing citizen without applicant name, mobile or DOB, send `userUuid` and its `addressId`. PET verifies the citizen is active in egov-user and the address belongs to them. Citizens may use only their own UUID; employees need the `PTR_CEMP` role for the city or state tenant.
+- For citizen callers, PET binds the application to the authenticated citizen even when `userUuid` is omitted; submitted name or mobile cannot select another citizen.
 - The PET contact encryption models are included in MDMS PR #380 alongside the detail-search access mappings.
 
 ### Repository locations

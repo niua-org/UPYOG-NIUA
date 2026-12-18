@@ -244,6 +244,46 @@ class UserIdentityResolutionServiceTest {
 	}
 
 	@Test
+	void resolveOrCreateUserUuid_citizenWithoutUuidUsesCallerRatherThanSubmittedMobile() {
+		RequestInfo caller = RequestInfo.builder()
+				.userInfo(User.builder().type("CITIZEN").uuid("user-1").build()).build();
+		User input = User.builder().name("Another Person").mobileNumber("9876543210").build();
+		when(serviceRequestRepository.fetchResult(any(), any()))
+				.thenReturn(users(CitizenUser.builder().uuid("user-1").tenantId("pg").build()));
+
+		assertThat(service.resolveOrCreateUserUuid(caller, null, input, null, "pg.citya", true, "1990-01-01"))
+				.isEqualTo("user-1");
+		verify(serviceRequestRepository).fetchResult(any(), argThat(request -> request instanceof Map<?, ?> map
+				&& List.of("user-1").equals(map.get("uuid")) && map.get("mobileNumber") == null));
+		verify(serviceRequestRepository, times(1)).fetchResult(any(), any());
+	}
+
+	@Test
+	void resolveOrCreateUserUuid_citizenWithoutCallerUuidIsRejected() {
+		RequestInfo caller = RequestInfo.builder().userInfo(User.builder().type("CITIZEN").build()).build();
+		User input = User.builder().name("Alice").mobileNumber("9876543210").build();
+
+		assertThatThrownBy(() -> service.resolveOrCreateUserUuid(caller, null, input, null, "pg.citya", true))
+				.isInstanceOf(CustomException.class)
+				.extracting(ex -> ((CustomException) ex).getCode()).isEqualTo("UNAUTHORIZED_USER_UUID");
+		verify(serviceRequestRepository, times(0)).fetchResult(any(), any());
+	}
+
+	@Test
+	void resolveOrCreateUserUuid_citizenNotFoundCannotUseMobileMatch() {
+		RequestInfo caller = RequestInfo.builder()
+				.userInfo(User.builder().type("CITIZEN").uuid("user-1").build()).build();
+		when(serviceRequestRepository.fetchResult(any(), any()))
+				.thenReturn(users(CitizenUser.builder().uuid("other").tenantId("pg").build()));
+
+		assertThatThrownBy(() -> service.resolveOrCreateUserUuid(caller, null,
+				User.builder().name("Other").mobileNumber("9876543210").build(), null, "pg.citya", true))
+				.isInstanceOf(CustomException.class)
+				.extracting(ex -> ((CustomException) ex).getCode()).isEqualTo(PTRConstants.INVALID_USER_UUID);
+		verify(serviceRequestRepository, times(1)).fetchResult(any(), any());
+	}
+
+	@Test
 	void resolveOrCreateUserUuid_employeeWithoutCounterRoleIsRejected() {
 		RequestInfo caller = RequestInfo.builder().userInfo(User.builder().type("EMPLOYEE").build()).build();
 		assertThatThrownBy(() -> service.resolveOrCreateUserUuid(caller, "user-1", null, null, "pg.citya", false))
