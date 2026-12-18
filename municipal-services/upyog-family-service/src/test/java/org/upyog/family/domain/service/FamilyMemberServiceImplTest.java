@@ -25,6 +25,7 @@ import org.upyog.family.web.contract.AddMemberRequest;
 import org.upyog.family.web.contract.AuditDetails;
 import org.upyog.family.web.contract.CitizenProfile;
 import org.upyog.family.web.contract.Family;
+import org.upyog.family.web.contract.FamilyDocument;
 import org.upyog.family.web.contract.FamilyMember;
 import org.upyog.family.web.contract.FamilySearchCriteria;
 import org.upyog.family.web.contract.JoinFamilyRequest;
@@ -155,6 +156,35 @@ class FamilyMemberServiceImplTest {
         assertNotNull(joined.getId());
         assertNotNull(joined.getMemberId());
         assertEquals("DAUGHTER", joined.getRelationshipWithHead());
+        verify(kafkaProducer).push(any(), any());
+    }
+
+    @Test
+    @DisplayName("Should attach supplied family documents when joining a family")
+    void joinFamily_AttachesFamilyDocuments() {
+        FamilyDocument document = FamilyDocument.builder()
+                .documentType("SELF_ATTESTED_CERTIFICATE")
+                .filestoreId("file-store-id")
+                .build();
+        JoinFamilyRequest request = JoinFamilyRequest.builder()
+                .requestInfo(new RequestInfo())
+                .familyId("FAM-2026-0001")
+                .tenantId("pg.citya")
+                .applicantUserUuid("applicant-uuid-3")
+                .relationshipWithHead("DAUGHTER")
+                .txnId("OTP-1234")
+                .documents(Collections.singletonList(document))
+                .build();
+
+        when(familyRepository.findByFamilyIdAndTenantId("FAM-2026-0001", "pg.citya")).thenReturn(Optional.of(activeFamily));
+
+        Family result = memberService.joinFamily(request);
+
+        assertEquals(1, result.getDocuments().size());
+        assertEquals("FAM-2026-0001", result.getDocuments().get(0).getOwnerId());
+        assertEquals("FAMILY", result.getDocuments().get(0).getOwnerType());
+        assertEquals("pg.citya", result.getDocuments().get(0).getTenantId());
+        assertNotNull(result.getDocuments().get(0).getId());
         verify(kafkaProducer).push(any(), any());
     }
 

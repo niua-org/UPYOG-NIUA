@@ -9,6 +9,13 @@ import LinkButton from "../atoms/LinkButton";
 import CardCaption from "../atoms/CardCaption";
 import TextInput from "../atoms/TextInput";
 
+/**
+ * Card layout for form content and optional submit, skip, and add actions.
+ *
+ * @param {object} props Input-card props.
+ * @param {React.ReactNode} [props.submitBarNote] Optional content rendered immediately below the submit action.
+ * @returns {React.ReactElement} Form content inside a card.
+ */
 const InputCard = ({
   t,
   children,
@@ -22,7 +29,8 @@ const InputCard = ({
   onAdd,
   isMultipleAllow = false,
   cardStyle = {},
-  isMandatory
+  isMandatory,
+  submitBarNote
 }) => {
   const isMobile = window.Digit.Utils.browser.isMobile();
   // TODO: inputs handle
@@ -40,6 +48,7 @@ const InputCard = ({
       {texts?.cardText && <CardText>{t(texts.cardText)}</CardText>}
       {children}
       {texts.submitBarLabel ? <SubmitBar disabled={isDisable} submit={submit} label={t(texts.submitBarLabel)} onSubmit={onNext} /> : null}
+      {texts.submitBarLabel && submitBarNote}
       {texts.skipLabel ? <CardText className={isMobile ? "input-card-skip-text--mobile" : "input-card-skip-text--desktop"}> {t(texts.skipLabel)} </CardText> : null}
       {texts.skipText ? <LinkButton label={t(texts.skipText)} onClick={onSkip} /> : null}
       {isMultipleAllow && texts.addMultipleText ? <LinkButton label={t(texts.addMultipleText)} onClick={onAdd} /> : null}
@@ -53,6 +62,7 @@ InputCard.propTypes = {
   onNext: PropTypes.func,
   onSkip: PropTypes.func,
   onAdd: PropTypes.func,
+  submitBarNote: PropTypes.node,
   t: PropTypes.func,
 };
 

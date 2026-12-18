@@ -776,7 +776,12 @@ const buildUserActionCards = (aggregateData, t, navigate, tenantId, handlers = {
         statusVariant: "neutral",
         icon: getModuleIcon(draft?.businessService || draft?.serviceName || draft?.module),
         onClick: () => {
-          if (draft?.redirectUrl) navigate(draft.redirectUrl.replace("/digit-ui/", "/upyog-ui/"));
+          if (draft?.businessService === "FAMILY_ID") {
+            const draftId = draft?.draftId || draft?.id;
+            navigate(`/upyog-ui/citizen/family/create-family/info?draftId=${encodeURIComponent(draftId)}`);
+          } else if (draft?.redirectUrl) {
+            navigate(draft.redirectUrl.replace("/digit-ui/", "/upyog-ui/"));
+          }
         },
       })),
     });
@@ -1018,4 +1023,3 @@ function returnConstants(t, type, fn, navigate) {
 }
 
 export default Home;
-

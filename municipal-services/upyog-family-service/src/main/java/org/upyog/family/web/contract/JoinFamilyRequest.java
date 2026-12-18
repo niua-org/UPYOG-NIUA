@@ -90,6 +90,14 @@ public class JoinFamilyRequest {
     private FamilyMember member;
 
     /**
+     * Optional family-level documents attached as part of the join request, such as a self-attested form.
+     */
+    @Valid
+    @Builder.Default
+    @JsonProperty("documents")
+    private List<FamilyDocument> documents = new ArrayList<>();
+
+    /**
      * Enriched citizen demographic profile and identity proof documents.
      * <p>Acts as the single source of truth for citizen demographics (name, mobile, gender, dob, photo,
      * caste, divyang status) adhering to 3NF architecture and avoiding field duplication at the outer layer.</p>

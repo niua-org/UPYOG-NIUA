@@ -30,6 +30,11 @@ const Urls = {
 
   InboxSearch: "/inbox/v1/_search",
 
+  draft: {
+    save: "/upyog-draft-service/draft/v1/_save",
+    search: "/upyog-draft-service/draft/v1/_search",
+  },
+
   UserSearch: "/user/_search",
   UserLogout: "/user/_logout",
   UserCreate: "/user/users/_createnovalidate",
