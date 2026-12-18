@@ -25,6 +25,13 @@ public class PetAdditionalInfoEncryptionService {
 	private final String stateLevelTenantId;
 	private final boolean abacEnabled;
 
+	/**
+	 * Creates the contact encryption service.
+	 *
+	 * @param encryptionService encryption client for application contact fields
+	 * @param stateLevelTenantId tenant used by the encryption policy
+	 * @param abacEnabled whether decryption enforces role-based access
+	 */
 	public PetAdditionalInfoEncryptionService(EncryptionService encryptionService,
 			@Value("${state.level.tenant.id}") String stateLevelTenantId,
 			@Value("${ptr.decryption.abac.enabled}") boolean abacEnabled) {
@@ -112,6 +119,7 @@ public class PetAdditionalInfoEncryptionService {
 		return encrypted;
 	}
 
+	/** Encrypts application contact fields and reports encryption failures. */
 	private PetRegistrationApplication encryptContact(PetRegistrationApplication contactInfo, String applicationId) {
 		if (StringUtils.isBlank(applicationId)) {
 			throw new CustomException(PTRConstants.PET_CONTACT_ENCRYPTION_FAILED,
@@ -178,6 +186,7 @@ public class PetAdditionalInfoEncryptionService {
 		return decrypted;
 	}
 
+	/** Decrypts application contact fields under the configured access policy. */
 	private PetRegistrationApplication decryptContact(PetRegistrationApplication encrypted, String applicationId,
 			RequestInfo requestInfo) {
 		if (StringUtils.isBlank(applicationId)) {
@@ -204,6 +213,7 @@ public class PetAdditionalInfoEncryptionService {
 		return contactInfo;
 	}
 
+	/** Validates and trims a submitted contact value. */
 	private String readString(Object value) {
 		if (value == null) {
 			return null;
@@ -214,6 +224,7 @@ public class PetAdditionalInfoEncryptionService {
 		return StringUtils.trimToNull(text);
 	}
 
+	/** Validates the type of an encrypted contact value read from storage. */
 	private String readStoredString(Object value) {
 		if (value == null) {
 			return null;
@@ -226,15 +237,18 @@ public class PetAdditionalInfoEncryptionService {
 		return text;
 	}
 
+	/** Builds the error for unsupported or invalid submitted contact fields. */
 	private CustomException invalidAdditionalInfo() {
 		return new CustomException(PTRConstants.INVALID_ADDITIONAL_INFO, PTRConstants.INVALID_ADDITIONAL_INFO_MESSAGE);
 	}
 
+	/** Builds the error returned when contact encryption fails. */
 	private CustomException encryptionFailed() {
 		return new CustomException(PTRConstants.PET_CONTACT_ENCRYPTION_FAILED,
 				PTRConstants.PET_CONTACT_ENCRYPTION_FAILED_MESSAGE);
 	}
 
+	/** Builds the error returned when contact decryption fails. */
 	private CustomException decryptionFailed() {
 		return new CustomException(PTRConstants.PET_CONTACT_DECRYPTION_FAILED,
 				PTRConstants.PET_CONTACT_DECRYPTION_FAILED_MESSAGE);

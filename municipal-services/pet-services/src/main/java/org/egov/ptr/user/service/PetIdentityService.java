@@ -239,6 +239,7 @@ public class PetIdentityService {
 				&& application.getMobileNumber().equals(caller.getMobileNumber());
 	}
 
+	/** Resolves the address reference or reports an address-specific failure. */
 	private Long resolveAddress(RequestInfo requestInfo, PetRegistrationApplication application, String userUuid,
 			AddressV2 addressInput) {
 		if (addressInput == null && application.getAddressId() == null) {
@@ -260,6 +261,7 @@ public class PetIdentityService {
 		}
 	}
 
+	/** Overlays resolved citizen details, retaining legacy fields when the user is unavailable. */
 	private void applyUser(PetRegistrationApplication application, CitizenUser user) {
 		if (StringUtils.isBlank(application.getUserUuid())) {
 			return;
@@ -274,6 +276,7 @@ public class PetIdentityService {
 		application.setEmailId(user.getEmailId());
 	}
 
+	/** Overlays the referenced user address while retaining module-owned address fields. */
 	private void applyAddress(PetRegistrationApplication application, Map<Long, AddressV2> addresses) {
 		if (application.getAddressId() == null) {
 			return;
@@ -287,6 +290,7 @@ public class PetIdentityService {
 		application.setAddress(userAddressMapper.overlay(resolved, application.getAddress()));
 	}
 
+	/** Copies the submitted address before the persister payload is stripped. */
 	private Address copyOf(Address source) {
 		if (source == null) {
 			return null;

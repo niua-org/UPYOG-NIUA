@@ -118,6 +118,7 @@ public class UserIdentityResolutionService {
 		return resolvedUuid;
 	}
 
+	/** Restricts supplied citizen references to the citizen or an authorized counter employee. */
 	private void authorizeSuppliedUserUuid(RequestInfo requestInfo, String uuid, String tenantId) {
 		User caller = requestInfo == null ? null : requestInfo.getUserInfo();
 		if (caller != null && PTRConstants.CITIZEN.equalsIgnoreCase(caller.getType())
@@ -256,6 +257,7 @@ public class UserIdentityResolutionService {
 		return addressesMap;
 	}
 
+	/** Rejects an address reference that does not belong to the resolved citizen. */
 	private void verifyAddressOwnership(RequestInfo requestInfo, String userUuid, String tenantId, Long addressId) {
 		if (StringUtils.isBlank(userUuid)) {
 			throw new CustomException(PTRConstants.INVALID_ADDRESS_ID, PTRConstants.INVALID_ADDRESS_ID_MESSAGE);
@@ -268,6 +270,7 @@ public class UserIdentityResolutionService {
 		}
 	}
 
+	/** Finds a matching address after egov-user reports a duplicate. */
 	private Long findExistingAddressId(RequestInfo requestInfo, String userUuid, String tenantId,
 			AddressV2 addressInput) {
 		AddressSearchRequest searchRequest = AddressSearchRequest.builder().requestInfo(requestInfo).uuid(userUuid)
@@ -286,6 +289,7 @@ public class UserIdentityResolutionService {
 		return null;
 	}
 
+	/** Retrieves the addresses returned by egov-user for the search request. */
 	private List<AddressV2> searchAddresses(AddressSearchRequest request) {
 		StringBuilder uri = new StringBuilder(config.getUserHost()).append(config.getUserAddressSearchEndpoint());
 		AddressResponse response = serviceRequestRepository.fetchResult(uri, request)
@@ -296,15 +300,18 @@ public class UserIdentityResolutionService {
 		return response.getAddress();
 	}
 
+	/** Searches citizens without a username filter. */
 	private List<CitizenUser> searchUsers(RequestInfo requestInfo, String tenantId, String mobileNumber, String name,
 			List<String> uuids) {
 		return searchUsers(requestInfo, tenantId, mobileNumber, name, uuids, null);
 	}
 
+	/** Searches citizens by username when a mobile search has no match. */
 	private List<CitizenUser> searchUsersByUsername(RequestInfo requestInfo, String tenantId, String username) {
 		return searchUsers(requestInfo, tenantId, null, null, null, username);
 	}
 
+	/** Requests citizen records from egov-user using the supplied filters. */
 	private List<CitizenUser> searchUsers(RequestInfo requestInfo, String tenantId, String mobileNumber, String name,
 			List<String> uuids, String username) {
 		Map<String, Object> searchRequest = new LinkedHashMap<>();
@@ -351,6 +358,7 @@ public class UserIdentityResolutionService {
 		throw new CustomException(PTRConstants.USER_IDENTITY_CONFLICT, PTRConstants.USER_IDENTITY_CONFLICT_MESSAGE);
 	}
 
+	/** Checks whether a returned user's tenant is compatible with the state tenant. */
 	private boolean tenantMatches(String userTenantId, String stateTenantId) {
 		if (StringUtils.isBlank(userTenantId)) {
 			return true;
@@ -361,6 +369,7 @@ public class UserIdentityResolutionService {
 		return userTenantId.equals(stateTenantId) || userTenantId.startsWith(stateTenantId + ".");
 	}
 
+	/** Normalizes whitespace and case before comparing citizen names. */
 	private String normalizeName(String name) {
 		if (name == null) {
 			return "";
@@ -368,6 +377,7 @@ public class UserIdentityResolutionService {
 		return name.trim().toLowerCase().replaceAll("\\s+", " ");
 	}
 
+	/** Extracts the state-level tenant from a city or state tenant identifier. */
 	private String toStateTenant(String tenantId) {
 		if (StringUtils.isBlank(tenantId)) {
 			return null;
