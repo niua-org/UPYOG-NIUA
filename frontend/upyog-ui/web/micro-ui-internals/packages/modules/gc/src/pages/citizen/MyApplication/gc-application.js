@@ -1,37 +1,49 @@
 import React from "react";
-import { Card, KeyNote, SubmitBar } from "@nudmcdgnpm/digit-ui-react-components";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
-
-
-// Garbage Collection Application Component
-// This component displays the details of an application and provides options to view the summary or make a payment.
+import { isApprovedApplicationStatus, isPaymentPendingStatus, getStatusBadgeClass } from "../../../utils";
 
 /**
- * GCApplication Component
+ * GCApplication Component (Preview Card)
  * 
- * Displays a summary card for a single GC application in the citizen's "My Applications" list.
- * Shows application number, applicant name, and status. Provides buttons to view details
- * and optionally make a payment if the application status is PENDING_FOR_PAYMENT.
- * 
- * Props:
- * - `application`: The application object containing applicant details, status, etc.
- * - `tenantId`: Current tenant ID for payment navigation
+ * Displays a summary preview card for a single GC application in Citizen "My Applications".
+ * Styled using the modern property card layout from Property Tax Assessment (pt-citizen-prop-card),
+ * utilizing existing premade styles without modifying packages/css:
+ * - Top accent gradient bar and card hover animations
+ * - Header with Application Number label & value, Property Type badge, and Status pill (no bin icon)
+ * - Info grid with field-specific SVG icons:
+ * - Bottom action buttons matching PT view-details and make-payment styles
  */
 const GCApplication = ({ application, tenantId }) => {
   const { t } = useTranslation();
   const navigate = Digit.Hooks.useCustomNavigate();
 
-  const name = application?.name;
-  const mobileNumber = application?.mobileNumber;
+  const applicant = application?.ownerDetails?.[0] || {};
+  const mobileNumber = applicant?.mobileNumber || application?.mobileNumber || t("CS_NA");
 
-  const appNo = application?.grbgApplication?.applicationNo || application?.grbgApplicationNumber || application?.applicationNo;
-  const appStatus = application?.grbgApplication?.status || application?.applicationStatus || application?.status;
+  const appNo = application?.applicationNo || t("CS_NA");
+  const garbageNo = application?.garbageNo || null;
+  const appStatus = application?.status || t("CS_NA");
+  const connectionStatus = application?.connectionStatus || null;
 
   const propertyId = application?.propertyId;
-  const collectionUnit = application?.grbgCollectionUnits?.[0] || {};
+  const collectionUnit = application?.garbageSpecification || {};
+  const oldGarbageNo = collectionUnit?.oldGarbageNo || collectionUnit?.oldGarbageId || null;
   const category = collectionUnit?.category;
-  const typeOfCollection = collectionUnit?.unitType;
+  const typeOfCollection = collectionUnit?.collectionType || collectionUnit?.typeOfCollection;
+  const propertyType = collectionUnit?.propertyType || collectionUnit?.propertyOwnerType;
+  const isTenantApp = propertyType === "TENANT" || application?.isOwner === false;
+  const coOwners = Array.isArray(application?.additionalDetail?.coOwners) ? application.additionalDetail.coOwners : [];
+  const primaryOwner = coOwners.find((co) => co?.isPrimary) || coOwners[0];
+  const personName = applicant?.applicantName || application?.name || primaryOwner?.name || t("CS_NA");
+  const dueDate = application?.dueDate;
+  const paymentStatus = application?.paymentStatus;
+  const paymentAmount = application?.paymentAmount;
+
+  const isApplicationApproved = isApprovedApplicationStatus(appStatus);
+
+  const isPaymentPending = isPaymentPendingStatus(paymentStatus);
+  const hasDue = isPaymentPending && paymentAmount !== undefined && paymentAmount !== null && Number(paymentAmount) > 0;
 
   const handleMakePayment = () => {
     navigate(`/upyog-ui/citizen/payment/my-bills/garbage-service/${appNo}`);
@@ -41,29 +53,130 @@ const GCApplication = ({ application, tenantId }) => {
     navigate(`/upyog-ui/citizen/gc/edit/${appNo}`);
   };
 
-  return (
-    <Card className="gc-gc-application-card">
-      <KeyNote keyValue={t("GC_APPLICATION_NUMBER_LABEL")} note={appNo || t("CS_NA")} />
-      <KeyNote keyValue={t("GC_NAME")} note={name || t("CS_NA")} />
-      <KeyNote keyValue={t("GC_MOBILE_NUMBER")} note={mobileNumber || t("CS_NA")} />
-      {propertyId && <KeyNote keyValue={t("GC_PROPERTY_ID")} note={propertyId} />}
-      {category && <KeyNote keyValue={t("GC_CATEGORY")} note={t(category)} />}
-      {typeOfCollection && <KeyNote keyValue={t("GC_TYPE_OF_COLLECTION")} note={t(typeOfCollection)} />}
-      <KeyNote keyValue={t("GC_APPLICATION_STATUS_LABEL")} note={appStatus ? t(`GC_STATUS_${appStatus}`) : t("CS_NA")} />
-      {application?.dueDate && <KeyNote keyValue={t("GC_DUE_DATE")} note={application.dueDate} />}
+  const renderField = (label, value, isMuted = false) => (
+    <div className="app-details-kv-cell">
+      <p className="app-details-kv-label">{label}</p>
+      <p className={`app-details-kv-value ${isMuted ? "muted" : ""}`}>{value}</p>
+    </div>
+  );
 
-      <div className="gc-btn-row">
-        <Link to={`/upyog-ui/citizen/gc/application-details/${encodeURIComponent(appNo)}`}>
-          <SubmitBar label={t("CS_VIEW_DETAILS")} />
-        </Link>
-        {appStatus === "PENDING_FOR_PAYMENT" && (
-          <SubmitBar label={t("CS_APPLICATION_DETAILS_MAKE_PAYMENT")} onSubmit={handleMakePayment} />
+  const submittedOn = application?.auditDetails?.createdTime
+    ? Digit?.DateUtils?.ConvertEpochToDate?.(Number(application.auditDetails.createdTime))
+    : null;
+
+  return (
+    <div className="gc-app-card">
+      {/* Card Header */}
+      <div className="gc-app-card-header">
+        <div className="gc-app-card-id-block">
+          <span className="app-details-header-label">{t("GC_APPLICATION_NUMBER_LABEL")}</span>
+          <div className="gc-app-card-id-row">
+            <span className="gc-app-card-number">{appNo}</span>
+            {propertyType && (
+              <span className={`gc-role-pill ${propertyType === "OWNER" ? "primary" : "success"}`}>
+                {propertyType}
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="gc-app-card-badges">
+          <div className={`app-details-status-badge ${getStatusBadgeClass(appStatus)}`}>
+            <span className="app-details-status-dot" />
+            <span>{t(`GC_STATUS_${appStatus}`)}</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Card Body: Responsive Multi-Column Grid */}
+      <div className="gc-app-card-kv-grid">
+        {renderField(t("GC_GARBAGE_NUMBER_LABEL"), garbageNo || t("CS_NA"), !garbageNo)}
+
+        {oldGarbageNo && renderField(t("GC_OLD_GARBAGE_ID"), oldGarbageNo)}
+
+        {isTenantApp
+          ? renderField(t("GC_TENANT_NAME"), personName, personName === t("CS_NA"))
+          : renderField(t("GC_OWNER_NAME"), personName, personName === t("CS_NA"))}
+
+        {renderField(t("GC_MOBILE_NUMBER"), mobileNumber, mobileNumber === t("CS_NA"))}
+
+        {propertyId && renderField(t("GC_PROPERTY_ID"), propertyId)}
+
+        {category && renderField(t("GC_CATEGORY"), t(category))}
+
+        {typeOfCollection && renderField(t("GC_TYPE_OF_COLLECTION"), t(typeOfCollection))}
+
+        <div className="app-details-kv-cell">
+          <p className="app-details-kv-label">
+            {isApplicationApproved && dueDate ? `${t("GC_DUE_DATE")}: ${dueDate}` : t("CS_COMMON_AMOUNT_DUE")}
+          </p>
+          <p className="app-details-kv-value">
+            {isApplicationApproved && paymentAmount !== undefined && paymentAmount !== null ? (
+              <span className={`gc-role-pill ${hasDue ? "" : "success"}`}>{`₹${paymentAmount}`}</span>
+            ) : (
+              <span className="gc-role-pill neutral">{t("CS_NA")}</span>
+            )}
+          </p>
+        </div>
+
+        {paymentStatus && (
+          <div className="app-details-kv-cell">
+            <p className="app-details-kv-label">{t("GC_PAYMENT_STATUS")}</p>
+            <p className="app-details-kv-value">
+              <span className={`gc-role-pill ${paymentStatus === "PAID" ? "success" : ""}`}>
+                {t(`GC_PAYMENT_${paymentStatus}`)}
+              </span>
+            </p>
+          </div>
         )}
-        {appStatus === "EDIT_APPLICATION" && (
-          <SubmitBar label={t("GC_EDIT_APPLICATION")} onSubmit={handleEditApplication} />
+
+        {connectionStatus && (
+          <div className="app-details-kv-cell">
+            <p className="app-details-kv-label">{t("GC_CONNECTION_STATUS")}</p>
+            <p className="app-details-kv-value">
+              <span className={`gc-role-pill ${connectionStatus === "ACTIVE" ? "success" : ""}`}>
+                {t(`GC_STATUS_${connectionStatus}`)}
+              </span>
+            </p>
+          </div>
         )}
       </div>
-    </Card>
+
+      {/* Card Footer */}
+      <div className="gc-app-card-footer">
+        {submittedOn && submittedOn !== "NA" && (
+          <span className="app-details-header-meta">
+            <span>{t("SUBMITTED_ON")}: {submittedOn}</span>
+          </span>
+        )}
+        <div className="gc-app-card-actions">
+          <Link
+            to={`/upyog-ui/citizen/gc/application-details/${appNo}`}
+            className="gc-app-btn primary-outline"
+          >
+            {t("CS_VIEW_DETAILS")}
+          </Link>
+          {isApplicationApproved && isPaymentPending && (
+            <button
+              type="button"
+              className="gc-app-btn pay"
+              onClick={handleMakePayment}
+            >
+              {t("CS_APPLICATION_DETAILS_MAKE_PAYMENT")}
+            </button>
+          )}
+          {appStatus === "EDIT_APPLICATION" && (
+            <button
+              type="button"
+              className="gc-app-btn edit"
+              onClick={handleEditApplication}
+            >
+              {t("GC_EDIT_APPLICATION")}
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
   );
 };
 

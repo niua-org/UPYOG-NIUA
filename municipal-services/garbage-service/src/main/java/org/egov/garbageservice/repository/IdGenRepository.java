@@ -15,7 +15,7 @@ import java.util.List;
 
 /**
  * Calls egov-idgen service to generate unique, platform-standard IDs.
- * Replaces hardcoded application number generation in GarbageAccountService.
+ * Generates application, garbage, and connection-request numbers for a garbage application.
  */
 @Repository
 public class IdGenRepository {
