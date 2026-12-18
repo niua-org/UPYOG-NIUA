@@ -1,4 +1,4 @@
-import { CardSectionHeader, CheckPoint, ConnectingCheckPoints, Loader, SubmitBar } from "@nudmcdgnpm/digit-ui-react-components";
+import { CheckPoint, ConnectingCheckPoints, Loader, SubmitBar } from "@nudmcdgnpm/digit-ui-react-components";
 import React, { Fragment } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
@@ -47,14 +47,14 @@ const ViewTimeline = (props) => {
     window.open(thumbnailsToShow?.fullImage?.[0], "_blank");
   }
 
-  const getTimelineCaptions = (checkpoint) => {
+  const getTimelineCaption = (checkpoint) => {
 
     if (checkpoint.state === "OPEN") {
       const caption = {
         date: checkpoint?.auditDetails?.lastModified,
         source: props.application?.channel || "",
       };
-      return <Caption data={caption} />;
+      return caption;
     }
     else if (checkpoint.state) {
       const caption = {
@@ -65,45 +65,60 @@ const ViewTimeline = (props) => {
         wfComment: checkpoint.wfComment,
         thumbnailsToShow: checkpoint?.thumbnailsToShow,
       };
-      return <Caption data={caption} OpenImage={OpenImage} />;
+      return caption;
     }
 
 
     else {
       const caption = {
-        date: Digit.DateUtils.ConvertTimestampToDate(props.application?.auditDetails.lastModified),
+        date: Digit.DateUtils.ConvertTimestampToDate(props.application?.auditDetails?.lastModified),
         name: checkpoint?.assigner?.name,
         comment: t(checkpoint?.comment),
       };
-      return <Caption data={caption} />;
+      return caption;
     }
+  };
+
+  const renderCheckpoint = (checkpoint, index, label) => {
+    const { date, ...details } = getTimelineCaption(checkpoint);
+    return (
+      <CheckPoint
+        isCompleted={index === 0}
+        label={props.hideHeading ? (
+          <span className="sv-timeline-event">
+            <strong>{label}</strong>
+            {date && <span>{date}</span>}
+          </span>
+        ) : label}
+        customChild={<Caption data={props.hideHeading ? details : { date, ...details }} OpenImage={OpenImage} />}
+      />
+    );
   };
 
   const showNextActions = (nextActions) => {
     let nextAction = nextActions[0];
     const next = nextActions.map((action) => action.action);
     if (next.includes("PAY") || next.includes("EDIT")) {
-      let currentIndex = next.indexOf("EDIT") || next.indexOf("PAY");
-      currentIndex = currentIndex != -1 ? currentIndex : next.indexOf("PAY");
+      const editIndex = next.indexOf("EDIT");
+      const currentIndex = editIndex > 0 ? editIndex : next.indexOf("PAY");
       nextAction = nextActions[currentIndex];
     }
-    switch (nextAction?.action) {
-      case "PAY":
-        return (
-          props?.userType === 'citizen'
-            ? (
-              <div style={{ marginTop: "1em", bottom: "0px", width: "100%", marginBottom: "1.2em" }}>
-                <Link
-                  to={{ pathname: `/sv-ui/citizen/payment/my-bills/sv-services/${props?.application?.applicationNo}`, state: { tenantId: props.application.tenantId, applicationNumber: props?.application?.applicationNo } }}
-                >
-                  <SubmitBar label={t("CS_APPLICATION_DETAILS_MAKE_PAYMENT")} />
-                </Link>
-              </div>
-            ) : null
-        );
-      default:
-        return null;
-    }
+    if (nextAction?.action !== "PAY" || props.userType !== "citizen") return null;
+
+    const { applicationNo, tenantId } = props.application;
+    const paymentPath = `/sv-ui/citizen/payment/my-bills/sv-services/${applicationNo}`;
+    const state = { tenantId, applicationNumber: applicationNo };
+    const label = t("CS_APPLICATION_DETAILS_MAKE_PAYMENT");
+
+    return props.hideHeading ? (
+      <div className="sv-timeline-actions">
+        <Link className="sv-timeline-payment" to={paymentPath} state={state}>{label}</Link>
+      </div>
+    ) : (
+      <div className="sv-timeline-submit">
+        <Link to={paymentPath} state={state}><SubmitBar label={label} /></Link>
+      </div>
+    );
   };
 
   if (isLoading) {
@@ -114,43 +129,25 @@ const ViewTimeline = (props) => {
     <React.Fragment>
       {!isLoading && (
         <Fragment>
-          {data?.timeline?.length > 0 && (
-            <CardSectionHeader style={{ marginBottom: "16px", marginTop: "32px" }}>
+          {!props.hideHeading && data?.timeline?.length > 0 && (
+            <header className="card-section-header sv-timeline-heading">
               {t("CS_APPLICATION_DETAILS_APPLICATION_TIMELINE")}
-            </CardSectionHeader>
+            </header>
           )}
-          {data?.timeline && data?.timeline?.length === 1 ? (
-            <CheckPoint
-              isCompleted={true}
-              label={t((data?.timeline[0]?.state && `WF_${businessService}_${data.timeline[0].state}`) || "NA")}
-              customChild={getTimelineCaptions(data?.timeline[0])}
-            />
-          ) : (
-            <ConnectingCheckPoints>
-              {data?.timeline &&
-                data?.timeline.map((checkpoint, index, arr) => {
-
-                  let timelineStatusPostfix = "";
-                  return (
-                    <React.Fragment key={index}>
-                      <CheckPoint
-                        keyValue={index}
-                        isCompleted={index === 0}
-                        //label={checkpoint.state ? t(`WF_${businessService}_${checkpoint.state}`) : "NA"}
-                        label={t(
-                          `SV_${data?.processInstances[index].state?.["state"]
-                          }${timelineStatusPostfix}`
-                        )}
-                        customChild={getTimelineCaptions(checkpoint)}
-                      />
-                    </React.Fragment>
-                  );
+          {data?.timeline?.length === 1
+            ? renderCheckpoint(data.timeline[0], 0, t(data.timeline[0].state ? `WF_${businessService}_${data.timeline[0].state}` : "NA"))
+            : (
+              <ConnectingCheckPoints>
+                {data?.timeline?.map((checkpoint, index) => {
+                  const state = data.processInstances?.[index]?.state?.state;
+                  const label = t(state ? `SV_${state}` : checkpoint.state ? `WF_${businessService}_${checkpoint.state}` : "NA");
+                  return <Fragment key={index}>{renderCheckpoint(checkpoint, index, label)}</Fragment>;
                 })}
-            </ConnectingCheckPoints>
-          )}
+              </ConnectingCheckPoints>
+            )}
         </Fragment>
       )}
-      {data && showNextActions(data?.nextActions)}
+      {data?.nextActions?.length > 0 && showNextActions(data.nextActions)}
     </React.Fragment>
   );
 };

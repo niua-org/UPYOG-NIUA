@@ -4,21 +4,19 @@
   @apply mb-lg;
 
   input {
-    @apply border-solid border-input-border outline-none text-form-field text-text-primary text-center;
-    flex: 0 0 32px;
-    width: 32px;
-    height: 36px;
-    aspect-ratio: auto;
+    @apply border-2 border-solid border-input-border outline-none h-10 w-10 text-form-field text-text-primary mr-sm mb-sm text-center;
+    width: 36px;
+    height: 40px;
     margin: 0;
     border-width: 1px;
-    border-radius: var(--border-radius-md);
+    border-radius: 6px;
     font-size: 18px;
     font-weight: 600;
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
 
     &:focus {
-      border-color: var(--primary-main);
-      box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary-main) 12%, transparent);
+      border-color: #a82227;
+      box-shadow: 0 0 0 3px rgba(168, 34, 39, 0.12);
     }
   }
   input::-webkit-outer-spin-button,

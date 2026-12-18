@@ -31,12 +31,22 @@ import { TelePhone, DisplayPhotos } from "@nudmcdgnpm/digit-ui-react-components"
 const Caption = ({ data, OpenImage }) => {
   const { t } = useTranslation();
   return (
-    <div>
-      {data.date && <p>{data.date}</p>}
-      <p>{data.name}</p>
-      {data.mobileNumber && <TelePhone mobile={data.mobileNumber} />}
+    <div className="sv-timeline-caption">
+      {data.date && <p className="sv-timeline-date">{data.date}</p>}
+      {(data.name || data.mobileNumber) && (
+        <div className="sv-timeline-contact">
+          {data.name && <p>{data.name}</p>}
+          {data.mobileNumber && <TelePhone mobile={data.mobileNumber} />}
+        </div>
+      )}
       {data.source && <p>{t("ES_APPLICATION_DETAILS_APPLICATION_CHANNEL_" + data.source.toUpperCase())}</p>}
-      {data.comment && <Reason otherComment={data?.otherComment} headComment={data?.comment}></Reason>}
+      {data.comment && (
+        <div className="TLComments">
+          <h3>{t("WF_COMMON_COMMENTS")}</h3>
+          <p>{data.comment}</p>
+          {data.otherComment && <p>{data.otherComment}</p>}
+        </div>
+      )}
       {data?.wfComment ? <div>{data?.wfComment?.map((e, index) =>
         <div key={index} className="TLComments">
           <h3>{t("WF_COMMON_COMMENTS")}</h3>
