@@ -5,14 +5,15 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.util.HtmlUtils;
 import org.upyog.family.notification.model.NotificationContext;
 import org.upyog.family.notification.model.NotificationRecipient;
+import org.upyog.family.notification.model.NotificationRecipientAudience;
 import org.upyog.family.notification.spi.MessageRenderer;
 
 import java.util.Map;
 
 /**
  * Replaces {@code {TOKEN}} placeholders. Shared tokens come from the context.
- * Recipient tokens ({@code {APPLICANT_NAME}}, {@code {1}}, {@code {MOBILE_NUMBER}}, {@code {EMAIL}})
- * are applied per person.
+ * Recipient tokens ({@code {RECIPIENT_NAME}}, legacy {@code {APPLICANT_NAME}}, {@code {1}},
+ * {@code {MOBILE_NUMBER}}, {@code {EMAIL}}) are applied per person.
  */
 @Component
 public class PlaceholderMessageRenderer implements MessageRenderer {
@@ -35,10 +36,14 @@ public class PlaceholderMessageRenderer implements MessageRenderer {
             }
         }
         if (recipient != null) {
-            String name = StringUtils.defaultIfBlank(recipient.getName(), "Citizen");
+            String name = NotificationRecipientNames.displayName(recipient);
+            message = replace(message, "RECIPIENT_NAME", name, escapePlaceholderValues);
             message = replace(message, "APPLICANT_NAME", name, escapePlaceholderValues);
             message = replace(message, "1", name, escapePlaceholderValues);
             message = replace(message, "OWNER_NAME", name, escapePlaceholderValues);
+            if (recipient.getAudience() == NotificationRecipientAudience.EMPLOYEE) {
+                message = replace(message, "EMPLOYEE_NAME", name, escapePlaceholderValues);
+            }
             message = replace(message, "MOBILE_NUMBER", recipient.getMobileNumber(), escapePlaceholderValues);
             message = replace(message, "EMAIL", recipient.getEmailId(), escapePlaceholderValues);
             message = replace(message, "USER_UUID", recipient.getUserUuid(), escapePlaceholderValues);

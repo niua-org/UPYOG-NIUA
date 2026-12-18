@@ -9,8 +9,11 @@ import org.upyog.family.notification.config.NotificationRecipientScope;
 import org.upyog.family.notification.config.NotificationSettings;
 import org.upyog.family.notification.model.NotificationContext;
 import org.upyog.family.notification.model.NotificationRecipient;
+import org.upyog.family.notification.model.NotificationRecipientAudience;
 import org.upyog.family.notification.spi.NotificationContextMapper;
+import org.upyog.family.notification.support.NotificationRecipientNames;
 import org.upyog.family.persistence.repository.UserClient;
+import org.upyog.family.util.FamilyConstants;
 import org.upyog.family.web.contract.CitizenProfile;
 import org.upyog.family.web.contract.Family;
 import org.upyog.family.web.contract.FamilyMember;
@@ -18,11 +21,13 @@ import org.upyog.family.web.contract.FamilyRequest;
 import org.upyog.family.web.contract.Workflow;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Builds a {@link NotificationContext} from a family create or update event.
@@ -77,9 +82,9 @@ public class FamilyNotificationMapper implements NotificationContextMapper<Famil
 
         String action = workflow.getAction().trim().toUpperCase(Locale.ROOT);
         String status = family.getApplicationStatus().trim().toUpperCase(Locale.ROOT);
-        List<NotificationRecipient> recipients = recipients(family, request.getRequestInfo());
+        List<NotificationRecipient> recipients = recipients(family, workflow, request.getRequestInfo());
         if (recipients.isEmpty()) {
-            log.info("{} No reachable members for family {}", settings.resolvedLogTag(), family.getFamilyId());
+            log.info("{} No reachable recipients for family {}", settings.resolvedLogTag(), family.getFamilyId());
             return Optional.empty();
         }
 
@@ -108,31 +113,79 @@ public class FamilyNotificationMapper implements NotificationContextMapper<Famil
                 .build());
     }
 
-    private List<NotificationRecipient> recipients(Family family, RequestInfo requestInfo) {
+    private List<NotificationRecipient> recipients(Family family, Workflow workflow, RequestInfo requestInfo) {
         List<NotificationRecipient> recipients = new ArrayList<>();
-        if (family.getMembers() == null) {
-            return recipients;
-        }
         NotificationRecipientScope scope = settings.recipientScope();
         String applicantUuid = applicantUuid(requestInfo);
-        for (FamilyMember member : family.getMembers()) {
-            if (member == null || Boolean.FALSE.equals(member.getActive())) {
+        if (family.getMembers() != null) {
+            for (FamilyMember member : family.getMembers()) {
+                if (member == null || Boolean.FALSE.equals(member.getActive())) {
+                    continue;
+                }
+                if (!matchesScope(member, family, applicantUuid, scope)) {
+                    continue;
+                }
+                if (StringUtils.isBlank(member.getUserUuid()) && StringUtils.isBlank(member.getMobileNumber())) {
+                    continue;
+                }
+                String name = StringUtils.defaultString(member.getName());
+                recipients.add(NotificationRecipient.builder()
+                        .userUuid(member.getUserUuid())
+                        .name(name)
+                        .mobileNumber(member.getMobileNumber())
+                        .audience(NotificationRecipientAudience.CITIZEN)
+                        .build());
+            }
+        }
+        appendEmployeeActor(recipients, scope, requestInfo);
+        appendWorkflowAssignees(recipients, workflow);
+        return enrich(recipients, requestInfo);
+    }
+
+    private void appendEmployeeActor(List<NotificationRecipient> recipients, NotificationRecipientScope scope,
+                                     RequestInfo requestInfo) {
+        if (scope != NotificationRecipientScope.HOF_AND_APPLICANT || requestInfo == null
+                || requestInfo.getUserInfo() == null) {
+            return;
+        }
+        User actor = requestInfo.getUserInfo();
+        if (!FamilyConstants.USER_TYPE_EMPLOYEE.equalsIgnoreCase(actor.getType())) {
+            return;
+        }
+        if (StringUtils.isBlank(actor.getUuid()) || containsUuid(recipients, actor.getUuid())) {
+            return;
+        }
+        recipients.add(NotificationRecipient.builder()
+                .userUuid(actor.getUuid())
+                .name(actor.getName())
+                .audience(NotificationRecipientAudience.EMPLOYEE)
+                .build());
+    }
+
+    private static void appendWorkflowAssignees(List<NotificationRecipient> recipients, Workflow workflow) {
+        if (workflow == null || workflow.getAssignes() == null) {
+            return;
+        }
+        Set<String> seen = new HashSet<>();
+        for (NotificationRecipient recipient : recipients) {
+            if (StringUtils.isNotBlank(recipient.getUserUuid())) {
+                seen.add(recipient.getUserUuid());
+            }
+        }
+        for (String assigneeUuid : workflow.getAssignes()) {
+            if (StringUtils.isBlank(assigneeUuid) || seen.contains(assigneeUuid)) {
                 continue;
             }
-            if (!matchesScope(member, family, applicantUuid, scope)) {
-                continue;
-            }
-            if (StringUtils.isBlank(member.getUserUuid()) && StringUtils.isBlank(member.getMobileNumber())) {
-                continue;
-            }
-            String name = StringUtils.defaultString(member.getName());
+            seen.add(assigneeUuid);
             recipients.add(NotificationRecipient.builder()
-                    .userUuid(member.getUserUuid())
-                    .name(name)
-                    .mobileNumber(member.getMobileNumber())
+                    .userUuid(assigneeUuid)
+                    .audience(NotificationRecipientAudience.EMPLOYEE)
                     .build());
         }
-        return enrich(recipients, requestInfo);
+    }
+
+    private static boolean containsUuid(List<NotificationRecipient> recipients, String uuid) {
+        return recipients.stream().anyMatch(r -> StringUtils.equals(r.getUserUuid(), uuid));
     }
 
     private static String applicantUuid(RequestInfo requestInfo) {
@@ -200,25 +253,50 @@ public class FamilyNotificationMapper implements NotificationContextMapper<Famil
     }
 
     private NotificationRecipient buildTrustedRecipient(NotificationRecipient recipient, CitizenProfile profile) {
+        NotificationRecipientAudience audience = recipient.getAudience() == null
+                ? NotificationRecipientAudience.CITIZEN
+                : recipient.getAudience();
         if (StringUtils.isNotBlank(recipient.getUserUuid())) {
             if (profile == null) {
-                return NotificationRecipient.builder()
+                NotificationRecipient partial = NotificationRecipient.builder()
                         .userUuid(recipient.getUserUuid())
-                        .name(StringUtils.defaultIfBlank(recipient.getName(), "Citizen"))
+                        .name(recipient.getName())
+                        .audience(audience)
+                        .build();
+                return NotificationRecipient.builder()
+                        .userUuid(partial.getUserUuid())
+                        .name(NotificationRecipientNames.displayName(partial))
+                        .audience(audience)
                         .build();
             }
-            return NotificationRecipient.builder()
+            NotificationRecipient withProfile = NotificationRecipient.builder()
                     .userUuid(recipient.getUserUuid())
-                    .name(StringUtils.defaultIfBlank(profile.getName(), "Citizen"))
+                    .name(StringUtils.defaultIfBlank(profile.getName(), recipient.getName()))
                     .mobileNumber(profile.getMobileNumber())
                     .emailId(profile.getEmailId())
+                    .audience(audience)
+                    .build();
+            return NotificationRecipient.builder()
+                    .userUuid(withProfile.getUserUuid())
+                    .name(NotificationRecipientNames.displayName(withProfile))
+                    .mobileNumber(withProfile.getMobileNumber())
+                    .emailId(withProfile.getEmailId())
+                    .audience(audience)
                     .build();
         }
-        return NotificationRecipient.builder()
+        NotificationRecipient local = NotificationRecipient.builder()
                 .userUuid(recipient.getUserUuid())
-                .name(StringUtils.defaultIfBlank(recipient.getName(), "Citizen"))
+                .name(recipient.getName())
                 .mobileNumber(recipient.getMobileNumber())
                 .emailId(recipient.getEmailId())
+                .audience(audience)
+                .build();
+        return NotificationRecipient.builder()
+                .userUuid(local.getUserUuid())
+                .name(NotificationRecipientNames.displayName(local))
+                .mobileNumber(local.getMobileNumber())
+                .emailId(local.getEmailId())
+                .audience(audience)
                 .build();
     }
 }

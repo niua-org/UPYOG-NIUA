@@ -11,6 +11,7 @@ import org.upyog.family.web.contract.Family;
 import org.upyog.family.web.contract.FamilyMember;
 import org.upyog.family.web.contract.FamilyRequest;
 import org.upyog.family.web.contract.Workflow;
+import org.upyog.family.notification.model.NotificationRecipientAudience;
 
 import java.util.List;
 import java.util.Map;
@@ -105,5 +106,36 @@ class FamilyNotificationMapperTest {
         assertEquals("asha@example.com", notification.getRecipients().get(0).getEmailId());
         assertEquals("https://staging.example.org/upyog-ui/citizen/family/family-summary/FAM-1",
                 notification.getPlaceholders().get("PORTAL_LINK"));
+    }
+
+    @Test
+    void includesWorkflowAssigneesAsEmployees() {
+        when(userClient.searchUsersByUuids(anyList(), any())).thenReturn(Map.of(
+                "user-1", CitizenProfile.builder().uuid("user-1").name("Asha").mobileNumber("9999999999").build(),
+                "emp-1", CitizenProfile.builder().uuid("emp-1").name("Ravi Officer").mobileNumber("8888888888")
+                        .emailId("ravi@ulb.gov").build()));
+
+        Family family = Family.builder()
+                .tenantId("pg.citya")
+                .familyId("FAM-1")
+                .applicationNo("FAM-APP-1")
+                .applicationStatus("PENDING_FOR_APPROVAL")
+                .headUserUuid("user-1")
+                .members(List.of(FamilyMember.builder().userUuid("user-1").isHead(true).active(true).build()))
+                .workflow(Workflow.builder().action("APPLY").assignes(List.of("emp-1")).build())
+                .build();
+
+        var context = mapper.map(FamilyRequest.builder()
+                .requestInfo(new RequestInfo())
+                .family(family)
+                .build()).orElseThrow();
+
+        assertEquals(2, context.getRecipients().size());
+        var employee = context.getRecipients().stream()
+                .filter(r -> "emp-1".equals(r.getUserUuid()))
+                .findFirst()
+                .orElseThrow();
+        assertEquals(NotificationRecipientAudience.EMPLOYEE, employee.getAudience());
+        assertEquals("Ravi Officer", employee.getName());
     }
 }

@@ -15,4 +15,10 @@ public class NotificationRecipient {
     private final String name;
     private final String mobileNumber;
     private final String emailId;
+
+    /**
+     * Distinguishes citizens (family members) from employees (workflow assignees and similar).
+     */
+    @Builder.Default
+    private final NotificationRecipientAudience audience = NotificationRecipientAudience.CITIZEN;
 }

@@ -3,6 +3,7 @@ package org.upyog.family.notification.support;
 import org.junit.jupiter.api.Test;
 import org.upyog.family.notification.model.NotificationContext;
 import org.upyog.family.notification.model.NotificationRecipient;
+import org.upyog.family.notification.model.NotificationRecipientAudience;
 
 import java.util.Map;
 
@@ -38,6 +39,15 @@ class PlaceholderMessageRendererTest {
     @Test
     void blankTemplateStaysBlank() {
         assertEquals("", renderer.render("  ", null, null));
+    }
+
+    @Test
+    void employeeRecipientWithoutNameDefaultsToUserNotCitizen() {
+        String rendered = renderer.render(
+                "Hello {APPLICANT_NAME}, action for {EMPLOYEE_NAME}",
+                null,
+                NotificationRecipient.builder().audience(NotificationRecipientAudience.EMPLOYEE).build());
+        assertEquals("Hello User, action for User", rendered);
     }
 
     @Test

@@ -23,6 +23,8 @@ Generic components (`support`, `channel`, `policy`, `template`, `spi`) contain n
 3. Application properties (switches, topics, MDMS module codes, localization module/prefix).
 4. MDMS `Channel.channelList` rows and localization message codes.
 
+There is no `package-info.java` in this package: reuse and setup are documented here only (not required at runtime).
+
 ## Extension points
 
 | Extension | Interface / class | Responsibility |
@@ -73,7 +75,7 @@ Properties live in `application.properties` unless noted. Override per environme
 
 ## MDMS `Channel.channelList`
 
-Channel selection is read only from MDMS (not from files in this service). Append rows for `family-service` to the state tenant master, for example in [upyog-mdms-data-niuatt `data/pg/Channel/ChannelList.json`](https://github.com/niua-org/upyog-mdms-data-niuatt/blob/niua-dev-3.0/data/pg/Channel/ChannelList.json):
+Channel selection is read only from MDMS (not from files in this service). Append rows for `family-service` to the state tenant master (see [upyog-mdms-data-niuatt#390](https://github.com/niua-org/upyog-mdms-data-niuatt/pull/390) and [`data/pg/Channel/ChannelList.json`](https://github.com/niua-org/upyog-mdms-data-niuatt/blob/niua-dev-3.0/data/pg/Channel/ChannelList.json)):
 
 ```json
 {
@@ -146,6 +148,16 @@ Never commit real tokens. Include `hi_IN` (and other locale) rows in the same `m
 ## Citizen view link
 
 In-app “view application” actions use `egov.usr.events.view.application.link`, defaulting to `upyog-ui/citizen/family/family-summary/$familyId`, which matches the UI route `FAMILY_SUMMARY` in the family module. `$mobile` is not substituted (avoids PII in persisted URLs).
+
+## Recipient placeholders (citizens and employees)
+
+Localization templates may use `{RECIPIENT_NAME}` or the legacy `{APPLICANT_NAME}` for the person receiving the message. The value is the egov-user profile name when known. If the name is missing, citizens default to **Citizen** and employees (workflow assignees or an employee actor on the transition) default to **User** — employees are never labelled Citizen. `{EMPLOYEE_NAME}` is substituted only for employee recipients.
+
+`FamilyNotificationMapper` adds:
+
+- active family members per `notification.recipients`;
+- workflow `assignes` UUIDs as employees (enriched via egov-user);
+- when `notification.recipients=HOF_AND_APPLICANT` and the actor is `EMPLOYEE`, the actor UUID if not already listed.
 
 ## Security behaviour
 
