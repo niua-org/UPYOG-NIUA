@@ -639,12 +639,12 @@
     .main-body {
       width: 100% !important;
       min-height: calc(100vh - 84px) !important;
-      background-color: var(--primary-100) !important;
+      background-color: var(--tertiary-100) !important;
       background-image:
-        radial-gradient(circle at 8% 12%, color-mix(in srgb, var(--primary-main) 11%, transparent) 0px, transparent 42%),
+        radial-gradient(circle at 8% 12%, color-mix(in srgb, var(--tertiary-main) 11%, transparent) 0px, transparent 42%),
         radial-gradient(circle at 92% 16%, rgba(56, 189, 248, 0.09) 0px, transparent 40%),
-        linear-gradient(color-mix(in srgb, var(--primary-main) 3.5%, transparent) 1px, transparent 1px),
-        linear-gradient(90deg, color-mix(in srgb, var(--primary-main) 3.5%, transparent) 1px, transparent 1px) !important;
+        linear-gradient(color-mix(in srgb, var(--tertiary-main) 3.5%, transparent) 1px, transparent 1px),
+        linear-gradient(90deg, color-mix(in srgb, var(--tertiary-main) 3.5%, transparent) 1px, transparent 1px) !important;
       background-size: 100% 100%, 100% 100%, 32px 32px, 32px 32px !important;
       display: block !important;
       box-sizing: border-box !important;
@@ -1043,14 +1043,14 @@
       }
 
       &.active {
-        background: color-mix(in srgb, var(--primary-400) 10%, transparent) !important;
+        background: color-mix(in srgb, var(--tertiary-400) 10%, transparent) !important;
         border: none !important;
         border-left: none !important;
         border-radius: 14px !important;
         box-shadow: none !important;
 
         .menu-label {
-          color: var(--primary-main) !important;
+          color: var(--tertiary-main) !important;
           font-weight: 600 !important;
         }
 
