@@ -48,13 +48,25 @@ public class FileStoreConfig {
 	private Set<String> allowedKeySet;
 	
 	@Value("${image.small}")
-	private String _small;
+	private String smallSuffix;
 
 	@Value("${image.medium}")
-	private String _medium;
+	private String mediumSuffix;
 
 	@Value("${image.large}")
-	private String _large;
+	private String largeSuffix;
+
+	public String get_small() {
+		return smallSuffix;
+	}
+
+	public String get_medium() {
+		return mediumSuffix;
+	}
+
+	public String get_large() {
+		return largeSuffix;
+	}
 	
 	@Value("${image.small.width}")
 	private Integer smallWidth;
