@@ -7,7 +7,7 @@ serviceMaps:
    isTransaction: true
    queryMaps:
 
-       - query: INSERT INTO public.eg_adv_booking_detail(booking_id, booking_no, payment_date, application_date, tenant_id, booking_status, receipt_no, createdby, createdtime, lastmodifiedby, lastmodifiedtime, user_uuid, address_id, created_by_type, alternate_mobile_no) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+       - query: INSERT INTO public.eg_adv_booking_detail(booking_id, booking_no, payment_date, application_date, tenant_id, booking_status, receipt_no, createdby, createdtime, lastmodifiedby, lastmodifiedtime, user_uuid, address_id, created_by_type, alternate_mobile_no, additional_info) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
          basePath: bookingApplication
          jsonMaps:
           - jsonPath: $.bookingApplication.bookingId
@@ -39,9 +39,13 @@ serviceMaps:
           - jsonPath: $.bookingApplication.createdByType
 
           - jsonPath: $.bookingApplication.alternateMobileNo
+
+          - jsonPath: $.bookingApplication.additionalInfo
+            type: JSON
+            dbType: JSONB
           
        - query: INSERT INTO public.eg_adv_cart_detail(cart_id, booking_id, add_type, location, face_area, night_light, booking_date, booking_from_time, booking_to_time, status, 
-               createdby, createdtime, lastmodifiedby, lastmodifiedtime) VALUES (?, ?, ?, ?, ?, ?, ?::DATE, ?::TIME, ?::TIME, ?, ?, ?, ?, ?);
+               createdby, createdtime, lastmodifiedby, lastmodifiedtime, additional_info) VALUES (?, ?, ?, ?, ?, ?, ?::DATE, ?::TIME, ?::TIME, ?, ?, ?, ?, ?, ?);
          basePath: bookingApplication.cartDetails.*
          jsonMaps:
           - jsonPath: $.bookingApplication.cartDetails.*.cartId
@@ -71,6 +75,8 @@ serviceMaps:
           - jsonPath: $.bookingApplication.auditDetails.lastModifiedBy
 
           - jsonPath: $.bookingApplication.auditDetails.lastModifiedTime
+
+          - jsonPath: $.bookingApplication.cartDetails.*.additionalInfo
           
        - query: INSERT INTO public.eg_adv_document_detail(document_detail_id, booking_id, document_type, filestore_id, createdby,
                lastmodifiedby, createdtime, lastmodifiedtime) VALUES (?, ?, ?, ?, ?, ?, ?, ?);
@@ -97,7 +103,7 @@ serviceMaps:
          jsonMaps:
             - jsonPath: $.bookingApplication.bookingId
 
-       - query: INSERT INTO public.eg_adv_cart_detail_audit SELECT cart_id, booking_id, booking_date::date, booking_from_time, booking_to_time, add_type, location, face_area, night_light, status, createdby, createdtime, lastmodifiedby, lastmodifiedtime FROM public.eg_adv_cart_detail WHERE cart_id = ?;
+       - query: INSERT INTO public.eg_adv_cart_detail_audit SELECT cart_id, booking_id, booking_date::date, booking_from_time, booking_to_time, add_type, location, face_area, night_light, status, createdby, createdtime, lastmodifiedby, lastmodifiedtime, additional_info FROM public.eg_adv_cart_detail WHERE cart_id = ?;
          basePath: bookingApplication.cartDetails.*
          jsonMaps:
             - jsonPath: $.bookingApplication.cartDetails.*.cartId
@@ -131,7 +137,7 @@ serviceMaps:
          jsonMaps:
           - jsonPath: $.bookingApplication.bookingId
 
-       - query: INSERT INTO public.eg_adv_cart_detail_audit SELECT cart_id, booking_id, booking_date::date, booking_from_time, booking_to_time, add_type, location, face_area, night_light, status, createdby, createdtime, lastmodifiedby, lastmodifiedtime FROM public.eg_adv_cart_detail WHERE cart_id = ?;
+       - query: INSERT INTO public.eg_adv_cart_detail_audit SELECT cart_id, booking_id, booking_date::date, booking_from_time, booking_to_time, add_type, location, face_area, night_light, status, createdby, createdtime, lastmodifiedby, lastmodifiedtime, additional_info FROM public.eg_adv_cart_detail WHERE cart_id = ?;
          basePath: bookingApplication.cartDetails.*
          jsonMaps:
           - jsonPath: $.bookingApplication.cartDetails.*.cartId
@@ -141,7 +147,7 @@ serviceMaps:
    fromTopic: create-draft-advertisement
    isTransaction: true
    queryMaps:
-       - query: INSERT INTO eg_adv_draft_detail(draft_id, tenant_id, user_uuid, draft_application_data, createdby, lastmodifiedby, createdtime, lastmodifiedtime) VALUES (?, ?, ?, cast(? as jsonb), ?, ?, ?, ?);
+       - query: INSERT INTO eg_adv_draft_detail(draft_id, tenant_id, user_uuid, draft_application_data, createdby, lastmodifiedby, createdtime, lastmodifiedtime, additional_info) VALUES (?, ?, ?, cast(? as jsonb), ?, ?, ?, ?, ?);
          basePath: advertisementDraftDetail
          jsonMaps:
           - jsonPath: $.advertisementDraftDetail.draftId
@@ -152,6 +158,10 @@ serviceMaps:
           - jsonPath: $.advertisementDraftDetail.auditDetails.lastModifiedBy
           - jsonPath: $.advertisementDraftDetail.auditDetails.createdTime
           - jsonPath: $.advertisementDraftDetail.auditDetails.lastModifiedTime
+
+          - jsonPath: $.advertisementDraftDetail.additionalInfo
+            type: JSON
+            dbType: JSONB
 
  - version: 1.0
    description: Update Advertisement incomplete draft application
@@ -164,6 +174,10 @@ serviceMaps:
           - jsonPath: $.advertisementDraftDetail.draftApplicationData
           - jsonPath: $.advertisementDraftDetail.auditDetails.lastModifiedBy
           - jsonPath: $.advertisementDraftDetail.auditDetails.lastModifiedTime
+
+          - jsonPath: $.advertisementDraftDetail.additionalInfo
+            type: JSON
+            dbType: JSONB
           - jsonPath: $.advertisementDraftDetail.draftId
 
  - version: 1.0
@@ -181,7 +195,7 @@ serviceMaps:
    fromTopic: save-adv-demand-cancel-failure
    isTransaction: true
    queryMaps:
-       - query: INSERT INTO public.eg_adv_demand_cancel_failure (booking_id, tenant_id, booking_no, error_message, status, created_time, last_modified_time) VALUES (?, ?, ?, ?, ?, ?, ?);
+       - query: INSERT INTO public.eg_adv_demand_cancel_failure (booking_id, tenant_id, booking_no, error_message, status, created_time, last_modified_time, additional_info) VALUES (?, ?, ?, ?, ?, ?, ?, ?);
          basePath: demandCancelFailure
          jsonMaps:
           - jsonPath: $.demandCancelFailure.bookingId
@@ -191,5 +205,8 @@ serviceMaps:
           - jsonPath: $.demandCancelFailure.status
           - jsonPath: $.demandCancelFailure.createdTime
           - jsonPath: $.demandCancelFailure.lastModifiedTime
+          - jsonPath: $.demandCancelFailure.additionalInfo
+            type: JSON
+            dbType: JSONB
 
  

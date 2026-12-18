@@ -18,9 +18,12 @@ import DocumentUploadCard from "../utils/DocumentUploadCard";
  * - Independent validation and independent RC document upload for each vehicle.
  * - Stores state in `vehicleList` array in `Family_Details` session storage.
  * - View mode support: read-only inspection.
- * - RC upload keyed by stable veh.id (not index) to prevent mid-upload race condition.
+ * - Uses DocumentUploadCard for RC file validation, upload, retry, and deletion, keyed by stable veh.id.
  *
- * @param {Object} props
+ * @param {Function} props.t - Translation function.
+ * @param {Object} props.config - Wizard step configuration.
+ * @param {Function} props.onSelect - Wizard callback for saving the step.
+ * @param {Object} props.formData - Accumulated wizard form data.
  * @returns {React.ReactElement}
  */
 
@@ -41,7 +44,6 @@ const createBlankVehicle = () => ({
   purchaseYear: "",
   uploadedRCFile: null,
   vehicleRc: null,
-  fileError: null,
 });
 
 const VehicleDetails = ({ t, config, onSelect, formData }) => {
@@ -90,7 +92,6 @@ const VehicleDetails = ({ t, config, onSelect, formData }) => {
           purchaseYear: saved.purchaseYear || "",
           uploadedRCFile: saved.uploadedRCFile || null,
           vehicleRc: saved.uploadedRCFile ? { name: t("PROFILE_FILE_UPLOADED") } : null,
-          fileError: null,
         },
       ];
     }

@@ -49,6 +49,8 @@ const getPropertyAddress = (property) => {
  *  3. Rural / Urban Property Details
  *  5. Owner Name
  *  6. Property Address
+ * Choosing "No property" while properties exist opens a confirmation; the portfolio and locality
+ * type are cleared only after the user confirms.
  *
  * @param {object} props Component props.
  * @param {Function} props.t Translation function.

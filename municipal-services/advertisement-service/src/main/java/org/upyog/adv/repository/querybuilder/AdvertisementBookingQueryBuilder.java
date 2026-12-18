@@ -48,7 +48,7 @@ public class AdvertisementBookingQueryBuilder {
 			SELECT ecbd.booking_id, booking_no, payment_date, application_date, tenant_id,
 			booking_status, receipt_no, ecbd.createdby, ecbd.createdtime,
 			ecbd.lastmodifiedby, ecbd.lastmodifiedtime, ecbd.permission_letter_filestore_id, ecbd.payment_receipt_filestore_id,
-			ecbd.user_uuid, ecbd.address_id, ecbd.created_by_type
+			ecbd.user_uuid, ecbd.address_id, ecbd.created_by_type, ecbd.alternate_mobile_no, ecbd.additional_info
 			FROM public.eg_adv_booking_detail ecbd""";
 
 	private static final String SLOT_DETAILS_QUERY = "select * from public.eg_adv_cart_detail where booking_id in (";

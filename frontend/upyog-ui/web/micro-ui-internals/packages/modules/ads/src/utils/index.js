@@ -50,14 +50,14 @@ export const setaddressDetails = (data) => {
 
   let addressdetails = {
     pincode: address?.pincode,
-    city: address?.city?.city?.name,
     cityCode:address?.city?.city?.code,
-    locality:address?.locality?.i18nKey,
     localityCode: address?.locality?.code,
+    ward: address?.ward,
     streetName: address?.streetName,
     addressLine1:address?.addressline1,
     addressLine2:address?.addressline2,
     houseNo: address?.houseNo,
+    houseName: address?.houseName,
     landmark: address?.landmark,
   };
 
@@ -67,7 +67,7 @@ export const setaddressDetails = (data) => {
 };
 export const setCartDetails = (data) => {
   let { adslist } = data;
-  
+
   let cartDetails = adslist?.cartDetails?.map((slot) => {
     return { 
       addType:slot.addTypeCode,
@@ -115,20 +115,26 @@ export const setApplicantDetails = (data) => {
 
 
 // ADSDataConvert(data)`: Combines all details into a structured bookingApplication object for submission.
-export const ADSDataConvert = (data) => {
- 
+export const ADSDataConvert = (data, { includeApplicantDetail = false } = {}) => {
+  data = { ...data };
+  const addressId = data?.address?.addressId || null;
+  const userUuid = data?.applicant?.userUuid || Digit.UserService.getUser()?.info?.uuid || null;
+  const alternateMobileNo = data?.applicant?.alternateNumber || null;
+
   data = setDocumentDetails(data);
   data = setApplicantDetails(data);
   data=setaddressDetails(data);
   data=setCartDetails(data);
+  const { applicantAlternateMobileNo, ...applicantDetail } = data?.applicant?.Applicant || {};
 const formdata={
   bookingApplication: {
     tenantId: data.tenantId,
     draftId:data.applicant.draftId,
-    applicantDetail:{
-      ...data.applicant.Applicant
-    },
-    address:data.address,
+    userUuid,
+    addressId,
+    alternateMobileNo,
+    ...(includeApplicantDetail ? { applicantDetail } : {}),
+    ...(addressId ? {} : { address: data.address }),
     ...data.documents,
     bookingStatus:"BOOKING_CREATED",
     cartDetails:data.adslist.cartDetails,

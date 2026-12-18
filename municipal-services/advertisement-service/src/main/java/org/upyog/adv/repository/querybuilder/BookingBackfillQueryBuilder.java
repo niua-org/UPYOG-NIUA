@@ -48,9 +48,9 @@ public class BookingBackfillQueryBuilder {
                 addr.city,
                 addr.pincode
             FROM public.eg_adv_booking_detail b
-            JOIN public.eg_adv_applicant_detail a
+            JOIN public.eg_adv_applicant_detail_archive a
                 ON b.booking_id = a.booking_id
-            LEFT JOIN public.eg_adv_address_detail addr
+            LEFT JOIN public.eg_adv_address_detail_archive addr
                 ON a.applicant_detail_id = addr.applicant_detail_id
             WHERE b.user_uuid IS NULL
               AND b.booking_id > ?
@@ -101,7 +101,7 @@ public class BookingBackfillQueryBuilder {
     public static final String COUNT_REMAINING = """
             SELECT COUNT(*)
             FROM public.eg_adv_booking_detail b
-            JOIN public.eg_adv_applicant_detail a
+            JOIN public.eg_adv_applicant_detail_archive a
                 ON b.booking_id = a.booking_id
             WHERE b.user_uuid IS NULL
             """;

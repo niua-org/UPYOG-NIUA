@@ -546,6 +546,11 @@
     margin-left: 8px;
     display: inline-block;
     vertical-align: middle;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
 
     > .family-details-tooltip-icon {
       display: flex;

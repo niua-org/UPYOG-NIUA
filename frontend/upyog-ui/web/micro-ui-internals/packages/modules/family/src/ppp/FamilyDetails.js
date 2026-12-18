@@ -84,6 +84,27 @@ const isRented = (opt) => opt?.code === "RENTED";
 const blankFor = (key) =>
   /Alive$|Certificate$|Proof$|^maritalStatus$|City$|Locality$|Type$|Ownership$|ConsumeFrom$|ownProperty$/.test(key) ? null : "";
 
+const InfoTooltip = ({ text }) => {
+  const [isOpen, setIsOpen] = useState(false);
+
+  return (
+    <button
+      type="button"
+      className={`tooltip family-details-tooltip${isOpen ? " is-open" : ""}`}
+      aria-label={text}
+      aria-expanded={isOpen}
+      onClick={() => setIsOpen((open) => !open)}
+    >
+      <span className="family-details-tooltip-icon">
+        <InfoBannerIcon />
+      </span>
+      <span className="tooltiptext family-details-tooltip-text" role="tooltip">
+        {text}
+      </span>
+    </button>
+  );
+};
+
 const todayISO = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
