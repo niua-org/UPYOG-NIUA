@@ -9,8 +9,8 @@ info:
     3. Calculate state wise SLA as well as overall SLA of the application
     4. Search existing workflow applications 
   contact:
-    name: eGovernments Foundation
-    email: contacts@egovernments.org
+    name: UPYOG NUDM Team
+    email: cdg-contact@niua.org
 schemes:
   - https
 basePath: /egov-wf
@@ -165,6 +165,73 @@ paths:
           description: Invalid input.
           schema:
             $ref: 'https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml#/definitions/ErrorRes'
+      tags:
+        - WorkFlow
+
+  /process/_search:
+    post:
+      summary: Search workflow process instances (implementation path).
+      description: Same contract as /_search; exposed under /process for gateway context paths.
+      parameters:
+        - name: RequestInfoWrapper
+          in: body
+          required: true
+          schema:
+            $ref: '#/definitions/RequestInfoWrapper'
+      responses:
+        '200':
+          description: Application(s) retrieved successfully
+          schema:
+            $ref: '#/definitions/ProcessIntanceResponse'
+        '400':
+          description: Invalid input.
+          schema:
+            $ref: 'https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml#/definitions/ErrorRes'
+      tags:
+        - WorkFlow
+
+  /process/_count:
+    post:
+      summary: Count workflow applications for inbox views.
+      responses:
+        '200':
+          description: Count retrieved
+          schema:
+            type: integer
+      tags:
+        - WorkFlow
+
+  /process/dashboard/_count:
+    post:
+      summary: Dashboard aggregate application count.
+      parameters:
+        - name: StatusCountRequest
+          in: body
+          required: true
+          schema:
+            $ref: '#/definitions/StatusCountRequest'
+      responses:
+        '200':
+          description: Dashboard count
+          schema:
+            $ref: '#/definitions/DashboardProcessInstanceResponse'
+      tags:
+        - WorkFlow
+
+  /process/dashboard/_search:
+    post:
+      summary: Search dashboard workflow applications.
+      parameters:
+        - name: StatusCountRequest
+          in: body
+          required: true
+          schema:
+            $ref: '#/definitions/StatusCountRequest'
+      responses:
+        '200':
+          description: Dashboard search results
+          schema:
+            $ref: '#/definitions/DashboardProcessInstanceResponse'
       tags:
         - WorkFlow
         

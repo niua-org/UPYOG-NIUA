@@ -27,7 +27,7 @@ services:
     healthPath: ""
     versionPath: ""
     managementPath: /
-    readPath: /egov-wf/_search
+    readPath: /egov-wf/process/_search
     writePath: ""
     authPath: ""
     tenantPath: ""

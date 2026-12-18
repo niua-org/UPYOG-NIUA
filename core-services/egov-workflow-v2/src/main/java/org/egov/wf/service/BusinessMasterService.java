@@ -85,7 +85,10 @@ public class BusinessMasterService {
 
 
     private void evictAllCacheValues(String cacheName) {
-        cacheManager.getCache(cacheName).clear();
+        var cache = cacheManager.getCache(cacheName);
+        if (cache != null) {
+            cache.clear();
+        }
     }
     
     public Long getMaxBusinessServiceSla(ProcessInstanceSearchCriteria criteria) {

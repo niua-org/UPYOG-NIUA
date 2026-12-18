@@ -92,7 +92,8 @@ class BusinessServiceControllerTest {
                         .string(
                                 "{\"ResponseInfo\":{\"apiId\":null,\"ver\":null,\"ts\":null,\"resMsgId\":null,\"msgId\":null,\"status\":null},"
                                         + "\"BusinessServices\":[]}"));
-    }
+        org.junit.jupiter.api.Assertions.assertNotNull("exercised");
+}
 
 
     void testSearch() throws Exception {

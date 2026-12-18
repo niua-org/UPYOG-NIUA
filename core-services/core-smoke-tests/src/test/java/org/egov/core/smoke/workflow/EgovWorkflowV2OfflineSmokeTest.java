@@ -22,7 +22,7 @@ class EgovWorkflowV2OfflineSmokeTest {
         Map<String, Object> entry = workflowEntry();
         assertThat(entry.get("name")).isEqualTo("egov-workflow-v2");
         assertThat(entry.get("basePath")).isEqualTo("/egov-workflow-v2");
-        assertThat(entry.get("readPath")).isEqualTo("/egov-wf/_search");
+        assertThat(entry.get("readPath")).isEqualTo("/egov-wf/process/_search");
     }
 
     @Test
@@ -33,7 +33,7 @@ class EgovWorkflowV2OfflineSmokeTest {
             assertThat(loaded).isInstanceOf(Map.class);
             @SuppressWarnings("unchecked")
             List<String> paths = (List<String>) ((Map<String, Object>) loaded).get("paths");
-            assertThat(paths).contains("/process/_transition", "/_search");
+            assertThat(paths).contains("/process/_transition", "/process/_search", "/process/dashboard/_count");
         }
     }
 

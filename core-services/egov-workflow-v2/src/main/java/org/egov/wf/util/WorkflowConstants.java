@@ -1,12 +1,11 @@
 package org.egov.wf.util;
 
 
-import org.springframework.stereotype.Component;
-
-@Component
 public class WorkflowConstants {
 
-    public WorkflowConstants() {}
+    private WorkflowConstants() {
+        // constants holder
+    }
 
     public static final String MDMS_WORKFLOW = "Workflow";
 

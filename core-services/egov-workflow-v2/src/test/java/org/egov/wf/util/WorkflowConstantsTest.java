@@ -10,6 +10,6 @@ class WorkflowConstantsTest {
     void exposesSharedWorkflowConstants() {
         assertThat(WorkflowConstants.MDMS_WORKFLOW).isEqualTo("Workflow");
         assertThat(WorkflowConstants.CITIZEN_TYPE).isEqualTo("CITIZEN");
-        assertThat(new WorkflowConstants()).isNotNull();
+        assertThat(WorkflowConstants.UUID_REGEX).isNotBlank();
     }
 }
