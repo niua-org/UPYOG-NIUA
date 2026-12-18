@@ -85,6 +85,7 @@ services:
     writePath: ""
     authPath: ""
     tenantPath: ""
+  # Live gateway paths empty on dev VMs; use FilestoreOfflineSmokeTest for offline MockMvc checks.
   - name: egov-filestore
     basePath: /filestore
     healthPath: ""
