@@ -12,6 +12,7 @@ import {
 } from "@nudmcdgnpm/digit-ui-react-components";
 import UploadDrawer from "../components/UploadDrawer";
 import { FormField, AvatarUpload, toGenderOption, fetchThumbnail, useProfileUser, getVerifiedMember, getFamilyMembers, setFamilyMembers, formatMasterOptions } from "../utils";
+import MandatoryFieldsNote from "../utils/MandatoryFieldsNote";
 import { SPECIALLY_ABLED_YES } from "../utils/constants";
 import { buildUpdateUserPayload, buildSessionUser, getBirthProofMetadata } from "../utils/payloads";
 import { validators } from "../utils/profileValidators";
@@ -22,6 +23,8 @@ import DocumentUploadCard from "../utils/DocumentUploadCard";
  * Collects the member profile, relationship, identity and supporting documents,
  * and specially-abled status. Certificate validity and disability percentage
  * are required and saved only when the specially-abled status is Temporary.
+ * The Save & Next action shows the remaining mandatory-field count, and missing
+ * required document uploads show a count-free reminder below the upload control.
  *
  * @param {Object} props
  * @param {Object} props.config - Wizard step configuration, including its data key.
@@ -743,6 +746,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
 
   // Save & Next stays disabled until every mandatory field / document is filled and valid
   const isFormComplete = Object.keys(collectErrors()).length === 0 && isVoterIdVerified;
+  const mandatoryFieldsRemaining = Object.keys(collectErrors()).length + (isVoterIdVerified ? 0 : 1);
 
   // Validation on submit: shows the inline errors
   const validateForm = () => {
@@ -861,6 +865,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
         }}
         onSelect={handleNext}
         isDisabled={isViewMode ? false : (saving || !isFormComplete)}
+        submitBarNote={<MandatoryFieldsNote remaining={mandatoryFieldsRemaining} t={t} />}
         t={t}
       >
         {/* Profile Avatar / Photo Upload Card */}
@@ -1245,6 +1250,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
                 t={t}
                 stateId={stateId}
                 disabled={isViewMode}
+                showMandatoryFieldsNote
               />
             </>
           )}
@@ -1372,6 +1378,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
                 t={t}
                 stateId={stateId}
                 disabled={isViewMode}
+                showMandatoryFieldsNote
               />
             </>
           )}
@@ -1410,6 +1417,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
               t={t}
               stateId={stateId}
               disabled={isViewMode}
+              showMandatoryFieldsNote
             />
           )}
 
@@ -1433,6 +1441,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
             t={t}
             stateId={stateId}
             disabled={isViewMode}
+            showMandatoryFieldsNote
           />
 
           {/* Date of Birth Proof (Always Shown, shifts dynamically) */}
@@ -1456,6 +1465,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
             t={t}
             stateId={stateId}
             disabled={isViewMode}
+            showMandatoryFieldsNote
           />
           {isBirthCertificate && (
             <>

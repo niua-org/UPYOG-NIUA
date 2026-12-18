@@ -128,6 +128,13 @@
     padding: 16px;
   }
 
+  .family-mandatory-fields-note {
+    margin: 8px 0 0;
+    color: #a82227;
+    font-size: 13px;
+    line-height: 1.4;
+  }
+
   .profile-header {
     display: flex;
     justify-content: space-between;
@@ -161,13 +168,13 @@
   .profile-verified-badge {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    padding: 4px 10px;
-    border-radius: 16px;
+    gap: 4px;
+    padding: 2px 7px;
+    border-radius: 12px;
     background-color: #e6f4ea;
     border: 1px solid #ceead6;
     color: #137333;
-    font-size: 13px;
+    font-size: 11px;
     font-weight: 600;
     margin-left: 8px;
   }
@@ -176,8 +183,8 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 18px;
-    height: 18px;
+    width: 14px;
+    height: 14px;
     border-radius: 50%;
     background-color: #00703c;
     flex-shrink: 0;
@@ -224,17 +231,74 @@
 
   .profile-edit-btn,
   .profile-action-btn {
-    display: flex;
+    display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 8px;
-    background: #eff0f2;
+    min-height: 44px;
+    padding: 9px 18px;
+    border: 1px solid #d8dadd;
+    border-radius: 8px;
+    background: #ffffff;
     color: #0b0c0c;
-    border: none;
-    border-radius: 16px;
-    padding: 10px 18px;
     font-size: 16px;
     font-weight: 500;
     cursor: pointer;
+    transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  }
+
+  .profile-action-btn:hover,
+  .profile-edit-btn:hover {
+    border-color: #a82227;
+    box-shadow: 0 2px 6px rgba(168, 34, 39, 0.12);
+  }
+
+  .profile-action-btn-create {
+    border-color: #a82227;
+    background: #fff5f5;
+    color: #a82227;
+  }
+
+  .profile-aadhaar-prompt {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 8px 0 20px;
+    padding: 10px 14px;
+    border: 1px solid #f0c4c4;
+    border-radius: 8px;
+    background: #fff8f8;
+    color: #a82227;
+
+    p {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 500;
+    }
+
+    button {
+      flex: 0 0 auto;
+      min-height: 34px;
+      padding: 6px 12px;
+      border: 1px solid #a82227;
+      border-radius: 6px;
+      background: #a82227;
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 0.2s ease, box-shadow 0.2s ease;
+
+      &:hover {
+        background: #8f1d22;
+        box-shadow: 0 2px 6px rgba(168, 34, 39, 0.2);
+      }
+    }
+  }
+
+  .profile-edit-btn {
+    color: #a82227;
   }
 
   .profile-action-icon-add {
@@ -261,6 +325,19 @@
     font-weight: 500;
   }
 
+  .profile-overview-card {
+    display: flex;
+    align-items: flex-start;
+    flex-wrap: nowrap;
+    gap: 32px;
+    padding: 24px;
+    border: 1px solid #e8def2;
+    border-radius: 16px;
+    background: #ffffff;
+    box-shadow: 0 4px 12px rgba(67, 38, 91, 0.04);
+    margin-bottom: 12px;
+  }
+
   .profile-card {
     display: flex;
     flex-wrap: wrap;
@@ -270,6 +347,38 @@
     border-radius: 12px;
     background: #fcfcfd;
     margin-bottom: 12px;
+  }
+
+  @media (max-width: 768px) {
+    .profile-aadhaar-prompt {
+      align-items: stretch;
+      flex-direction: column;
+      margin-bottom: 20px;
+    }
+
+    .profile-details-header-actions,
+    .profile-family-actions {
+      justify-content: stretch;
+    }
+
+    .profile-family-actions {
+      width: 100%;
+    }
+
+    .profile-family-actions > button {
+      flex: 1 1 100%;
+    }
+
+    .profile-overview-card {
+      flex-wrap: wrap;
+      align-items: flex-start;
+      gap: 18px;
+      padding: 16px;
+    }
+
+    .profile-overview-card .profile-grid {
+      flex-basis: 100%;
+    }
   }
 
   .profile-card-label {
@@ -703,6 +812,12 @@
   /* ==========================================================================
      2. PROFILE DETAILS (ProfileDetails.js)
      ========================================================================== */
+  .profile-details-page {
+    width: 100%;
+    max-width: 1240px;
+    margin: 0 auto;
+  }
+
   .profile-details-photo {
     width: 160px;
     height: 176px;
@@ -726,8 +841,17 @@
 
   .profile-details-header-actions {
     display: flex;
+    justify-content: flex-end;
+    width: 100%;
+    margin-bottom: 22px;
+  }
+
+  .profile-family-actions {
+    display: flex;
     align-items: center;
-    gap: 8px;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 12px;
   }
 
 
@@ -1639,6 +1763,12 @@
   .urban-property-no-property {
     margin-top: 16px;
     font-size: 14px;
+  }
+
+  .urban-property-not-found {
+    color: #d4351c;
+    font-size: 18px;
+    font-weight: 600;
   }
 
   .urban-property-duplicate-error {
