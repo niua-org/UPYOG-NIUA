@@ -2262,17 +2262,28 @@ body:has(.sv-citizen-map-overlay) .pac-container {
   .sv-saved-address-actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
-    margin-top: 12px;
-    padding-top: 12px;
-    border-top: 1px solid var(--sv-flow-border);
+    align-items: center;
+    gap: 6px 12px;
+    margin-bottom: 8px;
 
-    label {
-      padding: 8px 12px;
+    input[type="radio"] {
+      margin-top: 0;
+      width: 18px;
+      height: 18px;
+    }
+
+    > label:last-child:not(.sv-saved-address-same) {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-inline-start: auto;
+      color: var(--sv-flow-accent);
+      font-weight: 650;
+      cursor: pointer;
     }
   }
 
-  :is(.sv-saved-address-options, .sv-saved-address-actions) > label {
+  .sv-saved-address-options > label {
     display: flex;
     align-items: flex-start;
     gap: 9px;
@@ -2321,7 +2332,7 @@ body:has(.sv-citizen-map-overlay) .pac-container {
 .sv-saved-address {
   .sv-saved-address-same {
     width: fit-content;
-    margin-bottom: 12px;
+    margin: 0;
   }
 
   .sv-saved-address-preview {
