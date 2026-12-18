@@ -5,19 +5,19 @@ import org.apache.commons.lang3.StringUtils;
 import org.egov.garbageservice.config.GarbageServiceConfig;
 import org.egov.garbageservice.kafka.Producer;
 import org.egov.garbageservice.util.GrbgConstants;
+import org.egov.garbageservice.web.models.garbage.ApplicantDetail;
 import org.egov.garbageservice.web.models.garbage.GarbageApplication;
 import org.egov.garbageservice.web.models.garbage.GarbageRequest;
 import org.egov.garbageservice.web.models.notification.SMSRequest;
 import org.springframework.stereotype.Service;
+import org.springframework.util.CollectionUtils;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
-import java.util.List;
 
 /**
- * Service dispatching transactional notifications for Garbage Service lifecycle events.
- * Implements SMS templates defined in HLD Section 16.
+ * Sends SMS notifications for garbage application lifecycle events.
  */
 @Service
 @Slf4j
@@ -26,17 +26,13 @@ public class NotificationService {
     private final Producer producer;
     private final GarbageServiceConfig config;
 
-
-
     public NotificationService(Producer producer, GarbageServiceConfig config) {
         this.producer = producer;
         this.config = config;
     }
 
     /**
-     * Sends SMS notifications upon application creation for owner and tenants.
-     *
-     * @param request the create request containing owner and tenant applications
+     * Sends SMS notifications when applications are submitted.
      */
     public void processApplyNotification(GarbageRequest request) {
         if (request == null || request.getGarbageApplications() == null) {
@@ -45,8 +41,13 @@ public class NotificationService {
 
         for (GarbageApplication app : request.getGarbageApplications()) {
             try {
-                String mobileNumber = app.getMobileNumber();
-                String name = app.getName() != null ? app.getName() : "Citizen";
+                ApplicantDetail owner = !CollectionUtils.isEmpty(app.getApplicantDetails())
+                        ? app.getApplicantDetails().get(0)
+                        : null;
+                String mobileNumber = owner != null ? owner.getMobileNumber() : null;
+                String name = owner != null && StringUtils.isNotBlank(owner.getApplicantName())
+                        ? owner.getApplicantName()
+                        : "Citizen";
                 String appNo = app.getApplicationNo();
                 String propId = app.getPropertyId() != null ? app.getPropertyId() : "";
 
@@ -81,7 +82,11 @@ public class NotificationService {
      * Sends SMS notifications upon application approval.
      */
     public void processApprovalNotification(GarbageApplication app) {
-        if (app == null || StringUtils.isBlank(app.getMobileNumber())) {
+        ApplicantDetail owner = app != null && !CollectionUtils.isEmpty(app.getApplicantDetails())
+                ? app.getApplicantDetails().get(0)
+                : null;
+        String mobileNumber = owner != null ? owner.getMobileNumber() : null;
+        if (app == null || StringUtils.isBlank(mobileNumber)) {
             return;
         }
         try {
@@ -89,7 +94,7 @@ public class NotificationService {
                     app.getApplicationNo());
 
             SMSRequest smsRequest = SMSRequest.builder()
-                    .mobileNumber(app.getMobileNumber())
+                    .mobileNumber(mobileNumber)
                     .message(message)
                     .category(GrbgConstants.NOTIFICATION_CATEGORY_TRANSACTION)
                     .build();
@@ -105,7 +110,11 @@ public class NotificationService {
      * Sends SMS notifications for service disconnection.
      */
     public void processDisconnectNotification(GarbageApplication app, LocalDate effectiveDate) {
-        if (app == null || StringUtils.isBlank(app.getMobileNumber())) {
+        ApplicantDetail owner = app != null && !CollectionUtils.isEmpty(app.getApplicantDetails())
+                ? app.getApplicantDetails().get(0)
+                : null;
+        String mobileNumber = owner != null ? owner.getMobileNumber() : null;
+        if (app == null || StringUtils.isBlank(mobileNumber)) {
             return;
         }
         try {
@@ -114,7 +123,7 @@ public class NotificationService {
                     app.getPropertyId(), dateStr);
 
             SMSRequest smsRequest = SMSRequest.builder()
-                    .mobileNumber(app.getMobileNumber())
+                    .mobileNumber(mobileNumber)
                     .message(message)
                     .category(GrbgConstants.NOTIFICATION_CATEGORY_TRANSACTION)
                     .build();
@@ -130,7 +139,11 @@ public class NotificationService {
      * Sends SMS notifications for service reconnection.
      */
     public void processReconnectNotification(GarbageApplication app) {
-        if (app == null || StringUtils.isBlank(app.getMobileNumber())) {
+        ApplicantDetail owner = app != null && !CollectionUtils.isEmpty(app.getApplicantDetails())
+                ? app.getApplicantDetails().get(0)
+                : null;
+        String mobileNumber = owner != null ? owner.getMobileNumber() : null;
+        if (app == null || StringUtils.isBlank(mobileNumber)) {
             return;
         }
         try {
@@ -138,7 +151,7 @@ public class NotificationService {
                     app.getPropertyId());
 
             SMSRequest smsRequest = SMSRequest.builder()
-                    .mobileNumber(app.getMobileNumber())
+                    .mobileNumber(mobileNumber)
                     .message(message)
                     .category(GrbgConstants.NOTIFICATION_CATEGORY_TRANSACTION)
                     .build();
@@ -154,7 +167,11 @@ public class NotificationService {
      * Sends SMS notifications for monthly bill generation.
      */
     public void processBillGeneratedNotification(GarbageApplication app, BigDecimal amount, String month) {
-        if (app == null || StringUtils.isBlank(app.getMobileNumber())) {
+        ApplicantDetail owner = app != null && !CollectionUtils.isEmpty(app.getApplicantDetails())
+                ? app.getApplicantDetails().get(0)
+                : null;
+        String mobileNumber = owner != null ? owner.getMobileNumber() : null;
+        if (app == null || StringUtils.isBlank(mobileNumber)) {
             return;
         }
         try {
@@ -162,7 +179,7 @@ public class NotificationService {
                     month, amount != null ? amount.toPlainString() : "0.00", app.getApplicationNo());
 
             SMSRequest smsRequest = SMSRequest.builder()
-                    .mobileNumber(app.getMobileNumber())
+                    .mobileNumber(mobileNumber)
                     .message(message)
                     .category(GrbgConstants.NOTIFICATION_CATEGORY_TRANSACTION)
                     .build();

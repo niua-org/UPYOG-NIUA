@@ -353,6 +353,27 @@ export const downloadGCAcknowledgement = async (application, tenants, t) => {
   Digit.Utils.pdf.generate(ackData);
 };
 
+/** Maps one application person into a tenant card for the specifications step. */
+const mapApplicantToTenantForm = (application, applicant = {}) => {
+  const floor = application?.floorNo ?? application?.garbageSpecification?.floorNo ?? "";
+  const loc = application?.propertyLocation || {};
+  // API often omits ownerDetails.permanentAddress; build from propertyLocation like Application Details.
+  const address = applicant?.permanentAddress || formatPropertyAddress(loc);
+  return {
+    id: application?.applicationNo || String(application?.id || ""),
+    floorNo: floor === null || floor === undefined ? "" : String(floor),
+    name: applicant?.applicantName || "",
+    mobileNumber: applicant?.mobileNumber || "",
+    email: applicant?.emailId || "",
+    gender: applicant?.gender || "",
+    dateOfBirth: formatOwnerDob(applicant?.dateOfBirth) || applicant?.dateOfBirth || "",
+    guardianName: applicant?.guardianName || "",
+    relationShipType: applicant?.relationShipType || "",
+    address,
+    existingUser: applicant?.mobileNumber ? { uuid: application?.tenantUuid || application?.ownerUuid } : null,
+  };
+};
+
 /** Maps a garbage application from the API into wizard form values. */
 export const GCApiToFormParams = (application) => {
   if (!application) return {};
@@ -363,10 +384,11 @@ export const GCApiToFormParams = (application) => {
   const rawFloor = application?.floorNo;
   const isOwnerNotResiding = rawFloor === null || rawFloor === undefined || rawFloor === "";
   const isMulti = multiUnits.includes(spec?.collectionType);
+  const isTenantApp = String(spec?.propertyType || "").toUpperCase() === "TENANT";
 
   let occupancyType = "FULL_OWNER";
   if (isMulti) {
-    if (isOwnerNotResiding) {
+    if (isTenantApp || isOwnerNotResiding) {
       occupancyType = "FULLY_RENTED";
     } else if (childApps.length > 0) {
       occupancyType = "OWNER_AND_TENANTS";
@@ -376,21 +398,11 @@ export const GCApiToFormParams = (application) => {
   const wrapCode = (code, i18nPrefix = "") =>
     code ? { code, name: code, value: code, i18nKey: i18nPrefix ? `${i18nPrefix}${String(code).toUpperCase()}` : code } : "";
 
-  const tenants = childApps.map((child) => {
-    const cApplicant = child?.ownerDetails?.[0] || {};
-    return {
-      id: child?.applicationNo || String(child?.id || ""),
-      floorNo: child?.floorNo || "",
-      name: cApplicant?.applicantName || "",
-      mobileNumber: cApplicant?.mobileNumber || "",
-      email: cApplicant?.emailId || "",
-      gender: cApplicant?.gender || "",
-      dateOfBirth: cApplicant?.dateOfBirth || "",
-      guardianName: cApplicant?.guardianName || "",
-      relationShipType: cApplicant?.relationShipType || "",
-      address: cApplicant?.permanentAddress || "",
-    };
-  });
+  let tenants = childApps.map((child) => mapApplicantToTenantForm(child, child?.ownerDetails?.[0] || {}));
+  // Editing a tenant application: there are no children, so fill the tenant card from this application.
+  if (isTenantApp && tenants.length === 0) {
+    tenants = [mapApplicantToTenantForm(application, applicant)];
+  }
 
   const tenantDocuments = {};
   childApps.forEach((child) => {
@@ -399,8 +411,11 @@ export const GCApiToFormParams = (application) => {
       tenantDocuments[key] = child?.documents || [];
     }
   });
+  if (isTenantApp && application?.applicationNo) {
+    tenantDocuments[application.applicationNo] = application?.documents || [];
+  }
 
-  const ownerDocs = application?.documents || [];
+  const ownerDocs = isTenantApp ? [] : (application?.documents || []);
   const addressLine1 = loc?.addressline1 || "";
   const fullAddress = addressLine1 || formatPropertyAddress({
     addressLine1,
@@ -442,7 +457,7 @@ export const GCApiToFormParams = (application) => {
       mobileNumber: applicant?.mobileNumber || "",
       alternateNumber: applicant?.alternateNumber || "",
       emailId: applicant?.emailId || "",
-      dateOfBirth: applicant?.dateOfBirth || "",
+      dateOfBirth: formatOwnerDob(applicant?.dateOfBirth) || applicant?.dateOfBirth || "",
       guardianName: applicant?.guardianName || "",
       gender: wrapCode(applicant?.gender),
       relationShipType: wrapCode(applicant?.relationShipType, "COMMON_"),
@@ -468,7 +483,7 @@ export const GCApiToFormParams = (application) => {
       subCategoryType: wrapCode(spec?.subCategoryType),
       specialCategory: spec?.specialCategory ? wrapCode(spec.specialCategory) : wrapCode("NONE"),
       occupancyType,
-      ownerFloor: isOwnerNotResiding ? "NONE" : String(rawFloor),
+      ownerFloor: isTenantApp || isOwnerNotResiding ? "NONE" : String(rawFloor),
       no_of_units: spec?.no_of_units || 1,
       isInheritance: Boolean(spec?.isInheritance),
       tenants,
@@ -476,7 +491,7 @@ export const GCApiToFormParams = (application) => {
     gcdocuments: {
       ownerDocuments: ownerDocs,
       tenantDocuments,
-      documents: ownerDocs,
+      documents: isTenantApp ? (application?.documents || []) : ownerDocs,
     },
   };
 };
@@ -487,19 +502,27 @@ export const GCApiToFormData = (application, params) => {
 
   const existingApplicant = application?.ownerDetails?.[0] || {};
   const ownerInput = params?.owner || {};
-  const resolvedName = ownerInput.applicantName ?? existingApplicant.applicantName ?? "";
+  const existingSpec = application?.garbageSpecification || {};
+  const specInput = params?.gcspecifications || {};
+  const isTenantApp = String(existingSpec?.propertyType || "").toUpperCase() === "TENANT";
+  const tenants = Array.isArray(specInput?.tenants) ? specInput.tenants : [];
+  const tenantCard = isTenantApp ? tenants[0] : null;
+
+  const resolvedName = tenantCard?.name ?? ownerInput.applicantName ?? existingApplicant.applicantName ?? "";
   updatedApplication.ownerDetails = [
     {
       ...existingApplicant,
       ...ownerInput,
       applicantName: resolvedName,
-      gender: extractCode(ownerInput.gender) || existingApplicant.gender || "",
-      relationShipType: extractCode(ownerInput.relationShipType) || existingApplicant.relationShipType || "",
-      guardianName: ownerInput.guardianName ?? existingApplicant.guardianName ?? "",
-      mobileNumber: ownerInput.mobileNumber ?? existingApplicant.mobileNumber ?? "",
+      gender: extractCode(tenantCard?.gender) || extractCode(ownerInput.gender) || existingApplicant.gender || "",
+      relationShipType: extractCode(tenantCard?.relationShipType) || extractCode(ownerInput.relationShipType) || existingApplicant.relationShipType || "",
+      guardianName: tenantCard?.guardianName ?? ownerInput.guardianName ?? existingApplicant.guardianName ?? "",
+      mobileNumber: tenantCard?.mobileNumber ?? ownerInput.mobileNumber ?? existingApplicant.mobileNumber ?? "",
       alternateNumber: ownerInput.alternateNumber ?? existingApplicant.alternateNumber ?? "",
-      emailId: ownerInput.emailId ?? existingApplicant.emailId ?? "",
-      dateOfBirth: ownerInput.dateOfBirth ?? existingApplicant.dateOfBirth ?? "",
+      emailId: tenantCard?.email ?? ownerInput.emailId ?? existingApplicant.emailId ?? "",
+      dateOfBirth: tenantCard?.dateOfBirth ?? ownerInput.dateOfBirth ?? existingApplicant.dateOfBirth ?? "",
+      permanentAddress: tenantCard?.address ?? existingApplicant.permanentAddress ?? "",
+      ...(tenantCard?.existingUser && tenantCard?.updateConsent ? { updateUser: true } : {}),
     },
   ];
 
@@ -520,10 +543,13 @@ export const GCApiToFormData = (application, params) => {
     landmark: addrInput.landmark ?? existingLoc.landmark ?? "",
   };
 
-  const existingSpec = application?.garbageSpecification || {};
-  const specInput = params?.gcspecifications || {};
   let ownerFloor = null;
-  if (specInput.ownerFloor === "NONE" || specInput.occupancyType === "FULLY_RENTED") {
+  if (isTenantApp) {
+    const tenantFloor = tenantCard?.floorNo;
+    ownerFloor = tenantFloor !== undefined && tenantFloor !== null && tenantFloor !== ""
+      ? String(tenantFloor)
+      : (existingSpec.floorNo ?? application?.floorNo ?? null);
+  } else if (specInput.ownerFloor === "NONE" || specInput.occupancyType === "FULLY_RENTED") {
     ownerFloor = null;
   } else if (specInput.ownerFloor !== undefined && specInput.ownerFloor !== null && specInput.ownerFloor !== "") {
     ownerFloor = String(specInput.ownerFloor);
@@ -539,7 +565,7 @@ export const GCApiToFormData = (application, params) => {
     garbageId: existingSpec.garbageId || application?.id,
     oldGarbageNo,
     collectionType: extractCode(specInput.typeOfCollection) || existingSpec.collectionType || "",
-    propertyType: extractCode(specInput.propertyOwnerType) || existingSpec.propertyType || "OWNER",
+    propertyType: isTenantApp ? "TENANT" : (extractCode(specInput.propertyOwnerType) || existingSpec.propertyType || "OWNER"),
     category: extractCode(specInput.category) || existingSpec.category || "",
     subCategory: extractCode(specInput.subCategory) || existingSpec.subCategory || "",
     subCategoryType: extractCode(specInput.subCategoryType) || existingSpec.subCategoryType || "",
@@ -562,6 +588,33 @@ export const GCApiToFormData = (application, params) => {
     });
   } else {
     updatedApplication.documents = application?.documents || [];
+  }
+
+  // Owner edit: only stamp updateUser (+ edited person fields) onto matching children.
+  if (!isTenantApp && Array.isArray(application?.childGarbageApplications) && tenants.length > 0) {
+    updatedApplication.childGarbageApplications = application.childGarbageApplications.map((child) => {
+      const childKey = child?.applicationNo || String(child?.id || "");
+      const tenant = tenants.find((t) => String(t?.id) === String(childKey) || String(t?.id) === String(child?.id));
+      if (!tenant) return child;
+      const existing = child?.ownerDetails?.[0] || {};
+      return {
+        ...child,
+        ownerDetails: [
+          {
+            ...existing,
+            applicantName: tenant.name ?? existing.applicantName ?? "",
+            mobileNumber: tenant.mobileNumber ?? existing.mobileNumber ?? "",
+            emailId: tenant.email ?? existing.emailId ?? "",
+            gender: extractCode(tenant.gender) || existing.gender || "",
+            dateOfBirth: tenant.dateOfBirth ?? existing.dateOfBirth ?? "",
+            guardianName: tenant.guardianName ?? existing.guardianName ?? "",
+            relationShipType: extractCode(tenant.relationShipType) || existing.relationShipType || "",
+            permanentAddress: tenant.address ?? existing.permanentAddress ?? "",
+            ...(tenant.existingUser && tenant.updateConsent ? { updateUser: true } : {}),
+          },
+        ],
+      };
+    });
   }
 
   return updatedApplication;
@@ -874,38 +927,24 @@ export const mapPtOwnerToOwnerInfo = (owner) => {
 export const updateOwnerProfile = async (owner = {}) => {
   const userInfo = Digit.UserService.getUser()?.info || {};
   const stateCode = Digit.ULBService.getStateId();
-  const gender = extractCode(owner.gender) || userInfo.gender;
-  const dateOfBirth = formatOwnerDob(owner.dateOfBirth);
-  const dob = dateOfBirth ? dateOfBirth.split("-").reverse().join("/") : userInfo.dob;
+  // profile/_update locks name, email, mobile, dob, gender, fatherName, motherName.
+  // Keep those from session; only send editable profile fields from the form.
   const payload = {
-    id: userInfo.id,
-    uuid: userInfo.uuid,
-    userName: userInfo.userName,
-    name: owner.applicantName || userInfo.name || "",
-    mobileNumber: userInfo.mobileNumber,
-    emailId: owner.emailId ?? userInfo.emailId ?? "",
+    ...userInfo,
     locale: Digit.StoreData.getCurrentLanguage(),
-    type: userInfo.type,
-    roles: userInfo.roles || [],
-    active: userInfo.active ?? true,
-    tenantId: userInfo.tenantId,
-    permanentCity: userInfo.permanentCity ?? null,
+    name: userInfo.name || "",
+    mobileNumber: userInfo.mobileNumber,
+    emailId: userInfo.emailId ?? "",
+    dob: userInfo.dob || "",
+    gender: userInfo.gender || "",
     fatherName: userInfo.fatherName ?? "",
     motherName: userInfo.motherName ?? "",
-    spouseName: userInfo.spouseName ?? "",
-    isIdentityVerified: userInfo.isIdentityVerified ?? false,
-    identityVerifiedDate: userInfo.identityVerifiedDate ?? null,
-    identityVerifiedSource: userInfo.identityVerifiedSource ?? null,
-    lastResyncDate: userInfo.lastResyncDate ?? null,
-    edittedCount: userInfo.edittedCount ?? null,
-    lastLoginMethod: userInfo.lastLoginMethod ?? null,
-    isProfileCompleted: userInfo.isProfileCompleted ?? false,
-    dob,
-    gender,
     altContactNumber: owner.alternateNumber ?? userInfo.altContactNumber ?? "",
     photo: userInfo.photo ?? "",
-    guardianName: owner.guardianName || userInfo.guardianName || "",
+    fatherOrHusbandName: owner.guardianName || userInfo.fatherOrHusbandName || userInfo.guardianName || "",
+    relationship: extractCode(owner.relationShipType) || userInfo.relationship || undefined,
   };
+  delete payload.guardianName;
 
   try {
     const response = await Digit.UserService.updateUser(payload, stateCode);
@@ -919,12 +958,10 @@ export const updateOwnerProfile = async (owner = {}) => {
         ...sessionUser,
         info: {
           ...sessionUser.info,
-          name: payload.name,
-          emailId: payload.emailId,
-          gender: payload.gender,
-          dob: payload.dob,
           altContactNumber: payload.altContactNumber,
-          guardianName: payload.guardianName,
+          fatherOrHusbandName: payload.fatherOrHusbandName,
+          guardianName: payload.fatherOrHusbandName,
+          relationship: payload.relationship || sessionUser.info?.relationship,
         },
       });
     }

@@ -1,10 +1,12 @@
 package org.egov.garbageservice.service;
 
+import org.egov.garbageservice.web.models.garbage.ApplicantDetail;
 import org.egov.garbageservice.web.models.garbage.GarbageApplication;
 import org.egov.garbageservice.web.models.garbage.GarbageMonthlyRentPayment;
 import org.egov.garbageservice.web.models.garbage.GarbageRequest;
 import org.egov.garbageservice.web.models.garbage.GarbageBillGenerate;
 import org.egov.garbageservice.web.models.garbage.AuditDetails;
+import org.springframework.util.CollectionUtils;
 import org.egov.garbageservice.repository.GarbageRepository;
 
 import lombok.extern.slf4j.Slf4j;
@@ -196,11 +198,14 @@ public class DemandService {
                 ? garbageApplication.getTenantUuid()
                 : garbageApplication.getOwnerUuid();
 
+        ApplicantDetail primaryOwner = !CollectionUtils.isEmpty(garbageApplication.getApplicantDetails())
+                ? garbageApplication.getApplicantDetails().get(0)
+                : null;
         User payer = User.builder()
                 .uuid(payerUuid)
-                .name(garbageApplication.getName())
-                .emailId(garbageApplication.getEmailId())
-                .mobileNumber(garbageApplication.getMobileNumber())
+                .name(primaryOwner != null ? primaryOwner.getApplicantName() : null)
+                .emailId(primaryOwner != null ? primaryOwner.getEmailId() : null)
+                .mobileNumber(primaryOwner != null ? primaryOwner.getMobileNumber() : null)
                 .tenantId(garbageApplication.getTenantId())
                 .build();
 
@@ -371,7 +376,7 @@ public class DemandService {
             }
         } catch (Exception e) {
             log.error("Failed to update disconnection history for Garbage Account {}: {}",
-                    garbageApplication != null ? (garbageApplication.getApplicationNo() != null ? garbageApplication.getApplicationNo() : garbageApplication.getGrbgApplicationNumber()) : "null", e.getMessage(), e);
+                    garbageApplication != null ? garbageApplication.getApplicationNo() : "null", e.getMessage(), e);
         }
     }
 

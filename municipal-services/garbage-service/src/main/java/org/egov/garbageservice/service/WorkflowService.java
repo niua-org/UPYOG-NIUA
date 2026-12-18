@@ -160,7 +160,7 @@ public class WorkflowService {
                     wfDocuments.add(Document.builder()
                             .documentType(gd.getDocumentType())
                             .fileStoreId(gd.getFileStoreId())
-                            .documentUid(gd.getDocumentUid())
+                            .documentUid(gd.getFileStoreId())
                             .build());
                 }
             }

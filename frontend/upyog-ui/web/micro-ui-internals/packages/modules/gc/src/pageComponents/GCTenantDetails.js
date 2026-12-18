@@ -159,9 +159,9 @@ const GCTenantDetails = ({
     if (!/^[5-9]\d{9}$/.test(mobile)) return;
     try {
       const stateId = Digit.ULBService.getStateId();
-      const usersResponse = await Digit.UserService.userSearch(
+      const usersResponse = await Digit.UserService.userProfileSearch(
         stateId,
-        { userName: mobile, mobileNumber: mobile, userType: "CITIZEN" },
+        { mobileNumber: mobile, include: ["PROFILE", "ADDRESS"] },
         {}
       );
       const current = (tenantsRef.current || []).find((tenant) => tenant.id === tenantId);
@@ -264,6 +264,8 @@ const GCTenantDetails = ({
 
       {tenants.map((tenant, idx) => {
         const selectedFloor = floorOptions.find((f) => String(f.code) === String(tenant.floorNo));
+        // egov-user /v2/_update: name, mobile, email, dob, gender are non-editable for existing users.
+        const lockIdentityFields = Boolean(tenant.existingUser);
         return (
           <div key={tenant.id} className="gc-tenant-card">
             <div className="gc-tenant-card-header">
@@ -302,7 +304,9 @@ const GCTenantDetails = ({
                   maxLength={10}
                   value={tenant.mobileNumber}
                   placeholder={t("GC_ENTER_MOBILE_NO")}
+                  disable={lockIdentityFields}
                   onChange={(e) => {
+                    if (lockIdentityFields) return;
                     const value = e.target.value.replace(/\D/g, "");
                     if (value.length > 10) return;
                     if (value.length > 0 && !/^[5-9]/.test(value)) return;
@@ -345,6 +349,7 @@ const GCTenantDetails = ({
                 <TextInput
                   value={tenant.name}
                   placeholder={t("GC_ENTER_TENANT_NAME")}
+                  disable={lockIdentityFields}
                   onChange={(e) => handleProfileChange(tenant, "name", e.target.value)}
                 />
               </div>
@@ -355,6 +360,7 @@ const GCTenantDetails = ({
                   type="text"
                   value={tenant.email}
                   placeholder={t("GC_ENTER_EMAIL_ID")}
+                  disable={lockIdentityFields}
                   onChange={(e) => handleProfileChange(tenant, "email", e.target.value)}
                 />
               </div>
@@ -368,6 +374,7 @@ const GCTenantDetails = ({
                   name="dateOfBirth"
                   value={tenant.dateOfBirth || ""}
                   max={today()}
+                  disable={lockIdentityFields}
                   onChange={(e) => updateTenantById(tenant.id, { dateOfBirth: e.target.value, updateConsent: false })}
                 />
               </div>
@@ -379,6 +386,7 @@ const GCTenantDetails = ({
                   optionKey="i18nKey"
                   selected={GENDER_OPTIONS.find((option) => option.code === codeOf(tenant.gender))}
                   select={(val) => updateTenantById(tenant.id, { gender: val?.code || "", updateConsent: false })}
+                  disable={lockIdentityFields}
                   t={t}
                 />
               </div>

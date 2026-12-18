@@ -1,7 +1,5 @@
 package org.egov.garbageservice.service.impl;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.egov.common.contract.request.RequestInfo;
@@ -50,7 +48,6 @@ public class GarbageServiceImpl implements GarbageService {
     private final IdgenUtil idgenUtil;
     private final ResponseInfoFactory responseInfoFactory;
     private final GarbageServiceConfig config;
-    private final ObjectMapper objectMapper;
 
     @Autowired
     public GarbageServiceImpl(GarbageRepository garbageRepository, UserService userService,
@@ -58,7 +55,7 @@ public class GarbageServiceImpl implements GarbageService {
                               WorkflowService workflowService, DemandRepository demandRepository,
                               DemandService demandService,
                               IdgenUtil idgenUtil, ResponseInfoFactory responseInfoFactory,
-                              GarbageServiceConfig config, ObjectMapper objectMapper) {
+                              GarbageServiceConfig config) {
         this.garbageRepository = garbageRepository;
         this.userService = userService;
         this.propertyService = propertyService;
@@ -69,7 +66,6 @@ public class GarbageServiceImpl implements GarbageService {
         this.idgenUtil = idgenUtil;
         this.responseInfoFactory = responseInfoFactory;
         this.config = config;
-        this.objectMapper = objectMapper;
     }
 
     /** {@inheritDoc} */
@@ -211,7 +207,6 @@ public class GarbageServiceImpl implements GarbageService {
                 app.setWorkflow(WorkflowRequest.builder().action(GrbgConstants.ACTION_APPLY).build());
             }
             app.setConnectionStatus(GrbgConstants.SERVICE_STATUS_INACTIVE);
-            storeOwnerDetails(app);
             workflowService.updateWorkflowStatus(requestInfo, app);
             if (GrbgConstants.STATUS_APPROVED.equalsIgnoreCase(app.getStatus())) {
                 app.setConnectionStatus(GrbgConstants.STATUS_ACTIVE);
@@ -284,6 +279,35 @@ public class GarbageServiceImpl implements GarbageService {
                     userService.updateUserHandler(requestInfo, existingOwner, primaryApplicant, userTenantId);
                 }
             }
+            // Owner update payload nests tenants; honour updateUser on those children too.
+            if (!CollectionUtils.isEmpty(app.getChildGarbageApplications())) {
+                for (GarbageApplication child : app.getChildGarbageApplications()) {
+                    ApplicantDetail childApplicant = CollectionUtils.isEmpty(child.getApplicantDetails())
+                            ? null
+                            : child.getApplicantDetails().get(0);
+                    if (childApplicant == null
+                            || !Boolean.TRUE.equals(childApplicant.getUpdateUser())
+                            || StringUtils.isBlank(childApplicant.getMobileNumber())) {
+                        continue;
+                    }
+                    String childTenantId = StringUtils.isNotBlank(child.getTenantId()) ? child.getTenantId() : app.getTenantId();
+                    GarbageSearchCriteria childCriteria = GarbageSearchCriteria.builder()
+                            .tenantId(childTenantId)
+                            .applicationNumber(Collections.singletonList(child.getApplicationNo()))
+                            .build();
+                    List<GarbageApplication> existingChildren = garbageRepository.getGarbageApplications(childCriteria);
+                    if (CollectionUtils.isEmpty(existingChildren)) {
+                        continue;
+                    }
+                    GarbageApplication existingChild = existingChildren.get(0);
+                    User existingTenantUser = userService.fetchExistingUser(childTenantId, childApplicant, requestInfo);
+                    if (existingTenantUser != null) {
+                        assertLinkedApplicationUser(existingChild, existingTenantUser);
+                        assertCallerCanUpdateUser(requestInfo, existingTenantUser);
+                        userService.updateUserHandler(requestInfo, existingTenantUser, childApplicant, childTenantId);
+                    }
+                }
+            }
 
             // Guard against modifying permanently disconnected applications
             if (GrbgConstants.STATUS_PERMANENTLY_DISCONNECTED.equalsIgnoreCase(existingApp.getStatus())
@@ -293,7 +317,6 @@ public class GarbageServiceImpl implements GarbageService {
 
             String action = app.getWorkflow() != null ? app.getWorkflow().getAction() : null;
             mergePreservedApplicationFields(app, existingApp, action, userUuid, now);
-            storeOwnerDetails(app);
 
             if (GrbgConstants.ACTION_DISCONNECT.equalsIgnoreCase(action)) {
                 validateLifecycleInitiation(existingApp, GrbgConstants.ACTION_DISCONNECT, requestInfo);
@@ -345,20 +368,6 @@ public class GarbageServiceImpl implements GarbageService {
         }
         ResponseInfo responseInfo = responseInfoFactory.createResponseInfoFromRequestInfo(requestInfo, true);
         return GarbageResponse.of(responseInfo, garbageRequest.getGarbageApplications());
-    }
-
-    /**
-     * Keeps the submitted owner details on the application until the user name and owner name match.
-     */
-    private void storeOwnerDetails(GarbageApplication app) {
-        if (app == null || CollectionUtils.isEmpty(app.getApplicantDetails())) {
-            return;
-        }
-        ObjectNode details = app.getAdditionalDetail() != null && app.getAdditionalDetail().isObject()
-                ? ((ObjectNode) app.getAdditionalDetail()).deepCopy()
-                : objectMapper.createObjectNode();
-        details.set("ownerDetails", objectMapper.valueToTree(app.getApplicantDetails()));
-        app.setAdditionalDetail(details);
     }
 
     private void mergePreservedApplicationFields(GarbageApplication app, GarbageApplication existingApp,

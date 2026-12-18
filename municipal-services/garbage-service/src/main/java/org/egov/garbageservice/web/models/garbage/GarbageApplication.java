@@ -15,7 +15,6 @@ import org.egov.tracer.annotations.CustomSafeHtml;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 /**
@@ -155,38 +154,6 @@ public class GarbageApplication {
     @JsonProperty("parentApplicationNo")
     private String parentApplicationNo;
 
-    /** Returns the application id. Kept so older payloads that send garbageId still bind. */
-    public String getGarbageId() {
-        return id;
-    }
-
-    /** Sets the application id when it is not already set. */
-    public void setGarbageId(String garbageId) {
-        if (this.id == null) {
-            this.id = garbageId;
-        }
-    }
-
-    /** Returns the application number. Kept for the older grbgApplicationNumber field name. */
-    public String getGrbgApplicationNumber() {
-        return applicationNo;
-    }
-
-    /** Sets the application number from the older grbgApplicationNumber field name. */
-    public void setGrbgApplicationNumber(String grbgApplicationNumber) {
-        this.applicationNo = grbgApplicationNumber;
-    }
-
-    /** Returns the previous garbage number. */
-    public String getOldGarbageId() {
-        return oldGarbageNo;
-    }
-
-    /** Sets the previous garbage number. */
-    public void setOldGarbageId(String oldGarbageId) {
-        this.oldGarbageNo = oldGarbageId;
-    }
-
     /** Returns true when this application is for the property owner. */
     @JsonIgnore
     public Boolean getIsOwner() {
@@ -218,74 +185,6 @@ public class GarbageApplication {
             garbageSpecification = new GarbageSpecification();
         }
         garbageSpecification.setFloorNo(floorNo);
-    }
-
-    /** Returns the first applicant name. */
-    public String getName() {
-        if (!applicantDetails.isEmpty() && applicantDetails.get(0) != null) {
-            return applicantDetails.get(0).getApplicantName();
-        }
-        return null;
-    }
-
-    /** Sets the first applicant name. */
-    public void setName(String name) {
-        if (applicantDetails.isEmpty()) {
-            applicantDetails.add(ApplicantDetail.builder().applicantName(name).build());
-        } else {
-            applicantDetails.get(0).setApplicantName(name);
-        }
-    }
-
-    /** Returns the first applicant mobile number. */
-    public String getMobileNumber() {
-        if (!applicantDetails.isEmpty() && applicantDetails.get(0) != null) {
-            return applicantDetails.get(0).getMobileNumber();
-        }
-        return null;
-    }
-
-    /** Sets the first applicant mobile number. */
-    public void setMobileNumber(String mobileNumber) {
-        if (applicantDetails.isEmpty()) {
-            applicantDetails.add(ApplicantDetail.builder().mobileNumber(mobileNumber).build());
-        } else {
-            applicantDetails.get(0).setMobileNumber(mobileNumber);
-        }
-    }
-
-    /** Returns the first applicant email. */
-    public String getEmailId() {
-        if (!applicantDetails.isEmpty() && applicantDetails.get(0) != null) {
-            return applicantDetails.get(0).getEmailId();
-        }
-        return null;
-    }
-
-    /** Sets the first applicant email. */
-    public void setEmailId(String emailId) {
-        if (applicantDetails.isEmpty()) {
-            applicantDetails.add(ApplicantDetail.builder().emailId(emailId).build());
-        } else {
-            applicantDetails.get(0).setEmailId(emailId);
-        }
-    }
-
-    /** Returns the specification as the older collection-unit list. */
-    @JsonProperty("grbgCollectionUnits")
-    public List<GarbageSpecification> getGrbgCollectionUnits() {
-        if (garbageSpecification != null) {
-            return new ArrayList<>(Collections.singletonList(garbageSpecification));
-        }
-        return new ArrayList<>();
-    }
-
-    /** Sets the specification from the first item of the older collection-unit list. */
-    @JsonProperty("grbgCollectionUnits")
-    public void setGrbgCollectionUnits(List<GarbageSpecification> grbgCollectionUnits) {
-        if (grbgCollectionUnits != null && !grbgCollectionUnits.isEmpty()) {
-            this.garbageSpecification = grbgCollectionUnits.get(0);
-        }
     }
 
     /** Returns true while the connection is not disconnected. */

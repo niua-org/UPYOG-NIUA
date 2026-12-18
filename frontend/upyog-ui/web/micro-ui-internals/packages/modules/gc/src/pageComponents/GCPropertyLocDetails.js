@@ -15,6 +15,7 @@ import {
   getActivePropertyOwners,
   mapPtOwnerToOwnerInfo,
   formatDobDisplay,
+  formatOwnerDob,
   formatPropertyAddress,
 } from "../utils";
 
@@ -174,12 +175,27 @@ const GCPropertyLocDetails = ({ t, config, onSelect, formData, renewApplication 
 
   const goNext = () => {
     if (user?.type !== "EMPLOYEE") {
+      const loginName = String(user?.name || "").trim().toLowerCase();
+      const ownerName = String(owner?.name || "").trim().toLowerCase();
       const loginMobile = String(user?.mobileNumber || "").trim();
-      const selectedOwnerMobile = String(owner?.mobileNumber || "").trim();
-      if (!loginMobile || !selectedOwnerMobile || loginMobile !== selectedOwnerMobile) {
+      const ownerMobile = String(owner?.mobileNumber || "").trim();
+      const loginDob = formatOwnerDob(user?.dob);
+      const ownerDob = formatOwnerDob(owner?.dob || owner?.dateOfBirth);
+      if (
+        !loginName ||
+        !ownerName ||
+        loginName !== ownerName ||
+        !loginMobile ||
+        !ownerMobile ||
+        loginMobile !== ownerMobile 
+        // ||
+        // !loginDob ||
+        // !ownerDob ||
+        // loginDob !== ownerDob
+      ) {
         setShowToast({
           error: true,
-          label: t("GC_PRIMARY_OWNER_MOBILE_MISMATCH"),
+          label: t("GC_PROPERTY_OWNER_DETAILS_MISMATCH"),
         });
         return;
       }

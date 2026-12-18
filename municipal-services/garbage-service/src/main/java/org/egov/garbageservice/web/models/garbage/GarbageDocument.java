@@ -38,36 +38,4 @@ public class GarbageDocument {
 
     @JsonProperty("auditDetails")
     private AuditDetails auditDetails;
-
-    /** Returns the document id. */
-    public String getId() {
-        return documentDetailId;
-    }
-
-    /** Sets the document id. */
-    public void setId(String id) {
-        this.documentDetailId = id;
-    }
-
-    /** Returns the document id. Kept for the older uuid field name. */
-    public String getUuid() {
-        return documentDetailId;
-    }
-
-    /** Sets the document id from the older uuid field name. */
-    public void setUuid(String uuid) {
-        this.documentDetailId = uuid;
-    }
-
-    /** Returns the file-store id. */
-    public String getDocumentUid() {
-        return fileStoreId;
-    }
-
-    /** Sets the file-store id when it is not already set. */
-    public void setDocumentUid(String documentUid) {
-        if (this.fileStoreId == null) {
-            this.fileStoreId = documentUid;
-        }
-    }
 }

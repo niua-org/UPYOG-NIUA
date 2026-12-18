@@ -9,7 +9,6 @@ import org.egov.garbageservice.util.MdmsUtil;
 import org.egov.tracer.model.CustomException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import org.springframework.util.CollectionUtils;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -58,13 +57,12 @@ public class GarbageCalculationService {
 
         int noOfUnits = 1;
         String specialCategory = null;
-        if (!CollectionUtils.isEmpty(application.getGrbgCollectionUnits())
-                && application.getGrbgCollectionUnits().get(0) != null) {
-            Integer configuredUnits = application.getGrbgCollectionUnits().get(0).getNo_of_units();
+        if (application.getGarbageSpecification() != null) {
+            Integer configuredUnits = application.getGarbageSpecification().getNo_of_units();
             if (configuredUnits != null && configuredUnits > 0) {
                 noOfUnits = configuredUnits;
             }
-            specialCategory = application.getGrbgCollectionUnits().get(0).getSpecialCategory();
+            specialCategory = application.getGarbageSpecification().getSpecialCategory();
         }
 
         BigDecimal monthlyAmount = unitRate.multiply(BigDecimal.valueOf(noOfUnits));

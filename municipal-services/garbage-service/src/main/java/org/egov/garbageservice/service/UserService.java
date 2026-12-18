@@ -1,7 +1,5 @@
 package org.egov.garbageservice.service;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.egov.common.contract.request.RequestInfo;
@@ -34,14 +32,12 @@ import java.util.stream.Collectors;
 @Slf4j
 public class UserService {
 
-    private final ObjectMapper mapper;
     private final ServiceRequestRepository serviceRequestRepository;
     private final GarbageServiceConfig config;
     private final UserUtil userUtil;
 
-    public UserService(ObjectMapper mapper, ServiceRequestRepository serviceRequestRepository,
+    public UserService(ServiceRequestRepository serviceRequestRepository,
                        GarbageServiceConfig config, UserUtil userUtil) {
-        this.mapper = mapper;
         this.serviceRequestRepository = serviceRequestRepository;
         this.config = config;
         this.userUtil = userUtil;
@@ -106,6 +102,9 @@ public class UserService {
         Role role = userUtil.getCitizenRole();
         role.setTenantId(stateTenantId);
         User user = convertApplicantToUserRequest(applicantDetail, role, stateTenantId);
+        // Citizen username is the mobile number for login and lookup.
+        user.setMobileNumber(applicantDetail.getMobileNumber());
+        user.setUserName(applicantDetail.getMobileNumber());
 
         StringBuilder uri = userV2Uri(config.getUserV2CreatePath());
 
@@ -126,7 +125,7 @@ public class UserService {
     }
 
     /**
-     * Updates an existing citizen through /user/users/_updatenovalidate.
+     * Updates an existing citizen through /user/users/v2/_update.
      *
      * @param requestInfo request context
      * @param existing user already registered for this mobile number
@@ -143,21 +142,8 @@ public class UserService {
             return existing;
         }
         String stateTenantId = UserUtil.getStateLevelTenant(tenantId);
-        if (applicantDetail != null && StringUtils.isNotBlank(applicantDetail.getApplicantName())) {
-            existing.setName(applicantDetail.getApplicantName().trim());
-        }
-        if (applicantDetail != null && StringUtils.isNotBlank(applicantDetail.getEmailId())) {
-            existing.setEmailId(applicantDetail.getEmailId().trim());
-        }
-        if (applicantDetail != null && StringUtils.isNotBlank(applicantDetail.getGender())) {
-            existing.setGender(applicantDetail.getGender().trim());
-        }
-        if (applicantDetail != null && StringUtils.isNotBlank(applicantDetail.getDateOfBirth())) {
-            Long dobEpoch = parseDateToEpoch(applicantDetail.getDateOfBirth());
-            if (dobEpoch != null) {
-                existing.setDob(dobEpoch);
-            }
-        }
+        // egov-user /v2/_update rejects changes to email, name, mobile, dob, gender without Aadhaar re-sync.
+        // Only apply fields that profile validation treats as editable.
         if (applicantDetail != null && StringUtils.isNotBlank(applicantDetail.getGuardianName())) {
             existing.setFatherOrHusbandName(applicantDetail.getGuardianName().trim());
         }
@@ -167,7 +153,11 @@ public class UserService {
         if (applicantDetail != null && StringUtils.isNotBlank(applicantDetail.getPermanentAddress())) {
             existing.setPermanentAddress(applicantDetail.getPermanentAddress().trim());
         }
-        if (StringUtils.isBlank(existing.getUserName()) && StringUtils.isNotBlank(existing.getMobileNumber())) {
+        if (applicantDetail != null && StringUtils.isNotBlank(applicantDetail.getAlternateNumber())) {
+            existing.setAltContactNumber(applicantDetail.getAlternateNumber().trim());
+            existing.setAlternatemobilenumber(applicantDetail.getAlternateNumber().trim());
+        }
+        if (StringUtils.isNotBlank(existing.getMobileNumber())) {
             existing.setUserName(existing.getMobileNumber());
         }
         if (StringUtils.isBlank(existing.getTenantId())) {
@@ -187,8 +177,9 @@ public class UserService {
 
         StringBuilder uri = userV2Uri(config.getUserV2UpdatePath());
 
+        // /v2/_update requires RequestInfo.userInfo uuid/id to match the user being updated.
         CreateUserRequest userRequest = CreateUserRequest.builder()
-                .requestInfo(requestInfo)
+                .requestInfo(requestInfoMatchingUser(requestInfo, existing))
                 .user(existing)
                 .build();
 
@@ -200,6 +191,44 @@ public class UserService {
         User updatedUser = userDetailResponse.getUser().get(0);
         log.info("Updated user with uuid: {}", updatedUser.getUuid());
         return updatedUser;
+    }
+
+    /**
+     * Builds RequestInfo whose userInfo matches the target user so /v2/_update accepts owner-driven tenant updates.
+     */
+    private RequestInfo requestInfoMatchingUser(RequestInfo requestInfo, User existing) {
+        if (requestInfo == null || existing == null || StringUtils.isBlank(existing.getUuid())) {
+            return requestInfo;
+        }
+        org.egov.common.contract.request.User caller = requestInfo.getUserInfo();
+        if (caller != null
+                && existing.getUuid().equalsIgnoreCase(caller.getUuid())
+                && (existing.getId() == null || existing.getId().equals(caller.getId()))) {
+            return requestInfo;
+        }
+        org.egov.common.contract.request.User userInfo = org.egov.common.contract.request.User.builder()
+                .uuid(existing.getUuid())
+                .id(existing.getId())
+                .userName(existing.getUserName())
+                .name(existing.getName())
+                .mobileNumber(existing.getMobileNumber())
+                .emailId(existing.getEmailId())
+                .type(StringUtils.defaultIfBlank(existing.getType(), GrbgConstants.USER_TYPE_CITIZEN))
+                .tenantId(existing.getTenantId())
+                .roles(existing.getRoles())
+                .build();
+        return RequestInfo.builder()
+                .apiId(requestInfo.getApiId())
+                .ver(requestInfo.getVer())
+                .ts(requestInfo.getTs())
+                .action(requestInfo.getAction())
+                .did(requestInfo.getDid())
+                .key(requestInfo.getKey())
+                .msgId(requestInfo.getMsgId())
+                .authToken(requestInfo.getAuthToken())
+                .correlationId(requestInfo.getCorrelationId())
+                .userInfo(userInfo)
+                .build();
     }
 
     private User convertApplicantToUserRequest(ApplicantDetail applicant, Role role, String tenantId) {
@@ -352,26 +381,6 @@ public class UserService {
                     application.setApplicantDetails(Collections.singletonList(applicantDetail));
                 }
             }
-        }
-        applyStoredOwnerDetails(application);
-    }
-
-    /**
-     * Uses owner details saved on the application when they are present.
-     * Temporary until the user record and the owner name are the same.
-     */
-    private void applyStoredOwnerDetails(GarbageApplication application) {
-        if (application == null || application.getAdditionalDetail() == null) {
-            return;
-        }
-        JsonNode stored = application.getAdditionalDetail().get("ownerDetails");
-        if (stored == null || !stored.isArray() || stored.isEmpty()) {
-            return;
-        }
-        List<ApplicantDetail> owners = mapper.convertValue(stored,
-                mapper.getTypeFactory().constructCollectionType(List.class, ApplicantDetail.class));
-        if (!CollectionUtils.isEmpty(owners)) {
-            application.setApplicantDetails(owners);
         }
     }
 

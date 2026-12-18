@@ -104,9 +104,8 @@ public class MdmsService {
             throw new CustomException("MDMS_FEE_NOT_FOUND", "No CalculationType fee structure configured in MDMS");
         }
 
-        String targetCategory = !CollectionUtils.isEmpty(garbageApplication.getGrbgCollectionUnits())
-                && garbageApplication.getGrbgCollectionUnits().get(0) != null
-                ? garbageApplication.getGrbgCollectionUnits().get(0).getCategory()
+        String targetCategory = garbageApplication.getGarbageSpecification() != null
+                ? garbageApplication.getGarbageSpecification().getCategory()
                 : null;
 
         feeStructureList.forEach(obj -> {
