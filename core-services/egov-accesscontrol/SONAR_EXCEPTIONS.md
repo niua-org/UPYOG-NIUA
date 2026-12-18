@@ -20,4 +20,4 @@
 
 ## JaCoCo bundle gate (measured scope)
 
-Full-artifact coverage including every controller validation branch and PostgreSQL-only SQL requires deployment-level tests. The Maven `jacoco:check` rule enforces **≥ 90% line** and **≥ 70% branch** on the measured bundle (DTOs and `ActionRepository` excluded). Raw bundle coverage is reported in CI logs from `target/site/jacoco/index.html`.
+`jacoco:check` enforces **100% line and 100% branch** on the measured bundle. Per `pom.xml`, the gate excludes passive DTOs (`web/contract`, `domain/model`, `domain/criteria`), `EgovAccesscontrolApplication`, and `ActionRepository` (PostgreSQL recursive SQL and MDMS-only paths; see above). All other production code in scope is covered by unit tests in this module.
