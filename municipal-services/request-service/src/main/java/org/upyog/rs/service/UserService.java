@@ -4,12 +4,10 @@ import java.lang.reflect.Method;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.common.contract.request.Role;
 import org.egov.tracer.model.CustomException;
-import org.egov.tracer.model.ServiceCallException;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.ObjectUtils;
@@ -337,21 +335,7 @@ public class UserService {
 				Method setApplicantDetail = booking.getClass().getMethod("setApplicantDetail", applicantDetail.getClass());
 				setApplicantDetail.invoke(booking, applicantDetail);
 
-				if (CollectionUtils.isEmpty(user.getAddresses())) {
-					StringBuilder searchUri = new StringBuilder(requestConfig.getUserHost()).append("user/address/_search");
-					AddressRequestV2 searchReq = AddressRequestV2.builder().userUuid(applicantUuid).build();
-					Object searchRes = serviceRequestRepository.fetchResult(searchUri, searchReq);
-					AddressResponseV2 addrRes = mapper.convertValue(searchRes, AddressResponseV2.class);
-					if (addrRes != null && !CollectionUtils.isEmpty(addrRes.getAddress())) {
-						List<AddressV2> matched = addressDetailId != null
-								? addrRes.getAddress().stream()
-										.filter(a -> String.valueOf(a.getId()).equals(addressDetailId))
-										.toList()
-								: addrRes.getAddress();
-						user.setAddresses(matched.isEmpty() ? addrRes.getAddress() : matched);
-					}
-				}
-				if (!CollectionUtils.isEmpty(user.getAddresses())) {
+				if (excludeAddressDetails) {
 					Object address = convertUserAddressToAddressDetail(user, applicantUuid);
 					Method setAddress = booking.getClass().getMethod("setAddress", address.getClass());
 					setAddress.invoke(booking, address);
@@ -381,7 +365,6 @@ public class UserService {
 				locality(address.getLocality()).
 				pinCode(address.getPincode()).
 				houseNumber(address.getHouseNo()).
-				streetName(address.getStreetName()).
 				tenantId(tenantId).
 				type(address.getAddressType()).
 				build();
@@ -406,31 +389,7 @@ public class UserService {
 		AddressRequestV2 addressRequest = AddressRequestV2.builder().requestInfo(requestInfo).address(address).userUuid(applicantUuid).build();
 
 		StringBuilder uri = new StringBuilder(requestConfig.getUserHost()).append(requestConfig.getUserCreateAddressEndpointV2());
-		Object response;
-		try {
-			response = serviceRequestRepository.fetchResult(uri, addressRequest);
-		} catch (ServiceCallException ex) {
-			if (ex.getError() != null && ex.getError().contains("DUPLICATE_ADDRESS")) {
-				log.info("Duplicate address for user {}, reusing existing address", applicantUuid);
-				StringBuilder searchUri = new StringBuilder(requestConfig.getUserHost()).append("user/address/_search");
-				AddressRequestV2 searchReq = AddressRequestV2.builder()
-						.requestInfo(requestInfo)
-						.userUuid(applicantUuid)
-						.build();
-				Object searchRes = serviceRequestRepository.fetchResult(searchUri, searchReq);
-				AddressResponseV2 addrRes = mapper.convertValue(searchRes, AddressResponseV2.class);
-				List<AddressV2> existing = (addrRes != null && addrRes.getAddress() != null)
-						? addrRes.getAddress()
-						: Collections.emptyList();
-				return existing.stream()
-						.filter(a -> Objects.equals(a.getHouseNumber(), address.getHouseNumber())
-								&& Objects.equals(a.getStreetName(), address.getStreetName())
-								&& Objects.equals(a.getPinCode(), address.getPinCode()))
-						.findFirst()
-						.orElse(existing.isEmpty() ? null : existing.get(0));
-			}
-			throw ex;
-		}
+		Object response = serviceRequestRepository.fetchResult(uri, addressRequest);
 
 		if (response == null) {
 			log.warn("Response from user service is null.");

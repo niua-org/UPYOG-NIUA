@@ -43,7 +43,6 @@ import org.upyog.rs.enums.AddressType;
 @Setter
 @Builder
 @AllArgsConstructor
-@NoArgsConstructor
 @EqualsAndHashCode(of = {"id"})
 @SuppressWarnings("java:S116")
 public class AddressV2 {

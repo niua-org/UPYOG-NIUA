@@ -12,27 +12,7 @@ public interface MobileToiletService {
 
       public MobileToiletBookingDetail createNewMobileToiletBookingRequest(MobileToiletBookingRequest mobileToiletRequest);
 
-      /**
-       * Searches mobile toilet bookings (summary view).
-       *
-       * @param requestInfo                       the request metadata
-       * @param mobileToiletBookingSearchCriteria the search criteria
-       * @return list of matching {@link MobileToiletBookingDetail}
-       */
       public List<MobileToiletBookingDetail> getMobileToiletBookingDetails(RequestInfo requestInfo, MobileToiletBookingSearchCriteria mobileToiletBookingSearchCriteria);
-
-      /**
-       * Searches mobile toilet bookings, optionally enriching full address and decrypted details.
-       *
-       * @param requestInfo                      the request metadata
-       * @param mobileToiletBookingSearchCriteria the search criteria
-       * @param detailSearch                     true for {@code /_detailsearch}, false for summary {@code /_search}
-       * @return list of matching {@link MobileToiletBookingDetail}
-       */
-      default List<MobileToiletBookingDetail> getMobileToiletBookingDetails(RequestInfo requestInfo,
-              MobileToiletBookingSearchCriteria mobileToiletBookingSearchCriteria, boolean detailSearch) {
-          return getMobileToiletBookingDetails(requestInfo, mobileToiletBookingSearchCriteria);
-      }
 
       public Integer getApplicationsCount(MobileToiletBookingSearchCriteria mobileToiletBookingSearchCriteria, RequestInfo requestInfo);
 

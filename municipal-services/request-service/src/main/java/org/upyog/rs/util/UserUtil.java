@@ -147,9 +147,6 @@ public class UserUtil {
      */
     public static boolean isCurrentUserApplicant(WaterTankerBookingRequest waterTankerRequest){
         String userMobileNumber = waterTankerRequest.getRequestInfo().getUserInfo().getMobileNumber();
-        if (waterTankerRequest.getWaterTankerBookingDetail().getApplicantDetail() == null) {
-            return true;
-        }
         String applicationMobileNumber = waterTankerRequest.getWaterTankerBookingDetail().getApplicantDetail().getMobileNumber();
         return userMobileNumber.equals(applicationMobileNumber);
     }
@@ -165,9 +162,6 @@ public class UserUtil {
      */
     public static boolean isCurrentUserApplicant(MobileToiletBookingRequest mobileToiletRequest){
         String userMobileNumber = mobileToiletRequest.getRequestInfo().getUserInfo().getMobileNumber();
-        if (mobileToiletRequest.getMobileToiletBookingDetail().getApplicantDetail() == null) {
-            return true;
-        }
         String applicationMobileNumber = mobileToiletRequest.getMobileToiletBookingDetail().getApplicantDetail().getMobileNumber();
         return userMobileNumber.equals(applicationMobileNumber);
     }

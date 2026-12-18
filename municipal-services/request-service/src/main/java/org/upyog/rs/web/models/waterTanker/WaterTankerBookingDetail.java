@@ -109,18 +109,12 @@ public class WaterTankerBookingDetail {
 
 	private String localityCode;
 
-	private String userUuid;
-
-	private Long addressId;
-
-	private String alternateMobileNo;
-
-	private Object additionalInfo;
-
 	@Valid
+	@NotNull
 	private ApplicantDetail applicantDetail;
 
 	@Valid
+	@NotNull
 	private Address address;
 
 	@Valid

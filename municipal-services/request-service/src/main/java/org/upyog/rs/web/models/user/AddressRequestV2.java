@@ -41,7 +41,7 @@ public class AddressRequestV2 {
     @JsonProperty("applicantDetails")
     ApplicantDetail applicantDetails;
 
-    @JsonProperty("uuid")
+    @JsonProperty("userUuid")
     String userUuid;
 
     @JsonProperty("addressId")

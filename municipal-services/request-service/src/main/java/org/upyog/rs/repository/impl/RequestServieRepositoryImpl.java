@@ -42,7 +42,14 @@ public class RequestServieRepositoryImpl implements RequestServiceRepository {
 	}
 
 	private void pushWaterTankerRequestToKafka(WaterTankerBookingRequest waterTankerRequest) {
-		producer.push(requestServiceConfiguration.getWaterTankerApplicationWithProfileSaveTopic(), waterTankerRequest);
+		if(requestServiceConfiguration.getIsUserProfileEnabled()) {
+			producer.push(requestServiceConfiguration.getWaterTankerApplicationWithProfileSaveTopic(), waterTankerRequest);
+		}
+		else {
+			producer.push(requestServiceConfiguration.getWaterTankerApplicationSaveTopic(), waterTankerRequest);
+		}
+
+
 	}
 
 
@@ -93,7 +100,12 @@ public class RequestServieRepositoryImpl implements RequestServiceRepository {
 	}
 
 	private void pushMobileToiletRequestToKafka(MobileToiletBookingRequest mobileToiletRequest) {
-		producer.push(requestServiceConfiguration.getMobileToiletApplicationWithProfileSaveTopic(), mobileToiletRequest);
+		if(requestServiceConfiguration.getIsUserProfileEnabled()) {
+			producer.push(requestServiceConfiguration.getMobileToiletApplicationWithProfileSaveTopic(), mobileToiletRequest);
+		}
+		else {
+			producer.push(requestServiceConfiguration.getMobileToiletApplicationSaveTopic(), mobileToiletRequest);
+		}
 	}
 	
 	@Override

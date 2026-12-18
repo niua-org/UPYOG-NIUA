@@ -8,7 +8,6 @@ import org.egov.common.contract.request.RequestInfo;
 import org.egov.common.contract.request.Role;
 import org.egov.common.contract.request.User;
 import org.egov.tracer.model.CustomException;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 import org.upyog.rs.config.RequestServiceConfiguration;
@@ -23,7 +22,6 @@ import org.upyog.rs.web.models.mobileToilet.MobileToiletBookingSearchCriteria;
 import org.upyog.rs.web.models.workflow.State;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 @Service
@@ -43,12 +41,6 @@ public class MobileToiletServiceImpl implements MobileToiletService{
 
     private final UserService userService;
 
-    @Autowired(required = false)
-    private UserIdentityResolutionService userIdentityResolutionService;
-
-    @Autowired(required = false)
-    private EncryptionService encryptionService;
-
     @Override
     @SuppressWarnings({ "java:S112", "java:S5411" })
     public MobileToiletBookingDetail createNewMobileToiletBookingRequest(MobileToiletBookingRequest mobileToiletRequest) {
@@ -61,46 +53,29 @@ public class MobileToiletServiceImpl implements MobileToiletService{
         workflowService.updateMTWorkflowStatus(null, mobileToiletRequest);
 
         // Get the uuid of User from user registry
-        String originalAltMobile = mobileToiletRequest.getMobileToiletBookingDetail().getAlternateMobileNo();
-        Object originalAdditionalInfo = mobileToiletRequest.getMobileToiletBookingDetail().getAdditionalInfo();
         try {
             RequestInfo requestInfo = mobileToiletRequest.getRequestInfo();
-            MobileToiletBookingDetail detail = mobileToiletRequest.getMobileToiletBookingDetail();
-            String tenantId = detail.getTenantId();
-            ApplicantDetail applicantDetail = detail.getApplicantDetail();
-            // Resolve citizen UUID and addressId in egov-user, then encrypt sensitive fields before Kafka persistence
-            if (userIdentityResolutionService != null) {
-                String resolvedUuid = userIdentityResolutionService.resolveUserUuid(
-                        requestInfo, tenantId, detail.getUserUuid(), applicantDetail);
-                detail.setUserUuid(resolvedUuid);
-                detail.setApplicantUuid(resolvedUuid);
-                Long resolvedAddressId = detail.getAddressDetailId() != null
-                        ? Long.valueOf(detail.getAddressDetailId())
-                        : userIdentityResolutionService.resolveAddressId(
-                                requestInfo, tenantId, resolvedUuid, detail.getAddressId(), detail.getAddress());
-                detail.setAddressId(resolvedAddressId);
-                if (encryptionService != null) {
-                    if (detail.getAlternateMobileNo() != null) {
-                        detail.setAlternateMobileNo(String.valueOf(encryptionService.encrypt(detail.getAlternateMobileNo())));
-                    }
-                    if (detail.getAdditionalInfo() != null) {
-                        detail.setAdditionalInfo(encryptionService.encrypt(detail.getAdditionalInfo()));
-                    }
-                }
+            String tenantId = mobileToiletRequest.getMobileToiletBookingDetail().getTenantId();
+            ApplicantDetail applicantDetail = mobileToiletRequest.getMobileToiletBookingDetail().getApplicantDetail();
+            org.upyog.rs.web.models.user.User user = userService.fetchExistingUser(tenantId, applicantDetail, requestInfo);
+            if (user == null) {
+                throw new RuntimeException("User not found for this mobile number: " +
+                        mobileToiletRequest.getMobileToiletBookingDetail().getApplicantDetail().getMobileNumber());
+            }
+            if(config.getIsUserProfileEnabled()) {
+                mobileToiletRequest.getMobileToiletBookingDetail().setApplicantUuid(user.getUuid());
+                log.info("Applicant or User Uuid: " + user.getUuid());
+            } else{
+                // If user profile is not enabled, set the applicantUuid null
+                mobileToiletRequest.getMobileToiletBookingDetail().setApplicantUuid(null);
             }
 
-        } catch (CustomException e) {
-            throw e;
         } catch (Exception e) {
             log.error("Error fetching or creating user: " + e.getMessage(), e);
             throw new RuntimeException("Failed to fetch/create user: " + e.getMessage(), e);
         }
 
 		requestServiceRepository.saveMobileToiletBooking(mobileToiletRequest);
-
-        // Clear raw ciphertext from the create response
-        mobileToiletRequest.getMobileToiletBookingDetail().setAlternateMobileNo(originalAltMobile);
-        mobileToiletRequest.getMobileToiletBookingDetail().setAdditionalInfo(originalAdditionalInfo);
 
         return mobileToiletRequest.getMobileToiletBookingDetail();
     }
@@ -109,37 +84,6 @@ public class MobileToiletServiceImpl implements MobileToiletService{
     @SuppressWarnings("java:S5411")
     public List<MobileToiletBookingDetail> getMobileToiletBookingDetails(RequestInfo requestInfo,
                                                                        MobileToiletBookingSearchCriteria mobileToiletBookingSearchCriteria) {
-        return getMobileToiletBookingDetails(requestInfo, mobileToiletBookingSearchCriteria, false);
-    }
-
-    @Override
-    @SuppressWarnings("java:S5411")
-    public List<MobileToiletBookingDetail> getMobileToiletBookingDetails(RequestInfo requestInfo,
-                                                                       MobileToiletBookingSearchCriteria mobileToiletBookingSearchCriteria,
-                                                                       boolean detailSearch) {
-        if (requestInfo != null && requestInfo.getUserInfo() != null) {
-            String callerType = requestInfo.getUserInfo().getType();
-            if (RequestServiceConstants.CITIZEN.equalsIgnoreCase(callerType)) {
-                if (mobileToiletBookingSearchCriteria.getMobileNumber() != null
-                        && !mobileToiletBookingSearchCriteria.getMobileNumber().isEmpty()) {
-                    throw new CustomException("UNAUTHORIZED_SEARCH_PARAM",
-                            "Citizen callers cannot search by mobileNumber");
-                }
-                mobileToiletBookingSearchCriteria.setUserUuids(
-                        Collections.singletonList(requestInfo.getUserInfo().getUuid()));
-            } else if (mobileToiletBookingSearchCriteria.getMobileNumber() != null
-                    && userIdentityResolutionService != null) {
-                List<String> resolvedUuids = userIdentityResolutionService.searchUserUuidsByMobile(
-                        requestInfo, mobileToiletBookingSearchCriteria.getTenantId(),
-                        mobileToiletBookingSearchCriteria.getMobileNumber());
-                if (CollectionUtils.isEmpty(resolvedUuids)) {
-                    return new ArrayList<>();
-                }
-                mobileToiletBookingSearchCriteria.setMobileNumber(null);
-                mobileToiletBookingSearchCriteria.setUserUuids(resolvedUuids);
-            }
-        }
-
         /*
          * Retrieve mobile Toilet booking details from the repository based on search criteria and
          * and give the data already retrieved to the repository layer
@@ -156,39 +100,13 @@ public class MobileToiletServiceImpl implements MobileToiletService{
         if (CollectionUtils.isEmpty(applications)) {
             return new ArrayList<>();
         }
-        if (!detailSearch) {
-            List<MobileToiletBookingDetail> summaries = new ArrayList<>(applications.size());
-            for (MobileToiletBookingDetail b : applications) {
-                summaries.add(MobileToiletBookingDetail.builder()
-                        .bookingNo(b.getBookingNo())
-                        .mobileNumber(b.getMobileNumber())
-                        .localityCode(b.getLocalityCode())
-                        .bookingStatus(b.getBookingStatus())
-                        .applicantDetail(b.getApplicantDetail() != null
-                                ? ApplicantDetail.builder().name(b.getApplicantDetail().getName()).build()
-                                : null)
-                        .build());
-            }
-            return summaries;
-        }
-
-        // Enrich each booking with user details and decrypt sensitive fields
-            List<String> ciphertexts = new ArrayList<>();
+        if (config.getIsUserProfileEnabled()) {
+            // Enrich each booking with user details
             for (MobileToiletBookingDetail booking : applications) {
                 userService.enrichBookingWithUserDetails(booking, mobileToiletBookingSearchCriteria);
-                if (booking.getAlternateMobileNo() != null) {
-                    ciphertexts.add(booking.getAlternateMobileNo());
-                }
             }
-            if (encryptionService != null && !ciphertexts.isEmpty()) {
-                List<String> decrypted = encryptionService.decryptBatch(ciphertexts);
-                int idx = 0;
-                for (MobileToiletBookingDetail booking : applications) {
-                    if (booking.getAlternateMobileNo() != null && idx < decrypted.size()) {
-                        booking.setAlternateMobileNo(decrypted.get(idx++));
-                    }
-                }
-            }
+        }
+
         return applications;
     }
 
@@ -232,14 +150,6 @@ public class MobileToiletServiceImpl implements MobileToiletService{
     public MobileToiletBookingDetail updateMobileToiletBooking(MobileToiletBookingRequest mobileToiletRequest,
                                                               String applicationStatus) {
 
-        // Enforce employee-only status updates on /_update
-        if (mobileToiletRequest.getRequestInfo() != null
-                && mobileToiletRequest.getRequestInfo().getUserInfo() != null
-                && RequestServiceConstants.CITIZEN.equalsIgnoreCase(
-                        mobileToiletRequest.getRequestInfo().getUserInfo().getType())) {
-            throw new CustomException("UNAUTHORIZED_UPDATE",
-                    "Only employees are authorized to update booking status");
-        }
         String bookingNo = mobileToiletRequest.getMobileToiletBookingDetail().getBookingNo();
         log.info("Updating booking for booking no: {}", bookingNo);
 
