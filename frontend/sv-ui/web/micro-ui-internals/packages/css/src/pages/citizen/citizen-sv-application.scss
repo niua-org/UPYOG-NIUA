@@ -2388,3 +2388,72 @@ body:has(.sv-citizen-map-overlay) .pac-container {
     }
   }
 }
+
+.sv-applicant-standalone {
+  .sv-booking-field-group {
+    width: 86%;
+    margin-top: 10px;
+    padding: 20px 10px 10px;
+    border: solid #f3f3f3;
+    border-radius: 5px;
+    background: #fafafa;
+  }
+
+  &.sv-applicant-employee .sv-booking-field-group {
+    width: 50%;
+  }
+
+  .sv-applicant-shaded-input input {
+    background: #fafafa;
+  }
+
+  .sv-booking-family-label {
+    display: flex;
+    gap: 22px;
+  }
+
+  .sv-booking-dependent-actions {
+    display: flex;
+    margin-top: 10px;
+    padding-bottom: 15px;
+    color: #ff8c00;
+  }
+}
+
+.sv-applicant-category {
+  width: 100%;
+}
+
+.sv-applicant-email-error {
+  color: red;
+  font-size: 12px;
+}
+
+.radio-wrap.sv-applicant-radio {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.sv-applicant-standalone .sv-applicant-radio {
+  max-height: 30px;
+}
+
+.sv-applicant-primary-radio > div,
+.sv-applicant-standalone .sv-applicant-radio > div {
+  min-width: 24%;
+}
+
+:is(.select-wrap, .employee-select-wrap).sv-application-status-filter {
+  width: 100%;
+  margin-bottom: 0;
+}
+
+.sv-timeline-submit {
+  width: 100%;
+  margin: 1em 0 1.2em;
+}
+
+.card-section-header.sv-timeline-heading {
+  margin-top: 32px;
+  margin-bottom: 16px;
+}

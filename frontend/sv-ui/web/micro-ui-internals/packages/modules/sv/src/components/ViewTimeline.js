@@ -1,4 +1,4 @@
-import { CardSectionHeader, CheckPoint, ConnectingCheckPoints, Loader, SubmitBar } from "@nudmcdgnpm/digit-ui-react-components";
+import { CheckPoint, ConnectingCheckPoints, Loader, SubmitBar } from "@nudmcdgnpm/digit-ui-react-components";
 import React, { Fragment } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
@@ -115,7 +115,7 @@ const ViewTimeline = (props) => {
         <Link className="sv-timeline-payment" to={paymentPath} state={state}>{label}</Link>
       </div>
     ) : (
-      <div style={{ marginTop: "1em", width: "100%", marginBottom: "1.2em" }}>
+      <div className="sv-timeline-submit">
         <Link to={paymentPath} state={state}><SubmitBar label={label} /></Link>
       </div>
     );
@@ -130,9 +130,9 @@ const ViewTimeline = (props) => {
       {!isLoading && (
         <Fragment>
           {!props.hideHeading && data?.timeline?.length > 0 && (
-            <CardSectionHeader style={{ marginBottom: "16px", marginTop: "32px" }}>
+            <header className="card-section-header sv-timeline-heading">
               {t("CS_APPLICATION_DETAILS_APPLICATION_TIMELINE")}
-            </CardSectionHeader>
+            </header>
           )}
           {data?.timeline?.length === 1
             ? renderCheckpoint(data.timeline[0], 0, t(data.timeline[0].state ? `WF_${businessService}_${data.timeline[0].state}` : "NA"))
