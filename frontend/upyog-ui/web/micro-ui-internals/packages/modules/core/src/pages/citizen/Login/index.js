@@ -270,7 +270,6 @@ const Login = ({ stateCode, isUserRegistered = true, layout }) => {
 
         setUser({ info, ...tokens });
       } else if (!isUserRegistered) {
-        // HTML date input is yyyy-MM-dd; egov-user expects dd/MM/yyyy
         const formattedDob =
           dob && String(dob).includes("-") ? String(dob).split("-").reverse().join("/") : dob;
         const requestData = {
