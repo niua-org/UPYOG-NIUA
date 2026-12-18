@@ -1,5 +1,5 @@
--- Add user profile reference, encrypted alternate mobile, and additional_info columns
--- to water tanker and mobile toilet booking details tables.
+-- Expand-phase migration: add user profile reference, encrypted alternate mobile,
+-- and additional_info columns (idempotent, non-destructive, safe for rollback).
 
 ALTER TABLE IF EXISTS upyog_rs_water_tanker_booking_details
     ADD COLUMN IF NOT EXISTS user_uuid VARCHAR(64),

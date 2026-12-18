@@ -22,6 +22,7 @@ import org.upyog.rs.service.UserIdentityResolutionService;
 import org.upyog.rs.service.UserService;
 import org.upyog.rs.service.WaterTankerService;
 import org.upyog.rs.service.WorkflowService;
+import org.upyog.rs.util.RequestServiceUtil;
 import org.upyog.rs.web.models.ApplicantDetail;
 import org.upyog.rs.web.models.waterTanker.WaterTankerBookingDetail;
 import org.upyog.rs.web.models.waterTanker.WaterTankerBookingRequest;
@@ -50,11 +51,9 @@ public class WaterTankerServiceImpl implements WaterTankerService {
 
 	private final UserService userService;
 
-	@Autowired(required = false)
-	private UserIdentityResolutionService userIdentityResolutionService;
+	private final UserIdentityResolutionService userIdentityResolutionService;
 
-	@Autowired(required = false)
-	private EncryptionService encryptionService;
+	private final EncryptionService encryptionService;
 
 	/**
 	 * Creates a new water tanker booking, resolving {@code userUuid} and {@code addressId}
@@ -70,6 +69,11 @@ public class WaterTankerServiceImpl implements WaterTankerService {
 		log.info("Create water tanker booking for user : " + waterTankerRequest.getRequestInfo().getUserInfo().getUuid()
 				+ " for the request : " + waterTankerRequest.getWaterTankerBookingDetail());
 
+		WaterTankerBookingDetail inputDetail = waterTankerRequest.getWaterTankerBookingDetail();
+		RequestServiceUtil.validateBookingCreateInput(waterTankerRequest.getRequestInfo(),
+				inputDetail.getAddressId(), inputDetail.getAddress(), inputDetail.getUserUuid(),
+				inputDetail.getApplicantDetail(), inputDetail.getAdditionalInfo());
+
 		enrichmentService.enrichCreateWaterTankerRequest(waterTankerRequest);
 
 		workflowService.updateWorkflowStatus(null, waterTankerRequest);
@@ -83,24 +87,18 @@ public class WaterTankerServiceImpl implements WaterTankerService {
 			ApplicantDetail applicantDetail = detail.getApplicantDetail();
 			String tenantId = detail.getTenantId();
 			// Resolve citizen UUID and addressId in egov-user, then encrypt sensitive fields before Kafka persistence
-			if (userIdentityResolutionService != null) {
-				String resolvedUuid = userIdentityResolutionService.resolveUserUuid(
-						requestInfo, tenantId, detail.getUserUuid(), applicantDetail);
-				detail.setUserUuid(resolvedUuid);
-				detail.setApplicantUuid(resolvedUuid);
-				Long resolvedAddressId = detail.getAddressDetailId() != null
-						? Long.valueOf(detail.getAddressDetailId())
-						: userIdentityResolutionService.resolveAddressId(
-								requestInfo, tenantId, resolvedUuid, detail.getAddressId(), detail.getAddress());
-				detail.setAddressId(resolvedAddressId);
-				if (encryptionService != null) {
-					if (detail.getAlternateMobileNo() != null) {
-						detail.setAlternateMobileNo(String.valueOf(encryptionService.encrypt(detail.getAlternateMobileNo())));
-					}
-					if (detail.getAdditionalInfo() != null) {
-						detail.setAdditionalInfo(encryptionService.encrypt(detail.getAdditionalInfo()));
-					}
-				}
+			String resolvedUuid = userIdentityResolutionService.resolveUserUuid(
+					requestInfo, tenantId, detail.getUserUuid(), applicantDetail);
+			detail.setUserUuid(resolvedUuid);
+			detail.setApplicantUuid(resolvedUuid);
+			Long resolvedAddressId = userIdentityResolutionService.resolveAddressId(
+					requestInfo, tenantId, resolvedUuid, detail.getAddressId(), detail.getAddress());
+			detail.setAddressId(resolvedAddressId);
+			if (detail.getAlternateMobileNo() != null) {
+				detail.setAlternateMobileNo(String.valueOf(encryptionService.encrypt(detail.getAlternateMobileNo())));
+			}
+			if (detail.getAdditionalInfo() != null) {
+				detail.setAdditionalInfo(encryptionService.encrypt(detail.getAdditionalInfo()));
 			}
 		} catch (CustomException e) {
 			throw e;
@@ -108,6 +106,10 @@ public class WaterTankerServiceImpl implements WaterTankerService {
 			log.error("Error fetching or creating user: " + e.getMessage(), e);
 			throw new RuntimeException("Failed to fetch/create user: " + e.getMessage(), e);
 		}
+
+		// Strip plaintext applicantDetail/address PII from Kafka payload (references only)
+		waterTankerRequest.getWaterTankerBookingDetail().setApplicantDetail(null);
+		waterTankerRequest.getWaterTankerBookingDetail().setAddress(null);
 
 		requestServiceRepository.saveWaterTankerBooking(waterTankerRequest);
 
@@ -144,27 +146,13 @@ public class WaterTankerServiceImpl implements WaterTankerService {
 	@SuppressWarnings("java:S5411")
 	public List<WaterTankerBookingDetail> getWaterTankerBookingDetails(RequestInfo requestInfo,
 			WaterTankerBookingSearchCriteria waterTankerBookingSearchCriteria, boolean detailSearch) {
-		if (requestInfo != null && requestInfo.getUserInfo() != null) {
-			String callerType = requestInfo.getUserInfo().getType();
-			if (RequestServiceConstants.CITIZEN.equalsIgnoreCase(callerType)) {
-				if (waterTankerBookingSearchCriteria.getMobileNumber() != null
-						&& !waterTankerBookingSearchCriteria.getMobileNumber().isEmpty()) {
-					throw new CustomException("UNAUTHORIZED_SEARCH_PARAM",
-							"Citizen callers cannot search by mobileNumber");
-				}
-				waterTankerBookingSearchCriteria.setUserUuids(
-						Collections.singletonList(requestInfo.getUserInfo().getUuid()));
-			} else if (waterTankerBookingSearchCriteria.getMobileNumber() != null
-					&& userIdentityResolutionService != null) {
-				List<String> resolvedUuids = userIdentityResolutionService.searchUserUuidsByMobile(
-						requestInfo, waterTankerBookingSearchCriteria.getTenantId(),
-						waterTankerBookingSearchCriteria.getMobileNumber());
-				if (CollectionUtils.isEmpty(resolvedUuids)) {
-					return new ArrayList<>();
-				}
-				waterTankerBookingSearchCriteria.setMobileNumber(null);
-				waterTankerBookingSearchCriteria.setUserUuids(resolvedUuids);
-			}
+		if (requestInfo == null || requestInfo.getUserInfo() == null
+				|| !StringUtils.isNotBlank(requestInfo.getUserInfo().getType())) {
+			throw new CustomException("INVALID_CALLER", "Caller user info or type is missing in RequestInfo");
+		}
+		String callerType = requestInfo.getUserInfo().getType();
+		if (!applySearchScoping(requestInfo, waterTankerBookingSearchCriteria)) {
+			return new ArrayList<>();
 		}
 
 		/*
@@ -183,11 +171,16 @@ public class WaterTankerServiceImpl implements WaterTankerService {
 			return new ArrayList<>();
 		}
 		if (!detailSearch) {
+			boolean isEmployee = !RequestServiceConstants.CITIZEN.equalsIgnoreCase(callerType);
 			List<WaterTankerBookingDetail> summaries = new ArrayList<>(applications.size());
 			for (WaterTankerBookingDetail b : applications) {
+				String mobile = b.getMobileNumber();
+				if (isEmployee && mobile != null && mobile.length() > 4) {
+					mobile = "*".repeat(mobile.length() - 4) + mobile.substring(mobile.length() - 4);
+				}
 				summaries.add(WaterTankerBookingDetail.builder()
 						.bookingNo(b.getBookingNo())
-						.mobileNumber(b.getMobileNumber())
+						.mobileNumber(mobile)
 						.localityCode(b.getLocalityCode())
 						.bookingStatus(b.getBookingStatus())
 						.applicantDetail(b.getApplicantDetail() != null
@@ -206,7 +199,7 @@ public class WaterTankerServiceImpl implements WaterTankerService {
 					ciphertexts.add(booking.getAlternateMobileNo());
 				}
 			}
-			if (encryptionService != null && !ciphertexts.isEmpty()) {
+			if (!ciphertexts.isEmpty()) {
 				List<String> decrypted = encryptionService.decryptBatch(ciphertexts);
 				int idx = 0;
 				for (WaterTankerBookingDetail booking : applications) {
@@ -219,9 +212,23 @@ public class WaterTankerServiceImpl implements WaterTankerService {
 		return applications;
 	}
 
+	/**
+	 * Returns the total count of water tanker bookings matching the search criteria for the caller.
+	 *
+	 * @param waterTankerBookingSearchCriteria the search criteria
+	 * @param requestInfo                      the request metadata
+	 * @return matching booking count
+	 */
 	@Override
 	public Integer getApplicationsCount(WaterTankerBookingSearchCriteria waterTankerBookingSearchCriteria,
 			RequestInfo requestInfo) {
+		if (requestInfo == null || requestInfo.getUserInfo() == null
+				|| !StringUtils.isNotBlank(requestInfo.getUserInfo().getType())) {
+			throw new CustomException("INVALID_CALLER", "Caller user info or type is missing in RequestInfo");
+		}
+		if (!applySearchScoping(requestInfo, waterTankerBookingSearchCriteria)) {
+			return 0;
+		}
 		waterTankerBookingSearchCriteria.setCountCall(true);
 		Integer bookingCount = 0;
 
@@ -229,6 +236,26 @@ public class WaterTankerServiceImpl implements WaterTankerService {
 		bookingCount = requestServiceRepository.getApplicationsCount(waterTankerBookingSearchCriteria);
 
 		return bookingCount;
+	}
+
+	private boolean applySearchScoping(RequestInfo requestInfo, WaterTankerBookingSearchCriteria criteria) {
+		String callerType = requestInfo.getUserInfo().getType();
+		if (RequestServiceConstants.CITIZEN.equalsIgnoreCase(callerType)) {
+			if (criteria.getMobileNumber() != null && !criteria.getMobileNumber().isEmpty()) {
+				throw new CustomException("UNAUTHORIZED_SEARCH_PARAM",
+						"Citizen callers cannot search by mobileNumber");
+			}
+			criteria.setUserUuids(Collections.singletonList(requestInfo.getUserInfo().getUuid()));
+		} else if (criteria.getMobileNumber() != null) {
+			List<String> resolvedUuids = userIdentityResolutionService.searchUserUuidsByMobile(
+					requestInfo, criteria.getTenantId(), criteria.getMobileNumber());
+			criteria.setMobileNumber(null);
+			if (CollectionUtils.isEmpty(resolvedUuids)) {
+				return false;
+			}
+			criteria.setUserUuids(resolvedUuids);
+		}
+		return true;
 	}
 
 	private WaterTankerBookingSearchCriteria addCreatedByMeToCriteria(WaterTankerBookingSearchCriteria criteria,
@@ -265,10 +292,14 @@ public class WaterTankerServiceImpl implements WaterTankerService {
 	@Override
 	public WaterTankerBookingDetail updateWaterTankerBooking(WaterTankerBookingRequest waterTankerRequest,
 			String applicationStatus) {
-		// Enforce employee-only status updates on /_update
-		if (waterTankerRequest.getRequestInfo() != null
-				&& waterTankerRequest.getRequestInfo().getUserInfo() != null
-				&& RequestServiceConstants.CITIZEN.equalsIgnoreCase(
+		// Enforce employee-only status updates on /_update (fail closed if caller is missing)
+		if (waterTankerRequest.getRequestInfo() == null
+				|| waterTankerRequest.getRequestInfo().getUserInfo() == null
+				|| !StringUtils.isNotBlank(
+						waterTankerRequest.getRequestInfo().getUserInfo().getType())) {
+			throw new CustomException("INVALID_CALLER", "Caller user info or type is missing in RequestInfo");
+		}
+		if (RequestServiceConstants.CITIZEN.equalsIgnoreCase(
 						waterTankerRequest.getRequestInfo().getUserInfo().getType())) {
 			throw new CustomException("UNAUTHORIZED_UPDATE",
 					"Only employees are authorized to update booking status");

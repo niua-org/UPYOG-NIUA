@@ -32,7 +32,7 @@ class EncryptionServiceTest {
 
     @BeforeEach
     void setUp() {
-        encryptionService = new EncryptionService(config, restTemplate, new ObjectMapper());
+        encryptionService = new EncryptionService(config, restTemplate);
     }
 
     @Test

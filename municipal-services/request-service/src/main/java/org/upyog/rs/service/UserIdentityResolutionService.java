@@ -97,8 +97,9 @@ public class UserIdentityResolutionService {
         if (StringUtils.hasText(requestedUuid)) {
             org.upyog.rs.web.models.user.User verifiedUser = fetchUserByUuid(requestInfo, tenantId, requestedUuid);
             if (verifiedUser == null || !StringUtils.hasText(verifiedUser.getUuid())) {
+                log.warn("USER_NOT_FOUND msgId={}", requestInfo.getMsgId());
                 throw new CustomException("USER_NOT_FOUND",
-                        "No egov-user found for requested userUuid: " + requestedUuid);
+                        "No egov-user found for the requested user");
             }
             return verifiedUser.getUuid();
         }
@@ -139,8 +140,9 @@ public class UserIdentityResolutionService {
                     && user.getAddresses().stream()
                             .anyMatch(a -> Objects.equals(a.getId(), requestedAddressId));
             if (!owned) {
+                log.warn("UNAUTHORIZED_ADDRESS_ID msgId={}", requestInfo.getMsgId());
                 throw new CustomException("UNAUTHORIZED_ADDRESS_ID",
-                        "Address ID " + requestedAddressId + " does not belong to user " + userUuid);
+                        "Requested address does not belong to the user");
             }
             return requestedAddressId;
         }

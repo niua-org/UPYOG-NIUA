@@ -23,7 +23,7 @@ public class RequestServiceQueryBuilder {
             "SELECT ursbd.booking_id, booking_no,applicant_uuid, mobile_number, locality_code, tanker_type, water_type, tanker_quantity, water_quantity, description, " +
                     "delivery_date, delivery_time, extra_charge, vendor_id, vehicle_id, driver_id, vehicle_type,payment_receipt_filestore_id, " +
                     "vehicle_capacity,address_detail_id, booking_status, ursbd.createdby, ursbd.lastModifiedby, ursbd.createdtime, " +
-                    "ursbd.lastmodifiedtime, ursbd.tenant_id " +
+                    "ursbd.lastmodifiedtime, ursbd.tenant_id, ursbd.user_uuid, ursbd.address_id, ursbd.alternate_mobile_no, ursbd.additional_info " +
                     "FROM public.upyog_rs_water_tanker_booking_details ursbd"
     );
 
@@ -31,7 +31,7 @@ public class RequestServiceQueryBuilder {
             "SELECT urmt.booking_id, booking_no, applicant_uuid, no_of_mobile_toilet, mobile_number, locality_code, " +
                     "description, delivery_from_date, delivery_to_date, delivery_from_time, delivery_to_time, vendor_id, " +
                     "vehicle_id, driver_id, vehicle_type, vehicle_capacity,address_detail_id, payment_receipt_filestore_id,booking_status, urmt.createdby, " +
-                    "urmt.lastModifiedby, urmt.createdtime, urmt.lastmodifiedtime, urmt.tenant_id " +
+                    "urmt.lastModifiedby, urmt.createdtime, urmt.lastmodifiedtime, urmt.tenant_id, urmt.user_uuid, urmt.address_id, urmt.alternate_mobile_no, urmt.additional_info " +
                     "FROM public.upyog_rs_mobile_toilet_booking_details urmt"
     );
 

@@ -13,8 +13,6 @@ import org.springframework.util.CollectionUtils;
 import org.springframework.web.client.RestTemplate;
 import org.upyog.rs.config.RequestServiceConfiguration;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -26,22 +24,18 @@ public class EncryptionService {
 
     private final RequestServiceConfiguration config;
     private final RestTemplate restTemplate;
-    private final ObjectMapper objectMapper;
 
     /**
      * Constructs an {@link EncryptionService}.
      *
      * @param config       the service configuration
      * @param restTemplate REST template for {@code egov-enc-service} calls
-     * @param objectMapper JSON object mapper
      */
     @Autowired
     public EncryptionService(RequestServiceConfiguration config,
-                             RestTemplate restTemplate,
-                             ObjectMapper objectMapper) {
+                             RestTemplate restTemplate) {
         this.config = config;
         this.restTemplate = restTemplate;
-        this.objectMapper = objectMapper;
     }
 
     /**

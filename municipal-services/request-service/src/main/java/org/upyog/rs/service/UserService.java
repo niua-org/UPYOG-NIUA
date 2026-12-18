@@ -313,8 +313,11 @@ public class UserService {
 			Method getBookingNo = searchCriteria.getClass().getMethod("getBookingNo");
 			boolean excludeAddressDetails = getBookingNo.invoke(searchCriteria) != null;
 
+			Method getAddressId = booking.getClass().getMethod("getAddressId");
+			Long addressIdVal = (Long) getAddressId.invoke(booking);
 			Method getAddressDetailId = booking.getClass().getMethod("getAddressDetailId");
-			String addressDetailId = (String) getAddressDetailId.invoke(booking);
+			String legacyAddressDetailId = (String) getAddressDetailId.invoke(booking);
+			String addressDetailId = addressIdVal != null ? String.valueOf(addressIdVal) : legacyAddressDetailId;
 
 			Method getBookingId = booking.getClass().getMethod("getBookingId");
 			String bookingId = (String) getBookingId.invoke(booking);
@@ -337,18 +340,19 @@ public class UserService {
 				Method setApplicantDetail = booking.getClass().getMethod("setApplicantDetail", applicantDetail.getClass());
 				setApplicantDetail.invoke(booking, applicantDetail);
 
-				if (CollectionUtils.isEmpty(user.getAddresses())) {
+				if (CollectionUtils.isEmpty(user.getAddresses()) && addressDetailId != null) {
 					StringBuilder searchUri = new StringBuilder(requestConfig.getUserHost()).append("user/address/_search");
-					AddressRequestV2 searchReq = AddressRequestV2.builder().userUuid(applicantUuid).build();
+					AddressRequestV2 searchReq = AddressRequestV2.builder()
+							.requestInfo(RequestInfo.builder().build())
+							.userUuid(applicantUuid)
+							.build();
 					Object searchRes = serviceRequestRepository.fetchResult(searchUri, searchReq);
 					AddressResponseV2 addrRes = mapper.convertValue(searchRes, AddressResponseV2.class);
 					if (addrRes != null && !CollectionUtils.isEmpty(addrRes.getAddress())) {
-						List<AddressV2> matched = addressDetailId != null
-								? addrRes.getAddress().stream()
-										.filter(a -> String.valueOf(a.getId()).equals(addressDetailId))
-										.toList()
-								: addrRes.getAddress();
-						user.setAddresses(matched.isEmpty() ? addrRes.getAddress() : matched);
+						List<AddressV2> matched = addrRes.getAddress().stream()
+								.filter(a -> String.valueOf(a.getId()).equals(addressDetailId))
+								.toList();
+						user.setAddresses(matched);
 					}
 				}
 				if (!CollectionUtils.isEmpty(user.getAddresses())) {
@@ -427,7 +431,8 @@ public class UserService {
 								&& Objects.equals(a.getStreetName(), address.getStreetName())
 								&& Objects.equals(a.getPinCode(), address.getPinCode()))
 						.findFirst()
-						.orElse(existing.isEmpty() ? null : existing.get(0));
+						.orElseThrow(() -> new CustomException("DUPLICATE_ADDRESS_MISMATCH",
+								"Duplicate address reported by user service, but no matching address was found"));
 			}
 			throw ex;
 		}

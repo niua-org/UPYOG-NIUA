@@ -37,6 +37,11 @@ public class UserAddressMapper {
      * Converts an {@code egov-user} {@link AddressV2} into a request-service {@link Address}.
      *
      * @param addressV2 the {@code egov-user} address
+    /**
+     * Maps an {@code egov-user} {@link AddressV2} back to a request-service {@link Address}.
+     * Note: {@code doorNo}, {@code cityCode}, and {@code localityCode} are not stored in {@link AddressV2}.
+     *
+     * @param addressV2 the {@link AddressV2} from {@code egov-user}
      * @return the mapped {@link Address}, or {@code null} if input is {@code null}
      */
     public Address toAddress(AddressV2 addressV2) {
@@ -52,6 +57,7 @@ public class UserAddressMapper {
                 .city(addressV2.getCity())
                 .pincode(addressV2.getPinCode())
                 .locality(addressV2.getLocality())
+                .addressType(addressV2.getType())
                 .build();
     }
 }

@@ -5,6 +5,8 @@ import java.time.LocalTime;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.NotNull;
 
 import org.springframework.validation.annotation.Validated;
@@ -109,10 +111,13 @@ public class WaterTankerBookingDetail {
 
 	private String localityCode;
 
+	@Pattern(regexp = "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$", message = "userUuid must be a valid UUID")
 	private String userUuid;
 
+	@Positive
 	private Long addressId;
 
+	@Pattern(regexp = "^[6-9]\\d{9}$", message = "alternateMobileNo must be a valid 10-digit mobile number")
 	private String alternateMobileNo;
 
 	private Object additionalInfo;
