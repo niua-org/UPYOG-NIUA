@@ -34,6 +34,36 @@ class PetApplicationQueryBuilderTest {
 		assertThat(query).contains("ptr.lastmodifiedtime as plastmodifiedtime FROM eg_ptr_registration");
 	}
 
+	@Test
+	void countQuery_countsSelectedIdWithFiltersAndNoPagination() {
+		PetApplicationSearchCriteria criteria = PetApplicationSearchCriteria.builder()
+				.tenantId("pg.test").applicationNumber("PET-1").limit(10).offset(0).build();
+		criteria.setCountCall(true);
+		List<Object> params = new ArrayList<>();
+
+		String query = builder.getPetApplicationSearchQuery(criteria, params);
+
+		assertThat(query).startsWith(" SELECT COUNT(DISTINCT count_src.pid) FROM (")
+				.contains("ptr.id as pid", "ptr.tenantid = ?", "ptr.applicationnumber = ?")
+				.endsWith(") count_src").doesNotContain(" LIMIT ", " OFFSET ");
+		assertThat(params).containsExactly("pg.test", "PET-1");
+	}
+
+	@Test
+	void paginatedQuery_pagesDistinctApplicationsBeforeJoiningDocuments() {
+		PetApplicationSearchCriteria criteria = PetApplicationSearchCriteria.builder()
+				.tenantId("pg.test").petType("Dog").limit(1).offset(1).build();
+		List<Object> params = new ArrayList<>();
+
+		String query = builder.getPetApplicationSearchQuery(criteria, params);
+
+		assertThat(query).startsWith(" WITH page_ids AS ( SELECT DISTINCT ptr.id, ptr.createdtime")
+				.contains("ORDER BY ptr.createdtime DESC, ptr.id DESC  LIMIT ? OFFSET ? )")
+				.contains("JOIN page_ids ON page_ids.id = ptr.id")
+				.endsWith(" ORDER BY ptr.createdtime DESC, ptr.id DESC ");
+		assertThat(params).containsExactly("pg.test", "Dog", 1, 1, "pg.test", "Dog");
+	}
+
 	/** Without resolved citizens the mobile filter is the legacy column only. */
 	@Test
 	void mobileFilter_withoutUuids_usesLegacyColumn() {

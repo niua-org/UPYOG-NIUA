@@ -65,8 +65,9 @@ class PetIdentityServiceTest {
 	}
 
 	private PetRegistrationApplication application() {
-		Address address = Address.builder().id("a-1").doorNo("12").addressLine1("Main road").city("Amritsar")
-				.pincode("143001").latitude(31.6).build();
+		Address address = Address.builder().id("a-1").tenantId("pg.citya").registrationId("p-1")
+				.doorNo("12").addressLine1("Main road").city("Amritsar")
+				.pincode("143001").latitude(31.6).longitude(74.8).build();
 		return PetRegistrationApplication.builder().id("p-1").tenantId("pg.citya").applicationNumber("PT-1")
 				.applicantName("Alice").mobileNumber("9876543210").emailId("a@b.c").fatherName("Bob")
 				.dob("1990-01-02").address(address).build();
@@ -76,6 +77,7 @@ class PetIdentityServiceTest {
 	@Test
 	void resolveAndStrip_clearsCopiesAndRestoresResponse() {
 		PetRegistrationApplication app = application();
+		app.getAddress().setHouseNo("45");
 		when(resolutionService.resolveUserUuid(any(), any(), any(), eq("pg.citya")))
 				.thenReturn("user-1");
 		when(resolutionService.resolveOrCreateAddressId(any(), any(), eq("user-1"), any(), eq("pg.citya"), eq(true)))
@@ -90,7 +92,16 @@ class PetIdentityServiceTest {
 		assertThat(app.getEmailId()).isNull();
 		assertThat(app.getDob()).isNull();
 		assertThat(app.getFatherName()).isEqualTo("Bob");
-		assertThat(app.getAddress()).isNull();
+		assertThat(app.getAddress().getId()).isEqualTo("a-1");
+		assertThat(app.getAddress().getTenantId()).isEqualTo("pg.citya");
+		assertThat(app.getAddress().getRegistrationId()).isEqualTo("p-1");
+		assertThat(app.getAddress().getDoorNo()).isEqualTo("12");
+		assertThat(app.getAddress().getLatitude()).isEqualTo(31.6);
+		assertThat(app.getAddress().getLongitude()).isEqualTo(74.8);
+		assertThat(app.getAddress().getHouseNo()).isNull();
+		assertThat(app.getAddress().getAddressLine1()).isNull();
+		assertThat(app.getAddress().getCity()).isNull();
+		assertThat(app.getAddress().getPincode()).isNull();
 
 		service.restoreResponse(app, snapshot);
 
@@ -99,6 +110,7 @@ class PetIdentityServiceTest {
 		assertThat(app.getEmailId()).isEqualTo("a@b.c");
 		assertThat(app.getAddress().getAddressLine1()).isEqualTo("Main road");
 		assertThat(app.getAddress().getDoorNo()).isEqualTo("12");
+		assertThat(app.getAddress().getHouseNo()).isEqualTo("45");
 		assertThat(app.getUserUuid()).isEqualTo("user-1");
 		assertThat(app.getDob()).isNull();
 	}
@@ -254,7 +266,7 @@ class PetIdentityServiceTest {
 	@Test
 	void enrich_detail_overlaysAddressAndKeepsDoorNo() {
 		PetRegistrationApplication app = PetRegistrationApplication.builder().userUuid("user-1").addressId(501L)
-				.address(Address.builder().doorNo("12").build()).build();
+				.address(Address.builder().doorNo("12").latitude(31.6).longitude(74.8).build()).build();
 		when(resolutionService.fetchUsersMap(any(), anyCollection()))
 				.thenReturn(Map.of("user-1", CitizenUser.builder().uuid("user-1").name("Alice").build()));
 		when(resolutionService.fetchAddressesMap(any(), anyList())).thenReturn(
@@ -264,6 +276,8 @@ class PetIdentityServiceTest {
 
 		assertThat(app.getAddress().getAddressLine1()).isEqualTo("Main road");
 		assertThat(app.getAddress().getDoorNo()).isEqualTo("12");
+		assertThat(app.getAddress().getLatitude()).isEqualTo(31.6);
+		assertThat(app.getAddress().getLongitude()).isEqualTo(74.8);
 	}
 
 	/** A summary keeps only list-page fields. */

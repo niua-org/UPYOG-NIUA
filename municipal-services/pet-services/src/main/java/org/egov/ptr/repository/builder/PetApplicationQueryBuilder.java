@@ -6,6 +6,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.ObjectUtils;
 
+import java.util.ArrayList;
 import java.util.List;
 
 @Component
@@ -14,7 +15,7 @@ public class PetApplicationQueryBuilder {
 	// This is to fetch distinct tenant ids for scheduler service to expire applications
 	public static final String TENANTIDQUERY = "select distinct(tenantid) from eg_ptr_registration;";
 
-	private static final String COUNT_WRAPPER = " SELECT COUNT(DISTINCT ptr.id) FROM ( %s ) count_src";
+	private static final String COUNT_WRAPPER = " SELECT COUNT(DISTINCT count_src.pid) FROM ( %s ) count_src";
 
 	// Updated BASE_PTR_QUERY
 	private static final String BASE_PTR_QUERY = " SELECT ptr.id as pid, ptr.tenantid as ptenantid, ptr.applicationnumber as papplicationnumber, "
@@ -46,7 +47,7 @@ public class PetApplicationQueryBuilder {
 			+ "LEFT JOIN eg_ptr_petdetails pet on ptr.id = pet.petDetailsId "
 			+ "LEFT JOIN eg_ptr_applicationdocuments doc on ptr.id = doc.petApplicationId ";
 
-	private final String ORDERBY_CREATEDTIME = " ORDER BY ptr.createdtime DESC ";
+	private static final String ORDERBY_CREATEDTIME = " ORDER BY ptr.createdtime DESC, ptr.id DESC ";
 
 	/**
 	 * Builds the paginated application search query or its count variant.
@@ -56,23 +57,32 @@ public class PetApplicationQueryBuilder {
 	 * @return SQL query for the requested search
 	 */
 	public String getPetApplicationSearchQuery(PetApplicationSearchCriteria criteria, List<Object> preparedStmtList) {
-		StringBuilder query = new StringBuilder(BASE_PTR_QUERY);
-		if (!criteria.isCountCall()) {
-			query.append(PET_SELECT_QUERY);
-			query.append(ADDRESS_SELECT_QUERY);
-			query.append(DOCUMENTS_SELECT_QUERY);
-		}
-		query.append(FROM_TABLES);
-		appendSearchFilters(criteria, query, preparedStmtList);
+		StringBuilder filters = new StringBuilder();
+		List<Object> filterParams = new ArrayList<>();
+		appendSearchFilters(criteria, filters, filterParams);
 		if (criteria.isCountCall()) {
-			return String.format(COUNT_WRAPPER, query);
+			preparedStmtList.addAll(filterParams);
+			return String.format(COUNT_WRAPPER, BASE_PTR_QUERY + FROM_TABLES + filters);
 		}
-		query.append(ORDERBY_CREATEDTIME);
-		if (criteria.getLimit() != null && criteria.getOffset() != null) {
-			query.append(" LIMIT ? OFFSET ? ");
+
+		boolean paginated = criteria.getLimit() != null && criteria.getOffset() != null;
+		StringBuilder query = new StringBuilder();
+		if (paginated) {
+			query.append(" WITH page_ids AS ( SELECT DISTINCT ptr.id, ptr.createdtime")
+					.append(FROM_TABLES).append(filters).append(ORDERBY_CREATEDTIME)
+					.append(" LIMIT ? OFFSET ? )");
+			preparedStmtList.addAll(filterParams);
 			preparedStmtList.add(criteria.getLimit());
 			preparedStmtList.add(criteria.getOffset());
 		}
+		query.append(BASE_PTR_QUERY).append(PET_SELECT_QUERY).append(ADDRESS_SELECT_QUERY)
+				.append(DOCUMENTS_SELECT_QUERY).append(FROM_TABLES);
+		if (paginated) {
+			query.append(" JOIN page_ids ON page_ids.id = ptr.id ");
+		}
+		query.append(filters);
+		preparedStmtList.addAll(filterParams);
+		query.append(ORDERBY_CREATEDTIME);
 		return query.toString();
 	}
 
