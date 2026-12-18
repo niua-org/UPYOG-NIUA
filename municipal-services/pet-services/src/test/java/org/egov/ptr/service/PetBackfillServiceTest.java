@@ -57,8 +57,7 @@ class PetBackfillServiceTest {
 		when(jdbcTemplate.queryForList(PetBackfillQueryBuilder.SELECT_LEGACY_APPLICATIONS, "", 10))
 				.thenReturn(List.of(row));
 		when(userAddressMapper.toUserInput(any(PetRegistrationApplication.class))).thenReturn(new User());
-		when(identityResolutionService.resolveOrCreateUserUuid(eq(requestInfo), isNull(), any(User.class),
-				isNull(), eq("pg.mohali"), eq(true))).thenReturn("user-1");
+		when(identityResolutionService.resolveUserUuid(eq(requestInfo), isNull(), any(User.class), eq("pg.mohali"))).thenReturn("user-1");
 		when(jdbcTemplate.update(PetBackfillQueryBuilder.UPDATE_REFERENCES, "user-1", null, "registration-1",
 				"user-1", null))
 				.thenReturn(1);
@@ -82,8 +81,7 @@ class PetBackfillServiceTest {
 		when(jdbcTemplate.queryForList(PetBackfillQueryBuilder.SELECT_LEGACY_APPLICATIONS, "", 10))
 				.thenReturn(List.of(row));
 		when(userAddressMapper.toUserInput(any(PetRegistrationApplication.class))).thenReturn(new User());
-		when(identityResolutionService.resolveOrCreateUserUuid(eq(requestInfo), isNull(), any(User.class),
-				isNull(), eq("pg.mohali"), eq(true))).thenReturn("user-1");
+		when(identityResolutionService.resolveUserUuid(eq(requestInfo), isNull(), any(User.class), eq("pg.mohali"))).thenReturn("user-1");
 		when(userAddressMapper.toAddressV2Input(any(), eq("pg.mohali"))).thenReturn(AddressV2.builder().build());
 		when(identityResolutionService.resolveOrCreateAddressId(eq(requestInfo), isNull(), eq("user-1"),
 				any(AddressV2.class), eq("pg.mohali"), eq(true))).thenThrow(new IllegalStateException("invalid address"));
@@ -110,8 +108,7 @@ class PetBackfillServiceTest {
 		when(jdbcTemplate.queryForList(PetBackfillQueryBuilder.SELECT_LEGACY_APPLICATIONS, "", 10))
 				.thenReturn(List.of(row));
 		when(userAddressMapper.toUserInput(any(PetRegistrationApplication.class))).thenReturn(new User());
-		when(identityResolutionService.resolveOrCreateUserUuid(eq(requestInfo), isNull(), any(User.class),
-				isNull(), eq("pg.mohali"), eq(true))).thenReturn("user-1");
+		when(identityResolutionService.resolveUserUuid(eq(requestInfo), isNull(), any(User.class), eq("pg.mohali"))).thenReturn("user-1");
 		when(identityResolutionService.resolveOrCreateAddressId(eq(requestInfo), eq(99L), eq("user-1"),
 				isNull(), eq("pg.mohali"), eq(true)))
 				.thenThrow(new CustomException(PTRConstants.INVALID_ADDRESS_ID, "invalid address"));

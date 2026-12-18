@@ -292,14 +292,9 @@ public class PTRConstants {
 	
 	// egov-user identity references
 	public static final String CITIZEN = "CITIZEN";
-	public static final String CITIZEN_ROLE_NAME = "Citizen";
 	public static final String USER_UUID_REQUIRED = "USER_UUID_REQUIRED";
 	public static final String USER_UUID_REQUIRED_MESSAGE =
-			"Applicant mobile number and tenant are required to resolve the citizen in egov-user";
-	public static final String USER_CREATE_FAILED = "USER_CREATE_FAILED";
-	public static final String USER_CREATE_FAILED_MESSAGE = "Failed to create citizen user in egov-user";
-	public static final String APPLICANT_DOB_REQUIRED = "APPLICANT_DOB_REQUIRED";
-	public static final String APPLICANT_DOB_REQUIRED_MESSAGE = "Applicant date of birth is required";
+			"An existing citizen userUuid or matching applicant details are required";
 	public static final String INVALID_APPLICANT_DOB = "INVALID_APPLICANT_DOB";
 	public static final String INVALID_APPLICANT_DOB_MESSAGE =
 			"Applicant date of birth must be a valid yyyy-MM-dd date that is not in the future";

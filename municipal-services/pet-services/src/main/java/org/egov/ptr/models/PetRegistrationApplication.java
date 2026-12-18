@@ -59,7 +59,7 @@ public class PetRegistrationApplication {
 	@JsonProperty("emailId")
 	private String emailId = null;
 
-	@Schema(description = "Applicant date of birth in yyyy-MM-dd format; used only when creating the egov-user account")
+	@Schema(description = "Optional applicant date of birth in yyyy-MM-dd format; not persisted by PET")
 	@JsonProperty("dob")
 	private String dob = null;
 

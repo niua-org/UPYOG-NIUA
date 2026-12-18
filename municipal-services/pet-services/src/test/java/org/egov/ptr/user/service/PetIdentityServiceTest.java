@@ -54,7 +54,7 @@ class PetIdentityServiceTest {
 
 	@BeforeEach
 	void setUp() throws Exception {
-		PetConfiguration config = PetConfiguration.builder().userAutoCreate(true).addressAutoCreate(true).build();
+		PetConfiguration config = PetConfiguration.builder().addressAutoCreate(true).build();
 		lenient().when(encryptionService.encryptJson(any(PetRegistrationApplication.class), eq("PTRApplicantContactInfo"),
 				eq("pg"), eq(PetRegistrationApplication.class)))
 				.thenReturn(PetRegistrationApplication.builder().id("p-1").emailId("encrypted-email").build());
@@ -76,8 +76,7 @@ class PetIdentityServiceTest {
 	@Test
 	void resolveAndStrip_clearsCopiesAndRestoresResponse() {
 		PetRegistrationApplication app = application();
-		when(resolutionService.resolveOrCreateUserUuid(any(), any(), any(), any(), eq("pg.citya"), eq(true),
-				any(String.class)))
+		when(resolutionService.resolveUserUuid(any(), any(), any(), eq("pg.citya")))
 				.thenReturn("user-1");
 		when(resolutionService.resolveOrCreateAddressId(any(), any(), eq("user-1"), any(), eq("pg.citya"), eq(true)))
 				.thenReturn(501L);
@@ -108,8 +107,7 @@ class PetIdentityServiceTest {
 	@Test
 	void resolveAndStrip_doesNotSendDoorNo() {
 		PetRegistrationApplication app = application();
-		when(resolutionService.resolveOrCreateUserUuid(any(), any(), any(), any(), any(), anyBoolean(),
-				any(String.class)))
+		when(resolutionService.resolveUserUuid(any(), any(), any(), any()))
 				.thenReturn("user-1");
 		when(resolutionService.resolveOrCreateAddressId(any(), any(), any(), any(), any(), anyBoolean()))
 				.thenReturn(501L);
@@ -125,8 +123,7 @@ class PetIdentityServiceTest {
 	@Test
 	void resolveAndStrip_nameMismatch_propagatesAndKeepsApplication() {
 		PetRegistrationApplication app = application();
-		when(resolutionService.resolveOrCreateUserUuid(any(), any(), any(), any(), any(), anyBoolean(),
-				any(String.class)))
+		when(resolutionService.resolveUserUuid(any(), any(), any(), any()))
 				.thenThrow(new CustomException(PTRConstants.USER_IDENTITY_CONFLICT, "conflict"));
 
 		assertThatThrownBy(() -> service.resolveAndStrip(requestInfo, app)).isInstanceOf(CustomException.class);
@@ -137,8 +134,7 @@ class PetIdentityServiceTest {
 	@Test
 	void resolveAndStrip_addressCreateFails_throws() {
 		PetRegistrationApplication app = application();
-		when(resolutionService.resolveOrCreateUserUuid(any(), any(), any(), any(), any(), anyBoolean(),
-				any(String.class)))
+		when(resolutionService.resolveUserUuid(any(), any(), any(), any()))
 				.thenReturn("user-1");
 		when(resolutionService.resolveOrCreateAddressId(any(), any(), any(), any(), any(), anyBoolean()))
 				.thenThrow(new CustomException(PTRConstants.ADDRESS_CREATE_FAILED, "failed"));
@@ -157,8 +153,7 @@ class PetIdentityServiceTest {
 		PetRegistrationApplication app = application();
 		app.setAddress(null);
 		app.setAddressId(501L);
-		when(resolutionService.resolveOrCreateUserUuid(any(), any(), any(), any(), any(), anyBoolean(),
-				any(String.class)))
+		when(resolutionService.resolveUserUuid(any(), any(), any(), any()))
 				.thenReturn("user-1");
 		when(resolutionService.resolveOrCreateAddressId(any(), eq(501L), eq("user-1"), any(), eq("pg.citya"),
 				anyBoolean())).thenReturn(501L);
@@ -173,8 +168,7 @@ class PetIdentityServiceTest {
 	void resolveAndStrip_existingUuidAndAddressWithoutPersonalFields() {
 		PetRegistrationApplication app = PetRegistrationApplication.builder().tenantId("pg.citya")
 				.userUuid("user-1").addressId(501L).build();
-		when(resolutionService.resolveOrCreateUserUuid(eq(requestInfo), eq("user-1"), any(), any(),
-				eq("pg.citya"), eq(true), eq(null))).thenReturn("user-1");
+		when(resolutionService.resolveUserUuid(eq(requestInfo), eq("user-1"), any(), eq("pg.citya"))).thenReturn("user-1");
 		when(resolutionService.resolveOrCreateAddressId(eq(requestInfo), eq(501L), eq("user-1"), any(),
 				eq("pg.citya"), eq(true))).thenReturn(501L);
 
@@ -189,8 +183,7 @@ class PetIdentityServiceTest {
 	void resolveAndStrip_noAddress_skipsAddressResolution() {
 		PetRegistrationApplication app = application();
 		app.setAddress(null);
-		when(resolutionService.resolveOrCreateUserUuid(any(), any(), any(), any(), any(), anyBoolean(),
-				any(String.class)))
+		when(resolutionService.resolveUserUuid(any(), any(), any(), any()))
 				.thenReturn("user-1");
 
 		service.resolveAndStrip(requestInfo, app);
@@ -205,8 +198,7 @@ class PetIdentityServiceTest {
 	void resolveAndStrip_invalidAddressId_throws() {
 		PetRegistrationApplication app = application();
 		app.setAddressId(99L);
-		when(resolutionService.resolveOrCreateUserUuid(any(), any(), any(), any(), any(), anyBoolean(),
-				any(String.class)))
+		when(resolutionService.resolveUserUuid(any(), any(), any(), any()))
 				.thenReturn("user-1");
 		when(resolutionService.resolveOrCreateAddressId(any(), any(), any(), any(), any(), anyBoolean()))
 				.thenThrow(new CustomException(PTRConstants.INVALID_ADDRESS_ID, "bad"));

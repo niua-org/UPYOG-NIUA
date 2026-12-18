@@ -60,9 +60,6 @@ public class PetConfiguration {
 	@Value("${egov.user.context.path}")
 	private String userContextPath;
 
-	@Value("${egov.user.create.path}")
-	private String userCreateEndpoint;
-
 	@Value("${egov.user.update.path}")
 	private String userUpdateEndpoint;
 
@@ -71,9 +68,6 @@ public class PetConfiguration {
 
 	@Value("${egov.user.address.search.path}")
 	private String userAddressSearchEndpoint;
-
-	@Value("${egov.user.auto.create}")
-	private boolean userAutoCreate;
 
 	@Value("${egov.user.address.auto.create}")
 	private boolean addressAutoCreate;

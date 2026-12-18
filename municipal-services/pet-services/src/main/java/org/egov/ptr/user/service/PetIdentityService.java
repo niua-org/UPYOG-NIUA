@@ -24,7 +24,7 @@ import lombok.extern.slf4j.Slf4j;
 
 /**
  * Attaches egov-user references on write and fills personal details on read.
- * DOB is used only for new egov-user accounts and is never persisted or restored; other copied identity fields
+ * Applicant DOB is never persisted or restored; other copied identity fields
  * are stripped from the persisted object and restored on the API response where required.
  */
 @Service
@@ -37,9 +37,9 @@ public class PetIdentityService {
 	private final PetAdditionalInfoEncryptionService additionalInfoEncryptionService;
 
 	/**
-	 * @param resolutionService egov-user search and create
+	 * @param resolutionService egov-user identity and address resolution
 	 * @param userAddressMapper address and applicant mapping
-	 * @param configuration     auto-create flags
+	 * @param configuration     address auto-create setting
 	 * @param additionalInfoEncryptionService validates and encrypts application-only contact details
 	 */
 	public PetIdentityService(UserIdentityResolutionService resolutionService, UserAddressMapper userAddressMapper,
@@ -79,8 +79,7 @@ public class PetIdentityService {
 		}
 		AddressV2 addressInput = userAddressMapper.toAddressV2Input(address, application.getTenantId());
 
-		String userUuid = resolutionService.resolveOrCreateUserUuid(requestInfo, application.getUserUuid(), userInput,
-				addressInput, application.getTenantId(), configuration.isUserAutoCreate(), application.getDob());
+		String userUuid = resolutionService.resolveUserUuid(requestInfo, application.getUserUuid(), userInput, application.getTenantId());
 
 		Long addressId = resolveAddress(requestInfo, application, userUuid, addressInput);
 		if (addressInput != null && addressId == null) {

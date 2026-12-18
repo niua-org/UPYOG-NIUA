@@ -87,8 +87,7 @@ public class PetBackfillService {
 							.mobileNumber(getString(row, "mobile_number"))
 							.emailId(getString(row, "email_id"))
 							.build();
-					userUuid = identityResolutionService.resolveOrCreateUserUuid(requestInfo, null,
-							userAddressMapper.toUserInput(application), null, application.getTenantId(), true);
+					userUuid = identityResolutionService.resolveUserUuid(requestInfo, null, userAddressMapper.toUserInput(application), application.getTenantId());
 				}
 				if (StringUtils.isBlank(userUuid)) {
 					throw new IllegalStateException("User UUID resolution returned no UUID");

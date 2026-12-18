@@ -14,7 +14,7 @@
  * - Handles multi-step form submissions and navigates to acknowledgment or summary pages.
  */
 
-import { Loader } from "@upyog/digit-ui-react-components";
+import { Loader, Toast } from "@upyog/digit-ui-react-components";
 import React, { Fragment, useContext, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "react-query";
@@ -45,18 +45,27 @@ const PTRCreate = ({ parentRoute }) => {
 
     // Fetching application ID from session storage
   const applicationId = sessionStorage.getItem("petId") ?sessionStorage.getItem("petId") : null
+  const isRenewal = !pathname.includes("new-application");
   sessionStorage.setItem("applicationType",pathname.includes("new-application") ? "NEWAPPLICATION":"RENEWAPPLICATION")
   const tenantId = Digit.ULBService.getCitizenCurrentTenant(true);
 
   // Fetching application data by ID
-  const { isError, error, data: ApplicationData } = Digit.Hooks.ptr.usePTRSearch(
+  const { isLoading: isApplicationLoading, isError, isSuccess, data: ApplicationData } = Digit.Hooks.ptr.usePTRSearch(
     {
       tenantId,
       filters: { applicationNumber: applicationId },
+      detail: true,
     },
+    { enabled: Boolean(isRenewal && applicationId && tenantId) },
   );
 
-  let dataComingfromAPI = ApplicationData?.PetRegistrationApplications[0];
+  let dataComingfromAPI = ApplicationData?.PetRegistrationApplications?.[0];
+  useEffect(() => {
+    if (isRenewal && dataComingfromAPI) {
+      if (dataComingfromAPI.petToken) sessionStorage.setItem("petToken", dataComingfromAPI.petToken);
+      else sessionStorage.removeItem("petToken");
+    }
+  }, [isRenewal, dataComingfromAPI]);
 
 /**
    * Navigates to the next form step
@@ -163,8 +172,11 @@ const PTRCreate = ({ parentRoute }) => {
     sessionStorage.removeItem(["applicationType","petId"]);
     sessionStorage.removeItem("petToken");
   };
-  if (isLoading) {
+  if (isLoading || (isRenewal && applicationId && tenantId && isApplicationLoading)) {
     return <Loader />;
+  }
+  if (isRenewal && (!applicationId || !tenantId || isError || (isSuccess && !dataComingfromAPI))) {
+    return <Toast error label={t("CS_SOMETHING_WENT_WRONG")} />;
   }
 
 // Merges common fields configuration with citizen configuration

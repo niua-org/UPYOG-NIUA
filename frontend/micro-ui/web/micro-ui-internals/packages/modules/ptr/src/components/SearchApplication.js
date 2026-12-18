@@ -113,13 +113,6 @@
               },
               disableSortBy: true,
             },
-            {
-              Header: t("PTR_MOBILE_NUMBER"),
-              Cell: ({ row }) => {
-                return GetCell(`${row?.original?.["mobileNumber"]}`)
-              },
-              disableSortBy: true,
-            },
             // field added for status of application
             {
               Header: t("PTR_APPLICATION_STATUS"),

@@ -50,7 +50,7 @@ public class PetApplicationValidator {
 			if (ObjectUtils.isEmpty(application.getTenantId()))
 				throw new CustomException("EG_BT_APP_ERR",
 						"tenantId is mandatory for creating pet registration application");
-			if (!StringUtils.hasText(application.getUserUuid()) || StringUtils.hasText(application.getDob()))
+			if (StringUtils.hasText(application.getDob()))
 				validateApplicantDob(application.getDob());
 		});
 		Map<String, String> errorMap = new HashMap<>();
@@ -59,10 +59,6 @@ public class PetApplicationValidator {
 	}
 
 	private void validateApplicantDob(String dob) {
-		if (!StringUtils.hasText(dob)) {
-			throw new CustomException(PTRConstants.APPLICANT_DOB_REQUIRED,
-					PTRConstants.APPLICANT_DOB_REQUIRED_MESSAGE);
-		}
 		try {
 			if (LocalDate.parse(dob).isAfter(LocalDate.now())) {
 				throw new CustomException(PTRConstants.INVALID_APPLICANT_DOB,

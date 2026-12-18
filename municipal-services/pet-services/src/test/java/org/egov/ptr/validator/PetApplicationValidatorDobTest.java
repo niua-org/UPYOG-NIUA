@@ -21,11 +21,15 @@ class PetApplicationValidatorDobTest {
 	private final PetApplicationValidator validator = new PetApplicationValidator();
 
 	@Test
-	void validatePetApplication_requiresApplicantDob() {
+	void validatePetApplication_doesNotRequireApplicantDob() {
+		MdmsUtil mdmsUtil = mock(MdmsUtil.class);
+		ReflectionTestUtils.setField(validator, "mdmsUtil", mdmsUtil);
+		when(mdmsUtil.getAttributeValues(any(), any(), any(), any(), any(), any()))
+				.thenThrow(new CustomException("MDMS_REACHED", "reached"));
 		assertThatThrownBy(() -> validator.validatePetApplication(request(null)))
 				.isInstanceOf(CustomException.class)
 				.extracting(ex -> ((CustomException) ex).getCode())
-				.isEqualTo(PTRConstants.APPLICANT_DOB_REQUIRED);
+				.isEqualTo("MDMS_REACHED");
 	}
 
 	@Test

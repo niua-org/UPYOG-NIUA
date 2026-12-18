@@ -1,8 +1,5 @@
 package org.egov.ptr.user.service;
 
-import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
-import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -16,7 +13,6 @@ import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.StringUtils;
 import org.egov.common.contract.request.RequestInfo;
-import org.egov.common.contract.request.Role;
 import org.egov.common.contract.request.User;
 import org.egov.ptr.config.PetConfiguration;
 import org.egov.ptr.repository.ServiceRequestRepository;
@@ -44,8 +40,6 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class UserIdentityResolutionService {
 
-	private static final DateTimeFormatter EGOV_USER_DOB_FORMATTER = DateTimeFormatter.ofPattern("dd/MM/yyyy");
-
 	private final ServiceRequestRepository serviceRequestRepository;
 	private final ObjectMapper objectMapper;
 	private final PetConfiguration config;
@@ -69,22 +63,10 @@ public class UserIdentityResolutionService {
 	 * @param requestInfo      caller context
 	 * @param existingUserUuid uuid sent by the client, if any
 	 * @param userInput        name, mobile and email from the application
-	 * @param addressInput     optional address included on user create
 	 * @param tenantId         application tenant (city or state)
-	 * @param autoCreateFlag   when true, creates the citizen if the mobile is new
 	 * @return resolved egov-user uuid
 	 */
-	public String resolveOrCreateUserUuid(RequestInfo requestInfo, String existingUserUuid, User userInput,
-			AddressV2 addressInput, String tenantId, boolean autoCreateFlag) {
-		return resolveOrCreateUserUuid(requestInfo, existingUserUuid, userInput, addressInput, tenantId,
-				autoCreateFlag, null);
-	}
-
-	/**
-	 * Resolves the citizen and uses the submitted ISO date of birth only if egov-user must create a new account.
-	 */
-	public String resolveOrCreateUserUuid(RequestInfo requestInfo, String existingUserUuid, User userInput,
-			AddressV2 addressInput, String tenantId, boolean autoCreateFlag, String dob) {
+	public String resolveUserUuid(RequestInfo requestInfo, String existingUserUuid, User userInput, String tenantId) {
 		User caller = requestInfo == null ? null : requestInfo.getUserInfo();
 		if (caller != null && PTRConstants.CITIZEN.equalsIgnoreCase(caller.getType())) {
 			String callerUuid = StringUtils.trimToNull(caller.getUuid());
@@ -126,13 +108,11 @@ public class UserIdentityResolutionService {
 		if (!CollectionUtils.isEmpty(matched)) {
 			CitizenUser existing = pickMatchingUser(matched, userInput.getName(), stateTenantId);
 			if (StringUtils.isBlank(existing.getUuid())) {
-				throw new CustomException(PTRConstants.USER_CREATE_FAILED, PTRConstants.USER_CREATE_FAILED_MESSAGE);
+				throw new CustomException("USER_SEARCH_FAILED", "egov-user returned a citizen without a UUID");
 			}
 			resolvedUuid = existing.getUuid();
-		} else if (!autoCreateFlag) {
-			throw new CustomException(PTRConstants.USER_UUID_REQUIRED, PTRConstants.USER_UUID_REQUIRED_MESSAGE);
 		} else {
-			resolvedUuid = createUser(requestInfo, userInput, addressInput, tenantId, stateTenantId, dob);
+			throw new CustomException(PTRConstants.USER_UUID_REQUIRED, PTRConstants.USER_UUID_REQUIRED_MESSAGE);
 		}
 
 		return resolvedUuid;
@@ -276,61 +256,6 @@ public class UserIdentityResolutionService {
 		return addressesMap;
 	}
 
-	private String createUser(RequestInfo requestInfo, User userInput, AddressV2 addressInput, String tenantId,
-			String stateTenantId, String dob) {
-		addUserDefaultFields(userInput, stateTenantId);
-		StringBuilder createUri = new StringBuilder(config.getUserHost()).append(config.getUserContextPath())
-				.append(config.getUserCreateEndpoint());
-		@SuppressWarnings("unchecked")
-		Map<String, Object> userMap = objectMapper.convertValue(userInput, Map.class);
-		userMap.put("dob", formatDobForUser(dob));
-		userMap.put("active", true);
-		if (addressInput != null) {
-			if (StringUtils.isBlank(addressInput.getTenantId())) {
-				addressInput.setTenantId(tenantId);
-			}
-			userMap.put("addresses", List.of(addressInput));
-		}
-		Map<String, Object> requestMap = new LinkedHashMap<>();
-		requestMap.put("RequestInfo", requestInfo);
-		requestMap.put("user", userMap);
-
-		CitizenSearchResponse response = serviceRequestRepository.fetchResult(createUri, requestMap)
-				.map(r -> objectMapper.convertValue(r, CitizenSearchResponse.class)).orElse(null);
-		if (response == null || CollectionUtils.isEmpty(response.getUser())
-				|| StringUtils.isBlank(response.getUser().get(0).getUuid())) {
-			throw new CustomException(PTRConstants.USER_CREATE_FAILED, PTRConstants.USER_CREATE_FAILED_MESSAGE);
-		}
-		return response.getUser().get(0).getUuid();
-	}
-
-	private String formatDobForUser(String dob) {
-		if (StringUtils.isBlank(dob)) {
-			throw new CustomException(PTRConstants.APPLICANT_DOB_REQUIRED,
-					PTRConstants.APPLICANT_DOB_REQUIRED_MESSAGE);
-		}
-		try {
-			LocalDate parsedDob = LocalDate.parse(dob);
-			if (parsedDob.isAfter(LocalDate.now())) {
-				throw new CustomException(PTRConstants.INVALID_APPLICANT_DOB,
-						PTRConstants.INVALID_APPLICANT_DOB_MESSAGE);
-			}
-			return parsedDob.format(EGOV_USER_DOB_FORMATTER);
-		} catch (DateTimeParseException e) {
-			throw new CustomException(PTRConstants.INVALID_APPLICANT_DOB,
-					PTRConstants.INVALID_APPLICANT_DOB_MESSAGE);
-		}
-	}
-
-	private void addUserDefaultFields(User userInput, String stateTenantId) {
-		Role role = Role.builder().code(PTRConstants.CITIZEN).name(PTRConstants.CITIZEN_ROLE_NAME)
-				.tenantId(stateTenantId).build();
-		userInput.setRoles(Collections.singletonList(role));
-		userInput.setType(PTRConstants.CITIZEN);
-		userInput.setUserName(userInput.getMobileNumber());
-		userInput.setTenantId(stateTenantId);
-	}
-
 	private void verifyAddressOwnership(RequestInfo requestInfo, String userUuid, String tenantId, Long addressId) {
 		if (StringUtils.isBlank(userUuid)) {
 			throw new CustomException(PTRConstants.INVALID_ADDRESS_ID, PTRConstants.INVALID_ADDRESS_ID_MESSAGE);
@@ -422,7 +347,7 @@ public class UserIdentityResolutionService {
 			}
 			return candidate;
 		}
-		log.warn("Citizen mobile matched an existing user whose name did not; refusing to reuse or create");
+		log.warn("Citizen mobile matched an existing user whose name did not; refusing to reuse");
 		throw new CustomException(PTRConstants.USER_IDENTITY_CONFLICT, PTRConstants.USER_IDENTITY_CONFLICT_MESSAGE);
 	}
 
