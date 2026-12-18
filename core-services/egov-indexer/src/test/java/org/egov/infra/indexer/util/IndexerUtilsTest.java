@@ -23,7 +23,7 @@ class IndexerUtilsTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        indexerUtils = new IndexerUtils();
+        indexerUtils = new IndexerUtils(null, null, null);
         setField(indexerUtils, "defaultVersion", "1.0.0");
         Method init = IndexerUtils.class.getDeclaredMethod("init");
         init.setAccessible(true);

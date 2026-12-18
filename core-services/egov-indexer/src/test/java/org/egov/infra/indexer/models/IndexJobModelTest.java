@@ -46,4 +46,19 @@ class IndexJobModelTest {
         assertThat(left).isNotEqualTo(null);
         assertThat(left).isNotEqualTo("string");
     }
+
+    @Test
+    void equals_sameReference_returnsTrue() {
+        IndexJob job = IndexJob.builder().jobId("x").build();
+        assertThat(job.equals(job)).isTrue();
+    }
+
+    @Test
+    void lombokData_settersAndGetters() {
+        IndexJob job = new IndexJob();
+        job.setJobId("id");
+        job.setTenantId("t1");
+        assertThat(job.getJobId()).isEqualTo("id");
+        assertThat(job.getTenantId()).isEqualTo("t1");
+    }
 }

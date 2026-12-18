@@ -11,7 +11,6 @@ import org.egov.infra.indexer.bulkindexer.BulkIndexer;
 import org.egov.infra.indexer.util.IndexerUtils;
 import org.egov.infra.indexer.web.contract.Index;
 import org.egov.infra.indexer.web.contract.Mapping;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.util.ObjectUtils;
@@ -25,17 +24,21 @@ import java.util.Map;
 @Slf4j
 public class IndexerService {
 
-	@Autowired
-	private BulkIndexer bulkIndexer;
+	private final BulkIndexer bulkIndexer;
 
-	@Autowired
-	private IndexerApplicationRunnerImpl runner;
+	private final IndexerApplicationRunnerImpl runner;
 
-	@Autowired
-	private DataTransformationService dataTransformationService;
+	private final DataTransformationService dataTransformationService;
 
-	@Autowired
-	private IndexerUtils utils;
+	private final IndexerUtils utils;
+
+	public IndexerService(BulkIndexer bulkIndexer, IndexerApplicationRunnerImpl runner,
+			DataTransformationService dataTransformationService, IndexerUtils utils) {
+		this.bulkIndexer = bulkIndexer;
+		this.runner = runner;
+		this.dataTransformationService = dataTransformationService;
+		this.utils = utils;
+	}
 
 	@Value("${egov.core.reindex.topic.name}")
 	private String reindexTopic;
@@ -96,7 +99,8 @@ public class IndexerService {
 
 		try {
 			version = JsonPath.read(document, "$.RequestInfo.ver");
-		}catch (PathNotFoundException ignore){
+		} catch (PathNotFoundException ignore) {
+			// RequestInfo.ver is optional on some Kafka payloads
 		}
 
 		Version semVer = utils.getSemVer(version);
@@ -126,7 +130,7 @@ public class IndexerService {
 		Long startTime = null;
 		log.debug("index: " + index.getCustomJsonMapping());
 		StringBuilder url = new StringBuilder();
-		if(this.isLegacyVersionES) {
+		if (Boolean.TRUE.equals(this.isLegacyVersionES)) {
 			url.append(esHostUrl).append(index.getName()).append("/").append(index.getType()).append("/").append("_bulk");
 		} else {
 			url.append(esHostUrl).append(index.getName()).append("/").append("_bulk");
@@ -159,7 +163,7 @@ public class IndexerService {
 	public void validateAndIndex(String finalJson, String url, Index index) throws Exception {
 		if (!StringUtils.isEmpty(finalJson)) {
 			if (finalJson.startsWith("{ \"index\""))
-				bulkIndexer.indexJsonOntoES(url.toString(), finalJson, index);
+				bulkIndexer.indexJsonOntoES(url, finalJson, index);
 			else
 				indexWithESId(index, finalJson);
 		} else {
@@ -178,7 +182,7 @@ public class IndexerService {
 	 */
 	public void indexWithESId(Index index, String finalJson) throws Exception {
 		StringBuilder urlForNonBulk = new StringBuilder();
-		if(this.isLegacyVersionES) {
+		if (Boolean.TRUE.equals(this.isLegacyVersionES)) {
 			urlForNonBulk.append(esHostUrl).append(index.getName()).append("/")
 					.append("_index");
 		} else {

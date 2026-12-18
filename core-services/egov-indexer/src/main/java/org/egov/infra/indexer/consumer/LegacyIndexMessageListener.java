@@ -5,7 +5,6 @@ import org.egov.infra.indexer.service.IndexerService;
 import org.egov.infra.indexer.service.LegacyIndexService;
 import org.egov.infra.indexer.util.IndexerUtils;
 import org.egov.infra.indexer.web.contract.LegacyIndexRequest;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.kafka.listener.MessageListener;
 import org.springframework.stereotype.Service;
@@ -19,17 +18,21 @@ import lombok.extern.slf4j.Slf4j;
 public class LegacyIndexMessageListener implements MessageListener<String, String> {
 
 
-	@Autowired
-	private IndexerUtils indexerUtils;
+	private final IndexerUtils indexerUtils;
 	
-	@Autowired
-	private LegacyIndexService legacyIndexService;
+	private final LegacyIndexService legacyIndexService;
 	
-	@Autowired
-	private IndexerService indexerService;
+	private final IndexerService indexerService;
 	
 	@Value("${egov.core.legacyindex.topic.name}")
 	private String legacyIndexTopic;
+
+	
+    public LegacyIndexMessageListener(IndexerUtils indexerUtils, LegacyIndexService legacyIndexService, IndexerService indexerService) {
+		this.indexerUtils = indexerUtils;
+		this.legacyIndexService = legacyIndexService;
+		this.indexerService = indexerService;
+    }
 
 	@Override
 	/**

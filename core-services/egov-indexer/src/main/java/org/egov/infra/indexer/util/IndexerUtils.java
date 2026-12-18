@@ -2,8 +2,11 @@ package org.egov.infra.indexer.util;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.core.JsonGenerator;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.*;
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.MapperFeature;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
 import com.github.zafarkhaja.semver.UnexpectedCharacterException;
 import com.github.zafarkhaja.semver.Version;
 import com.jayway.jsonpath.DocumentContext;
@@ -12,18 +15,14 @@ import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.egov.common.contract.request.RequestInfo;
-import org.egov.infra.indexer.consumer.config.CoreIndexConsumerConfig;
-import org.egov.infra.indexer.consumer.config.LegacyIndexConsumerConfig;
 import org.egov.infra.indexer.consumer.config.ReindexConsumerConfig;
 import org.egov.infra.indexer.models.AuditDetails;
 import org.egov.infra.indexer.producer.IndexerProducer;
-//import org.egov.infra.indexer.service.ServiceRequestRepository;
 import org.egov.infra.indexer.web.contract.*;
 import org.egov.mdms.model.MasterDetail;
 import org.egov.mdms.model.MdmsCriteria;
 import org.egov.mdms.model.MdmsCriteriaReq;
 import org.egov.mdms.model.ModuleDetail;
-import org.egov.tracer.model.ServiceCallException;
 import org.json.JSONArray;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -31,7 +30,6 @@ import org.springframework.cache.annotation.Cacheable;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
-import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
@@ -40,27 +38,26 @@ import java.util.Base64;
 
 import java.io.IOException;
 import java.text.DecimalFormat;
-import java.text.SimpleDateFormat;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
-
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpMethod;
-import java.util.Base64;
+import java.util.stream.Collectors;
 
 @Service
 @Slf4j
 public class IndexerUtils {
 
-	@Autowired
-	private RestTemplate restTemplate;
+	private static final String LOG_DATA_PREFIX = "Data: ";
 
-	@Autowired
-	@Lazy
-	private ReindexConsumerConfig kafkaConsumerConfig;
+	private final RestTemplate restTemplate;
+
+	private final ReindexConsumerConfig kafkaConsumerConfig;
+
+	private final IndexerProducer producer;
 
 	private Version defaultSemVer;
 
@@ -101,12 +98,17 @@ public class IndexerUtils {
 	@Value("${egov.indexer.es.password}")
 	private String esPassword;
 
-	@Autowired
-	private IndexerProducer producer;
-
-	private ObjectMapper mapper = new ObjectMapper();
+	private final ObjectMapper jsonMapper = new ObjectMapper();
 
 	private final ScheduledExecutorService scheduler = Executors.newScheduledThreadPool(1);
+
+	@Autowired
+	public IndexerUtils(RestTemplate restTemplate, @Lazy ReindexConsumerConfig kafkaConsumerConfig,
+			IndexerProducer producer) {
+		this.restTemplate = restTemplate;
+		this.kafkaConsumerConfig = kafkaConsumerConfig;
+		this.producer = producer;
+	}
 
 	/**
 	 * A Poll thread that polls es for its status and keeps the kafka container
@@ -128,7 +130,7 @@ public class IndexerUtils {
 						url.append(esHostUrl).append("/_search");
 						HttpHeaders headers = new HttpHeaders();
 						headers.add("Authorization", getESEncodedCredentials());
-						final HttpEntity entity = new HttpEntity( headers);
+						final HttpEntity<Void> entity = new HttpEntity<>(headers);
 						response = restTemplate.exchange(url.toString(), HttpMethod.GET, entity, Map.class);
 						response = restTemplate.getForObject(url.toString(), Map.class);
 					} catch (Exception e) {
@@ -192,62 +194,55 @@ public class IndexerUtils {
 	 * @return
 	 */
 	public String buildUri(UriMapping uriMapping, String kafkaJson) {
+		if (StringUtils.isEmpty(uriMapping.getPath())) {
+			return uriMapping.getPath() != null ? uriMapping.getPath() : "";
+		}
 		StringBuilder serviceCallUri = new StringBuilder();
-		String uriWithPathParam = null;
-		if (!StringUtils.isEmpty(uriMapping.getPath())) {
-			uriWithPathParam = uriMapping.getPath();
-			if (!StringUtils.isEmpty(uriMapping.getPathParam())) {
-				uriWithPathParam = uriWithPathParam.replace("$",
-						JsonPath.read(kafkaJson, uriMapping.getPathParam()).toString());
-			}
-			serviceCallUri.append(uriWithPathParam);
-			if (!StringUtils.isEmpty(uriMapping.getQueryParam())) {
-				String[] queryParamsArray = uriMapping.getQueryParam().split(",");
-				for (int i = 0; i < queryParamsArray.length; i++) {
-					String[] queryParamExpression = queryParamsArray[i].trim().split("=");
-					Object queryParam = null;
-					try {
-						if (queryParamExpression[1].trim().contains("$.")) {
-							queryParam = JsonPath.read(kafkaJson, queryParamExpression[1].trim());
-						} else {
-							queryParam = queryParamExpression[1].trim();
-						}
-					} catch (Exception e) {
-						log.error("Error while building URI: " + e.getMessage());
-						continue;
-					}
-					StringBuilder resolvedParam = new StringBuilder();
-					if (queryParam instanceof List) {
-						StringBuilder values = new StringBuilder();
-						for (Object param : (List) queryParam) {
-							if (StringUtils.isEmpty(values.toString())) {
-								values.append(param.toString());
-							} else {
-								values.append(",").append(param.toString());
-							}
-						}
-						queryParam = values.toString();
-					}
-					if(null == queryParam) {
-						log.error("No value found for queryParam {}", queryParamsArray[i]);
-						continue;
-					}
-					resolvedParam.append(queryParamExpression[0].trim()).append("=")
-							.append(queryParam.toString().trim());
-					queryParamsArray[i] = resolvedParam.toString().trim();
-				}
-				StringBuilder queryParams = new StringBuilder();
-				for (int i = 0; i < queryParamsArray.length; i++) {
-					queryParams.append(queryParamsArray[i]);
-					if (i != queryParamsArray.length - 1)
-						queryParams.append("&");
-				}
-				serviceCallUri.append("?").append(queryParams.toString());
-			}
-		} else {
-			serviceCallUri.append(uriMapping.getPath());
+		String uriWithPathParam = uriMapping.getPath();
+		if (!StringUtils.isEmpty(uriMapping.getPathParam())) {
+			uriWithPathParam = uriWithPathParam.replace("$",
+					JsonPath.read(kafkaJson, uriMapping.getPathParam()).toString());
+		}
+		serviceCallUri.append(uriWithPathParam);
+		if (!StringUtils.isEmpty(uriMapping.getQueryParam())) {
+			serviceCallUri.append("?").append(resolveQueryParams(uriMapping.getQueryParam(), kafkaJson));
 		}
 		return serviceCallUri.toString();
+	}
+
+	private String resolveQueryParams(String queryParamConfig, String kafkaJson) {
+		String[] queryParamsArray = queryParamConfig.split(",");
+		List<String> resolvedParams = new ArrayList<>();
+		for (String queryParamEntry : queryParamsArray) {
+			String resolved = resolveSingleQueryParam(queryParamEntry.trim(), kafkaJson);
+			if (resolved != null) {
+				resolvedParams.add(resolved);
+			}
+		}
+		return String.join("&", resolvedParams);
+	}
+
+	private String resolveSingleQueryParam(String queryParamEntry, String kafkaJson) {
+		String[] queryParamExpression = queryParamEntry.split("=");
+		try {
+			Object queryParam;
+			if (queryParamExpression[1].trim().contains("$.")) {
+				queryParam = JsonPath.read(kafkaJson, queryParamExpression[1].trim());
+			} else {
+				queryParam = queryParamExpression[1].trim();
+			}
+			if (queryParam == null) {
+				log.error("No value found for queryParam {}", queryParamEntry);
+				return null;
+			}
+			if (queryParam instanceof List<?> list) {
+				queryParam = list.stream().map(Object::toString).collect(Collectors.joining(","));
+			}
+			return queryParamExpression[0].trim() + "=" + queryParam.toString().trim();
+		} catch (Exception e) {
+			log.error("Error while building URI: {}", e.getMessage());
+			return null;
+		}
 	}
 
 
@@ -313,7 +308,7 @@ public class IndexerUtils {
 					if(fieldVaue !=null)
 						id.append(fieldVaue);
 				}
-				if(id.toString().equals("")){
+				if(id.isEmpty()){
 					log.error("No id found at the given jsonpath: all id fields returned empty");
 					return null;
 				}
@@ -341,7 +336,7 @@ public class IndexerUtils {
 				// Validating if the request is a valid json array.
 				if (null != index.getJsonPath()) {
 					if (JsonPath.read(kafkaJson, index.getJsonPath()) instanceof net.minidev.json.JSONArray) {
-						String inputArray = mapper.writeValueAsString(JsonPath.read(kafkaJson, index.getJsonPath()));
+						String inputArray = jsonMapper.writeValueAsString(JsonPath.read(kafkaJson, index.getJsonPath()));
 						kafkaJsonArray = new JSONArray(inputArray);
 					}
 				} else if (pullArrayOutOfString(kafkaJson).startsWith("[")
@@ -354,7 +349,7 @@ public class IndexerUtils {
 			} else {
 				String jsonArray = null;
 				if (null != index.getJsonPath()) {
-					kafkaJson = mapper.writeValueAsString(JsonPath.read(kafkaJson, index.getJsonPath()));
+					kafkaJson = jsonMapper.writeValueAsString(JsonPath.read(kafkaJson, index.getJsonPath()));
 					jsonArray = "[" + kafkaJson + "]";
 				} else {
 					jsonArray = "[" + kafkaJson + "]";
@@ -466,37 +461,33 @@ public class IndexerUtils {
 	public JSONArray transformData(Index index, JSONArray kafkaJsonArray) {
 		JSONArray tranformedArray = new JSONArray();
 		for (int i = 0; i < kafkaJsonArray.length(); i++) {
-			try {
-				if (null != kafkaJsonArray.get(i)) {
-					if (!kafkaJsonArray.get(i).toString().equals("null")) {
-						DocumentContext context = null;
-						try {
-							context = JsonPath.parse(kafkaJsonArray.get(i).toString());
-							context = maskFields(index, context);
-							context = addTimeStamp(index, context);
-							tranformedArray.put(context.jsonString());
-						} catch (Exception e) {
-							log.error("Exception while transforiming data: ", e);
-							log.info("Data: " + kafkaJsonArray.get(i));
-							continue;
-						}
-					} else {
-						log.info("null json in kafkaJsonArray, index: " + i);
-						continue;
-					}
-				} else {
-					log.info("null json in kafkaJsonArray, index: " + i);
-					continue;
-				}
-			} catch (Exception e) {
-				log.error("Exception while transforiming data: ", e);
-				continue;
+			String transformed = transformSingleElement(index, kafkaJsonArray, i);
+			if (transformed != null) {
+				tranformedArray.put(transformed);
 			}
 		}
 		if (tranformedArray.length() != kafkaJsonArray.length()) {
 			return kafkaJsonArray;
 		}
 		return tranformedArray;
+	}
+
+	private String transformSingleElement(Index index, JSONArray kafkaJsonArray, int position) {
+		try {
+			Object element = kafkaJsonArray.get(position);
+			if (element == null || "null".equals(element.toString())) {
+				log.info("null json in kafkaJsonArray, index: {}", position);
+				return null;
+			}
+			DocumentContext context = JsonPath.parse(element.toString());
+			context = maskFields(index, context);
+			context = addTimeStamp(index, context);
+			return context.jsonString();
+		} catch (Exception e) {
+			log.error("Exception while transforiming data: ", e);
+			log.info("{}{}", LOG_DATA_PREFIX, kafkaJsonArray.opt(position));
+			return null;
+		}
 	}
 
 	/**
@@ -515,7 +506,7 @@ public class IndexerUtils {
 					context.put(expression, expressionArray[expressionArray.length - 1], "XXXXXXXX");
 				} catch (Exception e) {
 					log.error("Exception while masking field: ", e);
-					log.error("Data: " + context.jsonString());
+					log.error("{}{}", LOG_DATA_PREFIX, context.jsonString());
 				}
 			}
 			return context;
@@ -533,16 +524,16 @@ public class IndexerUtils {
 	 */
 	public DocumentContext addTimeStamp(Index index, DocumentContext context) {
 		try {
-			String epochValue = mapper
+			String epochValue = jsonMapper
 					.writeValueAsString(JsonPath.read(context.jsonString(), index.getTimeStampField()));
 			if(null == epochValue) {
 				log.info("NULL found in place of timestamp field.");
 				return context;
 			}
-			Date date = new Date(Long.valueOf(convertEpochToLong(epochValue)));
-			SimpleDateFormat formatter = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US);
-			formatter.setTimeZone(TimeZone.getTimeZone(timezone));
-			context.put("$", "@timestamp", formatter.format(date));
+			Instant instant = Instant.ofEpochMilli(Long.parseLong(convertEpochToLong(epochValue)));
+			DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'")
+					.withZone(ZoneId.of(timezone));
+			context.put("$", "@timestamp", formatter.format(instant));
 		} catch (Exception e) {
 			log.error("Exception while adding timestamp: ",e);
 			log.error("Time stamp field: "+index.getTimeStampField());
@@ -563,7 +554,7 @@ public class IndexerUtils {
 			encodedString = getObjectMapper().writeValueAsString(stringToBeEncoded);
 		} catch (Exception e) {
 			log.error("Exception while encoding non ascii characters ", e);
-			log.error("Data: " + stringToBeEncoded);
+			log.error("{}{}", LOG_DATA_PREFIX, stringToBeEncoded);
 			encodedString = stringToBeEncoded;
 		}
 		return encodedString;
@@ -576,13 +567,9 @@ public class IndexerUtils {
 	 * @return ObjectMapper
 	 */
 	public ObjectMapper getObjectMapper() {
-		ObjectMapper mapper = new ObjectMapper();
-		mapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
-		mapper.configure(MapperFeature.ACCEPT_CASE_INSENSITIVE_PROPERTIES, true);
-		mapper.setSerializationInclusion(JsonInclude.Include.NON_NULL);
-		mapper.configure(SerializationFeature.FAIL_ON_EMPTY_BEANS, false);
-		mapper.getFactory().configure(JsonGenerator.Feature.ESCAPE_NON_ASCII, true);
-		return mapper;
+		ObjectMapper objectMapper = new ObjectMapper();
+		configureObjectMapper(objectMapper, true);
+		return objectMapper;
 	}
 
 	/**
@@ -592,12 +579,19 @@ public class IndexerUtils {
 	 * @return ObjectMapper
 	 */
 	public ObjectMapper getObjectMapperWithNull() {
-		ObjectMapper mapper = new ObjectMapper();
-		mapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
-		mapper.configure(MapperFeature.ACCEPT_CASE_INSENSITIVE_PROPERTIES, true);
-		mapper.configure(SerializationFeature.FAIL_ON_EMPTY_BEANS, false);
-		mapper.getFactory().configure(JsonGenerator.Feature.ESCAPE_NON_ASCII, true);
-		return mapper;
+		ObjectMapper objectMapper = new ObjectMapper();
+		configureObjectMapper(objectMapper, false);
+		return objectMapper;
+	}
+
+	private void configureObjectMapper(ObjectMapper objectMapper, boolean excludeNull) {
+		objectMapper.disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
+		objectMapper.enable(MapperFeature.ACCEPT_CASE_INSENSITIVE_PROPERTIES);
+		if (excludeNull) {
+			objectMapper.setSerializationInclusion(JsonInclude.Include.NON_NULL);
+		}
+		objectMapper.disable(SerializationFeature.FAIL_ON_EMPTY_BEANS);
+		objectMapper.getFactory().configure(JsonGenerator.Feature.ESCAPE_NON_ASCII, true);
 	}
 
 	/**
@@ -608,8 +602,8 @@ public class IndexerUtils {
 	 * @return
 	 */
 	public AuditDetails getAuditDetails(String by, Boolean isCreate) {
-		Long dt = new Date().getTime();
-		if (isCreate)
+		Long dt = System.currentTimeMillis();
+		if (Boolean.TRUE.equals(isCreate))
 			return AuditDetails.builder().createdBy(by).createdTime(dt).lastModifiedBy(by).lastModifiedTime(dt).build();
 		else
 			return AuditDetails.builder().lastModifiedBy(by).lastModifiedTime(dt).build();
@@ -705,25 +699,24 @@ public class IndexerUtils {
 	 * @param index
 	 */
 	public void pushCollectionToDSSTopic(String key, String enrichedObject, Index index) {
-		if(dssTopicPushEnabled) {
-			if(index.getName().contains("collection") || index.getName().contains("payment")) {
-				log.info("Index name: "+ index.getName());
-				log.info("Pushing collections data to the DSS topic: "+dssTopicForCollection);
-				try{
-					JsonNode enrichedObjectNode = new ObjectMapper().readTree(enrichedObject);
-					producer.producer(dssTopicForCollection, enrichedObjectNode);
-					producer.producer(index.getName() + "-" + "enriched", key, enrichedObjectNode);
-				} catch (IOException e){
-					log.error("Failed pushing collections data to the DSS topic: "+dssTopicForCollection);
-
-				}
+		if (Boolean.TRUE.equals(dssTopicPushEnabled)
+				&& (index.getName().contains("collection") || index.getName().contains("payment"))) {
+			log.info("Index name: {}", index.getName());
+			log.info("Pushing collections data to the DSS topic: {}", dssTopicForCollection);
+			try {
+				JsonNode enrichedObjectNode = jsonMapper.readTree(enrichedObject);
+				producer.producer(dssTopicForCollection, enrichedObjectNode);
+				producer.producer(index.getName() + "-" + "enriched", key, enrichedObjectNode);
+			} catch (IOException e) {
+				log.error("Failed pushing collections data to the DSS topic: {}", dssTopicForCollection);
 			}
 		}
 	}
 
 	public void pushToKafka(String key, String enrichedObject, Index index) {
 		// skip collection and payment since already handled in pushCollectionToDSSTopic()
-		if (topicPushEnable && !index.getName().contains("collection") && !index.getName().contains("payment")) {
+		if (Boolean.TRUE.equals(topicPushEnable) && !index.getName().contains("collection")
+				&& !index.getName().contains("payment")) {
 			String topicName = index.getName() + "-" + "enriched";
 			try {
 				JsonNode enrichedObjectNode = getObjectMapper().readTree(enrichedObject);
@@ -741,7 +734,7 @@ public class IndexerUtils {
 
 	public Version getSemVer(String version) {
 		try {
-			if(version == null || version.equals("")) {
+			if(version == null || version.isEmpty()) {
 				log.info("No version present in the API request, falling back to default version: " + defaultSemVer.toString());
 				return defaultSemVer;
 			}

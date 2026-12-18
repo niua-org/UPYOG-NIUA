@@ -23,4 +23,12 @@ class IndexJobWrapperTest {
         assertThat(left.hashCode()).isEqualTo(right.hashCode());
         assertThat(left.getJob().getJobId()).isEqualTo("j1");
     }
+
+    @Test
+    void equals_nullAndDifferentType() {
+        IndexJobWrapper wrapper = IndexJobWrapper.builder().build();
+        assertThat(wrapper.equals(null)).isFalse();
+        assertThat(wrapper.equals("x")).isFalse();
+        assertThat(wrapper.equals(wrapper)).isTrue();
+    }
 }

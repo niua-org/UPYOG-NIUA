@@ -47,10 +47,7 @@ class IndexerUtilsBehavioursTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        indexerUtils = new IndexerUtils();
-        setField(indexerUtils, "restTemplate", restTemplate);
-        setField(indexerUtils, "kafkaConsumerConfig", kafkaConsumerConfig);
-        setField(indexerUtils, "producer", producer);
+        indexerUtils = new IndexerUtils(restTemplate, kafkaConsumerConfig, producer);
         setField(indexerUtils, "defaultVersion", "1.0.0");
         setField(indexerUtils, "esHostUrl", "http://es-host/");
         setField(indexerUtils, "pollInterval", "1");

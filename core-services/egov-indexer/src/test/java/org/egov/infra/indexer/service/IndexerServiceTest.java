@@ -56,11 +56,7 @@ class IndexerServiceTest {
 
 	@BeforeEach
 	void setUp() {
-		indexerService = new IndexerService();
-		setField(indexerService, "bulkIndexer", bulkIndexer);
-		setField(indexerService, "runner", runner);
-		setField(indexerService, "dataTransformationService", dataTransformationService);
-		setField(indexerService, "utils", utils);
+		indexerService = new IndexerService(bulkIndexer, runner, dataTransformationService, utils);
 		setField(indexerService, "esHostUrl", ES_HOST);
 		setField(indexerService, "isLegacyVersionES", Boolean.FALSE);
 	}

@@ -8,8 +8,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.lang.reflect.Field;
-
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 
@@ -23,10 +21,7 @@ class CoreIndexMessageListenerTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        listener = new CoreIndexMessageListener();
-        Field field = CoreIndexMessageListener.class.getDeclaredField("indexerService");
-        field.setAccessible(true);
-        field.set(listener, indexerService);
+        listener = new CoreIndexMessageListener(indexerService);
     }
 
     @Test

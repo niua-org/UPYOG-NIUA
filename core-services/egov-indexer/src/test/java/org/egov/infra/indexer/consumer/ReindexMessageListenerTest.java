@@ -37,11 +37,8 @@ class ReindexMessageListenerTest {
 
 	@BeforeEach
 	void setUp() throws Exception {
-		listener = new ReindexMessageListener();
-		IndexerUtils indexerUtils = new IndexerUtils();
-		setField(listener, "indexerUtils", indexerUtils);
-		setField(listener, "reindexService", reindexService);
-		setField(listener, "indexerService", indexerService);
+		IndexerUtils indexerUtils = new IndexerUtils(null, null, null);
+		listener = new ReindexMessageListener(indexerUtils, reindexService, indexerService);
 		setField(listener, "reindexTopic", REINDEX_TOPIC);
 	}
 

@@ -66,12 +66,7 @@ class ReindexServiceTest {
 
 	@BeforeEach
 	void setUp() {
-		reindexService = new ReindexService();
-		setField(reindexService, "bulkIndexer", bulkIndexer);
-		setField(reindexService, "runner", runner);
-		setField(reindexService, "indexerUtils", indexerUtils);
-		setField(reindexService, "factory", factory);
-		setField(reindexService, "indexerProducer", indexerProducer);
+		reindexService = new ReindexService(bulkIndexer, runner, indexerUtils, factory, indexerProducer);
 		setField(reindexService, "reindexTopic", REINDEX_TOPIC);
 		setField(reindexService, "persisterCreate", PERSISTER_CREATE);
 		setField(reindexService, "persisterUpdate", PERSISTER_UPDATE);
@@ -131,7 +126,7 @@ class ReindexServiceTest {
 
 	@Test
 	void isHitAnInvalidRecord_detectsNullAndPaginationOnlyRecords() {
-		when(indexerUtils.getObjectMapper()).thenReturn(new IndexerUtils().getObjectMapper());
+		when(indexerUtils.getObjectMapper()).thenReturn(new IndexerUtils(null, null, null).getObjectMapper());
 
 		assertThat(reindexService.isHitAnInvalidRecord(null)).isTrue();
 		assertThat(reindexService.isHitAnInvalidRecord("null")).isTrue();
@@ -158,10 +153,34 @@ class ReindexServiceTest {
 		request.setReindexTopic("reindex-data-topic");
 		Map<String, Object> payload = Map.of("hits", List.of(Map.of("id", "1")));
 
-		reindexService.childThreadExecutor(request, new IndexerUtils().getObjectMapper(), payload, 1);
+		reindexService.childThreadExecutor(request, payload, 1);
 
 		Thread.sleep(150);
 		verify(indexerProducer).producer(eq("reindex-data-topic"), eq(payload));
+	}
+
+	@Test
+	void beginReindex_nullSearchResponse_marksJobFailed() throws Exception {
+		ReindexRequest request = baseReindexRequest();
+		request.setJobId("job-fail");
+		request.setStartTime(System.currentTimeMillis());
+		request.setTotalRecords(10);
+		String searchUri = ES_HOST + "citizen-index/citizen/_search";
+		when(indexerUtils.getESSearchURL(request)).thenReturn(searchUri);
+		when(indexerUtils.getESSettingsURL(request)).thenReturn(ES_HOST + "citizen-index/_settings");
+		when(indexerUtils.getESSettingsBody(anyInt())).thenReturn(Map.of());
+		when(indexerUtils.getESSearchBody(anyInt(), anyInt())).thenReturn(Map.of("from", 0, "size", 100));
+		when(indexerUtils.getObjectMapper()).thenReturn(new IndexerUtils(null, null, null).getObjectMapper());
+		when(indexerUtils.getAuditDetails(eq("admin"), eq(false))).thenReturn(AuditDetails.builder().build());
+		when(bulkIndexer.getESResponse(eq(ES_HOST + "citizen-index/_settings"), any(), eq("PUT"))).thenReturn("OK");
+		when(bulkIndexer.getESResponse(eq(searchUri), any(), eq("POST"))).thenReturn(null);
+
+		reindexService.beginReindex(request);
+		Thread.sleep(250);
+
+		ArgumentCaptor<IndexJobWrapper> captor = ArgumentCaptor.forClass(IndexJobWrapper.class);
+		verify(indexerProducer, atLeastOnce()).producer(eq(PERSISTER_UPDATE), captor.capture());
+		assertThat(captor.getAllValues()).anyMatch(w -> w.getJob().getJobStatus().name().equals("FAILED"));
 	}
 
 	@Test
@@ -175,7 +194,7 @@ class ReindexServiceTest {
 		when(indexerUtils.getESSettingsURL(request)).thenReturn(ES_HOST + "citizen-index/_settings");
 		when(indexerUtils.getESSettingsBody(anyInt())).thenReturn(Map.of());
 		when(indexerUtils.getESSearchBody(anyInt(), anyInt())).thenReturn(Map.of("from", 0, "size", 100));
-		when(indexerUtils.getObjectMapper()).thenReturn(new IndexerUtils().getObjectMapper());
+		when(indexerUtils.getObjectMapper()).thenReturn(new IndexerUtils(null, null, null).getObjectMapper());
 		when(indexerUtils.getAuditDetails(eq("admin"), eq(false))).thenReturn(AuditDetails.builder().build());
 		when(bulkIndexer.getESResponse(eq(ES_HOST + "citizen-index/_settings"), any(), eq("PUT"))).thenReturn("OK");
 		when(bulkIndexer.getESResponse(eq(searchUri), any(), eq("POST"))).thenReturn(Map.of("hits", Map.of("hits", List.of())));

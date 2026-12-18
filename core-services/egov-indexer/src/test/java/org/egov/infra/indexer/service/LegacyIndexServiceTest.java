@@ -5,6 +5,7 @@ import org.egov.IndexerApplicationRunnerImpl;
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.common.contract.request.User;
 import org.egov.common.contract.response.ResponseInfo;
+import org.egov.infra.indexer.custom.pgr.PGRCustomDecorator;
 import org.egov.infra.indexer.custom.pt.PTCustomDecorator;
 import org.egov.infra.indexer.custom.pt.Property;
 import org.egov.infra.indexer.models.AuditDetails;
@@ -70,6 +71,9 @@ class LegacyIndexServiceTest {
 	@Mock
 	private PTCustomDecorator ptCustomDecorator;
 
+	@Mock
+	private PGRCustomDecorator pgrCustomDecorator;
+
 	private LegacyIndexService legacyIndexService;
 
 	private RequestInfo requestInfo;
@@ -78,13 +82,8 @@ class LegacyIndexServiceTest {
 
 	@BeforeEach
 	void setUp() {
-		legacyIndexService = new LegacyIndexService();
-		setField(legacyIndexService, "runner", runner);
-		setField(legacyIndexService, "restTemplate", restTemplate);
-		setField(legacyIndexService, "indexerUtils", indexerUtils);
-		setField(legacyIndexService, "factory", factory);
-		setField(legacyIndexService, "indexerProducer", indexerProducer);
-		setField(legacyIndexService, "ptCustomDecorator", ptCustomDecorator);
+		legacyIndexService = new LegacyIndexService(runner, restTemplate, indexerUtils, factory,
+				indexerProducer, pgrCustomDecorator, ptCustomDecorator);
 		setField(legacyIndexService, "legacyIndexTopic", LEGACY_TOPIC);
 		setField(legacyIndexService, "persisterCreate", PERSISTER_CREATE);
 		setField(legacyIndexService, "persisterUpdate", PERSISTER_UPDATE);
@@ -99,7 +98,7 @@ class LegacyIndexServiceTest {
 		requestInfo = RequestInfo.builder()
 				.userInfo(User.builder().uuid("admin").roles(List.of()).build())
 				.build();
-		objectMapper = new IndexerUtils().getObjectMapper();
+		objectMapper = new IndexerUtils(null, null, null).getObjectMapper();
 	}
 
 	@Test

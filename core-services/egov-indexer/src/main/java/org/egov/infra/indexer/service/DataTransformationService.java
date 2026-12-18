@@ -18,24 +18,23 @@ import org.egov.infra.indexer.web.contract.Index;
 import org.egov.infra.indexer.web.contract.UriMapping;
 import org.egov.tracer.model.CustomException;
 import org.json.JSONArray;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 import org.springframework.web.client.RestTemplate;
 
-import java.util.List;
-import java.util.Map;
-
 @Service
 @Slf4j
 public class DataTransformationService {
 
-    @Autowired
-    private RestTemplate restTemplate;
+    private final RestTemplate restTemplate;
 
-    @Autowired
-    private IndexerUtils indexerUtils;
+    private final IndexerUtils indexerUtils;
+
+    public DataTransformationService(RestTemplate restTemplate, IndexerUtils indexerUtils) {
+        this.restTemplate = restTemplate;
+        this.indexerUtils = indexerUtils;
+    }
 
     @Value("${egov.core.reindex.topic.name}")
     private String reindexTopic;
@@ -106,7 +105,6 @@ public class DataTransformationService {
                     }
                 } else {
                     log.info("null json in kafkajsonarray, index: " + i);
-                    continue;
                 }
             }
             result = jsonTobeIndexed.toString();
@@ -180,7 +178,7 @@ public class DataTransformationService {
         documentContext = enrichDataUsingExternalServices(documentContext, customJsonMappings, kafkaJson);
         documentContext = denormalizeDataFromMDMS(documentContext, customJsonMappings, kafkaJson);
 
-        return documentContext.jsonString().toString(); // jsonString has to be converted to string
+        return documentContext.jsonString();
     }
 
     /**
@@ -242,7 +240,6 @@ public class DataTransformationService {
      * @return
      */
     public DocumentContext denormalizeDataFromMDMS(DocumentContext documentContext, CustomJsonMapping customJsonMappings, String kafkaJson) {
-        ObjectMapper mapper = new ObjectMapper();
         if (!CollectionUtils.isEmpty(customJsonMappings.getMdmsMapping())) {
             for (UriMapping uriMapping : customJsonMappings.getMdmsMapping()) {
                 Object response = null;
@@ -250,8 +247,9 @@ public class DataTransformationService {
                 Object request = null;
                 try {
 
-                    if (uri.length() < 1)
-                        uri = uri + mdmsHost + mdmsEndpoint;
+                    if (uri.isEmpty()) {
+                        uri = mdmsHost + mdmsEndpoint;
+                    }
 
                     String filter = indexerUtils.buildFilter(uriMapping, kafkaJson);
                     response = indexerUtils.fetchMdmsData(uri, uriMapping.getTenantId(), uriMapping.getModuleName(),
@@ -270,10 +268,8 @@ public class DataTransformationService {
                     String expression = indexerUtils.getProcessedJsonPath(fieldMapping.getOutJsonPath());
                     try {
                         Object value = JsonPath.read(mapper.writeValueAsString(response), fieldMapping.getInjsonpath());
-                        if (value instanceof List) {
-                            if (((List) value).size() == 1) {
-                                value = ((List) value).get(0);
-                            }
+                        if (value instanceof List<?> list && list.size() == 1) {
+                            value = list.get(0);
                         }
                         documentContext.put(expression, expressionArray[expressionArray.length - 1], value);
                     } catch (Exception e) {

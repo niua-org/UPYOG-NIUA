@@ -39,11 +39,8 @@ class LegacyIndexMessageListenerTest {
 
 	@BeforeEach
 	void setUp() throws Exception {
-		listener = new LegacyIndexMessageListener();
-		IndexerUtils indexerUtils = new IndexerUtils();
-		setField(listener, "indexerUtils", indexerUtils);
-		setField(listener, "legacyIndexService", legacyIndexService);
-		setField(listener, "indexerService", indexerService);
+		IndexerUtils indexerUtils = new IndexerUtils(null, null, null);
+		listener = new LegacyIndexMessageListener(indexerUtils, legacyIndexService, indexerService);
 		setField(listener, "legacyIndexTopic", LEGACY_TOPIC);
 	}
 

@@ -45,9 +45,7 @@ class DataTransformationServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new DataTransformationService();
-        setField(service, "indexerUtils", indexerUtils);
-        setField(service, "restTemplate", restTemplate);
+        service = new DataTransformationService(restTemplate, indexerUtils);
         setField(service, "mdmsHost", "http://mdms/");
         setField(service, "mdmsEndpoint", "/mdms-v2/v1/_search");
     }

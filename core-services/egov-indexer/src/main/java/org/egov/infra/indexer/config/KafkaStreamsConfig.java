@@ -1,5 +1,11 @@
 package org.egov.infra.indexer.config;
 
-public class KafkaStreamsConfig {
+/**
+ * Placeholder for optional Kafka Streams configuration in the indexer service.
+ */
+public final class KafkaStreamsConfig {
+
+	private KafkaStreamsConfig() {
+	}
 
 }

@@ -20,7 +20,6 @@ import org.egov.infra.indexer.web.contract.LegacyIndexRequest;
 import org.egov.infra.indexer.web.contract.LegacyIndexResponse;
 import org.egov.infra.indexer.web.contract.Mapping;
 import org.egov.infra.indexer.web.contract.Mapping.ConfigKeyEnum;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
@@ -35,20 +34,15 @@ import java.util.concurrent.TimeUnit;
 @Slf4j
 public class LegacyIndexService {
 
-    @Autowired
-    private IndexerApplicationRunnerImpl runner;
+    private final IndexerApplicationRunnerImpl runner;
 
-    @Autowired
-    private RestTemplate restTemplate;
+    private final RestTemplate restTemplate;
 
-    @Autowired
-    private IndexerUtils indexerUtils;
+    private final IndexerUtils indexerUtils;
 
-    @Autowired
-    private ResponseInfoFactory factory;
+    private final ResponseInfoFactory factory;
 
-    @Autowired
-    private IndexerProducer indexerProducer;
+    private final IndexerProducer indexerProducer;
 
     @Value("${egov.core.reindex.topic.name}")
     private String reindexTopic;
@@ -80,11 +74,9 @@ public class LegacyIndexService {
     @Value("${egov.infra.indexer.host}")
     private String esHostUrl;
 
-    @Autowired
-    private PGRCustomDecorator pgrCustomDecorator;
+    private final PGRCustomDecorator pgrCustomDecorator;
 
-    @Autowired
-    private PTCustomDecorator ptCustomDecorator;
+    private final PTCustomDecorator ptCustomDecorator;
 
     @Value("${egov.core.no.of.index.threads}")
     private Integer noOfIndexThreads;
@@ -96,8 +88,19 @@ public class LegacyIndexService {
     private Boolean isLegacyVersionES;
 
 
-    private ScheduledExecutorService scheduler = Executors.newScheduledThreadPool(5);
-    private final ScheduledExecutorService schedulerofChildThreads = Executors.newScheduledThreadPool(1);
+    private final ScheduledExecutorService scheduler = Executors.newScheduledThreadPool(5);
+
+    public LegacyIndexService(IndexerApplicationRunnerImpl runner, RestTemplate restTemplate,
+            IndexerUtils indexerUtils, ResponseInfoFactory factory, IndexerProducer indexerProducer,
+            PGRCustomDecorator pgrCustomDecorator, PTCustomDecorator ptCustomDecorator) {
+        this.runner = runner;
+        this.restTemplate = restTemplate;
+        this.indexerUtils = indexerUtils;
+        this.factory = factory;
+        this.indexerProducer = indexerProducer;
+        this.pgrCustomDecorator = pgrCustomDecorator;
+        this.ptCustomDecorator = ptCustomDecorator;
+    }
 
     /**
      * Creates a legacy index job by making an entry into the eg_indexer_job and returns response with job identifiers.
@@ -110,7 +113,7 @@ public class LegacyIndexService {
         LegacyIndexResponse legacyindexResponse = null;
         StringBuilder url = new StringBuilder();
         Index index = mappingsMap.get(legacyindexRequest.getLegacyIndexTopic()).getIndexes().get(0);
-        if(this.isLegacyVersionES) {
+        if (Boolean.TRUE.equals(this.isLegacyVersionES)) {
             url.append(esHostUrl).append(index.getName()).append("/").append(index.getType()).append("/_search");
         } else {
             url.append(esHostUrl).append(index.getName()).append("/_search");
@@ -131,7 +134,6 @@ public class LegacyIndexService {
         legacyindexRequest.setStartTime(new Date().getTime());
         IndexJobWrapper wrapper = IndexJobWrapper.builder().requestInfo(legacyindexRequest.getRequestInfo()).job(job)
                 .build();
-//		indexerProducer.producer(legacyIndexTopic, legacyindexRequest);
         beginLegacyIndex(legacyindexRequest);
         indexerProducer.producer(persisterCreate, wrapper);
 
@@ -223,7 +225,7 @@ public class LegacyIndexService {
                                 } else {
                                     if (count > size) {
                                         count = (count - size) + presentCount;
-                                    }else if(count == size) {
+                                    } else if (count.equals(size)) {
                                         count = presentCount;
                                     }
                                     log.info("Size Count FINAL: " + count);
@@ -261,7 +263,7 @@ public class LegacyIndexService {
 
                         offset += size;
                     }
-                    if (isProccessDone) {
+                    if (Boolean.TRUE.equals(isProccessDone)) {
                         IndexJob job = IndexJob.builder().jobId(legacyIndexRequest.getJobId())
                                 .auditDetails(indexerUtils.getAuditDetails(
                                         legacyIndexRequest.getRequestInfo().getUserInfo().getUuid(), false))
@@ -292,12 +294,9 @@ public class LegacyIndexService {
      */
     public void childThreadExecutor(LegacyIndexRequest legacyIndexRequest, ObjectMapper mapper, Object response) {
         try {
-            //log.info("childThreadExecutor + response----"+mapper.writeValueAsString(response));
             if (legacyIndexRequest.getLegacyIndexTopic().equals(pgrLegacyTopic)) {
                 ServiceResponse serviceResponse = mapper.readValue(mapper.writeValueAsString(response),
                         ServiceResponse.class);
-                //PGRIndexObject indexObject = pgrCustomDecorator.dataTransformationForPGR(serviceResponse);
-                //log.info("childThreadExecutor + indexObject----"+mapper.writeValueAsString(indexObject));
                 indexerProducer.producer(legacyIndexRequest.getLegacyIndexTopic(), serviceResponse);
             } else {
                 if (legacyIndexRequest.getLegacyIndexTopic().equals(ptLegacyTopic)) {

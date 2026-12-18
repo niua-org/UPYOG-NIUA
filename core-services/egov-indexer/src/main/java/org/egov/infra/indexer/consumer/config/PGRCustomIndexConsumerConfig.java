@@ -1,6 +1,8 @@
 package org.egov.infra.indexer.consumer.config;
 
 
+import java.util.Arrays;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -8,7 +10,6 @@ import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.egov.infra.indexer.consumer.PGRCustomIndexMessageListener;
 import org.egov.tracer.KafkaConsumerErrorHandler;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
@@ -35,7 +36,7 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class PGRCustomIndexConsumerConfig implements ApplicationRunner {
 
-	public static KafkaMessageListenerContainer<String, String> kafkContainer;
+	private KafkaMessageListenerContainer<String, String> kafkaContainer;
 	
 	@Value("${spring.kafka.bootstrap.servers}")
     private String brokerAddress;
@@ -64,16 +65,17 @@ public class PGRCustomIndexConsumerConfig implements ApplicationRunner {
 	@Value("${pgr.batch.create.topic.name}")
 	private String pgrServicesBatchCreateTopic;
 
-//	@Autowired
-//    private StoppingErrorHandler stoppingErrorHandler;
 
-	@Autowired
-	private KafkaConsumerErrorHandler kafkaConsumerErrorHandler;
+	private final KafkaConsumerErrorHandler kafkaConsumerErrorHandler;
 
-    @Autowired
-    private PGRCustomIndexMessageListener indexerMessageListener;
+    private final PGRCustomIndexMessageListener indexerMessageListener;
     
-    public String[] topics = {};
+    String[] topics = {};
+    public PGRCustomIndexConsumerConfig(KafkaConsumerErrorHandler kafkaConsumerErrorHandler, PGRCustomIndexMessageListener indexerMessageListener) {
+        this.kafkaConsumerErrorHandler = kafkaConsumerErrorHandler;
+        this.indexerMessageListener = indexerMessageListener;
+    }
+
     
      
     @Override
@@ -87,18 +89,18 @@ public class PGRCustomIndexConsumerConfig implements ApplicationRunner {
     }
     
     public String setTopics(){
-    	String[] topics = new String[6];
-    	topics[0] = pgrCreateTopic;
-    	topics[1] = pgrUpdateTopic;
-    	topics[2] = pgrLegacyTopic;
-		topics[3] = pgrServicesCreateTopic;
-		topics[4] = pgrServicesLegacyTopic;
-		topics[5] = pgrServicesBatchCreateTopic;
+    	String[] topicNames = new String[6];
+    	topicNames[0] = pgrCreateTopic;
+    	topicNames[1] = pgrUpdateTopic;
+    	topicNames[2] = pgrLegacyTopic;
+		topicNames[3] = pgrServicesCreateTopic;
+		topicNames[4] = pgrServicesLegacyTopic;
+		topicNames[5] = pgrServicesBatchCreateTopic;
 
-    	this.topics = topics;  
+    	this.topics = topicNames;  
     	
     	log.info("PGR: Topics intialized..");
-    	return topics.toString();
+    	return Arrays.toString(topicNames);
     }
     
     
@@ -135,8 +137,6 @@ public class PGRCustomIndexConsumerConfig implements ApplicationRunner {
     public KafkaMessageListenerContainer<String, String> container() throws Exception { 
     	 setTopics();
     	 ContainerProperties properties = new ContainerProperties(this.topics); // set more properties
-//    	 properties.setPauseEnabled(true);
-//    	 properties.setPauseAfter(0);
     	 properties.setMessageListener(indexerMessageListener);
     	 
          log.info("PGR KafkaListenerContainer built...");
@@ -148,20 +148,23 @@ public class PGRCustomIndexConsumerConfig implements ApplicationRunner {
     	KafkaMessageListenerContainer<String, String> container = null;
     	try {
 			    container = container();
-			    kafkContainer = container;
+			    kafkaContainer = container;
 		} catch (Exception e) {
 			log.error("Container couldn't be started: ",e);
 			return false;
 		}
-    	kafkContainer.start();
+    	kafkaContainer.start();
     	log.info("Custom KakfaListenerContainer STARTED...");    	
     	return true;
     	
     }
     
     public boolean pauseContainer(){
+    	if (kafkaContainer == null) {
+    		return false;
+    	}
     	try {
-        	kafkContainer.stop();
+        	kafkaContainer.stop();
 		} catch (Exception e) {
 			log.error("Container couldn't be started: ",e);
 			return false;

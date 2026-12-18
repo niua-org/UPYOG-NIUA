@@ -8,7 +8,6 @@ import org.egov.infra.indexer.service.DataTransformationService;
 import org.egov.infra.indexer.service.IndexerService;
 import org.egov.infra.indexer.util.IndexerConstants;
 import org.egov.infra.indexer.util.IndexerUtils;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.kafka.listener.MessageListener;
 import org.springframework.stereotype.Service;
 
@@ -20,17 +19,21 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class PGRCustomIndexMessageListener implements MessageListener<String, String> {
 
-	@Autowired
-	private IndexerService indexerService;
+	private final IndexerService indexerService;
 
-	@Autowired
-	private DataTransformationService transformationService;
+	private final DataTransformationService transformationService;
 
-	@Autowired
-	private IndexerUtils indexerUtils;
+	private final IndexerUtils indexerUtils;
 
-	@Autowired
-	private PGRCustomDecorator pgrCustomDecorator;
+	private final PGRCustomDecorator pgrCustomDecorator;
+
+	
+    public PGRCustomIndexMessageListener(IndexerService indexerService, DataTransformationService transformationService, IndexerUtils indexerUtils, PGRCustomDecorator pgrCustomDecorator) {
+		this.indexerService = indexerService;
+		this.transformationService = transformationService;
+		this.indexerUtils = indexerUtils;
+		this.pgrCustomDecorator = pgrCustomDecorator;
+    }
 
 	@Override
 	/**

@@ -27,4 +27,23 @@ class AuditDetailsModelTest {
         assertThat(left).isNotEqualTo(different);
         assertThat(left.toString()).contains("u1");
     }
+
+    @Test
+    void equals_handlesIdentityNullAndTypeMismatch() {
+        AuditDetails details = AuditDetails.builder().createdBy("u1").build();
+        assertThat(details.equals(details)).isTrue();
+        assertThat(details.equals(null)).isFalse();
+        assertThat(details.equals("other")).isFalse();
+    }
+
+    @Test
+    void fluentSetters_mutateFields() {
+        AuditDetails details = new AuditDetails()
+                .createdBy("c")
+                .lastModifiedBy("m")
+                .createdTime(1L)
+                .lastModifiedTime(2L);
+        assertThat(details.getCreatedBy()).isEqualTo("c");
+        assertThat(details.getLastModifiedTime()).isEqualTo(2L);
+    }
 }
