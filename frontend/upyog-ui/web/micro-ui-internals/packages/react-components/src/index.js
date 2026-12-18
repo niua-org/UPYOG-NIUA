@@ -241,6 +241,7 @@ import Stepper from "./customComponents/Stepper";
 import Timeline from "./molecules/Timeline";
 
 import DynamicForm from "./molecules/DynamicForm"
+import EmployeeCitizenVerification from "./molecules/EmployeeCitizenVerification"
 export {
   flattenFormConfig,
   findFieldConfig,
@@ -539,5 +540,6 @@ export {
   DynamicObjectRenderer,
   DynamicCheckPage,
   GeoLocationWithDigipin,
-  UserActionCard
+  UserActionCard,
+  EmployeeCitizenVerification
 };

@@ -88,6 +88,7 @@ export const Config =
                 "key": "documents",
                 "texts": {
                     "header": "SV_DOCUMENT_DETAILS_LABEL",
+                    "reviewHeader": "SV_BOOKING_UPLOAD_DOCUMENTS",
                     "submitBarLabel": "COMMON_SAVE_NEXT"
                 }
             },

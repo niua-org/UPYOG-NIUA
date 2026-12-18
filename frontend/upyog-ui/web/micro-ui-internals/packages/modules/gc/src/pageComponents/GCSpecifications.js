@@ -1,207 +1,281 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import {
     FormStep,
     CardLabel,
     TextInput,
     Dropdown,
     CheckBox,
-    CloseSvg,
+    Toast,
 } from "@nudmcdgnpm/digit-ui-react-components";
-import i18next from "i18next";
-import {multiUnits} from "../utils";
-
+import { multiUnits, buildFloorOptions } from "../utils";
+import GCTenantDetails from "./GCTenantDetails";
 
 /**
  * GCSpecifications Component
  * 
- * Renders the garbage specification details step in the GC application wizard.
- * Collects information about collection type, property owner/tenant status, 
- * applicant details (name, phone, gender, email), waste category/subcategory,
- * and additional billing configuration (fixed/variable calculation, units).
- * Supports inheritance flag when an old garbage ID is provided.
- * 
- * Props:
- * - `t`: i18n translation function
- * - `config`: Step configuration from the wizard config
- * - `onSelect`: Callback when the form is submitted
- * - `formData`: Current accumulated form data
- * - `renewApplication`: Existing application for pre-filling during edit
+ * Step in the GC Application Wizard:
+ * - Always shows the option to add tenants, even when property has only 0 floor (Ground Floor)
+ * - Supports 3 Occupancy Scenarios:
+ *   1. Owner lives here + Rents to tenants (OWNER_AND_TENANTS) -> Ground Floor 0 available for tenants, or Unit 2 / upper floors
+ *   2. Entire property rented to tenants (FULLY_RENTED) -> Tenant occupies Ground Floor 0, Owner is non-resident (floor=null)
+ *   3. Owner occupies entire property alone (FULL_OWNER) -> 1 unified application, no tenants
  */
-const GCSpecifications = ({ t, config, onSelect, formData, renewApplication }) => {
-
-    const convertToObject = (params) => ({ i18nKey: params, code: params, value: params });
-
+const GCSpecifications = ({ t, config, onSelect, formData }) => {
+    // 1. Context & Form Data Variables at the top
     const user = Digit.UserService.getUser().info;
-    const inputStyles = {
-        width: user?.type === "EMPLOYEE" ? "50%" : "100%",
-    };
     const stateId = Digit.ULBService.getStateId();
+    const specsData = formData?.[config?.key] || {};
+    const propertyLoc = formData?.gcpropertylocdetails;
+    const detectedFloorCount = Number(propertyLoc?.detectedFloorCount) || 1;
+    const hasDetectedFloorsFromPT = Boolean(propertyLoc?.detectedFloorCount);
+    const inputStyles = { width: user?.type === "EMPLOYEE" ? "50%" : "100%" };
 
-    // --- MDMS fetches: master names now match your MDMS files exactly ---
-    const { data: collectionTypesData } = Digit.Hooks.useCustomMDMS(stateId, "Garbage", [{ name: "CollectionType" }], {
-        select: (data) => data?.["Garbage"]?.["CollectionType"] || [],
-    });
+    const {
+        oldGarbageId: initOldGarbageId = "",
+        typeOfCollection: initTypeOfCollection = "",
+        category: initCategory = "",
+        subCategory: initSubCategory = "",
+        subCategoryType: initSubCategoryType = "",
+        specialCategory: initSpecialCategory = "",
+        occupancyType: initOccupancyType = "",
+        ownerFloor: initOwnerFloor = "0",
+        no_of_units: initNoOfUnits = 1,
+        isInheritance: initIsInheritance = false,
+        tenants: initTenants = [],
+    } = specsData;
 
-    const { data: ownerTypesData } = Digit.Hooks.useCustomMDMS(stateId, "Garbage", [{ name: "OwnerType" }], {
-        select: (data) => data?.["Garbage"]?.["OwnerType"] || [],
-    });
+    // Default to OWNER_AND_TENANTS so tenant add-on option is ALWAYS visible by default
+    const defaultOccupancy = initOccupancyType || (
+        initOwnerFloor === "NONE"
+            ? "FULLY_RENTED"
+            : "OWNER_AND_TENANTS"
+    );
+    const parseOwnerFloorList = (val) => {
+        if (Array.isArray(val)) return val.map(String).filter(Boolean);
+        if (!val || val === "NONE" || val === "NULL") return [];
+        return String(val)
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean);
+    };
+    const initOwnerFloors = parseOwnerFloorList(initOwnerFloor);
 
-    const { data: genderData } = Digit.Hooks.useCustomMDMS(stateId, "Garbage", [{ name: "Gender" }], {
-        select: (data) => data?.["Garbage"]?.["Gender"] || [],
-    });
+    // 2. React State Declarations at the top
+    const [oldGarbageId, setOldGarbageId] = useState(initOldGarbageId);
+    const [typeOfCollection, setTypeOfCollection] = useState(initTypeOfCollection);
+    const [category, setCategory] = useState(initCategory);
+    const [subCategory, setSubCategory] = useState(initSubCategory);
+    const [subCategoryType, setSubCategoryType] = useState(initSubCategoryType);
+    const [specialCategory, setSpecialCategory] = useState(initSpecialCategory);
+    const [occupancyType, setOccupancyType] = useState(defaultOccupancy);
+    const [ownerFloors, setOwnerFloors] = useState(
+        defaultOccupancy === "FULLY_RENTED" ? [] : (initOwnerFloors.length > 0 ? initOwnerFloors : ["0"])
+    );
+    const [no_of_units, setNoOfUnits] = useState(initNoOfUnits || (detectedFloorCount > 1 ? detectedFloorCount : 1));
+    const [isInheritance, setIsInheritance] = useState(initIsInheritance);
+    const [tenants, setTenants] = useState(initTenants);
+    const [toast, setToast] = useState(null);
 
-    const { data: categoriesData } = Digit.Hooks.useCustomMDMS(stateId, "Garbage", [{ name: "Categories" }], {
-        select: (data) => data?.["Garbage"]?.["Categories"] || [],
-    });
+    useEffect(() => {
+        if (toast) {
+            const timer = setTimeout(() => setToast(null), 3000);
+            return () => clearTimeout(timer);
+        }
+    }, [toast]);
 
-    // SubCategories is its own master, separate from Categories, and carries the nested subcategorytype array
-    const { data: subCategoriesData } = Digit.Hooks.useCustomMDMS(stateId, "Garbage", [{ name: "SubCategories" }], {
-        select: (data) => data?.["Garbage"]?.["SubCategories"] || [],
-    });
-
-    // --- Build dropdown option lists straight from the MDMS shape ---
-    const CollectionTypes = collectionTypesData?.map((item) => ({
-        i18nKey: item.code,
-        code: item.code,
-        name: item.name,
-    })) || [];
-
-    const OwnerTypes = ownerTypesData?.map((item) => ({
-        i18nKey: item.code,
-        code: item.code,
-        name: item.name,
-    })) || [];
-
-    const Genders = genderData?.map((item) => ({
-        i18nKey: item.code,
-        code: item.code,
-        name: item.name,
-    })) || [];
-
-    const UniqueCategories = categoriesData?.map((item) => ({
-        i18nKey: item.code,
-        code: item.code,
-        name: item.name,
-    })) || [];
-
-    const specsData = formData?.[config?.key] || formData?.gcspecifications || formData?.GCSpecifications || {};
-    const applicantPhoneNumber = formData?.owner?.mobileNumber || formData?.owners?.[0]?.mobileNumber || "";
-
-    const isOwner = (ownerType) => String(ownerType?.code || ownerType?.i18nKey || "").toUpperCase() === "OWNER";
-
-    const [oldGarbageId, setOldGarbageId] = useState(specsData.oldGarbageId || renewApplication?.grbgOldDetails?.oldGarbageId || "");
-    const [typeOfCollection, setTypeOfCollection] = useState(specsData.typeOfCollection || convertToObject(renewApplication?.grbgCollectionUnits?.[0]?.unitType) || "");
-    const [propertyOwnerType, setPropertyOwnerType] = useState(specsData.propertyOwnerType || convertToObject(renewApplication?.grbgCollectionUnits?.[0]?.ownerType) || "");
-    const [name, setName] = useState(specsData.name || renewApplication?.name || "");
-    // This field intentionally starts blank. It is populated from Applicant Details
-    // only when the user explicitly selects Owner.
-    const [phoneNumber, setPhoneNumber] = useState("");
-    const [gender, setGender] = useState(specsData.gender || convertToObject(renewApplication?.gender) || "");
-    const [email, setEmail] = useState(specsData.email || renewApplication?.emailId || "");
-    const [category, setCategory] = useState(specsData.category || convertToObject(renewApplication?.grbgCollectionUnits?.[0]?.category) || "");
-    const [subCategory, setSubCategory] = useState(specsData.subCategory || convertToObject(renewApplication?.grbgCollectionUnits?.[0]?.subCategory) || "");
-    const [subCategoryType, setSubCategoryType] = useState(specsData.subCategoryType ||convertToObject(renewApplication?.grbgCollectionUnits?.[0]?.subCategoryType) || "");
-    const [isVariableCalculation, setIsvariablecalculation] = useState(specsData.isVariableCalculation || renewApplication?.isVariableCalculation || false);
-    const [isbulkgeneration, setIsbulkgeneration] = useState(specsData.isbulkgeneration || renewApplication?.isbulkgeneration || false);
-    const [no_of_units, setNoOfUnits] = useState(specsData.no_of_units || renewApplication?.grbgCollectionUnits?.[0]?.no_of_units || "");
-    const [isAdditional, setIsAdditional] = useState(specsData.isAdditional || renewApplication?.isAdditional || false);
-    const [isInheritance, setIsInheritance] = useState(specsData.isInheritance || renewApplication?.grbgCollectionUnits?.[0]?.isInheritance || false);
-
-    // --- Subcategory list: filter SubCategories master by the selected category's code ---
-    const UniqueSubCategories = subCategoriesData
-        ?.filter((item) => item.category === category?.code)
-        ?.map((item) => ({
-            i18nKey: item.subcategory,
-            code: item.subcategory,
-            name: item.name,
-        })) || [];
-
-    // --- Subcategory-type list: pulled straight from the matched subcategory's nested array ---
-    const matchedSubCategory = subCategoriesData?.find(
-        (item) => item.category === category?.code && item.subcategory === subCategory?.code
+    // 3. MDMS Data Fetch
+    const { data: { CollectionType = [], Categories = [], SubCategories = [], SpeacialCategories = [] } = {} } = Digit.Hooks.useEnabledMDMS(
+        stateId,
+        "Garbage",
+        [{ name: "CollectionType" }, { name: "Categories" }, { name: "SubCategories" }, { name: "SpeacialCategories" }],
+        { select: (data) => data?.Garbage }
     );
 
-    const UniqueSubCategoryTypes = matchedSubCategory?.subcategorytype
-        ?.filter((typeItem) => typeItem.active !== false)
-        ?.map((typeItem) => ({
-            i18nKey: typeItem.code,
-            code: typeItem.code,
-            name: typeItem.name,
-            isAdditional: typeItem.isAdditonalCostAdded === true,
-        })) || [];
+    // 4. Memoized Dropdown Options
+    const collectionTypeOptions = useMemo(() => CollectionType.map((item) => ({ i18nKey: item.code, code: item.code, name: item.name })), [CollectionType]);
+    const categoryOptions = useMemo(() => Categories.map((item) => ({ i18nKey: item.code, code: item.code, name: item.name })), [Categories]);
+    const subCategoryOptions = useMemo(() => SubCategories.filter((item) => item.category === category?.code).map((item) => ({ i18nKey: item.subcategory, code: item.subcategory, name: item.name })), [SubCategories, category]);
+    const matchedSubCategory = useMemo(() => SubCategories.find((item) => item.category === category?.code && item.subcategory === subCategory?.code), [SubCategories, category, subCategory]);
+    const subCategoryTypeOptions = useMemo(() => matchedSubCategory?.subcategorytype?.map((typeItem) => ({ i18nKey: typeItem.code, code: typeItem.code, name: typeItem.name })), [matchedSubCategory]);
+    const specialCategoryOptions = useMemo(() => SpeacialCategories.map((opt) => ({ code: opt.code, i18nKey: opt.code, name: opt.name, value: opt.code })), [SpeacialCategories]);
 
-    const handleCategoryChange = (val) => {
-        setCategory(val);
-        setSubCategory("");
-        setSubCategoryType("");
+    // 3 Building Occupancy Scenarios
+    const occupancyOptions = useMemo(() => [
+        {
+            code: "OWNER_AND_TENANTS",
+            i18nKey: "GC_OCCUPANCY_OWNER_AND_TENANTS",
+            name: t("GC_OCCUPANCY_OWNER_AND_TENANTS"),
+        },
+        {
+            code: "FULLY_RENTED",
+            i18nKey: "GC_OCCUPANCY_FULLY_RENTED",
+            name: t("GC_OCCUPANCY_FULLY_RENTED"),
+        },
+        {
+            code: "FULL_OWNER",
+            i18nKey: "GC_OCCUPANCY_FULL_OWNER",
+            name: t("GC_OCCUPANCY_FULL_OWNER"),
+        },
+    ], [t]);
+
+    // Physical floor options (for owner) bounded to detectedFloorCount
+    const physicalFloorOptions = useMemo(
+        () => buildFloorOptions(detectedFloorCount, t),
+        [detectedFloorCount, t]
+    );
+
+    // Floor options for tenants bounded to detectedFloorCount (0-B only for single-floor properties)
+    const tenantFloorOptions = useMemo(
+        () => buildFloorOptions(detectedFloorCount, t, { includeUnit2: true }),
+        [detectedFloorCount, t]
+    );
+
+    const isMultiCollection = multiUnits.includes(typeOfCollection?.code);
+
+    const handleOccupancyChange = (val) => {
+        setOccupancyType(val.code);
+        if (val.code === "FULL_OWNER") {
+            setOwnerFloors(["0"]);
+            setTenants([]);
+        } else if (val.code === "FULLY_RENTED") {
+            setOwnerFloors([]);
+        } else if (val.code === "OWNER_AND_TENANTS") {
+            setOwnerFloors((prev) => (prev && prev.length > 0 ? prev : ["0"]));
+        }
     };
 
-    const handleSubCategoryChange = (val) => {
-        setSubCategory(val);
-        setSubCategoryType("");
-    };
-
-    const handleSubCategoryTypeChange = (val) => {
-        const selectedType = UniqueSubCategoryTypes.find((item) => item.code === val?.code);
-
-        setSubCategoryType(val);
-        setIsAdditional(selectedType?.isAdditional || false);
-
-        setIsvariablecalculation(false);
-        setIsbulkgeneration(false);
+    const toggleOwnerFloor = (floorCode) => {
+        const codeStr = String(floorCode);
+        const exists = ownerFloors.includes(codeStr);
+        let updated;
+        if (exists) {
+            if (ownerFloors.length <= 1) {
+                setToast({
+                    warning: true,
+                    label: t("GC_OWNER_FLOOR_MIN_ONE"),
+                });
+                return;
+            }
+            updated = ownerFloors.filter((f) => f !== codeStr);
+        } else {
+            updated = [...ownerFloors, codeStr].sort((a, b) => Number(a) - Number(b));
+        }
+        setOwnerFloors(updated);
     };
 
     const goNext = () => {
-        const emailRegex = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
+    // 1. Validate occupancy / tenants only when multi-collection
+        const activeTenants = !isMultiCollection || occupancyType === "FULL_OWNER" ? [] : tenants;
 
-        if (email && !emailRegex.test(email)) {
-            alert("Please enter a valid email address");
+        if (isMultiCollection && occupancyType === "OWNER_AND_TENANTS" && ownerFloors.length === 0) {
+            setToast({
+                error: true,
+                label: t("GC_OWNER_FLOOR_REQUIRED"),
+            });
             return;
         }
+
+        if (activeTenants.some((tenant) => !/^\d{4}-\d{2}-\d{2}$/.test(String(tenant.dateOfBirth || "")) || tenant.dateOfBirth > new Date().toISOString().split("T")[0])) {
+            setToast({ error: true, label: t("GC_TENANT_DOB_REQUIRED") });
+            return;
+        }
+
+        if (isMultiCollection && occupancyType === "FULLY_RENTED" && activeTenants.length === 0) {
+            setToast({
+                error: true,
+                label: t("GC_ERR_TENANT_REQUIRED_WHEN_OWNER_NONE"),
+            });
+            return;
+        }
+
+        // Check duplicate mobiles among tenants
+        const tenantMobiles = activeTenants.map((tn) => tn.mobileNumber?.trim()).filter(Boolean);
+        if (new Set(tenantMobiles).size !== tenantMobiles.length) {
+            setToast({ error: true, label: t("GC_DUPLICATE_TENANT_MOBILE_ERR") });
+            return;
+        }
+
+        // Check that tenant mobile numbers do not match owner mobile number(s)
+        const ownerMobiles = new Set(
+            [
+                formData?.owner?.mobileNumber,
+                propertyLoc?.ownerInfo?.mobileNumber,
+                ...(Array.isArray(propertyLoc?.ownersInfo) ? propertyLoc.ownersInfo.map((o) => o?.mobileNumber) : []),
+            ]
+                .map((m) => String(m || "").trim())
+                .filter(Boolean)
+        );
+        if (tenantMobiles.some((m) => ownerMobiles.has(m))) {
+            setToast({ error: true, label: t("GC_TENANT_OWNER_MOBILE_SAME_ERR") });
+            return;
+        }
+
+        // Check duplicate floors among tenants
+        const tenantFloors = activeTenants.map((tn) => String(tn.floorNo)).filter(Boolean);
+        if (new Set(tenantFloors).size !== tenantFloors.length) {
+            setToast({ error: true, label: t("GC_DUPLICATE_TENANT_FLOOR_ERR") });
+            return;
+        }
+
+        if (isMultiCollection && occupancyType === "OWNER_AND_TENANTS" && tenantFloors.some((tf) => ownerFloors.includes(tf))) {
+            setToast({ error: true, label: t("GC_OWNER_TENANT_FLOOR_COLLISION_ERR") });
+            return;
+        }
+
+        let effectiveOwnerFloor = ownerFloors.length > 0 ? ownerFloors.join(",") : "0";
+        if (occupancyType === "FULL_OWNER" || !isMultiCollection) {
+            effectiveOwnerFloor = "0";
+        } else if (occupancyType === "FULLY_RENTED") {
+            effectiveOwnerFloor = "NONE";
+        }
+
+        const effectiveTenants = activeTenants;
+
+        const resolvedUnits = isMultiCollection
+            ? (hasDetectedFloorsFromPT ? detectedFloorCount : (Number(no_of_units) || 1))
+            : 1;
 
         const data = {
             oldGarbageId,
             typeOfCollection,
-            propertyOwnerType,
-            name,
-            phoneNumber,
-            gender,
-            email,
             category,
             subCategory,
             subCategoryType,
-            isVariableCalculation,
-            isbulkgeneration,
-            no_of_units,
-            isAdditional,
+            specialCategory,
+            occupancyType: isMultiCollection ? occupancyType : "FULL_OWNER",
+            ownerFloor: effectiveOwnerFloor,
+            no_of_units: resolvedUnits,
             isInheritance,
+            detectedFloorCount,
+            tenants: effectiveTenants,
         };
 
         onSelect(config.key, data, false);
     };
 
+    const hasValidUnits = !isMultiCollection || hasDetectedFloorsFromPT || Boolean(no_of_units);
+    const activeTenantsForValidation = !isMultiCollection || occupancyType === "FULL_OWNER" ? [] : tenants;
+    const isFormValid =
+        typeOfCollection &&
+        category &&
+        subCategory &&
+        subCategoryType &&
+        hasValidUnits &&
+        specialCategory &&
+        (!isMultiCollection || occupancyType !== "OWNER_AND_TENANTS" || ownerFloors.length > 0) &&
+        (!isMultiCollection || occupancyType !== "FULLY_RENTED" || activeTenantsForValidation.length > 0) &&
+        activeTenantsForValidation.every((tUnit) => tUnit.floorNo && tUnit.name?.trim().length >= 2 && /^[5-9]\d{9}$/.test(tUnit.mobileNumber));
+
+    const selectedOccupancyObj = occupancyOptions.find((o) => o.code === occupancyType) || occupancyOptions[0];
+
     return (
         <React.Fragment>
-            <FormStep
-                config={config}
-                onSelect={goNext}
-                t={t}
-                isDisabled={
-                    !typeOfCollection ||
-                    !propertyOwnerType ||
-                    !name ||
-                    !phoneNumber ||
-                    !gender ||
-                    !category ||
-                    !subCategory ||
-                    !subCategoryType ||
-                    (multiUnits.includes(typeOfCollection?.code) && !no_of_units)
-                }
-            >
+            <FormStep config={config} onSelect={goNext} t={t} isDisabled={!isFormValid}>
                 <div>
                     <CardLabel>{t("GC_OLD_GARBAGE_ID")}</CardLabel>
                     <TextInput
                         value={oldGarbageId}
+                        placeholder="e.g. 342"
                         style={inputStyles}
                         onChange={(e) => {
                             const value = e.target.value.replace(/\D/g, "");
@@ -210,173 +284,153 @@ const GCSpecifications = ({ t, config, onSelect, formData, renewApplication }) =
                         }}
                     />
 
-                    <CardLabel>
-                        {t("GC_TYPE_OF_COLLECTION")} <span className="astericColor">*</span>
-                    </CardLabel>
+                    <CardLabel>{t("GC_TYPE_OF_COLLECTION")} <span className="astericColor">*</span></CardLabel>
                     <Dropdown
-                        option={CollectionTypes}
-                        optionKey="i18nKey"
+                        option={collectionTypeOptions}
+                        optionKey="name"
                         selected={typeOfCollection}
                         select={(val) => {
-                                setTypeOfCollection(val);
-                                if (!multiUnits.includes(val?.code)) setNoOfUnits("");
-                            }}
+                            setTypeOfCollection(val);
+                            if (!multiUnits.includes(val?.code)) {
+                                setNoOfUnits(1);
+                            } else if (occupancyType === "FULL_OWNER") {
+                                setOccupancyType("OWNER_AND_TENANTS");
+                            }
+                        }}
                         placeholder={t("GC_SELECT_TYPE")}
                         style={inputStyles}
                         t={t}
                     />
 
-                    <CardLabel>
-                        {t("GC_OWNER_OR_TENANT")} <span className="astericColor">*</span>
-                    </CardLabel>
-                    <Dropdown
-                        option={OwnerTypes}
-                        optionKey="i18nKey"
-                        selected={propertyOwnerType}
-                        select={(val) => {
-                            setPropertyOwnerType(val);
-                            // Owners use the contact number entered in Applicant Details;
-                            // tenants must provide their own contact number.
-                            setPhoneNumber(isOwner(val) ? applicantPhoneNumber : "");
-                        }}
-                        style={inputStyles}
-                        t={t}
-                    />
-
-                    {multiUnits.includes(typeOfCollection?.code) && (
+                    {/* Multi-Collection Occupancy Scenarios */}
+                    {isMultiCollection && (
                         <>
-                            <CardLabel>
-                                {t("GC_NO_OF_UNITS")} <span className="astericColor">*</span>
-                            </CardLabel>
-                            <TextInput
-                                value={no_of_units}
+                            <CardLabel>{t("GC_BUILDING_OCCUPANCY")} <span className="astericColor">*</span></CardLabel>
+                            <Dropdown
+                                option={occupancyOptions}
+                                optionKey="name"
+                                selected={selectedOccupancyObj}
+                                select={handleOccupancyChange}
                                 style={inputStyles}
-                                onChange={(e) => setNoOfUnits(e.target.value.replace(/\D/g, ""))}
+                                t={t}
                             />
+
+                            {/* Scenario 1 Notice */}
+                            {occupancyType === "FULL_OWNER" && (
+                                <div className="gc-info-banner info">
+                                    <p>
+                                        <strong>{t("GC_NOTE")}:</strong> {t("GC_FULL_OWNER_INFO")}
+                                    </p>
+                                </div>
+                            )}
+
+                            {/* Scenario 2 Owner Floor Multi-Selection */}
+                            {occupancyType === "OWNER_AND_TENANTS" && (
+                                <div className="gc-owner-floors-block">
+                                    <CardLabel>{t("GC_OWNER_OCCUPIED_FLOOR")} <span className="astericColor">*</span></CardLabel>
+                                    <div className={`gc-owner-floors-grid ${user?.type === "EMPLOYEE" ? "employee" : ""}`}>
+                                        {physicalFloorOptions.map((floorOpt) => {
+                                            const isSelected = ownerFloors.includes(String(floorOpt.code));
+                                            return (
+                                                <button
+                                                    key={floorOpt.code}
+                                                    type="button"
+                                                    className={`gc-owner-floor-pill ${isSelected ? "selected" : ""}`}
+                                                    onClick={() => toggleOwnerFloor(floorOpt.code)}
+                                                    aria-pressed={isSelected}
+                                                >
+                                                    <span className={`gc-owner-floor-check ${isSelected ? "checked" : ""}`}>
+                                                        {isSelected ? "✓" : ""}
+                                                    </span>
+                                                    <span>{floorOpt.name}</span>
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Scenario 3 Fully Rented Notice */}
+                            {occupancyType === "FULLY_RENTED" && (
+                                <div className="gc-info-banner success">
+                                    <p>
+                                        <strong>{t("GC_NOTE")}:</strong> {t("GC_FULLY_RENTED_INFO")}
+                                    </p>
+                                </div>
+                            )}
+
+                            {!hasDetectedFloorsFromPT && (
+                                <>
+                                    <CardLabel>{t("GC_NO_OF_UNITS")} <span className="astericColor">*</span></CardLabel>
+                                    <TextInput value={no_of_units} style={inputStyles} onChange={(e) => setNoOfUnits(e.target.value.replace(/\D/g, ""))} />
+                                </>
+                            )}
                         </>
                     )}
 
-                    <CardLabel>
-                        {t("GC_NAME")} <span className="astericColor">*</span>
-                    </CardLabel>
-                    <TextInput
-                        value={name}
-                        style={inputStyles}
-                        onChange={(e) => setName(e.target.value.replace(/[^A-Za-z ]/g, ""))}
-                    />
-
-                    <CardLabel>
-                        {t("GC_PHONE_NUMBER")} <span className="astericColor">*</span>
-                    </CardLabel>
-                    <TextInput
-                        type="text"
-                        inputMode="numeric"
-                        maxLength={10}
-                        value={phoneNumber}
-                        placeholder={t("GC_PHONE_NO_DISCLAIMER")}
-                        style={inputStyles}
-                        onChange={(e) => {
-                            let value = e.target.value.replace(/\D/g, "").slice(0, 10);
-                            if (value.length > 0 && !/^[5-9]/.test(value)) value = "";
-                            setPhoneNumber(value);
-                        }}
-                    />
-
-                    <CardLabel>
-                        {t("GC_GENDER")} <span className="astericColor">*</span>
-                    </CardLabel>
+                    <CardLabel>{t("GC_CATEGORY")} <span className="astericColor">*</span></CardLabel>
                     <Dropdown
-                        option={Genders}
-                        optionKey="i18nKey"
-                        selected={gender}
-                        select={setGender}
-                        style={inputStyles}
-                        t={t}
-                    />
-
-                    <CardLabel>{t("GC_EMAIL")}</CardLabel>
-                    <TextInput value={email} style={inputStyles} onChange={(e) => setEmail(e.target.value.trim())} />
-
-                    <CardLabel>
-                        {t("GC_CATEGORY")} <span className="astericColor">*</span>
-                    </CardLabel>
-                    <Dropdown
-                        option={UniqueCategories}
-                        optionKey="i18nKey"
+                        option={categoryOptions}
+                        optionKey="name"
                         selected={category}
-                        select={handleCategoryChange}
+                        select={(val) => { setCategory(val); setSubCategory(""); setSubCategoryType(""); }}
                         style={inputStyles}
                         t={t}
                     />
 
-                    <CardLabel>
-                        {t("GC_SUB_CATEGORY")} <span className="astericColor">*</span>
-                    </CardLabel>
+                    <CardLabel>{t("GC_SUB_CATEGORY")} <span className="astericColor">*</span></CardLabel>
                     <Dropdown
-                        option={UniqueSubCategories}
-                        optionKey="i18nKey"
+                        option={subCategoryOptions}
+                        optionKey="name"
                         selected={subCategory}
-                        select={handleSubCategoryChange}
+                        select={(val) => { setSubCategory(val); setSubCategoryType(""); }}
                         style={inputStyles}
                         t={t}
                     />
 
-                    <CardLabel>
-                        {t("GC_SUB_CATEGORY_TYPE")} <span className="astericColor">*</span>
-                    </CardLabel>
+                    <CardLabel>{t("GC_SUB_CATEGORY_TYPE")} <span className="astericColor">*</span></CardLabel>
                     <Dropdown
-                        option={UniqueSubCategoryTypes}
-                        optionKey="i18nKey"
+                        option={subCategoryTypeOptions}
+                        optionKey="name"
                         selected={subCategoryType}
-                        select={handleSubCategoryTypeChange}
+                        select={(val) => setSubCategoryType(val)}
                         style={inputStyles}
                         t={t}
                     />
+
+                    <CardLabel>{t("GC_SPECIAL_CATEGORY")} <span className="astericColor">*</span></CardLabel>
+                    <Dropdown option={specialCategoryOptions} optionKey="name" selected={specialCategory} select={(val) => setSpecialCategory(val)} style={inputStyles} t={t} />
 
                     {oldGarbageId && oldGarbageId.trim().length > 0 && (
-                        <CheckBox
-                            label={t("GC_IS_INHERITANCE")}
-                            checked={isInheritance}
-                            onChange={(e) => setIsInheritance(e.target.checked)}
+                        <div className="gc-inheritance-wrapper">
+                            <CheckBox label={t("GC_IS_INHERITANCE")} checked={isInheritance} onChange={(e) => setIsInheritance(e.target.checked)} />
+                        </div>
+                    )}
+
+                    {/* Card 2: Dynamic Floor Tenant Add-on - ALWAYS visible and available to add tenants! */}
+                    {isMultiCollection && (
+                        <GCTenantDetails
+                            t={t}
+                            user={user}
+                            tenants={tenants}
+                            setTenants={(newTenants) => {
+                                setTenants(newTenants);
+                                if (Array.isArray(newTenants) && newTenants.length > 0 && occupancyType === "FULL_OWNER") {
+                                    setOccupancyType("OWNER_AND_TENANTS");
+                                }
+                            }}
+                            detectedFloorCount={detectedFloorCount}
+                            floorOptions={tenantFloorOptions}
+                            ownerFloor={occupancyType === "FULLY_RENTED" ? "NONE" : ownerFloors.join(",")}
+                            setToast={setToast}
                         />
-                    )}
-
-                    {isAdditional && (
-                        <>
-                            <CardLabel>{t("GC_CALCULATION_TYPE")}</CardLabel>
-                            <div className="gc-gcspecifications-flex-container">
-                                <CheckBox
-                                    label={t("GC_FIXED")}
-                                    checked={isbulkgeneration}
-                                    onChange={(e) => {
-                                        setIsbulkgeneration(e.target.checked);
-                                        if (e.target.checked) setIsvariablecalculation(false);
-                                    }}
-                                />
-                                <CheckBox
-                                    label={t("GC_VARIABLE")}
-                                    checked={isVariableCalculation}
-                                    onChange={(e) => {
-                                        setIsvariablecalculation(e.target.checked);
-                                        if (e.target.checked) setIsbulkgeneration(false);
-                                    }}
-                                />
-                            </div>
-                        </>
-                    )}
-
-                    {isAdditional && isVariableCalculation && (
-                        <>
-                            <CardLabel>{t("GC_NO_OF_UNITS")}</CardLabel>
-                            <TextInput
-                                value={no_of_units}
-                                style={inputStyles}
-                                onChange={(e) => setNoOfUnits(e.target.value.replace(/\D/g, ""))}
-                            />
-                        </>
                     )}
                 </div>
             </FormStep>
+
+            {toast && (
+                <Toast error={toast.error} warning={toast.warning} label={toast.label} onClose={() => setToast(null)} />
+            )}
         </React.Fragment>
     );
 };

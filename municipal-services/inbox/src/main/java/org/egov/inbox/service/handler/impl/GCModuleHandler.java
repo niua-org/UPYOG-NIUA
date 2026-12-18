@@ -6,9 +6,13 @@ import org.egov.inbox.service.handler.InboxContext;
 import org.egov.inbox.service.handler.ModuleInboxHandler;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.json.JSONArray;
+import org.json.JSONObject;
 import org.springframework.util.CollectionUtils;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import static org.egov.inbox.util.GarbageConstants.*;
 
@@ -86,6 +90,52 @@ public class GCModuleHandler implements ModuleInboxHandler {
     @Override
     public String getApplicationIdParamKey() {
         return GC_APPLICATION_NUMBER_PARAM;
+    }
+
+    /**
+     * Indexes each application by its application number and by the connection-log
+     * request that is still in progress. A closed disconnect or reconnect keeps its
+     * own process instance, and mapping that request number would show it again as
+     * a separate inbox row for the same application.
+     */
+    @Override
+    public Map<String, Object> buildBusinessMap(JSONArray businessObjects, String businessIdParam) {
+        Map<String, Object> businessMap = new LinkedHashMap<>();
+        if (businessObjects == null) {
+            return businessMap;
+        }
+        for (int i = 0; i < businessObjects.length(); i++) {
+            JSONObject application = businessObjects.optJSONObject(i);
+            if (application == null) {
+                continue;
+            }
+            if (!application.isNull(businessIdParam)) {
+                businessMap.put(String.valueOf(application.get(businessIdParam)), application);
+            }
+            String openRequestNo = openRequestNo(application);
+            if (openRequestNo != null) {
+                businessMap.put(openRequestNo, application);
+            }
+        }
+        return businessMap;
+    }
+
+    /**
+     * Returns the connection-log request number that is still INITIATED.
+     */
+    private String openRequestNo(JSONObject application) {
+        JSONArray logs = application.optJSONArray(CONNECTION_LOGS);
+        if (logs == null) {
+            return null;
+        }
+        for (int j = 0; j < logs.length(); j++) {
+            JSONObject log = logs.optJSONObject(j);
+            if (log == null || log.isNull(REQUEST_NO) || !LOG_STATUS_INITIATED.equalsIgnoreCase(log.optString(LOG_STATUS))) {
+                continue;
+            }
+            return log.getString(REQUEST_NO);
+        }
+        return null;
     }
 
     /**

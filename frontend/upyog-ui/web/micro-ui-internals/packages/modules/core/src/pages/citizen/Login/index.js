@@ -221,7 +221,7 @@ const Login = ({ stateCode, isUserRegistered = true, layout }) => {
     try {
       setIsOtpValid(true);
       setCanSubmitOtp(false);
-      const { mobileNumber, otp, name, aadharNumber, txnId } = params;
+      const { mobileNumber, otp, name, dob, aadharNumber, txnId } = params;
       const authType = location.state?.authType;
       if (authType === "AADHAAR") {
         // Aadhaar login flow
@@ -270,11 +270,14 @@ const Login = ({ stateCode, isUserRegistered = true, layout }) => {
 
         setUser({ info, ...tokens });
       } else if (!isUserRegistered) {
+        const formattedDob =
+          dob && String(dob).includes("-") ? String(dob).split("-").reverse().join("/") : dob;
         const requestData = {
           name,
           username: mobileNumber,
           otpReference: otp,
           tenantId: stateCode,
+          ...(formattedDob ? { dob: formattedDob } : {}),
         };
 
         const { ResponseInfo, UserRequest: info, ...tokens } = await Digit.UserService.registerUser(requestData, stateCode);

@@ -23,7 +23,11 @@ import java.util.List;
 import java.util.Map;
 
 import static org.egov.inbox.util.CommonConstants.*;
+import static org.egov.inbox.util.GarbageConstants.GC_APPLICATION_NUMBER_PARAM;
 
+/**
+ * Builds the garbage inbox search used by the employee inbox.
+ */
 @Slf4j
 @Service
 public class GCInboxFilterService {
@@ -69,25 +73,17 @@ public class GCInboxFilterService {
             searchCriteria.put(TENANT_ID_PARAM, criteria.getTenantId());
             searchCriteria.put(BUSINESS_SERVICE_PARAM, processCriteria.getBusinessService());
 
-            // Accommodate module search criteria in searcher request
-            if (moduleSearchCriteria.containsKey("applicationNo")) {
-                searchCriteria.put("applicationNo", moduleSearchCriteria.get("applicationNo"));
-            } else if (moduleSearchCriteria.containsKey("applicationNumber")) {
-                searchCriteria.put("applicationNo", moduleSearchCriteria.get("applicationNumber"));
+            if (moduleSearchCriteria.containsKey(GC_APPLICATION_NUMBER_PARAM)) {
+                searchCriteria.put(GC_APPLICATION_NUMBER_PARAM, moduleSearchCriteria.get(GC_APPLICATION_NUMBER_PARAM));
             }
 
-            // Accommodate process search criteria in searcher request
             if (!ObjectUtils.isEmpty(processCriteria.getAssignee())) {
                 searchCriteria.put(ASSIGNEE_PARAM, processCriteria.getAssignee());
             }
             if (!ObjectUtils.isEmpty(processCriteria.getStatus())) {
                 searchCriteria.put(STATUS_PARAM, processCriteria.getStatus());
-            } else {
-                if (StatusIdNameMap.values().size() > 0) {
-                    if (CollectionUtils.isEmpty(processCriteria.getStatus())) {
-                        searchCriteria.put(STATUS_PARAM, StatusIdNameMap.keySet());
-                    }
-                }
+            } else if (ObjectUtils.isEmpty(searchCriteria.get(GC_APPLICATION_NUMBER_PARAM)) && StatusIdNameMap.values().size() > 0) {
+                searchCriteria.put(STATUS_PARAM, StatusIdNameMap.keySet());
             }
 
             // Paginating searcher results
@@ -111,7 +107,7 @@ public class GCInboxFilterService {
             String jsonString = null;
             try {
                 jsonString = mapper.writeValueAsString(result);
-                applicationNumbers = JsonPath.read(jsonString, "$.garbageAccounts[*].application_no");
+                applicationNumbers = JsonPath.read(jsonString, "$.garbageApplications[*].application_no");
                 log.info("GC Application Numbers: " + applicationNumbers);
             } catch (Exception e) {
                 log.error("Error while parsing GC searcher results", e);
@@ -149,25 +145,17 @@ public class GCInboxFilterService {
             searchCriteria.put(TENANT_ID_PARAM, criteria.getTenantId());
             searchCriteria.put(BUSINESS_SERVICE_PARAM, processCriteria.getBusinessService());
 
-            // Accommodate module search criteria in searcher request
-            if (moduleSearchCriteria.containsKey("applicationNo")) {
-                searchCriteria.put("applicationNo", moduleSearchCriteria.get("applicationNo"));
-            } else if (moduleSearchCriteria.containsKey("applicationNumber")) {
-                searchCriteria.put("applicationNo", moduleSearchCriteria.get("applicationNumber"));
+            if (moduleSearchCriteria.containsKey(GC_APPLICATION_NUMBER_PARAM)) {
+                searchCriteria.put(GC_APPLICATION_NUMBER_PARAM, moduleSearchCriteria.get(GC_APPLICATION_NUMBER_PARAM));
             }
 
-            // Accommodate process search criteria in searcher request
             if (!ObjectUtils.isEmpty(processCriteria.getAssignee())) {
                 searchCriteria.put(ASSIGNEE_PARAM, processCriteria.getAssignee());
             }
             if (!ObjectUtils.isEmpty(processCriteria.getStatus())) {
                 searchCriteria.put(STATUS_PARAM, processCriteria.getStatus());
-            } else {
-                if (StatusIdNameMap.values().size() > 0) {
-                    if (CollectionUtils.isEmpty(processCriteria.getStatus())) {
-                        searchCriteria.put(STATUS_PARAM, StatusIdNameMap.keySet());
-                    }
-                }
+            } else if (ObjectUtils.isEmpty(searchCriteria.get(GC_APPLICATION_NUMBER_PARAM)) && StatusIdNameMap.values().size() > 0) {
+                searchCriteria.put(STATUS_PARAM, StatusIdNameMap.keySet());
             }
 
             searcherRequest.put(REQUESTINFO_PARAM, requestInfo);

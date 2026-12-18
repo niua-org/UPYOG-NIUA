@@ -3,9 +3,9 @@ package org.egov.garbageservice.repository;
 import lombok.extern.slf4j.Slf4j;
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.garbageservice.config.GarbageServiceConfig;
-import org.egov.garbageservice.web.models.bill.Demand;
-import org.egov.garbageservice.web.models.bill.DemandRequest;
-import org.egov.garbageservice.web.models.bill.DemandResponse;
+import org.egov.garbageservice.web.models.billing.Demand;
+import org.egov.garbageservice.web.models.billing.DemandRequest;
+import org.egov.garbageservice.web.models.billing.DemandResponse;
 import org.egov.garbageservice.util.RequestInfoWrapper;
 import org.egov.tracer.model.ServiceCallException;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,6 +17,9 @@ import org.springframework.stereotype.Repository;
 import org.springframework.web.client.RestTemplate;
 
 import java.util.List;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.egov.garbageservice.util.RestCallRepository;
+import org.egov.tracer.model.CustomException;
 
 /**
  * Repository component for Demand database interactions.
@@ -75,55 +78,51 @@ public class DemandRepository {
         }
     }
 
-    /**
-     * Updates existing entity details in the persistent repository.
-     *
-     * <p>The operation performs the following steps:
-     * <ol>
-     *   <li>Extracts updated entity attributes and audit timestamps.</li>
-     *   <li>Constructs the parameterized SQL update query.</li>
-     *   <li>Executes the update statement against the persistent store.</li>
-     *   <li>Returns the modified entity state.</li>
-     * </ol>
-     *
-     * @param requestInfo the request information containing user session details
-     * @param demands     the demands parameter for this operation
-     */
+    @Autowired
+    private RestCallRepository restCallRepository;
 
-    public void updateDemand(RequestInfo requestInfo, List<Demand> demands) {
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    /**
+     * Creates demands in the billing service.
+     *
+     * @param requestInfo caller context
+     * @param demands demands to create
+     * @return demands returned by the billing service
+     */
+    public List<Demand> saveDemand(RequestInfo requestInfo, List<Demand> demands) {
         StringBuilder url = new StringBuilder(config.getBillingHost());
-        url.append(config.getDemandUpdateEndpoint());
-        DemandRequest demandRequest = new DemandRequest(requestInfo, demands);
+        url.append(config.getDemandCreateEndpoint());
+        DemandRequest request = new DemandRequest(requestInfo, demands);
+        Object result = restCallRepository.fetchResult(url, request);
+        DemandResponse response = null;
         try {
-            restTemplate.postForObject(url.toString(), demandRequest, DemandResponse.class);
-        } catch (Exception e) {
-            throw new ServiceCallException("Error while updating demands");
+            response = objectMapper.convertValue(result, DemandResponse.class);
+        } catch (IllegalArgumentException e) {
+            throw new CustomException("PARSING ERROR", "Failed to parse response of create demand");
         }
+        return response.getDemands();
     }
 
     /**
-     * Persists a new entity record into the database.
+     * Updates existing demands in the billing service.
      *
-     * <p>The operation performs the following steps:
-     * <ol>
-     *   <li>Validates the incoming request payload and audit details.</li>
-     *   <li>Constructs the parameterized SQL insert query for entity persistence.</li>
-     *   <li>Executes the database insert using {@link org.springframework.jdbc.core.JdbcTemplate}.</li>
-     *   <li>Returns the created entity instance with populated audit metadata.</li>
-     * </ol>
-     *
-     * @param requestInfo the request information containing user session details
-     * @param demands     the demands parameter for this operation
+     * @param requestInfo caller context
+     * @param demands demands to update
+     * @return demands returned by the billing service
      */
-
-    public void saveDemand(RequestInfo requestInfo, List<Demand> demands) {
+    public List<Demand> updateDemand(RequestInfo requestInfo, List<Demand> demands) {
         StringBuilder url = new StringBuilder(config.getBillingHost());
-        url.append(config.getDemandCreateEndpoint());
-        DemandRequest demandRequest = new DemandRequest(requestInfo, demands);
+        url.append(config.getDemandUpdateEndpoint());
+        DemandRequest request = new DemandRequest(requestInfo, demands);
+        Object result = restCallRepository.fetchResult(url, request);
+        DemandResponse response = null;
         try {
-            restTemplate.postForObject(url.toString(), demandRequest, DemandResponse.class);
-        } catch (Exception e) {
-            throw new ServiceCallException("Error while saving demands");
+            response = objectMapper.convertValue(result, DemandResponse.class);
+        } catch (IllegalArgumentException e) {
+            throw new CustomException("PARSING ERROR", "Failed to parse response of update demand");
         }
+        return response.getDemands();
     }
 }

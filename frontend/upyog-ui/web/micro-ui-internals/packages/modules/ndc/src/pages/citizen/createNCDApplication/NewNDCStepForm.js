@@ -166,23 +166,21 @@ export const NewNDCStepForm = () => {
     {
       number: 1,
       title: getLocalLabel(t, "NDC_APPLICATION_DETAILS", "Application Details"),
-      subtitle: getLocalLabel(t, "NDC_STEP1_SUBTITLE", "Reason, Property & Dues Check"),
+      subtitle: t("NDC_STEP1_SUBTITLE"),
     },
     {
       number: 2,
       title: getLocalLabel(t, "NDC_DOCUMENTS_REQUIRED", "Required Documents"),
-      subtitle: getLocalLabel(t, "NDC_STEP2_SUBTITLE", "Upload Supporting Proofs"),
+      subtitle: t("NDC_STEP2_SUBTITLE"),
     },
     {
       number: 3,
       title: getLocalLabel(t, "NDC_SUMMARY", "Review & Submit"),
-      subtitle: getLocalLabel(t, "NDC_STEP3_SUBTITLE", "Verify & Submit Application"),
+      subtitle: t("NDC_STEP3_SUBTITLE"),
     },
   ];
 
-  const headerTitle =
-    getLocalLabel(t, "NDC_HEADER_APPLICATION", "") ||
-    getLocalLabel(t, "ndc_header_application", "Apply for No Due Certificate (NDC)");
+  const headerTitle = t("NDC_HEADER_APPLICATION");
 
   return (
     <div className="citizen-ndc-page employeeCard ndc-hide-vertical-stepper">
@@ -197,13 +195,7 @@ export const NewNDCStepForm = () => {
           </div>
           <div className="citizen-ndc-hero-text">
             <h1 className="citizen-ndc-title">{headerTitle}</h1>
-            <p className="citizen-ndc-subtitle">
-              {getLocalLabel(
-                t,
-                "NDC_APPLICATION_SUBTITLE",
-                "Verify property tax & utility dues, attach supporting documents, and submit your No Due Certificate request online."
-              )}
-            </p>
+            <p className="citizen-ndc-subtitle">{t("NDC_APPLICATION_SUBTITLE")}</p>
           </div>
         </div>
         <div className="citizen-ndc-step-badge">

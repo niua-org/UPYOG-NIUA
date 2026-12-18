@@ -18,11 +18,11 @@ const ApplicationLinks = ({ linkPrefix, classNameForMobileView="" }) => {
 
   const allLinks = [
     {
-      text: t("ES_TITLE_NEW_REGISTRATION"),
+      text: t("GC_TITLE_NEW_REGISTRATION"),
       link: "/upyog-ui/employee/gc/new-application",
     },
     {
-      text: t("ES_TITILE_SEARCH_APPLICATION"),
+      text: t("GC_TITLE_SEARCH_APPLICATION"),
       link: `${linkPrefix}/search`,
     },
   ];
@@ -54,7 +54,7 @@ const ApplicationLinks = ({ linkPrefix, classNameForMobileView="" }) => {
       <span className="logo">
         <ShippingTruck />
       </span>{" "}
-      <span className="text">{t("ES_TITLE_GC_REGISTRATION")}</span>
+      <span className="text">{t("GC_TITLE_REGISTRATION")}</span>
     </div>
   );
 

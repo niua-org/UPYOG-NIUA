@@ -744,7 +744,17 @@ export const SuccessfulPayment = (props) => {
     window.open(fileStore[fileStoreId], "_blank");
   };
 
-  
+  const printGCReceipt = async () => {
+    const payments = await Digit.PaymentService.getReciept(tenantId, businessService, { receiptNumbers: receiptNumber });
+    let fileStoreId = payments?.Payments?.[0]?.fileStoreId;
+    if (!fileStoreId) {
+      let response = await Digit.PaymentService.generatePdf(tenantId, { Payments: payments.Payments }, RECEIPT_KEYS.GC);
+      fileStoreId = response?.filestoreIds[0];
+    }
+    const fileStore = await Digit.PaymentService.printReciept(tenantId, { fileStoreIds: fileStoreId });
+    window.open(fileStore[fileStoreId], "_blank");
+  };
+
   const printChallanReceipt = async () => {
     const state = Digit.ULBService.getStateId() || tenantId;
     let payments;
@@ -955,6 +965,15 @@ export const SuccessfulPayment = (props) => {
               >
                 <DownloadPrefixIcon />
                 {t("EST_FEE_RECEIPT")}
+              </div>
+            ) : null}
+            {businessService === BUSINESS_SERVICES.GC ? (
+              <div
+                className="primary-label-btn d-grid cmn-index-top-spacing-2"
+                onClick={printGCReceipt}
+              >
+                <DownloadPrefixIcon />
+                {t("GC_FEE_RECEIPT")}
               </div>
             ) : null}
 
