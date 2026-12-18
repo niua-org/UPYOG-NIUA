@@ -58,12 +58,26 @@ const AdsApplication = ({ application, tenantId, buttonLabel }) => {
 
       const handleMakePayment = async () => {
         try {
+          const detailRes = await Digit.ADSServices.detailSearch({
+            tenantId,
+            filters: { bookingNo: application?.bookingNo },
+          });
+          const fullApplication = detailRes?.bookingApplication?.[0] || application;
+          const detailFormdata = {
+            advertisementSlotSearchCriteria: getSlotSearchCriteria(
+              fullApplication?.cartDetails,
+              tenantId,
+              {},
+              undefined,
+              fullApplication?.bookingId
+            ),
+          };
           /* Await the mutation and capture the result directly */
-          const result = await slotSearchData.mutateAsync(formdata);
+          const result = await slotSearchData.mutateAsync(detailFormdata);
           let SlotSearchData={
-            bookingId:application?.bookingId,
+            bookingId:fullApplication?.bookingId,
             tenantId: tenantId,
-            cartDetails:application?.cartDetails,
+            cartDetails:fullApplication?.cartDetails,
           };
           const isSlotBooked = result?.advertisementSlotAvailabiltityDetails?.some((slot) => slot.slotStaus === "BOOKED");
           /* timerValue is resolved directly from top-level of response payload per backend contract */

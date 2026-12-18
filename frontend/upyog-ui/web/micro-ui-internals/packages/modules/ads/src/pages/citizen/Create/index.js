@@ -70,8 +70,25 @@ const ADSCreate = ({ parentRoute }) => {
     redirectWithHistory(nextPage);
   };
 
-  const handleSubmit = () => {
-  const formdata = ADSDataConvert(params); 
+  const handleSubmit = async ({ updateProfileConsent = false, isEmailModified = false } = {}) => {
+  if (updateProfileConsent) {
+    const userInfo = Digit.UserService.getUser()?.info;
+    try {
+      await Digit.UserService.updateUser(
+        {
+          ...userInfo,
+          uuid: params?.applicant?.userUuid || userInfo?.uuid,
+          name: params?.applicant?.applicantName || userInfo?.name,
+          mobileNumber: params?.applicant?.mobileNumber || userInfo?.mobileNumber,
+          emailId: params?.applicant?.emailId,
+        },
+        stateId
+      );
+    } catch (e) {}
+  }
+  const formdata = ADSDataConvert(params, {
+    includeApplicantDetail: isEmailModified && !updateProfileConsent,
+  }); 
   formdata.bookingApplication.tenantId = tenantId;
   mutation.mutate(formdata, {
     onSuccess: () => {
