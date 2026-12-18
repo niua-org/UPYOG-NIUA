@@ -29,5 +29,5 @@ public class TenantRole {
 
 	@JsonProperty("roles")
 	@NotNull
-	private List<Role> roles = new ArrayList<Role>();
+	private List<Role> roles = new ArrayList<>();
 }

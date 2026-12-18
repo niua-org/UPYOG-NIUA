@@ -121,6 +121,15 @@
 
     <profiles>
         <profile>
+            <id>offline</id>
+            <properties>
+                <skipTests>false</skipTests>
+                <skipITs>true</skipITs>
+                <surefire.groups>offline</surefire.groups>
+                <surefire.excludedGroups>smoke</surefire.excludedGroups>
+            </properties>
+        </profile>
+        <profile>
             <id>smoke</id>
             <properties>
                 <skipTests>false</skipTests>

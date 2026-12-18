@@ -76,7 +76,6 @@ public class RequestInfo {
 		ObjectMapper objectMapper = new ObjectMapper();
 		objectMapper.disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
 		String jsonInString = objectMapper.writeValueAsString(requestInfo);
-		org.egov.common.contract.request.RequestInfo requestInfo2 = objectMapper.readValue(jsonInString, org.egov.common.contract.request.RequestInfo.class);
-		return requestInfo2;
+		return objectMapper.readValue(jsonInString, org.egov.common.contract.request.RequestInfo.class);
 	}
 }

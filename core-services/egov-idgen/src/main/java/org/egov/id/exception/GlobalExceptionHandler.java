@@ -1,7 +1,7 @@
 package org.egov.id.exception;
 
+import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -12,9 +12,9 @@ import org.egov.id.model.ErrorRes;
 import org.egov.id.model.IDSeqNotFoundException;
 import org.egov.id.model.IDSeqOverflowException;
 import org.egov.id.model.InvalidIDFormatException;
+import org.egov.id.model.RequestInfo;
 import org.egov.id.model.ResponseInfo;
 import org.egov.id.model.ResponseStatusEnum;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -25,87 +25,62 @@ import org.springframework.web.context.request.WebRequest;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
-	
-	@Autowired
-	PropertiesManager propertiesManager;
 
-	/**
-	 * Description : MethodArgumentNotValidException type exception handler
-	 * 
-	 * @param ex
-	 * @return
-	 */
+	private final PropertiesManager propertiesManager;
+
+	public GlobalExceptionHandler(PropertiesManager propertiesManager) {
+		this.propertiesManager = propertiesManager;
+	}
 
 	@ExceptionHandler(MethodArgumentNotValidException.class)
 	@ResponseStatus(HttpStatus.BAD_REQUEST)
 	public ErrorRes processValidationError(MethodArgumentNotValidException ex) {
-		Map<String, String> errors = new HashMap<String, String>();
+		Map<String, String> errors = new HashMap<>();
 		for (final FieldError error : ex.getBindingResult().getFieldErrors()) {
 			errors.put(error.getField(), error.getDefaultMessage());
 		}
 
 		Error error = new Error(HttpStatus.BAD_REQUEST.toString(), propertiesManager.getInvalidInput(), null, errors);
-		List<Error> errorList = new ArrayList<Error>();
+		List<Error> errorList = new ArrayList<>();
 		errorList.add(error);
 		ResponseInfo responseInfo = new ResponseInfo();
 		responseInfo.setStatus(ResponseStatusEnum.FAILED);
 		return new ErrorRes(responseInfo, errorList);
 	}
 
-	/**
-	 * Description : General exception handler method
-	 * 
-	 * @param ex
-	 * @param req
-	 * @return
-	 */
 	@ExceptionHandler(value = { Exception.class })
 	public ErrorRes unknownException(Exception ex, WebRequest req) {
-		if (ex instanceof InvalidIDFormatException) {
-			Error error = new Error(HttpStatus.BAD_REQUEST.toString(), ((InvalidIDFormatException) ex).getCustomMsg(),
-					null, new HashMap<String, String>());
-			ResponseInfo responseInfo = new ResponseInfo();
-			responseInfo.setApiId(((InvalidIDFormatException) ex).getRequestInfo().getApiId());
-			responseInfo.setVer(((InvalidIDFormatException) ex).getRequestInfo().getVer());
-			responseInfo.setMsgId(((InvalidIDFormatException) ex).getRequestInfo().getMsgId());
-			responseInfo.setTs(new Date().getTime());
-			responseInfo.setStatus(ResponseStatusEnum.FAILED);
-			List<Error> errorList = new ArrayList<Error>();
-			errorList.add(error);
-			return new ErrorRes(responseInfo, errorList);
-		} else if (ex instanceof IDSeqOverflowException) {
-			Error error = new Error(HttpStatus.BAD_REQUEST.toString(), ((IDSeqOverflowException) ex).getCustomMsg(),
-					null, new HashMap<String, String>());
-			ResponseInfo responseInfo = new ResponseInfo();
-			responseInfo.setApiId(((IDSeqOverflowException) ex).getRequestInfo().getApiId());
-			responseInfo.setVer(((IDSeqOverflowException) ex).getRequestInfo().getVer());
-			responseInfo.setMsgId(((IDSeqOverflowException) ex).getRequestInfo().getMsgId());
-			responseInfo.setTs(new Date().getTime());
-			responseInfo.setStatus(ResponseStatusEnum.FAILED);
-			List<Error> errorList = new ArrayList<Error>();
-			errorList.add(error);
-			return new ErrorRes(responseInfo, errorList);
-		} else if (ex instanceof IDSeqNotFoundException) {
-			Error error = new Error(HttpStatus.BAD_REQUEST.toString(), ((IDSeqNotFoundException) ex).getCustomMsg(),
-					null, new HashMap<String, String>());
-			ResponseInfo responseInfo = new ResponseInfo();
-			responseInfo.setApiId(((IDSeqNotFoundException) ex).getRequestInfo().getApiId());
-			responseInfo.setVer(((IDSeqNotFoundException) ex).getRequestInfo().getVer());
-			responseInfo.setMsgId(((IDSeqNotFoundException) ex).getRequestInfo().getMsgId());
-			responseInfo.setTs(new Date().getTime());
-			responseInfo.setStatus(ResponseStatusEnum.FAILED);
-			List<Error> errorList = new ArrayList<Error>();
-			errorList.add(error);
-			return new ErrorRes(responseInfo, errorList);
-		} else {
-			Error error = new Error(HttpStatus.BAD_REQUEST.toString(), ex.getMessage(), null,
-					new HashMap<String, String>());
-			ResponseInfo responseInfo = new ResponseInfo();
-			responseInfo.setStatus(ResponseStatusEnum.FAILED);
-			List<Error> errorList = new ArrayList<Error>();
-			errorList.add(error);
-			return new ErrorRes(responseInfo, errorList);
+		if (ex instanceof InvalidIDFormatException invalidIdFormatException) {
+			return buildErrorResFromRequestInfo(invalidIdFormatException.getCustomMsg(),
+					invalidIdFormatException.getRequestInfo());
 		}
+		if (ex instanceof IDSeqOverflowException seqOverflowException) {
+			return buildErrorResFromRequestInfo(seqOverflowException.getCustomMsg(),
+					seqOverflowException.getRequestInfo());
+		}
+		if (ex instanceof IDSeqNotFoundException seqNotFoundException) {
+			return buildErrorResFromRequestInfo(seqNotFoundException.getCustomMsg(),
+					seqNotFoundException.getRequestInfo());
+		}
+		Error error = new Error(HttpStatus.BAD_REQUEST.toString(), ex.getMessage(), null, new HashMap<>());
+		ResponseInfo responseInfo = new ResponseInfo();
+		responseInfo.setStatus(ResponseStatusEnum.FAILED);
+		List<Error> errorList = new ArrayList<>();
+		errorList.add(error);
+		return new ErrorRes(responseInfo, errorList);
+	}
+
+	private ErrorRes buildErrorResFromRequestInfo(String customMsg, RequestInfo requestInfo) {
+		Error error = new Error(HttpStatus.BAD_REQUEST.toString(), customMsg, null, new HashMap<>());
+		ResponseInfo responseInfo = new ResponseInfo();
+		responseInfo.setApiId(requestInfo.getApiId());
+		responseInfo.setVer(requestInfo.getVer());
+		responseInfo.setMsgId(requestInfo.getMsgId());
+		responseInfo.setTs(Instant.now().toEpochMilli());
+		responseInfo.setStatus(ResponseStatusEnum.FAILED);
+		List<Error> errorList = new ArrayList<>();
+		errorList.add(error);
+		return new ErrorRes(responseInfo, errorList);
 	}
 
 }

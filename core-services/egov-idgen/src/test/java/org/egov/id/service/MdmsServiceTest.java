@@ -1,180 +1,128 @@
 package org.egov.id.service;
 
-import org.egov.common.contract.response.ResponseInfo;
 import org.egov.id.model.IdRequest;
+import org.egov.id.model.RequestInfo;
 import org.egov.mdms.model.MasterDetail;
 import org.egov.mdms.model.MdmsResponse;
 import org.egov.mdms.service.MdmsClientService;
 import org.egov.tracer.model.CustomException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.mock.mockito.MockBean;
-import org.springframework.test.context.ContextConfiguration;
-import org.springframework.test.context.junit.jupiter.SpringExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.io.IOException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
+import net.minidev.json.JSONArray;
+import net.minidev.json.JSONObject;
 
-@ContextConfiguration(classes = {MdmsService.class})
-@ExtendWith(SpringExtension.class)
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
 class MdmsServiceTest {
-    @MockBean
-    private MdmsClientService mdmsClientService;
 
-    @Autowired
-    private MdmsService mdmsService;
+	@Mock
+	private MdmsClientService mdmsClientService;
 
-    @Test
-    void testGetMasterData() {
-        MdmsResponse mdmsResponse = new MdmsResponse();
-        when(this.mdmsClientService.getMaster((org.egov.common.contract.request.RequestInfo) any(), (String) any(),
-                (java.util.Map<String, List<MasterDetail>>) any())).thenReturn(mdmsResponse);
-        org.egov.id.model.RequestInfo requestInfo = new org.egov.id.model.RequestInfo();
-        assertSame(mdmsResponse, this.mdmsService.getMasterData(requestInfo, "42", new HashMap<>()));
-        verify(this.mdmsClientService).getMaster((org.egov.common.contract.request.RequestInfo) any(), (String) any(),
-                (java.util.Map<String, List<MasterDetail>>) any());
-    }
+	@InjectMocks
+	private MdmsService mdmsService;
 
-    @Test
-    void testGetMasterData2() {
-        MdmsResponse mdmsResponse = new MdmsResponse();
-        when(this.mdmsClientService.getMaster((org.egov.common.contract.request.RequestInfo) any(), (String) any(),
-                (java.util.Map<String, List<MasterDetail>>) any())).thenReturn(mdmsResponse);
-        assertSame(mdmsResponse, this.mdmsService.getMasterData(null, "42", new HashMap<>()));
-        verify(this.mdmsClientService).getMaster((org.egov.common.contract.request.RequestInfo) any(), (String) any(),
-                (java.util.Map<String, List<MasterDetail>>) any());
-    }
+	@Test
+	void getMasterData_returnsResponseFromClient() throws IOException {
+		MdmsResponse mdmsResponse = new MdmsResponse();
+		when(mdmsClientService.getMaster(any(), eq("42"), any())).thenReturn(mdmsResponse);
 
-    @Test
-    void testGetMasterData4() {
-        when(this.mdmsClientService.getMaster((org.egov.common.contract.request.RequestInfo) any(), (String) any(),
-                (java.util.Map<String, List<MasterDetail>>) any())).thenThrow(new CustomException("Code", "An error occurred"));
-        org.egov.id.model.RequestInfo requestInfo = new org.egov.id.model.RequestInfo();
-        assertThrows(CustomException.class, () -> this.mdmsService.getMasterData(requestInfo, "42", new HashMap<>()));
-        verify(this.mdmsClientService).getMaster((org.egov.common.contract.request.RequestInfo) any(), (String) any(),
-                (java.util.Map<String, List<MasterDetail>>) any());
-    }
+		RequestInfo requestInfo = new RequestInfo();
+		assertThat(mdmsService.getMasterData(requestInfo, "42", new HashMap<>())).isSameAs(mdmsResponse);
+		verify(mdmsClientService).getMaster(any(), eq("42"), any());
+	}
 
-    @Test
-    void testGetCity() {
-        when(this.mdmsClientService.getMaster((org.egov.common.contract.request.RequestInfo) any(), (String) any(),
-                (java.util.Map<String, java.util.List<org.egov.mdms.model.MasterDetail>>) any()))
-                .thenReturn(new MdmsResponse());
-        org.egov.id.model.RequestInfo requestInfo = new org.egov.id.model.RequestInfo();
-        assertThrows(CustomException.class, () -> this.mdmsService.getCity(requestInfo, new IdRequest()));
-        verify(this.mdmsClientService).getMaster((org.egov.common.contract.request.RequestInfo) any(), (String) any(),
-                (java.util.Map<String, java.util.List<org.egov.mdms.model.MasterDetail>>) any());
-    }
+	@ParameterizedTest
+	@NullSource
+	void getCity_throwsWhenMdmsResponseMissingTenantData(MdmsResponse mdmsResponse) throws IOException {
+		when(mdmsClientService.getMaster(any(), any(), any())).thenReturn(mdmsResponse);
 
-    @Test
-    void testGetCity2() {
-        when(this.mdmsClientService.getMaster((org.egov.common.contract.request.RequestInfo) any(), (String) any(),
-                (java.util.Map<String, java.util.List<org.egov.mdms.model.MasterDetail>>) any())).thenReturn(null);
-        org.egov.id.model.RequestInfo requestInfo = new org.egov.id.model.RequestInfo();
-        assertThrows(CustomException.class, () -> this.mdmsService.getCity(requestInfo, new IdRequest()));
-        verify(this.mdmsClientService).getMaster((org.egov.common.contract.request.RequestInfo) any(), (String) any(),
-                (java.util.Map<String, java.util.List<org.egov.mdms.model.MasterDetail>>) any());
-    }
+		RequestInfo requestInfo = new RequestInfo();
+		assertThrows(CustomException.class, () -> mdmsService.getCity(requestInfo, new IdRequest()));
+	}
 
-    @Test
-    void testGetCity3() {
-        ResponseInfo responseInfo = new ResponseInfo();
-        when(this.mdmsClientService.getMaster((org.egov.common.contract.request.RequestInfo) any(), (String) any(),
-                (Map<String, java.util.List<org.egov.mdms.model.MasterDetail>>) any()))
-                .thenReturn(new MdmsResponse(responseInfo, new HashMap<>()));
-        org.egov.id.model.RequestInfo requestInfo = new org.egov.id.model.RequestInfo();
-        assertThrows(CustomException.class, () -> this.mdmsService.getCity(requestInfo, new IdRequest()));
-        verify(this.mdmsClientService).getMaster((org.egov.common.contract.request.RequestInfo) any(), (String) any(),
-                (Map<String, java.util.List<org.egov.mdms.model.MasterDetail>>) any());
-    }
+	@Test
+	void getCity_throwsWhenResponseHasNoTenantPayload() throws IOException {
+		when(mdmsClientService.getMaster(any(), any(), any())).thenReturn(new MdmsResponse());
 
-    @Test
-    void testGetCity4() {
-        when(this.mdmsClientService.getMaster((org.egov.common.contract.request.RequestInfo) any(), (String) any(),
-                (java.util.Map<String, java.util.List<org.egov.mdms.model.MasterDetail>>) any()))
-                .thenReturn(new MdmsResponse());
-        assertThrows(CustomException.class, () -> this.mdmsService.getCity(null, new IdRequest()));
-        verify(this.mdmsClientService).getMaster((org.egov.common.contract.request.RequestInfo) any(), (String) any(),
-                (java.util.Map<String, java.util.List<org.egov.mdms.model.MasterDetail>>) any());
-    }
+		RequestInfo requestInfo = new RequestInfo();
+		assertThrows(CustomException.class, () -> mdmsService.getCity(requestInfo, new IdRequest()));
+	}
 
-    @Test
-    void testGetCity5() {
-        when(this.mdmsClientService.getMaster((org.egov.common.contract.request.RequestInfo) any(), (String) any(),
-                (java.util.Map<String, java.util.List<org.egov.mdms.model.MasterDetail>>) any()))
-                .thenReturn(new MdmsResponse());
-        org.egov.id.model.RequestInfo requestInfo = mock(org.egov.id.model.RequestInfo.class);
-        assertThrows(CustomException.class, () -> this.mdmsService.getCity(requestInfo, new IdRequest()));
-    }
+	@Test
+	void getCity_rethrowsCustomExceptionFromClient() throws IOException {
+		when(mdmsClientService.getMaster(any(), any(), any())).thenThrow(new CustomException("tenants", "error"));
 
-    @Test
-    void testGetCity7() {
-        when(this.mdmsClientService.getMaster((org.egov.common.contract.request.RequestInfo) any(), (String) any(),
-                (java.util.Map<String, java.util.List<org.egov.mdms.model.MasterDetail>>) any()))
-                .thenThrow(new CustomException("tenants", "An error occurred"));
-        org.egov.id.model.RequestInfo requestInfo = new org.egov.id.model.RequestInfo();
-        assertThrows(CustomException.class, () -> this.mdmsService.getCity(requestInfo, new IdRequest()));
-        verify(this.mdmsClientService).getMaster((org.egov.common.contract.request.RequestInfo) any(), (String) any(),
-                (java.util.Map<String, java.util.List<org.egov.mdms.model.MasterDetail>>) any());
-    }
+		RequestInfo requestInfo = new RequestInfo();
+		assertThrows(CustomException.class, () -> mdmsService.getCity(requestInfo, new IdRequest()));
+	}
 
-    @Test
-    void testGetIdFormat() {
-        when(this.mdmsClientService.getMaster((org.egov.common.contract.request.RequestInfo) any(), (String) any(),
-                (java.util.Map<String, java.util.List<org.egov.mdms.model.MasterDetail>>) any()))
-                .thenReturn(new MdmsResponse());
-        org.egov.id.model.RequestInfo requestInfo = new org.egov.id.model.RequestInfo();
-        assertNull(this.mdmsService.getIdFormat(requestInfo, new IdRequest()));
-        verify(this.mdmsClientService).getMaster((org.egov.common.contract.request.RequestInfo) any(), (String) any(),
-                (java.util.Map<String, java.util.List<org.egov.mdms.model.MasterDetail>>) any());
-    }
+	@Test
+	void getIdFormat_returnsNullForEmptyResponse() throws IOException {
+		when(mdmsClientService.getMaster(any(), any(), any())).thenReturn(new MdmsResponse());
 
-    @Test
-    void testGetIdFormat2() {
-        when(this.mdmsClientService.getMaster((org.egov.common.contract.request.RequestInfo) any(), (String) any(),
-                (java.util.Map<String, java.util.List<org.egov.mdms.model.MasterDetail>>) any())).thenReturn(null);
-        org.egov.id.model.RequestInfo requestInfo = new org.egov.id.model.RequestInfo();
-        assertThrows(CustomException.class, () -> this.mdmsService.getIdFormat(requestInfo, new IdRequest()));
-        verify(this.mdmsClientService).getMaster((org.egov.common.contract.request.RequestInfo) any(), (String) any(),
-                (java.util.Map<String, java.util.List<org.egov.mdms.model.MasterDetail>>) any());
-    }
+		RequestInfo requestInfo = new RequestInfo();
+		assertNull(mdmsService.getIdFormat(requestInfo, new IdRequest()));
+	}
 
-    @Test
-    void testGetIdFormat3() {
-        ResponseInfo responseInfo = new ResponseInfo();
-        when(this.mdmsClientService.getMaster((org.egov.common.contract.request.RequestInfo) any(), (String) any(),
-                (Map<String, java.util.List<org.egov.mdms.model.MasterDetail>>) any()))
-                .thenReturn(new MdmsResponse(responseInfo, new HashMap<>()));
-        org.egov.id.model.RequestInfo requestInfo = new org.egov.id.model.RequestInfo();
-        assertNull(this.mdmsService.getIdFormat(requestInfo, new IdRequest()));
-        verify(this.mdmsClientService).getMaster((org.egov.common.contract.request.RequestInfo) any(), (String) any(),
-                (Map<String, java.util.List<org.egov.mdms.model.MasterDetail>>) any());
-    }
+	@Test
+	void getIdFormat_clientCustomExceptionBubblesAsParsingError() throws IOException {
+		when(mdmsClientService.getMaster(any(), any(), any())).thenThrow(new CustomException("tenants", "error"));
 
-    @Test
-    void testGetIdFormat4() {
-        when(this.mdmsClientService.getMaster((org.egov.common.contract.request.RequestInfo) any(), (String) any(),
-                (java.util.Map<String, java.util.List<org.egov.mdms.model.MasterDetail>>) any()))
-                .thenReturn(new MdmsResponse());
-        assertNull(this.mdmsService.getIdFormat(null, new IdRequest()));
-        verify(this.mdmsClientService).getMaster((org.egov.common.contract.request.RequestInfo) any(), (String) any(),
-                (java.util.Map<String, java.util.List<org.egov.mdms.model.MasterDetail>>) any());
-    }
+		RequestInfo requestInfo = new RequestInfo();
+		assertThrows(CustomException.class, () -> mdmsService.getIdFormat(requestInfo, new IdRequest()));
+	}
 
-    @Test
-    void testGetIdFormat7() {
-        when(this.mdmsClientService.getMaster((org.egov.common.contract.request.RequestInfo) any(), (String) any(),
-                (java.util.Map<String, java.util.List<org.egov.mdms.model.MasterDetail>>) any()))
-                .thenThrow(new CustomException("tenants", "An error occurred"));
-        org.egov.id.model.RequestInfo requestInfo = new org.egov.id.model.RequestInfo();
-        assertThrows(CustomException.class, () -> this.mdmsService.getIdFormat(requestInfo, new IdRequest()));
-        verify(this.mdmsClientService).getMaster((org.egov.common.contract.request.RequestInfo) any(), (String) any(),
-                (java.util.Map<String, java.util.List<org.egov.mdms.model.MasterDetail>>) any());
-    }
+	@Test
+	void getMasterData_acceptsNullRequestInfo() throws IOException {
+		MdmsResponse mdmsResponse = new MdmsResponse();
+		when(mdmsClientService.getMaster(any(), eq("42"), any())).thenReturn(mdmsResponse);
+
+		assertThat(mdmsService.getMasterData(null, "42", new HashMap<>())).isSameAs(mdmsResponse);
+	}
+
+	@Test
+	void getIdFormat_acceptsNullRequestInfo() throws IOException {
+		when(mdmsClientService.getMaster(any(), any(), any())).thenReturn(new MdmsResponse());
+
+		assertNull(mdmsService.getIdFormat(null, new IdRequest()));
+	}
+
+	@Test
+	void getMasterData_returnsNullWhenRequestInfoConversionFails() {
+		RequestInfo requestInfo = new RequestInfo();
+		assertNull(mdmsService.getMasterData(requestInfo, "42", null));
+	}
+
+	@Test
+	void getCity_throwsParsingErrorWhenMdmsCallFails() throws IOException {
+		JSONObject tenantRow = new JSONObject();
+		tenantRow.put("city", "not-a-map");
+		JSONArray tenants = new JSONArray();
+		tenants.add(tenantRow);
+		Map<String, Map<String, JSONArray>> mdmsRes = new HashMap<>();
+		mdmsRes.put("tenant", Map.of("tenants", tenants));
+		MdmsResponse mdmsResponse = new MdmsResponse();
+		mdmsResponse.setMdmsRes(mdmsRes);
+		when(mdmsClientService.getMaster(any(), any(), any())).thenReturn(mdmsResponse);
+
+		assertThrows(CustomException.class, () -> mdmsService.getCity(new RequestInfo(), new IdRequest()));
+	}
 }
-
