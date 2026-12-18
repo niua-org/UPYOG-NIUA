@@ -15,6 +15,7 @@
  * Form fields include:
  * - Applicant Name (required)
  * - Mobile Number (required with validation)
+ * - Date of Birth (required)
  * - Alternate Mobile Number (optional)
  * - Father/Husband Name (required)
  * - Email ID (required with validation)
@@ -38,6 +39,9 @@ const PTRCitizenDetails = ({ t, config, onSelect, userType, formData, renewAppli
   const [mobileNumber, setMobileNumber] = useState(renewApplication?.mobileNumber || (user.type === "EMPLOYEE" ?"":user?.mobileNumber) || formData?.ownerss?.mobileNumber || "");
   const [alternateNumber, setAltMobileNumber] = useState(formData?.ownerss?.alternateNumber || "");
   const [fatherName, setFatherOrHusbandName] = useState(renewApplication?.fatherName || formData?.ownerss?.fatherName || "");
+  const [dob, setDob] = useState(formData?.ownerss?.dob || "");
+  const today = new Date();
+  const maxDob = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
 
   function setOwnerName(e) {
     setName(e.target.value);
@@ -54,15 +58,18 @@ const PTRCitizenDetails = ({ t, config, onSelect, userType, formData, renewAppli
   function setGuardiansName(e) {
     setFatherOrHusbandName(e.target.value);
   }
+  function setApplicantDob(e) {
+    setDob(e.target.value);
+  }
   
   const goNext = () => {
     let owner = formData.ownerss;
     let ownerStep;
     if (userType === "citizen") {
-      ownerStep = { ...owner, applicantName, mobileNumber,alternateNumber, fatherName, emailId};
+      ownerStep = { ...owner, applicantName, mobileNumber, alternateNumber, fatherName, emailId, dob };
       onSelect(config.key, { ...formData[config.key], ...ownerStep }, false);
     } else {
-      ownerStep = { ...owner, applicantName,  mobileNumber,alternateNumber, fatherName,emailId };
+      ownerStep = { ...owner, applicantName, mobileNumber, alternateNumber, fatherName, emailId, dob };
       onSelect(config.key, ownerStep, false);
     }
   };
@@ -73,7 +80,7 @@ const PTRCitizenDetails = ({ t, config, onSelect, userType, formData, renewAppli
     if (userType === "citizen") {
       goNext();
     }
-  }, [applicantName, mobileNumber, fatherName, emailId]);
+  }, [applicantName, mobileNumber, alternateNumber, fatherName, emailId, dob]);
 
  
 
@@ -86,7 +93,7 @@ const PTRCitizenDetails = ({ t, config, onSelect, userType, formData, renewAppli
       onSelect={goNext}
       onSkip={onSkip}
       t={t}
-      isDisabled={!applicantName || !mobileNumber || !fatherName || !emailId}
+      isDisabled={!applicantName || !mobileNumber || !fatherName || !emailId || !dob}
     >
       <div>
         <CardLabel>{`${t("PTR_APPLICANT_NAME")}`} <span className="astericColor">*</span></CardLabel>
@@ -115,6 +122,18 @@ const PTRCitizenDetails = ({ t, config, onSelect, userType, formData, renewAppli
           onChange={(value) => setMobileNo({ target: { value } })}
           style={ {width: user.type === "EMPLOYEE" ? "49%" : "86%"}}
           {...{ required: true, pattern: "[6-9]{1}[0-9]{9}", type: "tel", title: t("CORE_COMMON_APPLICANT_MOBILE_NUMBER_INVALID") }}
+        />
+
+        <CardLabel>{`${t("CORE_COMMON_DOB")}`} <span className="astericColor">*</span></CardLabel>
+        <TextInput
+          t={t}
+          type="date"
+          name="dob"
+          value={dob}
+          style={inputStyles}
+          onChange={setApplicantDob}
+          max={maxDob}
+          isRequired={true}
         />
 
         <CardLabel>{`${t("PTR_ALT_MOBILE_NUMBER")}`}</CardLabel>

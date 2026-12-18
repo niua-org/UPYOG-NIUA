@@ -3,6 +3,7 @@ package org.egov.ptr.user.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -13,6 +14,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import org.egov.common.contract.request.RequestInfo;
+import org.egov.common.contract.request.Role;
 import org.egov.common.contract.request.User;
 import org.egov.ptr.config.PetConfiguration;
 import org.egov.ptr.repository.ServiceRequestRepository;
@@ -114,25 +116,145 @@ class UserIdentityResolutionServiceTest {
 		CitizenUser created = CitizenUser.builder().uuid("new-uuid").name("Alice").build();
 		when(serviceRequestRepository.fetchResult(any(), any()))
 				.thenReturn(Optional.of(objectMapper.convertValue(new CitizenSearchResponse(Collections.emptyList()), Map.class)))
+				.thenReturn(Optional.of(objectMapper.convertValue(new CitizenSearchResponse(Collections.emptyList()), Map.class)))
 				.thenReturn(users(created));
 
 		String result = service.resolveOrCreateUserUuid(RequestInfo.builder().build(), null, input, null, "pg.citya",
-				true);
+				true, "1990-12-31");
 
 		assertThat(result).isEqualTo("new-uuid");
+		verify(serviceRequestRepository, times(3)).fetchResult(any(), any());
+		verify(serviceRequestRepository).fetchResult(any(), argThat(request -> request instanceof Map<?, ?> payload
+				&& payload.get("user") instanceof Map<?, ?> user && "31/12/1990".equals(user.get("dob"))
+				&& Boolean.TRUE.equals(user.get("active"))));
+	}
+
+	@Test
+	void resolveOrCreateUserUuid_notFoundWithoutDob_failsBeforeCreate() {
+		User input = User.builder().mobileNumber("9876543210").name("Alice").build();
+		when(serviceRequestRepository.fetchResult(any(), any()))
+				.thenReturn(Optional.of(objectMapper.convertValue(new CitizenSearchResponse(Collections.emptyList()), Map.class)))
+				.thenReturn(Optional.of(objectMapper.convertValue(new CitizenSearchResponse(Collections.emptyList()), Map.class)));
+
+		assertThatThrownBy(() -> service.resolveOrCreateUserUuid(RequestInfo.builder().build(), null, input, null,
+				"pg.citya", true, null)).isInstanceOf(CustomException.class)
+				.extracting(ex -> ((CustomException) ex).getCode()).isEqualTo(PTRConstants.APPLICANT_DOB_REQUIRED);
 		verify(serviceRequestRepository, times(2)).fetchResult(any(), any());
 	}
 
-	/** A client-supplied uuid that is not the resolved citizen is rejected. */
 	@Test
-	void resolveOrCreateUserUuid_suppliedUuidMismatch_throws() {
-		CitizenUser existing = CitizenUser.builder().uuid("user-1").name("Alice").tenantId("pg").build();
+	void resolveOrCreateUserUuid_notFoundWithNonIsoDob_failsBeforeCreate() {
 		User input = User.builder().mobileNumber("9876543210").name("Alice").build();
+		when(serviceRequestRepository.fetchResult(any(), any()))
+				.thenReturn(Optional.of(objectMapper.convertValue(new CitizenSearchResponse(Collections.emptyList()), Map.class)))
+				.thenReturn(Optional.of(objectMapper.convertValue(new CitizenSearchResponse(Collections.emptyList()), Map.class)));
+
+		assertThatThrownBy(() -> service.resolveOrCreateUserUuid(RequestInfo.builder().build(), null, input, null,
+				"pg.citya", true, "31/12/1990")).isInstanceOf(CustomException.class)
+				.extracting(ex -> ((CustomException) ex).getCode()).isEqualTo(PTRConstants.INVALID_APPLICANT_DOB);
+		verify(serviceRequestRepository, times(2)).fetchResult(any(), any());
+	}
+
+	@Test
+	void resolveOrCreateUserUuid_mobileNotFound_reusesMatchingUsername() {
+		User input = User.builder().mobileNumber("9876543210").name("Alice").build();
+		CitizenUser existing = CitizenUser.builder().uuid("existing").name("Alice").tenantId("pg")
+				.mobileNumber("9876543210").build();
+		when(serviceRequestRepository.fetchResult(any(), any()))
+				.thenReturn(users())
+				.thenReturn(users(existing));
+
+		assertThat(service.resolveOrCreateUserUuid(RequestInfo.builder().build(), null, input, null, "pg.citya", true))
+				.isEqualTo("existing");
+		verify(serviceRequestRepository).fetchResult(any(), argThat(request -> request instanceof Map<?, ?> map
+				&& "9876543210".equals(map.get("userName")) && map.get("mobileNumber") == null));
+	}
+
+	@Test
+	void resolveOrCreateUserUuid_usernameWithDifferentMobile_doesNotReuse() {
+		User input = User.builder().mobileNumber("9876543210").name("Alice").build();
+		CitizenUser existing = CitizenUser.builder().uuid("existing").name("Alice").tenantId("pg")
+				.mobileNumber("9876500000").build();
+		when(serviceRequestRepository.fetchResult(any(), any())).thenReturn(users()).thenReturn(users(existing));
+
+		assertThatThrownBy(() -> service.resolveOrCreateUserUuid(RequestInfo.builder().build(), null, input, null,
+				"pg.citya", true)).isInstanceOf(CustomException.class)
+				.extracting(ex -> ((CustomException) ex).getCode()).isEqualTo(PTRConstants.USER_IDENTITY_CONFLICT);
+	}
+
+	@Test
+	void resolveOrCreateUserUuid_usernameWithoutMobile_doesNotReuse() {
+		User input = User.builder().mobileNumber("9876543210").name("Alice").build();
+		CitizenUser existing = CitizenUser.builder().uuid("existing").name("Alice").tenantId("pg").build();
+		when(serviceRequestRepository.fetchResult(any(), any())).thenReturn(users()).thenReturn(users(existing));
+
+		assertThatThrownBy(() -> service.resolveOrCreateUserUuid(RequestInfo.builder().build(), null, input, null,
+				"pg.citya", true)).isInstanceOf(CustomException.class)
+				.extracting(ex -> ((CustomException) ex).getCode()).isEqualTo(PTRConstants.USER_IDENTITY_CONFLICT);
+	}
+
+	@Test
+	void resolveOrCreateUserUuid_missingSearchResponse_doesNotCreate() {
+		User input = User.builder().mobileNumber("9876543210").name("Alice").build();
+		when(serviceRequestRepository.fetchResult(any(), any())).thenReturn(Optional.empty());
+
+		assertThatThrownBy(() -> service.resolveOrCreateUserUuid(RequestInfo.builder().build(), null, input, null,
+				"pg.citya", true)).isInstanceOf(CustomException.class)
+				.extracting(ex -> ((CustomException) ex).getCode()).isEqualTo("USER_SEARCH_FAILED");
+		verify(serviceRequestRepository, times(1)).fetchResult(any(), any());
+	}
+
+	@Test
+	void resolveOrCreateUserUuid_suppliedUuid_resolvesWithoutMobileOrDob() {
+		CitizenUser existing = CitizenUser.builder().uuid("user-1").name("Alice").tenantId("pg").build();
 		when(serviceRequestRepository.fetchResult(any(), any())).thenReturn(users(existing));
 
-		assertThatThrownBy(() -> service.resolveOrCreateUserUuid(RequestInfo.builder().build(), "someone-else", input,
-				null, "pg.citya", true)).isInstanceOf(CustomException.class)
+		assertThat(service.resolveOrCreateUserUuid(counterEmployee(), "user-1", null, null, "pg.citya", false))
+				.isEqualTo("user-1");
+		verify(serviceRequestRepository).fetchResult(any(), argThat(request -> request instanceof Map<?, ?> map
+				&& List.of("user-1").equals(map.get("uuid")) && map.get("mobileNumber") == null));
+	}
+
+	@Test
+	void resolveOrCreateUserUuid_suppliedUuidNotFound_throws() {
+		when(serviceRequestRepository.fetchResult(any(), any())).thenReturn(users());
+		assertThatThrownBy(() -> service.resolveOrCreateUserUuid(counterEmployee(), "user-1", null,
+				null, "pg.citya", false)).isInstanceOf(CustomException.class)
 				.extracting(ex -> ((CustomException) ex).getCode()).isEqualTo(PTRConstants.INVALID_USER_UUID);
+	}
+
+	@Test
+	void resolveOrCreateUserUuid_citizenCannotUseAnotherUuid() {
+		RequestInfo caller = RequestInfo.builder()
+				.userInfo(User.builder().type("CITIZEN").uuid("other").build()).build();
+		assertThatThrownBy(() -> service.resolveOrCreateUserUuid(caller, "user-1", null, null, "pg.citya", false))
+				.isInstanceOf(CustomException.class)
+				.extracting(ex -> ((CustomException) ex).getCode()).isEqualTo("UNAUTHORIZED_USER_UUID");
+		verify(serviceRequestRepository, times(0)).fetchResult(any(), any());
+	}
+
+	@Test
+	void resolveOrCreateUserUuid_citizenCanUseOwnUuid() {
+		RequestInfo caller = RequestInfo.builder()
+				.userInfo(User.builder().type("CITIZEN").uuid("user-1").build()).build();
+		when(serviceRequestRepository.fetchResult(any(), any()))
+				.thenReturn(users(CitizenUser.builder().uuid("user-1").tenantId("pg").build()));
+		assertThat(service.resolveOrCreateUserUuid(caller, "user-1", null, null, "pg.citya", false))
+				.isEqualTo("user-1");
+	}
+
+	@Test
+	void resolveOrCreateUserUuid_employeeWithoutCounterRoleIsRejected() {
+		RequestInfo caller = RequestInfo.builder().userInfo(User.builder().type("EMPLOYEE").build()).build();
+		assertThatThrownBy(() -> service.resolveOrCreateUserUuid(caller, "user-1", null, null, "pg.citya", false))
+				.isInstanceOf(CustomException.class)
+				.extracting(ex -> ((CustomException) ex).getCode()).isEqualTo("UNAUTHORIZED_USER_UUID");
+		verify(serviceRequestRepository, times(0)).fetchResult(any(), any());
+	}
+
+	private RequestInfo counterEmployee() {
+		Role role = Role.builder().code("PTR_CEMP").tenantId("pg.citya").build();
+		return RequestInfo.builder().userInfo(User.builder().type("EMPLOYEE").roles(List.of(role)).build()).build();
 	}
 
 	/** An address id that is not among the citizen's addresses is rejected. */

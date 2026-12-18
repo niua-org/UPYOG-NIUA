@@ -94,6 +94,13 @@ public class PetRegistrationService {
 		return petRegistrationRequest.getPetRegistrationApplications();
 	}
 
+	/**
+	 * Searches applications visible to the caller and returns summaries without contact details.
+	 *
+	 * @param requestInfo caller context
+	 * @param petApplicationSearchCriteria tenant and search filters
+	 * @return matching application summaries
+	 */
 	public List<PetRegistrationApplication> searchPtrApplications(RequestInfo requestInfo,
 			PetApplicationSearchCriteria petApplicationSearchCriteria) {
 
@@ -109,6 +116,13 @@ public class PetRegistrationService {
 		return applications.stream().map(identityService::toSummary).collect(Collectors.toList());
 	}
 
+	/**
+	 * Counts applications matching the caller-scoped search filters.
+	 *
+	 * @param requestInfo caller context
+	 * @param petApplicationSearchCriteria tenant and search filters
+	 * @return number of matching applications
+	 */
 	public Integer countPtrApplications(RequestInfo requestInfo,
 			PetApplicationSearchCriteria petApplicationSearchCriteria) {
 		requireTenantId(petApplicationSearchCriteria);
@@ -116,6 +130,13 @@ public class PetRegistrationService {
 		return petRegistrationRepository.getApplicationCount(petApplicationSearchCriteria);
 	}
 
+	/**
+	 * Returns caller-scoped application details, including decrypted contacts.
+	 *
+	 * @param requestInfo caller context
+	 * @param petApplicationSearchCriteria tenant and at least one application number or id
+	 * @return matching application details
+	 */
 	public List<PetRegistrationApplication> detailSearchPtrApplications(RequestInfo requestInfo,
 			PetApplicationSearchCriteria petApplicationSearchCriteria) {
 
@@ -149,6 +170,12 @@ public class PetRegistrationService {
 		return applications;
 	}
 
+	/**
+	 * Updates the workflow and persists the application before decrypting response contacts.
+	 *
+	 * @param petRegistrationRequest requested workflow transition and caller context
+	 * @return updated application with authorized contact details
+	 */
 	public PetRegistrationApplication updatePtrApplication(PetRegistrationRequest petRegistrationRequest) {
 
 		PetRegistrationApplication existingApplication = validator
@@ -172,6 +199,7 @@ public class PetRegistrationService {
 		return petRegistrationRequest.getPetRegistrationApplications().get(0);
 	}
 
+	/** Rejects searches that do not identify a tenant. */
 	private void requireTenantId(PetApplicationSearchCriteria criteria) {
 		if (criteria == null || StringUtils.isBlank(criteria.getTenantId())) {
 			throw new CustomException(PTRConstants.PET_SEARCH_TENANT_REQUIRED,
@@ -179,6 +207,7 @@ public class PetRegistrationService {
 		}
 	}
 
+	/** Applies caller scoping, pagination and mobile-to-user lookup once per search. */
 	private void prepareSearchCriteria(PetApplicationSearchCriteria criteria, RequestInfo requestInfo) {
 		if (criteria.isSearchFiltersPrepared()) {
 			return;
@@ -189,6 +218,7 @@ public class PetRegistrationService {
 		criteria.setSearchFiltersPrepared(true);
 	}
 
+	/** Restricts citizen searches to the caller's applications. */
 	private void scopeCitizenSearchCriteria(PetApplicationSearchCriteria criteria, RequestInfo requestInfo) {
 		User caller = requestInfo != null ? requestInfo.getUserInfo() : null;
 		if (!isCitizen(caller)) {
@@ -198,6 +228,7 @@ public class PetRegistrationService {
 		criteria.setMobileNumber(null);
 	}
 
+	/** Normalizes pagination and enforces the configured maximum page size. */
 	private void applyPaginationDefaults(PetApplicationSearchCriteria criteria) {
 		int limit = criteria.getLimit() != null ? criteria.getLimit() : config.getDefaultSearchLimit();
 		int offset = criteria.getOffset() != null ? criteria.getOffset() : config.getDefaultSearchOffset();
@@ -214,6 +245,7 @@ public class PetRegistrationService {
 		criteria.setOffset(offset);
 	}
 
+	/** Identifies citizen callers using their roles or user type. */
 	private boolean isCitizen(User caller) {
 		if (caller == null || CollectionUtils.isEmpty(caller.getRoles())) {
 			return PTRConstants.CITIZEN.equalsIgnoreCase(caller != null ? caller.getType() : null);
@@ -226,6 +258,7 @@ public class PetRegistrationService {
 		return PTRConstants.CITIZEN.equalsIgnoreCase(caller.getType());
 	}
 
+	/** Prevents approval when a linked citizen's required identity details could not be loaded. */
 	private void requireApplicantDetailsForApprove(PetRegistrationApplication application, String workflowAction) {
 		if (!ACTION_APPROVE.equals(workflowAction)) {
 			return;

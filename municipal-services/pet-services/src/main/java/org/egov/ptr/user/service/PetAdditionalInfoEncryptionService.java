@@ -5,12 +5,11 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 import org.apache.commons.lang3.StringUtils;
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.encryption.EncryptionService;
-import org.egov.ptr.models.PetAdditionalContactInfo;
+import org.egov.ptr.models.PetRegistrationApplication;
 import org.egov.ptr.util.PTRConstants;
 import org.egov.tracer.model.CustomException;
 import org.springframework.beans.factory.annotation.Value;
@@ -22,21 +21,13 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class PetAdditionalInfoEncryptionService {
 
-	private static final String ENCRYPTION_KEY = "PTRApplicantContactInfo";
-	private static final String PLAIN_DECRYPTION_KEY = "PTRApplicantContactInfoDecrypDisabled";
-	private static final String PLAIN_DECRYPTION_PURPOSE = "PTRApplicantContactInfoDecryptionDisabled";
-	private static final String ABAC_DECRYPTION_PURPOSE = "PTRApplicantContactInfoSearch";
-	private static final Set<String> ALLOWED_FIELDS = Set.of("emailId");
-	private static final int MAX_EMAIL_LENGTH = 254;
-	private static final int MAX_ALTERNATE_MOBILE_LENGTH = 32;
-
 	private final EncryptionService encryptionService;
 	private final String stateLevelTenantId;
 	private final boolean abacEnabled;
 
 	public PetAdditionalInfoEncryptionService(EncryptionService encryptionService,
 			@Value("${state.level.tenant.id}") String stateLevelTenantId,
-			@Value("${ptr.decryption.abac.enabled:false}") boolean abacEnabled) {
+			@Value("${ptr.decryption.abac.enabled}") boolean abacEnabled) {
 		this.encryptionService = encryptionService;
 		this.stateLevelTenantId = stateLevelTenantId;
 		this.abacEnabled = abacEnabled;
@@ -52,14 +43,14 @@ public class PetAdditionalInfoEncryptionService {
 		if (additionalInfo == null || additionalInfo.isEmpty()) {
 			return null;
 		}
-		if (!ALLOWED_FIELDS.containsAll(additionalInfo.keySet())) {
+		if (!PTRConstants.PET_ADDITIONAL_INFO_FIELDS.containsAll(additionalInfo.keySet())) {
 			throw invalidAdditionalInfo();
 		}
 
 		Map<String, Object> sanitized = new LinkedHashMap<>();
 		String emailId = readString(additionalInfo.get("emailId"));
 		if (emailId != null) {
-			if (emailId.length() > MAX_EMAIL_LENGTH) {
+			if (emailId.length() > PTRConstants.PET_MAX_EMAIL_LENGTH) {
 				throw invalidAdditionalInfo();
 			}
 			sanitized.put("emailId", emailId);
@@ -70,7 +61,7 @@ public class PetAdditionalInfoEncryptionService {
 	/** Validates and normalizes the alternate mobile stored outside additionalInfo. */
 	public String sanitizeAlternateMobileNo(String alternateMobileNo) {
 		String sanitized = readString(alternateMobileNo);
-		if (sanitized != null && sanitized.length() > MAX_ALTERNATE_MOBILE_LENGTH) {
+		if (sanitized != null && sanitized.length() > PTRConstants.PET_MAX_ALTERNATE_MOBILE_LENGTH) {
 			throw new CustomException(PTRConstants.INVALID_ALTERNATE_MOBILE_NO,
 					PTRConstants.INVALID_ALTERNATE_MOBILE_NO_MESSAGE);
 		}
@@ -88,16 +79,16 @@ public class PetAdditionalInfoEncryptionService {
 		if (additionalInfo == null || additionalInfo.isEmpty()) {
 			return null;
 		}
-		if (!ALLOWED_FIELDS.containsAll(additionalInfo.keySet())) {
+		if (!PTRConstants.PET_ADDITIONAL_INFO_FIELDS.containsAll(additionalInfo.keySet())) {
 			throw invalidAdditionalInfo();
 		}
 		if (StringUtils.isBlank(applicationId)) {
 			throw new CustomException(PTRConstants.PET_CONTACT_ENCRYPTION_FAILED,
 					PTRConstants.PET_CONTACT_ENCRYPTION_FAILED_MESSAGE);
 		}
-		PetAdditionalContactInfo contactInfo = PetAdditionalContactInfo.builder().id(applicationId)
+		PetRegistrationApplication contactInfo = PetRegistrationApplication.builder().id(applicationId)
 				.emailId((String) additionalInfo.get("emailId")).build();
-		PetAdditionalContactInfo encrypted = encryptContact(contactInfo, applicationId);
+		PetRegistrationApplication encrypted = encryptContact(contactInfo, applicationId);
 		if (StringUtils.isBlank(encrypted.getEmailId())) {
 			throw encryptionFailed();
 		}
@@ -112,7 +103,7 @@ public class PetAdditionalInfoEncryptionService {
 		if (sanitized == null) {
 			return null;
 		}
-		PetAdditionalContactInfo contactInfo = PetAdditionalContactInfo.builder().id(applicationId)
+		PetRegistrationApplication contactInfo = PetRegistrationApplication.builder().id(applicationId)
 				.alternateMobileNo(sanitized).build();
 		String encrypted = encryptContact(contactInfo, applicationId).getAlternateMobileNo();
 		if (StringUtils.isBlank(encrypted)) {
@@ -121,14 +112,14 @@ public class PetAdditionalInfoEncryptionService {
 		return encrypted;
 	}
 
-	private PetAdditionalContactInfo encryptContact(PetAdditionalContactInfo contactInfo, String applicationId) {
+	private PetRegistrationApplication encryptContact(PetRegistrationApplication contactInfo, String applicationId) {
 		if (StringUtils.isBlank(applicationId)) {
 			throw new CustomException(PTRConstants.PET_CONTACT_ENCRYPTION_FAILED,
 					PTRConstants.PET_CONTACT_ENCRYPTION_FAILED_MESSAGE);
 		}
 		try {
-			PetAdditionalContactInfo encrypted = encryptionService.encryptJson(contactInfo, ENCRYPTION_KEY,
-					stateLevelTenantId, PetAdditionalContactInfo.class);
+			PetRegistrationApplication encrypted = encryptionService.encryptJson(contactInfo, PTRConstants.PET_CONTACT_ENCRYPTION_KEY,
+					stateLevelTenantId, PetRegistrationApplication.class);
 			if (encrypted == null) {
 				throw new CustomException(PTRConstants.PET_CONTACT_ENCRYPTION_FAILED,
 						PTRConstants.PET_CONTACT_ENCRYPTION_FAILED_MESSAGE);
@@ -158,11 +149,11 @@ public class PetAdditionalInfoEncryptionService {
 			throw new CustomException(PTRConstants.PET_CONTACT_DECRYPTION_FAILED,
 					PTRConstants.PET_CONTACT_DECRYPTION_FAILED_MESSAGE);
 		}
-		if (!ALLOWED_FIELDS.containsAll(additionalInfo.keySet())) {
+		if (!PTRConstants.PET_ADDITIONAL_INFO_FIELDS.containsAll(additionalInfo.keySet())) {
 			throw new CustomException(PTRConstants.PET_CONTACT_DECRYPTION_FAILED,
 					"Stored additional contact details contain unsupported fields");
 		}
-		PetAdditionalContactInfo encrypted = PetAdditionalContactInfo.builder().id(applicationId)
+		PetRegistrationApplication encrypted = PetRegistrationApplication.builder().id(applicationId)
 				.emailId(readStoredString(additionalInfo.get("emailId"))).build();
 		String emailId = decryptContact(encrypted, applicationId, requestInfo).getEmailId();
 		if (StringUtils.isBlank(emailId)) {
@@ -178,7 +169,7 @@ public class PetAdditionalInfoEncryptionService {
 		if (StringUtils.isBlank(alternateMobileNo)) {
 			return null;
 		}
-		PetAdditionalContactInfo encrypted = PetAdditionalContactInfo.builder().id(applicationId)
+		PetRegistrationApplication encrypted = PetRegistrationApplication.builder().id(applicationId)
 				.alternateMobileNo(alternateMobileNo).build();
 		String decrypted = decryptContact(encrypted, applicationId, requestInfo).getAlternateMobileNo();
 		if (StringUtils.isBlank(decrypted)) {
@@ -187,25 +178,26 @@ public class PetAdditionalInfoEncryptionService {
 		return decrypted;
 	}
 
-	private PetAdditionalContactInfo decryptContact(PetAdditionalContactInfo encrypted, String applicationId,
+	private PetRegistrationApplication decryptContact(PetRegistrationApplication encrypted, String applicationId,
 			RequestInfo requestInfo) {
 		if (StringUtils.isBlank(applicationId)) {
 			throw new CustomException(PTRConstants.PET_CONTACT_DECRYPTION_FAILED,
 					PTRConstants.PET_CONTACT_DECRYPTION_FAILED_MESSAGE);
 		}
-		String key = abacEnabled ? ENCRYPTION_KEY : PLAIN_DECRYPTION_KEY;
-		String purpose = abacEnabled ? ABAC_DECRYPTION_PURPOSE : PLAIN_DECRYPTION_PURPOSE;
+		String key = abacEnabled ? PTRConstants.PET_CONTACT_ENCRYPTION_KEY : PTRConstants.PET_CONTACT_PLAIN_DECRYPTION_KEY;
+		String purpose = abacEnabled ? PTRConstants.PET_CONTACT_ABAC_DECRYPTION_PURPOSE
+				: PTRConstants.PET_CONTACT_PLAIN_DECRYPTION_PURPOSE;
 		Object result;
 		try {
 			result = encryptionService.decryptJson(requestInfo, Collections.singletonList(encrypted), key, purpose,
-					PetAdditionalContactInfo.class);
+					PetRegistrationApplication.class);
 		} catch (IOException ex) {
 			log.error("Failed to decrypt additional contact details for applicationId={}", applicationId, ex);
 			throw new CustomException(PTRConstants.PET_CONTACT_DECRYPTION_FAILED,
 					PTRConstants.PET_CONTACT_DECRYPTION_FAILED_MESSAGE);
 		}
 		if (!(result instanceof List<?> decrypted) || decrypted.isEmpty()
-				|| !(decrypted.get(0) instanceof PetAdditionalContactInfo contactInfo)) {
+				|| !(decrypted.get(0) instanceof PetRegistrationApplication contactInfo)) {
 			throw new CustomException(PTRConstants.PET_CONTACT_DECRYPTION_FAILED,
 					PTRConstants.PET_CONTACT_DECRYPTION_FAILED_MESSAGE);
 		}

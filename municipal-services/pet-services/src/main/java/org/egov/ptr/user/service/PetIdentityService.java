@@ -24,7 +24,8 @@ import lombok.extern.slf4j.Slf4j;
 
 /**
  * Attaches egov-user references on write and fills personal details on read.
- * Copied identity is removed from the object that is persisted and restored only on the API response.
+ * DOB is used only for new egov-user accounts and is never persisted or restored; other copied identity fields
+ * are stripped from the persisted object and restored on the API response where required.
  */
 @Service
 @Slf4j
@@ -57,25 +58,29 @@ public class PetIdentityService {
 	 *
 	 * @param requestInfo caller context
 	 * @param application application after validation
-	 * @return snapshot used to put personal details back on the API response
+	 * @return snapshot used to put approved personal details back on the API response
 	 */
 	public IdentitySnapshot resolveAndStrip(RequestInfo requestInfo, PetRegistrationApplication application) {
 		Address address = application.getAddress();
 		Map<String, Object> additionalInfo = additionalInfoEncryptionService.sanitize(application.getAdditionalInfo());
+		boolean emailWithheldFromUser = additionalInfo != null && additionalInfo.containsKey("emailId");
+		if (!emailWithheldFromUser && StringUtils.isNotBlank(application.getEmailId())) {
+			additionalInfo = additionalInfoEncryptionService.sanitize(Map.of("emailId", application.getEmailId()));
+		}
 		Map<String, Object> encryptedAdditionalInfo = additionalInfoEncryptionService.encrypt(additionalInfo,
 				application.getId());
 		String alternateMobileNo = additionalInfoEncryptionService
 				.sanitizeAlternateMobileNo(application.getAlternateMobileNo());
 		String encryptedAlternateMobileNo = additionalInfoEncryptionService.encryptAlternateMobileNo(
 				alternateMobileNo, application.getId());
-		if (additionalInfo != null && additionalInfo.containsKey("emailId")) {
-			application.setEmailId(null);
-		}
 		User userInput = userAddressMapper.toUserInput(application);
+		if (emailWithheldFromUser) {
+			userInput.setEmailId(null);
+		}
 		AddressV2 addressInput = userAddressMapper.toAddressV2Input(address, application.getTenantId());
 
 		String userUuid = resolutionService.resolveOrCreateUserUuid(requestInfo, application.getUserUuid(), userInput,
-				addressInput, application.getTenantId(), configuration.isUserAutoCreate());
+				addressInput, application.getTenantId(), configuration.isUserAutoCreate(), application.getDob());
 
 		Long addressId = resolveAddress(requestInfo, application, userUuid, addressInput);
 		if (addressInput != null && addressId == null) {
@@ -89,6 +94,7 @@ public class PetIdentityService {
 				alternateMobileNo);
 		application.setApplicantName(null);
 		application.setEmailId(null);
+		application.setDob(null);
 		application.setMobileNumber(null);
 		application.setAdditionalInfo(encryptedAdditionalInfo);
 		application.setAlternateMobileNo(encryptedAlternateMobileNo);
@@ -112,10 +118,11 @@ public class PetIdentityService {
 		application.setUserUuid(snapshot.userUuid());
 		application.setAddressId(snapshot.addressId());
 		application.setApplicantName(snapshot.name());
-		application.setEmailId(snapshot.email());
+		application.setEmailId(snapshot.additionalInfo() != null
+				? (String) snapshot.additionalInfo().get("emailId") : snapshot.email());
 		application.setMobileNumber(snapshot.mobile());
 		application.setAlternateMobileNo(snapshot.alternateMobileNo());
-		application.setAdditionalInfo(snapshot.additionalInfo());
+		application.setAdditionalInfo(null);
 		application.setAddress(snapshot.address());
 	}
 
@@ -181,8 +188,12 @@ public class PetIdentityService {
 			return;
 		}
 		for (PetRegistrationApplication application : applications) {
-			application.setAdditionalInfo(additionalInfoEncryptionService.decrypt(application.getAdditionalInfo(),
-					application.getId(), requestInfo));
+			Map<String, Object> contactInfo = additionalInfoEncryptionService.decrypt(application.getAdditionalInfo(),
+					application.getId(), requestInfo);
+			if (contactInfo != null && contactInfo.get("emailId") instanceof String emailId) {
+				application.setEmailId(emailId);
+			}
+			application.setAdditionalInfo(null);
 			application.setAlternateMobileNo(additionalInfoEncryptionService.decryptAlternateMobileNo(
 					application.getAlternateMobileNo(), application.getId(), requestInfo));
 		}

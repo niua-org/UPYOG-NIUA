@@ -5,6 +5,8 @@ import static org.egov.ptr.util.PTRConstants.PET_MASTER_BREED_TYPE;
 import static org.egov.ptr.util.PTRConstants.PET_MASTER_MODULE_NAME;
 import static org.egov.ptr.util.PTRConstants.PET_MASTER_PET_TYPE;
 
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -17,11 +19,13 @@ import org.egov.ptr.models.PetRegistrationApplication;
 import org.egov.ptr.models.PetRegistrationRequest;
 import org.egov.ptr.repository.PetRegistrationRepository;
 import org.egov.ptr.util.MdmsUtil;
+import org.egov.ptr.util.PTRConstants;
 import org.egov.tracer.model.CustomException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.ObjectUtils;
+import org.springframework.util.StringUtils;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -46,10 +50,28 @@ public class PetApplicationValidator {
 			if (ObjectUtils.isEmpty(application.getTenantId()))
 				throw new CustomException("EG_BT_APP_ERR",
 						"tenantId is mandatory for creating pet registration application");
+			if (!StringUtils.hasText(application.getUserUuid()) || StringUtils.hasText(application.getDob()))
+				validateApplicantDob(application.getDob());
 		});
 		Map<String, String> errorMap = new HashMap<>();
 		validateMasterData(petRegistrationRequest, errorMap);
 		isMobileNumberValid(petRegistrationRequest.getPetRegistrationApplications().get(0).getMobileNumber());
+	}
+
+	private void validateApplicantDob(String dob) {
+		if (!StringUtils.hasText(dob)) {
+			throw new CustomException(PTRConstants.APPLICANT_DOB_REQUIRED,
+					PTRConstants.APPLICANT_DOB_REQUIRED_MESSAGE);
+		}
+		try {
+			if (LocalDate.parse(dob).isAfter(LocalDate.now())) {
+				throw new CustomException(PTRConstants.INVALID_APPLICANT_DOB,
+						PTRConstants.INVALID_APPLICANT_DOB_MESSAGE);
+			}
+		} catch (DateTimeParseException e) {
+			throw new CustomException(PTRConstants.INVALID_APPLICANT_DOB,
+					PTRConstants.INVALID_APPLICANT_DOB_MESSAGE);
+		}
 	}
 
 	public PetRegistrationApplication validateApplicationExistence(

@@ -9,6 +9,7 @@ import jakarta.validation.Valid;
 import org.javers.core.metamodel.annotation.DiffIgnore;
 import org.springframework.validation.annotation.Validated;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -58,10 +59,15 @@ public class PetRegistrationApplication {
 	@JsonProperty("emailId")
 	private String emailId = null;
 
+	@Schema(description = "Applicant date of birth in yyyy-MM-dd format; used only when creating the egov-user account")
+	@JsonProperty("dob")
+	private String dob = null;
+
 	@JsonProperty("alternateMobileNo")
+	@JsonAlias("alternateNumber")
 	private String alternateMobileNo = null;
 
-	@Schema(description = "Optional application metadata, including email withheld from egov-user")
+	@Schema(description = "Optional application metadata, including the application email")
 	@JsonProperty("additionalInfo")
 	private Map<String, Object> additionalInfo = null;
 

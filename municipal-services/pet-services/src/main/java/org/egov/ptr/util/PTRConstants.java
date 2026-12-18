@@ -1,9 +1,19 @@
 package org.egov.ptr.util;
 
+import java.util.Set;
+
 public class PTRConstants {
 
 	private PTRConstants() {
 	}
+
+	public static final String PET_CONTACT_ENCRYPTION_KEY = "PTRApplicantContactInfo";
+	public static final String PET_CONTACT_PLAIN_DECRYPTION_KEY = "PTRApplicantContactInfoDecrypDisabled";
+	public static final String PET_CONTACT_PLAIN_DECRYPTION_PURPOSE = "PTRApplicantContactInfoDecryptionDisabled";
+	public static final String PET_CONTACT_ABAC_DECRYPTION_PURPOSE = "PTRApplicantContactInfoSearch";
+	public static final Set<String> PET_ADDITIONAL_INFO_FIELDS = Set.of("emailId");
+	public static final int PET_MAX_EMAIL_LENGTH = 254;
+	public static final int PET_MAX_ALTERNATE_MOBILE_LENGTH = 32;
 
 	public static final String MDMS_PT_OWNERTYPE = "OwnerType";
 
@@ -288,6 +298,11 @@ public class PTRConstants {
 			"Applicant mobile number and tenant are required to resolve the citizen in egov-user";
 	public static final String USER_CREATE_FAILED = "USER_CREATE_FAILED";
 	public static final String USER_CREATE_FAILED_MESSAGE = "Failed to create citizen user in egov-user";
+	public static final String APPLICANT_DOB_REQUIRED = "APPLICANT_DOB_REQUIRED";
+	public static final String APPLICANT_DOB_REQUIRED_MESSAGE = "Applicant date of birth is required";
+	public static final String INVALID_APPLICANT_DOB = "INVALID_APPLICANT_DOB";
+	public static final String INVALID_APPLICANT_DOB_MESSAGE =
+			"Applicant date of birth must be a valid yyyy-MM-dd date that is not in the future";
 	public static final String USER_IDENTITY_CONFLICT = "USER_IDENTITY_CONFLICT";
 	public static final String USER_IDENTITY_CONFLICT_MESSAGE =
 			"The mobile number is already registered to a citizen with a different name";
@@ -295,7 +310,7 @@ public class PTRConstants {
 	public static final String USER_TENANT_MISMATCH_MESSAGE =
 			"The mobile number is registered to a citizen under a different tenant";
 	public static final String INVALID_USER_UUID = "INVALID_USER_UUID";
-	public static final String INVALID_USER_UUID_MESSAGE = "userUuid does not match the citizen resolved for this mobile number";
+	public static final String INVALID_USER_UUID_MESSAGE = "userUuid does not identify an active citizen in the tenant";
 	public static final String ADDRESS_ID_REQUIRED = "ADDRESS_ID_REQUIRED";
 	public static final String ADDRESS_ID_REQUIRED_MESSAGE =
 			"addressId is required when automatic address creation is disabled";

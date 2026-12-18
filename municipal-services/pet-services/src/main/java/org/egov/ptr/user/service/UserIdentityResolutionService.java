@@ -1,5 +1,8 @@
 package org.egov.ptr.user.service;
 
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -41,6 +44,8 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class UserIdentityResolutionService {
 
+	private static final DateTimeFormatter EGOV_USER_DOB_FORMATTER = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
 	private final ServiceRequestRepository serviceRequestRepository;
 	private final ObjectMapper objectMapper;
 	private final PetConfiguration config;
@@ -58,9 +63,8 @@ public class UserIdentityResolutionService {
 	}
 
 	/**
-	 * Searches egov-user by mobile number and state tenant. Reuses the user only when the normalized name
-	 * matches. A name or tenant mismatch is a business error and does not create a second user. A
-	 * client-supplied {@code existingUserUuid} is accepted only when it is the uuid that was just resolved.
+	 * Resolves a supplied UUID directly against active citizens in the state tenant. Without a UUID, searches by
+	 * mobile number and then username; a matching citizen is reused only when the normalized name matches.
 	 *
 	 * @param requestInfo      caller context
 	 * @param existingUserUuid uuid sent by the client, if any
@@ -72,12 +76,43 @@ public class UserIdentityResolutionService {
 	 */
 	public String resolveOrCreateUserUuid(RequestInfo requestInfo, String existingUserUuid, User userInput,
 			AddressV2 addressInput, String tenantId, boolean autoCreateFlag) {
+		return resolveOrCreateUserUuid(requestInfo, existingUserUuid, userInput, addressInput, tenantId,
+				autoCreateFlag, null);
+	}
+
+	/**
+	 * Resolves the citizen and uses the submitted ISO date of birth only if egov-user must create a new account.
+	 */
+	public String resolveOrCreateUserUuid(RequestInfo requestInfo, String existingUserUuid, User userInput,
+			AddressV2 addressInput, String tenantId, boolean autoCreateFlag, String dob) {
+		if (StringUtils.isNotBlank(existingUserUuid)) {
+			String uuid = existingUserUuid.trim();
+			if (StringUtils.isBlank(tenantId)) {
+				throw new CustomException(PTRConstants.USER_UUID_REQUIRED, PTRConstants.USER_UUID_REQUIRED_MESSAGE);
+			}
+			authorizeSuppliedUserUuid(requestInfo, uuid, tenantId);
+			List<CitizenUser> users = searchUsers(requestInfo, toStateTenant(tenantId), null, null, List.of(uuid));
+			if (users.stream().noneMatch(user -> uuid.equals(user.getUuid()))) {
+				throw new CustomException(PTRConstants.INVALID_USER_UUID, PTRConstants.INVALID_USER_UUID_MESSAGE);
+			}
+			return uuid;
+		}
 		if (userInput == null || StringUtils.isBlank(userInput.getMobileNumber()) || StringUtils.isBlank(tenantId)) {
 			throw new CustomException(PTRConstants.USER_UUID_REQUIRED, PTRConstants.USER_UUID_REQUIRED_MESSAGE);
 		}
 
 		String stateTenantId = toStateTenant(tenantId);
 		List<CitizenUser> matched = searchUsers(requestInfo, stateTenantId, userInput.getMobileNumber(), null, null);
+		if (CollectionUtils.isEmpty(matched)) {
+			matched = searchUsersByUsername(requestInfo, stateTenantId, userInput.getMobileNumber());
+			for (CitizenUser candidate : matched) {
+				if (!StringUtils.equals(StringUtils.trimToNull(candidate.getMobileNumber()),
+						StringUtils.trimToNull(userInput.getMobileNumber()))) {
+					throw new CustomException(PTRConstants.USER_IDENTITY_CONFLICT,
+							PTRConstants.USER_IDENTITY_CONFLICT_MESSAGE);
+				}
+			}
+		}
 		String resolvedUuid;
 		if (!CollectionUtils.isEmpty(matched)) {
 			CitizenUser existing = pickMatchingUser(matched, userInput.getName(), stateTenantId);
@@ -88,13 +123,27 @@ public class UserIdentityResolutionService {
 		} else if (!autoCreateFlag) {
 			throw new CustomException(PTRConstants.USER_UUID_REQUIRED, PTRConstants.USER_UUID_REQUIRED_MESSAGE);
 		} else {
-			resolvedUuid = createUser(requestInfo, userInput, addressInput, tenantId, stateTenantId);
+			resolvedUuid = createUser(requestInfo, userInput, addressInput, tenantId, stateTenantId, dob);
 		}
 
-		if (StringUtils.isNotBlank(existingUserUuid) && !existingUserUuid.trim().equals(resolvedUuid)) {
-			throw new CustomException(PTRConstants.INVALID_USER_UUID, PTRConstants.INVALID_USER_UUID_MESSAGE);
-		}
 		return resolvedUuid;
+	}
+
+	private void authorizeSuppliedUserUuid(RequestInfo requestInfo, String uuid, String tenantId) {
+		User caller = requestInfo == null ? null : requestInfo.getUserInfo();
+		if (caller != null && PTRConstants.CITIZEN.equalsIgnoreCase(caller.getType())
+				&& uuid.equals(caller.getUuid())) {
+			return;
+		}
+		if (caller != null && "EMPLOYEE".equalsIgnoreCase(caller.getType())
+				&& !CollectionUtils.isEmpty(caller.getRoles())
+				&& caller.getRoles().stream().anyMatch(role -> role != null
+						&& "PTR_CEMP".equalsIgnoreCase(role.getCode())
+						&& (tenantId.equalsIgnoreCase(role.getTenantId())
+								|| toStateTenant(tenantId).equalsIgnoreCase(role.getTenantId())))) {
+			return;
+		}
+		throw new CustomException("UNAUTHORIZED_USER_UUID", "Caller is not authorized to specify userUuid");
 	}
 
 	/**
@@ -219,12 +268,14 @@ public class UserIdentityResolutionService {
 	}
 
 	private String createUser(RequestInfo requestInfo, User userInput, AddressV2 addressInput, String tenantId,
-			String stateTenantId) {
+			String stateTenantId, String dob) {
 		addUserDefaultFields(userInput, stateTenantId);
 		StringBuilder createUri = new StringBuilder(config.getUserHost()).append(config.getUserContextPath())
 				.append(config.getUserCreateEndpoint());
 		@SuppressWarnings("unchecked")
 		Map<String, Object> userMap = objectMapper.convertValue(userInput, Map.class);
+		userMap.put("dob", formatDobForUser(dob));
+		userMap.put("active", true);
 		if (addressInput != null) {
 			if (StringUtils.isBlank(addressInput.getTenantId())) {
 				addressInput.setTenantId(tenantId);
@@ -242,6 +293,24 @@ public class UserIdentityResolutionService {
 			throw new CustomException(PTRConstants.USER_CREATE_FAILED, PTRConstants.USER_CREATE_FAILED_MESSAGE);
 		}
 		return response.getUser().get(0).getUuid();
+	}
+
+	private String formatDobForUser(String dob) {
+		if (StringUtils.isBlank(dob)) {
+			throw new CustomException(PTRConstants.APPLICANT_DOB_REQUIRED,
+					PTRConstants.APPLICANT_DOB_REQUIRED_MESSAGE);
+		}
+		try {
+			LocalDate parsedDob = LocalDate.parse(dob);
+			if (parsedDob.isAfter(LocalDate.now())) {
+				throw new CustomException(PTRConstants.INVALID_APPLICANT_DOB,
+						PTRConstants.INVALID_APPLICANT_DOB_MESSAGE);
+			}
+			return parsedDob.format(EGOV_USER_DOB_FORMATTER);
+		} catch (DateTimeParseException e) {
+			throw new CustomException(PTRConstants.INVALID_APPLICANT_DOB,
+					PTRConstants.INVALID_APPLICANT_DOB_MESSAGE);
+		}
 	}
 
 	private void addUserDefaultFields(User userInput, String stateTenantId) {
@@ -295,10 +364,20 @@ public class UserIdentityResolutionService {
 
 	private List<CitizenUser> searchUsers(RequestInfo requestInfo, String tenantId, String mobileNumber, String name,
 			List<String> uuids) {
+		return searchUsers(requestInfo, tenantId, mobileNumber, name, uuids, null);
+	}
+
+	private List<CitizenUser> searchUsersByUsername(RequestInfo requestInfo, String tenantId, String username) {
+		return searchUsers(requestInfo, tenantId, null, null, null, username);
+	}
+
+	private List<CitizenUser> searchUsers(RequestInfo requestInfo, String tenantId, String mobileNumber, String name,
+			List<String> uuids, String username) {
 		Map<String, Object> searchRequest = new LinkedHashMap<>();
 		searchRequest.put("RequestInfo", requestInfo);
 		searchRequest.put("tenantId", tenantId);
 		searchRequest.put("mobileNumber", StringUtils.trimToNull(mobileNumber));
+		searchRequest.put("userName", StringUtils.trimToNull(username));
 		searchRequest.put("name", StringUtils.trimToNull(name));
 		searchRequest.put("userType", PTRConstants.CITIZEN);
 		if (!CollectionUtils.isEmpty(uuids)) {
@@ -307,7 +386,10 @@ public class UserIdentityResolutionService {
 		StringBuilder uri = new StringBuilder(config.getUserHost()).append(config.getUserSearchEndpoint());
 		CitizenSearchResponse response = serviceRequestRepository.fetchResult(uri, searchRequest)
 				.map(r -> objectMapper.convertValue(r, CitizenSearchResponse.class)).orElse(null);
-		return response != null && response.getUser() != null ? response.getUser() : Collections.emptyList();
+		if (response == null || response.getUser() == null) {
+			throw new CustomException("USER_SEARCH_FAILED", "Invalid response from egov-user search");
+		}
+		return response.getUser();
 	}
 
 	/**
