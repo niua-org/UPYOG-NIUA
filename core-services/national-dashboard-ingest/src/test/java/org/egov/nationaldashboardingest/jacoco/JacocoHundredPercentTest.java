@@ -292,6 +292,9 @@ class JacocoHundredPercentTest {
         assertFalse((Boolean) ReflectionTestUtils.invokeMethod(validator, "isTenantMatchingMigratedList",
                 "pb.amritsar", "Punjab",
                 List.of(Map.of("code", "other", "stateName", "Punjab"))));
+        assertFalse((Boolean) ReflectionTestUtils.invokeMethod(validator, "isTenantMatchingMigratedList",
+                "pb.amritsar", "Punjab",
+                List.of(Map.of("code", "pb.amritsar", "stateName", "Karnataka"))));
 
         Set<String> usage = new HashSet<>(Set.of("Residential"));
         assertTrue((Boolean) ReflectionTestUtils.invokeMethod(validator, "allUsagesValid", usage, usage));
@@ -313,6 +316,7 @@ class JacocoHundredPercentTest {
         JsonProcessorUtil json = new JsonProcessorUtil();
         assertEquals(9223372036854775806L,
                 json.convertJsonNodeToNativeType(new ObjectMapper().readTree("9223372036854775806")));
+        assertEquals(3.14d, json.convertJsonNodeToNativeType(new ObjectMapper().readTree("3.14")));
 
         ApplicationProperties props = NationalDashboardTestFixtures.minimalApplicationProperties();
         ExcelUtil excelUtil = new ExcelUtil(mock(org.egov.nationaldashboardingest.service.StateListDB.class), props);
@@ -341,6 +345,7 @@ class JacocoHundredPercentTest {
         Map<String, Object> tenant = new HashMap<>();
         tenant.put("nationalInfoUser", List.of(
                 Map.of("stateCode", "SKIP"),
+                Map.of("emailId", "orphan@example.com"),
                 Map.of(
                         "stateCode", "PB",
                         "emailId", "pb@example.com",

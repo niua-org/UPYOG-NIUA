@@ -23,11 +23,11 @@ public class JsonProcessorUtil {
         } else if (value.getNodeType() == JsonNodeType.NUMBER) {
             if (value.numberType() == JsonParser.NumberType.INT) {
                 return Integer.valueOf(value.asInt());
-            } else if (value.numberType() == JsonParser.NumberType.LONG) {
-                return Long.valueOf(value.asLong());
-            } else if (value.numberType() == JsonParser.NumberType.DOUBLE) {
-                return Double.valueOf(value.asDouble());
             }
+            if (value.numberType() == JsonParser.NumberType.LONG) {
+                return Long.valueOf(value.asLong());
+            }
+            return Double.valueOf(value.asDouble());
         } else if (value.getNodeType() == JsonNodeType.BOOLEAN) {
             return Boolean.valueOf(value.asBoolean());
         }

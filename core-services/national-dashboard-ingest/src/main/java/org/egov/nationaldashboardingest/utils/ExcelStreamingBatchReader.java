@@ -84,7 +84,7 @@ public class ExcelStreamingBatchReader {
                 }
 
                 List<IngestRowData> dataRows = parseDataRowsFromRow(row, commonRequestInfoHolder);
-                if (dataRows != null && !dataRows.isEmpty()) {
+                if (!dataRows.isEmpty()) {
                     for (IngestRowData rowData : dataRows) {
                         currentBatch.add(rowData);
                         totalRowsProcessed++;
@@ -144,7 +144,7 @@ public class ExcelStreamingBatchReader {
                     if (cellValue.contains("\"Data\"") || cellValue.contains("\"data\"") || cellValue.contains("\"RequestInfo\"")) {
                         try {
                             IngestRequest ingestRequest = objectMapper.readValue(cellValue, IngestRequest.class);
-                            if (ingestRequest != null && ingestRequest.getIngestData() != null && !ingestRequest.getIngestData().isEmpty()) {
+                            if (ingestRequest.getIngestData() != null && !ingestRequest.getIngestData().isEmpty()) {
 
                                 // Pick common RequestInfo from the 1st row object of the Excel file
                                 if (ingestRequest.getRequestInfo() != null && commonRequestInfoHolder.get() == null) {
@@ -173,7 +173,7 @@ public class ExcelStreamingBatchReader {
 
                     try {
                         Data dataObj = objectMapper.readValue(cellValue, Data.class);
-                        if (dataObj != null && (dataObj.getDate() != null || dataObj.getUlb() != null)) {
+                        if (dataObj.getDate() != null || dataObj.getUlb() != null) {
                             return Collections.singletonList(IngestRowData.builder()
                                     .requestInfo(commonRequestInfoHolder.get())
                                     .data(dataObj)
