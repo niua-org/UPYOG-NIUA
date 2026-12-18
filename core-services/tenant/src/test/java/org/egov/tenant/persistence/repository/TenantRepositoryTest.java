@@ -3,10 +3,9 @@ package org.egov.tenant.persistence.repository;
 import org.egov.tenant.domain.model.City;
 import org.egov.tenant.domain.model.Tenant;
 import org.egov.tenant.domain.model.TenantSearchCriteria;
-import org.egov.tenant.domain.model.TenantType;
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
@@ -14,7 +13,7 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.ResultSetExtractor;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.test.context.jdbc.Sql;
-import org.springframework.test.context.junit4.SpringRunner;
+import org.springframework.test.context.junit.jupiter.SpringExtension;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -25,14 +24,13 @@ import java.util.Map;
 
 import static java.util.Arrays.asList;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.egov.tenant.persistence.entity.Tenant.*;
-import static org.junit.Assert.assertEquals;
+import static org.egov.tenant.persistence.entity.TenantSqlNames.*;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-@RunWith(SpringRunner.class)
+@ExtendWith(SpringExtension.class)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
-public class TenantRepositoryTest {
+class TenantRepositoryTest {
     private static final List<String> TENANT_CODES = asList("AP.KURNOOL");
 
     @MockBean
@@ -43,14 +41,14 @@ public class TenantRepositoryTest {
 
     private TenantRepository tenantRepository;
 
-    @Before
-    public void setUp() throws Exception {
+    @BeforeEach
+    void setUp() {
         tenantRepository = new TenantRepository(cityRepository, namedParameterJdbcTemplate);
     }
 
     @Test
     @Sql(scripts = {"/sql/clearCity.sql", "/sql/clearTenant.sql", "/sql/insertTenantData.sql","/sql/updateTenantData.sql"})
-    public void test_should_retrieve_tenant() throws Exception {
+    public void test_should_retrieve_tenant() {
         TenantSearchCriteria tenantSearchCriteria = TenantSearchCriteria.builder()
             .tenantCodes(TENANT_CODES)
             .build();
@@ -63,13 +61,13 @@ public class TenantRepositoryTest {
 
         List<Tenant> tenants = tenantRepository.find(tenantSearchCriteria);
 
-        assertThat(tenants.size()).isEqualTo(1);
+        assertThat(tenants).hasSize(1);
 
     }
 
     @Test
     @Sql(scripts = {"/sql/clearCity.sql", "/sql/clearTenant.sql", "/sql/insertTenantData.sql","/sql/updateTenantData.sql"})
-    public void test_should_return_all_tenants() throws Exception {
+    public void test_should_return_all_tenants() {
         TenantSearchCriteria tenantSearchCriteria = TenantSearchCriteria.builder()
             .tenantCodes(null)
             .build();
@@ -80,13 +78,13 @@ public class TenantRepositoryTest {
 
         List<Tenant> tenants = tenantRepository.find(tenantSearchCriteria);
 
-        assertThat(tenants.size()).isEqualTo(2);
+        assertThat(tenants).hasSize(2);
 
     }
 
     @Test
     @Sql(scripts = {"/sql/clearCity.sql", "/sql/clearTenant.sql", "/sql/insertTenantData.sql"})
-    public void test_should_return_count_of_tenants_with_given_tenantCode_matching() throws Exception {
+    public void test_should_return_count_of_tenants_with_given_tenantCode_matching() {
 
         Long count = tenantRepository.isTenantPresent("AP.KURNOOL");
         assertThat(count).isEqualTo(1L);
@@ -94,15 +92,15 @@ public class TenantRepositoryTest {
 
     @Test
     @Sql(scripts = {"/sql/clearCity.sql", "/sql/clearTenant.sql", "/sql/insertTenantData.sql"})
-    public void test_should_return_zero_when_tenant_does_not_exist_for_the_given_tenantCode() throws Exception {
+    public void test_should_return_zero_when_tenant_does_not_exist_for_the_given_tenantCode() {
 
         Long count = tenantRepository.isTenantPresent("NON.EXISTENT");
-        assertThat(count).isEqualTo(0L);
+        assertThat(count).isZero();
     }
 
     @Test
     @Sql(scripts = {"/sql/clearCity.sql", "/sql/clearTenant.sql"})
-    public void test_should_save_tenant() throws Exception {
+    public void test_should_save_tenant() {
         City city = City.builder().id(1L).build();
 
         Tenant tenant = Tenant.builder()
@@ -126,24 +124,24 @@ public class TenantRepositoryTest {
 
         List<Map<String, Object>> result = namedParameterJdbcTemplate.query("SELECT * FROM tenant", new TenantResultExtractor());
         Map<String, Object> row = result.get(0);
-        assertThat(row.get(ID)).isEqualTo(1L);
-        assertThat(row.get(CODE)).isEqualTo("AP.KURNOOL");
-        assertThat(row.get(NAME)).isEqualTo("kurnool");
-        assertThat(row.get(DESCRIPTION)).isEqualTo("description");
-        assertThat(row.get(DOMAIN_URL)).isEqualTo("http://egov.ap.gov.in/kurnool");
-        assertThat(row.get(LOGO_ID)).isEqualTo("d45d7118-2013-11e7-93ae-92361f002671");
-        assertThat(row.get(IMAGE_ID)).isEqualTo("8716872c-cd50-4fbb-a0d6-722e6bc9c143");
-        assertThat(row.get(TYPE)).isEqualTo("CITY");
-        assertThat(row.get(CREATED_BY)).isEqualTo(1L);
-        assertThat(row.get(CREATED_DATE)).isNotNull();
-        assertThat(row.get(LAST_MODIFIED_BY)).isEqualTo(1L);
-        assertThat(row.get(LAST_MODIFIED_DATE)).isNotNull();
-        assertThat(row.get(TWITTER_URL)).isNotNull();
-        assertThat(row.get(FACEBOOK_URL)).isNotNull();
-        assertThat(row.get(EMAILID)).isNotNull();
-        assertThat(row.get(ADDRESS)).isEqualTo("address");
-        assertThat(row.get(CONTACTNUMBER)).isEqualTo("contactNumber");
-        assertThat(row.get(HELPLINENUMBER)).isEqualTo("helpLineNumber");
+        assertThat(row).containsEntry(id, 1L);
+        assertThat(row).containsEntry(code, "AP.KURNOOL");
+        assertThat(row).containsEntry(name, "kurnool");
+        assertThat(row).containsEntry(description, "description");
+        assertThat(row).containsEntry(domainUrl, "http://egov.ap.gov.in/kurnool");
+        assertThat(row).containsEntry(logoId, "d45d7118-2013-11e7-93ae-92361f002671");
+        assertThat(row).containsEntry(imageId, "8716872c-cd50-4fbb-a0d6-722e6bc9c143");
+        assertThat(row).containsEntry(type, "CITY");
+        assertThat(row).containsEntry(createdBy, 1L);
+        assertThat(row.get(createdDate)).isNotNull();
+        assertThat(row).containsEntry(lastModifiedBy, 1L);
+        assertThat(row.get(lastModifiedDate)).isNotNull();
+        assertThat(row.get(twitterUrl)).isNotNull();
+        assertThat(row.get(facebookUrl)).isNotNull();
+        assertThat(row.get(emailId)).isNotNull();
+        assertThat(row).containsEntry(address, "address");
+        assertThat(row).containsEntry(contactNumber, "contactNumber");
+        assertThat(row).containsEntry(helplineNumber, "helpLineNumber");
 
         verify(cityRepository).save(city, "AP.KURNOOL");
     }
@@ -154,24 +152,24 @@ public class TenantRepositoryTest {
             List<Map<String, Object>> rows = new ArrayList<>();
             while (resultSet.next()) {
                 Map<String, Object> row = new HashMap<String, Object>() {{
-                    put(ID, resultSet.getLong(ID));
-                    put(CODE, resultSet.getString(CODE));
-                    put(NAME, resultSet.getString(NAME));
-                    put(DESCRIPTION, resultSet.getString(DESCRIPTION));
-                    put(DOMAIN_URL, resultSet.getString(DOMAIN_URL));
-                    put(LOGO_ID, resultSet.getString(LOGO_ID));
-                    put(IMAGE_ID, resultSet.getString(IMAGE_ID));
-                    put(TYPE, resultSet.getString(TYPE));
-                    put(CREATED_BY, resultSet.getLong(CREATED_BY));
-                    put(CREATED_DATE, resultSet.getString(CREATED_DATE));
-                    put(LAST_MODIFIED_BY, resultSet.getLong(LAST_MODIFIED_BY));
-                    put(LAST_MODIFIED_DATE, resultSet.getString(LAST_MODIFIED_DATE));
-                    put(TWITTER_URL, resultSet.getString(TWITTER_URL));
-                    put(FACEBOOK_URL, resultSet.getString(FACEBOOK_URL));
-                    put(EMAILID ,resultSet.getString(EMAILID));
-                    put(ADDRESS,resultSet.getString(ADDRESS));
-                    put(CONTACTNUMBER,resultSet.getString(CONTACTNUMBER));
-                    put(HELPLINENUMBER,resultSet.getString(HELPLINENUMBER)); 
+                    put(id, resultSet.getLong(id));
+                    put(code, resultSet.getString(code));
+                    put(name, resultSet.getString(name));
+                    put(description, resultSet.getString(description));
+                    put(domainUrl, resultSet.getString(domainUrl));
+                    put(logoId, resultSet.getString(logoId));
+                    put(imageId, resultSet.getString(imageId));
+                    put(type, resultSet.getString(type));
+                    put(createdBy, resultSet.getLong(createdBy));
+                    put(createdDate, resultSet.getString(createdDate));
+                    put(lastModifiedBy, resultSet.getLong(lastModifiedBy));
+                    put(lastModifiedDate, resultSet.getString(lastModifiedDate));
+                    put(twitterUrl, resultSet.getString(twitterUrl));
+                    put(facebookUrl, resultSet.getString(facebookUrl));
+                    put(emailId ,resultSet.getString(emailId));
+                    put(address,resultSet.getString(address));
+                    put(contactNumber,resultSet.getString(contactNumber));
+                    put(helplineNumber,resultSet.getString(helplineNumber)); 
                 }};
 
                 rows.add(row);
@@ -183,7 +181,7 @@ public class TenantRepositoryTest {
     
     @Test
     @Sql(scripts = {"/sql/clearCity.sql", "/sql/clearTenant.sql","/sql/insertTenantData.sql"})
-    public void test_should_update_tenant() throws Exception {
+    public void test_should_update_tenant() {
         City city = City.builder().id(1L).build();
 
         Tenant expected = Tenant.builder()
@@ -204,7 +202,7 @@ public class TenantRepositoryTest {
             .build();
 
         Tenant actual=  tenantRepository.update(expected);
-        assertEquals(expected,actual);
+        assertThat(actual).usingRecursiveComparison().isEqualTo(expected);
        
     }
 

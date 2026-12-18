@@ -10,7 +10,6 @@ import static org.apache.commons.lang3.StringUtils.isEmpty;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-@EqualsAndHashCode
 public class City {
 
     private Long id;

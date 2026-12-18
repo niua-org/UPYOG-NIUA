@@ -10,6 +10,7 @@ info:
 schemes:
   - https
 basePath: /tenant
+# Canonical copy for API catalog: core-services/docs/tenant-contract.yml
 x-api-id: org.egov.tenant
 x-common-path: "https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml"
 paths:

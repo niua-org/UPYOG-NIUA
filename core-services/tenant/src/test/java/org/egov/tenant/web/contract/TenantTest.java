@@ -69,7 +69,7 @@ public class TenantTest {
 
         org.egov.tenant.domain.model.Tenant actualTenantModel = tenantContract.toDomain();
 
-        assertThat(actualTenantModel).isEqualTo(expectedTenantModel);
+        assertThat(actualTenantModel).usingRecursiveComparison().isEqualTo(expectedTenantModel);
 
     }
 

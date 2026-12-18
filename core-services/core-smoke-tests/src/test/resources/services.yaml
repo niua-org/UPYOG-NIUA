@@ -275,12 +275,12 @@ services:
     authPath: ""
     tenantPath: ""
   - name: tenant
-    basePath: ""
+    basePath: /tenant
     healthPath: ""
     versionPath: ""
     managementPath: ""
-    readPath: ""
-    writePath: ""
+    readPath: /v1/tenant/_search
+    writePath: /v1/tenant/_create
     authPath: ""
     tenantPath: ""
   - name: egov-url-shortening

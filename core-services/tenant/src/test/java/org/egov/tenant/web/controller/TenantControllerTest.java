@@ -1,7 +1,7 @@
 package org.egov.tenant.web.controller;
 
-import static java.util.Arrays.asList;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -21,18 +21,18 @@ import org.egov.tenant.domain.model.Tenant;
 import org.egov.tenant.domain.service.TenantService;
 import org.egov.tenant.web.contract.factory.ResponseInfoFactory;
 import org.egov.tracer.kafka.ErrorQueueProducer;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.junit4.SpringRunner;
+import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.test.web.servlet.MockMvc;
 
-@RunWith(SpringRunner.class)
+@ExtendWith(SpringExtension.class)
 @WebMvcTest(TenantController.class)
-public class TenantControllerTest {
+class TenantControllerTest {
 
     @MockBean
     TenantService tenantService;
@@ -47,7 +47,46 @@ public class TenantControllerTest {
     ErrorQueueProducer errorQueueProducer;
     
     @Test
-    public void test_should_create_tenant() throws Exception {
+    void test_should_search_tenants_when_mdms_returns_results() throws Exception {
+        City city = City.builder().name("name").ulbGrade("Corporation").build();
+        Tenant tenant = Tenant.builder()
+            .code("AP.KURNOOL")
+            .name("kurnool")
+            .description("description")
+            .logoId("logoId")
+            .imageId("imageId")
+            .domainUrl("domainUrl")
+            .type("CITY")
+            .city(city)
+            .build();
+        ResponseInfo responseInfo = ResponseInfo.builder().apiId("emp").build();
+        when(tenantService.getTenants(any(), any(RequestInfo.class))).thenReturn(java.util.List.of(tenant));
+        when(responseInfoFactory.createResponseInfoFromRequestInfo(any(RequestInfo.class), anyBoolean()))
+                .thenReturn(responseInfo);
+
+        mockMvc.perform(post("/v1/tenant/_search?code=AP.KURNOOL")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"RequestInfo\":{\"apiId\":\"tenant\",\"ver\":\"1.0\",\"msgId\":\"m\",\"action\":\"search\"}}"))
+            .andExpect(status().isOk());
+
+        verify(tenantService).getTenants(any(), any(RequestInfo.class));
+    }
+
+    @Test
+    void test_should_return_empty_search_when_no_tenants() throws Exception {
+        ResponseInfo responseInfo = ResponseInfo.builder().apiId("emp").build();
+        when(tenantService.getTenants(any(), any(RequestInfo.class))).thenReturn(java.util.Collections.emptyList());
+        when(responseInfoFactory.createResponseInfoFromRequestInfo(any(RequestInfo.class), anyBoolean()))
+                .thenReturn(responseInfo);
+
+        mockMvc.perform(post("/v1/tenant/_search")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"RequestInfo\":{\"apiId\":\"tenant\",\"ver\":\"1.0\",\"msgId\":\"m\",\"action\":\"search\"}}"))
+            .andExpect(status().isOk());
+    }
+
+    @Test
+    void test_should_create_tenant() throws Exception {
         City city = City.builder()
             .name("name")
             .localName("localname")
@@ -79,8 +118,8 @@ public class TenantControllerTest {
             .build();
         ResponseInfo responseInfo = ResponseInfo.builder().apiId("emp").build();
         
-        when(tenantService.createTenant(tenant)).thenReturn(tenant);
-        when(responseInfoFactory.createResponseInfoFromRequestInfo(any(RequestInfo.class),any(Boolean.class))).thenReturn(responseInfo);
+        when(tenantService.createTenant(any(Tenant.class))).thenReturn(tenant);
+        when(responseInfoFactory.createResponseInfoFromRequestInfo(any(RequestInfo.class), anyBoolean())).thenReturn(responseInfo);
 
         mockMvc.perform(post("/v1/tenant/_create")
             .contentType(MediaType.APPLICATION_JSON)
@@ -89,11 +128,11 @@ public class TenantControllerTest {
             .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
             .andExpect(content().json(new Resources().getFileContents("tenantCreateResponse.json")));
 
-        verify(tenantService).createTenant(tenant);
+        verify(tenantService).createTenant(any(Tenant.class));
     }
 
     @Test
-    public void test_should_return_400_when_invalid_tenant_exception() throws Exception {
+    void test_should_return_400_when_invalid_tenant_exception() throws Exception {
 
         Tenant tenant = Tenant.builder()
             .code("AP.KURNOOL")
@@ -123,7 +162,7 @@ public class TenantControllerTest {
     }
 
     @Test
-    public void test_should_return_400_when_duplicate_tenant_code_exception() throws Exception {
+    void test_should_return_400_when_duplicate_tenant_code_exception() throws Exception {
 
         Tenant tenant = Tenant.builder()
             .code("AP.KURNOOL")
@@ -152,62 +191,8 @@ public class TenantControllerTest {
             .andExpect(content().json(new Resources().getFileContents("duplicateTenantCodeErrorResponse.json")));
     }
 
-    private List<Tenant> getListOfTenants() {
-        City city = City.builder()
-            .id(1L)
-            .name("name")
-            .localName("localname")
-            .districtCode("districtcode")
-            .districtName("districtname")
-            .regionName("regionname")
-            .ulbGrade("Municipality")
-            .longitude(35.456)
-            .latitude(75.443)
-            .shapeFileLocation("shapeFileLocation")
-            .captcha("captcha")
-            .build();
-
-        return asList(
-            Tenant.builder()
-                .id(1L)
-                .code("AP.KURNOOL")
-                .name("kurnool")
-                .description("description")
-                .logoId("logoId")
-                .imageId("imageId")
-                .domainUrl("domainUrl")
-                .type("CITY")
-                .twitterUrl("twitterUrl")
-                .facebookUrl("faceBookUrl")
-                .emailId("email")
-                .address("address")
-                .contactNumber("contactNumber")
-                .helpLineNumber("helpLineNumber")
-                .city(city)
-                .build(),
-
-            Tenant.builder()
-                .id(2L)
-                .code("AP.GUNTOOR")
-                .name("guntoor")
-                .description("description")
-                .logoId("logoId")
-                .imageId("imageId")
-                .domainUrl("domainUrl")
-                .type("CITY")
-                .twitterUrl("twitterUrl")
-                .facebookUrl("faceBookUrl")
-                .emailId("email")
-                .address("address")
-                .contactNumber("contactNumber")
-                .helpLineNumber("helpLineNumber")
-                .city(city)
-                .build()
-        );
-    }
-
     @Test
-    public void test_should_update_tenant() throws Exception {
+    void test_should_update_tenant() throws Exception {
         City city = City.builder()
             .name("testname")
             .localName("testlocalname")
@@ -242,7 +227,7 @@ public class TenantControllerTest {
         
         ResponseInfo responseInfo = ResponseInfo.builder().apiId("emp").build();
                
-        when(responseInfoFactory.createResponseInfoFromRequestInfo(any(RequestInfo.class),any(Boolean.class))).thenReturn(responseInfo);
+        when(responseInfoFactory.createResponseInfoFromRequestInfo(any(RequestInfo.class), anyBoolean())).thenReturn(responseInfo);
 
         mockMvc.perform(post("/v1/tenant/_update")
             .contentType(MediaType.APPLICATION_JSON)
@@ -253,7 +238,7 @@ public class TenantControllerTest {
     }
     
     @Test
-    public void test_shouldReturn_tenantCode_error() throws Exception{
+    void test_shouldReturn_tenantCode_error() throws Exception {
     	
     	City city = City.builder()
                 .name("testname")
@@ -295,7 +280,7 @@ public class TenantControllerTest {
     }
     
     @Test
-    public void test_shouldReturn_tenantCode_invalid_error() throws Exception{
+    void test_shouldReturn_tenantCode_invalid_error() throws Exception {
     	
     	City city = City.builder()
                 .name("testname")

@@ -35,11 +35,11 @@ public class CityTest {
 
         org.egov.tenant.domain.model.City domain = cityContract.toDomain();
 
-        assertThat(domain).isEqualTo(expectedCityModel);
+        assertThat(domain).usingRecursiveComparison().isEqualTo(expectedCityModel);
     }
 
     @Test
-    public void test_should_convert_from_domain_to_contract() throws Exception {
+    public void test_should_convert_from_domain_to_contract() {
         org.egov.tenant.domain.model.City cityModel = org.egov.tenant.domain.model.City.builder()
             .name("Bengaluru")
             .localName("localname")

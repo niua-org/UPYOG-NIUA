@@ -17,7 +17,7 @@ import java.sql.SQLException;
 import java.util.*;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.egov.tenant.persistence.entity.City.*;
+import static org.egov.tenant.persistence.entity.CitySqlNames.*;
 
 @RunWith(SpringRunner.class)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
@@ -29,7 +29,7 @@ public class CityRepositoryTest {
     private NamedParameterJdbcTemplate namedParameterJdbcTemplate;
 
     @Before
-    public void setUp() throws Exception {
+    public void setUp() {
         cityRepository = new CityRepository(namedParameterJdbcTemplate);
     }
 
@@ -55,25 +55,23 @@ public class CityRepositoryTest {
         List<Map<String, Object>> result = namedParameterJdbcTemplate.query("SELECT * FROM city", new CityResultExtractor());
 
         Map<String, Object> row = result.get(0);
-        assertThat(row.get(ID)).isEqualTo(1L);
-        assertThat(row.get(NAME)).isEqualTo("Bengaluru");
-        assertThat(row.get(LOCAL_NAME)).isEqualTo("local name");
-        assertThat(row.get(DISTRICT_CODE)).isEqualTo("AB");
-        assertThat(row.get(DISTRICT_NAME)).isEqualTo("district");
-        assertThat(row.get(REGION_NAME)).isEqualTo("region name");
-        assertThat(row.get(ULB_GRADE)).isEqualTo("municipality");
-        assertThat(row.get(SHAPEFILE_LOCATION)).isEqualTo("shapeFileLocation");
-        assertThat(row.get(CAPTCHA)).isEqualTo("captcha");
-        assertThat(row.get(CODE)).isEqualTo("code");
+        assertThat(row).containsEntry(id, 1L);
+        assertThat(row).containsEntry(name, "Bengaluru");
+        assertThat(row).containsEntry(localName, "local name");
+        assertThat(row).containsEntry(districtCode, "AB");
+        assertThat(row).containsEntry(districtName, "district");
+        assertThat(row).containsEntry(regionName, "region name");
+        assertThat(row).containsEntry(ulbGrade, "municipality");
+        assertThat(row).containsEntry(shapeFileLocation, "shapeFileLocation");
+        assertThat(row).containsEntry(captcha, "captcha");
+        assertThat(row).containsEntry(code, "code");
     }
 
     @Test
     @Sql(scripts = {"/sql/clearCity.sql", "/sql/clearTenant.sql", "/sql/insertTenantData.sql", "/sql/insertCityData.sql", "/sql/updateCityData.sql"})
     public void test_should_retrieve_city() {
         City city = cityRepository.find("AP.KURNOOL");
-        Calendar calendar = Calendar.getInstance();
-        calendar.set(1990, Calendar.JULY, 23, 0, 0, 0);
-        Date date = calendar.getTime();
+        long expectedMillis = java.time.Instant.parse("1990-07-23T00:00:00Z").toEpochMilli();
 
         assertThat(city.getId()).isEqualTo(1L);
         assertThat(city.getName()).isEqualTo("Bengaluru");
@@ -86,7 +84,7 @@ public class CityRepositoryTest {
         assertThat(city.getTenantCode()).isEqualTo("AP.KURNOOL");
         assertThat(city.getUlbGrade()).isEqualTo("Municipality");
         assertThat(city.getCreatedBy()).isEqualTo(1L);
-        assertThat(city.getCreatedDate()).isInSameSecondAs(date);
+        assertThat(city.getCreatedDate().getTime()).isEqualTo(expectedMillis);
         assertThat(city.getLastModifiedBy()).isEqualTo(1L);
         assertThat(city.getShapeFileLocation()).isEqualTo("shapeFileLocation");
         assertThat(city.getCaptcha()).isEqualTo("captcha");
@@ -99,23 +97,23 @@ public class CityRepositoryTest {
             List<Map<String, Object>> rows = new ArrayList<>();
             while (resultSet.next()) {
                 Map<String, Object> row = new HashMap<String, Object>() {{
-                    put(ID, resultSet.getLong(ID));
-                    put(NAME, resultSet.getString(NAME));
-                    put(LOCAL_NAME, resultSet.getString(LOCAL_NAME));
-                    put(DISTRICT_CODE, resultSet.getString(DISTRICT_CODE));
-                    put(DISTRICT_NAME, resultSet.getString(DISTRICT_NAME));
-                    put(REGION_NAME, resultSet.getString(REGION_NAME));
-                    put(LONGITUDE, resultSet.getDouble(LONGITUDE));
-                    put(LATITUDE, resultSet.getDouble(LATITUDE));
-                    put(TENANT_CODE, resultSet.getString(TENANT_CODE));
-                    put(ULB_GRADE, resultSet.getString(ULB_GRADE));
-                    put(CREATED_BY, resultSet.getLong(CREATED_BY));
-                    put(CREATED_DATE, resultSet.getString(CREATED_DATE));
-                    put(LAST_MODIFIED_BY, resultSet.getLong(LAST_MODIFIED_BY));
-                    put(LAST_MODIFIED_DATE, resultSet.getString(LAST_MODIFIED_DATE));
-                    put(SHAPEFILE_LOCATION, resultSet.getString(SHAPEFILE_LOCATION));
-                    put(CAPTCHA,resultSet.getString(CAPTCHA));    
-                    put(CODE,resultSet.getString(CODE));
+                    put(id, resultSet.getLong(id));
+                    put(name, resultSet.getString(name));
+                    put(localName, resultSet.getString(localName));
+                    put(districtCode, resultSet.getString(districtCode));
+                    put(districtName, resultSet.getString(districtName));
+                    put(regionName, resultSet.getString(regionName));
+                    put(longitude, resultSet.getDouble(longitude));
+                    put(latitude, resultSet.getDouble(latitude));
+                    put(tenantCode, resultSet.getString(tenantCode));
+                    put(ulbGrade, resultSet.getString(ulbGrade));
+                    put(createdBy, resultSet.getLong(createdBy));
+                    put(createdDate, resultSet.getString(createdDate));
+                    put(lastModifiedBy, resultSet.getLong(lastModifiedBy));
+                    put(lastModifiedDate, resultSet.getString(lastModifiedDate));
+                    put(shapeFileLocation, resultSet.getString(shapeFileLocation));
+                    put(captcha,resultSet.getString(captcha));    
+                    put(code,resultSet.getString(code));
                     
                 }};
 
@@ -148,16 +146,16 @@ public class CityRepositoryTest {
         List<Map<String, Object>> result = namedParameterJdbcTemplate.query("SELECT * FROM city", new CityResultExtractor());
 
         Map<String, Object> row = result.get(0);
-        assertThat(row.get(ID)).isEqualTo(1L);
-        assertThat(row.get(NAME)).isEqualTo("Hyderabad");
-        assertThat(row.get(LOCAL_NAME)).isEqualTo("local name1");
-        assertThat(row.get(DISTRICT_CODE)).isEqualTo("AB");
-        assertThat(row.get(DISTRICT_NAME)).isEqualTo("district");
-        assertThat(row.get(REGION_NAME)).isEqualTo("region name");
-        assertThat(row.get(ULB_GRADE)).isEqualTo("municipality");
-        assertThat(row.get(SHAPEFILE_LOCATION)).isNotNull();
-        assertThat(row.get(CAPTCHA)).isNotNull();
-        assertThat(row.get(CODE)).isNotNull();
+        assertThat(row).containsEntry(id, 1L);
+        assertThat(row).containsEntry(name, "Hyderabad");
+        assertThat(row).containsEntry(localName, "local name1");
+        assertThat(row).containsEntry(districtCode, "AB");
+        assertThat(row).containsEntry(districtName, "district");
+        assertThat(row).containsEntry(regionName, "region name");
+        assertThat(row).containsEntry(ulbGrade, "municipality");
+        assertThat(row.get(shapeFileLocation)).isNotNull();
+        assertThat(row.get(captcha)).isNotNull();
+        assertThat(row.get(code)).isNotNull();
         
     }
 

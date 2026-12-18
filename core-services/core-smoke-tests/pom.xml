@@ -24,6 +24,8 @@
         <assertj.version>3.27.3</assertj.version>
         <jackson.version>2.18.2</jackson.version>
         <snakeyaml.version>2.3</snakeyaml.version>
+        <spring-boot.version>3.4.4</spring-boot.version>
+        <tenant.version>0.0.1-SNAPSHOT</tenant.version>
         <!-- Default skips every test. -Psmoke is required to execute @Tag("smoke"). -->
         <surefire.excludedGroups>smoke</surefire.excludedGroups>
         <surefire.groups></surefire.groups>
@@ -68,6 +70,30 @@
             <groupId>org.yaml</groupId>
             <artifactId>snakeyaml</artifactId>
             <version>${snakeyaml.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <version>${spring-boot.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+            <version>${spring-boot.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>ch.qos.logback</groupId>
+            <artifactId>logback-classic</artifactId>
+            <version>1.5.18</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.egov</groupId>
+            <artifactId>tenant</artifactId>
+            <version>${tenant.version}</version>
             <scope>test</scope>
         </dependency>
     </dependencies>
@@ -126,6 +152,15 @@
                 <skipTests>false</skipTests>
                 <skipITs>false</skipITs>
                 <surefire.groups>smoke</surefire.groups>
+                <surefire.excludedGroups></surefire.excludedGroups>
+            </properties>
+        </profile>
+        <profile>
+            <id>tenant-offline-smoke</id>
+            <properties>
+                <skipTests>false</skipTests>
+                <skipITs>true</skipITs>
+                <surefire.groups>offline</surefire.groups>
                 <surefire.excludedGroups></surefire.excludedGroups>
             </properties>
         </profile>
