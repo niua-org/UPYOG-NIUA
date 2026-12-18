@@ -1,0 +1,185 @@
+swagger: '2.0'
+
+info:
+  version: '1.0.0'
+  title: GIS Service
+  description: |
+    Normalizes municipal service entities (Property, Asset, and future adapters) with point or polygon geometry.
+  contact:
+    name: UPYOG NUDM Team
+    email: cdg-contact@niua.org
+
+schemes:
+  - https
+  - http
+
+basePath: /gis-service
+x-api-id: org.egov.gis.service
+x-common-path: 'https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml'
+
+paths:
+  /gis/v1/business-services:
+    get:
+      summary: List registered municipal business services
+      description: Returns business service codes (for example PT, ASSET) that have a GIS adapter registered at runtime.
+      tags:
+        - Gis
+      responses:
+        '200':
+          description: Business service codes returned successfully
+          schema:
+            type: array
+            items:
+              type: string
+        '500':
+          description: Internal server error (empty body)
+
+  /gis/v1/{businessService}/points/_search:
+    post:
+      summary: Search entities with point geometry
+      description: |
+        The `businessService` path segment overrides any value in the request body.
+        On success the service enriches each entity's `attributes.pointGeometry` when missing.
+      tags:
+        - Gis
+      parameters:
+        - name: businessService
+          in: path
+          required: true
+          type: string
+          description: Municipal module code (PT, ASSET, ...)
+        - name: body
+          in: body
+          required: true
+          schema:
+            $ref: '#/definitions/GisRequest'
+      responses:
+        '200':
+          description: Entities with point geometry
+          schema:
+            $ref: '#/definitions/GisResponse'
+        '400':
+          description: Validation failure (missing RequestInfo or tenantId)
+          schema:
+            $ref: 'https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml#/definitions/ErrorRes'
+        '500':
+          description: Unhandled error during search (empty body)
+
+  /gis/v1/{businessService}/polygons/_search:
+    post:
+      summary: Search entities with polygon geometry
+      description: |
+        The `businessService` path segment overrides any value in the request body.
+        On success the service enriches each entity's `attributes.polygonGeometry` when missing.
+      tags:
+        - Gis
+      parameters:
+        - name: businessService
+          in: path
+          required: true
+          type: string
+        - name: body
+          in: body
+          required: true
+          schema:
+            $ref: '#/definitions/GisRequest'
+      responses:
+        '200':
+          description: Entities with polygon geometry
+          schema:
+            $ref: '#/definitions/GisResponse'
+        '400':
+          description: Validation failure
+          schema:
+            $ref: 'https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml#/definitions/ErrorRes'
+        '500':
+          description: Unhandled error during search (empty body)
+
+definitions:
+  GisRequest:
+    type: object
+    required:
+      - RequestInfo
+      - tenantId
+    properties:
+      RequestInfo:
+        $ref: 'https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml#/definitions/RequestInfo'
+      tenantId:
+        type: string
+        description: ULB tenant identifier
+      businessService:
+        type: string
+        description: Overwritten from the path parameter on search endpoints
+      searchCriteria:
+        type: object
+        description: Opaque key-value filters forwarded to the downstream municipal API
+        additionalProperties: true
+      entityIds:
+        type: array
+        items:
+          type: string
+      geometryType:
+        type: string
+        enum:
+          - point
+          - polygon
+        description: Set by the API from the path (points vs polygons search)
+      fromDate:
+        type: integer
+        format: int64
+        description: Epoch milliseconds; used when searchCriteria is empty
+      toDate:
+        type: integer
+        format: int64
+        description: Epoch milliseconds; used when searchCriteria is empty
+
+  GisResponse:
+    type: object
+    properties:
+      ResponseInfo:
+        $ref: 'https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml#/definitions/ResponseInfo'
+      tenantId:
+        type: string
+      businessService:
+        type: string
+      totalCount:
+        type: integer
+        format: int32
+      entities:
+        type: array
+        items:
+          $ref: '#/definitions/Entity'
+
+  Entity:
+    type: object
+    properties:
+      id:
+        type: string
+      applicationNumber:
+        type: string
+      tenantId:
+        type: string
+      status:
+        type: string
+      businessService:
+        type: string
+      address:
+        type: object
+        additionalProperties: true
+      additionalDetails:
+        type: object
+        additionalProperties: true
+      attributes:
+        type: object
+        description: Normalized module fields plus pointGeometry / polygonGeometry when present
+        additionalProperties: true
+      createdTime:
+        type: integer
+        format: int64
+      lastModifiedTime:
+        type: integer
+        format: int64
+      createdBy:
+        type: string
+      lastModifiedBy:
+        type: string
