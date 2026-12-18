@@ -11,7 +11,9 @@ export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
 mvn clean verify
 ```
 
-This runs **248** unit tests (Surefire), generates the JaCoCo report, and enforces **100% line and branch** coverage on the instrumented bundle (see `SONAR_EXCEPTIONS.md` for excludes).
+This runs **274** unit tests (Surefire), generates the JaCoCo report, and enforces **100% line and branch** coverage on the instrumented bundle (see `SONAR_EXCEPTIONS.md` for excludes).
+
+Decorator and contract coverage lives under `src/test/java/org/egov/infra/indexer/custom/**` and `web/contract/WebContractModelTest.java`; those packages are excluded from the enforcement bundle but exercised by unit tests.
 
 ## Offline MockMvc smoke tests (core-smoke-tests)
 
