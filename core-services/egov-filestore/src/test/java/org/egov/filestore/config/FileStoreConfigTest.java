@@ -35,4 +35,12 @@ class FileStoreConfigTest {
 		ReflectionTestUtils.invokeMethod(config, "enrichKeysetForFormats");
 		assertNotNull(ReflectionTestUtils.getField(config, "allowedKeySet"));
 	}
+
+	@Test
+	void enrichKeysetForFormats_skipsWhenMapUnset() {
+		FileStoreConfig config = new FileStoreConfig();
+		config.setAllowedFormatsMap(null);
+		ReflectionTestUtils.invokeMethod(config, "enrichKeysetForFormats");
+		assertEquals(null, ReflectionTestUtils.getField(config, "allowedKeySet"));
+	}
 }

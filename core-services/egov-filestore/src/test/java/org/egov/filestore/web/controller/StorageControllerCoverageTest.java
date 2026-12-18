@@ -23,7 +23,9 @@ import org.egov.tracer.model.CustomException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ByteArrayResource;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockMultipartFile;
 
@@ -101,6 +103,16 @@ class StorageControllerCoverageTest {
 	void getMetaData_nullThrowsNotFound() throws Exception {
 		when(storageService.retrieve(anyString(), anyString())).thenReturn(null);
 		assertThrows(CustomException.class, () -> controller.getMetaData("tenant", "id"));
+	}
+
+	@Test
+	void getFile_nullContentTypeUsesOctetStream() throws Exception {
+		org.egov.filestore.domain.model.Resource resource = new org.egov.filestore.domain.model.Resource(null,
+				"path/file.bin", new org.springframework.core.io.ByteArrayResource("x".getBytes()), "tenant", "1");
+		when(storageService.retrieve(anyString(), anyString())).thenReturn(resource);
+		ResponseEntity<org.springframework.core.io.Resource> entity = controller.getFile("tenant", "id");
+		assertEquals(MediaType.APPLICATION_OCTET_STREAM_VALUE,
+				entity.getHeaders().getFirst(HttpHeaders.CONTENT_TYPE));
 	}
 
 	@Test

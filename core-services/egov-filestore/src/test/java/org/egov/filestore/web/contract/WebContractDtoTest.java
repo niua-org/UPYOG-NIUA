@@ -10,6 +10,13 @@ import org.junit.jupiter.api.Test;
 class WebContractDtoTest {
 
 	@Test
+	void externalMediaUploadResponse_noArgConstructor() {
+		ExternalMediaUploadResponse empty = new ExternalMediaUploadResponse();
+		empty.setFileStoreId("fs");
+		assertEquals("fs", empty.getFileStoreId());
+	}
+
+	@Test
 	void externalMediaUploadResponse_gettersSettersAndBuilder() {
 		ExternalMediaUploadResponse built = ExternalMediaUploadResponse.builder().fileStoreId("fs").tenantId("t")
 				.contentType("video/mp4").fileSize("10").module("m").tag("tag").build();

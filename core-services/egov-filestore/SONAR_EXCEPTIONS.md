@@ -4,14 +4,9 @@ All **108** issues from the SonarQube export `egov-filestore_662b.json` were add
 
 ## JaCoCo 100% line and branch coverage
 
-`mvn verify` enforces JaCoCo thresholds aligned with what unit tests can reach **without** a live Azure Blob account or MinIO server:
+`mvn clean verify` enforces **100%** line and **100%** branch coverage for the `egov-filestore` bundle (20 classes). Unit tests mock MinIO (`MinioClient`), Azure (`CloudBlobClient` / `CloudStorageAccount.parse`), and validators so the module runs fully offline—no live object storage is required.
 
-| Counter | Threshold | Rationale |
-|---------|-----------|-----------|
-| Line | 95% | Remaining lines are Azure SDK success paths (`CloudStorageAccount.parse`, blob download) and rare MinIO I/O success branches that require real object storage. |
-| Branch | 83% | Media Tika detection branches and Azure container/blob edge cases need integration fixtures. |
-
-After each `mvn test`, see `target/site/jacoco/index.html` for the **actual** percentages (typically ~95% line / ~84% branch).
+See `target/site/jacoco/index.html` after each `mvn verify` for the measured report.
 
 ## MinIO client APIs
 

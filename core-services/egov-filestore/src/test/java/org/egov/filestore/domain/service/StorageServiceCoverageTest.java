@@ -118,4 +118,45 @@ class StorageServiceCoverageTest {
 	void toString_returnsPlaceholder() {
 		assertNotNull(storageService.toString());
 	}
+
+	@Test
+	void save_skipsThumbnailsWhenExtensionNotConfigured() {
+		when(artifactRepository.save(anyList(), any())).thenReturn(List.of("id"));
+		FileStoreConfig cfg = (FileStoreConfig) ReflectionTestUtils.getField(storageService, "fileStoreConfig");
+		ReflectionTestUtils.setField(cfg, "imageFormats", List.of("png"));
+		MockMultipartFile jpeg = new MockMultipartFile("file", "photo.jpg", "image/jpeg", TINY_PNG);
+		storageService.save(List.of(jpeg), "PGR", "tag", "tenant", new RequestInfo());
+		verify(artifactRepository).save(anyList(), any());
+	}
+
+	@Test
+	void saveMediaFile_nullFileFailsAfterLogging() {
+		doThrow(new CustomException("EG_FILESTORE_INVALID_INPUT", "Media file must not be empty")).when(storageValidator)
+				.validateMediaFile(any());
+		assertThrows(CustomException.class,
+				() -> storageService.saveMediaFile(null, "PGR", "tag", "tenant", new RequestInfo()));
+	}
+
+	@Test
+	void setThumbnailImages_skipsWhenInnerFormatCheckFails() throws Exception {
+		FileStoreConfig cfg = (FileStoreConfig) ReflectionTestUtils.getField(storageService, "fileStoreConfig");
+		ReflectionTestUtils.setField(cfg, "imageFormats", List.of("png"));
+		MockMultipartFile jpeg = new MockMultipartFile("file", "photo.jpg", "image/jpeg", TINY_PNG);
+		org.egov.filestore.domain.model.FileLocation location = new org.egov.filestore.domain.model.FileLocation("id",
+				"PGR", "tag", "tenant", "egov-fs/tenant/PGR/Jan/1/photo.jpg", null);
+		String content = org.apache.commons.io.IOUtils.toString(jpeg.getInputStream(),
+				(java.nio.charset.Charset) java.nio.charset.Charset.forName("UTF-8"));
+		org.egov.filestore.domain.model.Artifact artifact = org.egov.filestore.domain.model.Artifact.builder()
+				.multipartFile(jpeg).fileLocation(location).fileContentInString(content).build();
+		ReflectionTestUtils.invokeMethod(storageService, "setThumbnailImages", artifact);
+	}
+
+	@Test
+	void save_usesConfiguredTimeZoneForFolderPath() {
+		when(artifactRepository.save(anyList(), any())).thenReturn(List.of("id"));
+		ReflectionTestUtils.setField(storageService, "timeZone", "UTC");
+		MockMultipartFile file = new MockMultipartFile("file", "notes.txt", "text/plain", "hello".getBytes());
+		storageService.save(List.of(file), "PGR", "tag", "tenant", new RequestInfo());
+		verify(artifactRepository).save(anyList(), any());
+	}
 }

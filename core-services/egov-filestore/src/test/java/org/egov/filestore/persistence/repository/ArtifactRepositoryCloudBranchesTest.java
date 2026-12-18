@@ -68,6 +68,38 @@ class ArtifactRepositoryCloudBranchesTest {
 	}
 
 	@Test
+	void save_withRequestInfoButNoUserSkipsAuditFields() {
+		FileStoreJpaRepository jpa = mock(FileStoreJpaRepository.class);
+		CloudFilesManager manager = mock(CloudFilesManager.class);
+		MockMultipartFile multipart = new MockMultipartFile("f", "a.txt", "text/plain", "data".getBytes());
+		FileLocation location = new FileLocation("fs-id", "mod", "tag", "tenant", "bucket/a.txt", "minio");
+		Artifact domain = Artifact.builder().multipartFile(multipart).fileLocation(location).build();
+		when(jpa.saveAll(any())).thenReturn(List.of(org.egov.filestore.persistence.entity.Artifact.builder()
+				.fileStoreId("fs-id").build()));
+
+		ArtifactRepository repo = new ArtifactRepository(jpa, manager);
+		ReflectionTestUtils.setField(repo, "isAzureStorageEnabled", false);
+		repo.save(List.of(domain), new RequestInfo());
+		verify(jpa).saveAll(any());
+	}
+
+	@Test
+	void save_withoutAzureLeavesFileSourceFromArtifact() {
+		FileStoreJpaRepository jpa = mock(FileStoreJpaRepository.class);
+		CloudFilesManager manager = mock(CloudFilesManager.class);
+		MockMultipartFile multipart = new MockMultipartFile("f", "a.txt", "text/plain", "data".getBytes());
+		FileLocation location = new FileLocation("fs-id", "mod", "tag", "tenant", "bucket/a.txt", "minio");
+		Artifact domain = Artifact.builder().multipartFile(multipart).fileLocation(location).build();
+		when(jpa.saveAll(any())).thenReturn(List.of(org.egov.filestore.persistence.entity.Artifact.builder()
+				.fileStoreId("fs-id").fileName("bucket/a.txt").fileSource("minio").build()));
+
+		ArtifactRepository repo = new ArtifactRepository(jpa, manager);
+		ReflectionTestUtils.setField(repo, "isAzureStorageEnabled", false);
+		repo.save(List.of(domain), null);
+		verify(manager).saveFiles(any());
+	}
+
+	@Test
 	void save_persistsArtifactsAndSetsAzureSource() {
 		FileStoreJpaRepository jpa = mock(FileStoreJpaRepository.class);
 		CloudFilesManager manager = mock(CloudFilesManager.class);
