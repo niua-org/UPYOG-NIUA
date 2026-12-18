@@ -8,9 +8,17 @@ import org.springframework.context.annotation.Configuration;
 
 import java.util.List;
 
+/**
+ * OpenAPI / Swagger configuration for the Request Service API documentation.
+ */
 @Configuration
 public class SwaggerConfiguration {
 
+	/**
+	 * Builds the OpenAPI specification metadata and server base path for Request Service.
+	 *
+	 * @return configured {@link OpenAPI} instance
+	 */
 	@Bean
 	public OpenAPI customOpenAPI() {
 		return new OpenAPI()
