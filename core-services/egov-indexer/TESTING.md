@@ -1,27 +1,31 @@
 # egov-indexer tests
 
-Unit tests live in `src/test/java` and use JUnit 5, Mockito, and AssertJ. They do not start a Spring context and do not open network connections. Repositories and the Elasticsearch bulk client are mocked. `ArgumentCaptor` checks the URL and document passed to `BulkIndexer`.
+Unit tests live in `src/test/java` and use JUnit 5, Mockito, and AssertJ. They do not start a Spring application context. External systems (Elasticsearch, Kafka, MDMS, HTTP enrichment) are mocked.
 
-## Run
+## Run unit tests and coverage gate
 
-From `egov-indexer`:
+Use **Java 17** (`JAVA_HOME` pointing at OpenJDK 17). From `core-services/egov-indexer`:
 
 ```bash
-mvn -q test
+export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+mvn clean verify
 ```
 
-Surefire excludes classes named `*IT`. JaCoCo checks line coverage of `org.egov.infra.indexer.service` with a minimum of 0.10 when the check goal runs.
+This runs **248** unit tests (Surefire), generates the JaCoCo report, and enforces **100% line and branch** coverage on the instrumented bundle (see `SONAR_EXCEPTIONS.md` for excludes).
 
-## IndexerServiceTest
+## Offline MockMvc smoke tests (core-smoke-tests)
 
-| Test | Behaviour |
-| --- | --- |
-| `esIndexer_matchingTopic_postsBulkJson` | A versioned mapping matches the topic and the bulk document is posted. |
-| `validateAndIndex_nullOrEmptyJson_skipsIndexing` | Null or empty JSON is not sent to Elasticsearch. |
-| `esIndexer_bulkIndexerThrows_swallowsException` | A failure from the bulk client is caught inside `esIndexer`. |
-| `esIndexer_unknownTopic_doesNotIndex` | A mapping for a different topic does not index. |
-| `indexWithESId_nonLegacyHost_postsTypedIndexUrl` | A non-bulk document is posted to the typed `_index` URL. |
-| `indexProccessor_legacyConfigKey_skipsIndexing` | `LEGACYINDEX` does not call the bulk client. |
-| `indexProccessor_legacyElasticsearch_postsTypedBulkUrl` | Legacy Elasticsearch builds `/{index}/{type}/_bulk`. |
+Install the indexer artifact, then run the offline smoke group from `core-services/core-smoke-tests`:
 
-`BulkIndexer`, `IndexerApplicationRunnerImpl`, `DataTransformationService`, and `IndexerUtils` are mocked. `@Value` fields used by these tests are set directly on the service instance.
+```bash
+export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+cd core-services/egov-indexer && mvn -q install -DskipTests
+cd ../core-smoke-tests
+mvn test -DskipTests=false -Dsurefire.groups=egov-indexer-offline -Dsurefire.excludedGroups=smoke
+```
+
+**4** MockMvc tests in `EgovIndexerOfflineSmokeTest` cover `_index`, `_reindex`, and `_legacyindex` without a live UPYOG gateway or stack.
+
+## API contract
+
+REST shapes and error codes are documented in `core-services/docs/indexer-contract.yml` (server prefix `/egov-indexer/index-operations` on the gateway; controller mapping `/index-operations`).

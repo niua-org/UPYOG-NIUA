@@ -48,9 +48,9 @@ class LegacyIndexMessageListenerTest {
 	void onMessage_legacyTopic_delegatesToLegacyIndexService() throws Exception {
 		LegacyIndexRequest request = sampleLegacyRequest();
 		String payload = new ObjectMapper().writeValueAsString(request);
-		ConsumerRecord<String, String> record = new ConsumerRecord<>(LEGACY_TOPIC, 0, 0L, "key", payload);
+		ConsumerRecord<String, String> consumerRecord = new ConsumerRecord<>(LEGACY_TOPIC, 0, 0L, "key", payload);
 
-		listener.onMessage(record);
+		listener.onMessage(consumerRecord);
 
 		verify(legacyIndexService).beginLegacyIndex(any(LegacyIndexRequest.class));
 		verify(indexerService, never()).esIndexer(any(), any());
@@ -58,9 +58,9 @@ class LegacyIndexMessageListenerTest {
 
 	@Test
 	void onMessage_otherTopic_delegatesToIndexerService() throws Exception {
-		ConsumerRecord<String, String> record = new ConsumerRecord<>("save-service", 0, 0L, "key", "{\"id\":1}");
+		ConsumerRecord<String, String> consumerRecord = new ConsumerRecord<>("save-service", 0, 0L, "key", "{\"id\":1}");
 
-		listener.onMessage(record);
+		listener.onMessage(consumerRecord);
 
 		verify(indexerService).esIndexer("save-service", "{\"id\":1}");
 		verify(legacyIndexService, never()).beginLegacyIndex(any());
@@ -68,19 +68,19 @@ class LegacyIndexMessageListenerTest {
 
 	@Test
 	void onMessage_invalidLegacyPayload_doesNotPropagate() {
-		ConsumerRecord<String, String> record = new ConsumerRecord<>(LEGACY_TOPIC, 0, 0L, "key", "not-json");
+		ConsumerRecord<String, String> consumerRecord = new ConsumerRecord<>(LEGACY_TOPIC, 0, 0L, "key", "not-json");
 
-		listener.onMessage(record);
+		listener.onMessage(consumerRecord);
 
 		verify(legacyIndexService, never()).beginLegacyIndex(any());
 	}
 
 	@Test
 	void onMessage_indexerThrows_doesNotPropagate() throws Exception {
-		ConsumerRecord<String, String> record = new ConsumerRecord<>("other", 0, 0L, "key", "{}");
+		ConsumerRecord<String, String> consumerRecord = new ConsumerRecord<>("other", 0, 0L, "key", "{}");
 		doThrow(new RuntimeException("index failed")).when(indexerService).esIndexer("other", "{}");
 
-		listener.onMessage(record);
+		listener.onMessage(consumerRecord);
 
 		verify(indexerService).esIndexer("other", "{}");
 	}

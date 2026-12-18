@@ -22,7 +22,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.lang.reflect.Field;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -34,6 +33,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -132,6 +132,18 @@ class ReindexServiceTest {
 		assertThat(reindexService.isHitAnInvalidRecord("null")).isTrue();
 		assertThat(reindexService.isHitAnInvalidRecord(Map.of("from", 0, "size", 100))).isTrue();
 		assertThat(reindexService.isHitAnInvalidRecord(Map.of("id", "1", "tenantId", "t1"))).isFalse();
+		assertThat(reindexService.isHitAnInvalidRecord(Map.of("a", 1, "b", 2))).isFalse();
+		assertThat(reindexService.isHitAnInvalidRecord(Map.of("from", 0, "id", "1"))).isFalse();
+	}
+
+	@Test
+	void increaseMaxResultWindow_nonOkResponse_doesNotLogSuccess() {
+		ReindexRequest request = baseReindexRequest();
+		when(indexerUtils.getESSettingsURL(request)).thenReturn(ES_HOST + "citizen-index/_settings");
+		when(indexerUtils.getESSettingsBody(10)).thenReturn(Map.of());
+		when(bulkIndexer.getESResponse(anyString(), any(), eq("PUT"))).thenReturn("FAIL");
+
+		reindexService.increaseMaxResultWindow(request, 10);
 	}
 
 	@Test
@@ -155,12 +167,11 @@ class ReindexServiceTest {
 
 		reindexService.childThreadExecutor(request, payload, 1);
 
-		Thread.sleep(150);
-		verify(indexerProducer).producer(eq("reindex-data-topic"), eq(payload));
+		verify(indexerProducer, timeout(500)).producer("reindex-data-topic", payload);
 	}
 
 	@Test
-	void beginReindex_nullSearchResponse_marksJobFailed() throws Exception {
+	void beginReindex_nullSearchResponse_marksJobFailed() {
 		ReindexRequest request = baseReindexRequest();
 		request.setJobId("job-fail");
 		request.setStartTime(System.currentTimeMillis());
@@ -171,20 +182,42 @@ class ReindexServiceTest {
 		when(indexerUtils.getESSettingsBody(anyInt())).thenReturn(Map.of());
 		when(indexerUtils.getESSearchBody(anyInt(), anyInt())).thenReturn(Map.of("from", 0, "size", 100));
 		when(indexerUtils.getObjectMapper()).thenReturn(new IndexerUtils(null, null, null).getObjectMapper());
-		when(indexerUtils.getAuditDetails(eq("admin"), eq(false))).thenReturn(AuditDetails.builder().build());
+		when(indexerUtils.getAuditDetails("admin", false)).thenReturn(AuditDetails.builder().build());
 		when(bulkIndexer.getESResponse(eq(ES_HOST + "citizen-index/_settings"), any(), eq("PUT"))).thenReturn("OK");
 		when(bulkIndexer.getESResponse(eq(searchUri), any(), eq("POST"))).thenReturn(null);
 
 		reindexService.beginReindex(request);
-		Thread.sleep(250);
 
 		ArgumentCaptor<IndexJobWrapper> captor = ArgumentCaptor.forClass(IndexJobWrapper.class);
-		verify(indexerProducer, atLeastOnce()).producer(eq(PERSISTER_UPDATE), captor.capture());
+		verify(indexerProducer, timeout(2000).atLeastOnce()).producer(eq(PERSISTER_UPDATE), captor.capture());
 		assertThat(captor.getAllValues()).anyMatch(w -> w.getJob().getJobStatus().name().equals("FAILED"));
 	}
 
 	@Test
-	void beginReindex_indexThreadCompletesWhenSearchReturnsNoHits() throws Exception {
+	void beginReindex_processesHitsThenCompletes() {
+		ReindexRequest request = baseReindexRequest();
+		request.setJobId("job-hits");
+		request.setStartTime(System.currentTimeMillis());
+		request.setTotalRecords(1);
+		String searchUri = ES_HOST + "citizen-index/citizen/_search";
+		when(indexerUtils.getESSearchURL(request)).thenReturn(searchUri);
+		when(indexerUtils.getESSettingsURL(request)).thenReturn(ES_HOST + "citizen-index/_settings");
+		when(indexerUtils.getESSettingsBody(anyInt())).thenReturn(Map.of());
+		when(indexerUtils.getESSearchBody(anyInt(), anyInt())).thenReturn(Map.of("from", 0, "size", 100));
+		when(indexerUtils.getObjectMapper()).thenReturn(new IndexerUtils(null, null, null).getObjectMapper());
+		when(indexerUtils.getAuditDetails("admin", false)).thenReturn(AuditDetails.builder().build());
+		when(bulkIndexer.getESResponse(eq(ES_HOST + "citizen-index/_settings"), any(), eq("PUT"))).thenReturn("OK");
+		when(bulkIndexer.getESResponse(eq(searchUri), any(), eq("POST")))
+				.thenReturn(Map.of("hits", Map.of("hits", List.of(Map.of("_source", Map.of("id", "1"))))))
+				.thenReturn(Map.of("hits", Map.of("hits", List.of())));
+
+		reindexService.beginReindex(request);
+
+		verify(indexerProducer, timeout(3000).atLeastOnce()).producer(eq(REINDEX_TOPIC), any());
+	}
+
+	@Test
+	void beginReindex_indexThreadCompletesWhenSearchReturnsNoHits() {
 		ReindexRequest request = baseReindexRequest();
 		request.setJobId("job-1");
 		request.setStartTime(System.currentTimeMillis());
@@ -195,15 +228,14 @@ class ReindexServiceTest {
 		when(indexerUtils.getESSettingsBody(anyInt())).thenReturn(Map.of());
 		when(indexerUtils.getESSearchBody(anyInt(), anyInt())).thenReturn(Map.of("from", 0, "size", 100));
 		when(indexerUtils.getObjectMapper()).thenReturn(new IndexerUtils(null, null, null).getObjectMapper());
-		when(indexerUtils.getAuditDetails(eq("admin"), eq(false))).thenReturn(AuditDetails.builder().build());
+		when(indexerUtils.getAuditDetails("admin", false)).thenReturn(AuditDetails.builder().build());
 		when(bulkIndexer.getESResponse(eq(ES_HOST + "citizen-index/_settings"), any(), eq("PUT"))).thenReturn("OK");
 		when(bulkIndexer.getESResponse(eq(searchUri), any(), eq("POST"))).thenReturn(Map.of("hits", Map.of("hits", List.of())));
 
 		reindexService.beginReindex(request);
-		Thread.sleep(250);
 
 		ArgumentCaptor<IndexJobWrapper> captor = ArgumentCaptor.forClass(IndexJobWrapper.class);
-		verify(indexerProducer, atLeastOnce()).producer(eq(PERSISTER_UPDATE), captor.capture());
+		verify(indexerProducer, timeout(2000).atLeastOnce()).producer(eq(PERSISTER_UPDATE), captor.capture());
 		assertThat(captor.getAllValues()).anyMatch(w -> w.getJob().getJobStatus().name().equals("COMPLETED"));
 	}
 

@@ -300,18 +300,15 @@ public class IndexerUtils {
 		String[] idFormat = index.getId().split("[,]");
 		StringBuilder id = new StringBuilder();
 		try {
-			if (0 == idFormat.length) {
-				id.append(JsonPath.read(stringifiedObject, index.getId()).toString());
-			} else {
-				for (int j = 0; j < idFormat.length; j++) {
-					String fieldVaue = JsonPath.read(stringifiedObject, idFormat[j]);
-					if(fieldVaue !=null)
-						id.append(fieldVaue);
+			for (int j = 0; j < idFormat.length; j++) {
+				String fieldVaue = JsonPath.read(stringifiedObject, idFormat[j]);
+				if (fieldVaue != null) {
+					id.append(fieldVaue);
 				}
-				if(id.isEmpty()){
-					log.error("No id found at the given jsonpath: all id fields returned empty");
-					return null;
-				}
+			}
+			if (id.isEmpty()) {
+				log.error("No id found at the given jsonpath: all id fields returned empty");
+				return null;
 			}
 		} catch (Exception e) {
 			log.error("No id found at the given jsonpath: ", e);
@@ -474,8 +471,12 @@ public class IndexerUtils {
 
 	private String transformSingleElement(Index index, JSONArray kafkaJsonArray, int position) {
 		try {
+			if (kafkaJsonArray.isNull(position)) {
+				log.info("null json in kafkaJsonArray, index: {}", position);
+				return null;
+			}
 			Object element = kafkaJsonArray.get(position);
-			if (element == null || "null".equals(element.toString())) {
+			if ("null".equals(element.toString())) {
 				log.info("null json in kafkaJsonArray, index: {}", position);
 				return null;
 			}
@@ -526,10 +527,6 @@ public class IndexerUtils {
 		try {
 			String epochValue = jsonMapper
 					.writeValueAsString(JsonPath.read(context.jsonString(), index.getTimeStampField()));
-			if(null == epochValue) {
-				log.info("NULL found in place of timestamp field.");
-				return context;
-			}
 			Instant instant = Instant.ofEpochMilli(Long.parseLong(convertEpochToLong(epochValue)));
 			DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'")
 					.withZone(ZoneId.of(timezone));

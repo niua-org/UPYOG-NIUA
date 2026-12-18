@@ -92,7 +92,7 @@ class IndexerUtilsTest {
 
         @SuppressWarnings("unchecked")
         Map<String, Map<String, Long>> settings = (Map<String, Map<String, Long>>) indexerUtils.getESSettingsBody(1000);
-        assertThat(settings.get("index").get("max_result_window")).isEqualTo(51000L);
+        assertThat(settings).containsEntry("index", Map.of("max_result_window", 51000L));
     }
 
     @Test
@@ -133,7 +133,7 @@ class IndexerUtilsTest {
     }
 
     @Test
-    void buildUri_resolvesPathAndQueryFromKafkaJson() throws Exception {
+    void buildUri_resolvesPathAndQueryFromKafkaJson() {
         UriMapping mapping = UriMapping.builder()
                 .path("/resource/$tenant")
                 .pathParam("$.tenantId")

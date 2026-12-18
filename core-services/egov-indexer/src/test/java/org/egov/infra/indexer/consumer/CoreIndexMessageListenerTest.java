@@ -26,19 +26,19 @@ class CoreIndexMessageListenerTest {
 
     @Test
     void onMessage_validRecord_delegatesToIndexerService() throws Exception {
-        ConsumerRecord<String, String> record = new ConsumerRecord<>("save-service", 0, 0L, "key", "{\"id\":1}");
+        ConsumerRecord<String, String> consumerRecord = new ConsumerRecord<>("save-service", 0, 0L, "key", "{\"id\":1}");
 
-        listener.onMessage(record);
+        listener.onMessage(consumerRecord);
 
         verify(indexerService).esIndexer("save-service", "{\"id\":1}");
     }
 
     @Test
     void onMessage_indexerThrows_doesNotPropagate() throws Exception {
-        ConsumerRecord<String, String> record = new ConsumerRecord<>("save-service", 0, 0L, "key", "{}");
+        ConsumerRecord<String, String> consumerRecord = new ConsumerRecord<>("save-service", 0, 0L, "key", "{}");
         doThrow(new RuntimeException("index failed")).when(indexerService).esIndexer("save-service", "{}");
 
-        listener.onMessage(record);
+        listener.onMessage(consumerRecord);
 
         verify(indexerService).esIndexer("save-service", "{}");
     }

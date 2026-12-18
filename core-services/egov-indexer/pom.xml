@@ -172,7 +172,9 @@
             <exclude>**/custom/**</exclude>
             <exclude>**/web/models/**</exclude>
             <exclude>**/web/contract/**</exclude>
+            <exclude>**/models/**</exclude>
             <exclude>**/*Application*.class</exclude>
+            <exclude>**/*$*.class</exclude>
           </excludes>
         </configuration>
         <executions>
@@ -203,12 +205,12 @@
                     <limit>
                       <counter>LINE</counter>
                       <value>COVEREDRATIO</value>
-                      <minimum>0.37</minimum>
+                      <minimum>1.0</minimum>
                     </limit>
                     <limit>
                       <counter>BRANCH</counter>
                       <value>COVEREDRATIO</value>
-                      <minimum>0.28</minimum>
+                      <minimum>1.0</minimum>
                     </limit>
                   </limits>
                 </rule>
@@ -221,6 +223,7 @@
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-maven-plugin</artifactId>
         <configuration>
+          <classifier>boot</classifier>
           <excludes>
             <exclude>
               <groupId>org.projectlombok</groupId>

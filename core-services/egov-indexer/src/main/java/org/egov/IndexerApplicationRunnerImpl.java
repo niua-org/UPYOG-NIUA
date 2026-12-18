@@ -2,18 +2,19 @@ package org.egov;
 
 import java.io.File;
 import java.io.InputStream;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 
 import org.apache.tomcat.util.http.fileupload.IOUtils;
 import org.egov.infra.indexer.web.contract.Mapping;
 import org.egov.infra.indexer.web.contract.Services;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.*;
-import org.springframework.context.*;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.boot.SpringApplication;
+import org.springframework.context.ApplicationContext;
 import org.springframework.core.annotation.Order;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.ResourceLoader;
@@ -30,40 +31,33 @@ import lombok.extern.slf4j.Slf4j;
 @Order(1)
 public class IndexerApplicationRunnerImpl implements ApplicationRunner {
 
-	@Autowired
-	public static ResourceLoader resourceLoader;
+	private final ResourceLoader resourceLoader;
+	private final ApplicationContext applicationContext;
 
 	@Value("${egov.indexer.yml.repo.path}")
 	private String yamllist;
 
-	public static final Logger logger = LoggerFactory.getLogger(IndexerApplicationRunnerImpl.class);
+	private final ConcurrentHashMap<String, Mapping> mappingMaps = new ConcurrentHashMap<>();
+	private final ConcurrentHashMap<String, List<Mapping>> versionMap = new ConcurrentHashMap<>();
+	private final ConcurrentHashMap<String, List<String>> topicMap = new ConcurrentHashMap<>();
 
-	public static ConcurrentHashMap<String, Mapping> mappingMaps = new ConcurrentHashMap<>();
-
-	public static ConcurrentHashMap<String, List<Mapping>> versionMap = new ConcurrentHashMap<>();
-
-	public static ConcurrentHashMap<String, List<String>> topicMap = new ConcurrentHashMap<>();
-
-	@Autowired
-	private ApplicationContext applicationContext;
+	public IndexerApplicationRunnerImpl(ResourceLoader resourceLoader, ApplicationContext applicationContext) {
+		this.resourceLoader = resourceLoader;
+		this.applicationContext = applicationContext;
+	}
 
 	@Override
-	public void run(final ApplicationArguments applicationArguments) throws Exception {
+	public void run(final ApplicationArguments applicationArguments) {
 		try {
-			logger.info("Reading yaml files......");
+			log.info("Reading yaml files......");
 			readFiles();
 		} catch (Exception e) {
-			logger.error("Exception while loading yaml files: ", e);
+			log.error("Exception while loading yaml files: ", e);
 		}
 	}
 
-	public IndexerApplicationRunnerImpl(ResourceLoader resourceLoader) {
-		this.resourceLoader = resourceLoader;
-	}
-
-	//file types to be resolved have to be passed as comma separated types.
 	public List<String> resolveAllConfigFolders(List<String> listOfFiles, String fileTypesToResolve) {
-		List<String> fileList = new ArrayList<String>();
+		List<String> fileList = new ArrayList<>();
 		List<String> fileTypes = Arrays.asList(fileTypesToResolve.split("[,]"));
 
 		for (String listOfFile : listOfFiles) {
@@ -73,110 +67,110 @@ public class IndexerApplicationRunnerImpl implements ApplicationRunner {
 			} else {
 				fileList.addAll(getFilesInFolder(listOfFile, fileTypes));
 			}
-
 		}
 		return fileList;
 	}
 
-	public List<String> getFilesInFolder(String baseFolderPath,List<String> fileTypes) {
+	public List<String> getFilesInFolder(String baseFolderPath, List<String> fileTypes) {
 		File folder = new File(baseFolderPath);
 
-		if (!folder.exists())
+		if (!folder.exists()) {
 			throw new RuntimeException("Folder doesn't exists - " + baseFolderPath);
+		}
 
 		File[] listOfFiles = folder.listFiles();
-		List<String> configFolderList = new ArrayList<String>();
+		List<String> configFolderList = new ArrayList<>();
 
-		for (int i = 0; i < listOfFiles.length; i++) {
-			log.info("File " + listOfFiles[i].getName());
-			File file = listOfFiles[i];
+		if (listOfFiles == null) {
+			return configFolderList;
+		}
+
+		for (File file : listOfFiles) {
+			log.info("File {}", file.getName());
 			String name = file.getName();
 			String[] fileName = name.split("[.]");
 			if (fileTypes.contains(fileName[fileName.length - 1])) {
 				configFolderList.add(file.toURI().toString());
 			}
-
 		}
 		return configFolderList;
 	}
 
-
 	public void readFiles() {
-		ConcurrentHashMap<String, Mapping> mappingsMap = new ConcurrentHashMap<>();
-		ConcurrentHashMap<String, List<Mapping>> versionsMap = new ConcurrentHashMap<>();
-		ConcurrentHashMap<String, List<String>> topicsMap = new ConcurrentHashMap<>();
+		mappingMaps.clear();
+		versionMap.clear();
+		topicMap.clear();
 		ObjectMapper mapper = new ObjectMapper(new YAMLFactory());
-		Services service = null;
 		boolean failed = false;
 
 		try {
-			List<String> fileUrls = Arrays.asList(yamllist.split(","));
-			if (0 == fileUrls.size()) {
+			List<String> fileUrls = new ArrayList<>(Arrays.asList(yamllist.split(",")));
+			if (fileUrls.isEmpty()) {
 				fileUrls.add(yamllist);
 			}
 			String fileTypes = "yaml,yml";
 			List<String> ymlUrlS = resolveAllConfigFolders(fileUrls, fileTypes);
-			log.info(" These are all the files " + ymlUrlS);
+			log.info(" These are all the files {}", ymlUrlS);
 
-			if (ymlUrlS.size() == 0) {
+			if (ymlUrlS.isEmpty()) {
 				throw new RuntimeException("There are no config files loaded. Service cannot start");
 			}
 
 			for (String yamlLocation : ymlUrlS) {
-				logger.info("Reading....: " + yamlLocation);
+				log.info("Reading....: {}", yamlLocation);
 				Resource resource = resourceLoader.getResource(yamlLocation);
 				InputStream inputStream = null;
 				try {
-						inputStream = resource.getInputStream();
-						service = mapper.readValue(inputStream, Services.class);
-						String version = service.getServiceMaps().getVersion();
-						for (Mapping mapping : (service.getServiceMaps().getMappings())) {
-							 mappingsMap.put(mapping.getTopic(), mapping);
-							 if(!CollectionUtils.isEmpty(versionsMap.get(version))){
-							 	versionsMap.get(version).add(mapping);
-							 }else{
-							 	List<Mapping> mappings = new ArrayList<>();
-							 	mappings.add(mapping);
-							 	versionsMap.put(version, mappings);
-							 }
-							if (!CollectionUtils.isEmpty(topicsMap.get(mapping.getConfigKey().toString()))) {
-								List<String> topics = topicsMap.get(mapping.getConfigKey().toString());
-								topics.add(mapping.getTopic());
-								topicsMap.put(mapping.getConfigKey().toString(), topics);
-							} else {
-								List<String> topics = new ArrayList<String>();
-								topics.add(mapping.getTopic());
-								topicsMap.put(mapping.getConfigKey().toString(), topics);
-							}
+					inputStream = resource.getInputStream();
+					Services service = mapper.readValue(inputStream, Services.class);
+					String version = service.getServiceMaps().getVersion();
+					for (Mapping mapping : service.getServiceMaps().getMappings()) {
+						mappingMaps.put(mapping.getTopic(), mapping);
+						if (!CollectionUtils.isEmpty(versionMap.get(version))) {
+							versionMap.get(version).add(mapping);
+						} else {
+							List<Mapping> mappings = new ArrayList<>();
+							mappings.add(mapping);
+							versionMap.put(version, mappings);
 						}
-					} catch (Exception e) {
-						logger.error("Exception while fetching service map for: " + yamlLocation , e);
-						failed = true;
-					} finally {
-							IOUtils.closeQuietly(inputStream);
+						if (!CollectionUtils.isEmpty(topicMap.get(mapping.getConfigKey().toString()))) {
+							List<String> topics = topicMap.get(mapping.getConfigKey().toString());
+							topics.add(mapping.getTopic());
+							topicMap.put(mapping.getConfigKey().toString(), topics);
+						} else {
+							List<String> topics = new ArrayList<>();
+							topics.add(mapping.getTopic());
+							topicMap.put(mapping.getConfigKey().toString(), topics);
+						}
 					}
+				} catch (Exception e) {
+					log.error("Exception while fetching service map for: {}", yamlLocation, e);
+					failed = true;
+				} finally {
+					IOUtils.closeQuietly(inputStream);
+				}
 			}
 		} catch (Exception e) {
-			logger.error("Exception while loading yaml files: ", e);
+			log.error("Exception while loading yaml files: ", e);
 			failed = true;
 		}
 
-		mappingMaps = mappingsMap;
-		versionMap = versionsMap;
-		topicMap = topicsMap;
-
 		if (failed) {
-			log.error("Some of the config's file failed to Load. The service cannot be started");
-			SpringApplication.exit(applicationContext);
-			System.exit(1);
+			exitOnConfigFailure();
 		}
+	}
+
+	void exitOnConfigFailure() {
+		log.error("Some of the config's file failed to Load. The service cannot be started");
+		SpringApplication.exit(applicationContext);
+		System.exit(1);
 	}
 
 	public ConcurrentHashMap<String, Mapping> getMappingMaps() {
 		return mappingMaps;
 	}
 
-	public ConcurrentHashMap<String, List<Mapping> > getVersionMap(){
+	public ConcurrentHashMap<String, List<Mapping>> getVersionMap() {
 		return versionMap;
 	}
 

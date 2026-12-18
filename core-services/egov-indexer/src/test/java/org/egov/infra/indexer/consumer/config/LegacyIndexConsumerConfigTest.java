@@ -73,6 +73,12 @@ class LegacyIndexConsumerConfigTest {
         assertThat(newConfig().pauseContainer()).isFalse();
         setField(ok, "kafkaContainer", container);
         assertThat(ok.pauseContainer()).isTrue();
+        doThrow(new RuntimeException("stop")).when(container).stop();
+        assertThat(ok.pauseContainer()).isFalse();
+
+        config = spy(newConfig());
+        doThrow(new RuntimeException("start")).when(config).startContainer();
+        config.run(new DefaultApplicationArguments(new String[]{}));
 
         config = spy(newConfig());
         doReturn(false).when(config).startContainer();

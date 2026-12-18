@@ -119,6 +119,14 @@ class ReindexConsumerConfigTest {
         verify(config).startContainer();
     }
 
+    @Test
+    void run_whenStartThrows_isCaught() throws Exception {
+        ReindexConsumerConfig config = spy(newConfig());
+        doThrow(new RuntimeException("start")).when(config).startContainer();
+        config.run(new DefaultApplicationArguments(new String[]{}));
+        verify(config).startContainer();
+    }
+
     private ReindexConsumerConfig newConfig() throws Exception {
         ReindexConsumerConfig config = new ReindexConsumerConfig(errorHandler, listener, runner);
         setField(config, "brokerAddress", "localhost:9092");

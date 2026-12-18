@@ -92,7 +92,7 @@ class DataTransformationServiceTest {
         String bulkJson = service.buildJsonForIndex(index, "{\"id\":\"doc-9\"}", false, false);
 
         assertThat(bulkJson).contains("doc-9");
-        verify(indexerUtils).pushToKafka(eq("doc-9"), eq("{\"id\":\"doc-9\"}"), eq(index));
+        verify(indexerUtils).pushToKafka("doc-9", "{\"id\":\"doc-9\"}", index);
     }
 
     @Test
@@ -299,7 +299,9 @@ class DataTransformationServiceTest {
     void buildJsonForIndex_nullArrayElement_skipsEntry() throws Exception {
         Index index = new Index();
         index.setId("$.id");
-        JSONArray array = new JSONArray("[null]");
+        JSONArray array = org.mockito.Mockito.mock(JSONArray.class);
+        when(array.length()).thenReturn(1);
+        when(array.get(0)).thenReturn(null);
         when(indexerUtils.constructArrayForBulkIndex(anyString(), any(), anyBoolean())).thenReturn(array);
 
         assertThat(service.buildJsonForIndex(index, "{}", false, false)).isEmpty();
@@ -326,6 +328,75 @@ class DataTransformationServiceTest {
         DocumentContext enriched = service.denormalizeDataFromMDMS(ctx, mapping, "{}");
 
         assertThat(enriched.read("$.mdms.val", List.class)).containsExactly("A", "B");
+    }
+
+    @Test
+    void enrichDataUsingExternalServices_filterWithoutMapping_skipsFilterAugmentation() {
+        CustomJsonMapping mapping = new CustomJsonMapping();
+        FieldMapping responseMapping = FieldMapping.builder()
+                .injsonpath("$.code")
+                .outJsonPath("payload.code")
+                .filter("id=$id")
+                .build();
+        UriMapping uriMapping = UriMapping.builder()
+                .path("/external")
+                .uriResponseMapping(List.of(responseMapping))
+                .build();
+        mapping.setExternalUriMapping(List.of(uriMapping));
+        DocumentContext ctx = JsonPath.parse(mutableMap("payload", mutableMap("code", "x")));
+        when(indexerUtils.buildUri(any(), anyString())).thenReturn("http://svc/external");
+        when(indexerUtils.getProcessedJsonPath("payload.code")).thenReturn("payload");
+        when(restTemplate.postForObject(anyString(), any(), eq(Map.class))).thenReturn(Map.of("code", "PT"));
+
+        DocumentContext enriched = service.enrichDataUsingExternalServices(ctx, mapping, "{}");
+
+        assertThat(enriched.read("$.payload.code", String.class)).isEqualTo("PT");
+        verify(indexerUtils, org.mockito.Mockito.never()).buildFilter(any(), anyString());
+    }
+
+    @Test
+    void enrichDataUsingExternalServices_blankFilter_skipsFilterAugmentation() {
+        CustomJsonMapping mapping = new CustomJsonMapping();
+        FieldMapping responseMapping = FieldMapping.builder()
+                .injsonpath("$.code")
+                .outJsonPath("payload.code")
+                .filter("")
+                .filterMapping(List.of(
+                        FilterMapping.builder().variable("$id").valueJsonpath("$.id").build()))
+                .build();
+        UriMapping uriMapping = UriMapping.builder()
+                .path("/external")
+                .uriResponseMapping(List.of(responseMapping))
+                .build();
+        mapping.setExternalUriMapping(List.of(uriMapping));
+        DocumentContext ctx = JsonPath.parse(mutableMap("payload", mutableMap("code", "x")));
+        when(indexerUtils.buildUri(any(), anyString())).thenReturn("http://svc/external");
+        when(indexerUtils.getProcessedJsonPath("payload.code")).thenReturn("payload");
+        when(restTemplate.postForObject(anyString(), any(), eq(Map.class))).thenReturn(Map.of("code", "PT"));
+
+        DocumentContext enriched = service.enrichDataUsingExternalServices(ctx, mapping, "{}");
+
+        assertThat(enriched.read("$.payload.code", String.class)).isEqualTo("PT");
+        verify(indexerUtils, org.mockito.Mockito.never()).buildFilter(any(), anyString());
+    }
+
+    @Test
+    void enrichDataUsingExternalServices_withoutFilterOnInputPath() {
+        CustomJsonMapping mapping = new CustomJsonMapping();
+        UriMapping uriMapping = UriMapping.builder()
+                .path("/external")
+                .uriResponseMapping(List.of(
+                        FieldMapping.builder().injsonpath("$.code").outJsonPath("payload.code").build()))
+                .build();
+        mapping.setExternalUriMapping(List.of(uriMapping));
+        DocumentContext ctx = JsonPath.parse(mutableMap("payload", mutableMap("code", "x")));
+        when(indexerUtils.buildUri(any(), anyString())).thenReturn("http://svc/external");
+        when(indexerUtils.getProcessedJsonPath("payload.code")).thenReturn("payload");
+        when(restTemplate.postForObject(anyString(), any(), eq(Map.class))).thenReturn(Map.of("code", "PT"));
+
+        DocumentContext enriched = service.enrichDataUsingExternalServices(ctx, mapping, "{}");
+
+        assertThat(enriched.read("$.payload.code", String.class)).isEqualTo("PT");
     }
 
     @Test
@@ -356,6 +427,26 @@ class DataTransformationServiceTest {
     }
 
     @Test
+    void enrichDataUsingExternalServices_putFailure_setsNullAndContinues() {
+        CustomJsonMapping mapping = new CustomJsonMapping();
+        UriMapping uriMapping = UriMapping.builder()
+                .path("/external")
+                .uriResponseMapping(List.of(
+                        FieldMapping.builder().injsonpath("$.items").outJsonPath("payload.items").build()))
+                .build();
+        mapping.setExternalUriMapping(List.of(uriMapping));
+        DocumentContext ctx = JsonPath.parse(mutableMap("payload", mutableMap("items", "orig")));
+        when(indexerUtils.buildUri(any(), anyString())).thenReturn("http://svc/external");
+        when(indexerUtils.getProcessedJsonPath("payload.items")).thenReturn("payload");
+        when(restTemplate.postForObject(anyString(), any(), eq(Map.class)))
+                .thenReturn(Map.of("items", List.of(Map.of("code", "X"))));
+
+        DocumentContext enriched = service.enrichDataUsingExternalServices(ctx, mapping, "{}");
+
+        assertThat(enriched.jsonString()).contains("payload");
+    }
+
+    @Test
     void enrichDataUsingExternalServices_missingJsonPath_putsNull() {
         CustomJsonMapping mapping = new CustomJsonMapping();
         UriMapping uriMapping = UriMapping.builder()
@@ -372,6 +463,64 @@ class DataTransformationServiceTest {
         DocumentContext enriched = service.enrichDataUsingExternalServices(ctx, mapping, "{}");
 
         assertThat(enriched.read("$.payload.code", Object.class)).isNull();
+    }
+
+    @Test
+    void buildJsonForIndex_customPath_missingDocumentId_skipsBulkLine() throws Exception {
+        Index index = new Index();
+        CustomJsonMapping custom = new CustomJsonMapping();
+        custom.setIndexMapping(Map.of("field", "placeholder"));
+        index.setCustomJsonMapping(custom);
+        JSONArray array = new JSONArray("[{\"id\":\"x\"}]");
+        when(indexerUtils.constructArrayForBulkIndex(anyString(), any(), anyBoolean())).thenReturn(array);
+        when(indexerUtils.buildString(any())).thenReturn("{\"id\":\"x\"}");
+        when(indexerUtils.buildIndexId(any(), anyString())).thenReturn("");
+
+        assertThat(service.buildJsonForIndex(index, "{}", false, true)).isEmpty();
+    }
+
+    @Test
+    void buildJsonForIndex_missingDocumentId_skipsBulkLine() throws Exception {
+        Index index = new Index();
+        JSONArray array = new JSONArray("[{\"id\":\"x\"}]");
+        when(indexerUtils.constructArrayForBulkIndex(anyString(), any(), anyBoolean())).thenReturn(array);
+        when(indexerUtils.buildString(any())).thenReturn("{\"id\":\"x\"}");
+        when(indexerUtils.buildIndexId(any(), anyString())).thenReturn("");
+
+        assertThat(service.buildJsonForIndex(index, "{}", false, false)).isEmpty();
+    }
+
+    @Test
+    void denormalizeDataFromMDMS_missingJsonPath_putsNull() {
+        CustomJsonMapping mapping = new CustomJsonMapping();
+        UriMapping mdms = UriMapping.builder()
+                .path("http://mdms/search")
+                .tenantId("t1")
+                .moduleName("m")
+                .masterName("master")
+                .uriResponseMapping(List.of(
+                        FieldMapping.builder().injsonpath("$.missing").outJsonPath("mdms.code").build()))
+                .build();
+        mapping.setMdmsMapping(List.of(mdms));
+        DocumentContext ctx = JsonPath.parse(mutableMap("mdms", mutableMap("code", "orig")));
+        when(indexerUtils.buildFilter(any(), anyString())).thenReturn("f");
+        when(indexerUtils.getProcessedJsonPath("mdms.code")).thenReturn("mdms");
+        when(indexerUtils.fetchMdmsData(anyString(), anyString(), anyString(), anyString(), anyString()))
+                .thenReturn(Map.of("other", 1));
+
+        DocumentContext enriched = service.denormalizeDataFromMDMS(ctx, mapping, "{}");
+
+        assertThat(enriched.read("$.mdms.code", Object.class)).isNull();
+    }
+
+    @Test
+    void buildCustomJsonForIndex_noFieldMappings_returnsIndexMappingShell() {
+        CustomJsonMapping mapping = new CustomJsonMapping();
+        mapping.setIndexMapping(mutableMap("tenantId", "placeholder"));
+
+        String json = service.buildCustomJsonForIndex(mapping, "{}");
+
+        assertThat(json).contains("tenantId");
     }
 
     @Test

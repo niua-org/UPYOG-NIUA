@@ -102,6 +102,24 @@ class CoreIndexConsumerConfigTest {
     }
 
     @Test
+    void pauseContainer_stopFailure_returnsFalse() throws Exception {
+        CoreIndexConsumerConfig config = newConfig();
+        @SuppressWarnings("unchecked")
+        KafkaMessageListenerContainer<String, String> container = mock(KafkaMessageListenerContainer.class);
+        doThrow(new RuntimeException("stop")).when(container).stop();
+        setField(config, "kafkaContainer", container);
+        assertThat(config.pauseContainer()).isFalse();
+    }
+
+    @Test
+    void run_startFailure_isCaught() throws Exception {
+        CoreIndexConsumerConfig config = spy(newConfig());
+        doThrow(new RuntimeException("start")).when(config).startContainer();
+        config.run(new DefaultApplicationArguments(new String[]{}));
+        verify(config).startContainer();
+    }
+
+    @Test
     void run_callsStartContainer() throws Exception {
         CoreIndexConsumerConfig config = spy(newConfig());
         doReturn(false).when(config).startContainer();
