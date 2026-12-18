@@ -104,20 +104,20 @@ public class ActionServiceTest {
 	public void testCheckActionNameExit() {
 
 		when(actionRepository.checkActionNameExit("test")).thenReturn(false);
+		when(actionRepository.checkActionNameExit("exists")).thenReturn(true);
 
-		Boolean exist = actionService.checkActionNameExit("test");
-
-		assertThat(exist == false);
+		assertThat(actionService.checkActionNameExit("test")).isFalse();
+		assertThat(actionService.checkActionNameExit("exists")).isTrue();
 	}
 
 	@Test
 	public void testCheckCombinationOfUrlAndqueryparamsExist() {
 
 		when(actionRepository.checkCombinationOfUrlAndqueryparamsExist("/test", "tenant")).thenReturn(false);
+		when(actionRepository.checkCombinationOfUrlAndqueryparamsExist("/dup", "q")).thenReturn(true);
 
-		Boolean exist = actionService.checkCombinationOfUrlAndqueryparamsExist("/test", "tenant");
-
-		assertThat(exist == false);
+		assertThat(actionService.checkCombinationOfUrlAndqueryparamsExist("/test", "tenant")).isFalse();
+		assertThat(actionService.checkCombinationOfUrlAndqueryparamsExist("/dup", "q")).isTrue();
 	}
 
 	@Test

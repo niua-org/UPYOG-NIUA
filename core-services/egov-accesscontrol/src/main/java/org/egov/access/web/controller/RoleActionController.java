@@ -128,13 +128,17 @@ public class RoleActionController {
 	private void addRoleCodeAndNameValidationErrors(final RoleActionsRequest roleActionRequest,
 			final List<ErrorField> errorFields) {
 
-		if (!(roleActionRequest.getRole() != null && roleActionRequest.getRole().getCode() != null
-				&& !roleActionRequest.getRole().getCode().isEmpty())) {
+		if (!hasRoleCode(roleActionRequest)) {
 			final ErrorField errorField = ErrorField.builder().code(AccessControlConstants.ROLE_CODE_MANDATORY_CODE)
 					.message(AccessControlConstants.ROLE_CODE_MANADATORY_ERROR_MESSAGE)
 					.field(AccessControlConstants.ROLE_CODE_MANADATORY_FIELD_NAME).build();
 			errorFields.add(errorField);
 		}
+	}
+
+	static boolean hasRoleCode(final RoleActionsRequest roleActionRequest) {
+		return roleActionRequest.getRole() != null && roleActionRequest.getRole().getCode() != null
+				&& !roleActionRequest.getRole().getCode().isEmpty();
 	}
 
 	private void addActionsLengthValidationErrors(final RoleActionsRequest roleActionRequest,

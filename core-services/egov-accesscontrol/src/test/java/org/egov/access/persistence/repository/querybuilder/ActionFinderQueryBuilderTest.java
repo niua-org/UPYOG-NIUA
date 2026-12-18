@@ -10,6 +10,8 @@ import java.util.Collections;
 import org.egov.access.domain.criteria.ActionSearchCriteria;
 import org.junit.Test;
 
+import java.lang.reflect.Field;
+
 public class ActionFinderQueryBuilderTest {
 
 	private static final String BASE_QUERY = "SELECT distinct a.id AS a_id, a.name AS a_name, a.url AS "
@@ -64,6 +66,41 @@ public class ActionFinderQueryBuilderTest {
 		assertArrayEquals(new Object[0], builder.getParameters());
 	}
 
+	@Test
+	public void shouldFilterRoleCodesReturnsFalseWhenCriteriaNull() throws Exception {
+		ActionFinderQueryBuilder builder = new ActionFinderQueryBuilder(ActionSearchCriteria.builder().build());
+		Field criteriaField = ActionFinderQueryBuilder.class.getDeclaredField("criteria");
+		criteriaField.setAccessible(true);
+		criteriaField.set(builder, null);
+		var method = ActionFinderQueryBuilder.class.getDeclaredMethod("shouldFilterRoleCodes");
+		method.setAccessible(true);
+		assertFalse((Boolean) method.invoke(builder));
+	}
+
+	@Test
+	public void testQueryWhenRoleCodesEmpty() {
+		ActionSearchCriteria criteria = ActionSearchCriteria.builder().tenantId("ap.public")
+				.roleCodes(Collections.emptyList()).build();
+		ActionFinderQueryBuilder builder = new ActionFinderQueryBuilder(criteria);
+		assertEquals(BASE_QUERY + " WHERE ra.tenantid = ? ORDER BY a.name", builder.build());
+	}
+
+	@Test
+	public void testQueryWhenRoleCodesNull() {
+		ActionSearchCriteria criteria = ActionSearchCriteria.builder().tenantId("ap.public").roleCodes(null).build();
+		ActionFinderQueryBuilder builder = new ActionFinderQueryBuilder(criteria);
+		assertEquals(BASE_QUERY + " WHERE ra.tenantid = ? ORDER BY a.name", builder.build());
+	}
+
+	@Test
+	public void testQueryIgnoresBlankTenantId() {
+		ActionSearchCriteria criteria = ActionSearchCriteria.builder().tenantId("").roleCodes(Collections.singletonList("CITIZEN"))
+				.build();
+		ActionFinderQueryBuilder builder = new ActionFinderQueryBuilder(criteria);
+		assertEquals(BASE_QUERY + " WHERE ra.rolecode in (?) ORDER BY a.name", builder.build());
+	}
+
+	@Test
 	public void testCriteriaValuesNeverAlterQueryStructure() {
 		ActionSearchCriteria criteria = ActionSearchCriteria.builder().tenantId("x' OR '1'='1' -- ")
 				.roleCodes(Collections.singletonList("x') UNION SELECT 1 -- ")).build();

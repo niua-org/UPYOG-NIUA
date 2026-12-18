@@ -169,8 +169,8 @@ public class RoleController {
 			addRoleameValidationErrors(roleRequest, errorFields);
 			if (action.equals(taskAction[0])) {
 				checkRoleNameExistValidationErrors(roleRequest, errorFields);
-			} else if (action.equals(taskAction[1])) {
-
+			}
+			if (action.equals(taskAction[1])) {
 				checkRoleNameDoesNotExitValidationErrors(roleRequest, errorFields);
 			}
 

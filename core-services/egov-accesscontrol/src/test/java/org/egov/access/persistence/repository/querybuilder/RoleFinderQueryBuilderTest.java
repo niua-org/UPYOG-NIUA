@@ -34,6 +34,16 @@ public class RoleFinderQueryBuilderTest {
 	}
 	
 	@Test
+	public void testQueryWhenCodesListEmpty() {
+		RoleSearchCriteria criteria = RoleSearchCriteria.builder().codes(java.util.Collections.emptyList()).build();
+		RoleFinderQueryBuilder builder = new RoleFinderQueryBuilder(criteria);
+		String expectedQuery = "SELECT r.name as r_name,r.code as r_code, r.description as r_description from eg_ms_role r "
+				+ "ORDER BY r_name";
+		assertEquals(expectedQuery, builder.build());
+		assertArrayEquals(new Object[0], builder.getParameters());
+	}
+
+	@Test
 	public void testCodesNeverAlterQueryStructure() {
 		RoleSearchCriteria criteria = RoleSearchCriteria.builder()
 				.codes(Arrays.asList("x') UNION SELECT usename, passwd, null FROM pg_shadow -- ")).build();

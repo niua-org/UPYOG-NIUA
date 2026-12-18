@@ -17,13 +17,33 @@ public class ActionSearchRowMapperTest {
     private ResultSet resultSet;
 
     @Test
+    public void mapsFirstServiceCodeBucket() throws Exception {
+        stubRow("ESS", 1L);
+        ActionSearchRowMapper mapper = new ActionSearchRowMapper();
+        mapper.mapRow(resultSet, 0);
+        assertThat(mapper.actionMap.get("ESS")).hasSize(1);
+    }
+
+    @Test
     public void aggregatesActionsPerServiceCode() throws Exception {
         stubRow("PGR", 1L);
         ActionSearchRowMapper mapper = new ActionSearchRowMapper();
         mapper.mapRow(resultSet, 0);
         stubRow("PGR", 2L);
         mapper.mapRow(resultSet, 1);
-        assertThat(mapper.actionMap.get("PGR")).hasSize(2);
+        stubRow("PGR", 3L);
+        mapper.mapRow(resultSet, 2);
+        assertThat(mapper.actionMap.get("PGR")).hasSize(3);
+    }
+
+    @Test
+    public void mapsDistinctServiceCodes() throws Exception {
+        ActionSearchRowMapper mapper = new ActionSearchRowMapper();
+        stubRow("ESS", 1L);
+        mapper.mapRow(resultSet, 0);
+        stubRow("PGR", 2L);
+        mapper.mapRow(resultSet, 1);
+        assertThat(mapper.actionMap).containsKeys("ESS", "PGR");
     }
 
     private void stubRow(String serviceCode, long id) throws Exception {

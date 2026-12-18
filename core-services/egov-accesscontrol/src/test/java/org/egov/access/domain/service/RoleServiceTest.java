@@ -95,6 +95,21 @@ public class RoleServiceTest {
 	}
 
 	@Test
+	public void testGetRolesFromMdmsDelegatesToRepository() throws Exception {
+		RoleSearchCriteria criteria = RoleSearchCriteria.builder().tenantId("pb").build();
+		List<Role> expected = getRoles();
+		when(roleRepository.getAllMDMSRoles(criteria)).thenReturn(expected);
+
+		assertThat(roleService.getRolesfromMDMS(criteria)).isEqualTo(expected);
+	}
+
+	@Test
+	public void testCheckRoleNameDuplicationDelegatesToRepository() {
+		when(roleRepository.checkRoleNameDuplicationValidationErrors("Citizen")).thenReturn(true);
+		assertThat(roleService.checkRoleNameDuplicationValidationErrors("Citizen")).isTrue();
+	}
+
+	@Test
 	public void testShouldUpdateActions() {
 
 		RoleRequest roleRequest = new RoleRequest();

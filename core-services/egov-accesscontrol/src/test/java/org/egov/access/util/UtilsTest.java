@@ -17,6 +17,8 @@ public class UtilsTest {
     public void detectsRegexUri() {
         assertThat(Utils.isRegexUri("/foo/{id}/bar")).isTrue();
         assertThat(Utils.isRegexUri("/foo/bar")).isFalse();
+        assertThat(Utils.isRegexUri("/foo/{id")).isFalse();
+        assertThat(Utils.isRegexUri("/foo/id}")).isFalse();
     }
 
     @Test

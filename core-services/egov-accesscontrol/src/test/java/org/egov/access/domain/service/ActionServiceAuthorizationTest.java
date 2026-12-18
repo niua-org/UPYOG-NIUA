@@ -61,6 +61,55 @@ public class ActionServiceAuthorizationTest {
     }
 
     @Test
+    public void isAuthorizedChecksMultipleRegexCandidates() {
+        ActionContainer citizen = new ActionContainer();
+        citizen.getRegexUris().add("/nope/{id}");
+        citizen.getRegexUris().add("/yes/{id}");
+        when(mdmsRepository.fetchRoleActionData("pb")).thenReturn(Map.of("CITIZEN", citizen));
+
+        AuthorizationRequest request = new AuthorizationRequest(
+                roles("CITIZEN", "pb.amritsar"), "/yes/7", Set.of("pb.amritsar"));
+
+        assertThat(actionService.isAuthorized(request)).isTrue();
+    }
+
+    @Test
+    public void isAuthorizedUsesRequestTenantMembership() {
+        ActionContainer employee = new ActionContainer();
+        employee.getUris().add("/local");
+        when(mdmsRepository.fetchRoleActionData("pb")).thenReturn(Map.of("EMPLOYEE", employee));
+
+        AuthorizationRequest request = new AuthorizationRequest(
+                roles("EMPLOYEE", "pb.amritsar"), "/local", Set.of("pb.amritsar"));
+
+        assertThat(actionService.isAuthorized(request)).isTrue();
+    }
+
+    @Test
+    public void isAuthorizedUsesStateLevelTenantForRoleMatch() {
+        ActionContainer employee = new ActionContainer();
+        employee.getUris().add("/hr/leave");
+        when(mdmsRepository.fetchRoleActionData("pb")).thenReturn(Map.of("EMPLOYEE", employee));
+
+        AuthorizationRequest request = new AuthorizationRequest(
+                roles("EMPLOYEE", "pb"), "/hr/leave", Set.of("pb.amritsar"));
+
+        assertThat(actionService.isAuthorized(request)).isTrue();
+    }
+
+    @Test
+    public void ignoresRolesOutsideTenantScope() {
+        ActionContainer scoped = new ActionContainer();
+        scoped.getUris().add("/only-other");
+        when(mdmsRepository.fetchRoleActionData("pb")).thenReturn(Map.of("OTHER", scoped));
+
+        AuthorizationRequest request = new AuthorizationRequest(
+                roles("OTHER", "other-state"), "/only-other", Set.of("pb.amritsar"));
+
+        assertThat(actionService.isAuthorized(request)).isFalse();
+    }
+
+    @Test
     public void isAuthorizedReturnsFalseWhenNoMatch() {
         when(mdmsRepository.fetchRoleActionData("pb")).thenReturn(Map.of());
 

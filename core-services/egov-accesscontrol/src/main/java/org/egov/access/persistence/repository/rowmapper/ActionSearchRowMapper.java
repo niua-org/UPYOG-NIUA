@@ -25,7 +25,7 @@ public class ActionSearchRowMapper implements RowMapper<Action> {
 
 			actionMap.put(rs.getString("servicecode"), prepareActionObject(rs, actionList));
 
-		} else if (actionMap.containsKey(rs.getString("servicecode"))) {
+		} else {
 
 			List<Action> actionList = actionMap.get(rs.getString("servicecode"));
 

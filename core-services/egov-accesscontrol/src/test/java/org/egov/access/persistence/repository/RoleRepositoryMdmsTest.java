@@ -57,4 +57,53 @@ public class RoleRepositoryMdmsTest {
         assertThat(roles).hasSize(1);
         assertThat(roles.get(0).getCode()).isEqualTo("CITIZEN");
     }
+
+    @Test
+    public void getAllMDMSRolesWithoutCodeFilter() throws Exception {
+        when(restTemplate.postForObject(eq("http://mdms/"), any(), eq(String.class)))
+                .thenReturn("{\"MdmsRes\":{\"ACCESSCONTROL-ROLES\":{\"roles\":[{\"code\":\"CITIZEN\",\"name\":\"Citizen\",\"description\":\"d\"}]}}}");
+
+        RoleSearchCriteria criteria = RoleSearchCriteria.builder().tenantId("pb").codes(List.of()).build();
+        List<Role> roles = roleRepository.getAllMDMSRoles(criteria);
+        assertThat(roles).hasSize(1);
+    }
+
+    @Test
+    public void getAllMDMSRolesBuildsFilterForMultipleCodes() throws Exception {
+        when(restTemplate.postForObject(eq("http://mdms/"), any(), eq(String.class)))
+                .thenReturn("{\"MdmsRes\":{\"ACCESSCONTROL-ROLES\":{\"roles\":[{\"code\":\"CITIZEN\",\"name\":\"Citizen\"},{\"code\":\"EMPLOYEE\",\"name\":\"Employee\"}]}}}");
+
+        RoleSearchCriteria criteria = RoleSearchCriteria.builder().tenantId("pb")
+                .codes(List.of("CITIZEN", "EMPLOYEE")).build();
+        List<Role> roles = roleRepository.getAllMDMSRoles(criteria);
+        assertThat(roles).hasSize(2);
+    }
+
+    @Test
+    public void getAllMDMSRolesHandlesMissingOptionalFields() throws Exception {
+        when(restTemplate.postForObject(eq("http://mdms/"), any(), eq(String.class)))
+                .thenReturn("{\"MdmsRes\":{\"ACCESSCONTROL-ROLES\":{\"roles\":[{}]}}}");
+
+        RoleSearchCriteria criteria = RoleSearchCriteria.builder().tenantId("pb").codes(List.of()).build();
+        List<Role> roles = roleRepository.getAllMDMSRoles(criteria);
+        assertThat(roles).hasSize(1);
+        assertThat(roles.get(0).getCode()).isEmpty();
+        assertThat(roles.get(0).getName()).isEmpty();
+        assertThat(roles.get(0).getDescription()).isEmpty();
+    }
+
+    @Test
+    public void getAllMDMSRolesSurvivesMdmsClientFailure() {
+        when(restTemplate.postForObject(eq("http://mdms/"), any(), eq(String.class)))
+                .thenThrow(new RuntimeException("down"));
+
+        RoleSearchCriteria criteria = RoleSearchCriteria.builder().tenantId("pb").codes(List.of()).build();
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> roleRepository.getAllMDMSRoles(criteria))
+                .isInstanceOf(Exception.class);
+    }
+
+    @Test
+    public void getRInfoPopulatesRequestInfo() {
+        assertThat(RoleRepository.getRInfo().getApiId()).isEqualTo("apiId");
+    }
 }

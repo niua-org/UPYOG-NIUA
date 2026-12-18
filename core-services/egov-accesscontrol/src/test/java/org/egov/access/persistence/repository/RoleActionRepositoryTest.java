@@ -193,6 +193,27 @@ public class RoleActionRepositoryTest {
 	}
 
 	@Test
+	public void checkActionNamesAreExistOrNotReturnsFalseWhenNoActions() {
+		RoleActionsRequest request = new RoleActionsRequest();
+		request.setActions(new ArrayList<>());
+		assertThat(roleActionRepository.checkActionNamesAreExistOrNot(request)).isFalse();
+	}
+
+	@Test
+	@Sql(scripts = { "/sql/clearRole.sql", "/sql/clearAction.sql", "/sql/insertRoleData.sql",
+			"/sql/insertActionData.sql" })
+	public void testAddUniqueValidationDetectsExistingMapping() {
+		RoleActionsRequest roleActionRequest = new RoleActionsRequest();
+		Role role = Role.builder().code("CITIZEN").build();
+		Action action1 = Action.builder().name("Get all ReceivingMode").build();
+		roleActionRequest.setActions(List.of(action1));
+		roleActionRequest.setRole(role);
+		roleActionRequest.setTenantId("ap.public");
+
+		assertThat(roleActionRepository.addUniqueValidationForTenantAndRoleAndAction(roleActionRequest)).isFalse();
+	}
+
+	@Test
 	@Sql(scripts = { "/sql/clearRole.sql", "/sql/clearAction.sql", "/sql/insertRoleData.sql",
 			"/sql/insertActionData.sql" })
 	public void testAddUniqueValidationForTenantAndRoleAndAction() {

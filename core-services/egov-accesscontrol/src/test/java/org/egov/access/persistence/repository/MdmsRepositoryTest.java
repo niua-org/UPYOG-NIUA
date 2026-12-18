@@ -54,10 +54,86 @@ public class MdmsRepositoryTest {
                 .isInstanceOf(CustomException.class);
     }
 
-  @Test
+    @Test
     public void fetchRoleActionDataThrowsWhenModulesEmpty() {
         when(restTemplate.postForObject(eq("http://mdms/"), any(), eq(Map.class)))
                 .thenReturn(Map.of("MdmsRes", new HashMap<String, Object>()));
+        assertThatThrownBy(() -> mdmsRepository.fetchRoleActionData("pb"))
+                .isInstanceOf(CustomException.class);
+    }
+
+    @Test
+    public void fetchRoleActionDataSkipsUnknownActionIdsAndPlainUris() {
+        Map<String, Object> roleAction = Map.of("rolecode", "CITIZEN", "actionid", 99);
+        Map<String, Object> action = Map.of("id", 1L, "url", "/plain/path");
+        Map<String, List<Object>> roleActionsModule = Map.of("roleactions", List.of(
+                Map.of("rolecode", "CITIZEN", "actionid", 1), roleAction));
+        Map<String, List<Object>> actionsModule = Map.of("actions", List.of(action));
+        Map<String, Map<String, List<Object>>> mdmsRes = Map.of(
+                "ACCESSCONTROL-ROLEACTIONS", roleActionsModule,
+                "ACCESSCONTROL-ACTIONS", actionsModule);
+        when(restTemplate.postForObject(eq("http://mdms/"), any(), eq(Map.class)))
+                .thenReturn(Map.of("MdmsRes", mdmsRes));
+
+        Map<String, ActionContainer> result = mdmsRepository.fetchRoleActionData("pb");
+
+        assertThat(result.get("CITIZEN").getUris()).contains("/plain/path");
+        assertThat(result.get("CITIZEN").getRegexUris()).isEmpty();
+    }
+
+    @Test
+    public void fetchRoleActionDataThrowsWhenMdmsResNull() {
+        when(restTemplate.postForObject(eq("http://mdms/"), any(), eq(Map.class)))
+                .thenReturn(Map.of("other", "value"));
+        assertThatThrownBy(() -> mdmsRepository.fetchRoleActionData("pb"))
+                .isInstanceOf(CustomException.class);
+    }
+
+    @Test
+    public void fetchRoleActionDataThrowsWhenRoleActionMasterMissing() {
+        Map<String, List<Object>> roleActionsModule = new HashMap<>();
+        roleActionsModule.put("roleactions", null);
+        Map<String, List<Object>> actionsModule = Map.of("actions", List.of(Map.of("id", 1L, "url", "/u")));
+        Map<String, Map<String, List<Object>>> mdmsRes = Map.of(
+                "ACCESSCONTROL-ROLEACTIONS", roleActionsModule,
+                "ACCESSCONTROL-ACTIONS", actionsModule);
+        when(restTemplate.postForObject(eq("http://mdms/"), any(), eq(Map.class)))
+                .thenReturn(Map.of("MdmsRes", mdmsRes));
+        assertThatThrownBy(() -> mdmsRepository.fetchRoleActionData("pb"))
+                .isInstanceOf(CustomException.class);
+    }
+
+    @Test
+    public void fetchRoleActionDataThrowsWhenActionMasterMissing() {
+        Map<String, List<Object>> roleActionsModule = Map.of("roleactions", List.of(Map.of("rolecode", "CITIZEN", "actionid", 1)));
+        Map<String, List<Object>> actionsModule = new HashMap<>();
+        actionsModule.put("actions", null);
+        Map<String, Map<String, List<Object>>> mdmsRes = Map.of(
+                "ACCESSCONTROL-ROLEACTIONS", roleActionsModule,
+                "ACCESSCONTROL-ACTIONS", actionsModule);
+        when(restTemplate.postForObject(eq("http://mdms/"), any(), eq(Map.class)))
+                .thenReturn(Map.of("MdmsRes", mdmsRes));
+        assertThatThrownBy(() -> mdmsRepository.fetchRoleActionData("pb"))
+                .isInstanceOf(CustomException.class);
+    }
+
+    @Test
+    public void fetchRoleActionDataThrowsWhenActionModuleMissing() {
+        Map<String, List<Object>> roleActionsModule = Map.of("roleactions", List.of(Map.of("rolecode", "CITIZEN", "actionid", 1)));
+        Map<String, Map<String, List<Object>>> mdmsRes = Map.of("ACCESSCONTROL-ROLEACTIONS", roleActionsModule);
+        when(restTemplate.postForObject(eq("http://mdms/"), any(), eq(Map.class)))
+                .thenReturn(Map.of("MdmsRes", mdmsRes));
+        assertThatThrownBy(() -> mdmsRepository.fetchRoleActionData("pb"))
+                .isInstanceOf(CustomException.class);
+    }
+
+    @Test
+    public void fetchRoleActionDataThrowsWhenRoleActionModuleMissing() {
+        Map<String, List<Object>> actionsModule = Map.of("actions", List.of(Map.of("id", 1L, "url", "/u")));
+        Map<String, Map<String, List<Object>>> mdmsRes = Map.of(
+                "ACCESSCONTROL-ACTIONS", actionsModule);
+        when(restTemplate.postForObject(eq("http://mdms/"), any(), eq(Map.class)))
+                .thenReturn(Map.of("MdmsRes", mdmsRes));
         assertThatThrownBy(() -> mdmsRepository.fetchRoleActionData("pb"))
                 .isInstanceOf(CustomException.class);
     }

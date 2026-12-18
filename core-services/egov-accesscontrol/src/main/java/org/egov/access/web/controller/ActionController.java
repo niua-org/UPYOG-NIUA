@@ -243,9 +243,9 @@ public class ActionController {
 
 				addActionNameValidationErrors(actionRequest, errorFields);
 				if (action.equals(taskAction[0])) {
-
 					checkDuplicateActionNameValidationErrors(actionRequest, errorFields);
-				} else if (action.equals(taskAction[1])) {
+				}
+				if (action.equals(taskAction[1])) {
 					checkActionNameDoesNotExistError(actionRequest, errorFields);
 				}
 
