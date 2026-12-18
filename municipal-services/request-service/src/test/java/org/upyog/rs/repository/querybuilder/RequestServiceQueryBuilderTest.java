@@ -29,7 +29,6 @@ class RequestServiceQueryBuilderTest {
 
     @Test
     void getWaterTankerQuery_countCall_returnsCountQueryWithTenantFilter() {
-        when(requestServiceConfiguration.getIsUserProfileEnabled()).thenReturn(false);
         WaterTankerBookingSearchCriteria criteria = WaterTankerBookingSearchCriteria.builder()
                 .tenantId("pb")
                 .isCountCall(true)
@@ -45,7 +44,6 @@ class RequestServiceQueryBuilderTest {
 
     @Test
     void getWaterTankerQuery_withBookingNo_addsInClause() {
-        when(requestServiceConfiguration.getIsUserProfileEnabled()).thenReturn(true);
         WaterTankerBookingSearchCriteria criteria = WaterTankerBookingSearchCriteria.builder()
                 .tenantId("pb")
                 .bookingNo("WT-1,WT-2")

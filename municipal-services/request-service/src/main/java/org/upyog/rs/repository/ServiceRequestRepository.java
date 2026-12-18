@@ -12,6 +12,9 @@ import org.springframework.web.client.RestTemplate;
 
 import java.util.Map;
 
+/**
+ * Generic HTTP repository for invoking external UPYOG/DIGIT microservices via {@link RestTemplate}.
+ */
 @Repository
 @Slf4j
 public class ServiceRequestRepository {
@@ -21,6 +24,12 @@ public class ServiceRequestRepository {
     private final RestTemplate restTemplate;
 
 
+    /**
+     * Constructs a {@link ServiceRequestRepository}.
+     *
+     * @param mapper       Jackson object mapper
+     * @param restTemplate REST client for outbound HTTP POST calls
+     */
     @Autowired
     public ServiceRequestRepository(ObjectMapper mapper, RestTemplate restTemplate) {
         this.mapper = mapper;
@@ -28,6 +37,14 @@ public class ServiceRequestRepository {
     }
 
 
+    /**
+     * Executes an HTTP POST request against an external service and returns the parsed response map.
+     *
+     * @param uri     target service endpoint URI
+     * @param request request payload
+     * @return deserialized response object, or {@code null} if an unexpected error occurs
+     * @throws ServiceCallException if the downstream service returns an HTTP 4xx error
+     */
     public Object fetchResult(StringBuilder uri, Object request) {
         mapper.configure(SerializationFeature.FAIL_ON_EMPTY_BEANS, false);
         Object response = null;
