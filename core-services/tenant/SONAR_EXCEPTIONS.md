@@ -10,6 +10,6 @@ All **177** issues from export `tenant_920c.json` (project `upyog_core-services-
 
 Tenant persistence and domain models use `java.util.Date` for PostgreSQL `timestamp` columns and existing DIGIT API payloads. Migrating to `java.time` would change serialization boundaries and is out of scope for a Sonar-only fix while preserving backward-compatible behavior.
 
-### JaCoCo 100% line/branch target
+### JaCoCo line/branch coverage
 
-After expanding unit tests, bundle coverage is **94.46% line** and **96.23% branch** (excluding `EgovTenantApplication` bootstrap). Remaining gaps are Lombok-generated accessors/constructors on MDMS DTOs and a few defensive branches in `MdmsRepository`. The build enforces floors of **94% line** and **96% branch** in `pom.xml` so `mvn clean verify` stays green while coverage is improved.
+`mvn clean verify` enforces **100%** JaCoCo bundle **line** and **branch** coverage for `core-services/tenant` (no class exclusions in the JaCoCo check). Achieved via unit tests for MDMS DTOs, persistence entity getters, `EgovTenantApplication` beans/`main`, `MdmsRepository` defensive paths, and `Tenant.validate()` branch combinations.
