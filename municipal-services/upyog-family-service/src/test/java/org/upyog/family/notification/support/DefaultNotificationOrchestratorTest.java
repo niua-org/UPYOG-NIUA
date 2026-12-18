@@ -1,7 +1,6 @@
 package org.upyog.family.notification.support;
 
 import org.junit.jupiter.api.Test;
-import org.upyog.family.notification.config.NotificationSettings;
 import org.upyog.family.notification.model.NotificationChannelType;
 import org.upyog.family.notification.model.NotificationContext;
 import org.upyog.family.notification.model.NotificationRecipient;
@@ -44,9 +43,8 @@ class DefaultNotificationOrchestratorTest {
             }
         };
 
-        NotificationSettings settings = new NotificationSettings();
         DefaultNotificationOrchestrator orchestrator = new DefaultNotificationOrchestrator(
-                policy, templates, new PlaceholderMessageRenderer(), List.of(sms), settings);
+                policy, templates, new PlaceholderMessageRenderer(), List.of(sms));
 
         orchestrator.notify(NotificationContext.builder()
                 .action("APPLY")

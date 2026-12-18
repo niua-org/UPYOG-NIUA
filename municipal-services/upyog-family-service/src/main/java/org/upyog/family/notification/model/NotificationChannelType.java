@@ -1,29 +1,28 @@
 package org.upyog.family.notification.model;
 
-import org.apache.commons.lang3.StringUtils;
-
 import java.util.Locale;
 import java.util.Optional;
 
 /**
- * Outbound notification channels resolved from MDMS {@code Channel.channelList}.
+ * Outbound channels used by the trade-license notification flow.
  */
 public enum NotificationChannelType {
-
     SMS,
     EMAIL,
     EVENT;
 
     /**
-     * @param name MDMS channel name such as {@code SMS}, {@code EMAIL}, {@code EVENT}, or {@code USEREVENT}
-     * @return matching type when recognized
+     * Parses an MDMS channel name. {@code USEREVENT} and {@code INAPP} map to {@link #EVENT}.
+     *
+     * @param raw channel name from MDMS or configuration
+     * @return matching channel, or empty when the name is unknown
      */
-    public static Optional<NotificationChannelType> fromName(String name) {
-        if (StringUtils.isBlank(name)) {
+    public static Optional<NotificationChannelType> fromName(String raw) {
+        if (raw == null || raw.isBlank()) {
             return Optional.empty();
         }
-        String normalized = name.trim().toUpperCase(Locale.ROOT);
-        if ("USEREVENT".equals(normalized) || "USER_EVENT".equals(normalized)) {
+        String normalized = raw.trim().toUpperCase(Locale.ROOT);
+        if ("USEREVENT".equals(normalized) || "USER_EVENT".equals(normalized) || "INAPP".equals(normalized)) {
             return Optional.of(EVENT);
         }
         try {

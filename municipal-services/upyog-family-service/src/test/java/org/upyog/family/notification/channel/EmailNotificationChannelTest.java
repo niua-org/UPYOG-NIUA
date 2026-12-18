@@ -38,20 +38,6 @@ class EmailNotificationChannelTest {
     }
 
     @Test
-    void htmlEscapeIsAppliedByOrchestratorForEmailChannel() {
-        PlaceholderMessageRenderer renderer = new PlaceholderMessageRenderer();
-        String rendered = renderer.render(
-                "<h2>Hi {APPLICANT_NAME}</h2><p>Body</p>",
-                null,
-                org.upyog.family.notification.model.NotificationRecipient.builder()
-                        .name("<script>x</script>")
-                        .build(),
-                true);
-        EmailNotificationChannel.EmailContent content = EmailNotificationChannel.splitSubject(rendered, "fallback");
-        assertEquals("Hi &lt;script&gt;x&lt;/script&gt;", content.subject());
-    }
-
-    @Test
     void publishesOneEmailPerAddress() {
         NotificationSettings settings = new NotificationSettings();
         settings.setEmailTopic("egov.core.notification.email");

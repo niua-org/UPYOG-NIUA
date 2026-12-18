@@ -19,7 +19,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Publishes one email per distinct address. Templates may wrap the subject in {@code <h2>}.
+ * Publishes one email per distinct address. Templates may wrap the subject in {@code <h2>},
+ * which is how trade-license email templates are stored in localization.
  */
 @Component
 @Slf4j
@@ -29,11 +30,6 @@ public class EmailNotificationChannel implements NotificationChannel {
     private final KafkaNotificationPublisher publisher;
     private final MessageRenderer messageRenderer;
 
-    /**
-     * @param settings        notification configuration
-     * @param publisher       Kafka publisher for email payloads
-     * @param messageRenderer placeholder renderer for the fallback subject line
-     */
     public EmailNotificationChannel(NotificationSettings settings,
                                     KafkaNotificationPublisher publisher,
                                     MessageRenderer messageRenderer) {
@@ -69,17 +65,10 @@ public class EmailNotificationChannel implements NotificationChannel {
                             .build())
                     .build());
         }
-        log.info("{} Queued {} email(s) for application {}",
-                settings.resolvedLogTag(), noticeByEmail.size(), context.getApplicationNumber());
+        log.info("[FAMILY-NOTIFICATION] Queued {} email(s) for application {}",
+                noticeByEmail.size(), context.getApplicationNumber());
     }
 
-    /**
-     * Splits a localization email template into subject and body when the subject is wrapped in {@code <h2>}.
-     *
-     * @param message         rendered template
-     * @param fallbackSubject subject when no heading is present
-     * @return parsed subject, body, and whether the body is HTML
-     */
     static EmailContent splitSubject(String message, String fallbackSubject) {
         if (message == null) {
             return new EmailContent(fallbackSubject, "", false);

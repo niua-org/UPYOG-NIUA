@@ -1,0 +1,20 @@
+[
+  {
+    "module": "family-service",
+    "businessService": "family-service",
+    "action": "APPLY",
+    "channelNames": ["SMS", "EMAIL", "EVENT"]
+  },
+  {
+    "module": "family-service",
+    "businessService": "family-service",
+    "action": "APPROVE",
+    "channelNames": ["SMS", "EMAIL", "EVENT"]
+  },
+  {
+    "module": "family-service",
+    "businessService": "family-service",
+    "action": "REJECT",
+    "channelNames": ["SMS", "EMAIL", "EVENT"]
+  }
+]

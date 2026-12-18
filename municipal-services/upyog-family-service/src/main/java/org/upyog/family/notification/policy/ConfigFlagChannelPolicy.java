@@ -18,9 +18,6 @@ public class ConfigFlagChannelPolicy implements ChannelPolicy {
 
     private final NotificationSettings settings;
 
-    /**
-     * @param settings master notification switches from configuration
-     */
     public ConfigFlagChannelPolicy(NotificationSettings settings) {
         this.settings = settings;
     }

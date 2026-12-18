@@ -3,7 +3,6 @@ package org.upyog.family.notification.support;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
-import org.upyog.family.notification.config.NotificationSettings;
 import org.upyog.family.notification.model.NotificationChannelType;
 import org.upyog.family.notification.model.NotificationContext;
 import org.upyog.family.notification.model.NotificationRecipient;
@@ -31,24 +30,14 @@ public class DefaultNotificationOrchestrator implements NotificationOrchestrator
     private final MessageTemplateSource templateSource;
     private final MessageRenderer messageRenderer;
     private final Map<NotificationChannelType, NotificationChannel> channels;
-    private final NotificationSettings settings;
 
-    /**
-     * @param channelPolicy          resolves enabled channels for a transition
-     * @param templateSource         loads localization templates
-     * @param messageRenderer        substitutes placeholders
-     * @param channelImplementations registered outbound channels
-     * @param settings               notification configuration (log tag)
-     */
     public DefaultNotificationOrchestrator(ChannelPolicy channelPolicy,
                                            MessageTemplateSource templateSource,
                                            MessageRenderer messageRenderer,
-                                           List<NotificationChannel> channelImplementations,
-                                           NotificationSettings settings) {
+                                           List<NotificationChannel> channelImplementations) {
         this.channelPolicy = channelPolicy;
         this.templateSource = templateSource;
         this.messageRenderer = messageRenderer;
-        this.settings = settings;
         this.channels = new EnumMap<>(NotificationChannelType.class);
         if (channelImplementations != null) {
             for (NotificationChannel channel : channelImplementations) {
@@ -59,15 +48,14 @@ public class DefaultNotificationOrchestrator implements NotificationOrchestrator
 
     @Override
     public void notify(NotificationContext context) {
-        String tag = settings.resolvedLogTag();
         if (context == null || context.getRecipients().isEmpty()) {
-            log.info("{} Nothing to send; context or recipients are empty", tag);
+            log.info("[FAMILY-NOTIFICATION] Nothing to send; context or recipients are empty");
             return;
         }
         Set<NotificationChannelType> allowed = channelPolicy.channelsFor(context);
         if (allowed == null || allowed.isEmpty()) {
-            log.info("{} No channels enabled for {} / {} / {}",
-                    tag, context.getModuleCode(), context.getAction(), context.getApplicationStatus());
+            log.info("[FAMILY-NOTIFICATION] No channels enabled for {} / {} / {}",
+                    context.getModuleCode(), context.getAction(), context.getApplicationStatus());
             return;
         }
         for (NotificationChannelType type : NotificationChannelType.values()) {
@@ -76,33 +64,32 @@ public class DefaultNotificationOrchestrator implements NotificationOrchestrator
             }
             NotificationChannel channel = channels.get(type);
             if (channel == null) {
-                log.warn("{} No dispatcher registered for {}", tag, type);
+                log.warn("[FAMILY-NOTIFICATION] No dispatcher registered for {}", type);
                 continue;
             }
             try {
                 String template = templateSource.template(context, type).orElse(null);
                 if (StringUtils.isBlank(template)) {
-                    log.info("{} No localization template for {} {}_{}",
-                            tag, type, context.getAction(), context.getApplicationStatus());
+                    log.info("[FAMILY-NOTIFICATION] No localization template for {} {}_{}",
+                            type, context.getAction(), context.getApplicationStatus());
                     continue;
                 }
-                boolean escapeValues = type == NotificationChannelType.EMAIL;
-                List<RenderedNotice> notices = render(context, template, escapeValues);
+                List<RenderedNotice> notices = render(context, template);
                 if (notices.isEmpty()) {
                     continue;
                 }
                 channel.dispatch(context, notices);
             } catch (Exception ex) {
-                log.error("{} {} failed for application {}: {}",
-                        tag, type, context.getApplicationNumber(), ex.getMessage(), ex);
+                log.error("[FAMILY-NOTIFICATION] {} failed for application {}: {}",
+                        type, context.getApplicationNumber(), ex.getMessage(), ex);
             }
         }
     }
 
-    private List<RenderedNotice> render(NotificationContext context, String template, boolean escapeValues) {
+    private List<RenderedNotice> render(NotificationContext context, String template) {
         List<RenderedNotice> notices = new ArrayList<>();
         for (NotificationRecipient recipient : context.getRecipients()) {
-            String message = messageRenderer.render(template, context, recipient, escapeValues);
+            String message = messageRenderer.render(template, context, recipient);
             if (StringUtils.isNotBlank(message)) {
                 notices.add(new RenderedNotice(recipient, message));
             }

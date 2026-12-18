@@ -25,10 +25,6 @@ public class SmsNotificationChannel implements NotificationChannel {
     private final NotificationSettings settings;
     private final KafkaNotificationPublisher publisher;
 
-    /**
-     * @param settings  notification configuration
-     * @param publisher Kafka publisher for SMS payloads
-     */
     public SmsNotificationChannel(NotificationSettings settings, KafkaNotificationPublisher publisher) {
         this.settings = settings;
         this.publisher = publisher;
@@ -54,7 +50,7 @@ public class SmsNotificationChannel implements NotificationChannel {
                     .message(entry.getValue())
                     .build());
         }
-        log.info("{} Queued {} SMS message(s) for application {}",
-                settings.resolvedLogTag(), messageByMobile.size(), context.getApplicationNumber());
+        log.info("[FAMILY-NOTIFICATION] Queued {} SMS message(s) for application {}",
+                messageByMobile.size(), context.getApplicationNumber());
     }
 }

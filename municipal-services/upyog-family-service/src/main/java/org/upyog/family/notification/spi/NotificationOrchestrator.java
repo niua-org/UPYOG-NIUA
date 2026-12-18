@@ -3,7 +3,8 @@ package org.upyog.family.notification.spi;
 import org.upyog.family.notification.model.NotificationContext;
 
 /**
- * Runs the notification sequence for any domain context: resolve channels, render each template, then dispatch.
+ * Runs the trade-license notification sequence for any domain context:
+ * resolve channels, render each template, then dispatch.
  */
 public interface NotificationOrchestrator {
 

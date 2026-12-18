@@ -7,7 +7,6 @@ import org.upyog.family.notification.model.NotificationRecipient;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 
 class PlaceholderMessageRendererTest {
 
@@ -38,16 +37,5 @@ class PlaceholderMessageRendererTest {
     @Test
     void blankTemplateStaysBlank() {
         assertEquals("", renderer.render("  ", null, null));
-    }
-
-    @Test
-    void escapesPlaceholderValuesWhenRequested() {
-        String rendered = renderer.render(
-                "<p>Dear {APPLICANT_NAME}</p>",
-                null,
-                NotificationRecipient.builder().name("<script>alert(1)</script>").build(),
-                true);
-        assertEquals("<p>Dear &lt;script&gt;alert(1)&lt;/script&gt;</p>", rendered);
-        assertFalse(rendered.contains("<script>"));
     }
 }

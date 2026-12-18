@@ -1,7 +1,6 @@
 package org.upyog.family.notification.template;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.jayway.jsonpath.JsonPath;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.egov.common.contract.request.RequestInfo;
@@ -11,32 +10,27 @@ import org.upyog.family.notification.model.NotificationChannelType;
 import org.upyog.family.notification.model.NotificationContext;
 import org.upyog.family.notification.spi.MessageTemplateSource;
 import org.upyog.family.persistence.repository.ServiceRequestRepository;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
+import java.util.ArrayList;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.regex.Pattern;
 
 /**
  * Loads localization messages for the configured module and resolves a code of the form
  * {@code {prefix}.{action}.{status}}, appending {@code .email} for the email channel.
+ * SMS and user events share the base code, as they do in trade license.
  */
 @Component
 @Slf4j
 public class LocalizationMessageTemplateSource implements MessageTemplateSource {
-
-    private static final Pattern CODE_PATTERN = Pattern.compile("^[A-Za-z0-9._-]+$");
 
     private final ServiceRequestRepository serviceRequestRepository;
     private final NotificationSettings settings;
     private final ObjectMapper objectMapper;
     private final ConcurrentHashMap<String, CacheEntry> cache = new ConcurrentHashMap<>();
 
-    /**
-     * @param serviceRequestRepository HTTP client for localization search
-     * @param settings                 notification configuration
-     * @param objectMapper             JSON mapper for parsing localization responses
-     */
     public LocalizationMessageTemplateSource(ServiceRequestRepository serviceRequestRepository,
                                              NotificationSettings settings,
                                              ObjectMapper objectMapper) {
@@ -58,11 +52,7 @@ public class LocalizationMessageTemplateSource implements MessageTemplateSource 
     }
 
     /**
-     * Builds the localization code for this transition and channel.
-     *
-     * @param context notification transition
-     * @param channel outbound channel (email adds a {@code .email} suffix)
-     * @return localization message code
+     * @return localization code for this transition and channel
      */
     public String codeFor(NotificationContext context, NotificationChannelType channel) {
         String action = StringUtils.defaultString(context.getAction()).toLowerCase(Locale.ROOT);
@@ -74,26 +64,16 @@ public class LocalizationMessageTemplateSource implements MessageTemplateSource 
         return code;
     }
 
-    private Optional<String> readCode(String messagesJson, String code) {
-        if (!CODE_PATTERN.matcher(code).matches()) {
-            return Optional.empty();
-        }
+    private Optional<String> readCode(String messages, String code) {
+        String path = "$..messages[?(@.code==\"" + code + "\")].message";
         try {
-            JsonNode root = objectMapper.readTree(messagesJson);
-            JsonNode messages = root.path("messages");
-            if (!messages.isArray()) {
-                messages = root.at("/messages");
-            }
-            if (messages.isArray()) {
-                for (JsonNode node : messages) {
-                    if (code.equals(node.path("code").asText())) {
-                        String message = node.path("message").asText();
-                        return StringUtils.isBlank(message) ? Optional.empty() : Optional.of(message);
-                    }
-                }
+            Object messageObj = JsonPath.parse(messages).read(path);
+            if (messageObj instanceof ArrayList<?> list && !list.isEmpty() && list.get(0) != null) {
+                String message = String.valueOf(list.get(0));
+                return StringUtils.isBlank(message) ? Optional.empty() : Optional.of(message);
             }
         } catch (Exception ex) {
-            log.warn("{} Localization code {} was not found: {}", settings.resolvedLogTag(), code, ex.getMessage());
+            log.warn("[FAMILY-NOTIFICATION] Localization code {} was not found", code);
         }
         return Optional.empty();
     }
@@ -122,8 +102,8 @@ public class LocalizationMessageTemplateSource implements MessageTemplateSource 
             cache.put(cacheKey, new CacheEntry(json, System.currentTimeMillis()));
             return json;
         } catch (Exception ex) {
-            log.warn("{} Localization search failed for tenant {}: {}",
-                    settings.resolvedLogTag(), tenantId, ex.getMessage());
+            log.warn("[FAMILY-NOTIFICATION] Localization search failed for tenant {}: {}",
+                    tenantId, ex.getMessage());
             return null;
         }
     }

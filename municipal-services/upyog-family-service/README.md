@@ -2,8 +2,6 @@
 
 The **UPYOG Family Service** manages the household/family registry, member lifecycle, consent verification, declared member assets (urban/rural properties, income, vehicles), state family registry synchronization, and workflow approvals for Urban Local Bodies (ULBs) in UPYOG.
 
-Workflow notification setup (MDMS channels, localization `_upsert`, extension points, and environment keys) is documented in [docs/notification-guide.md](docs/notification-guide.md).
-
 ---
 
 ## Overview & Technology Stack
