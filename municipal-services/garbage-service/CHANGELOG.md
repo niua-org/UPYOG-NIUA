@@ -9,56 +9,31 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 ### Added
-- Open search endpoint `/garbage-accounts/open/_search` for citizen pay preview without authentication
-- `_update_status` endpoint for workflow-only status transitions
-- `_createArear` endpoint for generating arrear demands
-- `GarbageAccountSchedulerController` with on-demand bill generation, penalty update, rebate reversal, and tracker extraction endpoints
-- `GarbageCommonController` with master data create and aggregate count endpoints
-- Excel export via `GarbageExcelController` and `GarbageExcelService`
-- SMS notification management via `GarbageSmsController` and `GarbageSmsService`
-- Bill cancellation endpoint `_cancelbill` on `/garbage-bills`
-- `eg_grbg_bill_tracker` table with penalty, rebate, demand ID, and status columns
-- `eg_grbg_account_audit` table with indexed lookups by application number, status, and type
-- `eg_bill_failure` table for failed bill generation diagnostics
-- `eg_grbg_old_details` table for legacy garbage ID mapping
-- `eg_grbg_scheduled_requests` table for billing schedule tracking
-- `eg_grbg_declaration` table for declaration statement management
-- Flyway schema migration `V20260627143000__grbg_schema.sql` covering all tables
-- Kafka topic `save-grbg-account` and `update-grbg-account` for async account persistence
-- Bill tracker Kafka consumer `BillTrackerStatusUpdateConsumer` on `egov.collection.payment-create`
-- Sanitization failure consumer `FailureLogSanatizerConsumer`
-- Encryption/decryption integration via `EncryptionService` and `egov-enc-service`
-- URL shortening integration for payment links via `UrlShorteningService`
-- Alfresco/DMS document upload integration via `AlfrescoService`
-- PDF receipt generation via `ReportService` and `PDFRequestGenerator`
-- MDMS v2 support alongside legacy MDMS v1
-- `GrbgBillTracker` and `EgGrbgBillTracker` models with full row mapper
-- `GarbageCountRepository` for dashboard aggregate queries
-- `BillSmsView` for SMS-linked bill data views
-- SpringDoc OpenAPI 2.3.0 for Swagger UI at `/garbage-service/index.html`
-- OpenTelemetry exporters disabled; Spring Web instrumentation auto-configurations excluded for Spring Boot 3.2.2 compatibility
+- Application API on context path `/gc-services`: `_create`, `_update`, `_search`, `_count`, `/garbage/connection/_history`, `/garbage/v1/_bill`, and `/garbage/v1/_trigger`
+- Owner and tenant applications for one property, with floor-wise tenant units
+- Owner-only disconnect, permanent disconnect, and reconnect, stored in `ug_gc_connection_log` and tracked by `request_no`
+- Workflow business services `garbage-service`, `DisconnectGarbageConnection`, and `garbage-reconnection`
+- Consolidated schema `V20260627143000__gc_schema.sql` for `ug_gc_application`, `ug_gc_specification`, `ug_gc_document`, `ug_gc_connection_log`, `ug_gc_connection_log_target`, `ug_gc_monthly_rent_payment`, and `ug_gc_bill_generate`
+- ShedLock table `V20260729130000__create_shedlock_table.sql` and a nightly demand scheduler
+- Kafka persister topics `save-garbage-application`, `update-garbage-application`, `save-garbage-connection-log`, `update-garbage-connection-log`, `save-garbage-monthly-bill`, and `save-garbage-scheduler-log`
+- Payment consumer on `egov.collection.payment-create` that writes `ug_gc_monthly_rent_payment`
+- Search by application number or connection-log request number
+- Role-limited search: `GC_CEMP`, `GC_VERIFIER`, and `GC_APPROVER` see every application; other users see only their own
+- Search, count, bills, connection history, and manual billing require the caller. A client cannot skip that check with `isSchedulerCall`
+- Profile updates from an application are limited to the owner or tenant, and only that user or a garbage employee can submit them
+- JavaDoc on the public service, repository, billing, scheduler, and idgen methods
 
 ### Changed
-- Migrated from Spring Boot 2.x to Spring Boot 3.2.2
-- Java version upgraded to 17
-- Package renamed from `hp-garbage-service` to `garbage-service`
-- Database tables renamed from `hpudd_grbg_*` / `grbg_*` prefix to `eg_grbg_*` for platform consistency
-- `garbage_id` column changed to `INT8` with a dedicated sequence `seq_eg_grbg_account_id`
-- `/fetch` endpoint now requires path variable (`/fetch/{CALCULATEFEE|ACTIONS}`); returns HTTP 400 for unknown values
-- `/_search` on garbage accounts supports optional `?IsIndex=true` query parameter for index-backed search
-- Workflow and billing service host configuration separated into individual properties
-- Bill expiry configurable via `egov.grbg.bill.expiry.after` (default 30 days)
-- Tracer upgraded to `2.9.1-SNAPSHOT`; `enc-client` and `mdms-client` upgraded to `2.9.0`
+- Context path from `/garbage-service` to `/gc-services`
+- Account model replaced by `GarbageApplication`. `ug_gc_application.id` is a `VARCHAR(64)` UUID
+- `owner_uuid` and `tenant_uuid` hold the user ids. The separate application `uuid` column is removed
+- Create and update are published to the persister. Search and count read PostgreSQL
+- Monthly billing runs only for approved applications whose connection status is active
+- Flyway history table is `garbage_service_schema`
 
 ### Removed
-- Legacy `hpudd_grbg_account` and `hpudd_grbg_bill` table names
-- Commented-out collection-unit CRUD endpoints from `GarbageCommonController`
-- `spring.application.name=hp-garbage-service` (commented out in favour of artifact ID)
-
-### Fixed
-- Missing RequestInfo on open search requests now synthesised with `CITIZEN` user type instead of throwing NPE
-- Kafka consumer group ID set to `egov-grbg-services` to prevent consumer group conflicts
-- `spring.kafka.listener.missing-topics-fatal=false` to allow startup without all topics pre-created
+- `/garbage-accounts`, `/garbage-bills`, `/garbage-accounts-scheduler`, `/garbage-common`, `/garbage-excel`, and `/garbage-sms` endpoints
+- Legacy `eg_grbg_*` tables, direct JDBC insert and update methods, and `seq_ug_gc_application_id`
 
 ---
 

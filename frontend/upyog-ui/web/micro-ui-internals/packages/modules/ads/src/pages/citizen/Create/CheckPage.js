@@ -99,6 +99,10 @@ import {
       bookingDate: slot.bookingDate,
     })) || [];
     const [agree, setAgree] = useState(false);
+    const [updateProfileConsent, setUpdateProfileConsent] = useState(false);
+    const user = Digit.UserService.getUser()?.info;
+    const isCitizenDetailsModified =
+      (applicant?.emailId || "") !== (applicant?.originalEmailId ?? user?.emailId ?? "");
     const setdeclarationhandler = () => {
       setAgree(!agree);
     };
@@ -135,6 +139,7 @@ import {
            <Row label={t("ADS_LANDMARK")} text={`${t(checkForNA(address?.landmark))}`} actionButton={<ActionButton jumpTo={`/upyog-ui/citizen/ads/${typeOfApplication}/address-details`} />} />
            <Row label={t("ADS_CITY")} text={`${t(checkForNA(address?.city?.city?.name))}`} actionButton={<ActionButton jumpTo={`/upyog-ui/citizen/ads/${typeOfApplication}/address-details`} />} />
            <Row label={t("ADS_LOCALITY")} text={`${t(checkForNA(address?.locality?.i18nKey))}`} actionButton={<ActionButton jumpTo={`/upyog-ui/citizen/ads/${typeOfApplication}/address-details`} />} />
+           <Row label={t("ADS_WARD")} text={`${t(checkForNA(address?.ward))}`} actionButton={<ActionButton jumpTo={`/upyog-ui/citizen/ads/${typeOfApplication}/address-details`} />} />
           <Row label={t("ADS_ADDRESS_PINCODE")} text={`${t(checkForNA(address?.pincode))}`} actionButton={<ActionButton jumpTo={`/upyog-ui/citizen/ads/${typeOfApplication}/address-details`} />} />
           </StatusTable>
           <CardSubHeader className="ads-check-page-subheader-title-lg">{t("ADS_CART_DETAILS")}</CardSubHeader>
@@ -162,13 +167,21 @@ import {
           </Card>
           </StatusTable>
          
+          {isCitizenDetailsModified && (
+            <CheckBox
+              label={t("ADS_UPDATE_PROFILE_CONSENT")}
+              onChange={() => setUpdateProfileConsent(!updateProfileConsent)}
+              checked={updateProfileConsent}
+              styles={{ height: "auto", marginBottom: "8px" }}
+            />
+          )}
           <CheckBox label={t("ADS_FINAL_DECLARATION_MESSAGE")} onChange={setdeclarationhandler} styles={{
           height: "auto"
         }}
         //disabled={!agree}
         />
         </div>
-        <SubmitBar label={t("ADS_COMMON_BUTTON_SUBMIT")} onSubmit={onSubmit} disabled={!agree} />
+        <SubmitBar label={t("ADS_COMMON_BUTTON_SUBMIT")} onSubmit={() => onSubmit({ updateProfileConsent, isEmailModified: isCitizenDetailsModified })} disabled={!agree} />
       </Card>
      </React.Fragment>
     );

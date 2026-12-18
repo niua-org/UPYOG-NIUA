@@ -1,6 +1,8 @@
 package org.upyog.adv.web.models;
 
 
+import java.util.Map;
+
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -28,5 +30,8 @@ public class AdvertisementDraftDetail {
 	private String draftApplicationData;
 
 	private AuditDetails auditDetails;
+
+	/** Optional additional metadata stored as JSONB. */
+	private Map<String, Object> additionalInfo;
 
 }

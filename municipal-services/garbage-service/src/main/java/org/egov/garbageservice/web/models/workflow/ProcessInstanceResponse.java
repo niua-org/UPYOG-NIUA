@@ -22,7 +22,7 @@ import java.util.List;
  * - {@link #addProceInstanceItem(ProcessInstance)} appends a process instance (method name retains legacy typo).
  *
  * Notes:
- * - GarbageAccountService reads processInstances to map businessId to applicationStatus after workflow.
+ * - {@link org.egov.garbageservice.service.impl.GarbageServiceImpl} reads processInstances to map businessId to the application status after workflow.
  * - Null response from workflow triggers WORKFLOW_RESPONSE_NULL in WorkflowService.
  */
 public class ProcessInstanceResponse {

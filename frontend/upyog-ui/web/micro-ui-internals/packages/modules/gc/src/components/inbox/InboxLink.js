@@ -20,15 +20,15 @@ const InboxLinks = ({ parentRoute, businessService }) => {
 
   const allLinks = [
     {
-      text: "ES_NEW_APPLICATION",
+      text: "GC_NEW_APPLICATION",
       link: "/upyog-ui/employee/gc/new-application",
-      businessService: "booking-refund",
+      businessService: "garbage-service",
       roles: ["GC_CEMP"],
     },
     {
-      text: "ES_COMMON_APPLICATION_SEARCH",
-      link: `/upyog-ui/employee/gc/my-applications`,
-      businessService: "booking-refund",
+      text: "GC_APPLICATION_SEARCH",
+      link: `/upyog-ui/employee/gc/search`,
+      businessService: "garbage-service",
       roles: [],
     }
   ];
@@ -39,7 +39,7 @@ const InboxLinks = ({ parentRoute, businessService }) => {
 
   useEffect(() => {
     let linksToShow = allLinks
-      .filter((e) => e.businessService === businessService)
+      .filter((e) => e.businessService === businessService || businessService === "GC")
       .filter(({ roles }) => roles.some((e) => userRoles.map(({ code }) => code).includes(e)) || !roles?.length);
     setLinks(linksToShow);
   }, []);
@@ -63,7 +63,7 @@ const InboxLinks = ({ parentRoute, businessService }) => {
           {links.map(({ link, text, hyperlink = false, roles = [] }, index) => {
             return (
               <span className="link" key={index}>
-                {hyperlink ? <a href={link}>{text}</a> : <Link to={link}>{t(text)}</Link>}
+                {hyperlink ? <a href={link}>{t(text)}</a> : <Link to={link}>{t(text)}</Link>}
               </span>
             );
           })}

@@ -69,7 +69,12 @@ const ActionModal = (props) => {
   if (props?.businessService.includes("treePruning")) {
     return <WTActionModal {...props} />;
   }
-  if (props?.businessService.includes("garbage-service")) {
+  if (
+    props?.businessService?.includes("garbage-service") ||
+    props?.businessService?.includes("DisconnectGarbageConnection") ||
+    props?.businessService?.includes("garbage-reconnection") ||
+    props?.moduleCode === "GC"
+  ) {
     return <GCActionModal {...props} />;
   }
   if (props?.businessService.includes("family-service")) {

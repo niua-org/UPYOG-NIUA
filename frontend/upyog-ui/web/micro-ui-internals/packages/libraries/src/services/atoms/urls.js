@@ -262,7 +262,8 @@ const Urls = {
     search: "/adv-services/booking/v1/_search",
     update: "/adv-services/booking/v1/_update",
     slot_search: "/adv-services/booking/v1/_slot-search",
-    estimateCreate: "/adv-services/booking/v1/_estimate"
+    estimateCreate: "/adv-services/booking/v1/_estimate",
+    detailSearch: "/adv-services/booking/v1/_detailsearch"
 
   },
 
@@ -376,9 +377,11 @@ const Urls = {
   },
 
   gc: {
-    create: "/gc-services/garbage-accounts/_create",
-    search: "/gc-services/garbage-accounts/_search",
-    update: "/gc-services/garbage-accounts/_update",
+    create: "/gc-services/garbage/v1/_create",
+    search: "/gc-services/garbage/v1/_search",
+    update: "/gc-services/garbage/v1/_update",
+    connectionHistory: "/gc-services/garbage/connection/_history",
+    bill: "/gc-services/garbage/v1/_bill",
   },
 
   loginV2: {

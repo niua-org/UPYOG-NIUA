@@ -137,6 +137,9 @@ public class BookingServiceImpl implements BookingService {
 		}
 		// Allow-list and encrypt additionalInfo (e.g. emailId) before persisting
 		sanitizeAdditionalInfo(bookingApplication);
+		if (bookingApplication.getCartDetails() != null) {
+			bookingApplication.getCartDetails().forEach(cart -> cart.setAdditionalInfo(null));
+		}
 		if (StringUtils.isNotBlank(bookingApplication.getDraftId())
 				&& !bookingRepository.draftExists(bookingApplication.getDraftId(), uuid)) {
 			throw new CustomException(BookingConstants.INVALID_DRAFT_ID, "Draft not found or already used");

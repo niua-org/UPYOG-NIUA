@@ -3,7 +3,7 @@ package org.egov.garbageservice.web.models.workflow;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.*;
 import org.egov.common.contract.request.User;
-import org.egov.garbageservice.web.models.AuditDetails;
+import org.egov.garbageservice.web.models.garbage.AuditDetails;
 import org.egov.tracer.annotations.CustomSafeHtml;
 
 import java.util.ArrayList;
@@ -23,11 +23,11 @@ import java.util.List;
  * - Identifies the instance (id, tenantId, businessService, businessId, moduleName, action).
  * - Carries current {@link State}, comment, documents, assigner/assignes, and nextActions after transition.
  * - Tracks SLA fields (stateSla, businesssServiceSla), previousStatus, rating, and escalation flag.
- * - Built in GarbageAccountService when creating/updating accounts and sent via {@link ProcessInstanceRequest}.
+ * - Built in {@link org.egov.garbageservice.service.impl.GarbageServiceImpl} when creating or updating an application and sent via {@link ProcessInstanceRequest}.
  * - Helper methods add documents, next actions, and assignees without duplicates where applicable.
  *
  * Notes:
- * - businessId is typically the garbage application number; parent and child accounts may each get an instance.
+ * - businessId is the application number, or the connection-log request number for disconnect and reconnect.
  * - JSON property assignes uses legacy spelling (not assignees).
  * - businesssServiceSla field name has an extra s — matches workflow API contract.
  * - Data-only model; {@link WorkflowService#callWf} posts transitions to the workflow engine.

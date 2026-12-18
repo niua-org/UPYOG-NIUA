@@ -1,251 +1,360 @@
-import React, { useEffect, useState } from "react";
-import { CardLabel, Dropdown, UploadFile, Toast, Loader, FormStep, LabelFieldPair, CardSubHeader, CardLabelDesc } from "@nudmcdgnpm/digit-ui-react-components";
-
+import React, { useEffect, useState, useMemo } from "react";
+import { multiUnits } from "../utils";
+import {
+  CardLabel,
+  Dropdown,
+  UploadFile,
+  Toast,
+  Loader,
+  FormStep,
+  LabelFieldPair,
+  CardSubHeader,
+  CardLabelDesc,
+} from "@nudmcdgnpm/digit-ui-react-components";
 
 /**
- * GCDocumentDetails component allows users to upload required documents
- * for the GC application. It manages document state, validates uploads,
- * and integrates with a document selection dropdown.
+ * GCDocumentDetails Component
+ * 
+ * Step 3 in the GC Application Wizard as defined in UPYOG Garbage Service HLD Section 2.3:
+ * Multi-Card Document Upload:
+ * - Card 1: Owner Documents (Owner Name & Mobile)
+ *   - Identity Proof (Aadhaar / PAN / Passport / Voter ID)
+ *   - Address Proof (Electricity Bill / Water Bill / Property Tax Receipt)
+ *   - Special Category Proof (if Freedom Fighter / BPL / Senior Citizen / Defence selected)
+ *   - Death Certificate (if inheritance transfer selected)
+ * - Card 2..N: Tenant Documents (one card per added tenant with Tenant Name & Mobile)
+ *   - Tenant Identity Proof (Aadhaar / Voter ID / PAN / Passport)
+ *   - Rent Agreement / Occupancy Proof
  */
-const GCDocumentDetails = ({ t, config, onSelect, userType, formData, value = formData?.gcdocuments, renewApplication }) => {
+const GCDocumentDetails = ({ t, config, onSelect, userType, formData, renewApplication }) => {
+  const user = Digit.UserService.getUser().info;
+  const stateId = Digit.ULBService.getStateId();
 
-  
-    const [documents, setDocuments] = useState(formData?.[config?.key]?.documents || formData?.gcdocuments?.documents || value?.documents || renewApplication?.documents || []);
-    const [error, setError] = useState(null);
-    const [enableSubmit, setEnableSubmit] = useState(true);
-    const [checkRequiredFields, setCheckRequiredFields] = useState(false);
+  // MDMS Documents Fetch using useEnabledMDMS
+  const { isLoading, data: { Documents: documentsMDMS = [], TenantRequiredDocuments: tenantDocumentsMDMS = [] } = {} } = Digit.Hooks.useEnabledMDMS(
+    stateId,
+    "Garbage",
+    [{ name: "Documents" }, { name: "TenantRequiredDocuments" }],
+    {
+      select: (data) => data?.["Garbage"] || {},
+    }
+  );
 
-    const stateId = Digit.ULBService.getStateId();
+  // Retrieve Owner & Tenant context from previous steps
+  const propertyLoc = formData?.gcpropertylocdetails || {};
+  const ownerForm = formData?.owner || {};
+  const ownerInfo = propertyLoc?.ownerInfo || {};
+  const ownerName = ownerForm?.applicantName || "";
+  const ownerMobile = ownerForm?.mobileNumber || "";
 
-    // Fetch Document requirements from MDMS for Garbage module
-    const { isLoading, data } = Digit.Hooks.useCustomMDMS(stateId, "Garbage", [{ name: "Documents" }]);
+  const specifications = formData?.gcspecifications || {};
+  const typeOfCollectionCode = specifications?.typeOfCollection?.code || "";
+  const isMultiCollection = multiUnits.includes(typeOfCollectionCode);
+  const tenants = isMultiCollection && specifications?.occupancyType !== "FULL_OWNER" ? (specifications?.tenants || []) : [];
+  const specialCategoryCode = specifications?.specialCategory?.code || "NONE";
+  const hasSpecialCategory = specialCategoryCode && specialCategoryCode !== "NONE";
+  const isInheritance = specifications?.isInheritance === true || specifications?.isInheritance === "true";
 
-    // Condition to check if this is an Inheritance Case
-    const isInheritance = [
-        formData?.owner?.isInheritance,
-        formData?.gcspecifications?.isInheritance,
-        formData?.GCSpecifications?.isInheritance,
-        formData?.garbageSpecification?.isInheritance,
-        formData?.isInheritance
-    ].some(val => val === true || val === "true");
+  // Pre-fill existing documents if editing/navigating back
+  const savedGcdocuments = formData?.[config?.key] || formData?.gcdocuments || {};
+  const [ownerDocs, setOwnerDocs] = useState(savedGcdocuments?.ownerDocuments || []);
+  const [tenantDocs, setTenantDocs] = useState(savedGcdocuments?.tenantDocuments || {});
+  const [error, setError] = useState(null);
 
-    // Map validations onto MDMS data
-    let finalDocumentsList = data?.Garbage?.Documents?.length > 0 
-        ? data.Garbage.Documents.map(doc => {
-            const isPhoto = doc.code === "APPLICANT_PHOTO" || doc.code.includes("PHOTO");
-            return {
-                ...doc,
-                accept: isPhoto ? ".jpeg, .jpg, .png" : ".pdf, .jpeg, .jpg, .png",
-                validTypes: isPhoto ? ["image/jpeg", "image/png", "image/jpg"] : ["application/pdf", "image/jpeg", "image/png", "image/jpg"]
-            };
-        }) 
-        : [];
+  useEffect(() => {
+    if (error) {
+      const timer = setTimeout(() => setError(null), 3000);
+      return () => clearTimeout(timer);
+    }
+  }, [error]);
 
-    // Filter out Death Certificate if not an inheritance case
-    if (!isInheritance) {
-        finalDocumentsList = finalDocumentsList?.filter(doc => !doc.code?.toUpperCase().includes("DEATHCERTIFICATE") && !doc.code?.toUpperCase().includes("DEATH_CERTIFICATE"));
+  // 1. Dynamic Owner Document Schema from Documents.json
+  const ownerDocRequirements = useMemo(() => {
+    const needsSpecialCategoryProof = hasSpecialCategory && specialCategoryCode !== "GENERAL";
+    return (documentsMDMS || [])
+      .filter((doc) => {
+        if (doc.code?.includes("DEATHCERTIFICATE") && !isInheritance) return false;
+        if (doc.code?.includes("SPECIALCATEGORYPROOF") && !needsSpecialCategoryProof) return false;
+        return true;
+      })
+      .map((doc) => ({
+        code: doc.code,
+        label: t(doc.code),
+        required: doc.required ?? true,
+        dropdownData: doc.dropdownData?.map((d) => ({
+          code: d.code,
+          i18nKey: d.code,
+          name: d.code,
+        })) || [],
+      }));
+  }, [documentsMDMS, isInheritance, hasSpecialCategory, specialCategoryCode, t]);
+
+  // 2. Dynamic Tenant Document Schema from TenantRequiredDocuments.json
+  const tenantDocRequirements = useMemo(() => {
+    return (tenantDocumentsMDMS || []).map((doc) => ({
+      code: doc.code,
+      label: t(doc.code),
+      required: doc.required ?? true,
+      dropdownData: doc.dropdownData?.map((d) => ({
+        code: d.code,
+        i18nKey: d.code,
+        name: d.code,
+      })) || [],
+    }));
+  }, [tenantDocumentsMDMS, t]);
+
+  // Document validation check
+  const isAllRequiredUploaded = useMemo(() => {
+    // 1. Check Owner docs
+    const ownerValid = ownerDocRequirements.every((req) => {
+      if (!req.required) return true;
+      return ownerDocs.some((doc) => doc?.documentType?.startsWith(req.code) && doc?.fileStoreId);
+    });
+    if (!ownerValid) return false;
+
+    // 2. Check each tenant's docs
+    for (const tenant of tenants) {
+      const tDocs = tenantDocs[tenant.id] || [];
+      const tenantValid = tenantDocRequirements.every((req) => {
+        if (!req.required) return true;
+        return tDocs.some((doc) => doc?.documentType?.startsWith(req.code) && doc?.fileStoreId);
+      });
+      if (!tenantValid) return false;
     }
 
-    const handleSubmit = () => {
-        let documentStep = { ...formData?.[config?.key], ...formData?.gcdocuments, documents: documents };
-        onSelect(config.key, documentStep);
+    return true;
+  }, [ownerDocRequirements, tenantDocRequirements, ownerDocs, tenantDocs, tenants]);
+
+  const handleSubmit = () => {
+    const flatDocs = [
+      ...ownerDocs,
+      ...Object.values(tenantDocs).flat(),
+    ];
+
+    const documentStep = {
+      ...savedGcdocuments,
+      ownerDocuments: ownerDocs,
+      tenantDocuments: tenantDocs,
+      documents: flatDocs,
     };
 
-    const onSkip = () => onSelect();
-    function onAdd() { }
+    onSelect(config.key, documentStep, false);
+  };
 
-    useEffect(() => {
-        let count = 0;
-        finalDocumentsList?.map((doc) => {
-            let isRequired = false;
-            documents?.map((data) => {
-                if (doc.required && data?.documentType?.startsWith(doc.code)) isRequired = true;
-            });
-            if (!isRequired && doc.required) count = count + 1;
-        });
-        if ((count == "0" || count == 0) && documents.length > 0) setEnableSubmit(false);
-        else setEnableSubmit(true);
-    }, [documents, checkRequiredFields, finalDocumentsList]);
+  const onSkip = () => onSelect();
 
-    return (
+  if (isLoading) {
+    return <Loader />;
+  }
+
+  return (
+    <div>
+      <FormStep
+        t={t}
+        config={config}
+        onSelect={handleSubmit}
+        onSkip={onSkip}
+        isDisabled={!isAllRequiredUploaded}
+      >
         <div>
-            {!isLoading ? (
-                <FormStep t={t} config={config} onSelect={handleSubmit} onSkip={onSkip} isDisabled={enableSubmit} onAdd={onAdd}>
-                    <CardSubHeader>{t(`GC_PROOF_OF_DOCUMENTS`)}</CardSubHeader>
-                    <CardLabelDesc>{t(`GC_UPLOAD_RESTRICTIONS_TYPES`)}</CardLabelDesc>
-                    <CardLabelDesc>{t(`GC_UPLOAD_RESTRICTIONS_SIZE`)}</CardLabelDesc>
-                    {finalDocumentsList?.map((document, index) => {
-                        return (
-                            <GCSelectDocument
-                                key={index}
-                                document={document}
-                                t={t}
-                                error={error}
-                                setError={setError}
-                                setDocuments={setDocuments}
-                                documents={documents}
-                                setCheckRequiredFields={setCheckRequiredFields}
-                            />
-                        );
-                    })}
-                    {error && <Toast label={error} onClose={() => setError(null)} error />}
-                </FormStep>
-            ) : (
-                <Loader />
-            )}
+          <CardSubHeader>{t("GC_PROOF_OF_DOCUMENTS")}</CardSubHeader>
+          <CardLabelDesc>{t("GC_UPLOAD_RESTRICTIONS_TYPES")}</CardLabelDesc>
+          <CardLabelDesc>{t("GC_UPLOAD_RESTRICTIONS_SIZE")}</CardLabelDesc>
+
+          {/* Card 1: Owner Documents Card */}
+          <div className="gc-doc-card-owner">
+            <div className="gc-doc-card-header owner">
+              <span className="gc-doc-card-title owner">
+                1. {t("GC_OWNER_DOCUMENTS_TITLE")} ({ownerName} — {ownerMobile || t("CS_NA")})
+              </span>
+              <span className="gc-doc-card-badge owner">
+                {t("GC_OWNER")}
+              </span>
+            </div>
+
+            {ownerDocRequirements.map((req, idx) => (
+              <SingleDocumentUploadField
+                key={`owner-${idx}`}
+                cardId={`owner-${idx}`}
+                requirement={req}
+                t={t}
+                setError={setError}
+                documents={ownerDocs}
+                setDocuments={setOwnerDocs}
+                userType={userType}
+              />
+            ))}
+          </div>
+
+          {/* Cards 2..N: Tenant Document Cards (One distinct card per added tenant) */}
+          {tenants.map((tenant, tIdx) => {
+            const currentTenantDocs = tenantDocs[tenant.id] || [];
+            const setThisTenantDocs = (updater) => {
+              setTenantDocs((prev) => {
+                const existing = prev[tenant.id] || [];
+                const updated = typeof updater === "function" ? updater(existing) : updater;
+                return { ...prev, [tenant.id]: updated };
+              });
+            };
+
+            return (
+              <div key={tenant.id || tIdx} className="gc-doc-card-tenant">
+                <div className="gc-doc-card-header tenant">
+                  <span className="gc-doc-card-title tenant">
+                    {t("GC_TENANT_CARD")} ({tenant.name || t("GC_TENANT")} — {tenant.mobileNumber || t("CS_NA")} | {t("GC_FLOOR_UNIT")}: {tenant.floorNo})
+                  </span>
+                  <span className="gc-doc-card-badge tenant">
+                    {t("GC_TENANT")}
+                  </span>
+                </div>
+
+                {tenantDocRequirements.map((req, reqIdx) => (
+                  <SingleDocumentUploadField
+                    key={`tenant-${tenant.id}-${reqIdx}`}
+                    cardId={`tenant-${tenant.id}-${reqIdx}`}
+                    requirement={req}
+                    t={t}
+                    setError={setError}
+                    documents={currentTenantDocs}
+                    setDocuments={setThisTenantDocs}
+                    userType={userType}
+                  />
+                ))}
+              </div>
+            );
+          })}
+
+          {error && <Toast label={error} onClose={() => setError(null)} error />}
         </div>
-    );
+      </FormStep>
+    </div>
+  );
 };
 
-function GCSelectDocument({
-    t,
-    document: doc,
-    setDocuments,
-    setError,
-    documents,
-    action,
-    formData,
-    id
-}) {
-    const filteredDocument = documents?.find((item) => item?.documentType?.startsWith(doc?.code));
+/**
+ * Reusable single document selector + uploader with type dropdown and file validation
+ */
+function SingleDocumentUploadField({ requirement: req, cardId, t, setError, documents, setDocuments, userType }) {
+  const user = Digit.UserService.getUser().info;
+  const filteredDoc = documents?.find((item) => item?.documentType?.startsWith(req.code));
 
-    const user = Digit.UserService.getUser().info;
-    const dropDownData = React.useMemo(() => {
-        return doc?.dropdownData?.map((e) => ({ ...e, i18nKey: e.i18nKey || "GC_" + e.code?.replaceAll(".", "_") })) || [];
-    }, [doc?.dropdownData]);
+  const dropDownData = req.dropdownData || [];
 
-    const [selectedDocument, setSelectedDocument] = useState(() => {
-        if (filteredDocument && doc?.hasDropdown) {
-            const childCode = filteredDocument.documentType.split('.').pop();
-            return dropDownData.find(e => e.code?.split('.').pop() === childCode) || dropDownData[0] || {};
-        } else if (doc?.hasDropdown && dropDownData.length > 0) {
-            return dropDownData[0];
-        }
-        return {};
-    });
-
-    const [file, setFile] = useState(null);
-    const [uploadedFile, setUploadedFile] = useState(() => filteredDocument?.fileStoreId || null);
-    const [isUploading, setIsUploading] = useState(false);
-    const handleGCSelectDocument = (value) => setSelectedDocument(value);
-
-    function selectfile(e) {
-        setFile(e.target.files[0]);
+  const [selectedSubtype, setSelectedSubtype] = useState(() => {
+    if (filteredDoc && dropDownData.length > 0) {
+      const match = dropDownData.find((d) => d.code === filteredDoc.documentType);
+      return match || dropDownData[0];
     }
+    return dropDownData[0] || {};
+  });
 
-    const LoadingSpinner = () => (
-        <div className="loading-spinner" />
-    );
+  const [file, setFile] = useState(null);
+  const [uploadedFile, setUploadedFile] = useState(() => filteredDoc?.fileStoreId || null);
+  const [isUploading, setIsUploading] = useState(false);
 
-    useEffect(() => {
-        if (selectedDocument?.code || (!doc?.hasDropdown && doc?.code)) {
-            const childCode = selectedDocument?.code?.split('.').pop();
-            const docCode = doc?.hasDropdown ? `${doc?.code}.${childCode}` : doc?.code;
-            // Keep one document entry per MDMS document type while the selected
-            // subtype or uploaded file changes.
-            setDocuments((prev) => {
-                const filteredDocumentsByDocumentType = prev?.filter((item) => !item?.documentType?.startsWith(doc?.code));
+  useEffect(() => {
+    const currentCode = selectedSubtype?.code || req.code;
+    setDocuments((prevDocs = []) => {
+      const withoutThis = prevDocs.filter((d) => !d?.documentType?.startsWith(req.code));
+      if (!uploadedFile) {
+        return withoutThis;
+      }
+      return [
+        ...withoutThis,
+        {
+          uuid: user?.uuid,
+          documentType: currentCode,
+          fileStoreId: uploadedFile,
+          documentUid: uploadedFile,
+        },
+      ];
+    });
+  }, [uploadedFile, selectedSubtype]);
 
-                if (!uploadedFile) {
-                    return filteredDocumentsByDocumentType;
-                }
-
-                const filteredDocumentsByFileStoreId = filteredDocumentsByDocumentType?.filter((item) => item?.fileStoreId !== uploadedFile);
-                return [
-                    ...filteredDocumentsByFileStoreId,
-                    {
-                        uuid: user?.uuid,
-                        documentType: docCode,
-                        fileStoreId: uploadedFile,
-                        documentUid: uploadedFile,
-                    },
-                ];
-            });
+  useEffect(() => {
+    (async () => {
+      setError(null);
+      if (file) {
+        const validTypes = ["application/pdf", "image/jpeg", "image/png", "image/jpg"];
+        if (!validTypes.includes(file.type)) {
+          setError(t("CS_INVALID_FILE_TYPE"));
+          return;
         }
-    }, [uploadedFile, selectedDocument]);
+        if (file.size >= 5242880) {
+          setError(t("CS_MAXIMUM_UPLOAD_SIZE_EXCEEDED"));
+          return;
+        }
 
-    useEffect(() => {
-        (async () => {
-            setError(null);
-            if (file) {
-                const validTypes =
-                    doc?.code === "APPLICANT_PHOTO" || doc?.code?.includes("PHOTO")
-                        ? ["image/jpeg", "image/png", "image/jpg"]
-                        : ["application/pdf", "image/jpeg", "image/png", "image/jpg"];
-                if (!validTypes.includes(file.type)) {
-                    setError(t("CS_INVALID_FILE_TYPE"));
-                } else if (file.size >= 5242880) {
-                    setError(t("CS_MAXIMUM_UPLOAD_SIZE_EXCEEDED"));
-                } else {
-                    try {
-                        setUploadedFile(null);
-                        setIsUploading(true);
-                        const response = await Digit.UploadServices.Filestorage("GC", file, Digit.ULBService.getStateId());
-                        if (response?.data?.files?.length > 0) {
-                            setUploadedFile(response?.data?.files[0]?.fileStoreId);
-                        } else {
-                            setError(t("CS_FILE_UPLOAD_ERROR"));
-                        }
-                    } catch (err) {
-                        setError(t("CS_FILE_UPLOAD_ERROR"));
-                    }
-                    finally {
-                        setIsUploading(false);
-                    }
-                }
-            }
-        })();
-    }, [file]);
+        try {
+          setUploadedFile(null);
+          setIsUploading(true);
+          const response = await Digit.UploadServices.Filestorage("GC", file, Digit.ULBService.getStateId());
+          if (response?.data?.files?.length > 0) {
+            setUploadedFile(response.data.files[0]?.fileStoreId);
+          } else {
+            setError(t("CS_FILE_UPLOAD_ERROR"));
+          }
+        } catch (err) {
+          setError(t("CS_FILE_UPLOAD_ERROR"));
+        } finally {
+          setIsUploading(false);
+        }
+      }
+    })();
+  }, [file]);
 
-    return (
-        <div className="gc-gcdocument-details-bottom-spacing">
-            {doc?.hasDropdown ? (
-                <LabelFieldPair>
-                    <CardLabel className="card-label-smaller">{t("GC_" + (doc?.code.replaceAll(".", "_")))} {doc?.required ? <span className="check-page-link-button">*</span> : null}</CardLabel>
-                    <Dropdown
-                        className={`form-field ${user?.type === "EMPLOYEE" ? "field-width--employee-50" : "field-width--full"}`}
-                        selected={selectedDocument}
-                        placeholder={"Select " + t("GC_" + (doc?.code.replaceAll(".", "_")))}
-                        option={dropDownData}
-                        select={handleGCSelectDocument}
-                        optionKey="i18nKey"
-                        t={t}
-                    />
-                </LabelFieldPair>
-            ) : (
-                <LabelFieldPair>
-                    <CardLabel className="card-label-smaller">{t("GC_" + (doc?.code.replaceAll(".", "_")))} {doc?.required ? <span className="check-page-link-button">*</span> : null}</CardLabel>
-                </LabelFieldPair>
-            )}
-            <LabelFieldPair>
-                <CardLabel className="card-label-smaller"></CardLabel>
-                <div className="field">
-                    <UploadFile
-                        onUpload={selectfile}
-                        onDelete={() => {
-                            setUploadedFile(null);
-                        }}
-                        id={id}
-                        message={isUploading ? (
-                            <div className="gc-gcdocument-details-flex-row">
-                                <LoadingSpinner />
-                                <span>Uploading...</span>
-                            </div>
-                        ) : uploadedFile ? "1 File Uploaded" : "No File Uploaded"}
-                        textStyles={{ width: "100%" }}
-                        inputStyles={{ width: "280px" }}
-                        accept={
-                            doc?.code === "APPLICANT_PHOTO" || doc?.code?.includes("PHOTO")
-                                ? ".jpeg, .jpg, .png"
-                                : ".pdf, .jpeg, .jpg, .png"
-                        }
-                        buttonType="button"
-                        error={!uploadedFile}
-                    />
+  return (
+    <div className="pt-select-documents-mb-md gc-doc-field-card">
+      <LabelFieldPair>
+        <CardLabel className="card-label-smaller">
+          {req.label} {req.required ? <span className="check-page-link-button">*</span> : null}
+        </CardLabel>
+        {dropDownData.length > 0 && (
+          <Dropdown
+            className={`form-field ${user?.type === "EMPLOYEE" ? "field-width--employee-50" : "field-width--full"}`}
+            selected={selectedSubtype}
+            placeholder={`Select ${req.label}`}
+            option={dropDownData}
+            select={(val) => setSelectedSubtype(val)}
+            optionKey="name"
+            t={t}
+          />
+        )}
+      </LabelFieldPair>
+
+      <LabelFieldPair>
+        <CardLabel className="card-label-smaller" />
+        <div className="field">
+          <UploadFile
+            onUpload={(e) => {
+              const selectedFile = e?.target?.files?.[0];
+              if (selectedFile) setFile(selectedFile);
+            }}
+            onDelete={() => {
+              setUploadedFile(null);
+              setFile(null);
+            }}
+            id={`file-upload-${cardId}-${req.code}`}
+            message={
+              isUploading ? (
+                <div className="gc-doc-uploading-inline">
+                  <Loader inline />
+                  <span>Uploading...</span>
                 </div>
-            </LabelFieldPair>
+              ) : uploadedFile ? (
+                "✓ 1 File Uploaded"
+              ) : (
+                "No File Uploaded"
+              )
+            }
+            accept=".pdf, .jpeg, .jpg, .png"
+            buttonType="button"
+            error={!uploadedFile && req.required}
+          />
         </div>
-    );
+      </LabelFieldPair>
+    </div>
+  );
 }
 
 export default GCDocumentDetails;
