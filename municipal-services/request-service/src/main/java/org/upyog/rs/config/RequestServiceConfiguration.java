@@ -3,6 +3,8 @@ package org.upyog.rs.config;
 import jakarta.annotation.PostConstruct;
 
 import org.egov.tracer.config.TracerConfiguration;
+import java.util.List;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Import;
 import org.springframework.stereotype.Component;
@@ -53,18 +55,11 @@ public class RequestServiceConfiguration {
 	private String mobileToiletApplicationFormat;
 
 	// Kafka topics for saving water tanker data
-	@Value("${persister.create.water-tanker.topic}")
-	private String waterTankerApplicationSaveTopic;
-
 	@Value("${persister.create.water-tanker.with.profile.topic}")
 	private String waterTankerApplicationWithProfileSaveTopic;
 
 	@Value("${persister.create.mobile-toilet.with.profile.topic}")
 	private String mobileToiletApplicationWithProfileSaveTopic;
-
-	// Kafka topics for saving Mobile Toilet data
-	@Value("${persister.create.mobile-toilet.topic}")
-	private String mobileToiletApplicationSaveTopic;
 
 	@Value("${persister.update.water-tanker.topic}")
 	private String waterTankerApplicationUpdateTopic;
@@ -222,8 +217,6 @@ public class RequestServiceConfiguration {
 	@Value("${rs.module.name}")
 	private String moduleName;
 
-	@Value("${isUserProfileEnabled}")
-	private Boolean isUserProfileEnabled;
 
 	@Value("${rs.mt.module.name}")
 	private String mtModuleName;
@@ -234,5 +227,23 @@ public class RequestServiceConfiguration {
 
 	@Value("${egov.rs.avg.rating.comment.mandatory}")
 	private String averageRatingCommentMandatory;
+
+	// Encryption service configuration
+	@Value("${egov.enc.host}")
+	private String encHost;
+
+	@Value("${egov.enc.encrypt.endpoint}")
+	private String encEncryptEndpoint;
+
+	@Value("${egov.enc.decrypt.endpoint}")
+	private String encDecryptEndpoint;
+
+	// Role codes authorized to create bookings on behalf of citizens
+	@Value("#{'${egov.rs.onbehalf.roles}'.split(',')}")
+	private List<String> onBehalfRoles;
+
+	// State-level tenant ID used for egov-enc-service encryption
+	@Value("${egov.statelevel.tenant.id}")
+	private String stateLevelTenantId;
 
 }
