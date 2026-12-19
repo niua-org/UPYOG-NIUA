@@ -125,8 +125,8 @@ paths:
             $ref: "#/definitions/CommunityHallBookingResponse"
   /booking/v1/_search:
     post:
-      summary: Search booking v1
-      description: Search booking v1 for community-hall-booking. Follows DIGIT API conventions with RequestInfo in body and ResponseInfo in response.
+      summary: Search booking summary v1
+      description: Returns a short booking list (status, venue, applicant name, slot dates). Bank, address, documents and contact numbers are omitted. Use /booking/v1/_detailsearch for the full booking.
       responses:
         200:
           description: Search booking v1 completed successfully
@@ -153,6 +153,47 @@ paths:
             type: string
           maxItems: 50
           description: Unique identifiers to search
+          required: False
+        - name: RequestInfoWrapper
+          in: body
+          description: RequestInfo metadata and search criteria
+          required: True
+          schema:
+            $ref: "#/definitions/CommunityHallBookingResponse"
+  /booking/v1/_detailsearch:
+    post:
+      summary: Search booking details v1
+      description: Returns the full community hall booking. bookingNo or bookingIds is required.
+      responses:
+        200:
+          description: Detail search completed successfully
+          schema:
+            $ref: "#/definitions/CommunityHallBookingResponse"
+        400:
+          description: Invalid input
+          schema:
+            $ref: "https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml#/definitions/ErrorRes"
+      tags:
+        - Booking
+      parameters:
+        - $ref: "https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml#/parameters/requestInfo"
+        - $ref: "https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml#/parameters/tenantId"
+        - name: tenantId
+          in: query
+          description: Unique identifier of ULB
+          type: string
+          required: False
+        - name: bookingNo
+          in: query
+          type: string
+          description: Booking number. Required when bookingIds is absent.
+          required: False
+        - name: bookingIds
+          in: query
+          type: array
+          items:
+            type: string
+          description: Booking identifiers. Required when bookingNo is absent.
           required: False
         - name: RequestInfoWrapper
           in: body
@@ -272,12 +313,35 @@ definitions:
           $ref: "#/definitions/CommunityHallBookingApplication"
   CommunityHallBookingApplication:
     type: object
-    description: A domain application object for community-hall-booking
+    description: A domain application object for community-hall-booking. Personal identity and personal address are stored in egov-user and returned by reference.
     properties:
       id:
         type: string
         description: Unique identifier (UUID)
         readOnly: true
+      userUuid:
+        type: string
+        description: Citizen uuid in egov-user. Source of name, mobileNumber and emailId.
+      addressId:
+        type: integer
+        format: int64
+        description: Personal address id in egov-user. Site or venue identity stays on venueCode.
+      applicantName:
+        type: string
+        deprecated: true
+        description: Deprecated. Accepted on create so egov-user can be resolved. Not stored on new bookings. Search fills this from egov-user, falling back to the legacy column.
+      applicantMobileNo:
+        type: string
+        deprecated: true
+        description: Deprecated. Accepted on create so egov-user can be resolved. Not stored on new bookings.
+      applicantEmailId:
+        type: string
+        deprecated: true
+        description: Deprecated. Accepted on create so egov-user can be resolved. Not stored on new bookings.
+      doorNo:
+        type: string
+        deprecated: true
+        description: Deprecated. egov-user does not store doorNo. Legacy rows may still return it. New bookings do not persist it.
       tenantId:
         type: string
         description: Unique identifier of ULB

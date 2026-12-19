@@ -22,6 +22,7 @@ import org.springframework.util.CollectionUtils;
 import org.upyog.chb.config.CommunityHallBookingConfiguration;
 import org.upyog.chb.constants.CommunityHallBookingConstants;
 import org.upyog.chb.repository.ServiceRequestRepository;
+import org.upyog.chb.user.service.BookingIdentityService;
 import org.upyog.chb.util.NotificationUtil;
 import org.upyog.chb.web.models.VenueBookingDetail;
 import org.upyog.chb.web.models.VenueBookingRequest;
@@ -47,27 +48,34 @@ public class CHBNotificationService {
 	private final ServiceRequestRepository serviceRequestRepository;
 	private final CHBEncryptionService chbEncryptionService;
 	private final UserService userService;
+	private final BookingIdentityService bookingIdentityService;
 
 	public CHBNotificationService(CommunityHallBookingConfiguration config, NotificationUtil util,
 			ServiceRequestRepository serviceRequestRepository, CHBEncryptionService chbEncryptionService,
-			UserService userService) {
+			UserService userService, BookingIdentityService bookingIdentityService) {
 		this.config = config;
 		this.util = util;
 		this.serviceRequestRepository = serviceRequestRepository;
 		this.chbEncryptionService = chbEncryptionService;
 		this.userService = userService;
+		this.bookingIdentityService = bookingIdentityService;
 	}
 	
 	public void process(VenueBookingRequest bookingRequest, String status) {
 		VenueBookingDetail bookingDetail = bookingRequest.getVenueBookingApplication();
 		bookingDetail = chbEncryptionService.decryptObject(bookingDetail, bookingRequest.getRequestInfo());
 		RequestInfo requestInfo = bookingRequest.getRequestInfo();
+		bookingIdentityService.enrich(List.of(bookingDetail), requestInfo, true);
 
 		log.info("Processing notification for booking no : " + bookingDetail.getBookingNo() + " with status : "
 				+ status);
 		String tenantId = bookingRequest.getVenueBookingApplication().getTenantId();
 		String action = status;
-		Set<String> mobileNumbers = new HashSet<>(util.fetchUserUUIDs(new HashSet<>(), requestInfo, tenantId).keySet());
+		Set<String> mobileNumbers = new HashSet<>();
+		if (bookingDetail.getApplicantDetail() != null
+				&& StringUtils.isNotBlank(bookingDetail.getApplicantDetail().getApplicantMobileNo())) {
+			mobileNumbers.add(bookingDetail.getApplicantDetail().getApplicantMobileNo());
+		}
 		List<String> configuredChannelNames = fetchChannelList(new RequestInfo(), tenantId.split("\\.")[0],
 				config.getModuleName(), action);
 
@@ -94,6 +102,11 @@ public class CHBNotificationService {
 	
 	private void sendMessageNotification(String localizationMessages, VenueBookingRequest bookingRequest, String status) {
 		VenueBookingDetail bookingDetail = bookingRequest.getVenueBookingApplication();
+		if (bookingDetail.getApplicantDetail() == null
+				|| StringUtils.isBlank(bookingDetail.getApplicantDetail().getApplicantMobileNo())) {
+			log.warn("Skipping SMS for booking {} because applicant mobile is missing", bookingDetail.getBookingNo());
+			return;
+		}
 		Map<String, String> messageMap = new HashMap<>();
     	String message = null;
 		try {
@@ -157,15 +170,19 @@ public class CHBNotificationService {
 		String tenantId = request.getVenueBookingApplication().getTenantId();
 		List<String> toUsers = new ArrayList<>();
 
-		String mobileNumber = request.getRequestInfo().getUserInfo().getMobileNumber();
-
-		Map<String, String> mapOfPhoneNoAndUUIDs = userService.fetchUserUUIDs(mobileNumber, request.getRequestInfo(), tenantId);
-
-		if (CollectionUtils.isEmpty(mapOfPhoneNoAndUUIDs.keySet())) {
-			log.error("UUID search failed in event  processing for CHB!");
+		String citizenUuid = request.getVenueBookingApplication().getUserUuid();
+		if (StringUtils.isNotBlank(citizenUuid)) {
+			toUsers.add(citizenUuid);
+		} else {
+			String mobileNumber = request.getRequestInfo().getUserInfo().getMobileNumber();
+			Map<String, String> mapOfPhoneNoAndUUIDs = userService.fetchUserUUIDs(mobileNumber, request.getRequestInfo(),
+					tenantId);
+			if (CollectionUtils.isEmpty(mapOfPhoneNoAndUUIDs.keySet())) {
+				log.error("UUID search failed in event processing for CHB!");
+			} else {
+				toUsers.add(mapOfPhoneNoAndUUIDs.get(mobileNumber));
+			}
 		}
-
-		toUsers.add(mapOfPhoneNoAndUUIDs.get(mobileNumber));
 		
 		log.info("Message for user event : " + message);
 		Recepient recepient = Recepient.builder().toUsers(toUsers).toRoles(null).build();

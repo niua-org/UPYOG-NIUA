@@ -86,6 +86,25 @@ public interface CommunityHallBookingService {
 	List<VenueBookingDetail> getBookingDetails(VenueBookingSearchCriteria bookingSearchCriteria, RequestInfo info);
 
 	/**
+	 * Returns a short projection of bookings for list screens.
+	 * Name is included. Bank, address, documents and contact numbers are not.
+	 *
+	 * @param bookingSearchCriteria criteria used to filter bookings
+	 * @param info                  request metadata and user details
+	 * @return matching booking summaries
+	 */
+	List<VenueBookingDetail> getBookingSummary(VenueBookingSearchCriteria bookingSearchCriteria, RequestInfo info);
+
+	/**
+	 * Returns full booking details for one booking number or an explicit set of booking ids.
+	 *
+	 * @param bookingSearchCriteria criteria that must contain bookingNo or bookingIds
+	 * @param info                  request metadata and user details
+	 * @return matching booking details
+	 */
+	List<VenueBookingDetail> getBookingDetailSearch(VenueBookingSearchCriteria bookingSearchCriteria, RequestInfo info);
+
+	/**
 	 * Updates an existing booking based on the provided request and payment details.
 	 *
 	 * @param communityHallsBookingRequest booking request containing updated data

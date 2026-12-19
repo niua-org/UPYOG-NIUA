@@ -121,6 +121,18 @@ public class CommunityHallBookingConfiguration {
 	@Value("${egov.user.update.path}")
 	private String userUpdateEndpoint;
 
+	@Value("${egov.user.address.create.path}")
+	private String addressCreateEndpoint;
+
+	@Value("${egov.user.address.search.path}")
+	private String addressSearchEndpoint;
+
+	@Value("${egov.user.auto.create}")
+	private boolean userAutoCreate;
+
+	@Value("${egov.user.address.auto.create}")
+	private boolean addressAutoCreate;
+
 	// NOTIFICATION TOPICS
 	@Value("${kafka.topics.notification.sms}")
 	private String smsNotifTopic;
