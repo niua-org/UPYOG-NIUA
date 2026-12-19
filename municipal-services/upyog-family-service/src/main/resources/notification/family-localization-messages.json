@@ -25,13 +25,13 @@
     },
     {
       "code": "FAMILY_NOTIFICATION.approve.approved",
-      "message": "Dear {APPLICANT_NAME}, family application {APPLICATION_NUMBER} ({FAMILY_ID}) has been approved.",
+      "message": "Dear {APPLICANT_NAME}, family application {APPLICATION_NUMBER} ({FAMILY_ID}) has been approved. Download your certificate: {CERTIFICATE_URL}",
       "module": "rainmaker-family",
       "locale": "en_IN"
     },
     {
       "code": "FAMILY_NOTIFICATION.approve.approved.email",
-      "message": "<h2>Family application {APPLICATION_NUMBER} approved</h2><p>Dear {APPLICANT_NAME}, family {FAMILY_ID} is now {STATUS}.</p>",
+      "message": "<h2>Family application {APPLICATION_NUMBER} approved</h2><p>Dear {APPLICANT_NAME}, family {FAMILY_ID} is now {STATUS}. <a href=\"{CERTIFICATE_URL}\">Download certificate</a> or view details at {PORTAL_LINK}.</p>",
       "module": "rainmaker-family",
       "locale": "en_IN"
     },
@@ -61,13 +61,13 @@
     },
     {
       "code": "FAMILY_NOTIFICATION.approve.approved",
-      "message": "प्रिय {APPLICANT_NAME}, परिवार आवेदन {APPLICATION_NUMBER} ({FAMILY_ID}) स्वीकृत हो गया है।",
+      "message": "प्रिय {APPLICANT_NAME}, परिवार आवेदन {APPLICATION_NUMBER} ({FAMILY_ID}) स्वीकृत हो गया है। प्रमाणपत्र डाउनलोड करें: {CERTIFICATE_URL}",
       "module": "rainmaker-family",
       "locale": "hi_IN"
     },
     {
       "code": "FAMILY_NOTIFICATION.approve.approved.email",
-      "message": "<h2>परिवार आवेदन {APPLICATION_NUMBER} स्वीकृत</h2><p>प्रिय {APPLICANT_NAME}, परिवार {FAMILY_ID} अब {STATUS} है।</p>",
+      "message": "<h2>परिवार आवेदन {APPLICATION_NUMBER} स्वीकृत</h2><p>प्रिय {APPLICANT_NAME}, परिवार {FAMILY_ID} अब {STATUS} है। <a href=\"{CERTIFICATE_URL}\">प्रमाणपत्र डाउनलोड करें</a> या {PORTAL_LINK} पर विवरण देखें।</p>",
       "module": "rainmaker-family",
       "locale": "hi_IN"
     },
