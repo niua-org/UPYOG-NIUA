@@ -160,7 +160,7 @@ const EmployeeApp = ({
               </div>
 
               {/* Footer Section - No changes needed */}
-              <div style={{ width: '100%', position: 'fixed', bottom: 0, backgroundColor: "white", textAlign: "center" }}>
+              <div className="sv-employee-shell-footer" style={{ width: '100%', position: 'fixed', bottom: 0, backgroundColor: "white", textAlign: "center" }}>
                 <div style={{ display: 'flex', justifyContent: 'center', color: "black" }}>
                   <a
                     style={{

@@ -352,7 +352,7 @@ const SVBankDetails = ({ t, config, onSelect, userType, formData, editdata, prev
     if (!config.inAccordion && !window.location.href.includes("edit")) handleSaveasDraft();
   };
 
-  const inputStyles = { width: user.type === "EMPLOYEE" ? "50%" : null };
+  const inputStyles = { width: !config.inAccordion && user.type === "EMPLOYEE" ? "50%" : null };
 
   return (
     <React.Fragment>

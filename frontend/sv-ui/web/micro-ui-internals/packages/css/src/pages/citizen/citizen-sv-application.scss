@@ -1,3 +1,17 @@
+.sv-citizen {
+  input:is(:not([type]), [type="text"], [type="search"], [type="email"], [type="tel"], [type="url"], [type="number"]):not(:focus),
+  :is(.employee-select-wrap, .select-wrap) > :is(.select, .select-active) > p {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  :is(.employee-select-wrap, .select-wrap) > :is(.select, .select-active) > p {
+    max-width: calc(100% - 40px);
+  }
+}
+
 .sv-application-flow,
 .sv-citizen-details {
   --sv-flow-text: #28262d;
@@ -132,8 +146,8 @@
   padding: 2px 4px 32px;
 
   &:focus-visible {
-    outline: 2px solid var(--sv-flow-accent);
-    outline-offset: -2px;
+    outline: 0px solid var(--sv-flow-accent);
+    outline-offset: 0px;
   }
 }
 
@@ -198,7 +212,7 @@
     }
 
     .sv-application-progress-marker {
-      box-shadow: 0 0 0 3px #fee2e2;
+      box-shadow: 0 0 0 3px var(--sv-step-halo, #fee2e2);
     }
   }
 }
@@ -293,17 +307,19 @@
 
   &[open] > summary {
     border-radius: 7px 7px 0 0;
-    background: #f8f0f3;
+    background: var(--sv-flow-heading, #f8f0f3);
 
     .sv-apply-section-arrow {
       transform: rotate(225deg);
     }
   }
 
-  .sv-apply-section-body .card {
+  .sv-apply-section-body > form > :is(.card, .employeeCard) {
     margin: 0;
     padding: clamp(14px, 2.5vw, 22px);
     border: 0;
+    border-radius: 0;
+    background: transparent;
     box-shadow: none;
   }
 }
@@ -341,7 +357,7 @@
 .sv-application-documents-heading {
   padding: 17px 22px;
   border-radius: 8px 8px 0 0;
-  background: #f8f0f3;
+  background: var(--sv-flow-heading, #f8f0f3);
 
   h1 {
     margin: 0;
@@ -525,7 +541,7 @@
   font-size: 24px;
 
   &:focus-visible {
-    outline: 2px solid #79243a;
+    outline: 0px solid #79243a;
   }
 }
 
@@ -581,8 +597,8 @@
     }
 
     &:focus-visible {
-      outline: 2px solid var(--sv-consent-accent);
-      outline-offset: 2px;
+      outline: 0px solid var(--sv-consent-accent);
+      outline-offset: 0px;
     }
 
     &:disabled {
@@ -721,8 +737,8 @@ body:has(.sv-citizen-map-overlay) .pac-container {
     background: #fff;
 
     &:focus {
-      outline: 2px solid var(--sv-list-accent);
-      outline-offset: 1px;
+      outline: 0px solid var(--sv-list-accent);
+      outline-offset: 0px;
     }
   }
 
@@ -732,8 +748,8 @@ body:has(.sv-citizen-map-overlay) .pac-container {
     padding-inline: 0 12px;
 
     &:focus-within {
-      outline: 2px solid var(--sv-list-accent);
-      outline-offset: 1px;
+      outline: 0px solid var(--sv-list-accent);
+      outline-offset: 0px;
     }
 
     > input {
@@ -839,48 +855,10 @@ body:has(.sv-citizen-map-overlay) .pac-container {
     max-width: 100%;
     padding: 5px 12px;
     border-radius: 16px;
-    background: var(--sv-status-background, #f7f8fa);
-    color: var(--sv-status-text, #373f4d);
     line-height: 1.3;
     font-size: 13px;
     font-weight: 700;
     overflow-wrap: anywhere;
-
-    &[data-status="APPLIED"] {
-      --sv-status-background: #f0f7ff;
-      --sv-status-text: #174579;
-    }
-
-    &[data-status="INPECTIONPENDING"],
-    &[data-status="INSPECTIONPENDING"] {
-      --sv-status-background: #eefaf8;
-      --sv-status-text: #115850;
-    }
-
-    &[data-status="APPROVALPENDING"] {
-      --sv-status-background: #f7f2ff;
-      --sv-status-text: #553082;
-    }
-
-    &[data-status="CITIZENACTIONREQUIRED"] {
-      --sv-status-background: #fff8e9;
-      --sv-status-text: #753d00;
-    }
-
-    &[data-status="APPROVED"] {
-      --sv-status-background: #f3faf0;
-      --sv-status-text: #2e541f;
-    }
-
-    &[data-status="REGISTRATIONCOMPLETED"] {
-      --sv-status-background: #ebf9f0;
-      --sv-status-text: #125738;
-    }
-
-    &[data-status="REJECTED"] {
-      --sv-status-background: #fff1f3;
-      --sv-status-text: #8c243b;
-    }
   }
 
   @media (max-width: 520px) {
@@ -935,8 +913,8 @@ body:has(.sv-citizen-map-overlay) .pac-container {
     }
 
     &:focus-visible {
-      outline: 2px solid var(--sv-list-accent);
-      outline-offset: 2px;
+      outline: 0px solid var(--sv-list-accent);
+      outline-offset: 0px;
     }
 
     &:disabled {
@@ -1139,8 +1117,8 @@ body:has(.sv-citizen-map-overlay) .pac-container {
       font-weight: 700;
 
       &:focus-visible {
-        outline: 2px solid var(--sv-flow-accent);
-        outline-offset: 2px;
+        outline: 0px solid var(--sv-flow-accent);
+        outline-offset: 0px;
       }
     }
   }
@@ -1200,8 +1178,8 @@ body:has(.sv-citizen-map-overlay) .pac-container {
     }
 
     &:focus-visible {
-      outline: 2px solid var(--sv-flow-accent);
-      outline-offset: 2px;
+      outline: 0px solid var(--sv-flow-accent);
+      outline-offset: 0px;
     }
   }
 
@@ -1493,7 +1471,7 @@ body:has(.sv-citizen-map-overlay) .pac-container {
     padding: 11px;
     border: 1px dashed var(--sv-flow-accent);
     border-radius: 8px;
-    background: #f8f0f3;
+    background: var(--sv-flow-heading, #f8f0f3);
 
     &[data-disabled="true"] {
       border-color: #a3a3a3;
@@ -1585,10 +1563,13 @@ body:has(.sv-citizen-map-overlay) .pac-container {
 
 .sv-apply-section-body {
   form,
-  form > .card {
+  form > :is(.card, .employeeCard) {
     box-sizing: border-box;
     width: 100%;
     max-width: none;
+    margin: 0 !important;
+    background: transparent;
+    box-shadow: none;
   }
 
   .sv-booking-fields .field-container {
@@ -2053,17 +2034,6 @@ body:has(.sv-citizen-map-overlay) .pac-container {
     }
   }
 
-  .sv-review-notice {
-    display: grid;
-    gap: 4px;
-    padding: 14px 16px;
-    border-inline-start: 3px solid #568773;
-    line-height: 1.5;
-    border-radius: 8px;
-    background: #e7f2ed;
-    color: #295846;
-  }
-
   .sv-review-card,
   .sv-review-declaration {
     min-width: 0;
@@ -2103,8 +2073,8 @@ body:has(.sv-citizen-map-overlay) .pac-container {
       }
 
       &:focus-visible {
-        outline: 2px solid var(--sv-flow-accent);
-        outline-offset: 2px;
+        outline: 0px solid var(--sv-flow-accent);
+        outline-offset: 0px;
       }
     }
   }
@@ -2301,8 +2271,8 @@ body:has(.sv-citizen-map-overlay) .pac-container {
     }
 
     &:has(input:focus-visible) {
-      outline: 2px solid var(--sv-flow-accent);
-      outline-offset: 2px;
+      outline: 0px solid var(--sv-flow-accent);
+      outline-offset: 0px;
     }
   }
 
@@ -2382,8 +2352,8 @@ body:has(.sv-citizen-map-overlay) .pac-container {
       cursor: pointer;
 
       &:focus-visible {
-        outline: 2px solid currentColor;
-        outline-offset: 2px;
+        outline: 0px solid currentColor;
+        outline-offset: 0px;
       }
     }
   }
@@ -2456,4 +2426,15 @@ body:has(.sv-citizen-map-overlay) .pac-container {
 .card-section-header.sv-timeline-heading {
   margin-top: 32px;
   margin-bottom: 16px;
+}
+
+:is(.sv-review, .sv-citizen-verification) .sv-review-notice {
+  display: grid;
+  gap: 4px;
+  padding: 14px 16px;
+  border-inline-start: 3px solid #568773;
+  line-height: 1.5;
+  border-radius: 8px;
+  background: #e7f2ed;
+  color: #295846;
 }
