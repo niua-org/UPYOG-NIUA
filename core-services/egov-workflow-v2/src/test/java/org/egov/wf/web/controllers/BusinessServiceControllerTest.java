@@ -96,17 +96,23 @@ class BusinessServiceControllerTest {
 }
 
 
+    @Test
     void testSearch() throws Exception {
+        when(this.responseInfoFactory.createResponseInfoFromRequestInfo((RequestInfo) any(), (Boolean) any()))
+                .thenReturn(new ResponseInfo());
+        when(this.businessMasterService.search(any())).thenReturn(new ArrayList<>());
+
         RequestInfoWrapper requestInfoWrapper = new RequestInfoWrapper();
         requestInfoWrapper.setRequestInfo(new RequestInfo());
         String content = (new ObjectMapper()).writeValueAsString(requestInfoWrapper);
         MockHttpServletRequestBuilder requestBuilder = MockMvcRequestBuilders.post("/egov-wf/businessservice/_search")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(content);
-        ResultActions actualPerformResult = MockMvcBuilders.standaloneSetup(this.businessServiceController)
+        MockMvcBuilders.standaloneSetup(this.businessServiceController)
                 .build()
-                .perform(requestBuilder);
-        actualPerformResult.andExpect(MockMvcResultMatchers.status().is(400));
+                .perform(requestBuilder)
+                .andExpect(MockMvcResultMatchers.status().isOk());
+        verify(this.businessMasterService).search(any());
     }
 }
 

@@ -30,9 +30,11 @@ Baseline export: `egov-workflow-v2_78f8.json` (**629** issues).
 
 **Target:** 100% line and branch on controllers, services, repositories, query builders, validators, utils, and models.
 
-**Gate in `pom.xml`:** bundle line **≥ 75%**, branch **≥ 42%** (current unit-test ceiling without Postgres/Kafka/MDMS integration; see `TESTING.md`).
+**Gate in `pom.xml`:** bundle line **≥ 95%**, branch **≥ 82%** (aligned with offline Mockito/JDBC-template unit suite; `mvn clean verify` enforces).
 
-**Follow-up to reach 100%:** JDBC branch coverage in `WorKflowRepository` / `BusinessServiceRepository`, MDMS paths in `WorkflowUtil` / `MDMSService`, and Lombok `equals` branches on web models require either integration fixtures or field-wise equals suites.
+**Latest offline metrics:** ~**95.6%** line, ~**82.7%** branch (**551** tests). Largest remaining gaps: `WorkflowQueryBuilder` (pagination/fuzzy/dashboard SQL branches), Lombok `@Data` / limited-`@EqualsAndHashCode` branches on web models (`ProcessInstanceSearchCriteria`, `Escalation*`), and `WorkflowValidator` citizen/assignee permutations.
+
+**Follow-up to reach 100%:** extend `WorkflowQueryBuilderGapCoverageTest` / existing SQL regression tests for uncovered clauses; field-pairwise equals suites for criteria models; optional `@SpringBootTest` with `Main` cache beans for `!test` profile paths already partially covered via `MainCacheConfigurationTest`.
 
 ## REST / Kafka
 
