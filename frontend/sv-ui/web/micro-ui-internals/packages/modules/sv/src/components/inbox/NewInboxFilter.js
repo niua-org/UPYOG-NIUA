@@ -1,3 +1,4 @@
+import { applicationStatuses } from "../../config/applicationStatuses";
 import React, { useEffect, useState } from "react";
 import { Dropdown, CloseSvg, SubmitBar } from "@nudmcdgnpm/digit-ui-react-components";
 import { useQueryClient } from "@tanstack/react-query";
@@ -26,24 +27,6 @@ const Filter = ({ searchParams, onFilterChange, defaultSearchParams, statusMap, 
     {
       label: "SV_NEW_REGISTRATION",
       value: "street-vending",
-    },
-  ];
-
-  let StatusFields = [
-    {
-      i18nKey: "APPLIED"
-    },
-    {
-      i18nKey: "APPROVED"
-    },
-    {
-      i18nKey: "REGISTRATIONCOMPLETED"
-    },
-    {
-      i18nKey: "INSPECTIONPENDING"
-    },
-    {
-      i18nKey: "REJECTED"
     },
   ];
 
@@ -200,7 +183,7 @@ const Filter = ({ searchParams, onFilterChange, defaultSearchParams, statusMap, 
                 <Dropdown
                   selected={app_status}
                   select={setAppStatus}
-                  option={StatusFields}
+                  option={applicationStatuses}
                   optionKey="i18nKey"
                   t={t}
                   placeholder={"Select"}

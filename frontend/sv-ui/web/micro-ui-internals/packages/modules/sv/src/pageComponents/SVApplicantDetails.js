@@ -1,5 +1,6 @@
-import { CardLabel, FormStep, RadioButtons, TextInput, CheckBox, LinkButton, MobileNumber, Toast, Dropdown } from "@nudmcdgnpm/digit-ui-react-components";
-import React, { useState, useEffect } from "react";
+import ReviewFormStep from "../../../../react-components/src/molecules/FormStep";
+import { CardLabel, FormStep as LegacyFormStep, RadioButtons, TextInput, CheckBox, MobileNumber, Toast, Dropdown } from "@nudmcdgnpm/digit-ui-react-components";
+import React, { useState, useEffect, useId, useRef } from "react";
 import { Controller, useForm } from "react-hook-form";
 import Timeline from "../components/Timeline";
 import { calculateAge, formatToInputDate } from "../utils";
@@ -10,7 +11,21 @@ import { UPYOG_CONSTANTS } from "../utils";
  * Component will render Applicant Details both citizen and employee side 
  */
 
-const SVApplicantDetails = ({ t, config, onSelect, userType, formData, editdata, previousData }) => {
+const VendingParticipation = ({ inAccordion, label, checked, onChange }) => {
+  if (!inAccordion) return <CheckBox label={label} checked={checked} onChange={onChange} />;
+
+  return (
+    <label className="sv-booking-participation">
+      <input type="checkbox" checked={checked} onChange={onChange} />
+      <span>{label}</span>
+    </label>
+  );
+};
+
+const SVApplicantDetails = ({ t, config, onSelect, userType, formData, editdata, previousData, profileVendorFields }) => {
+  const FormStep = config.inAccordion ? ReviewFormStep : LegacyFormStep;
+  const birthFieldId = useId();
+  const dependentFocus = useRef(null);
   let validation = {};
   const user = Digit.UserService.getUser().info;
   const { pathname } = useLocation();
@@ -47,7 +62,6 @@ const SVApplicantDetails = ({ t, config, onSelect, userType, formData, editdata,
 
   const [spouseDependentChecked, setSpouseDependentChecked] = useState(formData?.owner?.spouseDependentChecked || editdata?.vendorDetail?.[1]?.isInvolved || false);
   const [dependentNameChecked, setDependentNameChecked] = useState(formData?.owner?.dependentNameChecked || editdata?.vendorDetail?.[2]?.isInvolved || false);
-  const inputStyles = user.type === "EMPLOYEE" ? "50%" : "86%";
   const [showToast, setShowToast] = useState(null);
   const { control } = useForm();
 
@@ -55,7 +69,7 @@ const SVApplicantDetails = ({ t, config, onSelect, userType, formData, editdata,
   const vendorPersonalDetails = previousData?.vendorDetail?.find((item) => item.relationshipType === UPYOG_CONSTANTS.VENDOR) || editdata?.vendorDetail?.find((item) => item.relationshipType === UPYOG_CONSTANTS.VENDOR) || {};
   const vendorSpouseDetails = previousData?.vendorDetail?.find((item) => item.relationshipType === UPYOG_CONSTANTS.SPOUSE) || editdata?.vendorDetail?.find((item) => item.relationshipType === UPYOG_CONSTANTS.SPOUSE) || {};
   const vendorDependentDetails = previousData?.vendorDetail?.filter((item) => item.relationshipType === UPYOG_CONSTANTS.DEPENDENT) || editdata?.vendorDetail?.filter((item) => item.relationshipType === UPYOG_CONSTANTS.DEPENDENT) || [];
-  const [vendorDetails, setVendorDetails] = useState(() =>
+  const [editableVendorDetails, setVendorDetails] = useState(() =>
     formData?.owner?.vendorDetails || {
       vendorName: (vendorPersonalDetails?.name || (user?.type === "CITIZEN" ? user?.name : "") || ""),
       userCategory: (Objectconvert(vendorPersonalDetails?.userCategory) || ""),
@@ -65,6 +79,16 @@ const SVApplicantDetails = ({ t, config, onSelect, userType, formData, editdata,
       email: (vendorPersonalDetails?.emailId || (user?.type === "CITIZEN" ? user?.emailId : "") || ""),
       mobileNumber: (vendorPersonalDetails?.mobileNo || (user?.type === "CITIZEN" ? user?.mobileNumber : "") || "")
     });
+
+  const vendorDetails = profileVendorFields ? { ...editableVendorDetails, ...profileVendorFields } : editableVendorDetails;
+
+  const [originalVendorFields, setOriginalVendorFields] = useState(() => formData?.owner?.originalVendorFields || {});
+  const trackVendorEdit = (field) => {
+    if (!profileVendorFields || profileVendorFields[field]) return;
+    setOriginalVendorFields((original) => Object.hasOwn(original, field)
+      ? original
+      : { ...original, [field]: vendorDetails[field] ?? "" });
+  };
 
   const [spouseDetails, setSpouseDetails] = useState(() =>
     formData?.owner?.spouseDetails || {
@@ -101,7 +125,14 @@ const SVApplicantDetails = ({ t, config, onSelect, userType, formData, editdata,
   });
 
 
+  useEffect(() => {
+    if (dependentFocus.current === null) return;
+    document.getElementById(`${birthFieldId}-dependent-name-${dependentFocus.current}`)?.focus();
+    dependentFocus.current = null;
+  }, [birthFieldId, dependentDetails.length]);
+
   function handleAdd() {
+    if (config.inAccordion) dependentFocus.current = dependentDetails.length;
     const values = [...dependentDetails];
     values.push({ dependentName: "", dependentDateBirth: "", dependentGender: "" });
     setDependentDetails(values);
@@ -123,6 +154,7 @@ const SVApplicantDetails = ({ t, config, onSelect, userType, formData, editdata,
   function handleRemove(index) {
     const values = [...dependentDetails];
     if (values.length != 1) {
+      if (config.inAccordion) dependentFocus.current = Math.min(index, values.length - 2);
       values.splice(index, 1);
       setDependentDetails(values);
     }
@@ -204,6 +236,7 @@ const SVApplicantDetails = ({ t, config, onSelect, userType, formData, editdata,
   };
 
   function selectvendorName(e) {
+    trackVendorEdit("vendorName");
     if (/\d/.test(e.target.value)) {
       setShowToast({ error: true, label: t("SV_CITIZEN_VALIDATION_FORMAT") });
     }
@@ -213,6 +246,7 @@ const SVApplicantDetails = ({ t, config, onSelect, userType, formData, editdata,
     setVendorDetails(units);
   }
   function selectvendorDateOfBirth(e) {
+    trackVendorEdit("vendorDateOfBirth");
     let units = { ...vendorDetails };
     units.vendorDateOfBirth = e.target.value;
     setvendorDateOfBirth(e.target.value);
@@ -220,18 +254,21 @@ const SVApplicantDetails = ({ t, config, onSelect, userType, formData, editdata,
     validateAge(e.target.value, "vendor");
   }
   function selectgender(value) {
+    trackVendorEdit("gender");
     let units = { ...vendorDetails };
     units.gender = value;
     setgender(value);
     setVendorDetails(units);
   }
   function selectownertype(value) {
+    trackVendorEdit("userCategory");
     let units = { ...vendorDetails };
     units.userCategory = value;
     setownerTypeCategory(value);
     setVendorDetails(units);
   }
   function selectfatherName(e) {
+    trackVendorEdit("fatherName");
     if (/\d/.test(e.target.value)) {
       setShowToast({ error: true, label: t("SV_CITIZEN_VALIDATION_FORMAT") });
     }
@@ -252,6 +289,7 @@ const SVApplicantDetails = ({ t, config, onSelect, userType, formData, editdata,
   }
 
   function selectmobileNumber(e) {
+    trackVendorEdit("mobileNumber");
     let units = { ...vendorDetails };
     units.mobileNumber = e;
     setmobileNumber(e);
@@ -292,6 +330,7 @@ const SVApplicantDetails = ({ t, config, onSelect, userType, formData, editdata,
   }
 
   function selectemail(e) {
+    trackVendorEdit("email");
     let units = { ...vendorDetails };
     units.email = e.target.value;
     const value = e.target.value
@@ -411,7 +450,7 @@ const SVApplicantDetails = ({ t, config, onSelect, userType, formData, editdata,
           addressId: "",
           addressLine1: "",
           addressLine2: "",
-          addressType: "",
+          addressType: "PERMANENT",
           city: "",
           cityCode: "",
           doorNo: "",
@@ -420,14 +459,14 @@ const SVApplicantDetails = ({ t, config, onSelect, userType, formData, editdata,
           locality: "",
           localityCode: "",
           pincode: "",
-          streetName: "",
+          streetName: formData?.address?.streetName ?? previousData?.addressDetails?.[0]?.streetName ?? "",
           vendorId: ""
         },
         { // sending correspondence address here
           addressId: "",
           addressLine1: "",
           addressLine2: "",
-          addressType: "",
+          addressType: "CORRESPONDENCE",
           city: "",
           cityCode: "",
           doorNo: "",
@@ -436,7 +475,7 @@ const SVApplicantDetails = ({ t, config, onSelect, userType, formData, editdata,
           locality: "",
           localityCode: "",
           pincode: "",
-          streetName: "",
+          streetName: formData?.correspondenceAddress?.cstreetName ?? previousData?.addressDetails?.[1]?.streetName ?? "",
           vendorId: "",
           isAddressSame: ""
         }
@@ -574,13 +613,14 @@ const SVApplicantDetails = ({ t, config, onSelect, userType, formData, editdata,
     let ownerStep = {
       ...ownerDetails,
       vendorDetails,
+      ...(profileVendorFields ? { originalVendorFields } : {}),
       spouseDetails,
       dependentDetails,
       spouseDependentChecked,
       dependentNameChecked
     };
     onSelect(config.key, { ...formData[config.key], ...ownerStep, applicationCreatedBy: pathname.includes("citizen") ? "citizen" : "employee" }, false);
-    window.location.href.includes("edit") ? null : handleSaveasDraft();
+    if (!config.inAccordion && !window.location.href.includes("edit")) handleSaveasDraft();
 
   };
 
@@ -593,165 +633,166 @@ const SVApplicantDetails = ({ t, config, onSelect, userType, formData, editdata,
         onSelect={goNext}
         onSkip={onSkip}
         t={t}
-        isDisabled={!vendorDetails.vendorName || !vendorDetails.userCategory || !vendorDetails.vendorDateOfBirth || !vendorDetails.gender || !vendorDetails.fatherName || (spouseDependentChecked && !spouseDetails.spouseName) || (dependentNameChecked && !dependentDetails[0].dependentName)}
+        isDisabled={(config.inAccordion && !!error) || !vendorDetails.vendorName || !vendorDetails.userCategory || !vendorDetails.vendorDateOfBirth || !vendorDetails.gender || !vendorDetails.fatherName || (spouseDependentChecked && !spouseDetails.spouseName) || (dependentNameChecked && !dependentDetails[0].dependentName)}
       >
-        <div>
+        <div className={config.inAccordion ? undefined : user.type === "EMPLOYEE" ? "sv-applicant-standalone sv-applicant-employee" : "sv-applicant-standalone"}>
 
           <div
-            style={{
-              border: "solid",
-              borderRadius: "5px",
-              padding: "10px",
-              paddingTop: "20px",
-              marginTop: "10px",
-              borderColor: "#f3f3f3",
-              background: "#FAFAFA",
-              width: inputStyles,
-            }}
+            className="sv-booking-field-group sv-booking-fields sv-booking-personal-fields"
           >
-            <CardLabel>{`${t("SV_VENDOR_NAME")}`} <span className="astericColor">*</span></CardLabel>
+            <div className="sv-booking-field">
+              <CardLabel>{`${t("SV_VENDOR_NAME")}`} <span className="astericColor">*</span></CardLabel>
 
-            <TextInput
-              style={{ background: "#FAFAFA" }}
-              type={"text"}
-              isMandatory={false}
-              optionKey="i18nKey"
-              name="vendorName"
-              value={vendorDetails?.vendorName}
-              onChange={(e) => selectvendorName(e)}
-              disable={false}
-              ValidationRequired={true}
-              {...(validation = {
-                isRequired: true,
-                pattern: "^[a-zA-Z ]+$",
-                type: "text",
-                title: t("SV_ENTER_CORRECT_NAME"),
-              })}
-            />
-            <CardLabel>{`${t("SV_OWNER_CATEGORY")}`} <span className="astericColor">*</span></CardLabel>
-            <Controller
-              control={control}
-              name={`userCategory`}
-              defaultValue={userCategory}
-              rules={{ required: t("CORE_COMMON_REQUIRED_ERRMSG") }}
-              render={({ field }) => (
-                <Dropdown
-                  className="form-field"
-                  style={{ width: "100%" }}
-                  selected={vendorDetails?.userCategory}
-                  select={(e) => selectownertype(e)}
-                  option={category_Options}
-                  optionKey="i18nKey"
-                  t={t}
-                  placeholder={"Select"}
+              <TextInput
+                className="sv-applicant-shaded-input"
+                type={"text"}
+                isMandatory={false}
+                optionKey="i18nKey"
+                name="vendorName"
+                value={vendorDetails?.vendorName}
+                onChange={(e) => selectvendorName(e)}
+                disable={!!profileVendorFields?.vendorName}
+                ValidationRequired={true}
+                {...(validation = {
+                  isRequired: true,
+                  pattern: "^[a-zA-Z ]+$",
+                  type: "text",
+                  title: t("SV_ENTER_CORRECT_NAME"),
+                })}
+              />
+            </div>
+            <div className="sv-booking-field">
+              <CardLabel>{`${t("SV_OWNER_CATEGORY")}`} <span className="astericColor">*</span></CardLabel>
+              {profileVendorFields?.userCategory ? (
+                <TextInput name="userCategory" value={t(category_Options.find((option) => option.code === vendorDetails.userCategory.code)?.i18nKey || vendorDetails.userCategory.i18nKey)} disable />
+              ) : (
+                <Controller
+                  control={control}
+                  name={`userCategory`}
+                  defaultValue={userCategory}
+                  rules={{ required: t("CORE_COMMON_REQUIRED_ERRMSG") }}
+                  render={({ field }) => (
+                    <Dropdown
+                      className="form-field sv-applicant-category"
+                      selected={vendorDetails?.userCategory}
+                      select={(e) => selectownertype(e)}
+                      option={category_Options}
+                      optionKey="i18nKey"
+                      t={t}
+                      placeholder={"Select"}
+                    />
+                  )}
                 />
               )}
-            />
-
-            <CardLabel>{`${t("SV_REGISTERED_MOB_NUMBER")}`} <span className="astericColor">*</span></CardLabel>
-            <MobileNumber
-              style={{ background: "#FAFAFA" }}
-              value={vendorDetails?.mobileNumber}
-              name="mobileNumber"
-              onChange={(e) => selectmobileNumber(e)}
-              {...{
-                required: true,
-                pattern: "[6-9]{1}[0-9]{9}",
-                type: "tel",
-                title: t("SV_INVALID_NUMBER")
-              }}
-            />
-
-            <CardLabel>{`${t("SV_EMAIL")}`}</CardLabel>
-            <TextInput
-              style={{ background: "#FAFAFA" }}
-              t={t}
-              type={"text"}
-              isMandatory={false}
-              optionKey="i18nKey"
-              name="email"
-              value={vendorDetails?.email}
-              onChange={(e) => selectemail(e)}
-              disable={false}
-            />
-            {error && <p style={{ color: "red", fontSize: "12px" }}>{error}</p>}
-
-            <CardLabel>{`${t("SV_DATE_OF_BIRTH")}`} <span className="astericColor">*</span></CardLabel>
-            <TextInput
-              style={{ background: "#FAFAFA" }}
-              t={t}
-              type={"date"}
-              isMandatory={false}
-              optionKey="i18nKey"
-              name="vendorDateOfBirth"
-              value={vendorDetails?.vendorDateOfBirth}
-              onChange={(e) => selectvendorDateOfBirth(e)}
-              disable={false}
-              max={new Date().toISOString().split('T')[0]}
-              rules={{
-                required: t("CORE_COMMON_REQUIRED_ERRMSG"),
-                validDate: (val) => (/^\d{4}-\d{2}-\d{2}$/.test(val) ? true : t("ERR_DEFAULT_INPUT_FIELD_MSG")),
-              }}
-            />
-            <CardLabel>{`${t("SV_GENDER")}`} <span className="astericColor">*</span></CardLabel>
-            <RadioButtons
-              t={t}
-              options={common}
-              style={{ display: "flex", flexWrap: "wrap", maxHeight: "30px" }}
-              innerStyles={{ minWidth: "24%" }}
-              optionsKey="i18nKey"
-              name={`gender`}
-              value={vendorDetails?.gender}
-              selectedOption={vendorDetails?.gender}
-              onSelect={(e) => selectgender(e)}
-              labelKey="i18nKey"
-              isPTFlow={true}
-            />
-            <CardLabel>{`${t("SV_FATHER_NAME")}`} <span className="astericColor">*</span></CardLabel>
-            <TextInput
-              style={{ background: "#FAFAFA" }}
-              t={t}
-              type={"text"}
-              isMandatory={false}
-              optionKey="i18nKey"
-              name="fatherName"
-              value={vendorDetails?.fatherName}
-              onChange={(e) => selectfatherName(e)}
-              disable={false}
-              ValidationRequired={true}
-              {...(validation = {
-                isRequired: true,
-                pattern: "^[a-zA-Z ]+$",
-                type: "text",
-                title: t("SV_ENTER_CORRECT_NAME"),
-              })}
-            />
+            </div>
+            <div className="sv-booking-field">
+              <CardLabel>{`${t("SV_REGISTERED_MOB_NUMBER")}`} <span className="astericColor">*</span></CardLabel>
+              <MobileNumber
+                className="sv-applicant-shaded-input"
+                value={vendorDetails?.mobileNumber}
+                name="mobileNumber"
+                onChange={(e) => selectmobileNumber(e)}
+                disable={!!profileVendorFields?.mobileNumber}
+                {...{
+                  required: true,
+                  pattern: "[6-9]{1}[0-9]{9}",
+                  type: "tel",
+                  title: t("SV_INVALID_NUMBER")
+                }}
+              />
+            </div>
+            <div className="sv-booking-field">
+              <CardLabel>{`${t("SV_EMAIL")}`}</CardLabel>
+              <TextInput
+                className="sv-applicant-shaded-input"
+                t={t}
+                type={"text"}
+                isMandatory={false}
+                optionKey="i18nKey"
+                name="email"
+                value={vendorDetails?.email}
+                onChange={(e) => selectemail(e)}
+                disable={!!profileVendorFields?.email}
+              />
+              {error && <p className="sv-applicant-email-error">{error}</p>}
+            </div>
+            <div className="sv-booking-field">
+              <label className="card-label sv-booking-birth-label" htmlFor={`${birthFieldId}-vendor`}>{`${t("SV_DATE_OF_BIRTH")}`} <span className="astericColor">*</span></label>
+              <TextInput
+                className="sv-applicant-shaded-input"
+                t={t}
+                type={"date"}
+                isMandatory={false}
+                optionKey="i18nKey"
+                name="vendorDateOfBirth"
+                id={`${birthFieldId}-vendor`}
+                value={vendorDetails?.vendorDateOfBirth}
+                onChange={(e) => selectvendorDateOfBirth(e)}
+                disable={!!profileVendorFields?.vendorDateOfBirth}
+                max={new Date().toISOString().split('T')[0]}
+                rules={{
+                  required: t("CORE_COMMON_REQUIRED_ERRMSG"),
+                  validDate: (val) => (/^\d{4}-\d{2}-\d{2}$/.test(val) ? true : t("ERR_DEFAULT_INPUT_FIELD_MSG")),
+                }}
+              />
+            </div>
+            <div className="sv-booking-field">
+              <CardLabel>{`${t("SV_FATHER_NAME")}`} <span className="astericColor">*</span></CardLabel>
+              <TextInput
+                className="sv-applicant-shaded-input"
+                t={t}
+                type={"text"}
+                isMandatory={false}
+                optionKey="i18nKey"
+                name="fatherName"
+                value={vendorDetails?.fatherName}
+                onChange={(e) => selectfatherName(e)}
+                disable={!!profileVendorFields?.fatherName}
+                ValidationRequired={true}
+                {...(validation = {
+                  isRequired: true,
+                  pattern: "^[a-zA-Z ]+$",
+                  type: "text",
+                  title: t("SV_ENTER_CORRECT_NAME"),
+                })}
+              />
+            </div>
+            <div className="sv-booking-field sv-booking-field-wide sv-booking-gender">
+              <CardLabel>{`${t("SV_GENDER")}`} <span className="astericColor">*</span></CardLabel>
+              {profileVendorFields?.gender ? (
+                <TextInput name="gender" value={t(common.find((option) => option.code === vendorDetails.gender.code)?.i18nKey || vendorDetails.gender.i18nKey)} disable />
+              ) : (
+                <RadioButtons
+                  t={t}
+                  options={common}
+                  additionalWrapperClass="sv-applicant-radio sv-applicant-primary-radio"
+                  optionsKey="i18nKey"
+                  name={`gender`}
+                  value={vendorDetails?.gender}
+                  selectedOption={vendorDetails?.gender}
+                  onSelect={(e) => selectgender(e)}
+                  labelKey="i18nKey"
+                  isPTFlow={true}
+                />
+              )}
+            </div>
           </div>
 
           <div
-            style={{
-              border: "solid",
-              borderRadius: "5px",
-              padding: "10px",
-              paddingTop: "20px",
-              marginTop: "10px",
-              borderColor: "#f3f3f3",
-              background: "#FAFAFA",
-              width: inputStyles,
-            }}
+            className="sv-booking-field-group sv-booking-fields sv-booking-family-fields"
           >
-            {/* <div style={{ border: "1px solid black", borderRadius: "3px", padding: "5px" }}> */}
             <div>
-              <div style={{ display: "flex", gap: "22px" }}>
+              <div className="sv-booking-family-label">
                 <CardLabel>{`${t("SV_SPOUSE_NAME")}`} {spouseDependentChecked && <span className="astericColor">*</span>}</CardLabel>
-                <CheckBox
+                <VendingParticipation
+                  inAccordion={config.inAccordion}
                   label={t("SV_INVOLVED_IN_VENDING")}
                   onChange={setSpouseDependentHandler}
                   checked={spouseDependentChecked}
                 />
               </div>
               <TextInput
-                style={{ background: "#FAFAFA" }}
+                className="sv-applicant-shaded-input"
                 t={t}
                 type={"text"}
                 isMandatory={false}
@@ -770,142 +811,149 @@ const SVApplicantDetails = ({ t, config, onSelect, userType, formData, editdata,
               />
             </div>
 
-            <CardLabel>{`${t("SV_SPOUSE_DATE_OF_BIRTH")}`} {spouseDependentChecked && <span className="astericColor">*</span>}</CardLabel>
-            <TextInput
-              style={{ background: "#FAFAFA" }}
-              t={t}
-              type={"date"}
-              isMandatory={false}
-              optionKey="i18nKey"
-              name="spouseDateBirth"
-              value={spouseDetails?.spouseDateBirth}
-              onChange={(e) => selectspouseDateBirth(e)}
-              disable={false}
-              max={new Date().toISOString().split('T')[0]}
-              rules={{
-                required: t("CORE_COMMON_REQUIRED_ERRMSG"),
-                validDate: (val) => (/^\d{4}-\d{2}-\d{2}$/.test(val) ? true : t("ERR_DEFAULT_INPUT_FIELD_MSG")),
-              }}
-            />
+            <div>
+              <label className="card-label sv-booking-birth-label" htmlFor={`${birthFieldId}-spouse`}>{`${t("SV_SPOUSE_DATE_OF_BIRTH")}`} {spouseDependentChecked && <span className="astericColor">*</span>}</label>
+              <TextInput
+                className="sv-applicant-shaded-input"
+                t={t}
+                type={"date"}
+                isMandatory={false}
+                optionKey="i18nKey"
+                name="spouseDateBirth"
+                id={`${birthFieldId}-spouse`}
+                value={spouseDetails?.spouseDateBirth}
+                onChange={(e) => selectspouseDateBirth(e)}
+                disable={false}
+                max={new Date().toISOString().split('T')[0]}
+                rules={{
+                  required: t("CORE_COMMON_REQUIRED_ERRMSG"),
+                  validDate: (val) => (/^\d{4}-\d{2}-\d{2}$/.test(val) ? true : t("ERR_DEFAULT_INPUT_FIELD_MSG")),
+                }}
+              />
+            </div>
           </div>
 
-          {/* <div style={{ border: "1px solid black", borderRadius: "3px", padding: "5px" }}> */}
-          {dependentDetails.map((field, index) => {
-            return (
-              <div key={`${field}-${index}`}>
-                <div
-                  style={{
-                    border: "solid",
-                    borderRadius: "5px",
-                    padding: "10px",
-                    paddingTop: "20px",
-                    marginTop: "10px",
-                    borderColor: "#f3f3f3",
-                    background: "#FAFAFA",
-                    width: inputStyles,
-                  }}
-                >
-                  <div>
-                    <div style={{ display: "flex", gap: "22px" }}>
-                      <CardLabel>{`${t("SV_DEPENDENT_NAME")}`} {dependentNameChecked && <span className="astericColor">*</span>}</CardLabel>
-                      {index === 0 && (
-                        <CheckBox
-                          label={t("SV_INVOLVED_IN_VENDING")}
-                          checked={dependentNameChecked}
-                          onChange={() => setDependentNameChecked(!dependentNameChecked)}
-                        />
-                      )}
+          <section className={config.inAccordion ? "sv-booking-dependents" : undefined} aria-labelledby={config.inAccordion ? `${birthFieldId}-dependents-title` : undefined}>
+            {config.inAccordion && (
+              <div className="sv-booking-dependents-heading">
+                <h3 id={`${birthFieldId}-dependents-title`}>{t("SV_BOOKING_DEPENDENTS")}</h3>
+                <div className="sv-booking-dependents-tools">
+                  <p>{t("SV_BOOKING_DEPENDENTS_COUNT", { number: dependentDetails.length, limit: 4 })}</p>
+                  {dependentDetails.length < 4 && (
+                    <button type="button" className="sv-booking-add-dependent" onClick={handleAdd}>
+                      {t("SV_ADD_DEPENDENT")}
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+            {dependentDetails.map((field, index) => {
+              return (
+                <div key={`${field}-${index}`} className="sv-booking-dependent">
+                  <div className="sv-booking-dependent-header">
+                    {config.inAccordion && <h3>{t("SV_BOOKING_DEPENDENT", { number: index + 1 })}</h3>}
+                    {index === 0 && (
+                      <VendingParticipation
+                        inAccordion={config.inAccordion}
+                        label={t("SV_INVOLVED_IN_VENDING")}
+                        checked={dependentNameChecked}
+                        onChange={() => setDependentNameChecked(!dependentNameChecked)}
+                      />
+                    )}
+                    {dependentDetails.length > 1 && (
+                      <button
+                        type="button"
+                        className="sv-booking-dependent-remove"
+                        aria-label={config.inAccordion ? t("SV_BOOKING_REMOVE_DEPENDENT", { number: index + 1 }) : t("SV_DEPENDENT_NAME")}
+                        onClick={() => handleRemove(index)}
+                      >
+                        {config.inAccordion ? t("SV_BOOKING_REMOVE") : (
+                          <svg width="16" height="18" viewBox="0 0 16 18" fill="currentColor" aria-hidden="true">
+                            <path d="M1 16c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V4H1v12ZM14 1h-3.5l-1-1h-5l-1 1H0v2h14V1Z" />
+                          </svg>
+                        )}
+                      </button>
+                    )}
+                  </div>
+                  <div
+                    className="sv-booking-field-group sv-booking-fields sv-booking-dependent-fields"
+                  >
+                    <div>
+                      <label className="card-label sv-booking-dependent-name-label" htmlFor={`${birthFieldId}-dependent-name-${index}`}>{t("SV_DEPENDENT_NAME")} {dependentNameChecked && <span className="astericColor">*</span>}</label>
+                      <TextInput
+                        className="sv-applicant-shaded-input"
+                        t={t}
+                        type={"text"}
+                        isMandatory={false}
+                        optionKey="i18nKey"
+                        name="dependentName"
+                        id={`${birthFieldId}-dependent-name-${index}`}
+                        value={dependentDetails?.[index]?.dependentName}
+                        onChange={(e) => selectdependentName(index, e)}
+                        disable={false}
+                        ValidationRequired={dependentNameChecked}
+                        {...(validation = {
+                          isRequired: dependentNameChecked,
+                          pattern: "^[a-zA-Z ]+$",
+                          type: "text",
+                          title: t("SV_ENTER_CORRECT_NAME"),
+                        })}
+                      />
+
                     </div>
-                    <LinkButton
-                      label={
-                        <div>
-                          <span>
-                            <svg
-                              style={{ float: "right", position: "relative", bottom: "32px" }}
-                              width="24"
-                              height="24"
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              xmlns="http://www.w3.org/2000/svg"
-                            >
-                              <path
-                                d="M1 16C1 17.1 1.9 18 3 18H11C12.1 18 13 17.1 13 16V4H1V16ZM14 1H10.5L9.5 0H4.5L3.5 1H0V3H14V1Z"
-                                fill={!(dependentDetails.length == 1) ? "#494848" : "#FAFAFA"}
-                              />
-                            </svg>
-                          </span>
-                        </div>
-                      }
-                      style={{ width: "100px", display: "inline" }}
-                      onClick={(e) => handleRemove(index)}
-                    />
-                    <TextInput
-                      style={{ background: "#FAFAFA" }}
-                      t={t}
-                      type={"text"}
-                      isMandatory={false}
-                      optionKey="i18nKey"
-                      name="dependentName"
-                      value={dependentDetails?.[index]?.dependentName}
-                      onChange={(e) => selectdependentName(index, e)}
-                      disable={false}
-                      ValidationRequired={dependentNameChecked}
-                      {...(validation = {
-                        isRequired: dependentNameChecked,
-                        pattern: "^[a-zA-Z ]+$",
-                        type: "text",
-                        title: t("SV_ENTER_CORRECT_NAME"),
-                      })}
-                    />
+                    <div>
+                      <label className="card-label sv-booking-birth-label" htmlFor={`${birthFieldId}-dependent-${index}`}>{`${t("SV_DEPENDENT_DATE_OF_BIRTH")}`} {dependentNameChecked && <span className="astericColor">*</span>}</label>
+                      <TextInput
+                        className="sv-applicant-shaded-input"
+                        t={t}
+                        type={"date"}
+                        isMandatory={false}
+                        optionKey="i18nKey"
+                        name="dependentDateBirth"
+                        id={`${birthFieldId}-dependent-${index}`}
+                        value={dependentDetails?.[index]?.dependentDateBirth}
+                        onChange={(e) => selectdependentDateBirth(index, e)}
+                        disable={false}
+                        max={new Date().toISOString().split('T')[0]}
+                        rules={{
+                          required: t("CORE_COMMON_REQUIRED_ERRMSG"),
+                          validDate: (val) => (/^\d{4}-\d{2}-\d{2}$/.test(val) ? true : t("ERR_DEFAULT_INPUT_FIELD_MSG")),
+                        }}
+                      />
+                    </div>
+                    <div className="sv-booking-dependent-gender sv-booking-gender">
+                      <CardLabel>{`${t("SV_DEPENDENT_GENDER")}`} {dependentNameChecked && <span className="astericColor">*</span>}</CardLabel>
+                      <RadioButtons
+                        t={t}
+                        options={common}
+                        additionalWrapperClass="sv-applicant-radio"
+                        optionsKey="i18nKey"
+                        name={`dependentGender-${index}`}
+                        value={dependentDetails?.[index]?.dependentGender}
+                        selectedOption={dependentDetails?.[index]?.dependentGender}
+                        onSelect={(e) => selectdependentGender(index, e)}
+                        labelKey="i18nKey"
+                        isPTFlow={true}
+                      />
+                    </div>
 
                   </div>
-                  <CardLabel>{`${t("SV_DEPENDENT_DATE_OF_BIRTH")}`} {dependentNameChecked && <span className="astericColor">*</span>}</CardLabel>
-                  <TextInput
-                    style={{ background: "#FAFAFA" }}
-                    t={t}
-                    type={"date"}
-                    isMandatory={false}
-                    optionKey="i18nKey"
-                    name="dependentDateBirth"
-                    value={dependentDetails?.[index]?.dependentDateBirth}
-                    onChange={(e) => selectdependentDateBirth(index, e)}
-                    disable={false}
-                    max={new Date().toISOString().split('T')[0]}
-                    rules={{
-                      required: t("CORE_COMMON_REQUIRED_ERRMSG"),
-                      validDate: (val) => (/^\d{4}-\d{2}-\d{2}$/.test(val) ? true : t("ERR_DEFAULT_INPUT_FIELD_MSG")),
-                    }}
-                  />
-                  <CardLabel>{`${t("SV_DEPENDENT_GENDER")}`} {dependentNameChecked && <span className="astericColor">*</span>}</CardLabel>
-                  <RadioButtons
-                    t={t}
-                    options={common}
-                    style={{ display: "flex", flexWrap: "wrap", maxHeight: "30px" }}
-                    innerStyles={{ minWidth: "24%" }}
-                    optionsKey="i18nKey"
-                    name={`dependentGender-${index}`}
-                    value={dependentDetails?.[index]?.dependentGender}
-                    selectedOption={dependentDetails?.[index]?.dependentGender}
-                    onSelect={(e) => selectdependentGender(index, e)}
-                    labelKey="i18nKey"
-                    isPTFlow={true}
-                  />
 
                 </div>
+              );
+            })}
 
-              </div>
-            );
-          })}
+          </section>
 
-          {dependentDetails.length < 4 &&
-            <div className="astericColor" style={{ display: "flex", paddingBottom: "15px", color: "#FF8C00", marginTop: "10px" }}>
-              <button type="button" style={{ paddingTop: "10px" }} onClick={() => handleAdd()}>
-                {`${t("SV_ADD_DEPENDENT")}`}
+          {!config.inAccordion && dependentDetails.length < 4 &&
+            <div className="astericColor sv-booking-dependent-actions">
+              <button type="button" className="sv-booking-add-dependent" onClick={handleAdd}>
+                {t("SV_ADD_DEPENDENT")}
               </button>
             </div>
           }
 
-          <br />
+          {!config.inAccordion && <br />}
 
         </div>
 

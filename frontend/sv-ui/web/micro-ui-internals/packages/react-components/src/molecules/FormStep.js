@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { useForm } from "react-hook-form";
 import PropTypes from "prop-types";
 import TextArea from "../atoms/TextArea";
@@ -6,7 +6,7 @@ import CardLabel from "../atoms/CardLabel";
 import CardLabelError from "../atoms/CardLabelError";
 import TextInput from "../atoms/TextInput";
 import InputCard from "./InputCard";
-import { DatePicker } from "../index";
+import DatePicker from "../atoms/DatePicker";
 const FormStep = ({
   t,
   children,
@@ -107,14 +107,33 @@ const FormStep = ({
       }
   });
 
-  const { key: configKey, ...configProps } = config;
+  const { key: configKey, registerReview, texts, ...configProps } = config;
+  const formRef = useRef(null);
+
+  useEffect(() => {
+    if (!registerReview) return;
+    return registerReview(configKey, async () => {
+      if (isDisable || !formRef.current?.checkValidity()) return false;
+      let valid = false;
+      await handleSubmit((data) => {
+        goNext(data);
+        valid = true;
+      })();
+      return valid;
+    });
+  }, [registerReview, configKey, isDisable, handleSubmit, goNext]);
 
   return (
-    <form onSubmit={handleSubmit(goNext)}>
+    <form
+      ref={formRef}
+      data-sv-incomplete={registerReview ? Boolean(isDisable) : undefined}
+      onSubmit={registerReview ? (event) => event.preventDefault() : handleSubmit(goNext)}
+    >
       <InputCard
         key={configKey}
         {...{ isDisable: isDisable, isMultipleAllow: isMultipleAllow , isMandatory:isMandatory}}
         {...configProps}
+        texts={registerReview ? { ...texts, submitBarLabel: undefined } : texts}
         cardStyle={cardStyle}
         submit
         {...{ onSkip: onSkip, onAdd: onAdd }}

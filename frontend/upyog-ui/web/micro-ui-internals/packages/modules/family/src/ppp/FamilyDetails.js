@@ -176,7 +176,16 @@ const buildInitialForm = (saved = {}, profile = {}) => {
 const SectionHeader = ({ title, tooltip }) => (
   <div className="profile-section-header create-profile-section-title family-details-section-header">
     <span>{title}</span>
-    {tooltip && <InfoTooltip text={tooltip} />}
+    {tooltip && (
+      <span className="tooltip family-details-tooltip" tabIndex={0} aria-label={tooltip}>
+        <span className="family-details-tooltip-icon">
+          <InfoBannerIcon />
+        </span>
+        <span className="tooltiptext family-details-tooltip-text" role="tooltip">
+          {tooltip}
+        </span>
+      </span>
+    )}
   </div>
 );
 
@@ -424,7 +433,14 @@ const AddressSection = ({ form, errors, setField, t, disabled, allCities, struct
     {/* Last field in Address section — no upload, just ownership question */}
     <FormField
       label={t("FAMILY_OWN_PROPERTY_QUESTION")}
-      labelSuffix={<InfoTooltip text={t("OWN_ADDRESS_TOOLTIP")} />}
+      labelSuffix={
+        <span className="tooltip family-details-tooltip" tabIndex={0} aria-label={t("OWN_ADDRESS_TOOLTIP")}>
+          <span className="family-details-tooltip-icon">
+            <InfoBannerIcon />
+          </span>
+          <span className="tooltiptext family-details-tooltip-text" role="tooltip">{t("OWN_ADDRESS_TOOLTIP")}</span>
+        </span>
+      }
       required
       error={errors.ownProperty}
       t={t}

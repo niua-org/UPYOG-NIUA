@@ -242,12 +242,7 @@
 		display: flex;
 
 		.input-otp {
-			flex: 1;
-			min-width: 0;
-			width: auto;
-			height: auto;
-			aspect-ratio: 1 / 1;
-			border-radius: var(--border-radius-md);
+			border-radius: 8px;
 			border: 1px solid;
 		}
 	}
