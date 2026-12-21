@@ -1,6 +1,7 @@
 package org.egov.filestore;
 
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.verify;
 
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
@@ -13,6 +14,7 @@ class FileStoreApplicationMainTest {
 		try (MockedStatic<SpringApplication> spring = mockStatic(SpringApplication.class)) {
 			spring.when(() -> SpringApplication.run(FileStoreApplication.class, new String[] {})).thenReturn(null);
 			FileStoreApplication.main(new String[] {});
+			spring.verify(() -> SpringApplication.run(FileStoreApplication.class, new String[] {}));
 		}
 	}
 }

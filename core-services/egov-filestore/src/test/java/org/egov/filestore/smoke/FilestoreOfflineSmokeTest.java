@@ -1,4 +1,4 @@
-package org.egov.core.smoke;
+package org.egov.filestore.smoke;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -19,18 +19,18 @@ import org.egov.filestore.web.contract.GetFilesByTagResponse;
 import org.egov.filestore.web.contract.ResponseFactory;
 import org.egov.filestore.web.controller.StorageController;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.springframework.http.MediaType;
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 /**
- * Offline MockMvc smoke for egov-filestore (no live UPYOG gateway or MinIO required).
+ * Standalone MockMvc checks for {@link StorageController} wiring without a live UPYOG gateway,
+ * database, MinIO, or Azure. Runs only with {@code mvn test} in {@code egov-filestore}; it is
+ * intentionally not tagged {@code @Tag("smoke")} so {@code core-smoke-tests -Psmoke} is not
+ * misled into reporting green when the deployed filestore service is down.
  */
-@Tag("smoke")
 class FilestoreOfflineSmokeTest {
 
 	private MockMvc mockMvc;
@@ -50,6 +50,9 @@ class FilestoreOfflineSmokeTest {
 				.build();
 	}
 
+	/**
+	 * GET {@code /v1/files/tag} returns 200 and a JSON {@code files} array when storage is empty.
+	 */
 	@Test
 	void tagEndpointReturnsOk() throws Exception {
 		doReturn(Collections.emptyList()).when(storageService).retrieveByTag(anyString(), anyString());
@@ -61,6 +64,9 @@ class FilestoreOfflineSmokeTest {
 				.andExpect(jsonPath("$.files").isArray());
 	}
 
+	/**
+	 * POST {@code /v1/files/external-media} returns 201 and the mocked file store identifiers.
+	 */
 	@Test
 	void externalMediaUploadReturnsCreated() throws Exception {
 		doReturn(ExternalMediaUploadResponse.builder().fileStoreId("smoke-id").tenantId("pb.amritsar")
@@ -75,6 +81,9 @@ class FilestoreOfflineSmokeTest {
 				.andExpect(jsonPath("$.contentType").value("video/mp4"));
 	}
 
+	/**
+	 * GET {@code /v1/files/url} with an empty {@code fileStoreIds} query parameter still returns 200.
+	 */
 	@Test
 	void urlEndpointEmptyIdsReturnsOk() throws Exception {
 		mockMvc.perform(get("/v1/files/url").param("tenantId", "pb.amritsar").param("fileStoreIds", ""))

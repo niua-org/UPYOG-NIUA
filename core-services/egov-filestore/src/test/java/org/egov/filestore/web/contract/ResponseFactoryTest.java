@@ -14,15 +14,15 @@ class ResponseFactoryTest {
 
 	private ResponseFactory responseFactory;
 
-	private static final String module = "pgr";
-	private static final String tag = "tag";
-	private static final String fileStoreId1 = "FileStoreID1";
-	private static final String fileStoreId2 = "FileStoreID2";
-	private static final String contentType1 = "contentType1";
-	private static final String contentType2 = "contentType2";
-	private static final String tenantId = "default";
-	private static final String filename = "fileName";
-	private static final String fileSource = "diskFileStorage";
+	private static final String MODULE = "pgr";
+	private static final String TAG = "tag";
+	private static final String FILE_STORE_ID_1 = "FileStoreID1";
+	private static final String FILE_STORE_ID_2 = "FileStoreID2";
+	private static final String CONTENT_TYPE_1 = "contentType1";
+	private static final String CONTENT_TYPE_2 = "contentType2";
+	private static final String TENANT_ID = "default";
+	private static final String FILENAME = "fileName";
+	private static final String FILE_SOURCE = "diskFileStorage";
 
 	@BeforeEach
 	void setUp() {
@@ -31,18 +31,18 @@ class ResponseFactoryTest {
 
 	@Test
 	void testGetFilesByTagResponseFromFileInfo() {
-		FileLocation fileLocation1 = new FileLocation(fileStoreId1, module, tag, tenantId, filename, fileSource);
-		FileLocation fileLocation2 = new FileLocation(fileStoreId2, module, tag, tenantId, filename, fileSource);
-		FileInfo fileInfo1 = new FileInfo(contentType1, fileLocation1, tenantId);
-		FileInfo fileInfo2 = new FileInfo(contentType2, fileLocation2, tenantId);
+		FileLocation fileLocation1 = new FileLocation(FILE_STORE_ID_1, MODULE, TAG, TENANT_ID, FILENAME, FILE_SOURCE);
+		FileLocation fileLocation2 = new FileLocation(FILE_STORE_ID_2, MODULE, TAG, TENANT_ID, FILENAME, FILE_SOURCE);
+		FileInfo fileInfo1 = new FileInfo(CONTENT_TYPE_1, fileLocation1, TENANT_ID);
+		FileInfo fileInfo2 = new FileInfo(CONTENT_TYPE_2, fileLocation2, TENANT_ID);
 		List<FileInfo> listOfFileInfo = asList(fileInfo1, fileInfo2);
 
 		GetFilesByTagResponse result = responseFactory.getFilesByTagResponse(listOfFileInfo);
 
-		assertThat(result.getFiles().get(0).getContentType()).isEqualTo(contentType1);
+		assertThat(result.getFiles().get(0).getContentType()).isEqualTo(CONTENT_TYPE_1);
 		assertThat(result.getFiles().get(0).getUrl()).isEqualTo
 				("/fileStore/v1/files/id?fileStoreId=FileStoreID1&tenantId=default");
-		assertThat(result.getFiles().get(1).getContentType()).isEqualTo(contentType2);
+		assertThat(result.getFiles().get(1).getContentType()).isEqualTo(CONTENT_TYPE_2);
 		assertThat(result.getFiles().get(1).getUrl()).isEqualTo
 				("/fileStore/v1/files/id?fileStoreId=FileStoreID2&tenantId=default");
 	}
