@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import org.egov.tracer.kafka.CustomKafkaTemplate;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -13,6 +14,7 @@ import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.serializer.GenericJackson2JsonRedisSerializer;
 import org.springframework.data.redis.serializer.StringRedisSerializer;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.web.client.RestTemplate;
 
 /**
@@ -70,6 +72,19 @@ public class ServiceBeanConfiguration {
     @Bean
     public RedisConnectionFactory redisConnectionFactory() {
         return new LettuceConnectionFactory(redisHost, redisPort);
+    }
+
+    /**
+     * Configures UPYOG's {@link CustomKafkaTemplate} wrapping the auto-configured Spring {@link KafkaTemplate},
+     * avoiding importing {@code TracerConfiguration} and its conflicting {@code RestTemplate} bean,
+     * overlapping exception advice, and {@code tracer.properties} overrides.
+     *
+     * @param kafkaTemplate auto-configured Spring KafkaTemplate
+     * @return configured CustomKafkaTemplate instance
+     */
+    @Bean
+    public CustomKafkaTemplate<String, Object> customKafkaTemplate(KafkaTemplate<String, Object> kafkaTemplate) {
+        return new CustomKafkaTemplate<>(kafkaTemplate);
     }
 
     /**
