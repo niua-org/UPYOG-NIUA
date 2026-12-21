@@ -85,7 +85,7 @@ const FamilyCreate = ({ parentRoute }) => {
       const params = new URLSearchParams(search);
       if (to === "previewDetails") params.delete("mode");
       const query = params.toString();
-      return ${to}${query ? ?${query} : ""};
+      return `${to}${query ? `?${query}` : ""}`;
     };
     const redirect = (to, state) =>
       navigate(withMember(to), skipStep ? { replace: true, ...(state != null && { state }) } : state != null ? { state } : undefined);
