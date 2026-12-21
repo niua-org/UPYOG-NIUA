@@ -6,6 +6,8 @@ import org.egov.id.model.RequestInfo;
 import org.egov.id.model.ResponseInfo;
 import org.egov.id.model.ResponseInfoFactory;
 import org.egov.id.model.ResponseStatusEnum;
+import java.time.Clock;
+
 import org.mockito.Mockito;
 import org.springframework.jdbc.core.JdbcTemplate;
 
@@ -16,11 +18,16 @@ final class IdGenerationServiceTestSupport {
 
 	static IdGenerationService newService(JdbcTemplate jdbcTemplate, MdmsService mdmsService, boolean fromMdms,
 			boolean autoCreateSeq) {
+		return newService(jdbcTemplate, mdmsService, fromMdms, autoCreateSeq, null);
+	}
+
+	static IdGenerationService newService(JdbcTemplate jdbcTemplate, MdmsService mdmsService, boolean fromMdms,
+			boolean autoCreateSeq, Clock clock) {
 		PropertiesManager propertiesManager = Mockito.mock(PropertiesManager.class);
 		Mockito.lenient().when(propertiesManager.getTimeZone()).thenReturn("IST");
 		ResponseInfoFactory responseInfoFactory = new ResponseInfoFactory();
 		return new IdGenerationService(propertiesManager, responseInfoFactory, mdmsService, jdbcTemplate, fromMdms,
-				autoCreateSeq);
+				autoCreateSeq, clock);
 	}
 
 	static RequestInfo sampleRequestInfo() {

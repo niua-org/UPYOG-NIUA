@@ -108,11 +108,7 @@
         <groupId>org.jacoco</groupId>
         <artifactId>jacoco-maven-plugin</artifactId>
         <version>0.8.12</version>
-        <configuration>
-          <excludes>
-            <exclude>**/PtIdGenerationApplication*</exclude>
-          </excludes>
-        </configuration>
+        <configuration />
         <executions>
           <execution>
             <id>prepare-agent</id>
@@ -141,12 +137,12 @@
                     <limit>
                       <counter>LINE</counter>
                       <value>COVEREDRATIO</value>
-                      <minimum>0.93</minimum>
+                      <minimum>1.00</minimum>
                     </limit>
                     <limit>
                       <counter>BRANCH</counter>
                       <value>COVEREDRATIO</value>
-                      <minimum>0.78</minimum>
+                      <minimum>1.00</minimum>
                     </limit>
                   </limits>
                 </rule>

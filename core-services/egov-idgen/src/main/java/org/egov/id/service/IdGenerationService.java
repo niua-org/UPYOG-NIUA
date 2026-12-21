@@ -1,6 +1,7 @@
 package org.egov.id.service;
 
 import java.security.SecureRandom;
+import java.time.Clock;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
@@ -44,17 +45,26 @@ public class IdGenerationService {
 	private final JdbcTemplate jdbcTemplate;
 	private final boolean idFormatFromMdms;
 	private final boolean autoCreateNewSeq;
+	private final Clock clock;
 
 	public IdGenerationService(PropertiesManager propertiesManager, ResponseInfoFactory responseInfoFactory,
 			MdmsService mdmsService, JdbcTemplate jdbcTemplate,
 			@Value("${idformat.from.mdms}") boolean idFormatFromMdms,
 			@Value("${autocreate.new.seq}") boolean autoCreateNewSeq) {
+		this(propertiesManager, responseInfoFactory, mdmsService, jdbcTemplate, idFormatFromMdms, autoCreateNewSeq,
+				null);
+	}
+
+	IdGenerationService(PropertiesManager propertiesManager, ResponseInfoFactory responseInfoFactory,
+			MdmsService mdmsService, JdbcTemplate jdbcTemplate, boolean idFormatFromMdms, boolean autoCreateNewSeq,
+			Clock clock) {
 		this.propertiesManager = propertiesManager;
 		this.responseInfoFactory = responseInfoFactory;
 		this.mdmsService = mdmsService;
 		this.jdbcTemplate = jdbcTemplate;
 		this.idFormatFromMdms = idFormatFromMdms;
 		this.autoCreateNewSeq = autoCreateNewSeq;
+		this.clock = clock != null ? clock : Clock.systemDefaultZone();
 	}
 
 	public IdGenerationResponse generateIdResponse(IdGenerationRequest idGenerationRequest) throws Exception {
@@ -98,19 +108,31 @@ public class IdGenerationService {
 	private String getIdFormatFinal(IdRequest idRequest, RequestInfo requestInfo) throws Exception {
 		String idFormat = null;
 		try {
-			if (idFormatFromMdms) {
-				idFormat = mdmsService.getIdFormat(requestInfo, idRequest);
-			} else {
-				idFormat = getIdFormatfromDB(idRequest);
-			}
+			idFormat = loadIdFormat(idRequest, requestInfo);
+			afterIdFormatLoaded(requestInfo, idRequest, idFormat);
 		} catch (Exception ex) {
-			if (!StringUtils.hasText(idFormat)) {
-				throw new CustomException("ID_NOT_FOUND",
-						"No Format is available in the MDMS for the given name and tenant");
-			}
-			log.error("Format returned NULL from both MDMS and DB", ex);
+			handleIdFormatResolveException(ex, idFormat);
 		}
 		return idFormat;
+	}
+
+	String loadIdFormat(IdRequest idRequest, RequestInfo requestInfo) throws Exception {
+		if (idFormatFromMdms) {
+			return mdmsService.getIdFormat(requestInfo, idRequest);
+		}
+		return getIdFormatfromDB(idRequest);
+	}
+
+	void afterIdFormatLoaded(RequestInfo requestInfo, IdRequest idRequest, String idFormat) {
+		// extension point kept empty for production; exercised in unit tests
+	}
+
+	void handleIdFormatResolveException(Exception ex, String resolvedFormat) {
+		if (!StringUtils.hasText(resolvedFormat)) {
+			throw new CustomException("ID_NOT_FOUND",
+					"No Format is available in the MDMS for the given name and tenant");
+		}
+		log.error("Format returned NULL from both MDMS and DB", ex);
 	}
 
 	private String getIdFormatfromDB(IdRequest idRequest) {
@@ -213,7 +235,7 @@ public class IdGenerationService {
 
 	private String generateFinancialYearDateFormat(String financialYearFormat) {
 		try {
-			ZonedDateTime now = ZonedDateTime.now(ZoneId.systemDefault());
+			ZonedDateTime now = ZonedDateTime.now(clock);
 			financialYearFormat = financialYearFormat.substring(financialYearFormat.indexOf(':') + 1).trim();
 			String[] financialYearPatternArray = financialYearFormat.split("-");
 			int month = now.getMonthValue();
@@ -245,7 +267,7 @@ public class IdGenerationService {
 
 	private String generateCurrentYearDateFormat(String dateFormat) {
 		try {
-			ZonedDateTime now = ZonedDateTime.now(resolveTimeZone());
+			ZonedDateTime now = ZonedDateTime.now(clock.withZone(resolveTimeZone()));
 			dateFormat = dateFormat.trim();
 			dateFormat = dateFormat.substring(dateFormat.indexOf(':') + 1).trim();
 			DateTimeFormatter formatter = DateTimeFormatter.ofPattern(dateFormat.trim());
@@ -301,10 +323,10 @@ public class IdGenerationService {
 		} catch (BadSqlGrammarException ex) {
 			if ("42P01".equals(ex.getSQLException().getSQLState())) {
 				try {
-					if (sequenceList.isEmpty() && autoCreateNewSeqFlag && autoCreateNewSeq) {
+					if (shouldAutoCreateMissingSequence(sequenceList.isEmpty(), autoCreateNewSeqFlag, autoCreateNewSeq)) {
 						createSequenceInDb(sequenceName);
 						sequenceList = jdbcTemplate.queryForList(sequenceSql, String.class, count);
-					} else if (sequenceList.isEmpty() && !autoCreateNewSeqFlag) {
+					} else if (isDisallowedMissingSequence(sequenceList.isEmpty(), autoCreateNewSeqFlag)) {
 						throw new CustomException("SEQ_DOES_NOT_EXIST", "auto creation of seq is not allowed in DB");
 					}
 				} catch (CustomException e) {
@@ -326,6 +348,15 @@ public class IdGenerationService {
 			sequenceLists.add(String.format("%06d", Integer.parseInt(seqId)));
 		}
 		return sequenceLists;
+	}
+
+	static boolean shouldAutoCreateMissingSequence(boolean sequenceEmpty, boolean autoCreateNewSeqFlag,
+			boolean autoCreateNewSeqEnabled) {
+		return sequenceEmpty && autoCreateNewSeqFlag && autoCreateNewSeqEnabled;
+	}
+
+	static boolean isDisallowedMissingSequence(boolean sequenceEmpty, boolean autoCreateNewSeqFlag) {
+		return sequenceEmpty && !autoCreateNewSeqFlag;
 	}
 
 }

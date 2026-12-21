@@ -45,7 +45,14 @@ public class MdmsService {
 	}
 
 	public String getCity(RequestInfo requestInfo, IdRequest idRequest) {
-		Map<String, String> mdmsValues = doMdmsServiceCall(requestInfo, idRequest);
+		return resolveCityCode(doMdmsServiceCall(requestInfo, idRequest));
+	}
+
+	public String getIdFormat(RequestInfo requestInfo, IdRequest idRequest) {
+		return resolveIdFormat(doMdmsServiceCall(requestInfo, idRequest));
+	}
+
+	String resolveCityCode(Map<String, String> mdmsValues) {
 		try {
 			String cityCode = mdmsValues != null ? mdmsValues.get(TENANT_MASTER) : null;
 			if (cityCode == null) {
@@ -60,8 +67,7 @@ public class MdmsService {
 		}
 	}
 
-	public String getIdFormat(RequestInfo requestInfo, IdRequest idRequest) {
-		Map<String, String> mdmsValues = doMdmsServiceCall(requestInfo, idRequest);
+	String resolveIdFormat(Map<String, String> mdmsValues) {
 		try {
 			if (mdmsValues != null) {
 				return mdmsValues.get(FORMAT_MASTER);
@@ -122,14 +128,14 @@ public class MdmsService {
 		return mdmsCallMap;
 	}
 
-	private static boolean hasTenantCityData(MdmsResponse mdmsResponse) {
+	static boolean hasTenantCityData(MdmsResponse mdmsResponse) {
 		return mdmsResponse.getMdmsRes() != null && mdmsResponse.getMdmsRes().containsKey(TENANT_MODULE)
 				&& mdmsResponse.getMdmsRes().get(TENANT_MODULE).containsKey(TENANT_MASTER)
 				&& !mdmsResponse.getMdmsRes().get(TENANT_MODULE).get(TENANT_MASTER).isEmpty()
 				&& mdmsResponse.getMdmsRes().get(TENANT_MODULE).get(TENANT_MASTER).get(0) != null;
 	}
 
-	private static boolean hasFormatData(MdmsResponse mdmsResponse) {
+	static boolean hasFormatData(MdmsResponse mdmsResponse) {
 		return mdmsResponse.getMdmsRes() != null && mdmsResponse.getMdmsRes().containsKey(FORMAT_MODULE)
 				&& mdmsResponse.getMdmsRes().get(FORMAT_MODULE).containsKey(FORMAT_MASTER)
 				&& !mdmsResponse.getMdmsRes().get(FORMAT_MODULE).get(FORMAT_MASTER).isEmpty()
