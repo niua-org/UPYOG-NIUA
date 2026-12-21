@@ -1,4 +1,4 @@
-import React, { useRef, useState, useEffect } from "react";
+import React from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import SubMenu from "./SubMenu";
@@ -26,9 +26,11 @@ import {
   EditPencilIcon,
   LanguageIcon,
   LoginIcon,
-  PTRIcon
+  PTRIcon,
+  BirthIcon,
+  DeathIcon,
+  FirenocIcon
 } from "./svgindex";
-import { BirthIcon, DeathIcon, FirenocIcon } from "..";
 
 const IconsObject = {
   CommonPTIcon: <PTIcon className="icon" />,
@@ -65,22 +67,10 @@ const IconsObject = {
   LoginIcon: <LoginIcon className="icon" />,
   PTRIcon: <PTRIcon />
 };
-const NavBar = ({ open, toggleSidebar, profileItem, menuItems, onClose, Footer, isEmployee, search, setSearch,isSideBarScroll }) => {
-  const node = useRef();
+const NavBar = ({ open, toggleSidebar, profileItem, menuItems, onClose, Footer, isEmployee, search, setSearch }) => {
   const location = useLocation();
   const { pathname } = location;
   const { t } = useTranslation();
-  Digit.Hooks.useClickOutside(node, open ? onClose : null, open);
-
-  /**
-   * Safely scroll sideBarMenu to top after render when isSideBarScroll changes
-   * without causing null reference errors.
-   */
-  useEffect(() => {
-    if (isSideBarScroll && !Digit.clikOusideFired) {
-      document.getElementById("sideBarMenu")?.scrollTo?.(0, 0);
-    }
-  }, [isSideBarScroll, open]);
 
   const MenuItem = ({ item }) => {
     let itemComponent;
@@ -154,6 +144,8 @@ const NavBar = ({ open, toggleSidebar, profileItem, menuItems, onClose, Footer, 
     <React.Fragment>
       <div>
         <div
+          onClick={onClose}
+          aria-hidden="true"
           style={{
             position: "fixed",
             height: "100%",
@@ -166,11 +158,9 @@ const NavBar = ({ open, toggleSidebar, profileItem, menuItems, onClose, Footer, 
             transform: "translateZ(0px)",
             transition: "left 0ms cubic-bezier(0.23, 1, 0.32, 1) 0ms, opacity 400ms cubic-bezier(0.23, 1, 0.32, 1) 0ms",
             zIndex: "1200",
-            pointerzevents: "auto",
           }}
         ></div>
         <div
-          ref={node}
           style={{
             display: "flex",
             flexDirection: "column",

@@ -1,5 +1,7 @@
 package org.egov.ewst.validator;
 
+import org.apache.commons.lang3.StringUtils;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -145,9 +147,14 @@ public class EwasteRequestValidator {
 		EwasteApplication ewasteApplication = request.getEwasteApplication().get(0);
 		Applicant applicant = ewasteApplication.getApplicant();
 
-		if (!isMobileNumberValid(applicant.getMobileNumber()))
+		if (applicant == null) {
+			if (StringUtils.isBlank(ewasteApplication.getUserUuid())) {
+				errorMap.put("INVALID applicant", "Applicant details or userUuid is required");
+			}
+		} else if (!isMobileNumberValid(applicant.getMobileNumber())) {
 			errorMap.put("INVALID applicant",
 					"MobileNumber is not valid for applicant : " + applicant.getApplicantName());
+		}
 
 		if (!errorMap.isEmpty())
 			throw new CustomException(errorMap);

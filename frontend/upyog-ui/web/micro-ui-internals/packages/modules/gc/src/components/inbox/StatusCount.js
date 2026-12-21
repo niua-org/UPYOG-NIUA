@@ -1,5 +1,4 @@
 import React from "react";
-import { useTranslation } from "react-i18next";
 import { CheckBox } from "@nudmcdgnpm/digit-ui-react-components";
 
 /**
@@ -15,14 +14,18 @@ import { CheckBox } from "@nudmcdgnpm/digit-ui-react-components";
  * - `statusMap`: Map of status UUIDs to count values
  */
 const StatusCount = ({ status, searchParams, onAssignmentChange, statusMap }) => {
-  const { t } = useTranslation();
+  const grouped = status.groupedStates?.length ? status.groupedStates : [status];
+  const count = grouped.reduce(
+    (total, item) => total + (statusMap?.find((entry) => entry.statusid === item.uuid)?.count || 0),
+    0
+  );
 
   return (
     <CheckBox
       className="status-count-checkbox"
       onChange={(e) => onAssignmentChange({ ...e, state: status.state }, status)}
-      checked={searchParams?.applicationStatus?.some((e) => e.uuid === status.uuid)}
-      label={`${status.name} (${statusMap?.find((e) => e.statusid === status.uuid)?.count || 0})`}
+      checked={grouped.some((item) => searchParams?.applicationStatus?.some((selected) => selected.uuid === item.uuid))}
+      label={`${status.name} (${count})`}
     />
   );
 };

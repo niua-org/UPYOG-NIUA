@@ -21,7 +21,7 @@ import java.util.List;
  * - {@link #addBusinessServiceItem(BusinessService)} appends a definition to the list.
  *
  * Notes:
- * - GarbageAccountService uses the first business service’s states to validate status transitions.
+ * - Garbage workflow uses the first business service’s states to validate status transitions.
  * - JSON property name is {@code BusinessServices} (PascalCase).
  */
 public class BusinessServiceResponse {

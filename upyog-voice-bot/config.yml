@@ -95,6 +95,9 @@ system_messages:
     initiation_triggers:
       en: ["help", "book", "file", "register", "start", "new", "apply", "create", "lodge", "raise"]
       hi: ["मदद", "सहायता", "बुक", "दर्ज", "शिकायत", "आवेदन", "शुरू", "नया", "नई", "karna", "darj"]
+    consent_reprompt:
+      en: "Please select an option below, or type 'Yes, proceed' to continue or 'No, cancel' to exit."
+      hi: "कृपया नीचे दिए गए विकल्पों में से चुनें, या आगे बढ़ने के लिए 'Yes, proceed' और रद्द करने के लिए 'No, cancel' टाइप करें।"
 
   workflow_intros:
     grievance:
@@ -126,7 +129,7 @@ services:
     description: "file a civic grievance or complaint (water, roads, garbage, etc.)"
     name_hi: "शिकायत दर्ज करें"
     description_hi: "पानी, सड़क, कचरा जैसी नागरिक समस्या की शिकायत दर्ज करें"
-    keywords: ["pgr", "complaint", "complaints", "grievance", "shikayat", "complain", "ticket"]
+    keywords: ["pgr", "complaint", "complaints", "grievance", "grievances", "shikayat", "complain", "ticket"]
     id_prefixes: ["PGR-"]
 
   - key: "faq"

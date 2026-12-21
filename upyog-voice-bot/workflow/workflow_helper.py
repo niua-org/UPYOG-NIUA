@@ -82,6 +82,35 @@ def get_workflow_consent_options(user_language: str = "en") -> List[str]:
         return opts
     return ["हाँ, आगे बढ़ें", "नहीं, रद्द करें"] if lang == "hi" else ["Yes, proceed", "No, cancel"]
 
+def get_workflow_consent_reprompt(user_language: str = "en") -> str:
+    """Return the localized prompt shown for an unrecognized consent reply.
+
+    Args:
+        user_language: Citizen's language code.
+
+    Returns:
+        The configured consent re-prompt, or the existing default wording.
+    """
+    cfg = _get_system_config()
+    lang = "hi" if user_language == "hi" else "en"
+    prompts = (
+        cfg.get("system_messages", {})
+        .get("workflow_templates", {})
+        .get("consent_reprompt", {})
+    )
+    if isinstance(prompts, dict) and prompts.get(lang):
+        return prompts[lang]
+
+    if lang == "hi":
+        return (
+            "कृपया नीचे दिए गए विकल्पों में से चुनें, या आगे बढ़ने के लिए "
+            "'Yes, proceed' और रद्द करने के लिए 'No, cancel' टाइप करें।"
+        )
+    return (
+        "Please select an option below, or type 'Yes, proceed' "
+        "to continue or 'No, cancel' to exit."
+    )
+
 
 def get_workflow_cancellation_message(workflow_key: str, user_language: str = "en") -> str:
     """Returns localized workflow cancellation confirmation message from config.yml."""
@@ -251,6 +280,20 @@ def make_consent_node(
         return clean
 
     def consent_node(state: Dict[str, Any]) -> Dict[str, Any]:
+        """Process a citizen's reply to the workflow consent prompt.
+
+        A recognized affirmative grants consent; a recognized negative or
+        cancellation command resets the draft. Other replies keep consent
+        pending and return the consent options again. Resume wording alone
+        does not grant consent.
+
+        Args:
+            state: Current workflow state, including messages and draft data.
+
+        Returns:
+            Workflow state updates for cancellation, consent, re-prompting,
+            or draft preservation.
+        """
         messages = state.get("messages", [])
         phone_number = state.get("phone_number", "default")
         draft = state.get(draft_key)
@@ -278,6 +321,20 @@ def make_consent_node(
                 logger.info(f"[{workflow_key}] Citizen granted consent -> proceeding")
                 return {draft_key: draft, "messages": messages}
 
+            # Guard initial consent step: if the citizen replies with anything other than
+            # Yes/No (or a resume command), re-prompt with the <ui-dropdown> options and
+            # route to END via AIMessage so extract_node never validates it as a form field.
+            user_lang = _resolve_language(state, user_msg)
+            opts = get_workflow_consent_options(user_language=user_lang)
+            reprompt = get_workflow_consent_reprompt(user_language=user_lang)
+            opts_str = ", ".join(f"'{o}'" for o in opts)
+            reprompt_with_ui = f"{reprompt}\n<ui-dropdown options=[{opts_str}] />"
+            return {
+                "messages": [AIMessage(content=reprompt_with_ui)],
+                draft_key: draft,
+                "input_type": "dropdown",
+                "options": opts,
+            }
         has_active_data = any(v for k, v in draft.items() if not str(k).startswith("_") and v)
         if not draft.get("_consent_pending") and (not has_active_data or draft.get("_cancelled")) and is_workflow_initiation(user_msg, workflow_key):
             logger.info(f"[{workflow_key}] Fresh workflow initiation detected: '{user_msg}' -> resetting draft")
@@ -309,7 +366,7 @@ def build_consent_node(
     user_msg = (state.get("messages") or [None])[-1].content if state.get("messages") else ""
     um_lower = user_msg.strip().lower()
 
-    if draft.get("_consent_granted") or um_lower in ("continue", "resume", "[resume_draft]"):
+    if draft.get("_consent_granted"):
         draft["_consent_granted"] = True
         draft["_consent_pending"] = False
         return None

@@ -4,13 +4,13 @@ import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
 import { Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { commonConfig } from "../../../config/Create/citizenconfig";
-import { GCAPIToFormData } from "../../../utils";
+import { GCApiToFormData, GCApiToFormParams } from "../../../utils";
 import CheckPage from "../Create/CheckPage";
 import GCAcknowledgement from "../Create/GCAcknowledgement";
 
 /**
- * GCEdIt Component — GC Edit Wizard
- * 
+ * GCEdit Component — GC Edit Wizard
+ *
  * Handles the edit flow for an existing GC application in an editable status.
  * Flow:
  *  - Reads applicationNo from URL params
@@ -18,10 +18,10 @@ import GCAcknowledgement from "../Create/GCAcknowledgement";
  *  - Pre-fills the wizard form using session storage
  *  - Submits updated payload via GC update service
  *  - Handles workflow actions (resubmit via "EDIT" action) for applications in "EDIT_APPLICATION" status
- * 
+ *
  * Reuses the same wizard config and check/acknowledgement pages from the create flow.
  */
-const GCEdIt = () => {
+const GCEdit = () => {
   const queryClient = useQueryClient();
   const { t } = useTranslation();
   const { pathname } = useLocation();
@@ -46,14 +46,15 @@ const GCEdIt = () => {
   const { data: gcData, isLoading: isSearchLoading } = Digit.Hooks.gc.useGCSearch({
     tenantId,
     data: {
-      searchCriteriaGarbageAccount: {
+      searchCriteria: {
         applicationNumber: [applicationNo],
+        applicationNo: applicationNo,
       },
     },
-    filters: { applicationNumber: [applicationNo] },
+    filters: { applicationNumber: applicationNo, applicationNo: applicationNo },
   }, { enabled: !!applicationNo, cacheTime: 0, staleTime: 0 });
 
-  const applicationList = gcData?.garbageAccounts || gcData?.GarbageApplications || gcData?.data || [];
+  const applicationList = gcData?.garbageApplications || [];
   const application = applicationList.length > 0 ? applicationList[0] : null;
 
 
@@ -65,7 +66,7 @@ const GCEdIt = () => {
     commonConfig.forEach((obj) => {
       c = c.concat(obj.body.filter((a) => !a.hideInCitizen));
     });
-    c.indexRoute = "applicant-details";
+    c.indexRoute = "garbage-propertyLocation";
     return c;
   }, []);
 
@@ -120,52 +121,38 @@ const GCEdIt = () => {
     redirectWithHistory(nextPage);
   };
 
-  const initialized = React.useRef(false);
+  const initialized = React.useRef(null);
 
-  // useEffect(() => {
-  //   if (!application || initialized.current) return;
-
-  //   initialized.current = true;
-
-  //   const formData = GCAPIToFormData(application, params);
-
-  //   Digit.SessionStorage.set("GC_Edit", formData);
-  //   setParams(formData);
-  // }, [application, setParams]);
+  useEffect(() => {
+    if (!application || initialized.current === application.applicationNo) return;
+    initialized.current = application.applicationNo;
+    const formParams = GCApiToFormParams(application);
+    Digit.SessionStorage.set("GC_Edit", formParams);
+    setParams(formParams);
+  }, [application, setParams]);
 
   const handleSubmit = async () => {
     try {
-      const formdata = GCAPIToFormData(application, params);
-      const applicationStatus =
-        application?.applicationStatus || application?.status || application?.grbgApplication?.status;
-
-      // Persist the edited form first. The garbage-service deliberately treats
-      // workflow-only requests separately and reloads the account from storage.
-      const payload = { garbageAccounts: [formdata] };
-
-      await Digit.GCServices.update(payload, tenantId);
+      const formdata = GCApiToFormData(application, params);
+      const applicationStatus = application?.status;
 
       if (applicationStatus === "EDIT_APPLICATION") {
-        const workflowPayload = {
-          garbageAccounts: [
-            {
-              ...formdata,
-              workflowAction: "EDIT",
-              workflowComment: "Application resubmitted by citizen",
-              isOnlyWorkflowCall: true,
-            },
-          ],
+        formdata.workflow = {
+          action: "EDIT",
+          comments: "Application resubmitted by citizen",
+          assignes: [],
         };
-
-        await Digit.GCServices.update(workflowPayload, tenantId);
       }
+
+      const payload = { garbageApplications: [formdata] };
+      const updateResponse = await Digit.GCServices.update(payload, tenantId);
 
       clearParams();
       queryClient.invalidateQueries("GC_Edit");
 
       navigate("acknowledgement", {
         state: {
-          data: payload,
+          data: updateResponse,
           isSuccess: true,
         },
       });
@@ -182,6 +169,9 @@ const GCEdIt = () => {
   };
 
   function handleSelect(key, data, skipStep, index, isAddMultiple = false) {
+    if (typeof key !== "string") {
+      return;
+    }
     let nextParams;
     if (key === "owner") {
       nextParams = {
@@ -194,6 +184,42 @@ const GCEdIt = () => {
       nextParams = { ...params, owners };
     } else if (key === "units") {
       nextParams = { ...params, units: data };
+    } else if (key === "gcpropertylocdetails") {
+      let ownerUpdate = {};
+      if (data?.ownerInfo) {
+        const o = data.ownerInfo;
+        const genderVal = o.gender || "";
+        const relVal = o.relationship || "";
+        ownerUpdate = {
+          applicantName: o.name || "",
+          mobileNumber: o.mobileNumber || "",
+          emailId: o.emailId || "",
+          gender: genderVal ? (typeof genderVal === "object" ? genderVal : { code: genderVal, i18nKey: genderVal, name: genderVal }) : "",
+          guardianName: o.fatherOrHusbandName || "",
+          alternateNumber: o.altContactNumber || "",
+          relationShipType: relVal ? (typeof relVal === "object" ? relVal : { name: relVal, code: String(relVal).toUpperCase(), i18nKey: `COMMON_${String(relVal).toUpperCase()}` }) : ""
+        };
+      }
+      const currentAddress = params.address || {};
+      const addressUpdate = {
+        fullAddress: data?.fullAddress || "",
+        pincode: data?.pincode || "",
+        city: data?.city || "",
+        locality: data?.locality || "",
+        streetName: data?.streetName || "",
+        houseNo: data?.houseNo || "",
+        landmark: data?.landmark || "",
+        houseName: data?.houseName || "",
+        addressLine1: data?.addressline1 || "",
+        addressLine2: data?.addressline2 || "",
+        addressType: currentAddress.addressType || { name: "Permanent", code: "PERMANENT", i18nKey: "COMMON_ADDRESS_TYPE_PERMANENT" }
+      };
+      nextParams = {
+        ...params,
+        gcpropertylocdetails: { ...params.gcpropertylocdetails, ...data },
+        address: { ...(params.address || {}), ...addressUpdate },
+        ...(Object.keys(ownerUpdate).length > 0 ? { owner: { ...(params.owner || {}), ...ownerUpdate } } : {})
+      };
     } else {
       nextParams = {
         ...params,
@@ -216,11 +242,11 @@ const GCEdIt = () => {
   }
 
   return (
-    <>
+    <div className="gc-wizard-container">
       <Timeline config={config} />
       <Routes>
-        {config.map((routeObj, index) => {
-          const { component, texts, inputs, key, additionaFields } = routeObj;
+        {config.filter(r => r.route !== "check").map((routeObj, index) => {
+          const { component, texts, inputs, key, additionaFields, labels, disableFields } = routeObj;
           const Component =
             typeof component === "string"
               ? Digit.ComponentRegistryService.getComponent(component)
@@ -230,7 +256,19 @@ const GCEdIt = () => {
             <Route
               path={`${routeObj.route}`}
               key={index}
-              element={<Component config={{ texts, inputs, key, additionaFields }} onSelect={handleSelect} t={t} formData={params} renewApplication={application} />}
+              element={
+                <Component
+                  config={{ texts, inputs, key, additionaFields }}
+                  onSelect={handleSelect}
+                  t={t}
+                  formData={params}
+                  renewApplication={application}
+                  applicantData={params?.owner}
+                  addressData={params?.address}
+                  labels={labels}
+                  disableFields={disableFields}
+                />
+              }
             />
           );
         })}
@@ -239,8 +277,8 @@ const GCEdIt = () => {
         <Route path="acknowledgement/*" element={<GCAcknowledgement />} />
         <Route path="/*" element={<Navigate to={`${config.indexRoute}`} replace />} />
       </Routes>
-    </>
+    </div>
   );
 };
 
-export default GCEdIt;
+export default GCEdit;

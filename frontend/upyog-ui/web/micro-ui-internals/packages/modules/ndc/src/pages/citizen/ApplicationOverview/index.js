@@ -1,11 +1,10 @@
-import { Row, StatusTable, Card, CardSubHeader, ActionBar, SubmitBar, MultiLink, Header } from "@nudmcdgnpm/digit-ui-react-components";
+import { Row, StatusTable, Card, CardSubHeader, ActionBar, SubmitBar, MultiLink, Header, Toast } from "@nudmcdgnpm/digit-ui-react-components";
 import React, { useEffect, useState, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useParams } from "react-router-dom";
 import NDCDocument from "../../../pageComponents/NDCDocument";
-import getAcknowledgementData from "../../../getAcknowlegment";
 import NDCWFTimeline from "../../../components/NDCWFTimeline";
-import { EmployeeData, downloadNDCAcknowledgement, formatOrderedNdcDetails, getNdcReasonAndRemarks } from "../../../utils";
+import { downloadNDCAcknowledgement, downloadNDCCertificate, formatOrderedNdcDetails, getNdcReasonAndRemarks } from "../../../utils";
 import { Loader } from "../../../components/Loader";
 
 /**
@@ -22,12 +21,11 @@ const CitizenApplicationOverview = () => {
   const tenantId = Digit.ULBService.getCitizenCurrentTenant(true) || Digit.ULBService.getCurrentTenantId();
   const state = tenantId?.split(".")[0];
   const [appDetails, setAppDetails] = useState({});
-  const [approver, setApprover] = useState(null);
-  const [approverStatement, setApproverStatement] = useState(null);
   const [showOptions, setShowOptions] = useState(false);
 
   const [displayData, setDisplayData] = useState({});
   const [getLoader, setLoader] = useState(false);
+  const [showToast, setShowToast] = useState(null);
 
   const [isDetailsLoading, setIsDetailsLoading] = useState(false);
 
@@ -49,7 +47,6 @@ const CitizenApplicationOverview = () => {
     }
   }, [workflowDetails]);
 
-  const empData = EmployeeData(tenantId, approver);
 
   const { data: storeData } = Digit.Hooks.useStore.getInitData();
   const { tenants } = storeData || {};
@@ -119,10 +116,7 @@ const CitizenApplicationOverview = () => {
     });
   }
 
-  if (
-    applicationDetails?.Applications?.[0]?.applicationStatus === "APPROVED" ||
-    applicationDetails?.Applications?.[0]?.applicationStatus === "REJECTED"
-  ) {
+  if (applicationDetails?.Applications?.[0]?.applicationStatus === "APPROVED") {
     dowloadOptions.push({
       label: t("DOWNLOAD_CERTIFICATE"),
       onClick: () => handleDownloadPdf(),
@@ -186,31 +180,20 @@ const CitizenApplicationOverview = () => {
   }, [applicationDetails]);
 
   /**
-   * Builds and triggers download of the approved/rejected NDC certificate PDF.
+   * Generates and opens the approved NDC certificate PDF via `pdf-service`.
    *
-   * @returns {Promise<void>} Resolves once PDF generation is scheduled.
+   * @returns {Promise<void>} Resolves once the PDF download is triggered.
    */
   const handleDownloadPdf = async () => {
     try {
       setLoader(true);
-      const Property = applicationDetails;
-      const owners = propertyDetailsFetch?.Properties?.[0]?.owners || [];
-      const propertyOwnerNames = owners.map((owner) => owner?.name).filter(Boolean);
-
-      Property.propertyOwnerNames = propertyOwnerNames;
-
-      const tenantInfo = tenants?.find((tenant) => tenant?.code === Property?.Applications?.[0]?.tenantId);
-      const ulbType = tenantInfo?.city?.ulbType;
-      let acknowledgementData;
-
-      if (empData) {
-        acknowledgementData = await getAcknowledgementData(Property, formattedAddress, tenantInfo, t, approver, ulbType, empData, approverStatement);
-      }
-      setTimeout(() => {
-        Digit.Utils.pdf.generateNDC(acknowledgementData);
-      }, 0);
+      const application = applicationDetails?.Applications?.[0];
+      await downloadNDCCertificate(application?.tenantId || tenantId, application);
     } catch (error) {
-      console.error("Error generating acknowledgement:", error);
+      setShowToast({
+        error: true,
+        label: t(error?.message || "NDC_CERTIFICATE_DOWNLOAD_FAILED"),
+      });
     } finally {
       setLoader(false);
     }
@@ -240,20 +223,6 @@ const CitizenApplicationOverview = () => {
     },
   );
 
-  let address, formattedAddress;
-
-  if (!checkLoading && propertyDetailsFetch?.Properties?.length > 0) {
-    address = propertyDetailsFetch.Properties[0].address;
-    formattedAddress = [
-      address?.doorNo,
-      address?.buildingName, // colony/building
-      address?.street,
-      address?.locality?.name, // locality name
-      address?.city,
-    ]
-      .filter(Boolean)
-      .join(", ");
-  }
   if (isLoading || isDetailsLoading || recieptDataLoading) {
     return <Loader />;
   }
@@ -298,7 +267,7 @@ const CitizenApplicationOverview = () => {
       </div>
 
       <Card className="ndc_card_main">
-        <CardSubHeader className="ndc_label">{t("NDC_APPLICATION_DETAILS_OVERVIEW")}</CardSubHeader>
+        <CardSubHeader className="ndc_label">{t("NDC_APPLICANT_DETAILS_OVERVIEW")}</CardSubHeader>
         <StatusTable>
           <Row label={t(`Name`)} text={ownerNames} />
           {displayData?.applicantData &&
@@ -327,7 +296,7 @@ const CitizenApplicationOverview = () => {
           return (
             <div className="ndc-application-overview-table">
               <StatusTable>
-                <Row label={t("CHB_DISCOUNT_REASON")} text={discountReason ? t(`${discountReason}`) : "N/A"} />
+                <Row label={t("NDC_REASON")} text={discountReason ? t(`${discountReason}`) : "N/A"} />
                 <Row label={t("Remarks")} text={remarks} />
               </StatusTable>
             </div>
@@ -384,6 +353,14 @@ const CitizenApplicationOverview = () => {
         userType="citizen"
         t={t}
       />
+      {showToast && (
+        <Toast
+          error={showToast.error}
+          label={showToast.label}
+          isDleteBtn={true}
+          onClose={() => setShowToast(null)}
+        />
+      )}
       {(isLoading || isDetailsLoading || checkLoading || getLoader) && <Loader page={true} />}
     </div>
   );

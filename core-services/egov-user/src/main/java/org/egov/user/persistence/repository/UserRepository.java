@@ -989,7 +989,7 @@ public class UserRepository {
         updateuserInputs.put("Salutation", user.getSalutation());
         updateuserInputs.put("Signature", user.getSignature());
         updateuserInputs.put("Title", user.getTitle());
-
+        updateuserInputs.put("DigilockerID", user.getDigilockerid());
 
         List<Enum> userTypeEnumValues = Arrays.asList(UserType.values());
         if (user.getType() != null) {

@@ -2,7 +2,9 @@ package org.egov.ewst.models;
 
 import java.util.List;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import java.util.List;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -52,6 +54,13 @@ public class EwasteApplicationSearchCriteria {
 
 	@JsonProperty("offset")
 	private Integer offset;
+
+	@JsonProperty("userUuid")
+	private String userUuid;
+
+	/** Internal list of resolved user UUIDs when searching by mobileNumber. */
+	@JsonIgnore
+	private List<String> userUuids;
 
 	@JsonProperty("limit")
 	private Integer limit;

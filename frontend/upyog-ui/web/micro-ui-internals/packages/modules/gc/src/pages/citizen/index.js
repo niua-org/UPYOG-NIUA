@@ -4,7 +4,7 @@ import { Route, Routes, useLocation } from "react-router-dom";
 import GCCreate from "./Create";
 import GCMyApplications from "./MyApplication";
 import GCApplicationDetails from "./GCApplicationDetails";
-import GCEdIt from "./Edit";
+import GCEdit from "./Edit";
 
 const hideBackPaths = ["new-registration/acknowledgement", "my-applications"];
 
@@ -28,15 +28,17 @@ const shouldHideBack = () => {
 const App = () => {
   const location = useLocation();
   return (
-      <AppContainer>
-        {!shouldHideBack() && <BackButton>Back</BackButton>}
-        <Routes>
-          <Route path="new-registration/*" element={<PrivateRoute><GCCreate /></PrivateRoute>} />
-          <Route path="my-applications/*" element={<PrivateRoute><GCMyApplications key={location.pathname} /></PrivateRoute>} />
-          <Route path="application-details/:applicationNo/*" element={<PrivateRoute><GCApplicationDetails key={location.pathname} /></PrivateRoute>} />
-          <Route path="edit/:applicationNo/*" element={<PrivateRoute><GCEdIt /></PrivateRoute>} />
-        </Routes>
-      </AppContainer>
+      <div className="gc-citizen gc-index-fullwidth">
+        <AppContainer>
+          {!shouldHideBack() && <BackButton>Back</BackButton>}
+          <Routes>
+            <Route path="new-registration/*" element={<PrivateRoute><GCCreate /></PrivateRoute>} />
+            <Route path="my-applications/*" element={<PrivateRoute><GCMyApplications key={location.pathname} /></PrivateRoute>} />
+            <Route path="application-details/:applicationNo/*" element={<PrivateRoute><GCApplicationDetails key={location.pathname} /></PrivateRoute>} />
+            <Route path="edit/:applicationNo/*" element={<PrivateRoute><GCEdit /></PrivateRoute>} />
+          </Routes>
+        </AppContainer>
+      </div>
   );
 };
 

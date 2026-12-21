@@ -53,14 +53,10 @@ public class EwasteApplicationRowMapper implements ResultSetExtractor<List<Ewast
 						.lastModifiedTime(lastModifiedTime)
 						.build();
 
-				// Extract applicant details
-				Applicant applicant = Applicant.builder()
-						.id(rs.getString("appid"))
-						.applicantName(rs.getString("appapplicantname"))
-						.mobileNumber(rs.getString("appmobilenumber"))
-						.altMobileNumber(rs.getString("appaltmobilenumber"))
-						.emailId(rs.getString("appemailid"))
-						.build();
+				Long addressId = rs.getLong("rqaddressid");
+				if (rs.wasNull()) {
+					addressId = null;
+				}
 
 				// Extract EwasteApplication details
 				ewasteApplication = EwasteApplication.builder()
@@ -69,13 +65,16 @@ public class EwasteApplicationRowMapper implements ResultSetExtractor<List<Ewast
 						.calculatedAmount(rs.getString("rqcalculatedamount"))
 						.pickUpDate(rs.getString("rqpickupdate"))
 						.transactionId(rs.getString("rqtransactionid"))
+						.paymentMode(rs.getString("rqpaymentmode"))
 						.finalAmount(rs.getString("rqfinalamount"))
 						.requestStatus(rs.getString("rqrequeststatus"))
 						.tenantId(rs.getString("rqtenantid"))
 						.vendorUuid(rs.getString("rqvendoruuid"))
-						.transactionId(rs.getString("rqtransactionid"))
+						.userUuid(rs.getString("rquseruuid"))
+						.addressId(addressId)
+						.alternateMobileNo(rs.getString("rqalternatemobileno"))
+						.additionalInfo(rs.getString("rqadditionalinfo"))
 						.auditDetails(auditdetails)
-						.applicant(applicant)
 						.build();
 
 				ewasteMap.put(uuid, ewasteApplication);
@@ -97,41 +96,12 @@ public class EwasteApplicationRowMapper implements ResultSetExtractor<List<Ewast
 	 * @throws SQLException If an SQL error occurs.
 	 */
 	private void addEwasteOverallDetails(ResultSet rs, EwasteApplication ewasteApplication) throws SQLException {
-		addAddressToApplication(rs, ewasteApplication);
 		addDocToEwasteApplication(rs, ewasteApplication);
 		addEwasteDetailsToEwasteApplication(rs, ewasteApplication);
 	}
 
 	/**
 	 * Adds address details to the EwasteApplication.
-	 *
-	 * @param rs The ResultSet containing the query results.
-	 * @param ewasteApplication The EwasteApplication object to update.
-	 * @throws SQLException If an SQL error occurs.
-	 */
-	private void addAddressToApplication(ResultSet rs, EwasteApplication ewasteApplication) throws SQLException {
-		Address address = Address.builder()
-				.id(rs.getString("adrid"))
-				.tenantId(rs.getString("adrtenantid"))
-				.doorNo(rs.getString("adrdoorno"))
-				.latitude(rs.getDouble("adrlatitude"))
-				.longitude(rs.getDouble("adrlongitude"))
-				.buildingName(rs.getString("adrbuildingname"))
-				.addressId(rs.getString("adraddressid"))
-				.addressNumber(rs.getString("adraddressnumber"))
-				.type(rs.getString("adrtype"))
-				.addressLine1(rs.getString("adraddressline1"))
-				.addressLine2(rs.getString("adraddressline2"))
-				.landmark(rs.getString("adrlandmark"))
-				.street(rs.getString("adrstreet"))
-				.city(rs.getString("adrcity"))
-				.pincode(rs.getString("adrpincode"))
-				.detail(rs.getString("adrdetail"))
-				.build();
-
-		ewasteApplication.setAddress(address);
-	}
-
 	/**
 	 * Adds document details to the EwasteApplication.
 	 *
@@ -192,6 +162,7 @@ public class EwasteApplicationRowMapper implements ResultSetExtractor<List<Ewast
 		}
 
 		EwasteDetails ewasteDetails = EwasteDetails.builder()
+				.id(ewid)
 				.productId(rs.getString("ewdproductid"))
 				.productName(rs.getString("ewdproductname"))
 				.price(rs.getString("ewdprice"))

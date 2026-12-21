@@ -1,18 +1,19 @@
 # Garbage Service
 
-A Spring Boot microservice for managing garbage collection accounts, billing, scheduling, and notifications in the
-UPYOG/NIUA municipal platform.
+Spring Boot microservice for municipal garbage collection applications in the UPYOG/NIUA platform.
 
 ## Overview
 
-The Garbage Service handles the full lifecycle of municipal solid waste management:
+The service covers the garbage application lifecycle:
 
-- Citizen and commercial garbage account registration
-- Workflow-based application processing
-- Monthly/on-demand bill generation and demand management
-- Payment tracking, penalty, and rebate processing
-- SMS/email notifications and PDF receipt generation
-- Excel exports and dashboard counts
+- Owner and tenant applications for one property, including floor-wise tenant units
+- Workflow for apply, verify, edit, approve, and reject
+- Owner-only disconnect, permanent disconnect, and reconnect
+- Monthly demand generation for active approved connections
+- Payment updates from collection events
+- SMS notifications
+
+Application `id` is a random UUID. `owner_uuid` and `tenant_uuid` store the owner and tenant user ids.
 
 ## Tech Stack
 
@@ -23,178 +24,161 @@ The Garbage Service handles the full lifecycle of municipal solid waste manageme
 | Database       | PostgreSQL                     |
 | Migration      | Flyway                         |
 | Message Broker | Apache Kafka                   |
-| API Docs       | SpringDoc OpenAPI (Swagger UI) |
+| Scheduler lock | ShedLock                       |
+| API Docs       | SpringDoc OpenAPI              |
 | Build Tool     | Maven                          |
 
 ## Dependencies
 
-- `egov-tracer` 2.9.1-SNAPSHOT — request tracing
-- `enc-client` 2.9.0 — field-level encryption
+- `tracer` 2.9.1-SNAPSHOT — request tracing and `CustomException` handling
+- `enc-client` 2.9.0 — encryption client
 - `mdms-client` 2.9.0-SNAPSHOT — master data lookups
-- `poi-ooxml` 5.4.1 — Excel export
-- `javers-core` 7.8.6 — audit diffing
+- `digit-models` 1.0.0-SNAPSHOT — collection payment contracts
+- `shedlock` 5.10.2 — single-runner billing scheduler
 
 ## Configuration
 
-Copy `src/main/resources/application.properties` and override the following:
+Override these in `src/main/resources/application.properties`:
 
 ```properties
-# Server
 server.port=1235
-server.servlet.context-path=/garbage-service
+server.servlet.context-path=/gc-services
 
-# Database
 spring.datasource.url=jdbc:postgresql://<host>:5432/<db>
 spring.datasource.username=<username>
 spring.datasource.password=<password>
 
-# Kafka
+spring.flyway.url=jdbc:postgresql://<host>:5432/<db>
+spring.flyway.user=<username>
+spring.flyway.password=<password>
+spring.flyway.table=garbage_service_schema
+
 kafka.config.bootstrap_server_config=<kafka-host>:9092
 spring.kafka.consumer.group-id=egov-grbg-services
 
-# Dependent Services
-egov.mdms.host=http://<mdms-host>
 workflow.context.path=http://<workflow-host>
 egov.billing.host=http://<billing-host>
+egov.mdms.host=http://<mdms-host>
 egov.user.host=http://<user-service-host>
-egov.enc.host=http://<enc-service-host>
-egov.sms.host=http://<sms-service-host>
+egov.idgen.host=http://<idgen-host>
+egov.pt.host=http://<property-service-host>
 ```
 
-## Building & Running
+Id formats:
+
+| Number | Format |
+|--------|--------|
+| Application | `GC-AP-[CITY.CODE]-[fy:yyyy-yy]-[SEQ_GC_AP_NUM]` |
+| Garbage | `GC-[CITY.CODE]-[fy:yyyy-yy]-[SEQ_GC_NUM]` |
+| Disconnect | `GC-DISC-[CITY.CODE]-[fy:yyyy-yy]-[SEQ_GC_DISC_NUM]` |
+| Reconnect | `GC-REC-[CITY.CODE]-[fy:yyyy-yy]-[SEQ_GC_REC_NUM]` |
+| Permanent disconnect | `GC-PDISC-[CITY.CODE]-[fy:yyyy-yy]-[SEQ_GC_PDISC_NUM]` |
+
+The workflow JSON files under `src/main/resources/Workflow` are loaded by posting them to egov-workflow-v2. They are not applied on service startup.
+
+Workflow business services:
+
+| Flow | Business service |
+|------|------------------|
+| Application | `garbage-service` |
+| Disconnect and permanent disconnect | `DisconnectGarbageConnection` |
+| Reconnect | `garbage-reconnection` |
+
+Disconnect and reconnect workflow business ids are the connection-log `request_no`, not the application number.
+
+## Building and running
 
 ```bash
-# Build
-mvn clean install
-
-# Run
+mvn clean install -DskipTests
 mvn spring-boot:run
-
-# Or run the jar
-java -jar target/garbage-service-0.0.1-SNAPSHOT.jar
+java -jar target/garbage-service-1.0.0.jar
 ```
 
-## API Endpoints
+The service listens on port **1235** at `/gc-services`.
 
-### Garbage Accounts — `/garbage-accounts`
-
-| Method | Path                             | Description                                                                                                                                      |
-|--------|----------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------|
-| POST   | `/_create`                       | Register a new garbage account                                                                                                                   |
-| POST   | `/_update`                       | Update account details                                                                                                                           |
-| POST   | `/_update_status`                | Workflow status transition                                                                                                                       |
-| POST   | `/_search`                       | Search accounts (supports index-backed search via `?IsIndex=true`)                                                                               |
-| POST   | `/open/_search`                  | Citizen open search/pay preview (no auth required; at least one of mobileNumber, applicationNumber, propertyId, oldGarbageIds, or name required) |
-| POST   | `/fetch/{CALCULATEFEE\|ACTIONS}` | Get fee calculation or available workflow actions                                                                                                |
-| POST   | `/_payNow`                       | Initiate pay-now for a bill                                                                                                                      |
-| POST   | `/_createUserForGarbage`         | Provision a citizen user for an account                                                                                                          |
-| POST   | `/_counts`                       | Dashboard aggregate counts                                                                                                                       |
-| POST   | `/_generateGrbgTaxBillReceipt`   | Generate PDF tax bill receipt                                                                                                                    |
-| POST   | `/_createArear`                  | Generate arrear demand                                                                                                                           |
-
-### Garbage Bills — `/garbage-bills`
-
-| Method | Path          | Description              |
-|--------|---------------|--------------------------|
-| POST   | `/_create`    | Persist new bill records |
-| POST   | `/_update`    | Update bill records      |
-| POST   | `/_search`    | Search bills             |
-| POST   | `_cancelbill` | Cancel a bill            |
-
-### Scheduler — `/garbage-accounts-scheduler`
-
-| Method | Path                     | Description                   |
-|--------|--------------------------|-------------------------------|
-| POST   | `/bill-generator`        | Bulk monthly bill generation  |
-| POST   | `/on-demand-generation`  | On-demand bill generation     |
-| POST   | `/penalty/_update`       | Run penalty processing        |
-| POST   | `/reverse-rebate-amount` | Reverse applied rebates       |
-| POST   | `/extract-tracker`       | Fetch bill tracker by bill ID |
-
-### Common — `/garbage-common`
-
-| Method | Path            | Description                      |
-|--------|-----------------|----------------------------------|
-| POST   | `/_create`      | Create/update common master data |
-| GET    | `/getAllCounts` | Aggregate count metrics          |
-
-### Excel — `/garbage-excel`
-
-Excel report export endpoints.
-
-### SMS — `/garbage-sms`
-
-SMS notification management endpoints.
-
-## Swagger UI
-
-After starting the service, API docs are available at:
+Swagger UI:
 
 ```
-http://localhost:1235/garbage-service/index.html
+http://localhost:1235/gc-services/index.htmlag
 ```
 
-## Database Schema
+## API
 
-Flyway migrations run automatically on startup from `src/main/resources/db/migration/ddl/`.
+All paths are under the context path `/gc-services`. Requests use the eGov `RequestInfo` wrapper.
 
-Key tables:
+| Method | Path | Description |
+|--------|------|-------------|
+| POST | `/garbage/v1/_create` | Create owner and tenant applications |
+| POST | `/garbage/v1/_update` | Workflow update, including disconnect, permanent disconnect, and reconnect |
+| POST | `/garbage/v1/_search` | Search applications. Body field is `searchCriteria` |
+| POST | `/garbage/v1/_count` | Count applications for the same search filters |
+| POST | `/garbage/connection/_history` | Connection history by `propertyId` or `applicationNo` |
+| POST | `/garbage/v1/_bill` | Monthly rent bills and payments for `applicationNo` |
+| POST | `/garbage/v1/_trigger` | Run monthly billing for a date |
 
-| Table                        | Description                                 |
-|------------------------------|---------------------------------------------|
-| `eg_grbg_account`            | Core garbage account records                |
-| `eg_grbg_bill`               | Bill records linked to accounts             |
-| `eg_grbg_application`        | Workflow application tracking               |
-| `eg_grbg_commercial_details` | Commercial property details                 |
-| `eg_grbg_collection_unit`    | Collection unit configuration               |
-| `eg_grbg_collection_staff`   | Staff assignments per unit                  |
-| `eg_grbg_document`           | Document attachments                        |
-| `eg_grbg_charge`             | Charge/rate master data                     |
-| `eg_grbg_collection`         | Collection records                          |
-| `eg_grbg_address`            | Account addresses                           |
-| `eg_grbg_scheduled_requests` | Scheduled billing requests                  |
-| `eg_grbg_old_details`        | Legacy ID mapping                           |
-| `eg_grbg_declaration`        | Declaration statements                      |
-| `eg_grbg_bill_tracker`       | Bill generation tracker with penalty/rebate |
-| `eg_grbg_account_audit`      | Account change audit trail                  |
-| `eg_bill_failure`            | Failed bill generation logs                 |
+Search behaviour:
 
-## Kafka Topics
+- `applicationNumber` matches `application_no` or a connection-log `request_no`
+- Workflow roles `GC_CEMP`, `GC_VERIFIER`, and `GC_APPROVER` can see every application
+- Other users only see applications linked to their owner, tenant, creator, or co-owner uuid
+- A search by application number or garbage number returns documents, connection logs, co-owners, and child applications
 
-| Topic                            | Purpose                      |
-|----------------------------------|------------------------------|
-| `save-grbg-account`              | Persist new garbage accounts |
-| `update-grbg-account`            | Update garbage accounts      |
-| `egov.collection.payment-create` | Bill tracker status updates  |
-| `egov.core.notification.sms`     | SMS notifications            |
-| `sanatize.failure`               | Sanitization failure logging |
+## Database
 
-## Integrated Services
+Flyway runs `src/main/resources/db/migration/ddl/` and records versions in `garbage_service_schema`.
 
-| Service                     | Purpose                         |
-|-----------------------------|---------------------------------|
-| egov-workflow-v2            | Application lifecycle workflow  |
-| billing-service             | Demand and bill management      |
-| egov-mdms-service / mdms-v2 | Master data (rates, categories) |
-| user-service                | Citizen user provisioning       |
-| egov-enc-service            | PII field encryption/decryption |
-| pdf-service                 | Bill receipt PDF generation     |
-| hpud-dms-service (Alfresco) | Document storage                |
-| notification-sms            | SMS delivery                    |
-| egov-url-shortening         | Short URLs for payment links    |
+| Table | Description |
+|-------|-------------|
+| `ug_gc_application` | Application. `id` is `VARCHAR(64)` |
+| `ug_gc_specification` | Collection type, property type, category, and floor |
+| `ug_gc_document` | Uploaded documents |
+| `ug_gc_connection_log` | Disconnect, reconnect, and permanent-disconnect requests |
+| `ug_gc_connection_log_target` | Applications included in a connection request |
+| `ug_gc_monthly_rent_payment` | Monthly bill and payment rows |
+| `ug_gc_bill_generate` | Scheduler bill-generation log |
+| `shedlock` | Scheduler lock |
 
-## Project Structure
+One active application is allowed per property and floor. Permanently disconnected and rejected applications are excluded from that unique index.
+
+## Kafka
+
+Writes go to the persister. Search reads PostgreSQL.
+
+| Topic | Purpose |
+|-------|---------|
+| `save-garbage-application` | Insert applications |
+| `update-garbage-application` | Update applications |
+| `save-garbage-connection-log` | Insert a connection log |
+| `update-garbage-connection-log` | Update a connection log |
+| `save-garbage-monthly-bill` | Insert a monthly payment row |
+| `save-garbage-scheduler-log` | Insert a scheduler log |
+| `egov.collection.payment-create` | Collection payment events |
+| `egov.core.notification.sms` | SMS notifications |
+
+## Integrated services
+
+| Service | Purpose |
+|---------|---------|
+| egov-workflow-v2 | Application and connection-lifecycle workflow |
+| billing-service | Demand create, update, and search |
+| egov-mdms-service | Rates and master data |
+| user-service | Owner and tenant users |
+| egov-idgen | Application, garbage, and request numbers |
+| property-services | Property lookup while creating an application |
+| egov-persister | Kafka persistence into the tables above |
+
+## Project structure
 
 ```
 src/main/java/org/egov/garbageservice/
-├── controller/        # REST endpoints
-├── service/           # Business logic
-├── repository/        # JDBC data access + query builders + row mappers
-├── model/             # Domain models and request/response DTOs
-├── contract/          # External service contracts (bill, workflow)
-├── consumer/          # Kafka consumers
-├── producer/          # Kafka producer
-├── enums/             # Domain enumerations
-├── config/            # Swagger configuration
-└── util/              # Constants, utilities, helpers
+├── web/controllers/   # REST endpoints
+├── web/models/        # Request, response, and domain models
+├── service/           # Application, workflow, billing, user, and scheduler logic
+├── repository/        # JDBC search and Kafka publish
+├── kafka/             # Producers and the payment consumer
+├── config/            # Service properties and OpenAPI
+├── enums/             # Shared enumerations
+└── util/              # Constants, idgen, and user helpers
 ```
+
+Persister SQL lives in `src/main/resources/garbage-services.yml`.

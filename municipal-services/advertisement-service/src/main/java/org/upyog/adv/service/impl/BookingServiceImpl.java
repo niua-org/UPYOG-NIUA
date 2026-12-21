@@ -137,6 +137,9 @@ public class BookingServiceImpl implements BookingService {
 		}
 		// Allow-list and encrypt additionalInfo (e.g. emailId) before persisting
 		sanitizeAdditionalInfo(bookingApplication);
+		if (bookingApplication.getCartDetails() != null) {
+			bookingApplication.getCartDetails().forEach(cart -> cart.setAdditionalInfo(null));
+		}
 		if (StringUtils.isNotBlank(bookingApplication.getDraftId())
 				&& !bookingRepository.draftExists(bookingApplication.getDraftId(), uuid)) {
 			throw new CustomException(BookingConstants.INVALID_DRAFT_ID, "Draft not found or already used");
@@ -368,19 +371,24 @@ public class BookingServiceImpl implements BookingService {
 		}
 
 		if (!toDecryptList.isEmpty()) {
-			List<ApplicantDetail> decryptedList = encryptionDecryptionUtil.decryptObject(toDecryptList,
-					BookingConstants.ADV_APPLICANT_DETAIL_PLAIN_DECRYPTION_KEY, ApplicantDetail.class, info);
-			for (int i = 0; i < bookingsWithAltMobile.size(); i++) {
-				ApplicantDetail decrypted = decryptedList != null && i < decryptedList.size()
-						? decryptedList.get(i)
-						: null;
-				if (decrypted != null && StringUtils.isNotBlank(decrypted.getApplicantAlternateMobileNo())) {
-					bookingsWithAltMobile.get(i).getApplicantDetail()
-							.setApplicantAlternateMobileNo(decrypted.getApplicantAlternateMobileNo());
-				} else {
-					log.warn("Failed to decrypt alternateMobileNo for bookingId: {}",
-							bookingsWithAltMobile.get(i).getBookingId());
+			try {
+				List<ApplicantDetail> decryptedList = encryptionDecryptionUtil.decryptObject(toDecryptList,
+						BookingConstants.ADV_APPLICANT_DETAIL_PLAIN_DECRYPTION_KEY, ApplicantDetail.class, info);
+				for (int i = 0; i < bookingsWithAltMobile.size(); i++) {
+					ApplicantDetail decrypted = decryptedList != null && i < decryptedList.size()
+							? decryptedList.get(i)
+							: null;
+					if (decrypted != null && StringUtils.isNotBlank(decrypted.getApplicantAlternateMobileNo())) {
+						bookingsWithAltMobile.get(i).getApplicantDetail()
+								.setApplicantAlternateMobileNo(decrypted.getApplicantAlternateMobileNo());
+					} else {
+						log.warn("Failed to decrypt alternateMobileNo for bookingId: {}",
+								bookingsWithAltMobile.get(i).getBookingId());
+					}
 				}
+			} catch (Exception ex) {
+				log.warn("Failed to batch-decrypt alternateMobileNo for {} bookings, keeping stored values",
+						bookingsWithAltMobile.size(), ex);
 			}
 		}
 	}

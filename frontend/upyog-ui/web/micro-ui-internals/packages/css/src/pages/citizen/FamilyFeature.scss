@@ -558,10 +558,11 @@
       justify-content: center;
       width: 16px;
       height: 16px;
+      cursor: help;
     }
 
     &:focus-visible .family-details-tooltip-icon {
-      outline: 2px solid var(--primary-main);
+      outline: 2px solid #a82227;
       outline-offset: 2px;
       border-radius: 50%;
     }
@@ -590,11 +591,6 @@
   }
 
   .family-details-tooltip:focus-visible .family-details-tooltip-text {
-    visibility: visible;
-    opacity: 1;
-  }
-
-  .family-details-tooltip.is-open .family-details-tooltip-text {
     visibility: visible;
     opacity: 1;
   }
