@@ -23,8 +23,10 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.when;
 
@@ -53,6 +55,7 @@ class BPACustomDecoratorTest {
     void transformData_enrichesLandAndUnits() {
         BPARequest request = sampleRequest("INPROGRESS");
         BPA searched = sampleBpaWithLand();
+        searched.getLandInfo().getUnit().get(0).setUsageCategory("   ");
         doReturn(searched).when(decorator).bpaSearch(any(), any());
         doReturn(250).when(decorator).getPlotAreafromEdcr(any(), any(), any());
         doReturn(Set.of("Residential")).when(decorator).fetchOccupancyNames(any(), any(), any());
@@ -63,6 +66,7 @@ class BPACustomDecoratorTest {
         assertThat(enriched.getBPA().getLandInfo().getUnit()).hasSize(1);
         assertThat(enriched.getBPA().getLandInfo().getUnit().get(0).getOccupancyType())
                 .containsExactly("Residential");
+        assertThat(enriched.getBPA().getLandInfo().getUnit().get(0).getUsageCategory()).isEmpty();
     }
 
     @Test
@@ -117,10 +121,173 @@ class BPACustomDecoratorTest {
     }
 
     @Test
+    void bpaSearch_whenFetchFails_returnsNull() {
+        doThrow(new RuntimeException("down")).when(decorator).fetchResult(any(), any());
+        assertThat(decorator.bpaSearch(new RequestInfo(), sampleBpaWithLand())).isNull();
+    }
+
+    @Test
+    void fetchPermitNumber_whenFetchFails_returnsEmpty() {
+        doReturn(sampleBpaWithLand()).when(decorator).bpaSearch(any(), any());
+        doThrow(new RuntimeException("down")).when(decorator).fetchResult(any(), any());
+        assertThat(decorator.fetchPermitNumber(new RequestInfo(), sampleBpaWithLand())).isEmpty();
+    }
+
+    @Test
+    void fetchPermitNumber_emptyBody_returnsEmpty() {
+        doReturn(sampleBpaWithLand()).when(decorator).bpaSearch(any(), any());
+        doReturn(new LinkedHashMap<>()).when(decorator).fetchResult(any(), any());
+        assertThat(decorator.fetchPermitNumber(new RequestInfo(), sampleBpaWithLand())).isEmpty();
+    }
+
+    @Test
     void getPlotAreafromEdcr_emptyResponse_returnsNull() {
         doReturn(new LinkedHashMap<>()).when(decorator).fetchResult(any(), any());
 
         assertThat(decorator.getPlotAreafromEdcr("EDCR", new RequestInfo(), sampleBpaWithLand())).isNull();
+    }
+
+    @Test
+    void getPlotAreafromEdcr_readsPlotAreaFromPlan() {
+        LinkedHashMap<String, Object> planInfo = new LinkedHashMap<>();
+        planInfo.put("plotArea", 42);
+        LinkedHashMap<String, Object> planDetail = new LinkedHashMap<>();
+        planDetail.put("planInformation", planInfo);
+        LinkedHashMap<String, Object> detail = new LinkedHashMap<>();
+        detail.put("planDetail", planDetail);
+        LinkedHashMap<String, Object> response = new LinkedHashMap<>();
+        response.put("edcrDetail", new ArrayList<>(List.of(detail)));
+        doReturn(response).when(decorator).fetchResult(any(), any());
+
+        assertThat(decorator.getPlotAreafromEdcr("EDCR-1", new RequestInfo(), sampleBpaWithLand())).isEqualTo(42);
+    }
+
+    @Test
+    void transformData_splitsOccupancyAndUsageCategories() {
+        BPARequest request = sampleRequest("INPROGRESS");
+        BPA searched = sampleBpaWithLand();
+        Unit unit = searched.getLandInfo().getUnit().get(0);
+        unit.setOccupancyType("RES,COM");
+        unit.setUsageCategory("A,B");
+        doReturn(searched).when(decorator).bpaSearch(any(), any());
+        doReturn(100).when(decorator).getPlotAreafromEdcr(any(), any(), any());
+        doReturn(Set.of("Residential", "Commercial")).when(decorator).fetchOccupancyNames(any(), any(), any());
+
+        EnrichedBPARequest enriched = decorator.transformData(request);
+
+        assertThat(enriched.getBPA().getLandInfo().getUnit().get(0).getUsageCategory())
+                .containsExactlyInAnyOrder("A", "B");
+        assertThat(enriched.getBPA().getLandInfo().getUnit().get(0).getOccupancyType())
+                .containsExactlyInAnyOrder("Residential", "Commercial");
+    }
+
+    @Test
+    void fetchResult_success_returnsBody() {
+        when(restTemplate.postForObject(anyString(), any(), eq(Map.class))).thenReturn(Map.of("ok", true));
+
+        assertThat(decorator.fetchResult(new StringBuilder("http://bpa/x"), new RequestInfoWrapper()))
+                .isNotNull();
+    }
+
+    @Test
+    void bpaSearch_returnsFirstBpaRecord() {
+        BPA bpa = sampleBpaWithLand();
+        @SuppressWarnings("unchecked")
+        Map<String, Object> asMap = mapper.convertValue(bpa, Map.class);
+        LinkedHashMap<String, Object> response = new LinkedHashMap<>();
+        response.put("BPA", new ArrayList<>(List.of(asMap)));
+        doReturn(response).when(decorator).fetchResult(any(), any());
+
+        assertThat(decorator.bpaSearch(new RequestInfo(), bpa).getApplicationNo()).isEqualTo("APP-1");
+    }
+
+    @Test
+    void fetchPermitNumber_extractsEdcrNumber() {
+        BPA bpa = sampleBpaWithLand();
+        doReturn(bpa).when(decorator).bpaSearch(any(), any());
+        LinkedHashMap<String, Object> bpaRow = new LinkedHashMap<>();
+        bpaRow.put("edcrNumber", "EDCR-99");
+        LinkedHashMap<String, Object> response = new LinkedHashMap<>();
+        response.put("BPA", new ArrayList<>(List.of(bpaRow)));
+        doReturn(response).when(decorator).fetchResult(any(), any());
+
+        assertThat(decorator.fetchPermitNumber(new RequestInfo(), bpa)).isEqualTo("EDCR-99");
+    }
+
+    @Test
+    void getEDCRDetails_readsApprovedArea() {
+        BPA bpa = sampleBpaWithLand();
+        LinkedHashMap<String, Object> virtualBuilding = new LinkedHashMap<>();
+        virtualBuilding.put("totalBuitUpArea", 120.5d);
+        LinkedHashMap<String, Object> planDetail = new LinkedHashMap<>();
+        planDetail.put("virtualBuilding", virtualBuilding);
+        LinkedHashMap<String, Object> detail = new LinkedHashMap<>();
+        detail.put("planDetail", planDetail);
+        LinkedHashMap<String, Object> response = new LinkedHashMap<>();
+        response.put("edcrDetail", new ArrayList<>(List.of(detail)));
+        doReturn(response).when(decorator).fetchResult(any(), any());
+
+        assertThat(decorator.getEDCRDetails("EDCR-1", new RequestInfo(), bpa)).isEqualTo(120.5d);
+    }
+
+    @Test
+    void fetchOccupancyNames_resolvesMdmsNames() {
+        LinkedHashMap<String, Object> row = new LinkedHashMap<>();
+        row.put("code", "RES");
+        row.put("name", "Residential");
+        LinkedHashMap<String, Object> bpa = new LinkedHashMap<>();
+        bpa.put("OccupancyType", new ArrayList<>(List.of(row)));
+        LinkedHashMap<String, Object> mdmsRes = new LinkedHashMap<>();
+        mdmsRes.put("BPA", bpa);
+        LinkedHashMap<String, Object> mdms = new LinkedHashMap<>();
+        mdms.put("MdmsRes", mdmsRes);
+        when(restTemplate.postForObject(anyString(), any(), eq(Map.class))).thenReturn(mdms);
+
+        Set<String> names = decorator.fetchOccupancyNames(new RequestInfo(), "pg.citya", Set.of("RES"));
+
+        assertThat(names).contains("Residential");
+    }
+
+    @Test
+    void getEDCRDetails_whenFetchFails_returnsNull() {
+        doThrow(new RuntimeException("edcr")).when(decorator).fetchResult(any(), any());
+        assertThat(decorator.getEDCRDetails("EDCR", new RequestInfo(), sampleBpaWithLand())).isNull();
+    }
+
+    @Test
+    void getPlotAreafromEdcr_whenFetchFails_returnsNull() {
+        doThrow(new RuntimeException("edcr")).when(decorator).fetchResult(any(), any());
+        assertThat(decorator.getPlotAreafromEdcr("EDCR", new RequestInfo(), sampleBpaWithLand())).isNull();
+    }
+
+    @Test
+    void fetchOccupancyNames_mdmsFailure_returnsEmpty() {
+        when(restTemplate.postForObject(anyString(), any(), eq(Map.class))).thenThrow(new RuntimeException("mdms"));
+        assertThat(decorator.fetchOccupancyNames(new RequestInfo(), "pg.citya", Set.of("RES"))).isEmpty();
+    }
+
+    @Test
+    void fetchOccupancyCode_resolvesOccupancyType() {
+        LinkedHashMap<String, Object> row = new LinkedHashMap<>();
+        row.put("code", "SUB1");
+        row.put("occupancyType", "COM");
+        LinkedHashMap<String, Object> bpa = new LinkedHashMap<>();
+        bpa.put("SubOccupancyType", new ArrayList<>(List.of(row)));
+        LinkedHashMap<String, Object> mdmsRes = new LinkedHashMap<>();
+        mdmsRes.put("BPA", bpa);
+        LinkedHashMap<String, Object> mdms = new LinkedHashMap<>();
+        mdms.put("MdmsRes", mdmsRes);
+        when(restTemplate.postForObject(anyString(), any(), eq(Map.class))).thenReturn(mdms);
+
+        Set<String> types = decorator.fetchOccupancyCode(new RequestInfo(), "pg.citya", new String[] {"SUB1"});
+
+        assertThat(types).contains("COM");
+    }
+
+    @Test
+    void fetchOccupancyCode_mdmsFailure_returnsEmpty() {
+        when(restTemplate.postForObject(anyString(), any(), eq(Map.class))).thenThrow(new RuntimeException("mdms"));
+        assertThat(decorator.fetchOccupancyCode(new RequestInfo(), "pg.citya", new String[] {"SUB1"})).isEmpty();
     }
 
     private static BPARequest sampleRequest(String status) {

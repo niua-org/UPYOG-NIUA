@@ -169,11 +169,6 @@
         <version>0.8.12</version>
         <configuration>
           <excludes>
-            <exclude>**/custom/**</exclude>
-            <exclude>**/web/models/**</exclude>
-            <exclude>**/web/contract/**</exclude>
-            <exclude>**/models/**</exclude>
-            <exclude>**/*Application*.class</exclude>
             <exclude>**/*$*.class</exclude>
           </excludes>
         </configuration>

@@ -12,3 +12,8 @@ ServiceMaps:
       indexes:
         - name: test-reindex
           type: test-type
+    - topic: test-index-topic-2
+      configKey: INDEX
+      indexes:
+        - name: test-index-2
+          type: test-type

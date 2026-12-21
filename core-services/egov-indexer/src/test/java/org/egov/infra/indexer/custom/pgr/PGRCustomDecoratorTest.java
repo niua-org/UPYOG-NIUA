@@ -12,6 +12,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.web.client.RestTemplate;
 
 import java.lang.reflect.Field;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -50,11 +52,28 @@ class PGRCustomDecoratorTest {
 
     @Test
     void getDepartmentCodeForPgrRequest_readsMdms() {
-        when(restTemplate.postForObject(anyString(), any(), eq(Map.class)))
-                .thenReturn(Map.of("MdmsRes", Map.of("RAINMAKER-PGR", Map.of("ServiceDefs", List.of("DEPT-1")))));
+        when(restTemplate.postForObject(anyString(), any(), eq(Map.class))).thenReturn(mdmsDeptResponse("DEPT-1"));
 
         assertThat(decorator.getDepartmentCodeForPgrRequest("{\"service\":{\"serviceCode\":\"PGR\"}}"))
                 .isEqualTo("DEPT-1");
+    }
+
+    @Test
+    void getDepartment_success_returnsFirstDept() {
+        when(restTemplate.postForObject(anyString(), any(), eq(Map.class))).thenReturn(mdmsDeptResponse("DEPT-A"));
+        Service service = new Service();
+        service.setServiceCode("PGR");
+
+        assertThat(decorator.getDepartment(service)).isEqualTo("DEPT-A");
+    }
+
+    @Test
+    void getDepartment_emptyList_returnsNull() {
+        when(restTemplate.postForObject(anyString(), any(), eq(Map.class))).thenReturn(mdmsDeptResponse());
+        Service service = new Service();
+        service.setServiceCode("PGR");
+
+        assertThat(decorator.getDepartment(service)).isNull();
     }
 
     @Test
@@ -65,6 +84,87 @@ class PGRCustomDecoratorTest {
                 .thenThrow(new RuntimeException("mdms"));
 
         assertThat(decorator.getDepartment(service)).isNull();
+    }
+
+    @Test
+    void dataTransformationForPGR_employeeAction_setsAssignee() {
+        when(indexerUtils.getObjectMapper()).thenReturn(new ObjectMapper());
+        when(indexerUtils.splitCamelCase(anyString())).thenReturn("Pgr Service");
+        when(restTemplate.postForObject(anyString(), any(), eq(Map.class))).thenReturn(mdmsDeptResponse("D"));
+        Service service = new Service();
+        service.setServiceCode("PGR");
+        ActionInfo employee = new ActionInfo();
+        employee.setBy("Employee:EMP-2");
+        ActionHistory history = new ActionHistory();
+        history.setActions(List.of(employee));
+        ServiceResponse response = ServiceResponse.builder()
+                .services(List.of(service))
+                .actionHistory(List.of(history))
+                .build();
+
+        PGRIndexObject indexObject = decorator.dataTransformationForPGR(response);
+
+        assertThat(indexObject.getServiceRequests().get(0).getAssignee()).isEqualTo("Employee");
+    }
+
+    @Test
+    void dataTransformationForPGR_skipsBlankActionBy() {
+        when(indexerUtils.getObjectMapper()).thenReturn(new ObjectMapper());
+        when(indexerUtils.splitCamelCase(anyString())).thenReturn("Pgr");
+        when(restTemplate.postForObject(anyString(), any(), eq(Map.class))).thenReturn(mdmsDeptResponse("D"));
+        Service service = new Service();
+        service.setServiceCode("PGR");
+        ActionInfo blank = new ActionInfo();
+        blank.setBy("   ");
+        ActionHistory history = new ActionHistory();
+        history.setActions(List.of(blank));
+        ServiceResponse response = ServiceResponse.builder()
+                .services(List.of(service))
+                .actionHistory(List.of(history))
+                .build();
+
+        assertThat(decorator.dataTransformationForPGR(response).getServiceRequests()).hasSize(1);
+    }
+
+    @Test
+    void dataTransformationForPGR_departmentGrievanceOfficer_parsesGro() {
+        when(indexerUtils.getObjectMapper()).thenReturn(new ObjectMapper());
+        when(indexerUtils.splitCamelCase(anyString())).thenReturn("Pgr");
+        when(restTemplate.postForObject(anyString(), any(), eq(Map.class))).thenReturn(mdmsDeptResponse("D"));
+        Service service = new Service();
+        service.setServiceCode("PGR");
+        ActionInfo gro = new ActionInfo();
+        gro.setBy("Department Grievance Routing Officer:DGO");
+        ActionHistory history = new ActionHistory();
+        history.setActions(List.of(gro));
+        ServiceResponse response = ServiceResponse.builder()
+                .services(List.of(service))
+                .actionHistory(List.of(history))
+                .build();
+
+        assertThat(decorator.dataTransformationForPGR(response).getServiceRequests().get(0).getGro())
+                .isEqualTo("Department Grievance Routing Officer");
+    }
+
+    @Test
+    void dataTransformationForPGR_groWithoutAssignee_stillSetsGro() {
+        when(indexerUtils.getObjectMapper()).thenReturn(new ObjectMapper());
+        when(indexerUtils.splitCamelCase(anyString())).thenReturn("Pgr");
+        when(restTemplate.postForObject(anyString(), any(), eq(Map.class))).thenReturn(mdmsDeptResponse("D"));
+        Service service = new Service();
+        service.setServiceCode("PGR");
+        ActionInfo gro = new ActionInfo();
+        gro.setBy("Grievance Routing Officer:GO-1");
+        ActionHistory history = new ActionHistory();
+        history.setActions(List.of(gro));
+        ServiceResponse response = ServiceResponse.builder()
+                .services(List.of(service))
+                .actionHistory(List.of(history))
+                .build();
+
+        ServiceIndexObject idx = decorator.dataTransformationForPGR(response).getServiceRequests().get(0);
+        assertThat(idx.getGro()).isEqualTo("Grievance Routing Officer");
+        assertThat(idx.getAssignee()).isNull();
     }
 
     @Test
@@ -101,6 +201,17 @@ class PGRCustomDecoratorTest {
 
         assertThat(uri.toString()).startsWith("http://mdms/");
         assertThat(req.getMdmsCriteria().getModuleDetails()).isNotEmpty();
+    }
+
+    private static Map<String, Object> mdmsDeptResponse(String... depts) {
+        LinkedHashMap<String, Object> rainmaker = new LinkedHashMap<>();
+        List<String> deptList = depts.length == 0 ? new ArrayList<>() : new ArrayList<>(List.of(depts));
+        rainmaker.put("ServiceDefs", deptList);
+        LinkedHashMap<String, Object> mdmsRes = new LinkedHashMap<>();
+        mdmsRes.put("RAINMAKER-PGR", rainmaker);
+        LinkedHashMap<String, Object> root = new LinkedHashMap<>();
+        root.put("MdmsRes", mdmsRes);
+        return root;
     }
 
     private static void setField(Object target, String name, Object value) throws Exception {
