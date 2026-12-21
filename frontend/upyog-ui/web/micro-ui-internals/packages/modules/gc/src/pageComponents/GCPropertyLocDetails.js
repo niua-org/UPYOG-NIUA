@@ -43,7 +43,7 @@ const GCPropertyLocDetails = ({ t, config, onSelect, formData, renewApplication 
   const isEditMode = Boolean(renewApplication?.applicationNo || renewApplication?.propertyId);
 
   const [propertyId, setPropertyId] = useState(initialData.propertyId || renewApplication?.propertyId || "");
-  const [property, setProperty] = useState(initialData.propertyDetails || null);
+  const [property, setProperty] = useState(initialData.propertyDetails?.propertyId ? initialData.propertyDetails : null);
   const [selectedOwnerIndex, setSelectedOwnerIndex] = useState(
     typeof initialData.selectedOwnerIndex === "number" ? initialData.selectedOwnerIndex : 0
   );
@@ -88,23 +88,28 @@ const GCPropertyLocDetails = ({ t, config, onSelect, formData, renewApplication 
       const tenantId = Digit.ULBService.getCitizenCurrentTenant(true) || Digit.ULBService.getCurrentTenantId();
       let existingApps = [];
 
-      if (!isEditMode) {
-        const gcResponse = await Digit.GCServices.search({
-          tenantId,
-          data: {
-            searchCriteria: {
-              tenantId,
-              propertyId: [formattedPropertyId],
-            },
+      const gcResponse = await Digit.GCServices.search({
+        tenantId,
+        data: {
+          searchCriteria: {
+            tenantId,
+            propertyId: [formattedPropertyId],
           },
-        });
-        existingApps = gcResponse.garbageApplications.filter(
-          (app) =>
-            app.applicationNo &&
-            app.status !== "REJECTED" &&
-            app.connectionStatus !== "PERMANENTLY_DISCONNECTED"
-        );
-      }
+        },
+      });
+      const editingApplicationNos = isEditMode
+        ? [
+            renewApplication.applicationNo,
+            ...renewApplication.childGarbageApplications.map((child) => child.applicationNo),
+          ]
+        : [];
+      existingApps = gcResponse.garbageApplications.filter(
+        (app) =>
+          app.applicationNo &&
+          app.status !== "REJECTED" &&
+          app.connectionStatus !== "PERMANENTLY_DISCONNECTED" &&
+          !editingApplicationNos.includes(app.applicationNo)
+      );
 
       const ptResponse = await Digit.PTService.search({
         tenantId,
@@ -137,7 +142,7 @@ const GCPropertyLocDetails = ({ t, config, onSelect, formData, renewApplication 
         .filter((app) => app.floorNo)
         .flatMap((app) => app.floorNo.split(",").map((floor) => floor.trim()));
       const vacantFloors = allFloors.filter((floor) => !occupiedFloors.includes(floor));
-      if (existingApps.length > 0 && vacantFloors.length === 0) {
+      if (!isEditMode && existingApps.length > 0 && vacantFloors.length === 0) {
         setSearchError("ALREADY_EXISTS");
         setProperty(null);
         if (!silent) {
@@ -170,7 +175,7 @@ const GCPropertyLocDetails = ({ t, config, onSelect, formData, renewApplication 
   };
 
   useEffect(() => {
-    if (isEditMode && propertyId && !property && !searchError && !isSearching) {
+    if (isEditMode && propertyId && !searchError && !isSearching) {
       handleSearchClick(propertyId, true);
     }
   }, [isEditMode, propertyId]);

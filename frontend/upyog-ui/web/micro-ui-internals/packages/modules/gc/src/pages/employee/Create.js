@@ -121,6 +121,13 @@ const CreateApplication = () => {
       });
     } catch (err) {
       console.error("Data Conversion Error:", err);
+      navigate("acknowledgement", {
+        state: {
+          data: null,
+          isSuccess: false,
+          error: err,
+        },
+      });
     }
   };
 
@@ -185,7 +192,7 @@ const CreateApplication = () => {
 
   let commonFields = commonConfig;
   commonFields.forEach((obj) => {
-    config = config.concat(obj.body.filter((a) => !a.hideInCitizen));
+    config = config.concat(obj.body.filter((a) => !a.hideInCitizen && !a.hideInEmployee));
   });
 
   config.indexRoute = "garbage-propertyLocation";

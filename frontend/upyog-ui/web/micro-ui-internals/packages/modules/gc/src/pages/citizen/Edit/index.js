@@ -1,5 +1,5 @@
 import { Loader, Timeline } from "@nudmcdgnpm/digit-ui-react-components";
-import React, { useEffect, useMemo } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
 import { Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
@@ -122,14 +122,47 @@ const GCEdit = () => {
   };
 
   const initialized = React.useRef(null);
+  const [isEditFormReady, setIsEditFormReady] = useState(false);
 
   useEffect(() => {
     if (!application || initialized.current === application.applicationNo) return;
     initialized.current = application.applicationNo;
-    const formParams = GCApiToFormParams(application, t);
-    Digit.SessionStorage.set("GC_Edit", formParams);
-    setParams(formParams);
-  }, [application, setParams, t]);
+    let cancelled = false;
+
+    const loadEditForm = async () => {
+      const formParams = GCApiToFormParams(application, t);
+      const gcResponse = await Digit.GCServices.search({
+        tenantId,
+        data: {
+          searchCriteria: {
+            tenantId,
+            propertyId: [application.propertyId],
+          },
+        },
+      });
+      const editingApplicationNos = [
+        application.applicationNo,
+        ...application.childGarbageApplications.map((child) => child.applicationNo),
+      ];
+      formParams.gcpropertylocdetails.existingApplications = gcResponse.garbageApplications.filter(
+        (app) =>
+          app.applicationNo &&
+          app.status !== "REJECTED" &&
+          app.connectionStatus !== "PERMANENTLY_DISCONNECTED" &&
+          !editingApplicationNos.includes(app.applicationNo)
+      );
+      if (!cancelled) {
+        Digit.SessionStorage.set("GC_Edit", formParams);
+        setParams(formParams);
+        setIsEditFormReady(true);
+      }
+    };
+
+    loadEditForm();
+    return () => {
+      cancelled = true;
+    };
+  }, [application, setParams, t, tenantId]);
 
   const handleSubmit = async () => {
     try {
@@ -234,7 +267,7 @@ const GCEdit = () => {
     goNext(skipStep, index, isAddMultiple, key);
   }
 
-  const isLoading = isCommonLoading || isSearchLoading;
+  const isLoading = isCommonLoading || isSearchLoading || (application && !isEditFormReady);
   if (isLoading) return <Loader />;
 
   if (!application) {

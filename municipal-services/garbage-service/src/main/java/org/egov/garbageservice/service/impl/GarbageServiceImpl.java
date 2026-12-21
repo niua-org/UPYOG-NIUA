@@ -10,6 +10,7 @@ import org.egov.garbageservice.repository.DemandRepository;
 import org.egov.garbageservice.repository.GarbageRepository;
 import org.egov.garbageservice.service.*;
 import org.egov.garbageservice.util.GrbgConstants;
+import org.egov.garbageservice.util.ServiceConstants;
 import org.egov.garbageservice.util.IdgenUtil;
 import org.egov.garbageservice.util.ResponseInfoFactory;
 import org.egov.garbageservice.web.models.garbage.*;
@@ -129,41 +130,52 @@ public class GarbageServiceImpl implements GarbageService {
             boolean isOwnerApp = Boolean.TRUE.equals(app.getIsOwner());
             if (isOwnerApp && commonParentApplicationNo == null) {
                 commonParentApplicationNo = app.getApplicationNo();
-            } else if (!isOwnerApp && StringUtils.isBlank(app.getParentApplicationNo()) && commonParentApplicationNo != null) {
-                app.setParentApplicationNo(commonParentApplicationNo);
-            } else if (!isOwnerApp && StringUtils.isBlank(app.getParentApplicationNo()) && StringUtils.isNotBlank(app.getPropertyId())) {
-                GarbageSearchCriteria ownerCriteria = GarbageSearchCriteria.builder()
-                        .tenantId(app.getTenantId())
-                        .propertyId(Collections.singletonList(app.getPropertyId()))
-                        .isSchedulerCall(true)
-                        .build();
-                List<GarbageApplication> propertyApps = garbageRepository.getGarbageApplications(ownerCriteria);
-                GarbageApplication existingOwnerApp = CollectionUtils.isEmpty(propertyApps) ? null : propertyApps.stream()
-                        .filter(existing -> Boolean.TRUE.equals(existing.getIsOwner()))
-                        .filter(existing -> !GrbgConstants.STATUS_REJECTED.equalsIgnoreCase(existing.getStatus()))
-                        .filter(existing -> !GrbgConstants.STATUS_PERMANENTLY_DISCONNECTED.equalsIgnoreCase(existing.getConnectionStatus()))
-                        .findFirst()
-                        .orElse(null);
-                if (existingOwnerApp == null) {
+            } else if (!isOwnerApp) {
+                String ownerApplicationNo = commonParentApplicationNo;
+                if (ownerApplicationNo == null && StringUtils.isNotBlank(app.getPropertyId())) {
+                    GarbageSearchCriteria ownerCriteria = GarbageSearchCriteria.builder()
+                            .tenantId(app.getTenantId())
+                            .propertyId(Collections.singletonList(app.getPropertyId()))
+                            .isSchedulerCall(true)
+                            .build();
+                    List<GarbageApplication> propertyApps = garbageRepository.getGarbageApplications(ownerCriteria);
+                    GarbageApplication existingOwnerApp = CollectionUtils.isEmpty(propertyApps) ? null : propertyApps.stream()
+                            .filter(existing -> Boolean.TRUE.equals(existing.getIsOwner()))
+                            .filter(existing -> !GrbgConstants.STATUS_REJECTED.equalsIgnoreCase(existing.getStatus()))
+                            .filter(existing -> !GrbgConstants.STATUS_PERMANENTLY_DISCONNECTED.equalsIgnoreCase(existing.getConnectionStatus()))
+                            .findFirst()
+                            .orElse(null);
+                    if (existingOwnerApp == null) {
+                        throw new CustomException(GrbgConstants.ERROR_INVALID_REQUEST,
+                                "Owner garbage application is required before creating a tenant application for Property: " + app.getPropertyId());
+                    }
+                    ownerApplicationNo = existingOwnerApp.getApplicationNo();
+                    if (StringUtils.isBlank(app.getOwnerUuid())) {
+                        app.setOwnerUuid(existingOwnerApp.getOwnerUuid());
+                    }
+                    if (commonOwnerUuid == null) {
+                        commonOwnerUuid = existingOwnerApp.getOwnerUuid();
+                    }
+                    if (commonPropertyId == null) {
+                        commonPropertyId = existingOwnerApp.getPropertyId();
+                    }
+                    if (commonTenantId == null) {
+                        commonTenantId = existingOwnerApp.getTenantId();
+                    }
+                    if (commonPropertyLocation == null) {
+                        commonPropertyLocation = existingOwnerApp.getPropertyLocation();
+                    }
+                }
+                if (ownerApplicationNo == null) {
                     throw new CustomException(GrbgConstants.ERROR_INVALID_REQUEST,
                             "Owner garbage application is required before creating a tenant application for Property: " + app.getPropertyId());
                 }
-                app.setParentApplicationNo(existingOwnerApp.getApplicationNo());
-                if (StringUtils.isBlank(app.getOwnerUuid())) {
-                    app.setOwnerUuid(existingOwnerApp.getOwnerUuid());
+                if (StringUtils.isNotBlank(app.getParentApplicationNo())
+                        && !ownerApplicationNo.equalsIgnoreCase(app.getParentApplicationNo())) {
+                    throw new CustomException(GrbgConstants.ERROR_INVALID_REQUEST,
+                            "parentApplicationNo does not match the owner application for Property: " + app.getPropertyId());
                 }
-                if (commonOwnerUuid == null) {
-                    commonOwnerUuid = existingOwnerApp.getOwnerUuid();
-                }
-                if (commonPropertyId == null) {
-                    commonPropertyId = existingOwnerApp.getPropertyId();
-                }
-                if (commonTenantId == null) {
-                    commonTenantId = existingOwnerApp.getTenantId();
-                }
-                if (commonPropertyLocation == null) {
-                    commonPropertyLocation = existingOwnerApp.getPropertyLocation();
-                }
+                app.setParentApplicationNo(ownerApplicationNo);
             }
 
             if (isOwnerApp) {
@@ -1209,6 +1221,35 @@ public class GarbageServiceImpl implements GarbageService {
                 .build();
     }
 
+    private Demand findBillDemand(GarbageApplication app, GarbageMonthlyRentPayment bill, RequestInfo requestInfo) {
+        if (StringUtils.isBlank(bill.getDemandId())) {
+            throw new CustomException(GrbgConstants.ERROR_INVALID_REQUEST, "Garbage bill demand not found");
+        }
+        List<Demand> demands = demandRepository.searchAllDemands(
+                requestInfo, app.getTenantId(), app.getApplicationNo(), config.getBusinessService(), false);
+        if (!CollectionUtils.isEmpty(demands)) {
+            for (Demand demand : demands) {
+                if (bill.getDemandId().equals(demand.getId())) {
+                    return demand;
+                }
+            }
+        }
+        throw new CustomException(GrbgConstants.ERROR_INVALID_REQUEST, "Garbage bill demand not found");
+    }
+
+    private BigDecimal demandTaxAmount(Demand demand, String taxHead) {
+        BigDecimal amount = BigDecimal.ZERO;
+        if (demand == null || CollectionUtils.isEmpty(demand.getDemandDetails())) {
+            return amount;
+        }
+        for (DemandDetail detail : demand.getDemandDetails()) {
+            if (detail != null && taxHead.equalsIgnoreCase(detail.getTaxHeadMasterCode()) && detail.getTaxAmount() != null) {
+                amount = amount.add(detail.getTaxAmount());
+            }
+        }
+        return amount;
+    }
+
 
     /** Tenant fee uses the floors occupied by that tenant, not the property unit count. */
     private void applyTenantOccupiedUnitCount(List<GarbageApplication> applications) {
@@ -1432,7 +1473,7 @@ public class GarbageServiceImpl implements GarbageService {
     /** Builds label and value rows that explain one bill amount. */
     private List<FeeEstimateItem> buildFeeEstimateRows(GarbageApplication app, RequestInfo requestInfo, GarbageMonthlyRentPayment bill) {
         List<FeeEstimateItem> rows = new ArrayList<>();
-        AmountCalculationResult calc = calculationService.calculateAmount(requestInfo, app);
+        Demand demand = findBillDemand(app, bill, requestInfo);
         int units = app.getGarbageSpecification().getNo_of_units();
         if (GrbgConstants.PROPERTY_TYPE_TENANT.equalsIgnoreCase(app.getGarbageSpecification().getPropertyType())) {
             String floorNo = StringUtils.isNotBlank(app.getFloorNo()) ? app.getFloorNo() : app.getGarbageSpecification().getFloorNo();
@@ -1441,10 +1482,10 @@ public class GarbageServiceImpl implements GarbageService {
                 units = floors.size();
             }
         }
-        BigDecimal monthlyFee = calc.getTotalAmount();
+        BigDecimal monthlyFee = demandTaxAmount(demand, ServiceConstants.GRBG_TAX_HEAD_CODE);
         BigDecimal unitRate = monthlyFee.divide(BigDecimal.valueOf(units), 2, RoundingMode.HALF_UP);
-        BigDecimal rebate = calc.getRebateAmount();
-        BigDecimal currentPayable = calc.getPayableAmount();
+        BigDecimal rebate = demandTaxAmount(demand, ServiceConstants.GRBG_REBATE_FEE).abs();
+        BigDecimal currentPayable = monthlyFee.subtract(rebate);
         BigDecimal penalty = bill.getPenaltyAmount();
         BigDecimal billAmount = bill.getBillAmount();
         BigDecimal paidAmount = bill.getPaidAmount();
