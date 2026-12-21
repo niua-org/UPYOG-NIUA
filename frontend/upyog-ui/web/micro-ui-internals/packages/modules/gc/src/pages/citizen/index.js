@@ -6,7 +6,7 @@ import GCMyApplications from "./MyApplication";
 import GCApplicationDetails from "./GCApplicationDetails";
 import GCEdit from "./Edit";
 
-const hideBackPaths = ["new-registration/acknowledgement", "my-applications"];
+const hideBackPaths = ["new-registration/acknowledgement"];
 
 const shouldHideBack = () => {
   const path = window.location.pathname;

@@ -10,6 +10,7 @@ import {
   SubmitBar,
   StatusTable,
   Row,
+  PropertyAddressDetails,
 } from "@nudmcdgnpm/digit-ui-react-components";
 import {
   getActivePropertyOwners,
@@ -17,6 +18,7 @@ import {
   formatDobDisplay,
   formatOwnerDob,
   formatPropertyAddress,
+  buildFloorOptions,
 } from "../utils";
 
 const PROPERTY_ID_PATTERN = /^[A-Z]{2}-PT-\d{4}-\d{6}$/;
@@ -41,13 +43,14 @@ const GCPropertyLocDetails = ({ t, config, onSelect, formData, renewApplication 
   const isEditMode = Boolean(renewApplication?.applicationNo || renewApplication?.propertyId);
 
   const [propertyId, setPropertyId] = useState(initialData.propertyId || renewApplication?.propertyId || "");
-  const [property, setProperty] = useState(initialData.propertyDetails || null);
+  const [property, setProperty] = useState(initialData.propertyDetails?.propertyId ? initialData.propertyDetails : null);
   const [selectedOwnerIndex, setSelectedOwnerIndex] = useState(
     typeof initialData.selectedOwnerIndex === "number" ? initialData.selectedOwnerIndex : 0
   );
   const [isSearching, setIsSearching] = useState(false);
   const [searchError, setSearchError] = useState(null);
   const [showToast, setShowToast] = useState(null);
+  const [existingApplications, setExistingApplications] = useState(initialData.existingApplications);
 
   const activeOwners = useMemo(() => getActivePropertyOwners(property), [property]);
   const safeOwnerIndex = selectedOwnerIndex >= 0 && selectedOwnerIndex < activeOwners.length ? selectedOwnerIndex : 0;
@@ -79,34 +82,34 @@ const GCPropertyLocDetails = ({ t, config, onSelect, formData, renewApplication 
     setPropertyId(formattedPropertyId);
     setIsSearching(true);
     setSearchError(null);
+    setExistingApplications([]);
 
     try {
       const tenantId = Digit.ULBService.getCitizenCurrentTenant(true) || Digit.ULBService.getCurrentTenantId();
+      let existingApps = [];
 
-      if (!isEditMode) {
-        const gcResponse = await Digit.GCServices.search({
-          tenantId,
-          data: {
-            searchCriteria: {
-              tenantId,
-              propertyId: [formattedPropertyId],
-            },
+      const gcResponse = await Digit.GCServices.search({
+        tenantId,
+        data: {
+          searchCriteria: {
+            tenantId,
+            propertyId: [formattedPropertyId],
           },
-        });
-        const existingApps = gcResponse?.garbageApplications || [];
-        const alreadyExists = existingApps.some((app) => app?.applicationNo);
-        if (alreadyExists) {
-          setSearchError("ALREADY_EXISTS");
-          setProperty(null);
-          if (!silent) {
-            setShowToast({
-              error: true,
-              label: t("GC_PROPERTY_APPLICATION_ALREADY_EXISTS"),
-            });
-          }
-          return;
-        }
-      }
+        },
+      });
+      const editingApplicationNos = isEditMode
+        ? [
+            renewApplication.applicationNo,
+            ...renewApplication.childGarbageApplications.map((child) => child.applicationNo),
+          ]
+        : [];
+      existingApps = gcResponse.garbageApplications.filter(
+        (app) =>
+          app.applicationNo &&
+          app.status !== "REJECTED" &&
+          app.connectionStatus !== "PERMANENTLY_DISCONNECTED" &&
+          !editingApplicationNos.includes(app.applicationNo)
+      );
 
       const ptResponse = await Digit.PTService.search({
         tenantId,
@@ -129,12 +132,35 @@ const GCPropertyLocDetails = ({ t, config, onSelect, formData, renewApplication 
         return;
       }
 
+      const floorCount =
+        Number(prop.noOfFloors) ||
+        (Array.isArray(prop.units) && prop.units.length > 0
+          ? Math.max(1, Math.max(...prop.units.map((unit) => Number(unit.floorNo))) + 1)
+          : 1);
+      const allFloors = buildFloorOptions(floorCount, t, { includeUnit2: true }).map((floor) => floor.code);
+      const occupiedFloors = existingApps
+        .filter((app) => app.floorNo)
+        .flatMap((app) => app.floorNo.split(",").map((floor) => floor.trim()));
+      const vacantFloors = allFloors.filter((floor) => !occupiedFloors.includes(floor));
+      if (!isEditMode && existingApps.length > 0 && vacantFloors.length === 0) {
+        setSearchError("ALREADY_EXISTS");
+        setProperty(null);
+        if (!silent) {
+          setShowToast({
+            error: true,
+            label: t("GC_PROPERTY_APPLICATION_ALREADY_EXISTS"),
+          });
+        }
+        return;
+      }
+
       const resolvedOwners = getActivePropertyOwners(prop);
       const matchedIdx = resolvedOwners.findIndex(
         (o) =>
           (user?.uuid && o?.uuid && o.uuid === user.uuid) ||
           (user?.mobileNumber && o?.mobileNumber && String(o.mobileNumber) === String(user.mobileNumber))
       );
+      setExistingApplications(existingApps);
       setProperty(prop);
       setSelectedOwnerIndex(matchedIdx >= 0 ? matchedIdx : 0);
       if (!silent) setShowToast({ warning: false, label: t("GC_PROPERTY_VERIFIED_SUCCESS") });
@@ -149,7 +175,7 @@ const GCPropertyLocDetails = ({ t, config, onSelect, formData, renewApplication 
   };
 
   useEffect(() => {
-    if (isEditMode && propertyId && !property && !searchError && !isSearching) {
+    if (isEditMode && propertyId && !searchError && !isSearching) {
       handleSearchClick(propertyId, true);
     }
   }, [isEditMode, propertyId]);
@@ -163,7 +189,7 @@ const GCPropertyLocDetails = ({ t, config, onSelect, formData, renewApplication 
 
   const address = property?.address || {};
   const localityName = address.locality?.name || "";
-  const fullAddress = useMemo(() => formatPropertyAddress(address), [address]);
+  const fullAddress = useMemo(() => formatPropertyAddress(address, t), [address, t]);
   const detectedFloorCount = useMemo(
     () =>
       Number(property?.noOfFloors) ||
@@ -208,6 +234,7 @@ const GCPropertyLocDetails = ({ t, config, onSelect, formData, renewApplication 
     const payload = {
       propertyId: property.propertyId,
       propertyDetails: property,
+      existingApplications,
       ownershipCategory: property?.ownershipCategory || "",
       selectedOwnerIndex: safeOwnerIndex,
       ownerInfo: mapPtOwnerToOwnerInfo(owner),
@@ -221,7 +248,8 @@ const GCPropertyLocDetails = ({ t, config, onSelect, formData, renewApplication 
       houseName: address.buildingName || "",
       buildingName: address.buildingName || "",
       landmark: address.landmark || "",
-      city: property?.tenantId || "",
+      city: address.city || "",
+      cityName: address.city || "",
       locality: {
         code: address.locality?.code || "",
         name: localityName,
@@ -260,7 +288,7 @@ const GCPropertyLocDetails = ({ t, config, onSelect, formData, renewApplication 
               isMandatory={true}
               name="propertyId"
               value={propertyId}
-              placeholder="PG-PT-1013-001154"
+              placeholder={t("GC_ENTER_PROPERTY_ID_PLACEHOLDER")}
               onChange={handlePropertyIdChange}
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
@@ -288,13 +316,17 @@ const GCPropertyLocDetails = ({ t, config, onSelect, formData, renewApplication 
                 <span>
                   {searchError === "INACTIVE"
                     ? t("GC_PROPERTY_INACTIVE_BANNER")
+                    : searchError === "ALREADY_EXISTS"
+                    ? t("GC_PROPERTY_APPLICATION_ALREADY_EXISTS")
                     : t("GC_PROPERTY_NOT_FOUND_BANNER")}
                 </span>
               </div>
-              <p className="gc-pt-warning-desc">
-                {t("GC_APPLY_PT_GUIDANCE")}
-              </p>
-              {user?.type !== "EMPLOYEE" && (
+              {searchError !== "ALREADY_EXISTS" && (
+                <p className="gc-pt-warning-desc">
+                  {t("GC_APPLY_PT_GUIDANCE")}
+                </p>
+              )}
+              {user?.type !== "EMPLOYEE" && searchError !== "ALREADY_EXISTS" && (
                 <div className="gc-pt-apply-btn-wrapper">
                   <SubmitBar
                     label={t("GC_APPLY_FOR_PROPERTY_IN_PT")}
@@ -377,14 +409,29 @@ const GCPropertyLocDetails = ({ t, config, onSelect, formData, renewApplication 
                         <Row label={t("GC_DOB")} text={dobDisplay || t("CS_NA")} />
                         <Row label={t("GC_GUARDIAN_NAME")} text={ownerItem?.fatherOrHusbandName || t("CS_NA")} />
                         <Row label={t("GC_RELATIONSHIP")} text={ownerItem?.relationship ? t(`GC_RELATION_${ownerItem.relationship}`) : t("CS_NA")} />
-                        <Row
-                          label={t("GC_ADDRESS")}
-                          text={ownerItem?.permanentAddress || t("CS_NA")}
-                        />
                       </StatusTable>
                     </div>
                   );
                 })}
+
+                <div className="gc-property-address-section">
+                  <CardSectionHeader className="gc-section-header">
+                    {t("GC_ADDRESS")}
+                  </CardSectionHeader>
+                  <PropertyAddressDetails
+                    t={t}
+                    propertyAddress={address}
+                    labels={{
+                      doorNo: "GC_DOOR_NO",
+                      buildingName: "GC_BUILDING_NAME",
+                      street: "GC_STREET_NAME",
+                      locality: "GC_LOCALITY",
+                      landmark: "GC_LANDMARK",
+                      city: "GC_CITY",
+                      pincode: "GC_PINCODE",
+                    }}
+                  />
+                </div>
               </div>
             </div>
           )}

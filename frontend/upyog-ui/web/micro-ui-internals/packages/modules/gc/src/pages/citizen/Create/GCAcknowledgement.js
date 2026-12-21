@@ -1,4 +1,4 @@
-import { Banner, Card, CardSubHeader, LinkButton, Loader, Row, StatusTable, SubmitBar, Toast } from "@nudmcdgnpm/digit-ui-react-components";
+import { Banner, Card, LinkButton, Loader, Row, StatusTable, SubmitBar, Toast } from "@nudmcdgnpm/digit-ui-react-components";
 import React, { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation } from "react-router-dom";
@@ -24,34 +24,12 @@ const GetActionMessage = (props) => {
 const GCAcknowledgement = () => {
   const { t } = useTranslation();
   const { state } = useLocation();
-  const tenantId = Digit.ULBService.getCitizenCurrentTenant(true) || Digit.ULBService.getCurrentTenantId();
-  const navigate = Digit.Hooks.useCustomNavigate();
   const user = Digit.UserService.getUser().info;
   const [showToast, setShowToast] = useState(null);
   const { data: storeData } = Digit.Hooks.useStore.getInitData();
-  const { tenants = [] } = storeData || {};
 
-  const appList = state?.data?.garbageApplications || [];
-
-  const getAppNo = (app) => app?.applicationNo || "";
-
-  const primaryApp = appList[0] || {};
-  const primaryAppNo = getAppNo(primaryApp);
-
-  const isSuccess = state?.isSuccess && !!primaryAppNo;
-  const isLoading = !state;
-
-  const handleDownloadPdf = async (appToDownload = state?.data || primaryApp) => {
-    try {
-      const targetTenantId = appToDownload?.garbageApplications?.[0]?.tenantId || appToDownload?.tenantId || tenantId;
-      const tenantInfo = tenants.find((tenant) => tenant.code === targetTenantId);
-      const acknowledgementData = await getGcAcknowledgementData(appToDownload, tenantInfo, t);
-      Digit.Utils.pdf.generate(acknowledgementData);
-    } catch (error) {
-      console.error("Download acknowledgement error:", error);
-      setShowToast({ error: true, label: "CS_SOMETHING_WENT_WRONG" });
-    }
-  };
+  const isTenantApp = (app) => String(app.garbageSpecification.propertyType).toUpperCase() === "TENANT";
+  const isLoading = !state || !storeData;
 
   useEffect(() => {
     if (showToast) {
@@ -64,8 +42,67 @@ const GCAcknowledgement = () => {
     return <Loader />;
   }
 
+  const tenants = storeData.tenants;
+  const garbageApplications = state.data == null ? null : state.data.garbageApplications;
+
+  if (!state.isSuccess || garbageApplications == null) {
+    return (
+      <Card className="gc-acknowledgement-card">
+        <Banner
+          message={GetActionMessage({ isSuccess: false })}
+          applicationNumber=""
+          info=""
+          successful={false}
+          className="gc-gcacknowledgement-fullwidth"
+        />
+        <div className="gc-ack-home-wrap">
+          {user?.type === "CITIZEN" ? (
+            <Link to={`/upyog-ui/citizen`}>
+              <LinkButton label={t("CORE_COMMON_GO_TO_HOME")} />
+            </Link>
+          ) : (
+            <Link to={`/upyog-ui/employee`}>
+              <LinkButton label={t("CORE_COMMON_GO_TO_HOME")} />
+            </Link>
+          )}
+        </div>
+      </Card>
+    );
+  }
+
+  const appList = [
+    ...new Map(
+      garbageApplications
+        .flatMap((app) => [app, ...app.childGarbageApplications])
+        .map((app) => [app.applicationNo, app])
+    ).values(),
+  ];
+
+  const labeledApplicationNos = appList.map((app) => {
+    const role = isTenantApp(app) ? t("GC_TENANT") : t("GC_OWNER");
+    return `${role}: ${app.applicationNo}`;
+  });
+  const primaryAppNo = labeledApplicationNos.join(", ");
+  const isSuccess = state.isSuccess && !!primaryAppNo;
+
+  const handleDownloadPdf = async () => {
+    try {
+      const targetTenantId = garbageApplications[0].tenantId;
+      const tenantInfo = tenants.find((tenant) => tenant.code === targetTenantId);
+      if (tenantInfo == null) {
+        setShowToast({ error: true, label: "CS_SOMETHING_WENT_WRONG" });
+        return;
+      }
+      const acknowledgementData = await getGcAcknowledgementData(state.data, tenantInfo, t);
+      Digit.Utils.pdf.generate(acknowledgementData);
+    } catch (error) {
+      console.error("Download acknowledgement error:", error);
+      setShowToast({ error: true, label: "CS_SOMETHING_WENT_WRONG" });
+    }
+  };
+
   return (
-    <Card>
+    <Card className="gc-acknowledgement-card">
       <Banner
         message={GetActionMessage({ isSuccess, isLoading })}
         applicationNumber={primaryAppNo}
@@ -75,30 +112,28 @@ const GCAcknowledgement = () => {
       />
 
       {isSuccess && (
-        <div style={{ marginTop: "24px" }}>
-          <CardSubHeader style={{ fontSize: "18px", color: "#0b0c0c" }}>
-            {t("GC_GENERATED_APPLICATIONS")}
-          </CardSubHeader>
-          <p style={{ margin: "4px 0 16px 0", color: "#505a5f", fontSize: "14px" }}>
-            {t("GC_MULTI_APP_SUCCESS_MSG")}
-          </p>
-
+        <div className="gc-ack-table-wrap">
           <StatusTable>
-            {appList.map((app, idx) => {
-              const appNo = getAppNo(app);
-              const isOwner = app?.garbageSpecification?.propertyType === "OWNER";
-              const floor = app?.floorNo;
-              const label = isOwner
-                ? t("GC_OWNER_APPLICATION")
-                : `${t("GC_TENANT_APPLICATION")} (${t("GC_FLOOR_UNIT")}: ${floor || idx})`;
+            {appList.map((app) => {
+              const tenantApp = isTenantApp(app);
+              const floor = app.floorNo;
+              const roleLabel = tenantApp
+                ? `${t("GC_TENANT_APPLICATION")}${floor ? ` (${t("GC_FLOOR_UNIT")}: ${floor})` : ""}`
+                : t("GC_OWNER_APPLICATION");
 
               return (
-                <Row
-                  key={idx}
-                  label={label}
-                  text={appNo}
-                  textStyle={{ fontWeight: "bold", color: "#00703c" }}
-                />
+                <React.Fragment key={app.applicationNo}>
+                  <Row
+                    className="gc-ack-number-row"
+                    label={`${roleLabel} - ${t("GC_APPLICATION_NUMBER_LABEL")}`}
+                    text={app.applicationNo}
+                  />
+                  <Row
+                    className="gc-ack-number-row"
+                    label={`${roleLabel} - ${t("GC_GARBAGE_NUMBER_LABEL")}`}
+                    text={app.garbageNo}
+                  />
+                </React.Fragment>
               );
             })}
           </StatusTable>
@@ -109,12 +144,12 @@ const GCAcknowledgement = () => {
         <div className="gc-ack-submit-wrap">
           <SubmitBar
             label={t("CS_COMMON_DOWNLOAD_ACKNOWLEDGEMENT")}
-            onSubmit={() => handleDownloadPdf(state?.data || primaryApp)}
+            onSubmit={handleDownloadPdf}
           />
         </div>
       )}
 
-      <div style={{ marginTop: "16px" }}>
+      <div className="gc-ack-home-wrap">
         {user?.type === "CITIZEN" ? (
           <Link to={`/upyog-ui/citizen`}>
             <LinkButton label={t("CORE_COMMON_GO_TO_HOME")} />

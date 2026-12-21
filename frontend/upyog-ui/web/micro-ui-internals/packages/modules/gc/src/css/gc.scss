@@ -1446,6 +1446,32 @@
   margin: 0;
 }
 
+.gc-doc-req-card {
+  .gc-doc-req-lead,
+  .gc-doc-req-item,
+  .gc-doc-req-note {
+    font-size: 15px !important;
+    line-height: 1.55 !important;
+    margin: 6px 0 !important;
+  }
+
+  .gc-doc-req-section-title {
+    margin: 22px 0 8px 0 !important;
+  }
+
+  .gc-doc-req-group {
+    margin: 18px 0 8px 0;
+  }
+
+  .gc-doc-req-item {
+    padding-left: 8px;
+  }
+
+  .gc-doc-req-actions {
+    margin-top: 28px;
+  }
+}
+
 .gc-wizard-container {
   .chb-doc-card {
     display: flex !important;
@@ -1498,6 +1524,36 @@
 .gc-status-default {
   color: #1d70b8;
   font-weight: bold;
+}
+
+// My Applications title and count badge
+.gc-my-applications-title-block {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+
+  header.h1 {
+    margin: 0 !important;
+    padding: 0 !important;
+    line-height: 1.2 !important;
+  }
+}
+
+.gc-my-applications-count-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 8px;
+  line-height: 1;
+  font-size: 13px;
+  font-weight: 600;
+  color: #1d4ed8;
+  background-color: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 9999px;
 }
 
 // My Applications Filter Card & Modern Card Grid
@@ -2323,6 +2379,19 @@
   flex-shrink: 0;
 }
 
+.gc-view-estimate-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #9f1239;
+  font-weight: 700;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
 @media (max-width: 900px) {
   .gc-history-cards-row {
     grid-template-columns: 1fr;
@@ -2455,6 +2524,10 @@
 
   &.min-w-900 {
     min-width: 900px;
+  }
+
+  &.min-w-1100 {
+    min-width: 1100px;
   }
 }
 
@@ -2668,6 +2741,110 @@
     margin-bottom: 0;
     padding-bottom: 0;
   }
+}
+
+.gc-property-address-section {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid #ccebd3;
+
+  .gc-section-header {
+    margin-bottom: 10px;
+  }
+
+  .property-address-details-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px 24px;
+  }
+
+  .property-address-details-label {
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+    color: #475569;
+  }
+
+  .property-address-details-value {
+    font-size: 14px;
+  }
+
+  @media (max-width: 900px) {
+    .property-address-details-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 580px) {
+    .property-address-details-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+}
+
+.gc-fee-estimate-popup .popup-wrap {
+  z-index: 10001 !important;
+}
+
+.gc-fee-estimate {
+  margin-top: 0;
+  padding: 8px 4px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+}
+
+.gc-fee-estimate-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 6px 0;
+  font-size: 13.5px;
+  color: #334155;
+
+  span:last-child {
+    font-weight: 600;
+    color: #0b0c0c;
+    text-align: right;
+  }
+
+  &.total {
+    margin-top: 6px;
+    padding-top: 10px;
+    border-top: 1px solid #e2e8f0;
+    font-weight: 600;
+  }
+}
+
+.gc-owner-update-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.gc-acknowledgement-card {
+  .success-wrap p,
+  .emp-success-wrap p,
+  .error-wrap p,
+  .emp-error-wrap p {
+    white-space: normal;
+    word-break: break-word;
+    padding: 0 16px;
+  }
+}
+
+.gc-ack-table-wrap {
+  margin-top: 24px;
+}
+
+.gc-ack-home-wrap {
+  margin-top: 16px;
+}
+
+.gc-ack-number-row .value {
+  font-weight: bold;
+  color: #00703c;
 }
 
 .gc-ack-submit-wrap {

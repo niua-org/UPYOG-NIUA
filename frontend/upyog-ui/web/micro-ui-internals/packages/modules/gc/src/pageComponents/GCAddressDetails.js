@@ -1,61 +1,46 @@
-import React, { useState, useEffect } from "react";
-import { FormStep, CardLabel, TextInput } from "@nudmcdgnpm/digit-ui-react-components";
+import React from "react";
+import { PropertyAddressDetails } from "@nudmcdgnpm/digit-ui-react-components";
 
 /**
  * GCAddressDetails Component
  *
- * Step 3 in the GC Application Wizard:
- * Displays the read-only Property Address in a single disabled TextInput field,
- * pre-filled from the PT Property selected in Step 1 while preserving structured
- * location attributes in the underlying form payload.
+ * Step 3 in the GC Application Wizard.
+ * Shows the PT property address through the shared PropertyAddressDetails card.
  */
-const GCAddressDetails = ({ t, config = {}, onSelect, formData, addressData }) => {
-  const [fullAddress, setFullAddress] = useState(
-    () => addressData?.fullAddress || formData?.gcpropertylocdetails?.fullAddress || ""
-  );
-
-  useEffect(() => {
-    const nextAddress = formData?.gcpropertylocdetails?.fullAddress || addressData?.fullAddress;
-    if (nextAddress) {
-      setFullAddress(nextAddress);
-    }
-  }, [addressData?.fullAddress, formData?.gcpropertylocdetails?.fullAddress]);
+const GCAddressDetails = ({ t, config, onSelect, formData }) => {
+  const location = formData.gcpropertylocdetails;
+  const propertyAddress = location.propertyDetails.address;
+  const fullAddress = location.fullAddress;
 
   const goNext = () => {
-    const trimmedAddress = String(fullAddress || "").trim();
-    const baseAddress = {
-      ...(formData?.[config.key] || {}),
-      ...(addressData || {}),
-    };
     onSelect(
       config.key,
       {
-        ...baseAddress,
-        fullAddress: trimmedAddress,
-        addressLine1: trimmedAddress,
+        ...formData[config.key],
+        fullAddress,
+        addressLine1: fullAddress,
       },
       false
     );
   };
 
-  const isDisabled = !String(fullAddress || "").trim();
-
   return (
-    <FormStep config={config} onSelect={goNext} t={t} isDisabled={isDisabled}>
-      <div className="gc-wrapper">
-        <div className="gc-address-input-wrap">
-          <CardLabel>
-            {t("GC_ADDRESS")} <span className="astericColor">*</span>
-          </CardLabel>
-          <TextInput
-            name="fullAddress"
-            value={fullAddress}
-            onChange={(e) => setFullAddress(e.target.value)}
-            disabled={true}
-          />
-        </div>
-      </div>
-    </FormStep>
+    <PropertyAddressDetails
+      t={t}
+      propertyAddress={propertyAddress}
+      labels={{
+        doorNo: "GC_DOOR_NO",
+        buildingName: "GC_BUILDING_NAME",
+        street: "GC_STREET_NAME",
+        locality: "GC_LOCALITY",
+        landmark: "GC_LANDMARK",
+        city: "GC_CITY",
+        pincode: "GC_PINCODE",
+      }}
+      config={config}
+      onSelect={goNext}
+      isDisabled={!fullAddress}
+    />
   );
 };
 

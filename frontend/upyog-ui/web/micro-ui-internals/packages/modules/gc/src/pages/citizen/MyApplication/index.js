@@ -118,12 +118,12 @@ export const GCMyApplications = () => {
     <div className="pt-citizen-my-properties-container">
       {/* Header section with Title, Count Badge and New Application button */}
       <div className="pt-citizen-my-properties-header-wrap">
-        <div className="pt-citizen-my-properties-title-block">
+        <div className="gc-my-applications-title-block">
           <Header className="pt-citizen-my-properties-title">
             {t("GC_MY_APPLICATIONS_HEADER")}
           </Header>
           {filteredApplications && (
-            <span className="pt-citizen-my-properties-count-badge">
+            <span className="gc-my-applications-count-badge">
               {filteredApplications.length}
             </span>
           )}

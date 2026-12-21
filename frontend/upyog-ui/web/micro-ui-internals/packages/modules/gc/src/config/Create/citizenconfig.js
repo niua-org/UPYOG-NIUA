@@ -15,6 +15,16 @@ export const commonConfig = [
         head: "GC_TITLE_SERVICE_REGISTRATION",
         body: [
             {
+                route: "info",
+                component: "GCDocumentsRequired",
+                withoutLabel: true,
+                key: "documentsInfo",
+                type: "component",
+                nextStep: "garbage-propertyLocation",
+                hideInEmployee: true,
+                isMandatory: false
+            },
+            {
                 route: "garbage-propertyLocation",
                 component: "GCPropertyLocDetails",
                 withoutLabel: true,
