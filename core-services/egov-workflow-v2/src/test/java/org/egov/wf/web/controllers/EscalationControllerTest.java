@@ -84,7 +84,6 @@ class EscalationControllerTest {
                 .andExpect(MockMvcResultMatchers.status().isOk())
                 .andExpect(MockMvcResultMatchers.content().contentType("application/json"))
                 .andExpect(MockMvcResultMatchers.content().string("[]"));
-        org.junit.jupiter.api.Assertions.assertNotNull("exercised");
-}
+    }
 }
 

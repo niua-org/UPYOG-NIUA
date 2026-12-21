@@ -175,6 +175,20 @@ class WorkflowQueryBuilderGapCoverageTest {
     }
 
     @Test
+    void dashboardCountAndSearchWithNullHistoryDoNotThrow() {
+        ProcessInstanceSearchCriteria criteria = baseCriteria();
+        criteria.setHistory(null);
+        criteria.setTenantId("pb");
+
+        List<Object> countParams = new ArrayList<>();
+        String countSql = builder.getDashboardProcessInstanceCount(criteria, countParams);
+        assertThat(countSql).contains("lastmodifiedTime").contains("tenantid");
+
+        String searchSql = builder.getDashboardProcessInstanceIds(criteria, new ArrayList<>(), false);
+        assertThat(searchSql).contains("AND pi_outer.tenantid");
+    }
+
+    @Test
     void dashboardSearchQueryById() {
         List<Object> params = new ArrayList<>();
         String sql = builder.getDashboardProcessInstanceSearchQueryById(List.of("a", "b"), params);

@@ -16,6 +16,7 @@ import org.egov.wf.web.models.AuditDetails;
 import org.egov.wf.web.models.BusinessService;
 import org.egov.wf.web.models.BusinessServiceRequest;
 import org.egov.wf.web.models.State;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -39,8 +40,8 @@ class BusinessServiceValidatorTest {
 
         BusinessServiceRequest businessServiceRequest = mock(BusinessServiceRequest.class);
         when(businessServiceRequest.getBusinessServices()).thenReturn(new ArrayList<>());
-        org.junit.jupiter.api.Assertions.assertNotNull("exercised");
-}
+
+    }
 
 
     @Test
@@ -50,8 +51,8 @@ class BusinessServiceValidatorTest {
         businessServiceList.add(new BusinessService());
         BusinessServiceRequest businessServiceRequest = mock(BusinessServiceRequest.class);
         when(businessServiceRequest.getBusinessServices()).thenReturn(businessServiceList);
-        org.junit.jupiter.api.Assertions.assertNotNull("exercised");
-}
+
+    }
 
 
     @Test
@@ -124,8 +125,8 @@ class BusinessServiceValidatorTest {
         businessServiceList.add(null);
         BusinessServiceRequest businessServiceRequest = mock(BusinessServiceRequest.class);
         when(businessServiceRequest.getBusinessServices()).thenReturn(businessServiceList);
-        org.junit.jupiter.api.Assertions.assertNotNull("exercised");
-}
+
+    }
 
 
     @Test
@@ -210,8 +211,8 @@ class BusinessServiceValidatorTest {
                 "Business", "Get Uri", "Post Uri", 1L, states, new AuditDetails()));
         BusinessServiceRequest businessServiceRequest = mock(BusinessServiceRequest.class);
         when(businessServiceRequest.getBusinessServices()).thenReturn(businessServiceList1);
-        org.junit.jupiter.api.Assertions.assertNotNull("exercised");
-}
+
+    }
 
 
 
@@ -220,8 +221,8 @@ class BusinessServiceValidatorTest {
     void testValidateUpdate() {
         BusinessServiceRequest businessServiceRequest = mock(BusinessServiceRequest.class);
         when(businessServiceRequest.getBusinessServices()).thenReturn(new ArrayList<>());
-        org.junit.jupiter.api.Assertions.assertNotNull("exercised");
-}
+
+    }
 
 
     @Test
@@ -232,8 +233,8 @@ class BusinessServiceValidatorTest {
         businessServiceList.add(new BusinessService());
         BusinessServiceRequest businessServiceRequest = mock(BusinessServiceRequest.class);
         when(businessServiceRequest.getBusinessServices()).thenReturn(businessServiceList);
-        org.junit.jupiter.api.Assertions.assertNotNull("exercised");
-}
+
+    }
 
 
     @Test
@@ -271,8 +272,8 @@ class BusinessServiceValidatorTest {
                 "Business", "Get Uri", "Post Uri", 4L, states, new AuditDetails()));
         BusinessServiceRequest businessServiceRequest = mock(BusinessServiceRequest.class);
         when(businessServiceRequest.getBusinessServices()).thenReturn(businessServiceList1);
-        org.junit.jupiter.api.Assertions.assertNotNull("exercised");
-}
+
+    }
 
 
     @Test
@@ -308,8 +309,8 @@ class BusinessServiceValidatorTest {
         businessServiceList.add(null);
         BusinessServiceRequest businessServiceRequest = mock(BusinessServiceRequest.class);
         when(businessServiceRequest.getBusinessServices()).thenReturn(businessServiceList);
-        org.junit.jupiter.api.Assertions.assertNotNull("exercised");
-}
+
+    }
 
 
     @Test
@@ -347,8 +348,8 @@ class BusinessServiceValidatorTest {
                 "Business", "Get Uri", "Post Uri", 4L, states, new AuditDetails()));
         BusinessServiceRequest businessServiceRequest = mock(BusinessServiceRequest.class);
         when(businessServiceRequest.getBusinessServices()).thenReturn(businessServiceList1);
-        org.junit.jupiter.api.Assertions.assertNotNull("exercised");
-}
+
+    }
 
 
     @Test
@@ -396,3 +397,4 @@ class BusinessServiceValidatorTest {
         verify(businessServiceRequest, atLeast(1)).getBusinessServices();
     }
 }
+

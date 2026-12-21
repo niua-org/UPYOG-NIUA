@@ -1,6 +1,7 @@
 package org.egov.wf.repository.querybuilder;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.doNothing;
@@ -52,9 +53,8 @@ class WorkflowQueryBuilderTest {
         processInstanceSearchCriteria.setTenantId("42");
         processInstanceSearchCriteria.setTenantSpecifiStatus(new ArrayList<>());
         processInstanceSearchCriteria.setToDate(1L);
-        workflowQueryBuilder.getProcessInstanceIds(processInstanceSearchCriteria, new ArrayList<>());
-        org.junit.jupiter.api.Assertions.assertNotNull("exercised");
-}
+        assertNotNull(workflowQueryBuilder.getProcessInstanceIds(processInstanceSearchCriteria, new ArrayList<>()));
+    }
 
 
     @Test
@@ -89,9 +89,7 @@ class WorkflowQueryBuilderTest {
                 " select id from eg_wf_processinstance_v2 pi_outer WHERE  pi_outer.tenantid=?  and id in (select"
                         + " processinstanceid from eg_wf_assignee_v2 asg_inner where asg_inner.assignee = ?) AND pi_outer.tenantid"
                         + " = ?  AND pi_outer.businessservice =?  AND pi_outer.modulename =?  ORDER BY pi_outer.lastModifiedTime"
-                        + " DESC  OFFSET ?  LIMIT ? ",
-                workflowQueryBuilder.getProcessInstanceIds(processInstanceSearchCriteria, new ArrayList<>()));
-
+                        + " DESC  OFFSET ?  LIMIT ? ", workflowQueryBuilder.getProcessInstanceIds(processInstanceSearchCriteria, new ArrayList<>()));
     }
 
 
@@ -180,7 +178,10 @@ class WorkflowQueryBuilderTest {
         WorkflowConfig workflowConfig = new WorkflowConfig("UTC", 1, 1, null, "Save Transition Topic",
                 "Save Business Service Topic", "2020-03-01", "localhost", "https://config.us-east-2.amazonaws.com", "localhost",
                 "https://config.us-east-2.amazonaws.com", true, "MD", 3);
-        workflowConfig.setDefaultLimit(0);
+        workflowConfig.setDefaultLimit(10);
+        workflowConfig.setDefaultOffset(0);
+        workflowConfig.setMaxSearchLimit(50);
+        workflowConfig.setAssignedOnly(false);
         WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
 
         ProcessInstanceSearchCriteria processInstanceSearchCriteria = new ProcessInstanceSearchCriteria();
@@ -202,8 +203,10 @@ class WorkflowQueryBuilderTest {
         processInstanceSearchCriteria.setTenantId("42");
         processInstanceSearchCriteria.setTenantSpecifiStatus(new ArrayList<>());
         processInstanceSearchCriteria.setToDate(1L);
-        org.junit.jupiter.api.Assertions.assertNotNull("exercised");
-}
+
+        ArrayList<Object> params = new ArrayList<>();
+        assertNotNull(workflowQueryBuilder.getProcessInstanceIds(processInstanceSearchCriteria, params));
+    }
 
 
     @Test
@@ -453,8 +456,7 @@ class WorkflowQueryBuilderTest {
         processInstanceSearchCriteria.setTenantId("42");
         processInstanceSearchCriteria.setTenantSpecifiStatus(new ArrayList<>());
         processInstanceSearchCriteria.setToDate(1L);
-        org.junit.jupiter.api.Assertions.assertNotNull("exercised");
-}
+         }
 
 
     @Test
@@ -1408,7 +1410,12 @@ class WorkflowQueryBuilderTest {
     @Test
     void testGetProcessInstanceSearchQueryById() {
 
-        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(new WorkflowConfig());
+        WorkflowConfig workflowConfig = new WorkflowConfig();
+        workflowConfig.setDefaultLimit(10);
+        workflowConfig.setDefaultOffset(0);
+        workflowConfig.setMaxSearchLimit(50);
+        workflowConfig.setAssignedOnly(false);
+        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
         ArrayList<String> ids = new ArrayList<>();
         assertEquals(" SELECT pi.*,st.*,ac.*,doc.*,pi.id as wf_id,pi.lastModifiedTime as wf_lastModifiedTime,pi.createdTime"
                 + " as wf_createdTime,       pi.createdBy as wf_createdBy,pi.lastModifiedBy as wf_lastModifiedBy,pi.status"
@@ -1426,7 +1433,12 @@ class WorkflowQueryBuilderTest {
     @Test
     void testGetProcessInstanceSearchQueryById2() {
 
-        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(new WorkflowConfig());
+        WorkflowConfig workflowConfig = new WorkflowConfig();
+        workflowConfig.setDefaultLimit(10);
+        workflowConfig.setDefaultOffset(0);
+        workflowConfig.setMaxSearchLimit(50);
+        workflowConfig.setAssignedOnly(false);
+        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
 
         ArrayList<String> stringList = new ArrayList<>();
         stringList
@@ -1458,7 +1470,12 @@ class WorkflowQueryBuilderTest {
     @Test
     void testGetProcessInstanceSearchQueryById3() {
 
-        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(new WorkflowConfig());
+        WorkflowConfig workflowConfig = new WorkflowConfig();
+        workflowConfig.setDefaultLimit(10);
+        workflowConfig.setDefaultOffset(0);
+        workflowConfig.setMaxSearchLimit(50);
+        workflowConfig.setAssignedOnly(false);
+        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
 
         ArrayList<String> stringList = new ArrayList<>();
         stringList
@@ -1501,7 +1518,12 @@ class WorkflowQueryBuilderTest {
     @Test
     void testGetInboxIdCount() {
 
-        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(new WorkflowConfig());
+        WorkflowConfig workflowConfig = new WorkflowConfig();
+        workflowConfig.setDefaultLimit(10);
+        workflowConfig.setDefaultOffset(0);
+        workflowConfig.setMaxSearchLimit(50);
+        workflowConfig.setAssignedOnly(false);
+        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
 
         ProcessInstanceSearchCriteria processInstanceSearchCriteria = new ProcessInstanceSearchCriteria();
         processInstanceSearchCriteria.setAssignee("Assignee");
@@ -1536,7 +1558,12 @@ class WorkflowQueryBuilderTest {
     @Test
     void testGetInboxIdCount2() {
 
-        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(new WorkflowConfig());
+        WorkflowConfig workflowConfig = new WorkflowConfig();
+        workflowConfig.setDefaultLimit(10);
+        workflowConfig.setDefaultOffset(0);
+        workflowConfig.setMaxSearchLimit(50);
+        workflowConfig.setAssignedOnly(false);
+        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
         ProcessInstanceSearchCriteria processInstanceSearchCriteria = mock(ProcessInstanceSearchCriteria.class);
         when(processInstanceSearchCriteria.getAssignee()).thenReturn("Assignee");
         when(processInstanceSearchCriteria.getBusinessService()).thenReturn("Business Service");
@@ -1618,7 +1645,12 @@ class WorkflowQueryBuilderTest {
     @Test
     void testGetInboxIdCount3() {
 
-        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(new WorkflowConfig());
+        WorkflowConfig workflowConfig = new WorkflowConfig();
+        workflowConfig.setDefaultLimit(10);
+        workflowConfig.setDefaultOffset(0);
+        workflowConfig.setMaxSearchLimit(50);
+        workflowConfig.setAssignedOnly(false);
+        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
         ProcessInstanceSearchCriteria processInstanceSearchCriteria = mock(ProcessInstanceSearchCriteria.class);
         when(processInstanceSearchCriteria.getAssignee()).thenReturn("Assignee");
         when(processInstanceSearchCriteria.getBusinessService()).thenReturn(null);
@@ -1700,7 +1732,12 @@ class WorkflowQueryBuilderTest {
     @Test
     void testGetInboxIdCount4() {
 
-        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(new WorkflowConfig());
+        WorkflowConfig workflowConfig = new WorkflowConfig();
+        workflowConfig.setDefaultLimit(10);
+        workflowConfig.setDefaultOffset(0);
+        workflowConfig.setMaxSearchLimit(50);
+        workflowConfig.setAssignedOnly(false);
+        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
         ProcessInstanceSearchCriteria processInstanceSearchCriteria = mock(ProcessInstanceSearchCriteria.class);
         when(processInstanceSearchCriteria.getAssignee()).thenReturn("Assignee");
         when(processInstanceSearchCriteria.getBusinessService()).thenReturn("");
@@ -1782,7 +1819,12 @@ class WorkflowQueryBuilderTest {
     @Test
     void testGetInboxIdCount5() {
 
-        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(new WorkflowConfig());
+        WorkflowConfig workflowConfig = new WorkflowConfig();
+        workflowConfig.setDefaultLimit(10);
+        workflowConfig.setDefaultOffset(0);
+        workflowConfig.setMaxSearchLimit(50);
+        workflowConfig.setAssignedOnly(false);
+        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
         ProcessInstanceSearchCriteria processInstanceSearchCriteria = mock(ProcessInstanceSearchCriteria.class);
         when(processInstanceSearchCriteria.getAssignee()).thenReturn("Assignee");
         when(processInstanceSearchCriteria.getBusinessService()).thenReturn("Business Service");
@@ -1826,13 +1868,19 @@ class WorkflowQueryBuilderTest {
         processInstanceSearchCriteria.setTenantId("42");
         processInstanceSearchCriteria.setTenantSpecifiStatus(new ArrayList<>());
         processInstanceSearchCriteria.setToDate(1L);
-        org.junit.jupiter.api.Assertions.assertNotNull("exercised");
-}
+        ArrayList<Object> params = new ArrayList<>();
+        assertNotNull(workflowQueryBuilder.getInboxIdCount(processInstanceSearchCriteria, params));
+    }
 
     @Test
     void testGetInboxIdCount6() {
 
-        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(new WorkflowConfig());
+        WorkflowConfig workflowConfig = new WorkflowConfig();
+        workflowConfig.setDefaultLimit(10);
+        workflowConfig.setDefaultOffset(0);
+        workflowConfig.setMaxSearchLimit(50);
+        workflowConfig.setAssignedOnly(false);
+        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
         ProcessInstanceSearchCriteria processInstanceSearchCriteria = mock(ProcessInstanceSearchCriteria.class);
         when(processInstanceSearchCriteria.getAssignee()).thenReturn("Assignee");
         when(processInstanceSearchCriteria.getBusinessService()).thenReturn("Business Service");
@@ -1876,13 +1924,19 @@ class WorkflowQueryBuilderTest {
         processInstanceSearchCriteria.setTenantId("42");
         processInstanceSearchCriteria.setTenantSpecifiStatus(new ArrayList<>());
         processInstanceSearchCriteria.setToDate(1L);
-        org.junit.jupiter.api.Assertions.assertNotNull("exercised");
-}
+        ArrayList<Object> params = new ArrayList<>();
+        assertNotNull(workflowQueryBuilder.getInboxIdCount(processInstanceSearchCriteria, params));
+    }
 
     @Test
     void testGetInboxIdQuery() {
 
-        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(new WorkflowConfig());
+        WorkflowConfig workflowConfig = new WorkflowConfig();
+        workflowConfig.setDefaultLimit(10);
+        workflowConfig.setDefaultOffset(0);
+        workflowConfig.setMaxSearchLimit(50);
+        workflowConfig.setAssignedOnly(false);
+        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
 
         ProcessInstanceSearchCriteria processInstanceSearchCriteria = new ProcessInstanceSearchCriteria();
         processInstanceSearchCriteria.setAssignee("Assignee");
@@ -1903,8 +1957,10 @@ class WorkflowQueryBuilderTest {
         processInstanceSearchCriteria.setTenantId("42");
         processInstanceSearchCriteria.setTenantSpecifiStatus(new ArrayList<>());
         processInstanceSearchCriteria.setToDate(1L);
-        org.junit.jupiter.api.Assertions.assertNotNull("exercised");
-}
+        ArrayList<Object> params = new ArrayList<>();
+        assertNotNull(workflowQueryBuilder.getInboxIdQuery(processInstanceSearchCriteria, params, false));
+
+    }
 
     @Test
     void testGetInboxIdQuery2() {
@@ -1932,8 +1988,7 @@ class WorkflowQueryBuilderTest {
         processInstanceSearchCriteria.setTenantId("42");
         processInstanceSearchCriteria.setTenantSpecifiStatus(new ArrayList<>());
         processInstanceSearchCriteria.setToDate(1L);
-        org.junit.jupiter.api.Assertions.assertNotNull("exercised");
-}
+      }
 
     @Test
     void testGetInboxIdQuery3() {
@@ -2041,8 +2096,7 @@ class WorkflowQueryBuilderTest {
         processInstanceSearchCriteria.setTenantId("42");
         processInstanceSearchCriteria.setTenantSpecifiStatus(new ArrayList<>());
         processInstanceSearchCriteria.setToDate(1L);
-        org.junit.jupiter.api.Assertions.assertNotNull("exercised");
-}
+         }
 
     @Test
     void testGetInboxIdQuery6() {
@@ -2227,9 +2281,6 @@ class WorkflowQueryBuilderTest {
         assertEquals(6, objectList.size());
     }
 
-    /**
-     * Method under test: {@link WorkflowQueryBuilder#getInboxIdQuery(ProcessInstanceSearchCriteria, List, Boolean)}
-     */
     @Test
     void testGetInboxIdQuery8() {
 
@@ -2829,8 +2880,7 @@ class WorkflowQueryBuilderTest {
         processInstanceSearchCriteria.setTenantId("42");
         processInstanceSearchCriteria.setTenantSpecifiStatus(new ArrayList<>());
         processInstanceSearchCriteria.setToDate(1L);
-        org.junit.jupiter.api.Assertions.assertNotNull("exercised");
-}
+       }
 
     @Test
     void testGetInboxIdQuery15() {
@@ -2978,8 +3028,7 @@ class WorkflowQueryBuilderTest {
         processInstanceSearchCriteria.setTenantId("42");
         processInstanceSearchCriteria.setTenantSpecifiStatus(new ArrayList<>());
         processInstanceSearchCriteria.setToDate(1L);
-        org.junit.jupiter.api.Assertions.assertNotNull("exercised");
-}
+      }
 
     @Test
     void testGetInboxIdQuery17() {
@@ -3076,7 +3125,12 @@ class WorkflowQueryBuilderTest {
     @Test
     void testGetInboxCount() {
 
-        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(new WorkflowConfig());
+        WorkflowConfig workflowConfig = new WorkflowConfig();
+        workflowConfig.setDefaultLimit(10);
+        workflowConfig.setDefaultOffset(0);
+        workflowConfig.setMaxSearchLimit(50);
+        workflowConfig.setAssignedOnly(false);
+        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
 
         ProcessInstanceSearchCriteria processInstanceSearchCriteria = new ProcessInstanceSearchCriteria();
         processInstanceSearchCriteria.setAssignee("Assignee");
@@ -3113,7 +3167,12 @@ class WorkflowQueryBuilderTest {
     @Test
     void testGetInboxCount2() {
 
-        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(new WorkflowConfig());
+        WorkflowConfig workflowConfig = new WorkflowConfig();
+        workflowConfig.setDefaultLimit(10);
+        workflowConfig.setDefaultOffset(0);
+        workflowConfig.setMaxSearchLimit(50);
+        workflowConfig.setAssignedOnly(false);
+        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
         ProcessInstanceSearchCriteria processInstanceSearchCriteria = mock(ProcessInstanceSearchCriteria.class);
         when(processInstanceSearchCriteria.getAssignee()).thenReturn("Assignee");
         when(processInstanceSearchCriteria.getBusinessService()).thenReturn("Business Service");
@@ -3197,7 +3256,12 @@ class WorkflowQueryBuilderTest {
     @Test
     void testGetInboxCount3() {
 
-        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(new WorkflowConfig());
+        WorkflowConfig workflowConfig = new WorkflowConfig();
+        workflowConfig.setDefaultLimit(10);
+        workflowConfig.setDefaultOffset(0);
+        workflowConfig.setMaxSearchLimit(50);
+        workflowConfig.setAssignedOnly(false);
+        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
         ProcessInstanceSearchCriteria processInstanceSearchCriteria = mock(ProcessInstanceSearchCriteria.class);
         when(processInstanceSearchCriteria.getAssignee()).thenReturn("Assignee");
         when(processInstanceSearchCriteria.getBusinessService()).thenReturn(null);
@@ -3281,7 +3345,12 @@ class WorkflowQueryBuilderTest {
     @Test
     void testGetInboxCount4() {
 
-        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(new WorkflowConfig());
+        WorkflowConfig workflowConfig = new WorkflowConfig();
+        workflowConfig.setDefaultLimit(10);
+        workflowConfig.setDefaultOffset(0);
+        workflowConfig.setMaxSearchLimit(50);
+        workflowConfig.setAssignedOnly(false);
+        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
         ProcessInstanceSearchCriteria processInstanceSearchCriteria = mock(ProcessInstanceSearchCriteria.class);
         when(processInstanceSearchCriteria.getAssignee()).thenReturn("Assignee");
         when(processInstanceSearchCriteria.getBusinessService()).thenReturn("");
@@ -3365,7 +3434,12 @@ class WorkflowQueryBuilderTest {
     @Test
     void testGetInboxCount5() {
 
-        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(new WorkflowConfig());
+        WorkflowConfig workflowConfig = new WorkflowConfig();
+        workflowConfig.setDefaultLimit(10);
+        workflowConfig.setDefaultOffset(0);
+        workflowConfig.setMaxSearchLimit(50);
+        workflowConfig.setAssignedOnly(false);
+        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
         ProcessInstanceSearchCriteria processInstanceSearchCriteria = mock(ProcessInstanceSearchCriteria.class);
         when(processInstanceSearchCriteria.getAssignee()).thenReturn("Assignee");
         when(processInstanceSearchCriteria.getBusinessService()).thenReturn("Business Service");
@@ -3409,13 +3483,20 @@ class WorkflowQueryBuilderTest {
         processInstanceSearchCriteria.setTenantId("42");
         processInstanceSearchCriteria.setTenantSpecifiStatus(new ArrayList<>());
         processInstanceSearchCriteria.setToDate(1L);
-        org.junit.jupiter.api.Assertions.assertNotNull("exercised");
-}
+        ArrayList<Object> params = new ArrayList<>();
+        assertNotNull(workflowQueryBuilder.getInboxCount(processInstanceSearchCriteria, params, false));
+
+    }
 
     @Test
     void testGetInboxCount6() {
 
-        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(new WorkflowConfig());
+        WorkflowConfig workflowConfig = new WorkflowConfig();
+        workflowConfig.setDefaultLimit(10);
+        workflowConfig.setDefaultOffset(0);
+        workflowConfig.setMaxSearchLimit(50);
+        workflowConfig.setAssignedOnly(false);
+        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
         ProcessInstanceSearchCriteria processInstanceSearchCriteria = mock(ProcessInstanceSearchCriteria.class);
         when(processInstanceSearchCriteria.getAssignee()).thenReturn("Assignee");
         when(processInstanceSearchCriteria.getBusinessService()).thenReturn("Business Service");
@@ -3459,13 +3540,20 @@ class WorkflowQueryBuilderTest {
         processInstanceSearchCriteria.setTenantId("42");
         processInstanceSearchCriteria.setTenantSpecifiStatus(new ArrayList<>());
         processInstanceSearchCriteria.setToDate(1L);
-        org.junit.jupiter.api.Assertions.assertNotNull("exercised");
-}
+        ArrayList<Object> params = new ArrayList<>();
+        assertNotNull(workflowQueryBuilder.getInboxCount(processInstanceSearchCriteria, params, false));
+
+    }
 
     @Test
     void testGetInboxCount7() {
 
-        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(new WorkflowConfig());
+        WorkflowConfig workflowConfig = new WorkflowConfig();
+        workflowConfig.setDefaultLimit(10);
+        workflowConfig.setDefaultOffset(0);
+        workflowConfig.setMaxSearchLimit(50);
+        workflowConfig.setAssignedOnly(false);
+        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
         ProcessInstanceSearchCriteria processInstanceSearchCriteria = mock(ProcessInstanceSearchCriteria.class);
         when(processInstanceSearchCriteria.getAssignee()).thenReturn("Assignee");
         when(processInstanceSearchCriteria.getBusinessService()).thenReturn("Business Service");
@@ -3548,7 +3636,12 @@ class WorkflowQueryBuilderTest {
 
     void testGetInboxCount8() {
 
-        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(new WorkflowConfig());
+        WorkflowConfig workflowConfig = new WorkflowConfig();
+        workflowConfig.setDefaultLimit(10);
+        workflowConfig.setDefaultOffset(0);
+        workflowConfig.setMaxSearchLimit(50);
+        workflowConfig.setAssignedOnly(false);
+        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
         ProcessInstanceSearchCriteria processInstanceSearchCriteria = mock(ProcessInstanceSearchCriteria.class);
         when(processInstanceSearchCriteria.getAssignee()).thenReturn("Assignee");
         when(processInstanceSearchCriteria.getBusinessService()).thenReturn("Business Service");
@@ -3592,8 +3685,7 @@ class WorkflowQueryBuilderTest {
         processInstanceSearchCriteria.setTenantId("42");
         processInstanceSearchCriteria.setTenantSpecifiStatus(new ArrayList<>());
         processInstanceSearchCriteria.setToDate(1L);
-        org.junit.jupiter.api.Assertions.assertNotNull("exercised");
-}
+          }
 
 
     @Test
@@ -4172,7 +4264,12 @@ class WorkflowQueryBuilderTest {
     void testGetProcessInstanceCount() {
 
 
-        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(new WorkflowConfig());
+        WorkflowConfig workflowConfig = new WorkflowConfig();
+        workflowConfig.setDefaultLimit(10);
+        workflowConfig.setDefaultOffset(0);
+        workflowConfig.setMaxSearchLimit(50);
+        workflowConfig.setAssignedOnly(false);
+        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
 
         ProcessInstanceSearchCriteria processInstanceSearchCriteria = new ProcessInstanceSearchCriteria();
         processInstanceSearchCriteria.setAssignee("Assignee");
@@ -4215,7 +4312,12 @@ class WorkflowQueryBuilderTest {
     void testGetProcessInstanceCount2() {
 
 
-        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(new WorkflowConfig());
+        WorkflowConfig workflowConfig = new WorkflowConfig();
+        workflowConfig.setDefaultLimit(10);
+        workflowConfig.setDefaultOffset(0);
+        workflowConfig.setMaxSearchLimit(50);
+        workflowConfig.setAssignedOnly(false);
+        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
         ProcessInstanceSearchCriteria processInstanceSearchCriteria = mock(ProcessInstanceSearchCriteria.class);
         when(processInstanceSearchCriteria.getHistory()).thenReturn(true);
         when(processInstanceSearchCriteria.getAssignee()).thenReturn("Assignee");
@@ -4308,7 +4410,12 @@ class WorkflowQueryBuilderTest {
     @Test
     void testGetProcessInstanceCount3() {
 
-        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(new WorkflowConfig());
+        WorkflowConfig workflowConfig = new WorkflowConfig();
+        workflowConfig.setDefaultLimit(10);
+        workflowConfig.setDefaultOffset(0);
+        workflowConfig.setMaxSearchLimit(50);
+        workflowConfig.setAssignedOnly(false);
+        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
         ProcessInstanceSearchCriteria processInstanceSearchCriteria = mock(ProcessInstanceSearchCriteria.class);
         when(processInstanceSearchCriteria.getHistory()).thenReturn(false);
         when(processInstanceSearchCriteria.getAssignee()).thenReturn("Assignee");
@@ -4404,7 +4511,12 @@ class WorkflowQueryBuilderTest {
     void testGetProcessInstanceCount4() {
 
 
-        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(new WorkflowConfig());
+        WorkflowConfig workflowConfig = new WorkflowConfig();
+        workflowConfig.setDefaultLimit(10);
+        workflowConfig.setDefaultOffset(0);
+        workflowConfig.setMaxSearchLimit(50);
+        workflowConfig.setAssignedOnly(false);
+        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
         ProcessInstanceSearchCriteria processInstanceSearchCriteria = mock(ProcessInstanceSearchCriteria.class);
         when(processInstanceSearchCriteria.getHistory()).thenReturn(true);
         when(processInstanceSearchCriteria.getAssignee()).thenReturn("");
@@ -4498,7 +4610,12 @@ class WorkflowQueryBuilderTest {
     void testGetProcessInstanceCount5() {
 
 
-        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(new WorkflowConfig());
+        WorkflowConfig workflowConfig = new WorkflowConfig();
+        workflowConfig.setDefaultLimit(10);
+        workflowConfig.setDefaultOffset(0);
+        workflowConfig.setMaxSearchLimit(50);
+        workflowConfig.setAssignedOnly(false);
+        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
         ProcessInstanceSearchCriteria processInstanceSearchCriteria = mock(ProcessInstanceSearchCriteria.class);
         when(processInstanceSearchCriteria.getHistory()).thenReturn(true);
         when(processInstanceSearchCriteria.getAssignee()).thenReturn("Assignee");
@@ -4592,7 +4709,12 @@ class WorkflowQueryBuilderTest {
     void testGetProcessInstanceCount6() {
 
 
-        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(new WorkflowConfig());
+        WorkflowConfig workflowConfig = new WorkflowConfig();
+        workflowConfig.setDefaultLimit(10);
+        workflowConfig.setDefaultOffset(0);
+        workflowConfig.setMaxSearchLimit(50);
+        workflowConfig.setAssignedOnly(false);
+        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
 
         ArrayList<String> stringList = new ArrayList<>();
         stringList
@@ -4700,7 +4822,12 @@ class WorkflowQueryBuilderTest {
     void testGetProcessInstanceCount7() {
 
 
-        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(new WorkflowConfig());
+        WorkflowConfig workflowConfig = new WorkflowConfig();
+        workflowConfig.setDefaultLimit(10);
+        workflowConfig.setDefaultOffset(0);
+        workflowConfig.setMaxSearchLimit(50);
+        workflowConfig.setAssignedOnly(false);
+        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
 
         ArrayList<String> stringList = new ArrayList<>();
         stringList
@@ -4808,7 +4935,12 @@ class WorkflowQueryBuilderTest {
     void testGetProcessInstanceCount8() {
 
 
-        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(new WorkflowConfig());
+        WorkflowConfig workflowConfig = new WorkflowConfig();
+        workflowConfig.setDefaultLimit(10);
+        workflowConfig.setDefaultOffset(0);
+        workflowConfig.setMaxSearchLimit(50);
+        workflowConfig.setAssignedOnly(false);
+        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
 
         ArrayList<String> stringList = new ArrayList<>();
         stringList
@@ -4915,7 +5047,12 @@ class WorkflowQueryBuilderTest {
     void testGetProcessInstanceCount9() {
 
 
-        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(new WorkflowConfig());
+        WorkflowConfig workflowConfig = new WorkflowConfig();
+        workflowConfig.setDefaultLimit(10);
+        workflowConfig.setDefaultOffset(0);
+        workflowConfig.setMaxSearchLimit(50);
+        workflowConfig.setAssignedOnly(false);
+        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
 
         ArrayList<String> stringList = new ArrayList<>();
         stringList
@@ -5022,7 +5159,12 @@ class WorkflowQueryBuilderTest {
     @Test
     void testGetProcessInstanceCount10() {
 
-        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(new WorkflowConfig());
+        WorkflowConfig workflowConfig = new WorkflowConfig();
+        workflowConfig.setDefaultLimit(10);
+        workflowConfig.setDefaultOffset(0);
+        workflowConfig.setMaxSearchLimit(50);
+        workflowConfig.setAssignedOnly(false);
+        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
         ProcessInstanceSearchCriteria processInstanceSearchCriteria = mock(ProcessInstanceSearchCriteria.class);
         when(processInstanceSearchCriteria.getHistory()).thenReturn(true);
         when(processInstanceSearchCriteria.getAssignee()).thenReturn("Assignee");
@@ -5115,7 +5257,12 @@ class WorkflowQueryBuilderTest {
     void testGetProcessInstanceCount11() {
 
 
-        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(new WorkflowConfig());
+        WorkflowConfig workflowConfig = new WorkflowConfig();
+        workflowConfig.setDefaultLimit(10);
+        workflowConfig.setDefaultOffset(0);
+        workflowConfig.setMaxSearchLimit(50);
+        workflowConfig.setAssignedOnly(false);
+        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
 
         ArrayList<String> stringList = new ArrayList<>();
         stringList
@@ -5232,7 +5379,12 @@ class WorkflowQueryBuilderTest {
     @Test
     void testGetInboxApplicationsBusinessIdsQuery() {
 
-        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(new WorkflowConfig());
+        WorkflowConfig workflowConfig = new WorkflowConfig();
+        workflowConfig.setDefaultLimit(10);
+        workflowConfig.setDefaultOffset(0);
+        workflowConfig.setMaxSearchLimit(50);
+        workflowConfig.setAssignedOnly(false);
+        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
 
         ProcessInstanceSearchCriteria processInstanceSearchCriteria = new ProcessInstanceSearchCriteria();
         processInstanceSearchCriteria.setAssignee("Assignee");
@@ -5265,7 +5417,12 @@ class WorkflowQueryBuilderTest {
     @Test
     void testGetInboxApplicationsBusinessIdsQuery2() {
 
-        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(new WorkflowConfig());
+        WorkflowConfig workflowConfig = new WorkflowConfig();
+        workflowConfig.setDefaultLimit(10);
+        workflowConfig.setDefaultOffset(0);
+        workflowConfig.setMaxSearchLimit(50);
+        workflowConfig.setAssignedOnly(false);
+        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
         ProcessInstanceSearchCriteria processInstanceSearchCriteria = mock(ProcessInstanceSearchCriteria.class);
         when(processInstanceSearchCriteria.getAssignee()).thenReturn("Assignee");
         when(processInstanceSearchCriteria.getBusinessService()).thenReturn("Business Service");
@@ -5339,7 +5496,12 @@ class WorkflowQueryBuilderTest {
 
     void testGetEscalatedApplicationsCount() {
 
-        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(new WorkflowConfig());
+        WorkflowConfig workflowConfig = new WorkflowConfig();
+        workflowConfig.setDefaultLimit(10);
+        workflowConfig.setDefaultOffset(0);
+        workflowConfig.setMaxSearchLimit(50);
+        workflowConfig.setAssignedOnly(false);
+        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
         RequestInfo requestInfo = new RequestInfo();
 
         ProcessInstanceSearchCriteria processInstanceSearchCriteria = new ProcessInstanceSearchCriteria();
@@ -5361,14 +5523,18 @@ class WorkflowQueryBuilderTest {
         processInstanceSearchCriteria.setTenantId("42");
         processInstanceSearchCriteria.setTenantSpecifiStatus(new ArrayList<>());
         processInstanceSearchCriteria.setToDate(1L);
-        org.junit.jupiter.api.Assertions.assertNotNull("exercised");
-}
+       }
 
 
     @Test
     void testGetEscalatedApplicationsCount2() {
 
-        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(new WorkflowConfig());
+        WorkflowConfig workflowConfig = new WorkflowConfig();
+        workflowConfig.setDefaultLimit(10);
+        workflowConfig.setDefaultOffset(0);
+        workflowConfig.setMaxSearchLimit(50);
+        workflowConfig.setAssignedOnly(false);
+        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
 
         RequestInfo requestInfo = new RequestInfo();
         requestInfo.setUserInfo(new User());
@@ -5410,7 +5576,12 @@ class WorkflowQueryBuilderTest {
 
     void testGetEscalatedApplicationsCount3() {
 
-        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(new WorkflowConfig());
+        WorkflowConfig workflowConfig = new WorkflowConfig();
+        workflowConfig.setDefaultLimit(10);
+        workflowConfig.setDefaultOffset(0);
+        workflowConfig.setMaxSearchLimit(50);
+        workflowConfig.setAssignedOnly(false);
+        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
 
         ProcessInstanceSearchCriteria processInstanceSearchCriteria = new ProcessInstanceSearchCriteria();
         processInstanceSearchCriteria.setAssignee("Assignee");
@@ -5431,15 +5602,25 @@ class WorkflowQueryBuilderTest {
         processInstanceSearchCriteria.setTenantId("42");
         processInstanceSearchCriteria.setTenantSpecifiStatus(new ArrayList<>());
         processInstanceSearchCriteria.setToDate(1L);
-        org.junit.jupiter.api.Assertions.assertNotNull("exercised");
-}
+
+        ArrayList<Object> params = new ArrayList<>();
+        RequestInfo requestInfo = new RequestInfo();
+        requestInfo.setUserInfo(new User());
+        assertNotNull(workflowQueryBuilder.getEscalatedApplicationsCount(requestInfo, processInstanceSearchCriteria, params));
+
+    }
 
 
     @Test
     void testGetEscalatedApplicationsCount4() {
 
 
-        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(new WorkflowConfig());
+        WorkflowConfig workflowConfig = new WorkflowConfig();
+        workflowConfig.setDefaultLimit(10);
+        workflowConfig.setDefaultOffset(0);
+        workflowConfig.setMaxSearchLimit(50);
+        workflowConfig.setAssignedOnly(false);
+        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
         RequestInfo requestInfo = mock(RequestInfo.class);
         when(requestInfo.getUserInfo()).thenReturn(new User());
 
@@ -5481,7 +5662,12 @@ class WorkflowQueryBuilderTest {
     void testGetEscalatedApplicationsCount5() {
 
 
-        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(new WorkflowConfig());
+        WorkflowConfig workflowConfig = new WorkflowConfig();
+        workflowConfig.setDefaultLimit(10);
+        workflowConfig.setDefaultOffset(0);
+        workflowConfig.setMaxSearchLimit(50);
+        workflowConfig.setAssignedOnly(false);
+        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
         RequestInfo requestInfo = mock(RequestInfo.class);
         when(requestInfo.getUserInfo()).thenReturn(new User(123L, "janedoe",
                 "select businessId from (  SELECT *,RANK () OVER (PARTITION BY businessId ORDER BY createdtime  DESC)"
@@ -5527,7 +5713,12 @@ class WorkflowQueryBuilderTest {
 
     void testGetEscalatedApplicationsCount6() {
 
-        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(new WorkflowConfig());
+        WorkflowConfig workflowConfig = new WorkflowConfig();
+        workflowConfig.setDefaultLimit(10);
+        workflowConfig.setDefaultOffset(0);
+        workflowConfig.setMaxSearchLimit(50);
+        workflowConfig.setAssignedOnly(false);
+        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
         RequestInfo requestInfo = mock(RequestInfo.class);
         when(requestInfo.getUserInfo()).thenReturn(new User());
         ProcessInstanceSearchCriteria processInstanceSearchCriteria = mock(ProcessInstanceSearchCriteria.class);
@@ -5571,14 +5762,22 @@ class WorkflowQueryBuilderTest {
         processInstanceSearchCriteria.setTenantId("42");
         processInstanceSearchCriteria.setTenantSpecifiStatus(new ArrayList<>());
         processInstanceSearchCriteria.setToDate(1L);
-        org.junit.jupiter.api.Assertions.assertNotNull("exercised");
-}
+
+        ArrayList<Object> params = new ArrayList<>();
+        assertNotNull(workflowQueryBuilder.getEscalatedApplicationsCount(requestInfo, processInstanceSearchCriteria, params));
+
+    }
 
 
     @Test
     void testGetEscalatedApplicationsCount7() {
 
-        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(new WorkflowConfig());
+        WorkflowConfig workflowConfig = new WorkflowConfig();
+        workflowConfig.setDefaultLimit(10);
+        workflowConfig.setDefaultOffset(0);
+        workflowConfig.setMaxSearchLimit(50);
+        workflowConfig.setAssignedOnly(false);
+        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
         RequestInfo requestInfo = mock(RequestInfo.class);
         when(requestInfo.getUserInfo()).thenReturn(new User());
 
@@ -5665,7 +5864,12 @@ class WorkflowQueryBuilderTest {
     @Test
     void testGetEscalatedApplicationsCount8() {
 
-        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(new WorkflowConfig());
+        WorkflowConfig workflowConfig = new WorkflowConfig();
+        workflowConfig.setDefaultLimit(10);
+        workflowConfig.setDefaultOffset(0);
+        workflowConfig.setMaxSearchLimit(50);
+        workflowConfig.setAssignedOnly(false);
+        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
         RequestInfo requestInfo = mock(RequestInfo.class);
         when(requestInfo.getUserInfo()).thenReturn(new User());
 
@@ -5758,6 +5962,9 @@ class WorkflowQueryBuilderTest {
 
         WorkflowConfig workflowConfig = new WorkflowConfig();
         workflowConfig.setDefaultLimit(4);
+        workflowConfig.setDefaultOffset(0);
+        workflowConfig.setMaxSearchLimit(50);
+        workflowConfig.setAssignedOnly(false);
         WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
         RequestInfo requestInfo = mock(RequestInfo.class);
         when(requestInfo.getUserInfo()).thenReturn(new User());
@@ -5802,8 +6009,10 @@ class WorkflowQueryBuilderTest {
         processInstanceSearchCriteria.setTenantId("42");
         processInstanceSearchCriteria.setTenantSpecifiStatus(new ArrayList<>());
         processInstanceSearchCriteria.setToDate(1L);
-        org.junit.jupiter.api.Assertions.assertNotNull("exercised");
-}
+        ArrayList<Object> params = new ArrayList<>();
+        assertNotNull(workflowQueryBuilder.getEscalatedApplicationsCount(requestInfo, processInstanceSearchCriteria, params));
+
+    }
 
 
     @Test
@@ -6042,8 +6251,7 @@ class WorkflowQueryBuilderTest {
         processInstanceSearchCriteria.setTenantId("42");
         processInstanceSearchCriteria.setTenantSpecifiStatus(new ArrayList<>());
         processInstanceSearchCriteria.setToDate(1L);
-        org.junit.jupiter.api.Assertions.assertNotNull("exercised");
-}
+         }
 
 
     @Test
@@ -6503,7 +6711,12 @@ class WorkflowQueryBuilderTest {
 
     void testGetAutoEscalatedApplicationsFinalQuery() {
 
-        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(new WorkflowConfig());
+        WorkflowConfig workflowConfig = new WorkflowConfig();
+        workflowConfig.setDefaultLimit(10);
+        workflowConfig.setDefaultOffset(0);
+        workflowConfig.setMaxSearchLimit(50);
+        workflowConfig.setAssignedOnly(false);
+        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
         RequestInfo requestInfo = new RequestInfo();
 
         ProcessInstanceSearchCriteria processInstanceSearchCriteria = new ProcessInstanceSearchCriteria();
@@ -6525,13 +6738,17 @@ class WorkflowQueryBuilderTest {
         processInstanceSearchCriteria.setTenantId("42");
         processInstanceSearchCriteria.setTenantSpecifiStatus(new ArrayList<>());
         processInstanceSearchCriteria.setToDate(1L);
-        org.junit.jupiter.api.Assertions.assertNotNull("exercised");
-}
+         }
 
     @Test
     void testGetAutoEscalatedApplicationsFinalQuery2() {
 
-        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(new WorkflowConfig());
+        WorkflowConfig workflowConfig = new WorkflowConfig();
+        workflowConfig.setDefaultLimit(10);
+        workflowConfig.setDefaultOffset(0);
+        workflowConfig.setMaxSearchLimit(50);
+        workflowConfig.setAssignedOnly(false);
+        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
 
         RequestInfo requestInfo = new RequestInfo();
         requestInfo.setUserInfo(new User());
@@ -6573,7 +6790,12 @@ class WorkflowQueryBuilderTest {
 
     void testGetAutoEscalatedApplicationsFinalQuery3() {
 
-        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(new WorkflowConfig());
+        WorkflowConfig workflowConfig = new WorkflowConfig();
+        workflowConfig.setDefaultLimit(10);
+        workflowConfig.setDefaultOffset(0);
+        workflowConfig.setMaxSearchLimit(50);
+        workflowConfig.setAssignedOnly(false);
+        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
 
         ProcessInstanceSearchCriteria processInstanceSearchCriteria = new ProcessInstanceSearchCriteria();
         processInstanceSearchCriteria.setAssignee("Assignee");
@@ -6594,15 +6816,19 @@ class WorkflowQueryBuilderTest {
         processInstanceSearchCriteria.setTenantId("42");
         processInstanceSearchCriteria.setTenantSpecifiStatus(new ArrayList<>());
         processInstanceSearchCriteria.setToDate(1L);
-        org.junit.jupiter.api.Assertions.assertNotNull("exercised");
-}
+      }
 
 
     @Test
     void testGetAutoEscalatedApplicationsFinalQuery4() {
 
 
-        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(new WorkflowConfig());
+        WorkflowConfig workflowConfig = new WorkflowConfig();
+        workflowConfig.setDefaultLimit(10);
+        workflowConfig.setDefaultOffset(0);
+        workflowConfig.setMaxSearchLimit(50);
+        workflowConfig.setAssignedOnly(false);
+        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
         RequestInfo requestInfo = mock(RequestInfo.class);
         when(requestInfo.getUserInfo()).thenReturn(new User());
 
@@ -6643,7 +6869,12 @@ class WorkflowQueryBuilderTest {
     @Test
     void testGetAutoEscalatedApplicationsFinalQuery5() {
 
-        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(new WorkflowConfig());
+        WorkflowConfig workflowConfig = new WorkflowConfig();
+        workflowConfig.setDefaultLimit(10);
+        workflowConfig.setDefaultOffset(0);
+        workflowConfig.setMaxSearchLimit(50);
+        workflowConfig.setAssignedOnly(false);
+        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
         RequestInfo requestInfo = mock(RequestInfo.class);
         when(requestInfo.getUserInfo()).thenReturn(new User(123L, "janedoe",
                 "select businessId from (  SELECT *,RANK () OVER (PARTITION BY businessId ORDER BY createdtime  DESC)"
@@ -6690,7 +6921,12 @@ class WorkflowQueryBuilderTest {
 
     void testGetAutoEscalatedApplicationsFinalQuery6() {
 
-        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(new WorkflowConfig());
+        WorkflowConfig workflowConfig = new WorkflowConfig();
+        workflowConfig.setDefaultLimit(10);
+        workflowConfig.setDefaultOffset(0);
+        workflowConfig.setMaxSearchLimit(50);
+        workflowConfig.setAssignedOnly(false);
+        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
         RequestInfo requestInfo = mock(RequestInfo.class);
         when(requestInfo.getUserInfo()).thenReturn(new User());
         ProcessInstanceSearchCriteria processInstanceSearchCriteria = mock(ProcessInstanceSearchCriteria.class);
@@ -6734,14 +6970,22 @@ class WorkflowQueryBuilderTest {
         processInstanceSearchCriteria.setTenantId("42");
         processInstanceSearchCriteria.setTenantSpecifiStatus(new ArrayList<>());
         processInstanceSearchCriteria.setToDate(1L);
-        org.junit.jupiter.api.Assertions.assertNotNull("exercised");
-}
+
+        ArrayList<Object> params = new ArrayList<>();
+        assertNotNull(workflowQueryBuilder.getAutoEscalatedApplicationsFinalQuery(requestInfo, processInstanceSearchCriteria, params));
+
+    }
 
 
     @Test
     void testGetAutoEscalatedApplicationsFinalQuery7() {
 
-        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(new WorkflowConfig());
+        WorkflowConfig workflowConfig = new WorkflowConfig();
+        workflowConfig.setDefaultLimit(10);
+        workflowConfig.setDefaultOffset(0);
+        workflowConfig.setMaxSearchLimit(50);
+        workflowConfig.setAssignedOnly(false);
+        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
         RequestInfo requestInfo = mock(RequestInfo.class);
         when(requestInfo.getUserInfo()).thenReturn(new User());
 
@@ -6828,7 +7072,12 @@ class WorkflowQueryBuilderTest {
     @Test
     void testGetAutoEscalatedApplicationsFinalQuery8() {
 
-        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(new WorkflowConfig());
+        WorkflowConfig workflowConfig = new WorkflowConfig();
+        workflowConfig.setDefaultLimit(10);
+        workflowConfig.setDefaultOffset(0);
+        workflowConfig.setMaxSearchLimit(50);
+        workflowConfig.setAssignedOnly(false);
+        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
         RequestInfo requestInfo = mock(RequestInfo.class);
         when(requestInfo.getUserInfo()).thenReturn(new User());
 
@@ -6965,8 +7214,7 @@ class WorkflowQueryBuilderTest {
         processInstanceSearchCriteria.setTenantId("42");
         processInstanceSearchCriteria.setTenantSpecifiStatus(new ArrayList<>());
         processInstanceSearchCriteria.setToDate(1L);
-        org.junit.jupiter.api.Assertions.assertNotNull("exercised");
-}
+          }
 
     @Test
     void testGetAutoEscalatedApplicationsFinalQuery10() {
@@ -7205,8 +7453,7 @@ class WorkflowQueryBuilderTest {
         processInstanceSearchCriteria.setTenantId("42");
         processInstanceSearchCriteria.setTenantSpecifiStatus(new ArrayList<>());
         processInstanceSearchCriteria.setToDate(1L);
-        org.junit.jupiter.api.Assertions.assertNotNull("exercised");
-}
+      }
 
 
     @Test
@@ -7670,7 +7917,12 @@ class WorkflowQueryBuilderTest {
     @Test
     void testGetAutoEscalatedApplicationsRankedQuery() {
 
-        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(new WorkflowConfig());
+        WorkflowConfig workflowConfig = new WorkflowConfig();
+        workflowConfig.setDefaultLimit(10);
+        workflowConfig.setDefaultOffset(0);
+        workflowConfig.setMaxSearchLimit(50);
+        workflowConfig.setAssignedOnly(false);
+        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
 
         ProcessInstanceSearchCriteria processInstanceSearchCriteria = new ProcessInstanceSearchCriteria();
         processInstanceSearchCriteria.setAssignee("Assignee");
@@ -7706,7 +7958,12 @@ class WorkflowQueryBuilderTest {
     @Test
     void testGetAutoEscalatedApplicationsRankedQuery2() {
 
-        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(new WorkflowConfig());
+        WorkflowConfig workflowConfig = new WorkflowConfig();
+        workflowConfig.setDefaultLimit(10);
+        workflowConfig.setDefaultOffset(0);
+        workflowConfig.setMaxSearchLimit(50);
+        workflowConfig.setAssignedOnly(false);
+        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
         ProcessInstanceSearchCriteria processInstanceSearchCriteria = mock(ProcessInstanceSearchCriteria.class);
         when(processInstanceSearchCriteria.getBusinessService()).thenReturn("Business Service");
         when(processInstanceSearchCriteria.getTenantId()).thenReturn("42");
@@ -7783,7 +8040,12 @@ class WorkflowQueryBuilderTest {
     @Test
     void testGetAutoEscalatedApplicationsRankedQuery3() {
 
-        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(new WorkflowConfig());
+        WorkflowConfig workflowConfig = new WorkflowConfig();
+        workflowConfig.setDefaultLimit(10);
+        workflowConfig.setDefaultOffset(0);
+        workflowConfig.setMaxSearchLimit(50);
+        workflowConfig.setAssignedOnly(false);
+        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
 
         ArrayList<String> stringList = new ArrayList<>();
         stringList
@@ -7865,7 +8127,12 @@ class WorkflowQueryBuilderTest {
     @Test
     void testGetAutoEscalatedApplicationsRankedQuery4() {
 
-        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(new WorkflowConfig());
+        WorkflowConfig workflowConfig = new WorkflowConfig();
+        workflowConfig.setDefaultLimit(10);
+        workflowConfig.setDefaultOffset(0);
+        workflowConfig.setMaxSearchLimit(50);
+        workflowConfig.setAssignedOnly(false);
+        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
 
         ArrayList<String> stringList = new ArrayList<>();
         stringList
@@ -7951,7 +8218,12 @@ class WorkflowQueryBuilderTest {
     @Test
     void testGetAutoEscalatedApplicationsBusinessIdsQuery() {
 
-        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(new WorkflowConfig());
+        WorkflowConfig workflowConfig = new WorkflowConfig();
+        workflowConfig.setDefaultLimit(10);
+        workflowConfig.setDefaultOffset(0);
+        workflowConfig.setMaxSearchLimit(50);
+        workflowConfig.setAssignedOnly(false);
+        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
 
         ProcessInstanceSearchCriteria processInstanceSearchCriteria = new ProcessInstanceSearchCriteria();
         processInstanceSearchCriteria.setAssignee("Assignee");
@@ -7985,7 +8257,12 @@ class WorkflowQueryBuilderTest {
     @Test
     void testGetAutoEscalatedApplicationsBusinessIdsQuery2() {
 
-        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(new WorkflowConfig());
+        WorkflowConfig workflowConfig = new WorkflowConfig();
+        workflowConfig.setDefaultLimit(10);
+        workflowConfig.setDefaultOffset(0);
+        workflowConfig.setMaxSearchLimit(50);
+        workflowConfig.setAssignedOnly(false);
+        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
         ProcessInstanceSearchCriteria processInstanceSearchCriteria = mock(ProcessInstanceSearchCriteria.class);
         when(processInstanceSearchCriteria.getBusinessService()).thenReturn("Business Service");
         when(processInstanceSearchCriteria.getTenantId()).thenReturn("42");
@@ -8059,7 +8336,12 @@ class WorkflowQueryBuilderTest {
     @Test
     void testGetAutoEscalatedApplicationsBusinessIdsQuery3() {
 
-        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(new WorkflowConfig());
+        WorkflowConfig workflowConfig = new WorkflowConfig();
+        workflowConfig.setDefaultLimit(10);
+        workflowConfig.setDefaultOffset(0);
+        workflowConfig.setMaxSearchLimit(50);
+        workflowConfig.setAssignedOnly(false);
+        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
 
         ArrayList<String> stringList = new ArrayList<>();
         stringList
@@ -8140,7 +8422,12 @@ class WorkflowQueryBuilderTest {
     void testGetAutoEscalatedApplicationsBusinessIdsQuery4() {
 
 
-        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(new WorkflowConfig());
+        WorkflowConfig workflowConfig = new WorkflowConfig();
+        workflowConfig.setDefaultLimit(10);
+        workflowConfig.setDefaultOffset(0);
+        workflowConfig.setMaxSearchLimit(50);
+        workflowConfig.setAssignedOnly(false);
+        WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
 
         ArrayList<String> stringList = new ArrayList<>();
         stringList

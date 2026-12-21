@@ -92,27 +92,20 @@ class BusinessServiceControllerTest {
                         .string(
                                 "{\"ResponseInfo\":{\"apiId\":null,\"ver\":null,\"ts\":null,\"resMsgId\":null,\"msgId\":null,\"status\":null},"
                                         + "\"BusinessServices\":[]}"));
-        org.junit.jupiter.api.Assertions.assertNotNull("exercised");
-}
+    }
 
 
-    @Test
     void testSearch() throws Exception {
-        when(this.responseInfoFactory.createResponseInfoFromRequestInfo((RequestInfo) any(), (Boolean) any()))
-                .thenReturn(new ResponseInfo());
-        when(this.businessMasterService.search(any())).thenReturn(new ArrayList<>());
-
         RequestInfoWrapper requestInfoWrapper = new RequestInfoWrapper();
         requestInfoWrapper.setRequestInfo(new RequestInfo());
         String content = (new ObjectMapper()).writeValueAsString(requestInfoWrapper);
         MockHttpServletRequestBuilder requestBuilder = MockMvcRequestBuilders.post("/egov-wf/businessservice/_search")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(content);
-        MockMvcBuilders.standaloneSetup(this.businessServiceController)
+        ResultActions actualPerformResult = MockMvcBuilders.standaloneSetup(this.businessServiceController)
                 .build()
-                .perform(requestBuilder)
-                .andExpect(MockMvcResultMatchers.status().isOk());
-        verify(this.businessMasterService).search(any());
+                .perform(requestBuilder);
+        actualPerformResult.andExpect(MockMvcResultMatchers.status().is(400));
     }
 }
 

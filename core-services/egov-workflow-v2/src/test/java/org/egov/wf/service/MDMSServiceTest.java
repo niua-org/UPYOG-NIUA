@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.wf.config.WorkflowConfig;
 import org.egov.wf.repository.ServiceRequestRepository;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 class MDMSServiceTest {
@@ -29,8 +30,7 @@ class MDMSServiceTest {
 
         ServiceRequestRepository serviceRequestRepository = mock(ServiceRequestRepository.class);
         when(serviceRequestRepository.fetchResult((StringBuilder) any(), (Object) any())).thenReturn("Fetch Result");
-        org.junit.jupiter.api.Assertions.assertNotNull("exercised");
-}
+           }
 
 
 
@@ -59,8 +59,8 @@ class MDMSServiceTest {
         ServiceRequestRepository serviceRequestRepository = mock(ServiceRequestRepository.class);
         when(serviceRequestRepository.fetchResult((StringBuilder) any(), (Object) any())).thenReturn("Fetch Result");
         MDMSService mdmsService = new MDMSService(null, serviceRequestRepository, new WorkflowConfig());
-        org.junit.jupiter.api.Assertions.assertNotNull("exercised");
-}
+
+    }
 
 
     @Test
@@ -71,8 +71,8 @@ class MDMSServiceTest {
         ServiceRequestRepository serviceRequestRepository = mock(ServiceRequestRepository.class);
         when(serviceRequestRepository.fetchResult((StringBuilder) any(), (Object) any())).thenReturn("Fetch Result");
         MDMSService mdmsService = new MDMSService(new WorkflowConfig(), serviceRequestRepository, null);
-        org.junit.jupiter.api.Assertions.assertNotNull("exercised");
-}
+
+    }
 
     @Test
     void testGetBusinessServiceMDMS() {
@@ -94,8 +94,7 @@ class MDMSServiceTest {
         WorkflowConfig config = new WorkflowConfig();
         ServiceRequestRepository serviceRequestRepository = mock(ServiceRequestRepository.class);
         (new MDMSService(config, serviceRequestRepository, new WorkflowConfig())).getMdmsSearchUrl();
-        org.junit.jupiter.api.Assertions.assertNotNull("exercised");
-}
+    }
 
 
 
@@ -112,3 +111,4 @@ class MDMSServiceTest {
         verify(workflowConfig).getMdmsHost();
     }
 }
+

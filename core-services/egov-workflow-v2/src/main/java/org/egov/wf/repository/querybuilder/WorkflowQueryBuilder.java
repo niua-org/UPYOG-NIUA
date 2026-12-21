@@ -634,14 +634,14 @@ public class WorkflowQueryBuilder {
     public String getDashboardProcessInstanceIds(ProcessInstanceSearchCriteria criteria, List<Object> preparedStmtList, Boolean isPaginationRequired) {
         StringBuilder with_query_builder = new StringBuilder(WITH_CLAUSE);
 
-        if (!criteria.getHistory()) {
+        if (!Boolean.TRUE.equals(criteria.getHistory())) {
             with_query_builder.append(" pi_outer.lastmodifiedTime = (" +
                     "SELECT max(lastmodifiedTime) from eg_wf_processinstance_v2 as pi_inner where pi_inner.businessid = pi_outer.businessid and tenantid = ? " +
                      ") ");
             preparedStmtList.add(criteria.getTenantId());
         }
 
-        if (criteria.getHistory())
+        if (Boolean.TRUE.equals(criteria.getHistory()))
             with_query_builder.append(" pi_outer.tenantid=? ");
         else
             with_query_builder.append(" AND pi_outer.tenantid=? ");

@@ -21,6 +21,7 @@ import org.egov.wf.config.WorkflowConfig;
 import org.egov.wf.repository.ServiceRequestRepository;
 import org.egov.wf.web.models.user.UserDetailResponse;
 import org.egov.wf.web.models.user.UserSearchRequest;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -83,8 +84,8 @@ class UserServiceTest {
                 .thenReturn(new LinkedHashMap<>());
         when(this.objectMapper.convertValue((Object) any(), (Class<Object>) any())).thenReturn("Convert Value");
         RequestInfo requestInfo = new RequestInfo();
-        org.junit.jupiter.api.Assertions.assertNotNull("exercised");
-}
+
+    }
 
     @Test
     void TestSearchUser() throws IllegalArgumentException {
@@ -113,8 +114,8 @@ class UserServiceTest {
                 .thenReturn(new LinkedHashMap<>());
         when(this.objectMapper.convertValue((Object) any(), (Class<Object>) any())).thenReturn(null);
         RequestInfo requestInfo = new RequestInfo();
-        org.junit.jupiter.api.Assertions.assertNotNull("exercised");
-}
+
+    }
 
 
     @Test
@@ -209,8 +210,8 @@ class UserServiceTest {
         userSearchRequest.setUserName("janedoe");
         userSearchRequest.setUserType("User Type");
         userSearchRequest.setUuid(new ArrayList<>());
-        org.junit.jupiter.api.Assertions.assertNotNull("exercised");
-}
+
+    }
 
 
     @Test
@@ -274,8 +275,8 @@ class UserServiceTest {
         userSearchRequest.setUserName("janedoe");
         userSearchRequest.setUserType("User Type");
         userSearchRequest.setUuid(new ArrayList<>());
-        org.junit.jupiter.api.Assertions.assertNotNull("exercised");
-}
+
+    }
 
 
     @Test
@@ -346,3 +347,4 @@ class UserServiceTest {
         verify(userSearchRequest).setUuid((List<String>) any());
     }
 }
+

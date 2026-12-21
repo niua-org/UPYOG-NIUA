@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
+import java.util.List;
 
 import org.egov.tracer.model.CustomException;
 
@@ -19,6 +20,7 @@ import org.egov.wf.web.models.AuditDetails;
 import org.egov.wf.web.models.BusinessService;
 import org.egov.wf.web.models.Escalation;
 import org.egov.wf.web.models.State;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -85,8 +87,7 @@ class EscalationUtilTest {
         businessServiceList.add(new BusinessService());
         when(this.businessMasterService.search((org.egov.wf.web.models.BusinessServiceSearchCriteria) any()))
                 .thenReturn(businessServiceList);
-        org.junit.jupiter.api.Assertions.assertNotNull("exercised");
-}
+          }
 
 
     @Test
@@ -122,8 +123,7 @@ class EscalationUtilTest {
         businessServiceList.add(null);
         when(this.businessMasterService.search((org.egov.wf.web.models.BusinessServiceSearchCriteria) any()))
                 .thenReturn(businessServiceList);
-        org.junit.jupiter.api.Assertions.assertNotNull("exercised");
-}
+          }
 
     @Test
 
@@ -137,8 +137,7 @@ class EscalationUtilTest {
         businessServiceList.add(businessService);
         when(this.businessMasterService.search((org.egov.wf.web.models.BusinessServiceSearchCriteria) any()))
                 .thenReturn(businessServiceList);
-        org.junit.jupiter.api.Assertions.assertNotNull("exercised");
-}
+           }
 
 
     @Test
@@ -164,3 +163,4 @@ class EscalationUtilTest {
         assertNull(this.escalationUtil.daysToMillisecond(null));
     }
 }
+
