@@ -191,10 +191,7 @@ public class UserTypeQueryBuilder {
     private UserConfiguration userConfiguration;
 
     private int getMaxUserLimit() {
-        return (userConfiguration != null && userConfiguration.getUserSearchMaxLimit() != null
-                && userConfiguration.getUserSearchMaxLimit() > 0)
-                ? userConfiguration.getUserSearchMaxLimit()
-                : 500;
+        return userConfiguration.getUserSearchMaxLimit();
     }
 
     private static final String SELECT_UUIDS_BY_USER_IDS_QUERY = "SELECT id, uuid FROM eg_user WHERE id IN (:ids)";

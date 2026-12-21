@@ -1,7 +1,10 @@
 package org.egov.user.repository.builder;
 
+import org.egov.user.config.UserConfiguration;
 import org.egov.user.domain.model.AddressSearchCriteria;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -10,7 +13,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class AddressQueryBuilderPaginationTest {
 
-    private final AddressQueryBuilder queryBuilder = new AddressQueryBuilder();
+    private AddressQueryBuilder queryBuilder;
+
+    @BeforeEach
+    void setUp() {
+        queryBuilder = new AddressQueryBuilder();
+        UserConfiguration userConfiguration = new UserConfiguration();
+        ReflectionTestUtils.setField(userConfiguration, "addressSearchMaxLimit", 500);
+        ReflectionTestUtils.setField(queryBuilder, "userConfiguration", userConfiguration);
+    }
 
     @Test
     void getAddressQuery_nullOrInvalidLimit_defaultsTo500() {
