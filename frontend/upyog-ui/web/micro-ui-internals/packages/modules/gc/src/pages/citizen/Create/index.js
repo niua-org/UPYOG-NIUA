@@ -108,6 +108,13 @@ const GCCreate = () => {
       });
     } catch (err) {
       console.error("Data Conversion Error:", err);
+      navigate("acknowledgement", {
+        state: {
+          data: null,
+          isSuccess: false,
+          error: err,
+        },
+      });
     }
   };
 

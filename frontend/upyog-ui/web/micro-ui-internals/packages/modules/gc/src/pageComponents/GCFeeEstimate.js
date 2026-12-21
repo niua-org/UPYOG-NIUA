@@ -3,7 +3,7 @@ import React from "react";
 
 /** Loads and shows fee estimate rows after View estimate is clicked. */
 const GCFeeEstimate = ({ applicationNo, tenantId, billNo, enabled, t }) => {
-  const { data, isLoading, isFetching } = Digit.Hooks.gc.useGCFeeEstimate(
+  const { data, isLoading, isFetching, isError } = Digit.Hooks.gc.useGCFeeEstimate(
     { tenantId, applicationNo, billNo },
     { enabled }
   );
@@ -12,6 +12,10 @@ const GCFeeEstimate = ({ applicationNo, tenantId, billNo, enabled, t }) => {
 
   if (isLoading || isFetching) {
     return <Loader />;
+  }
+
+  if (isError || data == null) {
+    return <div className="gc-fee-estimate">{t("CS_SOMETHING_WENT_WRONG")}</div>;
   }
 
   return (

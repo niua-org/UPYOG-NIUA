@@ -25,7 +25,7 @@ const GCSpecifications = ({ t, config, onSelect, formData }) => {
     const user = Digit.UserService.getUser().info;
     const stateId = Digit.ULBService.getStateId();
     const specsData = formData?.[config?.key] || {};
-    const propertyLoc = formData?.gcpropertylocdetails;
+    const propertyLoc = formData.gcpropertylocdetails;
     const existingApplications = propertyLoc.existingApplications;
     const existingOwnerApplication = existingApplications.find(
         (app) => app.garbageSpecification.propertyType === "OWNER"

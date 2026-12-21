@@ -250,14 +250,15 @@ const GCTenantDetails = ({
               + {t("GC_ADD_ALL_FLOORS_BTN")} ({maxAllowedTenants})
             </button>
           )}
-          <button
-            type="button"
-            className="gc-tenant-add-btn"
-            onClick={handleAddTenant}
-            disabled={tenants.length >= maxAllowedTenants}
-          >
-            + {t("GC_ADD_TENANT_BTN")}
-          </button>
+          {tenants.length < maxAllowedTenants && (
+            <button
+              type="button"
+              className="gc-tenant-add-btn"
+              onClick={handleAddTenant}
+            >
+              + {t("GC_ADD_TENANT_BTN")}
+            </button>
+          )}
         </div>
       </div>
 

@@ -15,7 +15,9 @@ import org.egov.garbageservice.service.UserService;
 import org.egov.garbageservice.service.WorkflowService;
 import org.egov.garbageservice.util.IdgenUtil;
 import org.egov.garbageservice.util.ResponseInfoFactory;
-import org.egov.garbageservice.web.models.garbage.AmountCalculationResult;
+import org.egov.garbageservice.util.ServiceConstants;
+import org.egov.garbageservice.web.models.billing.Demand;
+import org.egov.garbageservice.web.models.billing.DemandDetail;
 import org.egov.garbageservice.web.models.garbage.FeeEstimateItem;
 import org.egov.garbageservice.web.models.garbage.FeeEstimateResponse;
 import org.egov.garbageservice.web.models.garbage.ApplicantDetail;
@@ -98,14 +100,25 @@ class GarbageServiceImplTest {
                 .build();
 
         when(garbageRepository.getGarbageApplications(any())).thenReturn(Collections.singletonList(app));
-        when(calculationService.calculateAmount(requestInfo, app))
-                .thenReturn(new AmountCalculationResult(new BigDecimal("100"), BigDecimal.ZERO, new BigDecimal("100")));
+        when(config.getBusinessService()).thenReturn("GC");
         when(garbageRepository.getMonthlyPayments("GC-1", "pg.citya")).thenReturn(Collections.singletonList(
                 GarbageMonthlyRentPayment.builder()
                         .billNo("BILL-1")
+                        .demandId("DEMAND-1")
                         .billAmount(new BigDecimal("100"))
                         .paidAmount(new BigDecimal("100"))
                         .penaltyAmount(BigDecimal.ZERO)
+                        .build()
+        ));
+        when(demandRepository.searchAllDemands(requestInfo, "pg.citya", "GC-1", "GC", false)).thenReturn(Collections.singletonList(
+                Demand.builder()
+                        .id("DEMAND-1")
+                        .demandDetails(Collections.singletonList(
+                                DemandDetail.builder()
+                                        .taxHeadMasterCode(ServiceConstants.GRBG_TAX_HEAD_CODE)
+                                        .taxAmount(new BigDecimal("100"))
+                                        .build()
+                        ))
                         .build()
         ));
         when(responseInfoFactory.createResponseInfoFromRequestInfo(requestInfo, true)).thenReturn(new ResponseInfo());

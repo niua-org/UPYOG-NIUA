@@ -89,6 +89,10 @@ const GCAcknowledgement = () => {
     try {
       const targetTenantId = garbageApplications[0].tenantId;
       const tenantInfo = tenants.find((tenant) => tenant.code === targetTenantId);
+      if (tenantInfo == null) {
+        setShowToast({ error: true, label: "CS_SOMETHING_WENT_WRONG" });
+        return;
+      }
       const acknowledgementData = await getGcAcknowledgementData(state.data, tenantInfo, t);
       Digit.Utils.pdf.generate(acknowledgementData);
     } catch (error) {
