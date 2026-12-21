@@ -37,7 +37,23 @@ class ESResponseWrapperCoverageTest {
         distinctInfo.setEsResponse("x");
         assertThat(left).isNotEqualTo(distinctInfo);
 
-        assertThat(left).isNotEqualTo(new CanEqualFalse());
+        CanEqualFalse cannotEqual = new CanEqualFalse();
+        assertThat(left).isNotEqualTo(cannotEqual);
+        assertThat(cannotEqual.equals(left)).isFalse();
+
+        ESResponseWrapper bothNullBody = new ESResponseWrapper();
+        bothNullBody.hashCode();
+        ESResponseWrapper emptyInfo = new ESResponseWrapper();
+        emptyInfo.setResponseInfo(null);
+        emptyInfo.setEsResponse(null);
+        assertThat(emptyInfo).isEqualTo(bothNullBody);
+
+        ESResponseWrapper nullBody = new ESResponseWrapper();
+        ESResponseWrapper withBody = new ESResponseWrapper();
+        withBody.setEsResponse("payload");
+        assertThat(nullBody).isNotEqualTo(withBody);
+        assertThat(withBody).isNotEqualTo(nullBody);
+
         left.hashCode();
     }
 }

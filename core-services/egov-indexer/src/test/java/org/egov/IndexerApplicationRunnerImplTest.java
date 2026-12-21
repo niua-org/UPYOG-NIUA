@@ -23,6 +23,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verify;
 
 class IndexerApplicationRunnerImplTest {
 
@@ -212,24 +213,12 @@ class IndexerApplicationRunnerImplTest {
     void terminateJvm_withoutSkipProperty_invokesSystemExit() throws Exception {
         IndexerApplicationRunnerImpl runner = newRunner("classpath:indexer-test-config.yml");
         System.clearProperty("egov.indexer.skipProcessExit");
-        SecurityManager previous = System.getSecurityManager();
-        System.setSecurityManager(new SecurityManager() {
-            @Override
-            public void checkPermission(java.security.Permission perm) {
-            }
-
-            @Override
-            public void checkExit(int status) {
-                throw new IllegalStateException("exit-blocked:" + status);
-            }
-        });
-        try {
-            assertThatThrownBy(() -> runner.terminateJvm(1))
-                    .isInstanceOf(IllegalStateException.class)
-                    .hasMessage("exit-blocked:1");
-        } finally {
-            System.setSecurityManager(previous);
-        }
+        var field = IndexerApplicationRunnerImpl.class.getDeclaredField("systemExit");
+        field.setAccessible(true);
+        java.util.concurrent.atomic.AtomicInteger captured = new java.util.concurrent.atomic.AtomicInteger(-1);
+        field.set(runner, (java.util.function.IntConsumer) captured::set);
+        runner.terminateJvm(1);
+        assertThat(captured.get()).isEqualTo(1);
     }
 
     private IndexerApplicationRunnerImpl newRunner(String yamlList) throws Exception {

@@ -15,7 +15,6 @@ import com.fasterxml.jackson.annotation.JsonValue;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;
-import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -32,7 +31,6 @@ import lombok.Setter;
 @AllArgsConstructor
 @NoArgsConstructor
 @Builder
-@EqualsAndHashCode
 public class PropertyDetail   {
        /* @JsonProperty("id")
         private String id;*/
@@ -236,6 +234,53 @@ public class PropertyDetail   {
         }
         this.owners.add(ownersItem);
         return this;
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) {
+            return true;
+        }
+        if (!(o instanceof PropertyDetail that)) {
+            return false;
+        }
+        return Objects.equals(noOfFloors, that.noOfFloors)
+                && Objects.equals(landArea, that.landArea)
+                && Objects.equals(buildUpArea, that.buildUpArea)
+                && Objects.equals(assessmentDate, that.assessmentDate)
+                && Objects.equals(institution, that.institution)
+                && Objects.equals(tenantId, that.tenantId)
+                && Objects.equals(citizenInfo, that.citizenInfo)
+                && source == that.source
+                && Objects.equals(usage, that.usage)
+                && Objects.equals(units, that.units)
+                && Objects.equals(documents, that.documents)
+                && Objects.equals(additionalDetails, that.additionalDetails)
+                && Objects.equals(financialYear, that.financialYear)
+                && Objects.equals(propertyType, that.propertyType)
+                && Objects.equals(propertySubType, that.propertySubType)
+                && Objects.equals(assessmentNumber, that.assessmentNumber)
+                && Objects.equals(usageCategoryMajor, that.usageCategoryMajor)
+                && Objects.equals(usageCategoryMinor, that.usageCategoryMinor)
+                && Objects.equals(ownershipCategory, that.ownershipCategory)
+                && Objects.equals(subOwnershipCategory, that.subOwnershipCategory)
+                && Objects.equals(adhocExemption, that.adhocExemption)
+                && Objects.equals(adhocPenalty, that.adhocPenalty)
+                && Objects.equals(adhocExemptionReason, that.adhocExemptionReason)
+                && Objects.equals(adhocPenaltyReason, that.adhocPenaltyReason)
+                && Objects.equals(owners, that.owners)
+                && Objects.equals(auditDetails, that.auditDetails)
+                && Objects.equals(calculation, that.calculation)
+                && channel == that.channel;
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(noOfFloors, landArea, buildUpArea, assessmentDate, institution, tenantId, citizenInfo,
+                source, usage, units, documents, additionalDetails, financialYear, propertyType, propertySubType,
+                assessmentNumber, usageCategoryMajor, usageCategoryMinor, ownershipCategory, subOwnershipCategory,
+                adhocExemption, adhocPenalty, adhocExemptionReason, adhocPenaltyReason, owners, auditDetails,
+                calculation, channel);
     }
 
 }

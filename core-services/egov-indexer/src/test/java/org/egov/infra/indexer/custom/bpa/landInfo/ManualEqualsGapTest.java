@@ -50,21 +50,28 @@ class ManualEqualsGapTest {
 
         GeoLocation geoLeft = new GeoLocation();
         geoLeft.setLatitude(1d);
+        geoLeft.setLongitude(2d);
         GeoLocation geoRight = new GeoLocation();
         geoRight.setLatitude(1d);
-        geoLeft.setLongitude(2d);
+        geoRight.setLongitude(2d);
+        geoLeft.setAdditionalDetails("extra");
         assertThat(geoLeft).isNotEqualTo(geoRight);
 
         Institution instLeft = new Institution();
         instLeft.setId("i");
         Institution instRight = new Institution();
         instRight.setId("i");
-        instLeft.setType("a");
+        instLeft.setAdditionalDetails("x");
         assertThat(instLeft).isNotEqualTo(instRight);
 
         EnrichedUnit euLeft = EnrichedUnit.builder().id("eu").tenantId("t").build();
         EnrichedUnit euRight = EnrichedUnit.builder().id("eu").tenantId("t").build();
-        euLeft.setTenantId("other");
+        euLeft.setAdditionalDetails("details");
         assertThat(euLeft).isNotEqualTo(euRight);
+
+        LandInfo landLeft = LandInfo.builder().id("1").tenantId("t").build();
+        LandInfo landRight = LandInfo.builder().id("1").tenantId("t").build();
+        landLeft.setAdditionalDetails("extra");
+        assertThat(landLeft).isNotEqualTo(landRight);
     }
 }

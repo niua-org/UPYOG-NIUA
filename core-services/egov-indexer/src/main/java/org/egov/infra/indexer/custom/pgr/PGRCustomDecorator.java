@@ -71,7 +71,8 @@ public class PGRCustomDecorator {
 			if(StringUtils.isEmpty(action.getBy())) {
 				continue;
 			}
-			if(action.getBy().contains("Grievance Routing Officer") || action.getBy().contains("Department Grievance Routing Officer")) {
+			if(action.getBy().contains("Department Grievance Routing Officer")
+					|| action.getBy().contains("Grievance Routing Officer")) {
 				object.setGro(action.getBy().split(":")[0]);
 				if(!StringUtils.isEmpty(action.getAssignee())) {
 					object.setAssignee(action.getAssignee());

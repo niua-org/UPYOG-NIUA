@@ -27,6 +27,9 @@ class PropertyDetailMutatorTest {
                 .isEqualTo(PropertyDetail.SourceEnum.MUNICIPAL_RECORDS);
         assertThat(PropertyDetail.SourceEnum.fromValue("unknown")).isNull();
         assertThat(PropertyDetail.ChannelEnum.fromValue("SYSTEM")).isEqualTo(PropertyDetail.ChannelEnum.SYSTEM);
+        for (PropertyDetail.ChannelEnum value : PropertyDetail.ChannelEnum.values()) {
+            assertThat(PropertyDetail.ChannelEnum.fromValue(value.toString())).isEqualTo(value);
+        }
         assertThat(PropertyDetail.ChannelEnum.fromValue("unknown")).isNull();
     }
 }

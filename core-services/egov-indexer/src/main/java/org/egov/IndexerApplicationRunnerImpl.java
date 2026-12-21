@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.IntConsumer;
 
 import org.apache.tomcat.util.http.fileupload.IOUtils;
 import org.egov.infra.indexer.web.contract.Mapping;
@@ -40,6 +41,8 @@ public class IndexerApplicationRunnerImpl implements ApplicationRunner {
 	private final ConcurrentHashMap<String, Mapping> mappingMaps = new ConcurrentHashMap<>();
 	private final ConcurrentHashMap<String, List<Mapping>> versionMap = new ConcurrentHashMap<>();
 	private final ConcurrentHashMap<String, List<String>> topicMap = new ConcurrentHashMap<>();
+
+	private IntConsumer systemExit = System::exit;
 
 	public IndexerApplicationRunnerImpl(ResourceLoader resourceLoader, ApplicationContext applicationContext) {
 		this.resourceLoader = resourceLoader;
@@ -170,7 +173,7 @@ public class IndexerApplicationRunnerImpl implements ApplicationRunner {
 		if (Boolean.parseBoolean(System.getProperty("egov.indexer.skipProcessExit", "false"))) {
 			throw new IllegalStateException("exit:" + status);
 		}
-		System.exit(status);
+		systemExit.accept(status);
 	}
 
 	public ConcurrentHashMap<String, Mapping> getMappingMaps() {

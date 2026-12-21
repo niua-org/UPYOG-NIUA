@@ -115,8 +115,36 @@ class OwnerInfoCoverageTest {
         assertThat(left).isNotEqualTo(uuidMismatch);
 
         OwnerInfo superMismatch = new OwnerInfo();
-        superMismatch.setUuid("different");
-        assertThat(left).isNotEqualTo(superMismatch);
+        superMismatch.setUuid("u");
+        superMismatch.setName("n");
+        superMismatch.setMobileNumber("1");
+        superMismatch.setEmailId("different@email");
+        assertThat(superMismatch).isNotEqualTo(left);
+
+        OwnerInfo bothNullUuid = new OwnerInfo();
+        OwnerInfo stillNullUuid = new OwnerInfo();
+        bothNullUuid.setName("n");
+        bothNullUuid.setMobileNumber("1");
+        stillNullUuid.setName("n");
+        stillNullUuid.setMobileNumber("1");
+        assertThat(bothNullUuid).isEqualTo(stillNullUuid);
+
+        OwnerInfo uuidOnly = new OwnerInfo();
+        uuidOnly.setUuid("u");
+        OwnerInfo uuidAndName = new OwnerInfo();
+        uuidAndName.setUuid("u");
+        uuidAndName.setName("same");
+        assertThat(uuidOnly).isNotEqualTo(uuidAndName);
+
+        OwnerInfo mobileDiff = new OwnerInfo();
+        mobileDiff.setUuid("u");
+        mobileDiff.setName("n");
+        mobileDiff.setMobileNumber("9");
+        OwnerInfo mobileRef = new OwnerInfo();
+        mobileRef.setUuid("u");
+        mobileRef.setName("n");
+        mobileRef.setMobileNumber("1");
+        assertThat(mobileDiff).isNotEqualTo(mobileRef);
 
         left.hashCode();
         right.hashCode();

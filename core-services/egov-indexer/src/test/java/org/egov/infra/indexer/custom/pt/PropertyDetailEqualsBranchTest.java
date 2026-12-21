@@ -28,6 +28,12 @@ class PropertyDetailEqualsBranchTest {
             PropertyDetail other = fullDetail();
             field.set(withNull, null);
             withNull.equals(other);
+            other.equals(withNull);
+
+            PropertyDetail otherNull = fullDetail();
+            field.set(otherNull, null);
+            assertThat(withNull).isNotEqualTo(otherNull);
+            assertThat(otherNull).isNotEqualTo(withNull);
 
             PropertyDetail mismatch = fullDetail();
             field.set(mismatch, alt(field));
@@ -66,6 +72,8 @@ class PropertyDetailEqualsBranchTest {
                 .auditDetails(source.getAuditDetails())
                 .calculation(source.getCalculation())
                 .channel(source.getChannel())
+                .institution(source.getInstitution())
+                .additionalDetails(source.getAdditionalDetails())
                 .build();
     }
 
@@ -100,6 +108,8 @@ class PropertyDetailEqualsBranchTest {
                 .auditDetails(new AuditDetails())
                 .calculation(new Calculation())
                 .channel(PropertyDetail.ChannelEnum.SYSTEM)
+                .institution(new Institution())
+                .additionalDetails(java.util.Map.of("key", "value"))
                 .build();
     }
 
@@ -109,7 +119,21 @@ class PropertyDetailEqualsBranchTest {
             case "Long" -> 9L;
             case "Float" -> 9f;
             case "BigDecimal" -> BigDecimal.ZERO;
-            default -> field.getType().isEnum() ? field.getType().getEnumConstants()[0] : null;
+            case "Set" -> Set.of(new Document());
+            case "List" -> List.of(new Unit());
+            case "Institution" -> new Institution();
+            case "Calculation" -> new Calculation();
+            case "AuditDetails" -> new AuditDetails();
+            case "OwnerInfo" -> new OwnerInfo();
+            default -> {
+                if (field.getType().isEnum()) {
+                    yield field.getType().getEnumConstants()[0];
+                } else if (Object.class.equals(field.getType())) {
+                    yield java.util.Map.of("other", true);
+                } else {
+                    yield null;
+                }
+            }
         };
     }
 

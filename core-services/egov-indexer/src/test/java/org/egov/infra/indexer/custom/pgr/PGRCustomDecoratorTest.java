@@ -184,6 +184,49 @@ class PGRCustomDecoratorTest {
     }
 
     @Test
+    void dataTransformationForPGR_groWithAssignee_setsBothFields() {
+        when(indexerUtils.getObjectMapper()).thenReturn(new ObjectMapper());
+        when(indexerUtils.splitCamelCase(anyString())).thenReturn("Pgr");
+        when(restTemplate.postForObject(anyString(), any(), eq(Map.class))).thenReturn(mdmsDeptResponse("D"));
+        Service service = new Service();
+        service.setServiceCode("PGR");
+        ActionInfo gro = new ActionInfo();
+        gro.setBy("Grievance Routing Officer:GO-77");
+        gro.setAssignee("EMP-77");
+        ActionHistory history = new ActionHistory();
+        history.setActions(List.of(gro));
+        ServiceResponse response = ServiceResponse.builder()
+                .services(List.of(service))
+                .actionHistory(List.of(history))
+                .build();
+
+        ServiceIndexObject idx = decorator.dataTransformationForPGR(response).getServiceRequests().get(0);
+        assertThat(idx.getAssignee()).isEqualTo("EMP-77");
+    }
+
+    @Test
+    void dataTransformationForPGR_departmentGrievanceOfficer_withoutAssignee() {
+        when(indexerUtils.getObjectMapper()).thenReturn(new ObjectMapper());
+        when(indexerUtils.splitCamelCase(anyString())).thenReturn("Pgr");
+        when(restTemplate.postForObject(anyString(), any(), eq(Map.class))).thenReturn(mdmsDeptResponse("D"));
+        Service service = new Service();
+        service.setServiceCode("PGR");
+        ActionInfo gro = new ActionInfo();
+        gro.setBy("Department Grievance Routing Officer:DGO");
+        gro.setAssignee(null);
+        ActionHistory history = new ActionHistory();
+        history.setActions(List.of(gro));
+        ServiceResponse response = ServiceResponse.builder()
+                .services(List.of(service))
+                .actionHistory(List.of(history))
+                .build();
+
+        ServiceIndexObject idx = decorator.dataTransformationForPGR(response).getServiceRequests().get(0);
+        assertThat(idx.getGro()).isEqualTo("Department Grievance Routing Officer");
+        assertThat(idx.getAssignee()).isNull();
+    }
+
+    @Test
     void dataTransformationForPGR_departmentGrievanceOfficer_parsesGro() {
         when(indexerUtils.getObjectMapper()).thenReturn(new ObjectMapper());
         when(indexerUtils.splitCamelCase(anyString())).thenReturn("Pgr");

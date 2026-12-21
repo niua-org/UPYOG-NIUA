@@ -33,6 +33,21 @@ class BpaLandOwnerInfoCoverageTest {
 
         assertThat(target.getUserName()).isEqualTo(source.getUserName());
         assertThat(source.toCommonUser().getUuid()).isEqualTo(source.getUuid());
+        assertThat(source.isIsPrimaryOwner()).isTrue();
+        source.setIsPrimaryOwner(false);
+        assertThat(source.isIsPrimaryOwner()).isFalse();
+
+        OwnerInfo nullRelationship = fullOwner();
+        nullRelationship.setRelationship(null);
+        OwnerInfo withRelationship = fullOwner();
+        withRelationship.setRelationship(Relationship.HUSBAND);
+        assertThat(nullRelationship).isNotEqualTo(withRelationship);
+        assertThat(withRelationship).isNotEqualTo(nullRelationship);
+
+        OwnerInfo detailsLeft = fullOwner();
+        OwnerInfo detailsRight = fullOwner();
+        detailsRight.setAdditionalDetails("different");
+        assertThat(detailsLeft).isNotEqualTo(detailsRight);
     }
 
     private static OwnerInfo fullOwner() {
