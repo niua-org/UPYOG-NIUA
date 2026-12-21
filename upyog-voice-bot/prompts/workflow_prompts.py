@@ -1,6 +1,72 @@
 # ============== WORKFLOW & FORM EXTRACTION PROMPTS ==============
 import json
+import re
+from datetime import datetime, timedelta, timezone
 from typing import List, Dict, Any, Optional
+from zoneinfo import ZoneInfo
+
+
+def get_timezone(tz_name: str = "Asia/Kolkata"):
+    """Returns ZoneInfo for tz_name, falling back to IST (+05:30)."""
+    try:
+        return ZoneInfo(tz_name)
+    except Exception:
+        return timezone(timedelta(hours=5, minutes=30))
+
+
+def build_temporal_understanding_section(
+    active_service: str = "adv_booking",
+    available_operations: Optional[List[str]] = None,
+    draft: Optional[Dict[str, Any]] = None,
+    conversation_history: Optional[List[str]] = None,
+    previous_filters: Optional[Dict[str, Any]] = None,
+    tz_name: Optional[str] = None,
+) -> str:
+    """Builds a compact, operation-aware Universal Temporal Understanding prompt block."""
+    timezone_name = tz_name or "Asia/Kolkata"
+    current_dt = datetime.now(get_timezone(timezone_name))
+    operations = set(available_operations or [])
+    is_search = bool(operations & {"search", "filter", "track", "summarize"})
+
+    context_lines = [f"- Ref: {current_dt.strftime('%Y-%m-%d %A %H:%M')} {timezone_name} | Service: {active_service}"]
+    if not is_search and isinstance(draft, dict):
+        draft_dates = {k: v for k, v in draft.items() if v and re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(v).strip())}
+        if draft_dates:
+            context_lines.append(f"- Draft dates: {json.dumps(draft_dates)}")
+    if is_search and previous_filters:
+        context_lines.append(f"- Prev filters: {json.dumps(previous_filters, ensure_ascii=False)}")
+    if conversation_history:
+        context_lines.append(f"- Recent: {json.dumps(conversation_history[-3:], ensure_ascii=False)}")
+
+    if is_search:
+        op_rules = (
+            "- Search mode: set `date_str` or `date_from`/`date_to` (past or future dates/ranges allowed; "
+            "`till now`->today, `since Jan`->Jan 1..today); distinguish calendar periods vs rolling durations; "
+            "map status words/phrases (before or after 'booking'/'complaint', e.g. 'booking created') to `status`; "
+            "always use `date_attribute='bookingDate'` unless explicitly asking for `startDate`/`endDate` or when submitted/filed/applied (`createdDate`, never from 'created'); "
+            "reuse Prev filters ONLY for clarifications or refinements, never for new independent searches. "
+            "`temporal_state`: `resolved` | `unfiltered` (`recent`->`latest_only:false,all_bookings:false`; "
+            "`latest`->`latest_only:true`; `all`->`all_bookings:true`) | `ambiguous` | `unresolved`."
+        )
+    else:
+        op_rules = (
+            "- Create/update mode: map resolved `YYYY-MM-DD` dates to expected date fields; "
+            "keep `selected_slots` dates if present. `temporal_state`: `resolved` | `ambiguous` | `unresolved`."
+        )
+
+    return "\n".join([
+        "## Temporal Rules",
+        *context_lines,
+        "- Resolve absolute, relative, contextual, range, and duration expressions across EN/HI/Hinglish using Ref (never invent dates).",
+        op_rules,
+        (
+            "- Ambiguity: queries may target past OR future dates; if an expression has multiple valid meanings "
+            "without clear tense/context (e.g. yesterday vs. tomorrow, or modifier without a time unit), "
+            "NEVER assume past—set `temporal_state`: `ambiguous`, `needs_clarification`: true, "
+            "concise `clarification_question` in user's language (no known-info re-asks), date fields null."
+        ),
+        "- Preserve raw phrase in `temporal_expression` (or null).",
+    ])
 
 
 # ─── Advertisement Booking Prompts ───────────────────────────────────
@@ -10,38 +76,41 @@ def build_adv_extract_prompt(
     schema_hints: Dict[str, str],
     draft_booking: Dict[str, Any],
     last_assistant_msg: str,
-    user_msg: str
+    user_msg: str,
+    conversation_history: Optional[List[str]] = None,
 ) -> str:
     """Builds prompt for extracting advertisement booking form fields from user messages."""
-    from datetime import datetime
-    today_dt = datetime.now()
-    today_str = today_dt.strftime("%Y-%m-%d")
-    current_year = today_dt.year
+    has_extractable_date = (
+        not draft_booking.get("selected_slots")
+        and any(f in ("start_date", "end_date") or "YYYY-MM-DD" in str(schema_hints.get(f, "")) for f in llm_extractable_fields)
+    )
 
-    return f"""You are a strict data extraction AI for UPYOG Advertisement bookings.
-Your ONLY job is to extract ANY updated or newly specified fields from the user's message.
-Target fields to extract: {json.dumps(llm_extractable_fields)}
+    temporal_block = ""
+    temporal_keys_note = ""
+    if has_extractable_date:
+        temporal_block = "\n" + build_temporal_understanding_section(
+            active_service="adv_booking",
+            available_operations=["create", "update"],
+            draft=draft_booking,
+            conversation_history=conversation_history,
+        ) + "\n"
+        temporal_keys_note = " (plus optional `temporal_state`, `temporal_expression`, `needs_clarification`, `clarification_question`)"
+
+    return f"""Extract updated or newly specified UPYOG Advertisement Booking fields from the user message.
+Target fields: {json.dumps(llm_extractable_fields)}
 Hints: {json.dumps(schema_hints)}
-
-Already collected fields: {json.dumps(draft_booking)}
-Question the user is answering: "{last_assistant_msg}"
+Collected draft: {json.dumps(draft_booking, ensure_ascii=False)}
+Last question: "{last_assistant_msg}"
 User message: "{user_msg}"
+{temporal_block}
+Rules:
+- Return null for any field not mentioned or unchanged.
+- Use "Last question" to resolve short replies like "Yes"/"No" (e.g., `nightLight`).
+- Return object-valued fields using the keys in Hints.
+- For `addType`, extract only specific types (Hoarding, Unipole, Kiosk, Banner), never generic words like "ad"/"advertisement".
+- NEVER extract temporal/date words in any language (e.g. tomorrow, today, kal, aaj, parso, कल, आज, परसों) as `location` or `addType`; always map them to date fields (`start_date`/`end_date`).
 
-CRITICAL RULES:
-- Today's reference date is {today_str} (Year {current_year}). When dates are mentioned (e.g., "from 19th nov to 20th nov", "tomorrow", "next week"), resolve them into YYYY-MM-DD format using year {current_year}.
-- If the user's message clearly answers or updates one or more target fields, extract them.
-- If a field is not mentioned or changed, return null for that field.
-- If already collected fields contain selected_slots, their dates are authoritative for start_date and end_date; do not restore a wider date range from earlier messages.
-- Return object-valued fields using the keys specified in their hints.
-- If the user just says "Yes" or "No", use the "Question the user is answering" to figure out which field they are answering (e.g., nightLight).
-- STRICT RULE FOR 'addType': Only extract if they mention a specific type (e.g. Hoarding, Unipole, Kiosk, Banner). Do NOT extract generic words like 'adv' or 'advertisement' as addType!
-
-Reply ONLY with valid JSON containing the extracted fields. No explanations.
-Example:
-{{
-  "location": "extracted value",
-  "address": null
-}}"""
+Reply ONLY with valid JSON for the target fields{temporal_keys_note}."""
 
 
 def build_adv_question_prompt(
@@ -71,16 +140,67 @@ Instructions:
 9. Output ONLY the conversational question text."""
 
 
-def build_adv_past_booking_filter_prompt(user_msg: str) -> str:
-    """Builds prompt to extract date or ID filters when searching past advertisement bookings."""
-    return f"""Extract any dates or booking IDs from this query to filter past bookings.
+_SEARCH_FILTER_SPECS = {
+    "adv_booking": {
+        "label": "bookings",
+        "id_key": "booking_id",
+        "id_hint": "ADV-... or partial digits or null",
+        "status_hint": "BOOKED (Advertisement Booked)|BOOKING_CREATED (Booking Created / Booking In Progress)|PENDING_FOR_PAYMENT|BOOKING_EXPIRED|CANCELLED|null",
+        "all_key": "all_bookings",
+        "date_attr_field": '"date_attribute": "bookingDate|startDate|endDate|createdDate|null", ',
+    },
+    "grievance": {
+        "label": "complaints",
+        "id_key": "complaint_id",
+        "id_hint": "PG-PGR-... or PGR-... or null",
+        "status_hint": "PENDINGFORASSIGNMENT|PENDINGATLME|RESOLVED|CLOSED|REJECTED|null",
+        "all_key": "all_complaints",
+        "date_attr_field": "",
+    },
+}
+
+
+def build_past_record_filter_prompt(
+    service_key: str,
+    user_msg: str,
+    conversation_history: Optional[List[str]] = None,
+    previous_filters: Optional[Dict[str, Any]] = None,
+) -> str:
+    """Builds a generic temporal/status/ID filter extraction prompt for any UPYOG search service."""
+    spec = _SEARCH_FILTER_SPECS.get(service_key, _SEARCH_FILTER_SPECS["adv_booking"])
+    temporal_block = build_temporal_understanding_section(
+        active_service=service_key,
+        available_operations=["search", "filter", "track", "summarize"],
+        conversation_history=conversation_history,
+        previous_filters=previous_filters,
+    )
+
+    schema = {
+        "temporal_state": "resolved|ambiguous|unresolved|unfiltered",
+        "date_str": "YYYY-MM-DD or null",
+        "date_from": "YYYY-MM-DD or null",
+        "date_to": "YYYY-MM-DD or null",
+    }
+    if spec["date_attr_field"]:
+        schema["date_attribute"] = "bookingDate|startDate|endDate|createdDate|null"
+    schema.update({
+        spec["id_key"]: spec["id_hint"],
+        "status": spec["status_hint"],
+        "latest_only": False,
+        spec["all_key"]: False,
+        "temporal_expression": "raw phrase or null",
+        "summary_label": "short natural phrase in user's language for the applied filters (e.g. 'your bookings from last week') or null",
+        "needs_clarification": False,
+        "clarification_question": "concise question or null",
+    })
+
+    return f"""Extract temporal search filters, status, or IDs from this query to search {spec["label"]}.
 Query: '{user_msg}'
-Return ONLY a JSON object (no other text) with:
-- "date_str": A string representing the exact date in YYYY-MM-DD format if mentioned, else null.
-- "booking_id": The exact ADV-... ID, or just the partial digits (like the last 4 numbers) if mentioned, else null."""
 
+{temporal_block}
 
-# ─── Grievance Filing Prompts ────────────────────────────────────────
+Return ONLY valid JSON:
+{json.dumps(schema)}"""
 
 def build_grievance_extract_prompt(
     remaining_missing: List[str],

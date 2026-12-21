@@ -96,8 +96,14 @@ system_messages:
       stages_hi: "• **शिकायत का विवरण**: शिकायत की श्रेणी, प्रकार तथा समस्या का विवरण।\n• **स्थान की जानकारी**: प्रभावित इलाका अथवा संबंधित क्षेत्र का चयन।\n• **समीक्षा एवं सबमिशन**: शिकायत टिकट दर्ज करने से पूर्व सभी विवरणों की समीक्षा।"
     adv_booking:
       stages_en: "• **Advertisement & Slot Details**: Selection of advertisement category, location, dimensions, and booking schedule.\n• **Applicant Information**: Collection of applicant name, contact information, and address.\n• **Review & Confirmation**: Verification of all booking details prior to final submission."
-      stages_hi: "• **विज्ञापन एवं स्लॉट विवरण**: विज्ञापन श्रेणी, स्थान, माप तथा बुकिंग समय-सारणी का चयन।\n• **आवेदक का विवरण**: आवेदक का नाम, मोबाइल नंबर एवं पते की जानकारी।\n• **समीक्षा एवं पुष्टि**: आवेदन अंतिम रूप से जमा करने से पूर्व सभी विवरणों की समीक्षा।"
+      stages_hi: "• **विज्ञापन एवं स्लॉट विवरण**: विज्ञापन श्रेणी, स्थान, माप तथा बुकिंग समय-सारणी का चयन।\n• **आवेदक का विवरण**: आवेदक का नाम, मोबाइल नंबर एवं पते की जानकारी।\n• **समीक्षा एवं पुष्टि**: आवेदन अंतिम रूप से जमा करने से पूर्व सभी विवरणों की समीक्षा।" 
 
+intent_confidence:
+  enabled: true
+  threshold: 0.75
+  clarification:
+    en: "Could you please clarify what you would like to do?"
+    hi: "कृपया स्पष्ट करें कि आप क्या करना चाहते हैं?"
 
 # ============================================================
 # Services Registry
@@ -225,6 +231,13 @@ upyog:
   # ── Search / Query Defaults ──────────────────────────────
   search_defaults:
     ads_limit: 4
+    ads_recent_limit: 10
+    ads_filtered_page_size: 100
+    ads_filtered_max_pages: 2
+    ads_max_cards: 20
+    pgr_recent_limit: 10
+    pgr_filtered_limit: 100
+    pgr_max_cards: 20
     ads_sort_order: "DESC"
     ads_sort_by: "createdTime"
     ads_offset: 0

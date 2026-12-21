@@ -1,6 +1,7 @@
 import json
 import logging
 import re
+from datetime import datetime
 from typing import Dict, Any, List, Optional
 import os
 import yaml
@@ -8,13 +9,14 @@ import yaml
 from langchain_core.messages import SystemMessage, AIMessage, HumanMessage
 from langgraph.graph import StateGraph, END, START
 from services.llm_client import get_unified_chat_model
+from prompts.workflow_prompts import get_timezone
+from services.temporal_search import check_temporal_clarification, execute_temporal_search
 
 
 from storage.qdrant_manager import MemoryManager, shared_memory
 from prompts.workflow_prompts import (
     build_adv_extract_prompt,
     build_adv_question_prompt,
-    build_adv_past_booking_filter_prompt,
 )
 from services.nlu_lexicon import (
     is_bare_negation,
@@ -46,16 +48,12 @@ llm = get_unified_chat_model(temperature=0)
 # STATE
 # ==========================================
 class AdvBookingState(BaseAgentState):
-    # Extends BaseAgentState (adds 2 new fields specific to Advertisement booking)
+    # Extends BaseAgentState (adds fields specific to Advertisement booking)
 
     draft_booking: Dict[str, Any]
-    # draft_booking = Temporary storage for all collected form data during the conversation.
-    # Example: {"addType": "Hoarding", "location": "Jor Bagh", "start_date": "2026-08-01"}
-    # It starts empty {} and gets filled field by field as user answers questions.
-
     missing_fields: List[str]
-    # missing_fields = List of field names not yet collected from the user.
-    # Example: ["faceArea", "start_date", "end_date"] means these 3 are still needed.
+    operation: Optional[str]
+    search_context: Optional[Dict[str, Any]]
 
 from mcp_tools import create_booking, mdms_get, slot_search, search_ads
 
@@ -220,6 +218,48 @@ def get_next_step(draft: dict) -> dict:
 # ==========================================
 
 # Checks if the user is clicking UI buttons (canceling, resuming, or uploading documents) before talking to the AI
+def _extract_booking_dates(booking: dict, date_attribute: Optional[str] = None) -> List[str]:
+    """Extracts YYYY-MM-DD dates from verified booking fields for a given date_attribute."""
+    tz_name = (_raw_cfg.get("upyog") or {}).get("timezone") or "Asia/Kolkata"
+    tz = get_timezone(tz_name)
+    attr = (date_attribute or "").strip()
+    dates: List[str] = []
+
+    def _add_created_ts():
+        created_ms = booking.get("createdTime") or (booking.get("auditDetails") or {}).get("createdTime")
+        if isinstance(created_ms, (int, float)) and created_ms > 0:
+            try:
+                dates.append(datetime.fromtimestamp(created_ms / 1000.0, tz=tz).strftime("%Y-%m-%d"))
+            except Exception:
+                pass
+
+    if attr == "createdDate":
+        if booking.get("createdDate"):
+            dates.append(str(booking["createdDate"]).strip()[:10])
+        _add_created_ts()
+    elif attr == "startDate":
+        cart_dates = [str(v).strip()[:10] for v in (booking.get("cartDates") or []) if v]
+        start_val = booking.get("startDate") or (min(cart_dates) if cart_dates else None)
+        if start_val:
+            dates.append(str(start_val).strip()[:10])
+    elif attr == "endDate":
+        cart_dates = [str(v).strip()[:10] for v in (booking.get("cartDates") or []) if v]
+        end_val = booking.get("endDate") or (max(cart_dates) if cart_dates else None)
+        if end_val:
+            dates.append(str(end_val).strip()[:10])
+    else:
+        fields = [booking.get("bookingDate")] if attr == "bookingDate" else [booking.get("bookingDate"), booking.get("startDate"), booking.get("endDate")]
+        for val in fields + list(booking.get("cartDates") or []):
+            if val:
+                dates.append(str(val).strip()[:10])
+        if not dates and booking.get("createdDate"):
+            dates.append(str(booking["createdDate"]).strip()[:10])
+        if not dates:
+            _add_created_ts()
+
+    return [d for d in dates if re.fullmatch(r"\d{4}-\d{2}-\d{2}", d)]
+
+
 def intent_and_ui_node(state: AdvBookingState) -> dict:
     """Processes incoming UI actions, slot choices, file uploads, and control commands.
 
@@ -373,101 +413,57 @@ def intent_and_ui_node(state: AdvBookingState) -> dict:
             MemoryManager.save_long_term_interaction(phone_number=phone_number, role="assistant", content=resp)
             return {"messages": [AIMessage(content=resp)], "draft_booking": {}, "missing_fields": ALL_FIELDS}
 
-    # 4. Past Bookings Shortcut
-    ui_msg = user_msg.lower()
-    is_past_booking = False
-    
-    # Check for direct ADV- ID
-    if "adv-" in ui_msg:  # Direct booking ID. e.g. user typed "status of ADV-1013-0001?"
-        is_past_booking = True
-    elif any(w in ui_msg for w in ["past", "history", "previous", "status", "track", "my advertisement", "my ads", "my application", "specific"]):
-        # e.g. "show my previous bookings" or "track my ad status"
-        is_past_booking = True
-    elif (("my" in ui_msg or "show" in ui_msg or "fetch" in ui_msg or "find" in ui_msg) and "booking" in ui_msg):
-        # e.g. "show my booking" / "find my latest booking" -- combined keyword trigger
-        is_past_booking = True
+    # 4. Operation-driven Record Search (replaces hardcoded keyword detection)
+    user_query_lower = user_msg.lower()
+    is_past_booking_search = (state.get("operation") == "search") or ("adv-" in user_query_lower)
 
-    if user_msg != "continue" and is_past_booking:
-        try:
-            logger.info(f"=====> [PLUGIN: ADV_BOOKING] CALLING LIVE UPYOG API (search_ads) for phone {phone_number} <=====")
-            raw = search_ads(phone_number)
-            
-            # Step C: Extract filters from user text via LLM
-            prompt = build_adv_past_booking_filter_prompt(user_msg=user_msg)
-            
+    if user_msg != "continue" and is_past_booking_search:
+        def _fetch_adv_page(phone, filters, limit, offset, latest, verbose):
+            raw = search_ads(
+                phone,
+                booking_no=filters.get("booking_id"),
+                status=filters.get("status"),
+                latest=latest,
+                limit=limit,
+                offset=offset,
+                verbose=verbose,
+            )
+            return json.loads(raw) if raw else []
+
+        def _format_adv_detail(booking: dict) -> Optional[str]:
             try:
-                if llm:
-                    res = llm.invoke([HumanMessage(content=prompt)])
-                    extracted = json.loads(res.content.strip().replace("```json", "").replace("```", "").strip())
-                else:
-                    extracted = {}
-            except Exception as e:
-                logger.error(f"LLM extraction error: {e}")
-                extracted = {}
-            
-            if not isinstance(extracted, dict):
-                extracted = {}
-            date_str = extracted.get("date_str")
-            booking_id = extracted.get("booking_id")
-            
-            # Step D: Filter by date/ID in Python
-            # e.g. If user asked for bookings on "2026-07-15", we keep only bookings where that date appears
-            if raw and raw != "[]":
-                bookings = json.loads(raw)
-                if date_str or booking_id:
-                    filtered = []
-                    for b in bookings:
-                        b_str = json.dumps(b)
-                        if booking_id and booking_id in b_str:
-                            filtered.append(b)
-                            continue
-                        if date_str and date_str in b_str:
-                            filtered.append(b)
-                            continue
-                    
-                    if not filtered:
-                        raw = "[]"
-                    else:
-                        # Slice to max 5 to prevent token limits
-                        raw = json.dumps(filtered[:5])
-                else:
-                    # User asked for all past bookings without a specific ID/date
-                    # MUST slice to max 5 to prevent crashing the React UI with 50+ bookings!
-                    raw = json.dumps(bookings[:5])
-            
-        except Exception as e:
-            logger.error(f"Past booking filter error: {e}")
-            raw = "[]"
-            
-        if raw == "[]" or not raw:
-            resp = "I couldn't find any recent advertisement bookings matching your request."
-        else:
-            if "detail" in ui_msg.lower():
-                try:
-                    b = json.loads(raw)[0]
-                    resp = f"**Booking No**: {b.get('bookingNo') or b.get('applicationNo') or 'N/A'}\n"
-                    
-                    app_detail = b.get('applicantDetail', {})
-                    resp += f"**Applicant Name**: {app_detail.get('applicantName', 'N/A')}\n"
-                    resp += f"**Mobile No**: {app_detail.get('applicantMobileNo', 'N/A')}\n"
-                    
-                    resp += f"**Booking Date**: {b.get('bookingDate', 'N/A')}\n"
-                    resp += f"**Status**: {b.get('status', 'N/A')}\n"
-                    
-                    addr = b.get('address', {})
-                    addr_str = f"{addr.get('houseNo') or addr.get('doorNo', '')}, {addr.get('streetName','')}, {addr.get('city','')}".strip(', ')
-                    resp += f"**Address**: {addr_str}\n"
-                    
-                    docs = b.get('documents', [])
-                    doc_types = [d.get('documentType', '').split('.')[-1] for d in docs if d.get('documentType')]
-                    resp += f"**Documents Uploaded**: {', '.join(doc_types) if doc_types else 'None'}"
-                except Exception:
-                    resp = f"Here are your recent advertisement bookings:\n<ui-booking-history data='{raw}' />"
-            else:
-                resp = f"Here are your recent advertisement bookings:\n<ui-booking-history data='{raw}' />"
-        MemoryManager.save_long_term_interaction(phone_number=phone_number, role="user", content=user_msg)
-        MemoryManager.save_long_term_interaction(phone_number=phone_number, role="assistant", content=resp)
-        return {"messages": [AIMessage(content=resp)], "draft_booking": draft_booking, "missing_fields": []}
+                applicant = booking.get("applicantDetail", {})
+                address = booking.get("address", {})
+                addr_str = f"{address.get('houseNo') or address.get('doorNo', '')}, {address.get('streetName', '')}, {address.get('city', '')}".strip(", ")
+                doc_types = [d.get("documentType", "").split(".")[-1] for d in booking.get("documents", []) if d.get("documentType")]
+                return (
+                    f"**Booking No**: {booking.get('bookingNo') or booking.get('applicationNo') or 'N/A'}\n"
+                    f"**Applicant Name**: {applicant.get('applicantName', 'N/A')}\n"
+                    f"**Mobile No**: {applicant.get('applicantMobileNo', 'N/A')}\n"
+                    f"**Booking Date**: {booking.get('bookingDate', 'N/A')}\n"
+                    f"**Status**: {booking.get('status', 'N/A')}\n"
+                    f"**Address**: {addr_str}\n"
+                    f"**Documents Uploaded**: {', '.join(doc_types) if doc_types else 'None'}"
+                )
+            except Exception:
+                return None
+
+        return execute_temporal_search(
+            state=state,
+            service_key="adv_booking",
+            cfg=_raw_cfg,
+            llm=llm,
+            fetch_page_fn=_fetch_adv_page,
+            date_extractor=_extract_booking_dates,
+            draft=draft_booking,
+            draft_key="draft_booking",
+            ui_tag="ui-booking-history",
+            input_type="booking_history",
+            record_label="advertisement booking",
+            id_key="booking_id",
+            config_prefix="ads",
+            detail_formatter=_format_adv_detail if "detail" in user_query_lower else None,
+        )
 
     # Pass the state forward without adding any new AIMessages
     return {"draft_booking": draft_booking}
@@ -693,12 +689,19 @@ def extraction_node(state: AdvBookingState):
         ]
     draft_before_llm=dict(draft_booking)
     if user_msg and llm_extractable_fields and llm:
+        # Ensure editable date fields remain updatable even during non-date questions
+        if not did_fast_extract and not draft_booking.get("selected_slots"):
+            for f_item in extractable_fields:
+                if f_item.get("type") == "date" and f_item["id"] not in llm_extractable_fields:
+                    llm_extractable_fields.append(f_item["id"])
         schema_hints = {}
         for f in llm_extractable_fields:
             # Fully automated dynamic hint generation using config.yml definitions
             field_def = next((item for item in FORM_FIELDS if item["id"] == f), None)
             
-            if field_def and field_def.get("mdms"):
+            if f == "nightLight":
+                schema_hints[f] = "Must be exactly 'Yes' or 'No'"
+            elif field_def and field_def.get("mdms"):
                 options = _mdms_get(*field_def["mdms"])
                 if options:
                     schema_hints[f] = f"Extract whatever {field_def.get('label', f)} the user mentioned as text."
@@ -711,17 +714,17 @@ def extraction_node(state: AdvBookingState):
                 )
             elif field_def and field_def.get("type") == "date":
                 schema_hints[f] = "Return the date in YYYY-MM-DD format."
-            elif f == "nightLight":
-                schema_hints[f] = "Must be exactly 'Yes' or 'No'"
             else:
                 schema_hints[f] = FIELD_HINTS.get(f, "relevant value")
         
+        hist_snippets = [str(m.content) for m in messages[-4:] if getattr(m, "content", None)]
         extract_prompt = build_adv_extract_prompt(
             llm_extractable_fields=llm_extractable_fields,
             schema_hints=schema_hints,
             draft_booking=draft_booking,
             last_assistant_msg=last_assistant_msg,
-            user_msg=user_msg
+            user_msg=user_msg,
+            conversation_history=hist_snippets,
         )
         try:
             ext = llm.invoke([SystemMessage(content=extract_prompt)])
@@ -734,6 +737,9 @@ def extraction_node(state: AdvBookingState):
                 extracted_data = json.loads(raw_clean)
             if not isinstance(extracted_data, dict):
                 raise ValueError("Extraction response must be a JSON object")
+            temporal_msg = check_temporal_clarification(extracted_data)
+            if temporal_msg:
+                draft_booking["_temporal_clarification"] = temporal_msg
             for field in llm_extractable_fields:
                 val = extracted_data.get(field)
                 if val is not None and str(val).lower() not in ("null", "none", ""):
@@ -792,40 +798,6 @@ def extraction_node(state: AdvBookingState):
                     elif ui_clean in NIGHTLIGHT_NO_VALUES:
                         draft_booking["nightLight"] = "No"
                         logger.info("[extract_node fallback] Recovered nightLight = No during error")
-
-    # If the bot was waiting for a specific dropdown (MDMS) field and extraction left it empty,
-    # run validate_field on the user's input: accepts similar/fuzzy matches or sets a clear warning.
-    # Skip validation when the input is a service initiation phrase (e.g. "book an adv") so it
-    # cleanly prompts for the dropdown instead of emitting "'book an adv' is not a valid type".
-    if (
-        curr_field
-        and not draft_booking.get(curr_field)
-        and user_msg.strip()
-        and not is_edit_query
-        and not draft_booking.get("_awaiting_confirm")
-        and not is_workflow_initiation(user_msg, "adv_booking")
-    ):
-        curr_def = next((item for item in FORM_FIELDS if item["id"] == curr_field), None)
-        if curr_def and curr_def.get("mdms"):
-            curr_opts = _mdms_get(*curr_def["mdms"])
-            is_valid, err_msg, clean_val = validate_field(
-                curr_def, cleaned_input, draft=draft_booking, valid_options=curr_opts
-            )
-            if is_valid and clean_val:
-                draft_booking[curr_field] = clean_val
-                if curr_field in draft_booking.get("_failed_fields", []):
-                    draft_booking["_failed_fields"].remove(curr_field)
-                draft_booking.get("_field_errors", {}).pop(curr_field, None)
-                logger.info(f"[extract_node] Matched similar/fuzzy option for '{curr_field}': {clean_val}")
-                          # Roll back accidental side-extractions (e.g. address) when the prompted dropdown input was invalid
-            elif err_msg:
-                draft_booking.clear()
-                draft_booking.update(draft_before_llm)
-                draft_booking.setdefault("_failed_fields", [])
-                if curr_field not in draft_booking["_failed_fields"]:
-                    draft_booking["_failed_fields"].append(curr_field)
-                draft_booking.setdefault("_field_errors", {})[curr_field] = err_msg
-                logger.info(f"[extract_node] Invalid option '{user_msg}' for dropdown '{curr_field}': {err_msg}")
             
     # Date constraint enforcement: bookings cannot start today or in the past
     from datetime import datetime, timedelta
@@ -842,17 +814,6 @@ def extraction_node(state: AdvBookingState):
             draft_booking["end_date"] = tomorrow_str
             logger.info(f"[extract_node] end_date was today/past ({e_date}), updated to tomorrow ({tomorrow_str})")
 
-    # Auto-Save to Qdrant Disk Store on every turn if fields are present
-    # Why this is required: Ensures that typing "show my drafts" at any point
-    # immediately finds this active advertisement booking draft in Qdrant!
-    phone_number = state.get("phone_number", "default")
-    if draft_booking and any(v for k, v in draft_booking.items() if not k.startswith("_") and v is not None) and phone_number and phone_number != "default":
-        try:
-            MemoryManager.save_draft_state(phone_number, "adv_booking", draft_booking)
-            logger.info(f"[adv_booking.extract_node] Auto-saved active draft to Qdrant for {phone_number}")
-        except Exception as e:
-            logger.warning(f"[adv_booking.extract_node] Qdrant auto-save draft failed: {e}")
-
     return {"draft_booking": draft_booking}
 
 
@@ -865,6 +826,16 @@ def ask_next_node(state: AdvBookingState):
     messages = state.get("messages", [])
     user_msg = messages[-1].content if messages else ""
     is_hindi = any('ऀ' <= c <= 'ॿ' for c in user_msg)
+
+    temporal_clarification = draft_booking.pop("_temporal_clarification", None)
+    if temporal_clarification:
+        return {
+            "messages": [AIMessage(content=temporal_clarification)],
+            "draft_booking": draft_booking,
+            "missing_fields": [f for f in ALL_FIELDS if not draft_booking.get(f)],
+            "input_type": "text",
+            "options": [],
+        }
 
     # If citizen chose to edit applicant details, ask which specific detail they want to change
     if draft_booking.get("_profile_edit_pending"):

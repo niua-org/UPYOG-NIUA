@@ -1,16 +1,19 @@
 import json
 import logging
 import re
-from typing import Dict, Any, List
+from datetime import datetime
+from typing import Dict, Any, List, Optional
 import os
 import yaml
 
 from langchain_core.messages import SystemMessage, AIMessage, HumanMessage
 from langgraph.graph import StateGraph, END, START
 from services.llm_client import get_unified_chat_model
+from services.temporal_search import execute_temporal_search
 
 from storage.qdrant_manager import MemoryManager, shared_memory
 from prompts.workflow_prompts import (
+    get_timezone,
     build_grievance_extract_prompt,
     build_grievance_question_prompt,
 )
@@ -59,6 +62,8 @@ class GrievanceState(BaseAgentState):
     """
     draft_grievance: Dict[str, Any]
     missing_fields: List[str]
+    operation: Optional[str]
+    search_context: Optional[Dict[str, Any]]
 
 
 # ==========
@@ -203,6 +208,21 @@ def _pgr_localities() -> list:
 # NODES
 # ==========================================
 
+def _extract_complaint_dates(item: dict, date_attribute: Optional[str] = None) -> List[str]:
+    """Extracts YYYY-MM-DD creation date from a complaint record."""
+    c_date = str(item.get("createdDate") or "").strip()[:10]
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", c_date):
+        return [c_date]
+    created_ms = item.get("createdTime")
+    if isinstance(created_ms, (int, float)) and created_ms > 0:
+        tz_name = (_raw_cfg.get("upyog") or {}).get("timezone") or "Asia/Kolkata"
+        try:
+            return [datetime.fromtimestamp(created_ms / 1000.0, tz=get_timezone(tz_name)).strftime("%Y-%m-%d")]
+        except Exception:
+            pass
+    return []
+
+
 # Checks if the user wants to cancel the current complaint or view past complaints
 def intent_and_ui_node(state: GrievanceState):
     """Handle grievance control commands and complaint-history requests.
@@ -278,45 +298,39 @@ def intent_and_ui_node(state: GrievanceState):
     pgr_id_match = re.search(r'(PG-PGR-[\w-]+|PGR-[\w-]+)', user_msg, re.IGNORECASE)
     complaint_id_filter = pgr_id_match.group(1) if pgr_id_match else None
 
-    # Past complaint status check, Complaint ID search, or affirmative response
-    past_kw = [
-        "my complaint", "my complaints", "my grievance", "my grievances",
-        "track", "ticket", "tickets", "status of complaint", "complaint status",
-        "grievance status", "complaint history", "meri shikayat", "view complaint",
-        "view complaints", "show complaint", "show complaints", "latest complaints",
-        "recent complaints", "previous complaints", "past complaints", "list complaints"
-    ]
-    
-    is_past_request = bool(complaint_id_filter) or any(w in ui_lower for w in past_kw) or (
-        ("complaint" in ui_lower or "grievance" in ui_lower or "shikayat" in ui_lower) and
-        any(w in ui_lower for w in ["show", "view", "track", "status", "list", "latest", "recent", "history", "previous", "past", "check", "my", "get"])
-    )
+    is_past_request = (state.get("operation") == "search") or bool(complaint_id_filter)
     if not is_past_request and len(messages) >= 2 and isinstance(messages[-2], AIMessage):
         last_ai_lower = messages[-2].content.lower()
-        if "viewing your complaints" in last_ai_lower or "view your complaints" in last_ai_lower or "complaints" in last_ai_lower:
-            if ui_lower in ["yes", "yeah", "yup", "sure", "ok", "okay", "show", "view", "proceed"]:
-                is_past_request = True
+        if "complaints" in last_ai_lower and ui_lower in ("yes", "yeah", "yup", "sure", "ok", "okay", "show", "view", "proceed"):
+            is_past_request = True
 
     if is_past_request:
-        raw_list = pgr_search_complaints_raw(phone_number, complaint_id=complaint_id_filter)
-        if raw_list and len(raw_list) > 0:
-            raw_json = json.dumps(raw_list)
-            header_text = f"Here are the details for Complaint ID `{complaint_id_filter}`:" if complaint_id_filter else "Here are your recent registered complaints:"
-            resp = f"{header_text}\n<ui-complaint-history data='{raw_json}' />"
-            MemoryManager.save_long_term_interaction(phone_number=phone_number, role="user", content=user_msg)
-            MemoryManager.save_long_term_interaction(phone_number=phone_number, role="assistant", content=resp)
-            return {
-                "messages": [AIMessage(content=resp)],
-                "draft_grievance": draft,
-                "missing_fields": [],
-                "input_type": "complaint_history",
-                "options": raw_list
-            }
-        else:
-            resp = f"No complaint found matching ID **{complaint_id_filter}**." if complaint_id_filter else "No previous complaints found for your account."
-            MemoryManager.save_long_term_interaction(phone_number=phone_number, role="user", content=user_msg)
-            MemoryManager.save_long_term_interaction(phone_number=phone_number, role="assistant", content=resp)
-            return {"messages": [AIMessage(content=resp)], "draft_grievance": draft, "missing_fields": [], "input_type": "text", "options": []}
+        def _fetch_pgr_page(phone, filters, limit, offset, latest, verbose):
+            return pgr_search_complaints_raw(
+                phone,
+                complaint_id=filters.get("complaint_id"),
+                status=filters.get("status"),
+                limit=limit,
+                offset=offset,
+                verbose=verbose,
+            )
+
+        return execute_temporal_search(
+            state=state,
+            service_key="grievance",
+            cfg=_raw_cfg,
+            llm=llm,
+            fetch_page_fn=_fetch_pgr_page,
+            date_extractor=_extract_complaint_dates,
+            draft=draft,
+            draft_key="draft_grievance",
+            ui_tag="ui-complaint-history",
+            input_type="complaint_history",
+            record_label="complaint",
+            id_key="complaint_id",
+            config_prefix="pgr",
+            fallback_id=complaint_id_filter,
+        )
 
     # Pass-through
     return {"draft_grievance": draft}
@@ -808,7 +822,7 @@ def confirm_node(state: GrievanceState):
         "Please reply **Yes** to submit or **No** to cancel.\n"
         "<ui-button options=['Yes', 'No'] />"
     )
-    draft["_awaiting_confirm"] = True
+    draft["_awaiting_confirm"] = True 
 
     MemoryManager.save_long_term_interaction(phone_number=phone_number, role="user", content=user_msg)
     MemoryManager.save_long_term_interaction(phone_number=phone_number, role="assistant", content=summary)

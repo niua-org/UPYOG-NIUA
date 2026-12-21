@@ -33,7 +33,7 @@ from services.voice_service import (
 
 # ============== LLM INTENT CLASSIFIER ==============
 
-def classify_intent(query: str, history: list, lang: str) -> dict:
+def classify_intent(query: str, history: list, lang: str, search_context: Optional[dict] = None, active_workflow: Optional[str] = None) -> dict:
     """Classifies user intent, extracts citizen name, and detects explicit questions.
 
     Args:
@@ -62,7 +62,13 @@ def classify_intent(query: str, history: list, lang: str) -> dict:
         for turn in recent_history
     ])
 
-    classifier_prompt = build_intent_classifier_prompt(query=query, history_text=history_text, lang=lang)
+    classifier_prompt = build_intent_classifier_prompt(
+        query=query,
+        history_text=history_text,
+        lang=lang,
+        search_context=search_context,
+        active_workflow=active_workflow,
+    )
 
     try:
         client = get_llm_client()
@@ -75,13 +81,17 @@ def classify_intent(query: str, history: list, lang: str) -> dict:
                 "emotion": "neutral",
                 "extracted_name": None,
                 "is_question": False,
+                "confidence": None,
+                "needs_clarification": True,
+                "clarification_scope": "routing",
+                "clarification_question": None,
                 "classifier_failed": True,
             }
 
         response = client.chat.completions.create(
             model=GROQ_MODEL,
             messages=[{"role": "user", "content": classifier_prompt}],
-            max_tokens=400,
+            max_tokens=600,
             temperature=0.1
         )
 
@@ -114,6 +124,54 @@ def classify_intent(query: str, history: list, lang: str) -> dict:
         else:
             result["is_question"] = bool(result["is_question"])
 
+        if result.get("intent") in ("adv_status_candidate", "grievance_status_candidate"):
+            result["operation"] = "search"
+            result["is_question"] = False
+        elif not result.get("operation"):
+            if result.get("intent") in ("adv_candidate", "booking_candidate", "grievance_candidate", "adv_confirm", "booking_confirm", "grievance_confirm"):
+                result["operation"] = "create"
+            elif result.get("intent") == "faq":
+                result["operation"] = "faq"
+            else:
+                result["operation"] = "other"
+
+        confidence = result.get("confidence")
+        result["confidence"] = (
+            float(confidence)
+            if type(confidence) in (int, float)
+            and 0 <= confidence <= 1
+            else None
+        )
+        scope = result.get("clarification_scope")
+        if (
+            scope not in ("routing", "field", "none")
+            or result["confidence"] is None
+            or result["intent"] == "unknown"
+            or type(result.get("needs_clarification")) is not bool
+            or (
+                scope == "none"
+                and result.get("needs_clarification")
+            )
+        ):
+            scope = "routing"
+        result["clarification_scope"] = scope
+        result["needs_clarification"] = scope != "none"
+        question = result.get("clarification_question")
+        result["clarification_question"] = (
+            question.strip()
+            if isinstance(question, str) and question.strip()
+            else None
+        )
+        logger.info(
+            "[INTENT CONFIDENCE] intent=%s | operation=%s | "
+            "confidence=%s | needs_clarification=%s | scope=%s",
+            result["intent"],
+            result.get("operation"),
+            result["confidence"],
+            result["needs_clarification"],
+            result["clarification_scope"],
+        )
+
         result["classifier_failed"] = False
         return result
 
@@ -126,6 +184,10 @@ def classify_intent(query: str, history: list, lang: str) -> dict:
             "emotion": "neutral",
             "extracted_name": None,
             "is_question": False,
+            "confidence": None,
+            "needs_clarification": True,
+            "clarification_scope": "routing",
+            "clarification_question": None,
             "classifier_failed": True,
         }
 
@@ -200,9 +262,15 @@ def load_plugins():
 load_plugins()
 
 
-def process_user_message(user_input: str, phone_number: str, session_id: str,
-                         target_workflow: str = "adv_booking",
-                         user_language: str = "en") -> Dict[str, Any]:
+def process_user_message(
+    user_input: str,
+    phone_number: str,
+    session_id: str,
+    target_workflow: str = "adv_booking",
+    user_language: str = "en",
+    operation: Optional[str] = None,
+    search_context: Optional[dict] = None,
+) -> Dict[str, Any]:
     """Dispatches user input to the correct LangGraph plugin workflow (adv_booking, grievance, etc)."""
     intent = target_workflow
     if intent not in workflows:
@@ -212,13 +280,25 @@ def process_user_message(user_input: str, phone_number: str, session_id: str,
     thread_key = phone_number if (phone_number and phone_number != "default") else session_id
     config = {"configurable": {"thread_id": thread_key}}
 
+    graph_payload = {
+        "messages": [HumanMessage(content=user_input)],
+        "phone_number": phone_number,
+        "session_id": session_id,
+        "active_service": intent,
+        "user_language": user_language,
+    }
+    if operation is not None:
+        graph_payload["operation"] = operation
+    if search_context is not None:
+        graph_payload["search_context"] = search_context
+
     try:
         events = target_graph.stream(
-            {"messages": [HumanMessage(content=user_input)], "phone_number": phone_number,
-             "session_id": session_id, "active_service": intent, "user_language": user_language},
+            graph_payload,
             config,
             stream_mode="values"
         )
+        event_list = list(events) if events else []
     except Exception as stream_err:
         logger.error(f"[process_user_message] Workflow error in '{intent}': {stream_err}", exc_info=True)
         return {
@@ -227,12 +307,10 @@ def process_user_message(user_input: str, phone_number: str, session_id: str,
             "input_type": "text",
             "options": []
         }
-    
+
     final_message = None
     graph_input_type = "text"
     graph_options = []
-
-    event_list = list(events) if events else []
     if event_list:
         for ev in event_list:
             if isinstance(ev, dict) and ev.get("messages"):

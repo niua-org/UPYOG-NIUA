@@ -23,7 +23,7 @@ from prompts.intent_prompts import (
 from prompts.workflow_prompts import (
     build_adv_extract_prompt,
     build_adv_question_prompt,
-    build_adv_past_booking_filter_prompt,
+    build_past_record_filter_prompt,
     build_grievance_extract_prompt,
     build_grievance_question_prompt,
     build_address_parser_prompt,
@@ -44,7 +44,7 @@ __all__ = [
     "build_greeting_prompt",
     "build_adv_extract_prompt",
     "build_adv_question_prompt",
-    "build_adv_past_booking_filter_prompt",
+    "build_past_record_filter_prompt",
     "build_grievance_extract_prompt",
     "build_grievance_question_prompt",
     "build_address_parser_prompt",

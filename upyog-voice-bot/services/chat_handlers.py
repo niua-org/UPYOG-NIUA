@@ -1048,6 +1048,9 @@ def is_informational_question(
     )
 
     intent = (intent_data or {}).get("intent", "")
+    operation = (intent_data or {}).get("operation", "")
+    if intent in ("adv_status_candidate", "grievance_status_candidate") or operation == "search":
+        return False
     is_question = bool((intent_data or {}).get("is_question", False))
     return (
         intent == "faq"
@@ -1754,7 +1757,16 @@ def handle_draft_management(intent: str, user_input: str, user_language: str, ph
 # 8. WORKFLOW EXECUTION & TRANSLATION
 # ====================================================================
 
-def execute_workflow_plugin(target_wf: str, user_input: str, user_language: str, phone: str, session_id: str, is_authenticated: bool) -> dict:
+def execute_workflow_plugin(
+    target_wf: str,
+    user_input: str,
+    user_language: str,
+    phone: str,
+    session_id: str,
+    is_authenticated: bool,
+    operation: Optional[str] = None,
+    search_context: Optional[dict] = None,
+) -> dict:
     """Executes target LangGraph plugin workflow with language checks."""
     from services.voice_service import text_to_speech, translate_text
     from services.intent_service import process_user_message
@@ -1770,7 +1782,15 @@ def execute_workflow_plugin(target_wf: str, user_input: str, user_language: str,
             "audio": audio
         }
 
-    agent_res = process_user_message(user_input, phone, session_id, target_workflow=target_wf, user_language=user_language)
+    agent_res = process_user_message(
+        user_input,
+        phone,
+        session_id,
+        target_workflow=target_wf,
+        user_language=user_language,
+        operation=operation,
+        search_context=search_context,
+    )
     resp_content = agent_res.get("response", "")
 
     if user_language == 'en' and any('ऀ' <= c <= 'ॿ' for c in resp_content):
@@ -1986,10 +2006,20 @@ def dispatch_chat_request(
     """
     from services.voice_service import text_to_speech
     from services.intent_service import classify_intent, build_greeting_response
-    from storage.redis_manager import save_user_profile_name
+    from storage.redis_manager import (
+        save_user_profile_name,
+        build_search_context_key,
+        get_search_context,
+        clear_search_context,
+    )
 
     phone = phone_anchor if (phone_anchor and phone_anchor != "default") else session_id
     history_key = phone_anchor if (phone_anchor and phone_anchor != "default") else session_id
+    search_ctx_key = build_search_context_key(phone, session_id)
+
+    if not is_authenticated:
+        clear_search_context(search_ctx_key)
+    search_context = get_search_context(search_ctx_key) if is_authenticated else None
 
     # 0. Pre-NLU : Entity NormalizationMasking, Voice ASR Acoustics, and Closed-Domain Fuzzy Correction
     # Note: working_input is used ONLY for intent classification, fast-path matching, synonym
@@ -2065,7 +2095,57 @@ def dispatch_chat_request(
             "reasoning": "fast-path login claim keyword match"
         }
     else:
-        intent_data = classify_intent(working_input, history, user_language)
+        active_wf = detect_active_workflow(phone, workflows)
+        intent_data = classify_intent(working_input, history, user_language, search_context=search_context, active_workflow=active_wf)
+
+        confidence_cfg = system_config.get("intent_confidence", {})
+        confidence = intent_data.get("confidence")
+        threshold = confidence_cfg.get("threshold", 0.75)
+
+        logger.info(
+            "[CONFIDENCE DEBUG] config_keys=%s",
+            list(system_config.keys())
+        )
+        logger.info(
+            "[CONFIDENCE DEBUG] config=%s | clarification=%s",
+            confidence_cfg,
+            intent_data.get("needs_clarification")
+        )
+
+        scope = intent_data.get("clarification_scope", "routing")
+        if confidence_cfg.get("enabled", False) and not active_wf and (
+            intent_data.get("classifier_failed")
+            or confidence is None
+            or confidence < threshold
+            or scope not in ("field", "none")
+            or (
+                intent_data.get("needs_clarification")
+                and scope != "field"
+            )
+        ):
+            question = (
+                intent_data.get("clarification_question")
+                or confidence_cfg.get("clarification", {}).get(
+                    user_language,
+                    "Could you please clarify your request?",
+                )
+            )
+            if intent_data.get("operation") != "search":
+                clear_search_context(search_ctx_key)
+            logger.info(
+                "[CONFIDENCE ROUTER] action=clarify | intent=%s | confidence=%s | threshold=%s",
+                intent_data.get("intent"),
+                confidence,
+                threshold,
+            )
+            return {
+                "response": question,
+                "lang": user_language,
+                "mode": "faq",
+                "audio": text_to_speech(question, user_language),
+                "input_type": "text",
+                "options": [],
+            }
 
     # 3. Save citizen name if introduction was extracted and passes security validation
     extracted_name = intent_data.get("extracted_name")
@@ -2145,38 +2225,22 @@ def dispatch_chat_request(
     # 4. Active Module & Target Plugin Resolution (Dialogue State First)
     is_question = bool(intent_data.get("is_question", False)) or (intent == "faq")
     config = {"configurable": {"thread_id": phone}}
+    is_search_intent = (
+        intent in ("adv_status_candidate", "grievance_status_candidate")
+        or intent_data.get("operation") == "search"
+    )
     active_plugin, plugin_intent, target_wf = resolve_active_and_target_plugin(
-        working_input, intent, phone, session_id, workflows, services_registry, config, is_question=is_question
+        working_input, intent, phone, session_id, workflows, services_registry, config, is_question=(False if is_search_intent else is_question)
     )
 
     # 5. Service / Workflow Cancellation Intent (adv_cancel, grievance_cancel, booking_cancel)
-    if intent in WORKFLOW_CANCEL_INTENTS:
-        intended_plugin = resolve_plugin_from_intent(intent)
-        is_bare_no = clean_in in ["no", "nope", "nahi", "nahin", "na"]
-        is_mid_form_negation = False
-        if active_plugin and is_bare_no:
-            active_st = workflows[active_plugin].get_state(config)
-            d_key = get_workflow_draft_key(active_plugin)
-            d_val = (active_st.values.get(d_key) if active_st and active_st.values else {}) or {}
-
-            # Only allow global cancel on "no" if they are at the final confirmation step
-            if not d_val.get("_awaiting_confirm"):
-                logger.info(f"[WorkflowCancel] Bare negation '{clean_in}' received mid-form for {active_plugin}. Routing to workflow validation.")
-                target_wf = active_plugin
-                intent = f"{active_plugin}_candidate"
-                is_mid_form_negation=True
-
-        if is_mid_form_negation:
-            pass
-
-        # A newly switched workflow awaiting consent has no filled fields yet, so route cancel to its consent node before the mismatch guard
-        elif intended_plugin and intended_plugin in workflows and ((workflows[intended_plugin].get_state(config).values or {}).get(get_workflow_draft_key(intended_plugin),{}) or {}).get("_consent_pending"):
-            logger.info(f"[WorkflowCancel] '{intended_plugin}' is awaiting consent; routing '{user_input}' to consent node.")
-            return execute_workflow_plugin(intended_plugin, user_input, user_language, phone, session_id, is_authenticated)
+    cancel_intents = {"adv_cancel", "grievance_cancel", "booking_cancel"}
+    if intent in cancel_intents:
+        intended_plugin = "adv_booking" if ("adv" in intent or "booking" in intent) else ("grievance" if "grievance" in intent else None)
 
         # Mismatch guard: If user is actively filling one workflow (e.g. grievance) but classifier
         # emitted a cancel intent for another workflow (e.g. adv_cancel), do NOT wipe the active workflow!
-        elif active_plugin and intended_plugin and active_plugin != intended_plugin:
+        if active_plugin and intended_plugin and active_plugin != intended_plugin:
             logger.warning(
                 f"[WorkflowCancel] Mismatch ignored: user active in '{active_plugin}' but received cancel intent '{intent}' for '{intended_plugin}'."
             )
@@ -2327,16 +2391,45 @@ def dispatch_chat_request(
         return faq_resp
 
     # 10. Explicit Draft Management Operations (Continue, Save, Resume, Delete)
+    if intent == "end_conversation":
+        clear_search_context(search_ctx_key)
     is_draft_op, draft_resp = handle_draft_management(
         intent, user_input, user_language, phone, session_id, active_plugin, workflows, config, system_config=system_config
     )
     if is_draft_op:
         return draft_resp
 
+    # 10b. Pending Search Clarification (before generic FAQ fallback)
+    if (
+        search_context
+        and search_context.get("pending_clarification")
+        and intent not in (
+            "greeting", "out_of_domain", "end_conversation", "login_query", "login_claim",
+            "adv_candidate", "grievance_candidate", "booking_candidate",
+            "grievance_status_candidate", "draft_resume", "draft_delete", "draft_save",
+        )
+    ):
+        search_wf = search_context.get("service") or target_wf or "adv_booking"
+        if search_wf in workflows:
+            logger.info(f"[SearchContext] Routing search clarification follow-up via {search_wf}")
+            return execute_workflow_plugin(
+                search_wf,
+                user_input,
+                user_language,
+                phone,
+                session_id,
+                is_authenticated,
+                operation="search",
+                search_context=search_context,
+            )
+
     # 11. Transactional Workflow Execution (LangGraph Plugins)
-    # Read workflow_intents from system_config (config.yml) with safe fallback
     wf_intents_cfg = (system_config or {}).get("system_messages", {}).get("workflow_intents") or DEFAULT_WORKFLOW_INTENTS
     workflow_intents = set(wf_intents_cfg)
+
+    if search_context and target_wf and search_context.get("service") and target_wf != search_context.get("service"):
+        clear_search_context(search_ctx_key)
+        search_context = None
 
     is_query_question = is_informational_question(working_input, intent_data, system_config=system_config)
 
@@ -2346,78 +2439,26 @@ def dispatch_chat_request(
     )
 
     should_execute_wf = bool(target_wf and target_wf in workflows)
-    if is_query_question or intent == "faq":
+    if (is_query_question or intent == "faq") and not is_search_intent:
         if not has_genuine_tracking_id:
             should_execute_wf = False
-    elif not active_plugin and intent not in workflow_intents and not has_genuine_tracking_id:
+    elif not active_plugin and intent not in workflow_intents and not has_genuine_tracking_id and not is_search_intent:
         should_execute_wf = False
 
     if should_execute_wf:
-
-        # Explicit restart (e.g. "file another complaint", "file a new complaint", "start over")
-        # Citizen explicitly requests a fresh start: delete previous draft and start fresh immediately.
-        pending_menu=get_pending_interruption(phone)
-        is_starting_new_from_menu= bool(pending_menu and pending_menu.get("status")=="starting_new_from_menu")
-        if is_starting_new_from_menu or is_start_new_workflow(clean_in):
-            logger.info(f"[WorkflowInitiation] Explicit restart requested: '{user_input}'. Resetting previous draft for {target_wf}.")
-            try:
-                MemoryManager.delete_draft_state(phone, target_wf)
-            except Exception as e:
-                logger.warning(f"[WorkflowInitiation] Qdrant delete draft failed: {e}")
-            config_update = {"configurable": {"thread_id": phone if (phone and phone != "default") else session_id}}
-            draft_key = get_workflow_draft_key(target_wf)
-            if draft_key and target_wf in workflows:
-                empty_draft = get_workflow_reset_draft(target_wf)
-                workflows[target_wf].update_state(config_update, {draft_key: empty_draft, "missing_fields": [], "messages": []})
-            clear_pending_interruption(phone)
-            return execute_workflow_plugin(target_wf, "start", user_language, phone, session_id, is_authenticated)
-
-        # Generic service initiation (e.g. "file a complaint", "register complaint", "book an ad")
-        # If an active saved draft exists with real filled fields, present the Draft Review Card.
-        if is_generic_service_initiation(clean_in):
-            saved_draft_payload = MemoryManager.get_draft_state(phone, target_wf)
-            existing_draft = saved_draft_payload.get("draft_data", {}) if isinstance(saved_draft_payload, dict) else {}
-            if not existing_draft and target_wf in workflows:
-                st = workflows[target_wf].get_state(config)
-                d_key = get_workflow_draft_key(target_wf)
-                existing_draft = (st.values.get(d_key) if st and st.values else {}) or {}
-
-            has_real_draft = any(
-                v for k, v in existing_draft.items()
-                if not k.startswith("_") and not k.endswith("_code") and v is not None and str(v).strip() != ""
-            )
-
-            if has_real_draft:
-                logger.info(f"[WorkflowInitiation] Intercepting generic initiation for {target_wf} - presenting draft review card.")
-                summary = format_draft_summary(existing_draft, target_wf)
-                if user_language == 'hi':
-                    service_display = "शिकायत" if target_wf == "grievance" else "विज्ञापन बुकिंग"
-                    prompt_msg = f"{summary}\nआपके पास {service_display} के लिए पहले से एक ड्राफ्ट मौजूद है। क्या आप इसे जारी रखना चाहते हैं या नया आवेदन शुरू करना चाहते हैं?"
-                else:
-                    service_display = "Grievance" if target_wf == "grievance" else "Advertisement Booking"
-                    prompt_msg = f"{summary}\nYou have an existing draft for {service_display}. Would you like to continue with your saved draft or start a new application?"
-
-                set_pending_interruption(phone, {
-                    "plugin": target_wf,
-                    "status": "awaiting_initiation_draft_choice",
-                    "draft_data": existing_draft
-                })
-                audio = text_to_speech(prompt_msg, user_language)
-                return {
-                    "response": prompt_msg,
-                    "lang": user_language,
-                    "mode": "agent_active",
-                    "audio": audio,
-                    "input_type": "choice",
-                    "options": ["Continue Application", "Start New Application", "Cancel Draft"],
-                    "show_button": True
-                }
-
+        resolved_op = "search" if is_search_intent else "create"
         logger.info(f"Routing to dynamic plugin: {target_wf}")
         # Note: Pass raw user_input so citizen form answers (addresses, names, complaint descriptions)
         # remain unmutated and preserve exact formatting/spelling.
         return execute_workflow_plugin(
-            target_wf, user_input, user_language, phone, session_id, is_authenticated
+            target_wf,
+            user_input,
+            user_language,
+            phone,
+            session_id,
+            is_authenticated,
+            operation=resolved_op,
+            search_context=search_context,
         )
 
         # Guard: Citizen targeted a workflow plugin that failed to load / is unavailable

@@ -360,7 +360,7 @@ Keep the answer accurate, professional, and helpful.
         response = client.chat.completions.create(
             model=GROQ_MODEL,
             messages=messages,
-            max_tokens=650,
+            max_tokens=400,
             temperature=0.1
         )
         ans = response.choices[0].message.content.strip()

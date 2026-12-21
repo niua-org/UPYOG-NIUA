@@ -69,6 +69,7 @@ class ResilientRedisClient:
     """
     def __init__(self):
         self._memory_store = {}
+        self._memory_expiry = {}
         self._redis = None
         self._is_connected = False
         self._last_connect_attempt = 0
@@ -143,40 +144,63 @@ class ResilientRedisClient:
             except Exception:
                 pass
 
+    def _evict_if_expired(self, key) -> bool:
+        exp = self._memory_expiry.get(key)
+        if exp is not None and time.monotonic() >= exp:
+            self._memory_store.pop(key, None)
+            self._memory_expiry.pop(key, None)
+            return True
+        return False
+
     def get(self, key):
         self._ensure_connection()
         if self._is_connected and self._redis:
             try:
-                val = self._redis.get(key)
-                if val is not None:
+                # Read value and remaining lifetime atomically, including writes from other pods.
+                started = time.monotonic()
+                try:
+                    with self._redis.pipeline(transaction=True) as pipe:
+                        pipe.get(key)
+                        pipe.pttl(key)
+                        val, ttl_ms = pipe.execute()
+                except redis.exceptions.ResponseError:
+                    # Some proxies disallow transactions. Serve GET without caching an unknown TTL.
+                    val, ttl_ms = self._redis.get(key), None
+
+                if val is None or ttl_ms in (None, -2, 0):
+                    self._memory_store.pop(key, None)
+                    self._memory_expiry.pop(key, None)
+                else:
                     self._memory_store[key] = val
-                    logger.debug(f"[Redis.get] Hit Redis for key='{key}' (len={len(val)} bytes)")
-                    return val
-                logger.debug(f"[Redis.get] Key not found in Redis: '{key}'")
+                    if ttl_ms == -1:  # Persistent Redis key
+                        self._memory_expiry.pop(key, None)
+                    else:
+                        self._memory_expiry[key] = started + ttl_ms / 1000
+                return val
             except Exception as e:
                 self._is_connected = False
                 logger.warning(f"[Redis.get] Redis failed for key='{key}', fallback to memory store: {e}")
-        
+
+        if self._evict_if_expired(key):
+            return None
         val = self._memory_store.get(key)
-        if isinstance(val, str):
-            return val.encode('utf-8')
-        return val
+        return val.encode('utf-8') if isinstance(val, str) else val
 
     def set(self, key, value, ex=None):
         raw_val = value.encode('utf-8') if isinstance(value, str) else value
         self._memory_store[key] = raw_val
-        
+        if ex is not None:
+            self._memory_expiry[key] = time.monotonic() + float(ex)
+        else:
+            self._memory_expiry.pop(key, None)
+
         self._ensure_connection()
         if self._is_connected and self._redis:
             try:
-                res = self._redis.set(key, value, ex=ex)
-                logger.debug(f"[Redis.set] Key='{key}' set in Redis (ex={ex})")
-                return res
+                return self._redis.set(key, value, ex=ex)
             except Exception as e:
                 self._is_connected = False
                 logger.warning(f"[Redis.set] Redis failed for key='{key}', saved to memory store: {e}")
-        else:
-            logger.debug(f"[Redis.set] Saved key='{key}' to in-memory store (ex={ex})")
         return True
 
     def setex(self, key, ttl, value):
@@ -184,6 +208,7 @@ class ResilientRedisClient:
 
     def delete(self, key):
         self._memory_store.pop(key, None)
+        self._memory_expiry.pop(key, None)
         self._ensure_connection()
         if self._is_connected and self._redis:
             try:
@@ -203,15 +228,18 @@ class ResilientRedisClient:
             except Exception as e:
                 self._is_connected = False
                 logger.warning(f"[Redis] scan_iter('{match}') fallback to memory: {e}")
-        
+
         pattern = match or "*"
         for k in list(self._memory_store.keys()):
+            if self._evict_if_expired(k):
+                continue
             k_str = k.decode('utf-8') if isinstance(k, bytes) else str(k)
             if fnmatch.fnmatch(k_str, pattern):
                 yield k_str.encode('utf-8')
 
     def incr(self, key):
         self._ensure_connection()
+        self._evict_if_expired(key)
         current = 0
         val = self._memory_store.get(key)
         if val is not None:
@@ -231,21 +259,26 @@ class ResilientRedisClient:
         return current
 
     def expire(self, key, ttl):
+        if key in self._memory_store:
+            self._memory_expiry[key] = time.monotonic() + float(ttl)
         self._ensure_connection()
         if self._is_connected and self._redis:
             try:
                 return self._redis.expire(key, ttl)
             except Exception as e:
                 self._is_connected = False
-        return True
+                logger.warning(f"[Redis] expire('{key}') fallback to memory: {e}")
+        return key in self._memory_store
 
     def ping(self):
+        self._ensure_connection()
         if self._is_connected and self._redis:
             try:
-                return self._redis.ping()
+                return bool(self._redis.ping())
             except Exception:
-                return True
-        return True
+                self._is_connected = False
+                return False
+        return False
 
     def close(self):
         if self._redis:
@@ -413,3 +446,46 @@ def get_user_from_redis_token(token: str) -> Optional[dict]:
     except Exception as e:
         logger.warning(f"[Redis] Could not fetch user from access_token:{token[:8]}...: {e}")
     return None
+
+
+def build_search_context_key(phone_or_user: str, session_id: str) -> str:
+    """Builds a session-isolated search-context key."""
+    sess = str(session_id or "default")
+    if phone_or_user and phone_or_user != "default":
+        return f"{phone_or_user}:{sess}"
+    return sess
+
+
+def save_search_context(session_key: str, ctx: dict, ttl: int = 1800) -> bool:
+    """Stores session-scoped record search context separately from application drafts."""
+    if not session_key or not isinstance(ctx, dict):
+        return False
+    try:
+        r_client.setex(f"search_context:{session_key}", ttl, json.dumps(ctx))
+        return True
+    except Exception as e:
+        logger.error(f"[Redis] Error saving search context for {session_key}: {e}")
+        return False
+
+
+def get_search_context(session_key: str) -> Optional[dict]:
+    """Retrieves session-scoped record search context."""
+    if not session_key:
+        return None
+    try:
+        raw = r_client.get(f"search_context:{session_key}")
+        if raw:
+            parsed = json.loads(raw.decode("utf-8") if isinstance(raw, bytes) else raw)
+            return parsed if isinstance(parsed, dict) else None
+    except Exception as e:
+        logger.error(f"[Redis] Error fetching search context for {session_key}: {e}")
+    return None
+
+
+def clear_search_context(session_key: str):
+    """Deletes session-scoped record search context."""
+    if session_key:
+        try:
+            r_client.delete(f"search_context:{session_key}")
+        except Exception as e:
+            logger.error(f"[Redis] Error clearing search context for {session_key}: {e}")

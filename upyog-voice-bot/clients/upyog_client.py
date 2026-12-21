@@ -775,19 +775,34 @@ def upload_to_filestore(file_name: str, file_data_base64: str, token: str, base_
 # ADVERTISEMENT BOOKING APIS & MDMS
 # ==============================================================
 
-def search_ads(mobile_number: str, booking_no: str = None, status: str = None, latest: bool = False, base_url: Optional[str] = None) -> str:
+def search_ads(
+    mobile_number: str,
+    booking_no: str = None,
+    status: str = None,
+    latest: bool = False,
+    base_url: Optional[str] = None,
+    limit: Optional[int] = None,
+    offset: Optional[int] = None,
+    verbose: bool = True,
+) -> str:
     """Searches UPYOG database for past advertisement bookings using the citizen's mobile number."""
-    logger.info(f"[search_ads] Called with mobile_number={mobile_number}, booking_no={booking_no}, status={status}, latest={latest}")
+    eff_limit = limit if limit is not None else _sd.get("ads_limit")
+    eff_offset = offset if offset is not None else _sd.get("ads_offset")
+    if verbose:
+        logger.info(
+            f"[search_ads] Called with mobile_number={mobile_number}, booking_no={booking_no}, "
+            f"status={status}, latest={latest}, limit={eff_limit}, offset={eff_offset}"
+        )
     b_url = get_current_base_url(base_url)
     env_cfg = get_current_environment_config(b_url)
     tenant_id = env_cfg.get("tenant_id") or MDMS_TENANT_ID
     url = (
         f"{b_url}{_ep.get('search_ads')}"
         f"?tenantId={tenant_id}"
-        f"&limit={_sd.get('ads_limit')}"
+        f"&limit={eff_limit}"
         f"&sortOrder={_sd.get('ads_sort_order')}"
         f"&sortBy={_sd.get('ads_sort_by')}"
-        f"&offset={_sd.get('ads_offset')}"
+        f"&offset={eff_offset}"
         f"&mobileNumber={mobile_number}"
     )
     if booking_no:
@@ -798,30 +813,51 @@ def search_ads(mobile_number: str, booking_no: str = None, status: str = None, l
     payload = {"RequestInfo": api_client.get_request_info(mobile_number)}
     try:
         data = api_client.post(url, payload)
-        bookings = data.get("bookingApplication", [])
-        logger.info(f"[search_ads] Successfully retrieved {len(bookings)} bookings for {mobile_number}")
+        bookings = data.get("bookingApplication")
+        if data.get("Errors") or data.get("error") or not isinstance(bookings, list):
+            raise ValueError("Invalid booking search response")
+        if verbose:
+            logger.info(f"[search_ads] Successfully retrieved {len(bookings)} bookings for {mobile_number}")
         if latest and bookings:
             bookings = [bookings[0]]
 
         optimized = []
         for b in bookings:
+            cart_items = [c for c in (b.get("cartDetails") or []) if isinstance(c, dict)]
+            cart_dates = sorted({str(c["bookingDate"]).strip() for c in cart_items if c.get("bookingDate")})
+            primary_booking_date = (cart_items[0].get("bookingDate") if cart_items else None) or (cart_dates[0] if cart_dates else None)
+            created_ms = (b.get("auditDetails") or {}).get("createdTime")
+            created_date = None
+            if isinstance(created_ms, (int, float)) and created_ms > 0:
+                try:
+                    created_date = (datetime.utcfromtimestamp(created_ms / 1000.0) + timedelta(hours=5, minutes=30)).strftime("%Y-%m-%d")
+                except Exception:
+                    created_date = None
+
+            applicant = b.get("applicantDetail") or {}
+            address = b.get("address") or {}
             optimized.append({
                 "bookingNo":     b.get("bookingNo"),
                 "applicationNo": b.get("applicationNo"),
-                "bookingDate":   (b.get("cartDetails") or [{}])[0].get("bookingDate"),
+                "bookingDate":   primary_booking_date,
+                "cartDates":     cart_dates,
+                "startDate":     cart_dates[0] if cart_dates else None,
+                "endDate":       cart_dates[-1] if cart_dates else None,
+                "createdTime":   created_ms,
+                "createdDate":   created_date,
                 "status":        b.get("bookingStatus"),
                 "applicantDetail": {
-                    "applicantName":     b.get("applicantDetail", {}).get("applicantName"),
-                    "applicantMobileNo": b.get("applicantDetail", {}).get("applicantMobileNo")
+                    "applicantName":     applicant.get("applicantName"),
+                    "applicantMobileNo": applicant.get("applicantMobileNo")
                 },
                 "address": {
-                    "houseNo":    b.get("address", {}).get("houseNo"),
-                    "streetName": b.get("address", {}).get("streetName"),
-                    "city":       b.get("address", {}).get("city")
+                    "houseNo":    address.get("houseNo"),
+                    "streetName": address.get("streetName"),
+                    "city":       address.get("city")
                 },
                 "documents": [
                     {"documentType": d.get("documentType")}
-                    for d in b.get("documents", [])
+                    for d in (b.get("documents") or []) if isinstance(d, dict)
                 ]
             })
         return json.dumps(optimized)
@@ -1340,7 +1376,15 @@ def pgr_create_complaint(complaint_json: str, base_url: Optional[str] = None) ->
         )
 
 
-def pgr_search_complaints_raw(phone_anchor: str = None, complaint_id: str = None, base_url: Optional[str] = None) -> list:
+def pgr_search_complaints_raw(
+    phone_anchor: str = None,
+    complaint_id: str = None,
+    base_url: Optional[str] = None,
+    limit: Optional[int] = None,
+    offset: Optional[int] = None,
+    status: Optional[str] = None,
+    verbose: bool = True,
+) -> list:
     """Fetches raw JSON list of past complaints from UPYOG server for UI rendering."""
     try:
         b_url = get_current_base_url(base_url)
@@ -1354,13 +1398,20 @@ def pgr_search_complaints_raw(phone_anchor: str = None, complaint_id: str = None
         user_info = req_info.get("userInfo", {})
         tenant_id = user_info.get("tenantId") or env_cfg.get("tenant_id") or MDMS_TENANT_ID
         mobile = user_info.get("mobileNumber") or (phone_number if phone_number != "default" else "9999999999")
-        
+
         url = f"{b_url}{_ep.get('pgr_search', '/pgr-services/v2/request/_search')}?tenantId={tenant_id}"
         if complaint_id and ("PG-PGR" in complaint_id.upper() or "PGR" in complaint_id.upper()):
             url += f"&serviceRequestId={complaint_id.strip()}"
         else:
             url += f"&mobileNumber={mobile}"
-        
+        if status:
+            url += f"&status={status}"
+        if limit is not None:
+            url += f"&limit={limit}&offset={offset or 0}"
+
+        if verbose:
+            logger.info(f"[pgr_search_complaints] Called with mobile={mobile}, complaint_id={complaint_id}, status={status}, limit={limit}, offset={offset}")
+
         data = api_client.post(url, {"RequestInfo": req_info})
         sw_list = data.get("ServiceWrappers", [])
 
@@ -1377,35 +1428,41 @@ def pgr_search_complaints_raw(phone_anchor: str = None, complaint_id: str = None
             svc = sw.get("service", {})
             req_id = svc.get("serviceRequestId", "N/A")
             service_code = svc.get("serviceCode", "N/A")
-            status = svc.get("applicationStatus") or svc.get("status") or "Submitted"
+            rec_status = svc.get("applicationStatus") or svc.get("status") or "Submitted"
             created_time = svc.get("auditDetails", {}).get("createdTime")
-            filed_on = "N/A"
-            if created_time:
+            filed_on, created_date = "N/A", None
+            if isinstance(created_time, (int, float)) and created_time > 0:
                 try:
-                    from datetime import datetime
-                    filed_on = datetime.fromtimestamp(created_time / 1000).strftime("%d %b %Y")
+                    dt_ist = datetime.utcfromtimestamp(created_time / 1000.0) + timedelta(hours=5, minutes=30)
+                    filed_on = dt_ist.strftime("%d %b %Y")
+                    created_date = dt_ist.strftime("%Y-%m-%d")
                 except Exception:
                     pass
             addr = svc.get("address", {})
             loc_name = addr.get("locality", {}).get("name") or addr.get("city") or "N/A"
-            
+
             if complaint_id:
                 cid_clean = complaint_id.lower().strip()
                 if cid_clean not in req_id.lower() and cid_clean not in service_code.lower():
                     continue
+            if status and status.strip().lower() != rec_status.strip().lower():
+                continue
 
             results.append({
                 "serviceRequestId": req_id,
                 "bookingNo": req_id,
                 "serviceCode": service_code,
-                "status": status,
-                "applicationStatus": status,
+                "status": rec_status,
+                "applicationStatus": rec_status,
                 "filed_on": filed_on,
                 "bookingDate": filed_on,
-                "locality": loc_name
+                "createdDate": created_date,
+                "createdTime": created_time,
+                "locality": loc_name,
             })
 
-        return results[:4]
+        results.sort(key=lambda r: r.get("createdTime") or 0, reverse=True)
+        return results[:limit] if limit is not None else results[:4]
     except Exception as e:
         logger.error(f"[pgr_search_complaints_raw] error: {e}")
         return []
