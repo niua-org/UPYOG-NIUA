@@ -1,6 +1,6 @@
 import React, { useCallback, useMemo, useEffect, useState } from "react"
 import { useForm, Controller } from "react-hook-form";
-import { TextInput, SubmitBar, LinkLabel, ActionBar, CloseSvg, DatePicker, CardLabelError, SearchForm, SearchField, Dropdown, Table, Card, MobileNumber, Loader, CardText, Header } from "@nudmcdgnpm/digit-ui-react-components";
+import { TextInput, SubmitBar, DatePicker, CardLabelError, SearchForm, SearchField, Dropdown, Table, Card, MobileNumber, Loader } from "@nudmcdgnpm/digit-ui-react-components";
 import { Link } from "react-router-dom";
 
 /** The SVSearchApplication component renders the input fields and table with its data
@@ -116,7 +116,8 @@ const SVSearchApplication = ({ tenantId, isLoading, t, onSubmit, data, count, se
         {
             Header: t("SV_APPLICATION_STATUS"),
             Cell: ({ row }) => {
-                return GetCell(`${row?.original?.["applicationStatus"]}`)
+                const status = row.original?.applicationStatus;
+                return <span className="sv-inbox-status" data-status={status} title={status}>{String(status)}</span>;
             },
             disableSortBy: true,
         },
@@ -147,18 +148,20 @@ const SVSearchApplication = ({ tenantId, isLoading, t, onSubmit, data, count, se
     return <React.Fragment>
 
         {/* Following are the input fields which renders in the search application page and takes input for the parameters to search */}
-        <div>
-            <Header>{t("SV_SEARCH_APPLICATIONS")}</Header>
-            < Card className={"card-search-heading"}>
-                <span style={{ color: "#505A5F" }}>{t("Provide at least one parameter to search for an application")}</span>
-            </Card>
-            <SearchForm onSubmit={onSubmit} handleSubmit={handleSubmit}>
+        <div className="sv-application-page sv-application-search">
+            <header className="sv-application-heading">
+                <h1>{t("SV_SEARCH_APPLICATIONS")}</h1>
+                <p>{t("SV_SEARCH_APPLICATION_HELP")}</p>
+            </header>
+            <SearchForm className="sv-application-search-form" onSubmit={onSubmit} handleSubmit={handleSubmit}>
                 <SearchField>
                     <label>{t("SV_APPLICATION_NUMBER")}</label>
                     <Controller
                         control={control}
                         name="applicationNumber"
-                        render={({ field }) => <TextInput {...field} />}
+                        render={({ field }) => (
+                            <TextInput {...field} placeholder={t("SV_ENTER_APPLICATION_NUMBER")} />
+                        )}
                     />
                 </SearchField>
 
@@ -184,12 +187,15 @@ const SVSearchApplication = ({ tenantId, isLoading, t, onSubmit, data, count, se
                         render={({ field }) => (
                             <MobileNumber
                                 {...field}
+                                placeholder={t("SV_ENTER_MOBILE_NUMBER")}
                                 type="number"
                                 componentInFront={<div className="employee-card-input employee-card-input--front">+91</div>}
                             />
                         )}
                     />
-                    <CardLabelError>{formState?.errors?.["mobileNumber"]?.message}</CardLabelError>
+                    {formState.errors.mobileNumber?.message && (
+                        <CardLabelError>{formState.errors.mobileNumber.message}</CardLabelError>
+                    )}
                 </SearchField>
                 <SearchField>
                     <label>{t("SV_FROM_DATE")}</label>
@@ -220,6 +226,7 @@ const SVSearchApplication = ({ tenantId, isLoading, t, onSubmit, data, count, se
                                 onBlur={field.onBlur}
                                 option={vendingTypeOptions}
                                 optionKey="i18nKey"
+                                placeholder={t("CS_COMMON_SELECT")}
                                 t={t}
                                 disable={false}
                             />
@@ -239,6 +246,7 @@ const SVSearchApplication = ({ tenantId, isLoading, t, onSubmit, data, count, se
                                 select={field.onChange}
                                 option={allCities}
                                 optionKey="i18nKey"
+                                placeholder={t("CS_COMMON_SELECT")}
                                 t={t}
                                 disable={false}
                             />
@@ -258,6 +266,7 @@ const SVSearchApplication = ({ tenantId, isLoading, t, onSubmit, data, count, se
                                 onBlur={field.onBlur}
                                 option={paymentStatusOptions}
                                 optionKey="i18nKey"
+                                placeholder={t("CS_COMMON_SELECT")}
                                 t={t}
                                 disable={false}
                             />
@@ -277,6 +286,7 @@ const SVSearchApplication = ({ tenantId, isLoading, t, onSubmit, data, count, se
                                 onBlur={field.onBlur}
                                 option={renewalStatusOptions}
                                 optionKey="i18nKey"
+                                placeholder={t("CS_COMMON_SELECT")}
                                 t={t}
                                 disable={false}
                             />
@@ -284,32 +294,28 @@ const SVSearchApplication = ({ tenantId, isLoading, t, onSubmit, data, count, se
                     />
                 </SearchField>
 
-                {/* Empty Field added for the formatting of the form */}
-                <SearchField></SearchField>
-                <SearchField className="submit">
-                    <SubmitBar label={t("ES_COMMON_SEARCH")} submit />
-                    <p style={{ marginTop: "10px" }}
-                        onClick={() => {
-                            reset({
-                                applicationNumber: "",
-                                fromDate: "",
-                                toDate: "",
-                                mobileNumber: "",
-                                status: "",
-                                vendingLocality: null,
-                                vendingType: null,
-                                paymentStatus: null,
-                                renewalStatus: null,
-                                offset: 0,
-                                limit: 10,
-                                sortBy: "commencementDate",
-                                sortOrder: "DESC",
-
-                            });
-                            setShowToast(null);
-                            previousPage();
-                        }}>{t(`ES_COMMON_CLEAR_ALL`)}</p>
-                </SearchField>
+                <div className="sv-application-search-actions">
+                    <button type="button" className="sv-application-button" onClick={() => {
+                        reset({
+                            applicationNumber: "",
+                            fromDate: "",
+                            toDate: "",
+                            mobileNumber: "",
+                            status: "",
+                            vendingLocality: null,
+                            vendingType: null,
+                            paymentStatus: null,
+                            renewalStatus: null,
+                            offset: 0,
+                            limit: 10,
+                            sortBy: "commencementDate",
+                            sortOrder: "DESC",
+                        });
+                        setShowToast(null);
+                        previousPage();
+                    }}>{t("ES_COMMON_CLEAR_ALL")}</button>
+                    <SubmitBar className="sv-application-button sv-application-primary" label={t("ES_COMMON_SEARCH")} submit />
+                </div>
             </SearchForm>
             {!isLoading && data?.display ? <Card style={{ marginTop: 20 }}>
                 {
@@ -323,29 +329,24 @@ const SVSearchApplication = ({ tenantId, isLoading, t, onSubmit, data, count, se
                 }
             </Card>
                 // Displaying the data in the table if data is stopped loading and its fetched
-                : (!isLoading && data !== "" ? <Table
-                    t={t}
-                    data={data}
-                    totalRecords={count}
-                    columns={columns}
-                    getCellProps={(cellInfo) => {
-                        return {
-                            style: {
-                                minWidth: cellInfo.column.Header === t("SV_INBOX_APPLICATION_NO") ? "240px" : "",
-                                padding: "20px 18px",
-                                fontSize: "16px"
-                            },
-                        };
-                    }}
-                    onPageSizeChange={onPageSizeChange}
-                    currentPage={getValues("offset") / getValues("limit")}
-                    onNextPage={nextPage}
-                    onPrevPage={previousPage}
-                    pageSizeLimit={getValues("limit")}
-                    onSort={onSort}
-                    disableSort={false}
-                    sortParams={[{ id: getValues("sortBy"), desc: getValues("sortOrder") === "DESC" ? true : false }]}
-                /> : data !== "" || isLoading && <Loader />)}
+                : (!isLoading && data !== "" ? <section className="sv-application-results">
+                    <h2>{t("SV_SEARCH_RESULTS")}</h2>
+                    <Table
+                        t={t}
+                        data={data}
+                        totalRecords={count}
+                        columns={columns}
+                        getCellProps={() => ({})}
+                        onPageSizeChange={onPageSizeChange}
+                        currentPage={getValues("offset") / getValues("limit")}
+                        onNextPage={nextPage}
+                        onPrevPage={previousPage}
+                        pageSizeLimit={getValues("limit")}
+                        onSort={onSort}
+                        disableSort={false}
+                        sortParams={[{ id: getValues("sortBy"), desc: getValues("sortOrder") === "DESC" ? true : false }]}
+                    />
+                </section> : data !== "" || isLoading && <Loader />)}
         </div>
     </React.Fragment>
 }

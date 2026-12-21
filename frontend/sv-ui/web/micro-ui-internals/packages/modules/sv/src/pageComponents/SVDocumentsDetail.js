@@ -451,7 +451,7 @@ function SVDocuments({ t, document: doc, setDocuments, setPendingUploads, setErr
   return (
     <div className="sv-booking-document" style={{ marginBottom: "24px" }}>
       <LabelFieldPair>
-        <CardLabel className="card-label-smaller" style={{ whiteSpace: "normal", width: user?.type === "EMPLOYEE" ? "30%" : "100%" }}>
+        <CardLabel className="card-label-smaller" style={{ whiteSpace: "normal", width: !inAccordion && user?.type === "EMPLOYEE" ? "30%" : "100%" }}>
           {groupLabel} {doc.required && <span className="astericColor">*</span>}
           {familyPhoto && <small className="sv-booking-document-note">{t("SV_ONLY_JPEG_PNG_ALLOWED")}</small>}
         </CardLabel>
@@ -460,7 +460,7 @@ function SVDocuments({ t, document: doc, setDocuments, setPendingUploads, setErr
           selected={selectedDocument}
           select={selectDocument}
           disable={isUploading}
-          style={{ width: user?.type === "EMPLOYEE" ? "50%" : "100%" }}
+          style={{ width: !inAccordion && user?.type === "EMPLOYEE" ? "50%" : "100%" }}
           option={options}
           optionKey="i18nKey"
           t={t}
@@ -468,7 +468,7 @@ function SVDocuments({ t, document: doc, setDocuments, setPendingUploads, setErr
         />
       </LabelFieldPair>
       <LabelFieldPair>
-        <div className="field sv-booking-document-upload" style={{ marginLeft: user?.type === "EMPLOYEE" ? "30%" : null }}>
+        <div className="field sv-booking-document-upload" style={{ marginLeft: !inAccordion && user?.type === "EMPLOYEE" ? "30%" : null }}>
           {inAccordion ? (
             <div className="sv-booking-upload-control" data-disabled={!canUpload}>
               {canUpload && (

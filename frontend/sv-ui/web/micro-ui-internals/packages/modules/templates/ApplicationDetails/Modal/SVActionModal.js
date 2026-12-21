@@ -26,9 +26,9 @@ const Close = () => (
 
 const CloseBtn = (props) => {
   return (
-    <div className="icon-bg-secondary" onClick={props.onClick}>
+    <button type="button" className="sv-workflow-close" aria-label={props.label} onClick={props.onClick}>
       <Close />
-    </div>
+    </button>
   );
 };
 
@@ -208,12 +208,12 @@ const ActionModal = ({ t, action, tenantId, state, id, closeModal, submitAction,
   return action && config.form ? (
     <Modal
       headerBarMain={<Heading label={t(config.label.heading)} />}
-      headerBarEnd={<CloseBtn onClick={closeModal} />}
+      headerBarEnd={<CloseBtn label={t("CS_COMMON_CLOSE", { defaultValue: "Close" })} onClick={closeModal} />}
       actionCancelLabel={t(config.label.cancel)}
       actionCancelOnSubmit={closeModal}
       actionSaveLabel={t(config.label.submit)}
       actionSaveOnSubmit={() => { }}
-      formId="modal-action"
+      formId="sv-workflow-action"
       isDisabled={(action?.docUploadRequired && !uploadedFile && !comment) || !comment}
     >
 
@@ -224,7 +224,7 @@ const ActionModal = ({ t, action, tenantId, state, id, closeModal, submitAction,
         childrenAtTheBottom
         onSubmit={submit}
         defaultValues={defaultValues}
-        formId="modal-action"
+        formId="sv-workflow-action"
         onFormValueChange={(setValue, values) => {
           setComment(values?.comments);
         }}
