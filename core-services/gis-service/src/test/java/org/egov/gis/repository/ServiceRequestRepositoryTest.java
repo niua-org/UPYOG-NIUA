@@ -23,6 +23,9 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+/**
+ * Tests {@link org.egov.gis.repository.ServiceRequestRepository} error mapping with a mocked {@code RestTemplate}.
+ */
 @ExtendWith(MockitoExtension.class)
 class ServiceRequestRepositoryTest {
 
@@ -36,6 +39,7 @@ class ServiceRequestRepositoryTest {
         repository = new ServiceRequestRepository(restTemplate, new ObjectMapper());
     }
 
+    /** Verifies fetchResult returns the response body when the downstream call succeeds. */
     @Test
     void fetchResult_success_returnsOptionalWithBody() {
         StringBuilder uri = new StringBuilder("http://localhost/property/_search");
@@ -49,6 +53,7 @@ class ServiceRequestRepositoryTest {
         assertThat(result).containsSame(response);
     }
 
+    /** Verifies fetchResult returns an empty optional when the response body is null. */
     @Test
     void fetchResult_nullBody_returnsEmptyOptional() {
         StringBuilder uri = new StringBuilder("http://localhost/property/_search");
@@ -57,6 +62,7 @@ class ServiceRequestRepositoryTest {
         assertThat(repository.fetchResult(uri, Map.of())).isEmpty();
     }
 
+    /** Verifies fetchResult propagates HTTP client errors as ServiceCallException. */
     @Test
     void fetchResult_httpClientError_throwsServiceCallException() {
         StringBuilder uri = new StringBuilder("http://localhost/property/_search");
@@ -72,6 +78,7 @@ class ServiceRequestRepositoryTest {
                 .isInstanceOf(ServiceCallException.class);
     }
 
+    /** Verifies fetchResult wraps unexpected exceptions as CustomException. */
     @Test
     void fetchResult_genericException_wrapsAsCustomException() {
         StringBuilder uri = new StringBuilder("http://localhost/property/_search");

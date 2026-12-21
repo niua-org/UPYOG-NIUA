@@ -9,8 +9,12 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 
+/**
+ * Covers {@link GisServiceApplication#main(String[])} without starting a full Spring context.
+ */
 class GisServiceApplicationTest {
 
+    /** Verifies main delegates to SpringApplication.run. */
     @Test
     void main_delegatesToSpringApplicationRun() {
         ConfigurableApplicationContext context = mock(ConfigurableApplicationContext.class);
@@ -24,6 +28,7 @@ class GisServiceApplicationTest {
         }
     }
 
+    /** Verifies the default constructor instantiates the application class. */
     @Test
     void defaultConstructor_instantiatesApplicationClass() {
         assertThat(new GisServiceApplication()).isNotNull();

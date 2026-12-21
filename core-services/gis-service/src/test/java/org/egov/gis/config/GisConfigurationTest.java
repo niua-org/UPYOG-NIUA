@@ -4,8 +4,10 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+/** Verifies {@link GisConfiguration} property and asset endpoint accessors. */
 class GisConfigurationTest {
 
+    /** Verifies builder, getters, setters, and no-args constructor for host and search endpoints. */
     @Test
     void builderAndAccessors_roundTripPropertyAndAssetEndpoints() {
         assertThat(GisConfiguration.builder().propertyHost("h").toString()).contains("propertyHost");

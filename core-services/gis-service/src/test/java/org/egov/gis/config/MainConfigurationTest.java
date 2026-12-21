@@ -7,8 +7,10 @@ import org.springframework.web.client.RestTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+/** Verifies timezone setup and Spring beans from {@link MainConfiguration}. */
 class MainConfigurationTest {
 
+    /** Verifies initialize sets the JVM default time zone from configuration. */
     @Test
     void initialize_setsJvmDefaultTimeZone() {
         MainConfiguration configuration = new MainConfiguration();
@@ -19,6 +21,7 @@ class MainConfigurationTest {
         assertThat(java.util.TimeZone.getDefault().getID()).isEqualTo("UTC");
     }
 
+    /** Verifies restTemplate bean registers at least one HTTP message converter. */
     @Test
     void restTemplate_usesCustomJacksonMessageConverter() {
         MainConfiguration configuration = new MainConfiguration();
@@ -29,6 +32,7 @@ class MainConfigurationTest {
         assertThat(restTemplate.getMessageConverters()).isNotEmpty();
     }
 
+    /** Verifies objectMapper bean does not fail on unknown JSON properties. */
     @Test
     void objectMapper_disablesUnknownProperties() {
         MainConfiguration configuration = new MainConfiguration();

@@ -5,8 +5,10 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+/** Verifies OpenAPI metadata from {@link SwaggerConfiguration}. */
 class SwaggerConfigurationTest {
 
+    /** Verifies gisServiceOpenAPI sets title, version, and description. */
     @Test
     void gisServiceOpenAPI_setsTitleAndVersion() {
         SwaggerConfiguration configuration = new SwaggerConfiguration();

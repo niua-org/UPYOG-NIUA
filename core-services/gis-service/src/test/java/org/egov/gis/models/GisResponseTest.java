@@ -7,8 +7,10 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+/** Covers builders, accessors, and constructors for {@link GisResponse}. */
 class GisResponseTest {
 
+    /** Verifies builder and accessors round-trip all response fields. */
     @Test
     void builderAndAccessors_roundTripAllFields() {
         ResponseInfo responseInfo = ResponseInfo.builder().build();
@@ -30,6 +32,7 @@ class GisResponseTest {
         assertThat(GisResponse.builder().tenantId("t").toString()).contains("tenantId");
     }
 
+    /** Verifies no-args constructor and setters mutate all fields. */
     @Test
     void noArgsConstructorAndSetters_mutateFields() {
         GisResponse response = new GisResponse();
@@ -46,6 +49,7 @@ class GisResponseTest {
         assertThat(response.getEntities()).isEmpty();
     }
 
+    /** Verifies all-args constructor populates every field. */
     @Test
     void allArgsConstructor_populatesEveryField() {
         ResponseInfo responseInfo = ResponseInfo.builder().build();

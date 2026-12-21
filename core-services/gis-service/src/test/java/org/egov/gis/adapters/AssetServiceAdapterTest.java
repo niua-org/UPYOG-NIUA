@@ -25,6 +25,9 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
+/**
+ * Unit tests for {@link AssetServiceAdapter}: URI construction, downstream fetch error handling, and geometry normalization from asset API payloads.
+ */
 @ExtendWith(MockitoExtension.class)
 class AssetServiceAdapterTest {
 
@@ -40,11 +43,13 @@ class AssetServiceAdapterTest {
         adapter = new AssetServiceAdapter(serviceRequestRepository, config);
     }
 
+    /** Verifies getBusinessService returnsAsset. */
     @Test
     void getBusinessService_returnsAsset() {
         assertThat(adapter.getBusinessService()).isEqualTo("ASSET");
     }
 
+    /** Verifies fetchEntities emptyServiceResponse returnsEmptyList. */
     @Test
     void fetchEntities_emptyServiceResponse_returnsEmptyList() {
         when(config.getAssetHost()).thenReturn("http://localhost:8090/");
@@ -62,6 +67,7 @@ class AssetServiceAdapterTest {
         assertThat(entities).isEmpty();
     }
 
+    /** Verifies fetchEntities assetWithPointGeometry mapsEntityFields. */
     @Test
     void fetchEntities_assetWithPointGeometry_mapsEntityFields() {
         when(config.getAssetHost()).thenReturn("http://localhost:8090/");
@@ -87,6 +93,7 @@ class AssetServiceAdapterTest {
         assertThat(entities.get(0).getId()).isEqualTo("A-1");
     }
 
+    /** Verifies fetchEntities withSearchCriteria appliesCustomQueryParams. */
     @Test
     void fetchEntities_withSearchCriteria_appliesCustomQueryParams() {
         when(config.getAssetHost()).thenReturn("http://localhost:8090/");
@@ -105,6 +112,7 @@ class AssetServiceAdapterTest {
         assertThat(entities).isEmpty();
     }
 
+    /** Verifies fetchEntities withoutSearchCriteria appliesApprovedStatus. */
     @Test
     void fetchEntities_withoutSearchCriteria_appliesApprovedStatus() {
         stubEndpoint();
@@ -120,6 +128,7 @@ class AssetServiceAdapterTest {
         assertThat(adapter.fetchEntities(request)).isEmpty();
     }
 
+    /** Verifies fetchEntities withDateRange buildsDefaultApprovedQuery. */
     @Test
     void fetchEntities_withDateRange_buildsDefaultApprovedQuery() {
         when(config.getAssetHost()).thenReturn("http://localhost:8090/");
@@ -137,6 +146,7 @@ class AssetServiceAdapterTest {
         assertThat(adapter.fetchEntities(request)).isEmpty();
     }
 
+    /** Verifies extractPointGeometry readsPointFromEntityAttributes. */
     @Test
     void extractPointGeometry_readsPointFromEntityAttributes() {
         Map<String, Object> point = Map.of("type", "Point", "coordinates", List.of(1.0, 2.0));
@@ -147,6 +157,7 @@ class AssetServiceAdapterTest {
         assertThat(adapter.extractPointGeometry(entity)).isEqualTo(point);
     }
 
+    /** Verifies transformToGenericEntity addressLatLon populatesPointGeometry. */
     @Test
     void transformToGenericEntity_addressLatLon_populatesPointGeometry() {
         Map<String, Object> asset = new HashMap<>();
@@ -162,6 +173,7 @@ class AssetServiceAdapterTest {
         assertThat(point).containsEntry("type", "Point");
     }
 
+    /** Verifies getServiceEndpoint configuredHostAndPath concatenatesBoth. */
     @Test
     void getServiceEndpoint_configuredHostAndPath_concatenatesBoth() {
         when(config.getAssetHost()).thenReturn("http://localhost:8090/");
@@ -171,6 +183,7 @@ class AssetServiceAdapterTest {
                 .isEqualTo("http://localhost:8090/asset-services/assets/_search");
     }
 
+    /** Verifies fetchEntities emptyRepositoryResponse returnsEmptyList. */
     @Test
     void fetchEntities_emptyRepositoryResponse_returnsEmptyList() {
         stubEndpoint();
@@ -180,6 +193,7 @@ class AssetServiceAdapterTest {
         assertThat(adapter.fetchEntities(request())).isEmpty();
     }
 
+    /** Verifies fetchEntities responseWithoutAssetsKey returnsEmptyList. */
     @Test
     void fetchEntities_responseWithoutAssetsKey_returnsEmptyList() {
         stubEndpoint();
@@ -189,6 +203,7 @@ class AssetServiceAdapterTest {
         assertThat(adapter.fetchEntities(request())).isEmpty();
     }
 
+    /** Verifies fetchEntities repositoryThrowsCustomException rethrowsSameException. */
     @Test
     void fetchEntities_repositoryThrowsCustomException_rethrowsSameException() {
         stubEndpoint();
@@ -198,6 +213,7 @@ class AssetServiceAdapterTest {
         assertThatThrownBy(() -> adapter.fetchEntities(request())).isSameAs(downstream);
     }
 
+    /** Verifies fetchEntities repositoryThrowsRuntimeException wrapsAsCustomException. */
     @Test
     void fetchEntities_repositoryThrowsRuntimeException_wrapsAsCustomException() {
         stubEndpoint();
@@ -211,6 +227,7 @@ class AssetServiceAdapterTest {
                 .hasMessageContaining("socket closed");
     }
 
+    /** Verifies extractPolygonGeometry attributePresent returnsMap. */
     @Test
     void extractPolygonGeometry_attributePresent_returnsMap() {
         Map<String, Object> polygon = Map.of("type", "Polygon");
@@ -221,6 +238,7 @@ class AssetServiceAdapterTest {
         assertThat(adapter.extractPolygonGeometry(entity)).isEqualTo(polygon);
     }
 
+    /** Verifies getSearchCriteriaMapping always returnsAssetFields. */
     @Test
     void getSearchCriteriaMapping_always_returnsAssetFields() {
         assertThat(adapter.getSearchCriteriaMapping())
@@ -230,6 +248,7 @@ class AssetServiceAdapterTest {
                 .containsEntry("status", "status");
     }
 
+    /** Verifies transformToGenericEntity locationString populatesPointGeometry. */
     @Test
     void transformToGenericEntity_locationString_populatesPointGeometry() {
         Map<String, Object> asset = new HashMap<>();
@@ -241,6 +260,7 @@ class AssetServiceAdapterTest {
         assertThat(entity.getAttributes()).containsKey("pointGeometry");
     }
 
+    /** Verifies transformToGenericEntity invalidLocation omitsPointGeometry. */
     @Test
     void transformToGenericEntity_invalidLocation_omitsPointGeometry() {
         Map<String, Object> asset = new HashMap<>();
@@ -252,6 +272,7 @@ class AssetServiceAdapterTest {
         assertThat(entity.getAttributes()).doesNotContainKey("pointGeometry");
     }
 
+    /** Verifies transformToGenericEntity zeroCoordinates omitsPointGeometry. */
     @Test
     void transformToGenericEntity_zeroCoordinates_omitsPointGeometry() {
         Map<String, Object> asset = new HashMap<>();
@@ -262,6 +283,7 @@ class AssetServiceAdapterTest {
         assertThat(entity.getAttributes()).doesNotContainKey("pointGeometry");
     }
 
+    /** Verifies transformToGenericEntity polygonInAdditionalDetails populatesPolygonGeometry. */
     @Test
     void transformToGenericEntity_polygonInAdditionalDetails_populatesPolygonGeometry() {
         Map<String, Object> polygon = Map.of("type", "Polygon", "coordinates", List.of());
@@ -276,6 +298,7 @@ class AssetServiceAdapterTest {
         assertThat(entity.getAttributes()).containsKey("polygonGeometry");
     }
 
+    /** Verifies transformToGenericEntity stringLatLonFromAddress parsesNumbers. */
     @Test
     void transformToGenericEntity_stringLatLonFromAddress_parsesNumbers() {
         Map<String, Object> addressDetails = new HashMap<>();
@@ -290,6 +313,7 @@ class AssetServiceAdapterTest {
         assertThat(entity.getAttributes()).containsKey("pointGeometry");
     }
 
+    /** Verifies transformToGenericEntity nonNumericLatLon omitsPointGeometry. */
     @Test
     void transformToGenericEntity_nonNumericLatLon_omitsPointGeometry() {
         Map<String, Object> addressDetails = Map.of("latitude", "x", "longitude", "y");
@@ -300,6 +324,7 @@ class AssetServiceAdapterTest {
         assertThat(entity.getAttributes()).doesNotContainKey("pointGeometry");
     }
 
+    /** Verifies fetchEntities emptySearchCriteriaMap usesDefaultApprovedStatus. */
     @Test
     void fetchEntities_emptySearchCriteriaMap_usesDefaultApprovedStatus() {
         stubEndpoint();
@@ -315,6 +340,7 @@ class AssetServiceAdapterTest {
         assertThat(adapter.fetchEntities(request)).isEmpty();
     }
 
+    /** Verifies fetchEntities searchCriteriaWithNullValue skipsNullEntry. */
     @Test
     void fetchEntities_searchCriteriaWithNullValue_skipsNullEntry() {
         stubEndpoint();
@@ -333,11 +359,13 @@ class AssetServiceAdapterTest {
         assertThat(adapter.fetchEntities(request)).isEmpty();
     }
 
+    /** Verifies transformToGenericEntity minimalAsset skipsPolygonExtraction. */
     @Test
     void transformToGenericEntity_minimalAsset_skipsPolygonExtraction() {
         assertThat(adapter.transformToGenericEntity(Map.of("id", "bare")).getAttributes()).isNotNull();
     }
 
+    /** Verifies transformToGenericEntity additionalDetailsWithoutGeometryKey skipsPolygon. */
     @Test
     void transformToGenericEntity_additionalDetailsWithoutGeometryKey_skipsPolygon() {
         Map<String, Object> asset = Map.of(
@@ -346,6 +374,7 @@ class AssetServiceAdapterTest {
         assertThat(adapter.transformToGenericEntity(asset).getAttributes()).doesNotContainKey("polygonGeometry");
     }
 
+    /** Verifies transformToGenericEntity nullInnerGeometry skipsPolygon. */
     @Test
     void transformToGenericEntity_nullInnerGeometry_skipsPolygon() {
         Map<String, Object> geometryWrapper = new HashMap<>();
@@ -356,6 +385,7 @@ class AssetServiceAdapterTest {
         assertThat(adapter.transformToGenericEntity(asset).getAttributes()).doesNotContainKey("polygonGeometry");
     }
 
+    /** Verifies transformToGenericEntity geometryWithoutPolygonType skipsPolygon. */
     @Test
     void transformToGenericEntity_geometryWithoutPolygonType_skipsPolygon() {
         Map<String, Object> geometry = new HashMap<>();
@@ -366,6 +396,7 @@ class AssetServiceAdapterTest {
         assertThat(adapter.transformToGenericEntity(asset).getAttributes()).doesNotContainKey("polygonGeometry");
     }
 
+    /** Verifies transformToGenericEntity nonPolygonGeometry omitsPolygonGeometry. */
     @Test
     void transformToGenericEntity_nonPolygonGeometry_omitsPolygonGeometry() {
         Map<String, Object> point = Map.of("type", "Point");
@@ -378,6 +409,7 @@ class AssetServiceAdapterTest {
         assertThat(entity.getAttributes()).doesNotContainKey("polygonGeometry");
     }
 
+    /** Verifies transformToGenericEntity nullGeometryWrapper omitsPolygonGeometry. */
     @Test
     void transformToGenericEntity_nullGeometryWrapper_omitsPolygonGeometry() {
         Map<String, Object> additionalDetails = new HashMap<>();
@@ -387,6 +419,7 @@ class AssetServiceAdapterTest {
         assertThat(adapter.transformToGenericEntity(asset).getAttributes()).doesNotContainKey("polygonGeometry");
     }
 
+    /** Verifies transformToGenericEntity zeroLongitudeInAddress omitsPointGeometry. */
     @Test
     void transformToGenericEntity_zeroLongitudeInAddress_omitsPointGeometry() {
         Map<String, Object> addressDetails = Map.of("latitude", 31.6, "longitude", 0.0);
@@ -395,6 +428,7 @@ class AssetServiceAdapterTest {
         assertThat(adapter.transformToGenericEntity(asset).getAttributes()).doesNotContainKey("pointGeometry");
     }
 
+    /** Verifies transformToGenericEntity missingLongitudeInAddress omitsPointGeometry. */
     @Test
     void transformToGenericEntity_missingLongitudeInAddress_omitsPointGeometry() {
         Map<String, Object> addressDetails = Map.of("latitude", 31.6);
@@ -403,6 +437,7 @@ class AssetServiceAdapterTest {
         assertThat(adapter.transformToGenericEntity(asset).getAttributes()).doesNotContainKey("pointGeometry");
     }
 
+    /** Verifies transformToGenericEntity invalidLocationString logsAndSkipsPoint. */
     @Test
     void transformToGenericEntity_invalidLocationString_logsAndSkipsPoint() {
         Map<String, Object> asset = Map.of("applicationNo", "A-BAD-LOC", "location", "foo,bar");
@@ -410,6 +445,7 @@ class AssetServiceAdapterTest {
         assertThat(adapter.transformToGenericEntity(asset).getAttributes()).doesNotContainKey("pointGeometry");
     }
 
+    /** Verifies transformToGenericEntity latitudeZeroAfterParse omitsPointGeometry. */
     @Test
     void transformToGenericEntity_latitudeZeroAfterParse_omitsPointGeometry() {
         Map<String, Object> asset = Map.of("location", "0.0,75.0");
@@ -417,6 +453,7 @@ class AssetServiceAdapterTest {
         assertThat(adapter.transformToGenericEntity(asset).getAttributes()).doesNotContainKey("pointGeometry");
     }
 
+    /** Verifies transformToGenericEntity longitudeZeroAfterParse omitsPointGeometry. */
     @Test
     void transformToGenericEntity_longitudeZeroAfterParse_omitsPointGeometry() {
         Map<String, Object> asset = Map.of("location", "31.0,0.0");
@@ -424,6 +461,7 @@ class AssetServiceAdapterTest {
         assertThat(adapter.transformToGenericEntity(asset).getAttributes()).doesNotContainKey("pointGeometry");
     }
 
+    /** Verifies transformToGenericEntity incompletePolygonWrapper omitsPolygonGeometry. */
     @Test
     void transformToGenericEntity_incompletePolygonWrapper_omitsPolygonGeometry() {
         Map<String, Object> geometryWrapper = new HashMap<>();
@@ -434,6 +472,7 @@ class AssetServiceAdapterTest {
         assertThat(adapter.transformToGenericEntity(asset).getAttributes()).doesNotContainKey("polygonGeometry");
     }
 
+    /** Verifies transformToGenericEntity locationWithThreeParts omitsPointGeometry. */
     @Test
     void transformToGenericEntity_locationWithThreeParts_omitsPointGeometry() {
         Map<String, Object> asset = Map.of("location", "1,2,3");
@@ -441,6 +480,7 @@ class AssetServiceAdapterTest {
         assertThat(adapter.transformToGenericEntity(asset).getAttributes()).doesNotContainKey("pointGeometry");
     }
 
+    /** Verifies transformToGenericEntity zeroParsedLocation omitsPointGeometry. */
     @Test
     void transformToGenericEntity_zeroParsedLocation_omitsPointGeometry() {
         Map<String, Object> asset = Map.of("location", "0.0,0.0");
@@ -448,6 +488,7 @@ class AssetServiceAdapterTest {
         assertThat(adapter.transformToGenericEntity(asset).getAttributes()).doesNotContainKey("pointGeometry");
     }
 
+    /** Verifies transformToGenericEntity doubleValueFromInteger parsesCoordinates. */
     @Test
     void transformToGenericEntity_doubleValueFromInteger_parsesCoordinates() {
         Map<String, Object> addressDetails = Map.of("latitude", 31, "longitude", 75);
@@ -456,6 +497,7 @@ class AssetServiceAdapterTest {
         assertThat(adapter.transformToGenericEntity(asset).getAttributes()).containsKey("pointGeometry");
     }
 
+    /** Verifies transformToGenericEntity longCreatedTime mapsLongValue. */
     @Test
     void transformToGenericEntity_longCreatedTime_mapsLongValue() {
         Map<String, Object> asset = new HashMap<>();
@@ -466,6 +508,7 @@ class AssetServiceAdapterTest {
         assertThat(entity.getCreatedTime()).isEqualTo(42L);
     }
 
+    /** Verifies transformResponseToEntities nullResponse returnsEmptyList. */
     @Test
     void transformResponseToEntities_nullResponse_returnsEmptyList() throws Exception {
         Method method = AssetServiceAdapter.class.getDeclaredMethod("transformResponseToEntities", Map.class);
@@ -476,6 +519,7 @@ class AssetServiceAdapterTest {
         assertThat(entities).isEmpty();
     }
 
+    /** Verifies extractPointFromAddressDetails nullAddressDetails returnsFalse. */
     @Test
     void extractPointFromAddressDetails_nullAddressDetails_returnsFalse() throws Exception {
         Method method = AssetServiceAdapter.class.getDeclaredMethod(

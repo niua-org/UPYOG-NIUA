@@ -6,8 +6,10 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+/** Covers builders, accessors, and constructors for {@link Entity}. */
 class EntityTest {
 
+    /** Verifies builder and accessors round-trip all Entity fields. */
     @Test
     void builderAndAccessors_roundTripAllFields() {
         Map<String, Object> address = Map.of("city", "Amritsar");
@@ -44,6 +46,7 @@ class EntityTest {
         assertThat(Entity.builder().id("x").toString()).contains("id");
     }
 
+    /** Verifies no-args constructor and setters mutate all fields. */
     @Test
     void noArgsConstructorAndSetters_mutateFields() {
         Entity entity = new Entity();
@@ -64,6 +67,7 @@ class EntityTest {
         assertThat(entity.getLastModifiedBy()).isEqualTo("m");
     }
 
+    /** Verifies all-args constructor populates every field. */
     @Test
     void allArgsConstructor_populatesEveryField() {
         Entity entity = new Entity(

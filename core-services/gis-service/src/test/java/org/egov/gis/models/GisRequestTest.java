@@ -8,8 +8,10 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+/** Covers builders, accessors, and constructors for {@link GisRequest}. */
 class GisRequestTest {
 
+    /** Verifies builder and accessors round-trip all request fields. */
     @Test
     void builderAndAccessors_roundTripAllFields() {
         RequestInfo requestInfo = RequestInfo.builder().build();
@@ -38,6 +40,7 @@ class GisRequestTest {
         assertThat(GisRequest.builder().tenantId("t").toString()).contains("tenantId");
     }
 
+    /** Verifies no-args constructor and setters mutate all fields. */
     @Test
     void noArgsConstructorAndSetters_mutateFields() {
         GisRequest request = new GisRequest();
@@ -57,6 +60,7 @@ class GisRequestTest {
         assertThat(request.getEntityIds()).containsExactly("id");
     }
 
+    /** Verifies all-args constructor populates every field. */
     @Test
     void allArgsConstructor_populatesEveryField() {
         RequestInfo requestInfo = RequestInfo.builder().build();

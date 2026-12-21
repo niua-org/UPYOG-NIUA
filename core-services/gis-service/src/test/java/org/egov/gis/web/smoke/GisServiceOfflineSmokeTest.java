@@ -1,4 +1,4 @@
-package org.egov.core.smoke.gisservice;
+package org.egov.gis.web.smoke;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.egov.common.contract.request.RequestInfo;
@@ -7,7 +7,6 @@ import org.egov.gis.models.GisResponse;
 import org.egov.gis.service.GisService;
 import org.egov.gis.web.controller.GisController;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -27,9 +26,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Offline MockMvc smoke checks for gis-service. Does not require BASE_URL or a live UPYOG stack.
+ * Offline MockMvc smoke checks for {@link GisController}. Runs with {@code mvn verify} in
+ * {@code gis-service}; does not require {@code BASE_URL} or a live UPYOG gateway.
  */
-@Tag("gis-offline-smoke")
 @ExtendWith(MockitoExtension.class)
 class GisServiceOfflineSmokeTest {
 
@@ -45,6 +44,9 @@ class GisServiceOfflineSmokeTest {
         objectMapper = new ObjectMapper();
     }
 
+    /**
+     * GET {@code /gis/v1/business-services} returns HTTP 200 and the adapter registry list from {@link GisService}.
+     */
     @Test
     void businessServices_returns200() throws Exception {
         when(gisService.getAvailableBusinessServices()).thenReturn(List.of("PT", "ASSET"));
@@ -55,6 +57,9 @@ class GisServiceOfflineSmokeTest {
                 .andExpect(jsonPath("$[1]").value("ASSET"));
     }
 
+    /**
+     * POST {@code /gis/v1/{service}/points/_search} returns HTTP 200 and echoes tenant plus {@code totalCount} from the mocked service layer.
+     */
     @Test
     void pointsSearch_returns200WithTenantAndCount() throws Exception {
         GisRequest request = GisRequest.builder()
@@ -78,6 +83,9 @@ class GisServiceOfflineSmokeTest {
                 .andExpect(jsonPath("$.totalCount").value(0));
     }
 
+    /**
+     * POST {@code /gis/v1/{service}/polygons/_search} returns HTTP 200 and echoes {@code businessService} and {@code totalCount}.
+     */
     @Test
     void polygonsSearch_returns200WithBusinessService() throws Exception {
         GisRequest request = GisRequest.builder()
