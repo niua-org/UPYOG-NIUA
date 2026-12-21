@@ -40,6 +40,7 @@ const GCTenantDetails = ({
   detectedFloorCount = 1,
   floorOptions = [],
   ownerFloor = "0",
+  occupiedFloors = [],
   setToast,
 }) => {
   const isEmployee = user?.type === "EMPLOYEE";
@@ -54,13 +55,17 @@ const GCTenantDetails = ({
     return next;
   };
 
-  const occupiedOwnerFloors =
-    ownerFloor && ownerFloor !== "NONE"
-      ? String(ownerFloor)
-          .split(",")
-          .map((s) => s.trim())
-          .filter(Boolean)
-      : [];
+  const occupiedOwnerFloors = [
+    ...new Set([
+      ...(ownerFloor && ownerFloor !== "NONE"
+        ? String(ownerFloor)
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean)
+        : []),
+      ...occupiedFloors,
+    ]),
+  ];
 
   const selectableFloorOptions =
     occupiedOwnerFloors.length > 0

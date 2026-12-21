@@ -12,6 +12,7 @@ import GCAddressDetails from "./pageComponents/GCAddressDetails";
 import CheckPage from "./pages/citizen/Create/CheckPage"
 import GCAcknowledgement from "./pages/citizen/Create/GCAcknowledgement";
 import GCDocumentDetails from "./pageComponents/GCDocumentDetails";
+import GCDocumentsRequired from "./pageComponents/GCDocumentsRequired";
 import GCTenantDetails, { AddTenant } from "./pageComponents/GCTenantDetails";
 import GCApplicationDetails from "./pages/citizen/GCApplicationDetails";
 import ApplicationDetails from "./pages/employee/ApplicationDetails";
@@ -34,6 +35,7 @@ const componentsToRegister = {
   CheckPage,
   GCAcknowledgement,
   GCDocumentDetails,
+  GCDocumentsRequired,
   GCTenantDetails,
   AddTenant,
   GCApplicationDetails,

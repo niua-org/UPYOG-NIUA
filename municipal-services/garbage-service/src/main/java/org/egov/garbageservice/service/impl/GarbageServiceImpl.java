@@ -25,6 +25,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.*;
@@ -48,6 +49,7 @@ public class GarbageServiceImpl implements GarbageService {
     private final IdgenUtil idgenUtil;
     private final ResponseInfoFactory responseInfoFactory;
     private final GarbageServiceConfig config;
+    private final GarbageCalculationService calculationService;
 
     @Autowired
     public GarbageServiceImpl(GarbageRepository garbageRepository, UserService userService,
@@ -55,7 +57,7 @@ public class GarbageServiceImpl implements GarbageService {
                               WorkflowService workflowService, DemandRepository demandRepository,
                               DemandService demandService,
                               IdgenUtil idgenUtil, ResponseInfoFactory responseInfoFactory,
-                              GarbageServiceConfig config) {
+                              GarbageServiceConfig config, GarbageCalculationService calculationService) {
         this.garbageRepository = garbageRepository;
         this.userService = userService;
         this.propertyService = propertyService;
@@ -66,16 +68,23 @@ public class GarbageServiceImpl implements GarbageService {
         this.idgenUtil = idgenUtil;
         this.responseInfoFactory = responseInfoFactory;
         this.config = config;
+        this.calculationService = calculationService;
     }
 
     /** {@inheritDoc} */
     @Override
     public GarbageResponse create(GarbageRequest garbageRequest) {
-        if (garbageRequest != null && !CollectionUtils.isEmpty(garbageRequest.getGarbageApplications())) {
+        if (garbageRequest == null || garbageRequest.getRequestInfo() == null) {
+            throw new CustomException(GrbgConstants.ERROR_INVALID_REQUEST, "RequestInfo cannot be null");
+        }
+        if (!CollectionUtils.isEmpty(garbageRequest.getGarbageApplications())) {
             garbageRequest.setGarbageApplications(flattenApplications(garbageRequest.getGarbageApplications()));
         }
 
         normalizeAndAllocateFloors(garbageRequest);
+        if (garbageRequest != null) {
+            applyTenantOccupiedUnitCount(garbageRequest.getGarbageApplications());
+        }
 
         log.info("Processing create GarbageRequest for applications count: {}",
                 garbageRequest != null && garbageRequest.getGarbageApplications() != null ? garbageRequest.getGarbageApplications().size() : 0);
@@ -122,6 +131,39 @@ public class GarbageServiceImpl implements GarbageService {
                 commonParentApplicationNo = app.getApplicationNo();
             } else if (!isOwnerApp && StringUtils.isBlank(app.getParentApplicationNo()) && commonParentApplicationNo != null) {
                 app.setParentApplicationNo(commonParentApplicationNo);
+            } else if (!isOwnerApp && StringUtils.isBlank(app.getParentApplicationNo()) && StringUtils.isNotBlank(app.getPropertyId())) {
+                GarbageSearchCriteria ownerCriteria = GarbageSearchCriteria.builder()
+                        .tenantId(app.getTenantId())
+                        .propertyId(Collections.singletonList(app.getPropertyId()))
+                        .isSchedulerCall(true)
+                        .build();
+                List<GarbageApplication> propertyApps = garbageRepository.getGarbageApplications(ownerCriteria);
+                GarbageApplication existingOwnerApp = CollectionUtils.isEmpty(propertyApps) ? null : propertyApps.stream()
+                        .filter(existing -> Boolean.TRUE.equals(existing.getIsOwner()))
+                        .filter(existing -> !GrbgConstants.STATUS_REJECTED.equalsIgnoreCase(existing.getStatus()))
+                        .filter(existing -> !GrbgConstants.STATUS_PERMANENTLY_DISCONNECTED.equalsIgnoreCase(existing.getConnectionStatus()))
+                        .findFirst()
+                        .orElse(null);
+                if (existingOwnerApp == null) {
+                    throw new CustomException(GrbgConstants.ERROR_INVALID_REQUEST,
+                            "Owner garbage application is required before creating a tenant application for Property: " + app.getPropertyId());
+                }
+                app.setParentApplicationNo(existingOwnerApp.getApplicationNo());
+                if (StringUtils.isBlank(app.getOwnerUuid())) {
+                    app.setOwnerUuid(existingOwnerApp.getOwnerUuid());
+                }
+                if (commonOwnerUuid == null) {
+                    commonOwnerUuid = existingOwnerApp.getOwnerUuid();
+                }
+                if (commonPropertyId == null) {
+                    commonPropertyId = existingOwnerApp.getPropertyId();
+                }
+                if (commonTenantId == null) {
+                    commonTenantId = existingOwnerApp.getTenantId();
+                }
+                if (commonPropertyLocation == null) {
+                    commonPropertyLocation = existingOwnerApp.getPropertyLocation();
+                }
             }
 
             if (isOwnerApp) {
@@ -206,7 +248,7 @@ public class GarbageServiceImpl implements GarbageService {
             if (app.getWorkflow() == null) {
                 app.setWorkflow(WorkflowRequest.builder().action(GrbgConstants.ACTION_APPLY).build());
             }
-            app.setConnectionStatus(GrbgConstants.SERVICE_STATUS_INACTIVE);
+            app.setConnectionStatus(GrbgConstants.SERVICE_STATUS_IN_WORKFLOW);
             workflowService.updateWorkflowStatus(requestInfo, app);
             if (GrbgConstants.STATUS_APPROVED.equalsIgnoreCase(app.getStatus())) {
                 app.setConnectionStatus(GrbgConstants.STATUS_ACTIVE);
@@ -218,7 +260,7 @@ public class GarbageServiceImpl implements GarbageService {
 
         // Clear nested child lists now that children live in the top-level flattened list
         for (GarbageApplication app : garbageRequest.getGarbageApplications()) {
-            app.setChildGarbageApplications(null);
+            app.setChildGarbageApplications(new ArrayList<>());
         }
 
         // Persist to Kafka
@@ -428,6 +470,7 @@ public class GarbageServiceImpl implements GarbageService {
             }
             app.setFloorNo(resolvedFloor);
             spec.setFloorNo(resolvedFloor);
+            applyTenantOccupiedUnitCount(Collections.singletonList(app));
             AuditDetails specAudit = existingSpec != null && existingSpec.getAuditDetails() != null
                     ? existingSpec.getAuditDetails()
                     : AuditDetails.builder().createdBy(appAudit.getCreatedBy()).createdTime(appAudit.getCreatedTime()).build();
@@ -610,6 +653,8 @@ public class GarbageServiceImpl implements GarbageService {
                 userService.enrichApplicationWithUserDetails(app, null, requestInfo);
                 notificationService.processApprovalNotification(app, requestInfo);
                 newlyApprovedApps.add(app);
+            } else if (GrbgConstants.STATUS_REJECTED.equalsIgnoreCase(newStatus)) {
+                app.setConnectionStatus(GrbgConstants.SERVICE_STATUS_INACTIVE);
             }
             return;
         }
@@ -738,6 +783,7 @@ public class GarbageServiceImpl implements GarbageService {
 
         // Dynamically enrich contact and property details
         for (GarbageApplication application : applications) {
+            showInWorkflowConnectionStatus(application);
             userService.enrichApplicationWithUserDetails(application, criteria, requestInfo);
             propertyService.enrichApplicationWithPropertyDetails(application, requestInfo);
         }
@@ -766,6 +812,7 @@ public class GarbageServiceImpl implements GarbageService {
                                 .collect(Collectors.toList());
                         if (!CollectionUtils.isEmpty(children)) {
                             for (GarbageApplication child : children) {
+                                showInWorkflowConnectionStatus(child);
                                 userService.enrichApplicationWithUserDetails(child, criteria, requestInfo);
                                 if (child.getPropertyLocation() == null && app.getPropertyLocation() != null) {
                                     child.setPropertyLocation(app.getPropertyLocation());
@@ -1120,6 +1167,70 @@ public class GarbageServiceImpl implements GarbageService {
         return garbageRepository.getMonthlyPayments(applicationNo, tenantId);
     }
 
+    /** {@inheritDoc} */
+    @Override
+    public FeeEstimateResponse getFeeEstimate(String applicationNo, String tenantId, String billNo, RequestInfo requestInfo) {
+        requireCaller(requestInfo, "User context is required to view fee estimate");
+        if (StringUtils.isBlank(applicationNo) || StringUtils.isBlank(tenantId) || StringUtils.isBlank(billNo)) {
+            throw new CustomException(GrbgConstants.ERROR_INVALID_REQUEST, "applicationNo, tenantId and billNo are required to view fee estimate");
+        }
+        GarbageSearchCriteria criteria = GarbageSearchCriteria.builder()
+                .tenantId(tenantId)
+                .applicationNumber(Collections.singletonList(applicationNo))
+                .isSchedulerCall(true)
+                .build();
+        List<GarbageApplication> applications = garbageRepository.getGarbageApplications(criteria);
+        if (CollectionUtils.isEmpty(applications)) {
+            throw new CustomException(GrbgConstants.ERROR_INVALID_APPLICATION, "Garbage application not found");
+        }
+        GarbageApplication app = applications.get(0);
+        if (!hasWorkflowRole(requestInfo.getUserInfo())
+                && !matchesCitizenUuid(app, requestInfo.getUserInfo().getUuid())) {
+            throw new CustomException(GrbgConstants.ERROR_UNAUTHORIZED_CONNECTION_ACTION,
+                    "Fee estimate is limited to the owner, tenant, or co-owner of the application");
+        }
+        List<GarbageMonthlyRentPayment> bills = garbageRepository.getMonthlyPayments(app.getApplicationNo(), app.getTenantId());
+        GarbageMonthlyRentPayment bill = null;
+        if (!CollectionUtils.isEmpty(bills)) {
+            for (GarbageMonthlyRentPayment monthlyBill : bills) {
+                if (billNo.equals(monthlyBill.getBillNo())) {
+                    bill = monthlyBill;
+                    break;
+                }
+            }
+        }
+        if (bill == null) {
+            throw new CustomException(GrbgConstants.ERROR_INVALID_REQUEST, "Garbage bill not found");
+        }
+        return FeeEstimateResponse.builder()
+                .responseInfo(responseInfoFactory.createResponseInfoFromRequestInfo(requestInfo, true))
+                .applicationNo(app.getApplicationNo())
+                .estimate(buildFeeEstimateRows(app, requestInfo, bill))
+                .build();
+    }
+
+
+    /** Tenant fee uses the floors occupied by that tenant, not the property unit count. */
+    private void applyTenantOccupiedUnitCount(List<GarbageApplication> applications) {
+        if (CollectionUtils.isEmpty(applications)) {
+            return;
+        }
+        for (GarbageApplication app : applications) {
+            if (app == null || app.getGarbageSpecification() == null) {
+                continue;
+            }
+            boolean tenantApp = Boolean.FALSE.equals(app.getIsOwner())
+                    || GrbgConstants.PROPERTY_TYPE_TENANT.equalsIgnoreCase(app.getGarbageSpecification().getPropertyType());
+            if (!tenantApp) {
+                continue;
+            }
+            String floorNo = StringUtils.isNotBlank(app.getFloorNo()) ? app.getFloorNo() : app.getGarbageSpecification().getFloorNo();
+            List<String> floors = parseFloorTokens(floorNo);
+            if (!floors.isEmpty()) {
+                app.getGarbageSpecification().setNo_of_units(floors.size());
+            }
+        }
+    }
 
     private List<String> parseFloorTokens(String floorNo) {
         if (StringUtils.isBlank(floorNo)
@@ -1153,6 +1264,12 @@ public class GarbageServiceImpl implements GarbageService {
         for (Map.Entry<String, List<GarbageApplication>> entry : appsByProperty.entrySet()) {
             List<GarbageApplication> propApps = entry.getValue();
             Set<String> usedFloors = new HashSet<>();
+            String tenantId = propApps.get(0).getTenantId();
+            List<String> propertyFloors = propertyService.fetchPropertyFloors(tenantId, entry.getKey(), garbageRequest.getRequestInfo());
+
+            for (GarbageApplication existing : getActivePropertyApplications(tenantId, entry.getKey())) {
+                usedFloors.addAll(parseFloorTokens(existing.getFloorNo()));
+            }
 
             // 1. Process owner application first
             for (GarbageApplication app : propApps) {
@@ -1172,19 +1289,17 @@ public class GarbageServiceImpl implements GarbageService {
             }
 
             // 2. Process non-owner (tenant) applications
-            int tenantFloorCounter = usedFloors.contains(GrbgConstants.FLOOR_ZERO) ? 1 : 0;
             for (GarbageApplication app : propApps) {
                 boolean isOwner = Boolean.TRUE.equals(app.getIsOwner());
                 if (!isOwner) {
                     String floor = app.getFloorNo();
                     List<String> tenantTokens = parseFloorTokens(floor);
-                    boolean hasOverlap = tenantTokens.isEmpty() || tenantTokens.stream().anyMatch(usedFloors::contains);
-                    if (hasOverlap) {
-                        while (usedFloors.contains(String.valueOf(tenantFloorCounter))) {
-                            tenantFloorCounter++;
-                        }
-                        floor = String.valueOf(tenantFloorCounter);
-                        tenantFloorCounter++;
+                    if (tenantTokens.isEmpty()) {
+                        floor = propertyFloors.stream()
+                                .filter(propertyFloor -> !usedFloors.contains(propertyFloor))
+                                .findFirst()
+                                .orElseThrow(() -> new CustomException(GrbgConstants.ERROR_DUPLICATE_APPLICATION,
+                                        "No vacant unit is available for Property: " + app.getPropertyId()));
                     }
                     app.setFloorNo(floor);
                     if (app.getGarbageSpecification() != null) {
@@ -1194,6 +1309,22 @@ public class GarbageServiceImpl implements GarbageService {
                 }
             }
         }
+    }
+
+    private List<GarbageApplication> getActivePropertyApplications(String tenantId, String propertyId) {
+        GarbageSearchCriteria criteria = GarbageSearchCriteria.builder()
+                .tenantId(tenantId)
+                .propertyId(Collections.singletonList(propertyId))
+                .isSchedulerCall(true)
+                .build();
+        List<GarbageApplication> applications = garbageRepository.getGarbageApplications(criteria);
+        if (CollectionUtils.isEmpty(applications)) {
+            return Collections.emptyList();
+        }
+        return applications.stream()
+                .filter(app -> !GrbgConstants.STATUS_REJECTED.equalsIgnoreCase(app.getStatus()))
+                .filter(app -> !GrbgConstants.STATUS_PERMANENTLY_DISCONNECTED.equalsIgnoreCase(app.getConnectionStatus()))
+                .collect(Collectors.toList());
     }
 
     private void validateCreateRequest(GarbageRequest request) {
@@ -1235,41 +1366,33 @@ public class GarbageServiceImpl implements GarbageService {
                 }
             }
 
-            GarbageSearchCriteria criteria = GarbageSearchCriteria.builder()
-                    .tenantId(app.getTenantId())
-                    .propertyId(Collections.singletonList(app.getPropertyId()))
-                    .isSchedulerCall(true)
-                    .build();
-            List<GarbageApplication> existingApps = garbageRepository.getGarbageApplications(criteria);
-            if (!CollectionUtils.isEmpty(existingApps)) {
-                List<String> targetTokens = parseFloorTokens(app.getFloorNo());
-                if (!targetTokens.isEmpty()) {
-                    boolean duplicateExists = existingApps.stream().anyMatch(existing -> {
-                        if (GrbgConstants.STATUS_PERMANENTLY_DISCONNECTED.equalsIgnoreCase(existing.getConnectionStatus())
-                                || GrbgConstants.STATUS_REJECTED.equalsIgnoreCase(existing.getStatus())) {
-                            return false;
-                        }
-                        String existingFloor = existing.getFloorNo();
-                        if (StringUtils.isBlank(existingFloor) && existing.getGarbageSpecification() != null) {
-                            existingFloor = existing.getGarbageSpecification().getFloorNo();
-                        }
-                        List<String> existingTokens = parseFloorTokens(existingFloor);
-                        return targetTokens.stream().anyMatch(t -> existingTokens.stream().anyMatch(et -> et.equalsIgnoreCase(t)));
-                    });
-                    if (duplicateExists) {
-                        throw new CustomException(GrbgConstants.ERROR_DUPLICATE_APPLICATION,
-                                "An active garbage connection already exists for Property: " + app.getPropertyId() + " on Floor: " + app.getFloorNo());
-                    }
-                } else if (Boolean.TRUE.equals(app.getIsOwner())) {
-                    boolean duplicateNonResidentOwner = existingApps.stream().anyMatch(existing ->
-                            Boolean.TRUE.equals(existing.getIsOwner())
-                                    && StringUtils.isBlank(existing.getFloorNo())
-                                    && !GrbgConstants.STATUS_PERMANENTLY_DISCONNECTED.equalsIgnoreCase(existing.getConnectionStatus())
-                                    && !GrbgConstants.STATUS_REJECTED.equalsIgnoreCase(existing.getStatus()));
-                    if (duplicateNonResidentOwner) {
-                        throw new CustomException(GrbgConstants.ERROR_DUPLICATE_APPLICATION,
-                                "An active non-resident owner garbage application already exists for Property: " + app.getPropertyId());
-                    }
+            List<GarbageApplication> existingApps = getActivePropertyApplications(app.getTenantId(), app.getPropertyId());
+            List<String> propertyFloors = propertyService.fetchPropertyFloors(app.getTenantId(), app.getPropertyId(), request.getRequestInfo());
+            Set<String> occupiedFloors = existingApps.stream()
+                    .flatMap(existing -> parseFloorTokens(existing.getFloorNo()).stream())
+                    .collect(Collectors.toSet());
+            boolean vacantFloorExists = propertyFloors.stream().anyMatch(floor -> !occupiedFloors.contains(floor));
+            if (!existingApps.isEmpty() && !vacantFloorExists) {
+                throw new CustomException(GrbgConstants.ERROR_DUPLICATE_APPLICATION,
+                        "No vacant unit is available for Property: " + app.getPropertyId());
+            }
+
+            List<String> targetTokens = parseFloorTokens(app.getFloorNo());
+            if (!targetTokens.isEmpty() && !targetTokens.stream().allMatch(propertyFloors::contains)) {
+                throw new CustomException(GrbgConstants.ERROR_INVALID_REQUEST,
+                        "Floor: " + app.getFloorNo() + " is not a unit of Property: " + app.getPropertyId());
+            }
+            if (!targetTokens.isEmpty() && targetTokens.stream().anyMatch(occupiedFloors::contains)) {
+                throw new CustomException(GrbgConstants.ERROR_DUPLICATE_APPLICATION,
+                        "An active garbage connection already exists for Property: " + app.getPropertyId() + " on Floor: " + app.getFloorNo());
+            }
+            if (targetTokens.isEmpty() && Boolean.TRUE.equals(app.getIsOwner())) {
+                boolean duplicateNonResidentOwner = existingApps.stream().anyMatch(existing ->
+                        Boolean.TRUE.equals(existing.getIsOwner())
+                                && StringUtils.isBlank(existing.getFloorNo()));
+                if (duplicateNonResidentOwner) {
+                    throw new CustomException(GrbgConstants.ERROR_DUPLICATE_APPLICATION,
+                            "An active non-resident owner garbage application already exists for Property: " + app.getPropertyId());
                 }
             }
         }
@@ -1287,5 +1410,79 @@ public class GarbageServiceImpl implements GarbageService {
                 throw new CustomException(GrbgConstants.ERROR_INVALID_APPLICATION, "ApplicationNo or ID is mandatory for update");
             }
         }
+    }
+
+    /** Existing in-progress applications were stored as INACTIVE; show them as IN_WORKFLOW. */
+    private void showInWorkflowConnectionStatus(GarbageApplication app) {
+        if (app == null || !GrbgConstants.SERVICE_STATUS_INACTIVE.equalsIgnoreCase(app.getConnectionStatus())) {
+            return;
+        }
+        String status = app.getStatus();
+        if (GrbgConstants.STATUS_APPROVED.equalsIgnoreCase(status)
+                || GrbgConstants.STATUS_ACTIVE.equalsIgnoreCase(status)
+                || GrbgConstants.STATUS_REJECTED.equalsIgnoreCase(status)
+                || GrbgConstants.STATUS_DISCONNECTED.equalsIgnoreCase(status)
+                || GrbgConstants.STATUS_PERMANENTLY_DISCONNECTED.equalsIgnoreCase(status)
+                || GrbgConstants.STATUS_RECONNECTED.equalsIgnoreCase(status)) {
+            return;
+        }
+        app.setConnectionStatus(GrbgConstants.SERVICE_STATUS_IN_WORKFLOW);
+    }
+
+    /** Builds label and value rows that explain one bill amount. */
+    private List<FeeEstimateItem> buildFeeEstimateRows(GarbageApplication app, RequestInfo requestInfo, GarbageMonthlyRentPayment bill) {
+        List<FeeEstimateItem> rows = new ArrayList<>();
+        AmountCalculationResult calc = calculationService.calculateAmount(requestInfo, app);
+        int units = app.getGarbageSpecification().getNo_of_units();
+        if (GrbgConstants.PROPERTY_TYPE_TENANT.equalsIgnoreCase(app.getGarbageSpecification().getPropertyType())) {
+            String floorNo = StringUtils.isNotBlank(app.getFloorNo()) ? app.getFloorNo() : app.getGarbageSpecification().getFloorNo();
+            List<String> floors = parseFloorTokens(floorNo);
+            if (!floors.isEmpty()) {
+                units = floors.size();
+            }
+        }
+        BigDecimal monthlyFee = calc.getTotalAmount();
+        BigDecimal unitRate = monthlyFee.divide(BigDecimal.valueOf(units), 2, RoundingMode.HALF_UP);
+        BigDecimal rebate = calc.getRebateAmount();
+        BigDecimal currentPayable = calc.getPayableAmount();
+        BigDecimal penalty = bill.getPenaltyAmount();
+        BigDecimal billAmount = bill.getBillAmount();
+        BigDecimal paidAmount = bill.getPaidAmount();
+        BigDecimal due = billAmount;
+        if (paidAmount != null) {
+            due = billAmount.subtract(paidAmount);
+        }
+
+        rows.add(FeeEstimateItem.builder().label("GC_UNIT_RATE").value(money(unitRate)).build());
+        rows.add(FeeEstimateItem.builder().label("GC_NO_OF_UNITS").value(String.valueOf(units)).build());
+        rows.add(FeeEstimateItem.builder()
+                .label("GC_MONTHLY_FEE")
+                .value(money(unitRate) + " × " + units + " = " + money(monthlyFee))
+                .build());
+        if (rebate.compareTo(BigDecimal.ZERO) > 0) {
+            rows.add(FeeEstimateItem.builder().label("GC_REBATE").value("− " + money(rebate)).build());
+        }
+        if (billAmount != null && penalty != null) {
+            BigDecimal arrears = billAmount.subtract(currentPayable).subtract(penalty);
+            if (arrears.signum() < 0) {
+                arrears = BigDecimal.ZERO;
+            }
+            if (arrears.compareTo(BigDecimal.ZERO) > 0) {
+                rows.add(FeeEstimateItem.builder().label("GC_PREVIOUS_DUES").value(money(arrears)).build());
+            }
+        }
+        if (penalty != null && penalty.compareTo(BigDecimal.ZERO) > 0) {
+            rows.add(FeeEstimateItem.builder().label("GC_PENALTY").value(money(penalty)).build());
+        }
+        rows.add(FeeEstimateItem.builder().label("GC_BILL_AMOUNT").value(money(billAmount)).build());
+        if (paidAmount != null && paidAmount.compareTo(BigDecimal.ZERO) > 0) {
+            rows.add(FeeEstimateItem.builder().label("GC_AMOUNT_PAID").value(money(paidAmount)).build());
+        }
+        rows.add(FeeEstimateItem.builder().label("GC_AMOUNT_DUE").value(money(due)).build());
+        return rows;
+    }
+
+    private String money(BigDecimal value) {
+        return "₹" + value.stripTrailingZeros().toPlainString();
     }
 }

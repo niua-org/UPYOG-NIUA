@@ -3,15 +3,18 @@ package org.egov.garbageservice.service;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.egov.common.contract.request.RequestInfo;
+import org.egov.garbageservice.util.GrbgConstants;
 import org.egov.garbageservice.web.models.garbage.AmountCalculationResult;
 import org.egov.garbageservice.web.models.garbage.GarbageApplication;
 import org.egov.garbageservice.util.MdmsUtil;
 import org.egov.tracer.model.CustomException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -63,6 +66,20 @@ public class GarbageCalculationService {
                 noOfUnits = configuredUnits;
             }
             specialCategory = application.getGarbageSpecification().getSpecialCategory();
+            if (GrbgConstants.PROPERTY_TYPE_TENANT.equalsIgnoreCase(application.getGarbageSpecification().getPropertyType())) {
+                String floorNo = StringUtils.hasText(application.getFloorNo())
+                        ? application.getFloorNo()
+                        : application.getGarbageSpecification().getFloorNo();
+                if (StringUtils.hasText(floorNo)
+                        && !GrbgConstants.FLOOR_NONE.equalsIgnoreCase(floorNo.trim())
+                        && !GrbgConstants.FLOOR_NULL.equalsIgnoreCase(floorNo.trim())) {
+                    noOfUnits = (int) Arrays.stream(floorNo.split(","))
+                            .map(String::trim)
+                            .filter(StringUtils::hasText)
+                            .distinct()
+                            .count();
+                }
+            }
         }
 
         BigDecimal monthlyAmount = unitRate.multiply(BigDecimal.valueOf(noOfUnits));
