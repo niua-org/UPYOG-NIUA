@@ -58,4 +58,15 @@ export const GCServices = {
       params: { tenantId, ...params },
       auth: true,
     }),
+  estimate: (details, tenantId, params) =>
+    Request({
+      url: Urls.gc.estimate,
+      data: details,
+      useCache: false,
+      setTimeParam: false,
+      userService: true,
+      method: "POST",
+      params: { tenantId, ...params },
+      auth: true,
+    }),
 };

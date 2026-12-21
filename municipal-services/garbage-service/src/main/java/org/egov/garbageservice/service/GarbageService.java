@@ -70,4 +70,15 @@ public interface GarbageService {
      * @return bill and payment rows
      */
     List<GarbageMonthlyRentPayment> searchBills(String applicationNo, String tenantId, RequestInfo requestInfo);
+
+    /**
+     * Returns the fee estimate for one bill as label and value rows.
+     *
+     * @param applicationNo garbage application number
+     * @param tenantId tenant id
+     * @param billNo bill number from payment history
+     * @param requestInfo caller context
+     * @return estimate rows for that bill
+     */
+    FeeEstimateResponse getFeeEstimate(String applicationNo, String tenantId, String billNo, RequestInfo requestInfo);
 }

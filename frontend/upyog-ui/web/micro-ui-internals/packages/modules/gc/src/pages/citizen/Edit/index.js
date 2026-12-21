@@ -64,7 +64,7 @@ const GCEdit = () => {
   const config = useMemo(() => {
     let c = [];
     commonConfig.forEach((obj) => {
-      c = c.concat(obj.body.filter((a) => !a.hideInCitizen));
+      c = c.concat(obj.body.filter((a) => !a.hideInCitizen && a.route !== "info"));
     });
     c.indexRoute = "garbage-propertyLocation";
     return c;
@@ -126,10 +126,10 @@ const GCEdit = () => {
   useEffect(() => {
     if (!application || initialized.current === application.applicationNo) return;
     initialized.current = application.applicationNo;
-    const formParams = GCApiToFormParams(application);
+    const formParams = GCApiToFormParams(application, t);
     Digit.SessionStorage.set("GC_Edit", formParams);
     setParams(formParams);
-  }, [application, setParams]);
+  }, [application, setParams, t]);
 
   const handleSubmit = async () => {
     try {

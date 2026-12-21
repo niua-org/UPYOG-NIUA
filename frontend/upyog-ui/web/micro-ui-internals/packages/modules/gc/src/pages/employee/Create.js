@@ -84,7 +84,7 @@ const CreateApplication = () => {
 
   const handleSubmit = async () => {
     try {
-      const formdata = GCDataConvert(params);
+      const formdata = GCDataConvert(params, t);
       const apps = formdata?.garbageApplications || [];
 
       apps.forEach((targetApp) => {

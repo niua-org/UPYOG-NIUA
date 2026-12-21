@@ -15,49 +15,64 @@ const getTenantName = (tenantInfo, t) => {
 
 const getValue = (value, t) => (value !== null && value !== undefined && value !== "" ? t(String(value)) : t("CS_NA"));
 
+const isTenantApplication = (app) => String(app.garbageSpecification.propertyType).toUpperCase() === "TENANT";
+
+const collectApplications = (application) => {
+  const list = application.garbageApplications;
+  const flattened = list.flatMap((app) => [app, ...app.childGarbageApplications]);
+  const seen = new Set();
+  return flattened.filter((app) => {
+    if (seen.has(app.applicationNo)) return false;
+    seen.add(app.applicationNo);
+    return true;
+  });
+};
+
 /**
  * Shapes a Garbage Collection application into the common acknowledgement-PDF format.
  * Supports both single & multi-application payloads as per UPYOG Garbage Service HLD.
  */
-const getGcAcknowledgementData = async (application = {}, tenantInfo, t) => {
-  const allApps =
-    Array.isArray(application?.garbageApplications) && application.garbageApplications.length > 0
-      ? application.garbageApplications
-      : [application || {}];
-  const appObj = allApps[0] || {};
-  const tenantApps =
-    allApps.length > 1
-      ? allApps.slice(1)
-      : Array.isArray(appObj?.childGarbageApplications)
-      ? appObj.childGarbageApplications
-      : [];
+const getGcAcknowledgementData = async (application, tenantInfo, t) => {
+  const allApps = collectApplications(application);
+  const ownerApps = allApps.filter((app) => !isTenantApplication(app));
+  const tenantApps = allApps.filter((app) => isTenantApplication(app));
+  const appObj = ownerApps[0] ? ownerApps[0] : allApps[0];
+  const isTenantOnly = ownerApps.length === 0 && tenantApps.length > 0;
+  const headerApplicationNos = [...ownerApps, ...tenantApps]
+    .map((app) => app.applicationNo)
+    .join(", ");
 
-  const applicant = appObj?.ownerDetails?.[0] || {};
-  const propertyLocation = appObj?.propertyLocation || {};
-  const garbageSpec = appObj?.garbageSpecification || {};
-  const isTenantApplication =
-    appObj?.isOwner === false || String(garbageSpec?.propertyType || garbageSpec?.propertyOwnerType || "").toUpperCase() === "TENANT";
-  const oldGarbageId = garbageSpec?.oldGarbageNo || garbageSpec?.oldGarbageId;
-  const collectionType = garbageSpec?.collectionType || garbageSpec?.typeOfCollection;
-  const propertyType = garbageSpec?.propertyType || garbageSpec?.propertyOwnerType;
-  const unitCount = garbageSpec?.no_of_units ?? garbageSpec?.noOfUnits;
-  const floorNo = appObj?.floorNo;
-  const coOwners = Array.isArray(appObj?.additionalDetail?.coOwners) ? appObj.additionalDetail.coOwners : [];
-  const primaryCoOwner = coOwners.find((o) => o?.isPrimary);
-  const ownerAddress =
-    applicant?.permanentAddress ||
-    primaryCoOwner?.permanentAddress ||
-    [propertyLocation?.houseNo, propertyLocation?.streetName, propertyLocation?.locality, propertyLocation?.city, propertyLocation?.pincode]
-      .filter(Boolean)
-      .join(", ");
-  const relationship = applicant?.relationShipType || primaryCoOwner?.relationship || primaryCoOwner?.relationShipType;
+  const applicant = appObj.ownerDetails[0];
+  const propertyLocation = appObj.propertyLocation;
+  const garbageSpec = appObj.garbageSpecification;
+  const oldGarbageId = garbageSpec.oldGarbageNo;
+  const collectionType = garbageSpec.collectionType;
+  const propertyType = garbageSpec.propertyType;
+  const unitCount = garbageSpec.no_of_units;
+  const floorNo = appObj.floorNo;
+  const ownerAddress = applicant.permanentAddress;
+  const relationship = applicant.relationShipType;
+
+  const identityRows = [
+    ...ownerApps.flatMap((ownerApp) => [
+      { title: t("GC_OWNER_APPLICATION_NUMBER"), value: getValue(ownerApp?.applicationNo, t) },
+      { title: t("GC_OWNER_GARBAGE_NUMBER"), value: getValue(ownerApp?.garbageNo, t) },
+    ]),
+    ...tenantApps.flatMap((tenantApp) => {
+      const floor = tenantApp.floorNo;
+      const floorSuffix = floor !== null && floor !== undefined && floor !== "" ? ` (${t("GC_FLOOR_UNIT")}: ${formatFloor(floor, t)})` : "";
+      return [
+        { title: `${t("GC_TENANT_APPLICATION_NUMBER")}${floorSuffix}`, value: getValue(tenantApp?.applicationNo, t) },
+        { title: `${t("GC_TENANT_GARBAGE_NUMBER")}${floorSuffix}`, value: getValue(tenantApp?.garbageNo, t) },
+      ];
+    }),
+  ];
 
   const details = [
     {
       title: t("GC_APPLICATION_DETAILS"),
       values: [
-        { title: t("GC_APPLICATION_NUMBER_LABEL"), value: getValue(appObj?.applicationNo, t) },
-        ...(appObj?.garbageNo ? [{ title: t("GC_GARBAGE_NUMBER_LABEL"), value: getValue(appObj.garbageNo, t) }] : []),
+        ...identityRows,
         { title: t("GC_PROPERTY_ID"), value: getValue(appObj?.propertyId, t) },
         { title: t("GC_APPLICATION_STATUS_LABEL"), value: appObj?.status ? t(`GC_STATUS_${appObj.status}`) : t("CS_NA") },
         ...(appObj?.connectionStatus
@@ -70,14 +85,14 @@ const getGcAcknowledgementData = async (application = {}, tenantInfo, t) => {
       ],
     },
     {
-      title: t(isTenantApplication ? "GC_TENANT_DETAILS" : "GC_OWNER_DETAILS"),
+      title: t(isTenantOnly ? "GC_TENANT_DETAILS" : "GC_OWNER_DETAILS"),
       values: [
-        { title: t(isTenantApplication ? "GC_TENANT_NAME" : "GC_OWNER_NAME"), value: getValue(applicant?.applicantName || appObj?.name, t) },
-        { title: t(isTenantApplication ? "GC_TENANT_MOBILE_NO" : "GC_MOBILE_NUMBER"), value: getValue(applicant?.mobileNumber || appObj?.mobileNumber, t) },
+        { title: t(isTenantOnly ? "GC_TENANT_NAME" : "GC_OWNER_NAME"), value: getValue(applicant.applicantName, t) },
+        { title: t(isTenantOnly ? "GC_TENANT_MOBILE_NO" : "GC_MOBILE_NUMBER"), value: getValue(applicant.mobileNumber, t) },
         ...(applicant?.alternateNumber
           ? [{ title: t("GC_ALT_MOBILE_NUMBER"), value: getValue(applicant.alternateNumber, t) }]
           : []),
-        { title: t(isTenantApplication ? "GC_TENANT_EMAIL_ID" : "GC_EMAIL_ID"), value: getValue(applicant?.emailId || appObj?.emailId, t) },
+        { title: t(isTenantOnly ? "GC_TENANT_EMAIL_ID" : "GC_EMAIL_ID"), value: getValue(applicant.emailId, t) },
         { title: t("GC_DOB"), value: formatDobDisplay(applicant?.dateOfBirth) || t("CS_NA") },
         {
           title: t("GC_GENDER"),
@@ -105,14 +120,12 @@ const getGcAcknowledgementData = async (application = {}, tenantInfo, t) => {
       ],
     },
     ...tenantApps.map((tApp, idx) => {
-      const tApplicant = tApp?.ownerDetails?.[0] || {};
-      const tSpec = tApp?.garbageSpecification || {};
-      const tFloor = tApp?.floorNo;
+      const tApplicant = tApp.ownerDetails[0];
+      const tSpec = tApp.garbageSpecification;
+      const tFloor = tApp.floorNo;
       return {
-        title: `${t("GC_TENANT_APPLICATION")} ${idx + 1} - ${tApplicant?.applicantName || t("CS_NA")}`,
+        title: `${t("GC_TENANT_APPLICATION")} ${idx + 1} - ${tApplicant.applicantName}`,
         values: [
-          { title: t("GC_APPLICATION_NUMBER_LABEL"), value: getValue(tApp?.applicationNo, t) },
-          ...(tApp?.garbageNo ? [{ title: t("GC_GARBAGE_NUMBER_LABEL"), value: getValue(tApp.garbageNo, t) }] : []),
           ...(tFloor !== null && tFloor !== undefined && tFloor !== ""
             ? [{ title: t("GC_FLOOR_UNIT"), value: formatFloor(tFloor, t) }]
             : []),
@@ -134,10 +147,10 @@ const getGcAcknowledgementData = async (application = {}, tenantInfo, t) => {
 
   return {
     t,
-    tenantId: tenantInfo?.code || appObj?.tenantId,
+    tenantId: tenantInfo.code,
     name: getTenantName(tenantInfo, t),
-    email: getValue(tenantInfo?.emailId, t),
-    applicationNumber: getValue(appObj?.applicationNo, t),
+    email: getValue(tenantInfo.emailId, t),
+    applicationNumber: getValue(headerApplicationNos, t),
     phoneNumber: getValue(tenantInfo?.contactNumber, t),
     heading: t("GC_APPLICATION_DETAILS"),
     details,

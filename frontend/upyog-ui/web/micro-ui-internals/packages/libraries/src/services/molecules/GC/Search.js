@@ -91,6 +91,7 @@ export const GCSearch = {
           ...(connStatus ? [{ title: "GC_CONNECTION_STATUS", value: t(`GC_STATUS_${connStatus}`) }] : []),
           { title: "GC_PROPERTY_TYPE", value: propertyType || t("CS_NA") },
           ...(hasFloor ? [{ title: "GC_FLOOR_UNIT", value: floorDisplay }] : []),
+          { title: "GC_PAYMENT_AMOUNT", value: `₹ ${app.paymentAmount}` },
           ...(app?.dueDate ? [{ title: "GC_DUE_DATE", value: app.dueDate }] : []),
           ...(app?.paymentStatus ? [{ title: "GC_PAYMENT_STATUS", value: app.paymentStatus }] : []),
         ],

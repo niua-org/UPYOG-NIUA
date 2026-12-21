@@ -83,7 +83,7 @@ const GCCreate = () => {
 
   const handleSubmit = async () => {
     try {
-      const formdata = GCDataConvert(params);
+      const formdata = GCDataConvert(params, t);
       
       mutation.mutate(formdata, {
         onSuccess: (response) => {
@@ -175,11 +175,13 @@ const GCCreate = () => {
     config = config.concat(obj.body.filter((a) => !a.hideInCitizen));
   });
 
-  config.indexRoute = "garbage-propertyLocation";
+  config.indexRoute = "info";
+  const isInfoStep = pathname.split("/").pop() === "info";
+  const timelineConfig = config.filter((routeObj) => routeObj.route !== "info");
 
   return (
     <div className="gc-wizard-container">
-      <Timeline config={config} />
+      {!isInfoStep && <Timeline config={timelineConfig} />}
       <Routes>
       {config.filter(r => r.route !== "check").map((routeObj, index) => {
         const { component, texts, inputs, key, additionaFields, labels, disableFields } = routeObj;
