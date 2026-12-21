@@ -37,15 +37,6 @@ const CitizenApplicationOverview = () => {
     moduleCode: "ndc-services",
   });
 
-  useEffect(() => {
-    if (workflowDetails) {
-      const approveInstance = workflowDetails?.data?.processInstances?.find((pi) => pi?.action === "APPROVE" || pi?.action === "REJECT");
-      const name = approveInstance?.assigner?.name || "NA";
-      const status = applicationDetails?.Applications?.[0]?.applicationStatus;
-      setApproverStatement(status ? `${t(status)} By` : "");
-      setApprover(name);
-    }
-  }, [workflowDetails]);
 
 
   const { data: storeData } = Digit.Hooks.useStore.getInitData();
