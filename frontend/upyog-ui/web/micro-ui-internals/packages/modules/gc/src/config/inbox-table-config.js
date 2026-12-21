@@ -56,6 +56,11 @@ export const TableConfig = (t) => ({
         mobileCell: (original) => GetMobCell(original.searchData?.applicationNo),
       },
       {
+        Header: t("GC_GARBAGE_NUMBER_LABEL"),
+        Cell: ({ row }) => GetCell(row.original.searchData?.garbageNo || t("CS_NA")),
+        mobileCell: (original) => GetMobCell(original.searchData?.garbageNo || t("CS_NA")),
+      },
+      {
         Header: t("GC_OWNER_NAME"),
         Cell: ({ row }) => {
           const name = row.original.searchData?.ownerDetails?.[0]?.applicantName || row.original.searchData?.name;
@@ -70,17 +75,6 @@ export const TableConfig = (t) => ({
           return GetCell(mobile || t("CS_NA"));
         },
         mobileCell: (original) => GetMobCell(original.searchData?.ownerDetails?.[0]?.mobileNumber || original.searchData?.mobileNumber || t("CS_NA")),
-      },
-      {
-        Header: t("ES_INBOX_LOCALITY"),
-        Cell: ({ row }) => {
-          const locality = row.original.searchData?.propertyLocation?.locality;
-          return GetCell(locality ? t(locality) : t("CS_NA"));
-        },
-        mobileCell: (original) => {
-          const locality = original.searchData?.propertyLocation?.locality;
-          return GetMobCell(locality ? t(locality) : t("CS_NA"));
-        },
       },
       {
         Header: t("GC_COMMON_TABLE_COL_STATUS_LABEL"),
