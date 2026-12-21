@@ -86,20 +86,20 @@ class BPACustomDecoratorTest {
 
     @Test
     void fetchResult_httpClientError_throwsServiceCallException() {
-        when(restTemplate.postForObject(any(), any(), eq(Map.class)))
+        when(restTemplate.postForObject(anyString(), any(), eq(Map.class)))
                 .thenThrow(HttpClientErrorException.create(
                         org.springframework.http.HttpStatus.BAD_REQUEST, "bad", null, null, null));
 
-        assertThatThrownBy(() -> decorator.fetchResult(new StringBuilder("http://x"), new RequestInfoWrapper()))
+        assertThatThrownBy(() -> decorator.fetchResult(new StringBuilder("http://x"), Map.of("k", "v")))
                 .isInstanceOf(org.egov.tracer.model.ServiceCallException.class);
     }
 
     @Test
     void fetchResult_genericFailure_throwsServiceCallException() {
-        when(restTemplate.postForObject(any(), any(), eq(Map.class)))
+        when(restTemplate.postForObject(anyString(), any(), eq(Map.class)))
                 .thenThrow(new RuntimeException("down"));
 
-        assertThatThrownBy(() -> decorator.fetchResult(new StringBuilder("http://x"), new RequestInfoWrapper()))
+        assertThatThrownBy(() -> decorator.fetchResult(new StringBuilder("http://x"), Map.of("k", "v")))
                 .isInstanceOf(org.egov.tracer.model.ServiceCallException.class);
     }
 

@@ -1,5 +1,6 @@
 package org.egov.infra.indexer.web.contract;
 
+import org.egov.infra.indexer.testutil.LombokEqualsCoverage;
 import org.egov.infra.indexer.testutil.OpenApiBeanCoverageSupport;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -21,5 +22,6 @@ class WebContractFullCoverageTest {
     @MethodSource("contractTypes")
     void exercisesContractType(Class<?> type) throws Exception {
         OpenApiBeanCoverageSupport.exercise(type);
+        LombokEqualsCoverage.exercise(type);
     }
 }

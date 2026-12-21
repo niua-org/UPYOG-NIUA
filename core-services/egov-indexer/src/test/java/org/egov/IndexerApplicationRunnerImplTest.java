@@ -17,10 +17,12 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.verify;
 
 class IndexerApplicationRunnerImplTest {
 
@@ -108,9 +110,24 @@ class IndexerApplicationRunnerImplTest {
     void readFiles_invalidYaml_invokesShutdown(@TempDir Path tempDir) throws Exception {
         Path bad = tempDir.resolve("broken.yml");
         Files.writeString(bad, "::::not yaml::::");
-        IndexerApplicationRunnerImpl runner = spy(newRunner(bad.toUri().toString()));
-        doThrow(new RuntimeException("stop")).when(runner).exitOnConfigFailure();
-        assertThatThrownBy(runner::readFiles).isInstanceOf(RuntimeException.class).hasMessage("stop");
+        IndexerApplicationRunnerImpl runner = newRunner(bad.toUri().toString());
+        SecurityManager previous = System.getSecurityManager();
+        System.setSecurityManager(new SecurityManager() {
+            @Override
+            public void checkPermission(java.security.Permission perm) {
+            }
+
+            @Override
+            public void checkExit(int status) {
+                throw new IllegalStateException("exit:" + status);
+            }
+        });
+        try (MockedStatic<SpringApplication> spring = mockStatic(SpringApplication.class)) {
+            spring.when(() -> SpringApplication.exit(applicationContext)).thenReturn(0);
+            assertThatThrownBy(runner::readFiles).isInstanceOf(IllegalStateException.class).hasMessage("exit:1");
+        } finally {
+            System.setSecurityManager(previous);
+        }
     }
 
     @Test
@@ -126,6 +143,93 @@ class IndexerApplicationRunnerImplTest {
         doThrow(new RuntimeException("load failed")).when(runner).readFiles();
         runner.run(mock(ApplicationArguments.class));
         assertThat(runner.getMappingMaps()).isEmpty();
+    }
+
+    @Test
+    void getFilesInFolder_filePath_listFilesNull_returnsEmpty(@TempDir Path tempDir) throws IOException {
+        Path file = tempDir.resolve("not-a-dir.txt");
+        Files.writeString(file, "x");
+        IndexerApplicationRunnerImpl runner = new IndexerApplicationRunnerImpl(resourceLoader, applicationContext);
+        assertThat(runner.getFilesInFolder(file.toString(), List.of("yml"))).isEmpty();
+    }
+
+    @Test
+    void readFiles_invalidYaml_marksFailedAndCallsExit(@TempDir Path tempDir) throws Exception {
+        Path bad = tempDir.resolve("broken.yml");
+        Files.writeString(bad, "::::not yaml::::");
+        IndexerApplicationRunnerImpl runner = spy(newRunner(bad.toUri().toString()));
+        doNothing().when(runner).exitOnConfigFailure();
+        runner.readFiles();
+        verify(runner).exitOnConfigFailure();
+    }
+
+    @Test
+    void readFiles_folderWithNoYaml_triggersShutdown(@TempDir Path folder) throws Exception {
+        Files.writeString(folder.resolve("readme.txt"), "no yaml here");
+        IndexerApplicationRunnerImpl runner = spy(newRunner(folder.toString()));
+        doThrow(new RuntimeException("stop")).when(runner).exitOnConfigFailure();
+        assertThatThrownBy(runner::readFiles).isInstanceOf(RuntimeException.class).hasMessage("stop");
+    }
+
+    @Test
+    void readFiles_commaOnlyYamlList_triggersShutdown() throws Exception {
+        IndexerApplicationRunnerImpl runner = spy(newRunner(","));
+        doThrow(new RuntimeException("stop")).when(runner).exitOnConfigFailure();
+        assertThatThrownBy(runner::readFiles).isInstanceOf(RuntimeException.class).hasMessage("stop");
+    }
+
+    @Test
+    void exitOnConfigFailure_invokesSpringExitAndTerminateJvm() throws Exception {
+        IndexerApplicationRunnerImpl runner = spy(newRunner("classpath:indexer-test-config.yml"));
+        try (MockedStatic<SpringApplication> spring = mockStatic(SpringApplication.class)) {
+            spring.when(() -> SpringApplication.exit(applicationContext)).thenReturn(0);
+            doNothing().when(runner).terminateJvm(1);
+            runner.exitOnConfigFailure();
+            spring.verify(() -> SpringApplication.exit(applicationContext));
+            verify(runner).terminateJvm(1);
+        }
+    }
+
+    @Test
+    void terminateJvm_whenSkipExitProperty_set_throwsWithoutSystemExit() throws Exception {
+        IndexerApplicationRunnerImpl runner = newRunner("classpath:indexer-test-config.yml");
+        String previous = System.getProperty("egov.indexer.skipProcessExit");
+        System.setProperty("egov.indexer.skipProcessExit", "true");
+        try {
+            assertThatThrownBy(() -> runner.terminateJvm(1))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessage("exit:1");
+        } finally {
+            if (previous == null) {
+                System.clearProperty("egov.indexer.skipProcessExit");
+            } else {
+                System.setProperty("egov.indexer.skipProcessExit", previous);
+            }
+        }
+    }
+
+    @Test
+    void terminateJvm_withoutSkipProperty_invokesSystemExit() throws Exception {
+        IndexerApplicationRunnerImpl runner = newRunner("classpath:indexer-test-config.yml");
+        System.clearProperty("egov.indexer.skipProcessExit");
+        SecurityManager previous = System.getSecurityManager();
+        System.setSecurityManager(new SecurityManager() {
+            @Override
+            public void checkPermission(java.security.Permission perm) {
+            }
+
+            @Override
+            public void checkExit(int status) {
+                throw new IllegalStateException("exit-blocked:" + status);
+            }
+        });
+        try {
+            assertThatThrownBy(() -> runner.terminateJvm(1))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessage("exit-blocked:1");
+        } finally {
+            System.setSecurityManager(previous);
+        }
     }
 
     private IndexerApplicationRunnerImpl newRunner(String yamlList) throws Exception {

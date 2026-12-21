@@ -163,7 +163,14 @@ public class IndexerApplicationRunnerImpl implements ApplicationRunner {
 	void exitOnConfigFailure() {
 		log.error("Some of the config's file failed to Load. The service cannot be started");
 		SpringApplication.exit(applicationContext);
-		System.exit(1);
+		terminateJvm(1);
+	}
+
+	void terminateJvm(int status) {
+		if (Boolean.parseBoolean(System.getProperty("egov.indexer.skipProcessExit", "false"))) {
+			throw new IllegalStateException("exit:" + status);
+		}
+		System.exit(status);
 	}
 
 	public ConcurrentHashMap<String, Mapping> getMappingMaps() {

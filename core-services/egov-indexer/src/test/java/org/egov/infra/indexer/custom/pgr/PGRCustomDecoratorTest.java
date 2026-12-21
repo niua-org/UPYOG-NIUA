@@ -59,6 +59,19 @@ class PGRCustomDecoratorTest {
     }
 
     @Test
+    void getDepartmentCodeForPgrRequest_emptyMdms_returnsNull() {
+        when(restTemplate.postForObject(anyString(), any(), eq(Map.class))).thenReturn(mdmsDeptResponse());
+        assertThat(decorator.getDepartmentCodeForPgrRequest("{\"service\":{\"serviceCode\":\"PGR\"}}")).isNull();
+    }
+
+    @Test
+    void getDepartmentCodeForPgrRequest_mdmsFailure_returnsNull() {
+        when(restTemplate.postForObject(anyString(), any(), eq(Map.class)))
+                .thenThrow(new RuntimeException("mdms down"));
+        assertThat(decorator.getDepartmentCodeForPgrRequest("{\"service\":{\"serviceCode\":\"PGR\"}}")).isNull();
+    }
+
+    @Test
     void getDepartment_success_returnsFirstDept() {
         when(restTemplate.postForObject(anyString(), any(), eq(Map.class))).thenReturn(mdmsDeptResponse("DEPT-A"));
         Service service = new Service();
@@ -105,6 +118,50 @@ class PGRCustomDecoratorTest {
         PGRIndexObject indexObject = decorator.dataTransformationForPGR(response);
 
         assertThat(indexObject.getServiceRequests().get(0).getAssignee()).isEqualTo("Employee");
+    }
+
+    @Test
+    void dataTransformationForPGR_skipsEmptyStringActionBy() {
+        when(indexerUtils.getObjectMapper()).thenReturn(new ObjectMapper());
+        when(indexerUtils.splitCamelCase(anyString())).thenReturn("Pgr");
+        when(restTemplate.postForObject(anyString(), any(), eq(Map.class))).thenReturn(mdmsDeptResponse("D"));
+        Service service = new Service();
+        service.setServiceCode("PGR");
+        ActionInfo skipped = new ActionInfo();
+        skipped.setBy("");
+        ActionInfo employee = new ActionInfo();
+        employee.setBy("Employee:EMP-1");
+        ActionHistory history = new ActionHistory();
+        history.setActions(List.of(skipped, employee));
+        ServiceResponse response = ServiceResponse.builder()
+                .services(List.of(service))
+                .actionHistory(List.of(history))
+                .build();
+
+        assertThat(decorator.dataTransformationForPGR(response).getServiceRequests().get(0).getAssignee())
+                .isEqualTo("Employee");
+    }
+
+    @Test
+    void dataTransformationForPGR_skipsNullOrEmptyActionBy() {
+        when(indexerUtils.getObjectMapper()).thenReturn(new ObjectMapper());
+        when(indexerUtils.splitCamelCase(anyString())).thenReturn("Pgr");
+        when(restTemplate.postForObject(anyString(), any(), eq(Map.class))).thenReturn(mdmsDeptResponse("D"));
+        Service service = new Service();
+        service.setServiceCode("PGR");
+        ActionInfo skipped = new ActionInfo();
+        skipped.setBy(null);
+        ActionInfo employee = new ActionInfo();
+        employee.setBy("Employee:EMP-1");
+        ActionHistory history = new ActionHistory();
+        history.setActions(List.of(skipped, employee));
+        ServiceResponse response = ServiceResponse.builder()
+                .services(List.of(service))
+                .actionHistory(List.of(history))
+                .build();
+
+        assertThat(decorator.dataTransformationForPGR(response).getServiceRequests().get(0).getAssignee())
+                .isEqualTo("Employee");
     }
 
     @Test

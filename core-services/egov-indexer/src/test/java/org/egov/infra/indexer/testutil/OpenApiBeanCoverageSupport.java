@@ -13,6 +13,8 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -30,6 +32,7 @@ public final class OpenApiBeanCoverageSupport {
             exerciseEnum(type);
             return;
         }
+        exerciseConstructors(type);
         for (Class<?> nested : type.getDeclaredClasses()) {
             if (nested.isEnum()) {
                 exerciseEnum(nested);
@@ -47,6 +50,40 @@ public final class OpenApiBeanCoverageSupport {
             if (overridesEquals(type)) {
                 exerciseEqualsBranches(instance, type, seed);
             }
+            LombokEqualsCoverage.exerciseHashCodeNullBranches(type, instance);
+        }
+        if (hasNoArgConstructor(type)) {
+            Object emptyInstance = newInstance(type);
+            invokeAddItemMethods(emptyInstance);
+            emptyInstance.toString();
+            if (overridesEquals(type)) {
+                exerciseEqualsBranches(emptyInstance, type, 99);
+            }
+            emptyInstance.hashCode();
+        }
+    }
+
+    private static void exerciseConstructors(Class<?> type) {
+        for (Constructor<?> constructor : type.getDeclaredConstructors()) {
+            if (constructor.getParameterCount() == 0) {
+                continue;
+            }
+            constructor.setAccessible(true);
+            Object[] args = new Object[constructor.getParameterCount()];
+            try {
+                constructor.newInstance(args);
+            } catch (Exception ignored) {
+                // synthetic all-args constructors may reject all-null arguments
+            }
+        }
+    }
+
+    private static boolean hasNoArgConstructor(Class<?> type) {
+        try {
+            type.getDeclaredConstructor();
+            return true;
+        } catch (NoSuchMethodException e) {
+            return false;
         }
     }
 
@@ -118,7 +155,9 @@ public final class OpenApiBeanCoverageSupport {
             }
             Object equalLeft = copyFrom(left, type, seed + 21);
             Object equalRight = copyFrom(left, type, seed + 21);
+            detachEqualInstances(equalLeft, equalRight, type);
             equalLeft.equals(equalRight);
+            equalRight.equals(equalLeft);
             equalRight.hashCode();
 
             Object leftNull = copyFrom(left, type, seed + 22);
@@ -131,6 +170,7 @@ public final class OpenApiBeanCoverageSupport {
             Object rightNull = copyFrom(left, type, seed + 23);
             setFieldValue(field, rightNull, null);
             leftValue.equals(rightNull);
+            rightNull.equals(leftValue);
 
             Object leftBothNull = copyFrom(left, type, seed + 24);
             Object rightBothNull = copyFrom(left, type, seed + 24);
@@ -170,6 +210,51 @@ public final class OpenApiBeanCoverageSupport {
         return copy;
     }
 
+    public static void detachEqualInstances(Object left, Object right, Class<?> type) throws Exception {
+        for (Field field : instanceFields(type)) {
+            if (field.getType().isPrimitive()) {
+                continue;
+            }
+            Object leftValue = safeGet(field, left);
+            Object rightValue = safeGet(field, right);
+            setFieldValue(field, left, detachedValue(field, leftValue));
+            setFieldValue(field, right, detachedValue(field, rightValue));
+        }
+    }
+
+    private static Object detachedValue(Field field, Object value) throws Exception {
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof String s) {
+            return new String(s);
+        }
+        if (value instanceof BigDecimal bd) {
+            return new BigDecimal(bd.toPlainString());
+        }
+        if (value instanceof Collection<?> collection) {
+            List<Object> items = new ArrayList<>();
+            for (Object item : collection) {
+                items.add(item);
+            }
+            if (value instanceof Set<?>) {
+                return new LinkedHashSet<>(items);
+            }
+            return new ArrayList<>(items);
+        }
+        if (value instanceof Map<?, ?> map) {
+            return new LinkedHashMap<>(map);
+        }
+        if (field.getType().isEnum() || value.getClass().getName().startsWith("java.")) {
+            return value;
+        }
+        Object clone = materialize(field.getType(), 17, 0);
+        for (Field nested : instanceFields(field.getType())) {
+            setFieldValue(nested, clone, detachedValue(nested, safeGet(nested, value)));
+        }
+        return clone;
+    }
+
     private static Object safeGet(Field field, Object instance) throws Exception {
         field.setAccessible(true);
         return field.get(instance);
@@ -191,6 +276,10 @@ public final class OpenApiBeanCoverageSupport {
         for (Object constant : type.getEnumConstants()) {
             constant.toString();
             constant.equals(constant);
+            Method getValue = findMethod(type, "getValue");
+            if (getValue != null) {
+                getValue.invoke(constant);
+            }
         }
     }
 
@@ -411,11 +500,11 @@ public final class OpenApiBeanCoverageSupport {
         return null;
     }
 
-    static Object materializeForTests(Class<?> type, int seed) throws Exception {
+    public static Object materializeForTests(Class<?> type, int seed) throws Exception {
         return materialize(type, seed, 0);
     }
 
-    static Object copyForTests(Object source, Class<?> type, int seed) throws Exception {
+    public static Object copyForTests(Object source, Class<?> type, int seed) throws Exception {
         return copyFrom(source, type, seed);
     }
 

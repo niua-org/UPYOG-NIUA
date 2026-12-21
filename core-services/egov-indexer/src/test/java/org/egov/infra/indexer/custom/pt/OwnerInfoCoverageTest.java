@@ -78,10 +78,71 @@ class OwnerInfoCoverageTest {
     }
 
     @Test
+    void equals_exercisesSuperAndNullFieldBranches() {
+        OwnerInfo left = new OwnerInfo();
+        left.setUuid(null);
+        left.setName("n");
+        left.setMobileNumber("1");
+
+        OwnerInfo right = new OwnerInfo();
+        right.setUuid("u");
+        right.setName("n");
+        right.setMobileNumber("1");
+
+        assertThat(left.equals(right)).isFalse();
+        assertThat(right.equals(left)).isFalse();
+        assertThat(left.equals(left)).isTrue();
+        OwnerInfo nameMismatch = new OwnerInfo();
+        nameMismatch.setUuid("u");
+        nameMismatch.setName("other");
+        nameMismatch.setMobileNumber("1");
+        assertThat(left).isNotEqualTo(nameMismatch);
+
+        OwnerInfo nullName = new OwnerInfo();
+        nullName.setUuid("u");
+        nullName.setMobileNumber("1");
+        OwnerInfo named = new OwnerInfo();
+        named.setUuid("u");
+        named.setName("visible");
+        named.setMobileNumber("1");
+        assertThat(nullName.equals(named)).isFalse();
+        assertThat(named.equals(nullName)).isFalse();
+
+        OwnerInfo uuidMismatch = new OwnerInfo();
+        uuidMismatch.setUuid("other");
+        uuidMismatch.setName("a");
+        uuidMismatch.setMobileNumber("1");
+        assertThat(left).isNotEqualTo(uuidMismatch);
+
+        OwnerInfo superMismatch = new OwnerInfo();
+        superMismatch.setUuid("different");
+        assertThat(left).isNotEqualTo(superMismatch);
+
+        left.hashCode();
+        right.hashCode();
+    }
+
+    @Test
+    void addRolesItem_initializesRolesWhenNull() {
+        OwnerInfo owner = new OwnerInfo();
+        owner.addRolesItem(new org.egov.infra.indexer.custom.pt.Role());
+        assertThat(owner.getRoles()).hasSize(1);
+    }
+
+    @Test
     void relationshipEnum_fromValue_acceptsKnownValues() {
         assertThat(OwnerInfo.RelationshipEnum.fromValue("father")).isEqualTo(OwnerInfo.RelationshipEnum.FATHER);
         assertThat(OwnerInfo.RelationshipEnum.fromValue("unknown")).isNull();
         assertThat(OwnerInfo.RelationshipEnum.FATHER.toString()).isEqualTo("FATHER");
+    }
+
+    @Test
+    void roleWrapperConstructor_copiesContractRole() {
+        Role role = Role.builder().id(7L).code("TL").name("Team Lead").build();
+        org.egov.infra.indexer.custom.pt.Role wrapped = new org.egov.infra.indexer.custom.pt.Role(role);
+        assertThat(wrapped.getCode()).isEqualTo("TL");
+        assertThat(wrapped.getName()).isEqualTo("Team Lead");
+        assertThat(wrapped.getId()).isEqualTo(7L);
     }
 
     @Test

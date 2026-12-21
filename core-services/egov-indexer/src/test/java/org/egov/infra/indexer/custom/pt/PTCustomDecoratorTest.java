@@ -80,7 +80,7 @@ class PTCustomDecoratorTest {
     @Test
     void dataTransformForPTUpdate_nullSearchResult_returnsNull() {
         PropertyRequest request = sampleRequest();
-        when(restTemplate.postForObject(any(), any(), eq(PropertyResponse.class))).thenReturn(null);
+        when(restTemplate.postForObject(anyString(), any(), eq(PropertyResponse.class))).thenReturn(null);
 
         assertThat(decorator.dataTransformForPTUpdate(request)).isNull();
     }
