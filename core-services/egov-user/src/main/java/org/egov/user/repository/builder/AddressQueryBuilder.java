@@ -86,10 +86,7 @@ public class AddressQueryBuilder {
         selectQuery = new StringBuilder(GET_ADDRESS_BY_USER_UUID_V2);
         addWhereClause(addressSearchCriteria, selectQuery, prepareStatementValues);
 
-        int maxLimit = (userConfiguration != null && userConfiguration.getAddressSearchMaxLimit() != null
-                && userConfiguration.getAddressSearchMaxLimit() > 0)
-                ? userConfiguration.getAddressSearchMaxLimit()
-                : 500;
+        int maxLimit = userConfiguration.getAddressSearchMaxLimit();
         int limit = (addressSearchCriteria.getLimit() != null && addressSearchCriteria.getLimit() > 0)
                 ? Math.min(addressSearchCriteria.getLimit(), maxLimit)
                 : maxLimit;

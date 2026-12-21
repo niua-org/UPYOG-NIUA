@@ -1,5 +1,6 @@
 package org.egov.user.persistence.repository;
 
+import org.egov.user.config.UserConfiguration;
 import org.egov.user.repository.builder.UserTypeQueryBuilder;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -35,7 +36,9 @@ class UserRepositoryBulkUuidTest {
 
     @BeforeEach
     void setUp() {
-        userRepository = new UserRepository(null, new UserTypeQueryBuilder(), null, null, null, namedParameterJdbcTemplate, null, null, null);
+        UserConfiguration userConfiguration = new UserConfiguration();
+        ReflectionTestUtils.setField(userConfiguration, "uuidLookupBatchSize", 500);
+        userRepository = new UserRepository(null, new UserTypeQueryBuilder(), null, null, null, namedParameterJdbcTemplate, null, null, userConfiguration);
     }
 
     @Test

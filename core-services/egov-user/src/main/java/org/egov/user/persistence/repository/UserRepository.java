@@ -1118,10 +1118,7 @@ public class UserRepository {
             return Collections.emptyMap();
         }
         Map<Long, String> result = new HashMap<>();
-        int configuredBatchSize = (userConfiguration != null && userConfiguration.getUuidLookupBatchSize() != null)
-                ? userConfiguration.getUuidLookupBatchSize()
-                : 500;
-        final int batchSize = Math.max(1, configuredBatchSize);
+        final int batchSize = Math.max(1, userConfiguration.getUuidLookupBatchSize());
         String sql = userTypeQueryBuilder.getUuidsByUserIdsQuery();
         for (int i = 0; i < distinctIds.size(); i += batchSize) {
             List<Long> batch = distinctIds.subList(i, Math.min(i + batchSize, distinctIds.size()));
