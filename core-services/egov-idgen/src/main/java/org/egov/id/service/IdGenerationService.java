@@ -30,9 +30,18 @@ import org.springframework.util.StringUtils;
 
 import lombok.extern.slf4j.Slf4j;
 
+/**
+ * Service for generating business IDs from configured format templates (MDMS or DB), including
+ * sequence, date, city, and random placeholders.
+ *
+ * @author Pavan Kumar Kamma
+ */
 @Service
 @Slf4j
 public class IdGenerationService {
+
+	static final String ID_FORMAT_BY_NAME_AND_TENANT_QUERY = "SELECT format FROM id_generator WHERE idname=? and tenantid=?";
+	static final String ID_FORMAT_BY_NAME_QUERY = "SELECT format FROM id_generator WHERE idname=?";
 
 	private static final int DEFAULT_COUNT = 1;
 	private static final Pattern PLACEHOLDER_PATTERN = Pattern.compile("\\[(.*?)]");
@@ -67,6 +76,13 @@ public class IdGenerationService {
 		this.clock = clock != null ? clock : Clock.systemDefaultZone();
 	}
 
+	/**
+	 * Generates one or more IDs for each {@link IdRequest} in the payload.
+	 *
+	 * @param idGenerationRequest request wrapper with {@link RequestInfo} and id requests
+	 * @return generated ids and response metadata
+	 * @throws Exception when format resolution or placeholder substitution fails
+	 */
 	public IdGenerationResponse generateIdResponse(IdGenerationRequest idGenerationRequest) throws Exception {
 		RequestInfo requestInfo = idGenerationRequest.getRequestInfo();
 		List<IdRequest> idRequests = idGenerationRequest.getIdRequests();
@@ -87,6 +103,14 @@ public class IdGenerationService {
 		return idGenerationResponse;
 	}
 
+	/**
+	 * Resolves the id format (when {@code idName} is present) and returns formatted ids.
+	 *
+	 * @param idRequest   id generation input
+	 * @param requestInfo API request metadata
+	 * @return list of formatted id strings
+	 * @throws Exception propagated from format resolution or formatting
+	 */
 	private List<String> generateIdFromIdRequest(IdRequest idRequest, RequestInfo requestInfo) throws Exception {
 		boolean autoCreateNewSeqFlag = false;
 		if (StringUtils.hasText(idRequest.getIdName())) {
@@ -105,6 +129,14 @@ public class IdGenerationService {
 		return getFormattedId(idRequest, requestInfo, autoCreateNewSeqFlag);
 	}
 
+	/**
+	 * Loads the id format from MDMS or DB depending on configuration.
+	 *
+	 * @param idRequest   id generation input
+	 * @param requestInfo API request metadata
+	 * @return resolved format string, or null when not found
+	 * @throws Exception propagated from MDMS/DB loaders
+	 */
 	private String getIdFormatFinal(IdRequest idRequest, RequestInfo requestInfo) throws Exception {
 		String idFormat = null;
 		try {
@@ -135,19 +167,23 @@ public class IdGenerationService {
 		log.error("Format returned NULL from both MDMS and DB", ex);
 	}
 
+	/**
+	 * Retrieves the id format from the {@code id_generator} table, with a fallback query by id name only.
+	 *
+	 * @param idRequest id generation input containing id name and tenant
+	 * @return format from DB, or null when not found or on SQL error
+	 */
 	private String getIdFormatfromDB(IdRequest idRequest) {
 		String idFormat = null;
 		try {
 			String idName = idRequest.getIdName();
 			String tenantId = idRequest.getTenantId();
-			String idSelectQuery = "SELECT format FROM id_generator WHERE idname=? and tenantid=?";
 
-			String rs = jdbcTemplate.queryForObject(idSelectQuery, String.class, idName, tenantId);
+			String rs = jdbcTemplate.queryForObject(ID_FORMAT_BY_NAME_AND_TENANT_QUERY, String.class, idName, tenantId);
 			if (StringUtils.hasText(rs)) {
 				idFormat = rs;
 			} else {
-				String idNameQuery = "SELECT format FROM id_generator WHERE idname=?";
-				rs = jdbcTemplate.queryForObject(idSelectQuery, String.class, idName);
+				rs = jdbcTemplate.queryForObject(ID_FORMAT_BY_NAME_QUERY, String.class, idName);
 				if (StringUtils.hasText(rs)) {
 					idFormat = rs;
 				}
@@ -158,6 +194,15 @@ public class IdGenerationService {
 		return idFormat;
 	}
 
+	/**
+	 * Builds formatted ids from a template by resolving placeholders (seq, fy, cy, city, random).
+	 *
+	 * @param idRequest            id generation input
+	 * @param requestInfo          API request metadata
+	 * @param autoCreateNewSeqFlag whether missing DB sequences may be auto-created for named formats
+	 * @return list of formatted id strings (size = requested count)
+	 * @throws Exception propagated from placeholder resolution
+	 */
 	private List<String> getFormattedId(IdRequest idRequest, RequestInfo requestInfo, boolean autoCreateNewSeqFlag)
 			throws Exception {
 		String idFormat = applyTenantPlaceholders(idRequest);
@@ -233,6 +278,12 @@ public class IdGenerationService {
 		return idFormat.replace(token, generateRandomText(attributeName));
 	}
 
+	/**
+	 * Generates the current financial year string from a placeholder pattern (e.g. {@code fy:yyyy-yy}).
+	 *
+	 * @param financialYearFormat placeholder attribute including pattern after {@code :}
+	 * @return financial year string
+	 */
 	private String generateFinancialYearDateFormat(String financialYearFormat) {
 		try {
 			ZonedDateTime now = ZonedDateTime.now(clock);
@@ -265,6 +316,12 @@ public class IdGenerationService {
 		}
 	}
 
+	/**
+	 * Generates the current calendar year/date string from a placeholder pattern (e.g. {@code cy:yyyy}).
+	 *
+	 * @param dateFormat placeholder attribute including pattern after {@code :}
+	 * @return formatted date/year string
+	 */
 	private String generateCurrentYearDateFormat(String dateFormat) {
 		try {
 			ZonedDateTime now = ZonedDateTime.now(clock.withZone(resolveTimeZone()));
@@ -282,6 +339,12 @@ public class IdGenerationService {
 		return TimeZone.getTimeZone(propertiesManager.getTimeZone()).toZoneId();
 	}
 
+	/**
+	 * Generates random alphabetic text for a format token, optionally with length {@code {n}} in the regex.
+	 *
+	 * @param regex format token / regex descriptor
+	 * @return random text of configured length
+	 */
 	private String generateRandomText(String regex) {
 		int length = 2;
 		try {
@@ -300,10 +363,21 @@ public class IdGenerationService {
 		return stringBuilder.substring(0, length);
 	}
 
+	/**
+	 * Returns the requested id count, defaulting to {@link #DEFAULT_COUNT} when unset.
+	 *
+	 * @param idRequest id generation input
+	 * @return number of ids to generate
+	 */
 	private Integer getCount(IdRequest idRequest) {
 		return idRequest.getCount() == null ? DEFAULT_COUNT : idRequest.getCount();
 	}
 
+	/**
+	 * Creates a PostgreSQL sequence when auto-create is enabled and the sequence is missing.
+	 *
+	 * @param sequenceName sequence identifier used in format templates
+	 */
 	private void createSequenceInDb(String sequenceName) {
 		String query = "CREATE SEQUENCE " + sequenceName;
 		try {
@@ -313,6 +387,15 @@ public class IdGenerationService {
 		}
 	}
 
+	/**
+	 * Fetches formatted sequence values from the database, with optional auto-creation on missing sequences.
+	 *
+	 * @param sequenceName         sequence identifier from the format template
+	 * @param idRequest            id generation input (count drives batch size)
+	 * @param autoCreateNewSeqFlag whether this named format allows sequence auto-creation
+	 * @return zero-padded sequence values
+	 * @throws Exception on SQL or policy errors
+	 */
 	private List<String> generateSequenceNumber(String sequenceName, IdRequest idRequest, boolean autoCreateNewSeqFlag)
 			throws Exception {
 		Integer count = getCount(idRequest);

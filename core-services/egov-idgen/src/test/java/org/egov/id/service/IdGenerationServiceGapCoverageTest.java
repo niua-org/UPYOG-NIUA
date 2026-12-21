@@ -21,8 +21,6 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicBoolean;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -32,6 +30,7 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -157,18 +156,31 @@ class IdGenerationServiceGapCoverageTest {
 	@Test
 	void generateIdResponse_dbFirstQueryBlankUsesIdNameFallback() throws Exception {
 		IdGenerationService service = IdGenerationServiceTestSupport.newService(jdbcTemplate, mdmsService, false, false);
-		AtomicBoolean first = new AtomicBoolean(true);
-		when(jdbcTemplate.queryForObject(anyString(), eq(String.class), any(), any())).thenAnswer(invocation -> {
-			if (first.getAndSet(false)) {
-				return "   ";
-			}
-			throw new IllegalStateException("unexpected call");
-		});
-		when(jdbcTemplate.queryForObject(anyString(), eq(String.class), any())).thenReturn("[seq_fb2]");
+		when(jdbcTemplate.queryForObject(IdGenerationService.ID_FORMAT_BY_NAME_AND_TENANT_QUERY, String.class, "tax.ack",
+				"pb")).thenReturn("   ");
+		when(jdbcTemplate.queryForObject(IdGenerationService.ID_FORMAT_BY_NAME_QUERY, String.class, "tax.ack"))
+				.thenReturn("[seq_fb2]");
 		when(jdbcTemplate.queryForList(anyString(), eq(String.class), eq(1))).thenReturn(List.of("4"));
 		IdGenerationRequest request = requestWith(IdGenerationServiceTestSupport.idRequest("tax.ack", "pb", null, 1));
 		IdGenerationResponse response = service.generateIdResponse(request);
 		assertThat(response.getIdResponses().get(0).getId()).isEqualTo("000004");
+		verify(jdbcTemplate).queryForObject(IdGenerationService.ID_FORMAT_BY_NAME_AND_TENANT_QUERY, String.class,
+				"tax.ack", "pb");
+		verify(jdbcTemplate).queryForObject(IdGenerationService.ID_FORMAT_BY_NAME_QUERY, String.class, "tax.ack");
+	}
+
+	@Test
+	void getIdFormatfromDB_fallbackUsesSingleParameterIdNameQuery() throws Exception {
+		IdGenerationService service = IdGenerationServiceTestSupport.newService(jdbcTemplate, mdmsService, false, false);
+		when(jdbcTemplate.queryForObject(IdGenerationService.ID_FORMAT_BY_NAME_AND_TENANT_QUERY, String.class, "tax.ack",
+				"pb")).thenReturn("");
+		when(jdbcTemplate.queryForObject(IdGenerationService.ID_FORMAT_BY_NAME_QUERY, String.class, "tax.ack"))
+				.thenReturn("PLAIN-FORMAT");
+		Method method = IdGenerationService.class.getDeclaredMethod("getIdFormatfromDB", IdRequest.class);
+		method.setAccessible(true);
+		String format = (String) method.invoke(service, IdGenerationServiceTestSupport.idRequest("tax.ack", "pb", null, 1));
+		assertThat(format).isEqualTo("PLAIN-FORMAT");
+		verify(jdbcTemplate).queryForObject(IdGenerationService.ID_FORMAT_BY_NAME_QUERY, String.class, "tax.ack");
 	}
 
 	@Test

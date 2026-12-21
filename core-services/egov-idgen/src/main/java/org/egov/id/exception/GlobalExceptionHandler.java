@@ -32,6 +32,12 @@ public class GlobalExceptionHandler {
 		this.propertiesManager = propertiesManager;
 	}
 
+	/**
+	 * Handles bean-validation failures on incoming REST payloads.
+	 *
+	 * @param ex validation exception from Spring MVC
+	 * @return standardized error response with field messages
+	 */
 	@ExceptionHandler(MethodArgumentNotValidException.class)
 	@ResponseStatus(HttpStatus.BAD_REQUEST)
 	public ErrorRes processValidationError(MethodArgumentNotValidException ex) {
@@ -48,6 +54,13 @@ public class GlobalExceptionHandler {
 		return new ErrorRes(responseInfo, errorList);
 	}
 
+	/**
+	 * General exception handler for domain-specific and unexpected errors.
+	 *
+	 * @param ex  thrown exception
+	 * @param req web request context
+	 * @return standardized error response
+	 */
 	@ExceptionHandler(value = { Exception.class })
 	public ErrorRes unknownException(Exception ex, WebRequest req) {
 		if (ex instanceof InvalidIDFormatException invalidIdFormatException) {

@@ -44,10 +44,24 @@ public class MdmsService {
 		}
 	}
 
+	/**
+	 * Fetches the city code for the request tenant from MDMS.
+	 *
+	 * @param requestInfo API request metadata
+	 * @param idRequest   id generation input (tenant and id name for MDMS filters)
+	 * @return city code string
+	 */
 	public String getCity(RequestInfo requestInfo, IdRequest idRequest) {
 		return resolveCityCode(doMdmsServiceCall(requestInfo, idRequest));
 	}
 
+	/**
+	 * Fetches the id format for the given id name from MDMS.
+	 *
+	 * @param requestInfo API request metadata
+	 * @param idRequest   id generation input
+	 * @return format template string, or null when absent in MDMS
+	 */
 	public String getIdFormat(RequestInfo requestInfo, IdRequest idRequest) {
 		return resolveIdFormat(doMdmsServiceCall(requestInfo, idRequest));
 	}
@@ -79,6 +93,13 @@ public class MdmsService {
 		return null;
 	}
 
+	/**
+	 * Prepares the MDMS master filter and returns city code and id format values.
+	 *
+	 * @param requestInfo API request metadata
+	 * @param idRequest   id generation input
+	 * @return map of master name to resolved value (may be null on failed fetch)
+	 */
 	private Map<String, String> doMdmsServiceCall(RequestInfo requestInfo, IdRequest idRequest) {
 		String idname = idRequest.getIdName();
 		String tenantId = idRequest.getTenantId();
