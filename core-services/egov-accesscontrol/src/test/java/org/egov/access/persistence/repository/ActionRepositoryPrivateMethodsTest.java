@@ -98,6 +98,25 @@ public class ActionRepositoryPrivateMethodsTest {
     }
 
     @Test
+    public void getCompletePathMergesNestedAncestors() {
+        Module grandParent = new Module();
+        grandParent.setId(1L);
+        grandParent.setName("Root");
+        grandParent.setParentModule("");
+        Module parent = new Module();
+        parent.setId(2L);
+        parent.setName("Mid");
+        parent.setParentModule("1");
+        Module child = new Module();
+        child.setId(3L);
+        child.setName("Leaf");
+        child.setParentModule("2");
+        String path = ReflectionTestUtils.invokeMethod(repository, "getCompletePath", child, "Leaf",
+                List.of(grandParent, parent, child));
+        assertThat(path).contains("Root");
+    }
+
+    @Test
     public void getMdmsActionCriteriaUsesCustomActionMaster() {
         ActionRequest request = new ActionRequest();
         request.setActionMaster("actions-test");

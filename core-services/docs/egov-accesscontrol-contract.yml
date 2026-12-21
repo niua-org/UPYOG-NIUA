@@ -1,13 +1,10 @@
-# Example YAML to get you started quickly.
-# Be aware that YAML has indentation based scoping.
-# Code completion support is available so start typing for available options.
 swagger: '2.0'
 
-# This is your document metadata
 info:
   version: "1.0.1"
-  title: Access Control APIs
-  description: All APIs available from Access Control services.
+  title: egov-accesscontrol APIs
+  description: |
+    OpenAPI contract for core-services/egov-accesscontrol. Paths are exposed via the API gateway under the `/access` prefix (service controllers map `/v1/...`).
   contact:
     name: eGov
     email: info@egovernments.org
@@ -95,7 +92,7 @@ paths:
   #####################################################
   /access/v1/actions/_update:
     # This is a HTTP operation
-    put:
+    post:
       # Describe this verb here. Note: you can use markdown 
       summary: Update existing action(s).
       description: |
@@ -215,36 +212,6 @@ paths:
       tags:
        - Action
 
-  /access/v1/feature-role/_create:
-    # This is a HTTP operation
-    post:
-      # Describe this verb here. Note: you can use markdown
-      summary: Create mapping for feature and role.
-      description: |
-        Create mapping for feature and role.
-      parameters:
-        - name: featureRoleRequest
-          in: body
-          description: Request info for getting actions.
-          required: true
-          schema:
-            $ref: '#/definitions/FeatureRoleReq'
-      # Expected responses for this operation:
-      responses:
-        # Response code
-        200:
-          description: Successful response
-          # A schema describing your response object.
-          # Use JSON Schema format
-          schema:
-            $ref: "#/definitions/FeatureRoleRes"
-        '400':
-          description: Invalid input.
-          schema:
-            $ref: '#/definitions/ErrorRes'
-      tags:
-       - Feature-Role
-
   /access/v1/roles/_search:
     # This is a HTTP operation
     post:
@@ -282,7 +249,7 @@ paths:
           schema:
             $ref: '#/definitions/ErrorRes'
       tags:
-       - Feature-Role
+       - Role
   #####################################################     
   /access/v1/roles/_create:
     # This is a HTTP operation
@@ -316,7 +283,7 @@ paths:
   #####################################################
   /access/v1/roles/_update:
     # This is a HTTP operation
-    put:
+    post:
       # Describe this verb here. Note: you can use markdown 
       summary: Update existing role(s).
       description: |
@@ -585,24 +552,6 @@ definitions:
         items:
          $ref: '#/definitions/RoleAction'
         
-  FeatureRoleReq:
-    type: object
-    properties:
-      RequestInfo:
-        $ref: '#/definitions/RequestInfo'
-      roleId:
-        type: string
-        description: List of Role Id to be provided for mapping it to feature.
-      feature:
-        $ref: '#/definitions/Feature'
-      tenantId:
-        type: string
-        description: Unique Identifier of the tenant, Like AP, AP.Kurnool etc.
-    required:
-      - roleId
-      - feature
-      - tenantId
-
   ValidateAction:
     type: object
     properties:
@@ -623,16 +572,6 @@ definitions:
       validateAction:
         $ref: '#/definitions/ValidateAction'
 
-  FeatureRoleRes:
-    type: object
-    properties:
-      RequestInfo:
-        $ref: '#/definitions/ResponseInfo'
-      role:
-        $ref: '#/definitions/Role'
-      feature:
-        $ref: '#/definitions/Feature'
-        
   RolesReq:
     type: object
     properties:

@@ -42,7 +42,9 @@ package org.egov.access.persistence.repository;
 
 import com.jayway.jsonpath.JsonPath;
 import org.egov.access.domain.model.Action;
+import org.egov.access.util.Utils;
 import org.egov.access.persistence.repository.querybuilder.ActionQueryBuilder;
+import org.egov.tracer.model.CustomException;
 import org.egov.access.persistence.repository.rowmapper.ActionSearchRowMapper;
 import org.egov.access.persistence.repository.rowmapper.ModuleSearchRowMapper;
 import org.egov.access.web.contract.action.ActionRequest;
@@ -124,7 +126,8 @@ public class ActionRepository {
 
 	public List<Action> createAction(final ActionRequest actionRequest) {
 
-		LOGGER.info("Create Action Repository::{}", actionRequest);
+		LOGGER.info("Create Action Repository tenant={} actionNames={}", actionRequest.getTenantId(),
+				actionNamesForLog(actionRequest));
 		final String actionInsert = ActionQueryBuilder.insertActionQuery();
 
 		List<Action> actions = actionRequest.getActions();
@@ -147,7 +150,8 @@ public class ActionRepository {
 
 	public List<Action> updateAction(final ActionRequest actionRequest) {
 
-		LOGGER.info("update Action Repository::{}", actionRequest);
+		LOGGER.info("update Action Repository tenant={} actionNames={}", actionRequest.getTenantId(),
+				actionNamesForLog(actionRequest));
 		final String actionUpdate = ActionQueryBuilder.updateActionQuery();
 
 		List<Action> actions = actionRequest.getActions();
@@ -500,6 +504,7 @@ public List<Action> getAllMDMSActions(ActionRequest actionRequest) throws JSONEx
 		String rFilter = roleFilter;
 		String actSearchFilter = actionSearchFilter;
 		List<String> rolecodes = actionRequest.getRoleCodes();
+		Utils.validateRoleCodes(rolecodes);
 		StringBuilder rolecodelist = new StringBuilder();
 		
 		for(int i=0;i<rolecodes.size();i++) {
@@ -523,10 +528,14 @@ public List<Action> getAllMDMSActions(ActionRequest actionRequest) throws JSONEx
 		MdmsCriteriaReq mcq = getRoleActionMDMSCriteria(actionRequest, rFilter);
 		
 		try {
-		res = restTemplate.postForObject(url, mcq, String.class);
-		} catch(Exception e){
-
-			LOGGER.error("Exception while fetching actions from MDMS: {}", e.getMessage());
+			res = restTemplate.postForObject(url, mcq, String.class);
+		} catch (Exception e) {
+			LOGGER.error("Exception while fetching role actions from MDMS for tenant {}: {}", tenantid,
+					e.getMessage());
+			throw new CustomException("MDMS_FETCH_ERROR", "Failed to fetch role actions from MDMS");
+		}
+		if (res == null || res.isBlank()) {
+			throw new CustomException("MDMS_FETCH_ERROR", "Failed to fetch role actions from MDMS");
 		}
 
 		Object jsonObject = JsonPath.read(res,roleActionPath);
@@ -739,6 +748,22 @@ private void getMdmsActionCriteria(ActionRequest actionRequest, String actionFil
 			}
 		}
 		return path;
+	}
+
+	private static String actionNamesForLog(final ActionRequest actionRequest) {
+		if (actionRequest.getActions() == null) {
+			return "[]";
+		}
+		StringBuilder names = new StringBuilder();
+		for (Action action : actionRequest.getActions()) {
+			if (names.length() > 0) {
+				names.append(',');
+			}
+			if (action.getName() != null) {
+				names.append(action.getName());
+			}
+		}
+		return names.toString();
 	}
 
 }

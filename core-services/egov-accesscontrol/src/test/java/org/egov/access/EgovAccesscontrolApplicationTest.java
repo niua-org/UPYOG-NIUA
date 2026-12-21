@@ -4,7 +4,6 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.http.MediaType;
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
 import org.springframework.test.context.junit4.SpringRunner;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -27,8 +26,4 @@ public class EgovAccesscontrolApplicationTest {
         assertThat(objectMapper).isNotNull();
     }
 
-    @Test
-    public void defaultContentTypeIsJson() {
-        assertThat(MediaType.APPLICATION_JSON).isNotNull();
-    }
 }

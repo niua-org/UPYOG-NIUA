@@ -188,6 +188,9 @@
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
+                <configuration>
+                    <attach>false</attach>
+                </configuration>
             </plugin>
 
             <plugin>
@@ -205,16 +208,6 @@
                 <groupId>org.jacoco</groupId>
                 <artifactId>jacoco-maven-plugin</artifactId>
                 <version>0.8.12</version>
-                <configuration>
-                    <excludes>
-                        <exclude>**/web/contract/**</exclude>
-                        <exclude>**/domain/model/**</exclude>
-                        <exclude>**/domain/criteria/**</exclude>
-                        <exclude>**/EgovAccesscontrolApplication*</exclude>
-                        <!-- Recursive PostgreSQL service-tree SQL; covered by ActionRepositoryMdmsTest and reflection tests (see SONAR_EXCEPTIONS.md). -->
-                        <exclude>org/egov/access/persistence/repository/ActionRepository*</exclude>
-                    </excludes>
-                </configuration>
                 <executions>
                     <execution>
                         <id>prepare-agent</id>

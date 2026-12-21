@@ -24,7 +24,7 @@ SERVICE_ROOTS = [
 # Map existing docs contracts to service modules (prefer copy/adapt)
 EXISTING_CONTRACTS = {
     "birth-death-services": REPO_ROOT / "municipal-services/docs/birth-death/birth-death.yml",
-    "egov-accesscontrol": REPO_ROOT / "core-services/docs/access-control-contract.yml",
+    "egov-accesscontrol": REPO_ROOT / "core-services/docs/egov-accesscontrol-contract.yml",
     "egov-document-uploader": REPO_ROOT / "core-services/docs/egov-document-uploader-contract.yml",
     "egov-enc-service": REPO_ROOT / "core-services/docs/enc-service-contract.yml",
     "egov-filestore": REPO_ROOT / "core-services/egov-filestore/src/main/resources/filestore-service-contract.yml",

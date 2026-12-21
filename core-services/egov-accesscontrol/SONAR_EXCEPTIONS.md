@@ -10,14 +10,8 @@
 
 **Rule:** cognitive complexity / integration coverage on recursive CTE helpers.
 
-**Reason:** `getAllServicesQueryBuilder` uses PostgreSQL `WITH RECURSIVE` syntax that H2 in unit tests does not execute reliably. Behavior is covered by:
+**Reason:** `getAllServicesQueryBuilder` uses PostgreSQL `WITH RECURSIVE` syntax that H2 in unit tests does not execute reliably. Hierarchy helpers are covered with mocked JDBC (`ActionRepositoryHierarchyMockTest`, `ActionRepositoryPrivateMethodsTest`) and MDMS paths (`ActionRepositoryMdmsTest`, `ActionRepositoryMdmsExtendedTest`).
 
-- `ActionRepositoryMdmsTest` (MDMS-backed paths)
-- `ActionRepositoryPrivateMethodsTest` (reflection on hierarchy helpers)
-- Existing JDBC tests for create/update/validation queries
+## JaCoCo bundle gate (full module)
 
-**JaCoCo:** `ActionRepository` is excluded from the JaCoCo bundle gate; see `pom.xml` `<jacoco>` `<excludes>`.
-
-## JaCoCo bundle gate (measured scope)
-
-`jacoco:check` enforces **100% line and 100% branch** on the measured bundle. Per `pom.xml`, the gate excludes passive DTOs (`web/contract`, `domain/model`, `domain/criteria`), `EgovAccesscontrolApplication`, and `ActionRepository` (PostgreSQL recursive SQL and MDMS-only paths; see above). All other production code in scope is covered by unit tests in this module.
+`jacoco:check` enforces **100% line and 100% branch** on the **full** `egov-accesscontrol` bundle (no class-level exclusions in `pom.xml`). `ActionRepository` is included in the gate and is covered by the MDMS/JDBC unit tests above. PostgreSQL-only recursive SQL remains the main integration gap; UAT on `_list`, `_get`, and `mdms/_get` is still required to validate MDMS and DB behaviour end-to-end.

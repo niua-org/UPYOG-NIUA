@@ -2,7 +2,12 @@ package org.egov.access.util;
 
 import org.junit.Test;
 
+import org.egov.tracer.model.CustomException;
+
+import java.util.List;
+
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 public class UtilsTest {
 
@@ -25,5 +30,16 @@ public class UtilsTest {
     public void matchesRegexUri() {
         assertThat(Utils.isRegexUriMatch("/foo/{id}/bar", "/foo/9/bar")).isTrue();
         assertThat(Utils.isRegexUriMatch("/foo/{id}/bar", "/foo/bar")).isFalse();
+    }
+
+    @Test
+    public void validateRoleCodesAllowsSafeCharacters() {
+        Utils.validateRoleCodes(List.of("CITIZEN", "EMPLOYEE_1", "role.name"));
+    }
+
+    @Test
+    public void validateRoleCodesRejectsInjectionCharacters() {
+        assertThatThrownBy(() -> Utils.validateRoleCodes(List.of("bad'; --")))
+                .isInstanceOf(CustomException.class);
     }
 }
