@@ -8,7 +8,9 @@ const BG_LAYERS = [
     "grain-overlay"
 ];
 
-// Language buttons shown in the top bar (English / हिन्दी) for webkitSpeechRecognition
+// NOTE: The English / हिन्दी selector below is a temporary manual switch for webkitSpeechRecognition.
+// The selected browser speech language is NOT yet sent to the backend (/chat detects language from text).
+// TODO(stt): Remove/replace this manual language switch once multilingual STT is implemented.
 const LANG_OPTIONS = [
     { value: "en", label: "English", speechLang: "en-IN", active: true },
     { value: "hi", label: "हिन्दी",   speechLang: "hi-IN" }

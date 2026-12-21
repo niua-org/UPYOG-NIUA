@@ -16,12 +16,15 @@ from services.voice_service import (
 
 
 class TestVoiceServiceStop(unittest.TestCase):
+    """Tests per-session stop event lifecycle and /stop route."""
 
     def tearDown(self):
+        """Clears all test session stop events after each test."""
         for sid in ["s1", "s2", "sess_chunk", "sess_route", "sess_after"]:
             clear_stop(sid)
 
     def test_register_request_clear_stop(self):
+        """Verifies register, request_stop, and clear_stop transitions."""
         register_stop_event("s1")
         self.assertFalse(is_stop_requested("s1"))
 
@@ -32,6 +35,7 @@ class TestVoiceServiceStop(unittest.TestCase):
         self.assertFalse(is_stop_requested("s1"))
 
     def test_per_session_isolation(self):
+        """Verifies stopping one session does not affect another session."""
         register_stop_event("s1")
         register_stop_event("s2")
 
@@ -44,6 +48,7 @@ class TestVoiceServiceStop(unittest.TestCase):
         self.assertFalse(is_stop_requested("s2"))
 
     def test_register_resets_previous_stop_signal(self):
+        """Verifies register_stop_event clears any prior stop flag."""
         request_stop("s1")
         self.assertTrue(is_stop_requested("s1"))
         register_stop_event("s1")
@@ -51,6 +56,7 @@ class TestVoiceServiceStop(unittest.TestCase):
 
     @patch("services.voice_service.text_to_speech", return_value="ZmFrZV9hdWRpbw==")
     def test_synthesize_sentence_chunk_skips_when_stopped(self, mock_tts):
+        """Verifies synthesis is skipped if stop is already requested."""
         register_stop_event("sess_chunk")
         request_stop("sess_chunk")
 
@@ -60,6 +66,7 @@ class TestVoiceServiceStop(unittest.TestCase):
 
     @patch("services.voice_service.text_to_speech")
     def test_synthesize_sentence_chunk_discards_if_stopped_mid_synthesis(self, mock_tts):
+        """Verifies synthesized audio is discarded if stop arrives mid-TTS."""
         register_stop_event("sess_after")
 
         def _fake_tts(text, lang, gender="female"):
@@ -71,6 +78,7 @@ class TestVoiceServiceStop(unittest.TestCase):
         self.assertIsNone(res)
 
     def test_stop_route_requires_session_id(self):
+        """Verifies /stop returns 400 without session_id and 200 with session_id."""
         client = app.test_client()
         resp_missing = client.post("/stop", json={})
         self.assertEqual(resp_missing.status_code, 400)

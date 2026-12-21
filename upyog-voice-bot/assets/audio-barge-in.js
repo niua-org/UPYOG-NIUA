@@ -2,6 +2,10 @@
 
 // ============== INLINE AUDIOWORKLET SOURCE (avoids Zuul 401 on extra fetches) ==============
 const VAD_WORKLET_CODE = `
+/**
+ * AudioWorkletProcessor running on the Web Audio rendering thread: downsamples mic input
+ * to 16 kHz, frames it into 512-sample chunks, computes RMS, and posts {frame, rms}.
+ */
 class UpyogVadProcessor extends AudioWorkletProcessor {
   constructor(options) {
     super();
@@ -70,13 +74,27 @@ function isBargeInV2Enabled() {
 }
 
 /**
- * Logs a timestamped [BARGE] diagnostic message to the console.
+ * Checks whether verbose UI/barge-in debug logging & badges are enabled.
+ *
+ * @returns {boolean} True when localStorage.getItem('upyog_debug') === '1'.
+ */
+function isUpyogDebugEnabled() {
+  try {
+    return typeof localStorage !== 'undefined' && localStorage.getItem('upyog_debug') === '1';
+  } catch (_) {
+    return false;
+  }
+}
+
+/**
+ * Logs a timestamped [BARGE] diagnostic message to the console when upyog_debug=1.
  *
  * @param {string} msg - The log message to output.
  * @param {...*} args - Optional additional values to log.
  * @returns {void}
  */
 function bargeLog(msg, ...args) {
+  if (!isUpyogDebugEnabled()) return;
   const ts = new Date().toISOString();
   console.log(`[BARGE] ${ts} ${msg}`, ...args);
 }
@@ -85,14 +103,15 @@ bargeLog(`flag enabled=${isBargeInV2Enabled()}`);
 
 /**
  * Creates (if needed) and updates the on-screen [BARGE] debug badge showing
- * current state, monitoring status, VAD probability, RMS, and dynamic threshold.
+ * current state, monitoring status, VAD probability, RMS, and dynamic threshold
+ * when localStorage.getItem('upyog_debug') === '1'.
  *
  * @param {Object} [patch={}] - Partial state fields to merge into the badge.
  * @returns {void}
  */
 function updateBargeDebugBadge(patch = {}) {
   if (typeof document === 'undefined') return;
-  if (!isBargeInV2Enabled()) {
+  if (!isUpyogDebugEnabled() || !isBargeInV2Enabled()) {
     const existing = document.getElementById('barge-debug-badge');
     if (existing) existing.style.display = 'none';
     return;
@@ -186,6 +205,10 @@ function base64ToAudioBlobUrl(base64) {
 }
 
 // ============== AUDIO QUEUE (SENTENCE-LEVEL PLAYBACK) ==============
+/**
+ * Sentence-level HTMLAudioElement playback queue supporting local pause/resume at the
+ * exact sentence index for two-stage reversible barge-in.
+ */
 class AudioQueue {
   /**
    * Initializes an empty sentence-level AudioQueue.
@@ -493,6 +516,10 @@ class AudioQueue {
 }
 
 // ============== BARGE-IN CONTROLLER (CHANNEL B + TWO-STAGE REVERSIBLE) ==============
+/**
+ * Coordinates Channel B 16 kHz mic monitoring, ambient noise calibration, Silero/Fallback VAD,
+ * and two-stage reversible barge-in (softPause -> confirm -> hardCancel or resume).
+ */
 class BargeInController {
   /**
    * Creates a BargeInController for Channel B mic monitoring and two-stage barge-in gating.
@@ -1360,6 +1387,10 @@ let pendingPrerollPromise = null;
 
 /**
  * Encodes a 16kHz Float32Array PCM buffer into a base64 WAV string for /transcribe_preroll.
+ *
+ * @param {Float32Array} samples - 16 kHz mono PCM samples.
+ * @param {number} [sampleRate=16000] - PCM sample rate in Hz.
+ * @returns {string} Base64-encoded RIFF/WAVE audio string.
  */
 function encodeFloat32ToWavBase64(samples, sampleRate = 16000) {
   if (!samples || samples.length === 0) return '';
@@ -1395,6 +1426,10 @@ function encodeFloat32ToWavBase64(samples, sampleRate = 16000) {
 /**
  * Merges pre-roll Whisper transcript with live Web Speech API transcript,
  * deduplicating up to 5 overlapping boundary words.
+ *
+ * @param {string} prerollText - Transcript from the pre-roll buffer.
+ * @param {string} liveText - Transcript from live Web Speech API.
+ * @returns {string} Combined deduplicated transcript.
  */
 function mergePrerollAndLiveTranscript(prerollText, liveText) {
   const p = String(prerollText || '').trim();
@@ -1427,6 +1462,9 @@ function mergePrerollAndLiveTranscript(prerollText, liveText) {
 /**
  * Sends the ~1.5s pre-roll mic ring buffer captured before hard-cancel to /transcribe_preroll
  * so the user's opening 1-2 words during barge-in are not lost while Web Speech API restarts.
+ *
+ * @param {Float32Array} samples - 16 kHz PCM samples extracted from the ring buffer.
+ * @returns {void}
  */
 function startPrerollTranscription(samples) {
   pendingPrerollText = '';

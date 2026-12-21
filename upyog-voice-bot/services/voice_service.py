@@ -7,8 +7,10 @@ import tempfile
 import base64
 import requests
 import threading
+import time
 import edge_tts
-from typing import Dict, List, Optional
+from collections import OrderedDict
+from typing import Dict, List, Optional, Tuple
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -16,12 +18,25 @@ load_dotenv()
 logger = logging.getLogger(__name__)
 USE_EDGE_TTS = os.environ.get("USE_EDGE_TTS", "True").strip().lower() == "true"
 
-# Per-session stop events (thread-safe, replaces legacy global stop_generation)
-_stop_events: Dict[str, threading.Event] = {}
+# Per-session stop events with TTL + max cap (thread-safe, replaces legacy global stop_generation)
+_stop_events: "OrderedDict[str, Tuple[threading.Event, float]]" = OrderedDict()
 _stop_events_lock = threading.Lock()
+_STOP_EVENT_TTL_SEC = float(os.environ.get("STOP_EVENT_TTL_SEC", "600"))
+_STOP_EVENT_MAX_ENTRIES = int(os.environ.get("STOP_EVENT_MAX_ENTRIES", "2048"))
+
+
+def _prune_stop_events_locked(now: float) -> None:
+    """Evicts expired or excess stop-event entries while _stop_events_lock is held."""
+    cutoff = now - _STOP_EVENT_TTL_SEC
+    expired = [k for k, (_, ts) in _stop_events.items() if ts < cutoff]
+    for k in expired:
+        _stop_events.pop(k, None)
+    while len(_stop_events) > _STOP_EVENT_MAX_ENTRIES:
+        _stop_events.popitem(last=False)
 
 
 def _normalize_session_id(session_id: Optional[str]) -> str:
+    """Normalizes a raw session_id into a non-empty lookup key (defaults to 'default')."""
     sid = str(session_id or "default").strip()
     return sid or "default"
 
@@ -29,25 +44,31 @@ def _normalize_session_id(session_id: Optional[str]) -> str:
 def register_stop_event(session_id: str) -> threading.Event:
     """Registers and resets a per-session stop Event at the start of a turn."""
     sid = _normalize_session_id(session_id)
+    now = time.monotonic()
     with _stop_events_lock:
-        ev = _stop_events.get(sid)
-        if ev is None:
+        _prune_stop_events_locked(now)
+        entry = _stop_events.get(sid)
+        if entry is None:
             ev = threading.Event()
-            _stop_events[sid] = ev
         else:
+            ev = entry[0]
             ev.clear()
+        _stop_events[sid] = (ev, now)
+        _stop_events.move_to_end(sid)
         return ev
 
 
 def request_stop(session_id: str) -> bool:
-    """Signals stop for a specific session_id only (never global)."""
+    """Signals stop for a specific session_id only, bounded by TTL and max map size."""
     sid = _normalize_session_id(session_id)
+    now = time.monotonic()
     with _stop_events_lock:
-        ev = _stop_events.get(sid)
-        if ev is None:
-            ev = threading.Event()
-            _stop_events[sid] = ev
+        _prune_stop_events_locked(now)
+        entry = _stop_events.get(sid)
+        ev = entry[0] if entry is not None else threading.Event()
         ev.set()
+        _stop_events[sid] = (ev, now)
+        _stop_events.move_to_end(sid)
     logger.info(f"[VOICE STOP] Stop requested for session={sid}")
     return True
 
@@ -56,17 +77,24 @@ def clear_stop(session_id: str) -> None:
     """Clears and removes the stop Event for session_id."""
     sid = _normalize_session_id(session_id)
     with _stop_events_lock:
-        ev = _stop_events.pop(sid, None)
-        if ev is not None:
-            ev.clear()
+        entry = _stop_events.pop(sid, None)
+        if entry is not None:
+            entry[0].clear()
 
 
 def is_stop_requested(session_id: str) -> bool:
-    """Checks whether stop has been requested for session_id."""
+    """Checks whether an unexpired stop signal is active for session_id."""
     sid = _normalize_session_id(session_id)
+    now = time.monotonic()
     with _stop_events_lock:
-        ev = _stop_events.get(sid)
-        return bool(ev is not None and ev.is_set())
+        entry = _stop_events.get(sid)
+        if entry is None:
+            return False
+        ev, ts = entry
+        if (now - ts) > _STOP_EVENT_TTL_SEC:
+            _stop_events.pop(sid, None)
+            return False
+        return bool(ev.is_set())
 
 # Bhashini API details
 BHASHINI_URL = "https://dhruva-api.bhashini.gov.in/services/inference/pipeline"
@@ -415,6 +443,7 @@ def split_into_sentences(text: str, max_chars: int = _MAX_SENTENCE_CHARS) -> Lis
     placeholders: Dict[str, str] = {}
 
     def _mask(match: re.Match) -> str:
+        """Replaces a protected span (URL, decimal, abbreviation) with a unique placeholder token."""
         token = f"__SENT_PROT_{len(placeholders)}__"
         placeholders[token] = match.group(0)
         return token
@@ -482,7 +511,7 @@ def transcribe_preroll_audio(wav_bytes: bytes) -> str:
             response_format="text",
         )
         text = resp.strip() if isinstance(resp, str) else str(getattr(resp, "text", "") or "").strip()
-        logger.info(f"[PREROLL ASR] Transcribed {len(wav_bytes)} bytes -> '{text}'")
+        logger.info(f"[PREROLL ASR] Transcribed {len(wav_bytes)} bytes -> text_len={len(text)}")
         return text
     except Exception as e:
         logger.warning(f"[PREROLL ASR] Pre-roll transcription failed (non-fatal): {e}")

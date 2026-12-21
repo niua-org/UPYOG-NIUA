@@ -19,6 +19,11 @@ let bargeInThreshold = (typeof CONFIG !== 'undefined' && CONFIG.bargeInThreshold
 let voiceFrames = 0;
 
 
+/**
+ * Clears any pending recognition restart timeout so stale timers cannot fire.
+ *
+ * @returns {void}
+ */
 function clearRecognitionStartTimer() {
   if (recognitionStartTimer) {
     clearTimeout(recognitionStartTimer);
@@ -167,7 +172,10 @@ function startConfirmStageRecognition() {
   recognition.continuous = true;
   recognition.interimResults = true;
   recognition.maxAlternatives = 1;
-  recognition.lang = 'en-IN';
+  const confirmLang = (typeof getSelectedSpeechLang === 'function') ? getSelectedSpeechLang() : 'en';
+  recognition.lang = (typeof getSpeechRecognitionLang === 'function')
+    ? getSpeechRecognitionLang(confirmLang)
+    : (confirmLang === 'hi' ? 'hi-IN' : 'en-IN');
 
   recognition.onresult = (event) => {
     if (confirmGen !== recognitionGen) return;
@@ -252,6 +260,11 @@ function endSessionAuto() {
 }
 
 // ============== SPEECH RECOGNITION ==============
+/**
+ * Returns the currently selected UI speech language code ("hi" or "en").
+ *
+ * @returns {string} Language code ("hi" or "en").
+ */
 function getSelectedSpeechLang() {
   return (typeof currentLang !== 'undefined' && (currentLang === 'hi' || currentLang === 'en')) ? currentLang : 'en';
 }
@@ -278,6 +291,14 @@ function destroyRecognition() {
   }
 }
 
+/**
+ * Binds onstart, onresult, onspeechend, onend, and onerror handlers to a SpeechRecognition
+ * instance, guarded by the recognitionGen token to prevent stale-timer races.
+ *
+ * @param {SpeechRecognition} rec - Active Web Speech API instance.
+ * @param {number} myGen - Generation token captured when rec was created.
+ * @returns {void}
+ */
 function _attachRecognitionListeners(rec, myGen) {
   if (!rec) return;
   rec.onstart = function onRecognitionStart() {
@@ -342,6 +363,12 @@ function _attachRecognitionListeners(rec, myGen) {
   };
 }
 
+/**
+ * Creates a fresh SpeechRecognition instance configured with getSpeechRecognitionLang().
+ *
+ * @param {string} [lang] - Optional language override ("hi" or "en").
+ * @returns {SpeechRecognition|null} Configured SpeechRecognition instance or null if unsupported.
+ */
 function createRecognition(lang) {
   destroyRecognition();
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -358,15 +385,11 @@ function createRecognition(lang) {
   recognition.continuous = true;
   recognition.interimResults = true;
   recognition.maxAlternatives = 1;
-  if (isBargeInV2Enabled()) {
-    recognition.lang = 'en-IN';
-  } else {
-    const resolvedLang = lang || (typeof getSelectedSpeechLang === 'function' ? getSelectedSpeechLang() : 'en');
-    recognition.lang = (typeof getSpeechRecognitionLang === 'function')
-      ? getSpeechRecognitionLang(resolvedLang)
-      : (resolvedLang === 'hi' ? 'hi-IN' : 'en-IN');
-    console.info('[UPYOG SPEECH] Initialized SpeechRecognition with lang=' + recognition.lang);
-  }
+  const resolvedLang = lang || (typeof getSelectedSpeechLang === 'function' ? getSelectedSpeechLang() : 'en');
+  recognition.lang = (typeof getSpeechRecognitionLang === 'function')
+    ? getSpeechRecognitionLang(resolvedLang)
+    : (resolvedLang === 'hi' ? 'hi-IN' : 'en-IN');
+  console.info('[UPYOG SPEECH] Initialized SpeechRecognition with lang=' + recognition.lang);
   _attachRecognitionListeners(recognition, myGen);
   return recognition;
 }
@@ -430,6 +453,13 @@ function handleResult(event) {
 
 function handleSpeechEnd() { }
 
+/**
+ * Finalizes the current speech utterance (merging any pre-roll ASR text), stops timers
+ * and recognition, and dispatches the query to sendQuery().
+ *
+ * @param {string} text - Recognized transcript to send.
+ * @returns {Promise<void>}
+ */
 async function attemptSend(text) {
   clearTimeout(silenceTimer);
   clearTimeout(forceTimer);
@@ -729,6 +759,13 @@ function handleInterruptClick() {
 // ============== AUDIO PLAYBACK ==============
 let playbackStopRequested = false;
 
+/**
+ * Plays synthesized sentence audio chunks via AudioQueue while running BargeInController
+ * monitoring for hands-free voice interruption, then triggers onTurnComplete().
+ *
+ * @param {Array<{sentence_index: number, text: string, audio_base64: string, is_last: boolean}>} audioChunks - Ordered sentence TTS chunks.
+ * @returns {Promise<void>}
+ */
 async function playAudioChunks(audioChunks) {
   if (!Array.isArray(audioChunks) || audioChunks.length === 0) {
     hideInterruptBtn();
@@ -874,11 +911,11 @@ function updateSessionBtnIcon(active) {
     sessionBtn.className = 'icon-button voice-button end speaking';
     sessionBtn.innerHTML = ICONS.pause;
     sessionBtn.title = 'Interrupt & Ask';
-  } else if (typeof States !== 'undefined' && currentState === States.PAUSED_CHECK) {
+  } else if (currentState === States.PAUSED_CHECK) {
     sessionBtn.className = 'icon-button voice-button end speaking';
     sessionBtn.innerHTML = ICONS.pause;
     sessionBtn.title = 'Resume Speaking';
-  } else if (currentState === States.PROCESSING || (typeof States.GENERATING_VOICE !== 'undefined' && currentState === States.GENERATING_VOICE)) {
+  } else if (currentState === States.PROCESSING || currentState === States.GENERATING_VOICE) {
     sessionBtn.className = 'icon-button voice-button end processing';
     sessionBtn.innerHTML = ICONS.mic;
     sessionBtn.title = 'End Session';
@@ -894,11 +931,11 @@ function updateSessionBtnIcon(active) {
 }
 
 async function handleSessionToggle() {
-  if (typeof States !== 'undefined' && currentState === States.PAUSED_CHECK && bargeInController && bargeInController.isPausedCheck) {
+  if (currentState === States.PAUSED_CHECK && bargeInController && bargeInController.isPausedCheck) {
     bargeInController.resume();
     return;
   }
-  if (currentState === States.SPEAKING || (typeof States.GENERATING_VOICE !== 'undefined' && currentState === States.GENERATING_VOICE)) {
+  if (currentState === States.SPEAKING || currentState === States.GENERATING_VOICE) {
     handleInterruptClick();
     return;
   }

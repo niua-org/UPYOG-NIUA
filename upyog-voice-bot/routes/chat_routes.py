@@ -145,6 +145,7 @@ GET requests return a health check response for Kubernetes liveness probes.
 @chat_bp.route("/upyog-voice-bot/chat", methods=["GET", "POST"])
 @chat_bp.route("/upyog-voice/chat", methods=["GET", "POST"])
 def chat():
+    """Handles citizen chat/voice turns, auth resolution, document uploads, intent dispatch, and TTS chunking."""
     if request.method == "GET":
         logger.info("[ENDPOINT /chat GET] Health check ping")
         return jsonify({"status": "ok", "message": "UPYOG Voice Bot Chat Endpoint"}), 200
@@ -165,6 +166,8 @@ def chat():
     user_data = request.json or {}
     session_id = str(user_data.get("session_id") or "default").strip() or "default"
     barge_in_v2_enabled = _is_barge_in_v2_enabled(_SYSTEM_CONFIG)
+    user_language = "en"
+    skip_tts = bool(user_data.get("skip_tts", False))
     register_stop_event(session_id)
 
     try:
@@ -230,7 +233,7 @@ def chat():
                     tmpl = cfg_du.get(f"upload_failed_{doc_lang}") or cfg_du.get("upload_failed_en", "")
                     upload_err = tmpl.format(file_name=file_name)
                     err_payload = {"response": f"⚠️ {upload_err}", "lang": doc_lang, "mode": "validation_error"}
-                    if barge_in_v2_enabled:
+                    if barge_in_v2_enabled and not skip_tts:
                         _attach_sentence_audio_chunks(err_payload, doc_lang, session_id)
                     elif not skip_tts and not is_stop_requested(session_id):
                         err_payload["audio"] = text_to_speech(upload_err, doc_lang)
@@ -265,7 +268,7 @@ def chat():
                    if user_language == 'hi' else
                    sys_blocked.get("response_en", "I can only help with UPYOG and urban government services."))
             blocked_payload = {"response": msg, "lang": user_language, "mode": "blocked"}
-            if barge_in_v2_enabled:
+            if barge_in_v2_enabled and not skip_tts:
                 _attach_sentence_audio_chunks(blocked_payload, user_language, session_id)
             elif not skip_tts and not is_stop_requested(session_id):
                 blocked_payload["audio"] = text_to_speech(msg, user_language)
@@ -288,7 +291,7 @@ def chat():
             system_config=_SYSTEM_CONFIG,
             skip_tts=True if barge_in_v2_enabled else skip_tts,
         )
-        chat_resp["nlu_ms"] = round((time.perf_counter() - t0) * 1000)
+        chat_resp["total_ms"] = round((time.perf_counter() - t0) * 1000)
 
         if is_stop_requested(session_id) or chat_resp.get("stopped"):
             logger.info(f"[ENDPOINT /chat POST] Stopped before sending response for session={session_id}")
@@ -309,12 +312,10 @@ def chat():
 
     except Exception as e:
         logger.error(f"[ENDPOINT /chat ERROR] Exception: {e}", exc_info=True)
-        err_lang = user_language if 'user_language' in locals() else "en"
-        req_skip_tts = bool((request.get_json(silent=True) or {}).get("skip_tts", False))
-        err_skip_tts = True if (barge_in_v2_enabled or req_skip_tts) else False
-        err_resp = build_chat_error_response(e, err_lang, session_id=session_id, skip_tts=err_skip_tts)
-        if barge_in_v2_enabled and not req_skip_tts and not err_resp.get("stopped"):
-            _attach_sentence_audio_chunks(err_resp, err_lang, session_id)
+        err_skip_tts = True if (barge_in_v2_enabled or skip_tts) else False
+        err_resp = build_chat_error_response(e, user_language, session_id=session_id, skip_tts=err_skip_tts)
+        if barge_in_v2_enabled and not skip_tts and not err_resp.get("stopped"):
+            _attach_sentence_audio_chunks(err_resp, user_language, session_id)
         return jsonify(err_resp), 200
     finally:
         clear_stop(session_id)
@@ -322,6 +323,7 @@ def chat():
 
 @chat_bp.after_app_request
 def log_chat_to_redis(response):
+    """Persists completed /chat turns into Redis history and triggers Qdrant summarization every 20 messages."""
     if not request.path.endswith("/chat"):
         return response
 
@@ -374,6 +376,7 @@ GET requests return a health check response for Kubernetes liveness probes.
 @chat_bp.route("/upyog-voice-bot/stream", methods=["GET", "POST"])
 @chat_bp.route("/upyog-voice/stream", methods=["GET", "POST"])
 def stream():
+    """Streams SSE RAG token/audio events for a query with per-session stop-event cleanup."""
     if request.method == "GET":
         logger.info("[ENDPOINT /stream GET] Health check ping")
         return jsonify({"status": "ok", "message": "UPYOG Voice Bot Stream Endpoint"}), 200
@@ -425,11 +428,19 @@ def stream():
 """
 Stop endpoint — called when the user interrupts (barges in) while the bot is speaking.
 """
+# NOTE: Unauthenticated prototype endpoints (/stop, /transcribe_preroll, /tts) rely on
+# dummy-instance deployment isolation for now.
+# TODO(prod-readiness): Enforce auth/session-ownership verification and per-IP/session
+# rate limiting on /stop, /transcribe_preroll, and /tts before public production rollout.
 @chat_bp.route("/stop", methods=["POST"])
 @chat_bp.route("/upyog-voice-bot/stop", methods=["POST"])
 @chat_bp.route("/upyog-voice/stop", methods=["POST"])
 def stop():
-    """Stop endpoint - called when user barges in or cancels a turn."""
+    """Stop endpoint - called when user barges in or cancels a turn.
+
+    NOTE: Currently accepts session_id from an unauthenticated dummy-instance client.
+    TODO(prod-readiness): Bind session_id to verified auth identity and rate-limit /stop.
+    """
     from services.voice_service import request_stop
     data = request.get_json(silent=True) or {}
     session_id = data.get("session_id")
@@ -445,7 +456,11 @@ def stop():
 @chat_bp.route("/upyog-voice-bot/transcribe_preroll", methods=["POST"])
 @chat_bp.route("/upyog-voice/transcribe_preroll", methods=["POST"])
 def transcribe_preroll():
-    """Transcribes short mic pre-roll WAV captured during barge-in onset so opening words aren't lost."""
+    """Transcribes short mic pre-roll WAV captured during barge-in onset so opening words aren't lost.
+
+    NOTE: Unauthenticated prototype endpoint intended for dummy-instance testing.
+    TODO(prod-readiness): Enforce auth/session binding, rate limiting, and stricter payload quotas.
+    """
     import base64
     from services.voice_service import transcribe_preroll_audio
 
@@ -453,8 +468,17 @@ def transcribe_preroll():
     audio_b64 = data.get("audio_wav_base64") or ""
     if not audio_b64:
         return jsonify({"text": ""}), 200
+
+    max_b64_chars = int(os.environ.get("PREROLL_MAX_B64_CHARS", "262144"))
+    if not isinstance(audio_b64, str) or len(audio_b64) > max_b64_chars:
+        logger.warning(f"[ENDPOINT /transcribe_preroll] Rejected oversized payload (len={len(audio_b64) if isinstance(audio_b64, str) else 'invalid'})")
+        return jsonify({"text": "", "error": "PAYLOAD_TOO_LARGE"}), 413
+
     try:
-        wav_bytes = base64.b64decode(audio_b64)
+        wav_bytes = base64.b64decode(audio_b64, validate=True)
+        max_wav_bytes = (max_b64_chars * 3) // 4 + 4
+        if len(wav_bytes) > max_wav_bytes:
+            return jsonify({"text": "", "error": "PAYLOAD_TOO_LARGE"}), 413
         text = transcribe_preroll_audio(wav_bytes)
         return jsonify({"text": text}), 200
     except Exception as e:
@@ -466,7 +490,11 @@ def transcribe_preroll():
 @chat_bp.route("/upyog-voice-bot/tts", methods=["POST"])
 @chat_bp.route("/upyog-voice/tts", methods=["POST"])
 def synthesize_tts():
-    """Synthesizes TTS audio separately so the UI can show distinct thinking vs voice-generation progress."""
+    """Synthesizes TTS audio separately so the UI can show distinct thinking vs voice-generation progress.
+
+    NOTE: Unauthenticated prototype endpoint intended for dummy-instance testing.
+    TODO(prod-readiness): Require auth/session binding and per-session rate limiting on /tts.
+    """
     from services.voice_service import text_to_speech, is_stop_requested, clear_stop
 
     data = request.get_json(silent=True) or {}
@@ -478,6 +506,11 @@ def synthesize_tts():
 
     if not text:
         return jsonify({"audio": None, "audio_chunks": [] if chunked else None, "tts_ms": 0}), 200
+
+    tts_max_chars = int(os.environ.get("TTS_MAX_CHARS", "2000"))
+    if len(text) > tts_max_chars:
+        logger.warning(f"[ENDPOINT /tts POST] Text exceeded cap ({len(text)} > {tts_max_chars}) for session={session_id}")
+        return jsonify({"error": "TEXT_TOO_LONG", "audio": None}), 413
 
     if is_stop_requested(session_id):
         return jsonify({"audio": None, "audio_chunks": [] if chunked else None, "stopped": True, "tts_ms": 0}), 200
@@ -504,8 +537,8 @@ def synthesize_tts():
         return jsonify({"audio": audio_b64, "tts_ms": tts_ms}), 200
     except Exception as e:
         tts_ms = round((time.perf_counter() - t0) * 1000)
-        logger.error(f"[ENDPOINT /tts ERROR] Voice synthesis failed after {tts_ms}ms: {e}")
-        return jsonify({"audio": None, "audio_chunks": [] if chunked else None, "tts_ms": tts_ms, "error": str(e)}), 200
+        logger.error(f"[ENDPOINT /tts ERROR] Voice synthesis failed after {tts_ms}ms: {e}", exc_info=True)
+        return jsonify({"error": "TTS_FAILED", "audio": None}), 200
     finally:
         if chunked:
             clear_stop(session_id)

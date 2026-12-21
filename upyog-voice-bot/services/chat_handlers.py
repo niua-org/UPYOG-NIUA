@@ -626,7 +626,7 @@ def handle_pending_multi_draft(user_input: str, user_language: str, phone: str, 
                 empty_d = get_workflow_reset_draft(wf_name)
                 wf_graph.update_state(cfg, {d_key: empty_d, "missing_fields": [], "messages": []})
         msg = NEW_SERVICE_PROMPT.get(user_language, NEW_SERVICE_PROMPT["en"])
-        audio = text_to_speech(msg, user_language)
+        audio = _maybe_tts(msg, user_language, session_id=session_id, skip_tts=skip_tts)
         options = NEW_SERVICE_OPTIONS.get(user_language, NEW_SERVICE_OPTIONS["en"])
         return True, {
             "response": msg,
@@ -783,7 +783,8 @@ def handle_pending_initiation_draft_choice(
     phone: str,
     session_id: str,
     workflows: dict,
-    is_authenticated: bool = True
+    is_authenticated: bool = True,
+    skip_tts: bool = False
 ) -> Tuple[bool, Optional[dict]]:
     """Handle Continue, Start New, or Cancel for a selected draft.
     Options: [Continue Application], [Start New Application], [Cancel Draft]
@@ -809,7 +810,6 @@ def handle_pending_initiation_draft_choice(
     if not (pending and pending.get("status") == "awaiting_initiation_draft_choice"):
         return False, None
 
-    from services.voice_service import text_to_speech
     from services.intent_service import process_user_message
     from storage.qdrant_manager import MemoryManager
     from draft_switcher import MultiDraftSwitcher, _SERVICES_MAP
@@ -837,7 +837,7 @@ def handle_pending_initiation_draft_choice(
                 workflows[target_wf].update_state(config_update, {draft_key: draft_data})
 
         agent_res = process_user_message("continue", phone, session_id, target_workflow=target_wf, user_language=user_language)
-        audio = text_to_speech(agent_res.get("response", ""), user_language)
+        audio = _maybe_tts(agent_res.get("response", ""), user_language, session_id=session_id, skip_tts=skip_tts)
         return True, {
             "response": agent_res.get("response", ""),
             "messages": agent_res.get("messages_list", []),
@@ -863,7 +863,7 @@ def handle_pending_initiation_draft_choice(
             empty_draft = get_workflow_reset_draft(target_wf)
             workflows[target_wf].update_state(config_update, {draft_key: empty_draft, "missing_fields": [], "messages": []})
         # Inform user their old draft was discarded before showing the consent/start of the new workflow
-        result = execute_workflow_plugin(target_wf, "start", user_language, phone, session_id, is_authenticated)
+        result = execute_workflow_plugin(target_wf, "start", user_language, phone, session_id, is_authenticated, skip_tts=skip_tts)
         notice = DRAFT_DISCARDED_NEW_MSG.get(user_language, DRAFT_DISCARDED_NEW_MSG["en"])
         result["response"] = notice + result.get("response", "")
         return True, result
@@ -898,7 +898,7 @@ def handle_pending_initiation_draft_choice(
             else f"Your {service_display} draft has been cancelled. How else can I assist you today?"
         )
 
-        audio = text_to_speech(msg, user_language)
+        audio = _maybe_tts(msg, user_language, session_id=session_id, skip_tts=skip_tts)
 
         return True, {
             "response": msg,
@@ -2052,7 +2052,6 @@ def dispatch_chat_request(
     is_multi_handled, multi_resp = handle_pending_multi_draft(working_input, user_language, phone, session_id, workflows, history=history, skip_tts=skip_tts)
     if is_multi_handled:
         return multi_resp
-
     # Map numeric replies (e.g. "1") after Option 3 ("Start a New Service Request" ) to the
     # corresponding service button label before classify_intent() runs (prevents "1." from )
     # being misclassifed as draft_continue_application and re-opening the draft menu
@@ -2067,6 +2066,13 @@ def dispatch_chat_request(
         )
         if menu_choice is not None:
             working_input = service_options[menu_choice - 1]
+
+    # 1b. Draft Review Card at Initiation Interception (Continue / Start New / Cancel)
+    is_init_handled, init_resp = handle_pending_initiation_draft_choice(
+        user_input, user_language, phone, session_id, workflows, is_authenticated=is_authenticated, skip_tts=skip_tts
+    )
+    if is_init_handled:
+        return init_resp
 
     # 2. Fast-Path Keyword Matching (bypass expensive LLM call for exact greetings & login queries)
     clean_in = re.sub(r'[\s_]+', ' ', working_input.strip().lower())
@@ -2456,7 +2462,7 @@ def dispatch_chat_request(
                     "status": "awaiting_initiation_draft_choice",
                     "draft_data": existing_draft
                 })
-                audio = text_to_speech(prompt_msg, user_language)
+                audio = _maybe_tts(prompt_msg, user_language, session_id=session_id, skip_tts=skip_tts)
                 return {
                     "response": prompt_msg,
                     "lang": user_language,
@@ -2482,7 +2488,7 @@ def dispatch_chat_request(
             if user_language == 'hi' else
             "This service is currently unavailable due to technical maintenance. Please try again shortly or contact the municipal helpdesk."
         )
-        audio_output = text_to_speech(msg, user_language)
+        audio_output = _maybe_tts(msg, user_language, session_id=session_id, skip_tts=skip_tts)
         return {
             "response": msg,
             "lang": user_language,
@@ -2490,7 +2496,7 @@ def dispatch_chat_request(
             "audio": audio_output
         }
 
-        
+
     # 12. Knowledge Base RAG / FAQ Retrieval Fallback
     return execute_rag_fallback(working_input, user_language, detected_script, history, session_id, skip_tts=skip_tts)
 

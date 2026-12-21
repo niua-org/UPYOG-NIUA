@@ -4,7 +4,16 @@
 (function (global) {
   'use strict';
 
+  /**
+   * Local signal-processing Voice Activity Detector (RMS energy + Zero-Crossing Rate +
+   * 256-point FFT spectral flux) used automatically when Silero ONNX/WASM is unavailable.
+   */
   class FallbackSpectralVAD {
+    /**
+     * Initializes FFT Hann window and precomputed radix-2 sin/cos lookup tables.
+     *
+     * @param {Object} [options={}] - Sample rate (default 16000) and FFT size (default 256).
+     */
     constructor(options = {}) {
       this.sampleRate = options.sampleRate || 16000;
       this.fftSize = options.fftSize || 256;
@@ -70,6 +79,12 @@
       return crossings / (frame.length - 1);
     }
 
+    /**
+     * Applies a Hann window and computes half-spectrum magnitudes via 256-point radix-2 FFT.
+     *
+     * @param {Float32Array} frame - Time-domain 16 kHz PCM samples.
+     * @returns {Float32Array} Magnitude values for bins [0..fftSize/2 - 1].
+     */
     _computeMagnitudes(frame) {
       const N = this.fftSize;
       const real = new Float32Array(N);
@@ -125,6 +140,9 @@
     /**
      * Computes speech-band energy ratio (300Hz-3400Hz) and half-wave rectified spectral flux
      * to distinguish dynamic human speech from steady background hums (fan/AC).
+     *
+     * @param {Float32Array} frame - Time-domain 16 kHz PCM samples.
+     * @returns {{speechBandRatio: number, spectralFlux: number, smoothedFlux: number}} Spectral features.
      */
     computeSpectralFeatures(frame) {
       const mags = this._computeMagnitudes(frame);

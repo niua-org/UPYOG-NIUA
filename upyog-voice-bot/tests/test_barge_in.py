@@ -26,8 +26,10 @@ PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 class TestSplitIntoSentences(unittest.TestCase):
+    """Tests sentence-splitting rules for TTS chunking."""
 
     def test_basic_punctuation_and_hindi_danda(self):
+        """Verifies splitting on ., !, ? and Hindi danda."""
         text = "Hello! How can I help you? Please tell me। धन्यवाद।"
         sents = split_into_sentences(text)
         self.assertEqual(sents, [
@@ -38,6 +40,7 @@ class TestSplitIntoSentences(unittest.TestCase):
         ])
 
     def test_protects_numbers_abbreviations_and_urls(self):
+        """Verifies numbers, URLs, and abbreviations are not split mid-token."""
         text = (
             "Dr. Sharma paid Rs. 1250.75 for e.g. property tax. "
             "Visit https://upyog.niua.org/citizen/login for details."
@@ -50,6 +53,7 @@ class TestSplitIntoSentences(unittest.TestCase):
         self.assertIn("https://upyog.niua.org/citizen/login", sents[1])
 
     def test_keeps_sentences_under_180_chars(self):
+        """Verifies long sentences are wrapped under 180 characters."""
         long_sentence = (
             "Please submit your property tax assessment form along with identity proof, "
             "address proof, previous tax receipt, building plan approval, and ownership "
@@ -62,8 +66,10 @@ class TestSplitIntoSentences(unittest.TestCase):
 
 
 class TestChatBargeInBackend(unittest.TestCase):
+    """Tests /chat and /transcribe_preroll barge-in backend behavior."""
 
     def tearDown(self):
+        """Clears test session stop events after each test."""
         for sid in ["sess_v2_on", "sess_v2_off", "sess_abort", "sess_draft"]:
             clear_stop(sid)
 
@@ -78,6 +84,7 @@ class TestChatBargeInBackend(unittest.TestCase):
     def test_chat_returns_audio_chunks_when_flag_on(
         self, mock_tts, mock_dispatch, _mock_active, _mock_auth, mock_ready
     ):
+        """Verifies /chat returns audio_chunks when barge_in_v2 is enabled."""
         mock_ready.is_set.return_value = True
         mock_dispatch.return_value = {
             "response": "First sentence. Second sentence.",
@@ -110,6 +117,7 @@ class TestChatBargeInBackend(unittest.TestCase):
     def test_chat_legacy_mode_when_flag_off(
         self, mock_dispatch, _mock_active, _mock_auth, mock_ready
     ):
+        """Verifies /chat omits audio_chunks when barge_in_v2 is disabled."""
         mock_ready.is_set.return_value = True
         mock_dispatch.return_value = {
             "response": "Hello citizen.",
@@ -138,6 +146,7 @@ class TestChatBargeInBackend(unittest.TestCase):
     def test_chat_never_returns_partial_audio_chunks_on_stop(
         self, mock_tts, mock_dispatch, _mock_active, _mock_auth, mock_ready
     ):
+        """Verifies stopped /chat turn does not return partial audio chunks."""
         mock_ready.is_set.return_value = True
         mock_dispatch.return_value = {
             "response": "Sentence one. Sentence two.",
@@ -168,6 +177,7 @@ class TestChatBargeInBackend(unittest.TestCase):
         self.assertEqual(data.get("audio_chunks"), [])
 
     def test_draft_preserved_when_stop_requested_in_dispatcher(self):
+        """Verifies workflow draft state is preserved when a session is stopped."""
         from services.chat_handlers import dispatch_chat_request
 
         mock_graph = MagicMock()
@@ -195,6 +205,7 @@ class TestChatBargeInBackend(unittest.TestCase):
 
     @patch("services.voice_service.transcribe_preroll_audio", return_value="Tell me about")
     def test_transcribe_preroll_endpoint(self, mock_asr):
+        """Verifies /transcribe_preroll decodes WAV base64 and returns Whisper text."""
         import base64
         client = app.test_client()
         wav_b64 = base64.b64encode(b"RIFF" + b"\x00" * 100).decode("utf-8")
@@ -205,8 +216,10 @@ class TestChatBargeInBackend(unittest.TestCase):
 
 
 class TestFrontendAudioEngineNode(unittest.TestCase):
+    """Tests AudioQueue, BargeInController, and pre-roll helpers in Node.js."""
 
     def test_barge_in_controller_and_audio_queue_in_node(self):
+        """Runs Node.js simulation of AudioQueue pause/resume and BargeInController gating."""
         script = r"""
 const assert = require('assert');
 const { FallbackSpectralVAD } = require('./assets/audio-vad-fallback.js');
