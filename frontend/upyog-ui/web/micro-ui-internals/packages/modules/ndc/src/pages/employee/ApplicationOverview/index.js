@@ -478,19 +478,6 @@ const ApplicationOverview = () => {
     setShowModal(false);
   };
 
-  useEffect(() => {
-    if (workflowDetails) {
-      const instances = workflowDetails?.data?.processInstances || [];
-      const approveInstance =
-        instances.find((pi) => (pi?.action === "APPROVE" && pi?.state?.applicationStatus === "APPROVED") || pi?.action === "REJECT") ||
-        instances.find((pi) => pi?.action === "APPROVE" || pi?.action === "REJECT");
-
-      const name = approveInstance?.assigner?.name || "NA";
-      const status = applicationDetails?.Applications?.[0]?.applicationStatus;
-      setApproverStatement(status ? `${t(status)} By` : "");
-      setApprover(name);
-    }
-  }, [workflowDetails]);
 
   useEffect(() => {
     if (displayData) {
