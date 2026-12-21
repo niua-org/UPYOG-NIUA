@@ -11,16 +11,18 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+/**
+ * Unit tests for pagination behavior in {@link AddressQueryBuilder}.
+ */
 class AddressQueryBuilderPaginationTest {
 
     private AddressQueryBuilder queryBuilder;
 
     @BeforeEach
     void setUp() {
-        queryBuilder = new AddressQueryBuilder();
         UserConfiguration userConfiguration = new UserConfiguration();
         ReflectionTestUtils.setField(userConfiguration, "addressSearchMaxLimit", 500);
-        ReflectionTestUtils.setField(queryBuilder, "userConfiguration", userConfiguration);
+        queryBuilder = new AddressQueryBuilder(userConfiguration);
     }
 
     @Test
