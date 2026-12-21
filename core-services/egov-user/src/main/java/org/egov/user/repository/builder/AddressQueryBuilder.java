@@ -1,6 +1,8 @@
 package org.egov.user.repository.builder;
 
 import org.egov.user.domain.model.AddressSearchCriteria;
+import org.egov.user.config.UserConfiguration;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 
@@ -76,10 +78,27 @@ public class AddressQueryBuilder {
      * @param prepareStatementValues list to accumulate prepared statement argument values
      * @return parameterized SQL query string
      */
+    @Autowired(required = false)
+    private UserConfiguration userConfiguration;
+
     public String getAddressQuery(AddressSearchCriteria addressSearchCriteria, final List<Object> prepareStatementValues) {
         final StringBuilder selectQuery;
         selectQuery = new StringBuilder(GET_ADDRESS_BY_USER_UUID_V2);
         addWhereClause(addressSearchCriteria, selectQuery, prepareStatementValues);
+
+        int maxLimit = (userConfiguration != null && userConfiguration.getAddressSearchMaxLimit() != null
+                && userConfiguration.getAddressSearchMaxLimit() > 0)
+                ? userConfiguration.getAddressSearchMaxLimit()
+                : 500;
+        int limit = (addressSearchCriteria.getLimit() != null && addressSearchCriteria.getLimit() > 0)
+                ? Math.min(addressSearchCriteria.getLimit(), maxLimit)
+                : maxLimit;
+        int offset = (addressSearchCriteria.getOffset() != null && addressSearchCriteria.getOffset() > 0)
+                ? addressSearchCriteria.getOffset()
+                : 0;
+        selectQuery.append(" ORDER BY uadd.id LIMIT ? OFFSET ?");
+        prepareStatementValues.add(limit);
+        prepareStatementValues.add(offset);
 
         return selectQuery.toString();
     }

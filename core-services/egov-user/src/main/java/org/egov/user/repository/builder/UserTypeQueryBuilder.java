@@ -45,6 +45,8 @@ import org.egov.user.domain.model.UserSearchCriteria;
 import org.egov.user.domain.service.utils.UserConstants;
 import org.egov.user.persistence.repository.RoleRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.egov.user.config.UserConfiguration;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 
@@ -185,11 +187,33 @@ public class UserTypeQueryBuilder {
      * @param preparedStatementValues list to accumulate positional query parameter bindings
      * @return constructed SQL query string
      */
-    @SuppressWarnings("rawtypes")
+    @Autowired(required = false)
+    private UserConfiguration userConfiguration;
+
+    private int getMaxUserLimit() {
+        return (userConfiguration != null && userConfiguration.getUserSearchMaxLimit() != null
+                && userConfiguration.getUserSearchMaxLimit() > 0)
+                ? userConfiguration.getUserSearchMaxLimit()
+                : 500;
+    }
+
+    private static final String SELECT_UUIDS_BY_USER_IDS_QUERY = "SELECT id, uuid FROM eg_user WHERE id IN (:ids)";
+
+    public String getUuidsByUserIdsQuery() {
+        return SELECT_UUIDS_BY_USER_IDS_QUERY;
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
     public String getQueryUserRoleSearch(final UserSearchCriteria userSearchCriteria, final List preparedStatementValues) {
         final StringBuilder selectQuery = new StringBuilder(SELECT_USER_ROLE_QUERY);
 
         addWhereClauseUserRoles(selectQuery, preparedStatementValues, userSearchCriteria);
+        int maxLimit = getMaxUserLimit();
+        int limit = (userSearchCriteria.getLimit() != null && userSearchCriteria.getLimit() > 0)
+                ? Math.min(userSearchCriteria.getLimit(), maxLimit)
+                : maxLimit;
+        selectQuery.append(" LIMIT ?");
+        preparedStatementValues.add(limit);
         return selectQuery.toString();
 
     }
@@ -345,15 +369,16 @@ public class UserTypeQueryBuilder {
         if (isNull(criteria.getOffset()))
             criteria.setOffset(0);
 
-        if (criteria.getLimit() != null && criteria.getLimit() != 0) {
-            String finalQuery = PAGINATION_WRAPPER.replace("{baseQuery}", selectQuery);
-            preparedStatementValues.add(criteria.getOffset());
-            preparedStatementValues.add(criteria.getOffset() + criteria.getLimit());
+        int maxLimit = getMaxUserLimit();
+        int limit = (criteria.getLimit() != null && criteria.getLimit() > 0)
+                ? Math.min(criteria.getLimit(), maxLimit)
+                : maxLimit;
 
-            return finalQuery;
-        } else
-            return selectQuery.toString();
+        String finalQuery = PAGINATION_WRAPPER.replace("{baseQuery}", selectQuery);
+        preparedStatementValues.add(criteria.getOffset());
+        preparedStatementValues.add(criteria.getOffset() + limit);
 
+        return finalQuery;
     }
 
     /**
