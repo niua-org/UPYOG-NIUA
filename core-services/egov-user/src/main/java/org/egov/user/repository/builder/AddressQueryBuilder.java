@@ -2,7 +2,6 @@ package org.egov.user.repository.builder;
 
 import org.egov.user.domain.model.AddressSearchCriteria;
 import org.egov.user.config.UserConfiguration;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 
@@ -13,6 +12,12 @@ import java.util.List;
  */
 @Component
 public class AddressQueryBuilder {
+
+    private final UserConfiguration userConfiguration;
+
+    public AddressQueryBuilder(UserConfiguration userConfiguration) {
+        this.userConfiguration = userConfiguration;
+    }
 
     public static final String GET_ADDRESSBY_IDAND_TENANT = "select * from eg_user_address where userid=:userId and tenantid=:tenantId";
 
@@ -78,9 +83,6 @@ public class AddressQueryBuilder {
      * @param prepareStatementValues list to accumulate prepared statement argument values
      * @return parameterized SQL query string
      */
-    @Autowired(required = false)
-    private UserConfiguration userConfiguration;
-
     public String getAddressQuery(AddressSearchCriteria addressSearchCriteria, final List<Object> prepareStatementValues) {
         final StringBuilder selectQuery;
         selectQuery = new StringBuilder(GET_ADDRESS_BY_USER_UUID_V2);

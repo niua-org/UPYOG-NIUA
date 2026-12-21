@@ -199,13 +199,13 @@ public class UserConfiguration {
     @Value("${egov.asset.privileged.roles}")
     private String assetPrivilegedRoles;
 
-    @Value("${egov.user.search.max.limit}")
+    @Value("${egov.user.search.max.limit:500}")
     private Integer userSearchMaxLimit;
 
-    @Value("${egov.user.address.search.max.limit}")
+    @Value("${egov.user.address.search.max.limit:500}")
     private Integer addressSearchMaxLimit;
 
-    @Value("${egov.user.uuid.lookup.batch.size}")
+    @Value("${egov.user.uuid.lookup.batch.size:500}")
     private Integer uuidLookupBatchSize;
 
     /**
