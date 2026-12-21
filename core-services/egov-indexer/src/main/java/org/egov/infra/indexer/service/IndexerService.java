@@ -20,6 +20,10 @@ import java.util.Date;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Core Kafka-to-Elasticsearch indexing orchestration: resolves YAML mappings by topic and version,
+ * transforms payloads, and delegates bulk or single-document writes to {@link BulkIndexer}.
+ */
 @Service
 @Slf4j
 public class IndexerService {
@@ -32,6 +36,12 @@ public class IndexerService {
 
 	private final IndexerUtils utils;
 
+	/**
+	 * @param bulkIndexer posts documents to Elasticsearch
+	 * @param runner supplies loaded indexer YAML mappings
+	 * @param dataTransformationService applies custom JSON mappings and decorators
+	 * @param utils shared URI, ID, and transformation helpers
+	 */
 	public IndexerService(BulkIndexer bulkIndexer, IndexerApplicationRunnerImpl runner,
 			DataTransformationService dataTransformationService, IndexerUtils utils) {
 		this.bulkIndexer = bulkIndexer;

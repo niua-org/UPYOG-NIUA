@@ -27,6 +27,10 @@ import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
 
 import lombok.extern.slf4j.Slf4j;
 
+/**
+ * Loads indexer YAML service maps at startup and exposes in-memory topic, version, and mapping indexes
+ * consumed by Kafka listeners and {@link org.egov.infra.indexer.service.IndexerService}.
+ */
 @Slf4j
 @Component
 @Order(1)
@@ -44,11 +48,20 @@ public class IndexerApplicationRunnerImpl implements ApplicationRunner {
 
 	private IntConsumer systemExit = System::exit;
 
+	/**
+	 * @param resourceLoader reads indexer YAML resources from configured paths
+	 * @param applicationContext used to shut down the application when config loading fails
+	 */
 	public IndexerApplicationRunnerImpl(ResourceLoader resourceLoader, ApplicationContext applicationContext) {
 		this.resourceLoader = resourceLoader;
 		this.applicationContext = applicationContext;
 	}
 
+	/**
+	 * {@inheritDoc}
+	 * <p>Loads all configured indexer YAML mappings into {@link #mappingMaps}, {@link #versionMap},
+	 * and {@link #topicMap}.</p>
+	 */
 	@Override
 	public void run(final ApplicationArguments applicationArguments) {
 		try {
@@ -59,6 +72,13 @@ public class IndexerApplicationRunnerImpl implements ApplicationRunner {
 		}
 	}
 
+	/**
+	 * Expands configured paths to concrete YAML file URLs, scanning folders when entries are directories.
+	 *
+	 * @param listOfFiles paths from {@code egov.indexer.yml.repo.path}
+	 * @param fileTypesToResolve comma-separated extensions (for example {@code yaml,yml})
+	 * @return resource URLs for indexer configuration files
+	 */
 	public List<String> resolveAllConfigFolders(List<String> listOfFiles, String fileTypesToResolve) {
 		List<String> fileList = new ArrayList<>();
 		List<String> fileTypes = Arrays.asList(fileTypesToResolve.split("[,]"));
@@ -74,6 +94,14 @@ public class IndexerApplicationRunnerImpl implements ApplicationRunner {
 		return fileList;
 	}
 
+	/**
+	 * Lists configuration files with the given extensions directly under a folder.
+	 *
+	 * @param baseFolderPath filesystem path to scan
+	 * @param fileTypes allowed file extensions
+	 * @return file URIs for matching configs
+	 * @throws RuntimeException if the folder does not exist
+	 */
 	public List<String> getFilesInFolder(String baseFolderPath, List<String> fileTypes) {
 		File folder = new File(baseFolderPath);
 
@@ -99,6 +127,10 @@ public class IndexerApplicationRunnerImpl implements ApplicationRunner {
 		return configFolderList;
 	}
 
+	/**
+	 * Parses indexer YAML files and rebuilds mapping, version, and topic lookup maps.
+	 * Triggers {@link #exitOnConfigFailure()} when any file fails to load.
+	 */
 	public void readFiles() {
 		mappingMaps.clear();
 		versionMap.clear();
@@ -163,12 +195,20 @@ public class IndexerApplicationRunnerImpl implements ApplicationRunner {
 		}
 	}
 
+	/**
+	 * Exits the Spring application and JVM when mandatory indexer configuration could not be loaded.
+	 */
 	void exitOnConfigFailure() {
 		log.error("Some of the config's file failed to Load. The service cannot be started");
 		SpringApplication.exit(applicationContext);
 		terminateJvm(1);
 	}
 
+	/**
+	 * Terminates the JVM with the given status, unless {@code egov.indexer.skipProcessExit} is set for tests.
+	 *
+	 * @param status exit code passed to {@link System#exit(int)} (or the test hook)
+	 */
 	void terminateJvm(int status) {
 		if (Boolean.parseBoolean(System.getProperty("egov.indexer.skipProcessExit", "false"))) {
 			throw new IllegalStateException("exit:" + status);
@@ -176,14 +216,17 @@ public class IndexerApplicationRunnerImpl implements ApplicationRunner {
 		systemExit.accept(status);
 	}
 
+	/** Topic to indexer {@link Mapping} loaded from YAML. */
 	public ConcurrentHashMap<String, Mapping> getMappingMaps() {
 		return mappingMaps;
 	}
 
+	/** Service-map version to list of topic mappings. */
 	public ConcurrentHashMap<String, List<Mapping>> getVersionMap() {
 		return versionMap;
 	}
 
+	/** Config key (for example COREINDEX) to Kafka topics. */
 	public ConcurrentHashMap<String, List<String>> getTopicMaps() {
 		return topicMap;
 	}

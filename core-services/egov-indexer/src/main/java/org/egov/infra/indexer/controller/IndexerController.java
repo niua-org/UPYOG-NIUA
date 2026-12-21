@@ -20,6 +20,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * REST endpoints for ad-hoc Kafka indexing and for starting reindex and legacy-index jobs.
+ */
 @RestController
 @RequestMapping("/index-operations")
 public class IndexerController {
@@ -34,6 +37,12 @@ public class IndexerController {
 
 	private final Validator validator;
 
+	/**
+	 * @param indexerProducer publishes records to Kafka topics used by the indexer
+	 * @param reindexService orchestrates reindex batch jobs
+	 * @param legacyIndexService orchestrates legacy-index batch jobs
+	 * @param validator validates index-operation request payloads
+	 */
 	public IndexerController(IndexerProducer indexerProducer, ReindexService reindexService,
 			LegacyIndexService legacyIndexService, Validator validator) {
 		this.indexerProducer = indexerProducer;
@@ -42,6 +51,13 @@ public class IndexerController {
 		this.validator = validator;
 	}
 
+	/**
+	 * Pushes arbitrary JSON to a Kafka topic for core indexing consumers.
+	 *
+	 * @param topic Kafka topic key from the path
+	 * @param indexJson payload to publish
+	 * @return the same payload with HTTP 200 on success or 500 when publishing fails
+	 */
 	@PostMapping("/{key}/_index")
 	public ResponseEntity<Object> produceIndexJson(@PathVariable("key") String topic,
 			@RequestBody Object indexJson) {
@@ -54,6 +70,12 @@ public class IndexerController {
 		return new ResponseEntity<>(indexJson, HttpStatus.OK);
 	}
 
+	/**
+	 * Validates and enqueues a reindex job (Elasticsearch backfill from configured sources).
+	 *
+	 * @param reindexRequest job definition and pagination hints
+	 * @return accepted job metadata
+	 */
 	@PostMapping("/_reindex")
 	public ResponseEntity<ReindexResponse> reIndexData(@Valid @RequestBody ReindexRequest reindexRequest) {
 		validator.validaterReindexRequest(reindexRequest);
@@ -62,6 +84,12 @@ public class IndexerController {
 
 	}
 
+	/**
+	 * Validates and enqueues a legacy-index job (historical service APIs to Elasticsearch).
+	 *
+	 * @param legacyIndexRequest job definition and API pagination details
+	 * @return accepted job metadata
+	 */
 	@PostMapping("/_legacyindex")
 	public ResponseEntity<LegacyIndexResponse> legacyIndexData(@Valid @RequestBody LegacyIndexRequest legacyIndexRequest) {
 		validator.validaterLegacyindexRequest(legacyIndexRequest);

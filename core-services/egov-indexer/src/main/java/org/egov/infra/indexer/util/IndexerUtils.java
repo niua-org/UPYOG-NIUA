@@ -47,6 +47,10 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
+/**
+ * Shared helpers for URI construction, MDMS access, Elasticsearch health polling, Kafka replay,
+ * and JSON transformation used across indexer services and custom decorators.
+ */
 @Service
 @Slf4j
 public class IndexerUtils {
@@ -210,6 +214,14 @@ public class IndexerUtils {
 		return serviceCallUri.toString();
 	}
 
+	/**
+	 * Resolves a comma-separated list of {@code name=value} query parameters, substituting JSONPath
+	 * references from {@code kafkaJson} where configured.
+	 *
+	 * @param queryParamConfig raw query-param mapping from indexer YAML
+	 * @param kafkaJson Kafka message used to resolve dynamic values
+	 * @return joined {@code &}-separated query string, omitting parameters that cannot be resolved
+	 */
 	private String resolveQueryParams(String queryParamConfig, String kafkaJson) {
 		String[] queryParamsArray = queryParamConfig.split(",");
 		List<String> resolvedParams = new ArrayList<>();
@@ -222,6 +234,13 @@ public class IndexerUtils {
 		return String.join("&", resolvedParams);
 	}
 
+	/**
+	 * Resolves one {@code key=value} pair for a downstream service URI.
+	 *
+	 * @param queryParamEntry single parameter, with value either a literal or a JSONPath (prefix {@code $.})
+	 * @param kafkaJson Kafka message used when the value is a JSONPath
+	 * @return {@code key=resolvedValue}, or {@code null} when resolution fails
+	 */
 	private String resolveSingleQueryParam(String queryParamEntry, String kafkaJson) {
 		String[] queryParamExpression = queryParamEntry.split("=");
 		try {
@@ -469,6 +488,14 @@ public class IndexerUtils {
 		return tranformedArray;
 	}
 
+	/**
+	 * Applies index masking and timestamp rules to one element of a bulk Kafka JSON array.
+	 *
+	 * @param index indexer configuration for the target Elasticsearch index
+	 * @param kafkaJsonArray source array from the Kafka payload
+	 * @param position zero-based index of the element to transform
+	 * @return JSON string ready for indexing, or {@code null} when the element is absent or transformation fails
+	 */
 	private String transformSingleElement(Index index, JSONArray kafkaJsonArray, int position) {
 		try {
 			if (kafkaJsonArray.isNull(position)) {

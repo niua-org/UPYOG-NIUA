@@ -48,7 +48,7 @@ public class BulkIndexer {
 			final HttpHeaders headers = new HttpHeaders();
 			headers.setContentType(MediaType.APPLICATION_JSON);
 			headers.add(AUTHORIZATION_HEADER, indexerUtils.getESEncodedCredentials());
-			log.info("Headers: {}", headers);
+			log.debug("ES request content type: {}", headers.getContentType());
 			final HttpEntity<String> entity = new HttpEntity<>(indexJson, headers);
 			Object response = restTemplate.postForObject(url, entity, Map.class);
 			if (url.contains("_bulk") && JsonPath.read(mapper.writeValueAsString(response), "$.errors").equals(true)) {

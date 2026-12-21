@@ -22,6 +22,9 @@ import com.jayway.jsonpath.JsonPath;
 
 import lombok.extern.slf4j.Slf4j;
 
+/**
+ * Enriches PGR service records for Elasticsearch with department, category, and workflow metadata.
+ */
 @Component
 @Slf4j
 public class PGRCustomDecorator {
@@ -66,6 +69,12 @@ public class PGRCustomDecorator {
 		return pgrIndexObject;
 	}
 
+	/**
+	 * Copies GRO and assignee names from workflow actions onto the index object.
+	 *
+	 * @param object target index DTO for one service request
+	 * @param actionHistory workflow actions aligned with that service
+	 */
 	private void applyActionMetadata(ServiceIndexObject object, ActionHistory actionHistory) {
 		for(ActionInfo action: actionHistory.getActions()) {
 			if(StringUtils.isEmpty(action.getBy())) {
