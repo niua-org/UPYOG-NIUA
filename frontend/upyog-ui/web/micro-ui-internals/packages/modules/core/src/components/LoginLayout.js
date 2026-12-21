@@ -1,5 +1,16 @@
 import React from "react";
 
+/**
+ * Split-screen layout shell for Citizen and Employee login pages, rendering the
+ * optional top navbar, hero/branding panel, and the login form container.
+ *
+ * @param {Object} props
+ * @param {React.ReactNode} props.children - Form content rendered inside the login panel
+ * @param {React.ReactNode} [props.heroContent] - Optional custom content for the hero section
+ * @param {React.ReactNode} [props.footer] - Optional footer or toast element below the form
+ * @param {Object} [props.layout] - Layout configuration (`loginUI` and `loginForm` settings)
+ * @returns {JSX.Element} The rendered login layout
+ */
 const LoginLayout = ({ children, heroContent, footer, layout }) => {
 	const {
 		backgroundUrl = "",
@@ -57,16 +68,16 @@ const LoginLayout = ({ children, heroContent, footer, layout }) => {
 								<style type="text/css">
 									{`
 										.st0 {
-											fill:var(--primary-800);
+											fill: #212180;
 										}
 										.st1 {
-											fill:var(--primary-main);
+											fill: #3333AB;
 										}
-										.st2{
-											fill:var(--primary-main);
+										.st2 {
+											fill: #2C269B;
 										}
-										.st3{
-											fill:#87DAE1;
+										.st3 {
+											fill: #87DAE1;
 										}
 										.logo-text {
 											transition: opacity 200ms ease-in-out;

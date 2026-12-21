@@ -80,7 +80,13 @@ const FamilyCreate = ({ parentRoute }) => {
 
     let nextStep = isAddMultiple ? key : currentRoute.nextStep;
 
-    const withMember = (to) => (to.startsWith("/") ? to : `${to}${search}`);
+    const withMember = (to) => {
+      if (to.startsWith("/")) return to;
+      const params = new URLSearchParams(search);
+      if (to === "previewDetails") params.delete("mode");
+      const query = params.toString();
+      return `${to}${query ? `?${query}` : ""}`;
+    };
     const redirect = (to, state) =>
       navigate(withMember(to), skipStep ? { replace: true, ...(state != null && { state }) } : state != null ? { state } : undefined);
 

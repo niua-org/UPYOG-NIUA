@@ -136,7 +136,7 @@ const Home = ({
   });
 
   return (
-    <div className={classname}>
+    <div className={`${classname} sv-application-flow-wrapper`}>
       <TopBarSideBar
         t={t}
         stateInfo={stateInfo}
@@ -148,7 +148,6 @@ const Home = ({
         logoUrl={logoUrl}
         showSidebar={true}
         linkData={linkData}
-        islinkDataLoading={islinkDataLoading}
       />
 
       <div className={`main center-container citizen-home-container mb-25`}>
