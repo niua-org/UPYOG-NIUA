@@ -14,6 +14,26 @@ import { PrivateRoute } from "@nudmcdgnpm/digit-ui-react-components";
 
 const userScreensExempted = ["user/profile", "user/error"];
 
+/**
+ * Renders the employee shell, account routes, and service modules.
+ *
+ * @param {Object} props Employee application settings.
+ * @param {Object} props.stateInfo State branding and configuration.
+ * @param {Object} props.userDetails Current employee details.
+ * @param {boolean} props.CITIZEN Citizen portal flag passed to the top bar.
+ * @param {Object} props.cityDetails Current city information.
+ * @param {boolean} props.mobileView Whether to use the mobile shell.
+ * @param {Function} props.handleUserDropdownSelection Handles top-bar account actions.
+ * @param {string} props.logoUrl URL of the portal logo.
+ * @param {boolean} [props.DSO] Whether to center the main content.
+ * @param {string} props.stateCode State tenant code.
+ * @param {Array} props.modules Service modules available in the employee portal.
+ * @param {Array} props.appTenants Tenant records passed to the service modules.
+ * @param {string} [props.sourceUrl] Asset source URL.
+ * @param {string} [props.pathname] Caller-supplied route path.
+ * @param {Object} props.initData Initialization data used by the error views.
+ * @returns {React.ReactElement} Employee portal shell and routes.
+ */
 const EmployeeApp = ({
   stateInfo,
   userDetails,

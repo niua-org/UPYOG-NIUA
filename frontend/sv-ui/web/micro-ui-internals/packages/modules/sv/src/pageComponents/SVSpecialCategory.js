@@ -589,7 +589,7 @@ const SVSpecialCategory = ({ t, config, onSelect, userType, formData, editdata, 
                           name="enrollmentId"
                           value={beneficiaryList[index]?.enrollmentId}
                           onChange={(e) => selectenrollment(index, e)}
-                              ValidationRequired={false}
+                          ValidationRequired={false}
                           {...(validation = {
                             isRequired: false,
                             pattern: "^[a-zA-Z0-9\\/\\- ]*$",

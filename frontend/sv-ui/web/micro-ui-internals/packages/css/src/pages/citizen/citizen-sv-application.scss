@@ -2223,6 +2223,10 @@ body:has(.sv-citizen-map-overlay) .pac-container {
     }
   }
 
+  .sv-saved-address-new-form {
+    margin-bottom: 16px;
+  }
+
   .sv-saved-address-options {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 245px), 1fr));
@@ -2565,6 +2569,11 @@ body:has(.sv-citizen-map-overlay) .pac-container {
     svg {
       width: 35px;
       height: 35px;
+      // PDFSvg supplies these defaults inline.
+      background: transparent !important;
+      padding: 0 !important;
+      box-shadow: none !important;
+      border-radius: 0 !important;
     }
   }
 
@@ -2578,13 +2587,6 @@ body:has(.sv-citizen-map-overlay) .pac-container {
     font-weight: 400;
     line-height: 24px;
   }
-}
-
-.sv-document-field .upload-file > input[type="file"] {
-  width: 280px;
-}
-
-.application-details-content {
   .application-details-wrap-row > :is(h2, .value) {
     word-break: break-all;
   }
@@ -2598,4 +2600,9 @@ body:has(.sv-citizen-map-overlay) .pac-container {
     font-weight: normal;
     font-style: normal;
   }
+}
+
+.sv-document-field .upload-file > input[type="file"] {
+  // UploadFile sets the hit area width inline.
+  width: 280px !important;
 }

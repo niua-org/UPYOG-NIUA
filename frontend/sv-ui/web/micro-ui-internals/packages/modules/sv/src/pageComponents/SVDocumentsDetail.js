@@ -356,6 +356,21 @@ const SVDocumentsDetail = ({ t, config, onSelect, formData, editdata, previousDa
   );
 };
 
+/**
+ * Renders the document type selector and upload controls for one group.
+ *
+ * @param {Object} props Document group settings and state.
+ * @param {Function} props.t Translates document labels and messages.
+ * @param {Object} props.document Document group definition, including its code and allowed types.
+ * @param {Function} props.setDocuments Updates the collected document records.
+ * @param {Function} props.setPendingUploads Tracks uploads in progress.
+ * @param {Function} props.setError Reports upload or validation errors.
+ * @param {Object[]} props.documents Document records selected in the current form.
+ * @param {Object} [props.editdata] Existing application used to prefill documents.
+ * @param {Object} [props.previousData] Draft application used to prefill documents.
+ * @param {boolean} [props.inAccordion] Whether to use the accordion upload controls.
+ * @returns {React.ReactElement} Document group fields.
+ */
 function SVDocuments({ t, document: doc, setDocuments, setPendingUploads, setError, documents, editdata, previousData, inAccordion }) {
   const id = useId();
   const user = Digit.UserService.getUser().info;
