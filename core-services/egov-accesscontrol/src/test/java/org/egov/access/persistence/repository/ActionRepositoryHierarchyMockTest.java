@@ -60,6 +60,23 @@ public class ActionRepositoryHierarchyMockTest {
     }
 
     @Test
+    public void getAllActionsMapsMultipleActionsInServiceBucket() {
+        when(jdbcTemplate.query(any(String.class), any(Map.class), any(RowMapper.class)))
+                .thenAnswer(invocation -> {
+                    String sql = invocation.getArgument(0);
+                    if (sql.contains("eg_action")) {
+                        ActionSearchRowMapper mapper = invocation.getArgument(2);
+                        mapper.actionMap.put("PGR", new ArrayList<>(List.of(
+                                Action.builder().id(1L).name("One").serviceCode("PGR").build(),
+                                Action.builder().id(2L).name("Two").serviceCode("PGR").build())));
+                    }
+                    return List.of();
+                });
+
+        assertThat(repository.getAllActions(request(null))).hasSize(2);
+    }
+
+    @Test
     public void getAllActionsSetsPathAndClearsWhenChildMatches() {
         Module root = module(10L, "PGR", "Root", "99");
         Module other = module(11L, "PGR", "Root", "1");
@@ -67,6 +84,104 @@ public class ActionRepositoryHierarchyMockTest {
 
         List<Action> actions = repository.getAllActions(request(null));
         assertThat(actions).hasSize(1);
+        assertThat(actions.get(0).getPath()).isEmpty();
+    }
+
+    @Test
+    public void getAllActionsBuildsPathWhenRootParentIsNull() {
+        Module root = module(10L, "PGR", "Services", null);
+        stubJdbcHierarchy(root, root);
+
+        List<Action> actions = repository.getAllActions(request(null));
+        assertThat(actions.get(0).getPath()).isEqualTo("Services.Act");
+    }
+
+    @Test
+    public void getAllActionsBasedOnRolesWhenAllServicesQueryEmpty() {
+        when(jdbcTemplate.query(any(String.class), any(Map.class), any(RowMapper.class)))
+                .thenAnswer(invocation -> {
+                    String sql = invocation.getArgument(0);
+                    if (sql.contains("eg_action")) {
+                        ActionSearchRowMapper mapper = invocation.getArgument(2);
+                        mapper.actionMap.put("PGR", new ArrayList<>(List.of(
+                                Action.builder().id(1L).name("Act").serviceCode("PGR").build())));
+                        return List.of();
+                    }
+                    if (sql.contains("from service")) {
+                        return List.of(module(10L, "PGR", "PGR", ""));
+                    }
+                    if (sql.contains("WITH RECURSIVE")) {
+                        return List.of();
+                    }
+                    return List.of();
+                });
+
+        assertThat(repository.getAllActionsBasedOnRoles(request(null)).getModules()).isEmpty();
+    }
+
+    @Test
+    public void getAllActionsReturnsEmptyWhenNoMappedActions() {
+        when(jdbcTemplate.query(any(String.class), any(Map.class), any(RowMapper.class))).thenReturn(List.of());
+        assertThat(repository.getAllActions(request(null))).isEmpty();
+    }
+
+    @Test
+    public void getAllActionsClearsPathWhenMatchedModuleHasEmptyParentRef() {
+        Module root = module(10L, "PGR", "Root", "");
+        stubJdbcHierarchy(root, root);
+        List<Action> actions = repository.getAllActions(request(null));
+        assertThat(actions.get(0).getPath()).isEmpty();
+    }
+
+    @Test
+    public void getAllActionsSkipsPathClearingLoopWhenPathEmpty() {
+        when(jdbcTemplate.query(any(String.class), any(Map.class), any(RowMapper.class)))
+                .thenAnswer(invocation -> {
+                    if (invocation.getArgument(0, String.class).contains("eg_action")) {
+                        ActionSearchRowMapper mapper = invocation.getArgument(2);
+                        mapper.actionMap.put("UNKNOWN", new ArrayList<>(List.of(
+                                Action.builder().id(1L).name("Act").serviceCode("UNKNOWN").build())));
+                    }
+                    return List.of();
+                });
+        assertThat(repository.getAllActions(request(null)).get(0).getPath()).isEmpty();
+    }
+
+    @Test
+    public void getAllActionsDoesNotClearPathWhenFirstSegmentNameDiffers() {
+        Module root = module(10L, "PGR", "PGR-Label", null);
+        stubJdbcHierarchy(root, root);
+        List<Action> actions = repository.getAllActions(request(null));
+        assertThat(actions.get(0).getPath()).isEqualTo("PGR-Label.Act");
+    }
+
+    @Test
+    public void getAllActionsRetainsPathWhenSegmentMatchesAndParentNull() {
+        Module root = module(10L, "PGR", "Seg", null);
+        Module noise = module(11L, "NOISE", "Noise", "1");
+        when(jdbcTemplate.query(any(String.class), any(Map.class), any(RowMapper.class)))
+                .thenAnswer(invocation -> {
+                    String sql = invocation.getArgument(0);
+                    if (sql.contains("eg_action")) {
+                        ActionSearchRowMapper mapper = invocation.getArgument(2);
+                        mapper.actionMap.put("PGR", new ArrayList<>(List.of(
+                                Action.builder().id(1L).name("Act").serviceCode("PGR").build())));
+                        return List.of();
+                    }
+                    if (sql.contains("WITH RECURSIVE") || sql.contains("from service")) {
+                        return List.of(root, noise);
+                    }
+                    return List.of();
+                });
+        assertThat(repository.getAllActions(request(null)).get(0).getPath()).isEqualTo("Seg.Act");
+    }
+
+    @Test
+    public void getAllActionsBasedOnRolesWhenServiceListNonEmpty() {
+        Module root = module(10L, "PGR", "PGR", "");
+        Module child = module(11L, "PgrComp", "Complaints", "10");
+        stubJdbcHierarchy(root, child);
+        assertThat(repository.getAllActionsBasedOnRoles(request(false)).getModules()).isNotEmpty();
     }
 
     @Test

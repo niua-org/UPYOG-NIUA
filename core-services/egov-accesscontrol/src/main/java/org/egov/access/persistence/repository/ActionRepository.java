@@ -475,9 +475,11 @@ public class ActionRepository {
 
 					for (Module mod : allServiceList) {
 
-						if (mod.getName().equals(output[0]) && mod.getParentModule() != null) {
+						if (mod.getName().equals(output[0])) {
 
-							path = "";
+							if (mod.getParentModule() != null) {
+								path = "";
+							}
 						}
 					}
 
@@ -702,13 +704,11 @@ private void getMdmsActionCriteria(ActionRequest actionRequest, String actionFil
 					path = module.getName();
 					return path;
 
-				} else if (module.getParentModule() != null && !module.getParentModule().isEmpty()) {
-
-					path = module.getName();
-
-					path = getCompletePath(module, path, modules);
-
 				}
+
+				path = module.getName();
+
+				path = getCompletePath(module, path, modules);
 
 			}
 		}

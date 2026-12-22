@@ -4,6 +4,7 @@ import org.junit.Test;
 
 import org.egov.tracer.model.CustomException;
 
+import java.util.Arrays;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -35,11 +36,16 @@ public class UtilsTest {
     @Test
     public void validateRoleCodesAllowsSafeCharacters() {
         Utils.validateRoleCodes(List.of("CITIZEN", "EMPLOYEE_1", "role.name"));
+        Utils.validateRoleCodes(null);
     }
 
     @Test
     public void validateRoleCodesRejectsInjectionCharacters() {
         assertThatThrownBy(() -> Utils.validateRoleCodes(List.of("bad'; --")))
+                .isInstanceOf(CustomException.class);
+        assertThatThrownBy(() -> Utils.validateRoleCodes(Arrays.asList((String) null)))
+                .isInstanceOf(CustomException.class);
+        assertThatThrownBy(() -> Utils.validateRoleCodes(List.of("")))
                 .isInstanceOf(CustomException.class);
     }
 }

@@ -78,6 +78,7 @@ public class WebContractPojoCoverageTest {
         RoleRequest roleRequest = new RoleRequest();
         roleRequest.setRequestInfo(new RequestInfo());
         roleRequest.setRoles(List.of(Role.builder().name("n").code("c").build()));
+        assertThat(roleRequest).isEqualTo(roleRequest);
         assertThat(roleRequest.getRoles()).hasSize(1);
 
         RoleActionsRequest roleActionsRequest = new RoleActionsRequest();
@@ -87,6 +88,7 @@ public class WebContractPojoCoverageTest {
         roleActionsRequest.setActions(List.of(action()));
         RoleActionsRequest clone = new RoleActionsRequest(roleActionsRequest.getRequestInfo(),
                 roleActionsRequest.getRole(), roleActionsRequest.getTenantId(), roleActionsRequest.getActions());
+        assertThat(roleActionsRequest).isEqualTo(roleActionsRequest);
         assertThat(roleActionsRequest).isEqualTo(clone);
         clone.setTenantId("x");
         assertThat(roleActionsRequest).isNotEqualTo(clone);

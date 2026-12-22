@@ -69,6 +69,32 @@ public class ActionRepositoryMdmsExtendedTest {
     }
 
     @Test
+    public void getAllMDMSActionsThrowsWhenFirstResponseNull() {
+        when(restTemplate.postForObject(eq("http://mdms/"), any(), eq(String.class))).thenReturn(null);
+
+        ActionRequest request = new ActionRequest();
+        request.setRequestInfo(new RequestInfo());
+        request.setTenantId("pb");
+        request.setRoleCodes(List.of("CITIZEN"));
+
+        assertThatThrownBy(() -> repository.getAllMDMSActions(request))
+                .isInstanceOf(CustomException.class);
+    }
+
+    @Test
+    public void getAllMDMSActionsThrowsWhenFirstResponseBlank() {
+        when(restTemplate.postForObject(eq("http://mdms/"), any(), eq(String.class))).thenReturn("   ");
+
+        ActionRequest request = new ActionRequest();
+        request.setRequestInfo(new RequestInfo());
+        request.setTenantId("pb");
+        request.setRoleCodes(List.of("CITIZEN"));
+
+        assertThatThrownBy(() -> repository.getAllMDMSActions(request))
+                .isInstanceOf(CustomException.class);
+    }
+
+    @Test
     public void getAllMDMSActionsThrowsWhenMdmsFailsOnFirstCall() {
         when(restTemplate.postForObject(eq("http://mdms/"), any(), eq(String.class)))
                 .thenThrow(new RuntimeException("down"));
@@ -81,6 +107,19 @@ public class ActionRepositoryMdmsExtendedTest {
         assertThatThrownBy(() -> repository.getAllMDMSActions(request))
                 .isInstanceOf(CustomException.class)
                 .hasMessageContaining("Failed to fetch role actions from MDMS");
+    }
+
+    @Test
+    public void getAllMDMSActionsThrowsWhenMdmsReturnsBlankBody() {
+        when(restTemplate.postForObject(eq("http://mdms/"), any(), eq(String.class))).thenReturn("   ");
+
+        ActionRequest request = new ActionRequest();
+        request.setRequestInfo(new RequestInfo());
+        request.setTenantId("pb");
+        request.setRoleCodes(List.of("CITIZEN"));
+
+        assertThatThrownBy(() -> repository.getAllMDMSActions(request))
+                .isInstanceOf(CustomException.class);
     }
 
     @Test
@@ -110,6 +149,21 @@ public class ActionRepositoryMdmsExtendedTest {
         otherType.put("enabled", 1);
         boolean otherResult = ReflectionTestUtils.invokeMethod(repository, "resolveEnabledFlag", otherType);
         assertThat(otherResult).isFalse();
+    }
+
+    @Test
+    public void getAllMDMSActionsWithNullTenantUsesEmptyString() throws Exception {
+        when(restTemplate.postForObject(eq("http://mdms/"), any(), eq(String.class)))
+                .thenReturn("{\"MdmsRes\":{\"ACCESSCONTROL\":{\"roleactions\":[{\"actionid\":1}]}}}")
+                .thenReturn("{\"MdmsRes\":{\"ACCESSCONTROL\":{\"actions\":[{\"id\":1,\"name\":\"One\",\"enabled\":true}]}}}");
+
+        ActionRequest request = new ActionRequest();
+        request.setRequestInfo(new RequestInfo());
+        request.setTenantId(null);
+        request.setRoleCodes(List.of("CITIZEN"));
+        request.setEnabled(true);
+
+        assertThat(repository.getAllMDMSActions(request)).hasSize(1);
     }
 
     @Test

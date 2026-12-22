@@ -1,15 +1,14 @@
-package org.egov.core.smoke.egovaccesscontrol;
+package org.egov.access.smoke;
 
 import org.egov.access.domain.model.ActionValidation;
 import org.egov.access.domain.service.ActionService;
 import org.egov.access.web.controller.ActionController;
 import org.egov.access.web.contract.factory.ResponseInfoFactory;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Tag;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.MockitoJUnitRunner;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -20,12 +19,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Offline MockMvc smoke checks for egov-accesscontrol (no BASE_URL / deploy required).
+ * Offline MockMvc smoke checks (no BASE_URL / deploy required).
  */
-@Tag("smoke")
-@Tag("offline")
-@ExtendWith(MockitoExtension.class)
-class EgovAccesscontrolOfflineMockMvcSmokeTest {
+@RunWith(MockitoJUnitRunner.class)
+public class EgovAccesscontrolOfflineMockMvcSmokeTest {
 
     @Mock
     private ActionService actionService;
@@ -33,15 +30,18 @@ class EgovAccesscontrolOfflineMockMvcSmokeTest {
     @Mock
     private ResponseInfoFactory responseInfoFactory;
 
+    @InjectMocks
+    private ActionController actionController;
+
     private MockMvc mockMvc;
 
-    @BeforeEach
-    void setUp() {
-        mockMvc = MockMvcBuilders.standaloneSetup(new ActionController(actionService, responseInfoFactory)).build();
+    @org.junit.Before
+    public void setUp() {
+        mockMvc = MockMvcBuilders.standaloneSetup(actionController).build();
     }
 
     @Test
-    void validateActionEndpointReturnsOk() throws Exception {
+    public void validateActionEndpointReturnsOk() throws Exception {
         when(actionService.validate(any())).thenReturn(ActionValidation.builder().allowed(true).build());
         String body = """
                 {"requestInfo":{"apiId":"a","ver":"1","action":"a","msgId":"m","authToken":"t"},
@@ -52,7 +52,7 @@ class EgovAccesscontrolOfflineMockMvcSmokeTest {
     }
 
     @Test
-    void authorizeEndpointReturnsUnauthorizedWhenDenied() throws Exception {
+    public void authorizeEndpointReturnsUnauthorizedWhenDenied() throws Exception {
         when(actionService.isAuthorized(any())).thenReturn(false);
         mockMvc.perform(post("/v1/actions/_authorize")
                         .contentType(MediaType.APPLICATION_JSON)

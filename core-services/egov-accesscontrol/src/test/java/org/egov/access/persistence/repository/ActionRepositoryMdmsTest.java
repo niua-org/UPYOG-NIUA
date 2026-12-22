@@ -46,6 +46,19 @@ public class ActionRepositoryMdmsTest {
     }
 
     @Test
+    public void getAllMDMSActionsAllowsNullTenantId() throws Exception {
+        when(restTemplate.postForObject(eq("http://mdms/"), any(), eq(String.class)))
+                .thenReturn("{\"MdmsRes\":{\"ACCESSCONTROL\":{\"roleactions\":[{\"actionid\":1}]}}}")
+                .thenReturn("{\"MdmsRes\":{\"ACCESSCONTROL\":{\"actions\":[{\"id\":1,\"name\":\"Test\",\"url\":\"/u\"}]}}}");
+
+        ActionRequest request = new ActionRequest();
+        request.setRequestInfo(new RequestInfo());
+        request.setRoleCodes(List.of("CITIZEN"));
+
+        assertThat(actionRepository.getAllMDMSActions(request)).hasSize(1);
+    }
+
+    @Test
     public void getAllMDMSActionsUsesSearchFilterWhenEnabledNotSet() throws Exception {
         when(restTemplate.postForObject(eq("http://mdms/"), any(), eq(String.class)))
                 .thenReturn("{\"MdmsRes\":{\"ACCESSCONTROL\":{\"roleactions\":[{\"actionid\":1}]}}}")
@@ -58,6 +71,21 @@ public class ActionRepositoryMdmsTest {
 
         List<Action> actions = actionRepository.getAllMDMSActions(request);
         assertThat(actions).hasSize(1);
+    }
+
+    @Test
+    public void getAllMDMSActionsJoinsMultipleRoleCodesInFilter() throws Exception {
+        when(restTemplate.postForObject(eq("http://mdms/"), any(), eq(String.class)))
+                .thenReturn("{\"MdmsRes\":{\"ACCESSCONTROL\":{\"roleactions\":[{\"actionid\":1},{\"actionid\":2}]}}}")
+                .thenReturn("{\"MdmsRes\":{\"ACCESSCONTROL\":{\"actions\":[{\"id\":1,\"name\":\"One\",\"url\":\"/1\"},{\"id\":2,\"name\":\"Two\",\"url\":\"/2\"}]}}}");
+
+        ActionRequest request = new ActionRequest();
+        request.setRequestInfo(new RequestInfo());
+        request.setTenantId("pb");
+        request.setRoleCodes(List.of("CITIZEN", "EMPLOYEE"));
+
+        List<Action> actions = actionRepository.getAllMDMSActions(request);
+        assertThat(actions).hasSize(2);
     }
 
     @Test

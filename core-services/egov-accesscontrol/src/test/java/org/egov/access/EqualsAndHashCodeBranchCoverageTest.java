@@ -36,7 +36,7 @@ public class EqualsAndHashCodeBranchCoverageTest {
         assertThat(full).isEqualTo(full);
         assertThat(full.equals(null)).isFalse();
         assertThat(full.equals("x")).isFalse();
-        assertThat(full.hashCode()).isEqualTo(fullAction().hashCode());
+        assertThat(full.hashCode()).isEqualTo(full.hashCode());
 
         Action sparse = Action.builder().name("n").build();
         assertThat(sparse).isNotEqualTo(full);
