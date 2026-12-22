@@ -63,13 +63,7 @@ public class EnrichmentService {
 			waterTankerDetail.setAddressDetailId(null);
 		}
 
-		String applicantDetailId = waterTankerDetail.getApplicantUuid();
-
-		if (StringUtils.isBlank(applicantDetailId)) {
-			// Enrich user details for existing user or user details with address for new user
-			enrichUserDetails(waterTankerRequest);
-		}
-		// Address resolution is now handled by RequestServiceIdentityService.resolveAddressId
+		// User and address resolution are handled by UserIdentityResolutionService
 		waterTankerDetail.setBookingId(bookingId);
 		waterTankerDetail.setApplicationDate(auditDetails.getCreatedTime());
 		waterTankerDetail.setBookingStatus(RequestServiceStatus.valueOf(waterTankerDetail.getBookingStatus()).toString());
@@ -212,12 +206,7 @@ public class EnrichmentService {
 			mobileToiletDetail.setAddressDetailId(null);
 		}
 
-		String applicantDetailId = mobileToiletDetail.getApplicantUuid();
-		if (StringUtils.isBlank(applicantDetailId)) {
-			// Enrich user details for existing user or user details with address for new user
-			enrichUserDetails(mobileToiletRequest);
-		}
-		// Address resolution is now handled by RequestServiceIdentityService.resolveAddressId
+		// User and address resolution are handled by UserIdentityResolutionService
 		mobileToiletDetail.setBookingId(bookingId);
 		mobileToiletDetail.setApplicationDate(auditDetails.getCreatedTime());
 		mobileToiletDetail.setBookingStatus(RequestServiceStatus.valueOf(mobileToiletDetail.getBookingStatus()).toString());

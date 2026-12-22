@@ -93,7 +93,8 @@ public class MobileToiletServiceImpl implements MobileToiletService{
                     requestInfo, tenantId, resolvedUuid, detail.getAddressId(), detail.getAddress());
             detail.setAddressId(resolvedAddressId);
             if (detail.getLocalityCode() == null && resolvedAddressId != null) {
-                userService.enrichBookingWithUserDetails(detail, null);
+                userService.enrichBookingWithUserDetails(detail,
+                        MobileToiletBookingSearchCriteria.builder().tenantId(tenantId).build());
                 if (detail.getAddress() != null && detail.getAddress().getLocality() != null) {
                     detail.setLocalityCode(detail.getAddress().getLocality());
                 }
@@ -214,6 +215,9 @@ public class MobileToiletServiceImpl implements MobileToiletService{
                             ? pgObj.getValue()
                             : String.valueOf(rawAdditionalInfo);
                     if (rawStr != null) {
+                        if (rawStr.length() >= 2 && rawStr.startsWith("\"") && rawStr.endsWith("\"")) {
+                            rawStr = rawStr.substring(1, rawStr.length() - 1);
+                        }
                         ciphertexts.add(rawStr);
                     }
                 }

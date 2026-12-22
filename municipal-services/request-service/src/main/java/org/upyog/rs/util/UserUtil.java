@@ -192,15 +192,14 @@ public class UserUtil {
         if (userInfo == null) {
             return false;
         }
-        if (bookingUserUuid == null || bookingUserUuid.isBlank()) {
-            throw new CustomException(RequestServiceConstants.ERR_USER_UUID_MISSING,
-                    "userUuid is required in the booking request");
+        if (bookingUserUuid != null && !bookingUserUuid.isBlank()) {
+            if (RequestServiceConstants.CITIZEN.equalsIgnoreCase(userInfo.getType())
+                    && !bookingUserUuid.equals(userInfo.getUuid())) {
+                throw new CustomException(RequestServiceConstants.ERR_USER_UUID_MISMATCH,
+                        "Citizen caller userUuid must match the authenticated user");
+            }
+            return bookingUserUuid.equals(userInfo.getUuid());
         }
-        if (RequestServiceConstants.CITIZEN.equalsIgnoreCase(userInfo.getType())
-                && !bookingUserUuid.equals(userInfo.getUuid())) {
-            throw new CustomException(RequestServiceConstants.ERR_USER_UUID_MISMATCH,
-                    "Citizen caller userUuid must match the authenticated user");
-        }
-        return bookingUserUuid.equals(userInfo.getUuid());
+        return RequestServiceConstants.CITIZEN.equalsIgnoreCase(userInfo.getType());
     }
 }
