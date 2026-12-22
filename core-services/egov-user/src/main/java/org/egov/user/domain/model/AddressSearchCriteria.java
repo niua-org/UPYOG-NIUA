@@ -35,6 +35,17 @@ public class AddressSearchCriteria {
     private List<Long> userIds;
 
     /**
+     * Maximum number of address records to return.
+     * Capped at {@code egov.user.address.search.max.limit}.
+     */
+    private Integer limit;
+
+    /**
+     * Zero-based pagination offset for address search results.
+     */
+    private Integer offset;
+
+    /**
      * Compatibility getter for {@code userUuid} mapping to {@code uuid}.
      *
      * @return the user UUID string

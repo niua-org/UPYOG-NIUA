@@ -115,7 +115,7 @@ const GCCheckPage = ({ onSubmit, value = {} }) => {
       : ownerForm?.relationShipType;
   const ownerAltMobile = ownerForm?.alternateNumber || "";
   const ownerDob = formatDobDisplay(ownerForm?.dateOfBirth || ownerInfo?.dateOfBirth || ownerInfo?.dob);
-  const ownerAddress = ownerInfo?.permanentAddress || address?.fullAddress || "";
+  const ownerAddress = location.fullAddress;
 
   const submitApplication = () => {
     setShowOwnerUpdate(false);

@@ -98,6 +98,7 @@ public class GrbgConstants {
     // Connection statuses (ug_gc_application.connection_status) — MDMS: Garbage.ConnectionStatus
     public static final String SERVICE_STATUS_ACTIVE = "ACTIVE";
     public static final String SERVICE_STATUS_INACTIVE = "INACTIVE";
+    public static final String SERVICE_STATUS_IN_WORKFLOW = "IN_WORKFLOW";
     public static final String STATUS_ACTIVE = "ACTIVE";
 
     // Property Types

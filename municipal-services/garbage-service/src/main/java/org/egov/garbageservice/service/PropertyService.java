@@ -10,8 +10,11 @@ import org.egov.garbageservice.repository.ServiceRequestRepository;
 import org.egov.garbageservice.util.RequestInfoWrapper;
 import org.egov.garbageservice.web.models.garbage.GarbageApplication;
 import org.egov.garbageservice.web.models.garbage.PropertyLocation;
+import org.egov.tracer.model.CustomException;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -83,6 +86,61 @@ public class PropertyService {
             log.error("Failed to fetch property details from PT service for propertyId {}: {}", propertyId, e.getMessage(), e);
         }
         return null;
+    }
+
+    /**
+     * Returns the garbage floor codes available on the property.
+     * A single-floor property with more than one unit also includes floor 0-B.
+     *
+     * @param tenantId ULB tenant
+     * @param propertyId Property ID
+     * @param requestInfo caller RequestInfo
+     * @return floor codes for the property
+     */
+    public List<String> fetchPropertyFloors(String tenantId, String propertyId, RequestInfo requestInfo) {
+        if (StringUtils.isBlank(propertyId) || StringUtils.isBlank(tenantId)) {
+            throw new CustomException("INVALID_PROPERTY_ID", "PropertyId is mandatory for garbage application");
+        }
+
+        StringBuilder uri = new StringBuilder(config.getPtHost())
+                .append(config.getPtSearchEndpoint())
+                .append("?tenantId=").append(tenantId)
+                .append("&propertyIds=").append(propertyId);
+
+        try {
+            RequestInfoWrapper requestInfoWrapper = new RequestInfoWrapper(requestInfo);
+            Optional<Object> response = serviceRequestRepository.fetchResult(uri, requestInfoWrapper);
+            if (response.isEmpty()) {
+                throw new CustomException("INVALID_PROPERTY_ID", "Property not found: " + propertyId);
+            }
+
+            JsonNode root = mapper.valueToTree(response.get());
+            JsonNode properties = root.path("Properties");
+            if (!properties.isArray() || properties.isEmpty()) {
+                throw new CustomException("INVALID_PROPERTY_ID", "Property not found: " + propertyId);
+            }
+
+            JsonNode prop = properties.get(0);
+            int floorCount = prop.path("noOfFloors").asInt();
+            if (floorCount < 1) {
+                throw new CustomException("INVALID_REQUEST", "Property floor count is required for Property: " + propertyId);
+            }
+
+            List<String> floors = new ArrayList<>();
+            floors.add("0");
+            if (floorCount == 1 && prop.path("units").size() > 1) {
+                floors.add("0-B");
+            }
+            for (int floor = 1; floor < floorCount; floor++) {
+                floors.add(String.valueOf(floor));
+            }
+            return floors;
+        } catch (CustomException e) {
+            throw e;
+        } catch (Exception e) {
+            log.error("Failed to fetch property floors from PT service for propertyId {}: {}", propertyId, e.getMessage(), e);
+            throw new CustomException("INVALID_PROPERTY_ID", "Unable to fetch property floors for Property: " + propertyId);
+        }
     }
 
     /**

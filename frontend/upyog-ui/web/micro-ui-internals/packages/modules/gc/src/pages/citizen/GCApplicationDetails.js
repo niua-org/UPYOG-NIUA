@@ -28,6 +28,7 @@ import {
   formatDobDisplay,
   getWorkflowBusinessId,
 } from "../../utils";
+import GCFeeEstimate from "../../pageComponents/GCFeeEstimate";
 
 /** Lists tenant applications under the owner application. */
 const GCTenantsSection = ({ childApps, isEmployee }) => {
@@ -317,6 +318,18 @@ const GCApplicationDetails = ({ isEmployee = false }) => {
   const [citizenToast, setCitizenToast] = useState(null);
   const [empToast, setEmpToast] = useState(null);
   const [activeHistoryModal, setActiveHistoryModal] = useState(null);
+  const [showFeeEstimate, setShowFeeEstimate] = useState(false);
+  const [estimateBillNo, setEstimateBillNo] = useState(null);
+
+  const closeFeeEstimate = () => {
+    setShowFeeEstimate(false);
+    setEstimateBillNo(null);
+  };
+
+  const closeHistoryModal = () => {
+    setActiveHistoryModal(null);
+    closeFeeEstimate();
+  };
 
   const closeEmpToast = () => setEmpToast(null);
 
@@ -630,6 +643,7 @@ const GCApplicationDetails = ({ isEmployee = false }) => {
               ? `${formatDisplayDate(p.periodFrom, t)} to ${formatDisplayDate(p.periodTo, t)}`
               : t("CS_NA"),
           billNo: billNo || t("CS_NA"),
+          estimateBillNo: billNo,
           receiptNo: receiptNo || t("CS_NA"),
           paymentDate: p?.paidDate || p?.billDate || p?.auditDetails?.createdTime,
           amount: p?.paidAmount ?? p?.billAmount ?? 0,
@@ -695,7 +709,10 @@ const GCApplicationDetails = ({ isEmployee = false }) => {
   );
 
   const detailsArray = useMemo(() => {
-    const baseDetails = applicationDetails?.applicationData?.applicationDetails || [];
+    if (!applicationDetails) {
+      return [];
+    }
+    const baseDetails = applicationDetails.applicationData.applicationDetails;
     return [
       ...baseDetails,
       ...(childApps.length > 0
@@ -892,9 +909,9 @@ const GCApplicationDetails = ({ isEmployee = false }) => {
                   : t("GC_DISCONNECTION_HISTORY_MODAL")}
               </h1>
             }
-            headerBarEnd={<CloseBtn onClick={() => setActiveHistoryModal(null)} />}
+            headerBarEnd={<CloseBtn onClick={closeHistoryModal} />}
             actionCancelLabel={t("CS_COMMON_CLOSE")}
-            actionCancelOnSubmit={() => setActiveHistoryModal(null)}
+            actionCancelOnSubmit={closeHistoryModal}
             hideSubmit={true}
             popupStyles={{ width: "90vw", maxWidth: "90vw", maxHeight: "88vh" }}
           >
@@ -908,7 +925,7 @@ const GCApplicationDetails = ({ isEmployee = false }) => {
                     <div className="gc-history-modal-empty">{t("GC_NO_PAYMENTS_HISTORY")}</div>
                   ) : (
                     <div className="gc-history-table-scroll">
-                      <table className="app-details-modern-table gc-history-table min-w-900">
+                      <table className="app-details-modern-table gc-history-table min-w-1100">
                         <thead>
                           <tr>
                             <th>{t("GC_HISTORY_BILL_PERIOD")}</th>
@@ -917,6 +934,7 @@ const GCApplicationDetails = ({ isEmployee = false }) => {
                             <th>{t("GC_HISTORY_PAYMENT_DATE")}</th>
                             <th>{t("GC_HISTORY_AMOUNT_PAID")}</th>
                             <th>{t("GC_HISTORY_PAYMENT_STATUS")}</th>
+                            <th>{t("GC_VIEW_ESTIMATE")}</th>
                             <th>{t("GC_DUPLICATE_TAX_BILLS")}</th>
                           </tr>
                         </thead>
@@ -940,27 +958,41 @@ const GCApplicationDetails = ({ isEmployee = false }) => {
                                 </span>
                               </td>
                               <td>
+                                {item.estimateBillNo && (
+                                  <button
+                                    type="button"
+                                    className="gc-view-estimate-btn"
+                                    onClick={() => {
+                                      setEstimateBillNo(item.estimateBillNo);
+                                      setShowFeeEstimate(true);
+                                    }}
+                                  >
+                                    {t("GC_VIEW_ESTIMATE")}
+                                  </button>
+                                )}
+                              </td>
+                              <td>
                                 {item.status === "PAID" && item.collectionPayment && (
-                                    <LinkButton
-                                      className="gc-receipt-download-btn"
-                                      label={
-                                        <React.Fragment>
-                                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                                            <polyline points="7 10 12 15 17 10" />
-                                            <line x1="12" y1="15" x2="12" y2="3" />
-                                          </svg>
-                                          {t("GC_DOWNLOAD_RECEIPT")}
-                                        </React.Fragment>
-                                      }
-                                      onClick={() =>
-                                        downloadGCReceipt(
-                                          item.collectionPayment.tenantId || tenantId,
-                                          item.collectionPayment
-                                        )
-                                      }
-                                    />
-                                  )}
+                                  <LinkButton
+                                    className="gc-receipt-download-btn"
+                                    label={
+                                      <React.Fragment>
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                                          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                                          <polyline points="7 10 12 15 17 10" />
+                                          <line x1="12" y1="15" x2="12" y2="3" />
+                                        </svg>
+                                        {t("GC_DOWNLOAD_RECEIPT")}
+                                      </React.Fragment>
+                                    }
+                                    onClick={() =>
+                                      downloadGCReceipt(
+                                        item.collectionPayment.tenantId || tenantId,
+                                        item.collectionPayment
+                                      )
+                                    }
+                                  />
+                                )}
                               </td>
                             </tr>
                           ))}
@@ -1060,6 +1092,27 @@ const GCApplicationDetails = ({ isEmployee = false }) => {
               )}
             </div>
           </Modal>
+        )}
+
+        {showFeeEstimate && (
+          <div className="gc-fee-estimate-popup">
+            <Modal
+              headerBarMain={<h1 className="heading-m">{t("GC_FEE_ESTIMATE")}</h1>}
+              headerBarEnd={<CloseBtn onClick={closeFeeEstimate} />}
+              actionCancelLabel={t("CS_COMMON_CLOSE")}
+              actionCancelOnSubmit={closeFeeEstimate}
+              hideSubmit={true}
+              popupStyles={{ width: "480px", maxWidth: "90vw", maxHeight: "88vh" }}
+            >
+              <GCFeeEstimate
+                applicationNo={application.applicationNo}
+                tenantId={application.tenantId}
+                billNo={estimateBillNo}
+                enabled={true}
+                t={t}
+              />
+            </Modal>
+          </div>
         )}
 
         {citizenToast && (
