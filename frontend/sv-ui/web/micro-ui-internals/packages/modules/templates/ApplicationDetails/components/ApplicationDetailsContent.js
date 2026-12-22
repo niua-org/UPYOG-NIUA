@@ -193,6 +193,7 @@ function ApplicationDetailsContent({
     });
   };
 
+  const ReviewSection = reviewLayout ? Card : "div";
   const SectionBody = reviewLayout ? "div" : Fragment;
   const sectionBodyProps = reviewLayout ? { className: "sv-review-body" } : {};
   const sections = applicationDetails?.applicationDetails ?? [];
@@ -211,7 +212,7 @@ function ApplicationDetailsContent({
     <Card className={`application-details-content${isSV ? " employeeCard-override" : ""}`}>
       {visibleSections.map((detail, index) => (
         <React.Fragment key={index}>
-          <div className={reviewLayout ? "sv-review-card" : undefined}>
+          <ReviewSection className={reviewLayout ? "sv-review-card" : undefined}>
             {reviewLayout ? (
               <header>
                 <h2>{t(detail.title)}</h2>
@@ -314,7 +315,7 @@ function ApplicationDetailsContent({
                   })}
               </StatusTable>
             </SectionBody>
-          </div>
+          </ReviewSection>
           {detail?.belowComponent && <detail.belowComponent />}
           {detail?.additionalDetails?.redirectUrl && (
             <div className="application-details-redirect">
@@ -338,7 +339,7 @@ function ApplicationDetailsContent({
           {(workflowDetails?.isLoading || isDataLoading) && <Loader />}
           {!workflowDetails?.isLoading && !isDataLoading && (
             <Fragment>
-              <div id="timeline" className={reviewLayout ? "sv-review-card" : undefined}
+              <ReviewSection id="timeline" className={reviewLayout ? "sv-review-card" : undefined}
                 aria-labelledby={reviewLayout ? "sv-application-timeline" : undefined}>
                 {reviewLayout ? (
                   <header><h2 id="sv-application-timeline">{t("ES_APPLICATION_DETAILS_APPLICATION_TIMELINE")}</h2></header>
@@ -381,7 +382,7 @@ function ApplicationDetailsContent({
                     </LinkButton>
                   )}
                 </SectionBody>
-              </div>
+              </ReviewSection>
             </Fragment>
           )}
         </React.Fragment>

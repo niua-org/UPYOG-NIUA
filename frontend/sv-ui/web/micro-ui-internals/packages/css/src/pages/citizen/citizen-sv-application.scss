@@ -1210,38 +1210,80 @@ body:has(.sv-citizen-map-overlay) .pac-container {
 .sv-details-download {
   position: relative;
 
-  summary {
-    padding: 10px 16px;
-    border-radius: 6px;
-    background: var(--sv-flow-accent);
-    color: #fff;
-    font-weight: 700;
-    cursor: pointer;
+  .sv-details-download-trigger {
+    margin: 0;
+    padding: 0;
+
+    .multilink-link-button {
+      margin: 0;
+      color: inherit;
+    }
+
+    button {
+      padding: 10px 16px;
+      border-radius: 6px;
+      background: var(--sv-flow-accent);
+      color: #fff;
+      font-weight: 700;
+    }
   }
 
-  ul {
+  .sv-details-download-options {
     position: absolute;
     z-index: 2;
     inset-inline-end: 0;
+    width: max-content;
     min-width: min(230px, 75vw);
+    max-width: 75vw;
     margin: 6px 0 0;
     padding: 4px;
     border: 1px solid var(--sv-flow-border);
     border-radius: 8px;
     background: var(--sv-flow-surface);
     box-shadow: 0 6px 16px rgb(40 38 45 / 12%);
-    list-style: none;
+
+    .multilink-option {
+      padding: 0;
+    }
+
+    button {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 4px;
+      color: var(--sv-flow-accent);
+      text-align: start;
+
+      &:hover, &:focus-visible {
+        background: var(--sv-flow-subtle);
+      }
+    }
+  }
+}
+
+.sv-citizen-details.sv-review {
+  .sv-citizen-details-header .h1 {
+    margin: 0;
+    font-weight: 700;
   }
 
-  button {
-    width: 100%;
-    padding: 10px 12px;
-    border-radius: 4px;
-    color: var(--sv-flow-accent);
-    text-align: start;
+  .sv-review-card:is(.card, .employeeCard) {
+    margin: 0;
 
-    &:hover, &:focus-visible {
-      background: var(--sv-flow-subtle);
+    &:not(.sv-review-body) {
+      padding: 0;
+    }
+  }
+
+  > .sv-application-back {
+    min-height: auto;
+    padding: 0;
+    border: 0;
+    background: transparent;
+
+    h2 {
+      margin: 0;
+      color: inherit;
+      font: inherit;
     }
   }
 }
