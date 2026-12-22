@@ -418,4 +418,152 @@ class ConfigRepositoryImplTest {
         List<Config> configs = repository.search(criteria);
         assertThat(configs).hasSize(1);
     }
+
+    @Test
+    void update_usesDefaultEnvironmentAndCurrentTimeWhenMissing() {
+        Config config = Config.builder()
+                .id("id-1")
+                .tenantId("pg")
+                .configType("FORM")
+                .status("APPROVED")
+                .workflowId("wf")
+                .isActive(true)
+                .lastModifiedBy("u")
+                .build();
+        when(jdbcTemplate.update(anyString(), any(Object[].class))).thenReturn(1);
+        repository.update(config, "APPROVE");
+        verify(jdbcTemplate, org.mockito.Mockito.times(2)).update(anyString(), any(Object[].class));
+    }
+
+    @Test
+    void isFirstConfig_nullOrNonOneCount_isFalse() {
+        when(jdbcTemplate.queryForObject(anyString(), eq(Integer.class), any(Object[].class))).thenReturn(null);
+        assertThat(repository.isFirstConfig("id-1")).isFalse();
+        when(jdbcTemplate.queryForObject(anyString(), eq(Integer.class), any(Object[].class))).thenReturn(2);
+        assertThat(repository.isFirstConfig("id-1")).isFalse();
+    }
+
+    @Test
+    void existsPendingConfig_zeroCount_isFalse() {
+        when(jdbcTemplate.queryForObject(anyString(), eq(Integer.class), any(Object[].class))).thenReturn(0);
+        assertThat(repository.existsPendingConfig(Config.builder()
+                .tenantId("pg")
+                .configType("FORM")
+                .environment("PROD")
+                .build())).isFalse();
+    }
+
+    @Test
+    void deployConfig_approvedNull_throws() {
+        Config config = Config.builder()
+                .id("id-1")
+                .tenantId("pg")
+                .configType("FORM")
+                .build();
+        when(jdbcTemplate.queryForObject(anyString(), eq(Integer.class), any(Object[].class))).thenReturn(null);
+        assertThatThrownBy(() -> repository.deployConfig(config))
+                .isInstanceOf(CustomException.class);
+    }
+
+    @Test
+    void setDefaultConfig_eligibleNull_throws() {
+        Config config = Config.builder()
+                .id("id-1")
+                .tenantId("pg")
+                .configType("THEME")
+                .themeType("LOGIN")
+                .build();
+        when(jdbcTemplate.queryForObject(anyString(), eq(Integer.class), any(Object[].class))).thenReturn(null);
+        assertThatThrownBy(() -> repository.setDefaultConfig(config))
+                .isInstanceOf(CustomException.class);
+    }
+
+    @Test
+    void setFormActive_defaultEnvironmentAndDeactivateAudit() {
+        Config config = Config.builder()
+                .id("id-1")
+                .tenantId("pg")
+                .lastModifiedBy("u")
+                .build();
+        when(jdbcTemplate.update(anyString(), any(Object[].class))).thenReturn(1, 1);
+        repository.setFormActive(config, false);
+        verify(jdbcTemplate, org.mockito.Mockito.times(2)).update(anyString(), any(Object[].class));
+    }
+
+    @Test
+    void findById_mapsNullJsonFields() throws Exception {
+        when(jdbcTemplate.query(anyString(), any(RowMapper.class), any(), any()))
+                .thenAnswer(invocation -> {
+                    RowMapper<Config> rowMapper = invocation.getArgument(1);
+                    ResultSet rs = mock(ResultSet.class);
+                    when(rs.getString("id")).thenReturn("id-1");
+                    when(rs.getString("tenantid")).thenReturn("pg");
+                    when(rs.getString("configtype")).thenReturn("FORM");
+                    when(rs.getString("themetype")).thenReturn(null);
+                    when(rs.getString("themename")).thenReturn(null);
+                    when(rs.getString("status")).thenReturn("DRAFT");
+                    when(rs.getString("workflowid")).thenReturn(null);
+                    when(rs.getBoolean("isactive")).thenReturn(false);
+                    when(rs.getString("createdby")).thenReturn("c");
+                    when(rs.getLong("createdtime")).thenReturn(1L);
+                    when(rs.getString("lastmodifiedby")).thenReturn("c");
+                    when(rs.getLong("lastmodifiedtime")).thenReturn(2L);
+                    when(rs.getString("environment")).thenReturn("PROD");
+                    when(rs.getString("businessservice")).thenReturn("CONFIG");
+                    when(rs.getString("module")).thenReturn("MDMS");
+                    when(rs.getString("config")).thenReturn(null);
+                    when(rs.getString("additionaldetails")).thenReturn(null);
+                    return List.of(rowMapper.mapRow(rs, 0));
+                });
+        Config found = repository.findByIdAndTenantId("id-1", "pg");
+        assertThat(found.getConfigData()).isNull();
+        assertThat(found.getAdditionalDetails()).isNull();
+    }
+
+    @Test
+    void findById_invalidAdditionalDetailsJson_throws() throws Exception {
+        when(jdbcTemplate.query(anyString(), any(RowMapper.class), any(), any()))
+                .thenAnswer(invocation -> {
+                    RowMapper<Config> rowMapper = invocation.getArgument(1);
+                    ResultSet rs = mock(ResultSet.class);
+                    when(rs.getString("id")).thenReturn("id-1");
+                    when(rs.getString("tenantid")).thenReturn("pg");
+                    when(rs.getString("configtype")).thenReturn("FORM");
+                    when(rs.getString("themetype")).thenReturn(null);
+                    when(rs.getString("themename")).thenReturn(null);
+                    when(rs.getString("status")).thenReturn("DRAFT");
+                    when(rs.getString("workflowid")).thenReturn(null);
+                    when(rs.getBoolean("isactive")).thenReturn(false);
+                    when(rs.getString("createdby")).thenReturn("c");
+                    when(rs.getLong("createdtime")).thenReturn(1L);
+                    when(rs.getString("lastmodifiedby")).thenReturn("c");
+                    when(rs.getLong("lastmodifiedtime")).thenReturn(2L);
+                    when(rs.getString("environment")).thenReturn("PROD");
+                    when(rs.getString("businessservice")).thenReturn("CONFIG");
+                    when(rs.getString("module")).thenReturn("MDMS");
+                    when(rs.getString("config")).thenReturn(null);
+                    when(rs.getString("additionaldetails")).thenReturn("{bad");
+                    return List.of(rowMapper.mapRow(rs, 0));
+                });
+        assertThatThrownBy(() -> repository.findByIdAndTenantId("id-1", "pg"))
+                .isInstanceOf(CustomException.class);
+    }
+
+    @Test
+    void search_withActiveFilterAndBlankOptionalFields() {
+        when(jdbcTemplate.query(anyString(), any(PreparedStatementSetter.class), any(RowMapper.class)))
+                .thenReturn(Collections.emptyList());
+        ConfigCriteria criteria = ConfigCriteria.builder()
+                .tenantId("pg")
+                .configType("FORM")
+                .environment("PROD")
+                .themeType("   ")
+                .businessService("")
+                .isActive(true)
+                .offset(0)
+                .limit(5)
+                .build();
+        repository.search(criteria);
+        verify(jdbcTemplate).query(anyString(), any(PreparedStatementSetter.class), any(RowMapper.class));
+    }
 }

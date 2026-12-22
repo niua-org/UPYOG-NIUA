@@ -25,6 +25,22 @@ class QueryUtilJdbcTest {
     @Mock
     private JdbcTemplate jdbcTemplate;
     @Test
+    void query_bindsStatementParameters() throws Exception {
+        when(jdbcTemplate.query(eq("SQL"), any(PreparedStatementSetter.class), any(RowMapper.class)))
+                .thenReturn(List.of("row"));
+        PreparedStatement ps = org.mockito.Mockito.mock(PreparedStatement.class);
+
+        QueryUtil.query(jdbcTemplate, "SQL", List.of("tenant", 10), (rs, rowNum) -> "row");
+
+        org.mockito.ArgumentCaptor<PreparedStatementSetter> setterCaptor =
+                org.mockito.ArgumentCaptor.forClass(PreparedStatementSetter.class);
+        verify(jdbcTemplate).query(eq("SQL"), setterCaptor.capture(), any(RowMapper.class));
+        setterCaptor.getValue().setValues(ps);
+        verify(ps).setObject(1, "tenant");
+        verify(ps).setObject(2, 10);
+    }
+
+    @Test
     void query_withRowMapper_delegatesToJdbcTemplate() {
         List<String> rows = List.of("a");
         when(jdbcTemplate.query(eq("SQL"), any(PreparedStatementSetter.class), any(RowMapper.class)))

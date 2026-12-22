@@ -1,9 +1,6 @@
 package org.egov.infra.mdms.errors;
 
-import org.springframework.stereotype.Component;
-
-@Component
-public class ErrorCodes {
+public final class ErrorCodes {
 
     private ErrorCodes() {
     }

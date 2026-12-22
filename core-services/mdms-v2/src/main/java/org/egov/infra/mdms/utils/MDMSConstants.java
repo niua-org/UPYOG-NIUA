@@ -1,10 +1,6 @@
 package org.egov.infra.mdms.utils;
 
-import org.springframework.stereotype.Component;
-
-
-@Component
-public class MDMSConstants {
+public final class MDMSConstants {
 
     private MDMSConstants() {
     }

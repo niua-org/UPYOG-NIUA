@@ -63,7 +63,7 @@ class QueryUtilTest {
 
     @Test
     void preparePartialJsonStringFromFilterMap_nestedKey_buildsNestedJson() {
-        String json = QueryUtil.preparePartialJsonStringFromFilterMap(Map.of("a.b.c", "value"));
+        String json = QueryUtil.preparePartialJsonStringFromFilterMap(Map.of("a.b.c.d", "value"));
 
         assertThat(json).contains("\"a\"");
         assertThat(json).contains("\"b\"");
