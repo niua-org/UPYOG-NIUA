@@ -133,6 +133,8 @@ public class JoinFamilyValidator {
                     "Cannot join a family with status: " + existingFamily.getStatus());
         }
 
+        detailValidatorSupport.validateFamilyDocuments(request.getDocuments(), request.getTenantId());
+
         if (StringUtils.isBlank(request.getApplicantUserUuid())) {
             throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
                     "Applicant userUuid is mandatory.");

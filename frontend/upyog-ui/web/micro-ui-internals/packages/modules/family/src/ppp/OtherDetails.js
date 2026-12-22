@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { Dropdown, FormStep, TextInput, DeleteIcon } from "@nudmcdgnpm/digit-ui-react-components";
 import { FormField } from "../utils";
 import { formatMasterOptions } from "../utils";
+import MandatoryFieldsNote from "../utils/MandatoryFieldsNote";
 
 /**
  * OtherDetails — Other Details step of the Create Family flow (PPP).
@@ -26,6 +27,7 @@ import { formatMasterOptions } from "../utils";
  *  - Account number: 9–18 digits. IFSC: 11 chars (AAAA0XXXXXX), auto-uppercased.
  *  - Branch Name auto-filled from IFSC (ifsc.razorpay.com); editable only if lookup unreachable.
  *  - "Save & Next" is disabled until all mandatory visible fields are valid.
+ *  - The Save & Next action also displays the count of remaining mandatory fields.
  *  - `?mode=view` or `config.isViewMode` renders everything read-only.
  *
  * @param {Object} props
@@ -257,6 +259,11 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
   }, [agricultureList, ownsAgriculturalLand]);
 
   const isFormComplete = Object.keys(collectErrors()).length === 0 && allLandValid;
+  const mandatoryFieldsRemaining =
+    Object.keys(collectErrors()).length +
+    (ownsAgriculturalLand
+      ? agricultureList.reduce((count, land) => count + Object.keys(collectLandErrors(land)).length, 0)
+      : 0);
 
   const validate = () => {
     const nextErrors = collectErrors();
@@ -294,6 +301,7 @@ const OtherDetails = ({ t, config, onSelect, formData }) => {
       }}
       onSelect={handleNext}
       isDisabled={isViewMode ? false : !isFormComplete}
+      submitBarNote={<MandatoryFieldsNote remaining={mandatoryFieldsRemaining} t={t} />}
       t={t}
     >
       <div className="rural-property-section">

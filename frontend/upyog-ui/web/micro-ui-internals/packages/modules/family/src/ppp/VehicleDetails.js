@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { FormStep, Dropdown, TextInput, DatePicker, RadioButtons, DeleteIcon } from "@nudmcdgnpm/digit-ui-react-components";
 import { FormField, formatMasterOptions } from "../utils";
 import DocumentUploadCard from "../utils/DocumentUploadCard";
+import MandatoryFieldsNote from "../utils/MandatoryFieldsNote";
 
 /**
  * VehicleDetails — Step component in the Create Family Flow.
@@ -19,6 +20,8 @@ import DocumentUploadCard from "../utils/DocumentUploadCard";
  * - Stores state in `vehicleList` array in `Family_Details` session storage.
  * - View mode support: read-only inspection.
  * - Uses DocumentUploadCard for RC file validation, upload, retry, and deletion, keyed by stable veh.id.
+ * - Displays the remaining mandatory-field count beside Save & Next and a count-free reminder
+ *   below a missing required RC upload.
  *
  * @param {Function} props.t - Translation function.
  * @param {Object} props.config - Wizard step configuration.
@@ -154,6 +157,18 @@ const VehicleDetails = ({ t, config, onSelect, formData }) => {
 
 
   const isDisabled = hasVehicle === null ? true : hasVehicle === "No" ? false : vehicleList.length === 0 || !vehicleList.every(isVehicleComplete) || hasDuplicateVehicleNo();
+  const mandatoryFieldsRemaining = hasVehicle === null
+    ? 1
+    : hasVehicle === "No"
+      ? 0
+      : vehicleList.reduce((count, veh) => count + [
+          veh.vehicleType,
+          veh.vehicleCategory,
+          veh.fuelType,
+          veh.vehicleNo,
+          veh.purchaseYear,
+          veh.uploadedRCFile,
+        ].filter((value) => !value).length, 0) + (hasDuplicateVehicleNo() ? 1 : 0);
 
   const goNext = () => {
     if (isViewMode) {
@@ -201,6 +216,7 @@ const VehicleDetails = ({ t, config, onSelect, formData }) => {
         onSkip={onSkip}
         t={t}
         isDisabled={isViewMode ? false : isDisabled}
+        submitBarNote={<MandatoryFieldsNote remaining={mandatoryFieldsRemaining} t={t} />}
       >
         <FormField label={t("PROFILE_DO_YOU_HAVE_VEHICLE")} required t={t} />
         <RadioButtons
@@ -339,6 +355,7 @@ const VehicleDetails = ({ t, config, onSelect, formData }) => {
                       t={t}
                       stateId={stateId}
                       disabled={isViewMode}
+                      showMandatoryFieldsNote
                     />
                   </div>
                 </div>

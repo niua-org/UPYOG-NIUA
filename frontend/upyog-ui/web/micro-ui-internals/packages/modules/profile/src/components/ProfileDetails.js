@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useTranslation } from "react-i18next";
-import { Card, Loader, EditIcon, TickMark, CloseSvg, Toast, AddIcon, PersonIcon } from "@nudmcdgnpm/digit-ui-react-components";
+import { Card, Loader, EditIcon, TickMark, Toast, AddIcon, PersonIcon } from "@nudmcdgnpm/digit-ui-react-components";
 import { ADDRESS_TYPE_LABEL, getPersonalFields, getAddressBlocks, ProfilePhoto, FieldGrid, Section, PDFSvg, getDocumentBlocks, openDocument, clearFamilyMembers } from "../utils";
 import { PROFILE_ROUTES } from "../utils/constants";
 import AadhaarVerificationModal from "../../../family/src/verifications/AadhaarVerificationModal";
@@ -233,159 +233,152 @@ const ProfileDetails = () => {
   };
 
   return (
-    <React.Fragment>
+    <div className="profile-details-page">
       <Card>
-      {/* Header: icon + title, edit button */}
-      <div className="profile-header">
-        <div className="profile-header-left">
-          <div className="profile-header-icon">👤</div>
-          <h2 className="profile-header-title">{t("CORE_COMMON_PROFILE_DETAILS")}</h2>
-          {user?.isIdentityVerified ? (
-            <span
-              title={t("AADHAAR_VERIFIED")}
-              className="profile-verified-badge"
-            >
-              <span className="profile-verified-icon-wrap">
-                <TickMark fillColor="white" />
-              </span>
-              <span>{t("PROFILE_AADHAAR_VERIFIED")}</span>
-            </span>
-          ) : (
-            <span
-              role="button"
-              tabIndex={0}
-              onClick={() => setShowVerifyModal(true)}
-              title={t("CLICK_TO_VERIFY_AADHAAR")}
-              className="profile-unverified-badge"
-            >
-              <span className="profile-unverified-icon-wrap">
-                <span className="profile-close-svg-wrap">
-                  <CloseSvg />
+        <div className="profile-header">
+          <div className="profile-header-left">
+            <div className="profile-header-icon">👤</div>
+            <h2 className="profile-header-title">{t("CORE_COMMON_PROFILE_DETAILS")}</h2>
+            {user?.isIdentityVerified && (
+              <span title={t("AADHAAR_VERIFIED")} className="profile-verified-badge">
+                <span className="profile-verified-icon-wrap">
+                  <TickMark fillColor="white" />
                 </span>
+                <span>{t("CORE_COMMON_VERIFIED", "Verified")}</span>
               </span>
-              <span className="profile-unverified-text">
-                {t("PROFILE_AADHAAR_NOT_VERIFIED")}
-              </span>
-            </span>
-          )}
+            )}
+          </div>
         </div>
+
+        {!user?.isIdentityVerified && (
+          <div className="profile-aadhaar-prompt">
+            <p>{t("PROFILE_AADHAAR_VERIFICATION")}</p>
+            <button type="button" onClick={() => setShowVerifyModal(true)}>
+              {t("CLICK_TO_VERIFY_AADHAAR")}
+            </button>
+          </div>
+        )}
+
         <div className="profile-details-header-actions">
-          {familyData?.Families?.[0]?.familyId && (
-            <div className="profile-family-id-badge">
-              <span className="profile-family-id-label">
-                {t("CORE_COMMON_FAMILY_ID", "Family ID")}:
-              </span>
-              <span className="profile-family-id-value">
-                {familyData?.Families?.[0]?.familyId}
-              </span>
-              {isHof && (
-                <span className="profile-hof-badge">
-                  {t("CORE_COMMON_HOF", "HOF")}
+          <div className="profile-family-actions">
+            {familyData?.Families?.[0]?.familyId && (
+              <div className="profile-family-id-badge">
+                <span className="profile-family-id-label">
+                  {t("CORE_COMMON_FAMILY_ID", "Family ID")}:
                 </span>
-              )}
-            </div>
-          )}
-          {/** Retry Button */}
-          {familyError && (
-            <button type="button" onClick={refetchFamily} className="profile-action-btn">
-              <span>{t("PROFILE_FAMILY_RETRY", "Retry family details")}</span>
-            </button>
-          )}
-          {/* Show family action options as top-level buttons */}
-          {familyOptions.map((option) => (
-            <button
-              key={option.code}
-              type="button"
-              onClick={() => handleFamilySelection(option)}
-              className="profile-action-btn"
-            >
-              {getFamilyOptionIcon(option.code)}
-              <span>{t(option.i18nKey, option.name)}</span>
-            </button>
-          ))}
-          <button type="button" onClick={() => navigate(PROFILE_ROUTES.EDIT_PROFILE_URL, { state: { user } })} className="profile-edit-btn">
-            <EditIcon /> {t("CORE_COMMON_EDIT")}
-          </button>
-        </div>
-      </div>
-
-      {/* Photo + personal fields */}
-      <Section title={t("CORE_COMMON_PROFILE_PERSONAL_DETAILS")}>
-        <div className="profile-card">
-          <ProfilePhoto photo={profilePhoto} name={user.name} />
-          <FieldGrid fields={personalFields} t={t} tenantId={tenantId} />
-        </div>
-      </Section>
-
-      {/* One card per address type, only if there is address data */}
-      {addressBlocks.length > 0 && (
-        <Section title={t("CORE_COMMON_PROFILE_ADDRESS_DETAILS")}>
-          {addressBlocks.map((block, index) => (
-            <div key={`${block.type}-${index}`} className="profile-card">
-              <div className="profile-card-label">
-                {t(ADDRESS_TYPE_LABEL[block.type] || "CORE_COMMON_ADDRESS")}
+                <span className="profile-family-id-value">
+                  {familyData?.Families?.[0]?.familyId}
+                </span>
+                {isHof && (
+                  <span className="profile-hof-badge">
+                    {t("CORE_COMMON_HOF", "HOF")}
+                  </span>
+                )}
               </div>
-              <FieldGrid fields={block.fields} t={t} tenantId={tenantId} />
-            </div>
-          ))}
-        </Section>
-      )}
-      {/* Document Details Section */}
-      {documentBlocks.length > 0 && (
-        <Section title={t("CORE_COMMON_PROFILE_DOCUMENTS")}>
-          <div className="profile-card">
-            <div className="profile-details-document-grid">
-              {documentBlocks.map((doc, index) => (
-                <div
-                  key={doc.id || index}
-                  className="profile-details-document-card"
-                  onClick={() => openDocument(doc.filestoreId, stateId)}
-                  title="Click to view document"
-                >
-                  <PDFSvg width={40} height={40} />
-                  <div className="profile-details-document-content">
-                    <div className="profile-details-document-title">
-                      {t(doc.documentType)}
-                    </div>
-                    <span className="profile-details-document-link">
-                      {t("PROFILE_VIEW_DOC")}
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
+            )}
+            {/** Retry Button */}
+            {familyError && (
+              <button type="button" onClick={refetchFamily} className="profile-action-btn">
+                <span>{t("PROFILE_FAMILY_RETRY", "Retry family details")}</span>
+              </button>
+            )}
+            {/* Show family action options as top-level buttons */}
+            {familyOptions.map((option) => (
+              <button
+                key={option.code}
+                type="button"
+                onClick={() => handleFamilySelection(option)}
+                className={`profile-action-btn ${option.code === "PROFILE_CREATE_FAMILY" ? "profile-action-btn-create" : ""}`}
+              >
+                {getFamilyOptionIcon(option.code)}
+                <span>{t(option.i18nKey, option.name)}</span>
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => navigate(PROFILE_ROUTES.EDIT_PROFILE_URL, { state: { user } })}
+              className="profile-edit-btn"
+            >
+              <EditIcon /> {t("CORE_COMMON_EDIT")}
+            </button>
+          </div>
+        </div>
+
+        <Section title={t("CORE_COMMON_PROFILE_PERSONAL_DETAILS")}>
+          <div className="profile-overview-card">
+            <ProfilePhoto photo={profilePhoto} name={user.name} />
+            <FieldGrid fields={personalFields} t={t} tenantId={tenantId} />
           </div>
         </Section>
+
+        {/* One card per address type, only if there is address data */}
+        {addressBlocks.length > 0 && (
+          <Section title={t("CORE_COMMON_PROFILE_ADDRESS_DETAILS")}>
+            {addressBlocks.map((block, index) => (
+              <div key={`${block.type}-${index}`} className="profile-card">
+                <div className="profile-card-label">
+                  {t(ADDRESS_TYPE_LABEL[block.type] || "CORE_COMMON_ADDRESS")}
+                </div>
+                <FieldGrid fields={block.fields} t={t} tenantId={tenantId} />
+              </div>
+            ))}
+          </Section>
+        )}
+        {/* Document Details Section */}
+        {documentBlocks.length > 0 && (
+          <Section title={t("CORE_COMMON_PROFILE_DOCUMENTS")}>
+            <div className="profile-card">
+              <div className="profile-details-document-grid">
+                {documentBlocks.map((doc, index) => (
+                  <div
+                    key={doc.id || index}
+                    className="profile-details-document-card"
+                    onClick={() => openDocument(doc.filestoreId, stateId)}
+                    title="Click to view document"
+                  >
+                    <PDFSvg width={40} height={40} />
+                    <div className="profile-details-document-content">
+                      <div className="profile-details-document-title">
+                        {t(doc.documentType)}
+                      </div>
+                      <span className="profile-details-document-link">
+                        {t("PROFILE_VIEW_DOC")}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </Section>
+        )}
+      </Card>
+      {/* Floating Toast Notification */}
+      {toast && (
+        <div className="profile-toast-container">
+          <Toast
+            key={toast.id}
+            error={toast.error}
+            label={toast.message}
+            onClose={() => setToast(null)}
+            duration={3500}
+          />
+        </div>
       )}
-    </Card>
 
-    {/* Floating Toast Notification */}
-    {toast && (
-      <div className="profile-toast-container">
-        <Toast
-          key={toast.id}
-          error={toast.error}
-          label={toast.message}
-          onClose={() => setToast(null)}
-          duration={3500}
+      {/* Aadhaar Verification Modal */}
+      {showVerifyModal && (
+        <AadhaarVerificationModal
+          isModal={true}
+          isOpen={showVerifyModal}
+          mode="profile"
+          onClose={() => setShowVerifyModal(false)}
+          onSuccess={() => {
+            setShowVerifyModal(false);
+            window.location.reload();
+          }}
         />
-      </div>
-    )}
-
-    {/* Aadhaar Verification Modal */}
-    {showVerifyModal && (
-      <AadhaarVerificationModal
-        isModal={true}
-        isOpen={showVerifyModal}
-        mode="profile"
-        onClose={() => setShowVerifyModal(false)}
-        onSuccess={() => {
-          setShowVerifyModal(false);
-          window.location.reload();
-        }}
-      />
-    )}
-  </React.Fragment>
+      )}
+    </div>
   );
 };
 
