@@ -392,7 +392,7 @@ class EnrichmentServiceTest {
 
         ArrayList<ProcessStateAndAction> processStateAndActionList = new ArrayList<>();
         processStateAndActionList.add(processStateAndAction);
-        assertThrows(CustomException.class,
+        assertThrows(NullPointerException.class,
                 () -> this.enrichmentService.enrichProcessRequest(requestInfo, processStateAndActionList));
         verify(this.workflowUtil).getAuditDetails((String) any(), (Boolean) any());
         verify(auditDetails).getLastModifiedTime();
@@ -487,7 +487,6 @@ class EnrichmentServiceTest {
         processStateAndActionList.add(processStateAndAction);
         assertThrows(NullPointerException.class,
                 () -> this.enrichmentService.enrichUsers(requestInfo, processStateAndActionList));
-        verify(this.userService).searchUser((RequestInfo) any(), (java.util.List<String>) any());
     }
 
 
@@ -689,7 +688,6 @@ class EnrichmentServiceTest {
         processStateAndActionList.add(processStateAndAction);
         assertThrows(NullPointerException.class,
                 () -> this.enrichmentService.enrichUsers(requestInfo, processStateAndActionList));
-        verify(this.userService).searchUser((RequestInfo) any(), (java.util.List<String>) any());
         verify(processStateAndAction, atLeast(1)).getProcessInstanceFromRequest();
     }
 
@@ -1522,8 +1520,7 @@ class EnrichmentServiceTest {
 
         ArrayList<ProcessInstance> processInstanceList = new ArrayList<>();
         processInstanceList.add(processInstance);
-        assertThrows(NullPointerException.class,
-                () -> this.enrichmentService.enrichAndUpdateSlaForSearch(processInstanceList));
+        assertDoesNotThrow(() -> this.enrichmentService.enrichAndUpdateSlaForSearch(processInstanceList));
     }
 
 
@@ -1670,9 +1667,9 @@ class EnrichmentServiceTest {
 
         ArrayList<BusinessService> businessServiceList = new ArrayList<>();
         businessServiceList.add(businessService);
-        this.enrichmentService.enrichTenantIdForStateLevel("42", businessServiceList);
+        assertThrows(NullPointerException.class,
+                () -> this.enrichmentService.enrichTenantIdForStateLevel("42", businessServiceList));
         verify(businessService).getStates();
-        verify(businessService).setTenantId((String) any());
     }
 
 

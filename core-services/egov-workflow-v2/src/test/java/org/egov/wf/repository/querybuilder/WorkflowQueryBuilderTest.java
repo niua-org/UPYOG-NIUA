@@ -1,7 +1,9 @@
 package org.egov.wf.repository.querybuilder;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.doNothing;
@@ -456,7 +458,12 @@ class WorkflowQueryBuilderTest {
         processInstanceSearchCriteria.setTenantId("42");
         processInstanceSearchCriteria.setTenantSpecifiStatus(new ArrayList<>());
         processInstanceSearchCriteria.setToDate(1L);
-         }
+        ArrayList<Object> objectList = new ArrayList<>();
+        String sql = workflowQueryBuilder.getProcessInstanceIds(processInstanceSearchCriteria, objectList);
+        assertNotNull(sql);
+        assertFalse(sql.isEmpty());
+        assertTrue(sql.contains("eg_wf"));
+    }
 
 
     @Test
@@ -1988,7 +1995,12 @@ class WorkflowQueryBuilderTest {
         processInstanceSearchCriteria.setTenantId("42");
         processInstanceSearchCriteria.setTenantSpecifiStatus(new ArrayList<>());
         processInstanceSearchCriteria.setToDate(1L);
-      }
+        ArrayList<Object> params = new ArrayList<>();
+        String sql = workflowQueryBuilder.getInboxIdQuery(processInstanceSearchCriteria, params, false);
+        assertNotNull(sql);
+        assertFalse(sql.isEmpty());
+        assertTrue(sql.contains("eg_wf"));
+    }
 
     @Test
     void testGetInboxIdQuery3() {
@@ -2096,7 +2108,12 @@ class WorkflowQueryBuilderTest {
         processInstanceSearchCriteria.setTenantId("42");
         processInstanceSearchCriteria.setTenantSpecifiStatus(new ArrayList<>());
         processInstanceSearchCriteria.setToDate(1L);
-         }
+        ArrayList<Object> params = new ArrayList<>();
+        String sql = workflowQueryBuilder.getInboxIdQuery(processInstanceSearchCriteria, params, false);
+        assertNotNull(sql);
+        assertFalse(sql.isEmpty());
+        assertTrue(sql.contains("eg_wf"));
+    }
 
     @Test
     void testGetInboxIdQuery6() {
@@ -2880,7 +2897,12 @@ class WorkflowQueryBuilderTest {
         processInstanceSearchCriteria.setTenantId("42");
         processInstanceSearchCriteria.setTenantSpecifiStatus(new ArrayList<>());
         processInstanceSearchCriteria.setToDate(1L);
-       }
+        ArrayList<Object> params = new ArrayList<>();
+        String sql = workflowQueryBuilder.getInboxIdQuery(processInstanceSearchCriteria, params, false);
+        assertNotNull(sql);
+        assertFalse(sql.isEmpty());
+        assertTrue(sql.contains("eg_wf"));
+    }
 
     @Test
     void testGetInboxIdQuery15() {
@@ -2981,6 +3003,8 @@ class WorkflowQueryBuilderTest {
                 "Save Business Service Topic", "2020-03-01", "localhost", "https://config.us-east-2.amazonaws.com", "localhost",
                 "https://config.us-east-2.amazonaws.com", null, "MD", 3);
         workflowConfig.setDefaultLimit(0);
+        workflowConfig.setMaxSearchLimit(50);
+        workflowConfig.setAssignedOnly(false);
         WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
         ProcessInstanceSearchCriteria processInstanceSearchCriteria = mock(ProcessInstanceSearchCriteria.class);
         when(processInstanceSearchCriteria.getIsAssignedToMeCount()).thenReturn(false);
@@ -3028,7 +3052,12 @@ class WorkflowQueryBuilderTest {
         processInstanceSearchCriteria.setTenantId("42");
         processInstanceSearchCriteria.setTenantSpecifiStatus(new ArrayList<>());
         processInstanceSearchCriteria.setToDate(1L);
-      }
+        ArrayList<Object> params = new ArrayList<>();
+        String sql = workflowQueryBuilder.getInboxIdQuery(processInstanceSearchCriteria, params, false);
+        assertNotNull(sql);
+        assertFalse(sql.isEmpty());
+        assertTrue(sql.contains("eg_wf"));
+    }
 
     @Test
     void testGetInboxIdQuery17() {
@@ -3685,7 +3714,12 @@ class WorkflowQueryBuilderTest {
         processInstanceSearchCriteria.setTenantId("42");
         processInstanceSearchCriteria.setTenantSpecifiStatus(new ArrayList<>());
         processInstanceSearchCriteria.setToDate(1L);
-          }
+        ArrayList<Object> params = new ArrayList<>();
+        String sql = workflowQueryBuilder.getInboxCount(processInstanceSearchCriteria, params, false);
+        assertNotNull(sql);
+        assertFalse(sql.isEmpty());
+        assertTrue(sql.contains("eg_wf"));
+    }
 
 
     @Test
@@ -5503,6 +5537,7 @@ class WorkflowQueryBuilderTest {
         workflowConfig.setAssignedOnly(false);
         WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
         RequestInfo requestInfo = new RequestInfo();
+        requestInfo.setUserInfo(new User());
 
         ProcessInstanceSearchCriteria processInstanceSearchCriteria = new ProcessInstanceSearchCriteria();
         processInstanceSearchCriteria.setAssignee("Assignee");
@@ -5523,7 +5558,12 @@ class WorkflowQueryBuilderTest {
         processInstanceSearchCriteria.setTenantId("42");
         processInstanceSearchCriteria.setTenantSpecifiStatus(new ArrayList<>());
         processInstanceSearchCriteria.setToDate(1L);
-       }
+        ArrayList<Object> params = new ArrayList<>();
+        String sql = workflowQueryBuilder.getEscalatedApplicationsCount(requestInfo, processInstanceSearchCriteria, params);
+        assertNotNull(sql);
+        assertFalse(sql.isEmpty());
+        assertTrue(sql.contains("eg_wf"));
+    }
 
 
     @Test
@@ -6205,6 +6245,8 @@ class WorkflowQueryBuilderTest {
                 "Save Business Service Topic", "2020-03-01", "localhost", "https://config.us-east-2.amazonaws.com", "localhost",
                 "https://config.us-east-2.amazonaws.com", true, "MD", 3);
         workflowConfig.setDefaultLimit(1);
+        workflowConfig.setMaxSearchLimit(50);
+        workflowConfig.setDefaultOffset(0);
         WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
         RequestInfo requestInfo = mock(RequestInfo.class);
         when(requestInfo.getUserInfo()).thenReturn(new User());
@@ -6251,7 +6293,13 @@ class WorkflowQueryBuilderTest {
         processInstanceSearchCriteria.setTenantId("42");
         processInstanceSearchCriteria.setTenantSpecifiStatus(new ArrayList<>());
         processInstanceSearchCriteria.setToDate(1L);
-         }
+        ArrayList<Object> params = new ArrayList<>();
+        String sql = workflowQueryBuilder.getEscalatedApplicationsCount(requestInfo, processInstanceSearchCriteria, params);
+        assertNotNull(sql);
+        assertFalse(sql.isEmpty());
+        assertTrue(sql.contains("eg_wf"));
+        verify(requestInfo).getUserInfo();
+    }
 
 
     @Test
@@ -6718,6 +6766,7 @@ class WorkflowQueryBuilderTest {
         workflowConfig.setAssignedOnly(false);
         WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
         RequestInfo requestInfo = new RequestInfo();
+        requestInfo.setUserInfo(new User());
 
         ProcessInstanceSearchCriteria processInstanceSearchCriteria = new ProcessInstanceSearchCriteria();
         processInstanceSearchCriteria.setAssignee("Assignee");
@@ -6738,7 +6787,13 @@ class WorkflowQueryBuilderTest {
         processInstanceSearchCriteria.setTenantId("42");
         processInstanceSearchCriteria.setTenantSpecifiStatus(new ArrayList<>());
         processInstanceSearchCriteria.setToDate(1L);
-         }
+        ArrayList<Object> params = new ArrayList<>();
+        String sql = workflowQueryBuilder.getAutoEscalatedApplicationsFinalQuery(requestInfo, processInstanceSearchCriteria,
+                params);
+        assertNotNull(sql);
+        assertFalse(sql.isEmpty());
+        assertTrue(sql.contains("eg_wf"));
+    }
 
     @Test
     void testGetAutoEscalatedApplicationsFinalQuery2() {
@@ -6797,6 +6852,9 @@ class WorkflowQueryBuilderTest {
         workflowConfig.setAssignedOnly(false);
         WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
 
+        RequestInfo requestInfo = new RequestInfo();
+        requestInfo.setUserInfo(new User());
+
         ProcessInstanceSearchCriteria processInstanceSearchCriteria = new ProcessInstanceSearchCriteria();
         processInstanceSearchCriteria.setAssignee("Assignee");
         processInstanceSearchCriteria.setBusinessIds(new ArrayList<>());
@@ -6816,7 +6874,13 @@ class WorkflowQueryBuilderTest {
         processInstanceSearchCriteria.setTenantId("42");
         processInstanceSearchCriteria.setTenantSpecifiStatus(new ArrayList<>());
         processInstanceSearchCriteria.setToDate(1L);
-      }
+        ArrayList<Object> params = new ArrayList<>();
+        String sql = workflowQueryBuilder.getAutoEscalatedApplicationsFinalQuery(requestInfo, processInstanceSearchCriteria,
+                params);
+        assertNotNull(sql);
+        assertFalse(sql.isEmpty());
+        assertTrue(sql.contains("eg_wf"));
+    }
 
 
     @Test
@@ -7170,6 +7234,9 @@ class WorkflowQueryBuilderTest {
 
         WorkflowConfig workflowConfig = new WorkflowConfig();
         workflowConfig.setDefaultLimit(4);
+        workflowConfig.setMaxSearchLimit(50);
+        workflowConfig.setDefaultOffset(0);
+        workflowConfig.setAssignedOnly(false);
         WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
         RequestInfo requestInfo = mock(RequestInfo.class);
         when(requestInfo.getUserInfo()).thenReturn(new User());
@@ -7214,7 +7281,14 @@ class WorkflowQueryBuilderTest {
         processInstanceSearchCriteria.setTenantId("42");
         processInstanceSearchCriteria.setTenantSpecifiStatus(new ArrayList<>());
         processInstanceSearchCriteria.setToDate(1L);
-          }
+        ArrayList<Object> params = new ArrayList<>();
+        String sql = workflowQueryBuilder.getAutoEscalatedApplicationsFinalQuery(requestInfo, processInstanceSearchCriteria,
+                params);
+        assertNotNull(sql);
+        assertFalse(sql.isEmpty());
+        assertTrue(sql.contains("eg_wf"));
+        verify(requestInfo).getUserInfo();
+    }
 
     @Test
     void testGetAutoEscalatedApplicationsFinalQuery10() {
@@ -7407,6 +7481,8 @@ class WorkflowQueryBuilderTest {
                 "Save Business Service Topic", "2020-03-01", "localhost", "https://config.us-east-2.amazonaws.com", "localhost",
                 "https://config.us-east-2.amazonaws.com", true, "MD", 3);
         workflowConfig.setDefaultLimit(1);
+        workflowConfig.setMaxSearchLimit(50);
+        workflowConfig.setDefaultOffset(0);
         WorkflowQueryBuilder workflowQueryBuilder = new WorkflowQueryBuilder(workflowConfig);
         RequestInfo requestInfo = mock(RequestInfo.class);
         when(requestInfo.getUserInfo()).thenReturn(new User());
@@ -7453,7 +7529,14 @@ class WorkflowQueryBuilderTest {
         processInstanceSearchCriteria.setTenantId("42");
         processInstanceSearchCriteria.setTenantSpecifiStatus(new ArrayList<>());
         processInstanceSearchCriteria.setToDate(1L);
-      }
+        ArrayList<Object> params = new ArrayList<>();
+        String sql = workflowQueryBuilder.getAutoEscalatedApplicationsFinalQuery(requestInfo, processInstanceSearchCriteria,
+                params);
+        assertNotNull(sql);
+        assertFalse(sql.isEmpty());
+        assertTrue(sql.contains("eg_wf"));
+        verify(requestInfo).getUserInfo();
+    }
 
 
     @Test

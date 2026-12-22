@@ -87,7 +87,10 @@ class EscalationUtilTest {
         businessServiceList.add(new BusinessService());
         when(this.businessMasterService.search((org.egov.wf.web.models.BusinessServiceSearchCriteria) any()))
                 .thenReturn(businessServiceList);
-          }
+        assertThrows(NullPointerException.class,
+                () -> this.escalationUtil.getStatusUUID("Status Code", "42", "Business Service"));
+        verify(this.businessMasterService).search((org.egov.wf.web.models.BusinessServiceSearchCriteria) any());
+    }
 
 
     @Test
@@ -123,7 +126,10 @@ class EscalationUtilTest {
         businessServiceList.add(null);
         when(this.businessMasterService.search((org.egov.wf.web.models.BusinessServiceSearchCriteria) any()))
                 .thenReturn(businessServiceList);
-          }
+        assertThrows(NullPointerException.class,
+                () -> this.escalationUtil.getStatusUUID("Status Code", "42", "Business Service"));
+        verify(this.businessMasterService).search((org.egov.wf.web.models.BusinessServiceSearchCriteria) any());
+    }
 
     @Test
 
@@ -137,7 +143,10 @@ class EscalationUtilTest {
         businessServiceList.add(businessService);
         when(this.businessMasterService.search((org.egov.wf.web.models.BusinessServiceSearchCriteria) any()))
                 .thenReturn(businessServiceList);
-           }
+        assertThrows(NullPointerException.class,
+                () -> this.escalationUtil.getStatusUUID("Status Code", "42", "Business Service"));
+        verify(this.businessMasterService).search((org.egov.wf.web.models.BusinessServiceSearchCriteria) any());
+    }
 
 
     @Test
