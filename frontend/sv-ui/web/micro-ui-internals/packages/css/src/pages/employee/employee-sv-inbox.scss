@@ -206,6 +206,7 @@
   .sv-inbox-text-action,
   .sv-inbox-table-scroll a {
     color: var(--sv-inbox-accent);
+    text-decoration: underline;
     font-weight: 700;
   }
 
@@ -1047,6 +1048,7 @@
         color: var(--sv-inbox-accent);
         font-weight: 650;
         white-space: nowrap;
+        text-decoration: underline;
       }
     }
 
@@ -2060,4 +2062,102 @@
     accent-color: #777d87;
     cursor: not-allowed;
   }
+}
+
+.employee {
+  .sv-employee-profile {
+    padding: 80px 0 0;
+  }
+
+  .sv-employee-profile-desktop {
+    margin-left: 64px;
+  }
+
+  .sv-employee-login {
+    padding: 0;
+  }
+
+  .sv-employee-login-banner {
+    position: absolute;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+  }
+
+  .sv-employee-shell-footer {
+    position: fixed;
+    bottom: 0;
+    width: 100%;
+    background: #fff;
+    text-align: center;
+    font-size: 14px;
+
+    :is(a, .upyog-copyright-footer-web span, .upyog-copyright-footer:not(.sv-employee-footer-divider)) {
+      cursor: pointer;
+      font-weight: 400;
+    }
+
+    :is(a, span) {
+      font-size: inherit;
+    }
+
+    &.sv-employee-footer-mobile {
+      font-size: 12px;
+    }
+  }
+
+  .sv-employee-footer-row {
+    display: flex;
+    justify-content: center;
+    color: #000;
+  }
+
+  .sv-employee-footer-divider {
+    margin: 0 10px;
+  }
+}
+
+.sv-mobile-inbox-body {
+  padding: 0;
+}
+
+.link-label.sv-inbox-clear-label {
+  display: inline;
+  margin: 10px;
+
+  &.sv-inbox-clear-label-mobile {
+    margin: 0;
+  }
+}
+
+.search-container.sv-inbox-search-container {
+  width: auto;
+  margin-left: revert;
+
+  &.sv-inbox-search-container-inbox {
+    margin-left: 24px;
+  }
+
+  .complaint-input-container.for-pt {
+    display: grid;
+    width: 100%;
+  }
+
+  .sv-inbox-search-submit {
+    max-width: unset;
+    margin-left: unset;
+  }
+
+  .sv-inbox-search-error {
+    margin-top: -20px;
+    padding-left: 8px;
+    color: #d4351c;
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+}
+
+.clear-search-container .sv-inbox-mobile-action {
+  flex: 1;
 }

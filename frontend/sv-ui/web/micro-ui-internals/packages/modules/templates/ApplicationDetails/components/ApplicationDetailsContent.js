@@ -1,7 +1,6 @@
 import {
   BreakLine,
   Card,
-  CardSectionHeader,
   CardSubHeader,
   CheckPoint,
   ConnectingCheckPoints,
@@ -17,6 +16,20 @@ import { Link } from "react-router-dom";
 import TLCaption from "./TLCaption";
 import DocumentPreview from "./DocumentPreview";
 
+/**
+ * Renders application data, supporting documents, and the workflow timeline.
+ *
+ * @param {Object} props Component inputs.
+ * @param {Object} props.applicationDetails Display sections and associated application data.
+ * @param {Object} props.workflowDetails Timeline data and its loading state.
+ * @param {boolean} props.isDataLoading Whether application data is loading.
+ * @param {Object} props.applicationData Application record used for status and audit details.
+ * @param {string} props.timelineStatusPrefix Prefix for workflow status translation keys.
+ * @param {boolean} [props.showTimeLine=true] Whether to render the workflow timeline.
+ * @param {boolean} [props.reviewLayout=false] Whether to render sections as review cards.
+ * @param {string} [props.statusAttribute="status"] Checkpoint field used for status labels in a multi-step timeline.
+ * @returns {React.ReactElement} Application details card.
+ */
 function ApplicationDetailsContent({
   applicationDetails,
   workflowDetails,
@@ -31,12 +44,25 @@ function ApplicationDetailsContent({
 
   const ownersSequences = applicationDetails?.applicationData?.owners
 
+  /** Opens the full-size attachment.
+   * @param {string} imageSource Source supplied by the caption callback.
+   * @param {number} index Image index supplied by the caption callback.
+   * @param {Object} thumbnailsToShow Attachment data with a fullImage URL array.
+   * @returns {void}
+   */
   function OpenImage(imageSource, index, thumbnailsToShow) {
     window.open(thumbnailsToShow?.fullImage?.[0], "_blank");
   }
 
   const [fetchBillData, updatefetchBillData] = useState({});
 
+  /** Marks the empty bill-data result as loaded.
+   * @param {string} tenantId Application tenant.
+   * @param {string|string[]} propertyIds Property identifiers.
+   * @param {Function} updatefetchBillData Setter for the bill data.
+   * @param {Function} updateCanFetchBillData Setter for the bill loading state.
+   * @returns {Promise<void>} Resolves after updating both states.
+   */
   const setBillData = async (tenantId, propertyIds, updatefetchBillData, updateCanFetchBillData) => {
     let billData = {};
     updatefetchBillData(billData);
@@ -67,6 +93,10 @@ function ApplicationDetailsContent({
     });
     setBillData(applicationData?.tenantId || tenantId, applicationData?.propertyId, updatefetchBillData, updateCanFetchBillData);
   }
+  /** Formats an epoch timestamp as day/month/year.
+   * @param {number|null} dateEpoch Timestamp in milliseconds.
+   * @returns {string} Formatted date or NA for missing input.
+   */
   const convertEpochToDateDMY = (dateEpoch) => {
     if (dateEpoch == null || dateEpoch == undefined || dateEpoch == "") {
       return "NA";
@@ -79,7 +109,13 @@ function ApplicationDetailsContent({
     day = (day > 9 ? "" : "0") + day;
     return `${day}/${month}/${year}`;
   };
-  const getTimelineCaptions = (checkpoint, index = 0, timeline) => {
+  /**
+   * Builds a caption from a checkpoint's assignee, comment, and attachments.
+   *
+   * @param {Object} checkpoint Workflow checkpoint to describe.
+   * @returns {React.ReactElement} Timeline caption.
+   */
+  const getTimelineCaptions = (checkpoint) => {
     const caption = {
       date: convertEpochToDateDMY(applicationData?.auditDetails?.lastModifiedTime),
       name: checkpoint?.assignes?.[0]?.name,
@@ -90,6 +126,11 @@ function ApplicationDetailsContent({
     return <TLCaption data={caption} OpenImage={OpenImage} />;
   };
 
+  /** Translates a value unless it is marked as display text.
+   * @param {string} dataValue Value or translation key.
+   * @param {boolean} isNotTranslated Whether to display the value directly.
+   * @returns {string} Display text.
+   */
   const getTranslatedValues = (dataValue, isNotTranslated) => {
     if (dataValue) {
       return !isNotTranslated ? t(dataValue) : dataValue;
@@ -100,6 +141,10 @@ function ApplicationDetailsContent({
 
 
   const isSV = window.location.href.includes("employee/sv");
+  /** Formats a display value and appends its translated unit when present.
+   * @param {Object} value Field descriptor with translation and unit options.
+   * @returns {*} Formatted display value or the raw value when formatting is skipped.
+   */
   const getTextValue = (value) => {
     if (value?.skip) return value.value;
     else if (value?.isUnit) return value?.value ? `${getTranslatedValues(value?.value, value?.isNotTranslated)} ${t(value?.isUnit)}` : t("N/A");
@@ -108,10 +153,20 @@ function ApplicationDetailsContent({
 
 
   const [showAllTimeline, setShowAllTimeline] = useState(false);
+  /**
+   * Switches between the two most recent checkpoints and the full timeline.
+   *
+   * @returns {void}
+   */
   const toggleTimeline = () => {
     setShowAllTimeline((prev) => !prev);
   }
-  // this is file open service
+  /**
+   * Resolves a stored PDF and opens the first returned URL in a new tab.
+   *
+   * @param {string} fileId File store identifier.
+   * @returns {void} Starts the asynchronous lookup.
+   */
   const openFilePDF = (fileId) => {
     Digit.UploadServices.Filefetch([fileId], Digit.ULBService.getStateId()).then((res) => {
 
@@ -153,7 +208,7 @@ function ApplicationDetailsContent({
     : sections;
 
   return (
-    <Card style={{ position: "relative" }} className={isSV ? "employeeCard-override" : ""}>
+    <Card className={`application-details-content${isSV ? " employeeCard-override" : ""}`}>
       {visibleSections.map((detail, index) => (
         <React.Fragment key={index}>
           <div className={reviewLayout ? "sv-review-card" : undefined}>
@@ -163,51 +218,46 @@ function ApplicationDetailsContent({
                 {detail?.Component ? <detail.Component /> : null}
               </header>
             ) : index === 0 && !detail.asSectionHeader ? (
-              <CardSubHeader style={{ marginBottom: "16px", fontSize: "24px" }}>{t(detail.title)}</CardSubHeader>
+              <CardSubHeader className="application-details-subheading">{t(detail.title)}</CardSubHeader>
             ) : (
               <React.Fragment>
-                <CardSectionHeader
-                  style={
-                    { marginBottom: "16px", marginTop: "32px", fontSize: "24px" }
-                  }
-                >
+                <header className="card-section-header application-details-heading">
                   {t(detail.title)}
                   {detail?.Component ? <detail.Component /> : null}
-                </CardSectionHeader>
+                </header>
               </React.Fragment>
             )}
             <SectionBody {...sectionBodyProps}>
-              {/* TODO, Later will move to classes */}
               {/* Here Render the table for adjustment amount details detail.isTable is true for that table*/}
 
               {detail?.isTable && (
-                <table style={{ tableLayout: "fixed", width: "63%", borderCollapse: "collapse", border: "1px solid black" }}>
-                  <tr style={{ textAlign: "centre" }}>
+                <table className="application-details-table">
+                  <tr>
                     {detail?.headers.map((header, hIdx) => (
-                      <th key={hIdx} style={{ padding: "10px", paddingLeft: "0px", border: "1px solid black" }}>{t(header)}</th>
+                      <th key={hIdx}>{t(header)}</th>
                     ))}
                   </tr>
                   {detail?.tableRows.map((row, index) => {
                     return <tr key={index}>
                       {row.map((element, idx) => (
                         Array.isArray(element) && element.length > 1 ? (
-                          <td style={{ paddingTop: "20px", textAlign: "centre", border: "1px solid black", verticalAlign: "middle" }} key={idx}>
-                            <div style={{ display: "flex", flexWrap: "nowrap", gap: "5px" }}>
+                          <td className="application-details-file-cell" key={idx}>
+                            <div className="application-details-files">
                               {element.map((file, fileIndex) => (
                                 <a
                                   key={fileIndex} // Ensure each <a> tag has a unique key
                                   onClick={() => openFilePDF(file.fileStoreId)}
                                   rel="noopener noreferrer"
-                                  style={{ marginRight: "5px", display: "inline-block", cursor: "pointer" }}
+                                  className="application-details-file-link"
                                 >
-                                  <PDFSvg style={{ width: "35px", height: "35px" }} />
+                                  <PDFSvg />
                                 </a>
                               ))}
                             </div>
                           </td>
 
                         ) : (
-                          <td key={idx} style={{ paddingTop: "20px", textAlign: "center", border: "1px solid black" }}>
+                          <td key={idx} className="application-details-value-cell">
                             {t(element)}
                           </td>
                         )
@@ -225,7 +275,7 @@ function ApplicationDetailsContent({
                 {detail?.title &&
                   detail?.values?.map((value, index) => {
                     if (value.map === true && value.value !== "N/A") {
-                      return <Row labelStyle={{ wordBreak: "break-all" }} textStyle={{ wordBreak: "break-all" }} key={t(value.title)} label={t(value.title)} text={<img src={t(value.value)} alt="" privacy={value?.privacy} />} />;
+                      return <Row className="application-details-wrap-row" key={t(value.title)} label={t(value.title)} text={<img src={t(value.value)} alt="" privacy={value?.privacy} />} />;
                     }
                     if (value?.isLink == true) {
                       return (
@@ -235,7 +285,7 @@ function ApplicationDetailsContent({
                           text={
                             <div>
                               <Link to={value?.to}>
-                                <span className="link" style={{ color: "#a82227" }}>
+                                <span className="link application-details-link">
                                   {value?.value}
                                 </span>
                               </Link>
@@ -243,9 +293,7 @@ function ApplicationDetailsContent({
                           }
                           last={index === detail?.values?.length - 1}
                           caption={value.caption}
-                          className="border-none"
-                          labelStyle={{ wordBreak: "break-all" }}
-                          textStyle={{ wordBreak: "break-all" }}
+                          className="border-none application-details-wrap-row"
                         />
                       );
                     }
@@ -257,18 +305,8 @@ function ApplicationDetailsContent({
                           text={getTextValue(value)}
                           last={index === detail?.values?.length - 1}
                           caption={value.caption}
-                          className="border-none"
+                          className={`border-none application-details-wrap-row ${value.isBold ? "application-details-emphasized-row" : "application-details-regular-row"}`}
                           privacy={value?.privacy}
-                          labelStyle={{
-                            wordBreak: "break-all",
-                            fontWeight: value.isBold ? 'bold' : 'normal',
-                            fontStyle: value.isBold ? 'italic' : 'normal'
-                          }}
-                          textStyle={{
-                            wordBreak: "break-all",
-                            fontWeight: value.isBold ? 'bold' : 'normal',
-                            fontStyle: value.isBold ? 'italic' : 'normal'
-                          }}
                         />
                         )}
                       </div>
@@ -279,9 +317,9 @@ function ApplicationDetailsContent({
           </div>
           {detail?.belowComponent && <detail.belowComponent />}
           {detail?.additionalDetails?.redirectUrl && (
-            <div style={{ fontSize: "16px", lineHeight: "24px", fontWeight: "400", padding: "10px 0px" }}>
+            <div className="application-details-redirect">
               <Link to={detail?.additionalDetails?.redirectUrl?.url}>
-                <span className="link" style={{ color: "#a82227" }}>
+                <span className="link application-details-link">
                   {detail?.additionalDetails?.redirectUrl?.title}
                 </span>
               </Link>
@@ -305,16 +343,16 @@ function ApplicationDetailsContent({
                 {reviewLayout ? (
                   <header><h2 id="sv-application-timeline">{t("ES_APPLICATION_DETAILS_APPLICATION_TIMELINE")}</h2></header>
                 ) : (
-                  <CardSectionHeader style={{ marginBottom: "16px", marginTop: "32px" }}>
+                  <header className="card-section-header application-details-timeline-heading">
                     {t("ES_APPLICATION_DETAILS_APPLICATION_TIMELINE")}
-                  </CardSectionHeader>
+                  </header>
                 )}
                 <SectionBody {...sectionBodyProps}>
                   {workflowDetails?.data?.timeline && workflowDetails?.data?.timeline?.length === 1 ? (
                     <CheckPoint
                       isCompleted={true}
                       label={t(`${timelineStatusPrefix}${workflowDetails?.data?.timeline[0]?.state}`)}
-                      customChild={getTimelineCaptions(workflowDetails?.data?.timeline[0], workflowDetails?.data?.timeline)}
+                      customChild={getTimelineCaptions(workflowDetails?.data?.timeline[0])}
                     />
                   ) : (
                     <ConnectingCheckPoints>
@@ -331,7 +369,7 @@ function ApplicationDetailsContent({
                                   `${timelineStatusPrefix}${checkpoint?.[statusAttribute]
                                   }${timelineStatusPostfix}`
                                 )}
-                                customChild={getTimelineCaptions(checkpoint, index, workflowDetails?.data?.timeline)}
+                                customChild={getTimelineCaptions(checkpoint)}
                               />
                             </React.Fragment>
                           );

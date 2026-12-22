@@ -66,12 +66,7 @@ const EmployeeApp = ({
               />
             )}
             <div
-              className={isUserProfile ? "grounded-container" : "loginContainer"}
-              style={
-                isUserProfile
-                  ? { padding: 0, paddingTop: "80px", marginLeft: mobileView ? "" : "64px" }
-                  : { "--banner-url": `url(${stateInfo?.bannerUrl})`, padding: "0px" }
-              }
+              className={isUserProfile ? `grounded-container sv-employee-profile${mobileView ? "" : " sv-employee-profile-desktop"}` : "loginContainer sv-employee-login"}
             >
               <div className="loginnn">
                 <div className="login-logo-wrapper">
@@ -82,7 +77,6 @@ const EmployeeApp = ({
                     id="backgroung-login"
                     media="(min-width: 950px)"
                     srcSet="https://nugp-assets.s3.ap-south-1.amazonaws.com/nugp+asset/Banner+UPYOG+(1920x1080).jpg"
-                    style={{ "position": "absolute", "height": "100%", "width": "100%" }}
                   />
                   <source
                     media="(min-width: 250px)"
@@ -91,13 +85,7 @@ const EmployeeApp = ({
                   <img
                     src="https://nugp-assets.s3.ap-south-1.amazonaws.com/nugp+asset/Banner+UPYOG+(1920x1080).jpg"
                     alt="imagealttext"
-                    style={{
-                      "position": "absolute",
-                      "height": "100%",
-                      "width": "100%",
-                      "zIndex": "1",
-                      "display": window.location.href.includes("user/profile") ? "none" : ""
-                    }}
+                    className="sv-employee-login-banner" hidden={window.location.href.includes("user/profile")}
                   />
                 </picture>
 
@@ -159,29 +147,18 @@ const EmployeeApp = ({
                 </ErrorBoundary>
               </div>
 
-              {/* Footer Section - No changes needed */}
-              <div className="sv-employee-shell-footer" style={{ width: '100%', position: 'fixed', bottom: 0, backgroundColor: "white", textAlign: "center" }}>
-                <div style={{ display: 'flex', justifyContent: 'center', color: "black" }}>
+              <div className={`sv-employee-shell-footer${window.Digit.Utils.browser.isMobile() ? " sv-employee-footer-mobile" : ""}`}>
+                <div className="sv-employee-footer-row">
                   <a
-                    style={{
-                      cursor: "pointer",
-                      fontSize: window.Digit.Utils.browser.isMobile() ? "12px" : "14px",
-                      fontWeight: "400"
-                    }}
                     href="#"
                     target='_blank'
                   >
                     UPYOG License
                   </a>
 
-                  <span className="upyog-copyright-footer" style={{ margin: "0 10px", fontSize: window.Digit.Utils.browser.isMobile() ? "12px" : "14px" }}>|</span>
+                  <span className="upyog-copyright-footer sv-employee-footer-divider">|</span>
                   <span
                     className="upyog-copyright-footer"
-                    style={{
-                      cursor: "pointer",
-                      fontSize: window.Digit.Utils.browser.isMobile() ? "12px" : "14px",
-                      fontWeight: "400"
-                    }}
                     onClick={() => { window.open('https://niua.in/', '_blank').focus(); }}
                   >
                     Copyright © 2022 National Institute of Urban Affairs
@@ -189,12 +166,6 @@ const EmployeeApp = ({
                 </div>
                 <div className="upyog-copyright-footer-web">
                   <span
-                    className=""
-                    style={{
-                      cursor: "pointer",
-                      fontSize: window.Digit.Utils.browser.isMobile() ? "12px" : "14px",
-                      fontWeight: "400"
-                    }}
                     onClick={() => { window.open('https://niua.in/', '_blank').focus(); }}
                   >
                     Copyright © 2022 National Institute of Urban Affairs

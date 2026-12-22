@@ -449,18 +449,17 @@ function SVDocuments({ t, document: doc, setDocuments, setPendingUploads, setErr
   };
 
   return (
-    <div className="sv-booking-document" style={{ marginBottom: "24px" }}>
+    <div className={`sv-booking-document sv-document-field${!inAccordion && user?.type === "EMPLOYEE" ? " sv-document-field-employee" : ""}`}>
       <LabelFieldPair>
-        <CardLabel className="card-label-smaller" style={{ whiteSpace: "normal", width: !inAccordion && user?.type === "EMPLOYEE" ? "30%" : "100%" }}>
+        <CardLabel className="card-label-smaller sv-document-label">
           {groupLabel} {doc.required && <span className="astericColor">*</span>}
           {familyPhoto && <small className="sv-booking-document-note">{t("SV_ONLY_JPEG_PNG_ALLOWED")}</small>}
         </CardLabel>
         <Dropdown
-          className="form-field"
+          className="form-field sv-document-select"
           selected={selectedDocument}
           select={selectDocument}
           disable={isUploading}
-          style={{ width: !inAccordion && user?.type === "EMPLOYEE" ? "50%" : "100%" }}
           option={options}
           optionKey="i18nKey"
           t={t}
@@ -468,7 +467,7 @@ function SVDocuments({ t, document: doc, setDocuments, setPendingUploads, setErr
         />
       </LabelFieldPair>
       <LabelFieldPair>
-        <div className="field sv-booking-document-upload" style={{ marginLeft: !inAccordion && user?.type === "EMPLOYEE" ? "30%" : null }}>
+        <div className="field sv-booking-document-upload">
           {inAccordion ? (
             <div className="sv-booking-upload-control" data-disabled={!canUpload}>
               {canUpload && (
@@ -500,8 +499,6 @@ function SVDocuments({ t, document: doc, setDocuments, setPendingUploads, setErr
               onDelete={clearUpload}
               id={id}
               message={uploadStatus}
-              textStyles={{ width: "100%" }}
-              inputStyles={{ width: "280px" }}
               accept={accept}
               buttonType="button"
               error={!uploadedFile || isUploading}

@@ -2438,3 +2438,164 @@ body:has(.sv-citizen-map-overlay) .pac-container {
   background: #e7f2ed;
   color: #295846;
 }
+.sv-booking-document.sv-document-field {
+  margin-bottom: 24px;
+
+  .sv-document-label {
+    width: 100%;
+    white-space: normal;
+  }
+
+  .sv-document-select {
+    width: 100%;
+  }
+
+  &.sv-document-field-employee {
+    .sv-document-label {
+      width: 30%;
+    }
+
+    .sv-document-select {
+      width: 50%;
+    }
+
+    .sv-booking-document-upload {
+      margin-left: 30%;
+    }
+  }
+}
+
+.sv-special-standalone {
+  margin-top: 10px;
+  padding: 20px 10px 10px;
+  border: solid #f3f3f3;
+  border-radius: 5px;
+  background: #fafafa;
+}
+
+.sv-special-input:not(.sv-special-enrollment),
+.sv-special-enrollment input {
+  width: 100%;
+}
+
+.sv-special-input-narrow:not(.sv-special-enrollment),
+.sv-special-enrollment.sv-special-input-narrow input {
+  width: 50%;
+}
+
+.sv-booking-scheme-fields .sv-special-input .options-card {
+  max-height: 315px;
+  overflow-y: auto;
+}
+
+.sv-special-upload {
+  margin-bottom: 10px;
+
+  &.sv-special-upload-narrow {
+    margin-right: 50%;
+  }
+}
+
+.sv-special-upload-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sv-special-add {
+  display: flex;
+  margin-top: 10px;
+  padding-bottom: 15px;
+  color: #ff8c00;
+
+  button {
+    padding-top: 10px;
+  }
+}
+
+.application-details-content {
+  position: relative;
+
+  :is(.application-details-subheading, .application-details-heading) {
+    margin-bottom: 16px;
+    font-size: 24px;
+  }
+
+  :is(.application-details-heading, .application-details-timeline-heading) {
+    margin-top: 32px;
+    margin-bottom: 16px;
+  }
+
+  .application-details-table {
+    width: 63%;
+    border-collapse: collapse;
+    table-layout: fixed;
+
+    &, th, td {
+      border: 1px solid #000;
+    }
+
+    th {
+      padding: 10px 10px 10px 0;
+    }
+
+    td {
+      padding-top: 20px;
+    }
+
+    .application-details-file-cell {
+      vertical-align: middle;
+    }
+
+    .application-details-value-cell {
+      text-align: center;
+    }
+  }
+
+  .application-details-files {
+    display: flex;
+    gap: 5px;
+  }
+
+  .application-details-file-link {
+    display: inline-block;
+    margin-right: 5px;
+    cursor: pointer;
+
+    svg {
+      width: 35px;
+      height: 35px;
+    }
+  }
+
+  .application-details-link {
+    color: #a82227;
+  }
+
+  .application-details-redirect {
+    padding: 10px 0;
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 24px;
+  }
+}
+
+.sv-document-field .upload-file > input[type="file"] {
+  width: 280px;
+}
+
+.application-details-content {
+  .application-details-wrap-row > :is(h2, .value) {
+    word-break: break-all;
+  }
+
+  .application-details-emphasized-row > :is(h2, .value) {
+    font-weight: bold;
+    font-style: italic;
+  }
+
+  .application-details-regular-row > :is(h2, .value) {
+    font-weight: normal;
+    font-style: normal;
+  }
+}
