@@ -36,4 +36,37 @@ export const GCServices = {
       params: { tenantId },
       auth: true,
     }),
+  connectionHistory: (details, tenantId, params = {}) =>
+    Request({
+      url: Urls.gc.connectionHistory,
+      data: details || {},
+      useCache: false,
+      setTimeParam: false,
+      userService: true,
+      method: "POST",
+      params: { tenantId, ...params },
+      auth: true,
+    }),
+  bill: (details, tenantId, params = {}) =>
+    Request({
+      url: Urls.gc.bill,
+      data: details || {},
+      useCache: false,
+      setTimeParam: false,
+      userService: true,
+      method: "POST",
+      params: { tenantId, ...params },
+      auth: true,
+    }),
+  estimate: (details, tenantId, params) =>
+    Request({
+      url: Urls.gc.estimate,
+      data: details,
+      useCache: false,
+      setTimeParam: false,
+      userService: true,
+      method: "POST",
+      params: { tenantId, ...params },
+      auth: true,
+    }),
 };

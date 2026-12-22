@@ -52,6 +52,7 @@
 @use "./components/EllipsisMenu.scss";
 @use "./components/CitizenHomeCard.scss";
 @use "./components/PropertySearchForm.scss";
+@use "./components/propertyAddressDetails.scss";
 @use "./components/SearchForm.scss";
 @use "./components/cardHeaderWithOptions.scss";
 @use "./components/TimeLine.scss";
@@ -657,6 +658,7 @@ input[type="number"] {
   .fsm-citizen-wrapper,
   .pgr-citizen-wrapper,
   .pt-citizen,
+  .gc-citizen,
   .bill-citizen,
   .bills-citizen-wrapper,
   .payer-bills-citizen-wrapper,
@@ -682,6 +684,7 @@ input[type="number"] {
 .citizen .main-body,
 .citizen-home-container,
 .pt-citizen,
+.gc-citizen,
 .ws-citizen-wrapper,
 .citizen-obps-wrapper,
 .fsm-citizen-wrapper,
@@ -699,6 +702,7 @@ input[type="number"] {
 .gis-citizen {
 
   .pt-index-full-width,
+  .gc-index-fullwidth,
   .chb-index-fullwidth,
   .ptr-ptracknowledgement-fullwidth {
     width: 100% !important;

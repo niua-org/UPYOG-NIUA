@@ -3,7 +3,7 @@ import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 
-const ApplicationLinks = ({ linkPrefix, classNameForMobileView = "" }) => {
+const ApplicationLinks = ({ isMobile, classNameForMobileView = "" }) => {
   const { t } = useTranslation();
 
   const allLinks = [
@@ -41,20 +41,25 @@ const ApplicationLinks = ({ linkPrefix, classNameForMobileView = "" }) => {
         <ShippingTruck />
       </span>{" "}
       <span className="text">{t("ES_TITLE_SV_REGISTRATION")}</span>
+      {isMobile && links.map(({ link, text }) => (
+        <Link key={link} to={link} className="sv-inbox-registration-add" aria-label={text} title={text}>
+          <span aria-hidden="true">+</span>
+        </Link>
+      ))}
     </div>
   );
 
   return (
-    <Card className="employeeCard filter">
+    <Card className="employeeCard filter sv-inbox-registration">
       <div className={`complaint-links-container ${classNameForMobileView}`}>
         {GetLogo()}
-        <div className="body">
+        {!isMobile && <div className="body">
           {links.map(({ link, text }, index) => (
             <span className="link" key={index}>
               <Link to={link}>{text}</Link>
             </span>
           ))}
-        </div>
+        </div>}
       </div>
     </Card>
   );

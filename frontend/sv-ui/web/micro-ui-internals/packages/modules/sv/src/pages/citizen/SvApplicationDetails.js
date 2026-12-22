@@ -1,45 +1,33 @@
-import { Card, CardSubHeader, Header, LinkButton, Loader, Row, StatusTable, MultiLink, PopUp, Toast, SubmitBar } from "@nudmcdgnpm/digit-ui-react-components";
-import React, { useEffect, useMemo, useState, Fragment } from "react";
+import { ArrowLeft, ExternalLinkIcon, GenericFileIcon, Loader } from "@nudmcdgnpm/digit-ui-react-components";
+import React, { useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import ViewTimeline from "../../components/ViewTimeline";
-import get from "lodash/get";
+import { hasReviewValue, ReviewFacts } from "../../components/ReviewFacts";
 import getSVAcknowledgementData from "../../utils/getSVAcknowledgementData";
-import { checkForNA, SVDocumnetPreview, getOrderDocuments } from "../../utils";
+
 
 
 const SvApplicationDetails = () => {
   const { t } = useTranslation();
   const { applicationNo, tenantId } = useParams();
-  const [showOptions, setShowOptions] = useState(false);
-  const [popup, setpopup] = useState(false);
-  const [showToast, setShowToast] = useState(null);
+  const navigate = useNavigate();
   const { data: storeData } = Digit.Hooks.useStore.getInitData();
   const { tenants } = storeData || {};
 
-  const { isLoading, data } = Digit.Hooks.sv.useSvSearchApplication(
+  const { isLoading, error, data } = Digit.Hooks.sv.useSvSearchApplication(
     {
       tenantId,
+      detail: true,
       filters: { applicationNumber: applicationNo, isDraftApplication: false },
     },
   );
 
-  const [billData, setBillData] = useState(null);
-  const SVDetail = get(data, "SVDetail", []);
-  let streetVendingDetails = (SVDetail && SVDetail.length > 0 && SVDetail[0]) || {};
-  const application = streetVendingDetails;
-  sessionStorage.setItem("streetvending", JSON.stringify(application));
-  const [loading, setLoading] = useState(false);
+  const application = data?.SVDetail?.[0];
 
-  const fetchBillData = async () => {
-    setLoading(true);
-    const result = await Digit.PaymentService.fetchBill(tenantId, { businessService: "sv-services", consumerCode: applicationNo });
-    setBillData(result);
-    setLoading(false);
-  };
   useEffect(() => {
-    fetchBillData();
-  }, [tenantId, applicationNo]);
+    if (application) sessionStorage.setItem("streetvending", JSON.stringify(application));
+  }, [application]);
 
   const { data: reciept_data, isLoading: recieptDataLoading } = Digit.Hooks.useRecieptSearch(
     {
@@ -51,7 +39,7 @@ const SvApplicationDetails = () => {
     { enabled: applicationNo ? true : false }
   );
   // Step 1: Prepare document list safely
-  const getApplicationDocs = streetVendingDetails?.documentDetails?.map((doc) => ({
+  const getApplicationDocs = application?.documentDetails?.map((doc) => ({
     ...doc,
     module: "StreetVending",
   })) || [];
@@ -62,30 +50,14 @@ const SvApplicationDetails = () => {
   // Step 3: Extract only StreetVending PDFs
   const applicationDocs = pdfDetails?.pdfFiles?.filter((pdf) => pdf?.module === "StreetVending") || [];
 
-  if (!streetVendingDetails.workflow) {
-    let workflow = {
-      id: null,
-      tenantId: tenantId,
-      businessService: "street-vending",
-      businessId: application?.applicationNo,
-      action: "",
-      moduleName: "sv-services",
-      state: null,
-      comment: null,
-      documents: null,
-      assignes: null,
-    };
-    streetVendingDetails.workflow = workflow;
-  }
-
-
-  if (isLoading) {
-    return <Loader />;
-  }
+  const workflowApplication = application && {
+    ...application,
+    workflow: application.workflow || { businessService: "street-vending" },
+  };
 
   const getAcknowledgementData = async () => {
     const applications = application || {};
-    const tenantInfo = tenants.find((tenant) => tenant.code === applications.tenantId);
+    const tenantInfo = tenants?.find((tenant) => tenant.code === applications.tenantId);
     const acknowldgementDataAPI = await getSVAcknowledgementData({ ...applications }, tenantInfo, t);
     Digit.Utils.pdf.generate(acknowldgementDataAPI);
   };
@@ -109,136 +81,152 @@ const SvApplicationDetails = () => {
     window.open(fileStore[response?.filestoreIds[0]], "_blank");
   };
 
-  let dowloadOptions = [];
-  dowloadOptions.push({
+  let downloadOptions = [];
+  downloadOptions.push({
     label: t("SV_ACKNOWLEDGEMENT"),
     onClick: () => getAcknowledgementData(),
   });
 
 
-  if (reciept_data && reciept_data?.Payments.length > 0 && recieptDataLoading == false)
-    dowloadOptions.push({
+  if (reciept_data && reciept_data?.Payments?.length > 0 && recieptDataLoading == false)
+    downloadOptions.push({
       label: t("SV_FEE_RECIEPT"),
       onClick: () => getRecieptSearch({ tenantId: reciept_data?.Payments[0]?.tenantId, payments: reciept_data?.Payments[0] }),
     });
-  if (reciept_data && reciept_data?.Payments.length > 0 && recieptDataLoading == false)
-    dowloadOptions.push({
+  if (reciept_data && reciept_data?.Payments?.length > 0 && recieptDataLoading == false)
+    downloadOptions.push({
       label: t("SV_CERTIFICATE"),
       onClick: () => printCertificate(),
     });
 
-  if (reciept_data && reciept_data?.Payments.length > 0 && recieptDataLoading == false)
-    dowloadOptions.push({
+  if (reciept_data && reciept_data?.Payments?.length > 0 && recieptDataLoading == false)
+    downloadOptions.push({
       label: t("SV_ID_CARD"),
       onClick: () => printIdCard(),
     });
 
-  const vendorPersonalDetails = streetVendingDetails?.vendorDetail?.find((item) => item.relationshipType === "VENDOR") || {};
+  const vendor = application?.vendorDetail?.find(({ relationshipType }) => relationshipType === "VENDOR") || {};
+  const address = application?.addressDetails?.[0] || {};
+  const sections = [
+    ["SV_VENDOR_PERSONAL_DETAILS", [
+      ["SV_VENDOR_NAME", vendor.name],
+      ["SV_FATHER_NAME", vendor.fatherName],
+      ["SV_REGISTERED_MOB_NUMBER", vendor.mobileNo],
+      ["SV_DATE_OF_BIRTH", vendor.dob],
+      ["SV_EMAIL", vendor.emailId],
+    ]],
+    ["SV_ADDRESS_DETAILS", [
+      ["SV_HOUSE_NO", address.houseNo],
+      ["SV_ADDRESS_LINE1", address.addressLine1],
+      ["SV_ADDRESS_LINE2", address.addressLine2],
+      ["STREET_NAME", address.streetName],
+      ["SV_ADDRESS_PINCODE", address.pincode],
+      ["SV_CITY", address.city],
+      ["SV_LOCALITY", address.locality],
+    ]],
+    ["SV_VENDOR_BUSINESS_DETAILS", [
+      ["SV_VENDING_ZONES", application?.vendingZoneValue],
+      ["SV_VENDING_LOCALITY", application?.localityValue],
+      ["SV_VENDING_TYPE", application?.vendingActivity && t(application.vendingActivity)],
+      ["SV_AREA_REQUIRED", application?.vendingArea],
+      ["SV_LOCAL_AUTHORITY_NAME", application?.localAuthorityName],
+      ["SV_CATEGORY", application?.disabilityStatus && t(application.disabilityStatus)],
+    ]],
+  ];
+  const schemes = (application?.benificiaryOfSocialSchemes || []).filter(({ schemeName, enrollmentId }) => schemeName || enrollmentId);
 
   return (
-    <React.Fragment>
-      <div>
-        <div className="cardHeaderWithOptions" style={{ marginRight: "auto", maxWidth: "960px" }}>
-          <Header styles={{ fontSize: "32px" }}>{t("SV_APPLICATION_DETAILS")}</Header>
-          {dowloadOptions && dowloadOptions.length > 0 && (
-            <MultiLink
-              className="multilinkWrapper"
-              onHeadClick={() => setShowOptions(!showOptions)}
-              displayOptions={showOptions}
-              options={dowloadOptions}
-            />
+    <div className="sv-citizen-surface sv-citizen-details sv-review">
+      <button type="button" className="sv-application-back" onClick={() => navigate(-1)}>
+        <span aria-hidden="true"><ArrowLeft /></span>
+        {t("CS_COMMON_BACK")}
+      </button>
+      <header className="sv-citizen-details-header">
+        <h1>{t("SV_APPLICATION_DETAILS")}</h1>
+        {application && (
+          <details className="sv-details-download">
+            <summary>{t("CS_COMMON_DOWNLOAD")}</summary>
+            <ul>
+              {downloadOptions.map(({ label, onClick }) => (
+                <li key={label}><button type="button" onClick={(event) => {
+                  event.currentTarget.closest("details").open = false;
+                  onClick();
+                }}>{label}</button></li>
+              ))}
+            </ul>
+          </details>
+        )}
+      </header>
+      {isLoading ? <Loader /> : !application ? (
+        <p className="sv-citizen-application-notice" role={error ? "alert" : undefined}>
+          {t(error ? "CS_SOMETHING_WENT_WRONG" : "SV_NO_APPLICATION_FOUND")}
+        </p>
+      ) : (
+        <>
+          <div className="sv-review-card sv-review-body">
+            <ReviewFacts t={t} fields={[
+              ["SV_APPLICATION_NUMBER", application.applicationNo],
+              ["SV_APPLICATION_STATUS", application.applicationStatus && t(application.applicationStatus)],
+              ["SV_VALIDITY_DATE", application.validityDate || application.validTo],
+              ["SV_CERTIFICATE_NUMBER", application.certificateNo],
+            ]} />
+          </div>
+          {sections.filter(([, fields]) => fields.some(([, value]) => hasReviewValue(value))).map(([title, fields]) => (
+            <section className="sv-review-card" key={title}>
+              <header><h2>{t(title)}</h2></header>
+              <div className="sv-review-body"><ReviewFacts fields={fields} t={t} /></div>
+            </section>
+          ))}
+          {schemes.length > 0 && (
+            <section className="sv-review-card">
+              <header><h2>{t("SV_ADDITIONAL_DETAILS")}</h2></header>
+              <div className="sv-review-body sv-details-schemes">
+                {schemes.map((item, index) => <ReviewFacts key={index} t={t} fields={[
+                  ["SV_BENEFICIARY_SCHEMES", item.schemeName && t(item.schemeName)],
+                  ["SV_ENROLLMENT_APPLICATION_NUMBER", item.enrollmentId],
+                ]} />)}
+              </div>
+            </section>
           )}
-        </div>
-        <Card>
-          <StatusTable>
-            <Row
-              className="border-none"
-              label={t("SV_APPLICATION_NUMBER")}
-              text={streetVendingDetails?.applicationNo}
-            />
-            <Row
-              className="border-none"
-              label={t("SV_VALIDITY_DATE")}
-              text={streetVendingDetails?.validityDate || streetVendingDetails?.validTo}
-            />
-            <Row
-              className="border-none"
-              label={t("SV_CERTIFICATE_NUMBER")}
-              text={streetVendingDetails?.certificateNo}
-            />
-          </StatusTable>
+          {getApplicationDocs.length > 0 && (
+            <section className="sv-review-card" aria-labelledby="sv-application-documents">
+              <header><h2 id="sv-application-documents">{t("SV_DOCUMENT_DETAILS_LABEL")}</h2></header>
+              <div className="sv-review-body">
+                <ul className="sv-details-documents">
+                  {getApplicationDocs.map((doc, index) => {
+                    const url = applicationDocs.find(({ fileStoreId }) => fileStoreId === doc.fileStoreId)?.url;
+                    const title = t(doc.documentType || "SV_DOCUMENT_DETAILS_LABEL");
+                    const content = (
+                      <>
+                        <span className="sv-details-document-icon" aria-hidden="true"><GenericFileIcon /></span>
+                        <span>{title}</span>
+                      </>
+                    );
 
-          <CardSubHeader style={{ fontSize: "24px" }}>{t("SV_VENDOR_PERSONAL_DETAILS")}</CardSubHeader>
-          <StatusTable>
-            <Row className="border-none" label={t("SV_VENDOR_NAME")} text={vendorPersonalDetails?.name || t("CS_NA")} />
-            <Row className="border-none" label={t("SV_FATHER_NAME")} text={vendorPersonalDetails?.fatherName || t("CS_NA")} />
-            <Row className="border-none" label={t("SV_REGISTERED_MOB_NUMBER")} text={vendorPersonalDetails?.mobileNo || t("CS_NA")} />
-            <Row className="border-none" label={t("SV_DATE_OF_BIRTH")} text={vendorPersonalDetails?.dob || t("CS_NA")} />
-            <Row className="border-none" label={t("SV_EMAIL")} text={vendorPersonalDetails?.emailId || t("CS_NA")} />
-          </StatusTable>
-          <CardSubHeader style={{ fontSize: "24px" }}>{t("SV_ADDRESS_DETAILS")}</CardSubHeader>
-          <StatusTable>
-            <Row className="border-none" label={t("SV_HOUSE_NO")} text={streetVendingDetails?.addressDetails?.[0]?.houseNo || t("CS_NA")} />
-            <Row className="border-none" label={t("SV_ADDRESS_LINE1")} text={streetVendingDetails?.addressDetails?.[0]?.addressLine1 || t("CS_NA")} />
-            <Row className="border-none" label={t("SV_ADDRESS_LINE2")} text={streetVendingDetails?.addressDetails?.[0]?.addressLine2 || t("CS_NA")} />
-            <Row className="border-none" label={t("SV_ADDRESS_PINCODE")} text={streetVendingDetails?.addressDetails?.[0]?.pincode || t("CS_NA")} />
-            <Row className="border-none" label={t("SV_CITY")} text={streetVendingDetails?.addressDetails?.[0]?.city || t("CS_NA")} />
-            <Row className="border-none" label={t("SV_LOCALITY")} text={streetVendingDetails?.addressDetails?.[0]?.locality || t("CS_NA")} />
-          </StatusTable>
-
-
-
-          <CardSubHeader style={{ fontSize: "24px" }}>{t("SV_VENDOR_BUSINESS_DETAILS")}</CardSubHeader>
-          <StatusTable>
-            <Row className="border-none" label={t("SV_VENDING_ZONES")} text={streetVendingDetails?.vendingZoneValue || t("CS_NA")} />
-            <Row className="border-none" label={t("SV_VENDING_LOCALITY")} text={streetVendingDetails?.localityValue || t("CS_NA")} />
-            <Row className="border-none" label={t("SV_VENDING_TYPE")} text={streetVendingDetails?.vendingActivity || t("CS_NA")} />
-            {streetVendingDetails?.vendingActivity === "STATIONARY" && (
-              <Row className="border-none" label={t("SV_AREA_REQUIRED")} text={streetVendingDetails?.vendingArea || t("CS_NA")} />)}
-            <Row className="border-none" label={t("SV_LOCAL_AUTHORITY_NAME")} text={streetVendingDetails?.localAuthorityName || t("CS_NA")} />
-            <Row className="border-none" label={t("SV_CATEGORY")} text={t(streetVendingDetails?.disabilityStatus) || t("CS_NA")} />
-          </StatusTable>
-
-          <CardSubHeader style={{ fontSize: "24px" }}>{t("SV_ADDITIONAL_DETAILS")}</CardSubHeader>
-          <StatusTable>
-            {streetVendingDetails?.benificiaryOfSocialSchemes[0]?.schemeName ?
-              streetVendingDetails?.benificiaryOfSocialSchemes.map((item, index) => (
-                <Fragment key={index}>
-                  <Row
-                    className="border-none"
-                    label={t("SV_BENEFICIARY_SCHEMES")}
-                    text={`${t(checkForNA(item?.schemeName))}`}
-                  />
-
-                  < Row
-                    className="border-none"
-                    label={t("SV_ENROLLMENT_APPLICATION_NUMBER")}
-                    text={`${t(checkForNA(item?.enrollmentId))}`}
-                  />
-                </Fragment>
-              ))
-              : null}
-          </StatusTable>
-
-          <br></br>
-          <CardSubHeader>{t("SV_DOCUMENT_DETAILS_LABEL")}</CardSubHeader>
-          {<SVDocumnetPreview documents={getOrderDocuments(applicationDocs)} svgStyles={{}} isSendBackFlow={false} titleStyles={{ fontSize: "18px", "fontWeight": 700, marginBottom: "10px" }} />}
-
-          <ViewTimeline application={application} id={application?.applicationNo} userType={"citizen"} />
-          {showToast && (
-            <Toast
-              error={showToast.key}
-              label={t(showToast.label)}
-              style={{ bottom: "0px" }}
-              onClose={() => {
-                setShowToast(null);
-              }}
-            />
+                    return (
+                      <li key={index}>
+                        {url ? (
+                          <a className="sv-details-document-tile" href={url} target="_blank" rel="noopener noreferrer">
+                            {content}
+                            <span className="sv-details-document-external" aria-hidden="true"><ExternalLinkIcon /></span>
+                          </a>
+                        ) : <div className="sv-details-document-tile">{content}</div>}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            </section>
           )}
-        </Card>
-
-      </div>
-    </React.Fragment>
+          <section className="sv-review-card" aria-labelledby="sv-application-timeline">
+            <header><h2 id="sv-application-timeline">{t("CS_APPLICATION_DETAILS_APPLICATION_TIMELINE")}</h2></header>
+            <div className="sv-review-body">
+              <ViewTimeline application={workflowApplication} id={application.applicationNo} userType="citizen" hideHeading />
+            </div>
+          </section>
+        </>
+      )}
+    </div>
   );
 };
 

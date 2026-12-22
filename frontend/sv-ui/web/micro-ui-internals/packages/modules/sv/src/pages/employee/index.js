@@ -1,4 +1,4 @@
-import { AppContainer, BackButton, PrivateRoute, BreadCrumb } from "@nudmcdgnpm/digit-ui-react-components";
+import { AppContainer, ArrowLeft, BackButton, PrivateRoute, BreadCrumb } from "@nudmcdgnpm/digit-ui-react-components";
 import React from "react";
 import { Route, Routes, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -14,7 +14,12 @@ const EmployeeApp = () => {
 
   const { t } = useTranslation();
   const location = useLocation();
-  const isMobile = false
+  const navigate = Digit.Hooks.useCustomNavigate();
+  const pathname = location.pathname.replace(/\/$/, "");
+  const isApplicationFlow = /\/sv\/apply(?:\/|$)/.test(pathname);
+  const isInbox = pathname.endsWith("/sv/inbox");
+  const isApplicationSearch = pathname.endsWith("/sv/my-applications");
+  const isApplicationDetails = /\/application-details\/[^/]+$/.test(pathname);
 
   const inboxInitialState = {
     searchParams: {
@@ -32,9 +37,24 @@ const EmployeeApp = () => {
   const SVApplicationDetails = Digit?.ComponentRegistryService?.getComponent("SVApplicationDetails")
 
   return (
-    <span className={"sv-citizen"} style={{ width: "100%" }}>
+    <span className="sv-citizen sv-employee-module" style={{ width: "100%" }}>
       <AppContainer>
-        <BackButton style={{ marginTop: "15px" }}>Back</BackButton>
+        {isInbox || isApplicationSearch || isApplicationDetails ? (
+          <nav className="sv-inbox-breadcrumb" aria-label={t("SV_INBOX_BREADCRUMB")}>
+            <button type="button" onClick={() => navigate(-1)}>
+              <span aria-hidden="true"><ArrowLeft /></span>
+              {t("CS_COMMON_BACK")}
+            </button>
+            <span aria-hidden="true">/</span>
+            <span>{t("SV_INBOX_MODULE_NAME")}</span>
+            <span aria-hidden="true">/</span>
+            <strong aria-current="page">
+              {isInbox ? t("ES_COMMON_INBOX") : isApplicationSearch
+                ? t("SV_SEARCH_APPLICATIONS")
+                : t("SV_APPLICATION_DETAILS")}
+            </strong>
+          </nav>
+        ) : !isApplicationFlow && <BackButton style={{ marginTop: "15px" }}>Back</BackButton>}
         <Routes>
           <Route
             path="apply/*"

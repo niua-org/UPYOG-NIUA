@@ -6,6 +6,7 @@ import { formatMasterOptions } from "../../utils";
 import { validators } from "../../utils/profileValidators";
 import RuralPropertyForm from "./RuralForm";
 import UrbanPropertyForm from "./UrbanForm";
+import MandatoryFieldsNote from "../../utils/MandatoryFieldsNote";
 
 const getPropertyAddressId = (property) =>
   property?.propertyId || property?.surveyNumber || property?.khasraNumber || "";
@@ -58,6 +59,8 @@ const getPropertyAddress = (property) => {
  * @param {Function} props.onSelect Completes the step and submits the final property value.
  * @param {Function} [props.onUpdate] Persists partial property changes while the step is active.
  * @param {object} props.formData Form data keyed by step configuration key.
+ * @description Shows the count of outstanding mandatory property requirements beside
+ * the step's Save & Next action.
  * @returns {JSX.Element} Property portfolio form with add and edit controls.
  */
 const PropertyDetails = ({ t, config, onSelect, onUpdate, formData }) => {
@@ -305,10 +308,6 @@ const PropertyDetails = ({ t, config, onSelect, onUpdate, formData }) => {
       : { noProperty: false });
   };
 
-  /**
-   * Confirms that the family has no property, clears the full portfolio and locality type,
-   * persists the choice, and closes the confirmation modal.
-   */
   const confirmNoProperty = () => {
     setNoProperty(true);
     setProperties([]);
@@ -432,6 +431,16 @@ const PropertyDetails = ({ t, config, onSelect, onUpdate, formData }) => {
     properties.length > 0 &&
     allUrbanPropertiesVerified
   );
+  const mandatoryFieldsRemaining = noProperty
+    ? 0
+    : properties.length === 0
+      ? 1
+      : properties.filter((property) =>
+          property.localityType === "URBAN" &&
+          !property.fetchedByMobileSearch &&
+          !property.ownershipVerified &&
+          (!property.consentToken || Number(property.consentExpiresAt) <= Date.now())
+        ).length;
   const propertyOwnershipOptions = [
     { code: "YES", name: t("PROFILE_PROPERTY_OWNED_YES") },
     { code: "NO", name: t("PROFILE_PROPERTY_OWNED_NO") },
@@ -534,13 +543,14 @@ const PropertyDetails = ({ t, config, onSelect, onUpdate, formData }) => {
         <div className="property-details-save-next-wrap">
           <SubmitBar label={t(isViewMode ? "COMMON_NEXT" : (config?.texts?.submitBarLabel || "COMMON_SAVE_NEXT"))}
             onSubmit={goNext} disabled={!isViewMode && !canProceed} />
+          {!isViewMode && <MandatoryFieldsNote remaining={mandatoryFieldsRemaining} t={t} />}
         </div>
       </Card>
 
       {toast && (<Toast key={toast.id} error={toast.error} label={toast.label} duration={5000} onClose={() => setToast(null)} />)}
       {showNoPropertyConfirmation && (
         <Modal
-          popupStyles={{ width: "420px", maxWidth: "90vw", minHeight: "250px", height: "auto" }}
+          popupStyles={{ width: "420px", maxWidth: "90vw", height: "250px" }}
           headerBarMain={<h1 className="heading-m">{t("CS_ACTION_REQUIRED")}</h1>}
           actionCancelLabel={t("CS_COMMON_NO")}
           actionCancelOnSubmit={() => setShowNoPropertyConfirmation(false)}

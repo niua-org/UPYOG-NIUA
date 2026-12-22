@@ -1,5 +1,6 @@
+import ReviewFormStep from "../../../../react-components/src/molecules/FormStep";
 import React, { useEffect, useState } from "react";
-import { FormStep, TextInput, CardLabel, Dropdown, UploadFile, Toast, LinkButton } from "@nudmcdgnpm/digit-ui-react-components";
+import { FormStep as LegacyFormStep, TextInput, CardLabel, Dropdown, UploadFile, Toast } from "@nudmcdgnpm/digit-ui-react-components";
 import { Controller, useForm } from "react-hook-form";
 import Timeline from "../components/Timeline";
 import { transformDocuments } from "../utils";
@@ -11,11 +12,12 @@ import { transformDocuments } from "../utils";
  * Allows selection of disability status, social schemes, and uploading supporting documents
  */
 const SVSpecialCategory = ({ t, config, onSelect, userType, formData, editdata, previousData }) => {
+  const FormStep = config.inAccordion ? ReviewFormStep : LegacyFormStep;
   let validation = {};
   const user = Digit.UserService.getUser().info;
   const convertToObject = (String) => String ? { i18nKey: String, code: String, value: String } : null;
   const [ownerCategory, setownerCategory] = useState(formData?.specialCategoryData?.ownerCategory || convertToObject(previousData?.disabilityStatus || editdata?.disabilityStatus) || "");
-  const inputStyles = { width: user.type === "EMPLOYEE" ? "50%" : "100%" };
+  const inputStyles = { width: !config.inAccordion && user.type === "EMPLOYEE" ? "50%" : "100%" };
   const [file, setFile] = useState(null);
   const filteredDraftDocument = previousData?.documentDetails?.find((item) => item?.documentType?.includes(ownerCategory?.code));
   const filteredDocument = editdata?.documentDetails?.find((item) => item?.documentType?.includes(ownerCategory?.code));
@@ -61,11 +63,11 @@ const SVSpecialCategory = ({ t, config, onSelect, userType, formData, editdata, 
 
 
   const handleFileUpload = (e) => {
-    const file = e.target.files[0];
-    setFile(file);
+    const selectedFile = e.target.files[0];
+    if (selectedFile) setFile(selectedFile);
   };
 
-  if (previousData?.draftId?.length > 0 || editdata?.applicationNo) {
+  if (!config.inAccordion && (previousData?.draftId?.length > 0 || editdata?.applicationNo)) {
     const Document = [
       {
         documentType: previousData?.disabilityStatus || editdata?.disabilityStatus,
@@ -78,6 +80,19 @@ const SVSpecialCategory = ({ t, config, onSelect, userType, formData, editdata, 
 
 
 
+
+  useEffect(() => {
+    if (!config.inAccordion) return;
+    if (!uploadedFile || !ownerCategory?.code || ownerCategory.code === "NONE") {
+      sessionStorage.removeItem("CategoryDocument");
+      return;
+    }
+    sessionStorage.setItem("CategoryDocument", JSON.stringify([{
+      documentType: ownerCategory.code,
+      documentUid: uploadedFile,
+      fileStoreId: uploadedFile,
+    }]));
+  }, [config.inAccordion, ownerCategory?.code, uploadedFile]);
 
   const [showToast, setShowToast] = useState(null);
 
@@ -131,7 +146,9 @@ const SVSpecialCategory = ({ t, config, onSelect, userType, formData, editdata, 
                 },
               ];
               setUploadedFile(response.data.files[0].fileStoreId);
-              ownerCategory?.code !== "NONE" ? sessionStorage.setItem("CategoryDocument", JSON.stringify(documentData)) : null;
+              if (!config.inAccordion && ownerCategory?.code !== "NONE") {
+                sessionStorage.setItem("CategoryDocument", JSON.stringify(documentData));
+              }
             }
             else {
               setError(t("CS_FILE_UPLOAD_ERROR"));
@@ -145,7 +162,8 @@ const SVSpecialCategory = ({ t, config, onSelect, userType, formData, editdata, 
 
   //Custom function for the payload whic we can use while goint to next
 
-  const handleSaveasDraft = () => {
+  const handleSaveasDraft = (applicationData = formData) => {
+    const formData = applicationData;
     let vendordetails = [];
     let tenantId = Digit.ULBService.getCitizenCurrentTenant(true);
     const createVendorObject = (formData) => ({
@@ -270,7 +288,7 @@ const SVSpecialCategory = ({ t, config, onSelect, userType, formData, editdata, 
           addressId: "",
           addressLine1: formData?.address?.addressline1,
           addressLine2: formData?.address?.addressline2,
-          addressType: "",
+          addressType: "PERMANENT",
           city: formData?.address?.city?.name,
           cityCode: formData?.address?.city?.code,
           doorNo: "",
@@ -279,14 +297,14 @@ const SVSpecialCategory = ({ t, config, onSelect, userType, formData, editdata, 
           locality: formData?.address?.locality?.i18nKey,
           localityCode: formData?.address?.locality?.code,
           pincode: formData?.address?.pincode,
-          streetName: "",
+          streetName: formData?.address?.streetName ?? "",
           vendorId: ""
         },
         { // sending correspondence address here
           addressId: "",
           addressLine1: formData?.correspondenceAddress?.caddressline1,
           addressLine2: formData?.correspondenceAddress?.caddressline2,
-          addressType: "",
+          addressType: "CORRESPONDENCE",
           city: formData?.correspondenceAddress?.ccity?.name,
           cityCode: formData?.correspondenceAddress?.ccity?.code,
           doorNo: "",
@@ -295,7 +313,7 @@ const SVSpecialCategory = ({ t, config, onSelect, userType, formData, editdata, 
           locality: formData?.correspondenceAddress?.clocality?.i18nKey,
           localityCode: formData?.correspondenceAddress?.clocality?.code,
           pincode: formData?.correspondenceAddress?.cpincode,
-          streetName: "",
+          streetName: formData?.correspondenceAddress?.cstreetName ?? "",
           vendorId: "",
           isAddressSame: formData?.correspondenceAddress?.isAddressSame
         }
@@ -376,7 +394,7 @@ const SVSpecialCategory = ({ t, config, onSelect, userType, formData, editdata, 
       }
     };
 
-    Digit.SVService.create({ streetVendingDetail, draftApplication: true }, tenantId)
+    return Digit.SVService.create({ streetVendingDetail, draftApplication: true }, tenantId)
       .then(response => {
         sessionStorage.setItem("Response", JSON.stringify(response));
       })
@@ -392,8 +410,9 @@ const SVSpecialCategory = ({ t, config, onSelect, userType, formData, editdata, 
   const goNext = () => {
     let category = formData.specialCategoryData;
     let categoryStep = { ...category, ownerCategory, uploadedFile, beneficiaryList };
+    if (config.inAccordion) return onSelect(config.key, categoryStep, handleSaveasDraft);
     onSelect(config.key, categoryStep, false);
-    window.location.href.includes("edit") ? null : handleSaveasDraft();
+    if (!window.location.href.includes("edit")) handleSaveasDraft();
   };
 
   const onSkip = () => onSelect();
@@ -434,11 +453,12 @@ const SVSpecialCategory = ({ t, config, onSelect, userType, formData, editdata, 
           onSelect={goNext}
           onSkip={onSkip}
           t={t}
-          isDisabled={!ownerCategory}
+          isDisabled={!ownerCategory || (config.inAccordion && isUploading)}
         >
           <div>
             <div
-              style={{
+              className="sv-booking-field-group"
+              style={config.inAccordion ? undefined : {
                 border: "solid",
                 borderRadius: "5px",
                 padding: "10px",
@@ -449,27 +469,63 @@ const SVSpecialCategory = ({ t, config, onSelect, userType, formData, editdata, 
                 width: inputStyles,
               }}
             >
-              <CardLabel>{`${t("SV_CATEGORY")}`} <span className="astericColor">*</span></CardLabel>
-              <Controller
-                control={control}
-                name={"ownerCategory"}
-                defaultValue={ownerCategory}
-                rules={{ required: t("CORE_COMMON_REQUIRED_ERRMSG") }}
-                render={({ field }) => (
-                  <Dropdown
-                    className="form-field"
-                    selected={ownerCategory}
-                    select={setownerCategory}
-                    option={specialcategory}
-                    style={inputStyles}
-                    optionKey="i18nKey"
-                    t={t}
-                    placeholder={"Select"}
-                  />
-                )}
-              />
-              {ownerCategory && ownerCategory?.code !== "NONE" && (
-                <div className="field" style={{ marginRight: user?.type === "EMPLOYEE" ? "50%" : null, marginBottom: "10px" }}>
+              <div className="sv-booking-category-control">
+                <CardLabel>{`${t("SV_CATEGORY")}`} <span className="astericColor">*</span></CardLabel>
+                <Controller
+                  control={control}
+                  name={"ownerCategory"}
+                  defaultValue={ownerCategory}
+                  rules={{ required: t("CORE_COMMON_REQUIRED_ERRMSG") }}
+                  render={({ field }) => (
+                    <Dropdown
+                      className="form-field"
+                      selected={ownerCategory}
+                      disable={config.inAccordion && isUploading}
+                      select={(category) => {
+                        if (config.inAccordion && category?.code !== ownerCategory?.code) {
+                          setFile(null);
+                          setUploadedFile(null);
+                        }
+                        setownerCategory(category);
+                      }}
+                      option={specialcategory}
+                      style={inputStyles}
+                      optionKey="i18nKey"
+                      t={t}
+                      placeholder={"Select"}
+                    />
+                  )}
+                />
+              </div>
+              {ownerCategory && ownerCategory.code !== "NONE" && (config.inAccordion ? (
+                <div className="sv-booking-document-upload sv-booking-upload-control">
+                  <label className="sv-booking-choose-file">
+                    <span>{t("SV_BOOKING_CHOOSE_FILE")}</span>
+                    <input
+                      id="sv-owner-category-file"
+                      type="file"
+                      accept=".pdf,.jpeg,.jpg,.png"
+                      disabled={isUploading}
+                      aria-label={`${t("SV_BOOKING_CHOOSE_FILE")}: ${t("SV_CATEGORY")}`}
+                      onChange={handleFileUpload}
+                      onClick={(event) => { event.currentTarget.value = ""; }}
+                    />
+                  </label>
+                  <span className="sv-booking-upload-status" role="status">
+                    {isUploading ? t("SV_BOOKING_DOCUMENT_UPLOADING")
+                      : uploadedFile ? `1 ${t("CS_ACTION_FILEUPLOADED")}` : t("CS_ACTION_NO_FILEUPLOADED")}
+                  </span>
+                  {uploadedFile && !isUploading && (
+                    <button type="button" className="sv-booking-document-remove" onClick={() => {
+                      setFile(null);
+                      setUploadedFile(null);
+                    }}>
+                      {t("SV_BOOKING_REMOVE")}
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="field" style={{ marginRight: !config.inAccordion && user?.type === "EMPLOYEE" ? "50%" : null, marginBottom: "10px" }}>
                   <UploadFile
                     onUpload={handleFileUpload}
                     onDelete={() => {
@@ -487,97 +543,97 @@ const SVSpecialCategory = ({ t, config, onSelect, userType, formData, editdata, 
                     error={!uploadedFile}
                   />
                 </div>
-              )}
+              ))}
 
             </div>
 
-            {beneficiaryList.map((item, index) => {
-              return (
-                <div
-                  key={`${item}-${index}`}
-                  style={{
-                    border: "solid",
-                    borderRadius: "5px",
-                    padding: "10px",
-                    paddingTop: "20px",
-                    marginTop: "10px",
-                    borderColor: "#f3f3f3",
-                    background: "#FAFAFA",
-                    width: inputStyles,
-                  }}
-                >
-                  <CardLabel>{`${t("SV_BENEFICIARY_SCHEMES")}`}</CardLabel>
-                  <LinkButton
-                    label={
-                      <div>
-                        <span>
-                          <svg
-                            style={{ float: "right", position: "relative", bottom: "32px" }}
-                            width="24"
-                            height="24"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            xmlns="http://www.w3.org/2000/svg"
-                          >
-                            <path
-                              d="M1 16C1 17.1 1.9 18 3 18H11C12.1 18 13 17.1 13 16V4H1V16ZM14 1H10.5L9.5 0H4.5L3.5 1H0V3H14V1Z"
-                              fill={!(beneficiaryList.length == 1) ? "#494848" : "#FAFAFA"}
-                            />
-                          </svg>
-                        </span>
-                      </div>
-                    }
-                    style={{ width: "100px", display: "inline" }}
-                    onClick={(e) => handleRemove(index)}
-                  />
-                  <Controller
-                    control={control}
-                    name={`beneficiary-${index}`}
-                    // defaultValue={"-"}
-                    rules={{ required: t("CORE_COMMON_REQUIRED_ERRMSG") }}
-                    render={({ field }) => (
-                      <Dropdown
-                        className="form-field"
-                        selected={convertToObject(beneficiaryList[index]?.schemeName)}
-                        select={(e) => selectbeneficiary(index, e)}
-                        style={inputStyles}
-                        optionCardStyles={{ overflowY: "auto", maxHeight: "315px" }}
-                        option={schemes_data}
-                        optionKey="i18nKey"
-                        t={t}
-                        placeholder={"Select"}
-                      />
-                    )}
-                  />
-
-                  <CardLabel>{`${t("SV_ENROLLMENT_APPLICATION_NUMBER")}`}</CardLabel>
-                  <TextInput
-                    t={t}
-                    type={"text"}
-                    isMandatory={false}
-                    optionKey="i18nKey"
-                    name="enrollmentId"
-                    value={beneficiaryList[index]?.enrollmentId}
-                    onChange={(e) => selectenrollment(index, e)}
-                    style={inputStyles}
-                    ValidationRequired={false}
-                    {...(validation = {
-                      isRequired: false,
-                      pattern: "^[a-zA-Z0-9\\/\\- ]*$",
-                      type: "text",
-                      title: t("SV_INPUT_DID_NOT_MATCH"),
-                    })}
-                  />
-
+            <section className={config.inAccordion ? "sv-booking-schemes" : undefined}>
+              {config.inAccordion && (
+                <div className="sv-booking-schemes-heading">
+                  <h3>{t("SV_BENEFICIARY_SCHEMES")}</h3>
+                  <button type="button" className="sv-booking-add-scheme" onClick={handleAdd}>
+                    {t("SV_BOOKING_ADD_SCHEME")}
+                  </button>
                 </div>
-              )
-            })}
+              )}
+              {beneficiaryList.map((item, index) => {
+                return (
+                  <div
+                    key={`${item}-${index}`}
+                    className={config.inAccordion ? "sv-booking-scheme" : "sv-booking-field-group"}
+                    style={config.inAccordion ? undefined : {
+                      border: "solid",
+                      borderRadius: "5px",
+                      padding: "10px",
+                      paddingTop: "20px",
+                      marginTop: "10px",
+                      borderColor: "#f3f3f3",
+                      background: "#FAFAFA",
+                      width: inputStyles,
+                    }}
+                  >
+                    {beneficiaryList.length > 1 && (
+                      <div className="sv-booking-scheme-actions">
+                        <button type="button" className="sv-booking-scheme-remove" onClick={() => handleRemove(index)}>
+                          {config.inAccordion ? t("SV_BOOKING_REMOVE_SCHEME", { number: index + 1 }) : "×"}
+                        </button>
+                      </div>
+                    )}
+                    <div className="sv-booking-fields sv-booking-scheme-fields">
+                      <div className="sv-booking-field">
+                        <CardLabel>{`${t(config.inAccordion ? "SV_BOOKING_SCHEME" : "SV_BENEFICIARY_SCHEMES")}`}</CardLabel>
+                        <Controller
+                          control={control}
+                          name={`beneficiary-${index}`}
+                          rules={{ required: t("CORE_COMMON_REQUIRED_ERRMSG") }}
+                          render={({ field }) => (
+                            <Dropdown
+                              className="form-field"
+                              selected={convertToObject(beneficiaryList[index]?.schemeName)}
+                              select={(e) => selectbeneficiary(index, e)}
+                              style={inputStyles}
+                              optionCardStyles={{ overflowY: "auto", maxHeight: "315px" }}
+                              option={schemes_data}
+                              optionKey="i18nKey"
+                              t={t}
+                              placeholder={"Select"}
+                            />
+                          )}
+                        />
+                      </div>
+                      <div className="sv-booking-field">
+                        <CardLabel>{`${t("SV_ENROLLMENT_APPLICATION_NUMBER")}`}</CardLabel>
+                        <TextInput
+                          t={t}
+                          type={"text"}
+                          isMandatory={false}
+                          optionKey="i18nKey"
+                          name="enrollmentId"
+                          value={beneficiaryList[index]?.enrollmentId}
+                          onChange={(e) => selectenrollment(index, e)}
+                          style={inputStyles}
+                          ValidationRequired={false}
+                          {...(validation = {
+                            isRequired: false,
+                            pattern: "^[a-zA-Z0-9\\/\\- ]*$",
+                            type: "text",
+                            title: t("SV_INPUT_DID_NOT_MATCH"),
+                          })}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )
+              })}
 
-            <div className="astericColor" style={{ display: "flex", paddingBottom: "15px", color: "#FF8C00", marginTop: "10px" }}>
-              <button type="button" style={{ paddingTop: "10px" }} onClick={() => handleAdd()}>
-                {`${t("SV_ADD_ANOTHER_BENEFICIARY")}`}
-              </button>
-            </div>
+            </section>
+            {!config.inAccordion && (
+              <div className="astericColor" style={{ display: "flex", paddingBottom: "15px", color: "#FF8C00", marginTop: "10px" }}>
+                <button type="button" style={{ paddingTop: "10px" }} onClick={() => handleAdd()}>
+                  {`${t("SV_ADD_ANOTHER_BENEFICIARY")}`}
+                </button>
+              </div>
+            )}
           </div>
         </FormStep>
         {showToast && (

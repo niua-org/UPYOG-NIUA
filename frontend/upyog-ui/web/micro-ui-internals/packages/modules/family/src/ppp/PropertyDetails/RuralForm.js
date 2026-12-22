@@ -1,6 +1,5 @@
 import React, { useState } from "react";
 import { Dropdown, TextInput, RadioButtons, CardLabelError } from "@nudmcdgnpm/digit-ui-react-components";
-import { FormField } from "../../utils";
 import { validators } from "../../utils/profileValidators";
 import DocumentUploadCard from "../../utils/DocumentUploadCard";
 
@@ -16,6 +15,8 @@ import DocumentUploadCard from "../../utils/DocumentUploadCard";
  * @param {object[]} [props.villageOptions=[]] Village options from MDMS.
  * @param {object[]} [props.wardOptions=[]] Ward options from MDMS.
  * @param {object[]} [props.documentTypeOptions=[]] Property document options from MDMS.
+ * @description After a document type is selected, a count-free reminder appears below
+ * the required property-proof upload while its file is missing.
  * @returns {JSX.Element} The rural property form.
  */
 
@@ -412,17 +413,14 @@ const RuralPropertyForm = ({
         </div>
         <div className="rural-property-field-row profile-property-rural-row">
           <div className="rural-property-field">
-            <FormField label={t("PROFILE_DOCUMENT_TYPE")} required t={t}>
-              <Dropdown
-                option={documentTypeOptions}
-                optionKey="name"
-                selected={documentType}
-                select={documentTypeChange}
-                placeholder={t("PROFILE_DOCUMENT_TYPE")}
-                optionCardStyles={{ overflowY: "auto", maxHeight: "300px" }}
-                disable={disabled}
-              />
-            </FormField>
+            <Dropdown
+              option={documentTypeOptions}
+              optionKey="name"
+              selected={documentType}
+              select={documentTypeChange}
+              placeholder={t("PROFILE_DOCUMENT_TYPE")}
+              optionCardStyles={{ overflowY: "auto", maxHeight: "300px" }}
+            />
 
             <DocumentUploadCard
               label={t("PROFILE_PROPERTY_PROOF")}
@@ -434,6 +432,7 @@ const RuralPropertyForm = ({
               stateId={stateId}
               uploadModule="property-upload"
               disabled={disabled}
+              showMandatoryFieldsNote={!!documentType}
             />
           </div>
         </div>

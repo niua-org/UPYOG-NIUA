@@ -2,7 +2,7 @@ package org.egov.garbageservice.web.models.workflow;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.*;
-import org.egov.garbageservice.web.models.AuditDetails;
+import org.egov.garbageservice.web.models.garbage.AuditDetails;
 import org.egov.tracer.annotations.CustomSafeHtml;
 
 import java.util.ArrayList;
@@ -26,7 +26,7 @@ import java.util.List;
  *
  * Notes:
  * - Nested under {@link BusinessService#getStates()}; not persisted by garbage-service.
- * - applicationStatus is what garbage-service maps to garbage account status after workflow transition.
+ * - applicationStatus is what garbage-service maps to the garbage application status after a workflow transition.
  * - Field names must align with the workflow service API schema.
  */
 public class State {

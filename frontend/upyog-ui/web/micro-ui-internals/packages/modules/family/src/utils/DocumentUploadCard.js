@@ -1,6 +1,7 @@
 import React, { useState, useRef } from "react";
 import { Dropdown, CardLabelError } from "@nudmcdgnpm/digit-ui-react-components";
 import { profileStyles } from "./profileStyles";
+import MandatoryFieldsNote from "./MandatoryFieldsNote";
 
 /**
  * Uploads a file to Digit Filestorage with retry logic for transient errors.
@@ -64,8 +65,9 @@ const uploadWithRetry = async (module, file, tenant, maxRetries = 2) => {
  * @param {string}   [props.error]           - External error message to display below the file box.
  * @param {Function} props.t                 - i18n translation function.
  * @param {string}   props.stateId           - State ID passed to Digit Filestorage for upload scoping.
- * @param {string}   [props.uploadModule="profile"] - Filestorage module name; supported values include "profile" and "property-upload".
+ * @param {string}   [props.uploadModule="profile"] - Filestorage module name.
  * @param {boolean}  [props.disabled=false]  - Disables the dropdown and file picker when true.
+ * @param {boolean}  [props.showMandatoryFieldsNote=false] - Shows a count-free reminder below an active, required upload only while its file is missing; selector-based uploads require a selected document type.
  *
  * @returns {JSX.Element}
  */
@@ -84,6 +86,7 @@ const DocumentUploadCard = ({
   uploadModule = "profile",
   disabled = false,
   showTypeSelector = true,
+  showMandatoryFieldsNote = false,
 }) => {
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState(null);
@@ -173,7 +176,10 @@ const DocumentUploadCard = ({
        <div style={styles.fileRestrictionText}>
         {t("CS_FILE_SIZE_RESTRICTIONS")}
       </div>
-      {hasError && <CardLabelError style={styles.errorMargin}>{uploadError || t(error)}</CardLabelError>}
+       {showMandatoryFieldsNote && required && !file?.fileStoreId && (!showTypeSelector || selectedType) && (
+         <MandatoryFieldsNote t={t} showCount={false} />
+       )}
+       {hasError && <CardLabelError style={styles.errorMargin}>{uploadError || t(error)}</CardLabelError>}
     </div>
   );
 };

@@ -14,7 +14,7 @@ export const SVSearch = {
   },
 
   application: async (tenantId, filters = {}) => {
-    const response = await SVService.search({ tenantId, filters });
+    const response = await SVService.detailSearch({ tenantId, filters });
     return response.SVDetail[0];
   },
 

@@ -18,12 +18,15 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -140,6 +143,70 @@ class AddressServiceImplTest {
         assertThat(result.getId()).isEqualTo(101L);
         assertThat(result.getFilestoreId()).isNull();
         verify(addressRepository).createAddressV2(any(Address.class), eq(42L), eq("pb.amritsar"));
+    }
+
+    @Test
+    void searchAddress_whenCriteriaUserUuidSet_fillsBlankUserUuidsFromCriteria() throws Exception {
+        AddressSearchCriteria criteria = AddressSearchCriteria.builder()
+                .userUuid("uuid-criteria")
+                .tenantId("pb.amritsar")
+                .build();
+        Address blankUuidAddr = Address.builder().id(1L).userId(10L).build();
+        Address existingUuidAddr = Address.builder().id(2L).userId(10L).userUuid("uuid-existing").build();
+
+        when(userRepository.getUserIdByUuid("uuid-criteria")).thenReturn(10L);
+        when(addressRepository.getAddressV2(criteria)).thenReturn(List.of(blankUuidAddr, existingUuidAddr));
+        when(encryptionDecryptionUtil.decryptObject(any(), eq(UserConstants.USER_ADDRESS_ENCRYPTION_KEY), eq(Address.class), any()))
+                .thenAnswer(inv -> inv.getArgument(0));
+
+        List<Address> result = service.searchAddress(criteria, new RequestInfo());
+
+        assertThat(result).hasSize(2);
+        assertThat(result.get(0).getUserUuid()).isEqualTo("uuid-criteria");
+        assertThat(result.get(1).getUserUuid()).isEqualTo("uuid-existing");
+        verify(userRepository, never()).getUuidsByUserIds(anyList());
+    }
+
+    @Test
+    void searchAddress_whenCriteriaUserUuidBlank_resolvesMissingUuidsInBulk() throws Exception {
+        AddressSearchCriteria criteria = AddressSearchCriteria.builder()
+                .tenantId("pb.amritsar")
+                .build();
+        Address addr1 = Address.builder().id(1L).userId(10L).build();
+        Address addr2 = Address.builder().id(2L).userId(20L).build();
+        Address addr3 = Address.builder().id(3L).userId(30L).userUuid("uuid-30").build();
+
+        when(addressRepository.getAddressV2(criteria)).thenReturn(List.of(addr1, addr2, addr3));
+        when(encryptionDecryptionUtil.decryptObject(any(), eq(UserConstants.USER_ADDRESS_ENCRYPTION_KEY), eq(Address.class), any()))
+                .thenAnswer(inv -> inv.getArgument(0));
+        when(userRepository.getUuidsByUserIds(List.of(10L, 20L)))
+                .thenReturn(Map.of(10L, "uuid-10", 20L, "uuid-20"));
+
+        List<Address> result = service.searchAddress(criteria, new RequestInfo());
+
+        assertThat(result).hasSize(3);
+        assertThat(result.get(0).getUserUuid()).isEqualTo("uuid-10");
+        assertThat(result.get(1).getUserUuid()).isEqualTo("uuid-20");
+        assertThat(result.get(2).getUserUuid()).isEqualTo("uuid-30");
+        verify(userRepository).getUuidsByUserIds(List.of(10L, 20L));
+    }
+
+    @Test
+    void searchAddress_whenIdsNotFoundInEgUser_leavesUuidNull() throws Exception {
+        AddressSearchCriteria criteria = AddressSearchCriteria.builder()
+                .tenantId("pb.amritsar")
+                .build();
+        Address addr = Address.builder().id(1L).userId(99L).build();
+
+        when(addressRepository.getAddressV2(criteria)).thenReturn(List.of(addr));
+        when(encryptionDecryptionUtil.decryptObject(any(), eq(UserConstants.USER_ADDRESS_ENCRYPTION_KEY), eq(Address.class), any()))
+                .thenAnswer(inv -> inv.getArgument(0));
+        when(userRepository.getUuidsByUserIds(List.of(99L))).thenReturn(Collections.emptyMap());
+
+        List<Address> result = service.searchAddress(criteria, new RequestInfo());
+
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).getUserUuid()).isNull();
     }
 
     private static Address validAddress() {

@@ -9,15 +9,17 @@
  *  3. Marital Status  — drives visibility of Spouse section
  *  4. Spouse Details  — same shape as Father (Death Date + Certificate when deceased)
  *  5. Address Details — Type, House No, Street, Line1, Line2, Landmark, City, Locality, Pincode,
- *                       "Do you own the property?" (Yes/No) with an informational disclaimer.
- *                       No address-proof upload.
+ *                       "Do you own the property?" (Yes/No), required address-proof upload,
+ *                       and an informational disclaimer.
  *  6. Electricity Details — Consumer No, Provider, Property Ownership (Owner/Rented),
- *                           [Rented only] Electricity Consume from (Self/Owner)
+ *                           [Rented only] Electricity Consume from (Self/Owner), optional bill proof
  *
  * Address & Electricity visibility:
  *  - Rendered (and validated) only when the current member is the HOF (or no HOF is identified yet).
  *  - When the HOF fills another member's details, both sections are hidden and sent blank in the payload.
  *  - HOF is detected via getFamilyMembers().find(m => m.isHead === true).
+ * - The Save & Next action shows the count of missing mandatory fields; missing required uploads
+ *   show a count-free reminder directly below their upload control.
  *
  * The ownership disclaimer is keyboard/touch accessible and styled responsively.
  * All collected data is stored under `formData.allFamilyDetails`.
@@ -33,6 +35,7 @@ import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 import { Dropdown, FormStep, TextInput, DatePicker, Toast, InfoBannerIcon, CardLabelError } from "@nudmcdgnpm/digit-ui-react-components";
 import { FormField, getFamilyMembers, formatMasterOptions } from "../utils";
+import MandatoryFieldsNote from "../utils/MandatoryFieldsNote";
 import { AADHAAR_LENGTH } from "../utils/constants";
 import DocumentUploadCard from "../utils/DocumentUploadCard";
 
@@ -176,7 +179,16 @@ const buildInitialForm = (saved = {}, profile = {}) => {
 const SectionHeader = ({ title, tooltip }) => (
   <div className="profile-section-header create-profile-section-title family-details-section-header">
     <span>{title}</span>
-    {tooltip && <InfoTooltip text={tooltip} />}
+    {tooltip && (
+      <span className="tooltip family-details-tooltip" tabIndex={0} aria-label={tooltip}>
+        <span className="family-details-tooltip-icon">
+          <InfoBannerIcon />
+        </span>
+        <span className="tooltiptext family-details-tooltip-text" role="tooltip">
+          {tooltip}
+        </span>
+      </span>
+    )}
   </div>
 );
 
@@ -311,6 +323,7 @@ const RelativeFields = ({ prefix, form, errors, apiValidationErrors, duplicateAa
             stateId={stateId}
             disabled={disabled}
             required
+            showMandatoryFieldsNote
           />
         </>
       )}
@@ -424,7 +437,14 @@ const AddressSection = ({ form, errors, setField, t, disabled, allCities, struct
     {/* Last field in Address section — no upload, just ownership question */}
     <FormField
       label={t("FAMILY_OWN_PROPERTY_QUESTION")}
-      labelSuffix={<InfoTooltip text={t("OWN_ADDRESS_TOOLTIP")} />}
+      labelSuffix={
+        <span className="tooltip family-details-tooltip" tabIndex={0} aria-label={t("OWN_ADDRESS_TOOLTIP")}>
+          <span className="family-details-tooltip-icon">
+            <InfoBannerIcon />
+          </span>
+          <span className="tooltiptext family-details-tooltip-text" role="tooltip">{t("OWN_ADDRESS_TOOLTIP")}</span>
+        </span>
+      }
       required
       error={errors.ownProperty}
       t={t}
@@ -449,6 +469,7 @@ const AddressSection = ({ form, errors, setField, t, disabled, allCities, struct
       t={t}
       stateId={stateId}
       disabled={disabled}
+      showMandatoryFieldsNote
     />
   </>
 );
@@ -705,6 +726,12 @@ const FamilyDetails = ({ config, onSelect, formData }) => {
   };
 
   const isFormComplete = Object.keys(collectErrors()).length === 0;
+  const mandatoryFieldsRemaining = new Set([
+    ...Object.keys(collectErrors()),
+    ...Object.entries(apiValidationErrors)
+      .filter(([, validation]) => validation?.status === "invalid")
+      .map(([field]) => field),
+  ]).size;
 
   const validateForm = () => {
     const next = collectErrors();
@@ -803,6 +830,7 @@ const FamilyDetails = ({ config, onSelect, formData }) => {
             ? false
             : !isFormComplete || validatingAadhaar || Object.values(apiValidationErrors).some(({ status }) => status === "loading")
         }
+        submitBarNote={<MandatoryFieldsNote remaining={mandatoryFieldsRemaining} t={t} />}
         t={t}
       >
         <div className="profile-grid-3col">
@@ -832,6 +860,7 @@ const FamilyDetails = ({ config, onSelect, formData }) => {
               t={t}
               stateId={stateId}
               disabled={isViewMode}
+              showMandatoryFieldsNote
             />
           )}
 

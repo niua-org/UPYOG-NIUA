@@ -989,7 +989,7 @@ public class UserRepository {
         updateuserInputs.put("Salutation", user.getSalutation());
         updateuserInputs.put("Signature", user.getSignature());
         updateuserInputs.put("Title", user.getTitle());
-
+        updateuserInputs.put("DigilockerID", user.getDigilockerid());
 
         List<Enum> userTypeEnumValues = Arrays.asList(UserType.values());
         if (user.getType() != null) {
@@ -1100,6 +1100,34 @@ public class UserRepository {
         enrichRoles(users);
 
         return users;
+    }
+
+    /**
+     * Retrieves a map of numeric user ID to user UUID for the given collection of user IDs,
+     * chunked in configurable batches to avoid oversized SQL IN clauses.
+     *
+     * @param userIds collection of numeric user IDs
+     * @return map of userId -> userUuid
+     */
+    public Map<Long, String> getUuidsByUserIds(Collection<Long> userIds) {
+        if (CollectionUtils.isEmpty(userIds)) {
+            return Collections.emptyMap();
+        }
+        List<Long> distinctIds = userIds.stream().filter(Objects::nonNull).distinct().collect(Collectors.toList());
+        if (distinctIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        Map<Long, String> result = new HashMap<>();
+        final int batchSize = Math.max(1, userConfiguration.getUuidLookupBatchSize());
+        String sql = userTypeQueryBuilder.getUuidsByUserIdsQuery();
+        for (int i = 0; i < distinctIds.size(); i += batchSize) {
+            List<Long> batch = distinctIds.subList(i, Math.min(i + batchSize, distinctIds.size()));
+            MapSqlParameterSource params = new MapSqlParameterSource("ids", batch);
+            namedParameterJdbcTemplate.query(sql, params, rs -> {
+                result.put(rs.getLong("id"), rs.getString("uuid"));
+            });
+        }
+        return result;
     }
 
     /**

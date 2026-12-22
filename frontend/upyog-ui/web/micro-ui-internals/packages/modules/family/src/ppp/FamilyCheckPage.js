@@ -64,6 +64,11 @@ const display = (v, t) => {
   return String(v);
 };
 
+const formatReviewDate = (value) => {
+  const isoDate = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value || ""));
+  return isoDate ? `${isoDate[3]}/${isoDate[2]}/${isoDate[1]}` : value;
+};
+
 const formatCurrency = (amount) => {
   if (isEmpty(amount)) return null;
   const num = Number(amount);
@@ -168,13 +173,20 @@ const FamilyDetailsSection = ({ data, t }) => {
     const first = data[`${prefix}FirstName`];
     const last = data[`${prefix}LastName`];
     const name = [first, last].filter(Boolean).join(" ");
-    if (!alive) return null;
+    if (alive === null || alive === undefined || alive === "") return null;
+    const isDeceased = alive === false || alive === "NO" || alive?.code === "NO";
     return (
       <React.Fragment key={prefix}>
         <SubHeading label={label} />
         <div className="check-page-kv-grid">
           <KVRow label="FAMILY_IS_ALIVE" value={display(alive, t)} />
           {name && <KVRow label="CORE_COMMON_NAME" value={name} />}
+          {isDeceased && (
+            <KVRow
+              label="CORE_COMMON_DEATH_DATE"
+              value={formatReviewDate(data[`${prefix}DeathDate`])}
+            />
+          )}
         </div>
       </React.Fragment>
     );

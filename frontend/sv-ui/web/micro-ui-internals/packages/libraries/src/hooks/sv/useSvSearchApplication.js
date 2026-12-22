@@ -4,7 +4,7 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
-const useSvSearchApplication = ({ tenantId, filters, auth,searchedFrom="" }, config = {}) => {
+const useSvSearchApplication = ({ tenantId, filters, auth, detail = false }, config = {}) => {
   const client = useQueryClient();
   const args = tenantId ? { tenantId, filters, auth } : { filters, auth };
 
@@ -16,13 +16,13 @@ const useSvSearchApplication = ({ tenantId, filters, auth,searchedFrom="" }, con
 // Updated: TanStack Query v5 requires useQuery to accept a single object instead of positional arguments.
 // Updated: queryKey and queryFn are now explicit keys inside the object — positional args removed.
   const { isLoading, error, data, isSuccess } = useQuery({
-    queryKey: ["streetVendingSearchList", tenantId, filters, auth, config],
-    queryFn: () => Digit.SVService.search(args),
+    queryKey: ["streetVendingSearchList", detail, tenantId, filters, auth, config],
+    queryFn: () => detail ? Digit.SVService.detailSearch(args) : Digit.SVService.search(args),
     select: defaultSelect,
     ...config,
   });
 
-  return { isLoading, error, data, isSuccess, revalidate: () => client.invalidateQueries({ queryKey: ["streetVendingSearchList", tenantId, filters, auth] }) };
+  return { isLoading, error, data, isSuccess, revalidate: () => client.invalidateQueries({ queryKey: ["streetVendingSearchList", detail, tenantId, filters, auth] }) };
 };
 
 export default useSvSearchApplication;

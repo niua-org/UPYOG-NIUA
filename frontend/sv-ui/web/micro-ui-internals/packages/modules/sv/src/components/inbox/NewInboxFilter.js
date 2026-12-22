@@ -1,5 +1,6 @@
+import { applicationStatuses } from "../../config/applicationStatuses";
 import React, { useEffect, useState } from "react";
-import { Dropdown, CloseSvg, SubmitBar } from "@nudmcdgnpm/digit-ui-react-components";
+import { Dropdown, CloseSvg, FilterSvg, RefreshIcon } from "@nudmcdgnpm/digit-ui-react-components";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
@@ -26,24 +27,6 @@ const Filter = ({ searchParams, onFilterChange, defaultSearchParams, statusMap, 
     {
       label: "SV_NEW_REGISTRATION",
       value: "street-vending",
-    },
-  ];
-
-  let StatusFields = [
-    {
-      i18nKey: "APPLIED"
-    },
-    {
-      i18nKey: "APPROVED"
-    },
-    {
-      i18nKey: "REGISTRATIONCOMPLETED"
-    },
-    {
-      i18nKey: "INSPECTIONPENDING"
-    },
-    {
-      i18nKey: "REJECTED"
     },
   ];
 
@@ -84,7 +67,22 @@ const Filter = ({ searchParams, onFilterChange, defaultSearchParams, statusMap, 
     setSearchParams({ ..._new });
   };
 
+  const filterValues = (params) => ({
+    vendingZone: params?.vendingZone || "",
+    vendingType: params?.vendingType || "",
+    status: params?.status || "",
+    applicationStatus: params?.applicationStatus || [],
+  });
+  const pendingFilters = filterValues(_searchParams);
+  const appliedFilters = filterValues(searchParams);
+  const defaultFilters = filterValues(defaultSearchParams);
+  const canApplyFilters = !_.isEqual(pendingFilters, appliedFilters);
+  const canResetFilters = Boolean(vendingLocality)
+    || !_.isEqual(pendingFilters, defaultFilters)
+    || !_.isEqual(appliedFilters, defaultFilters);
+
   const applyLocalFilters = () => {
+    if (!canApplyFilters) return;
     if (_searchParams.services.length === 0) onFilterChange({ ..._searchParams, services: ApplicationTypeMenu.map((e) => e.value) });
     else
       onFilterChange(_searchParams);
@@ -111,104 +109,37 @@ const Filter = ({ searchParams, onFilterChange, defaultSearchParams, statusMap, 
     <React.Fragment>
       <div className="filter">
         <div className="filter-card">
-          <div className="heading" style={{ alignItems: "center" }}>
-            <div className="filter-label" style={{ display: "flex", alignItems: "center" }}>
-              <span>
-                <svg width="17" height="17" viewBox="0 0 22 22" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <path
-                    d="M0.66666 2.48016C3.35999 5.9335 8.33333 12.3335 8.33333 12.3335V20.3335C8.33333 21.0668 8.93333 21.6668 9.66666 21.6668H12.3333C13.0667 21.6668 13.6667 21.0668 13.6667 20.3335V12.3335C13.6667 12.3335 18.6267 5.9335 21.32 2.48016C22 1.60016 21.3733 0.333496 20.2667 0.333496H1.71999C0.613327 0.333496 -0.01334 1.60016 0.66666 2.48016Z"
-                    fill="#505A5F"
-                  />
-                </svg>
-              </span>
-              <span style={{ marginLeft: "8px", fontWeight: "normal" }}>{t("ES_COMMON_FILTER_BY")}:</span>
-            </div>
-            <div className="clearAll" onClick={clearAll}>
-              {t("ES_COMMON_CLEAR_ALL")}
-            </div>
-            {props.type === "desktop" && (
-              <span className="clear-search" onClick={clearAll} style={{ border: "1px solid #e0e0e0", padding: "6px" }}>
-                <svg width="17" height="17" viewBox="0 0 16 22" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <path
-                    d="M8 5V8L12 4L8 0V3C3.58 3 0 6.58 0 11C0 12.57 0.46 14.03 1.24 15.26L2.7 13.8C2.25 12.97 2 12.01 2 11C2 7.69 4.69 5 8 5ZM14.76 6.74L13.3 8.2C13.74 9.04 14 9.99 14 11C14 14.31 11.31 17 8 17V14L4 18L8 22V19C12.42 19 16 15.42 16 11C16 9.43 15.54 7.97 14.76 6.74Z"
-                    fill="#505A5F"
-                  />
-                </svg>
-              </span>
-            )}
+          <div className="sv-inbox-filter-heading">
+            <h2 className="sv-inbox-icon-heading"><span aria-hidden="true"><FilterSvg /></span>{t("SV_INBOX_FILTER_RESULTS")}</h2>
+            <button type="button" className="sv-inbox-reset-action" disabled={!canResetFilters} onClick={clearAll}>
+              <span aria-hidden="true"><RefreshIcon /></span>
+              {t("SV_INBOX_RESET_FILTERS")}
+            </button>
             {props.type === "mobile" && (
-              <span onClick={props.onClose}>
+              <button className="sv-inbox-close" type="button" aria-label={t("CS_COMMON_CLOSE")} onClick={props.onClose}>
                 <CloseSvg />
-              </span>
+              </button>
             )}
           </div>
           <div>
-
-            <div>
-              <div className="filter-label" style={{ fontWeight: "normal" }}>
-                {t("SV_VENDING_LOCALITY")}:
-              </div>
-              <div>
-                <Dropdown
-                  selected={vendingLocality}
-                  select={setVendingLocality}
-                  option={allCities}
-                  optionKey="i18nKey"
-                  t={t}
-                  placeholder={"Select"}
-                />
-              </div>
-
-              <div className="filter-label" style={{ fontWeight: "normal" }}>
-                {t("SV_VENDING_ZONES")}:
-              </div>
-              <div>
-                <Dropdown
-                  selected={_vendingZone}
-                  select={setVendingZone}
-                  option={vending_Zone}
-                  optionKey="i18nKey"
-                  t={t}
-                  placeholder={"Select"}
-                />
-              </div>
-
-              <div>
-                <div className="filter-label" style={{ fontWeight: "normal" }}>
-                  {t("SV_VENDING_TYPE")}:
+            <div className="sv-inbox-filter-grid">
+              {[
+                ["SV_VENDING_LOCALITY", vendingLocality, setVendingLocality, allCities],
+                ["SV_VENDING_ZONES", _vendingZone, setVendingZone, vending_Zone],
+                ["SV_VENDING_TYPE", vendingType, setVendingType, vendingTypeOptions],
+                ["SV_APPLICATION_STATUS", app_status, setAppStatus, applicationStatuses],
+              ].map(([label, selected, select, option]) => (
+                <div key={label} role="group" aria-label={t(label)}>
+                  <div className="filter-label">{t(label)}</div>
+                  <Dropdown selected={selected} select={select} option={option} optionKey="i18nKey" t={t} placeholder="Select" />
                 </div>
-                <div>
-                  <Dropdown
-                    selected={vendingType}
-                    select={setVendingType}
-                    option={vendingTypeOptions}
-                    optionKey="i18nKey"
-                    t={t}
-                    placeholder={"Select"}
-                  />
-
-                </div>
+              ))}
+              <div className="sv-inbox-filter-actions">
+                <button className="sv-inbox-filter-apply" type="button" disabled={!canApplyFilters} onClick={applyLocalFilters}>
+                  {t("SV_INBOX_APPLY_FILTERS")}
+                </button>
               </div>
             </div>
-
-
-            <div>
-              <div className="filter-label" style={{ fontWeight: "normal" }}>
-                {t("SV_APPLICATION_STATUS")}:
-              </div>
-              <div>
-                <Dropdown
-                  selected={app_status}
-                  select={setAppStatus}
-                  option={StatusFields}
-                  optionKey="i18nKey"
-                  t={t}
-                  placeholder={"Select"}
-                />
-
-              </div>
-            </div>
-
             <div>
               <Status
                 searchParams={_searchParams}
@@ -223,9 +154,6 @@ const Filter = ({ searchParams, onFilterChange, defaultSearchParams, statusMap, 
                   }
                 }}
               />
-            </div>
-            <div>
-              <SubmitBar onSubmit={() => applyLocalFilters()} label={t("ES_COMMON_APPLY")} />
             </div>
           </div>
         </div>

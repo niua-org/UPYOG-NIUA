@@ -83,7 +83,7 @@ const GCCreate = () => {
 
   const handleSubmit = async () => {
     try {
-      const formdata = GCDataConvert(params);
+      const formdata = GCDataConvert(params, t);
       
       mutation.mutate(formdata, {
         onSuccess: (response) => {
@@ -108,19 +108,65 @@ const GCCreate = () => {
       });
     } catch (err) {
       console.error("Data Conversion Error:", err);
+      navigate("acknowledgement", {
+        state: {
+          data: null,
+          isSuccess: false,
+          error: err,
+        },
+      });
     }
   };
 
   function handleSelect(key, data, skipStep, index, isAddMultiple = false) {
+    if (typeof key !== "string") {
+      return;
+    }
     if (key === "owners") {
       let owners = params.owners || [];
       owners[index] = data;
       setParams({ ...params, ...{ [key]: [...owners] } });
     } else if (key === "units") {
       let units = params.units || [];
-      // if(index){units[index] = data;}else{
       units = data;
       setParams({ ...params, units });
+    } else if (key === "gcpropertylocdetails") {
+      let ownerUpdate = {};
+      if (data?.ownerInfo) {
+        const o = data.ownerInfo;
+        const genderVal = o.gender || "";
+        const relVal = o.relationship || "";
+        ownerUpdate = {
+          applicantName: o.name || "",
+          mobileNumber: o.mobileNumber || "",
+          emailId: o.emailId || "",
+          gender: genderVal ? (typeof genderVal === "object" ? genderVal : { code: genderVal, i18nKey: genderVal, name: genderVal }) : "",
+          guardianName: o.fatherOrHusbandName || "",
+          alternateNumber: o.altContactNumber || "",
+          relationShipType: relVal ? (typeof relVal === "object" ? relVal : { name: relVal, code: String(relVal).toUpperCase(), i18nKey: `COMMON_${String(relVal).toUpperCase()}` }) : "",
+          dateOfBirth: o.dateOfBirth || ""
+        };
+      }
+      const currentAddress = params.address || {};
+      const addressUpdate = {
+        fullAddress: data?.fullAddress || "",
+        pincode: data?.pincode || "",
+        city: data?.city || "",
+        locality: data?.locality || "",
+        streetName: data?.streetName || "",
+        houseNo: data?.houseNo || "",
+        landmark: data?.landmark || "",
+        houseName: data?.houseName || "",
+        addressLine1: data?.addressline1 || "",
+        addressLine2: data?.addressline2 || "",
+        addressType: currentAddress.addressType || { name: "Permanent", code: "PERMANENT", i18nKey: "COMMON_ADDRESS_TYPE_PERMANENT" }
+      };
+      setParams({
+        ...params,
+        gcpropertylocdetails: { ...params.gcpropertylocdetails, ...data },
+        address: { ...(params.address || {}), ...addressUpdate },
+        ...(Object.keys(ownerUpdate).length > 0 ? { owner: { ...(params.owner || {}), ...ownerUpdate } } : {})
+      });
     } else {
       setParams({ ...params, ...{ [key]: { ...params[key], ...data } } });
     }
@@ -136,20 +182,33 @@ const GCCreate = () => {
     config = config.concat(obj.body.filter((a) => !a.hideInCitizen));
   });
 
-  config.indexRoute = "applicant-details";
+  config.indexRoute = "info";
+  const isInfoStep = pathname.split("/").pop() === "info";
+  const timelineConfig = config.filter((routeObj) => routeObj.route !== "info");
 
   return (
-    <React.Fragment>
-      <Timeline config={config} />
+    <div className="gc-wizard-container">
+      {!isInfoStep && <Timeline config={timelineConfig} />}
       <Routes>
-      {config.map((routeObj, index) => {
-        const { component, texts, inputs, key, additionaFields } = routeObj;
+      {config.filter(r => r.route !== "check").map((routeObj, index) => {
+        const { component, texts, inputs, key, additionaFields, labels, disableFields } = routeObj;
         const Component = typeof component === "string" ? Digit.ComponentRegistryService.getComponent(component) : component;
         return (
           <Route
               path={`${routeObj.route}`}
             key={index}
-              element={<Component config={{ texts, inputs, key, additionaFields }} onSelect={handleSelect} t={t} formData={params} />}
+              element={
+                <Component
+                  config={{ texts, inputs, key, additionaFields }}
+                  onSelect={handleSelect}
+                  t={t}
+                  formData={params}
+                  applicantData={params?.owner}
+                  addressData={params?.address}
+                  labels={labels}
+                  disableFields={disableFields}
+                />
+              }
           />
         );
       })}
@@ -158,7 +217,7 @@ const GCCreate = () => {
         <Route path="acknowledgement/*" element={<GCAcknowledgement />} />
         <Route path="/*" element={<Navigate to={`${config.indexRoute}`} replace />} />
       </Routes>
-    </React.Fragment>
+    </div>
   );
 };
 
