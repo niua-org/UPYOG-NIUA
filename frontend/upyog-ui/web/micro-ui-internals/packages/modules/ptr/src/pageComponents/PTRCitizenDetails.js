@@ -26,21 +26,17 @@
 import React, { useEffect, useState } from "react";
 import { FormStep, TextInput, CardLabel, MobileNumber } from "@nudmcdgnpm/digit-ui-react-components";
 import Timeline from "../components/PTRTimeline";
-import PTREmployeeCitizenVerification from "./PTREmployeeCitizenVerification";
 
 const PTRCitizenDetails = ({ t, config, onSelect, userType, formData, renewApplication }) => {
   const user = Digit.UserService.getUser()?.info || {}; // service to fetch user information
-  const isEmployee = user.type === "EMPLOYEE";
   let validation = {};
 
   // added data from renewapplication, renders data if there is data in renewapplication
-  const [applicantName, setName] = useState(formData?.ownerss?.applicantName || renewApplication?.applicantName || (!isEmployee ? user?.name : "") || "");
-  const [emailId, setEmail] = useState(formData?.ownerss?.emailId || renewApplication?.emailId || "");
-  const [mobileNumber, setMobileNumber] = useState(formData?.ownerss?.mobileNumber || renewApplication?.mobileNumber || (!isEmployee ? user?.mobileNumber : "") || "");
+  const [applicantName, setName] = useState(renewApplication?.applicantName || (user.type === "EMPLOYEE" ? "" : user?.name) || formData?.ownerss?.applicantName || "");
+  const [emailId, setEmail] = useState(renewApplication?.emailId || formData?.ownerss?.emailId || "");
+  const [mobileNumber, setMobileNumber] = useState(renewApplication?.mobileNumber || (user.type === "EMPLOYEE" ? "" : user?.mobileNumber) || formData?.ownerss?.mobileNumber || "");
   const [alternateNumber, setAltMobileNumber] = useState(formData?.ownerss?.alternateNumber || "");
   const [fatherName, setFatherOrHusbandName] = useState(renewApplication?.fatherName || formData?.ownerss?.fatherName || "");
-  const [userUuid, setUserUuid] = useState(formData?.ownerss?.userUuid || (!isEmployee ? user?.uuid : "") || "");
-  const [isCitizenVerified, setIsCitizenVerified] = useState(Boolean(formData?.ownerss?.isCitizenVerified && formData?.ownerss?.userUuid));
 
   function setOwnerName(e) {
     setName(e.target.value);
@@ -57,14 +53,15 @@ const PTRCitizenDetails = ({ t, config, onSelect, userType, formData, renewAppli
   function setGuardiansName(e) {
     setFatherOrHusbandName(e.target.value);
   }
+  
   const goNext = () => {
-    const owner = formData.ownerss || {};
+    let owner = formData.ownerss;
     let ownerStep;
     if (userType === "citizen") {
-      ownerStep = { ...owner, applicantName, mobileNumber, alternateNumber, fatherName, emailId, userUuid, isCitizenVerified };
+      ownerStep = { ...owner, applicantName, mobileNumber, alternateNumber, fatherName, emailId };
       onSelect(config.key, { ...formData[config.key], ...ownerStep }, false);
     } else {
-      ownerStep = { ...owner, applicantName, mobileNumber, alternateNumber, fatherName, emailId, userUuid, isCitizenVerified };
+      ownerStep = { ...owner, applicantName, mobileNumber, alternateNumber, fatherName, emailId };
       onSelect(config.key, ownerStep, false);
     }
   };
@@ -75,7 +72,7 @@ const PTRCitizenDetails = ({ t, config, onSelect, userType, formData, renewAppli
     if (userType === "citizen") {
       goNext();
     }
-  }, [applicantName, mobileNumber, alternateNumber, fatherName, emailId, userUuid, isCitizenVerified]);
+  }, [applicantName, mobileNumber, fatherName, emailId]);
 
   return (
     <React.Fragment>
@@ -86,30 +83,9 @@ const PTRCitizenDetails = ({ t, config, onSelect, userType, formData, renewAppli
         onSelect={goNext}
         onSkip={onSkip}
         t={t}
-        isDisabled={!applicantName || !mobileNumber || !fatherName || !emailId || (isEmployee && (!isCitizenVerified || !userUuid))}
+        isDisabled={!applicantName || !mobileNumber || !fatherName || !emailId}
       >
         <div>
-          {isEmployee && (
-            <PTREmployeeCitizenVerification
-              t={t}
-              mobileNumber={mobileNumber}
-              verified={isCitizenVerified}
-              onMobileChange={(value) => {
-                setMobileNumber(value);
-                setName("");
-                setEmail("");
-                setUserUuid("");
-                setIsCitizenVerified(false);
-              }}
-              onVerified={(citizen) => {
-                setName(citizen.name);
-                setMobileNumber(citizen.mobileNumber);
-                setEmail(citizen.emailId);
-                setUserUuid(citizen.uuid);
-                setIsCitizenVerified(true);
-              }}
-            />
-          )}
           <CardLabel>{`${t("PTR_APPLICANT_NAME")}`} <span className="astericColor">*</span></CardLabel>
           <TextInput
             t={t}
@@ -118,7 +94,6 @@ const PTRCitizenDetails = ({ t, config, onSelect, userType, formData, renewAppli
             optionKey="i18nKey"
             name="applicantName"
             value={applicantName}
-            disable={isEmployee && isCitizenVerified}
             onChange={setOwnerName}
             ValidationRequired={true}
             {...(validation = {
@@ -129,13 +104,13 @@ const PTRCitizenDetails = ({ t, config, onSelect, userType, formData, renewAppli
             })}
           />
          
-          {!isEmployee && <><CardLabel>{`${t("PTR_MOBILE_NUMBER")}`} <span className="astericColor">*</span></CardLabel>
+          <CardLabel>{`${t("PTR_MOBILE_NUMBER")}`} <span className="astericColor">*</span></CardLabel>
           <MobileNumber
             value={mobileNumber}
             name="mobileNumber"
             onChange={(value) => setMobileNo({ target: { value } })}
             {...{ required: true, pattern: "[6-9]{1}[0-9]{9}", type: "tel", title: t("CORE_COMMON_APPLICANT_MOBILE_NUMBER_INVALID") }}
-          /></>}
+          />
 
           <CardLabel>{`${t("PTR_ALT_MOBILE_NUMBER")}`}</CardLabel>
           <MobileNumber

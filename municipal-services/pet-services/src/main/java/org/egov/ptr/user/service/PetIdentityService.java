@@ -222,7 +222,7 @@ public class PetIdentityService {
 	/**
 	 * Returns whether a citizen caller may view the application, including legacy rows without {@code userUuid}.
 	 */
-	public boolean isVisibleToCitizen(org.egov.common.contract.request.User caller, PetRegistrationApplication application) {
+	public boolean isVisibleToCitizen(User caller, PetRegistrationApplication application) {
 		if (caller == null || application == null || StringUtils.isBlank(caller.getUuid())) {
 			return false;
 		}

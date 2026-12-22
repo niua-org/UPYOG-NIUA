@@ -7,8 +7,8 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 /**
- * Subset of the egov-user citizen record that pet registration reads. Unknown fields are ignored so
- * egov-user may add attributes without breaking this service.
+ * Subset of an egov-user citizen record used for PET identity resolution and response enrichment.
+ * Unknown fields are ignored so egov-user may add attributes without breaking this service.
  */
 @Data
 @Builder

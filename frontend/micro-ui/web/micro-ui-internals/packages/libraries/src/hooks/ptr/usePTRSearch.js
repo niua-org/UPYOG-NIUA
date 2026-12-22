@@ -21,7 +21,7 @@
 */
 import { useQuery, useQueryClient } from "react-query";
 
-const usePTRSearch = ({ tenantId, filters, auth,searchedFrom="", detail = false }, config = {}) => {
+const usePTRSearch = ({ tenantId, filters, auth,searchedFrom="" }, config = {}) => {
   const client = useQueryClient();
 
   const args = tenantId ? { tenantId, filters, auth } : { filters, auth };
@@ -33,12 +33,12 @@ const usePTRSearch = ({ tenantId, filters, auth,searchedFrom="", detail = false 
     return data;
   };
 
-  const { isLoading, error, data, isSuccess, isError } = useQuery(["ptrSearchList", tenantId, filters, auth, detail, config], () => detail ? Digit.PTRService.detailSearch(args) : Digit.PTRService.search(args), {
+  const { isLoading, error, data, isSuccess } = useQuery(["ptrSearchList", tenantId, filters, auth, config], () => Digit.PTRService.search(args), {
     select: defaultSelect,
     ...config,
   });
 
-  return { isLoading, error, data, isSuccess, isError, revalidate: () => client.invalidateQueries(["ptrSearchList", tenantId, filters, auth, detail]) };
+  return { isLoading, error, data, isSuccess, revalidate: () => client.invalidateQueries(["ptrSearchList", tenantId, filters, auth]) };
 };
 
 export default usePTRSearch;

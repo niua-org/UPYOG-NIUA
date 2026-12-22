@@ -17,6 +17,10 @@ import org.springframework.stereotype.Service;
 
 import lombok.extern.slf4j.Slf4j;
 
+/**
+ * Validates and encrypts application-only contact details before persistence,
+ * and decrypts them for detail responses under the configured access policy.
+ */
 @Service
 @Slf4j
 public class PetAdditionalInfoEncryptionService {

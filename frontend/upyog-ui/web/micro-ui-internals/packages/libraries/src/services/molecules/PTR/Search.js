@@ -14,7 +14,7 @@ export const PTRSearch = {
     return response;
   },
   application: async (tenantId, filters = {}) => {
-    const response = await PTRService.detailSearch({ tenantId, filters });
+    const response = await PTRService.search({ tenantId, filters });
     return response.PetRegistrationApplications[0];
   },
   RegistrationDetails: ({ PetRegistrationApplications: response, t,pet_color }) => {

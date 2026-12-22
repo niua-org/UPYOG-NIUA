@@ -11,7 +11,8 @@ import org.egov.common.contract.response.ResponseInfo;
 import java.util.List;
 
 /**
- * Response envelope from {@code egov-user} address create and search.
+ * Response envelope from egov-user address creation and search, containing response metadata
+ * and the returned address records.
  */
 @Data
 @Builder

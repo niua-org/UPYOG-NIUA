@@ -9,7 +9,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 /**
- * Response envelope of egov-user {@code /user/_search} and {@code /user/users/v2/_create}.
+ * Response envelope for the citizen records returned by egov-user {@code /user/_search}.
  */
 @Data
 @Builder

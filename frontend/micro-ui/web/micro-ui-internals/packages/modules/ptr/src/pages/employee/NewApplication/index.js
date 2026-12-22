@@ -26,8 +26,8 @@
  * - `react-query`: For data fetching and caching.
  * - `react-router-dom`: For routing.
  */
-import { Loader, Toast } from "@upyog/digit-ui-react-components";
-import React, { useEffect } from "react";
+import { Loader } from "@upyog/digit-ui-react-components";
+import React from "react";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "react-query";
 import { Redirect, Route, Switch, useHistory, useLocation, useRouteMatch } from "react-router-dom";
@@ -55,25 +55,16 @@ const NewApplication = ({ parentRoute }) => {
     });
 
   const applicationId = sessionStorage.getItem("petId") ?sessionStorage.getItem("petId") : null
-  const isRenewal = !pathname.includes("new-application");
   sessionStorage.setItem("applicationType",pathname.includes("new-application") ? "NEWAPPLICATION":"RENEWAPPLICATION")
   const tenantId = Digit.ULBService.getCitizenCurrentTenant(true);
-  const { isLoading: isApplicationLoading, isError, isSuccess, data: ApplicationData } = Digit.Hooks.ptr.usePTRSearch(
+  const { isError, error, data: ApplicationData } = Digit.Hooks.ptr.usePTRSearch(
     {
       tenantId,
       filters: { applicationNumber: applicationId },
-      detail: true,
     },
-    { enabled: Boolean(isRenewal && applicationId && tenantId) },
   );
 
-  let dataComingfromAPI = ApplicationData?.PetRegistrationApplications?.[0];
-  useEffect(() => {
-    if (isRenewal && dataComingfromAPI) {
-      if (dataComingfromAPI.petToken) sessionStorage.setItem("petToken", dataComingfromAPI.petToken);
-      else sessionStorage.removeItem("petToken");
-    }
-  }, [isRenewal, dataComingfromAPI]);
+  let dataComingfromAPI = ApplicationData?.PetRegistrationApplications[0];
 
 
   const goNext = (skipStep, index, isAddMultiple, key) => {
@@ -160,11 +151,8 @@ const NewApplication = ({ parentRoute }) => {
     queryClient.invalidateQueries("PTR_CREATE_PET");
     sessionStorage.removeItem(["applicationType","petId"]);
   };
-  if (isLoading || (isRenewal && applicationId && tenantId && isApplicationLoading)) {
+  if (isLoading) {
     return <Loader />;
-  }
-  if (isRenewal && (!applicationId || !tenantId || isError || (isSuccess && !dataComingfromAPI))) {
-    return <Toast error label={t("CS_SOMETHING_WENT_WRONG")} />;
   }
 
 

@@ -106,13 +106,10 @@ export const PetDataConvert = (data) => {
   data = setAddressDetails(data);
   data = setPetDetails(data);
 
-  const ownerDetails = { ...data?.ownerss };
-  delete ownerDetails.isCitizenVerified;
-  delete ownerDetails.dob;
   const formdata = {
     PetRegistrationApplications: [{
       tenantId: data.tenantId,
-      ...ownerDetails,
+      ...data?.ownerss,
       applicationType: sessionStorage.getItem("applicationType"), 
       validityDate: data?.validityDate || null,
       status: data?.status || null,

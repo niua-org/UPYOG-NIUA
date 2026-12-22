@@ -8,8 +8,8 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 /**
- * Address payload aligned with {@code egov-user} {@code eg_user_address}.
- * {@code doorNo} is intentionally absent: egov-user Address does not own it.
+ * Address payload aligned with the egov-user address record used for creation and search.
+ * {@code doorNo} is intentionally absent because PET retains it separately.
  */
 @Data
 @Builder

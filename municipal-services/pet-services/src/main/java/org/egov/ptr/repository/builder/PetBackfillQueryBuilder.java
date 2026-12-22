@@ -2,9 +2,13 @@ package org.egov.ptr.repository.builder;
 
 import org.springframework.stereotype.Component;
 
+/**
+ * SQL statements for selecting and updating legacy PET identity references in bounded batches.
+ */
 @Component
 public class PetBackfillQueryBuilder {
 
+	/** Selects registrations after a cursor, including their most recent legacy address. */
 	public static final String SELECT_LEGACY_APPLICATIONS = """
 			SELECT ptr.id AS registration_id,
 			       ptr.tenantid AS tenant_id,
@@ -43,6 +47,7 @@ public class PetBackfillQueryBuilder {
 			LIMIT ?
 			""";
 
+	/** Fills missing references without overwriting conflicting concurrent updates. */
 	public static final String UPDATE_REFERENCES = """
 			UPDATE eg_ptr_registration
 			SET user_uuid = COALESCE(NULLIF(BTRIM(user_uuid), ''), ?),
@@ -52,6 +57,7 @@ public class PetBackfillQueryBuilder {
 			  AND (address_id IS NULL OR address_id = ?)
 			""";
 
+	/** Counts registrations that still require an identity or legacy-address reference. */
 	public static final String COUNT_REMAINING = """
 			SELECT COUNT(DISTINCT ptr.id)
 			FROM eg_ptr_registration ptr

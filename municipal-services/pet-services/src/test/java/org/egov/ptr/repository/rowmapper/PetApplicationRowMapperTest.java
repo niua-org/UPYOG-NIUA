@@ -1,11 +1,11 @@
 // generated-by: generate_per_class_unit_tests.py
 package org.egov.ptr.repository.rowmapper;
 
-import org.junit.jupiter.api.BeforeEach;
 import java.sql.ResultSet;
 import java.util.List;
 import java.util.Map;
 
+import org.egov.ptr.models.PetRegistrationApplication;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -30,7 +30,7 @@ class PetApplicationRowMapperTest {
 		Mockito.when(rs.getString("palternatemobileno")).thenReturn("encrypted-mobile");
 		Mockito.when(rs.getString("did")).thenReturn(null);
 
-		List<org.egov.ptr.models.PetRegistrationApplication> applications = subject.extractData(rs);
+		List<PetRegistrationApplication> applications = subject.extractData(rs);
 
 		assertThat(applications).hasSize(1);
 		assertThat(applications.get(0).getAdditionalInfo()).containsExactly(Map.entry("emailId", "encrypted-email"));
@@ -46,7 +46,7 @@ class PetApplicationRowMapperTest {
 		Mockito.when(rs.getObject("alatitude", Double.class)).thenReturn(31.6, null);
 		Mockito.when(rs.getObject("alongitude", Double.class)).thenReturn(74.8, null);
 
-		List<org.egov.ptr.models.PetRegistrationApplication> applications = subject.extractData(rs);
+		List<PetRegistrationApplication> applications = subject.extractData(rs);
 
 		assertThat(applications).hasSize(2);
 		assertThat(applications.get(0).getAddress().getRegistrationId()).isEqualTo("p-1");

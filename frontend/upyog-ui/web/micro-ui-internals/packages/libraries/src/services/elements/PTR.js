@@ -27,16 +27,6 @@ export const PTRService = {
       params: { tenantId, ...filters },
     }),
 
-    detailSearch: ({ tenantId, filters, auth }) =>
-    Request({
-      url: Urls.ptr.detailSearch,
-      useCache: false,
-      method: "POST",
-      auth: auth === false ? auth : true,
-      userService: auth === false ? auth : true,
-      params: { tenantId, ...filters },
-    }),
-
     update: (details, tenantId) =>
     Request({
       url: Urls.ptr.update,

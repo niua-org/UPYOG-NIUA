@@ -33,7 +33,6 @@ const PTRApplicationDetails = () => {
     {
       tenantId,
       filters: { applicationNumber: acknowledgementIds },
-      detail: true,
     },
   );
 
