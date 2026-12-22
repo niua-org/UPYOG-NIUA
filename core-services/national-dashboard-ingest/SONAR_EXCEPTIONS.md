@@ -11,10 +11,6 @@ Documented deviations from Sonar rules that are required to preserve backward-co
 
 **Mitigation:** Method is isolated, documented, and invoked only from `main` before Spring Boot starts. New deployments should terminate TLS with publicly trusted certificates and remove this bootstrap when all peers are migrated.
 
-## JaCoCo coverage excludes
+## JaCoCo
 
-| Package / class | Rationale |
-|-----------------|-----------|
-| `web.models` | Lombok-generated POJOs with no business logic; coverage is enforced on controllers, services, validators, repositories, consumers, and utils. |
-| `config` | Spring wiring beans without branch logic. |
-| `*Application*` | Bootstrap entry point; SSL bootstrap is documented above and not unit-tested against real TLS endpoints. |
+Full-module line and branch coverage (including `web.models`, `config`, and the application bootstrap class) is enforced via `mvn clean verify`; tests use mocks and offline bootstrap only.

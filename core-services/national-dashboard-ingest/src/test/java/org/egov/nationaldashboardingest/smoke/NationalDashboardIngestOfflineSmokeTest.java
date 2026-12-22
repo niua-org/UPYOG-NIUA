@@ -1,4 +1,4 @@
-package org.egov.core.smoke;
+package org.egov.nationaldashboardingest.smoke;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.egov.nationaldashboardingest.service.BulkIngestService;
@@ -10,8 +10,6 @@ import org.egov.nationaldashboardingest.web.controllers.EmailController;
 import org.egov.nationaldashboardingest.web.controllers.MetricIngestController;
 import org.egov.nationaldashboardingest.web.models.BulkIngestInitDetail;
 import org.egov.nationaldashboardingest.web.models.BulkIngestInitRequest;
-import org.junit.jupiter.api.Assumptions;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
@@ -26,17 +24,13 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@Tag("smoke")
+/**
+ * Offline MockMvc smoke tests for REST controllers (no live Kafka, Postgres, or gateway).
+ */
 class NationalDashboardIngestOfflineSmokeTest {
-
-    private static boolean selected() {
-        String service = System.getProperty("service", System.getenv().getOrDefault("SERVICE", "all"));
-        return "all".equalsIgnoreCase(service) || "national-dashboard-ingest".equalsIgnoreCase(service);
-    }
 
     @Test
     void bulkInitEndpointReturnsOk() throws Exception {
-        Assumptions.assumeTrue(selected());
         BulkIngestService bulkIngestService = mock(BulkIngestService.class);
         when(bulkIngestService.init(any())).thenReturn(1);
         MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new BulkDataIngestController(bulkIngestService)).build();
@@ -52,7 +46,6 @@ class NationalDashboardIngestOfflineSmokeTest {
 
     @Test
     void emailEndpointAcceptsRequest() throws Exception {
-        Assumptions.assumeTrue(selected());
         StateFetchService stateFetchService = mock(StateFetchService.class);
         EmailUtil emailUtil = mock(EmailUtil.class);
         when(stateFetchService.stateList(any())).thenReturn(Map.of());
@@ -66,7 +59,6 @@ class NationalDashboardIngestOfflineSmokeTest {
 
     @Test
     void metricIngestEndpointReturnsOk() throws Exception {
-        Assumptions.assumeTrue(selected());
         IngestService ingestService = mock(IngestService.class);
         ExternalApiAuditLogger auditLogger = mock(ExternalApiAuditLogger.class);
         when(auditLogger.logInboundApi(any(), any())).thenAnswer(inv -> inv.getArgument(1, java.util.function.Supplier.class).get());

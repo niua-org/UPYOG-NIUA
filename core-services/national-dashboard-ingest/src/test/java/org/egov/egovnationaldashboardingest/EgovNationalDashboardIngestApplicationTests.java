@@ -1,16 +1,18 @@
 package org.egov.egovnationaldashboardingest;
 
 import org.egov.nationaldashboardingest.NationalDashboardIngestApplication;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.SpringBootTest;
 
-@Disabled("Requires Kafka, Postgres and a complete local environment")
-@SpringBootTest(classes = NationalDashboardIngestApplication.class)
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+
+/**
+ * Replaces the former full-stack {@code @SpringBootTest} context load with an offline smoke that does
+ * not require Kafka, Postgres, or Elasticsearch on the developer machine.
+ */
 class EgovNationalDashboardIngestApplicationTests {
 
-	@Test
-	void contextLoads() {
-	}
-
+    @Test
+    void offlineTlsBootstrapDoesNotRequireInfrastructure() {
+        assertDoesNotThrow(NationalDashboardIngestApplication::trustSelfSignedSSL);
+    }
 }
