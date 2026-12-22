@@ -34,10 +34,6 @@ public class UserAddressMapper {
     }
 
     /**
-     * Converts an {@code egov-user} {@link AddressV2} into a request-service {@link Address}.
-     *
-     * @param addressV2 the {@code egov-user} address
-    /**
      * Maps an {@code egov-user} {@link AddressV2} back to a request-service {@link Address}.
      * Note: {@code doorNo}, {@code cityCode}, and {@code localityCode} are not stored in {@link AddressV2}.
      *

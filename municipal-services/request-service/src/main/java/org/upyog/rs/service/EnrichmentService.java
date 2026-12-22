@@ -38,6 +38,12 @@ public class EnrichmentService {
 
 	private final UserService userService;
 
+	/**
+	 * Enriches a water tanker booking creation request with booking ID, booking number,
+	 * audit details, status, and user UUID.
+	 *
+	 * @param waterTankerRequest the water tanker booking request to enrich
+	 */
 	@SuppressWarnings("java:S5411")
 	public void enrichCreateWaterTankerRequest(WaterTankerBookingRequest waterTankerRequest) {
 		String bookingId = RequestServiceUtil.getRandonUUID();
@@ -58,16 +64,12 @@ public class EnrichmentService {
 		}
 
 		String applicantDetailId = waterTankerDetail.getApplicantUuid();
-		String addressDetailId = waterTankerDetail.getAddressDetailId();
 
 		if (StringUtils.isBlank(applicantDetailId)) {
 			// Enrich user details for existing user or user details with address for new user
 			enrichUserDetails(waterTankerRequest);
 		}
-		if (StringUtils.isBlank(addressDetailId)) {
-			// Enrich address details only
-			enrichAddressDetails(waterTankerRequest, waterTankerDetail);
-		}
+		// Address resolution is now handled by RequestServiceIdentityService.resolveAddressId
 		waterTankerDetail.setBookingId(bookingId);
 		waterTankerDetail.setApplicationDate(auditDetails.getCreatedTime());
 		waterTankerDetail.setBookingStatus(RequestServiceStatus.valueOf(waterTankerDetail.getBookingStatus()).toString());
@@ -215,11 +217,7 @@ public class EnrichmentService {
 			// Enrich user details for existing user or user details with address for new user
 			enrichUserDetails(mobileToiletRequest);
 		}
-		String addressDetailId = mobileToiletDetail.getAddressDetailId();
-		if (StringUtils.isBlank(addressDetailId)) {
-			// Enrich address details only
-			enrichAddressDetails(mobileToiletRequest, mobileToiletDetail);
-		}
+		// Address resolution is now handled by RequestServiceIdentityService.resolveAddressId
 		mobileToiletDetail.setBookingId(bookingId);
 		mobileToiletDetail.setApplicationDate(auditDetails.getCreatedTime());
 		mobileToiletDetail.setBookingStatus(RequestServiceStatus.valueOf(mobileToiletDetail.getBookingStatus()).toString());

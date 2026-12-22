@@ -49,6 +49,13 @@ public class RequestServiceQueryBuilder {
 
 
     @SuppressWarnings("java:S5411")
+    /**
+     * Builds the parameterized SQL query for searching water tanker bookings.
+     *
+     * @param criteria         search criteria for filtering water tanker bookings
+     * @param preparedStmtList list to populate with query bind parameters
+     * @return the constructed SQL query string
+     */
     public String getWaterTankerQuery(WaterTankerBookingSearchCriteria criteria, List<Object> preparedStmtList) {
 
         StringBuilder query;
@@ -119,6 +126,13 @@ public class RequestServiceQueryBuilder {
     }
 
     @SuppressWarnings("java:S5411")
+    /**
+     * Builds the parameterized SQL query for searching mobile toilet bookings.
+     *
+     * @param criteria         search criteria for filtering mobile toilet bookings
+     * @param preparedStmtList list to populate with query bind parameters
+     * @return the constructed SQL query string
+     */
     public String getMobileToiletQuery(MobileToiletBookingSearchCriteria criteria, List<Object> preparedStmtList) {
 
         StringBuilder query;

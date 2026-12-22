@@ -15,6 +15,7 @@ import org.springframework.util.StringUtils;
 import org.upyog.rs.config.RequestServiceConfiguration;
 import org.upyog.rs.constant.RequestServiceConstants;
 import org.upyog.rs.repository.ServiceRequestRepository;
+import org.upyog.rs.util.UserUtil;
 import org.upyog.rs.web.models.Address;
 import org.upyog.rs.web.models.ApplicantDetail;
 import org.upyog.rs.web.models.user.AddressRequestV2;
@@ -205,7 +206,7 @@ public class UserIdentityResolutionService {
         String url = config.getUserHost() + config.getUserSearchEndpoint();
         UserSearchRequest searchRequest = UserSearchRequest.builder()
                 .requestInfo(requestInfo)
-                .tenantId(tenantId)
+                .tenantId(UserUtil.getStateLevelTenant(tenantId))
                 .uuid(Collections.singleton(uuid))
                 .build();
         Object response = serviceRequestRepository.fetchResult(new StringBuilder(url), searchRequest);
@@ -221,7 +222,7 @@ public class UserIdentityResolutionService {
         String url = config.getUserHost() + config.getUserSearchEndpoint();
         UserSearchRequest searchRequest = UserSearchRequest.builder()
                 .requestInfo(requestInfo)
-                .tenantId(tenantId)
+                .tenantId(UserUtil.getStateLevelTenant(tenantId))
                 .mobileNumber(mobileNumber)
                 .userType(RequestServiceConstants.CITIZEN)
                 .build();
