@@ -22,6 +22,7 @@ import org.egov.id.model.IdResponse;
 import org.egov.id.model.RequestInfo;
 import org.egov.id.model.ResponseInfoFactory;
 import org.egov.tracer.model.CustomException;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.BadSqlGrammarException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -56,6 +57,7 @@ public class IdGenerationService {
 	private final boolean autoCreateNewSeq;
 	private final Clock clock;
 
+	@Autowired
 	public IdGenerationService(PropertiesManager propertiesManager, ResponseInfoFactory responseInfoFactory,
 			MdmsService mdmsService, JdbcTemplate jdbcTemplate,
 			@Value("${idformat.from.mdms}") boolean idFormatFromMdms,

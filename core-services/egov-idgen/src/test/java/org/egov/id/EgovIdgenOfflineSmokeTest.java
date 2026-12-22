@@ -1,6 +1,5 @@
-package org.egov.core.smoke;
+package org.egov.id;
 
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.yaml.snakeyaml.Yaml;
 
@@ -14,16 +13,23 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@Tag("offline")
+/**
+ * Offline smoke checks for OpenAPI contract and shared smoke-test service registration (no cluster).
+ */
 class EgovIdgenOfflineSmokeTest {
 
 	private static final Set<String> CONTRACT_PATHS = Set.of("/id/_generate");
 
 	@Test
-	void servicesYaml_registersEgovIdgenBasePath() {
-		Map<String, Object> root = loadYamlResource("/services.yaml");
+	void coreSmokeServicesYaml_registersEgovIdgenBasePath() throws IOException {
+		Path servicesYaml = Path.of("..", "core-smoke-tests", "src", "test", "resources", "services.yaml")
+				.toAbsolutePath()
+				.normalize();
+		assertThat(Files.exists(servicesYaml)).as("services.yaml at %s", servicesYaml).isTrue();
+		Object loaded = new Yaml().load(Files.readString(servicesYaml));
+		assertThat(loaded).isInstanceOf(Map.class);
 		@SuppressWarnings("unchecked")
-		List<Map<String, Object>> services = (List<Map<String, Object>>) root.get("services");
+		List<Map<String, Object>> services = (List<Map<String, Object>>) ((Map<String, Object>) loaded).get("services");
 		Map<String, Object> idgen = services.stream()
 				.filter(s -> "egov-idgen".equals(s.get("name")))
 				.findFirst()
@@ -33,9 +39,7 @@ class EgovIdgenOfflineSmokeTest {
 
 	@Test
 	void openapiContract_matchesIdGenerationController() throws IOException {
-		Path contract = Path.of("").toAbsolutePath()
-				.resolve("../egov-idgen/src/main/resources/egov-idgen-contract.yml")
-				.normalize();
+		Path contract = Path.of("src", "main", "resources", "egov-idgen-contract.yml").toAbsolutePath().normalize();
 		assertThat(Files.exists(contract)).as("contract at %s", contract).isTrue();
 		Object loaded = new Yaml().load(Files.readString(contract));
 		assertThat(loaded).isInstanceOf(Map.class);
@@ -50,10 +54,14 @@ class EgovIdgenOfflineSmokeTest {
 		assertThat(responses.containsKey("400")).isTrue();
 	}
 
-	@SuppressWarnings("unchecked")
-	private static Map<String, Object> loadYamlResource(String name) {
-		InputStream in = EgovIdgenOfflineSmokeTest.class.getResourceAsStream(name);
+	@Test
+	void openapiContract_isOnClasspathForPackagedDeployments() {
+		InputStream in = getClass().getClassLoader().getResourceAsStream("egov-idgen-contract.yml");
 		assertThat(in).isNotNull();
-		return (Map<String, Object>) new Yaml().load(in);
+		@SuppressWarnings("unchecked")
+		Map<String, Object> root = (Map<String, Object>) new Yaml().load(in);
+		@SuppressWarnings("unchecked")
+		Map<String, Object> paths = (Map<String, Object>) root.get("paths");
+		assertThat(paths).containsKey("/id/_generate");
 	}
 }
