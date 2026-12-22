@@ -1,4 +1,4 @@
-package org.egov.core.smoke;
+package org.egov.tenant.smoke;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
