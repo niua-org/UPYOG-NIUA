@@ -9,6 +9,13 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.stereotype.Component;
 
+/**
+ * Central configuration properties holder for {@code cnd-service}.
+ *
+ * Binds externalized properties from {@code application.properties} for workflow, ID generation,
+ * MDMS, user service, encryption service, Kafka persister topics, billing, notifications,
+ * on-behalf roles, and backfill controls.
+ */
 @Configuration
 @Component
 @Getter
@@ -46,9 +53,6 @@ public class CNDConfiguration {
     
     @Value("${persister.create.cnd.service.with.profile.topic}")
     private String cndApplicationWithProfileSaveTopic;
-
-    @Value("${isUserProfileEnabled}")
-    private Boolean isUserProfileEnabled;
 
     @Value("${persister.save.cnd.waste.document.topic}")
     private String saveWasteDocumentApplicationTopic;
@@ -99,6 +103,35 @@ public class CNDConfiguration {
 
     @Value("${egov.user.create.address.endpointv2}")
     private String userCreateAddressEndpointV2;
+
+    @Value("${egov.user.search.address.endpointv2}")
+    private String userSearchAddressEndpointV2;
+
+    // Encryption Service config
+    @Value("${egov.enc.host}")
+    private String encHost;
+
+    @Value("${egov.enc.encrypt.endpoint}")
+    private String encEncryptEndpoint;
+
+    @Value("${egov.enc.decrypt.endpoint}")
+    private String encDecryptEndpoint;
+
+    // On-behalf roles & backfill config
+    @Value("${cnd.onbehalf.roles}")
+    private String onBehalfRoles;
+
+    @Value("${cnd.backfill.enabled}")
+    private boolean backfillEnabled;
+
+    @Value("${cnd.backfill.max.batch.size}")
+    private int backfillMaxBatchSize;
+
+    @Value("${cnd.backfill.user.auto.create}")
+    private boolean userAutoCreate;
+
+    @Value("${cnd.backfill.address.auto.create}")
+    private boolean addressAutoCreate;
 
     // Pagination config for search results
     @Value("${upyog.cnd.service.default.limit}")

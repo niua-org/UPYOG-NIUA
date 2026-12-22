@@ -106,4 +106,10 @@ public class CNDApplicationDetail {
 
     private String applicantMobileNumber;
 
+    private String userUuid;
+
+    private Long addressId;
+
+    private String alternateMobileNo;
+
 }

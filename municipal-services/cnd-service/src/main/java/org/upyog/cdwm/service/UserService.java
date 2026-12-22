@@ -139,9 +139,13 @@ public class UserService {
         if (!StringUtils.hasText(cndAddressDetail.getAddressType().toString())) {
             throw new CustomException("INVALID ADDRESS TYPE", "The address type is empty or null");
         }
+        String streetName = StringUtils.hasText(cndAddressDetail.getStreetName())
+                ? cndAddressDetail.getStreetName()
+                : cndAddressDetail.getAddressLine1();
         return AddressV2.builder().
                 address(cndAddressDetail.getAddressLine1()).
                 address2(cndAddressDetail.getAddressLine2()).
+                streetName(streetName).
                 city(cndAddressDetail.getCity()).
                 landmark(cndAddressDetail.getLandmark()).
                 locality(cndAddressDetail.getLocality()).
@@ -366,24 +370,46 @@ public class UserService {
      * @return The newly created Address object, or null if creation fails.
      */
     public AddressV2 createNewAddressV2ByUserUuid(CNDApplicationRequest cndApplicationRequest) {
-        AddressV2 address = convertApplicantAddressToUserAddress(cndApplicationRequest.getCndApplication().getAddressDetail(), CNDServiceUtil.extractTenantId(cndApplicationRequest.getCndApplication().getTenantId()));
-        AddressRequestV2 addressRequest = AddressRequestV2.builder().requestInfo(cndApplicationRequest.getRequestInfo()).address(address).userUuid(cndApplicationRequest.getCndApplication().getApplicantDetailId()).build();
+        String userUuid = cndApplicationRequest.getCndApplication().getApplicantDetailId();
+        String tenantId = CNDServiceUtil.extractTenantId(cndApplicationRequest.getCndApplication().getTenantId());
+        AddressV2 address = convertApplicantAddressToUserAddress(cndApplicationRequest.getCndApplication().getAddressDetail(), tenantId);
+        AddressRequestV2 addressRequest = AddressRequestV2.builder()
+                .requestInfo(cndApplicationRequest.getRequestInfo())
+                .address(address)
+                .userUuid(userUuid)
+                .uuid(userUuid)
+                .build();
 
         StringBuilder uri = new StringBuilder(config.getUserHost()).append(config.getUserCreateAddressEndpointV2());
-        Object response = serviceRequestRepository.fetchResult(uri, addressRequest);
-
-        if (response == null) {
-            log.warn("Response from user service is null.");
-            return null;
-        }
         try {
+            Object response = serviceRequestRepository.fetchResult(uri, addressRequest);
+            if (response == null) {
+                log.warn("Response from user service is null.");
+                return null;
+            }
             LinkedHashMap<String, Object> responseMap = (LinkedHashMap<String, Object>) response;
             log.info("Response from user service after address creation: {}", responseMap);
             AddressResponseV2 addressResponse = mapper.convertValue(responseMap, AddressResponseV2.class);
             return Optional.ofNullable(addressResponse).map(AddressResponseV2::getAddress).filter(addresses -> !addresses.isEmpty()).map(addresses -> addresses.get(0)).orElse(null);
-
         } catch (Exception e) {
-            log.error("Error while parsing response from user service: {}", e.getMessage(), e);
+            if (e.getMessage() != null && e.getMessage().contains("DUPLICATE_ADDRESS")) {
+                log.info("Duplicate address detected in egov-user for userUuid {}, searching existing addresses", userUuid);
+                AddressRequestV2 searchReq = AddressRequestV2.builder()
+                        .requestInfo(cndApplicationRequest.getRequestInfo())
+                        .userUuid(userUuid)
+                        .uuid(userUuid)
+                        .address(AddressV2.builder().tenantId(tenantId).build())
+                        .build();
+                StringBuilder searchUri = new StringBuilder(config.getUserHost()).append(config.getUserSearchAddressEndpointV2());
+                Object searchRes = serviceRequestRepository.fetchResult(searchUri, searchReq);
+                if (searchRes != null) {
+                    AddressResponseV2 addrRes = mapper.convertValue(searchRes, AddressResponseV2.class);
+                    if (addrRes != null && !CollectionUtils.isEmpty(addrRes.getAddress())) {
+                        return addrRes.getAddress().get(0);
+                    }
+                }
+            }
+            log.error("Error while creating address in user service: {}", e.getMessage(), e);
             return null;
         }
     }

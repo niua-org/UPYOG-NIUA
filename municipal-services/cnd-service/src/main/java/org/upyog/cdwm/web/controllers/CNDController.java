@@ -78,7 +78,7 @@ public class CNDController {
             .responseInfo(info)
             .build();
 
-        return new ResponseEntity<>(response, HttpStatus.OK);
+        return new ResponseEntity<>(response, HttpStatus.CREATED);
     }
     
     /**
@@ -110,9 +110,41 @@ public class CNDController {
             .count(count)
             .build();
         
-        return new ResponseEntity<>(response, HttpStatus.OK);
+        return new ResponseEntity<>(response, HttpStatus.CREATED);
     }
     
+    /**
+     * API endpoint to search CND application details with full address and decrypted fields.
+     *
+     * @param requestInfoWrapper       Wrapper containing request info.
+     * @param cndServiceSearchCriteria Criteria for searching CND applications.
+     * @return ResponseEntity with full search results.
+     */
+    @PostMapping("/v1/_detailsearch")
+    @Operation(summary = "Detail search application details", description = "Search (CND) application with full address and decrypted details.")
+    public ResponseEntity<CNDServiceSearchResponse> detailSearchCNDApplicationDetails(
+            @Valid @RequestBody RequestInfoWrapper requestInfoWrapper,
+            @ModelAttribute CNDServiceSearchCriteria cndServiceSearchCriteria) {
+
+        log.info("Received CND Application Detail Search Request: {}", cndServiceSearchCriteria);
+
+        List<CNDApplicationDetail> applications = cndService.getCNDApplicationDetailsWithFullInfo(
+                requestInfoWrapper.getRequestInfo(), cndServiceSearchCriteria);
+
+        int count = cndService.getApplicationsCount(cndServiceSearchCriteria, requestInfoWrapper.getRequestInfo());
+
+        ResponseInfo responseInfo = CNDServiceUtil.createReponseInfo(
+                requestInfoWrapper.getRequestInfo(), CNDConstants.BOOKING_DETAIL_FOUND, StatusEnum.SUCCESSFUL);
+
+        CNDServiceSearchResponse response = CNDServiceSearchResponse.builder()
+                .cndApplicationDetails(applications)
+                .responseInfo(responseInfo)
+                .count(count)
+                .build();
+
+        return new ResponseEntity<>(response, HttpStatus.OK);
+    }
+
     @PostMapping("/v1/_update")
     @Operation(summary = "Update application details", description = "Update (CND) application with the provided details.")
 	public ResponseEntity<CNDApplicationResponse> updateCNDApplicationUpdate(

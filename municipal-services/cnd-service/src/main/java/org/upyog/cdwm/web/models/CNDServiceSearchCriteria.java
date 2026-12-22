@@ -47,18 +47,24 @@ public class CNDServiceSearchCriteria {
     @JsonIgnore
     private List<String> createdBy;
 
+    @JsonProperty("userUuids")
+    @JsonIgnore
+    private List<String> userUuids;
+
     @JsonProperty("isUserDetailRequired")
     private Boolean isUserDetailRequired = false; // default value is false
 
     public boolean isEmpty() {
         return (this.tenantId == null && this.status == null && this.applicationNumber == null
                 && this.mobileNumber == null
-                && this.fromDate == null && this.toDate == null && this.createdBy==null);
+                && this.fromDate == null && this.toDate == null && this.createdBy == null
+                && this.userUuids == null);
     }
 
     public boolean tenantIdOnly() {
         return (this.tenantId != null && this.status == null && this.applicationNumber == null
                 && this.mobileNumber == null
-                && this.fromDate == null && this.toDate == null && this.createdBy==null);
+                && this.fromDate == null && this.toDate == null && this.createdBy == null
+                && this.userUuids == null);
     }
 }

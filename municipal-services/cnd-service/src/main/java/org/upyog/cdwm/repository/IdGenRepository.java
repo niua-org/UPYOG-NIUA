@@ -17,6 +17,9 @@ import digit.models.coremodels.IdGenerationRequest;
 import digit.models.coremodels.IdGenerationResponse;
 import digit.models.coremodels.IdRequest;
 
+/**
+ * Repository client for invoking the eGov ID Generation ({@code egov-idgen}) service.
+ */
 @Repository
 public class IdGenRepository {
 
@@ -24,6 +27,12 @@ public class IdGenRepository {
 
 	private CNDConfiguration config;
 
+	/**
+	 * Constructs an {@link IdGenRepository} with the required REST client and configuration.
+	 *
+	 * @param restTemplate REST template for HTTP calls
+	 * @param config CND service configuration
+	 */
 	public IdGenRepository(RestTemplate restTemplate, CNDConfiguration config) {
 		this.restTemplate = restTemplate;
 		this.config = config;

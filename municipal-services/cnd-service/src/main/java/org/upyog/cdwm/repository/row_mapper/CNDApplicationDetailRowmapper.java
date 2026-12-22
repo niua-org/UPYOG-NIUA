@@ -112,6 +112,8 @@ public class CNDApplicationDetailRowmapper implements ResultSetExtractor<List<CN
                         ? rs.getTimestamp("completed_on").toLocalDateTime()
                         : null)
                 .applicantMobileNumber(rs.getString("applicant_mobile_number"))
+                .userUuid(rs.getString("applicant_detail_id"))
+                .addressId(rs.getObject("address_detail_id") != null ? Long.valueOf(rs.getString("address_detail_id")) : null)
                 .wasteTypeDetails(new ArrayList<>())
                 .documentDetails(new ArrayList<>())
                 .auditDetails(CNDServiceUtil.getAuditDetails(rs))

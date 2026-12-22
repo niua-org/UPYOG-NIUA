@@ -55,11 +55,7 @@ public class EnrichmentService {
         String userUuid = requestInfo.getUserInfo().getUuid();
         AuditDetails auditDetails = CNDServiceUtil.getAuditDetails(userUuid, true);
 
-        if (config.getIsUserProfileEnabled()) {
-            enrichWhenUserProfileEnabled(cndApplicationRequest, cndApplicationDetails, userUuid);
-        } else {
-            enrichWhenUserProfileDisabled(cndApplicationRequest, cndApplicationDetails);
-        }
+        enrichWhenUserProfileEnabled(cndApplicationRequest, cndApplicationDetails, userUuid);
 
         setCoreApplicationDetails(cndApplicationDetails, applicationId, auditDetails, requestInfo);
         enrichWasteTypeDetails(cndApplicationDetails, applicationId);
@@ -79,9 +75,6 @@ public class EnrichmentService {
 
         if (StringUtils.isBlank(cndApplicationDetails.getApplicantDetailId())) {
             enrichUserDetails(cndApplicationRequest);
-        }
-        if (StringUtils.isBlank(cndApplicationDetails.getAddressDetailId())) {
-            enrichAddressDetails(cndApplicationRequest, cndApplicationDetails);
         }
     }
 

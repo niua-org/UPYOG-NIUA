@@ -16,6 +16,16 @@ public interface CNDService {
 	List<CNDApplicationDetail> getCNDApplicationDetails(RequestInfo requestInfo,
 			CNDServiceSearchCriteria cndServiceSearchCriteria);
 
+	/**
+	 * Searches CND applications with full address enrichment and batch decryption.
+	 *
+	 * @param requestInfo              The request info.
+	 * @param cndServiceSearchCriteria The search criteria.
+	 * @return List of enriched {@link CNDApplicationDetail}.
+	 */
+	List<CNDApplicationDetail> getCNDApplicationDetailsWithFullInfo(RequestInfo requestInfo,
+			CNDServiceSearchCriteria cndServiceSearchCriteria);
+
 	Integer getApplicationsCount(CNDServiceSearchCriteria cndServiceSearchCriteria, RequestInfo requestInfo);
 
 	CNDApplicationDetail updateCNDApplicationDetails(CNDApplicationRequest cndApplicationRequest,
