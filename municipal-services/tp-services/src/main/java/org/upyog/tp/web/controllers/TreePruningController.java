@@ -87,6 +87,31 @@ public class TreePruningController {
         return new ResponseEntity<>(response, HttpStatus.OK);
     }
 
+    /**
+     * Searches tree pruning booking details with full address enrichment and decryption.
+     *
+     * @param requestInfoWrapper                 the request info wrapper
+     * @param treePruningBookingSearchCriteria   the search criteria
+     * @return response containing enriched booking details and count
+     */
+    @PostMapping("/tree-pruning/v1/_detailsearch")
+    @Operation(summary = "Detail search application details", description = "Detail search application details with address and decryption")
+    public ResponseEntity<TreePruningSearchResponse> detailSearchTreePruningBookingDetails(
+            @Valid @RequestBody RequestInfoWrapper requestInfoWrapper,
+            @ModelAttribute TreePruningBookingSearchCriteria treePruningBookingSearchCriteria) {
+
+        List<TreePruningBookingDetail> applications = treePruningService.getTreePruningBookingDetailSearch(
+                requestInfoWrapper.getRequestInfo(), treePruningBookingSearchCriteria);
+        Integer count = treePruningService.getApplicationsCount(
+                treePruningBookingSearchCriteria, requestInfoWrapper.getRequestInfo());
+
+        ResponseInfo responseInfo = TreePruningUtil.createReponseInfo(requestInfoWrapper.getRequestInfo(),
+                TreePruningConstants.TP_BOOKING_DETAIL_FOUND, StatusEnum.SUCCESSFUL);
+        TreePruningSearchResponse response = TreePruningSearchResponse.builder()
+                .treePruningBookingDetails(applications).responseInfo(responseInfo).count(count).build();
+        return new ResponseEntity<>(response, HttpStatus.OK);
+    }
+
     @PostMapping("/tree-pruning/v1/_update")
     @Operation(summary = "Update application details", description = "Update application details")
     public ResponseEntity<TreePruningBookingResponse> treePruningUpdate(

@@ -8,6 +8,9 @@ import org.springframework.context.annotation.Configuration;
 
 import java.util.List;
 
+/**
+ * OpenAPI / Swagger configuration for the Tree Pruning Services REST APIs.
+ */
 @Configuration
 public class SwaggerConfiguration {
 

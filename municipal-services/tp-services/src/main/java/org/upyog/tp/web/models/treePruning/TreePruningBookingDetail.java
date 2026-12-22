@@ -70,11 +70,9 @@ public class TreePruningBookingDetail {
 	private String localityCode;
 
 	@Valid
-	@NotNull
 	private ApplicantDetail applicantDetail;
 
 	@Valid
-	@NotNull
 	private Address address;
 
 	@Valid

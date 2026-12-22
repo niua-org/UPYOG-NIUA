@@ -12,6 +12,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.egov.tracer.config.TracerConfiguration;
 
 
+/**
+ * Main Spring configuration class providing Jackson {@link com.fasterxml.jackson.databind.ObjectMapper} and timezone setup.
+ */
 @Import({TracerConfiguration.class})
 public class MainConfiguration {
 

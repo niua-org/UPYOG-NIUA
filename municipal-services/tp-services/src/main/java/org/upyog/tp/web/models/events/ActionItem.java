@@ -5,6 +5,9 @@ import org.springframework.validation.annotation.Validated;
 
 import jakarta.validation.constraints.NotNull;
 
+/**
+ * Model/DTO representing ActionItem in the Tree Pruning Services module.
+ */
 @Validated
 @AllArgsConstructor
 @EqualsAndHashCode

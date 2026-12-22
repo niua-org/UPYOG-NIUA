@@ -16,6 +16,9 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
 
+/**
+ * Model/DTO representing ProcessInstance in the Tree Pruning Services module.
+ */
 @Getter
 @Setter
 @AllArgsConstructor

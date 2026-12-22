@@ -11,6 +11,9 @@ import org.upyog.tp.util.TreePruningUtil;
 import org.upyog.tp.web.models.billing.CalculationType;
 
 import lombok.extern.slf4j.Slf4j;
+/**
+ * Service responsible for calculating Tree Pruning fees and tax heads from MDMS configuration.
+ */
 @Slf4j
 @Service
 public class CalculationService {

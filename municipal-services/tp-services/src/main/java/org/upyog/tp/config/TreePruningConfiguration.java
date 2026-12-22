@@ -1,5 +1,6 @@
 package org.upyog.tp.config;
 
+import java.util.List;
 import jakarta.annotation.PostConstruct;
 import org.egov.tracer.config.TracerConfiguration;
 import org.springframework.beans.factory.annotation.Value;
@@ -52,9 +53,6 @@ public class TreePruningConfiguration {
     @Value("${persister.create.tree-pruning.with.profile.topic}")
     private String treePruningApplicationWithProfileSaveTopic;
 
-    @Value("${isUserProfileEnabled}")
-    private Boolean isUserProfileEnabled;
-
     @Value("${persister.update.tree-pruning.topic}")
     private String treePruningApplicationUpdateTopic;
 
@@ -95,6 +93,9 @@ public class TreePruningConfiguration {
 
     @Value("${egov.user.create.address.endpointv2}")
     private String userCreateAddressEndpointV2;
+
+    @Value("${egov.user.search.address.endpointv2}")
+    private String userSearchAddressEndpointV2;
 
     @Value("${egov.user.v2.search.path}")
     private String userSearchEndpointV2;
@@ -198,6 +199,36 @@ public class TreePruningConfiguration {
 
     @Value("${egov.application.view.link}")
     private String viewApplicationLink;
+
+    // Encryption config
+    @Value("${egov.enc.host}")
+    private String encHost;
+
+    @Value("${egov.enc.encrypt.endpoint}")
+    private String encEncryptEndpoint;
+
+    @Value("${egov.enc.decrypt.endpoint}")
+    private String encDecryptEndpoint;
+
+    @Value("${state.level.tenant.id}")
+    private String stateLevelTenantId;
+
+    // On-behalf roles
+    @Value("#{'${egov.tp.onbehalf.roles}'.split(',')}")
+    private List<String> onBehalfRoles;
+
+    // Backfill config
+    @Value("${tp.backfill.enabled}")
+    private boolean backfillEnabled;
+
+    @Value("${tp.backfill.max.batch.size}")
+    private int backfillMaxBatchSize;
+
+    @Value("${tp.backfill.user.auto.create}")
+    private boolean userAutoCreate;
+
+    @Value("${tp.backfill.address.auto.create}")
+    private boolean addressAutoCreate;
 
     @Value("${rs.tp.business.service.name}")
     private String treePruningBusinessService;

@@ -52,6 +52,9 @@ import jakarta.validation.constraints.NotNull;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * Model/DTO representing DemandRequest in the Tree Pruning Services module.
+ */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

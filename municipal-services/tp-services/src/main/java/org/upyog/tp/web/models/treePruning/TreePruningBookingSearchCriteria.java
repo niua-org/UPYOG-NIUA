@@ -6,6 +6,9 @@ import lombok.*;
 
 import java.util.List;
 
+/**
+ * Model/DTO representing TreePruningBookingSearchCriteria in the Tree Pruning Services module.
+ */
 @AllArgsConstructor
 @NoArgsConstructor
 @SuppressWarnings("java:S120")
@@ -49,15 +52,21 @@ public class TreePruningBookingSearchCriteria {
     @JsonIgnore
     private List<String> createdBy;
 
+    @JsonProperty("userUuids")
+    @JsonIgnore
+    private List<String> userUuids;
+
     public boolean isEmpty() {
         return (this.tenantId == null && this.status == null && this.bookingNo == null
                 && this.mobileNumber == null
-                && this.fromDate == null && this.toDate == null && this.createdBy==null && localityCode==null);
+                && this.fromDate == null && this.toDate == null && this.createdBy==null
+                && this.userUuids == null && localityCode==null);
     }
 
     public boolean tenantIdOnly() {
         return (this.tenantId != null && this.status == null && this.bookingNo == null
                 && this.mobileNumber == null
-                && this.fromDate == null && this.toDate == null && this.createdBy==null && this.localityCode==null);
+                && this.fromDate == null && this.toDate == null && this.createdBy==null
+                && this.userUuids == null && this.localityCode==null);
     }
 }

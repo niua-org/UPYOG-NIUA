@@ -20,6 +20,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import net.minidev.json.JSONArray;
 
+/**
+ * Utility for fetching master data from {@code egov-mdms-service}.
+ */
 @Slf4j
 @Component
 public class MdmsUtil {

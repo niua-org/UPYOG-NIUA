@@ -15,6 +15,9 @@ import org.egov.common.contract.response.ResponseInfo;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 
+/**
+ * Model/DTO representing BusinessServiceResponse in the Tree Pruning Services module.
+ */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

@@ -11,6 +11,9 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+/**
+ * Model/DTO representing Email in the Tree Pruning Services module.
+ */
 @Setter
 @Getter
 @NoArgsConstructor

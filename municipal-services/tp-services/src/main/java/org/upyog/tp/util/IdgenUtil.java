@@ -17,6 +17,9 @@ import digit.models.coremodels.IdGenerationResponse;
 import digit.models.coremodels.IdRequest;
 import digit.models.coremodels.IdResponse;
 
+/**
+ * Utility for generating unique booking IDs via {@code egov-idgen}.
+ */
 @Component
 public class IdgenUtil {
 

@@ -3,6 +3,7 @@ import java.lang.reflect.Method;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Objects;
 import java.util.Map;
 import java.util.Optional;
 import org.egov.common.contract.request.RequestInfo;
@@ -353,6 +354,7 @@ public class UserService {
                 locality(address.getLocality()).
                 pinCode(address.getPincode()).
                 houseNumber(address.getHouseNo()).
+                streetName(address.getStreetName()).
                 tenantId(tenantId).
                 type(address.getAddressType()).
                 build();
@@ -366,24 +368,56 @@ public class UserService {
      */
     @SuppressWarnings("unchecked")
     public AddressV2 createNewAddressV2ByUserUuid(AddressV2 address, @Valid RequestInfo requestInfo, String applicantUuid) {
-        AddressRequestV2 addressRequest = AddressRequestV2.builder().requestInfo(requestInfo).address(address).userUuid(applicantUuid).build();
+        AddressRequestV2 addressRequest = AddressRequestV2.builder().requestInfo(requestInfo).address(address).userUuid(applicantUuid).uuid(applicantUuid).build();
 
         StringBuilder uri = new StringBuilder(requestConfig.getUserHost()).append(requestConfig.getUserCreateAddressEndpointV2());
-        Object response = serviceRequestRepository.fetchResult(uri, addressRequest);
-
-        if (response == null) {
-            log.warn("Response from user service is null.");
-            return null;
-        }
         try {
+            Object response = serviceRequestRepository.fetchResult(uri, addressRequest);
+
+            if (response == null) {
+                log.warn("Response from user service is null.");
+                return null;
+            }
             LinkedHashMap<String, Object> responseMap = (LinkedHashMap<String, Object>) response;
             log.info("Response from user service after address creation: {}", responseMap);
             AddressResponseV2 addressResponse = mapper.convertValue(responseMap, AddressResponseV2.class);
             return Optional.ofNullable(addressResponse).map(AddressResponseV2::getAddress).filter(addresses -> !addresses.isEmpty()).map(addresses -> addresses.get(0)).orElse(null);
-
+        } catch (org.egov.tracer.model.ServiceCallException ex) {
+            if ((ex.getError() != null && ex.getError().contains("DUPLICATE_ADDRESS"))
+                    || (ex.getMessage() != null && ex.getMessage().contains("DUPLICATE_ADDRESS"))) {
+                log.info("Duplicate address detected for user {}, searching existing address", applicantUuid);
+                return findExistingAddressV2(address, requestInfo, applicantUuid);
+            }
+            throw ex;
         } catch (Exception e) {
             log.error("Error while parsing response from user service: {}", e.getMessage(), e);
             return null;
         }
+    }
+
+    @SuppressWarnings("unchecked")
+    private AddressV2 findExistingAddressV2(AddressV2 target, RequestInfo requestInfo, String applicantUuid) {
+        AddressRequestV2 searchRequest = AddressRequestV2.builder()
+                .requestInfo(requestInfo)
+                .userUuid(applicantUuid)
+                .uuid(applicantUuid)
+                .build();
+        StringBuilder searchUri = new StringBuilder(requestConfig.getUserHost())
+                .append(requestConfig.getUserSearchAddressEndpointV2());
+        Object response = serviceRequestRepository.fetchResult(searchUri, searchRequest);
+        if (response == null) {
+            return null;
+        }
+        AddressResponseV2 addressResponse = mapper.convertValue(response, AddressResponseV2.class);
+        if (addressResponse == null || addressResponse.getAddress() == null || addressResponse.getAddress().isEmpty()) {
+            return null;
+        }
+        return addressResponse.getAddress().stream()
+                .filter(a -> a.getId() != null
+                        && Objects.equals(a.getAddress(), target.getAddress())
+                        && Objects.equals(a.getPinCode(), target.getPinCode())
+                        && Objects.equals(a.getHouseNumber(), target.getHouseNumber()))
+                .findFirst()
+                .orElse(addressResponse.getAddress().get(0));
     }
 }

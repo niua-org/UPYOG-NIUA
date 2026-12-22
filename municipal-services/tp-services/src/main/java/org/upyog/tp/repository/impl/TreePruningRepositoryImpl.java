@@ -16,6 +16,9 @@ import org.upyog.tp.web.models.treePruning.TreePruningBookingSearchCriteria;
 import lombok.extern.slf4j.Slf4j;
 
 
+/**
+ * JDBC and Kafka implementation of {@link org.upyog.tp.repository.TreePruningRepository}.
+ */
 @Service
 @Slf4j
 public class TreePruningRepositoryImpl implements TreePruningRepository {
@@ -41,11 +44,7 @@ public class TreePruningRepositoryImpl implements TreePruningRepository {
     }
 
     private void pushTreePruningRequestToKafka(TreePruningBookingRequest treePruningRequest) {
-        if (Boolean.TRUE.equals(treePruningConfiguration.getIsUserProfileEnabled())) {
-            producer.push(treePruningConfiguration.getTreePruningApplicationWithProfileSaveTopic(), treePruningRequest);
-        } else {
-            producer.push(treePruningConfiguration.getTreePruningApplicationSaveTopic(), treePruningRequest);
-        }
+        producer.push(treePruningConfiguration.getTreePruningApplicationWithProfileSaveTopic(), treePruningRequest);
     }
 
 

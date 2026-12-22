@@ -9,6 +9,9 @@ import org.upyog.tp.web.models.ResponseInfo;
 import java.util.List;
 
 
+/**
+ * Model/DTO representing TreePruningSearchResponse in the Tree Pruning Services module.
+ */
 @Schema(description = "Store booking details")
 @Validated
 @SuppressWarnings("java:S120")

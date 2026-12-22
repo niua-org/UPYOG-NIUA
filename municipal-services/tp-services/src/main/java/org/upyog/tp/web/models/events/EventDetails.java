@@ -5,6 +5,9 @@ import org.springframework.validation.annotation.Validated;
 
 import java.math.BigDecimal;
 
+/**
+ * Model/DTO representing EventDetails in the Tree Pruning Services module.
+ */
 @Validated
 @AllArgsConstructor
 @EqualsAndHashCode

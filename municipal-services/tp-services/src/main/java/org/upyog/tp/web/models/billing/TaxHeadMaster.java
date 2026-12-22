@@ -9,6 +9,9 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+/**
+ * Model/DTO representing TaxHeadMaster in the Tree Pruning Services module.
+ */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

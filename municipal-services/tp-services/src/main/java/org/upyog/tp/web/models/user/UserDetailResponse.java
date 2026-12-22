@@ -10,6 +10,9 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+/**
+ * Model/DTO representing UserDetailResponse in the Tree Pruning Services module.
+ */
 @AllArgsConstructor
 @NoArgsConstructor
 @Getter

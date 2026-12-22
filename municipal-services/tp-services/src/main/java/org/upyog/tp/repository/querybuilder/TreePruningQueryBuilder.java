@@ -9,6 +9,9 @@ import org.upyog.tp.config.TreePruningConfiguration;
 import org.upyog.tp.web.models.treePruning.TreePruningBookingSearchCriteria;
 import lombok.extern.slf4j.Slf4j;
 
+/**
+ * Builds dynamic parameterized SQL queries for searching and counting Tree Pruning bookings.
+ */
 @Slf4j
 @Component
 public class TreePruningQueryBuilder {
@@ -29,21 +32,6 @@ public class TreePruningQueryBuilder {
                     "LEFT JOIN public.upyog_rs_tree_pruning_document_detail doc ON uptbd.booking_id = doc.booking_id"
     );
 
-    private static final String TREE_PRUNING_BOOKING_DETAILS_SEARCH_QUERY = (
-            "SELECT uptbd.booking_id, uptbd.booking_no, uptbd.applicant_uuid, uptbd.mobile_number, uptbd.locality_code, uptbd.reason_for_pruning, " +
-                    "uptbd.latitude, uptbd.longitude, uptbd.payment_date, uptbd.application_date, uptbd.payment_receipt_filestore_id, " +
-                    "uptbd.address_detail_id, uptbd.booking_status, uptbd.additional_details, uptbd.createdby, uptbd.lastmodifiedby, uptbd.createdtime, " +
-                    "uptbd.lastmodifiedtime, uptbd.tenant_id, " +
-                    "doc.document_detail_id, doc.document_type, doc.filestore_id, " +
-                    "urad.applicant_id, urad.name, urad.mobile_number as applicant_mobile, urad.email_id, urad.alternate_number, " +
-                    "uraddr.address_id, uraddr.house_no, uraddr.address_line_1, uraddr.address_line_2, uraddr.street_name, " +
-                    "uraddr.landmark, uraddr.city, uraddr.city_code, uraddr.locality, uraddr.locality_code as addr_locality_code, uraddr.pincode " +
-                    "FROM public.upyog_rs_tree_pruning_booking_detail uptbd " +
-                    "LEFT JOIN public.upyog_rs_tree_pruning_document_detail doc ON uptbd.booking_id = doc.booking_id " +
-                    "INNER JOIN public.upyog_rs_tree_pruning_applicant_details urad ON uptbd.booking_id = urad.booking_id " +
-                    "INNER JOIN public.upyog_rs_tree_pruning_address_details uraddr ON urad.applicant_id = uraddr.applicant_id"
-    );
-
     private static final String PAGINATION_WRAPPER =
             "SELECT * FROM (SELECT *, ROW_NUMBER() OVER (ORDER BY createdtime DESC) AS offset_ FROM ({}) result) result_offset " +
                     "WHERE offset_ > ? AND offset_ <= ?";
@@ -57,11 +45,7 @@ public class TreePruningQueryBuilder {
         StringBuilder query;
 
         if (!criteria.isCountCall()) {
-            if (Boolean.TRUE.equals(treePruningConfiguration.getIsUserProfileEnabled())) {
-                query = new StringBuilder(TREE_PRUNING_BOOKING_DETAILS_SEARCH_QUERY_WITH_PROFILE);
-            } else {
-                query = new StringBuilder(TREE_PRUNING_BOOKING_DETAILS_SEARCH_QUERY);
-            }
+            query = new StringBuilder(TREE_PRUNING_BOOKING_DETAILS_SEARCH_QUERY_WITH_PROFILE);
         } else {
             query = new StringBuilder(TREE_PRUNING_BOOKING_COUNT);
         }
@@ -71,13 +55,8 @@ public class TreePruningQueryBuilder {
             query.append(" uptbd.tenant_id LIKE ? ");
             preparedStmtList.add("%" + criteria.getTenantId() + "%");
         }
-        if (Boolean.TRUE.equals(treePruningConfiguration.getIsUserProfileEnabled())) {
-            addClauseIfRequired(query, preparedStmtList);
-            query.append(" uptbd.applicant_uuid IS NOT NULL ");
-        } else {
-            addClauseIfRequired(query, preparedStmtList);
-            query.append(" uptbd.applicant_uuid IS NULL ");
-        }
+        addClauseIfRequired(query, preparedStmtList);
+        query.append(" uptbd.applicant_uuid IS NOT NULL ");
         if (!ObjectUtils.isEmpty(criteria.getBookingNo())) {
             addClauseIfRequired(query, preparedStmtList);
 
@@ -92,6 +71,13 @@ public class TreePruningQueryBuilder {
             addClauseIfRequired(query, preparedStmtList);
             query.append(" uptbd.mobile_number = ? ");
             preparedStmtList.add(criteria.getMobileNumber());
+        }
+
+        if (!ObjectUtils.isEmpty(criteria.getUserUuids())) {
+            addClauseIfRequired(query, preparedStmtList);
+            String placeholders = String.join(",", Collections.nCopies(criteria.getUserUuids().size(), "?"));
+            query.append(" uptbd.applicant_uuid IN (").append(placeholders).append(") ");
+            preparedStmtList.addAll(criteria.getUserUuids());
         }
 
         if(!ObjectUtils.isEmpty(criteria.getLocalityCode())){

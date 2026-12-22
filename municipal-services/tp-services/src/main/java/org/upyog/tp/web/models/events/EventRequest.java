@@ -52,6 +52,9 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import java.util.List;
 
+/**
+ * Model/DTO representing EventRequest in the Tree Pruning Services module.
+ */
 @Validated
 @Data
 @Builder

@@ -7,6 +7,9 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+/**
+ * Model/DTO representing GlCodeMaster in the Tree Pruning Services module.
+ */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

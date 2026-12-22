@@ -26,6 +26,8 @@ public class AddressV2 {
     private AddressType type;
     private Long id;
     private String tenantId;
+    private Double latitude;
+    private Double longitude;
     private Long userId;
     private String addressType;
     @JsonProperty("LastModifiedBy")

@@ -8,6 +8,9 @@ import org.upyog.tp.config.TreePruningConfiguration;
 
 import java.util.HashMap;
 
+/**
+ * Utility for shortening payment and notification URLs via {@code egov-url-shortening}.
+ */
 @Slf4j
 @Component
 public class UrlShortenerUtil {

@@ -45,23 +45,17 @@ public class EnrichmentService {
         String userUuid = requestInfo.getUserInfo().getUuid();
         AuditDetails auditDetails = TreePruningUtil.getAuditDetails(requestInfo.getUserInfo().getUuid(), true);
 
-        if (Boolean.TRUE.equals(config.getIsUserProfileEnabled())){
-            if (UserUtil.isCurrentUserApplicant(treePruningRequest)) {
-                treePruningDetail.setApplicantUuid(userUuid);
-            } else {
-                treePruningDetail.setApplicantUuid(null);
-                treePruningDetail.setAddressDetailId(null);
-            }
+        if (UserUtil.isCurrentUserApplicant(treePruningRequest)) {
+            treePruningDetail.setApplicantUuid(userUuid);
+        }
 
-            String applicantDetailId = treePruningDetail.getApplicantUuid();
-            String addressDetailId = treePruningDetail.getAddressDetailId();
-
-            if (StringUtils.isBlank(applicantDetailId)) {
-                enrichUserDetails(treePruningRequest);
-            }
-            if (StringUtils.isBlank(addressDetailId)) {
-                enrichAddressDetails(treePruningRequest, treePruningDetail);
-            }
+        if (StringUtils.isBlank(treePruningDetail.getApplicantUuid())
+                && treePruningDetail.getApplicantDetail() != null) {
+            enrichUserDetails(treePruningRequest);
+        }
+        if (StringUtils.isBlank(treePruningDetail.getAddressDetailId())
+                && treePruningDetail.getAddress() != null) {
+            enrichAddressDetails(treePruningRequest, treePruningDetail);
         }else{
             if (!UserUtil.isCurrentUserApplicant(treePruningRequest)) {
                 enrichUserDetails(treePruningRequest);
@@ -155,6 +149,12 @@ public class EnrichmentService {
         }
 
         AddressV2 addressDetails = UserService.convertApplicantAddressToUserAddress(treePruningRequest.getTreePruningBookingDetail().getAddress(), TreePruningUtil.extractTenantId(treePruningRequest.getTreePruningBookingDetail().getTenantId()));
+        if (treePruningDetail.getLatitude() != null) {
+            addressDetails.setLatitude(treePruningDetail.getLatitude().doubleValue());
+        }
+        if (treePruningDetail.getLongitude() != null) {
+            addressDetails.setLongitude(treePruningDetail.getLongitude().doubleValue());
+        }
         AddressV2 address = userService.createNewAddressV2ByUserUuid(addressDetails,treePruningRequest.getRequestInfo(),treePruningRequest.getTreePruningBookingDetail().getApplicantUuid());
 
         if (address != null) {

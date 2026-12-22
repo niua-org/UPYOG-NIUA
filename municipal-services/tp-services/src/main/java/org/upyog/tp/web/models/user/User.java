@@ -127,10 +127,10 @@ public class User   {
         private Boolean active;
 
         @JsonProperty("dob")
-        private Long dob;
+        private String dob;
 
         @JsonProperty("pwdExpiryDate")
-        private Long pwdExpiryDate;
+        private String pwdExpiryDate;
 
         @Size(max=16)
         @SanitizeHtml
@@ -180,7 +180,7 @@ public class User   {
         private String createdBy;
 
         @JsonProperty("createdDate")
-        private Long createdDate;
+        private String createdDate;
         @Size(max=64)
 
         @SanitizeHtml
@@ -188,7 +188,7 @@ public class User   {
         private String lastModifiedBy;
 
         @JsonProperty("lastModifiedDate")
-        private Long lastModifiedDate;
+        private String lastModifiedDate;
 
         @Size(max=256)
         @SanitizeHtml

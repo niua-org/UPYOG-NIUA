@@ -1,5 +1,8 @@
 package org.upyog.tp.constant;
 
+/**
+ * Constants used across the Tree Pruning Services module, including workflow statuses, role codes, and response messages.
+ */
 public class TreePruningConstants {
 
     private TreePruningConstants() {

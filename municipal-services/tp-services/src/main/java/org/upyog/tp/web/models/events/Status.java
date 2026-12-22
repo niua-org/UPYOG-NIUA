@@ -43,6 +43,9 @@ package org.upyog.tp.web.models.events;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
 
+/**
+ * Model/DTO representing Status in the Tree Pruning Services module.
+ */
 public enum Status {
 	ACTIVE("ACTIVE"), INACTIVE("INACTIVE"), CANCELLED("CANCELLED");
 
