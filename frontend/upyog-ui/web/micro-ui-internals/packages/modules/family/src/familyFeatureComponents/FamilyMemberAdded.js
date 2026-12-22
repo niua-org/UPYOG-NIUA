@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import { useSearchParams } from "react-router-dom";
 import {
   Card,
   CardHeader,
@@ -75,6 +76,7 @@ const createInitialApplicant = (currentUser, relationshipWithHead = "") => ({
 const FamilyMemberAdded = ({ config, onSelect }) => {
   const { t } = useTranslation();
   const navigate = Digit.Hooks.useCustomNavigate();
+  const [searchParams] = useSearchParams();
   const loggedInUuid = Digit.UserService.getUser()?.info?.uuid;
 
   // Initialize family members list: Read from sessionStorage or seed with logged-in user
@@ -156,13 +158,23 @@ const FamilyMemberAdded = ({ config, onSelect }) => {
     });
   };
 
+  const getProfileDetailsUrl = (memberId, mode) => {
+    const params = new URLSearchParams(searchParams);
+    if (memberId) params.set("member", memberId);
+    else params.delete("member");
+    if (mode) params.set("mode", mode);
+    else params.delete("mode");
+    const query = params.toString();
+    return `${PROFILE_ROUTES.PROFILE_CREATE_FAMILY}/profileDetails${query ? `?${query}` : ""}`;
+  };
+
   // View opens the Create Family steps in read-only view mode for that member
   const handleViewMember = (member, isApplicant) =>
-    navigate(isApplicant ? `${PROFILE_ROUTES.PROFILE_CREATE_FAMILY}/profileDetails?mode=view` : `${PROFILE_ROUTES.PROFILE_CREATE_FAMILY}/profileDetails?member=${member.userUuid}&mode=view`);
+    navigate(getProfileDetailsUrl(isApplicant ? null : member.userUuid, "view"));
 
   // Edit re-opens the Create Family steps for that member; their saved details are prefilled from the flow data
   const handleEditMember = (member, isApplicant) =>
-    navigate(isApplicant ? `${PROFILE_ROUTES.PROFILE_CREATE_FAMILY}/profileDetails` : `${PROFILE_ROUTES.PROFILE_CREATE_FAMILY}/profileDetails?member=${member.userUuid}`);
+    navigate(getProfileDetailsUrl(isApplicant ? null : member.userUuid));
 
   // Table column specifications conforming to Digit UI <Table>
   const columns = useMemo(() => [
@@ -266,7 +278,8 @@ const FamilyMemberAdded = ({ config, onSelect }) => {
       onSelect(config.key, {});
       return;
     }
-    navigate(`${PROFILE_ROUTES.PROFILE_CREATE_FAMILY}/previewDetails`);
+    const query = searchParams.toString();
+    navigate(`${PROFILE_ROUTES.PROFILE_CREATE_FAMILY}/previewDetails${query ? `?${query}` : ""}`);
   };
 
   if (!members.length) return <Loader />;
@@ -326,7 +339,7 @@ const FamilyMemberAdded = ({ config, onSelect }) => {
           onSuccess={({ verifiedMember }) => {
             setShowAddMemberModal(false);
             // Pass verifiedMember in router state so mobile is prefilled & locked without storing PII in sessionStorage
-            navigate(`${PROFILE_ROUTES.PROFILE_CREATE_FAMILY}/profileDetails?member=${verifiedMember?.userUuid}`, {
+            navigate(getProfileDetailsUrl(verifiedMember?.userUuid), {
               state: { verifiedMember },
             });
           }}

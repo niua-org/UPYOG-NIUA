@@ -875,6 +875,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
           <AvatarUpload
             imageUrl={photoThumb}
             name={form.name}
+            t={t}
             onCameraClick={isViewMode ? undefined : () => setShowUploadDrawer(true)}
           />
           <div className="create-profile-photo-details">

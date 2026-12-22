@@ -252,7 +252,7 @@ const ProfileDetails = () => {
 
         {!user?.isIdentityVerified && (
           <div className="profile-aadhaar-prompt">
-            <p>{t("ERR_PROFILE_NOT_AADHAAR_VERIFIED")}</p>
+            <p>{t("PROFILE_AADHAAR_VERIFICATION")}</p>
             <button type="button" onClick={() => setShowVerifyModal(true)}>
               {t("CLICK_TO_VERIFY_AADHAAR")}
             </button>

@@ -19,7 +19,7 @@
 
 import React, { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useLocation } from "react-router-dom";
+import { useLocation, useSearchParams } from "react-router-dom";
 import {
   Card,
   CardHeader,
@@ -39,7 +39,17 @@ const FoundFamily = () => {
   const { t } = useTranslation();
   const navigate = Digit.Hooks.useCustomNavigate();
   const tenantId = Digit.ULBService.getCitizenCurrentTenant(true) || Digit.ULBService.getCurrentTenantId();
-  const locationState = useLocation().state || {};
+  const location = useLocation();
+  const [searchParams] = useSearchParams();
+  const locationState = location.state || {};
+  const getProfileDetailsUrl = (mode) => {
+    const params = new URLSearchParams(searchParams);
+    params.set("flow", "join");
+    if (mode) params.set("mode", mode);
+    else params.delete("mode");
+    const query = params.toString();
+    return `${PROFILE_ROUTES.PROFILE_CREATE_FAMILY}/profileDetails${query ? `?${query}` : ""}`;
+  };
 
   // Retrieve cached join session state from sessionStorage as fallback
   const storedJoinData = useMemo(() => {
@@ -72,12 +82,12 @@ const FoundFamily = () => {
 
   // View entire form in read-only mode
   const handleViewApplicant = () => {
-    navigate(`${PROFILE_ROUTES.PROFILE_CREATE_FAMILY}/profileDetails?flow=join&mode=view`);
+    navigate(getProfileDetailsUrl("view"));
   };
 
   // Edit form starting from personal details step
   const handleEditApplicant = () => {
-    navigate(`${PROFILE_ROUTES.PROFILE_CREATE_FAMILY}/profileDetails?flow=join`);
+    navigate(getProfileDetailsUrl());
   };
 
   // Head of family display summary fields

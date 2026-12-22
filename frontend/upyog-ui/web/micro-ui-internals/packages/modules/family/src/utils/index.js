@@ -143,14 +143,14 @@ export const ProfilePhoto = ({ photo, name }) => {
 };
 
 // Avatar (photo or initials) with camera button — used in EditProfile
-export const AvatarUpload = ({ imageUrl, name, onCameraClick }) => (
+export const AvatarUpload = ({ imageUrl, name, onCameraClick, t }) => (
   <div className="edit-profile-avatar-wrap">
     {imageUrl ? (
       <img src={imageUrl} alt={name} className="profile-details-photo" />
     ) : (
       <div className="profile-details-photo-placeholder">{getInitials(name) || "?"}</div>
     )}
-    <button type="button" className="edit-profile-camera-btn" onClick={onCameraClick} title="Update Profile Photo">
+    <button type="button" className="edit-profile-camera-btn" onClick={onCameraClick} title={t("PROFILE_UPDATE_PROFILE_PHOTO")}>
       <CameraIcon />
     </button>
   </div>
@@ -170,7 +170,7 @@ export const FormField = ({ label, labelSuffix, required, error, t, children, st
 );
 
 
-export const Field = ({ label, value, fieldKey, tenantId }) => {
+export const Field = ({ label, value, fieldKey, tenantId, t }) => {
   const isDoc = fieldKey === "COMMON_ADDRESS_PROOF";
   return (
     <div>
@@ -179,7 +179,7 @@ export const Field = ({ label, value, fieldKey, tenantId }) => {
         <div
           onClick={() => openDocument(value, tenantId)}
           style={{ cursor: "pointer", display: "inline-block", marginTop: 4 }}
-          title="Click to view document"
+          title={t("PROFILE_CLICK_TO_VIEW_DOCUMENT")}
         >
           <PDFSvg width={28} height={28} />
         </div>

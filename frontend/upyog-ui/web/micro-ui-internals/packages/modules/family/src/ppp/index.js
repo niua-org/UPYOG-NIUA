@@ -73,8 +73,21 @@ const FamilyCreate = ({ parentRoute }) => {
   const [draftSaveError, setDraftSaveError] = useState("");
 
   useEffect(() => {
+    if (!requestedDraftId && draftIdRef.current) {
+      const nextParams = new URLSearchParams(search);
+      nextParams.set("draftId", draftIdRef.current);
+      setDraftReady(true);
+      navigate(`${pathname}?${nextParams.toString()}`, { replace: true });
+      return undefined;
+    }
+
     if (!requestedDraftId && !shouldDiscoverDraft) {
-      draftIdRef.current = null;
+      setDraftReady(true);
+      setDraftLoadError("");
+      return undefined;
+    }
+
+    if (requestedDraftId && requestedDraftId === draftIdRef.current) {
       setDraftReady(true);
       setDraftLoadError("");
       return undefined;
@@ -98,33 +111,56 @@ const FamilyCreate = ({ parentRoute }) => {
     if (draftLookupPromiseRef.current?.key !== lookupKey) {
       draftLookupPromiseRef.current = {
         key: lookupKey,
-        promise: Digit.FamilyService.searchDrafts({
-          tenantId,
-          businessService: "FAMILY_ID",
-          moduleName: "family",
-          status: "ACTIVE",
-          offset: 0,
-          limit: 100,
-          sortBy: "lastModifiedTime",
-          sortOrder: "DESC",
-        }),
+        promise: (async () => {
+          const limit = 100;
+          let offset = 0;
+          while (true) {
+            const response = await Digit.FamilyService.searchDrafts({
+              tenantId,
+              businessService: "FAMILY_ID",
+              moduleName: "family",
+              status: "ACTIVE",
+              offset,
+              limit,
+              sortBy: "lastModifiedTime",
+              sortOrder: "DESC",
+            });
+            const drafts = Array.isArray(response?.items)
+              ? response.items
+              : Array.isArray(response?.Drafts)
+                ? response.Drafts
+                : [];
+            const draft = requestedDraftId
+              ? drafts.find((item) => (item?.draftId || item?.id) === requestedDraftId)
+              : drafts.find((item) => item?.draftData?.flow === "CREATE");
+            if (draft || !requestedDraftId || drafts.length < limit) return draft;
+            offset += limit;
+          }
+        })(),
       };
     }
 
     draftLookupPromiseRef.current.promise.then((response) => {
       if (!active) return;
-      const drafts = response?.items || response?.Drafts || [];
-      const draft = requestedDraftId
-        ? drafts.find((item) => (item?.draftId || item?.id) === requestedDraftId)
-        : drafts.find((item) => item?.draftData?.flow === "CREATE");
+      const draft = response;
       if (!draft && !requestedDraftId) {
         draftLookupCompletedKeyRef.current = lookupKey;
         setDraftReady(true);
         return;
       }
-      if (!draft?.draftData) throw new Error(`Family ID draft ${requestedDraftId} was not found`);
+      if (!draft?.draftData) throw new Error("Family ID draft was not found");
 
       const savedData = draft.draftData;
+      const requestedFlow = searchParams.get("flow");
+      const expectedFlow =
+        requestedFlow === "join" || (!requestedFlow && isJoinFlow)
+          ? "JOIN"
+          : requestedFlow === "create"
+            ? "CREATE"
+            : null;
+      if (expectedFlow && savedData.flow !== expectedFlow) {
+        throw new Error(`Expected ${expectedFlow} flow but found ${savedData.flow}`);
+      }
       const restoredDraftId = draft.draftId || draft.id;
       if (!restoredDraftId) throw new Error("Draft Service returned a Family ID draft without an identifier");
       draftIdRef.current = restoredDraftId;
@@ -155,11 +191,10 @@ const FamilyCreate = ({ parentRoute }) => {
       if (!active) return;
       console.error("Unable to restore Family ID draft:", error);
       draftLookupCompletedKeyRef.current = lookupKey;
-      const message = error?.response?.data?.Errors?.[0]?.message || error?.message || String(error);
       if (requestedDraftId) {
-        setDraftLoadError(message);
+        setDraftLoadError("FAMILY_DRAFT_RESUME_FAILED");
       } else {
-        setDraftSaveError(message);
+        setDraftSaveError("CS_SOMETHING_WENT_WRONG");
         setDraftReady(true);
       }
     });
@@ -225,7 +260,7 @@ const FamilyCreate = ({ parentRoute }) => {
           }
         } catch (error) {
           console.error("Unable to save Family ID draft:", error);
-          setDraftSaveError(error?.response?.data?.Errors?.[0]?.message || error?.message || String(error));
+          setDraftSaveError("CS_SOMETHING_WENT_WRONG");
         }
       });
     }, 1000);
@@ -348,7 +383,7 @@ const FamilyCreate = ({ parentRoute }) => {
     return <Loader />;
   }
   if (!draftReady) return <Loader />;
-  if (draftLoadError) return <div role="alert">{draftLoadError}</div>;
+  if (draftLoadError) return <div role="alert">{t(draftLoadError)}</div>;
 
   commonFields = createfamilyconfig
     .filter((group) => !isJoinFlow || !group.body.some((step) => ["familyMembers", "selfAttested", "submitFamily"].includes(step.route)));
@@ -360,7 +395,7 @@ const FamilyCreate = ({ parentRoute }) => {
 
   return (
     <React.Fragment>
-    {draftSaveError && <div role="alert">{draftSaveError}</div>}
+    {draftSaveError && <div role="alert">{t(draftSaveError)}</div>}
     <Timeline config={config} />
     <Routes>
       {config.map((routeObj, index) => {

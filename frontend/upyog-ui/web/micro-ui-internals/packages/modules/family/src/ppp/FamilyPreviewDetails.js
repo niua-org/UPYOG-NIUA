@@ -51,6 +51,17 @@ const FamilyPreviewDetails = ({ formData, onUpdate }) => {
   const { t } = useTranslation();
   const [searchParams] = useSearchParams();
   const navigate = Digit.Hooks.useCustomNavigate();
+  const buildProfileDetailsUrl = (memberId, mode) => {
+    const params = new URLSearchParams(searchParams);
+    if (isJoinFlow) params.set("flow", "join");
+    else params.delete("flow");
+    if (memberId) params.set("member", memberId);
+    else params.delete("member");
+    if (mode) params.set("mode", mode);
+    else params.delete("mode");
+    const query = params.toString();
+    return `${PROFILE_ROUTES.PROFILE_CREATE_FAMILY}/profileDetails${query ? `?${query}` : ""}`;
+  };
   const isViewMode = searchParams.get("mode") === "view";
   const [joinSession] = useState(() => {
     try {
@@ -134,20 +145,12 @@ const FamilyPreviewDetails = ({ formData, onUpdate }) => {
 
   const handleViewMember = (member) => {
     const isApplicant = member.userUuid === loggedInUuid;
-    navigate(
-      isApplicant
-        ? `${PROFILE_ROUTES.PROFILE_CREATE_FAMILY}/profileDetails?mode=view`
-        : `${PROFILE_ROUTES.PROFILE_CREATE_FAMILY}/profileDetails?member=${member.userUuid}&mode=view`
-    );
+    navigate(buildProfileDetailsUrl(isApplicant ? (isJoinFlow ? currentMemberUuid : null) : member.userUuid, "view"));
   };
 
   const handleEditMember = (member) => {
     const isApplicant = member.userUuid === loggedInUuid;
-    navigate(
-      isApplicant
-        ? `${PROFILE_ROUTES.PROFILE_CREATE_FAMILY}/profileDetails`
-        : `${PROFILE_ROUTES.PROFILE_CREATE_FAMILY}/profileDetails?member=${member.userUuid}`
-    );
+    navigate(buildProfileDetailsUrl(isApplicant ? (isJoinFlow ? currentMemberUuid : null) : member.userUuid));
   };
 
   const handlePreview = async () => {
@@ -375,8 +378,8 @@ const FamilyPreviewDetails = ({ formData, onUpdate }) => {
                     <span className="family-preview-member-relation">{applicantRelationship}</span>
                   </>
                 }
-                onView={() => navigate(`${PROFILE_ROUTES.PROFILE_CREATE_FAMILY}/profileDetails?flow=join&mode=view`)}
-                onEdit={() => navigate(`${PROFILE_ROUTES.PROFILE_CREATE_FAMILY}/profileDetails?flow=join`)}
+                onView={() => navigate(buildProfileDetailsUrl(currentMemberUuid, "view"))}
+                onEdit={() => navigate(buildProfileDetailsUrl(currentMemberUuid))}
                 defaultExpanded
               >
                 {userLoading ? <Loader /> : <FamilyMemberDetailsContent formData={joinerParams} />}
@@ -517,7 +520,7 @@ const FamilyPreviewDetails = ({ formData, onUpdate }) => {
           onClose={() => setShowAddMemberModal(false)}
           onSuccess={({ verifiedMember }) => {
             setShowAddMemberModal(false);
-            navigate(`${PROFILE_ROUTES.PROFILE_CREATE_FAMILY}/profileDetails?member=${verifiedMember?.userUuid}`, {
+            navigate(buildProfileDetailsUrl(verifiedMember?.userUuid), {
               state: { verifiedMember },
             });
           }}

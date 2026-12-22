@@ -778,6 +778,10 @@ const buildUserActionCards = (aggregateData, t, navigate, tenantId, handlers = {
         onClick: () => {
           if (draft?.businessService === "FAMILY_ID") {
             const draftId = draft?.draftId || draft?.id;
+            if (!draftId) {
+              console.error("Unable to resume Family ID draft without a draft identifier:", draft);
+              return;
+            }
             navigate(`/upyog-ui/citizen/family/create-family/info?draftId=${encodeURIComponent(draftId)}`);
           } else if (draft?.redirectUrl) {
             navigate(draft.redirectUrl.replace("/digit-ui/", "/upyog-ui/"));
