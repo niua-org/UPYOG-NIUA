@@ -33,6 +33,7 @@ import org.springframework.util.CollectionUtils;
 
 import lombok.extern.slf4j.Slf4j;
 
+/** Orchestrates PET registration, workflow updates and caller-scoped application searches. */
 @Slf4j
 @Service
 public class PetRegistrationService {
@@ -148,7 +149,8 @@ public class PetRegistrationService {
 		}
 		requireTenantId(petApplicationSearchCriteria);
 		petApplicationSearchCriteria.setUserUuids(null);
-		prepareSearchCriteria(petApplicationSearchCriteria, requestInfo);
+		petApplicationSearchCriteria.setSearchFiltersPrepared(false);
+		prepareSearchCriteria(petApplicationSearchCriteria, requestInfo, true);
 		List<PetRegistrationApplication> applications = petRegistrationRepository
 				.getApplications(petApplicationSearchCriteria);
 
@@ -209,22 +211,39 @@ public class PetRegistrationService {
 
 	/** Applies caller scoping, pagination and mobile-to-user lookup once per search. */
 	private void prepareSearchCriteria(PetApplicationSearchCriteria criteria, RequestInfo requestInfo) {
+		prepareSearchCriteria(criteria, requestInfo, false);
+	}
+
+	/** Prepares search filters and disables pagination for detail requests with explicit keys. */
+	private void prepareSearchCriteria(PetApplicationSearchCriteria criteria, RequestInfo requestInfo,
+			boolean detailSearch) {
 		if (criteria.isSearchFiltersPrepared()) {
 			return;
 		}
 		scopeCitizenSearchCriteria(criteria, requestInfo);
-		applyPaginationDefaults(criteria);
+		if (detailSearch) {
+			criteria.setLimit(null);
+			criteria.setOffset(null);
+		} else {
+			applyPaginationDefaults(criteria);
+		}
 		identityService.applyMobileUserFilter(criteria, requestInfo);
 		criteria.setSearchFiltersPrepared(true);
 	}
 
-	/** Restricts citizen searches to the caller's applications. */
+	/** Restricts citizen searches to the authenticated caller and their legacy mobile matches. */
 	private void scopeCitizenSearchCriteria(PetApplicationSearchCriteria criteria, RequestInfo requestInfo) {
 		User caller = requestInfo != null ? requestInfo.getUserInfo() : null;
+		criteria.setCitizenOwnerUuid(null);
+		criteria.setCitizenOwnerMobile(null);
 		if (!isCitizen(caller)) {
 			return;
 		}
+		if (StringUtils.isBlank(caller.getUuid())) {
+			throw new CustomException("UNAUTHORIZED_USER_UUID", "Caller UUID is required for citizen search");
+		}
 		criteria.setCitizenOwnerUuid(caller.getUuid());
+		criteria.setCitizenOwnerMobile(StringUtils.trimToNull(caller.getMobileNumber()));
 		criteria.setMobileNumber(null);
 	}
 

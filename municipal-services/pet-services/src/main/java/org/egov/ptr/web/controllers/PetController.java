@@ -94,7 +94,8 @@ public class PetController {
 
 
 	/**
-	 * Handles searching for full pet registration applications. The application number or ids are mandatory.
+	 * Handles searching for full pet registration applications. The application number or ids are mandatory;
+	 * all requested matches are returned without pagination.
 	 *
 	 * @param requestInfoWrapper           The request containing metadata.
 	 * @param petApplicationSearchCriteria The search criteria carrying applicationNumber or ids.

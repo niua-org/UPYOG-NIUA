@@ -19,6 +19,7 @@ import org.egov.common.contract.request.User;
 import org.egov.ptr.config.PetConfiguration;
 import org.egov.ptr.repository.ServiceRequestRepository;
 import org.egov.ptr.user.model.AddressResponse;
+import org.egov.ptr.user.model.AddressSearchRequest;
 import org.egov.ptr.user.model.AddressV2;
 import org.egov.ptr.user.model.CitizenSearchResponse;
 import org.egov.ptr.user.model.CitizenUser;
@@ -265,6 +266,19 @@ class UserIdentityResolutionServiceTest {
 		assertThatThrownBy(() -> service.resolveOrCreateAddressId(RequestInfo.builder().build(), 99L, "user-1", null,
 				"pg.citya", true)).isInstanceOf(CustomException.class)
 				.extracting(ex -> ((CustomException) ex).getCode()).isEqualTo(PTRConstants.INVALID_ADDRESS_ID);
+	}
+
+	@Test
+	void resolveOrCreateAddressId_ownsAddressFromAnotherCityWithoutTenantFilter() {
+		AddressResponse response = AddressResponse.builder().address(List.of(AddressV2.builder().id(7L)
+				.tenantId("pg.cityb").build())).build();
+		when(serviceRequestRepository.fetchResult(any(), any()))
+				.thenReturn(Optional.of(objectMapper.convertValue(response, Map.class)));
+
+		assertThat(service.resolveOrCreateAddressId(RequestInfo.builder().build(), 7L, "user-1", null,
+				"pg.citya", true)).isEqualTo(7L);
+		verify(serviceRequestRepository).fetchResult(any(), argThat(request -> request instanceof AddressSearchRequest address
+				&& "user-1".equals(address.getUuid()) && address.getTenantId() == null));
 	}
 
 	/** Missing address id creates the address when auto-create is enabled. */

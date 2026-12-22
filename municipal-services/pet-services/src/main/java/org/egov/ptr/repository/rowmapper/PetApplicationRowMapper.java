@@ -101,6 +101,7 @@ public class PetApplicationRowMapper implements ResultSetExtractor<List<PetRegis
 		return new ArrayList<>(petRegistrationApplicationMap.values());
 	}
 
+	/** Parses application-only JSONB contact data without silently discarding invalid data. */
 	private Map<String, Object> parseAdditionalInfo(String json) throws SQLException {
 		if (json == null || json.isBlank()) {
 			return null;
@@ -112,6 +113,7 @@ public class PetApplicationRowMapper implements ResultSetExtractor<List<PetRegis
 		}
 	}
 
+	/** Reads a SQL nullable bigint while preserving null instead of JDBC's zero default. */
 	private Long getNullableLong(ResultSet rs, String column) throws SQLException {
 		long value = rs.getLong(column);
 		return rs.wasNull() ? null : value;

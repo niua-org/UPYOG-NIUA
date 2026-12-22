@@ -151,7 +151,7 @@ public class UserIdentityResolutionService {
 	public Long resolveOrCreateAddressId(RequestInfo requestInfo, Long existingAddressId, String userUuid,
 			AddressV2 addressInput, String tenantId, boolean autoCreateFlag) {
 		if (existingAddressId != null) {
-			verifyAddressOwnership(requestInfo, userUuid, tenantId, existingAddressId);
+			verifyAddressOwnership(requestInfo, userUuid, existingAddressId);
 			return existingAddressId;
 		}
 		if (!autoCreateFlag || addressInput == null || StringUtils.isBlank(userUuid)) {
@@ -258,12 +258,12 @@ public class UserIdentityResolutionService {
 	}
 
 	/** Rejects an address reference that does not belong to the resolved citizen. */
-	private void verifyAddressOwnership(RequestInfo requestInfo, String userUuid, String tenantId, Long addressId) {
+	private void verifyAddressOwnership(RequestInfo requestInfo, String userUuid, Long addressId) {
 		if (StringUtils.isBlank(userUuid)) {
 			throw new CustomException(PTRConstants.INVALID_ADDRESS_ID, PTRConstants.INVALID_ADDRESS_ID_MESSAGE);
 		}
 		AddressSearchRequest searchRequest = AddressSearchRequest.builder().requestInfo(requestInfo).uuid(userUuid)
-				.tenantId(tenantId).build();
+				.build();
 		boolean owned = searchAddresses(searchRequest).stream().anyMatch(addr -> addressId.equals(addr.getId()));
 		if (!owned) {
 			throw new CustomException(PTRConstants.INVALID_ADDRESS_ID, PTRConstants.INVALID_ADDRESS_ID_MESSAGE);

@@ -85,4 +85,47 @@ class PetApplicationQueryBuilderTest {
 		assertThat(query).contains("(ptr.mobilenumber = ? OR ptr.user_uuid IN (").doesNotContain("u-1");
 		assertThat(params).containsExactly("9876543210", "u-1", "u-2");
 	}
+
+	@Test
+	void citizenOwnerFilter_matchesLegacyMobileOnlyWhenUserUuidIsNull() {
+		List<Object> params = new ArrayList<>();
+		String query = builder.getPetApplicationSearchQuery(PetApplicationSearchCriteria.builder()
+				.tenantId("pg.test").citizenOwnerUuid("citizen").citizenOwnerMobile("9876543210").build(), params);
+
+		assertThat(query).contains("(ptr.createdby = ? OR ptr.user_uuid = ? OR (ptr.user_uuid IS NULL AND ptr.mobilenumber = ?))");
+		assertThat(params).containsExactly("pg.test", "citizen", "citizen", "9876543210");
+	}
+
+	@Test
+	void citizenOwnerFilter_withoutMobileStillScopesByUuid() {
+		List<Object> params = new ArrayList<>();
+		String query = builder.getPetApplicationSearchQuery(PetApplicationSearchCriteria.builder()
+				.citizenOwnerUuid("citizen").build(), params);
+
+		assertThat(query).contains("(ptr.createdby = ? OR ptr.user_uuid = ?)").doesNotContain("mobilenumber");
+		assertThat(params).containsExactly("citizen", "citizen");
+	}
+
+	@Test
+	void citizenCountWithPaginationRepeatsLegacyMobileFilterOnlyForTheCountPredicate() {
+		PetApplicationSearchCriteria criteria = PetApplicationSearchCriteria.builder().tenantId("pg.test")
+				.citizenOwnerUuid("citizen").citizenOwnerMobile("9876543210").limit(5).offset(0).build();
+		criteria.setCountCall(true);
+		List<Object> params = new ArrayList<>();
+
+		String query = builder.getPetApplicationSearchQuery(criteria, params);
+
+		assertThat(query).contains("ptr.user_uuid IS NULL AND ptr.mobilenumber = ?").doesNotContain("LIMIT");
+		assertThat(params).containsExactly("pg.test", "citizen", "citizen", "9876543210");
+	}
+
+	@Test
+	void detailKeysWithoutPaginationDoNotTruncateRequestedMatches() {
+		List<Object> params = new ArrayList<>();
+		String query = builder.getPetApplicationSearchQuery(PetApplicationSearchCriteria.builder()
+				.tenantId("pg.test").listOfApplicationNumbers(List.of("PT-1", "PT-2")).build(), params);
+
+		assertThat(query).contains("ptr.applicationnumber IN ( ?, ?)").doesNotContain("LIMIT", "OFFSET", "page_ids");
+		assertThat(params).containsExactly("pg.test", "PT-1", "PT-2");
+	}
 }

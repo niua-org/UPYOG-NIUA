@@ -29,6 +29,7 @@ import org.springframework.util.StringUtils;
 
 import lombok.extern.slf4j.Slf4j;
 
+/** Validates PET registration input and referenced master data. */
 @Slf4j
 @Component
 public class PetApplicationValidator {
@@ -58,6 +59,7 @@ public class PetApplicationValidator {
 		isMobileNumberValid(petRegistrationRequest.getPetRegistrationApplications().get(0).getMobileNumber());
 	}
 
+	/** Rejects invalid applicant dates of birth and dates in the future. */
 	private void validateApplicantDob(String dob) {
 		try {
 			if (LocalDate.parse(dob).isAfter(LocalDate.now())) {

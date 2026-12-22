@@ -9,6 +9,7 @@ import org.springframework.util.ObjectUtils;
 import java.util.ArrayList;
 import java.util.List;
 
+/** Builds tenant-scoped PET application queries and distinct application counts. */
 @Component
 public class PetApplicationQueryBuilder {
 
@@ -166,7 +167,7 @@ public class PetApplicationQueryBuilder {
 	/**
 	 * Adds an owner predicate when a citizen search has been scoped to a user.
 	 *
-	 * @param criteria search criteria containing the internal owner UUID
+	 * @param criteria search criteria containing the authenticated owner UUID and mobile
 	 * @param query query being built
 	 * @param preparedStmtList receives the owner UUID parameters
 	 */
@@ -176,9 +177,14 @@ public class PetApplicationQueryBuilder {
 			return;
 		}
 		addClauseIfRequired(query, preparedStmtList);
-		query.append(" (ptr.createdby = ? OR ptr.user_uuid = ?) ");
+		query.append(" (ptr.createdby = ? OR ptr.user_uuid = ?");
 		preparedStmtList.add(criteria.getCitizenOwnerUuid());
 		preparedStmtList.add(criteria.getCitizenOwnerUuid());
+		if (StringUtils.isNotBlank(criteria.getCitizenOwnerMobile())) {
+			query.append(" OR (ptr.user_uuid IS NULL AND ptr.mobilenumber = ?)");
+			preparedStmtList.add(criteria.getCitizenOwnerMobile());
+		}
+		query.append(") ");
 	}
 
 	/**

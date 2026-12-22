@@ -17,8 +17,11 @@ import org.junit.jupiter.api.BeforeEach;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 
 import org.egov.common.contract.request.RequestInfo;
+import org.egov.common.contract.request.Role;
+import org.egov.common.contract.request.User;
 import org.egov.ptr.config.PetConfiguration;
 import org.egov.ptr.models.PetApplicationSearchCriteria;
 import org.egov.ptr.models.PetRegistrationApplication;
@@ -110,6 +113,73 @@ class PetRegistrationServiceTest {
 
         assertThat(result).containsExactly(full);
         verify(identityService).enrich(anyList(), any(), eq(false));
+    }
+
+    @Test
+    void citizenSearchScopesLegacyMobileFromAuthenticatedCallerForListAndCount() {
+        RequestInfo request = citizen("citizen", "9876543210");
+        PetApplicationSearchCriteria criteria = PetApplicationSearchCriteria.builder().tenantId("pg.amritsar")
+                .mobileNumber("1111111111").build();
+        when(petRegistrationRepository.getApplications(criteria)).thenReturn(Collections.emptyList());
+        when(petRegistrationRepository.getApplicationCount(criteria)).thenReturn(3);
+
+        assertThat(petRegistrationService.searchPtrApplications(request, criteria)).isEmpty();
+        assertThat(petRegistrationService.countPtrApplications(request, criteria)).isEqualTo(3);
+
+        assertThat(criteria.getCitizenOwnerUuid()).isEqualTo("citizen");
+        assertThat(criteria.getCitizenOwnerMobile()).isEqualTo("9876543210");
+        assertThat(criteria.getMobileNumber()).isNull();
+    }
+
+    @Test
+    void detailSearchDoesNotTruncateRequestedKeysAndUsesAuthenticatedLegacyMobile() {
+        RequestInfo request = citizen("citizen", "9876543210");
+        List<String> ids = IntStream.rangeClosed(1, 75).mapToObj(i -> "id-" + i).toList();
+        PetApplicationSearchCriteria criteria = PetApplicationSearchCriteria.builder().tenantId("pg.amritsar")
+                .ids(ids).limit(1).offset(2).build();
+        List<PetRegistrationApplication> applications = IntStream.rangeClosed(1, 75)
+                .mapToObj(i -> PetRegistrationApplication.builder().applicationNumber("PT-" + i).build()).toList();
+        when(petRegistrationRepository.getApplications(criteria)).thenAnswer(invocation -> {
+            assertThat(criteria.getLimit()).isNull();
+            assertThat(criteria.getOffset()).isNull();
+            assertThat(criteria.getCitizenOwnerMobile()).isEqualTo("9876543210");
+            return applications;
+        });
+        when(identityService.isVisibleToCitizen(any(), any())).thenAnswer(invocation -> true);
+
+        assertThat(petRegistrationService.detailSearchPtrApplications(request, criteria)).hasSize(75);
+        assertThat(criteria.getIds()).hasSize(75);
+        verify(identityService).isVisibleToCitizen(eq(request.getUserInfo()), eq(applications.get(0)));
+    }
+
+    @Test
+    void detailSearchIgnoresPaginationForApplicationNumbersAfterAListSearch() {
+        List<String> numbers = IntStream.rangeClosed(1, 60).mapToObj(i -> "PT-" + i).toList();
+        PetApplicationSearchCriteria criteria = PetApplicationSearchCriteria.builder().tenantId("pg.amritsar")
+                .listOfApplicationNumbers(numbers).limit(1).offset(1).build();
+        when(petRegistrationRepository.getApplications(criteria)).thenReturn(Collections.emptyList());
+        petRegistrationService.searchPtrApplications(RequestInfo.builder().build(), criteria);
+
+        assertThat(petRegistrationService.detailSearchPtrApplications(RequestInfo.builder().build(), criteria)).isEmpty();
+        assertThat(criteria.getLimit()).isNull();
+        assertThat(criteria.getOffset()).isNull();
+        assertThat(criteria.getListOfApplicationNumbers()).hasSize(60);
+    }
+
+    @Test
+    void citizenSearchWithoutUuidDoesNotFallBackToUnrestrictedQueries() {
+        RequestInfo request = citizen(null, "9876543210");
+        PetApplicationSearchCriteria criteria = PetApplicationSearchCriteria.builder().tenantId("pg.amritsar").build();
+
+        assertThatThrownBy(() -> petRegistrationService.searchPtrApplications(request, criteria))
+                .isInstanceOf(CustomException.class)
+                .extracting(ex -> ((CustomException) ex).getCode()).isEqualTo("UNAUTHORIZED_USER_UUID");
+        verify(petRegistrationRepository, never()).getApplications(any());
+    }
+
+    private RequestInfo citizen(String uuid, String mobile) {
+        return RequestInfo.builder().userInfo(User.builder().uuid(uuid).mobileNumber(mobile)
+                .roles(List.of(Role.builder().code("CITIZEN").build())).build()).build();
     }
 
     @Test

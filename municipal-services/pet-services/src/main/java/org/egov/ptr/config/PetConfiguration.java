@@ -16,6 +16,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
 import org.springframework.stereotype.Component;
 
+/** External service, messaging, workflow and PET feature settings. */
 @Import({ TracerConfiguration.class })
 @Getter
 @AllArgsConstructor
