@@ -16,10 +16,12 @@
 
   // Map each States value to an avatar emotion key
   const STATE_TO_EMOTION = {
-    IDLE:       'idle',
-    LISTENING:  'listening',
-    PROCESSING: 'thinking',
-    SPEAKING:   'talking',
+    IDLE:             'idle',
+    LISTENING:        'listening',
+    PROCESSING:       'thinking',
+    GENERATING_VOICE: 'thinking',
+    SPEAKING:         'talking',
+    PAUSED_CHECK:     'listening',
   };
 
   // ── Internal state ─────────────────────────────────────────────────────────
@@ -229,6 +231,11 @@
       }
 
       switchEmotion(emotion, false);
+      if (labelEl && stateKey === 'GENERATING_VOICE') {
+        labelEl.textContent = 'Converting to voice…';
+      } else if (labelEl && stateKey === 'PROCESSING') {
+        labelEl.textContent = EMOTION_LABELS.thinking;
+      }
     };
     return true;
   }
