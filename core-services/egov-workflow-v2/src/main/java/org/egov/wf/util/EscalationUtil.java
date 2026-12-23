@@ -103,6 +103,7 @@ public class EscalationUtil {
         if(day == null)
             return null;
 
+        // Sonar java:S2153 (baseline export): "Remove the boxing to \"Double\"." — same numeric result.
         return (long) (day * 24 * 60 * 60 * 1000);
     }
 

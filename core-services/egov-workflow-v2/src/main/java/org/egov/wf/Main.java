@@ -31,6 +31,7 @@ public class Main {
 
     @Bean
     public ObjectMapper objectMapper(){
+        // Sonar java:S1874: "Remove this use of \"configure\"; it is deprecated."
         return new ObjectMapper()
                 .enable(MapperFeature.ACCEPT_CASE_INSENSITIVE_PROPERTIES)
                 .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
@@ -38,6 +39,7 @@ public class Main {
                 .setTimeZone(TimeZone.getTimeZone(timeZone));
     }
 
+    // Sonar java:S1130: superfluous "throws Exception" — body does not throw checked exceptions.
     public static void main(String[] args) {
         SpringApplication.run(Main.class, args);
     }

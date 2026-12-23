@@ -86,6 +86,7 @@ public class BusinessMasterService {
 
 
     private void evictAllCacheValues(String cacheName) {
+        // Sonar java:S2259: "getCache()\" can return null." Explicit Cache type per review (not var).
         Cache cache = cacheManager.getCache(cacheName);
         if (cache != null) {
             cache.clear();
