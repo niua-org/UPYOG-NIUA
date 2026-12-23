@@ -397,7 +397,11 @@ const jsPdfGeneratorForTable = async ({ breakPageLimit = null, tenantId, logo, n
   let Hind = pdfFonts[locale] || pdfFonts["Hind"];
   pdfMake.fonts = { Hind: { ...Hind } };
   const generatedPDF = pdfMake.createPdf(dd);
-  downloadPDFFileUsingBase64(generatedPDF, "acknowledgement.pdf");
+  let ack = "acknowledgement.pdf";
+  if (applicationNumber !== undefined && applicationNumber.split("-")[1] === "EW") {
+    ack = "Ewaste-AckForm.pdf";
+  }
+  downloadPDFFileUsingBase64(generatedPDF, ack);
 };
 
 

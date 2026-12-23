@@ -251,6 +251,7 @@ const Urls = {
   ew: {
     create: "/ewaste-services/ewaste-request/_create",
     search: "/ewaste-services/ewaste-request/_search",
+    detailSearch: "/ewaste-services/ewaste-request/_detailsearch",
     update: "/ewaste-services/ewaste-request/_update",
   },
 

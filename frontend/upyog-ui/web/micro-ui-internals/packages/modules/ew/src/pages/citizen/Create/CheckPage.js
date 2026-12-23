@@ -6,6 +6,7 @@ import {
   CardText,
   CheckBox,
   LinkButton,
+  ProfileUpdateConsentModal,
   Row,
   StatusTable,
   SubmitBar,
@@ -13,7 +14,7 @@ import {
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { checkForNA, getFixedFilename } from "../../../utils";
+import { checkForNA, getFixedFilename, isApplicantDetailsModified } from "../../../utils";
 import Timeline from "../../../components/EWASTETimeline";
 import ApplicationTable from "../../../components/inbox/ApplicationTable";
 
@@ -44,7 +45,7 @@ const ActionButton = ({ jumpTo }) => {
  * @param {Object} props.value Form data containing address, owner, and product details
  * @returns {JSX.Element} Review page with form summary
  */
-const CheckPage = ({ onSubmit, value = {} }) => {
+const CheckPage = ({ onSubmit, value = {}, isSubmitting = false }) => {
   const { t } = useTranslation();
   const navigate = Digit.Hooks.useCustomNavigate();
 
@@ -74,8 +75,20 @@ const CheckPage = ({ onSubmit, value = {} }) => {
       })) || [];
 
   const [agree, setAgree] = useState(false);
+  const [showConsentModal, setShowConsentModal] = useState(false);
   const setdeclarationhandler = () => {
     setAgree(!agree);
+  };
+
+  const userInfo = Digit.UserService.getUser()?.info || {};
+  const isApplicantModified = isApplicantDetailsModified(owner, userInfo);
+
+  const handleSubmitClick = () => {
+    if (isApplicantModified) {
+      setShowConsentModal(true);
+    } else {
+      onSubmit({ updateProfileConsent: false });
+    }
   };
   return (
     <React.Fragment>
@@ -204,8 +217,29 @@ const CheckPage = ({ onSubmit, value = {} }) => {
         </div>
 
         {/* Submit button */}
-        <SubmitBar label={t("EWASTE_COMMON_BUTTON_SUBMIT")} onSubmit={onSubmit} disabled={!agree} />
+        <SubmitBar
+          label={t("EWASTE_COMMON_BUTTON_SUBMIT")}
+          onSubmit={handleSubmitClick}
+          disabled={!agree || isSubmitting}
+        />
       </Card>
+
+      <ProfileUpdateConsentModal
+        t={t}
+        open={showConsentModal}
+        header="EWASTE_TITLE_OWNER_DETAILS"
+        message="CORE_COMMON_UPDATE_PROFILE_CONFIRM"
+        isDisabled={isSubmitting}
+        onClose={() => setShowConsentModal(false)}
+        onDecline={() => {
+          setShowConsentModal(false);
+          onSubmit({ updateProfileConsent: false });
+        }}
+        onConfirm={() => {
+          setShowConsentModal(false);
+          onSubmit({ updateProfileConsent: true });
+        }}
+      />
     </React.Fragment>
   );
 };
