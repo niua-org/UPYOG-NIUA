@@ -448,6 +448,7 @@ def intent_and_ui_node(state: AdvBookingState) -> dict:
             except Exception:
                 return None
 
+        # Delegate temporal extraction, pagination, and local filtering to shared search engine
         return execute_temporal_search(
             state=state,
             service_key="adv_booking",

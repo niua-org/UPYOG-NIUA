@@ -823,6 +823,7 @@ def search_ads(
 
         optimized = []
         for b in bookings:
+            # Derive IST calendar dates and slot bounds so temporal_search can filter locally
             cart_items = [c for c in (b.get("cartDetails") or []) if isinstance(c, dict)]
             cart_dates = sorted({str(c["bookingDate"]).strip() for c in cart_items if c.get("bookingDate")})
             primary_booking_date = (cart_items[0].get("bookingDate") if cart_items else None) or (cart_dates[0] if cart_dates else None)
@@ -830,6 +831,7 @@ def search_ads(
             created_date = None
             if isinstance(created_ms, (int, float)) and created_ms > 0:
                 try:
+                    # Convert epoch ms to IST (+05:30) so createdDate matches local calendar queries
                     created_date = (datetime.utcfromtimestamp(created_ms / 1000.0) + timedelta(hours=5, minutes=30)).strftime("%Y-%m-%d")
                 except Exception:
                     created_date = None
@@ -1461,6 +1463,7 @@ def pgr_search_complaints_raw(
                 "locality": loc_name,
             })
 
+        # Sort newest-first locally so pagination and "latest" queries remain deterministic
         results.sort(key=lambda r: r.get("createdTime") or 0, reverse=True)
         return results[:limit] if limit is not None else results[:4]
     except Exception as e:

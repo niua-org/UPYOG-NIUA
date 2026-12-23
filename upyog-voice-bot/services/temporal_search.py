@@ -54,6 +54,7 @@ def matches_record_filters(record: dict, filters: dict, id_key: str, date_extrac
 def merge_search_filters(extracted: dict, previous_filters: dict, id_key: str, pending_clarify: bool = False) -> Dict[str, Any]:
     """Merges extracted filters with previous context without leaking stale IDs, statuses, or date boundaries."""
     date_keys = ("date_str", "date_from", "date_to")
+    # Reset prior bounds on explicit unfiltered/latest/all requests; otherwise refine previous filters
     is_all_or_latest = any(bool(extracted.get(k)) for k in ("latest_only", "all_bookings", "all_complaints", "all_records"))
     is_refinement = pending_clarify or extracted.get("is_followup") is True or (bool(extracted.get("status") or extracted.get("date_attribute")) and not any(extracted.get(k) for k in date_keys) and not extracted.get(id_key) and not is_all_or_latest)
     if extracted.get("temporal_state") == "unfiltered" and not is_refinement:
@@ -67,6 +68,7 @@ def merge_search_filters(extracted: dict, previous_filters: dict, id_key: str, p
     for k in (*date_keys, "date_attribute", id_key, "status"):
         if extracted.get(k) is not None:
             active[k] = extracted[k]
+    # Exact date takes precedence over any inherited range bounds
     if active.get("date_str"):
         for k in ("date_from", "date_to"):
             active.pop(k, None)
@@ -153,6 +155,7 @@ def execute_temporal_search(
     id_field = sd_cfg.get(f"{prefix}_id_field") or "bookingNo"
     status_field = sd_cfg.get(f"{prefix}_status_field") or "status"
 
+    # Fetch only 1 record for "latest", larger pages when filtering locally, or recent_limit otherwise
     is_latest = bool(extracted.get("latest_only"))
     is_all = any(bool(extracted.get(k)) for k in ("all_bookings", "all_complaints", "all_records"))
     has_filters = any(active_filters.get(k) for k in ("date_str", "date_from", "date_to", id_key, "status"))

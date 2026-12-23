@@ -863,7 +863,7 @@ def handle_pending_initiation_draft_choice(
             empty_draft = get_workflow_reset_draft(target_wf)
             workflows[target_wf].update_state(config_update, {draft_key: empty_draft, "missing_fields": [], "messages": []})
         # Inform user their old draft was discarded before showing the consent/start of the new workflow
-        result = execute_workflow_plugin(target_wf, "start", user_language, phone, session_id, is_authenticated, skip_tts=skip_tts)
+        result = execute_workflow_plugin(target_wf, "start", user_language, phone, session_id, is_authenticated)
         notice = DRAFT_DISCARDED_NEW_MSG.get(user_language, DRAFT_DISCARDED_NEW_MSG["en"])
         result["response"] = notice + result.get("response", "")
         return True, result
@@ -2098,13 +2098,6 @@ def dispatch_chat_request(
         if menu_choice is not None:
             working_input = service_options[menu_choice - 1]
 
-    # 1b. Draft Review Card at Initiation Interception (Continue / Start New / Cancel)
-    is_init_handled, init_resp = handle_pending_initiation_draft_choice(
-        user_input, user_language, phone, session_id, workflows, is_authenticated=is_authenticated, skip_tts=skip_tts
-    )
-    if is_init_handled:
-        return init_resp
-
     # 2. Fast-Path Keyword Matching (bypass expensive LLM call for exact greetings & login queries)
     clean_in = re.sub(r'[\s_]+', ' ', working_input.strip().lower())
     greeting_kws = [k.lower() for k in system_config.get("system_messages", {}).get("greeting", {}).get("keywords", [])]
@@ -2462,6 +2455,7 @@ def dispatch_chat_request(
         return draft_resp
 
     # 10b. Pending Search Clarification (before generic FAQ fallback)
+    # Route follow-up answers (e.g. date/ID clarifications) back into the active search service
     if (
         search_context
         and search_context.get("pending_clarification")
@@ -2526,7 +2520,7 @@ def dispatch_chat_request(
                 empty_draft = get_workflow_reset_draft(target_wf)
                 workflows[target_wf].update_state(config_update, {draft_key: empty_draft, "missing_fields": [], "messages": []})
             clear_pending_interruption(phone)
-            return execute_workflow_plugin(target_wf, "start", user_language, phone, session_id, is_authenticated, skip_tts=skip_tts)
+            return execute_workflow_plugin(target_wf, "start", user_language, phone, session_id, is_authenticated)
 
         # Generic service initiation (e.g. "file a complaint", "register complaint", "book an ad")
         # If an active saved draft exists with real filled fields, present the Draft Review Card.

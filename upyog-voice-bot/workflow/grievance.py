@@ -315,6 +315,7 @@ def intent_and_ui_node(state: GrievanceState):
                 verbose=verbose,
             )
 
+        # Delegate temporal extraction, pagination, and local filtering to shared search engine
         return execute_temporal_search(
             state=state,
             service_key="grievance",

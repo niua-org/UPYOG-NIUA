@@ -23,6 +23,7 @@ def build_temporal_understanding_section(
     tz_name: Optional[str] = None,
 ) -> str:
     """Builds a compact, operation-aware Universal Temporal Understanding prompt block."""
+    # Anchor relative dates (today, last week, etc.) to the configured local timezone
     timezone_name = tz_name or "Asia/Kolkata"
     current_dt = datetime.now(get_timezone(timezone_name))
     operations = set(available_operations or [])

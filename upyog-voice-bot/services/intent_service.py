@@ -124,6 +124,7 @@ def classify_intent(query: str, history: list, lang: str, search_context: Option
         else:
             result["is_question"] = bool(result["is_question"])
 
+        # Status-candidate intents represent record lookups, not informational FAQs
         if result.get("intent") in ("adv_status_candidate", "grievance_status_candidate"):
             result["operation"] = "search"
             result["is_question"] = False
@@ -142,6 +143,7 @@ def classify_intent(query: str, history: list, lang: str, search_context: Option
             and 0 <= confidence <= 1
             else None
         )
+        # Default to routing clarification whenever confidence/scope is missing or inconsistent
         scope = result.get("clarification_scope")
         if (
             scope not in ("routing", "field", "none")

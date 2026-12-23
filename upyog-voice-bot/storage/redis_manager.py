@@ -145,6 +145,7 @@ class ResilientRedisClient:
                 pass
 
     def _evict_if_expired(self, key) -> bool:
+        """Evicts in-memory fallback keys whose monotonic TTL has elapsed."""
         exp = self._memory_expiry.get(key)
         if exp is not None and time.monotonic() >= exp:
             self._memory_store.pop(key, None)
