@@ -34,13 +34,21 @@ public class MdmsService {
 		this.mdmsClientService = mdmsClientService;
 	}
 
+	/**
+	 * Fetches MDMS master records for the given tenant and master detail filters.
+	 *
+	 * @param requestInfo    API request metadata
+	 * @param tenantId       tenant id for the MDMS query
+	 * @param masterDetails  module to master-detail filter map
+	 * @return MDMS response payload
+	 */
 	public MdmsResponse getMasterData(RequestInfo requestInfo, String tenantId,
 			Map<String, List<MasterDetail>> masterDetails) {
 		try {
 			return mdmsClientService.getMaster(RequestInfo.toCommonRequestInfo(requestInfo), tenantId, masterDetails);
 		} catch (IOException e) {
 			log.error("Error occurred while fetching MDMS data", e);
-			return null;
+			throw new CustomException("PARSING ERROR", "Failed to fetch MDMS data");
 		}
 	}
 

@@ -38,11 +38,13 @@ class MdmsServiceGapCoverageTest {
 	private MdmsService mdmsService;
 
 	@Test
-	void getMasterData_returnsNullWhenSerializationFails() {
+	void getMasterData_throwsWhenSerializationFails() {
 		RequestInfo requestInfo = new RequestInfo();
 		try (var mocked = mockStatic(RequestInfo.class)) {
 			mocked.when(() -> RequestInfo.toCommonRequestInfo(requestInfo)).thenThrow(new IOException("io"));
-			assertNull(mdmsService.getMasterData(requestInfo, "pb", new HashMap<>()));
+			CustomException ex = assertThrows(CustomException.class,
+					() -> mdmsService.getMasterData(requestInfo, "pb", new HashMap<>()));
+			assertThat(ex.getCode()).isEqualTo("PARSING ERROR");
 		}
 	}
 
@@ -120,14 +122,14 @@ class MdmsServiceGapCoverageTest {
 	}
 
 	@Test
-	void doMdmsServiceCall_returnsNullWhenMasterDataUnavailable() throws Exception {
+	void doMdmsServiceCall_throwsWhenMasterDataUnavailable() throws Exception {
 		RequestInfo requestInfo = new RequestInfo();
 		IdRequest idRequest = new IdRequest("tax.ack", "pb", null, 1);
 		try (var mocked = mockStatic(RequestInfo.class)) {
 			mocked.when(() -> RequestInfo.toCommonRequestInfo(requestInfo)).thenThrow(new IOException("io"));
-			@SuppressWarnings("unchecked")
-			Map<String, String> result = (Map<String, String>) invokeDoMdms(requestInfo, idRequest);
-			assertNull(result);
+			Exception thrown = assertThrows(Exception.class, () -> invokeDoMdms(requestInfo, idRequest));
+			assertThat(thrown.getCause()).isInstanceOf(CustomException.class);
+			assertThat(((CustomException) thrown.getCause()).getCode()).isEqualTo("PARSING ERROR");
 		}
 	}
 

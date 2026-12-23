@@ -106,9 +106,15 @@ class MdmsServiceTest {
 	}
 
 	@Test
-	void getMasterData_returnsNullWhenRequestInfoConversionFails() {
+	void getMasterData_throwsWhenRequestInfoConversionFails() {
 		RequestInfo requestInfo = new RequestInfo();
-		assertNull(mdmsService.getMasterData(requestInfo, "42", null));
+		try (var mocked = org.mockito.Mockito.mockStatic(RequestInfo.class)) {
+			mocked.when(() -> RequestInfo.toCommonRequestInfo(requestInfo)).thenThrow(new IOException("io"));
+			org.egov.tracer.model.CustomException ex = org.junit.jupiter.api.Assertions
+					.assertThrows(org.egov.tracer.model.CustomException.class,
+							() -> mdmsService.getMasterData(requestInfo, "42", null));
+			org.assertj.core.api.Assertions.assertThat(ex.getCode()).isEqualTo("PARSING ERROR");
+		}
 	}
 
 	@Test

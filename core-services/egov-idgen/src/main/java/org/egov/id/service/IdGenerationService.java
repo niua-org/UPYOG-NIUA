@@ -41,8 +41,8 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class IdGenerationService {
 
-	static final String ID_FORMAT_BY_NAME_AND_TENANT_QUERY = "SELECT format FROM id_generator WHERE idname=? and tenantid=?";
-	static final String ID_FORMAT_BY_NAME_QUERY = "SELECT format FROM id_generator WHERE idname=?";
+	private static final String ID_FORMAT_BY_NAME_AND_TENANT_QUERY = "SELECT format FROM id_generator WHERE idname=? and tenantid=?";
+	private static final String ID_FORMAT_BY_NAME_QUERY = "SELECT format FROM id_generator WHERE idname=?";
 
 	private static final int DEFAULT_COUNT = 1;
 	private static final Pattern PLACEHOLDER_PATTERN = Pattern.compile("\\[(.*?)]");
@@ -150,6 +150,9 @@ public class IdGenerationService {
 		return idFormat;
 	}
 
+	/**
+	 * Loads id format from MDMS or DB depending on {@code idformat.from.mdms}.
+	 */
 	String loadIdFormat(IdRequest idRequest, RequestInfo requestInfo) throws Exception {
 		if (idFormatFromMdms) {
 			return mdmsService.getIdFormat(requestInfo, idRequest);
@@ -157,10 +160,16 @@ public class IdGenerationService {
 		return getIdFormatfromDB(idRequest);
 	}
 
+	/**
+	 * Hook after format resolution succeeds (no-op in production).
+	 */
 	void afterIdFormatLoaded(RequestInfo requestInfo, IdRequest idRequest, String idFormat) {
 		// extension point kept empty for production; exercised in unit tests
 	}
 
+	/**
+	 * Handles errors after a partial format result; throws when format is still blank.
+	 */
 	void handleIdFormatResolveException(Exception ex, String resolvedFormat) {
 		if (!StringUtils.hasText(resolvedFormat)) {
 			throw new CustomException("ID_NOT_FOUND",
@@ -225,11 +234,13 @@ public class IdGenerationService {
 		return idFormatList;
 	}
 
+	/** Mutable placeholder state reused while formatting multiple ids from one template. */
 	private static final class FormatBuildContext {
 		private final HashMap<String, List<String>> sequences = new HashMap<>();
 		private String cityName;
 	}
 
+	/** Replaces {@code [tenantid]} / {@code [tenant_id]} tokens before other placeholders run. */
 	private String applyTenantPlaceholders(IdRequest idRequest) {
 		String idFormat = idRequest.getFormat();
 		try {
@@ -246,6 +257,7 @@ public class IdGenerationService {
 		return idFormat;
 	}
 
+	/** Collects placeholder names inside {@code [...]} from the format string. */
 	private static List<String> extractPlaceholders(String idFormat) {
 		List<String> matchList = new ArrayList<>();
 		Matcher regExpMatcher = PLACEHOLDER_PATTERN.matcher(idFormat);
@@ -255,6 +267,7 @@ public class IdGenerationService {
 		return matchList;
 	}
 
+	/** Resolves one placeholder token (seq / fy / cy / city / random) in the format string. */
 	private String resolvePlaceholder(String idFormat, String attributeName, FormatBuildContext context,
 			RequestInfo requestInfo, IdRequest idRequest, boolean autoCreateNewSeqFlag, int index) throws Exception {
 		String token = "[" + attributeName + "]";
@@ -435,12 +448,12 @@ public class IdGenerationService {
 		return sequenceLists;
 	}
 
-	static boolean shouldAutoCreateMissingSequence(boolean sequenceEmpty, boolean autoCreateNewSeqFlag,
+	private static boolean shouldAutoCreateMissingSequence(boolean sequenceEmpty, boolean autoCreateNewSeqFlag,
 			boolean autoCreateNewSeqEnabled) {
 		return sequenceEmpty && autoCreateNewSeqFlag && autoCreateNewSeqEnabled;
 	}
 
-	static boolean isDisallowedMissingSequence(boolean sequenceEmpty, boolean autoCreateNewSeqFlag) {
+	private static boolean isDisallowedMissingSequence(boolean sequenceEmpty, boolean autoCreateNewSeqFlag) {
 		return sequenceEmpty && !autoCreateNewSeqFlag;
 	}
 

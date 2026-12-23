@@ -1,6 +1,9 @@
 package org.egov.id.model;
 
+import lombok.AllArgsConstructor;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 /**
  * <h1>IDSeqNotFoundException</h1>
@@ -9,16 +12,15 @@ import lombok.Getter;
  *
  */
 @Getter
+@Setter
+@AllArgsConstructor
+@NoArgsConstructor
 public class IDSeqNotFoundException extends RuntimeException {
 
 	private static final long serialVersionUID = 1L;
 
-	private final String customMsg;
+	private String customMsg;
 
-	private final transient RequestInfo requestInfo;
+	private transient RequestInfo requestInfo;
 
-	public IDSeqNotFoundException(String customMsg, RequestInfo requestInfo) {
-		this.customMsg = customMsg;
-		this.requestInfo = requestInfo;
-	}
 }

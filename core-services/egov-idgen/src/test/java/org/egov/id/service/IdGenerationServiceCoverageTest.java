@@ -48,7 +48,7 @@ class IdGenerationServiceCoverageTest {
 
 		assertThat(response.getIdResponses()).hasSize(1);
 		assertThat(response.getIdResponses().get(0).getId()).isEqualTo("000007");
-		assertThat(response.getResponseInfo().getResMsgId()).isEqualTo("msg-1_res");
+		assertThat(response.getResponseInfo().getResMsgId()).isEqualTo("uief87324");
 	}
 
 	@Test

@@ -36,6 +36,9 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class IdGenerationServiceGapCoverageTest {
 
+	private static final String ID_FORMAT_BY_NAME_AND_TENANT_QUERY = "SELECT format FROM id_generator WHERE idname=? and tenantid=?";
+	private static final String ID_FORMAT_BY_NAME_QUERY = "SELECT format FROM id_generator WHERE idname=?";
+
 	@Mock
 	private JdbcTemplate jdbcTemplate;
 
@@ -54,9 +57,9 @@ class IdGenerationServiceGapCoverageTest {
 			"false,false,false,false"
 	})
 	void shouldAutoCreateMissingSequence_coversAllBooleanBranches(boolean sequenceEmpty, boolean mdmsAllowsAutoCreate,
-			boolean propertyAllowsAutoCreate, boolean expected) {
-		assertThat(IdGenerationService.shouldAutoCreateMissingSequence(sequenceEmpty, mdmsAllowsAutoCreate,
-				propertyAllowsAutoCreate)).isEqualTo(expected);
+			boolean propertyAllowsAutoCreate, boolean expected) throws Exception {
+		assertThat(invokeShouldAutoCreateMissingSequence(sequenceEmpty, mdmsAllowsAutoCreate, propertyAllowsAutoCreate))
+				.isEqualTo(expected);
 	}
 
 	@ParameterizedTest
@@ -67,9 +70,24 @@ class IdGenerationServiceGapCoverageTest {
 			"false,false,false"
 	})
 	void isDisallowedMissingSequence_coversAllBooleanBranches(boolean sequenceEmpty, boolean mdmsAllowsAutoCreate,
-			boolean expected) {
-		assertThat(IdGenerationService.isDisallowedMissingSequence(sequenceEmpty, mdmsAllowsAutoCreate))
-				.isEqualTo(expected);
+			boolean expected) throws Exception {
+		assertThat(invokeIsDisallowedMissingSequence(sequenceEmpty, mdmsAllowsAutoCreate)).isEqualTo(expected);
+	}
+
+	private static boolean invokeShouldAutoCreateMissingSequence(boolean sequenceEmpty, boolean mdmsAllowsAutoCreate,
+			boolean propertyAllowsAutoCreate) throws Exception {
+		Method method = IdGenerationService.class.getDeclaredMethod("shouldAutoCreateMissingSequence", boolean.class,
+				boolean.class, boolean.class);
+		method.setAccessible(true);
+		return (boolean) method.invoke(null, sequenceEmpty, mdmsAllowsAutoCreate, propertyAllowsAutoCreate);
+	}
+
+	private static boolean invokeIsDisallowedMissingSequence(boolean sequenceEmpty, boolean mdmsAllowsAutoCreate)
+			throws Exception {
+		Method method = IdGenerationService.class.getDeclaredMethod("isDisallowedMissingSequence", boolean.class,
+				boolean.class);
+		method.setAccessible(true);
+		return (boolean) method.invoke(null, sequenceEmpty, mdmsAllowsAutoCreate);
 	}
 
 	@Test
@@ -156,31 +174,28 @@ class IdGenerationServiceGapCoverageTest {
 	@Test
 	void generateIdResponse_dbFirstQueryBlankUsesIdNameFallback() throws Exception {
 		IdGenerationService service = IdGenerationServiceTestSupport.newService(jdbcTemplate, mdmsService, false, false);
-		when(jdbcTemplate.queryForObject(IdGenerationService.ID_FORMAT_BY_NAME_AND_TENANT_QUERY, String.class, "tax.ack",
-				"pb")).thenReturn("   ");
-		when(jdbcTemplate.queryForObject(IdGenerationService.ID_FORMAT_BY_NAME_QUERY, String.class, "tax.ack"))
-				.thenReturn("[seq_fb2]");
+		when(jdbcTemplate.queryForObject(ID_FORMAT_BY_NAME_AND_TENANT_QUERY, String.class, "tax.ack", "pb"))
+				.thenReturn("   ");
+		when(jdbcTemplate.queryForObject(ID_FORMAT_BY_NAME_QUERY, String.class, "tax.ack")).thenReturn("[seq_fb2]");
 		when(jdbcTemplate.queryForList(anyString(), eq(String.class), eq(1))).thenReturn(List.of("4"));
 		IdGenerationRequest request = requestWith(IdGenerationServiceTestSupport.idRequest("tax.ack", "pb", null, 1));
 		IdGenerationResponse response = service.generateIdResponse(request);
 		assertThat(response.getIdResponses().get(0).getId()).isEqualTo("000004");
-		verify(jdbcTemplate).queryForObject(IdGenerationService.ID_FORMAT_BY_NAME_AND_TENANT_QUERY, String.class,
-				"tax.ack", "pb");
-		verify(jdbcTemplate).queryForObject(IdGenerationService.ID_FORMAT_BY_NAME_QUERY, String.class, "tax.ack");
+		verify(jdbcTemplate).queryForObject(ID_FORMAT_BY_NAME_AND_TENANT_QUERY, String.class, "tax.ack", "pb");
+		verify(jdbcTemplate).queryForObject(ID_FORMAT_BY_NAME_QUERY, String.class, "tax.ack");
 	}
 
 	@Test
 	void getIdFormatfromDB_fallbackUsesSingleParameterIdNameQuery() throws Exception {
 		IdGenerationService service = IdGenerationServiceTestSupport.newService(jdbcTemplate, mdmsService, false, false);
-		when(jdbcTemplate.queryForObject(IdGenerationService.ID_FORMAT_BY_NAME_AND_TENANT_QUERY, String.class, "tax.ack",
-				"pb")).thenReturn("");
-		when(jdbcTemplate.queryForObject(IdGenerationService.ID_FORMAT_BY_NAME_QUERY, String.class, "tax.ack"))
-				.thenReturn("PLAIN-FORMAT");
+		when(jdbcTemplate.queryForObject(ID_FORMAT_BY_NAME_AND_TENANT_QUERY, String.class, "tax.ack", "pb"))
+				.thenReturn("");
+		when(jdbcTemplate.queryForObject(ID_FORMAT_BY_NAME_QUERY, String.class, "tax.ack")).thenReturn("PLAIN-FORMAT");
 		Method method = IdGenerationService.class.getDeclaredMethod("getIdFormatfromDB", IdRequest.class);
 		method.setAccessible(true);
 		String format = (String) method.invoke(service, IdGenerationServiceTestSupport.idRequest("tax.ack", "pb", null, 1));
 		assertThat(format).isEqualTo("PLAIN-FORMAT");
-		verify(jdbcTemplate).queryForObject(IdGenerationService.ID_FORMAT_BY_NAME_QUERY, String.class, "tax.ack");
+		verify(jdbcTemplate).queryForObject(ID_FORMAT_BY_NAME_QUERY, String.class, "tax.ack");
 	}
 
 	@Test
