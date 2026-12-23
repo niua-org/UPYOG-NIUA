@@ -76,7 +76,6 @@ public class Artifact extends AbstractPersistable<Long> {
     @NotBlank
     private String fileName;
     private String contentType;
-   // private String jurisdictionId;
     private String module;
     private String tag;
     

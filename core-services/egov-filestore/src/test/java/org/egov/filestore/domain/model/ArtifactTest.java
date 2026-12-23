@@ -8,13 +8,14 @@ import java.io.UnsupportedEncodingException;
 import java.util.HashMap;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
 class ArtifactTest {
 
     @Test
     void testBuilder() {
-        Artifact.builder();
+        assertNotNull(Artifact.builder().build());
     }
 
     @Test

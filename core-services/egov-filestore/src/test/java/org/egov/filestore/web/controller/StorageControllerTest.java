@@ -1,6 +1,8 @@
 package org.egov.filestore.web.controller;
 
 import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.anyString;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.eq;
 import static org.mockito.Mockito.when;
 
@@ -22,6 +24,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.MediaType;
+import org.springframework.http.converter.ResourceHttpMessageConverter;
+import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
@@ -30,6 +34,8 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers;
+import static org.hamcrest.Matchers.nullValue;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 import org.springframework.web.servlet.ModelAndView;
@@ -56,16 +62,14 @@ class StorageControllerTest {
 
     @BeforeEach
     void setUp() {
-        // Standard Spring MVC resolvers handle framework-level exceptions (missing params -> 400,
-        // wrong HTTP method -> 405, malformed JSON -> 400). A fallback resolver at the end catches
-        // any other exception (e.g. CustomException from the service layer) and maps it to 500,
-        // so tests can assert on status codes instead of unwrapped exceptions bubbling out.
+        storageController = new StorageController(storageService, responseFactory, storageUtil);
         HandlerExceptionResolver fallbackResolver = (request, response, handler, ex) -> {
             response.setStatus(500);
             return new ModelAndView();
         };
         mockMvc = MockMvcBuilders
                 .standaloneSetup(storageController)
+                .setMessageConverters(new MappingJackson2HttpMessageConverter(), new ResourceHttpMessageConverter())
                 .setHandlerExceptionResolvers(
                         new ResponseStatusExceptionResolver(),
                         new DefaultHandlerExceptionResolver(),
@@ -78,8 +82,9 @@ class StorageControllerTest {
 
     @Test
     void testGetFile() throws Exception {
-        when(storageService.retrieve((String) any(), (String) any())).thenReturn(
-                new Resource("text/plain", "foo.txt", new ByteArrayResource("AAAAAAAA".getBytes("UTF-8")), "42", "File Size"));
+        org.egov.filestore.domain.model.Resource domainResource = new org.egov.filestore.domain.model.Resource(
+                "text/plain", "foo.txt", new ByteArrayResource("AAAAAAAA".getBytes("UTF-8")), "42", "File Size");
+        doReturn(domainResource).when(storageService).retrieve(anyString(), anyString());
         MockHttpServletRequestBuilder requestBuilder = MockMvcRequestBuilders.get("/v1/files/id")
                 .param("fileStoreId", "foo")
                 .param("tenantId", "foo");
@@ -91,31 +96,34 @@ class StorageControllerTest {
 
     @Test
     void testGetFileContentTypeJson() throws Exception {
-        when(storageService.retrieve((String) any(), (String) any())).thenReturn(
-                new Resource("", "foo.txt", new ByteArrayResource("AAAAAAAA".getBytes("UTF-8")), "42", "File Size"));
+        org.egov.filestore.domain.model.Resource domainResource = new org.egov.filestore.domain.model.Resource("",
+                "foo.txt", new ByteArrayResource("AAAAAAAA".getBytes("UTF-8")), "42", "File Size");
+        doReturn(domainResource).when(storageService).retrieve(anyString(), anyString());
         MockHttpServletRequestBuilder requestBuilder = MockMvcRequestBuilders.get("/v1/files/id")
                 .param("fileStoreId", "foo")
                 .param("tenantId", "foo");
         mockMvc.perform(requestBuilder)
                 .andExpect(MockMvcResultMatchers.status().isOk())
-                .andExpect(MockMvcResultMatchers.content().contentType("application/json"))
+                .andExpect(MockMvcResultMatchers.content().contentType(MediaType.APPLICATION_OCTET_STREAM))
                 .andExpect(MockMvcResultMatchers.content().string("AAAAAAAA"));
     }
 
     @Test
     void testGetMetaData() throws Exception {
-        when(storageService.retrieve((String) any(), (String) any())).thenReturn(
-                new Resource("text/plain", "foo.txt", new ByteArrayResource("AAAAAAAA".getBytes("UTF-8")), "42", "File Size"));
+        org.egov.filestore.domain.model.Resource domainResource = new org.egov.filestore.domain.model.Resource(
+                "text/plain", "foo.txt", new ByteArrayResource("AAAAAAAA".getBytes("UTF-8")), "42", "File Size");
+        doReturn(domainResource).when(storageService).retrieve(anyString(), anyString());
         MockHttpServletRequestBuilder requestBuilder = MockMvcRequestBuilders.get("/v1/files/metadata")
                 .param("fileStoreId", "foo")
                 .param("tenantId", "foo");
         mockMvc.perform(requestBuilder)
                 .andExpect(MockMvcResultMatchers.status().isOk())
-                .andExpect(MockMvcResultMatchers.content().contentType("application/json"))
-                .andExpect(MockMvcResultMatchers.content()
-                        .string(
-                                "{\"contentType\":\"text/plain\",\"fileName\":\"foo.txt\",\"resource\":null,\"tenantId\":\"42\",\"fileSize\":\"File"
-                                        + " Size\"}"));
+                .andExpect(MockMvcResultMatchers.content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.contentType").value("text/plain"))
+                .andExpect(jsonPath("$.fileName").value("foo.txt"))
+                .andExpect(jsonPath("$.tenantId").value("42"))
+                .andExpect(jsonPath("$.fileSize").value("File Size"))
+                .andExpect(jsonPath("$.resource").value(nullValue()));
     }
 
     @Test
@@ -128,7 +136,7 @@ class StorageControllerTest {
                 .param("tenantId", "foo");
         mockMvc.perform(requestBuilder)
                 .andExpect(MockMvcResultMatchers.status().isOk())
-                .andExpect(MockMvcResultMatchers.content().contentType("application/json;charset=UTF-8"))
+                .andExpect(MockMvcResultMatchers.content().contentType(MediaType.APPLICATION_JSON_VALUE))
                 .andExpect(MockMvcResultMatchers.content().string("{\"files\":[]}"));
     }
 
@@ -165,6 +173,7 @@ class StorageControllerTest {
 
         when(storageService.saveMediaFile(any(MultipartFile.class), eq("PGR"), eq("tag1"),
                 eq("pb.amritsar"), any(RequestInfo.class))).thenReturn(mockResponse);
+        when(storageUtil.getRequestInfo(any())).thenReturn(new RequestInfo());
 
         MockMultipartFile file = new MockMultipartFile("file", "video.mp4", "video/mp4", "data".getBytes());
 

@@ -9,7 +9,6 @@ import java.io.InputStream;
 import java.nio.file.Paths;
 import java.security.InvalidKeyException;
 import java.security.NoSuchAlgorithmException;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -17,8 +16,6 @@ import java.util.Map;
 
 import javax.imageio.ImageIO;
 
-import io.minio.PutObjectArgs;
-import io.minio.errors.*;
 import org.apache.commons.io.FilenameUtils;
 import org.egov.filestore.config.FileStoreConfig;
 import org.egov.filestore.domain.model.FileLocation;
@@ -26,15 +23,26 @@ import org.egov.filestore.persistence.entity.Artifact;
 import org.egov.filestore.repository.CloudFilesManager;
 import org.egov.filestore.repository.impl.CloudFileMgrUtils;
 import org.egov.tracer.model.CustomException;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
+import io.minio.GetObjectArgs;
+import io.minio.GetPresignedObjectUrlArgs;
 import io.minio.MinioClient;
-import io.minio.PutObjectOptions;
+import io.minio.PutObjectArgs;
+import io.minio.errors.ErrorResponseException;
+import io.minio.errors.InsufficientDataException;
+import io.minio.errors.InternalException;
+import io.minio.errors.InvalidBucketNameException;
+import io.minio.errors.InvalidExpiresRangeException;
+import io.minio.errors.InvalidResponseException;
+import io.minio.errors.MinioException;
+import io.minio.errors.ServerException;
+import io.minio.errors.XmlParserException;
+import io.minio.http.Method;
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
@@ -44,22 +52,21 @@ public class MinioRepository implements CloudFilesManager {
 
 	private static final String ERROR_IN_CONFIGURATION = "Error in Configuration";
 
-	@Autowired
-	private MinioClient minioClient;
-	
-	@Autowired
-	private MinioConfig minioConfig;
+	private final MinioClient minioClient;
+	private final MinioConfig minioConfig;
+	private final CloudFileMgrUtils util;
+	private final FileStoreConfig fileStoreConfig;
 
-	@Autowired
-	private CloudFileMgrUtils util;
-	
-	@Autowired
-	private FileStoreConfig fileStoreConfig;
+	public MinioRepository(MinioClient minioClient, MinioConfig minioConfig, CloudFileMgrUtils util,
+			FileStoreConfig fileStoreConfig) {
+		this.minioClient = minioClient;
+		this.minioConfig = minioConfig;
+		this.util = util;
+		this.fileStoreConfig = fileStoreConfig;
+	}
 
 	@Override
 	public void saveFiles(List<org.egov.filestore.domain.model.Artifact> artifacts) {
-
-		List<org.egov.filestore.persistence.entity.Artifact> persistList = new ArrayList<>();
 		artifacts.forEach(artifact -> {
 			FileLocation fileLocation = artifact.getFileLocation();
 			String completeName = fileLocation.getFileName();
@@ -67,70 +74,45 @@ public class MinioRepository implements CloudFilesManager {
 			String fileNameWithPath = completeName.substring(index + 1, completeName.length());
 			push(artifact.getMultipartFile(), fileNameWithPath);
 
-			if (artifact.getThumbnailImages() != null && !artifact.getThumbnailImages().isEmpty())
+			if (artifact.getThumbnailImages() != null && !artifact.getThumbnailImages().isEmpty()) {
 				pushThumbnailImages(artifact);
+			}
 
 			fileLocation.setFileSource(minioConfig.getSource());
-			persistList.add(mapToEntity(artifact));
-
 		});
 	}
 
-	
-
 	private void push(MultipartFile multipartFile, String fileNameWithPath) {
-		try {
-			InputStream is = multipartFile.getInputStream();
+		try (InputStream is = multipartFile.getInputStream()) {
 			long contentLength = multipartFile.getSize();
 
-			/*PutObjectOptions putObjectOptions = new PutObjectOptions(contentLength, PutObjectOptions.MAX_PART_SIZE);
-			putObjectOptions.setContentType(multipartFile.getContentType());
-			minioClient.putObject(minioConfig.getBucketName(), fileNameWithPath, is, putObjectOptions);*/
-
-			long fileSize = is.available();
-			PutObjectArgs.Builder putObjectArgsBuilder = PutObjectArgs.builder()
-					.bucket(minioConfig.getBucketName())
-					.object(fileNameWithPath)
-					.stream(is, contentLength, 10 * 1024 * 1024) // 10MB part size
-                	.contentType(multipartFile.getContentType() != null ? multipartFile.getContentType() : "application/octet-stream");
-
-			// If the file is larger than 5 MB, set the part size explicitly (5 * 1024 * 1024 bytes)
-			/*if (fileSize > 5 * 1024 * 1024) {
-				putObjectArgsBuilder.  .partSize(5 * 1024 * 1024);
-			}*/
+			PutObjectArgs.Builder putObjectArgsBuilder = PutObjectArgs.builder().bucket(minioConfig.getBucketName())
+					.object(fileNameWithPath).stream(is, contentLength, 10L * 1024 * 1024)
+					.contentType(multipartFile.getContentType() != null ? multipartFile.getContentType()
+							: "application/octet-stream");
 
 			minioClient.putObject(putObjectArgsBuilder.build());
-
-
 
 			log.debug("Upload Successful");
 
 		} catch (MinioException | InvalidKeyException | IllegalArgumentException | NoSuchAlgorithmException
 				| IOException e) {
 			log.error("Error occurred: ", e);
-			throw new RuntimeException(ERROR_IN_CONFIGURATION);
+			throw new CustomException("EG_FILESTORE_MINIO_UPLOAD_ERROR", ERROR_IN_CONFIGURATION);
 		}
 
 	}
 
 	private void push(InputStream is, long contentLength, String contentType, String fileNameWithPath) {
-		try {
-			/*PutObjectOptions putObjectOptions = new PutObjectOptions(contentLength, PutObjectOptions.MAX_PART_SIZE);
-			putObjectOptions.setContentType(contentType);
-			minioClient.putObject(minioConfig.getBucketName(), fileNameWithPath, is, putObjectOptions);*/
-
-			long fileSize = is.available();
-			PutObjectArgs.Builder putObjectArgsBuilder = PutObjectArgs.builder()
-					.bucket(minioConfig.getBucketName())
-					.object(fileNameWithPath)
-					.stream(is, fileSize, -1) // Set part size to -1 for auto detection
-					.contentType(contentType); // Change this as per your file's content type
+		try (InputStream inputStream = is) {
+			PutObjectArgs.Builder putObjectArgsBuilder = PutObjectArgs.builder().bucket(minioConfig.getBucketName())
+					.object(fileNameWithPath).stream(inputStream, contentLength, -1).contentType(contentType);
 			minioClient.putObject(putObjectArgsBuilder.build());
 
 		} catch (MinioException | InvalidKeyException | IllegalArgumentException | NoSuchAlgorithmException
 				| IOException e) {
-			log.error("Error occurred: " + e);
-			throw new RuntimeException(ERROR_IN_CONFIGURATION);
+			log.error("Error occurred: ", e);
+			throw new CustomException("EG_FILESTORE_MINIO_UPLOAD_ERROR", ERROR_IN_CONFIGURATION);
 		}
 
 	}
@@ -144,8 +126,9 @@ public class MinioRepository implements CloudFilesManager {
 				ImageIO.write(entry.getValue(),
 						FilenameUtils.getExtension(artifact.getMultipartFile().getOriginalFilename()), os);
 				byte[] byteArray = os.toByteArray();
-				ByteArrayInputStream is = new ByteArrayInputStream(byteArray);
-				push(is, byteArray.length, artifact.getMultipartFile().getContentType(), entry.getKey());
+				try (ByteArrayInputStream imageStream = new ByteArrayInputStream(byteArray)) {
+					push(imageStream, byteArray.length, artifact.getMultipartFile().getContentType(), entry.getKey());
+				}
 				os.flush();
 			}
 
@@ -163,33 +146,35 @@ public class MinioRepository implements CloudFilesManager {
 
 		Map<String, String> mapOfIdAndSASUrls = new HashMap<>();
 
-		for(Artifact artifact : artifacts) {
-			
+		for (Artifact artifact : artifacts) {
+
 			String fileLocation = artifact.getFileLocation().getFileName();
-			String fileName = fileLocation.
-					substring(fileLocation.indexOf('/') + 1, fileLocation.length());
+			String fileName = fileLocation.substring(fileLocation.indexOf('/') + 1, fileLocation.length());
 			String signedUrl = getSignedUrl(fileName);
-			if (util.isFileAnImage(artifact.getFileName())) {
+			if (Boolean.TRUE.equals(util.isFileAnImage(artifact.getFileName()))) {
 				try {
 					signedUrl = setThumnailSignedURL(fileName, new StringBuilder(signedUrl));
 				} catch (InvalidKeyException | ErrorResponseException | IllegalArgumentException
 						| InsufficientDataException | InternalException | InvalidBucketNameException
 						| InvalidExpiresRangeException | InvalidResponseException | NoSuchAlgorithmException
 						| XmlParserException | IOException e) {
-					// TODO Auto-generated catch block
-					e.printStackTrace();
+					log.error("Failed to append thumbnail signed URLs", e);
 				}
 			}
-			
+
 			mapOfIdAndSASUrls.put(artifact.getFileStoreId(), signedUrl);
-			
+
 		}
 		return mapOfIdAndSASUrls;
 	}
-		
-	private String setThumnailSignedURL(String fileName, StringBuilder url) throws InvalidKeyException, ErrorResponseException, IllegalArgumentException, InsufficientDataException, InternalException, InvalidBucketNameException, InvalidExpiresRangeException, InvalidResponseException, NoSuchAlgorithmException, XmlParserException, IOException {
-		String[] imageFormats = { fileStoreConfig.get_large(), fileStoreConfig.get_medium(), fileStoreConfig.get_small() };
-		for (String  format : Arrays.asList(imageFormats)) {
+
+	private String setThumnailSignedURL(String fileName, StringBuilder url) throws InvalidKeyException,
+			ErrorResponseException, IllegalArgumentException, InsufficientDataException, InternalException,
+			InvalidBucketNameException, InvalidExpiresRangeException, InvalidResponseException,
+			NoSuchAlgorithmException, XmlParserException, IOException {
+		String[] imageFormats = { fileStoreConfig.get_large(), fileStoreConfig.get_medium(),
+				fileStoreConfig.get_small() };
+		for (String format : Arrays.asList(imageFormats)) {
 			url.append(",");
 			String replaceString = fileName.substring(fileName.lastIndexOf('.'), fileName.length());
 			String path = fileName.replaceAll(replaceString, format + replaceString);
@@ -197,20 +182,21 @@ public class MinioRepository implements CloudFilesManager {
 		}
 		return url.toString();
 	}
-	
-	private String getSignedUrl(String fileName) {
+
+	String getSignedUrl(String fileName) {
 
 		String signedUrl = null;
 		try {
-			signedUrl = minioClient.getPresignedObjectUrl(io.minio.http.Method.GET, minioConfig.getBucketName(), fileName,
-					fileStoreConfig.getPreSignedUrlTimeOut(), new HashMap<String, String>());
+			signedUrl = minioClient.getPresignedObjectUrl(GetPresignedObjectUrlArgs.builder().method(Method.GET)
+					.bucket(minioConfig.getBucketName()).object(fileName)
+					.expiry(fileStoreConfig.getPreSignedUrlTimeOut()).build());
 		} catch (InvalidKeyException | ErrorResponseException | IllegalArgumentException | InsufficientDataException
 				| InternalException | InvalidBucketNameException | InvalidExpiresRangeException
-				| InvalidResponseException | NoSuchAlgorithmException | XmlParserException | ServerException | IOException e) {
-			// TODO Auto-generated catch block
-			e.printStackTrace();
+				| InvalidResponseException | NoSuchAlgorithmException | XmlParserException | ServerException
+				| IOException e) {
+			log.error("Failed to generate presigned URL for {}", fileName, e);
 		}
-        return signedUrl;
+		return signedUrl;
 	}
 
 	public Resource read(FileLocation fileLocation) {
@@ -223,11 +209,15 @@ public class MinioRepository implements CloudFilesManager {
 					fileLocation.getFileName().length());
 
 			try {
-				minioClient.getObject(minioConfig.getBucketName(), fileName, f.getName());
-			} catch (InvalidKeyException | ErrorResponseException | IllegalArgumentException |
-                     InsufficientDataException | InternalException | InvalidBucketNameException |
-                     InvalidResponseException | NoSuchAlgorithmException | XmlParserException | IOException |
-                     ServerException e) {
+				try (InputStream stream = minioClient.getObject(GetObjectArgs.builder()
+						.bucket(minioConfig.getBucketName()).object(fileName).build())) {
+					java.nio.file.Files.copy(stream, Paths.get(f.getName()),
+							java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+				}
+			} catch (InvalidKeyException | ErrorResponseException | IllegalArgumentException
+					| InsufficientDataException | InternalException | InvalidBucketNameException
+					| InvalidResponseException | NoSuchAlgorithmException | XmlParserException | IOException
+					| ServerException e) {
 				log.error("Error while downloading the file ", e);
 				Map<String, String> map = new HashMap<>();
 				map.put("ERROR_MINIO_DOWNLOAD",
@@ -240,15 +230,6 @@ public class MinioRepository implements CloudFilesManager {
 
 		}
 		return resource;
-	}
-
-	private Artifact mapToEntity(org.egov.filestore.domain.model.Artifact artifact) {
-
-		FileLocation fileLocation = artifact.getFileLocation();
-		return Artifact.builder().fileStoreId(fileLocation.getFileStoreId()).fileName(fileLocation.getFileName())
-				.contentType(artifact.getMultipartFile().getContentType()).module(fileLocation.getModule())
-				.tag(fileLocation.getTag()).tenantId(fileLocation.getTenantId())
-				.fileSource(fileLocation.getFileSource()).build();
 	}
 
 }

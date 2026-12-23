@@ -33,7 +33,7 @@ class ArtifactRepositoryTest {
         artifact.setTenantId("42");
         FileStoreJpaRepository fileStoreJpaRepository = mock(FileStoreJpaRepository.class);
         when(fileStoreJpaRepository.findByFileStoreIdAndTenantId((String) any(), (String) any())).thenReturn(artifact);
-        assertNull((new ArtifactRepository(fileStoreJpaRepository)).find("File Store Id", "42"));
+        assertNull((new ArtifactRepository(fileStoreJpaRepository, mock(org.egov.filestore.repository.CloudFilesManager.class))).find("File Store Id", "42"));
         verify(fileStoreJpaRepository).findByFileStoreIdAndTenantId((String) any(), (String) any());
     }
 
@@ -67,7 +67,7 @@ class ArtifactRepositoryTest {
         artifact.setTenantId("42");
         FileStoreJpaRepository fileStoreJpaRepository = mock(FileStoreJpaRepository.class);
         when(fileStoreJpaRepository.findByFileStoreIdAndTenantId((String) any(), (String) any())).thenReturn(artifact);
-        assertNull((new ArtifactRepository(fileStoreJpaRepository)).find("File Store Id", "42"));
+        assertNull((new ArtifactRepository(fileStoreJpaRepository, mock(org.egov.filestore.repository.CloudFilesManager.class))).find("File Store Id", "42"));
         verify(fileStoreJpaRepository).findByFileStoreIdAndTenantId((String) any(), (String) any());
         verify(artifact).getFileLocation();
         verify(artifact).setContentType((String) any());
@@ -88,7 +88,7 @@ class ArtifactRepositoryTest {
     void testFindByTag() {
         FileStoreJpaRepository fileStoreJpaRepository = mock(FileStoreJpaRepository.class);
         when(fileStoreJpaRepository.findByTagAndTenantId((String) any(), (String) any())).thenReturn(new ArrayList<>());
-        assertTrue((new ArtifactRepository(fileStoreJpaRepository)).findByTag("foo", "foo").isEmpty());
+        assertTrue((new ArtifactRepository(fileStoreJpaRepository, mock(org.egov.filestore.repository.CloudFilesManager.class))).findByTag("foo", "foo").isEmpty());
         verify(fileStoreJpaRepository).findByTagAndTenantId((String) any(), (String) any());
     }
 
@@ -112,7 +112,7 @@ class ArtifactRepositoryTest {
         artifactList.add(artifact);
         FileStoreJpaRepository fileStoreJpaRepository = mock(FileStoreJpaRepository.class);
         when(fileStoreJpaRepository.findByTagAndTenantId((String) any(), (String) any())).thenReturn(artifactList);
-        List<FileInfo> actualFindByTagResult = (new ArtifactRepository(fileStoreJpaRepository)).findByTag("foo", "foo");
+        List<FileInfo> actualFindByTagResult = (new ArtifactRepository(fileStoreJpaRepository, mock(org.egov.filestore.repository.CloudFilesManager.class))).findByTag("foo", "foo");
         assertEquals(1, actualFindByTagResult.size());
         FileInfo getResult = actualFindByTagResult.get(0);
         assertEquals("text/plain", getResult.getContentType());
@@ -162,7 +162,7 @@ class ArtifactRepositoryTest {
         artifactList.add(artifact);
         FileStoreJpaRepository fileStoreJpaRepository = mock(FileStoreJpaRepository.class);
         when(fileStoreJpaRepository.findByTagAndTenantId((String) any(), (String) any())).thenReturn(artifactList);
-        List<FileInfo> actualFindByTagResult = (new ArtifactRepository(fileStoreJpaRepository)).findByTag("foo", "foo");
+        List<FileInfo> actualFindByTagResult = (new ArtifactRepository(fileStoreJpaRepository, mock(org.egov.filestore.repository.CloudFilesManager.class))).findByTag("foo", "foo");
         assertEquals(2, actualFindByTagResult.size());
         FileInfo getResult = actualFindByTagResult.get(0);
         assertEquals("42", getResult.getTenantId());
@@ -192,7 +192,7 @@ class ArtifactRepositoryTest {
         FileStoreJpaRepository fileStoreJpaRepository = mock(FileStoreJpaRepository.class);
         when(fileStoreJpaRepository.findByTagAndTenantId((String) any(), (String) any()))
                 .thenThrow(new CustomException("Code", "An error occurred"));
-        assertThrows(CustomException.class, () -> (new ArtifactRepository(fileStoreJpaRepository)).findByTag("foo", "foo"));
+        assertThrows(CustomException.class, () -> (new ArtifactRepository(fileStoreJpaRepository, mock(org.egov.filestore.repository.CloudFilesManager.class))).findByTag("foo", "foo"));
         verify(fileStoreJpaRepository).findByTagAndTenantId((String) any(), (String) any());
     }
 
@@ -235,7 +235,7 @@ class ArtifactRepositoryTest {
         artifactList.add(artifact);
         FileStoreJpaRepository fileStoreJpaRepository = mock(FileStoreJpaRepository.class);
         when(fileStoreJpaRepository.findByTagAndTenantId((String) any(), (String) any())).thenReturn(artifactList);
-        List<FileInfo> actualFindByTagResult = (new ArtifactRepository(fileStoreJpaRepository)).findByTag("foo", "foo");
+        List<FileInfo> actualFindByTagResult = (new ArtifactRepository(fileStoreJpaRepository, mock(org.egov.filestore.repository.CloudFilesManager.class))).findByTag("foo", "foo");
         assertEquals(1, actualFindByTagResult.size());
         FileInfo getResult = actualFindByTagResult.get(0);
         assertEquals("text/plain", getResult.getContentType());
@@ -275,7 +275,7 @@ class ArtifactRepositoryTest {
         ArrayList<Artifact> artifactList = new ArrayList<>();
         when(fileStoreJpaRepository.findByTenantIdAndFileStoreIdList((String) any(), (List<String>) any()))
                 .thenReturn(artifactList);
-        ArtifactRepository artifactRepository = new ArtifactRepository(fileStoreJpaRepository);
+        ArtifactRepository artifactRepository = new ArtifactRepository(fileStoreJpaRepository, mock(org.egov.filestore.repository.CloudFilesManager.class));
         List<Artifact> actualByTenantIdAndFileStoreIdList = artifactRepository.getByTenantIdAndFileStoreIdList("foo",
                 new ArrayList<>());
         assertSame(artifactList, actualByTenantIdAndFileStoreIdList);
@@ -288,7 +288,7 @@ class ArtifactRepositoryTest {
         FileStoreJpaRepository fileStoreJpaRepository = mock(FileStoreJpaRepository.class);
         when(fileStoreJpaRepository.findByTenantIdAndFileStoreIdList((String) any(), (List<String>) any()))
                 .thenThrow(new CustomException("Code", "An error occurred"));
-        ArtifactRepository artifactRepository = new ArtifactRepository(fileStoreJpaRepository);
+        ArtifactRepository artifactRepository = new ArtifactRepository(fileStoreJpaRepository, mock(org.egov.filestore.repository.CloudFilesManager.class));
         assertThrows(CustomException.class,
                 () -> artifactRepository.getByTenantIdAndFileStoreIdList("foo", new ArrayList<>()));
         verify(fileStoreJpaRepository).findByTenantIdAndFileStoreIdList((String) any(), (List<String>) any());

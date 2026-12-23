@@ -18,11 +18,10 @@ import org.springframework.web.multipart.MultipartFile;
 @Component
 public class StorageValidator {
 
-	private FileStoreConfig fileStoreConfig;
+	private final FileStoreConfig fileStoreConfig;
 
 	@Autowired
 	public StorageValidator(FileStoreConfig fileStoreConfig) {
-		super();
 		this.fileStoreConfig = fileStoreConfig;
 	}
 
@@ -42,50 +41,61 @@ public class StorageValidator {
 		validateInputContentType(artifact);
 	}
 
-
-	/**
-	 * Validates a directly uploaded audio/video file before it is stored in cloud storage.
-	 * Checks file presence, extension allow-list, declared content-type, size limit, and
-	 * binary content-type via Apache Tika.
-	 */
 	public void validateMediaFile(Artifact artifact) {
 		MultipartFile file = artifact.getMultipartFile();
-		if (file == null || file.isEmpty()) {
-			throw new CustomException(FileStoreConstants.EG_FILESTORE_INVALID_INPUT, "Media file must not be empty");
-		}
-
+		validateMediaFilePresent(file);
 		String originalFilename = file.getOriginalFilename();
 		if (originalFilename == null || originalFilename.isBlank()) {
 			throw new CustomException(FileStoreConstants.EG_FILESTORE_INVALID_INPUT, "Media file must have a filename");
 		}
-
 		String extension = FilenameUtils.getExtension(originalFilename).toLowerCase();
+		validateMediaExtension(extension);
+		validateMediaSize(file);
+		validateMediaContentType(file);
+		validateMediaDeclaredMime(extension, file.getContentType());
+		validateMediaBinaryContent(file, originalFilename);
+	}
+
+	private void validateMediaFilePresent(MultipartFile file) {
+		if (file == null || file.isEmpty()) {
+			throw new CustomException(FileStoreConstants.EG_FILESTORE_INVALID_INPUT, "Media file must not be empty");
+		}
+	}
+
+	private void validateMediaExtension(String extension) {
 		if (extension.isBlank() || !fileStoreConfig.getAllowedAudioVideoFormats().contains(extension)) {
 			throw new CustomException(FileStoreConstants.EG_FILESTORE_INVALID_MEDIA_TYPE,
 					"File extension '" + extension + "' is not in the allowed audio/video formats: "
 							+ fileStoreConfig.getAllowedAudioVideoFormats());
 		}
+	}
 
+	private void validateMediaSize(MultipartFile file) {
 		if (file.getSize() > fileStoreConfig.getMediaUploadMaxSizeBytes()) {
 			throw new CustomException(FileStoreConstants.EG_FILESTORE_MEDIA_TOO_LARGE,
-					"Media file exceeds maximum allowed size of "
-							+ fileStoreConfig.getMediaUploadMaxSizeBytes() + " bytes");
+					"Media file exceeds maximum allowed size of " + fileStoreConfig.getMediaUploadMaxSizeBytes()
+							+ " bytes");
 		}
+	}
 
+	private void validateMediaContentType(MultipartFile file) {
 		String contentType = file.getContentType();
-		if (contentType == null
-				|| (!contentType.startsWith("audio/") && !contentType.startsWith("video/"))) {
+		if (contentType == null || (!contentType.startsWith("audio/") && !contentType.startsWith("video/"))) {
 			throw new CustomException(FileStoreConstants.EG_FILESTORE_INVALID_MEDIA_TYPE,
 					"Invalid content type for media upload: " + contentType);
 		}
+	}
 
+	private void validateMediaDeclaredMime(String extension, String contentType) {
 		if (fileStoreConfig.getAllowedFormatsMap().containsKey(extension)) {
 			List<String> allowedMimes = fileStoreConfig.getAllowedFormatsMap().get(extension);
 			if (!allowedMimes.contains(contentType)) {
 				throw new CustomException(FileStoreConstants.EG_FILESTORE_INVALID_MEDIA_TYPE, "Invalid Content Type");
 			}
 		}
+	}
 
+	private void validateMediaBinaryContent(MultipartFile file, String originalFilename) {
 		try (InputStream inputStream = file.getInputStream()) {
 			String detectedFormat = new Tika().detect(inputStream, originalFilename);
 			if (!detectedFormat.startsWith("audio/") && !detectedFormat.startsWith("video/")) {
@@ -100,8 +110,9 @@ public class StorageValidator {
 
 	private void validateFileExtention(String extension) {
 		if (!fileStoreConfig.getAllowedFormatsMap().containsKey(extension)) {
-			throw new CustomException(FileStoreConstants.EG_FILESTORE_INVALID_INPUT, "Inalvid input provided for file : " + extension
-					+ ", please upload any of the allowed formats : " + fileStoreConfig.getAllowedKeySet());
+			throw new CustomException(FileStoreConstants.EG_FILESTORE_INVALID_INPUT,
+					"Inalvid input provided for file : " + extension
+							+ ", please upload any of the allowed formats : " + fileStoreConfig.getAllowedKeySet());
 		}
 	}
 
@@ -138,12 +149,6 @@ public class StorageValidator {
 		}
 	}
 
-	/**
-	 * Validates file size based on file type:
-	 * - Video / Audio: max 100 MB (from media.upload.max.size.bytes)
-	 * - DXF (CAD files): max 30 MB (from dxf.upload.max.size.bytes)
-	 * - Images, PDFs, and all standard files: max 5 MB (from file.upload.max.size.bytes)
-	 */
 	public void validateFileSize(MultipartFile file, String extension) {
 		long fileSize = file.getSize();
 		long maxAllowedSize;
@@ -164,8 +169,3 @@ public class StorageValidator {
 		}
 	}
 }
-
-
-
-
-
