@@ -66,7 +66,8 @@ class WorkflowValidatorTest {
 
         ArrayList<ProcessStateAndAction> processStateAndActionList = new ArrayList<>();
         processStateAndActionList.add(processStateAndAction);
-
+        assertThrows(NullPointerException.class,
+                () -> this.workflowValidator.validateRequest(requestInfo, processStateAndActionList));
     }
 
 
@@ -121,7 +122,10 @@ class WorkflowValidatorTest {
         processStateAndAction.setResultantState(new State());
         ArrayList<ProcessStateAndAction> processStateAndActionList = new ArrayList<>();
         processStateAndActionList.add(processStateAndAction);
-
+        assertThrows(NullPointerException.class,
+                () -> this.workflowValidator.validateRequest(requestInfo, processStateAndActionList));
+        verify(this.workflowUtil).getTenantIdToUserRolesMap((RequestInfo) any());
+        verify(this.businessUtil).getBusinessService((String) any(), (String) any());
     }
 
 
@@ -157,7 +161,10 @@ class WorkflowValidatorTest {
 
         ArrayList<ProcessStateAndAction> processStateAndActionList = new ArrayList<>();
         processStateAndActionList.add(processStateAndAction);
-
+        assertThrows(NullPointerException.class,
+                () -> this.workflowValidator.validateRequest(requestInfo, processStateAndActionList));
+        verify(this.workflowUtil).getTenantIdToUserRolesMap((RequestInfo) any());
+        verify(this.businessUtil).getBusinessService((String) any(), (String) any());
     }
 
 
@@ -229,7 +236,8 @@ class WorkflowValidatorTest {
 
         ArrayList<ProcessStateAndAction> processStateAndActionList = new ArrayList<>();
         processStateAndActionList.add(processStateAndAction);
-
+        assertThrows(NullPointerException.class,
+                () -> this.workflowValidator.validateRequest(requestInfo, processStateAndActionList));
     }
 
     @Test

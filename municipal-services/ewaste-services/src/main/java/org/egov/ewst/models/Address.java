@@ -78,6 +78,9 @@ public class Address {
 	@JsonProperty("locality")
 	private Boundary locality = null;
 
+	@JsonProperty("ward")
+	private String ward = null;
+
 	@JsonProperty("auditDetails")
 	private AuditDetails auditDetails = null;
 }
