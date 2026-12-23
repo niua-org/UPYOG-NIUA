@@ -238,6 +238,7 @@ import GeoLocationWithDigipin from "./atoms/GeoLocationWithDigipin";
 import AddressDetails from "./molecules/AddressDetails";
 import ApplicantDetails from "./molecules/ApplicantDetails";
 import PropertyAddressDetails from "./molecules/PropertyAddressDetails";
+import UserAddressDetails from "./molecules/UserAddressDetails";
 import Stepper from "./customComponents/Stepper";
 import Timeline from "./molecules/Timeline";
 
@@ -534,6 +535,7 @@ export {
   AddressDetails,
   ApplicantDetails,
   PropertyAddressDetails,
+  UserAddressDetails,
   Stepper,
   Timeline,
   SuccessSvg,
