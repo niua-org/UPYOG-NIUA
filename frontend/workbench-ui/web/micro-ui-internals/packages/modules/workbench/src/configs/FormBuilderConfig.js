@@ -1,4 +1,15 @@
 /**
+ * Who a form or theme is for: CITIZEN or EMPLOYEE. Used by the Form Builder create popup
+ * and the Theme Builder save popup (sent as `userType` / `themeType`).
+ *
+ * @type {Array<{code: string, name: string}>}
+ */
+export const USER_TYPE_OPTIONS = [
+  { code: "CITIZEN", name: "Citizen" },
+  { code: "EMPLOYEE", name: "Employee" },
+];
+
+/**
  * MDMS-driven search configuration for the Form Builder list screen.
  *
  * @type {Object}

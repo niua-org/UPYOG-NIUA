@@ -6,15 +6,31 @@
 // Step 2: Theme Colors -> Primary Colors
 /**
  * Primary colour selects (step 2: Theme Colors -> Primary Colors).
- * Each entry: `label` shown in the builder, `path` of the theme token, `defaultToken` palette colour.
+ * Each entry: `label` shown in the builder, `path` of the theme token, `defaultToken` palette colour,
+ * and an optional `hint` shown under the field saying where the colour appears in the UI.
  *
- * @type {Array<{label: string, path: string, defaultToken: string}>}
+ * @type {Array<{label: string, path: string, defaultToken: string, hint?: string}>}
  */
 export const PRIMARY_COLOR_FIELDS = [
-  { label: "Primary Main", path: "colors.primary.main", defaultToken: "Color01" },
-  { label: "Primary Light", path: "colors.primary.light", defaultToken: "Color02" },
+  {
+    label: "Primary Main",
+    path: "colors.primary.main",
+    defaultToken: "Color01",
+    hint: "Main buttons, active tabs, links and focus borders (e.g. login page burgundy)",
+  },
+  {
+    label: "Tertiary",
+    path: "colors.tertiary.main",
+    defaultToken: "Color02",
+    hint: "Accent for dashboard banners and hero sections (e.g. purple)",
+  },
   { label: "Primary Dark", path: "colors.primary.dark", defaultToken: "Color03" },
-  { label: "Secondary", path: "colors.secondary", defaultToken: "Color04" },
+  {
+    label: "Secondary",
+    path: "colors.secondary",
+    defaultToken: "Color04",
+    hint: "Dark headers and headings (e.g. #22394D)",
+  },
 ];
 
 // Step 2: Theme Colors -> Text & Links

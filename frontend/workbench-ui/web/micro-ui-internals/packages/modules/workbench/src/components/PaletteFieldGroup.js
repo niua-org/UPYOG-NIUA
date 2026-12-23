@@ -8,7 +8,7 @@ import { getNestedValue } from "../utils/getNestedValue";
  * and renders a FieldsRow containing PaletteSelectField dropdown components.
  * 
  * @param {Object} props
- * @param {Array} props.fields - Array of field config objects { label, path, defaultToken, defaultHex, extraPaths }.
+ * @param {Array} props.fields - Array of field config objects { label, path, defaultToken, defaultHex, extraPaths, hint }.
  * @param {Object} props.themeExtend - Active theme extend configuration object.
  * @param {Object} props.palette - Predefined 15-color palette object.
  * @param {Object} props.paletteDescriptions - Map of palette code descriptions.
@@ -47,11 +47,13 @@ export function PaletteFieldGroup({
         };
 
         const labelText = t ? t(field.label) : field.label;
+        const hintText = field.hint && (t ? t(field.hint) : field.hint);
 
         return (
           <PaletteSelectField
             key={field.path}
             label={labelText}
+            hint={hintText}
             value={val}
             palette={palette}
             paletteDescriptions={paletteDescriptions}

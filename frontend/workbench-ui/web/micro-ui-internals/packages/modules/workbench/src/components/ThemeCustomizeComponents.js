@@ -268,8 +268,9 @@ export function ColorField({ label, value, onChange }) {
  * @param {Object} props.palette - Predefined palette map { C1: "#...", C2: "#...", ... }.
  * @param {Object} [props.paletteDescriptions] - Predefined palette descriptions map { C1: "Primary Main", ... }.
  * @param {Function} props.onChange - Selection trigger callback.
+ * @param {string} [props.hint] - Short help text under the field saying where the colour is used.
  */
-export function PaletteSelectField({ label, value, palette = {}, paletteDescriptions = {}, onChange }) {
+export function PaletteSelectField({ label, value, palette = {}, paletteDescriptions = {}, onChange, hint }) {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = React.useRef(null);
 
@@ -418,6 +419,7 @@ export function PaletteSelectField({ label, value, palette = {}, paletteDescript
           </div>
         </div>
       )}
+      {hint && <span className="field-hint-text">{hint}</span>}
     </div>
   );
 }

@@ -12,6 +12,7 @@ import { ThemeTypes } from "../enums/Theme";
  * @param {Object} [params={}] - Optional overrides
  * @param {string} [params.tenantId] - Specific tenantId (defaults to active stateId)
  * @param {string} [params.themeType] - ThemeTypes.CITIZEN or ThemeTypes.EMPLOYEE (auto-detected from path)
+ * @param {string} [params.themeId] - Optional theme record ID (defaults to `?themeId=` query param for preview)
  * @param {Object} [config={}] - React Query configuration options
  * @returns {Object} React Query hook response object
  */
@@ -22,10 +23,14 @@ const useThemeConfig = (params = {}, config = {}) => {
     (typeof window !== "undefined" && window.location.pathname.includes("employee")
       ? ThemeTypes.EMPLOYEE
       : ThemeTypes.CITIZEN);
+  // Read optional themeId from URL query string (used when Workbench opens a preview tab)
+  const themeId =
+    params?.themeId ||
+    (typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("themeId") || undefined : undefined);
 
   return queryTemplate({
-    queryKey: ["THEME_CONFIG", tenantId, themeType],
-    queryFn: () => ThemeService.getTheme({ tenantId, themeType }),
+    queryKey: ["THEME_CONFIG", tenantId, themeType, themeId].filter(Boolean),
+    queryFn: () => ThemeService.getTheme({ tenantId, themeType, themeId }),
     config,
   });
 };
