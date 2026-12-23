@@ -12,7 +12,7 @@ import java.util.HashSet;
 public class UserRolesNullSafetyTest {
 
     @Test
-    public void test_getRoles_returns_empty_set_when_roles_is_null() {
+    void test_getRoles_returns_empty_set_when_roles_is_null() {
         // Create a user using builder (roles might be null due to @Builder.Default issue)
         User user = User.builder()
                 .name("Test User")
@@ -24,7 +24,7 @@ public class UserRolesNullSafetyTest {
     }
 
     @Test
-    public void test_setRoles_with_null_initializes_empty_set() {
+    void test_setRoles_with_null_initializes_empty_set() {
         User user = User.builder()
                 .name("Test User")
                 .build();
@@ -38,7 +38,7 @@ public class UserRolesNullSafetyTest {
     }
 
     @Test
-    public void test_getRoles_after_nullifySensitiveFields() {
+    void test_getRoles_after_nullifySensitiveFields() {
         Role role = Role.builder().code("CITIZEN").build();
         User user = User.builder()
                 .name("Test User")
@@ -55,7 +55,7 @@ public class UserRolesNullSafetyTest {
     }
 
     @Test
-    public void test_addRolesItem_when_roles_is_null() {
+    void test_addRolesItem_when_roles_is_null() {
         User user = User.builder()
                 .name("Test User")
                 .build();
@@ -72,7 +72,7 @@ public class UserRolesNullSafetyTest {
     }
 
     @Test
-    public void test_toUser_ensures_roles_is_not_null() {
+    void test_toUser_ensures_roles_is_not_null() {
         User sourceUser = User.builder()
                 .name("Test User")
                 .tenantId("default")

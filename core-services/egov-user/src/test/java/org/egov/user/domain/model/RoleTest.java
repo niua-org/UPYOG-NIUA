@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.*;
 public class RoleTest {
 
     @Test
-    public void test_equals_should_return_true_when_code_is_same_for_both_instance() {
+    void test_equals_should_return_true_when_code_is_same_for_both_instance() {
         final Role role1 = Role.builder().code("code").description("description1").build();
         final Role role2 = Role.builder().code("code").description("description2").build();
 
@@ -14,7 +14,7 @@ public class RoleTest {
     }
 
     @Test
-    public void test_hashcode_should_match_when_code_is_same_for_both_instance() {
+    void test_hashcode_should_match_when_code_is_same_for_both_instance() {
         final Role role1 = Role.builder().code("code").description("description1").build();
         final Role role2 = Role.builder().code("code").description("description2").build();
 
@@ -22,7 +22,7 @@ public class RoleTest {
     }
 
     @Test
-    public void test_equals_should_return_false_when_code_is_different_for_both_instance() {
+    void test_equals_should_return_false_when_code_is_different_for_both_instance() {
         final Role role1 = Role.builder().code("code1").description("description").build();
         final Role role2 = Role.builder().code("code2").description("description").build();
 
@@ -30,7 +30,7 @@ public class RoleTest {
     }
 
     @Test
-    public void test_hashcode_should_differ_when_code_is_different_for_both_instance() {
+    void test_hashcode_should_differ_when_code_is_different_for_both_instance() {
         final Role role1 = Role.builder().code("code1").description("description").build();
         final Role role2 = Role.builder().code("code2").description("description").build();
 

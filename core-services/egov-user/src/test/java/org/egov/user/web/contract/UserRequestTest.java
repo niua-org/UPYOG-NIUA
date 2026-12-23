@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.*;
 public class UserRequestTest {
 
     @Test
-    public void test_domain_to_contract_conversion() {
+    void test_domain_to_contract_conversion() {
         User domainUser = getUser();
 
         UserRequest userRequestContract = new UserRequest(domainUser);
@@ -55,7 +55,7 @@ public class UserRequestTest {
     }
 
     @Test
-    public void test_contract_to_domain_conversion() {
+    void test_contract_to_domain_conversion() {
         UserRequest userRequest = buildUserRequest();
         final String loggedInUserUuid = "518eb2f9-1175-4e7b-9408-4a62355e860b";
         final long loggedInUserId = 345L;

@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.*;
 public class AddressTest {
 
     @Test
-    public void test_invalid_should_return_false_when_all_fields_are_within_length_limit() {
+    void test_invalid_should_return_false_when_all_fields_are_within_length_limit() {
         final Address address = Address.builder()
                 .address(multiplyCharacter(300, "A"))
                 .city(multiplyCharacter(300, "B"))
@@ -23,7 +23,7 @@ public class AddressTest {
     }
 
     @Test
-    public void test_invalid_should_return_true_when_pincode_length_is_greater_than_10() {
+    void test_invalid_should_return_true_when_pincode_length_is_greater_than_10() {
         final Address address = Address.builder()
                 .address(multiplyCharacter(300, "A"))
                 .city(multiplyCharacter(300, "A"))
@@ -35,7 +35,7 @@ public class AddressTest {
     }
 
     @Test
-    public void test_invalid_should_return_true_when_address_length_is_greater_than_300_characters() {
+    void test_invalid_should_return_true_when_address_length_is_greater_than_300_characters() {
         final Address address = Address.builder()
                 .address(multiplyCharacter(301, "A"))
                 .city(multiplyCharacter(300, "E"))
@@ -47,7 +47,7 @@ public class AddressTest {
     }
 
     @Test
-    public void test_invalid_should_return_true_when_city_length_is_greater_than_300_characters() {
+    void test_invalid_should_return_true_when_city_length_is_greater_than_300_characters() {
         final Address address = Address.builder()
                 .address(multiplyCharacter(300, "A"))
                 .city(multiplyCharacter(301, "D"))
@@ -63,7 +63,7 @@ public class AddressTest {
     }
 
     @Test
-    public void test_validateAdditionalInfo_allowsValidMapWithinLimits() {
+    void validateAdditionalInfo_allowsValidMapWithinLimits() {
         Address address = Address.builder()
                 .additionalInfo(Map.of("wing", "A", "meta", Map.of("floor", 2)))
                 .build();
@@ -71,7 +71,7 @@ public class AddressTest {
     }
 
     @Test
-    public void test_validateAdditionalInfo_rejectsNonObject() {
+    void validateAdditionalInfo_rejectsNonObject() {
         Address address = Address.builder()
                 .additionalInfo(List.of("a", "b"))
                 .build();

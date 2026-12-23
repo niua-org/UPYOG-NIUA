@@ -90,7 +90,7 @@ public class ProfileSearchIncludeFlagsTest {
     private ObjectMapper objectMapper;
 
     @BeforeEach
-    public void setUp() {
+    void setUp() {
         profileService = new ProfileServiceImpl(
                 userRepository,
                 profileValidator,
@@ -125,7 +125,7 @@ public class ProfileSearchIncludeFlagsTest {
 
     @Test
     @DisplayName("Should default to PROFILE when include flag is null")
-    public void testSearchProfileDefaultInclude() {
+    void testSearchProfileDefaultInclude() {
         ProfileSearchRequest request = ProfileSearchRequest.builder()
                 .tenantId("pg.citya")
                 .uuid(Collections.singletonList("uuid-123"))
@@ -149,7 +149,7 @@ public class ProfileSearchIncludeFlagsTest {
 
     @Test
     @DisplayName("Should enrich ADDRESS and DOCUMENT when both flags are specified")
-    public void testSearchProfileWithAddressAndDocument() {
+    void testSearchProfileWithAddressAndDocument() {
         ProfileSearchRequest request = ProfileSearchRequest.builder()
                 .tenantId("pg.citya")
                 .uuid(Collections.singletonList("uuid-123"))
@@ -181,7 +181,7 @@ public class ProfileSearchIncludeFlagsTest {
 
     @Test
     @DisplayName("Should omit demographics if only ADDRESS is requested in UserSearchResponseContent")
-    public void testResponseContentWithOnlyAddress() throws Exception {
+    void testResponseContentWithOnlyAddress() throws Exception {
         User user = createSampleUser("uuid-123");
         Address address = Address.builder().id(201L).city("City A").build();
         user.setAddresses(Collections.singleton(address));
@@ -210,7 +210,7 @@ public class ProfileSearchIncludeFlagsTest {
 
     @Test
     @DisplayName("Should omit addresses and documents from JSON when null using Jackson serialization")
-    public void testJacksonSerializationOmitsNullAddressesAndDocuments() throws Exception {
+    void testJacksonSerializationOmitsNullAddressesAndDocuments() throws Exception {
         User user = createSampleUser("uuid-123");
         UserSearchResponseContent content = new UserSearchResponseContent(user, Collections.singleton(ProfileIncludeEntity.PROFILE));
 
@@ -228,7 +228,7 @@ public class ProfileSearchIncludeFlagsTest {
 
     @Test
     @DisplayName("Should serialize user in ProfileResponse as a JSON List of users")
-    public void testProfileResponseSerializesUserAsList() throws Exception {
+    void testProfileResponseSerializesUserAsList() throws Exception {
         User user = createSampleUser("uuid-single-obj");
         UserSearchResponseContent content = new UserSearchResponseContent(user, Collections.singleton(ProfileIncludeEntity.PROFILE));
 
@@ -246,7 +246,7 @@ public class ProfileSearchIncludeFlagsTest {
 
     @Test
     @DisplayName("Should deserialize ProfileSearchRequest with string uuid and reject array uuid")
-    public void testProfileSearchRequestDeserialization_StringAndSingleListUuid() throws Exception {
+    void testProfileSearchRequestDeserialization_StringAndSingleListUuid() throws Exception {
         String jsonStringUuid = "{\"tenantId\":\"pg.citya\",\"uuid\":\"uuid-plain-string\"}";
         ProfileSearchRequest req1 = objectMapper.readValue(jsonStringUuid, ProfileSearchRequest.class);
         assertEquals("uuid-plain-string", req1.getUuid());
@@ -264,7 +264,7 @@ public class ProfileSearchIncludeFlagsTest {
 
     @Test
     @DisplayName("Should reject search when JSON contains multiple UUIDs in uuid array")
-    public void testProfileSearchRequestDeserialization_MultipleUuidsFailsValidation() throws Exception {
+    void testProfileSearchRequestDeserialization_MultipleUuidsFailsValidation() throws Exception {
         String jsonMultipleUuids = "{\"tenantId\":\"pg.citya\",\"uuid\":[\"uuid-1\",\"uuid-2\"]}";
         ProfileSearchRequest req = objectMapper.readValue(jsonMultipleUuids, ProfileSearchRequest.class);
         assertTrue(req.isMultipleUuidsProvided());
@@ -277,7 +277,7 @@ public class ProfileSearchIncludeFlagsTest {
 
     @Test
     @DisplayName("Should support searching multiple UUIDs via 'uuids' field in ProfileSearchRequest")
-    public void testProfileSearchRequestDeserialization_UuidsFieldSucceeds() throws Exception {
+    void testProfileSearchRequestDeserialization_UuidsFieldSucceeds() throws Exception {
         String jsonMultipleUuids = "{\"tenantId\":\"pg.citya\",\"uuids\":[\"uuid-1\",\"uuid-2\"]}";
         ProfileSearchRequest req = objectMapper.readValue(jsonMultipleUuids, ProfileSearchRequest.class);
         assertEquals(Arrays.asList("uuid-1", "uuid-2"), req.getUuids());
@@ -303,7 +303,7 @@ public class ProfileSearchIncludeFlagsTest {
 
     @Test
     @DisplayName("Should reject search when JSON contains userIDs or userIds")
-    public void testProfileSearchRequestDeserialization_UserIdsFailsValidation() throws Exception {
+    void testProfileSearchRequestDeserialization_UserIdsFailsValidation() throws Exception {
         String jsonUserIds = "{\"tenantId\":\"pg.citya\",\"userIDs\":[101]}";
         ProfileSearchRequest req = objectMapper.readValue(jsonUserIds, ProfileSearchRequest.class);
         assertTrue(req.hasUserIdCriteria());
@@ -316,7 +316,7 @@ public class ProfileSearchIncludeFlagsTest {
 
     @Test
     @DisplayName("Should support 'include' when deserializing ProfileSearchRequest")
-    public void testDeserializationWithInclude() throws Exception {
+    void testDeserializationWithInclude() throws Exception {
         String json = "{\n" +
                 "  \"tenantId\": \"pg.citya\",\n" +
                 "  \"uuid\": [\"uuid-123\"],\n" +
@@ -338,7 +338,7 @@ public class ProfileSearchIncludeFlagsTest {
 
     @Test
     @DisplayName("Should reject unknown include value in fromString with HTTP 400 CustomException")
-    public void testFromStringWithUnknownValueThrowsCustomException() {
+    void testFromStringWithUnknownValueThrowsCustomException() {
         CustomException exception = assertThrows(CustomException.class, () -> ProfileIncludeEntity.fromString("FOO"));
         assertEquals("INVALID_INCLUDE_ENTITY", exception.getCode());
         assertTrue(exception.getMessage().contains("FOO"));
@@ -346,7 +346,7 @@ public class ProfileSearchIncludeFlagsTest {
 
     @Test
     @DisplayName("Should reject invalid include entities during JSON deserialization")
-    public void testDeserializationWithInvalidIncludeEntity_ThrowsException() {
+    void testDeserializationWithInvalidIncludeEntity_ThrowsException() {
         String json = "{\n" +
                 "  \"tenantId\": \"pg.citya\",\n" +
                 "  \"uuid\": [\"uuid-123\"],\n" +
@@ -358,7 +358,7 @@ public class ProfileSearchIncludeFlagsTest {
 
     @Test
     @DisplayName("Should default active to true in ProfileSearchRequest constructor, builder, and deserialization")
-    public void testProfileSearchRequest_ActiveDefaultsToTrue() throws Exception {
+    void testProfileSearchRequest_ActiveDefaultsToTrue() throws Exception {
         // Constructor default
         ProfileSearchRequest req1 = new ProfileSearchRequest();
         assertEquals(Boolean.TRUE, req1.getActive());
@@ -390,7 +390,7 @@ public class ProfileSearchIncludeFlagsTest {
 
     @Test
     @DisplayName("Should reject citizen search for another citizen's UUID when fetching ADDRESS and DOCUMENT")
-    public void testCitizenCannotFetchAddressOrDocumentForAnotherCitizen() {
+    void testCitizenCannotFetchAddressOrDocumentForAnotherCitizen() {
         ProfileSearchRequest request = ProfileSearchRequest.builder()
                 .tenantId("pg.citya")
                 .uuid(Collections.singletonList("another-citizen-uuid"))
@@ -416,7 +416,7 @@ public class ProfileSearchIncludeFlagsTest {
 
     @Test
     @DisplayName("Legacy constructor must not copy addresses or documents, avoiding PII exposure for existing search callers")
-    public void testLegacyConstructor_DoesNotExposeAddressesOrDocuments() throws Exception {
+    void testLegacyConstructor_DoesNotExposeAddressesOrDocuments() throws Exception {
         User user = createSampleUser("uuid-legacy");
         Address address = Address.builder().id(999L).city("Legacy City").build();
         user.setAddresses(Collections.singleton(address));
@@ -448,7 +448,7 @@ public class ProfileSearchIncludeFlagsTest {
 
     @Test
     @DisplayName("Should execute address and document enrichment for single user in searchProfile")
-    public void testEnrichmentForSingleUser() {
+    void testEnrichmentForSingleUser() {
         User u1 = createSampleUser("uuid-1").toBuilder().id(101L).build();
 
         ProfileSearchRequest request = ProfileSearchRequest.builder()
@@ -482,7 +482,7 @@ public class ProfileSearchIncludeFlagsTest {
 
     @Test
     @DisplayName("Should return all matched users when multiple users match in database (e.g. mobile search)")
-    public void testSearchProfileReturnsMultipleUsersWhenMatched() {
+    void testSearchProfileReturnsMultipleUsersWhenMatched() {
         User u1 = createSampleUser("uuid-1").toBuilder().id(101L).build();
         User u2 = createSampleUser("uuid-2").toBuilder().id(102L).name("User Two").build();
 
@@ -503,7 +503,7 @@ public class ProfileSearchIncludeFlagsTest {
 
     @Test
     @DisplayName("Should throw CustomException with proper error message when address enrichment fails")
-    public void testAddressEnrichmentFailureThrowsProperCustomException() {
+    void testAddressEnrichmentFailureThrowsProperCustomException() {
         ProfileSearchRequest request = ProfileSearchRequest.builder()
                 .tenantId("pg.citya")
                 .uuid(Collections.singletonList("uuid-123"))
@@ -523,7 +523,7 @@ public class ProfileSearchIncludeFlagsTest {
 
     @Test
     @DisplayName("Should throw CustomException with proper error message when document enrichment fails")
-    public void testDocumentEnrichmentFailureThrowsProperCustomException() {
+    void testDocumentEnrichmentFailureThrowsProperCustomException() {
         ProfileSearchRequest request = ProfileSearchRequest.builder()
                 .tenantId("pg.citya")
                 .uuid(Collections.singletonList("uuid-123"))
@@ -543,7 +543,7 @@ public class ProfileSearchIncludeFlagsTest {
 
     @Test
     @DisplayName("Should return partial response with demographics and error details when address enrichment fails")
-    public void testPartialResponseWhenAddressEnrichmentFailsWithErrorsList() {
+    void testPartialResponseWhenAddressEnrichmentFailsWithErrorsList() {
         ProfileSearchRequest request = ProfileSearchRequest.builder()
                 .tenantId("pg.citya")
                 .uuid(Collections.singletonList("uuid-123"))
@@ -571,7 +571,7 @@ public class ProfileSearchIncludeFlagsTest {
 
     @Test
     @DisplayName("Should return partial response with demographics and error details when document enrichment fails")
-    public void testPartialResponseWhenDocumentEnrichmentFailsWithErrorsList() {
+    void testPartialResponseWhenDocumentEnrichmentFailsWithErrorsList() {
         ProfileSearchRequest request = ProfileSearchRequest.builder()
                 .tenantId("pg.citya")
                 .uuid(Collections.singletonList("uuid-123"))
@@ -599,7 +599,7 @@ public class ProfileSearchIncludeFlagsTest {
 
     @Test
     @DisplayName("Should return documents and record address error when address fails but document succeeds")
-    public void testAddressFailureDoesNotBlockDocumentEnrichment() {
+    void testAddressFailureDoesNotBlockDocumentEnrichment() {
         ProfileSearchRequest request = ProfileSearchRequest.builder()
                 .tenantId("pg.citya")
                 .uuid(Collections.singletonList("uuid-123"))
@@ -633,7 +633,7 @@ public class ProfileSearchIncludeFlagsTest {
 
     @Test
     @DisplayName("Should only return active documents when active is true in ProfileSearchRequest")
-    public void testProfileSearch_WhenActiveIsTrue_EnrichesOnlyActiveDocuments() {
+    void testProfileSearch_WhenActiveIsTrue_EnrichesOnlyActiveDocuments() {
         ProfileSearchRequest request = ProfileSearchRequest.builder()
                 .tenantId("pg.citya")
                 .uuid(Collections.singletonList("uuid-123"))
@@ -661,7 +661,7 @@ public class ProfileSearchIncludeFlagsTest {
 
     @Test
     @DisplayName("Should only return active addresses when active is true in ProfileSearchRequest")
-    public void testProfileSearch_WhenActiveIsTrue_EnrichesOnlyActiveAddresses() {
+    void testProfileSearch_WhenActiveIsTrue_EnrichesOnlyActiveAddresses() {
         ProfileSearchRequest request = ProfileSearchRequest.builder()
                 .tenantId("pg.citya")
                 .uuid(Collections.singletonList("uuid-123"))
@@ -690,7 +690,7 @@ public class ProfileSearchIncludeFlagsTest {
 
     @Test
     @DisplayName("Should only return active addresses and active documents when active is true in ProfileSearchRequest")
-    public void testProfileSearch_WhenActiveIsTrue_EnrichesOnlyActiveAddressesAndDocuments() {
+    void testProfileSearch_WhenActiveIsTrue_EnrichesOnlyActiveAddressesAndDocuments() {
         ProfileSearchRequest request = ProfileSearchRequest.builder()
                 .tenantId("pg.citya")
                 .uuid(Collections.singletonList("uuid-123"))
@@ -732,7 +732,7 @@ public class ProfileSearchIncludeFlagsTest {
 
     @Test
     @DisplayName("Should return empty list when no user matches in database")
-    public void testProfileSearch_WhenNoUserMatches_ReturnsEmptyList() {
+    void testProfileSearch_WhenNoUserMatches_ReturnsEmptyList() {
         ProfileSearchRequest request = ProfileSearchRequest.builder()
                 .tenantId("pg.citya")
                 .uuid(Collections.singletonList("uuid-nonexistent"))

@@ -61,7 +61,7 @@ public class ProfileMultiUserCreationTest {
     private ProfileServiceImpl profileService;
 
     @BeforeEach
-    public void setUp() {
+    void setUp() {
         profileService = new ProfileServiceImpl(
                 userRepository,
                 profileValidator,
@@ -107,7 +107,7 @@ public class ProfileMultiUserCreationTest {
 
     @Test
     @DisplayName("Should successfully create a second profile with the same mobile number using a disambiguated username")
-    public void testCreateProfile_WhenSameMobileDifferentCitizen_SucceedsWithDisambiguatedUsername() {
+    void testCreateProfile_WhenSameMobileDifferentCitizen_SucceedsWithDisambiguatedUsername() {
         Date fatherDob = createDate(1965, 5, 20);
         Date sonDob = createDate(1995, 10, 15);
 
@@ -159,7 +159,7 @@ public class ProfileMultiUserCreationTest {
 
     @Test
     @DisplayName("Should throw USER_ALREADY_EXISTS when another profile on the same mobile has identical name and DOB")
-    public void testCreateProfile_WhenSameMobileSameNameAndDob_ThrowsUserAlreadyExists() {
+    void testCreateProfile_WhenSameMobileSameNameAndDob_ThrowsUserAlreadyExists() {
         Date dob = createDate(1990, 8, 15);
 
         User existing = User.builder()
@@ -187,7 +187,7 @@ public class ProfileMultiUserCreationTest {
 
     @Test
     @DisplayName("Should throw USER_ALREADY_EXISTS when another profile in tenant matches the same Aadhaar number")
-    public void testCreateProfile_WhenSameAadhaar_ThrowsUserAlreadyExists() {
+    void testCreateProfile_WhenSameAadhaar_ThrowsUserAlreadyExists() {
         Date dob1 = createDate(1990, 8, 15);
         Date dob2 = createDate(1992, 1, 10);
 
@@ -212,7 +212,7 @@ public class ProfileMultiUserCreationTest {
 
     @Test
     @DisplayName("Should throw UNVERIFIED_CITIZEN_EXISTS when creating an unverified citizen on a mobile that already has an unverified citizen")
-    public void testCreateProfile_WhenSameMobileExistingCitizenUnverified_ThrowsUnverifiedCitizenExists() {
+    void testCreateProfile_WhenSameMobileExistingCitizenUnverified_ThrowsUnverifiedCitizenExists() {
         Date fatherDob = createDate(1965, 5, 20);
         Date sonDob = createDate(1995, 10, 15);
 
@@ -252,7 +252,7 @@ public class ProfileMultiUserCreationTest {
 
     @Test
     @DisplayName("Should succeed when creating a verified citizen even if an unverified citizen already exists on the same mobile")
-    public void testCreateProfile_WhenSameMobileExistingCitizenUnverified_IncomingVerified_Succeeds() {
+    void testCreateProfile_WhenSameMobileExistingCitizenUnverified_IncomingVerified_Succeeds() {
         Date fatherDob = createDate(1965, 5, 20);
         Date sonDob = createDate(1995, 10, 15);
 
@@ -300,7 +300,7 @@ public class ProfileMultiUserCreationTest {
 
     @Test
     @DisplayName("Should succeed when creating a citizen profile on same mobile where an employee profile exists")
-    public void testCreateProfile_WhenSameMobileEmployeeExists_CitizenCreationSucceeds() {
+    void testCreateProfile_WhenSameMobileEmployeeExists_CitizenCreationSucceeds() {
         Date sonDob = createDate(1995, 10, 15);
         ProfileCreateRequest sonRequest = buildCreateRequest("Aarav Kumar", "8011111000", sonDob, "XXXXXXXX2222");
         sonRequest.setPan("ABCDE1234F");

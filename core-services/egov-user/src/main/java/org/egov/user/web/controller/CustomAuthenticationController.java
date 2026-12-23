@@ -394,7 +394,7 @@ public class CustomAuthenticationController {
                         roleMap.put("tenantId", role.getTenantId());
                         return roleMap;
                     })
-                    .collect(Collectors.toList());
+                    .toList();
                 userInfo.put("roles", rolesList);
                 log.info("REDIS STORE: Converted {} roles to Map format for Redis storage", rolesList.size());
                 rolesList.forEach(roleMap ->

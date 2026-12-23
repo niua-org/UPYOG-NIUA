@@ -94,6 +94,20 @@ class OtpRepositoryTest {
     }
 
     @Test
+    void validateOtp_nullOtpPayload_returnsFalse() {
+        RestTemplate restTemplate = org.mockito.Mockito.mock(RestTemplate.class);
+        OtpRepository repository = new OtpRepository(OTP_HOST, OTP_SEARCH, OTP_VALIDATE, restTemplate);
+        org.egov.user.persistence.dto.OtpResponse emptyPayload =
+                new org.egov.user.persistence.dto.OtpResponse();
+        org.mockito.Mockito.when(restTemplate.postForObject(org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq(
+                        org.egov.user.persistence.dto.OtpResponse.class)))
+                .thenReturn(emptyPayload);
+
+        assertThat(repository.validateOtp(buildValidateRequest())).isFalse();
+    }
+
+    @Test
     void validateOtp_emptyResponseBody_returnsFalse() {
         RestTemplate restTemplate = org.mockito.Mockito.mock(RestTemplate.class);
         OtpRepository repository = new OtpRepository(OTP_HOST, OTP_SEARCH, OTP_VALIDATE, restTemplate);

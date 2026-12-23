@@ -49,7 +49,7 @@ public class FamilyIdAuthStrategyTest {
     private FamilyIdAuthStrategy familyIdAuthStrategy;
 
     @BeforeEach
-    public void setUp() {
+    void setUp() {
         userConfiguration = new UserConfiguration();
         userConfiguration.setCitizenLoginPasswordOtpFixedEnabled(true);
         userConfiguration.setCitizenLoginPasswordOtpFixedValue("123456");
@@ -77,7 +77,7 @@ public class FamilyIdAuthStrategyTest {
 
     @Test
     @DisplayName("Should login successfully using only familyId and OTP without mobileNumber")
-    public void testLogin_WithFamilyIdOnly_Success() {
+    void testLogin_WithFamilyIdOnly_Success() {
         LoginV2Request request = LoginV2Request.builder()
                 .authType(AuthType.FAMILY_ID)
                 .familyId("HR-PPP-998877")
@@ -101,7 +101,7 @@ public class FamilyIdAuthStrategyTest {
 
     @Test
     @DisplayName("Should auto-provision user when familyId user is not found")
-    public void testLogin_WithFamilyIdOnly_AutoProvision() {
+    void testLogin_WithFamilyIdOnly_AutoProvision() {
         LoginV2Request request = LoginV2Request.builder()
                 .authType(AuthType.FAMILY_ID)
                 .familyId("HR-PPP-NEW")
@@ -127,7 +127,7 @@ public class FamilyIdAuthStrategyTest {
 
     @Test
     @DisplayName("Should login successfully using familyId and mobileNumber when both provided")
-    public void testLogin_WithFamilyIdAndMobileNumber_Success() {
+    void testLogin_WithFamilyIdAndMobileNumber_Success() {
         LoginV2Request request = LoginV2Request.builder()
                 .authType(AuthType.FAMILY_ID)
                 .familyId("HR-PPP-998877")
@@ -151,7 +151,7 @@ public class FamilyIdAuthStrategyTest {
 
     @Test
     @DisplayName("Should throw CustomException when familyId is blank")
-    public void testLogin_WhenFamilyIdIsBlank_ThrowsException() {
+    void testLogin_WhenFamilyIdIsBlank_ThrowsException() {
         LoginV2Request request = LoginV2Request.builder()
                 .authType(AuthType.FAMILY_ID)
                 .otp("123456")
@@ -163,7 +163,7 @@ public class FamilyIdAuthStrategyTest {
 
     @Test
     @DisplayName("Should throw CustomException when OTP is blank")
-    public void testLogin_WhenOtpIsBlank_ThrowsException() {
+    void testLogin_WhenOtpIsBlank_ThrowsException() {
         LoginV2Request request = LoginV2Request.builder()
                 .authType(AuthType.FAMILY_ID)
                 .familyId("HR-PPP-123")
@@ -175,7 +175,7 @@ public class FamilyIdAuthStrategyTest {
 
     @Test
     @DisplayName("Should throw ACCOUNT_INACTIVE when single matched user is inactive in Family ID login")
-    public void testLogin_WhenSingleUserInactive_ThrowsAccountInactive() {
+    void testLogin_WhenSingleUserInactive_ThrowsAccountInactive() {
         LoginV2Request request = LoginV2Request.builder()
                 .authType(AuthType.FAMILY_ID)
                 .familyId("HR-PPP-123")
@@ -196,7 +196,7 @@ public class FamilyIdAuthStrategyTest {
 
     @Test
     @DisplayName("Should throw ACCOUNT_INACTIVE when selected user UUID is inactive in Family ID login")
-    public void testLogin_WhenSelectedUserInactive_ThrowsAccountInactive() {
+    void testLogin_WhenSelectedUserInactive_ThrowsAccountInactive() {
         LoginV2Request request = LoginV2Request.builder()
                 .authType(AuthType.FAMILY_ID)
                 .familyId("HR-PPP-123")

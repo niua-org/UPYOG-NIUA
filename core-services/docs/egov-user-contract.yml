@@ -8,7 +8,7 @@ info:
     name: eGov
     email: info@egovernments.org
   
-basePath: "/users/v110"
+basePath: "/user"
 x-common-path: 'https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-0-0.yml'
 x-api-id: 'org.egov.users'
 #####################################################
@@ -149,6 +149,177 @@ paths:
             description: Updated password failed
             schema:
               $ref: 'https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-0-0.yml#/definitions/ErrorRes'     
+#####################################################
+  /citizen/_create:
+    post:
+      summary: Citizen self-registration (OTP flow)
+      tags: [Users]
+      responses:
+        '201':
+          description: User created
+        '400':
+          description: Invalid request
+          schema:
+            $ref: 'https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-0-0.yml#/definitions/ErrorRes'
+  /users/_createnovalidate:
+    post:
+      summary: Internal user create without OTP validation
+      tags: [Users]
+      responses:
+        '201':
+          description: User created
+        '400':
+          description: Validation failure
+          schema:
+            $ref: 'https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-0-0.yml#/definitions/ErrorRes'
+  /v1/_search:
+    post:
+      summary: User search (v1 body criteria)
+      tags: [Users]
+      responses:
+        '200':
+          description: Search results
+          schema:
+            $ref: '#/definitions/UserRes'
+        '400':
+          description: Invalid criteria
+          schema:
+            $ref: 'https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-0-0.yml#/definitions/ErrorRes'
+  /_details:
+    post:
+      summary: OAuth token introspection / user details for gateway
+      tags: [Users]
+      responses:
+        '200':
+          description: User details
+        '401':
+          description: Unauthorized
+  /users/v2/_create:
+    post:
+      summary: Create user (v2 contract)
+      tags: [Users V2]
+      responses:
+        '201':
+          description: Created
+        '400':
+          description: Bad request
+          schema:
+            $ref: 'https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-0-0.yml#/definitions/ErrorRes'
+  /users/v2/_update:
+    post:
+      summary: Update user (v2 contract)
+      tags: [Users V2]
+      responses:
+        '200':
+          description: Updated
+        '400':
+          description: Bad request
+          schema:
+            $ref: 'https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-0-0.yml#/definitions/ErrorRes'
+  /users/v2/_search:
+    post:
+      summary: Search users (v2 contract)
+      tags: [Users V2]
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad request
+          schema:
+            $ref: 'https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-0-0.yml#/definitions/ErrorRes'
+  /users/v2/_login:
+    post:
+      summary: Multi-factor login (mobile / Aadhaar / family id)
+      tags: [Users V2]
+      responses:
+        '200':
+          description: Authentication success
+        '400':
+          description: Invalid login payload
+          schema:
+            $ref: 'https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-0-0.yml#/definitions/ErrorRes'
+  /oauth/token:
+    post:
+      summary: OAuth2 token endpoint (opaque tokens)
+      tags: [OAuth]
+      responses:
+        '200':
+          description: Token issued
+        '400':
+          description: Invalid grant
+        '401':
+          description: Unauthorized
+  /oauth/introspect:
+    post:
+      summary: Token introspection
+      tags: [OAuth]
+      responses:
+        '200':
+          description: Active token metadata
+        '401':
+          description: Unauthorized
+  /oauth/revoke:
+    post:
+      summary: Token revocation
+      tags: [OAuth]
+      responses:
+        '200':
+          description: Revoked
+  /profile/_create:
+    post:
+      summary: Create profile-linked user
+      tags: [Profile]
+      responses:
+        '201':
+          description: Created
+        '400':
+          description: Validation error
+          schema:
+            $ref: 'https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-0-0.yml#/definitions/ErrorRes'
+  /profile/_search:
+    post:
+      summary: Search profiles
+      tags: [Profile]
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad request
+          schema:
+            $ref: 'https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-0-0.yml#/definitions/ErrorRes'
+  /address/_search:
+    post:
+      summary: Search user addresses (v2 address API)
+      tags: [Address]
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad request
+          schema:
+            $ref: 'https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-0-0.yml#/definitions/ErrorRes'
+  /document/_search:
+    post:
+      summary: Search user documents
+      tags: [Documents]
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad request
+          schema:
+            $ref: 'https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-0-0.yml#/definitions/ErrorRes'
+  /_logout:
+    post:
+      summary: Logout and invalidate session/token
+      tags: [Auth]
+      responses:
+        '200':
+          description: Logged out
+        '400':
+          description: Bad request
+          schema:
+            $ref: 'https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-0-0.yml#/definitions/ErrorRes'
 #####################################################
 definitions:
   resetpasswordreq:

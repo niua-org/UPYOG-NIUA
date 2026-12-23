@@ -163,8 +163,6 @@ public class AddressController {
                     .city(request.getCity())
                     .pinCode(request.getPinCode())
                     .id(request.getId())
-                    .limit(request.getLimit())
-                    .offset(request.getOffset())
                     .status(request.getStatus())
                     .build();
         } else {

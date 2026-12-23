@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.*;
 public class UserProfileUpdateDeniedErrorHandlerTest {
 
     @Test
-    public void test_should_return_error_response() {
+    void test_should_return_error_response() {
         final UserProfileUpdateDeniedErrorHandler errorHandler = new UserProfileUpdateDeniedErrorHandler();
 
         final ErrorResponse errorResponse = errorHandler.adapt(null);

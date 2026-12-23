@@ -51,7 +51,7 @@ public class LoginV2ServiceTest {
     private LoginV2Service loginV2Service;
 
     @BeforeEach
-    public void setUp() {
+    void setUp() {
         loginV2Service = new LoginV2Service(strategyFactory, tokenGenerationService, validator, userRepository);
     }
 
@@ -72,7 +72,7 @@ public class LoginV2ServiceTest {
 
     @Test
     @DisplayName("Should return 200 with multipleUsersFound=true and user accounts without minting tokens when multiple profiles exist")
-    public void testLogin_WhenMultipleUsersFound_ReturnsAccountsForSelection() {
+    void testLogin_WhenMultipleUsersFound_ReturnsAccountsForSelection() {
         LoginV2Request request = LoginV2Request.builder()
                 .mobileNumber("9876543210")
                 .otp("123456")
@@ -107,7 +107,7 @@ public class LoginV2ServiceTest {
 
     @Test
     @DisplayName("Should mint tokens and persist lastLoginMethod when single user is authenticated")
-    public void testLogin_WhenSingleUser_MintsTokensSuccessfully() {
+    void testLogin_WhenSingleUser_MintsTokensSuccessfully() {
         LoginV2Request request = LoginV2Request.builder()
                 .mobileNumber("9876543210")
                 .otp("123456")

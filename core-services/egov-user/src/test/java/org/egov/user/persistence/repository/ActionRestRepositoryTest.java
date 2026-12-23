@@ -29,14 +29,14 @@ public class ActionRestRepositoryTest {
     private MockRestServiceServer server;
 
     @BeforeEach
-    public void before() {
+    void before() {
         final RestTemplate restTemplate = new RestTemplate();
         actionRestRepository = new ActionRestRepository(restTemplate, HOST, ROLE_ACTION);
         server = MockRestServiceServer.bindTo(restTemplate).build();
     }
 
 	/*@Test
-	public void testShouldGetActionByRole() {
+	void testShouldGetActionByRole() {
 		server.expect(once(),
 				requestTo("http://host/access/v1/actions/_search"))
 				.andExpect(method(HttpMethod.POST))

@@ -64,6 +64,7 @@ class MaskUtilsTest {
     @DisplayName("Should mask identifiers preserving last 4 characters")
     void testMaskIdentifier() {
         assertEquals("******8662", MaskUtils.maskIdentifier("REF-12348662"));
+        assertEquals("******", MaskUtils.maskIdentifier("abcd"));
         assertEquals("******", MaskUtils.maskIdentifier("123"));
         assertEquals("******", MaskUtils.maskIdentifier(null));
         assertEquals("******", MaskUtils.maskIdentifier(""));
@@ -92,5 +93,14 @@ class MaskUtilsTest {
         assertEquals("******@domain.com", MaskUtils.maskEmail("j@domain.com"));
         assertNull(MaskUtils.maskEmail(null));
         assertNull(MaskUtils.maskEmail(""));
+        assertEquals("******", MaskUtils.maskEmail("nodomain"));
+        assertEquals("N/A", MaskUtils.maskEmail(null, "N/A"));
+        assertEquals("xxxxxxxx5678", MaskUtils.maskAadhaar("xxxxxxxx5678"));
+        assertEquals("fallback", MaskUtils.maskMobileLast4("", "fallback"));
+        assertEquals("XXXXXXXX****", MaskUtils.maskAadhaar("1"));
+        assertEquals("******@x.com", MaskUtils.maskEmail("@x.com"));
+        assertEquals("XXXXXXXX2345", MaskUtils.maskAadhaar("12345"));
+        assertEquals("id-fallback", MaskUtils.maskIdentifier("  ", "id-fallback"));
+        assertEquals("tok", MaskUtils.maskToken("", "tok"));
     }
 }

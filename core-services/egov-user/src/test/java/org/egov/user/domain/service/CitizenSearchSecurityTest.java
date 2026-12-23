@@ -50,7 +50,7 @@ public class CitizenSearchSecurityTest {
     private UserService userService;
 
     @BeforeEach
-    public void setUp() {
+    void setUp() {
         profileValidator = new ProfileValidatorImpl(userRepository);
 
         userService = new UserService(
@@ -105,7 +105,7 @@ public class CitizenSearchSecurityTest {
 
     @Test
     @DisplayName("ProfileSearch: Citizen searching for their own UUID should succeed")
-    public void testProfileSearch_CitizenOwnUuid_Succeeds() {
+    void testProfileSearch_CitizenOwnUuid_Succeeds() {
         ProfileSearchRequest request = ProfileSearchRequest.builder()
                 .tenantId("pg.citya")
                 .uuid(Collections.singletonList("citizen-uuid-1"))
@@ -117,7 +117,7 @@ public class CitizenSearchSecurityTest {
 
     @Test
     @DisplayName("ProfileSearch: Citizen searching for their own mobile should succeed")
-    public void testProfileSearch_CitizenOwnMobile_Succeeds() {
+    void testProfileSearch_CitizenOwnMobile_Succeeds() {
         ProfileSearchRequest request = ProfileSearchRequest.builder()
                 .tenantId("pg.citya")
                 .mobileNumber("9876543210")
@@ -129,7 +129,7 @@ public class CitizenSearchSecurityTest {
 
     @Test
     @DisplayName("ProfileSearch: Citizen searching for someone else's UUID should fail")
-    public void testProfileSearch_CitizenOtherUuid_ThrowsUnauthorized() {
+    void testProfileSearch_CitizenOtherUuid_ThrowsUnauthorized() {
         ProfileSearchRequest request = ProfileSearchRequest.builder()
                 .tenantId("pg.citya")
                 .uuid(Collections.singletonList("different-citizen-uuid"))
@@ -143,7 +143,7 @@ public class CitizenSearchSecurityTest {
 
     @Test
     @DisplayName("ProfileSearch: Searching for multiple UUIDs via 'uuid' array should fail as only one user can be searched at a time")
-    public void testProfileSearch_CitizenUuidListWithOtherUser_ThrowsUnauthorized() {
+    void testProfileSearch_CitizenUuidListWithOtherUser_ThrowsUnauthorized() {
         ProfileSearchRequest request = ProfileSearchRequest.builder()
                 .tenantId("pg.citya")
                 .uuid(Arrays.asList("citizen-uuid-1", "other-citizen-uuid"))
@@ -157,7 +157,7 @@ public class CitizenSearchSecurityTest {
 
     @Test
     @DisplayName("ProfileSearch: Citizen searching via 'uuids' containing another user should fail")
-    public void testProfileSearch_CitizenMultipleUuidsWithOtherUser_ThrowsUnauthorized() {
+    void testProfileSearch_CitizenMultipleUuidsWithOtherUser_ThrowsUnauthorized() {
         ProfileSearchRequest request = ProfileSearchRequest.builder()
                 .tenantId("pg.citya")
                 .uuids(Arrays.asList("citizen-uuid-1", "other-citizen-uuid"))
@@ -171,7 +171,7 @@ public class CitizenSearchSecurityTest {
 
     @Test
     @DisplayName("ProfileSearch: EMPLOYEE searching for multiple UUIDs via 'uuids' should succeed")
-    public void testProfileSearch_EmployeeMultipleUuids_Succeeds() {
+    void testProfileSearch_EmployeeMultipleUuids_Succeeds() {
         ProfileSearchRequest request = ProfileSearchRequest.builder()
                 .tenantId("pg.citya")
                 .uuids(Arrays.asList("citizen-uuid-1", "citizen-uuid-2"))
@@ -183,7 +183,7 @@ public class CitizenSearchSecurityTest {
 
     @Test
     @DisplayName("ProfileSearch: Inter-service call searching multiple UUIDs with citizen RequestInfo should succeed")
-    public void testProfileSearch_InterServiceMultipleUuids_Succeeds() {
+    void testProfileSearch_InterServiceMultipleUuids_Succeeds() {
         ProfileSearchRequest request = ProfileSearchRequest.builder()
                 .tenantId("pg.citya")
                 .uuids(Arrays.asList("citizen-uuid-1", "citizen-uuid-2"))
@@ -195,7 +195,7 @@ public class CitizenSearchSecurityTest {
 
     @Test
     @DisplayName("ProfileSearch: Searching with userId should fail as only uuid is supported")
-    public void testProfileSearch_WithUserId_ThrowsInvalidSearchCriteria() {
+    void testProfileSearch_WithUserId_ThrowsInvalidSearchCriteria() {
         ProfileSearchRequest request = ProfileSearchRequest.builder()
                 .tenantId("pg.citya")
                 .userId(101L)
@@ -209,7 +209,7 @@ public class CitizenSearchSecurityTest {
 
     @Test
     @DisplayName("ProfileSearch: Searching with single String uuid using builder overload succeeds")
-    public void testProfileSearch_SingleStringUuid_Succeeds() {
+    void testProfileSearch_SingleStringUuid_Succeeds() {
         ProfileSearchRequest request = ProfileSearchRequest.builder()
                 .tenantId("pg.citya")
                 .uuid("citizen-uuid-1")
@@ -222,7 +222,7 @@ public class CitizenSearchSecurityTest {
 
     @Test
     @DisplayName("ProfileSearch: Citizen searching for someone else's mobile should fail")
-    public void testProfileSearch_CitizenOtherMobile_ThrowsUnauthorized() {
+    void testProfileSearch_CitizenOtherMobile_ThrowsUnauthorized() {
         ProfileSearchRequest request = ProfileSearchRequest.builder()
                 .tenantId("pg.citya")
                 .mobileNumber("9111111111")
@@ -235,7 +235,7 @@ public class CitizenSearchSecurityTest {
 
     @Test
     @DisplayName("ProfileSearch: Citizen searching by name only without own UUID/mobile should fail")
-    public void testProfileSearch_CitizenNameOnly_ThrowsUnauthorized() {
+    void testProfileSearch_CitizenNameOnly_ThrowsUnauthorized() {
         ProfileSearchRequest request = ProfileSearchRequest.builder()
                 .tenantId("pg.citya")
                 .name("Aarav Sharma")
@@ -248,7 +248,7 @@ public class CitizenSearchSecurityTest {
 
     @Test
     @DisplayName("ProfileSearch: EMPLOYEE searching for a citizen should succeed")
-    public void testProfileSearch_EmployeeSearchingCitizen_Succeeds() {
+    void testProfileSearch_EmployeeSearchingCitizen_Succeeds() {
         ProfileSearchRequest request = ProfileSearchRequest.builder()
                 .tenantId("pg.citya")
                 .uuid(Collections.singletonList("citizen-uuid-1"))
@@ -265,7 +265,7 @@ public class CitizenSearchSecurityTest {
 
     @Test
     @DisplayName("UserService.searchUsers: Citizen searching for someone else's UUID should fail")
-    public void testUserServiceSearch_CitizenOtherUuid_ThrowsUnauthorized() {
+    void testUserServiceSearch_CitizenOtherUuid_ThrowsUnauthorized() {
         UserSearchCriteria criteria = UserSearchCriteria.builder()
                 .tenantId("pg")
                 .uuid(Collections.singletonList("other-uuid"))
@@ -281,7 +281,7 @@ public class CitizenSearchSecurityTest {
 
     @Test
     @DisplayName("UserService.searchUsers: Citizen searching for someone else's mobile should fail")
-    public void testUserServiceSearch_CitizenOtherMobile_ThrowsUnauthorized() {
+    void testUserServiceSearch_CitizenOtherMobile_ThrowsUnauthorized() {
         UserSearchCriteria criteria = UserSearchCriteria.builder()
                 .tenantId("pg")
                 .mobileNumber("9999999999")
@@ -297,7 +297,7 @@ public class CitizenSearchSecurityTest {
 
     @Test
     @DisplayName("UserService.searchUsers: Citizen searching for their own UUID should succeed")
-    public void testUserServiceSearch_CitizenOwnUuid_Succeeds() {
+    void testUserServiceSearch_CitizenOwnUuid_Succeeds() {
         UserSearchCriteria criteria = UserSearchCriteria.builder()
                 .tenantId("pg")
                 .uuid(Collections.singletonList("citizen-uuid-1"))
@@ -312,7 +312,7 @@ public class CitizenSearchSecurityTest {
 
     @Test
     @DisplayName("UserService.searchUsersV2: Citizen searching for another user should fail")
-    public void testUserServiceSearchV2_CitizenOtherUser_ThrowsUnauthorized() {
+    void testUserServiceSearchV2_CitizenOtherUser_ThrowsUnauthorized() {
         UserSearchCriteria criteria = UserSearchCriteria.builder()
                 .tenantId("pg")
                 .uuid(Collections.singletonList("other-user-uuid"))
@@ -328,7 +328,7 @@ public class CitizenSearchSecurityTest {
 
     @Test
     @DisplayName("UserService.searchUsers: Inter-service call should bypass citizen self-search restriction")
-    public void testUserServiceSearch_InterServiceCall_BypassesCitizenRestriction() {
+    void testUserServiceSearch_InterServiceCall_BypassesCitizenRestriction() {
         UserSearchCriteria criteria = UserSearchCriteria.builder()
                 .tenantId("pg")
                 .uuid(Collections.singletonList("any-uuid"))
@@ -348,7 +348,7 @@ public class CitizenSearchSecurityTest {
 
     @Test
     @DisplayName("UserService.searchUsers: Spoofed caller type EMPLOYEE detected as CITIZEN in DB should fail searching others")
-    public void testUserServiceSearch_SpoofedCallerTypeEmployee_DetectedAsCitizenFromDb_ThrowsUnauthorized() throws Exception {
+    void testUserServiceSearch_SpoofedCallerTypeEmployee_DetectedAsCitizenFromDb_ThrowsUnauthorized() throws Exception {
         UserSearchCriteria criteria = UserSearchCriteria.builder()
                 .tenantId("pg")
                 .uuid(Collections.singletonList("other-citizen-uuid"))
@@ -380,7 +380,7 @@ public class CitizenSearchSecurityTest {
 
     @Test
     @DisplayName("UserService.updateUserV2: Citizen caller attempting to update another citizen should fail")
-    public void testUserServiceUpdateV2_CitizenAttemptsUpdateOtherUser_ThrowsUnauthorized() {
+    void testUserServiceUpdateV2_CitizenAttemptsUpdateOtherUser_ThrowsUnauthorized() {
         RequestInfo requestInfo = createCitizenRequestInfo("citizen-uuid-1", "9876543210");
 
         User existingDbUser = User.builder()
@@ -411,7 +411,7 @@ public class CitizenSearchSecurityTest {
 
     @Test
     @DisplayName("UserService.updateUserV2: Citizen caller updating own profile should succeed")
-    public void testUserServiceUpdateV2_CitizenUpdatesSelf_Succeeds() {
+    void testUserServiceUpdateV2_CitizenUpdatesSelf_Succeeds() {
         RequestInfo requestInfo = createCitizenRequestInfo("citizen-uuid-1", "9876543210");
 
         User existingDbUser = User.builder()
@@ -443,7 +443,7 @@ public class CitizenSearchSecurityTest {
 
     @Test
     @DisplayName("ProfileValidator.validateUpdate: Citizen caller attempting to update another citizen should fail")
-    public void testProfileValidatorUpdate_CitizenAttemptsUpdateOtherUser_ThrowsUnauthorized() {
+    void testProfileValidatorUpdate_CitizenAttemptsUpdateOtherUser_ThrowsUnauthorized() {
         RequestInfo requestInfo = createCitizenRequestInfo("citizen-uuid-1", "9876543210");
 
         User existingDbUser = User.builder()
