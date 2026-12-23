@@ -134,9 +134,10 @@ public class UserService {
     private AddressV2 convertApplicantAddressToUserAddress(CNDAddressDetail cndAddressDetail, String tenantId) {
         if (cndAddressDetail == null) {
             log.info("The address details are empty or null");
+            return null;
         }
         // Check if address type is null or empty throw exception
-        if (!StringUtils.hasText(cndAddressDetail.getAddressType().toString())) {
+        if (cndAddressDetail.getAddressType() == null || !StringUtils.hasText(cndAddressDetail.getAddressType().toString())) {
             throw new CustomException("INVALID ADDRESS TYPE", "The address type is empty or null");
         }
         String streetName = StringUtils.hasText(cndAddressDetail.getStreetName())

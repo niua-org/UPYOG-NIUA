@@ -55,7 +55,7 @@ public class EnrichmentService {
         String userUuid = requestInfo.getUserInfo().getUuid();
         AuditDetails auditDetails = CNDServiceUtil.getAuditDetails(userUuid, true);
 
-        enrichWhenUserProfileEnabled(cndApplicationRequest, cndApplicationDetails, userUuid);
+        // Identity & address resolution is handled by UserIdentityResolutionService prior to enrichment.
 
         setCoreApplicationDetails(cndApplicationDetails, applicationId, auditDetails, requestInfo);
         enrichWasteTypeDetails(cndApplicationDetails, applicationId);

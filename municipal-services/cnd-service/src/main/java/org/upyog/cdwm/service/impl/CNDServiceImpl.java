@@ -42,6 +42,10 @@ import org.upyog.cdwm.web.models.workflow.State;
 
 import digit.models.coremodels.PaymentRequest;
 
+/**
+ * Core service implementation for CND Waste Management application creation,
+ * search, detail search, encryption/decryption, workflow transitions, and updates.
+ */
 @Service
 public class CNDServiceImpl implements CNDService {
 
@@ -53,25 +57,25 @@ public class CNDServiceImpl implements CNDService {
     private final CNDServiceRepositoryImpl cndApplicationRepository;
     private final UserService userService;
     private final CNDConfiguration config;
-
-    @Autowired(required = false)
-    private UserIdentityResolutionService userIdentityResolutionService;
-
-    @Autowired(required = false)
-    private CndEncryptionService cndEncryptionService;
-
-    @Autowired(required = false)
-    private UserAddressMapper userAddressMapper;
+    private final UserIdentityResolutionService userIdentityResolutionService;
+    private final CndEncryptionService cndEncryptionService;
+    private final UserAddressMapper userAddressMapper;
 
     public CNDServiceImpl(EnrichmentService enrichmentService, WorkflowService workflowService,
             CalculationService calculationService, CNDServiceRepositoryImpl cndApplicationRepository,
-            UserService userService, CNDConfiguration config) {
+            UserService userService, CNDConfiguration config,
+            UserIdentityResolutionService userIdentityResolutionService,
+            CndEncryptionService cndEncryptionService,
+            UserAddressMapper userAddressMapper) {
         this.enrichmentService = enrichmentService;
         this.workflowService = workflowService;
         this.calculationService = calculationService;
         this.cndApplicationRepository = cndApplicationRepository;
         this.userService = userService;
         this.config = config;
+        this.userIdentityResolutionService = userIdentityResolutionService;
+        this.cndEncryptionService = cndEncryptionService;
+        this.userAddressMapper = userAddressMapper;
     }
 	
     /**
@@ -87,13 +91,13 @@ public class CNDServiceImpl implements CNDService {
                  cndApplicationRequest.getCndApplication());
 
         // Enrich the CND application request with necessary details
-        enrichmentService.enrichCreateCNDRequest(cndApplicationRequest);
-
         CNDApplicationDetail detail = cndApplicationRequest.getCndApplication();
         if (userIdentityResolutionService != null) {
             userIdentityResolutionService.resolveAndValidateUserAndAddress(
                     cndApplicationRequest.getRequestInfo(), detail);
         }
+
+        enrichmentService.enrichCreateCNDRequest(cndApplicationRequest);
         encryptApplicantInfoIntoAdditionalDetails(detail);
         detail.setApplicantMobileNumber(null);
         detail.setApplicantDetail(null);
@@ -144,12 +148,26 @@ public class CNDServiceImpl implements CNDService {
     @Override
     public List<CNDApplicationDetail> getCNDApplicationDetails(RequestInfo requestInfo,
                                                                CNDServiceSearchCriteria cndServiceSearchCriteria) {
-        if (requestInfo != null && requestInfo.getUserInfo() != null) {
-            org.egov.common.contract.request.User caller = requestInfo.getUserInfo();
-            if ("CITIZEN".equalsIgnoreCase(caller.getType())) {
-                cndServiceSearchCriteria.setMobileNumber(null);
-                cndServiceSearchCriteria.setUserUuids(Collections.singletonList(caller.getUuid()));
-            } else if (org.springframework.util.StringUtils.hasText(cndServiceSearchCriteria.getMobileNumber())
+        if (requestInfo == null || requestInfo.getUserInfo() == null) {
+            throw new CustomException("UNAUTHORIZED", "Authentication required");
+        }
+        org.egov.common.contract.request.User caller = requestInfo.getUserInfo();
+        cndServiceSearchCriteria.setUserUuids(null);
+        cndServiceSearchCriteria.setCreatedBy(null);
+
+        boolean hasNonCitizenRole = caller.getRoles() != null && caller.getRoles().stream()
+                .anyMatch(r -> r != null && r.getCode() != null && !CNDConstants.CITIZEN.equalsIgnoreCase(r.getCode()));
+
+        if (CNDConstants.CITIZEN.equalsIgnoreCase(caller.getType()) || !hasNonCitizenRole) {
+            if (!org.springframework.util.StringUtils.hasText(caller.getUuid())) {
+                throw new CustomException("INVALID_USER_UUID", "Citizen UUID is required");
+            }
+            if (org.springframework.util.StringUtils.hasText(cndServiceSearchCriteria.getMobileNumber())) {
+                throw new CustomException("UNAUTHORIZED_SEARCH", "Citizen cannot search by mobile number");
+            }
+            cndServiceSearchCriteria.setUserUuids(Collections.singletonList(caller.getUuid()));
+        } else if ("EMPLOYEE".equalsIgnoreCase(caller.getType())) {
+            if (org.springframework.util.StringUtils.hasText(cndServiceSearchCriteria.getMobileNumber())
                     && userIdentityResolutionService != null) {
                 List<String> matchedUuids = userIdentityResolutionService.fetchUserUuidsByMobile(
                         requestInfo, cndServiceSearchCriteria.getMobileNumber(), cndServiceSearchCriteria.getTenantId());
@@ -159,6 +177,8 @@ public class CNDServiceImpl implements CNDService {
                 cndServiceSearchCriteria.setUserUuids(matchedUuids);
                 cndServiceSearchCriteria.setMobileNumber(null);
             }
+        } else {
+            throw new CustomException("UNAUTHORIZED_SEARCH", "Unsupported user type for search");
         }
         List<CNDApplicationDetail> applications = cndApplicationRepository.getCNDApplicationDetail(cndServiceSearchCriteria);
 
@@ -338,11 +358,18 @@ public class CNDServiceImpl implements CNDService {
 		List<CNDApplicationDetail> altMobileApps = new ArrayList<>();
 		List<String> altMobileCiphers = new ArrayList<>();
 
+		Map<Long, AddressV2> addressCache = new HashMap<>();
 		for (CNDApplicationDetail app : applications) {
 			if (app.getAddressId() != null && userIdentityResolutionService != null && userAddressMapper != null) {
 				try {
-					AddressV2 address = userIdentityResolutionService
-							.fetchAddressById(requestInfo, app.getAddressId(), app.getUserUuid(), app.getTenantId());
+					AddressV2 address = addressCache.get(app.getAddressId());
+					if (address == null) {
+						address = userIdentityResolutionService
+								.fetchAddressById(requestInfo, app.getAddressId(), app.getUserUuid(), app.getTenantId());
+						if (address != null) {
+							addressCache.put(app.getAddressId(), address);
+						}
+					}
 					app.setAddressDetail(userAddressMapper.toCNDAddressDetail(address));
 				} catch (Exception ex) {
 					log.warn("Failed to fetch addressId {} for application {}: {}",
@@ -440,7 +467,18 @@ public class CNDServiceImpl implements CNDService {
 
 		// If no payment request, update workflow status and process booking request
 		if (paymentRequest == null) {
+			requestDetail.setApplicationId(cndApplicationDetail.getApplicationId());
+			requestDetail.setTenantId(cndApplicationDetail.getTenantId());
+			requestDetail.setApplicantDetailId(cndApplicationDetail.getApplicantDetailId());
+			requestDetail.setAddressDetailId(cndApplicationDetail.getAddressDetailId());
+			requestDetail.setUserUuid(cndApplicationDetail.getUserUuid());
+			requestDetail.setAddressId(cndApplicationDetail.getAddressId());
+			encryptApplicantInfoIntoAdditionalDetails(requestDetail);
+
 			State state = workflowService.updateWorkflowStatus(null, cndApplicationRequest);
+			if (state == null) {
+				throw new CustomException("WORKFLOW_ERROR", "Workflow transition returned null state");
+			}
 			enrichmentService.enrichCNDApplicationUponUpdate(state.getApplicationStatus(), cndApplicationRequest);
 			updateWasteAndDocumentDetails(cndApplicationRequest);
 
@@ -457,7 +495,7 @@ public class CNDServiceImpl implements CNDService {
 	                .cndApplication(cndApplicationDetail)
 	                .build();
 
-	        log.info("Updating CND Application payment scenario in the database: {}", updatedRequestWithStatus);
+	        log.info("Updating CND Application payment scenario for applicationNumber: {}", applicationNumber);
 	        cndApplicationRepository.updateCNDApplicationDetail(updatedRequestWithStatus);
 	        return updatedRequestWithStatus.getCndApplication();
 		}
@@ -465,7 +503,7 @@ public class CNDServiceImpl implements CNDService {
 				.requestInfo(cndApplicationRequest.getRequestInfo())
 				.cndApplication(cndApplicationRequest.getCndApplication()).build();
 
-		log.info("Updating CND Application in the database: {}", updatedCNDApplicationRequest);
+		log.info("Updating CND Application for applicationNumber: {}", applicationNumber);
 		cndApplicationRepository.updateCNDApplicationDetail(updatedCNDApplicationRequest);
 		
 		// If action is APPROVE, create demand

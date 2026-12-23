@@ -38,7 +38,7 @@ class CndEncryptionServiceTest {
     void encrypt_returnsCiphertext() {
         when(config.getEncHost()).thenReturn("http://egov-enc-service:8080/");
         when(config.getEncEncryptEndpoint()).thenReturn("egov-enc-service/crypto/v1/_encrypt");
-        when(serviceRequestRepository.fetchResult(any(), any()))
+        when(serviceRequestRepository.fetchResultList(any(), any()))
                 .thenReturn(Collections.singletonList("enc-val"));
 
         String result = encryptionService.encrypt("9876543210", "pb.amritsar");
@@ -49,7 +49,7 @@ class CndEncryptionServiceTest {
     void encrypt_throwsOnUnexpectedResponse() {
         when(config.getEncHost()).thenReturn("http://egov-enc-service:8080/");
         when(config.getEncEncryptEndpoint()).thenReturn("egov-enc-service/crypto/v1/_encrypt");
-        when(serviceRequestRepository.fetchResult(any(), any())).thenReturn(null);
+        when(serviceRequestRepository.fetchResultList(any(), any())).thenReturn(null);
 
         assertThrows(CustomException.class,
                 () -> encryptionService.encrypt("9876543210", "pb.amritsar"));
@@ -59,7 +59,7 @@ class CndEncryptionServiceTest {
     void decryptBatch_returnsDecryptedValues() {
         when(config.getEncHost()).thenReturn("http://egov-enc-service:8080/");
         when(config.getEncDecryptEndpoint()).thenReturn("egov-enc-service/crypto/v1/_decrypt");
-        when(serviceRequestRepository.fetchResult(any(), any()))
+        when(serviceRequestRepository.fetchResultList(any(), any()))
                 .thenReturn(Collections.singletonList("9876543210"));
 
         List<String> result = encryptionService.decryptBatch(

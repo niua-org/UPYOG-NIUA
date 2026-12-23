@@ -13,13 +13,13 @@ public class CndBackfillQueryBuilder {
 
     private static final String BASE_SELECT =
             "SELECT application_id, tenant_id, application_number, applicant_mobile_number, " +
-            "user_uuid, address_id, created_by " +
+            "applicant_detail_id AS user_uuid, CAST(address_detail_id AS BIGINT) AS address_id, created_by " +
             "FROM ug_cnd_application_details " +
-            "WHERE (user_uuid IS NULL OR address_id IS NULL)";
+            "WHERE (applicant_detail_id IS NULL OR address_detail_id IS NULL)";
 
     private static final String BASE_COUNT =
             "SELECT COUNT(*) FROM ug_cnd_application_details " +
-            "WHERE (user_uuid IS NULL OR address_id IS NULL)";
+            "WHERE (applicant_detail_id IS NULL OR address_detail_id IS NULL)";
 
     /**
      * Builds the keyset-paginated query to fetch applications needing backfill.
@@ -54,5 +54,15 @@ public class CndBackfillQueryBuilder {
             preparedStmtList.add(lastId);
         }
         return query.toString();
+    }
+
+    /**
+     * Returns the SQL query to update {@code applicant_detail_id} and {@code address_detail_id}
+     * for a single application during backfill.
+     *
+     * @return The parameterized UPDATE query string.
+     */
+    public String getBackfillUpdateQuery() {
+        return "UPDATE ug_cnd_application_details SET applicant_detail_id = ?, address_detail_id = ? WHERE application_id = ?";
     }
 }

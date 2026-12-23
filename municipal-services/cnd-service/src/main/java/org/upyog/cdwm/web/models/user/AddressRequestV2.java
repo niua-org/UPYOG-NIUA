@@ -7,6 +7,9 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.egov.common.contract.request.RequestInfo;
 
+/**
+ * Request contract for {@code egov-user} V2 address create and search APIs.
+ */
 @AllArgsConstructor
 @NoArgsConstructor
 @Getter

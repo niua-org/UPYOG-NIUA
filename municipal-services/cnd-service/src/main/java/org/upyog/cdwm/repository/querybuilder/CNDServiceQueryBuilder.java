@@ -12,10 +12,13 @@ import org.upyog.cdwm.web.models.CNDServiceSearchCriteria;
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
+/**
+ * SQL query builder for CND application, waste, document, and facility center searches.
+ */
 @Component
 public class CNDServiceQueryBuilder {
 
-    private static final String TENANT_ID_LIKE_CLAUSE = " ucad.tenant_id LIKE ? ";
+    private static final String TENANT_ID_LIKE_CLAUSE = " ucad.tenant_id = ? ";
     private static final String APPLICATION_STATUS_CLAUSE = " ucad.application_status = ? ";
     private static final String APPLICANT_MOBILE_NUMBER_CLAUSE = " ucad.applicant_mobile_number = ? ";
     private static final String LOCALITY_CLAUSE = " ucad.locality = ? ";
@@ -96,7 +99,7 @@ public class CNDServiceQueryBuilder {
         if (!ObjectUtils.isEmpty(criteria.getTenantId())) {
             addClauseIfRequired(query, preparedStmtList);
             query.append(TENANT_ID_LIKE_CLAUSE);
-            preparedStmtList.add("%" + criteria.getTenantId() + "%");
+            preparedStmtList.add(criteria.getTenantId());
         }
         
         if (!ObjectUtils.isEmpty(criteria.getApplicationNumber())) {
@@ -174,7 +177,7 @@ public class CNDServiceQueryBuilder {
         if (!ObjectUtils.isEmpty(criteria.getTenantId())) {
             addClauseIfRequired(query, preparedStmtList);
             query.append(TENANT_ID_LIKE_CLAUSE);
-            preparedStmtList.add("%" + criteria.getTenantId() + "%");
+            preparedStmtList.add(criteria.getTenantId());
         }
 
         if (!ObjectUtils.isEmpty(criteria.getStatus())) {
@@ -231,7 +234,7 @@ public class CNDServiceQueryBuilder {
         if (!ObjectUtils.isEmpty(criteria.getTenantId())) {
             addClauseIfRequired(query, preparedStmtList);
             query.append(TENANT_ID_LIKE_CLAUSE);
-            preparedStmtList.add("%" + criteria.getTenantId() + "%");
+            preparedStmtList.add(criteria.getTenantId());
         }
 
         if (!ObjectUtils.isEmpty(criteria.getStatus())) {
@@ -286,7 +289,7 @@ public class CNDServiceQueryBuilder {
         if (!ObjectUtils.isEmpty(criteria.getTenantId())) {
             addClauseIfRequired(query, preparedStmtList);
             query.append(TENANT_ID_LIKE_CLAUSE);
-            preparedStmtList.add("%" + criteria.getTenantId() + "%");
+            preparedStmtList.add(criteria.getTenantId());
         }
 
         if (!ObjectUtils.isEmpty(criteria.getStatus())) {

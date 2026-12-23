@@ -10,6 +10,7 @@ import org.egov.tracer.model.CustomException;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
+import org.upyog.cdwm.constants.CNDConstants;
 import org.upyog.cdwm.config.CNDConfiguration;
 import org.upyog.cdwm.repository.ServiceRequestRepository;
 
@@ -58,7 +59,7 @@ public class CndEncryptionService {
         String stateLevelTenant = extractStateLevelTenant(tenantId);
         Map<String, Object> encryptionRequest = new HashMap<>();
         encryptionRequest.put("tenantId", stateLevelTenant);
-        encryptionRequest.put("type", "Normal");
+        encryptionRequest.put("type", CNDConstants.ENC_TYPE_NORMAL);
         encryptionRequest.put("value", value);
 
         Map<String, Object> body = new HashMap<>();

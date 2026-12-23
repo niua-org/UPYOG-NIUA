@@ -81,6 +81,7 @@ public class UserIdentityResolutionService {
 
         org.upyog.cdwm.web.models.user.User resolvedUser = resolveUser(requestInfo, caller, callerType, detail, stateLevelTenant);
         detail.setUserUuid(resolvedUser.getUuid());
+        detail.setApplicantDetailId(resolvedUser.getUuid());
 
         if (detail.getAddressId() != null) {
             AddressV2 address = fetchAddressById(requestInfo, detail.getAddressId(), resolvedUser.getUuid(), stateLevelTenant);
@@ -185,7 +186,8 @@ public class UserIdentityResolutionService {
         return addressResponse.getAddress().stream()
                 .filter(a -> addressId.equals(a.getId()))
                 .findFirst()
-                .orElse(addressResponse.getAddress().get(0));
+                .orElseThrow(() -> new CustomException("INVALID_ADDRESS_ID",
+                        "No address found for addressId: " + addressId));
     }
 
     /**
@@ -244,13 +246,29 @@ public class UserIdentityResolutionService {
                     "Either userUuid or applicantDetail with mobileNumber is required");
         }
         List<String> existingUuids = fetchUserUuidsByMobile(requestInfo, applicant.getMobileNumber(), stateLevelTenant);
-        if (!existingUuids.isEmpty()) {
+        if (existingUuids.size() > 1) {
+            throw new CustomException("MULTIPLE_USERS_FOUND",
+                    "Multiple users found for mobileNumber; please specify userUuid");
+        }
+        if (existingUuids.size() == 1) {
             org.upyog.cdwm.web.models.user.User existing = fetchUserByUuid(requestInfo, existingUuids.get(0), stateLevelTenant);
             if (existing != null) {
+                if (StringUtils.hasText(applicant.getNameOfApplicant())
+                        && !normalizeName(applicant.getNameOfApplicant()).equals(normalizeName(existing.getName()))) {
+                    throw new CustomException("USER_NAME_MISMATCH",
+                            "Existing user name does not match applicant name for the given mobileNumber");
+                }
                 return existing;
             }
         }
         return userService.createUserHandler(requestInfo, applicant, detail.getAddressDetail(), stateLevelTenant);
+    }
+
+    private String normalizeName(String name) {
+        if (!StringUtils.hasText(name)) {
+            return "";
+        }
+        return name.trim().replaceAll("\\s+", " ").toLowerCase();
     }
 
     private AddressV2 createAddressForUser(RequestInfo requestInfo, CNDAddressDetail addressDetail,
@@ -306,7 +324,8 @@ public class UserIdentityResolutionService {
                                         && java.util.Objects.equals(addressV2.getCity(), a.getCity())
                                         && java.util.Objects.equals(addressV2.getPinCode(), a.getPinCode()))
                                 .findFirst()
-                                .orElse(addrRes.getAddress().get(0));
+                                .orElseThrow(() -> new CustomException("ADDRESS_CREATE_FAILED",
+                                        "Duplicate address reported by egov-user but no matching address found"));
                     }
                 }
             }

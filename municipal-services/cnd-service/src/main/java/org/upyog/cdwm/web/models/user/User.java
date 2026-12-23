@@ -17,7 +17,7 @@ import static org.springframework.util.ObjectUtils.isEmpty;
 @AllArgsConstructor
 @Getter
 @Setter
-@ToString
+@ToString(of = {"id", "uuid", "tenantId", "type"})
 @Builder(toBuilder = true)
 @NoArgsConstructor
 @JsonIgnoreProperties(ignoreUnknown = true)

@@ -63,7 +63,7 @@ public class CndBackfillRepository {
      */
     public void updateUserAndAddress(String applicationId, String userUuid, Long addressId) {
         jdbcTemplate.update(
-                "UPDATE ug_cnd_application_details SET user_uuid = ?, address_id = ? WHERE application_id = ?",
-                userUuid, addressId, applicationId);
+                queryBuilder.getBackfillUpdateQuery(),
+                userUuid, addressId != null ? String.valueOf(addressId) : null, applicationId);
     }
 }

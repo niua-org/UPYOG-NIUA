@@ -9,6 +9,10 @@ import org.upyog.cdwm.web.models.CNDServiceSearchCriteria;
 
 import digit.models.coremodels.PaymentRequest;
 
+/**
+ * Service interface for CND Waste Management application lifecycle operations
+ * (create, summary search, detail search, count, and update).
+ */
 public interface CNDService {
 
     public CNDApplicationDetail createConstructionAndDemolitionRequest(CNDApplicationRequest cndApplicationRequest);

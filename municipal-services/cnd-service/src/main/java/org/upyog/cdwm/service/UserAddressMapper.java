@@ -70,6 +70,7 @@ public class UserAddressMapper {
                 .locality(address.getLocality())
                 .city(address.getCity())
                 .pinCode(address.getPinCode())
+                .streetName(address.getStreetName())
                 .addressType(type)
                 .build();
     }
