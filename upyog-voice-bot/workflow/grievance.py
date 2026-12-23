@@ -70,34 +70,8 @@ class GrievanceState(BaseAgentState):
 # CONFIG
 # ==========
 
-# _this_dir = os.path.dirname(os.path.abspath(__file__))
-# _config_path = os.path.join(os.path.dirname(_this_dir), "config.yml")
-# if not os.path.exists(_config_path):
-#     _config_path = os.path.join(_this_dir, "config.yml")
-
-# try:
-#     with open(_config_path, encoding="utf-8", "r") as _f:
-#         _raw_cfg = yaml.safe_load(_f)
-# except Exception as e:
-#     logger.error(f"Failed to load config.yml in grievance.py: {e}")
-#     _raw_cfg = {}
-
-# _grv_form_cfg = _raw_cfg.get("forms", {}).get("grievance", {})
-# FORM_FIELDS   = _grv_form_cfg.get("fields", [])
-# ALL_FIELDS    = [f["id"] for f in FORM_FIELDS]
-# # Only fields explicitly enabled in config.yml are eligible for chat extraction.
-# EXTRACTABLE_FIELDS = [f["id"] for f in FORM_FIELDS if f.get("extractable", False)]
-# FIELD_HINTS   = {f["id"]: f.get("label", f["id"]) for f in FORM_FIELDS}
-
-def load_and_validate_grievance_config(config_path: str = None, yaml_content: str = None):
-    """
-    Loads and validates grievance form configuration from config.yml.
-    
-    Why this is required:
-    1. Uses encoding="utf-8" so Windows doesn't crash on Hindi characters (e.g. नमस्ते).
-    2. Validates that required fields actually exist instead of silently returning empty lists.
-    3. Prevents the bot from ever entering an empty or broken workflow state.
-    """
+def _load_config(config_path=None, yaml_content=None):
+    """Read the full configuration shared by form validation and complaint searches."""
     if yaml_content is not None:
         raw_cfg = yaml.safe_load(yaml_content) or {}
     else:
@@ -114,6 +88,15 @@ def load_and_validate_grievance_config(config_path: str = None, yaml_content: st
         with open(config_path, "r", encoding="utf-8") as f:
             raw_cfg = yaml.safe_load(f) or {}
 
+    return raw_cfg
+
+
+def load_and_validate_grievance_config(config_path: str = None, yaml_content: str = None):
+    """Load and validate the grievance fields from a file or supplied YAML."""
+    return _validate_grievance_form(_load_config(config_path, yaml_content))
+
+
+def _validate_grievance_form(raw_cfg):
     # Check that the grievance form section exists
     forms_cfg = raw_cfg.get("forms")
     if not isinstance(forms_cfg, dict) or "grievance" not in forms_cfg:
@@ -158,7 +141,8 @@ def load_and_validate_grievance_config(config_path: str = None, yaml_content: st
 
 
 # Load and validate configuration at startup
-FORM_FIELDS, ALL_FIELDS, EXTRACTABLE_FIELDS, FIELD_HINTS = load_and_validate_grievance_config()
+_raw_cfg = _load_config()
+FORM_FIELDS, ALL_FIELDS, EXTRACTABLE_FIELDS, FIELD_HINTS = _validate_grievance_form(_raw_cfg)
 
 
 
@@ -305,14 +289,14 @@ def intent_and_ui_node(state: GrievanceState):
             is_past_request = True
 
     if is_past_request:
-        def _fetch_pgr_page(phone, filters, limit, offset, latest, verbose):
+        def _fetch_pgr_page(phone, filters, limit, offset, latest, log_request_details):
             return pgr_search_complaints_raw(
                 phone,
                 complaint_id=filters.get("complaint_id"),
                 status=filters.get("status"),
                 limit=limit,
                 offset=offset,
-                verbose=verbose,
+                log_request_details=log_request_details,
             )
 
         # Keep the complaint ID from the message as a fallback if filter extraction misses it.

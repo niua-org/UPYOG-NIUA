@@ -418,7 +418,7 @@ def intent_and_ui_node(state: AdvBookingState) -> dict:
     is_past_booking_search = (state.get("operation") == "search") or ("adv-" in user_query_lower)
 
     if user_msg != "continue" and is_past_booking_search:
-        def _fetch_adv_page(phone, filters, limit, offset, latest, verbose):
+        def _fetch_adv_page(phone, filters, limit, offset, latest, log_request_details):
             raw = search_ads(
                 phone,
                 booking_no=filters.get("booking_id"),
@@ -426,7 +426,7 @@ def intent_and_ui_node(state: AdvBookingState) -> dict:
                 latest=latest,
                 limit=limit,
                 offset=offset,
-                verbose=verbose,
+                log_request_details=log_request_details,
             )
             return json.loads(raw) if raw else []
 

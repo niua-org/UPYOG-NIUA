@@ -863,7 +863,7 @@ def handle_pending_initiation_draft_choice(
             empty_draft = get_workflow_reset_draft(target_wf)
             workflows[target_wf].update_state(config_update, {draft_key: empty_draft, "missing_fields": [], "messages": []})
         # Inform user their old draft was discarded before showing the consent/start of the new workflow
-        result = execute_workflow_plugin(target_wf, "start", user_language, phone, session_id, is_authenticated)
+        result = execute_workflow_plugin(target_wf, "start", user_language, phone, session_id, is_authenticated, skip_tts=skip_tts)
         notice = DRAFT_DISCARDED_NEW_MSG.get(user_language, DRAFT_DISCARDED_NEW_MSG["en"])
         result["response"] = notice + result.get("response", "")
         return True, result
@@ -2219,7 +2219,7 @@ def dispatch_chat_request(
                 "response": msg,
                 "lang": user_language,
                 "mode": "faq",
-                "audio": text_to_speech(msg, user_language),
+                "audio": _maybe_tts(msg, user_language, session_id=session_id, skip_tts=skip_tts),
             }
 
         review_exit_intents = {
@@ -2267,6 +2267,7 @@ def dispatch_chat_request(
                 session_id,
                 workflows,
                 is_authenticated=is_authenticated,
+                skip_tts=skip_tts,
             )
             if is_init_handled:
                 return init_resp
@@ -2429,7 +2430,7 @@ def dispatch_chat_request(
                 "response": msg,
                 "lang": user_language,
                 "mode": "agent_active",
-                "audio": text_to_speech(msg, user_language),
+                "audio": _maybe_tts(msg, user_language, session_id=session_id, skip_tts=skip_tts),
                 "input_type": "choice",
                 "options": service_options,
                 "show_button": True,
@@ -2477,6 +2478,7 @@ def dispatch_chat_request(
                 is_authenticated,
                 operation="search",
                 search_context=search_context,
+                skip_tts=skip_tts,
             )
 
     # 11. Transactional Workflow Execution (LangGraph Plugins)
@@ -2521,7 +2523,7 @@ def dispatch_chat_request(
                 workflows[target_wf].update_state(config_update, {draft_key: empty_draft, "missing_fields": [], "messages": []})
             # Clear the previous interruption before starting the replacement workflow.
             clear_pending_interruption(phone)
-            return execute_workflow_plugin(target_wf, "start", user_language, phone, session_id, is_authenticated)
+            return execute_workflow_plugin(target_wf, "start", user_language, phone, session_id, is_authenticated, skip_tts=skip_tts)
 
         # Generic service initiation (e.g. "file a complaint", "register complaint", "book an ad")
         # If an active saved draft exists with real filled fields, present the Draft Review Card.

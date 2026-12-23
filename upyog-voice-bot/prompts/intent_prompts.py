@@ -15,9 +15,11 @@ def build_intent_classifier_prompt(
         search_context_block = (
             "\n━━━ ACTIVE SEARCH CONTEXT ━━━\n"
             f"{json.dumps(search_context, ensure_ascii=False)}\n"
-            "If refining/filtering or answering a search clarification, keep the active status/search intent "
-            "(`adv_status_candidate`/`grievance_status_candidate`), `is_question`: false, `operation`: \"search\" "
-            "(not for bare acknowledgments/thanks).\n"
+            "A date or status filter alone (such as 'Only last week') refines this search "
+            "even without a repeated service name or prior chat history. For refinements and "
+            "answers to search clarifications, map adv_booking to adv_status_candidate and "
+            "grievance to grievance_status_candidate. Set operation=search and is_question=false. "
+            "Do not apply this rule to thanks, acknowledgments or a new request.\n"
         )
 
     active_wf_block = (

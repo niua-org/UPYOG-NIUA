@@ -1515,6 +1515,8 @@ function addBotMessage(text, mode, inputType, options, field, minDate, timingMet
 async function sendQuery(transcript, file_name = null, file_data = null, display_text = null) {
   const activeSessionId = ensureSessionId();
   if ((!String(transcript || '').trim() && !file_name) || !activeSessionId) return;
+  // Option buttons can submit a new turn while the previous reply is still playing.
+  if (typeof stopPreviousReply === 'function') stopPreviousReply();
   if (typeof destroyRecognition === 'function') destroyRecognition();
   setState(States.PROCESSING);
   if (typeof clearInterimDisplay === 'function') clearInterimDisplay();
@@ -1526,7 +1528,10 @@ async function sendQuery(transcript, file_name = null, file_data = null, display
   } else {
     addUserMessage(display_text || transcript);
   }
-  currentFetch = new AbortController();
+  // One controller owns both requests. A cancelled turn cannot reset its successor.
+  const turn = new AbortController();
+  currentFetch = turn;
+  const isCurrent = () => currentFetch === turn && !turn.signal.aborted;
   const thinkStart = performance.now();
 
   try {
@@ -1547,12 +1552,12 @@ async function sendQuery(transcript, file_name = null, file_data = null, display
         base_url: activeBaseUrl || undefined,
         skip_tts: true
       }),
-      signal: currentFetch.signal
+      signal: turn.signal
     });
 
     const data = await response.json();
     const thinkSec = ((performance.now() - thinkStart) / 1000).toFixed(1);
-    currentFetch = null;
+    if (!isCurrent()) return;
 
     if (data.stopped || (!sessionActive && currentState === States.IDLE)) {
       removeThinkingIndicator();
@@ -1603,7 +1608,6 @@ async function sendQuery(transcript, file_name = null, file_data = null, display
       updateThinkingIndicator('Converting to voice...');
       console.info(`[UPYOG TTS] Requesting /tts (lang=${langCode}, chunked=${isBargeV2}, session=${activeSessionId})`);
       const ttsStart = performance.now();
-      currentFetch = new AbortController();
       try {
         const ttsResp = await fetch(`${API_URL}/tts`, {
           method: 'POST',
@@ -1616,14 +1620,13 @@ async function sendQuery(transcript, file_name = null, file_data = null, display
             session_id: activeSessionId,
             chunked: isBargeV2
           }),
-          signal: currentFetch.signal
+          signal: turn.signal
         });
         if (!ttsResp.ok) {
           throw new Error(`TTS HTTP ${ttsResp.status}`);
         }
         const ttsData = await ttsResp.json();
         const ttsSec = ((performance.now() - ttsStart) / 1000).toFixed(1);
-        currentFetch = null;
         console.info(`[UPYOG TTS] /tts completed in ${ttsSec}s (chunks=${Array.isArray(ttsData.audio_chunks) ? ttsData.audio_chunks.length : 0}, hasAudio=${Boolean(ttsData.audio)}, stopped=${Boolean(ttsData.stopped)})`);
         return {
           audio: ttsData.audio || null,
@@ -1632,7 +1635,6 @@ async function sendQuery(transcript, file_name = null, file_data = null, display
           ttsSec
         };
       } catch (ttsErr) {
-        currentFetch = null;
         if (ttsErr && ttsErr.name === 'AbortError') throw ttsErr;
         console.warn('[UPYOG TTS] Separate TTS request failed (continuing with text):', ttsErr);
         return { audio: null, audio_chunks: null, stopped: false, ttsSec: null };
@@ -1664,6 +1666,7 @@ async function sendQuery(transcript, file_name = null, file_data = null, display
       }
       addBotMessage(errContent, 'error', null, null, null, null, { thinkSec, ttsSec: null });
       const errTts = await fetchSeparateTtsIfNeeded(errContent, detectedLang);
+      if (!isCurrent()) return;
       _attachVoiceTimingIfDebug(errTts.ttsSec);
       if (errTts.stopped) {
         removeThinkingIndicator();
@@ -1702,6 +1705,7 @@ async function sendQuery(transcript, file_name = null, file_data = null, display
     }
 
     const ttsResult = await fetchSeparateTtsIfNeeded(data.response, detectedLang);
+    if (!isCurrent()) return;
     _attachVoiceTimingIfDebug(ttsResult.ttsSec);
     const separateAudio = ttsResult.audio;
     const audioChunks = ttsResult.audio_chunks;
@@ -1729,19 +1733,22 @@ async function sendQuery(transcript, file_name = null, file_data = null, display
     }
 
   } catch (error) {
+    if (!isCurrent()) return;
+    console.error("[UPYOG CHAT] Failed to process reply", error);
     if (typeof bargeInController !== 'undefined' && bargeInController) bargeInController.stopMonitoring();
     if (typeof activeAudioQueue !== 'undefined') activeAudioQueue.clear();
     if (error.name !== 'AbortError') {
       addBotMessage("I am unable to reach the server at the moment. Please check your internet connection and try again.", null, null, null, null);
     }
     removeThinkingIndicator();
-    currentFetch = null;
     if (sessionActive) {
       setState(States.LISTENING);
       if (typeof onTurnComplete === 'function') onTurnComplete();
     } else {
       setState(States.IDLE);
     }
+  } finally {
+    if (currentFetch === turn) currentFetch = null;
   }
 }
 

@@ -783,14 +783,14 @@ def search_ads(
     base_url: Optional[str] = None,
     limit: Optional[int] = None,
     offset: Optional[int] = None,
-    verbose: bool = True,
+    log_request_details: bool = True,
 ) -> str:
     """Searches UPYOG database for past advertisement bookings using the citizen's mobile number."""
     # Page requests override the defaults. An explicit zero offset selects the first page.
     eff_limit = limit if limit is not None else _sd.get("ads_limit")
     eff_offset = offset if offset is not None else _sd.get("ads_offset")
     # Pagination disables these extra logs after page one without changing the API request.
-    if verbose:
+    if log_request_details:
         logger.info(
             f"[search_ads] Called with mobile_number={mobile_number}, booking_no={booking_no}, "
             f"status={status}, latest={latest}, limit={eff_limit}, offset={eff_offset}"
@@ -819,7 +819,7 @@ def search_ads(
         bookings = data.get("bookingApplication")
         if data.get("Errors") or data.get("error") or not isinstance(bookings, list):
             raise ValueError("Invalid booking search response")
-        if verbose:
+        if log_request_details:
             logger.info(f"[search_ads] Successfully retrieved {len(bookings)} bookings for {mobile_number}")
         if latest and bookings:
             bookings = [bookings[0]]
@@ -1388,7 +1388,7 @@ def pgr_search_complaints_raw(
     limit: Optional[int] = None,
     offset: Optional[int] = None,
     status: Optional[str] = None,
-    verbose: bool = True,
+    log_request_details: bool = True,
 ) -> list:
     """Fetches raw JSON list of past complaints from UPYOG server for UI rendering."""
     try:
@@ -1414,8 +1414,8 @@ def pgr_search_complaints_raw(
         if limit is not None:
             url += f"&limit={limit}&offset={offset or 0}"
 
-        # The search caller sets verbose only on the first page to avoid duplicate logs.
-        if verbose:
+        # The search caller sets log_request_details only on the first page to avoid duplicate logs.
+        if log_request_details:
             logger.info(f"[pgr_search_complaints] Called with mobile={mobile}, complaint_id={complaint_id}, status={status}, limit={limit}, offset={offset}")
 
         data = api_client.post(url, {"RequestInfo": req_info})
