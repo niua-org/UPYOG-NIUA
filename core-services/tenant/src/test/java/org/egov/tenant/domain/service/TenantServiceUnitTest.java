@@ -12,7 +12,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import net.minidev.json.JSONArray;
 
@@ -38,8 +37,7 @@ class TenantServiceUnitTest {
 
     @BeforeEach
     void setUp() {
-        tenantService = new TenantService(tenantRepository);
-        ReflectionTestUtils.setField(tenantService, "mdmsRepository", mdmsRepository);
+        tenantService = new TenantService(tenantRepository, mdmsRepository, "default", "tenant", "tenants", "code");
     }
 
     @Test
@@ -57,7 +55,7 @@ class TenantServiceUnitTest {
     @Test
     void getTenants_mdmsReturnsEmptyArray_returnsEmptyList() {
         RequestInfo requestInfo = RequestInfo.builder().apiId("tenant").action("search").build();
-        when(mdmsRepository.getByCriteria(null, null, null, null, Collections.emptyList(), requestInfo))
+        when(mdmsRepository.getByCriteria("default", "tenant", "tenants", "code", Collections.emptyList(), requestInfo))
                 .thenReturn(new JSONArray());
 
         List<Tenant> result = tenantService.getTenants(Collections.emptyList(), requestInfo);
@@ -73,7 +71,7 @@ class TenantServiceUnitTest {
         List<Tenant> result = tenantService.getTenants(codes, requestInfo);
 
         assertThat(result).isEmpty();
-        verify(mdmsRepository).getByCriteria(null, null, null, null, codes, requestInfo);
+        verify(mdmsRepository).getByCriteria("default", "tenant", "tenants", "code", codes, requestInfo);
     }
 
     @Test
@@ -108,6 +106,26 @@ class TenantServiceUnitTest {
                 .isInstanceOf(DuplicateTenantCodeException.class);
 
         verify(tenantRepository, never()).save(tenant);
+    }
+
+    @Test
+    void getTenants_mdmsReturnsData_deserializesTenants() {
+        net.minidev.json.JSONArray array = new net.minidev.json.JSONArray();
+        net.minidev.json.JSONObject row = new net.minidev.json.JSONObject();
+        row.put("code", "pb.amritsar");
+        row.put("name", "Amritsar");
+        row.put("logoId", "logo-1");
+        row.put("imageId", "image-1");
+        row.put("type", "CITY");
+        array.add(row);
+        RequestInfo requestInfo = RequestInfo.builder().apiId("tenant").action("search").build();
+        when(mdmsRepository.getByCriteria("default", "tenant", "tenants", "code", List.of("pb.amritsar"), requestInfo))
+                .thenReturn(array);
+
+        List<Tenant> result = tenantService.getTenants(List.of("pb.amritsar"), requestInfo);
+
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).getCode()).isEqualTo("pb.amritsar");
     }
 
     private static Tenant validTenant() {

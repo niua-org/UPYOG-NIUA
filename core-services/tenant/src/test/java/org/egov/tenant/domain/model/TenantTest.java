@@ -1,6 +1,5 @@
 package org.egov.tenant.domain.model;
 
-import org.apache.commons.lang3.RandomStringUtils;
 import org.egov.tenant.domain.exception.InvalidTenantDetailsException;
 import org.junit.Before;
 import org.junit.Test;
@@ -117,7 +116,7 @@ public class TenantTest {
 
     @Test(expected = InvalidTenantDetailsException.class)
     public void test_should_throw_exception_when_code_is_more_than_256_characters() {
-        String code = RandomStringUtils.random(257);
+        String code = "x".repeat(257);
 
         Tenant tenant = Tenant.builder()
             .code(code)

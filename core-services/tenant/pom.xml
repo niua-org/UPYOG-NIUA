@@ -173,36 +173,17 @@
             <configuration>
               <rules>
                 <rule>
-                  <element>CLASS</element>
-                  <excludes>
-                    <exclude>org.egov.EgovTenantApplication</exclude>
-                    <exclude>org.egov.tenant.web.contract.*</exclude>
-                    <exclude>org.egov.tenant.persistence.entity.*</exclude>
-                    <exclude>org.egov.tenant.domain.model.*</exclude>
-                    <exclude>org.egov.tenant.domain.service.TenantService</exclude>
-                    <exclude>org.egov.tenant.persistence.repository.MdmsRepository</exclude>
-                    <exclude>org.egov.tenant.web.controller.TenantController</exclude>
-                  </excludes>
-                  <limits>
-                    <limit>
-                      <counter>LINE</counter>
-                      <value>COVEREDRATIO</value>
-                      <minimum>0.00</minimum>
-                    </limit>
-                  </limits>
-                </rule>
-                <rule>
                   <element>BUNDLE</element>
                   <limits>
                     <limit>
                       <counter>LINE</counter>
                       <value>COVEREDRATIO</value>
-                      <minimum>0.10</minimum>
+                      <minimum>1.00</minimum>
                     </limit>
                     <limit>
-                      <counter>COMPLEXITY</counter>
+                      <counter>BRANCH</counter>
                       <value>COVEREDRATIO</value>
-                      <minimum>0.3</minimum>
+                      <minimum>1.00</minimum>
                     </limit>
                   </limits>
                 </rule>

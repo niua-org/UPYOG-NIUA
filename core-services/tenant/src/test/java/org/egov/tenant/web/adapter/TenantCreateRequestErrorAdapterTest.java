@@ -42,7 +42,7 @@ public class TenantCreateRequestErrorAdapterTest {
 
         final List<ErrorField> errorFields = errorResponse.getError().getFields();
 
-        assertThat(errorFields.size()).isEqualTo(1);
+        assertThat(errorFields).hasSize(1);
         assertThat(errorFields.get(0).getCode()).isEqualTo("core-tenant.TENANT_CODE_MANDATORY");
         assertThat(errorFields.get(0).getField()).isEqualTo("code");
         assertThat(errorFields.get(0).getMessage()).isEqualTo("Tenant code is required");
@@ -57,7 +57,7 @@ public class TenantCreateRequestErrorAdapterTest {
 
         final List<ErrorField> errorFields = errorResponse.getError().getFields();
 
-        assertThat(errorFields.size()).isEqualTo(1);
+        assertThat(errorFields).hasSize(1);
         assertThat(errorFields.get(0).getCode()).isEqualTo("core-tenant.TENANT_CODE_LENGTH");
         assertThat(errorFields.get(0).getField()).isEqualTo("code");
         assertThat(errorFields.get(0).getMessage()).isEqualTo("Tenant code should be less than 256 characters");
@@ -71,7 +71,7 @@ public class TenantCreateRequestErrorAdapterTest {
 
         final List<ErrorField> errorFields = errorResponse.getError().getFields();
 
-        assertThat(errorFields.size()).isEqualTo(1);
+        assertThat(errorFields).hasSize(1);
         assertThat(errorFields.get(0).getCode()).isEqualTo("core-tenant.TENANT_MISSING_IMAGE_ID");
         assertThat(errorFields.get(0).getField()).isEqualTo("imageId");
         assertThat(errorFields.get(0).getMessage()).isEqualTo("imageId is required");
@@ -85,7 +85,7 @@ public class TenantCreateRequestErrorAdapterTest {
 
         final List<ErrorField> errorFields = errorResponse.getError().getFields();
 
-        assertThat(errorFields.size()).isEqualTo(1);
+        assertThat(errorFields).hasSize(1);
         assertThat(errorFields.get(0).getCode()).isEqualTo("core-tenant.TENANT_MISSING_LOGO_ID");
         assertThat(errorFields.get(0).getField()).isEqualTo("logoId");
         assertThat(errorFields.get(0).getMessage()).isEqualTo("logoId is required");
@@ -99,7 +99,7 @@ public class TenantCreateRequestErrorAdapterTest {
 
         final List<ErrorField> errorFields = errorResponse.getError().getFields();
 
-        assertThat(errorFields.size()).isEqualTo(1);
+        assertThat(errorFields).hasSize(1);
         assertThat(errorFields.get(0).getCode()).isEqualTo("core-tenant.TENANT_MISSING_TYPE");
         assertThat(errorFields.get(0).getField()).isEqualTo("type");
         assertThat(errorFields.get(0).getMessage()).isEqualTo("type is required");
@@ -114,7 +114,7 @@ public class TenantCreateRequestErrorAdapterTest {
 
         final List<ErrorField> errorFields = errorResponse.getError().getFields();
 
-        assertThat(errorFields.size()).isEqualTo(1);
+        assertThat(errorFields).hasSize(1);
         assertThat(errorFields.get(0).getCode()).isEqualTo("core-tenant.TENANT_INVALID_TYPE");
         assertThat(errorFields.get(0).getField()).isEqualTo("type");
         assertThat(errorFields.get(0).getMessage()).isEqualTo("type is invalid");
@@ -128,7 +128,7 @@ public class TenantCreateRequestErrorAdapterTest {
 
         final List<ErrorField> errorFields = errorResponse.getError().getFields();
 
-        assertThat(errorFields.size()).isEqualTo(1);
+        assertThat(errorFields).hasSize(1);
         assertThat(errorFields.get(0).getCode()).isEqualTo("core-tenant.TENANT_MISSING_CITY");
         assertThat(errorFields.get(0).getField()).isEqualTo("city");
         assertThat(errorFields.get(0).getMessage()).isEqualTo("city is required");
@@ -145,10 +145,34 @@ public class TenantCreateRequestErrorAdapterTest {
 
         final List<ErrorField> errorFields = errorResponse.getError().getFields();
 
-        assertThat(errorFields.size()).isEqualTo(1);
+        assertThat(errorFields).hasSize(1);
         assertThat(errorFields.get(0).getCode()).isEqualTo("core-tenant.TENANT_MISSING_CITY_NAME");
         assertThat(errorFields.get(0).getField()).isEqualTo("city.name");
         assertThat(errorFields.get(0).getMessage()).isEqualTo("city.name is required");
+    }
+
+    @Test
+    public void test_should_set_error_when_contact_number_length_invalid() {
+        when(tenant.isContactNumberInvalidLength()).thenReturn(true);
+
+        final ErrorResponse errorResponse = errorAdapter.adapt(tenant);
+
+        final List<ErrorField> errorFields = errorResponse.getError().getFields();
+
+        assertThat(errorFields).hasSize(1);
+        assertThat(errorFields.get(0).getCode()).isEqualTo("core-tenant.TENANT_CONTACTNUMBER_LENGTH");
+    }
+
+    @Test
+    public void test_should_set_error_when_help_line_number_length_invalid() {
+        when(tenant.isHelpLineNumberInvalidLength()).thenReturn(true);
+
+        final ErrorResponse errorResponse = errorAdapter.adapt(tenant);
+
+        final List<ErrorField> errorFields = errorResponse.getError().getFields();
+
+        assertThat(errorFields).hasSize(1);
+        assertThat(errorFields.get(0).getCode()).isEqualTo("core-tenant.TENANT_HELPLINENUMBER_LENGTH");
     }
 
     @Test
@@ -162,7 +186,7 @@ public class TenantCreateRequestErrorAdapterTest {
 
         final List<ErrorField> errorFields = errorResponse.getError().getFields();
 
-        assertThat(errorFields.size()).isEqualTo(1);
+        assertThat(errorFields).hasSize(1);
         assertThat(errorFields.get(0).getCode()).isEqualTo("core-tenant.TENANT_MISSING_ULB_GRADE");
         assertThat(errorFields.get(0).getField()).isEqualTo("city.ulbGrade");
         assertThat(errorFields.get(0).getMessage()).isEqualTo("city.ulbGrade is required");

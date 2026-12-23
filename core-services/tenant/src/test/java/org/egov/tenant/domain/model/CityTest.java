@@ -49,7 +49,13 @@ public class CityTest {
     }
 
     @Test
-    public void test_should_return_true_when_required_fields_are_present() throws Exception {
+    public void test_should_treat_empty_ulb_grade_as_absent() {
+        City city = City.builder().name("Bengaluru").ulbGrade("").build();
+        assertThat(city.isULBGradeAbsent()).isTrue();
+    }
+
+    @Test
+    public void test_should_return_true_when_required_fields_are_present() {
         City city = City.builder()
             .name("Bengaluru")
             .ulbGrade("municipality")

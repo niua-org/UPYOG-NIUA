@@ -10,28 +10,6 @@ import java.util.Date;
 @Builder
 public class Tenant {
 
-    public static String ID = "id",
-        CODE = "code",
-        NAME = "name",
-        DESCRIPTION = "description",
-        LOGO_ID = "logoid",
-        IMAGE_ID = "imageid",
-        DOMAIN_URL = "domainurl",
-        TYPE = "type",
-        CREATED_BY = "createdby",
-        CREATED_DATE = "createddate",
-        LAST_MODIFIED_BY = "lastmodifiedby",
-        LAST_MODIFIED_DATE = "lastmodifieddate",
-        TWITTER_URL = "twitterurl",
-       	FACEBOOK_URL = "facebookurl",
-        EMAILID = "emailid",
-       	ADDRESS = "address",
-        CONTACTNUMBER = "contactnumber",
-        HELPLINENUMBER="helplinenumber";
-
-       
-        
-
     private Long id;
     private String code;
     private String name;
@@ -50,8 +28,6 @@ public class Tenant {
     private String address;
     private String contactNumber;
     private String helplineNumber;
-
-
 
     public org.egov.tenant.domain.model.Tenant toDomain() {
         return org.egov.tenant.domain.model.Tenant.builder()

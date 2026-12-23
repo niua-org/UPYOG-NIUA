@@ -6,7 +6,7 @@ import org.egov.tenant.domain.model.Tenant;
 @Getter
 public class TenantInvalidCodeException extends RuntimeException {
 
-    private Tenant tenant;
+    private final transient Tenant tenant;
 
     private static final long serialVersionUID = -3442655486606529295L;
 

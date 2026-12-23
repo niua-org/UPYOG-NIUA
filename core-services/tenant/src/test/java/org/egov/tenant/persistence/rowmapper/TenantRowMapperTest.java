@@ -2,6 +2,7 @@ package org.egov.tenant.persistence.rowmapper;
 
 import org.egov.tenant.domain.model.TenantType;
 import org.egov.tenant.persistence.entity.Tenant;
+import org.egov.tenant.persistence.entity.TenantSqlNames;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.Mock;
@@ -19,25 +20,22 @@ public class TenantRowMapperTest {
     ResultSet resultSet;
 
     @Test
-    public void test_should_map_result_set_to_model() throws Exception {
-        when(resultSet.getLong(Tenant.ID)).thenReturn(1L);
-        when(resultSet.getString(Tenant.CODE)).thenReturn("AP.KURNOOL");
-        when(resultSet.getString(Tenant.NAME)).thenReturn("kurnool");
-        when(resultSet.getString(Tenant.DESCRIPTION)).thenReturn("description");
-        when(resultSet.getString(Tenant.DOMAIN_URL)).thenReturn("domainurl");
-        when(resultSet.getString(Tenant.LOGO_ID)).thenReturn("logoid");
-        when(resultSet.getString(Tenant.IMAGE_ID)).thenReturn("imageid");
-        when(resultSet.getString(Tenant.TYPE)).thenReturn("CITY");
-        when(resultSet.getString(Tenant.TWITTER_URL)).thenReturn("twitterUrl");
-        when(resultSet.getString(Tenant.FACEBOOK_URL)).thenReturn("faceBookUrl");
-        when(resultSet.getString(Tenant.EMAILID)).thenReturn("email");
-        when(resultSet.getString(Tenant.ADDRESS)).thenReturn("address");
-        when(resultSet.getString(Tenant.CONTACTNUMBER)).thenReturn("contactNumber");
-        when(resultSet.getString(Tenant.HELPLINENUMBER)).thenReturn("helpLineNumber");
-        
-        
-        
-        
+    public void test_should_map_result_set_to_model() throws java.sql.SQLException {
+        when(resultSet.getLong(TenantSqlNames.id)).thenReturn(1L);
+        when(resultSet.getString(TenantSqlNames.code)).thenReturn("AP.KURNOOL");
+        when(resultSet.getString(TenantSqlNames.name)).thenReturn("kurnool");
+        when(resultSet.getString(TenantSqlNames.description)).thenReturn("description");
+        when(resultSet.getString(TenantSqlNames.domainUrl)).thenReturn("domainurl");
+        when(resultSet.getString(TenantSqlNames.logoId)).thenReturn("logoid");
+        when(resultSet.getString(TenantSqlNames.imageId)).thenReturn("imageid");
+        when(resultSet.getString(TenantSqlNames.type)).thenReturn("CITY");
+        when(resultSet.getString(TenantSqlNames.twitterUrl)).thenReturn("twitterUrl");
+        when(resultSet.getString(TenantSqlNames.facebookUrl)).thenReturn("faceBookUrl");
+        when(resultSet.getString(TenantSqlNames.emailId)).thenReturn("email");
+        when(resultSet.getString(TenantSqlNames.address)).thenReturn("address");
+        when(resultSet.getString(TenantSqlNames.contactNumber)).thenReturn("contactNumber");
+        when(resultSet.getString(TenantSqlNames.helplineNumber)).thenReturn("helpLineNumber");
+
         TenantRowMapper tenantRowMapper = new TenantRowMapper();
 
         Tenant tenant = tenantRowMapper.mapRow(resultSet, 1);
