@@ -2,7 +2,7 @@ import { queryTemplate } from "../../common/queryTemplate";
 import { useQueryClient } from "@tanstack/react-query";
 
 const useEWSearch = (
-  { tenantId, filters, auth, searchedFrom = "" },
+  { tenantId, filters, auth, isDetailSearch = false },
   config = {}
 ) => {
   const client = useQueryClient();
@@ -11,15 +11,18 @@ const useEWSearch = (
     ? { tenantId, filters, auth }
     : { filters, auth };
 
-  // ⚠️ FIXED: removed config from key, stabilized filters
   const queryKey = [
     "EW_SEARCH",
+    isDetailSearch,
     tenantId,
     JSON.stringify(filters),
     auth,
   ];
 
-  const queryFn = () => Digit.EwService.search(args);
+  const queryFn = () =>
+    isDetailSearch
+      ? Digit.EwService.detailSearch(args)
+      : Digit.EwService.search(args);
 
   const select = (data) => {
     if (data?.EwasteApplication?.length > 0) {

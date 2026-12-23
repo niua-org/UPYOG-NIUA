@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { EmployeeModuleCard, PropertyHouse } from "@nudmcdgnpm/digit-ui-react-components";
 
@@ -12,6 +12,23 @@ import { EmployeeModuleCard, PropertyHouse } from "@nudmcdgnpm/digit-ui-react-co
 const EWCard = () => {
   const { t } = useTranslation();
 
+  const [total, setTotal] = useState("-");
+  const { data, isLoading, isFetching, isSuccess } = Digit.Hooks.useNewInboxGeneral({
+    tenantId: Digit.ULBService.getCurrentTenantId(),
+    ModuleCode: "EW",
+    filters: { limit: 10, offset: 0, services: ["ewst"] },
+    config: {
+      select: (data) => {
+        return { totalCount: data?.totalCount, nearingSlaCount: data?.nearingSlaCount } || "-";
+      },
+      enabled: Digit.Utils.ewAccess(),
+    },
+  });
+
+  useEffect(() => {
+    if (!isFetching && isSuccess) setTotal(data);
+  }, [isFetching]);
+
   if (!Digit.Utils.ewAccess()) {
     return null;
   }
@@ -19,10 +36,11 @@ const EWCard = () => {
   /**
    * Available navigation links for the module card.
    * Each link may have role-based access restrictions.
-   * @type {Array<{label: string, link: string, role?: string}>}
+   * @type {Array<{label: string, link: string, role?: string, count?: number|string}>}
    */
   const links = [
     {
+      count: isLoading ? "-" : total?.totalCount,
       label: t("INBOX"),
       link: `/upyog-ui/employee/ew/inbox`,
       role: "EW_CEMP",
@@ -38,7 +56,13 @@ const EWCard = () => {
   const propsForModuleCard = {
     Icon: <PropertyHouse />,
     moduleName: <div className="ew-ewcard-wrapper">{t("TITLE_E_WASTE")}</div>,
-    kpis: [],
+    kpis: [
+      {
+        count: total?.totalCount,
+        label: t("ES_TITLE_INBOX"),
+        link: `/upyog-ui/employee/ew/inbox`,
+      },
+    ],
     links: links.filter((link) => !link?.role || EW_CEMP),
   };
 

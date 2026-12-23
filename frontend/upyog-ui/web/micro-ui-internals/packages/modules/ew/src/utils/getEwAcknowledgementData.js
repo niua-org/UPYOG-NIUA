@@ -1,3 +1,5 @@
+import { checkForNA } from "./index";
+
 // Utility function to capitalize the first letter of a string
 const capitalize = (text) => text.substr(0, 1).toUpperCase() + text.substr(1);
 
@@ -23,21 +25,25 @@ const getEwAcknowledgementData = async (application, tenantInfo, t, response) =>
       {
         title: t("EW_APPLICANT_DETAILS"), // Section title for applicant details
         values: [
-          { title: t("EW_APPLICANT_NAME"), value: application?.applicant?.applicantName }, // Applicant name
-          { title: t("EW_MOBILE_NUMBER"), value: application?.applicant?.mobileNumber }, // Applicant mobile number
-          { title: t("EWASTE_EMAIL_ID"), value: application?.applicant?.emailId }, // Applicant email ID
+          { title: t("EW_APPLICANT_NAME"), value: t(checkForNA(application?.applicant?.applicantName)) }, // Applicant name
+          { title: t("EW_MOBILE_NUMBER"), value: t(checkForNA(application?.applicant?.mobileNumber)) }, // Applicant mobile number
+          { title: t("EWASTE_ALT_MOBILE_NUMBER"), value: t(checkForNA(application?.applicant?.altMobileNumber)) }, // Alternate mobile number
+          { title: t("EWASTE_EMAIL_ID"), value: t(checkForNA(application?.applicant?.emailId)) }, // Applicant email ID
         ],
       },
       {
         title: t("EW_ADDRESS_DETAILS"), // Section title for address details
         values: [
-          { title: t("EW_PINCODE"), value: application?.address?.pincode }, // Pincode
-          { title: t("EW_CITY"), value: application?.address?.city }, // City
-          { title: t("EW_DOOR_NO"), value: application?.address?.doorNo }, // Door number
-          { title: t("EW_STREET"), value: application?.address?.street }, // Street
-          { title: t("EW_ADDRESS_LINE_1"), value: application?.address?.addressLine1 }, // Address line 1
-          { title: t("EW_ADDRESS_LINE_2"), value: application?.address?.addressLine2 }, // Address line 2
-          { title: t("EW_BUILDING_NAME"), value: application?.address?.buildingName }, // Building name
+          { title: t("EWASTE_HOUSE_NO"), value: t(checkForNA(application?.address?.doorNo)) }, // House number
+          { title: t("EWASTE_HOUSE_NAME"), value: t(checkForNA(application?.address?.buildingName)) }, // House name
+          { title: t("EWASTE_STREET_NAME"), value: t(checkForNA(application?.address?.street)) }, // Street name
+          { title: t("EWASTE_ADDRESS_LINE1"), value: t(checkForNA(application?.address?.addressLine1)) }, // Address line 1
+          { title: t("EWASTE_ADDRESS_LINE2"), value: t(checkForNA(application?.address?.addressLine2)) }, // Address line 2
+          { title: t("EW_CITY"), value: t(checkForNA(application?.address?.city)) }, // City
+          { title: t("EWASTE_LOCALITY"), value: t(checkForNA(application?.address?.locality?.code)) }, // Locality
+          { title: t("COMMON_WARD"), value: t(checkForNA(application?.address?.ward)) }, // Ward
+          { title: t("EW_PINCODE"), value: t(checkForNA(application?.address?.pincode)) }, // Pincode
+          { title: t("EWASTE_LANDMARK"), value: t(checkForNA(application?.address?.landmark)) }, // Landmark
         ],
       },
       {

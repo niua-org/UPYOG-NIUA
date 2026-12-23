@@ -68,9 +68,14 @@ export const setProductDetails = (data) => {
 };
 
 // Utility function to convert E-Waste data into the required format
-export const EWDataConvert = (data) => {
-  data = setProductDetails(data);
-  data = setAddressDetails(data);
+export const EWDataConvert = (data, { includeApplicant = true } = {}) => {
+  data = setProductDetails({ ...data });
+  const addressId = data?.address?.addressId || null;
+  const userUuid = Digit.UserService.getUser()?.info?.uuid || null;
+
+  if (!addressId) {
+    data = setAddressDetails(data);
+  }
 
   const formdata = {
     EwasteApplication: [
@@ -80,35 +85,39 @@ export const EWDataConvert = (data) => {
         transactionId: "",
         pickUpDate: "",
         vendorUuid: "345",
+        userUuid,
+        addressId,
         requestStatus: "New Request",
         calculatedAmount: data?.calculatedAmount || null,
-        applicant: {
-          applicantName: data?.owner?.applicantName,
-          mobileNumber: data?.owner?.mobileNumber,
-          emailId: data?.owner?.emailId,
-          altMobileNumber: data?.owner?.alternateNumber,
-        },
+        ...(includeApplicant
+          ? {
+              applicant: {
+                applicantName: data?.owner?.applicantName,
+                mobileNumber: data?.owner?.mobileNumber,
+                emailId: data?.owner?.emailId,
+                altMobileNumber: data?.owner?.alternateNumber,
+              },
+            }
+          : {}),
         ewasteDetails: data?.ewdet,
-        address: {
-          tenantId: data?.tenantId,
-          doorNo: data.address?.doorNo,
-          latitude: data.address?.latitude || null,
-          longitude: data.address?.longitude || null,
-          addressNumber: data.address?.addressNumber || "",
-          type: data.address?.type || "RESIDENTIAL",
-          addressLine1: data.address?.addressLine1 || "",
-          addressLine2: data.address?.addressLine2 || "",
-          landmark: data.address?.landmark || "",
-          city: data.address?.city || "",
-          pincode: data.address?.pincode || "",
-          detail: data.address?.detail || "",
-          buildingName: data.address?.buildingName || "",
-          street: data.address?.street || "",
-          locality: {
-            code: data.address?.locality?.code || "NA",
-            name: data.address?.locality?.name || "",
-          },
-        },
+        address: addressId
+          ? null
+          : {
+              tenantId: data?.tenantId,
+              doorNo: data.address?.doorNo,
+              buildingName: data.address?.buildingName,
+              street: data.address?.street,
+              addressLine1: data.address?.addressLine1,
+              addressLine2: data.address?.addressLine2,
+              landmark: data.address?.landmark,
+              city: data.address?.city,
+              ward: data.address?.ward,
+              pincode: data.address?.pincode,
+              type: "OTHER",
+              locality: {
+                code: data.address?.locality?.code,
+              },
+            },
         documents: data.documents.documents || [],
         workflow: {
           businessService: "ewst",
@@ -204,6 +213,12 @@ export const checkIsAnArray = (obj = []) => {
 export const checkArrayLength = (obj = [], length = 0) => {
   return checkIsAnArray(obj) && obj.length > length ? true : false;
 };
+
+// Utility function to check if applicant details differ from the logged-in user profile
+export const isApplicantDetailsModified = (owner = {}, userInfo = {}) =>
+  owner?.applicantName !== userInfo?.name ||
+  owner?.mobileNumber !== userInfo?.mobileNumber ||
+  owner?.emailId !== userInfo?.emailId;
 
 // Utility function to get workflow details for E-Waste
 export const getWorkflow = (data = {}) => {

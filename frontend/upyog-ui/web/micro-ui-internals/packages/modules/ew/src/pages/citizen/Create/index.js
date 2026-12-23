@@ -94,8 +94,22 @@ const EWCreate = ({ parentRoute }) => {
    * @param {boolean} isAddMultiple Whether adding multiple items
    */
 
-  const handleSubmit = () => {
-    const formdata = EWDataConvert(params);
+  const handleSubmit = async ({ updateProfileConsent = false } = {}) => {
+    if (updateProfileConsent) {
+      const userInfo = Digit.UserService.getUser()?.info;
+      try {
+        await Digit.UserService.updateUser(
+          {
+            ...userInfo,
+            emailId: params?.owner?.emailId,
+          },
+          stateId
+        );
+      } catch (e) {}
+    }
+    const formdata = EWDataConvert(params, {
+      includeApplicant: !updateProfileConsent,
+    });
     formdata.EwasteApplication[0].tenantId = tenantId;
     mutation.mutate(formdata, {
       onSuccess: (response) => {

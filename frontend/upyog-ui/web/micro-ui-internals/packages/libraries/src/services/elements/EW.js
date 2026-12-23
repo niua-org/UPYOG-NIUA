@@ -30,6 +30,17 @@ export const EwService = {
       params: { tenantId, ...filters }, // Query parameters including tenant ID and filters
     }),
 
+  // Method to fetch detailed E-Waste application data
+  detailSearch: ({ tenantId, filters, auth }) =>
+    Request({
+      url: Urls.ew.detailSearch,
+      useCache: false,
+      method: "POST",
+      auth: auth === false ? auth : true,
+      userService: auth === false ? auth : true,
+      params: { tenantId, ...filters },
+    }),
+
   // Method to update an existing E-Waste application
   update: (details) =>
     Request({
