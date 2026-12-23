@@ -14,6 +14,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import lombok.extern.slf4j.Slf4j;
 
+/** Executes outbound REST calls and translates client failures to service exceptions. */
 @Repository
 @Slf4j
 public class ServiceRequestRepository {

@@ -28,11 +28,13 @@ public class PetConfiguration {
 	@Value("${app.timezone}")
 	private String timeZone;
 
+	/** Applies the configured default timezone at startup. */
 	@PostConstruct
 	public void initialize() {
 		TimeZone.setDefault(TimeZone.getTimeZone(timeZone));
 	}
 
+	/** Creates the HTTP JSON converter using the shared mapper. */
 	@Bean
 	@Autowired
 	public MappingJackson2HttpMessageConverter jacksonConverter(ObjectMapper objectMapper) {
@@ -178,6 +180,7 @@ public class PetConfiguration {
 	@Value("${upyog.mdms.v2.enabled}")
 	private boolean mdmsV2Enabled;
 	
+	/** Uses the MDMS v2 endpoint when the feature is enabled. */
 	@PostConstruct
 	public void init() {
 		if(mdmsV2Enabled) {

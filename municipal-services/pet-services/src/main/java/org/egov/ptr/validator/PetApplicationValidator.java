@@ -72,12 +72,24 @@ public class PetApplicationValidator {
 		}
 	}
 
+	/**
+	 * Loads the application identified by the supplied application number.
+	 *
+	 * @param petRegistrationApplication application containing the lookup number
+	 * @return matching stored application
+	 */
 	public PetRegistrationApplication validateApplicationExistence(
 			PetRegistrationApplication petRegistrationApplication) {
 		return repository.getApplications(PetApplicationSearchCriteria.builder()
 				.applicationNumber(petRegistrationApplication.getApplicationNumber()).build()).get(0);
 	}
 
+	/**
+	 * Loads pet master data and records validation errors for the application.
+	 *
+	 * @param request registration request and caller metadata
+	 * @param errorMap map populated with validation errors
+	 */
 	private void validateMasterData(PetRegistrationRequest request, Map<String, String> errorMap) {
 
 		PetRegistrationApplication application = request.getPetRegistrationApplications().get(0);

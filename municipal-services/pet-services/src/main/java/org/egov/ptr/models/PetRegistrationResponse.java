@@ -38,6 +38,12 @@ public class PetRegistrationResponse {
 	@JsonProperty("count")
 	private Integer count;
 
+	/**
+	 * Appends an application to the response collection.
+	 *
+	 * @param petRegistrationApplicationsItem application to add
+	 * @return this response for chaining
+	 */
 	public PetRegistrationResponse addPetRegistrationApplicationsItem(
 			PetRegistrationApplication petRegistrationApplicationsItem) {
 		if (this.petRegistrationApplications == null) {

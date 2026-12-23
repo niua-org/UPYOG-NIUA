@@ -150,9 +150,7 @@ public class EnrichmentService {
 
 	}
 
-	/**
-	 * Updates application status and enriches last modified details upon update.
-	 */
+	/** Assigns IDs and audit details to new documents. */
 	private void enrichDocuments(PetRegistrationApplication application) {
 		application.getDocuments().forEach(doc -> {
 			if (doc.getId() == null) {
@@ -164,6 +162,12 @@ public class EnrichmentService {
 		});
 	}
 
+	/**
+	 * Updates status and audit details, and generates a token when a new application is approved.
+	 *
+	 * @param status new workflow status
+	 * @param petRegistrationRequest request containing the application and caller
+	 */
 	public void enrichPetApplicationUponUpdate(String status, PetRegistrationRequest petRegistrationRequest) {
 		// Enrich lastModifiedTime and lastModifiedBy in case of update
 		PetRegistrationApplication application = petRegistrationRequest.getPetRegistrationApplications().get(0);

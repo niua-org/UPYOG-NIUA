@@ -2,6 +2,7 @@ package org.egov.ptr.util;
 
 import java.util.Set;
 
+/** Shared PET workflow, notification, encryption, persistence and validation constants. */
 public class PTRConstants {
 
 	private PTRConstants() {

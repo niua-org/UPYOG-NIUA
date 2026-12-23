@@ -112,6 +112,12 @@ public class PetRegistrationApplication {
 	@JsonProperty("workflow")
 	private Workflow workflow = null;
 
+	/**
+	 * Adds a document when supplied and initializes the collection if necessary.
+	 *
+	 * @param documentsItem document to add
+	 * @return this application for chaining
+	 */
 	public PetRegistrationApplication addDocumentsItem(Document documentsItem) {
 		if (this.documents == null) {
 			this.documents = new ArrayList<>();

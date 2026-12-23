@@ -23,6 +23,7 @@ import net.javacrumbs.shedlock.core.LockProvider;
 import net.javacrumbs.shedlock.provider.jdbctemplate.JdbcTemplateLockProvider;
 import net.javacrumbs.shedlock.spring.annotation.EnableSchedulerLock;
 
+/** Starts the PET service and configures shared JSON and scheduler-lock beans. */
 @SpringBootApplication
 @ComponentScan(basePackages = { "org.egov.ptr", "org.egov.ptr.web.controllers", "org.egov.ptr.config",
 		"org.egov.ptr.repository", "org.egov.encryption", "org.egov.common" })
@@ -33,6 +34,7 @@ public class PetApplication {
 	@Value("${app.timezone}")
 	private String timeZone;
 
+	/** Creates the PET mapper without failing on unknown properties. */
 	@Bean("ptrObjectMapper")
 	@Primary
 	public ObjectMapper objectMapper() {
@@ -64,6 +66,12 @@ public class PetApplication {
 		);
 	}
 
+	/**
+	 * Starts the Spring Boot application.
+	 *
+	 * @param args command-line arguments
+	 * @throws Exception if application startup fails
+	 */
 	public static void main(String[] args) throws Exception {
 		SpringApplication.run(PetApplication.class, args);
 	}

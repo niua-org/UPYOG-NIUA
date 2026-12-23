@@ -290,6 +290,13 @@ public class UserIdentityResolutionService {
 		return null;
 	}
 
+	/**
+	 * Compares door numbers so two addresses in the same location are not reused incorrectly.
+	 *
+	 * @param existing stored address
+	 * @param input requested address
+	 * @return whether both addresses have the same door number
+	 */
 	private boolean addressDoorMatches(AddressV2 existing, AddressV2 input) {
 		Object door = input.getAdditionalInfo() == null ? null : input.getAdditionalInfo().get("doorNo");
 		Object existingDoor = existing.getAdditionalInfo() == null ? null : existing.getAdditionalInfo().get("doorNo");
