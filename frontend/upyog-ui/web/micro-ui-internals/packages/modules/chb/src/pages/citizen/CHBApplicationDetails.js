@@ -324,7 +324,7 @@ const CHBApplicationDetails = () => {
         <Card>
           {(isRefundInProgress || refundStatus || isRefunded) && (
             <div className="chb-refund-status-banner" style={refundBannerStyle}>
-              {t("CHB_REFUND_STATUS") || "Refund Status"} &mdash; {refundStatus || (isRefunded ? "REFUNDED" : "")}
+              {t("CHB_REFUND_STATUS")} &mdash; {refundStatus || (isRefunded ? t("CHB_REFUNDED") : "")}
             </div>
           )}
           <StatusTable>

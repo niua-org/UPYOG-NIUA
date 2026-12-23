@@ -183,21 +183,21 @@ const CheckPage = ({ embedded = false, onEdit, onBack, pending, onSubmit, value 
     // New CHB_REVIEW_* messages describe the review state and pending submission.
     return <>
       <div className="chb-flow-heading chb-flow-actions">
-        <div><h1>{t("CHB_CHECK_YOUR_DETAILS")}</h1><p>{t("CHB_REVIEW_ESTIMATED_CHARGES", { defaultValue: "Check your details and estimated charges before submitting." })}</p></div>
+        <div><h1>{t("CHB_CHECK_YOUR_DETAILS")}</h1><p>{t("CHB_REVIEW_ESTIMATED_CHARGES")}</p></div>
         {desktopTimer}
       </div>
-      <div className="chb-flow-notice chb-flow-success"><strong>{t("CHB_REVIEW_READY", { defaultValue: "Ready for your review" })}</strong>
+      <div className="chb-flow-notice chb-flow-success"><strong>{t("CHB_REVIEW_READY")}</strong>
         <div>{t("CHB_CHECK_CHECK_YOUR_ANSWERS_TEXT")}</div></div>
       <div className="chb-flow-columns">
         <div>
-          {bookingSections.map(({ route, title }, index) => <section className="chb-flow-card" key={route}>
+          {bookingSections.map(({ route, title }, index) => <Card className="chb-flow-card chb-flow-review-card" key={route}>
             <div className="chb-flow-card-heading chb-flow-actions">
               <h2><span className="chb-flow-number">{index + 1}</span>{t(title)}</h2>
-              <button type="button" className="chb-flow-link" disabled={pending} onClick={() => onEdit(route)}>{t("CS_COMMON_CHANGE")}</button>
+              <SubmitBar className="chb-flow-link" onSubmit={() => onEdit(route)} disabled={pending} label={t("CS_COMMON_CHANGE")} />
             </div>
             <div className="chb-flow-panel">{sectionContents[route]}</div>
-          </section>)}
-          <section className="chb-flow-card">
+          </Card>)}
+          <Card className="chb-flow-card chb-flow-review-card">
             <div className="chb-flow-card-heading"><h2><span className="chb-flow-number">6</span>{t("CHB_SUMMARY")}</h2></div>
             <div className="chb-flow-panel">
               <div className="chb-flow-table"><ApplicationTable t={t} data={slotlistRows} columns={columns}
@@ -206,11 +206,10 @@ const CheckPage = ({ embedded = false, onEdit, onBack, pending, onSubmit, value 
               <CheckBox label={t("CHB_FINAL_DECLARATION_MESSAGE")} onChange={setdeclarationhandler}
                 className="chb-check-box height override for declaration checkbox-auto-height" />
             </div>
-          </section>
+          </Card>
           <div className="chb-flow-actions chb-flow-form-actions">
-            <button type="button" className="chb-flow-primary" onClick={onSubmit} disabled={!agree || pending}>
-              {pending ? t("CHB_REVIEW_SUBMITTING", { defaultValue: "Submitting…" }) : t("CHB_COMMON_BUTTON_SUBMIT")}
-            </button>
+            <SubmitBar className="chb-flow-primary" onSubmit={onSubmit} disabled={!agree || pending}
+              label={pending ? t("CHB_REVIEW_SUBMITTING") : t("CHB_COMMON_BUTTON_SUBMIT")} />
           </div>
         </div>
         <BookingSidebar venue={slotlist} t={t} onSearch={onBack} priceTarget={priceTarget} />

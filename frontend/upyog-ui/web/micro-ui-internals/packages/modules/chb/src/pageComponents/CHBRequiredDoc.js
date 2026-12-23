@@ -1,4 +1,4 @@
-import { Loader } from "@nudmcdgnpm/digit-ui-react-components";
+import { Card, Loader, SubmitBar } from "@nudmcdgnpm/digit-ui-react-components";
 import React from "react";
 import { stringReplaceAll } from "../utils";
 import { TimerValues } from "../components/TimerValues";
@@ -13,7 +13,7 @@ const CHBRequiredDoc = ({ embedded = false, showTimer = true, t, onSelect, formD
   const docs = Documentsob?.CHB?.Documents;
 
   // The sidebar uses the same document requirements as the timed wizard step.
-  if (embedded) return <section className="chb-flow-card chb-flow-panel">
+  if (embedded) return <Card className="chb-flow-card chb-flow-panel">
     <h3>{t("CHB_REQ_SCREEN_LABEL")}</h3>
     <div className="chb-flow-notice">{t("CHB_UPLOAD_RESTRICTIONS_TYPES")}<br />{t("CHB_UPLOAD_RESTRICTIONS_SIZE")}</div>
     {isLoading && <Loader />}
@@ -21,7 +21,7 @@ const CHBRequiredDoc = ({ embedded = false, showTimer = true, t, onSelect, formD
       <strong>{index + 1}. {t("CHB_" + stringReplaceAll(code, ".", "_"))}</strong>
       <p>{dropdownData?.map((option) => t("CHB_" + stringReplaceAll(option.code, ".", "_"))).join(" · ")}</p>
     </div>)}
-  </section>;
+  </Card>;
 
   return (
     <section className="chb-flow-card chb-required-documents" aria-labelledby="chb-required-documents-title">
@@ -55,7 +55,7 @@ const CHBRequiredDoc = ({ embedded = false, showTimer = true, t, onSelect, formD
         )}
         <div className="chb-flow-actions chb-flow-form-actions">
           <small>{t("CHB_DOC_REQ_SCREEN_SUB_TEXT")}</small>
-          <button type="button" className="chb-flow-primary" onClick={onSelect}>{t("CHB_COMMON_NEXT")}</button>
+          <SubmitBar className="chb-flow-primary" onSubmit={onSelect} label={t("CHB_COMMON_NEXT")} />
         </div>
       </div>
     </section>

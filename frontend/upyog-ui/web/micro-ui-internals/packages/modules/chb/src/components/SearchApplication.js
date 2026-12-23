@@ -202,7 +202,7 @@
             setShowToast({
               key: "warning",
               error: {
-                message: `${t("CHB_CANCELLATION_SUCCESS_BUT_REFUND_FAILED") || "Booking cancelled, but refund initiation failed"}${refundErrorMessage ? `: ${refundErrorMessage}` : ""}`
+                message: `${t("CHB_CANCELLATION_SUCCESS_BUT_REFUND_FAILED")}${refundErrorMessage ? `: ${refundErrorMessage}` : ""}`
               }
             });
           } else {
@@ -280,7 +280,7 @@
             },
             
             {
-              Header: t("CHB_REFUND_STATUS") || "Refund Status",
+              Header: t("CHB_REFUND_STATUS"),
               disableSortBy: true,
               Cell: ({ row }) => {
                 if (row?.original?.bookingStatus !== "CANCELLED") {
@@ -291,7 +291,7 @@
                   <span onClick={() => handleViewRefundStatus(row?.original)} className={`chb-refund-status-cell ${isSelected ? "selected" : "not-selected"}`}>
                     {isSelected && refundStatus
                       ? refundStatus
-                      : t("CHB_VIEW_REFUND_STATUS") || "View Refund Status"}
+                      : t("CHB_VIEW_REFUND_STATUS")}
                   </span>
                 );
               },
@@ -441,7 +441,7 @@
                   <div>
                   <Header>{t("CHB_SEARCH_BOOKINGS")}</Header>
                   < Card className={"card-search-heading"}>
-                      <span className="chb-search-application-wrapper">{t("Provide at least one parameter to search for an application")}</span>
+                      <span className="chb-search-application-wrapper">{t("CHB_SEARCH_PARAMETER_REQUIRED")}</span>
                   </Card>
                   <SearchForm onSubmit={onSubmit} handleSubmit={handleSubmit}>
                   <SearchField>
@@ -633,31 +633,31 @@
               {isCancelledBooking && bookingDetails?.bookingNo && (
                 <div className="chb-refund-banner" style={refundStatus ? { backgroundColor: refundStatusColor.bg, borderColor: refundStatusColor.border, color: refundStatusColor.text } : { backgroundColor: "#F8F9FA", borderColor: "#DEE2E6", color: "#6C757D" }}>
                   <div className="chb-search-application-text-style">
-                    {t("CHB_REFUND_STATUS_FOR") || "Refund Status for"}{" "}
+                    {t("CHB_REFUND_STATUS_FOR")}{" "}
                     <span className="chb-search-application-text-style-2">{bookingDetails.bookingNo}</span>
                   </div>
                   <div className="chb-search-application-flex-row">
                     {refund?.refundId && (
                       <span className="chb-search-application-text-style-3">
-                        <strong>{t("CHB_REFUND_ID") || "Refund ID"}:</strong>{" "}{refund.refundId}
+                        <strong>{t("CHB_REFUND_ID")}:</strong>{" "}{refund.refundId}
                       </span>
                     )}
                     {refund?.refundAmount && (
                       <span className="chb-search-application-text-style-3">
-                        <strong>{t("CHB_REFUND_AMOUNT") || "Amount"}:</strong>{" "}₹{refund.refundAmount}
+                        <strong>{t("CHB_REFUND_AMOUNT")}:</strong>{" "}₹{refund.refundAmount}
                       </span>
                     )}
                     <span className="chb-refund-tag" style={refundStatus ? { backgroundColor: refundStatusColor.border, color: refundStatusColor.text } : { backgroundColor: "#DEE2E6", color: "#6C757D" }}>
                       {refundStatus
-                        ? `${t("CHB_REFUND_STATUS") || "Refund Status"}: ${refundStatus}`
+                        ? `${t("CHB_REFUND_STATUS")}: ${refundStatus}`
                         : isOnlinePayment
-                        ? t("CHB_REFUND_NOT_INITIATED") || "No refund initiated yet"
-                        : t("CHB_OFFLINE_PAYMENT_NO_REFUND") || "Offline payment — no online refund applicable"}
+                        ? t("CHB_REFUND_NOT_INITIATED")
+                        : t("CHB_OFFLINE_PAYMENT_NO_REFUND")}
                     </span>
                     <span
                       onClick={() => setBookingDetails("")}
                       className="chb-search-application-clickable-2"
-                      title="Dismiss"
+                      title={t("CS_COMMON_CLOSE")}
                     >
                       ✕
                     </span>
