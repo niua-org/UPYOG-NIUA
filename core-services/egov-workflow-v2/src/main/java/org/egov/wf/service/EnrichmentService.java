@@ -21,7 +21,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
-import org.springframework.web.client.RestTemplate;
 
 import static org.egov.wf.util.WorkflowConstants.AUTO_ESC_EMPLOYEE_ROLE_CODE;
 import static org.egov.wf.util.WorkflowConstants.UUID_REGEX;
@@ -38,8 +37,6 @@ public class EnrichmentService {
 
     private TransitionService transitionService;
 
-    private RestTemplate restTemplate;
-
     @Value("${egov.mdms.host}")
     private String mdmsHost;
 
@@ -47,12 +44,10 @@ public class EnrichmentService {
     private String mdmsUrl;
 
     @Autowired
-    public EnrichmentService(WorkflowUtil util, UserService userService, TransitionService transitionService,
-            RestTemplate restTemplate) {
+    public EnrichmentService(WorkflowUtil util, UserService userService, TransitionService transitionService) {
         this.util = util;
         this.userService = userService;
         this.transitionService = transitionService;
-        this.restTemplate = restTemplate;
     }
 
 

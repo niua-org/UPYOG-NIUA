@@ -35,7 +35,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.web.client.RestTemplate;
 
 import static org.mockito.Mockito.mock;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -55,14 +54,12 @@ class EnrichmentServiceBranchCoverageTest {
     private UserService userService;
     @Mock
     private TransitionService transitionService;
-    @Mock
-    private RestTemplate restTemplate;
 
     private EnrichmentService enrichmentService;
 
     @BeforeEach
     void setUp() {
-        enrichmentService = new EnrichmentService(util, userService, transitionService, restTemplate);
+        enrichmentService = new EnrichmentService(util, userService, transitionService);
         lenient().when(userService.searchUser(any(), any())).thenAnswer(invocation -> {
             Map<String, User> users = new HashMap<>();
             List<String> uuids = invocation.getArgument(1);
@@ -274,7 +271,7 @@ class EnrichmentServiceBranchCoverageTest {
     void enrichProcessRequestAddsNextActionsFromResultantStateUsingWorkflowUtil() {
         WorkflowUtil realUtil = new WorkflowUtil(new ObjectMapper(), mock(WorkflowConfig.class),
                 mock(BusinessServiceRepository.class));
-        enrichmentService = new EnrichmentService(realUtil, userService, transitionService, restTemplate);
+        enrichmentService = new EnrichmentService(realUtil, userService, transitionService);
 
         Action next = Action.builder().action("APPROVE").roles(List.of("EMPLOYEE")).build();
         State resultant = State.builder().uuid(NEXT_UUID).sla(100L).actions(List.of(next)).build();
@@ -299,7 +296,7 @@ class EnrichmentServiceBranchCoverageTest {
     void enrichNextActionForSearchUsesWorkflowUtilRoleChecksWhenFilteringActions() {
         WorkflowUtil realUtil = new WorkflowUtil(new ObjectMapper(), mock(WorkflowConfig.class),
                 mock(BusinessServiceRepository.class));
-        enrichmentService = new EnrichmentService(realUtil, userService, transitionService, restTemplate);
+        enrichmentService = new EnrichmentService(realUtil, userService, transitionService);
 
         Action allowed = Action.builder().action("APPROVE").roles(List.of("EMPLOYEE")).build();
         Action hidden = Action.builder().action("REJECT").roles(List.of("ADMIN")).build();
