@@ -37,14 +37,19 @@ import static java.util.Objects.isNull;
 @Slf4j
 public class PayuGateway implements Gateway {
 
-    private final String GATEWAY_NAME = "PAYU";
-    private final String MERCHANT_KEY;
-    private final String MERCHANT_SALT;
-    private final String MERCHANT_URL_PAY;
-    private final String MERCHANT_URL_STATUS;
-    private final String MERCHANT_PATH_PAY;
-    private final String MERCHANT_PATH_STATUS;
-    private final boolean ACTIVE;
+    private static final String gatewayName = "PAYU";
+    private static final String paramTxnId = "txnid";
+    private static final String paramAmount = "amount";
+    private static final String paramProductInfo = "productinfo";
+    private static final String paramFirstName = "firstname";
+    private static final String paramEmail = "email";
+    private final String merchantKey;
+    private final String merchantSalt;
+    private final String merchantUrlPay;
+    private final String merchantUrlStatus;
+    private final String merchantPathPay;
+    private final String merchantPathStatus;
+    private final boolean active;
 
     private RestTemplate restTemplate;
     private ObjectMapper objectMapper;
@@ -53,43 +58,43 @@ public class PayuGateway implements Gateway {
     public PayuGateway(RestTemplate restTemplate, Environment environment, ObjectMapper objectMapper) {
         this.restTemplate = restTemplate;
         this.objectMapper = objectMapper;
-        this.ACTIVE = Boolean.valueOf(environment.getRequiredProperty("payu.active"));
-        this.MERCHANT_KEY = environment.getRequiredProperty("payu.merchant.key");
-        this.MERCHANT_SALT = environment.getRequiredProperty("payu.merchant.salt");
-        this.MERCHANT_URL_PAY = environment.getRequiredProperty("payu.url");
-        this.MERCHANT_URL_STATUS = environment.getRequiredProperty("payu.url.status");
-        this.MERCHANT_PATH_PAY = environment.getRequiredProperty("payu.path.pay");
-        this.MERCHANT_PATH_STATUS = environment.getRequiredProperty("payu.path.status");
+        this.active = Boolean.valueOf(environment.getRequiredProperty("payu.active"));
+        this.merchantKey = environment.getRequiredProperty("payu.merchant.key");
+        this.merchantSalt = environment.getRequiredProperty("payu.merchant.salt");
+        this.merchantUrlPay = environment.getRequiredProperty("payu.url");
+        this.merchantUrlStatus = environment.getRequiredProperty("payu.url.status");
+        this.merchantPathPay = environment.getRequiredProperty("payu.path.pay");
+        this.merchantPathStatus = environment.getRequiredProperty("payu.path.status");
     }
 
     @Override
     public URI generateRedirectURI(Transaction transaction) {
 
-        String hashSequence = "key|txnid|amount|productinfo|firstname|email|||||||||||";
-        hashSequence = hashSequence.concat(MERCHANT_SALT);
-        hashSequence = hashSequence.replace("key", MERCHANT_KEY);
-        hashSequence = hashSequence.replace("txnid", transaction.getTxnId());
-        hashSequence = hashSequence.replace("amount", Utils.formatAmtAsRupee(transaction.getTxnAmount()));
-        hashSequence = hashSequence.replace("productinfo", transaction.getProductInfo());
-        hashSequence = hashSequence.replace("firstname", transaction.getUser().getName());
-        hashSequence = hashSequence.replace("email", Objects.toString(transaction.getUser().getEmailId(), ""));
+        String hashSequence = "key|" + paramTxnId + "|" + paramAmount + "|" + paramProductInfo + "|" + paramFirstName + "|" + paramEmail + "|||||||||||";
+        hashSequence = hashSequence.concat(merchantSalt);
+        hashSequence = hashSequence.replace("key", merchantKey);
+        hashSequence = hashSequence.replace(paramTxnId, transaction.getTxnId());
+        hashSequence = hashSequence.replace(paramAmount, Utils.formatAmtAsRupee(transaction.getTxnAmount()));
+        hashSequence = hashSequence.replace(paramProductInfo, transaction.getProductInfo());
+        hashSequence = hashSequence.replace(paramFirstName, transaction.getUser().getName());
+        hashSequence = hashSequence.replace(paramEmail, Objects.toString(transaction.getUser().getEmailId(), ""));
 
         String hash = hashCal(hashSequence);
 
         MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
-        params.add("key", MERCHANT_KEY);
-        params.add("txnid", transaction.getTxnId());
-        params.add("amount", Utils.formatAmtAsRupee(transaction.getTxnAmount()));
-        params.add("productinfo", transaction.getProductInfo());
-        params.add("firstname", transaction.getUser().getName());
-        params.add("email", Objects.toString(transaction.getUser().getEmailId(), ""));
+        params.add("key", merchantKey);
+        params.add(paramTxnId, transaction.getTxnId());
+        params.add(paramAmount, Utils.formatAmtAsRupee(transaction.getTxnAmount()));
+        params.add(paramProductInfo, transaction.getProductInfo());
+        params.add(paramFirstName, transaction.getUser().getName());
+        params.add(paramEmail, Objects.toString(transaction.getUser().getEmailId(), ""));
         params.add("phone", transaction.getUser().getMobileNumber());
         params.add("surl", transaction.getCallbackUrl());
         params.add("furl", transaction.getCallbackUrl());
         params.add("hash", hash);
 
-        UriComponents uriComponents = UriComponentsBuilder.newInstance().scheme("https").host(MERCHANT_URL_PAY).path
-                (MERCHANT_PATH_PAY).build();
+        UriComponents uriComponents = UriComponentsBuilder.newInstance().scheme("https").host(merchantUrlPay).path
+                (merchantPathPay).build();
 
         try {
             HttpHeaders headers = new HttpHeaders();
@@ -117,23 +122,23 @@ public class PayuGateway implements Gateway {
         PayuResponse resp = objectMapper.convertValue(params, PayuResponse.class);
         if( ! isNull(resp.getHash()) && ! isNull(resp.getStatus()) && ! isNull(resp.getTxnid()) && ! isNull(resp.getAmount())
                 && !isNull(resp.getProductinfo()) && !isNull(resp.getFirstname()) ){
-            resp.setTransaction_amount(resp.getAmount());
+            resp.setTransactionAmount(resp.getAmount());
             String checksum = resp.getHash();
 
-            String hashSequence = "SALT|status||||||udf5|udf4|udf3|udf2|udf1|email|firstname|productinfo|amount|txnid|";
-            hashSequence = hashSequence.concat(MERCHANT_KEY);
-            hashSequence = hashSequence.replace("SALT", MERCHANT_SALT);
+            String hashSequence = "SALT|status||||||udf5|udf4|udf3|udf2|udf1|" + paramEmail + "|" + paramFirstName + "|" + paramProductInfo + "|" + paramAmount + "|" + paramTxnId + "|";
+            hashSequence = hashSequence.concat(merchantKey);
+            hashSequence = hashSequence.replace("SALT", merchantSalt);
             hashSequence = hashSequence.replace("status", resp.getStatus());
             hashSequence = hashSequence.replace("udf5", resp.getUdf5());
             hashSequence = hashSequence.replace("udf4", resp.getUdf4());
             hashSequence = hashSequence.replace("udf3", resp.getUdf3());
             hashSequence = hashSequence.replace("udf2", resp.getUdf2());
             hashSequence = hashSequence.replace("udf1", resp.getUdf1());
-            hashSequence = hashSequence.replace("email", resp.getEmail());
-            hashSequence = hashSequence.replace("firstname", resp.getFirstname());
-            hashSequence = hashSequence.replace("productinfo", resp.getProductinfo());
-            hashSequence = hashSequence.replace("amount", resp.getTransaction_amount());
-            hashSequence = hashSequence.replace("txnid", resp.getTxnid());
+            hashSequence = hashSequence.replace(paramEmail, resp.getEmail());
+            hashSequence = hashSequence.replace(paramFirstName, resp.getFirstname());
+            hashSequence = hashSequence.replace(paramProductInfo, resp.getProductinfo());
+            hashSequence = hashSequence.replace(paramAmount, resp.getTransactionAmount());
+            hashSequence = hashSequence.replace(paramTxnId, resp.getTxnid());
             String hash = hashCal(hashSequence);
 
             if(checksum.equalsIgnoreCase(hash)){
@@ -149,18 +154,18 @@ public class PayuGateway implements Gateway {
 
     @Override
     public boolean isActive() {
-        return ACTIVE;
+        return active;
     }
 
 
     @Override
     public String gatewayName() {
-        return GATEWAY_NAME;
+        return gatewayName;
     }
 
     @Override
     public String transactionIdKeyInResponse() {
-        return "txnid";
+        return paramTxnId;
     }
 
 
@@ -174,7 +179,7 @@ public class PayuGateway implements Gateway {
             status = Transaction.TxnStatusEnum.SUCCESS;
             return Transaction.builder()
                     .txnId(currentStatus.getTxnId())
-                    .txnAmount(resp.getTransaction_amount())
+                    .txnAmount(resp.getTransactionAmount())
                     .txnStatus(status)
                     .gatewayTxnId(resp.getMihpayid())
                     .gatewayPaymentMode(resp.getMode())
@@ -182,15 +187,25 @@ public class PayuGateway implements Gateway {
                     .gatewayStatusMsg(resp.getStatus())
                     .responseJson(resp)
                     .build();
+        } else if (gatewayStatus.equalsIgnoreCase("pending")) {
+            status = Transaction.TxnStatusEnum.PENDING;
+            return Transaction.builder()
+                    .txnId(currentStatus.getTxnId())
+                    .txnAmount(resp.getTransactionAmount())
+                    .txnStatus(status)
+                    .gatewayTxnId(resp.getMihpayid())
+                    .gatewayStatusMsg(resp.getStatus())
+                    .responseJson(resp)
+                    .build();
         } else {
             status = Transaction.TxnStatusEnum.FAILURE;
             return Transaction.builder()
                     .txnId(currentStatus.getTxnId())
-                    .txnAmount(resp.getTransaction_amount())
+                    .txnAmount(resp.getTransactionAmount())
                     .txnStatus(status)
                     .gatewayTxnId(resp.getMihpayid())
-                    .gatewayStatusCode(resp.getError_code())
-                    .gatewayStatusMsg(resp.getError_Message())
+                    .gatewayStatusCode(resp.getErrorCode())
+                    .gatewayStatusMsg(resp.getErrorMessage())
                     .responseJson(resp)
                     .build();
         }
@@ -200,24 +215,24 @@ public class PayuGateway implements Gateway {
     private Transaction fetchStatusFromGateway(Transaction currentStatus) {
 
         String txnRef = currentStatus.getTxnId();
-        String hash = hashCal(MERCHANT_KEY + "|"
+        String hash = hashCal(merchantKey + "|"
                 + "verify_payment" + "|"
                 + txnRef + "|"
-                + MERCHANT_SALT);
+                + merchantSalt);
 
 
         MultiValueMap<String, String> queryParams = new LinkedMultiValueMap<>();
         queryParams.add("form", "2");
 
-        UriComponents uriComponents = UriComponentsBuilder.newInstance().scheme("https").host(MERCHANT_URL_STATUS).path
-                (MERCHANT_PATH_STATUS).queryParams(queryParams).build();
+        UriComponents uriComponents = UriComponentsBuilder.newInstance().scheme("https").host(merchantUrlStatus).path
+                (merchantPathStatus).queryParams(queryParams).build();
 
         try {
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.APPLICATION_FORM_URLENCODED);
 
             MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
-            params.add("key", MERCHANT_KEY);
+            params.add("key", merchantKey);
             params.add("command", "verify_payment");
             params.add("hash", hash);
             params.add("var1", txnRef);
@@ -251,7 +266,7 @@ public class PayuGateway implements Gateway {
             MessageDigest algorithm = MessageDigest.getInstance("SHA-512");
             algorithm.reset();
             algorithm.update(hashSequence);
-            byte messageDigest[] = algorithm.digest();
+            byte[] messageDigest = algorithm.digest();
 
 
             for (byte aMessageDigest : messageDigest) {
@@ -271,7 +286,6 @@ public class PayuGateway implements Gateway {
 
     @Override
     public String generateRedirectFormData(Transaction transaction) {
-        // TODO Auto-generated method stub
         return null;
     }
 

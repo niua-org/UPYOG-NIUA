@@ -1,6 +1,5 @@
 package org.egov.pg.service.gateways.axis;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 
 import org.egov.pg.models.Refund;
@@ -35,80 +34,74 @@ import static org.egov.pg.constants.TransactionAdditionalFields.BANK_ACCOUNT_NUM
 @Slf4j
 public class AxisGateway implements Gateway {
 
+    private static final String gatewayName = "AXIS";
+    private static final String vpcMerchTxnRef = "vpc_MerchTxnRef";
+    private static final String vpcAmount = "vpc_Amount";
+    private static final String vpcSecureHash = "vpc_SecureHash";
 
-    private static final String GATEWAY_NAME = "AXIS";
+    private final String merchantUrlPay;
+    private final String merchantUrlStatus;
+    private final String merchantId;
+    private final String secureSecret;
+    private final String amaUser;
+    private final String amaPwd;
 
-    private final String MERCHANT_URL_PAY;
-    private final String MERCHANT_URL_STATUS;
-    private final String MERCHANT_ID;
-    private final String SECURE_SECRET;
-    private final String AMA_USER;
-    private final String AMA_PWD;
+    private final String vpcAccessCode;
+    private final String vpcVersion;
+    private final String vpcCommandPay;
+    private final String vpcCommandStatus;
 
-    private final String VPC_ACCESS_CODE;
-    private final String VPC_VERSION;
-    private final String VPC_COMMAND_PAY;
-    private final String VPC_COMMAND_STATUS;
-
-    private final String LOCALE;
-    private final String CURRENCY;
+    private final String locale;
+    private final String currency;
 
     private final RestTemplate restTemplate;
-    private ObjectMapper objectMapper;
 
-    private final boolean ACTIVE;
+    private final boolean active;
 
-    /**
-     * Initialize by populating all required config parameters
-     *
-     * @param restTemplate rest template instance to be used to make REST calls
-     * @param environment containing all required config parameters
-     */
     @Autowired
-    public AxisGateway(RestTemplate restTemplate, Environment environment, ObjectMapper objectMapper) {
+    public AxisGateway(RestTemplate restTemplate, Environment environment) {
         this.restTemplate = restTemplate;
-        this.objectMapper = objectMapper;
 
-        ACTIVE = Boolean.valueOf(environment.getRequiredProperty("axis.active"));
-        CURRENCY = environment.getRequiredProperty("axis.currency");
-        LOCALE = environment.getRequiredProperty("axis.locale");
-        MERCHANT_ID = environment.getRequiredProperty("axis.merchant.id");
-        SECURE_SECRET = environment.getRequiredProperty("axis.merchant.secret.key");
-        AMA_USER = environment.getRequiredProperty("axis.merchant.user");
-        AMA_PWD = environment.getRequiredProperty("axis.merchant.pwd");
-        VPC_ACCESS_CODE = environment.getRequiredProperty("axis.merchant.access.code");
-        VPC_VERSION = environment.getRequiredProperty("axis.merchant.vpc.version");
-        VPC_COMMAND_PAY = environment.getRequiredProperty("axis.merchant.vpc.command.pay");
-        VPC_COMMAND_STATUS = environment.getRequiredProperty("axis.merchant.vpc.command.status");
-        MERCHANT_URL_PAY = environment.getRequiredProperty("axis.url.debit");
-        MERCHANT_URL_STATUS = environment.getRequiredProperty("axis.url.status");
+        active = Boolean.valueOf(environment.getRequiredProperty("axis.active"));
+        currency = environment.getRequiredProperty("axis.currency");
+        locale = environment.getRequiredProperty("axis.locale");
+        merchantId = environment.getRequiredProperty("axis.merchant.id");
+        secureSecret = environment.getRequiredProperty("axis.merchant.secret.key");
+        amaUser = environment.getRequiredProperty("axis.merchant.user");
+        amaPwd = environment.getRequiredProperty("axis.merchant.pwd");
+        vpcAccessCode = environment.getRequiredProperty("axis.merchant.access.code");
+        vpcVersion = environment.getRequiredProperty("axis.merchant.vpc.version");
+        vpcCommandPay = environment.getRequiredProperty("axis.merchant.vpc.command.pay");
+        vpcCommandStatus = environment.getRequiredProperty("axis.merchant.vpc.command.status");
+        merchantUrlPay = environment.getRequiredProperty("axis.url.debit");
+        merchantUrlStatus = environment.getRequiredProperty("axis.url.status");
     }
 
     @Override
     public URI generateRedirectURI(Transaction transaction) {
 
         Map<String, String> fields = new HashMap<>();
-        fields.put("vpc_Version", VPC_VERSION);
-        fields.put("vpc_Command", VPC_COMMAND_PAY);
-        fields.put("vpc_AccessCode", VPC_ACCESS_CODE);
-        fields.put("vpc_Merchant", MERCHANT_ID);
-        fields.put("vpc_Locale", LOCALE);
-        fields.put("vpc_Currency", CURRENCY);
+        fields.put("vpc_Version", vpcVersion);
+        fields.put("vpc_Command", vpcCommandPay);
+        fields.put("vpc_AccessCode", vpcAccessCode);
+        fields.put("vpc_Merchant", merchantId);
+        fields.put("vpc_Locale", locale);
+        fields.put("vpc_Currency", currency);
         fields.put("vpc_ReturnURL", transaction.getCallbackUrl());
-        fields.put("vpc_MerchTxnRef", transaction.getTxnId());
+        fields.put(vpcMerchTxnRef, transaction.getTxnId());
         fields.put("vpc_OrderInfo", (String) transaction.getAdditionalFields().get(BANK_ACCOUNT_NUMBER));
-        fields.put("vpc_Amount", String.valueOf(Utils.formatAmtAsPaise(transaction.getTxnAmount())));
+        fields.put(vpcAmount, String.valueOf(Utils.formatAmtAsPaise(transaction.getTxnAmount())));
 
-        String secureHash = AxisUtils.SHAhashAllFields(fields, SECURE_SECRET);
+        String secureHash = AxisUtils.shaHashAllFields(fields, secureSecret);
 
         MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
         fields.forEach(params::add);
 
-        params.add("vpc_SecureHash", secureHash);
-        String ENCRYPTION_TYPE = "SHA256";
-        params.add("vpc_SecureHashType", ENCRYPTION_TYPE);
+        params.add(vpcSecureHash, secureHash);
+        String encryptionType = "SHA256";
+        params.add("vpc_SecureHashType", encryptionType);
 
-        UriComponents uriComponents = UriComponentsBuilder.fromHttpUrl(MERCHANT_URL_PAY).queryParams
+        UriComponents uriComponents = UriComponentsBuilder.fromHttpUrl(merchantUrlPay).queryParams
                 (params).build().encode();
 
         return uriComponents.toUri();
@@ -116,18 +109,17 @@ public class AxisGateway implements Gateway {
 
     @Override
     public Transaction fetchStatus(Transaction currentStatus, Map<String, String> params) {
-        String checksum = params.get("vpc_SecureHash");
-        params.remove("vpc_SecureHash");
+        String checksum = params.get(vpcSecureHash);
+        params.remove(vpcSecureHash);
         params.remove("vpc_SecureHashType");
 
-        if (!StringUtils.isEmpty(checksum)) {
-            if (checksum.equals(AxisUtils.SHAhashAllFields(params, SECURE_SECRET))) {
-                MultiValueMap<String, String> resp = new LinkedMultiValueMap<>();
-                params.forEach(resp::add);
-                Transaction txn = transformRawResponse(resp, currentStatus);
-                if (txn.getTxnStatus().equals(Transaction.TxnStatusEnum.PENDING) || txn.getTxnStatus().equals(Transaction.TxnStatusEnum.FAILURE)) {
-                    return txn;
-                }
+        if (StringUtils.hasText(checksum)
+                && checksum.equals(AxisUtils.shaHashAllFields(params, secureSecret))) {
+            MultiValueMap<String, String> resp = new LinkedMultiValueMap<>();
+            params.forEach(resp::add);
+            Transaction txn = transformRawResponse(resp, currentStatus);
+            if (txn.getTxnStatus().equals(Transaction.TxnStatusEnum.PENDING) || txn.getTxnStatus().equals(Transaction.TxnStatusEnum.FAILURE)) {
+                return txn;
             }
         }
 
@@ -137,37 +129,37 @@ public class AxisGateway implements Gateway {
 
     @Override
     public boolean isActive() {
-        return ACTIVE;
+        return active;
     }
 
     @Override
     public String gatewayName() {
-        return GATEWAY_NAME;
+        return gatewayName;
     }
 
     @Override
     public String transactionIdKeyInResponse() {
-        return "vpc_MerchTxnRef";
+        return vpcMerchTxnRef;
     }
 
     private Transaction fetchStatusFromGateway(Transaction currentStatus) {
         Map<String, String> fields = new HashMap<>();
 
-        String txnRef = StringUtils.isEmpty(currentStatus.getModule()) ? currentStatus.getTxnId() :
-                currentStatus.getModule() + "-" +currentStatus.getTxnId();
+        String txnRef = StringUtils.hasText(currentStatus.getModule()) ? currentStatus.getModule() + "-" +currentStatus.getTxnId() :
+                currentStatus.getTxnId();
 
-        fields.put("vpc_Version", VPC_VERSION);
-        fields.put("vpc_Command", VPC_COMMAND_STATUS);
-        fields.put("vpc_AccessCode", VPC_ACCESS_CODE);
-        fields.put("vpc_Merchant", MERCHANT_ID);
-        fields.put("vpc_MerchTxnRef", txnRef);
-        fields.put("vpc_User", AMA_USER);
-        fields.put("vpc_Password", AMA_PWD);
+        fields.put("vpc_Version", vpcVersion);
+        fields.put("vpc_Command", vpcCommandStatus);
+        fields.put("vpc_AccessCode", vpcAccessCode);
+        fields.put("vpc_Merchant", merchantId);
+        fields.put(vpcMerchTxnRef, txnRef);
+        fields.put("vpc_User", amaUser);
+        fields.put("vpc_Password", amaPwd);
 
         MultiValueMap<String, String> queryParams = new LinkedMultiValueMap<>();
         fields.forEach(queryParams::add);
 
-        UriComponents uriComponents = UriComponentsBuilder.fromHttpUrl(MERCHANT_URL_STATUS).queryParams
+        UriComponents uriComponents = UriComponentsBuilder.fromHttpUrl(merchantUrlStatus).queryParams
                 (queryParams).build().encode();
 
         try {
@@ -199,7 +191,6 @@ public class AxisGateway implements Gateway {
         }
 
         String respCode = respCodeList.get(0);
-        //TODO Handle error conditions where we dont have response codes?
 
         switch (respCode) {
             case "0":
@@ -292,10 +283,21 @@ public class AxisGateway implements Gateway {
             status = Transaction.TxnStatusEnum.SUCCESS;
             return Transaction.builder()
                     .txnId(currentStatus.getTxnId())
-                    .txnAmount(Utils.convertPaiseToRupee(resp.get("vpc_Amount").get(0)))
+                    .txnAmount(Utils.convertPaiseToRupee(resp.get(vpcAmount).get(0)))
                     .txnStatus(status)
                     .gatewayTxnId(resp.get("vpc_TransactionNo").get(0))
                     .gatewayPaymentMode(resp.get("vpc_Card").get(0))
+                    .gatewayStatusCode(respCode)
+                    .gatewayStatusMsg(respMsg)
+                    .responseJson(resp)
+                    .build();
+        } else if (respCode.equalsIgnoreCase("P")) {
+            status = Transaction.TxnStatusEnum.PENDING;
+            return Transaction.builder()
+                    .txnId(currentStatus.getTxnId())
+                    .txnAmount(Utils.convertPaiseToRupee(resp.get(vpcAmount).get(0)))
+                    .txnStatus(status)
+                    .gatewayTxnId(resp.get("vpc_TransactionNo").get(0))
                     .gatewayStatusCode(respCode)
                     .gatewayStatusMsg(respMsg)
                     .responseJson(resp)
@@ -304,7 +306,7 @@ public class AxisGateway implements Gateway {
             status = Transaction.TxnStatusEnum.FAILURE;
             return Transaction.builder()
                     .txnId(currentStatus.getTxnId())
-                    .txnAmount(Utils.convertPaiseToRupee(resp.get("vpc_Amount").get(0)))
+                    .txnAmount(Utils.convertPaiseToRupee(resp.get(vpcAmount).get(0)))
                     .txnStatus(status)
                     .gatewayTxnId(resp.get("vpc_TransactionNo").get(0))
                     .gatewayStatusCode(respCode)
@@ -318,7 +320,6 @@ public class AxisGateway implements Gateway {
 
     @Override
     public String generateRedirectFormData(Transaction transaction) {
-        // TODO Auto-generated method stub
         return null;
     }
 

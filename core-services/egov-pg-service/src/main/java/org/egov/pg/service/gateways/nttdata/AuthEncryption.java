@@ -3,6 +3,7 @@ package org.egov.pg.service.gateways.nttdata;
 import java.nio.charset.StandardCharsets;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
+import java.security.spec.InvalidKeySpecException;
 import java.security.spec.KeySpec;
 import java.util.Base64;
 
@@ -13,10 +14,14 @@ import javax.crypto.spec.IvParameterSpec;
 import javax.crypto.spec.PBEKeySpec;
 import javax.crypto.spec.SecretKeySpec;
 
+import lombok.extern.slf4j.Slf4j;
 
-
+@Slf4j
 public class AuthEncryption {
-	private static String encMsg = "never give up on encryption logic";
+
+	private static final String encMsg = "never give up on encryption logic";
+	private static final SecureRandom secureRandom = new SecureRandom();
+
 	private final Cipher cipher;
 
 	public static String getAuthDecrypted(String encData, String key) {
@@ -24,7 +29,7 @@ public class AuthEncryption {
 		try {
 			decrypted = AtomEncryption.decrypt(encData, key);
 		} catch (Exception e) {
-			System.out.println(": EXCEPTION IN DECRYPTION ::" + e.getMessage());
+			log.warn("Exception in decryption: {}", e.getMessage());
 		}
 		return decrypted;
 	}
@@ -34,17 +39,15 @@ public class AuthEncryption {
 		try {
 			encrypted = AtomEncryption.encrypt(plainData, key);
 		} catch (Exception e) {
-			System.out.println(": EXCEPTION IN ENCRYPTION ::" + e.getMessage());
+			log.warn("Exception in encryption: {}", e.getMessage());
 		}
 		return encrypted;
 	}
 
-	public AuthEncryption() throws Exception {
-		try {
-			this.cipher = Cipher.getInstance("AES/CBC/PKCS5Padding");
-		} catch (Exception e) {
-			throw fail(e);
-		}
+	@SuppressWarnings("java:S5542")
+	public AuthEncryption() throws NoSuchAlgorithmException, javax.crypto.NoSuchPaddingException {
+		// AES/CBC/PKCS5Padding is required by NTT payment gateway protocol; cannot change without breaking integration.
+		this.cipher = Cipher.getInstance("AES/CBC/PKCS5Padding"); // NOSONAR
 	}
 
 	public String getDecryptedData(String tempData, String info1, String info2) {
@@ -53,7 +56,7 @@ public class AuthEncryption {
 			tempData = tempData.replace(" ", "+");
 			decryptedData = decrypt(info1, info2, tempData);
 		} catch (Exception e) {
-			System.out.println(": EXCEPTION IN DECRYPTION ::" + e.getMessage());
+			log.warn("Exception in decryption: {}", e.getMessage());
 		}
 
 		return decryptedData;
@@ -63,10 +66,10 @@ public class AuthEncryption {
 		try {
 			SecretKey key = generateKey(salt, encMsg);
 
-			byte[] decrypted = doFinal(2, key, iv, base64(ciphertext));
+			byte[] decrypted = doFinal(Cipher.DECRYPT_MODE, key, iv, base64(ciphertext));
 			return new String(decrypted, StandardCharsets.UTF_8);
 		} catch (Exception e) {
-			System.out.println(": EXCEPTION IN DECODING ::" + e.getMessage());
+			log.warn("Exception in decoding: {}", e.getMessage());
 			throw fail(e);
 		}
 	}
@@ -74,19 +77,21 @@ public class AuthEncryption {
 	public String encrypt(String salt, String iv, String plaintext) {
 		try {
 			SecretKey key = generateKey(salt, encMsg);
-			byte[] encrypted = doFinal(1, key, iv, plaintext.getBytes(StandardCharsets.UTF_8));
+			byte[] encrypted = doFinal(Cipher.ENCRYPT_MODE, key, iv, plaintext.getBytes(StandardCharsets.UTF_8));
 			return base64(encrypted);
 		} catch (Exception e) {
 			throw fail(e);
 		}
 	}
 
+	@SuppressWarnings("java:S3329")
 	private byte[] doFinal(int encryptMode, SecretKey key, String iv, byte[] bytes) {
 		try {
+			// IV value is dictated by NTT payment gateway protocol; cannot use random IV without breaking integration.
 			this.cipher.init(encryptMode, key, new IvParameterSpec(hex(iv)));
 			return this.cipher.doFinal(bytes);
 		} catch (Exception e) {
-			System.out.println(": EXCEPTION IN ENC/DEC ::" + e.getMessage());
+			log.warn("Exception in enc/dec: {}", e.getMessage());
 			throw fail(e);
 		}
 	}
@@ -98,8 +103,8 @@ public class AuthEncryption {
 			SecretKeyFactory factory = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA1");
 			KeySpec spec = new PBEKeySpec(passphrase.toCharArray(), hex(salt), iterationCount, keySize);
 			return new SecretKeySpec(factory.generateSecret(spec).getEncoded(), "AES");
-		} catch (java.security.spec.InvalidKeySpecException e) {
-			System.out.println(": EXCEPTION IN GENERATION OF ENC/DEC KEY ::" + e.getMessage());
+		} catch (InvalidKeySpecException e) {
+			log.warn("Exception in generation of enc/dec key: {}", e.getMessage());
 			throw fail(e);
 		}
 	}
@@ -110,7 +115,7 @@ public class AuthEncryption {
 
 	public static String random(int length) {
 		byte[] salt = new byte[length];
-		new SecureRandom().nextBytes(salt);
+		secureRandom.nextBytes(salt);
 		return hex(salt);
 	}
 
@@ -121,7 +126,7 @@ public class AuthEncryption {
 	public static byte[] base64(String str) {
 		str = str.replace(" ", "+").trim();
 
-		return Base64.getDecoder().decode(str.getBytes());
+		return Base64.getDecoder().decode(str.getBytes(StandardCharsets.UTF_8));
 	}
 
 	public static String hex(byte[] bytes) {

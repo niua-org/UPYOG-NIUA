@@ -61,9 +61,9 @@ public class RefundValidator {
 		List<Refund> refundTransactions = repository.fetchRefundTransactions(criteria);
 		if (!refundTransactions.isEmpty()) {
 			for (Refund refund : refundTransactions) {
-				if (refund.getStatus().equals(Refund.RefundStatusEnum.SUCCESS.toString())) {
+				if (Refund.RefundStatusEnum.SUCCESS.equals(refund.getStatus())) {
 					errorMap.put("REFUND_ALREADY_PAID", "Refund has already been paid");
-				} else if (refund.getStatus().equals(Refund.RefundStatusEnum.PENDING.toString())) {
+				} else if (Refund.RefundStatusEnum.PENDING.equals(refund.getStatus())) {
 					errorMap.put("REFUND_ALREADY_INITIATED", "Already applied for refund for this payment");
 				}
 			}

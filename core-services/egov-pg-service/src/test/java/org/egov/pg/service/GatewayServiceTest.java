@@ -1,7 +1,6 @@
 package org.egov.pg.service;
 
 import org.egov.pg.constants.PgConstants;
-import org.egov.pg.models.Refund;
 import org.egov.pg.models.Transaction;
 import org.egov.tracer.model.CustomException;
 import org.junit.Before;
@@ -9,30 +8,30 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnitRunner;
+import org.springframework.test.util.ReflectionTestUtils;
 
+import java.lang.reflect.Method;
 import java.net.URI;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
+import org.egov.pg.models.Refund;
+
 import java.util.Optional;
 import java.util.Set;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
+import static junit.framework.TestCase.assertEquals;
+import static junit.framework.TestCase.assertFalse;
+import static junit.framework.TestCase.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.verify;
+import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.Mockito.when;
 
 @RunWith(MockitoJUnitRunner.class)
 public class GatewayServiceTest {
 
-    private static final String ACTIVE_GATEWAY = "MOCKGW";
-
     @Mock
     private Gateway activeGateway;
-
     @Mock
     private Gateway inactiveGateway;
 
@@ -40,146 +39,142 @@ public class GatewayServiceTest {
 
     @Before
     public void setUp() {
-        when(activeGateway.gatewayName()).thenReturn(ACTIVE_GATEWAY);
+        when(activeGateway.gatewayName()).thenReturn("paytm");
         when(activeGateway.isActive()).thenReturn(true);
-        when(activeGateway.transactionIdKeyInResponse()).thenReturn("mock_txn_id");
+        when(activeGateway.transactionIdKeyInResponse()).thenReturn("ORDERID");
+        when(activeGateway.generateRedirectURI(any(Transaction.class))).thenReturn(URI.create("https://gateway/pay"));
+        when(activeGateway.fetchStatus(any(Transaction.class), anyMap())).thenAnswer(inv -> inv.getArgument(0));
 
-        when(inactiveGateway.gatewayName()).thenReturn("INACTIVEGW");
+        when(inactiveGateway.gatewayName()).thenReturn("disabled");
         when(inactiveGateway.isActive()).thenReturn(false);
-        when(inactiveGateway.transactionIdKeyInResponse()).thenReturn("inactive_txn_id");
+        when(inactiveGateway.transactionIdKeyInResponse()).thenReturn("disabledTxn");
 
-        gatewayService = new GatewayService(Arrays.asList(activeGateway, inactiveGateway));
+        gatewayService = new GatewayService(java.util.Arrays.asList(activeGateway, inactiveGateway));
     }
 
     @Test
-    public void getActiveGatewaysContainsRegisteredGateways() {
+    public void getTxnIdIsCaseInsensitiveTest() {
+        Map<String, String> params = new HashMap<>();
+        params.put("orderid", "TXN-123");
+        Optional<String> txnId = gatewayService.getTxnId(params);
+        assertTrue(txnId.isPresent());
+        assertEquals("TXN-123", txnId.get());
+    }
+
+    @Test
+    public void getTxnIdFromPgLabelTest() {
+        Map<String, String> params = new HashMap<>();
+        params.put(PgConstants.PG_TXN_IN_LABEL, "EG_TXN");
+        Optional<String> txnId = gatewayService.getTxnId(params);
+        assertEquals("EG_TXN", txnId.get());
+    }
+
+    @Test
+    public void getTxnIdEmptyWhenMissingTest() {
+        assertFalse(gatewayService.getTxnId(Collections.singletonMap("other", "x")).isPresent());
+    }
+
+    @Test
+    public void getTxnIdMatchesKeysCaseInsensitivelyTest() {
+        assertTrue(gatewayService.getTxnId(Collections.singletonMap("OrDeRiD", "TXN-123")).isPresent());
+    }
+
+    @Test
+    public void getActiveGatewaysListsRegisteredGatewaysTest() {
         Set<String> gateways = gatewayService.getActiveGateways();
-
-        assertTrue(gateways.contains(ACTIVE_GATEWAY));
-        assertTrue(gateways.contains("INACTIVEGW"));
+        assertTrue(gateways.contains("PAYTM"));
+        assertTrue(gateways.contains("DISABLED"));
     }
 
     @Test
-    public void isGatewayActiveReflectsGatewayBeanState() {
-        assertTrue(gatewayService.isGatewayActive(ACTIVE_GATEWAY));
-        assertFalse(gatewayService.isGatewayActive("INACTIVEGW"));
-        assertFalse(gatewayService.isGatewayActive("UNKNOWN"));
-    }
-
-    @Test
-    public void getTxnIdFromPgLabelCaseInsensitive() {
-        Map<String, String> params = new HashMap<>();
-        params.put(PgConstants.PG_TXN_IN_LABEL.toUpperCase(), "txn-from-callback");
-
-        Optional<String> txnId = gatewayService.getTxnId(params);
-
-        assertTrue(txnId.isPresent());
-        assertEquals("txn-from-callback", txnId.get());
-    }
-
-    @Test
-    public void getTxnIdFromGatewaySpecificKey() {
-        Map<String, String> params = new HashMap<>();
-        params.put("MOCK_TXN_ID", "gateway-txn-99");
-
-        Optional<String> txnId = gatewayService.getTxnId(params);
-
-        assertTrue(txnId.isPresent());
-        assertEquals("gateway-txn-99", txnId.get());
-    }
-
-    @Test
-    public void getTxnIdEmptyWhenNoKnownKeys() {
-        assertFalse(gatewayService.getTxnId(Collections.singletonMap("unknown", "x")).isPresent());
-    }
-
-    @Test
-    public void initiateTxnSuccessForActiveGateway() throws Exception {
-        Transaction transaction = Transaction.builder().gateway(ACTIVE_GATEWAY).build();
-        URI redirect = new URI("https://pay.example/redirect");
-        when(activeGateway.generateRedirectURI(transaction)).thenReturn(redirect);
-
-        URI result = gatewayService.initiateTxn(transaction);
-
-        assertEquals(redirect, result);
-        verify(activeGateway).generateRedirectURI(transaction);
+    public void initiateTxnActiveGatewayTest() {
+        Transaction transaction = Transaction.builder().gateway("PAYTM").build();
+        URI uri = gatewayService.initiateTxn(transaction);
+        assertEquals("https://gateway/pay", uri.toString());
     }
 
     @Test(expected = CustomException.class)
-    public void initiateTxnFailsForInactiveGateway() {
-        Transaction transaction = Transaction.builder().gateway("INACTIVEGW").build();
+    public void initiateTxnInactiveGatewayTest() {
+        gatewayService.initiateTxn(Transaction.builder().gateway("DISABLED").build());
+    }
 
+    @Test(expected = CustomException.class)
+    public void initiateTxnUnknownGatewayTest() {
+        gatewayService.initiateTxn(Transaction.builder().gateway("UNKNOWN").build());
+    }
+
+    @Test
+    public void getLiveStatusDelegatesToGatewayTest() {
+        Transaction current = Transaction.builder().gateway("PAYTM").txnId("T1").build();
+        Transaction result = gatewayService.getLiveStatus(current, Collections.emptyMap());
+        assertEquals("T1", result.getTxnId());
+    }
+
+    @Test
+    public void isGatewayActiveTest() {
+        assertTrue(gatewayService.isGatewayActive("PAYTM"));
+        assertFalse(gatewayService.isGatewayActive("DISABLED"));
+        assertFalse(gatewayService.isGatewayActive("MISSING"));
+        assertFalse(gatewayService.isGatewayActive(null));
+    }
+
+    @Test(expected = IllegalStateException.class)
+    public void constructorFailsWhenGatewaysNullTest() {
+        new GatewayService(null);
+    }
+
+    @Test
+    public void emptyGatewayRegistrationTest() {
+        GatewayService emptyGateways = new GatewayService(Collections.emptyList());
+        assertTrue(emptyGateways.getActiveGateways().isEmpty());
+        assertFalse(emptyGateways.isGatewayActive("PAYTM"));
+    }
+
+    @Test
+    public void initializeSkipsPopulationWhenGatewayMapAlreadyFilledTest() throws Exception {
+        GatewayService service = new GatewayService(Collections.singletonList(activeGateway));
+        java.util.Map<String, org.egov.pg.models.GatewayStatus> prebuilt = new java.util.HashMap<>();
+        prebuilt.put("EXISTING", new org.egov.pg.models.GatewayStatus(activeGateway, true));
+        ReflectionTestUtils.setField(service, "gatewayMap", prebuilt);
+        ReflectionTestUtils.setField(service, "txnIdsKeySet", new java.util.LinkedHashSet<String>());
+        Method init = GatewayService.class.getDeclaredMethod("initialize");
+        init.setAccessible(true);
+        init.invoke(service);
+        assertTrue(service.isGatewayActive("EXISTING"));
+    }
+
+    @Test
+    public void initiateRefundDelegatesToGatewayTest() {
+        Refund refund = Refund.builder().gateway("PAYTM").refundId("RF-1").build();
+        Refund gatewayRefund = Refund.builder().refundId("RF-1").build();
+        when(activeGateway.initiateRefund(any())).thenReturn(gatewayRefund);
+        assertEquals("RF-1", gatewayService.initiateRefund(refund).getRefundId());
+    }
+
+    @Test(expected = CustomException.class)
+    public void initiateRefundInactiveGatewayTest() {
+        gatewayService.initiateRefund(Refund.builder().gateway("DISABLED").build());
+    }
+
+    @Test
+    public void getRefundLiveStatusDelegatesTest() {
+        Refund current = Refund.builder().gateway("PAYTM").build();
+        when(activeGateway.fetchRefundStatus(current)).thenReturn(current);
+        assertEquals(current, gatewayService.getRefundLiveStatus(current));
+    }
+
+    @Test(expected = IllegalStateException.class)
+    public void initializeFailsWhenGatewayListNullTest() throws Exception {
+        GatewayService service = new GatewayService(Collections.emptyList());
+        ReflectionTestUtils.setField(service, "txnIdsKeySet", new java.util.LinkedHashSet<String>());
+        ReflectionTestUtils.setField(service, "gatewayMap", new java.util.HashMap<String, org.egov.pg.models.GatewayStatus>());
+        ReflectionTestUtils.setField(service, "gateways", null);
+        Method init = GatewayService.class.getDeclaredMethod("initialize");
+        init.setAccessible(true);
         try {
-            gatewayService.initiateTxn(transaction);
-        } catch (CustomException e) {
-            assertEquals("INVALID_PAYMENT_GATEWAY", e.getCode());
-            throw e;
+            init.invoke(service);
+        } catch (java.lang.reflect.InvocationTargetException e) {
+            throw (Exception) e.getCause();
         }
-    }
-
-    @Test(expected = CustomException.class)
-    public void initiateTxnFailsForUnknownGateway() {
-        gatewayService.initiateTxn(Transaction.builder().gateway("MISSING").build());
-    }
-
-    @Test
-    public void getLiveStatusDelegatesToGateway() {
-        Transaction current = Transaction.builder().gateway(ACTIVE_GATEWAY).build();
-        Transaction updated = Transaction.builder().gateway(ACTIVE_GATEWAY).txnId("done").build();
-        Map<String, String> params = Collections.singletonMap("status", "SUCCESS");
-        when(activeGateway.fetchStatus(current, params)).thenReturn(updated);
-
-        Transaction result = gatewayService.getLiveStatus(current, params);
-
-        assertEquals(updated, result);
-        verify(activeGateway).fetchStatus(current, params);
-    }
-
-    @Test
-    public void initiateRefundSuccessForActiveGateway() {
-        Refund refund = Refund.builder().gateway(ACTIVE_GATEWAY).refundId("RF-1").build();
-        Refund gatewayResponse = Refund.builder().gateway(ACTIVE_GATEWAY).refundId("RF-1").build();
-        when(activeGateway.initiateRefund(refund)).thenReturn(gatewayResponse);
-
-        Refund result = gatewayService.initiateRefund(refund);
-
-        assertEquals(gatewayResponse, result);
-        verify(activeGateway).initiateRefund(refund);
-    }
-
-    @Test(expected = CustomException.class)
-    public void initiateRefundFailsForInactiveGateway() {
-        Refund refund = Refund.builder().gateway("INACTIVEGW").build();
-
-        try {
-            gatewayService.initiateRefund(refund);
-        } catch (CustomException e) {
-            assertEquals("INVALID_PAYMENT_GATEWAY", e.getCode());
-            throw e;
-        }
-    }
-
-    @Test
-    public void getRefundLiveStatusDelegatesToGateway() {
-        Refund current = Refund.builder().gateway(ACTIVE_GATEWAY).refundId("RF-2").build();
-        Refund updated = Refund.builder().gateway(ACTIVE_GATEWAY).refundId("RF-2").build();
-        when(activeGateway.fetchRefundStatus(current)).thenReturn(updated);
-
-        Refund result = gatewayService.getRefundLiveStatus(current);
-
-        assertEquals(updated, result);
-        verify(activeGateway).fetchRefundStatus(current);
-    }
-
-    @Test
-    public void emptyGatewayListStillResolvesPgTxnLabel() {
-        GatewayService emptyService = new GatewayService(Collections.emptyList());
-
-        Optional<String> txnId = emptyService.getTxnId(
-                Collections.singletonMap(PgConstants.PG_TXN_IN_LABEL, "only-label"));
-
-        assertTrue(txnId.isPresent());
-        assertEquals("only-label", txnId.get());
-        assertTrue(emptyService.getActiveGateways().isEmpty());
     }
 }

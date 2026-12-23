@@ -1,15 +1,18 @@
 package org.egov.pg.consumer;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.egov.pg.models.Transaction;
 import org.egov.pg.service.NotificationService;
+import org.egov.pg.web.models.TransactionRequest;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.mockito.InjectMocks;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnitRunner;
 
 import java.util.HashMap;
+import java.util.Map;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -22,41 +25,37 @@ public class NotificationConsumerTest {
     @Mock
     private NotificationService notificationService;
 
-    @InjectMocks
+  private ObjectMapper mapper;
     private NotificationConsumer notificationConsumer;
-
-    private ObjectMapper mapper;
 
     @Before
     public void setUp() {
         mapper = new ObjectMapper();
-        notificationConsumer = new NotificationConsumer();
-        try {
-            var field = NotificationConsumer.class.getDeclaredField("notificationService");
-            field.setAccessible(true);
-            field.set(notificationConsumer, notificationService);
-            var mapperField = NotificationConsumer.class.getDeclaredField("mapper");
-            mapperField.setAccessible(true);
-            mapperField.set(notificationConsumer, mapper);
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
+        notificationConsumer = new NotificationConsumer(notificationService, mapper);
     }
 
     @Test
-    public void listenDelegatesToNotificationService() {
-        HashMap<String, Object> record = new HashMap<>();
+    public void listenInvokesSmsNotificationTest() {
+        Map<String, Object> record = new HashMap<>();
         record.put("RequestInfo", new HashMap<>());
-        record.put("Transaction", new HashMap<>());
+        Map<String, Object> txn = new HashMap<>();
+        txn.put("txnId", "PG_001");
+        record.put("Transaction", txn);
 
-        notificationConsumer.listen(record, "pg-txn-topic");
+        notificationConsumer.listen(record, "save-pg-txns");
 
-        verify(notificationService).smsNotification(any(), eq("pg-txn-topic"));
+        ArgumentCaptor<TransactionRequest> captor = ArgumentCaptor.forClass(TransactionRequest.class);
+        verify(notificationService).smsNotification(captor.capture(), eq("save-pg-txns"));
+        org.junit.Assert.assertNotNull(captor.getValue().getTransaction());
     }
 
     @Test
-    public void listenSwallowsExceptions() {
-        doThrow(new RuntimeException("fail")).when(notificationService).smsNotification(any(), any());
-        notificationConsumer.listen(new HashMap<>(), "topic");
+    public void listenSwallowsNotificationErrorsTest() {
+        Map<String, Object> record = new HashMap<>();
+        record.put("Transaction", Transaction.builder().txnId("PG_002").build());
+        doThrow(new RuntimeException("sms failed")).when(notificationService)
+                .smsNotification(any(TransactionRequest.class), any(String.class));
+
+        notificationConsumer.listen(record, "update-pg-txns");
     }
 }

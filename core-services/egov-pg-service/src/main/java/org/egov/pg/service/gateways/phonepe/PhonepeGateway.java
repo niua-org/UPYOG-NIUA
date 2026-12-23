@@ -30,15 +30,16 @@ import java.util.TreeMap;
 @Slf4j
 public class PhonepeGateway implements Gateway {
 
-    private static final String GATEWAY_NAME = "PHONEPE";
-    private final String MERCHANT_HOST;
-    private final String MERCHANT_PATH_DEBIT;
-    private final String MERCHANT_PATH_STATUS;
-    private final String MERCHANT_ID;
-    private final String SALT;
-    private final String SALT_INDEX;
-    private final String CALLBACK_SERVER_URL = "http://2a91377b.ngrok.io/egov-pay/payments/v1/_update";
-    private final boolean ACTIVE;
+    private static final String gatewayName = "PHONEPE";
+    private static final String httpsScheme = "https";
+
+    private final String merchantHost;
+    private final String merchantPathDebit;
+    private final String merchantPathStatus;
+    private final String merchantId;
+    private final String salt;
+    private final String saltIndex;
+    private final boolean active;
     private ObjectMapper objectMapper;
 
     private RestTemplate restTemplate;
@@ -48,20 +49,20 @@ public class PhonepeGateway implements Gateway {
         this.restTemplate = restTemplate;
         this.objectMapper = objectMapper;
 
-        ACTIVE = Boolean.valueOf(environment.getRequiredProperty("phonepe.active"));
-        MERCHANT_ID = environment.getRequiredProperty("phonepe.merchant.id");
-        SALT = environment.getRequiredProperty("phonepe.merchant.secret.key");
-        SALT_INDEX = environment.getRequiredProperty("phonepe.merchant.secret.index");
-        MERCHANT_HOST = environment.getRequiredProperty("phonepe.merchant.host");
-        MERCHANT_PATH_DEBIT = environment.getRequiredProperty("phonepe.url.debit");
-        MERCHANT_PATH_STATUS = environment.getRequiredProperty("phonepe.url.status");
+        active = Boolean.valueOf(environment.getRequiredProperty("phonepe.active"));
+        merchantId = environment.getRequiredProperty("phonepe.merchant.id");
+        salt = environment.getRequiredProperty("phonepe.merchant.secret.key");
+        saltIndex = environment.getRequiredProperty("phonepe.merchant.secret.index");
+        merchantHost = environment.getRequiredProperty("phonepe.merchant.host");
+        merchantPathDebit = environment.getRequiredProperty("phonepe.url.debit");
+        merchantPathStatus = environment.getRequiredProperty("phonepe.url.status");
     }
 
 
     @Override
     public URI generateRedirectURI(Transaction transaction) {
         Map<String, Object> map = new TreeMap<>();
-        map.put("merchantId", MERCHANT_ID);
+        map.put("merchantId", merchantId);
         map.put("transactionId", transaction.getTxnId());
         map.put("merchantUserId", transaction.getUser().getUserName());
         map.put("amount", Long.valueOf(Utils.formatAmtAsPaise(transaction.getTxnAmount())));
@@ -72,19 +73,17 @@ public class PhonepeGateway implements Gateway {
         try {
 
             String encodedPayload = new String(Base64.getEncoder().encode(objectMapper.writeValueAsString(map).getBytes()));
-            String payload = encodedPayload + MERCHANT_PATH_DEBIT + SALT;
+            String payload = encodedPayload + merchantPathDebit + salt;
 
-            String xVerify = PhonepeUtils.buildHash(payload) + "###" + SALT_INDEX;
+            String xVerify = PhonepeUtils.buildHash(payload) + "###" + saltIndex;
 
             HttpHeaders httpHeaders = new HttpHeaders();
             httpHeaders.add(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON.toString());
             httpHeaders.add("X-VERIFY", xVerify);
             httpHeaders.add("X-REDIRECT-URL", transaction.getCallbackUrl());
             httpHeaders.add("X-REDIRECT-MODE", "POST");
-//            httpHeaders.add("X-CALLBACK-URL", CALLBACK_SERVER_URL);
-//            httpHeaders.add("X-CALLBACK-MODE", "POST");
 
-            String uri = UriComponentsBuilder.newInstance().scheme("https").host(MERCHANT_HOST).path(MERCHANT_PATH_DEBIT)
+            String uri = UriComponentsBuilder.newInstance().scheme(httpsScheme).host(merchantHost).path(merchantPathDebit)
                     .build()
                     .toUriString();
 
@@ -95,7 +94,7 @@ public class PhonepeGateway implements Gateway {
             URI redirectPath = restTemplate.postForLocation(uri, httpEntity);
 
 
-            return new URI("https", MERCHANT_HOST, redirectPath.getPath(), redirectPath.getQuery(), null);
+            return new URI(httpsScheme, merchantHost, redirectPath.getPath(), redirectPath.getQuery(), null);
 
         } catch (JsonProcessingException | URISyntaxException | NoSuchAlgorithmException e) {
             log.error("Phonepe Checksum generation failed", e);
@@ -110,12 +109,12 @@ public class PhonepeGateway implements Gateway {
     @Override
     public Transaction fetchStatus(Transaction currentStatus, Map<String, String> params) {
         StringBuilder path = new StringBuilder();
-        path.append(MERCHANT_PATH_STATUS).append("/").append(MERCHANT_ID).append("/").append(currentStatus
+        path.append(merchantPathStatus).append("/").append(merchantId).append("/").append(currentStatus
                 .getTxnId()
         ).append("/status");
 
         try {
-            String xVerify = PhonepeUtils.buildHash(path.toString() + SALT) + "###" + SALT_INDEX;
+            String xVerify = PhonepeUtils.buildHash(path.toString() + salt) + "###" + saltIndex;
 
             HttpHeaders httpHeaders = new HttpHeaders();
             httpHeaders.add(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON.toString());
@@ -123,7 +122,7 @@ public class PhonepeGateway implements Gateway {
 
             HttpEntity<String> httpEntity = new HttpEntity<>("", httpHeaders);
 
-            String uri = UriComponentsBuilder.newInstance().scheme("https").host(MERCHANT_HOST).path(path.toString())
+            String uri = UriComponentsBuilder.newInstance().scheme(httpsScheme).host(merchantHost).path(path.toString())
                     .build()
                     .toUriString();
 
@@ -143,12 +142,12 @@ public class PhonepeGateway implements Gateway {
 
     @Override
     public boolean isActive() {
-        return ACTIVE;
+        return active;
     }
 
     @Override
     public String gatewayName() {
-        return GATEWAY_NAME;
+        return gatewayName;
     }
 
     @Override
@@ -159,7 +158,7 @@ public class PhonepeGateway implements Gateway {
     private Transaction transformRawResponse(PhonepeResponse resp, Transaction currentStatus) {
         Transaction.TxnStatusEnum status;
 
-        if (resp.getSuccess()) {
+        if (Boolean.TRUE.equals(resp.getSuccess())) {
             status = Transaction.TxnStatusEnum.SUCCESS;
 
             return Transaction.builder()
@@ -191,7 +190,6 @@ public class PhonepeGateway implements Gateway {
 
     @Override
     public String generateRedirectFormData(Transaction transaction) {
-        // TODO Auto-generated method stub
         return null;
     }
 

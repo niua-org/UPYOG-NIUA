@@ -31,16 +31,16 @@ import java.util.TreeMap;
 @Slf4j
 public class PaytmGateway implements Gateway {
 
-    private static final String GATEWAY_NAME = "PAYTM";
-    private final String MID;
-    private final String MERCHANT_KEY;
-    private final String MERCHANT_URL_DEBIT;
-    private final String MERCHANT_URL_STATUS;
-    private final String INDUSTRY_TYPE_ID;
-    private final String CHANNEL_ID;
-    private final String WEBSITE;
+    private static final String gatewayName = "PAYTM";
+    private final String mid;
+    private final String merchantKey;
+    private final String merchantUrlDebit;
+    private final String merchantUrlStatus;
+    private final String industryTypeId;
+    private final String channelId;
+    private final String website;
 
-    private final boolean ACTIVE;
+    private final boolean active;
 
     private RestTemplate restTemplate;
 
@@ -48,41 +48,41 @@ public class PaytmGateway implements Gateway {
     public PaytmGateway(RestTemplate restTemplate, Environment environment) {
         this.restTemplate = restTemplate;
 
-        ACTIVE = Boolean.valueOf(environment.getRequiredProperty("paytm.active"));
-        MID = environment.getRequiredProperty("paytm.merchant.id");
-        MERCHANT_KEY = environment.getRequiredProperty("paytm.merchant.secret.key");
-        INDUSTRY_TYPE_ID = environment.getRequiredProperty("paytm.merchant.industry.type");
-        CHANNEL_ID = environment.getRequiredProperty("paytm.merchant.channel.id");
-        WEBSITE = environment.getRequiredProperty("paytm.merchant.website");
-        MERCHANT_URL_DEBIT = environment.getRequiredProperty("paytm.url.debit");
-        MERCHANT_URL_STATUS = environment.getRequiredProperty("paytm.url.status");
+        active = Boolean.valueOf(environment.getRequiredProperty("paytm.active"));
+        mid = environment.getRequiredProperty("paytm.merchant.id");
+        merchantKey = environment.getRequiredProperty("paytm.merchant.secret.key");
+        industryTypeId = environment.getRequiredProperty("paytm.merchant.industry.type");
+        channelId = environment.getRequiredProperty("paytm.merchant.channel.id");
+        website = environment.getRequiredProperty("paytm.merchant.website");
+        merchantUrlDebit = environment.getRequiredProperty("paytm.url.debit");
+        merchantUrlStatus = environment.getRequiredProperty("paytm.url.status");
 
     }
 
     @Override
     public URI generateRedirectURI(Transaction transaction) {
         TreeMap<String, String> paramMap = new TreeMap<>();
-        paramMap.put("MID", MID);
+        paramMap.put("MID", mid);
         paramMap.put("ORDER_ID", transaction.getTxnId());
         paramMap.put("CUST_ID", transaction.getUser().getUserName());
-        paramMap.put("INDUSTRY_TYPE_ID", INDUSTRY_TYPE_ID);
-        paramMap.put("CHANNEL_ID", CHANNEL_ID);
+        paramMap.put("INDUSTRY_TYPE_ID", industryTypeId);
+        paramMap.put("CHANNEL_ID", channelId);
         paramMap.put("TXN_AMOUNT", Utils.formatAmtAsRupee(transaction.getTxnAmount()));
-        paramMap.put("WEBSITE", WEBSITE);
+        paramMap.put("WEBSITE", website);
         paramMap.put("EMAIL", transaction.getUser().getEmailId());
         paramMap.put("MOBILE_NO", transaction.getUser().getMobileNumber());
         paramMap.put("CALLBACK_URL", transaction.getCallbackUrl());
 
         try {
 
-            String checkSum = CheckSumServiceHelper.getCheckSumServiceHelper().genrateCheckSum(MERCHANT_KEY, paramMap);
+            String checkSum = CheckSumServiceHelper.getCheckSumServiceHelper().genrateCheckSum(merchantKey, paramMap);
             paramMap.put("CHECKSUMHASH", checkSum);
 
             MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
             paramMap.forEach((key, value) -> params.put(key, Collections.singletonList(value)));
 
 
-            UriComponents uriComponents = UriComponentsBuilder.fromHttpUrl(MERCHANT_URL_DEBIT).queryParams
+            UriComponents uriComponents = UriComponentsBuilder.fromHttpUrl(merchantUrlDebit).queryParams
                     (params).build().encode();
 
             return uriComponents.toUri();
@@ -94,12 +94,12 @@ public class PaytmGateway implements Gateway {
 
     @Override
     public Transaction fetchStatus(Transaction currentStatus, Map<String, String> params) {
-        TreeMap<String, String> treeMap = new TreeMap<String, String>();
-        treeMap.put("MID", MID);
+        TreeMap<String, String> treeMap = new TreeMap<>();
+        treeMap.put("MID", mid);
         treeMap.put("ORDER_ID", currentStatus.getTxnId());
 
         try {
-            String checkSum = CheckSumServiceHelper.getCheckSumServiceHelper().genrateCheckSum(MERCHANT_KEY, treeMap);
+            String checkSum = CheckSumServiceHelper.getCheckSumServiceHelper().genrateCheckSum(merchantKey, treeMap);
             treeMap.put("CHECKSUMHASH", checkSum);
 
             HttpHeaders httpHeaders = new HttpHeaders();
@@ -107,7 +107,7 @@ public class PaytmGateway implements Gateway {
 
             HttpEntity<Map<String, String>> httpEntity = new HttpEntity<>(treeMap, httpHeaders);
 
-            ResponseEntity<PaytmResponse> response = restTemplate.postForEntity(MERCHANT_URL_STATUS, httpEntity,
+            ResponseEntity<PaytmResponse> response = restTemplate.postForEntity(merchantUrlStatus, httpEntity,
                     PaytmResponse.class);
 
             return transformRawResponse(response.getBody(), currentStatus);
@@ -123,12 +123,12 @@ public class PaytmGateway implements Gateway {
 
     @Override
     public boolean isActive() {
-        return ACTIVE;
+        return active;
     }
 
     @Override
     public String gatewayName() {
-        return GATEWAY_NAME;
+        return gatewayName;
     }
 
     @Override
@@ -161,7 +161,6 @@ public class PaytmGateway implements Gateway {
 
     @Override
     public String generateRedirectFormData(Transaction transaction) {
-        // TODO Auto-generated method stub
         return null;
     }
 

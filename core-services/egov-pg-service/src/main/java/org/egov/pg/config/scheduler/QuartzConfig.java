@@ -1,10 +1,10 @@
 package org.egov.pg.config.scheduler;
 
+import jakarta.annotation.Nullable;
 import jakarta.annotation.PostConstruct;
 import org.quartz.Trigger;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.config.PropertiesFactoryBean;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.jdbc.DataSourceBuilder;
@@ -16,8 +16,6 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.scheduling.quartz.SchedulerFactoryBean;
 import org.springframework.transaction.PlatformTransactionManager;
 
-
-//import javax.annotation.PostConstruct;
 import javax.sql.DataSource;
 import java.io.IOException;
 import java.util.List;
@@ -27,59 +25,40 @@ import java.util.Properties;
 public class QuartzConfig {
     private final Logger log = LoggerFactory.getLogger(this.getClass().getSimpleName());
 
-//    @Autowired
-//    private DataSource dataSource;
-
-    @Autowired
-    @Lazy
-    private PlatformTransactionManager transactionManager;
-
-    @Autowired
-    private ApplicationContext applicationContext;
-
-    @Autowired
-    private List<Trigger> triggersList;
-
     @PostConstruct
     private void init() {
         log.debug("QuartzConfig initialized.");
     }
-    
-//    @Autowired
-//    @Bean(name = "quartzDataSource")
-//    public DataSource quartzDataSource(DataSource dataSource) {
-//        return dataSource;
-//    }
-    
+
     @Bean
     @ConfigurationProperties(prefix = "spring.quartz.datasource")
     public DataSource quartzDataSource() {
         return DataSourceBuilder.create().build();
     }
 
-    //     Uncomment for local dev run
-//    @DependsOn("flywayInitializer")
-
     @Bean
-    SchedulerFactoryBean quartzScheduler(DataSource quartzDataSource) {
+    SchedulerFactoryBean quartzScheduler(DataSource quartzDataSource,
+                                         @Lazy PlatformTransactionManager transactionManager,
+                                         ApplicationContext applicationContext,
+                                         List<Trigger> triggersList) {
         SchedulerFactoryBean quartzScheduler = new SchedulerFactoryBean();
-        
+
         quartzScheduler.setDataSource(quartzDataSource);
         quartzScheduler.setTransactionManager(transactionManager);
         quartzScheduler.setOverwriteExistingJobs(true);
         quartzScheduler.setSchedulerName("pg-quartz-scheduler");
 
-        // custom job factory of spring with DI support for @Autowired!
         AutowiringSpringBeanJobFactory jobFactory = new AutowiringSpringBeanJobFactory();
         jobFactory.setApplicationContext(applicationContext);
         quartzScheduler.setJobFactory(jobFactory);
 
         quartzScheduler.setQuartzProperties(quartzProperties());
-        quartzScheduler.setTriggers(triggersList.toArray(new Trigger[triggersList.size()]));
+        quartzScheduler.setTriggers(triggersList.toArray(new Trigger[0]));
 
         return quartzScheduler;
     }
 
+    @Nullable
     private Properties quartzProperties() {
         PropertiesFactoryBean propertiesFactoryBean = new PropertiesFactoryBean();
         propertiesFactoryBean.setLocation(new ClassPathResource("/quartz.properties"));
