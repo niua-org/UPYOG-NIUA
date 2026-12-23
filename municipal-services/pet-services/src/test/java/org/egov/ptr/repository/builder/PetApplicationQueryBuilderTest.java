@@ -20,7 +20,8 @@ class PetApplicationQueryBuilderTest {
 
 		assertThat(query).contains("ptr.user_uuid as puseruuid").contains("ptr.address_id as paddressid")
 				.contains("ptr.alternate_mobile_no as palternatemobileno")
-				.contains("ptr.additional_info as padditionalinfo");
+				.contains("ptr.additional_info as padditionalinfo")
+				.contains("LEFT JOIN eg_ptr_address_archive add").doesNotContain("LEFT JOIN eg_ptr_address add");
 	}
 
 	@Test

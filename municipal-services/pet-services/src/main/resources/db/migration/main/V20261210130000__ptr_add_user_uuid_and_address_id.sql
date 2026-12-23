@@ -1,13 +1,15 @@
 -- Reference the citizen and the personal address in egov-user.
--- Legacy copied columns (applicantName, mobileNumber, emailId and the personal address columns)
--- are kept and not backfilled. All of them are already nullable, so no constraint changes are needed.
+-- Legacy registration columns are kept; the legacy address table is archived and never written by new PET flows.
+-- All copied registration columns are already nullable, so no constraint changes are needed.
 -- eg_ptr_registration has no audit table; the renewal audit table does not copy the registration columns.
 
 DO $$
 BEGIN
-    IF to_regclass('eg_ptr_address') IS NULL
-       AND to_regclass('eg_ptr_address_archive') IS NOT NULL THEN
-        ALTER TABLE eg_ptr_address_archive RENAME TO eg_ptr_address;
+    IF to_regclass('eg_ptr_address') IS NOT NULL THEN
+        IF to_regclass('eg_ptr_address_archive') IS NOT NULL THEN
+            RAISE EXCEPTION 'Both eg_ptr_address and eg_ptr_address_archive exist; reconcile them before migration';
+        END IF;
+        ALTER TABLE eg_ptr_address RENAME TO eg_ptr_address_archive;
     END IF;
 END
 $$;

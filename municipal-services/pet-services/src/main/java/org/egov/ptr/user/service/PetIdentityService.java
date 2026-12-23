@@ -52,8 +52,8 @@ public class PetIdentityService {
 
 	/**
 	 * Resolves {@code userUuid} and {@code addressId}, then clears copied identity so the persister does not
-	 * write a second copy. Door number and coordinates stay in the module address; mapped personal address
-	 * fields are stored in egov-user. Father name stays on the application.
+	 * write a second copy. The full address, including door number metadata and coordinates, is stored in
+	 * egov-user. Father name stays on the application.
 	 *
 	 * @param requestInfo caller context
 	 * @param application application after validation
@@ -96,11 +96,7 @@ public class PetIdentityService {
 		application.setMobileNumber(null);
 		application.setAdditionalInfo(encryptedAdditionalInfo);
 		application.setAlternateMobileNo(encryptedAlternateMobileNo);
-		if (addressId != null && address != null) {
-			application.setAddress(Address.builder().id(address.getId()).tenantId(address.getTenantId())
-					.registrationId(address.getRegistrationId()).doorNo(address.getDoorNo())
-					.latitude(address.getLatitude()).longitude(address.getLongitude()).build());
-		}
+		application.setAddress(null);
 		return snapshot;
 	}
 

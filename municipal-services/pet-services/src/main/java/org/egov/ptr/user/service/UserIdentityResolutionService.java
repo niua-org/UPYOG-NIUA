@@ -282,11 +282,18 @@ public class UserIdentityResolutionService {
 					&& StringUtils.equalsIgnoreCase(StringUtils.trimToEmpty(existing.getCity()),
 							StringUtils.trimToEmpty(addressInput.getCity()))
 					&& StringUtils.equalsIgnoreCase(StringUtils.trimToEmpty(existing.getPinCode()),
-							StringUtils.trimToEmpty(addressInput.getPinCode()))) {
+							StringUtils.trimToEmpty(addressInput.getPinCode()))
+					&& addressDoorMatches(existing, addressInput)) {
 				return existing.getId();
 			}
 		}
 		return null;
+	}
+
+	private boolean addressDoorMatches(AddressV2 existing, AddressV2 input) {
+		Object door = input.getAdditionalInfo() == null ? null : input.getAdditionalInfo().get("doorNo");
+		Object existingDoor = existing.getAdditionalInfo() == null ? null : existing.getAdditionalInfo().get("doorNo");
+		return door == null ? existingDoor == null : door.equals(existingDoor);
 	}
 
 	/** Retrieves the addresses returned by egov-user for the search request. */

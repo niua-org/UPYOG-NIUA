@@ -9,7 +9,7 @@ class PetBackfillQueryBuilderTest {
 	@Test
 	void selectUsesStableKeysetAndReadsLegacyAddressTable() {
 		assertThat(PetBackfillQueryBuilder.SELECT_LEGACY_APPLICATIONS)
-				.contains("FROM eg_ptr_address legacy_addr")
+				.contains("FROM eg_ptr_address_archive legacy_addr")
 				.contains("AND ptr.id > ?")
 				.contains("ORDER BY ptr.id")
 				.contains("LIMIT ?");
@@ -20,6 +20,7 @@ class PetBackfillQueryBuilderTest {
 		assertThat(PetBackfillQueryBuilder.COUNT_REMAINING)
 				.contains("NULLIF(BTRIM(ptr.user_uuid), '') IS NULL")
 				.contains("ptr.address_id IS NULL AND addr.id IS NOT NULL")
+				.contains("LEFT JOIN eg_ptr_address_archive addr")
 				.contains("COUNT(DISTINCT ptr.id)");
 	}
 }

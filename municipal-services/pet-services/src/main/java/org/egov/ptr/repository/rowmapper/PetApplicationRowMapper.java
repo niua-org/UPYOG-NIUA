@@ -132,6 +132,9 @@ public class PetApplicationRowMapper implements ResultSetExtractor<List<PetRegis
 	 */
 	private void addAddressToApplication(ResultSet rs, PetRegistrationApplication petRegistrationApplication)
 			throws SQLException {
+		if (rs.getString("aid") == null) {
+			return;
+		}
 		Address address = Address.builder().id(rs.getString("aid")).tenantId(rs.getString("atenantid"))
 				.doorNo(rs.getString("adoorno")).latitude(rs.getObject("alatitude", Double.class))
 				.longitude(rs.getObject("alongitude", Double.class)).buildingName(rs.getString("abuildingname"))

@@ -50,6 +50,7 @@ public class Address {
     private Long version;
     private Double latitude;
     private Double longitude;
+    private Map<String, Object> additionalInfo;
     @JsonProperty("filestoreId")
     private String filestoreId;
     private String status;

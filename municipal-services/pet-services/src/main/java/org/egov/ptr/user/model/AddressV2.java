@@ -7,9 +7,10 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.util.Map;
+
 /**
  * Address payload aligned with the egov-user address record used for creation and search.
- * {@code doorNo} is intentionally absent because PET retains it separately.
  */
 @Data
 @Builder
@@ -50,6 +51,8 @@ public class AddressV2 {
     private Double latitude;
     /** Geographic longitude. */
     private Double longitude;
+    /** Optional address metadata, including PET door number. */
+    private Map<String, Object> additionalInfo;
     /** Filestore id of an address proof, when egov-user requires one. */
     @JsonProperty("filestoreId")
     private String filestoreId;

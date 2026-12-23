@@ -66,7 +66,7 @@ class PetIdentityServiceTest {
 
 	private PetRegistrationApplication application() {
 		Address address = Address.builder().id("a-1").tenantId("pg.citya").registrationId("p-1")
-				.doorNo("12").addressLine1("Main road").city("Amritsar")
+				.doorNo("12").houseNo("45").addressLine1("Main road").city("Amritsar")
 				.pincode("143001").latitude(31.6).longitude(74.8).build();
 		return PetRegistrationApplication.builder().id("p-1").tenantId("pg.citya").applicationNumber("PT-1")
 				.applicantName("Alice").mobileNumber("9876543210").emailId("a@b.c").fatherName("Bob")
@@ -77,7 +77,6 @@ class PetIdentityServiceTest {
 	@Test
 	void resolveAndStrip_clearsCopiesAndRestoresResponse() {
 		PetRegistrationApplication app = application();
-		app.getAddress().setHouseNo("45");
 		when(resolutionService.resolveUserUuid(any(), any(), any(), eq("pg.citya")))
 				.thenReturn("user-1");
 		when(resolutionService.resolveOrCreateAddressId(any(), any(), eq("user-1"), any(), eq("pg.citya"), eq(true)))
@@ -92,16 +91,7 @@ class PetIdentityServiceTest {
 		assertThat(app.getEmailId()).isNull();
 		assertThat(app.getDob()).isNull();
 		assertThat(app.getFatherName()).isEqualTo("Bob");
-		assertThat(app.getAddress().getId()).isEqualTo("a-1");
-		assertThat(app.getAddress().getTenantId()).isEqualTo("pg.citya");
-		assertThat(app.getAddress().getRegistrationId()).isEqualTo("p-1");
-		assertThat(app.getAddress().getDoorNo()).isEqualTo("12");
-		assertThat(app.getAddress().getLatitude()).isEqualTo(31.6);
-		assertThat(app.getAddress().getLongitude()).isEqualTo(74.8);
-		assertThat(app.getAddress().getHouseNo()).isNull();
-		assertThat(app.getAddress().getAddressLine1()).isNull();
-		assertThat(app.getAddress().getCity()).isNull();
-		assertThat(app.getAddress().getPincode()).isNull();
+		assertThat(app.getAddress()).isNull();
 
 		service.restoreResponse(app, snapshot);
 
@@ -115,9 +105,9 @@ class PetIdentityServiceTest {
 		assertThat(app.getDob()).isNull();
 	}
 
-	/** doorNo is never part of the address sent to egov-user. */
+	/** doorNo and coordinates are sent to egov-user. */
 	@Test
-	void resolveAndStrip_doesNotSendDoorNo() {
+	void resolveAndStrip_sendsDoorNoAndCoordinates() {
 		PetRegistrationApplication app = application();
 		when(resolutionService.resolveUserUuid(any(), any(), any(), any()))
 				.thenReturn("user-1");
@@ -128,7 +118,10 @@ class PetIdentityServiceTest {
 
 		org.mockito.ArgumentCaptor<AddressV2> captor = org.mockito.ArgumentCaptor.forClass(AddressV2.class);
 		verify(resolutionService).resolveOrCreateAddressId(any(), any(), any(), captor.capture(), any(), anyBoolean());
-		assertThat(captor.getValue().toString()).doesNotContain("12");
+		assertThat(captor.getValue().getHouseNumber()).isEqualTo("45");
+		assertThat(captor.getValue().getAdditionalInfo()).containsEntry("doorNo", "12");
+		assertThat(captor.getValue().getLatitude()).isEqualTo(31.6);
+		assertThat(captor.getValue().getLongitude()).isEqualTo(74.8);
 	}
 
 	/** An identity conflict stops the write; nothing is cleared. */
@@ -262,15 +255,16 @@ class PetIdentityServiceTest {
 		verify(resolutionService, never()).fetchAddressesMap(any(), anyList());
 	}
 
-	/** Detail enrichment overlays the egov-user address and keeps the module door number. */
+	/** Detail enrichment overlays the egov-user address without a legacy row. */
 	@Test
-	void enrich_detail_overlaysAddressAndKeepsDoorNo() {
+	void enrich_detail_overlaysAddressWithoutLegacyRow() {
 		PetRegistrationApplication app = PetRegistrationApplication.builder().userUuid("user-1").addressId(501L)
-				.address(Address.builder().doorNo("12").latitude(31.6).longitude(74.8).build()).build();
+				.build();
 		when(resolutionService.fetchUsersMap(any(), anyCollection()))
 				.thenReturn(Map.of("user-1", CitizenUser.builder().uuid("user-1").name("Alice").build()));
 		when(resolutionService.fetchAddressesMap(any(), anyList())).thenReturn(
-				Map.of(501L, AddressV2.builder().id(501L).address("Main road").city("Amritsar").build()));
+				Map.of(501L, AddressV2.builder().id(501L).address("Main road").city("Amritsar")
+						.latitude(31.6).longitude(74.8).additionalInfo(Map.of("doorNo", "12")).build()));
 
 		service.enrich(List.of(app), requestInfo, false);
 

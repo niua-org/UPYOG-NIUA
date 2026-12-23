@@ -33,7 +33,7 @@ public class PetBackfillQueryBuilder {
 			FROM eg_ptr_registration ptr
 			LEFT JOIN LATERAL (
 			    SELECT legacy_addr.*
-			    FROM eg_ptr_address legacy_addr
+			    FROM eg_ptr_address_archive legacy_addr
 			    WHERE ptr.id = legacy_addr.registrationid
 			    ORDER BY legacy_addr.lastmodifiedtime DESC NULLS LAST,
 			             legacy_addr.createdtime DESC NULLS LAST,
@@ -61,7 +61,7 @@ public class PetBackfillQueryBuilder {
 	public static final String COUNT_REMAINING = """
 			SELECT COUNT(DISTINCT ptr.id)
 			FROM eg_ptr_registration ptr
-			LEFT JOIN eg_ptr_address addr ON ptr.id = addr.registrationid
+			LEFT JOIN eg_ptr_address_archive addr ON ptr.id = addr.registrationid
 			WHERE NULLIF(BTRIM(ptr.user_uuid), '') IS NULL
 			   OR (ptr.address_id IS NULL AND addr.id IS NOT NULL)
 			""";

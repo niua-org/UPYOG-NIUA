@@ -42,6 +42,7 @@ class PetApplicationRowMapperTest {
 		ResultSet rs = Mockito.mock(ResultSet.class);
 		Mockito.when(rs.next()).thenReturn(true, true, false);
 		Mockito.when(rs.getString("papplicationnumber")).thenReturn("PTR-1", "PTR-2");
+		Mockito.when(rs.getString("aid")).thenReturn("a-1", "a-2");
 		Mockito.when(rs.getString("aregistrationid")).thenReturn("p-1", "p-2");
 		Mockito.when(rs.getObject("alatitude", Double.class)).thenReturn(31.6, null);
 		Mockito.when(rs.getObject("alongitude", Double.class)).thenReturn(74.8, null);
@@ -56,5 +57,16 @@ class PetApplicationRowMapperTest {
 		assertThat(applications.get(1).getAddress().getLatitude()).isNull();
 		assertThat(applications.get(1).getAddress().getLongitude()).isNull();
 		assertThat(applications.get(1).getAddress().getDetail()).isNull();
+	}
+
+	@Test
+	void extractData_leavesNewApplicationAddressNullForEgovUserEnrichment() throws Exception {
+		ResultSet rs = Mockito.mock(ResultSet.class);
+		Mockito.when(rs.next()).thenReturn(true, false);
+		Mockito.when(rs.getString("papplicationnumber")).thenReturn("PTR-1");
+
+		List<PetRegistrationApplication> applications = subject.extractData(rs);
+
+		assertThat(applications.get(0).getAddress()).isNull();
 	}
 }

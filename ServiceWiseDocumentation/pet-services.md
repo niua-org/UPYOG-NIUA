@@ -121,7 +121,7 @@ sequenceDiagram
 
 ## Database
 
-- **Tables detected from migrations:** eg_ptr_address, eg_ptr_applicationdocuments, eg_ptr_petdetails, eg_ptr_registration, eg_ptr_renewalauditdetails, shedlock
+- **Tables detected from migrations:** eg_ptr_address_archive (legacy), eg_ptr_applicationdocuments, eg_ptr_petdetails, eg_ptr_registration, eg_ptr_renewalauditdetails, shedlock
 - **Migration files:** 8
 - **Repositories/JDBC classes:** 5
 - **Entity/table-mapped classes:** 0
@@ -134,10 +134,10 @@ sequenceDiagram
 
 ### Identity migration rollout
 
-- The identity Flyway migration adds `user_uuid` and `address_id` and keeps `eg_ptr_address` available for legacy reads and backfill, restoring its original name if an archive rename has already run. The second migration adds `additional_info` and `alternate_mobile_no`. New address rows contain only the module-owned door number and coordinates; mapped personal address fields remain in egov-user.
+- The identity Flyway migration adds `user_uuid` and `address_id` and renames `eg_ptr_address` to `eg_ptr_address_archive` when it exists. The archive is read-only for legacy reads and backfill; new registrations and renewals do not write it. The second migration adds `additional_info` and `alternate_mobile_no`. The full address, including `doorNo` in `eg_user_address.additional_info` and coordinates in `eg_user_address.latitude`/`longitude`, is stored in egov-user. Deploy the egov-user address metadata migration and service before PET.
 - Pause PET writes for the rollout. Apply both migrations, then switch the new service and the [upyog-configs #82](https://github.com/niua-org/upyog-configs/pull/82) persister together in a maintenance window; restart egov-persister with the new mapping before resuming writes. Do not run the new service with the old persister (identity is stripped and would be lost), or the new persister with the old service/schema (required columns and values are missing). Drain queued PET events and verify a smoke registration before resuming traffic.
-- Enable `ptr.backfill.enabled` only for the migration window. Run `/_backfill/count`, then bounded `/_backfill` batches as a state-level PTR_APPROVER; review failed IDs and remaining count. Retry failed rows from an empty cursor before disabling the flag.
-- Apply [MDMS #380](https://github.com/niua-org/upyog-mdms-data-niuatt/pull/380) before clients use `/_detailsearch` or backfill; backfill and its count are mapped only to `PTR_APPROVER`. Keep the address table for module-owned fields, legacy reads, and backfill.
+- Enable `ptr.backfill.enabled` only for the migration window. Run `/_backfill/count`, then bounded `/_backfill` batches through port-forwarding as a state-level PTR_APPROVER; review failed IDs and remaining count. Retry failed rows from an empty cursor before disabling the flag. Backfill endpoints are intentionally not mapped in MDMS or exposed through the gateway.
+- Apply [MDMS #380](https://github.com/niua-org/upyog-mdms-data-niuatt/pull/380) before clients use `/_detailsearch`; its role mappings remain in MDMS. Keep the archived address table for legacy reads and backfill only.
 - List search is paginated; detail search requires an application number or IDs and returns all requested matches without pagination. Citizen list, count and detail searches include legacy applications submitted on their behalf when the authenticated mobile matches and the row has no `user_uuid`.
 - The report in configs #82 resolves linked citizen name/mobile and prefers the encrypted application email, then egov-user email and legacy email. The PET report viewer policy grants access to these report fields. Deploy the report changes with the backend; do not release the backend independently of the existing PET frontend's citizen-registration and list/detail integration changes.
 - The submitted root `emailId` is also encrypted in `eg_ptr_registration.additional_info` and restored in detail responses. To withhold the email from egov-user, submit it under `additionalInfo.emailId`; that value takes precedence and the root email is withheld. Alternate mobile is accepted as `alternateMobileNo` or the existing UI's `alternateNumber`, encrypted separately in `eg_ptr_registration.alternate_mobile_no`, and restored in detail responses. List summaries omit both fields. The existing PET UI does not yet collect consent, so it cannot explicitly select the withheld-email flow.

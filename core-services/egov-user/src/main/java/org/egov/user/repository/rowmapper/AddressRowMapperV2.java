@@ -1,5 +1,8 @@
 package org.egov.user.repository.rowmapper;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.egov.user.domain.model.Address;
 import org.egov.user.domain.model.enums.AddressType;
 import org.springframework.jdbc.core.RowMapper;
@@ -8,6 +11,7 @@ import org.springframework.stereotype.Component;
 import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
+import java.util.Map;
 
 /**
  * RowMapper implementation for mapping SQL {@link ResultSet} rows to V2 {@link Address} domain models,
@@ -15,6 +19,8 @@ import java.sql.SQLException;
  */
 @Component
 public class AddressRowMapperV2 implements RowMapper<Address> {
+
+    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
     /**
      * Maps the current row of the {@link ResultSet} to an {@link Address} domain instance.
@@ -59,6 +65,17 @@ public class AddressRowMapperV2 implements RowMapper<Address> {
 
         if (hasColumn(rs, "filestore_id")) {
             address.setFilestoreId(rs.getString("filestore_id"));
+        }
+
+        if (hasColumn(rs, "additional_info")) {
+            String additionalInfo = rs.getString("additional_info");
+            if (additionalInfo != null) {
+                try {
+                    address.setAdditionalInfo(OBJECT_MAPPER.readValue(additionalInfo, new TypeReference<Map<String, Object>>() {}));
+                } catch (JsonProcessingException ex) {
+                    throw new SQLException("Failed to parse eg_user_address.additional_info", ex);
+                }
+            }
         }
 
         if (hasColumn(rs, "status")) {

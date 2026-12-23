@@ -8,9 +8,10 @@ import org.egov.ptr.user.model.AddressV2;
 import org.egov.ptr.util.PTRConstants;
 import org.springframework.stereotype.Component;
 
+import java.util.Map;
+
 /**
  * Maps pet applicant and address models to egov-user payloads and back.
- * {@code doorNo} is never copied onto {@link AddressV2}.
  */
 @Component
 public class UserAddressMapper {
@@ -30,7 +31,7 @@ public class UserAddressMapper {
 	}
 
 	/**
-	 * Builds an egov-user address payload. Door number is omitted because egov-user does not store it.
+	 * Builds an egov-user address payload, storing the PET door number in address metadata.
 	 *
 	 * @param addr     personal address submitted with the application
 	 * @param tenantId application tenant
@@ -46,12 +47,14 @@ public class UserAddressMapper {
 				.houseNumber(addr.getHouseNo()).houseName(addr.getBuildingName())
 				.streetName(addr.getStreet()).address(addr.getAddressLine1())
 				.address2(addr.getAddressLine2()).landmark(addr.getLandmark()).locality(locality)
-				.city(addr.getCity()).pinCode(addr.getPincode()).tenantId(tenantId).build();
+				.city(addr.getCity()).pinCode(addr.getPincode()).tenantId(tenantId)
+				.latitude(addr.getLatitude()).longitude(addr.getLongitude())
+				.additionalInfo(addr.getDoorNo() == null ? null : Map.of("doorNo", addr.getDoorNo())).build();
 	}
 
 	/**
 	 * Copies the egov-user owned fields of {@code resolved} onto {@code target}. Module-owned fields such as
-	 * door number, coordinates and row ids on {@code target} are left untouched.
+	 * row ids on {@code target} are left untouched; coordinates and door number come from egov-user.
 	 *
 	 * @param resolved address returned by egov-user
 	 * @param target   address of the application, created when null
@@ -67,6 +70,15 @@ public class UserAddressMapper {
 		address.setLandmark(resolved.getLandmark());
 		address.setCity(resolved.getCity());
 		address.setPincode(resolved.getPinCode());
+		if (resolved.getLatitude() != null) {
+			address.setLatitude(resolved.getLatitude());
+		}
+		if (resolved.getLongitude() != null) {
+			address.setLongitude(resolved.getLongitude());
+		}
+		if (resolved.getAdditionalInfo() != null && resolved.getAdditionalInfo().get("doorNo") instanceof String doorNo) {
+			address.setDoorNo(doorNo);
+		}
 		address.setLocality(resolved.getLocality() == null ? null
 				: Boundary.builder().code(resolved.getLocality()).name(resolved.getLocality()).build());
 		return address;
