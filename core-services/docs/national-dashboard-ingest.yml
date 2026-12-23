@@ -37,6 +37,40 @@ paths:
             '*/*':
               schema:
                 $ref: 'https://raw.githubusercontent.com/egovernments/DIGIT-OSS/master/core-services/docs/common-contract.yml#/components/schemas/ErrorRes'
+  /national-dashboard/bulk/v1/_init:
+    post:
+      summary: Initialize asynchronous bulk ingest for an S3 dataset file
+      tags:
+        - Bulk Data Ingest
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BulkIngestInitRequest'
+      responses:
+        '200':
+          description: Bulk ingest init accepted or already queued
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/BulkIngestInitResponse'
+        '500':
+          description: Failed to initialize bulk ingest
+  /national-dashboard/email/_sendEmail:
+    post:
+      summary: Send reminder email to states with missing dashboard ingestion
+      tags:
+        - Email
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RequestInfoWrapper'
+      responses:
+        '200':
+          description: Email dispatch accepted
   /national-dashboard/masterdata/_ingest:
     post:
       summary: Ingests master data in DSS system
@@ -210,4 +244,43 @@ components:
       properties:
         responseInfo:
           $ref: 'https://raw.githubusercontent.com/egovernments/DIGIT-OSS/master/core-services/docs/common-contract.yml#/components/schemas/ResponseHeader'
+
+    BulkIngestInitDetail:
+      type: object
+      properties:
+        fileName:
+          type: string
+          example: state-uploads/2024/data.xlsx
+        stateCode:
+          type: string
+          example: pb
+        delimiter:
+          type: string
+        fileType:
+          type: string
+    BulkIngestInitRequest:
+      type: object
+      properties:
+        RequestInfo:
+          $ref: 'https://raw.githubusercontent.com/egovernments/DIGIT-OSS/master/core-services/docs/common-contract.yml#/components/schemas/RequestHeader'
+        details:
+          $ref: '#/components/schemas/BulkIngestInitDetail'
+    BulkIngestInitResponse:
+      type: object
+      properties:
+        responseInfo:
+          $ref: 'https://raw.githubusercontent.com/egovernments/DIGIT-OSS/master/core-services/docs/common-contract.yml#/components/schemas/ResponseHeader'
+        status:
+          type: string
+        statusCode:
+          type: integer
+        message:
+          type: string
+        details:
+          $ref: '#/components/schemas/BulkIngestInitDetail'
+    RequestInfoWrapper:
+      type: object
+      properties:
+        RequestInfo:
+          $ref: 'https://raw.githubusercontent.com/egovernments/DIGIT-OSS/master/core-services/docs/common-contract.yml#/components/schemas/RequestHeader'
 

@@ -178,11 +178,7 @@ class MetricIngestAuditIntegrationTest {
     }
 
     private MetricIngestController controller(ExternalApiAuditLogger logger) {
-        MetricIngestController metricIngestController = new MetricIngestController();
-        ReflectionTestUtils.setField(metricIngestController, "ingestService", ingestService);
-        ReflectionTestUtils.setField(metricIngestController, "responseInfoFactory", new ResponseInfoFactory());
-        ReflectionTestUtils.setField(metricIngestController, "integrationAuditLogger", logger);
-        return metricIngestController;
+        return new MetricIngestController(ingestService, logger);
     }
 
     private IngestRequest sampleRequest(String originatingCorrelationId, String ulb) {

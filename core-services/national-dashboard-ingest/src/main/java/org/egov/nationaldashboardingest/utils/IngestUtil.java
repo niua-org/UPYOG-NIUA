@@ -1,5 +1,6 @@
 package org.egov.nationaldashboardingest.utils;
 
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import lombok.extern.slf4j.Slf4j;
 import org.egov.nationaldashboardingest.web.models.Data;
@@ -11,44 +12,55 @@ import org.springframework.util.ObjectUtils;
 @Component
 public class IngestUtil {
 
-    public String convertFieldNameToCamelCase(String fieldName){
-        char c[] = fieldName.toCharArray();
-        c[0] = Character.toLowerCase(c[0]);
-        return new String(c);
+    private static final JsonNodeFactory JSON_NODES = JsonNodeFactory.instance;
+
+    public String convertFieldNameToCamelCase(String fieldName) {
+        char[] chars = fieldName.toCharArray();
+        chars[0] = Character.toLowerCase(chars[0]);
+        return new String(chars);
     }
 
-    public String capitalizeFieldName(String fieldName){
-        char c[] = fieldName.toCharArray();
-        c[0] = Character.toUpperCase(c[0]);
-        return new String(c);
+    public String capitalizeFieldName(String fieldName) {
+        char[] chars = fieldName.toCharArray();
+        chars[0] = Character.toUpperCase(chars[0]);
+        return new String(chars);
     }
 
     public void enrichMetaDataInBaseDocumentStructureForDataIngest(ObjectNode baseDocumentStructure, Data ingestData) {
-        baseDocumentStructure.put(IngestConstants.DATE, ingestData.getDate());
-        baseDocumentStructure.put(IngestConstants.MODULE, ingestData.getModule());
-        baseDocumentStructure.put(IngestConstants.REGION, ingestData.getRegion());
-        baseDocumentStructure.put(IngestConstants.STATE, ingestData.getState());
-        baseDocumentStructure.put(IngestConstants.ULB, ingestData.getUlb());
-        baseDocumentStructure.put(IngestConstants.WARD, ingestData.getWard());
-        if(!ObjectUtils.isEmpty(ingestData.getAuditDetails())) {
-            baseDocumentStructure.put(IngestConstants.CREATED_BY, ingestData.getAuditDetails().getCreatedBy());
-            baseDocumentStructure.put(IngestConstants.CREATED_TIME, ingestData.getAuditDetails().getCreatedTime());
-            baseDocumentStructure.put(IngestConstants.LAST_MODIFIED_BY, ingestData.getAuditDetails().getLastModifiedBy());
-            baseDocumentStructure.put(IngestConstants.LAST_MODIFIED_TIME, ingestData.getAuditDetails().getLastModifiedTime());
+        baseDocumentStructure.set(IngestConstants.DATE, JSON_NODES.textNode(ingestData.getDate()));
+        baseDocumentStructure.set(IngestConstants.MODULE, JSON_NODES.textNode(ingestData.getModule()));
+        baseDocumentStructure.set(IngestConstants.REGION, JSON_NODES.textNode(ingestData.getRegion()));
+        baseDocumentStructure.set(IngestConstants.STATE, JSON_NODES.textNode(ingestData.getState()));
+        baseDocumentStructure.set(IngestConstants.ULB, JSON_NODES.textNode(ingestData.getUlb()));
+        baseDocumentStructure.set(IngestConstants.WARD, JSON_NODES.textNode(ingestData.getWard()));
+        if (!ObjectUtils.isEmpty(ingestData.getAuditDetails())) {
+            baseDocumentStructure.set(IngestConstants.CREATED_BY,
+                    JSON_NODES.textNode(ingestData.getAuditDetails().getCreatedBy()));
+            baseDocumentStructure.set(IngestConstants.CREATED_TIME,
+                    JSON_NODES.numberNode(ingestData.getAuditDetails().getCreatedTime()));
+            baseDocumentStructure.set(IngestConstants.LAST_MODIFIED_BY,
+                    JSON_NODES.textNode(ingestData.getAuditDetails().getLastModifiedBy()));
+            baseDocumentStructure.set(IngestConstants.LAST_MODIFIED_TIME,
+                    JSON_NODES.numberNode(ingestData.getAuditDetails().getLastModifiedTime()));
         }
     }
 
-    public void enrichMetaDataInBaseDocumentStructureForMasterDataIngest(ObjectNode baseDocumentStructure, MasterData masterData) {
-        baseDocumentStructure.put(IngestConstants.MODULE, masterData.getModule());
-        baseDocumentStructure.put(IngestConstants.REGION, masterData.getRegion());
-        baseDocumentStructure.put(IngestConstants.STATE, masterData.getState());
-        baseDocumentStructure.put(IngestConstants.ULB, masterData.getUlb());
-        baseDocumentStructure.put(IngestConstants.FINANCIAL_YEAR, masterData.getFinancialYear());
-        if(!ObjectUtils.isEmpty(masterData.getAuditDetails())) {
-            baseDocumentStructure.put(IngestConstants.CREATED_TIME, masterData.getAuditDetails().getCreatedTime());
-            baseDocumentStructure.put(IngestConstants.CREATED_BY, masterData.getAuditDetails().getCreatedBy());
-            baseDocumentStructure.put(IngestConstants.LAST_MODIFIED_TIME, masterData.getAuditDetails().getLastModifiedTime());
-            baseDocumentStructure.put(IngestConstants.LAST_MODIFIED_BY, masterData.getAuditDetails().getLastModifiedBy());
+    public void enrichMetaDataInBaseDocumentStructureForMasterDataIngest(ObjectNode baseDocumentStructure,
+            MasterData masterData) {
+        baseDocumentStructure.set(IngestConstants.MODULE, JSON_NODES.textNode(masterData.getModule()));
+        baseDocumentStructure.set(IngestConstants.REGION, JSON_NODES.textNode(masterData.getRegion()));
+        baseDocumentStructure.set(IngestConstants.STATE, JSON_NODES.textNode(masterData.getState()));
+        baseDocumentStructure.set(IngestConstants.ULB, JSON_NODES.textNode(masterData.getUlb()));
+        baseDocumentStructure.set(IngestConstants.FINANCIAL_YEAR, JSON_NODES.textNode(masterData.getFinancialYear()));
+        if (!ObjectUtils.isEmpty(masterData.getAuditDetails())) {
+            baseDocumentStructure.set(IngestConstants.CREATED_TIME,
+                    JSON_NODES.numberNode(masterData.getAuditDetails().getCreatedTime()));
+            baseDocumentStructure.set(IngestConstants.CREATED_BY,
+                    JSON_NODES.textNode(masterData.getAuditDetails().getCreatedBy()));
+            baseDocumentStructure.set(IngestConstants.LAST_MODIFIED_TIME,
+                    JSON_NODES.numberNode(masterData.getAuditDetails().getLastModifiedTime()));
+            baseDocumentStructure.set(IngestConstants.LAST_MODIFIED_BY,
+                    JSON_NODES.textNode(masterData.getAuditDetails().getLastModifiedBy()));
         }
     }
 }

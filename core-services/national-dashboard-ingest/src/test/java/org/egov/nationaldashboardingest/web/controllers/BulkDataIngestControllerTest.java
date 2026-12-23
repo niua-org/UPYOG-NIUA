@@ -2,7 +2,6 @@ package org.egov.nationaldashboardingest.web.controllers;
 
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.nationaldashboardingest.service.BulkIngestService;
-import org.egov.nationaldashboardingest.utils.ResponseInfoFactory;
 import org.egov.nationaldashboardingest.web.models.BulkIngestInitDetail;
 import org.egov.nationaldashboardingest.web.models.BulkIngestInitRequest;
 import org.egov.nationaldashboardingest.web.models.BulkIngestInitResponse;
@@ -31,9 +30,6 @@ class BulkDataIngestControllerTest {
 
     @Mock
     private BulkIngestService bulkIngestService;
-
-    @Spy
-    private ResponseInfoFactory responseInfoFactory = new ResponseInfoFactory();
 
     @InjectMocks
     private BulkDataIngestController bulkDataIngestController;
@@ -89,6 +85,12 @@ class BulkDataIngestControllerTest {
     /**
      * Tests that status code 3 returns HTTP 500 INTERNAL_SERVER_ERROR with status "FAILED".
      */
+    @Test
+    void testInit_NullRequestUsesFailedStatus() {
+        ResponseEntity<BulkIngestInitResponse> responseEntity = bulkDataIngestController.init(null);
+        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, responseEntity.getStatusCode());
+    }
+
     @Test
     void testInit_Failed() {
         when(bulkIngestService.init(request)).thenReturn(3);

@@ -46,11 +46,7 @@ class BatchIngestAuditIntegrationTest {
     void setUp() {
         harness.truncate();
         ingestService = mock(IngestService.class);
-        processor = new BatchIngestionProcessorImpl();
-        ReflectionTestUtils.setField(processor, "ingestService", ingestService);
-        ReflectionTestUtils.setField(processor, "integrationAuditLogger",
-                harness.newLogger(true));
-        ReflectionTestUtils.setField(processor, "applicationProperties", new ApplicationProperties());
+        processor = new BatchIngestionProcessorImpl(ingestService, harness.newLogger(true), new ApplicationProperties());
     }
 
     @Test
