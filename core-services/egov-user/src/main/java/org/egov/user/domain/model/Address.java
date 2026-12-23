@@ -55,6 +55,11 @@ public class Address {
     private String filestoreId;
     private String status;
 
+    /**
+     * Extensible JSON metadata associated with this address (persisted as JSONB in {@code additional_info}).
+     */
+    private Object additionalInfo;
+
     @JsonProperty("addressProof")
     public void setAddressProof(Object proof) {
         if (proof == null) return;

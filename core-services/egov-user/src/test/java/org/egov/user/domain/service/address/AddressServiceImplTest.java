@@ -209,6 +209,48 @@ class AddressServiceImplTest {
         assertThat(result.get(0).getUserUuid()).isNull();
     }
 
+    @Test
+    void updateAddress_whenOnlyAdditionalInfoChanges_persistsNewVersion() throws Exception {
+        Address existing = validAddress();
+        existing.setId(50L);
+        existing.setUserId(10L);
+        existing.setUserUuid("citizen-uuid");
+        existing.setVersion(0L);
+        existing.setAdditionalInfo(Map.of("wing", "A"));
+
+        Address incoming = validAddress();
+        incoming.setId(50L);
+        incoming.setAdditionalInfo(Map.of("wing", "B"));
+
+        Address saved = validAddress();
+        saved.setId(51L);
+        saved.setUserId(10L);
+        saved.setUserUuid("citizen-uuid");
+        saved.setVersion(1L);
+        saved.setAdditionalInfo(Map.of("wing", "B"));
+
+        AddressRequest request = AddressRequest.builder()
+                .requestInfo(new RequestInfo())
+                .uuid("citizen-uuid")
+                .address(incoming)
+                .build();
+
+        when(addressRepository.getAddressV2(any(AddressSearchCriteria.class))).thenReturn(List.of(existing));
+        when(userRepository.getTenantIdByUserId(10L)).thenReturn("pb.amritsar");
+        when(encryptionDecryptionUtil.decryptObject(any(), eq(UserConstants.USER_ADDRESS_ENCRYPTION_KEY), eq(Address.class), any()))
+                .thenAnswer(inv -> inv.getArgument(0));
+        when(encryptionDecryptionUtil.encryptObject(any(Address.class), eq(UserConstants.USER_ADDRESS_ENCRYPTION_KEY), eq(Address.class)))
+                .thenAnswer(inv -> inv.getArgument(0));
+        when(addressRepository.createAddressV2(any(Address.class), eq(10L), eq("pb.amritsar"))).thenReturn(saved);
+
+        Address result = service.updateAddress(request);
+
+        assertThat(result.getId()).isEqualTo(51L);
+        assertThat(result.getVersion()).isEqualTo(1L);
+        assertThat(result.getAdditionalInfo()).isEqualTo(Map.of("wing", "B"));
+        verify(addressRepository).updateAddressV2(50L, 10L, UserConstants.ADDRESS_INACTIVE_STATUS);
+    }
+
     private static Address validAddress() {
         return Address.builder()
                 .city("Amritsar")
