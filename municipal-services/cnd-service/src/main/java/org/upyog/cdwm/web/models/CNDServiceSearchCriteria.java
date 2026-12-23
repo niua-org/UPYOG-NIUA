@@ -27,6 +27,9 @@ public class CNDServiceSearchCriteria {
     @JsonProperty("locality")
     private String locality;
 
+    @JsonProperty("localityCodes")
+    private List<String> localityCodes;
+
     @JsonProperty("offset")
     private Integer offset;
 

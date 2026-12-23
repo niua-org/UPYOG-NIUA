@@ -122,11 +122,7 @@ public class CNDServiceQueryBuilder {
             preparedStmtList.add(criteria.getMobileNumber());
         }
         
-        if (!ObjectUtils.isEmpty(criteria.getLocality())) {
-            addClauseIfRequired(query, preparedStmtList);
-            query.append(LOCALITY_CLAUSE);
-            preparedStmtList.add(criteria.getLocality());
-        }
+        addLocalityFilter(query, preparedStmtList, criteria);
 
         if (!CollectionUtils.isEmpty(criteria.getUserUuids())) {
             addClauseIfRequired(query, preparedStmtList);
@@ -193,11 +189,7 @@ public class CNDServiceQueryBuilder {
             preparedStmtList.add(criteria.getMobileNumber());
         }
         
-        if (!ObjectUtils.isEmpty(criteria.getLocality())) {
-            addClauseIfRequired(query, preparedStmtList);
-            query.append(LOCALITY_CLAUSE);
-            preparedStmtList.add(criteria.getLocality());
-        }
+        addLocalityFilter(query, preparedStmtList, criteria);
 
         if (!CollectionUtils.isEmpty(criteria.getUserUuids())) {
             addClauseIfRequired(query, preparedStmtList);
@@ -254,11 +246,7 @@ public class CNDServiceQueryBuilder {
             preparedStmtList.add(criteria.getMobileNumber());
         }
         
-        if (!ObjectUtils.isEmpty(criteria.getLocality())) {
-            addClauseIfRequired(query, preparedStmtList);
-            query.append(LOCALITY_CLAUSE);
-            preparedStmtList.add(criteria.getLocality());
-        }
+        addLocalityFilter(query, preparedStmtList, criteria);
 
         if (!CollectionUtils.isEmpty(criteria.getUserUuids())) {
             addClauseIfRequired(query, preparedStmtList);
@@ -313,11 +301,7 @@ public class CNDServiceQueryBuilder {
             preparedStmtList.add(criteria.getMobileNumber());
         }
         
-        if (!ObjectUtils.isEmpty(criteria.getLocality())) {
-            addClauseIfRequired(query, preparedStmtList);
-            query.append(LOCALITY_CLAUSE);
-            preparedStmtList.add(criteria.getLocality());
-        }
+        addLocalityFilter(query, preparedStmtList, criteria);
 
         if (!CollectionUtils.isEmpty(criteria.getUserUuids())) {
             addClauseIfRequired(query, preparedStmtList);
@@ -336,6 +320,30 @@ public class CNDServiceQueryBuilder {
      * @param query Query string being built
      * @param preparedStmtList List of parameters for prepared statement
      */
+    private void addLocalityFilter(StringBuilder query, List<Object> preparedStmtList, CNDServiceSearchCriteria criteria) {
+        List<String> localities = new java.util.ArrayList<>();
+        if (!ObjectUtils.isEmpty(criteria.getLocalityCodes())) {
+            for (String code : criteria.getLocalityCodes()) {
+                if (org.springframework.util.StringUtils.hasText(code)) {
+                    localities.add(code.trim());
+                }
+            }
+        }
+        if (!ObjectUtils.isEmpty(criteria.getLocality())) {
+            for (String code : criteria.getLocality().split(",")) {
+                if (org.springframework.util.StringUtils.hasText(code)) {
+                    localities.add(code.trim());
+                }
+            }
+        }
+        if (!localities.isEmpty()) {
+            addClauseIfRequired(query, preparedStmtList);
+            String placeholders = localities.stream().map(c -> "?").collect(java.util.stream.Collectors.joining(", "));
+            query.append(" ucad.locality IN (").append(placeholders).append(") ");
+            preparedStmtList.addAll(localities);
+        }
+    }
+
     private void addClauseIfRequired(StringBuilder query, List<Object> preparedStmtList) {
         query.append(preparedStmtList.isEmpty() ? " WHERE " : " AND ");
     }

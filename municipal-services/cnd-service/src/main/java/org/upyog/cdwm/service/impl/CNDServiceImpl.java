@@ -104,6 +104,30 @@ public class CNDServiceImpl implements CNDService {
         // Save the application details in the repository
         cndApplicationRepository.saveCNDApplicationDetail(cndApplicationRequest);
 
+        // Hydrate applicantDetail and addressDetail on HTTP response for acknowledgement
+        if (userIdentityResolutionService != null) {
+            String resolvedUuid = org.springframework.util.StringUtils.hasText(detail.getUserUuid())
+                    ? detail.getUserUuid() : detail.getApplicantDetailId();
+            if (detail.getApplicantDetail() == null && org.springframework.util.StringUtils.hasText(resolvedUuid)) {
+                try {
+                    User user = userIdentityResolutionService.fetchUserByUuid(
+                            cndApplicationRequest.getRequestInfo(), resolvedUuid, detail.getTenantId());
+                    detail.setApplicantDetail(userService.convertUserToApplicantDetail(user));
+                } catch (Exception ex) {
+                    log.warn("Failed to hydrate applicantDetail on create response: {}", ex.getMessage());
+                }
+            }
+            if (detail.getAddressDetail() == null && detail.getAddressId() != null && userAddressMapper != null) {
+                try {
+                    AddressV2 addr = userIdentityResolutionService.fetchAddressById(
+                            cndApplicationRequest.getRequestInfo(), detail.getAddressId(), resolvedUuid, detail.getTenantId());
+                    detail.setAddressDetail(userAddressMapper.toCNDAddressDetail(addr));
+                } catch (Exception ex) {
+                    log.warn("Failed to hydrate addressDetail on create response: {}", ex.getMessage());
+                }
+            }
+        }
+
         return detail;
     }
 
@@ -379,22 +403,28 @@ public class CNDServiceImpl implements CNDService {
 	public CNDApplicationDetail updateCNDApplicationDetails(CNDApplicationRequest cndApplicationRequest,
 			PaymentRequest paymentRequest, String applicationStatus) {
 
-		String applicationNumber = cndApplicationRequest.getCndApplication().getApplicationNumber();
-		log.info("Updating Application for Application no: {}", applicationNumber);
-
-		if (applicationNumber == null) {
+		CNDApplicationDetail requestDetail = cndApplicationRequest.getCndApplication();
+		if (requestDetail == null || !org.springframework.util.StringUtils.hasText(requestDetail.getApplicationNumber())) {
 			throw new CustomException("INVALID_BOOKING_CODE",
-					"Application no not valid. Failed to update application status for : " + applicationNumber);
+					"Application no not valid. Failed to update application status");
 		}
+		String applicationNumber = requestDetail.getApplicationNumber();
+		log.info("Updating Application for Application no: {}", applicationNumber);
 
 		// Fetch existing application details
 		if (paymentRequest == null) {
+			if (requestDetail.getWorkflow() == null) {
+				throw new CustomException("INVALID_APPLICATION", "Workflow is mandatory for updating application");
+			}
 			org.egov.common.contract.request.User caller = cndApplicationRequest.getRequestInfo() != null
 					? cndApplicationRequest.getRequestInfo().getUserInfo()
 					: null;
-			if (caller == null || !"EMPLOYEE".equalsIgnoreCase(caller.getType())) {
+			boolean hasNonCitizenRole = caller != null && caller.getRoles() != null
+					&& caller.getRoles().stream()
+							.anyMatch(r -> r != null && r.getCode() != null && !CNDConstants.CITIZEN.equalsIgnoreCase(r.getCode()));
+			if (caller == null || !"EMPLOYEE".equalsIgnoreCase(caller.getType()) || !hasNonCitizenRole) {
 				throw new CustomException("UNAUTHORIZED_UPDATE",
-						"Only EMPLOYEE callers can update CND application status");
+						"Only EMPLOYEE callers with a non-CITIZEN role can update CND application status");
 			}
 		}
 

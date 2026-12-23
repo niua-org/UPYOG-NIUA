@@ -4,10 +4,11 @@ package org.upyog.cdwm.repository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import lombok.extern.slf4j.Slf4j;
+import org.egov.tracer.model.CustomException;
 import org.egov.tracer.model.ServiceCallException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Repository;
-import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.RestTemplate;
 
 import java.util.Map;
@@ -46,18 +47,15 @@ public class ServiceRequestRepository {
      * @throws ServiceCallException if the downstream service returns an HTTP 4xx error
      */
     public Object fetchResult(StringBuilder uri, Object request) {
-        mapper.configure(SerializationFeature.FAIL_ON_EMPTY_BEANS, false);
-        Object response = null;
         try {
-            response = restTemplate.postForObject(uri.toString(), request, Map.class);
-        }catch(HttpClientErrorException e) {
-            log.error("External Service threw an Exception: ",e);
+            return restTemplate.postForObject(uri.toString(), request, Map.class);
+        } catch (HttpStatusCodeException e) {
+            log.error("External Service threw an HTTP error: {}", e.getStatusCode());
             throw new ServiceCallException(e.getResponseBodyAsString());
-        }catch(Exception e) {
-            log.error("Exception while fetching from searcher: ",e);
+        } catch (Exception e) {
+            log.error("Exception while fetching from external service: {}", e.getMessage());
+            throw new CustomException("EXTERNAL_SERVICE_ERROR", "Error calling external service");
         }
-
-        return response;
     }
 
     /**
@@ -69,16 +67,14 @@ public class ServiceRequestRepository {
      * @throws ServiceCallException if the downstream service returns an HTTP 4xx error
      */
     public Object fetchResultList(StringBuilder uri, Object request) {
-        mapper.configure(SerializationFeature.FAIL_ON_EMPTY_BEANS, false);
-        Object response = null;
         try {
-            response = restTemplate.postForObject(uri.toString(), request, java.util.List.class);
-        } catch (HttpClientErrorException e) {
-            log.error("External Service threw an Exception: ", e);
+            return restTemplate.postForObject(uri.toString(), request, java.util.List.class);
+        } catch (HttpStatusCodeException e) {
+            log.error("External Service threw an HTTP error: {}", e.getStatusCode());
             throw new ServiceCallException(e.getResponseBodyAsString());
         } catch (Exception e) {
-            log.error("Exception while fetching list from external service: ", e);
+            log.error("Exception while fetching list from external service: {}", e.getMessage());
+            throw new CustomException("EXTERNAL_SERVICE_ERROR", "Error calling external service");
         }
-        return response;
     }
 }
