@@ -445,8 +445,9 @@ const UserAddressDetails = ({
 
   const isFormDisabled = ADDRESS_FIELDS.some(({ name }) => {
     if (!fieldRequired[name]) return false;
-    if (name === "pincode") return !address.pincode || String(address.pincode).length !== 6;
-    return !address[name];
+    const value = address[name];
+    if (name === "pincode") return !/^\d{6}$/.test(value);
+    return typeof value === "object" ? !value?.code : !value;
   });
 
   const goNext = () => {
@@ -533,7 +534,7 @@ const UserAddressDetails = ({
     );
   };
 
-  const isNextDisabled = activeTab === "saved" ? !selectedAddressId : isFormDisabled;
+  const isNextDisabled = activeTab === "saved" ? !selectedAddressId || isFormDisabled : isFormDisabled;
 
   return (
     <FormStep config={config} onSelect={goNext} onSkip={onSkip} t={t} isDisabled={isNextDisabled}>
