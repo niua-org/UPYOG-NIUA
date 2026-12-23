@@ -33,12 +33,14 @@ export const setAddressDetails = (data) => {
     ...address,
     pincode: address?.pincode,
     landmark: address?.landmark,
-    city: address?.city?.name,
-    doorNo: address?.doorNo,
-    street: address?.street,
+    city: address?.city?.code,
+    doorNo: address?.houseNo,
+    buildingName: address?.houseName,
+    street: address?.streetName,
     locality: {
-      code: address?.locality?.code || "NA",
-      area: address?.locality?.name,
+      code: address?.locality?.code,
+      area: address?.locality?.area,
+      name: address?.locality?.name,
     },
   };
 
@@ -81,10 +83,10 @@ export const EWDataConvert = (data) => {
         requestStatus: "New Request",
         calculatedAmount: data?.calculatedAmount || null,
         applicant: {
-          applicantName: data?.ownerKey?.applicantName,
-          mobileNumber: data?.ownerKey?.mobileNumber,
-          emailId: data?.ownerKey?.emailId,
-          altMobileNumber: data?.ownerKey?.altMobileNumber,
+          applicantName: data?.owner?.applicantName,
+          mobileNumber: data?.owner?.mobileNumber,
+          emailId: data?.owner?.emailId,
+          altMobileNumber: data?.owner?.alternateNumber,
         },
         ewasteDetails: data?.ewdet,
         address: {

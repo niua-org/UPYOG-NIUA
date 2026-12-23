@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Route, useLocation,  Routes, Navigate } from "react-router-dom";
 import { citizenConfig } from "../../../config/Create/citizenconfig";
 import { EWDataConvert } from "../../../utils";
+import Timeline from "../../../components/EWASTETimeline";
 
 /**
  * Main component for E-Waste creation workflow.
@@ -169,14 +170,30 @@ const EWCreate = ({ parentRoute }) => {
   return (
     <Routes>
       {config.map((routeObj, index) => {
-        const { component, texts, inputs, key } = routeObj;
+        const { component, texts, inputs, key, labels, disableFields, requiredFields, additionaFields, timeLine } = routeObj;
         const Component = typeof component === "string" ? Digit.ComponentRegistryService.getComponent(component) : component;
         return (
           <Route
             path={`${routeObj.route}`}
             key={index}
             element={
-              <Component config={{ texts, inputs, key }} onSelect={handleSelect} onSkip={handleSkip} t={t} formData={params} onAdd={handleMultiple} />
+              <Fragment>
+                {timeLine?.[0]?.currentStep && window.location.href.includes("/citizen") ? (
+                  <Timeline currentStep={timeLine[0].currentStep} />
+                ) : null}
+                <Component
+                  config={{ texts, inputs, key, additionaFields }}
+                  labels={labels}
+                  disableFields={disableFields}
+                  requiredFields={requiredFields}
+                  addressData={component === "UserAddressDetails" ? params?.address : undefined}
+                  onSelect={handleSelect}
+                  onSkip={handleSkip}
+                  t={t}
+                  formData={params}
+                  onAdd={handleMultiple}
+                />
+              </Fragment>
             }
           />
         );
