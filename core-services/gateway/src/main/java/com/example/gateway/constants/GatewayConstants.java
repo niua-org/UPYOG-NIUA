@@ -1,6 +1,9 @@
 package com.example.gateway.constants;
 
-public class GatewayConstants {
+public final class GatewayConstants {
+
+    private GatewayConstants() {
+    }
 
     public static final String EMPTY_STRING = "";
     public static final String JSON_TYPE = "json";
