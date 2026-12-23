@@ -3,7 +3,6 @@ package org.egov.infra.mdms.repository.querybuilder;
 import org.egov.infra.mdms.config.ApplicationConfig;
 import org.egov.infra.mdms.model.SchemaDefCriteria;
 import org.egov.infra.mdms.utils.QueryUtil;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.util.ObjectUtils;
 
@@ -12,8 +11,11 @@ import java.util.*;
 @Component
 public class SchemaDefinitionQueryBuilder {
 
-    @Autowired
-    private ApplicationConfig config;
+    private final ApplicationConfig applicationConfig;
+
+    public SchemaDefinitionQueryBuilder(ApplicationConfig applicationConfig) {
+        this.applicationConfig = applicationConfig;
+    }
 
     private static final String SEARCH_SCHEMA_DEF_QUERY = "SELECT schema.id,schema.tenantid, schema.code, schema.description, schema.definition, schema.isactive, " +
             "schema.createdby, schema.lastmodifiedby, schema.createdtime, schema.lastmodifiedtime FROM " +
@@ -108,11 +110,11 @@ public class SchemaDefinitionQueryBuilder {
 
         // Append offset
         paginatedQuery.append(" OFFSET ? ");
-        preparedStmtList.add(ObjectUtils.isEmpty(schemaDefCriteria.getOffset()) ? config.getDefaultOffset() : schemaDefCriteria.getOffset());
+        preparedStmtList.add(ObjectUtils.isEmpty(schemaDefCriteria.getOffset()) ? applicationConfig.getDefaultOffset() : schemaDefCriteria.getOffset());
 
         // Append limit
         paginatedQuery.append(" LIMIT ? ");
-        preparedStmtList.add(ObjectUtils.isEmpty(schemaDefCriteria.getLimit()) ? config.getDefaultLimit() : schemaDefCriteria.getLimit());
+        preparedStmtList.add(ObjectUtils.isEmpty(schemaDefCriteria.getLimit()) ? applicationConfig.getDefaultLimit() : schemaDefCriteria.getLimit());
 
         return paginatedQuery.toString();
     }

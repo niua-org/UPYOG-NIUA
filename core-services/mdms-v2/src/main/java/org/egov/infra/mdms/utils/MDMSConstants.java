@@ -1,10 +1,9 @@
 package org.egov.infra.mdms.utils;
 
-import org.springframework.stereotype.Component;
+public final class MDMSConstants {
 
-
-@Component
-public class MDMSConstants {
+    private MDMSConstants() {
+    }
 
     public static final String X_UNIQUE_KEY = "x-unique";
     public static final String X_REFERENCE_SCHEMA_KEY = "x-ref-schema";

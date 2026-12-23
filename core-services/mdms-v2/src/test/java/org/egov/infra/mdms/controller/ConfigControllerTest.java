@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.infra.mdms.model.Config;
+import org.egov.infra.mdms.model.ConfigCriteria;
 import org.egov.infra.mdms.model.ConfigResponse;
 import org.egov.infra.mdms.model.ConfigWorkflowRequest;
 import org.egov.infra.mdms.service.ConfigService;
@@ -21,6 +22,8 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
 /** Covers configuration controller response, validation, and search behavior. */
@@ -91,8 +94,7 @@ class ConfigControllerTest {
                 .build();
         ConfigWorkflowRequest request = workflowRequest(criteria, RequestInfo.builder().build());
         Config result = Config.builder().id("theme-1").build();
-        when(configService.search(
-                "pg", "THEME", "PROD", "LOGIN", null, null, null, false, 0, 100, request.getRequestInfo()))
+        when(configService.search(any(ConfigCriteria.class), eq(request.getRequestInfo())))
                 .thenReturn(List.of(result));
 
         ResponseEntity<?> response = controller.search(request);
@@ -101,6 +103,37 @@ class ConfigControllerTest {
         ConfigResponse body = (ConfigResponse) response.getBody();
         assertThat(body.getConfigs()).containsExactly(result);
         assertThat(body.getResponseInfo()).isNotNull();
+    }
+
+    @Test
+    void search_missingConfig_throws() {
+        ConfigWorkflowRequest request = workflowRequest(null, RequestInfo.builder().build());
+        assertThatThrownBy(() -> controller.search(request))
+                .isInstanceOf(CustomException.class);
+    }
+
+    @Test
+    void search_customOffsetAndLimit_passedToService() {
+        Config criteria = Config.builder().tenantId("pg").configType("THEME").build();
+        ConfigWorkflowRequest request = workflowRequest(criteria, RequestInfo.builder().build());
+        request.setOffset(5);
+        request.setLimit(20);
+        when(configService.search(any(ConfigCriteria.class), any())).thenReturn(List.of());
+        controller.search(request);
+        org.mockito.Mockito.verify(configService).search(
+                org.mockito.ArgumentMatchers.argThat(c -> c.getOffset() == 5 && c.getLimit() == 20),
+                any());
+    }
+
+    @Test
+    void update_andWorkflowAction_returnOk() {
+        Config config = Config.builder().id("c1").tenantId("pg").build();
+        ConfigWorkflowRequest request = workflowRequest(config, RequestInfo.builder().build());
+        request.setAction("PUBLISH");
+        when(configService.update(any(), any(), any())).thenReturn(config);
+        when(configService.updateWorkflowStatus(any(), any(), any())).thenReturn(config);
+        assertThat(controller.update(request).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(controller.workflowUpdate(request).getStatusCode()).isEqualTo(HttpStatus.OK);
     }
 
 }

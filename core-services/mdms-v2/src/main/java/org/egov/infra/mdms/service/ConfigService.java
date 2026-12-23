@@ -3,6 +3,7 @@ package org.egov.infra.mdms.service;
 import java.util.List;
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.infra.mdms.model.Config;
+import org.egov.infra.mdms.model.ConfigCriteria;
 
 /**
  * Business operations for generic configuration management.
@@ -25,16 +26,5 @@ public interface ConfigService {
     Config updateWorkflowStatus(Config config, String action, RequestInfo requestInfo);
 
     /** Searches configurations using scope, status, active-state and paging filters. */
-    List<Config> search(
-            String tenantId,
-            String configType,
-            String environment,
-            String themeType,
-            String businessService,
-            String module,
-            String status,
-            Boolean isActive,
-            int offset,
-            int limit,
-            RequestInfo requestInfo);
+    List<Config> search(ConfigCriteria criteria, RequestInfo requestInfo);
 }

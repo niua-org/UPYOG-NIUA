@@ -8,6 +8,7 @@ import org.egov.infra.mdms.repository.SchemaDefinitionRepository;
 import org.egov.infra.mdms.service.enrichment.SchemaDefinitionEnricher;
 import org.egov.infra.mdms.service.validator.SchemaDefinitionValidator;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.egov.tracer.model.CustomException;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -86,7 +87,7 @@ public List<SchemaDefinition> delete(SchemaDeleteRequest request) {
         schemaDefinitionRepository.search(criteria);
 
 if (schemaDefinitions.isEmpty()) {
-    throw new RuntimeException("Schema definition not found");
+    throw new CustomException("SCHEMA_DEFINITION_NOT_FOUND_ERR", "Schema definition not found");
 }
 
 // Mark operation for audit tracking before publishing delete event.

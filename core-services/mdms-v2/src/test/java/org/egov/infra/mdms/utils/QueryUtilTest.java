@@ -60,4 +60,24 @@ class QueryUtilTest {
         assertThat(json).contains("\"code\"");
         assertThat(json).contains("A");
     }
+
+    @Test
+    void preparePartialJsonStringFromFilterMap_nestedKey_buildsNestedJson() {
+        String json = QueryUtil.preparePartialJsonStringFromFilterMap(Map.of("a.b.c.d", "value"));
+
+        assertThat(json).contains("\"a\"");
+        assertThat(json).contains("\"b\"");
+        assertThat(json).contains("\"c\"");
+        assertThat(json).contains("value");
+    }
+
+    @Test
+    void createQuery_singleValue_returnsOnePlaceholder() {
+        assertThat(QueryUtil.createQuery(1)).isEqualTo(" ?");
+    }
+
+    @Test
+    void createQuery_zeroValues_returnsEmptyPlaceholders() {
+        assertThat(QueryUtil.createQuery(0)).isEmpty();
+    }
 }

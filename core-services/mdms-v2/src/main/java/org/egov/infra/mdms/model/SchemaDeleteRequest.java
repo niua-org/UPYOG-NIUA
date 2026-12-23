@@ -23,7 +23,7 @@ public class SchemaDeleteRequest implements Serializable {
     @JsonProperty("RequestInfo")
     @Valid
     @NotNull
-    private RequestInfo requestInfo;
+    private transient RequestInfo requestInfo;
 
     @JsonProperty("tenantId")
     @NotNull
