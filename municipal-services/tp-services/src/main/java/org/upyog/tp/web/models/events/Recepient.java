@@ -12,7 +12,7 @@ import org.springframework.validation.annotation.Validated;
 import java.util.List;
 
 /**
- * Model/DTO representing Recepient in the Tree Pruning Services module.
+ * Target user UUIDs and role codes for a user notification {@link Event}.
  */
 @Validated
 @AllArgsConstructor

@@ -12,7 +12,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 /**
- * Model/DTO representing TaxHeadMasterResponse in the Tree Pruning Services module.
+ * Response contract wrapping MDMS {@link TaxHeadMaster} records.
  */
 @Data
 @NoArgsConstructor

@@ -8,7 +8,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 /**
- * Model/DTO representing GlCodeMaster in the Tree Pruning Services module.
+ * MDMS general ledger code master entry mapping billing tax heads to accounting codes.
  */
 @Data
 @NoArgsConstructor

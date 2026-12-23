@@ -16,7 +16,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 /**
- * Model/DTO representing UserSearchRequest in the Tree Pruning Services module.
+ * Search request payload for querying {@code egov-user} by UUID, mobile number, tenant, and user type.
  */
 @Getter
 @Setter

@@ -10,7 +10,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 /**
- * Model/DTO representing TaxHeadMaster in the Tree Pruning Services module.
+ * MDMS tax head master definition specifying billing category, service, and GL codes.
  */
 @Data
 @NoArgsConstructor

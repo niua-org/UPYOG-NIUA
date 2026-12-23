@@ -11,7 +11,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 /**
- * Model/DTO representing CreateUserRequest in the Tree Pruning Services module.
+ * Request payload for creating a new citizen user in {@code egov-user}.
  */
 @AllArgsConstructor
 @Getter

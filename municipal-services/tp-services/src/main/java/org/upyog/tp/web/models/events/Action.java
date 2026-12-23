@@ -13,7 +13,7 @@ import jakarta.validation.constraints.NotNull;
 import java.util.List;
 
 /**
- * Model/DTO representing Action in the Tree Pruning Services module.
+ * Actionable links container attached to a user notification {@link Event}.
  */
 @Validated
 @AllArgsConstructor

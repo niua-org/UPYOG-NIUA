@@ -44,7 +44,7 @@ import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
 
 /**
- * Model/DTO representing Status in the Tree Pruning Services module.
+ * Lifecycle status of a user notification {@link Event} (active, cancelled, or expired).
  */
 public enum Status {
 	ACTIVE("ACTIVE"), INACTIVE("INACTIVE"), CANCELLED("CANCELLED");

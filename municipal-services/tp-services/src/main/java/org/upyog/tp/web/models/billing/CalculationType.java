@@ -10,7 +10,7 @@ import lombok.Setter;
 import lombok.ToString;
 
 /**
- * Model/DTO representing CalculationType in the Tree Pruning Services module.
+ * MDMS fee calculation rule defining rate, amount, and applicability for Tree Pruning.
  */
 @Builder
 @AllArgsConstructor

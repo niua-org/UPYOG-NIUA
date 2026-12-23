@@ -12,7 +12,7 @@ import org.springframework.validation.annotation.Validated;
 import jakarta.validation.constraints.NotNull;
 
 /**
- * Model/DTO representing ActionItem in the Tree Pruning Services module.
+ * Interactive action button definition attached to a user notification {@link Action}.
  */
 @Validated
 @AllArgsConstructor

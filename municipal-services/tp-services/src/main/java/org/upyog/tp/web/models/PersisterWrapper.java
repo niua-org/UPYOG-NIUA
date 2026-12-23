@@ -5,7 +5,7 @@ import lombok.Getter;
 import lombok.Setter;
 
 /**
- * Model/DTO representing PersisterWrapper in the Tree Pruning Services module.
+ * Generic wrapper used by eGov persister to deserialize Kafka payloads.
  */
 @AllArgsConstructor
 @Getter

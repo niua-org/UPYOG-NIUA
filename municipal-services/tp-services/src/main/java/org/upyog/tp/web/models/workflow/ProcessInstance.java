@@ -17,7 +17,7 @@ import lombok.Setter;
 import lombok.ToString;
 
 /**
- * Model/DTO representing ProcessInstance in the Tree Pruning Services module.
+ * Workflow process instance payload sent to and returned from {@code egov-workflow-v2}.
  */
 @Getter
 @Setter

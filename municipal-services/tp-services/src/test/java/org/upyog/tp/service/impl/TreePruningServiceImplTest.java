@@ -391,6 +391,11 @@ class TreePruningServiceImplTest {
                 treePruningRequest.getTreePruningBookingDetail().setBookingId("bk-1");
                 treePruningRequest.getTreePruningBookingDetail().setBookingNo("TP-1");
             }
+
+            @Override
+            public void enrichTreePruningBookingUponUpdate(String bookingStatus, TreePruningBookingRequest treePruningRequest) {
+                treePruningRequest.getTreePruningBookingDetail().setBookingStatus(bookingStatus);
+            }
         };
         TreePruningRepository repository = new TreePruningRepository() {
             @Override
@@ -469,6 +474,7 @@ class TreePruningServiceImplTest {
         assertNull(result.getAdditionalDetails());
 
         detail.setAdditionalDetails(Collections.singletonMap("injected", "bad"));
+        detail.setWorkflow(Workflow.builder().action("VERIFY").build());
         service.updateTreePruningBooking(
                 TreePruningBookingRequest.builder().requestInfo(employee).treePruningBookingDetail(detail).build(),
                 null);
@@ -935,5 +941,54 @@ class TreePruningServiceImplTest {
         service.updateTreePruningBooking(paymentRequest, "BOOKED");
         assertEquals("BOOKED", updatedKafka.get().getTreePruningBookingDetail().getBookingStatus());
         assertEquals("pay-user", updatedKafka.get().getTreePruningBookingDetail().getAuditDetails().getLastModifiedBy());
+    }
+
+    @Test
+    void updateTreePruningBooking_nullDetailOrMissingWorkflow_rejectsWithoutPublishing() {
+        List<String> sideEffects = new ArrayList<>();
+        TreePruningRepository repository = new TreePruningRepository() {
+            @Override
+            public void saveTreePruningBooking(TreePruningBookingRequest treePruningRequest) {
+            }
+
+            @Override
+            public List<TreePruningBookingDetail> getTreePruningBookingDetails(TreePruningBookingSearchCriteria criteria) {
+                return Collections.emptyList();
+            }
+
+            @Override
+            public Integer getApplicationsCount(TreePruningBookingSearchCriteria criteria) {
+                return 0;
+            }
+
+            @Override
+            public void updateTreePruningBooking(TreePruningBookingRequest treePruningRequest) {
+                sideEffects.add("kafka");
+            }
+        };
+        TreePruningServiceImpl service = new TreePruningServiceImpl(
+                null, repository, null, null, null, null);
+        RequestInfo employee = RequestInfo.builder()
+                .userInfo(User.builder()
+                        .uuid("emp-1")
+                        .type("EMPLOYEE")
+                        .roles(Collections.singletonList(Role.builder().code("TP_VERIFIER").build()))
+                        .build())
+                .build();
+
+        assertEquals("INVALID_BOOKING_CODE", assertThrows(CustomException.class,
+                () -> service.updateTreePruningBooking(
+                        TreePruningBookingRequest.builder().requestInfo(employee).build(), null)).getCode());
+
+        assertEquals("INVALID APPLICATION", assertThrows(CustomException.class,
+                () -> service.updateTreePruningBooking(
+                        TreePruningBookingRequest.builder()
+                                .requestInfo(employee)
+                                .treePruningBookingDetail(TreePruningBookingDetail.builder()
+                                        .bookingNo("TP-1")
+                                        .bookingStatus("BOOKED")
+                                        .build())
+                                .build(), null)).getCode());
+        assertEquals(Collections.emptyList(), sideEffects);
     }
 }

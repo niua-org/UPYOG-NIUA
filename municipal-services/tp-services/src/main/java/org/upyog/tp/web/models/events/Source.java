@@ -4,7 +4,7 @@ import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
 
 /**
- * Model/DTO representing Source in the Tree Pruning Services module.
+ * Origin channel enum (webapp or mobileapp) for a user notification {@link Event}.
  */
 public enum Source {
 	WEBAPP("WEBAPP"), MOBILEAPP("MOBILEAPP");

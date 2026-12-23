@@ -442,29 +442,32 @@ public class TreePruningServiceImpl implements TreePruningService {
                     "Only employees are allowed to update booking status");
         }
 
-        String bookingNo = treePruningRequest.getTreePruningBookingDetail().getBookingNo();
+        TreePruningBookingDetail detail = treePruningRequest.getTreePruningBookingDetail();
+        if (detail == null || StringUtils.isBlank(detail.getBookingNo())) {
+            throw new CustomException(TreePruningConstants.INVALID_BOOKING_CODE,
+                    "Booking no not valid. Failed to update booking status");
+        }
+        String bookingNo = detail.getBookingNo();
         log.info("Updating booking for booking no: {}", bookingNo);
 
-        if (bookingNo == null) {
-            throw new CustomException(TreePruningConstants.INVALID_BOOKING_CODE,
-                    "Booking no not valid. Failed to update booking status for : " + bookingNo);
+        if (detail.getWorkflow() == null) {
+            // Never publish client-supplied bookingStatus without transitioning workflow
+            throw new CustomException(TreePruningConstants.INVALID_APPLICATION,
+                    "Workflow is required to update booking status");
         }
 
-        if (treePruningRequest.getTreePruningBookingDetail().getWorkflow() != null) {
-            State state = workflowService.updateWorkflowStatus(null, treePruningRequest);
-            enrichmentService.enrichTreePruningBookingUponUpdate(state.getApplicationStatus(), treePruningRequest);
+        State state = workflowService.updateWorkflowStatus(null, treePruningRequest);
+        enrichmentService.enrichTreePruningBookingUponUpdate(state.getApplicationStatus(), treePruningRequest);
 
-            if (TreePruningConstants.ACTION_APPROVE
-                    .equals(treePruningRequest.getTreePruningBookingDetail().getWorkflow().getAction())) {
-                demandService.createDemand(treePruningRequest);
-            }
+        if (TreePruningConstants.ACTION_APPROVE.equals(detail.getWorkflow().getAction())) {
+            demandService.createDemand(treePruningRequest);
         }
 
         log.info("Payment request is null, updating Tree Pruning booking without payment");
-        treePruningRequest.getTreePruningBookingDetail().setAdditionalDetails(null);
+        detail.setAdditionalDetails(null);
         treePruningRepository.updateTreePruningBooking(buildSanitizedKafkaRequest(treePruningRequest));
 
-        return treePruningRequest.getTreePruningBookingDetail();
+        return detail;
     }
 
     /**

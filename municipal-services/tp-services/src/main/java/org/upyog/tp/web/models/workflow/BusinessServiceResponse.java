@@ -16,7 +16,7 @@ import org.egov.common.contract.response.ResponseInfo;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 /**
- * Model/DTO representing BusinessServiceResponse in the Tree Pruning Services module.
+ * Response contract from {@code egov-workflow-v2} containing workflow business service definitions.
  */
 @Data
 @NoArgsConstructor

@@ -9,7 +9,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 /**
- * Model/DTO representing EmailRequest in the Tree Pruning Services module.
+ * Notification request wrapping {@code RequestInfo} and an {@link Email} payload for Kafka dispatch.
  */
 @AllArgsConstructor
 @NoArgsConstructor

@@ -53,7 +53,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Model/DTO representing DemandRequest in the Tree Pruning Services module.
+ * Billing service request contract carrying {@code RequestInfo} and demands to create or update.
  */
 @Data
 @NoArgsConstructor

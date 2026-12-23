@@ -12,7 +12,7 @@ import lombok.ToString;
 import java.util.List;
 
 /**
- * Model/DTO representing TreePruningBookingSearchCriteria in the Tree Pruning Services module.
+ * Query criteria for filtering, scoping, and paginating Tree Pruning booking searches and counts.
  */
 @AllArgsConstructor
 @NoArgsConstructor

@@ -12,7 +12,7 @@ import org.springframework.validation.annotation.Validated;
 import java.math.BigDecimal;
 
 /**
- * Model/DTO representing EventDetails in the Tree Pruning Services module.
+ * Optional metadata attached to a user notification {@link Event} (such as organizer and validity).
  */
 @Validated
 @AllArgsConstructor

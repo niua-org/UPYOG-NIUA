@@ -72,6 +72,81 @@ paths:
           required: True
           schema:
             $ref: "#/definitions/TreePruningSearchResponse"
+  /tree-pruning/v1/_detailsearch:
+    post:
+      summary: Detail search tree-pruning v1
+      description: Detail search tree-pruning v1 with full address and decrypted applicant contact details.
+      responses:
+        200:
+          description: Detail search tree-pruning v1 completed successfully
+          schema:
+            $ref: "#/definitions/TreePruningSearchResponse"
+        400:
+          description: Invalid input
+          schema:
+            $ref: "https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml#/definitions/ErrorRes"
+      tags:
+        - Tree Pruning
+      parameters:
+        - $ref: "https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml#/parameters/requestInfo"
+        - name: tenantId
+          in: query
+          description: Unique identifier of ULB
+          type: string
+          required: False
+        - name: bookingNo
+          in: query
+          description: Booking number(s) to search
+          type: string
+          required: False
+        - name: RequestInfoWrapper
+          in: body
+          description: RequestInfo metadata
+          required: True
+          schema:
+            $ref: "#/definitions/TreePruningSearchResponse"
+  /tree-pruning/v1/_backfill:
+    post:
+      summary: Backfill applicant_uuid and address_detail_id
+      description: Runs a keyset-paginated backfill batch for legacy Tree Pruning bookings.
+      responses:
+        200:
+          description: Backfill batch completed
+      tags:
+        - Tree Pruning Backfill
+      parameters:
+        - name: lastId
+          in: query
+          description: Last processed booking_id
+          type: string
+          required: False
+        - name: batchSize
+          in: query
+          description: Batch size
+          type: integer
+          required: False
+        - name: RequestInfoWrapper
+          in: body
+          description: Employee RequestInfo wrapper
+          required: True
+          schema:
+            $ref: "https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml#/definitions/RequestInfo"
+  /tree-pruning/v1/_backfill/count:
+    post:
+      summary: Count remaining bookings for backfill
+      description: Returns the count of legacy bookings still needing applicant_uuid or address_detail_id backfill.
+      responses:
+        200:
+          description: Remaining backfill count returned
+      tags:
+        - Tree Pruning Backfill
+      parameters:
+        - name: RequestInfoWrapper
+          in: body
+          description: Employee RequestInfo wrapper
+          required: True
+          schema:
+            $ref: "https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml#/definitions/RequestInfo"
   /tree-pruning/v1/_update:
     post:
       summary: Update tree-pruning v1

@@ -7,7 +7,7 @@ import lombok.NoArgsConstructor;
 import lombok.ToString;
 
 /**
- * Model/DTO representing SMSRequest in the Tree Pruning Services module.
+ * SMS notification payload pairing a recipient mobile number with the rendered message text.
  */
 @Getter
 @AllArgsConstructor

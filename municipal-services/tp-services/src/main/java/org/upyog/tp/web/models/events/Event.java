@@ -13,7 +13,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 
 /**
- * Model/DTO representing Event in the Tree Pruning Services module.
+ * User notification event payload published to the {@code egov-user-event} service.
  */
 @Validated
 @AllArgsConstructor

@@ -14,7 +14,7 @@ import java.util.List;
 
 
 /**
- * Model/DTO representing TreePruningSearchResponse in the Tree Pruning Services module.
+ * Response contract wrapping matched Tree Pruning bookings and total count for search endpoints.
  */
 @Schema(description = "Store booking details")
 @Validated

@@ -12,7 +12,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 /**
- * Model/DTO representing Email in the Tree Pruning Services module.
+ * Email message payload containing recipients, subject, body, and attachment details.
  */
 @Setter
 @Getter
