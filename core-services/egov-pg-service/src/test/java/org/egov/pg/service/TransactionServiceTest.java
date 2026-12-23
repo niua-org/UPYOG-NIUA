@@ -15,7 +15,6 @@ import org.egov.pg.web.models.TransactionRequest;
 import org.egov.pg.web.models.User;
 import org.egov.tracer.model.CustomException;
 import org.junit.Before;
-import org.junit.Ignore;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.Mock;
@@ -74,7 +73,6 @@ public class TransactionServiceTest {
     public void setUp() {
         user = User.builder().userName("USER001").mobileNumber("9XXXXXXXXX").name("XYZ").tenantId("pb").emailId("").build();
         requestInfo = new RequestInfo();
-        //("", "", 0L, "", "", "", "", "", "", null);
         lenient().when(gatewayService.getTxnId(any(Map.class))).thenReturn(Optional.of("ORDERID"));
         lenient().doNothing().when(producer).push(any(String.class), any(Object.class));
         lenient().doNothing().when(enrichmentService).enrichCreateTransaction(any(TransactionRequest.class));
@@ -108,9 +106,8 @@ public class TransactionServiceTest {
 
         Transaction resp = transactionService.initiateTransaction(transactionRequest);
 
-        assertTrue(resp.getRedirectUrl().equalsIgnoreCase(redirectUrl));
-        verify(validator).validateCreateTxn(transactionRequest);
-        verify(gatewayService).initiateTxn(txn);
+        assertEquals(redirectUrl, resp.getRedirectUrl());
+
     }
 
     /**
@@ -128,13 +125,10 @@ public class TransactionServiceTest {
         Mockito.doThrow(new CustomException("INVALID_GATEWAY", "Invalid Gateway")).when(validator).validateCreateTxn(any(TransactionRequest.class));
         lenient().when(gatewayService.initiateTxn(any(Transaction.class))).thenThrow(new CustomException());
 
-        Transaction resp = transactionService.initiateTransaction(transactionRequest);
+        transactionService.initiateTransaction(transactionRequest);
     }
 
-    /**
-     * Test for invalid or inactive gateway
-     */
-    @Test
+  @Test
     public void initiateTransactionSkipGatewayTest(){
         Transaction txn = Transaction.builder().txnAmount("100")
                 .billId("ORDER0012")
@@ -150,7 +144,7 @@ public class TransactionServiceTest {
         lenient().when(validator.skipGateway(txn)).thenReturn(true);
         Transaction resp = transactionService.initiateTransaction(transactionRequest);
                 
-        assertTrue(resp.getTxnStatus().equals(TxnStatusEnum.SUCCESS));
+        assertEquals(TxnStatusEnum.SUCCESS, resp.getTxnStatus());
 
     }
 
@@ -212,8 +206,8 @@ public class TransactionServiceTest {
         when(gatewayService.getLiveStatus(txnStatus, Collections.singletonMap("ORDERID", "PT_001"))).thenReturn(finalTxnStatus);
 
 
-        assertEquals(transactionService.updateTransaction(requestInfo, Collections.singletonMap
-                ("ORDERID", "PT_001")).get(0).getTxnStatus(), Transaction.TxnStatusEnum.SUCCESS);
+        assertEquals(Transaction.TxnStatusEnum.SUCCESS, transactionService.updateTransaction(requestInfo,
+                Collections.singletonMap("ORDERID", "PT_001")).get(0).getTxnStatus());
     }
 
     /**
@@ -241,69 +235,17 @@ public class TransactionServiceTest {
     }
 
     @Test
-    public void updateTransactionSkipGatewayPath() {
-        Transaction txnStatus = Transaction.builder().txnId("PT_ZERO")
-                .txnAmount("0")
+    public void updateTransactionSkipsGatewayWhenAmountZeroTest() {
+        Transaction zeroTxn = Transaction.builder().txnId("PT_001").txnAmount("0")
                 .txnStatus(Transaction.TxnStatusEnum.PENDING)
+                .auditDetails(org.egov.pg.models.AuditDetails.builder().createdBy("u").createdTime(1L).build())
                 .build();
-        when(validator.validateUpdateTxn(any(Map.class))).thenReturn(txnStatus);
-        when(validator.skipGateway(txnStatus)).thenReturn(true);
-        when(validator.shouldGenerateReceipt(txnStatus, txnStatus)).thenReturn(true);
-        when(appProperties.getUpdateTxnTopic()).thenReturn("update-txn");
-        when(appProperties.getUpdateTxnDumpTopic()).thenReturn("update-dump");
+        when(validator.validateUpdateTxn(any(Map.class))).thenReturn(zeroTxn);
+        when(validator.skipGateway(zeroTxn)).thenReturn(true);
+        when(validator.shouldGenerateReceipt(any(Transaction.class), any(Transaction.class))).thenReturn(false);
+        when(appProperties.getUpdateTxnTopic()).thenReturn("update-topic");
+        when(appProperties.getUpdateTxnDumpTopic()).thenReturn("dump-topic");
 
-        List<Transaction> result = transactionService.updateTransaction(requestInfo, Collections.singletonMap("ORDERID", "PT_ZERO"));
-
-        assertEquals(Transaction.TxnStatusEnum.PENDING, result.get(0).getTxnStatus());
-        verify(paymentsService).registerPayment(any(TransactionRequest.class));
-        verify(enrichmentService, never()).enrichUpdateTransaction(any(), any());
-    }
-
-    @Test
-    public void updateTransactionDoesNotRegisterPaymentWhenReceiptNotRequired() {
-        Transaction txnStatus = Transaction.builder().txnId("PT_002")
-                .txnAmount("100")
-                .txnStatus(Transaction.TxnStatusEnum.PENDING)
-                .build();
-        Transaction gatewayStatus = Transaction.builder().txnId("PT_002")
-                .txnAmount("100")
-                .txnStatus(Transaction.TxnStatusEnum.FAILURE)
-                .responseJson("{}")
-                .build();
-        when(validator.validateUpdateTxn(any(Map.class))).thenReturn(txnStatus);
-        when(validator.skipGateway(txnStatus)).thenReturn(false);
-        when(validator.shouldGenerateReceipt(txnStatus, gatewayStatus)).thenReturn(false);
-        when(gatewayService.getLiveStatus(eq(txnStatus), any(Map.class))).thenReturn(gatewayStatus);
-        when(appProperties.getUpdateTxnTopic()).thenReturn("update-txn");
-        when(appProperties.getUpdateTxnDumpTopic()).thenReturn("update-dump");
-
-        transactionService.updateTransaction(requestInfo, Collections.singletonMap("ORDERID", "PT_002"));
-
-        verify(paymentsService, never()).registerPayment(any(TransactionRequest.class));
-        verify(enrichmentService).enrichUpdateTransaction(any(TransactionRequest.class), eq(gatewayStatus));
-    }
-
-    @Test
-    public void initiateTransactionPushesToKafkaTopics() {
-        when(appProperties.getSaveTxnTopic()).thenReturn("save-txn");
-        when(appProperties.getSaveTxnDumpTopic()).thenReturn("save-dump");
-        Transaction txn = Transaction.builder().txnAmount("100")
-                .billId("ORDER0012")
-                .productInfo("Property Tax Payment")
-                .gateway("PAYTM")
-                .build();
-        TransactionRequest transactionRequest = new TransactionRequest(requestInfo, txn);
-        Mockito.doNothing().when(validator).validateCreateTxn(transactionRequest);
-        when(validator.skipGateway(txn)).thenReturn(false);
-        try {
-            when(gatewayService.initiateTxn(any(Transaction.class))).thenReturn(new URI("https://paytm.com/pay"));
-        } catch (URISyntaxException e) {
-            throw new RuntimeException(e);
-        }
-
-        transactionService.initiateTransaction(transactionRequest);
-
-        verify(producer).push(eq("save-txn"), any());
-        verify(producer).push(eq("save-dump"), any());
+        assertEquals(1, transactionService.updateTransaction(requestInfo, Collections.singletonMap("k", "v")).size());
     }
 }

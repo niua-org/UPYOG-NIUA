@@ -1,129 +1,121 @@
 package org.egov.pg.service.gateways.nttdata;
 
-
-
-import java.io.PrintStream;
 import java.io.UnsupportedEncodingException;
 
-public class Hex
-{
-  private static String apiName = "OTS_AIPAY_";
+import lombok.extern.slf4j.Slf4j;
 
-  long systemMilliseconds = System.currentTimeMillis();
-  public static final String DEFAULT_CHARSET_NAME = "UTF-8";
-  private static final char[] DIGITS_LOWER = { '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'f' };
+@Slf4j
+public class Hex {
 
-  private static final char[] DIGITS_UPPER = { '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'A', 'B', 'C', 'D', 'E', 'F' };
-  private final String charsetName;
+	private static final String apiName = "OTS_AIPAY_";
 
-  public static byte[] decodeHex(char[] data)
-  {
-    int len = data.length;
+	long systemMilliseconds = System.currentTimeMillis();
+	public static final String DEFAULT_CHARSET_NAME = "UTF-8";
+	private static final char[] digitsLower = { '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd',
+			'e', 'f' };
 
-    byte[] out = new byte[len >> 1];
+	private static final char[] digitsUpper = { '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'A', 'B', 'C', 'D',
+			'E', 'F' };
+	private final String charsetName;
 
-    int i = 0;
-    for (int j = 0; j < len; ++i) {
-      int f = toDigit(data[j]) << 4;
-      ++j;
-      f |= toDigit(data[j]);
-      ++j;
-      out[i] = (byte)(f & 0xFF);
-    }
+	public static byte[] decodeHex(char[] data) {
+		int len = data.length;
 
-    return out;
-  }
+		byte[] out = new byte[len >> 1];
 
-  public static char[] encodeHex(byte[] data)
-  {
-    return encodeHex(data, true);
-  }
+		int outIndex = 0;
+		for (int j = 0; j < len; j += 2) {
+			int f = toDigit(data[j]) << 4;
+			f |= toDigit(data[j + 1]);
+			out[outIndex++] = (byte) (f & 0xFF);
+		}
 
-  public static char[] encodeHex(byte[] data, boolean toLowerCase)
-  {
-    return encodeHex(data, (toLowerCase) ? DIGITS_LOWER : DIGITS_UPPER);
-  }
+		return out;
+	}
 
-  protected static char[] encodeHex(byte[] data, char[] toDigits)
-  {
-    int l = data.length;
-    char[] out = new char[l << 1];
+	public static char[] encodeHex(byte[] data) {
+		return encodeHex(data, true);
+	}
 
-    int i = 0; for (int j = 0; i < l; ++i) {
-      out[(j++)] = toDigits[((0xF0 & data[i]) >>> 4)];
-      out[(j++)] = toDigits[(0xF & data[i])];
-    }
-    return out;
-  }
+	public static char[] encodeHex(byte[] data, boolean toLowerCase) {
+		return encodeHex(data, (toLowerCase) ? digitsLower : digitsUpper);
+	}
 
-  public static String encodeHexString(byte[] data)
-  {
-    return new String(encodeHex(data));
-  }
+	protected static char[] encodeHex(byte[] data, char[] toDigits) {
+		int l = data.length;
+		char[] out = new char[l << 1];
 
-  protected static int toDigit(char ch)
-  {
-    return Character.digit(ch, 16);
-  }
+		int j = 0;
+		for (int i = 0; i < l; i++) {
+			out[j++] = toDigits[((0xF0 & data[i]) >>> 4)];
+			out[j++] = toDigits[(0xF & data[i])];
+		}
+		return out;
+	}
 
-  public Hex()
-  {
-    this.charsetName = "UTF-8";
-  }
+	public static String encodeHexString(byte[] data) {
+		return new String(encodeHex(data));
+	}
 
-  public Hex(String csName)
-  {
-    this.charsetName = csName;
-  }
+	protected static int toDigit(char ch) {
+		return Character.digit(ch, 16);
+	}
 
-  public byte[] decode(byte[] array)
-  {
-    byte[] str = null;
-    try
-    {
-      str = decodeHex(new String(array, getCharsetName()).toCharArray());
-      return str;
-    } catch (UnsupportedEncodingException e) {
-      System.out.println(apiName + this.systemMilliseconds + ": EXCEPTION IN DECODING ::" + e.getMessage());
-    }
-    return str;
-  }
+	public Hex() {
+		this.charsetName = DEFAULT_CHARSET_NAME;
+	}
 
-  public Object decode(Object object)
-  {
-    char[] charArray = null;
-    try
-    {
-      charArray = (object instanceof String) ? ((String)object).toCharArray() : (char[])object;
-      return decodeHex(charArray);
-    } catch (ClassCastException e) {
-      System.out.println(apiName + this.systemMilliseconds + ": EXCEPTION IN DECODING ::" + e.getMessage());
-    }
-    return charArray;
-  }
+	public Hex(String csName) {
+		this.charsetName = csName;
+	}
 
-  public Object encode(Object object) throws UnsupportedEncodingException
-  {
-    byte[] byteArray = null;
-    try
-    {
-      byteArray = (object instanceof String) ? ((String)object).getBytes(getCharsetName()) : (byte[])object;
-      return encodeHex(byteArray);
-    }
-    catch (ClassCastException e) {
-      System.out.println(apiName + this.systemMilliseconds + ": EXCEPTION IN ENCODING ::" + e.getMessage());
-    }
+	public byte[] decode(byte[] array) {
+		byte[] str = null;
+		try {
+			str = decodeHex(new String(array, getCharsetName()).toCharArray());
+			return str;
+		} catch (UnsupportedEncodingException e) {
+			log.warn("{}: EXCEPTION IN DECODING ::{}", apiName + this.systemMilliseconds, e.getMessage());
+		}
+		return str;
+	}
 
-    return byteArray;
-  }
+	public Object decode(Object object) {
+		char[] charArray = null;
+		try {
+			if (object instanceof String string) {
+				charArray = string.toCharArray();
+			} else {
+				charArray = (char[]) object;
+			}
+			return decodeHex(charArray);
+		} catch (ClassCastException e) {
+			log.warn("{}: EXCEPTION IN DECODING ::{}", apiName + this.systemMilliseconds, e.getMessage());
+		}
+		return charArray;
+	}
 
-  public String getCharsetName()
-  {
-    return this.charsetName;
-  }
+	public Object encode(Object object) throws UnsupportedEncodingException {
+		byte[] byteArray = null;
+		try {
+			if (object instanceof String string) {
+				byteArray = string.getBytes(getCharsetName());
+			} else {
+				byteArray = (byte[]) object;
+			}
+			return encodeHex(byteArray);
+		} catch (ClassCastException e) {
+			log.warn("{}: EXCEPTION IN ENCODING ::{}", apiName + this.systemMilliseconds, e.getMessage());
+		}
 
-  public String toString()
-  {
-    return super.toString() + "[charsetName=" + this.charsetName + "]";
-  }
+		return byteArray;
+	}
+
+	public String getCharsetName() {
+		return this.charsetName;
+	}
+
+	public String toString() {
+		return super.toString() + "[charsetName=" + this.charsetName + "]";
+	}
 }

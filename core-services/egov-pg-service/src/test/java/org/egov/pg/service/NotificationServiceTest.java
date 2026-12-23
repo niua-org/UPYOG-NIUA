@@ -14,18 +14,17 @@ import org.egov.pg.web.models.TransactionRequest;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.mockito.InjectMocks;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnitRunner;
 
-import java.math.BigDecimal;
+import java.lang.reflect.Method;
 import java.util.List;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
+import static junit.framework.TestCase.assertEquals;
+import static junit.framework.TestCase.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -35,194 +34,377 @@ public class NotificationServiceTest {
 
     @Mock
     private AppProperties appProperties;
-
     @Mock
     private NotificationUtil notificationUtil;
 
-    @InjectMocks
     private NotificationService notificationService;
-
-    private RequestInfo systemRequestInfo;
-    private RequestInfo citizenRequestInfo;
 
     @Before
     public void setUp() {
-        systemRequestInfo = RequestInfo.builder()
-                .userInfo(User.builder().type("SYSTEM").mobileNumber("9999999999").build())
-                .build();
-        citizenRequestInfo = RequestInfo.builder()
-                .userInfo(User.builder().type("CITIZEN").mobileNumber("8888888888").build())
-                .build();
-        when(appProperties.getIsSMSEnable()).thenReturn(true);
-        when(appProperties.getNotificationHost()).thenReturn("https://host/");
-        when(appProperties.getApplicationPayLink()).thenReturn("/pay/$tenantId/$businessService/$consumerCode");
+        notificationService = new NotificationService(appProperties, notificationUtil);
     }
 
     @Test
-    public void smsNotificationSendsWhenSystemUser() {
-        Transaction transaction = Transaction.builder()
-                .tenantId("pb")
-                .txnAmount("100")
-                .consumerCode("PT-1")
-                .txnId("TXN-1")
-                .txnStatus(Transaction.TxnStatusEnum.SUCCESS)
-                .txnStatusMsg("ok")
-                .user(org.egov.pg.web.models.User.builder().mobileNumber("7777777777").build())
-                .build();
-        TransactionRequest request = new TransactionRequest(systemRequestInfo, transaction);
-        when(notificationUtil.getLocalizationMessages(anyString(), any(), anyString())).thenReturn("{}");
-        when(notificationUtil.getCustomizedMsg(anyString(), anyString())).thenReturn("Paid {amount} for {consumerCode}");
-
+    public void smsNotificationSkipsWhenUserInfoNullTest() {
+        when(appProperties.getIsSMSEnable()).thenReturn(true);
+        TransactionRequest request = sampleRequest();
+        request.getRequestInfo().setUserInfo(null);
         notificationService.smsNotification(request, "topic");
+        verify(notificationUtil, never()).sendSMS(any());
+    }
 
+    @Test
+    public void smsNotificationSkipsWhenUserNotSystemTest() {
+        when(appProperties.getIsSMSEnable()).thenReturn(true);
+        TransactionRequest request = sampleRequest();
+        request.getRequestInfo().getUserInfo().setType("CITIZEN");
+        notificationService.smsNotification(request, "topic");
+        verify(notificationUtil, never()).sendSMS(any());
+    }
+
+    @Test
+    public void smsNotificationSkipsWhenDisabledTest() {
+        when(appProperties.getIsSMSEnable()).thenReturn(false);
+        notificationService.smsNotification(sampleRequest(), "topic");
+        verify(notificationUtil, never()).sendSMS(any());
+    }
+
+    @Test
+    public void smsNotificationSkipsSendWhenMessageListEmptyTest() {
+        when(appProperties.getIsSMSEnable()).thenReturn(true);
+        when(notificationUtil.getLocalizationMessages(anyString(), any(), anyString())).thenReturn("{}");
+        when(notificationUtil.getCustomizedMsg(anyString(), anyString())).thenReturn(null);
+        notificationService.smsNotification(sampleRequest(), "topic");
+        verify(notificationUtil, never()).sendSMS(any());
+    }
+
+    @Test
+    public void smsNotificationSendsWhenSystemUserTest() {
+        when(appProperties.getIsSMSEnable()).thenReturn(true);
+        when(notificationUtil.getLocalizationMessages(anyString(), any(), anyString())).thenReturn("{}");
+        when(notificationUtil.getCustomizedMsg(anyString(), anyString())).thenReturn("Paid {amount}");
+
+        notificationService.smsNotification(sampleRequest(), "pg-success");
+
+        ArgumentCaptor<List> captor = ArgumentCaptor.forClass(List.class);
+        verify(notificationUtil).sendSMS(captor.capture());
+        assertEquals(1, captor.getValue().size());
+    }
+
+    @Test
+    public void getSmsRequestSkipsBlankMessageTest() {
+        when(notificationUtil.getLocalizationMessages(anyString(), any(), anyString())).thenReturn("{}");
+        when(notificationUtil.getCustomizedMsg(anyString(), anyString())).thenReturn("   ");
+        assertTrue(notificationService.getSmsRequest(sampleRequest(), "topic").isEmpty());
+    }
+
+    @Test
+    public void getSmsRequestBuildsMessageTest() {
+        when(notificationUtil.getLocalizationMessages(anyString(), any(), anyString())).thenReturn("{}");
+        when(notificationUtil.getCustomizedMsg(anyString(), anyString())).thenReturn("ok");
+
+        List<SMSRequest> requests = notificationService.getSmsRequest(sampleRequest(), "topic");
+        assertEquals(1, requests.size());
+        assertEquals("9999999999", requests.get(0).getMobileNumber());
+    }
+
+    @Test
+    public void getFinalMessageWithoutPlaceholdersTest() throws Exception {
+        when(notificationUtil.getLocalizationMessages(anyString(), any(), anyString())).thenReturn("{}");
+        when(notificationUtil.getCustomizedMsg(anyString(), anyString())).thenReturn("plain text");
+        assertEquals("plain text", invokeGetFinalMessage(sampleRequest(), "FAILURE", "topic"));
+    }
+
+    @Test
+    public void getFinalMessageReturnsNullWhenTemplateMissingTest() throws Exception {
+        when(notificationUtil.getLocalizationMessages(anyString(), any(), anyString())).thenReturn("{}");
+        when(notificationUtil.getCustomizedMsg(anyString(), anyString())).thenReturn(null);
+        assertEquals(null, invokeGetFinalMessage(sampleRequest(), "FAILURE", "missing-topic"));
+    }
+
+    @Test
+    public void getFinalMessageReplacesAllPlaceholdersTest() throws Exception {
+        when(appProperties.getNotificationHost()).thenReturn("http://notify/");
+        when(appProperties.getApplicationPayLink()).thenReturn("pay/$consumerCode/$tenantId/$businessService");
+        when(notificationUtil.getLocalizationMessages(anyString(), any(), anyString())).thenReturn("{}");
+        when(notificationUtil.getBusinessService(any())).thenReturn("PT");
+        when(notificationUtil.getShortnerURL(anyString())).thenReturn("http://short/url");
+
+        String template = "Amt {amount} code {consumerCode} id {txnId} reason {Payment failure reason} link {payment link}";
+        when(notificationUtil.getCustomizedMsg(anyString(), anyString())).thenReturn(template);
+
+        String result = invokeGetFinalMessage(sampleRequest(), "SUCCESS", "topic");
+        assertTrue(result.contains("100"));
+        assertTrue(result.contains("CC001"));
+        assertTrue(result.contains("TXN1"));
+        assertTrue(result.contains("failed-msg"));
+        assertTrue(result.contains("http://short/url"));
+    }
+
+    private String invokeGetFinalMessage(TransactionRequest request, String status, String topic) throws Exception {
+        Method method = NotificationService.class.getDeclaredMethod("getFinalMessage", TransactionRequest.class, String.class, String.class);
+        method.setAccessible(true);
+        return (String) method.invoke(notificationService, request, status, topic);
+    }
+
+    @Test
+    public void refundInitiateSmsNotificationSkipsWhenSmsNullOrDisabledTest() {
+        when(appProperties.getIsSMSEnable()).thenReturn(null);
+        notificationService.refundInitiateSmsNotification(sampleRefundRequest(), "topic");
+        when(appProperties.getIsSMSEnable()).thenReturn(false);
+        notificationService.refundInitiateSmsNotification(sampleRefundRequest(), "topic");
+        verify(notificationUtil, never()).sendSMS(any());
+    }
+
+    @Test
+    public void refundInitiateSmsNotificationSkipsWhenMessageMissingTest() {
+        when(appProperties.getIsSMSEnable()).thenReturn(true);
+        when(notificationUtil.getLocalizationMessages(anyString(), any(), anyString())).thenReturn("{}");
+        when(notificationUtil.getCustomizedMsgByNotificationType(anyString(), anyString(), anyString()))
+                .thenReturn(null);
+        notificationService.refundInitiateSmsNotification(sampleRefundRequest(), "topic");
+        verify(notificationUtil, never()).sendSMS(any());
+    }
+
+    @Test
+    public void refundSuccessSmsNotificationSkipsWhenSmsNullUserOrMessageTest() {
+        when(appProperties.getIsSMSEnable()).thenReturn(null);
+        notificationService.refundSuccessSmsNotification(samplePaymentRequest(), "topic");
+
+        when(appProperties.getIsSMSEnable()).thenReturn(true);
+        CollectionPaymentRequest request = samplePaymentRequest();
+        request.getRequestInfo().getUserInfo().setType("CITIZEN");
+        notificationService.refundSuccessSmsNotification(request, "topic");
+
+        request.getRequestInfo().getUserInfo().setType("SYSTEM");
+        when(notificationUtil.getLocalizationMessages(anyString(), any(), anyString())).thenReturn("{}");
+        when(notificationUtil.getCustomizedMsgByNotificationType(anyString(), anyString(), anyString()))
+                .thenReturn(null);
+        notificationService.refundSuccessSmsNotification(request, "topic");
+        verify(notificationUtil, never()).sendSMS(any());
+    }
+
+    @Test
+    public void refundInitiateSmsNotificationSkipsWhenUserInfoNullTest() {
+        when(appProperties.getIsSMSEnable()).thenReturn(true);
+        RefundRequest request = sampleRefundRequest();
+        request.getRequestInfo().setUserInfo(null);
+        notificationService.refundInitiateSmsNotification(request, "topic");
+        verify(notificationUtil, never()).sendSMS(any());
+    }
+
+    @Test
+    public void refundInitiateSmsNotificationSkipsWhenRequestInfoNullTest() {
+        when(appProperties.getIsSMSEnable()).thenReturn(true);
+        RefundRequest request = new RefundRequest();
+        request.setRefund(Refund.builder().build());
+        notificationService.refundInitiateSmsNotification(request, "topic");
+        verify(notificationUtil, never()).sendSMS(any());
+    }
+
+    @Test
+    public void refundSuccessSmsNotificationSkipsWhenUserInfoNullTest() {
+        when(appProperties.getIsSMSEnable()).thenReturn(true);
+        CollectionPaymentRequest request = samplePaymentRequest();
+        request.getRequestInfo().setUserInfo(null);
+        notificationService.refundSuccessSmsNotification(request, "payment-refund");
+        verify(notificationUtil, never()).sendSMS(any());
+    }
+
+    @Test
+    public void refundSuccessSmsNotificationSkipsWhenUserTypeNullTest() {
+        when(appProperties.getIsSMSEnable()).thenReturn(true);
+        CollectionPaymentRequest request = samplePaymentRequest();
+        request.getRequestInfo().getUserInfo().setType(null);
+        notificationService.refundSuccessSmsNotification(request, "payment-refund");
+        verify(notificationUtil, never()).sendSMS(any());
+    }
+
+    @Test
+    public void refundSuccessSmsNotificationSkipsWhenRequestInfoNullTest() {
+        when(appProperties.getIsSMSEnable()).thenReturn(true);
+        CollectionPaymentRequest request = CollectionPaymentRequest.builder()
+                .payment(CollectionPayment.builder().mobileNumber("9").build())
+                .build();
+        notificationService.refundSuccessSmsNotification(request, "topic");
+        verify(notificationUtil, never()).sendSMS(any());
+    }
+
+    @Test
+    public void getRefundSuccessSmsRequestBlankMessageTest() {
+        when(notificationUtil.getLocalizationMessages(anyString(), any(), anyString())).thenReturn("{}");
+        when(notificationUtil.getCustomizedMsgByNotificationType(anyString(), anyString(), anyString()))
+                .thenReturn("");
+        assertTrue(notificationService.getRefundSuccessSmsRequest(samplePaymentRequest(), "topic").isEmpty());
+    }
+
+    @Test
+    public void getRefundSuccessSmsRequestBlankMobileNumberTest() {
+        when(notificationUtil.getLocalizationMessages(anyString(), any(), anyString())).thenReturn("{}");
+        when(notificationUtil.getCustomizedMsgByNotificationType(anyString(), anyString(), anyString()))
+                .thenReturn("Refund ok");
+        CollectionPaymentRequest request = samplePaymentRequest();
+        request.getPayment().setMobileNumber("");
+        assertTrue(notificationService.getRefundSuccessSmsRequest(request, "topic").isEmpty());
+    }
+
+    @Test
+    public void refundSuccessSmsNotificationSkipsWhenMobileBlankTest() {
+        when(appProperties.getIsSMSEnable()).thenReturn(true);
+        when(notificationUtil.getLocalizationMessages(anyString(), any(), anyString())).thenReturn("{}");
+        when(notificationUtil.getCustomizedMsgByNotificationType(anyString(), anyString(), anyString()))
+                .thenReturn("Refund ok");
+        CollectionPaymentRequest request = samplePaymentRequest();
+        request.getPayment().setMobileNumber(null);
+        notificationService.refundSuccessSmsNotification(request, "payment-refund");
+        verify(notificationUtil, never()).sendSMS(any());
+    }
+
+    @Test
+    public void getRefundFinalMessageReplacesFailureReasonTest() throws Exception {
+        when(notificationUtil.getLocalizationMessages(anyString(), any(), anyString())).thenReturn("{}");
+        when(notificationUtil.getCustomizedMsgByNotificationType(anyString(), anyString(), anyString()))
+                .thenReturn("failed {Refund failure reason}");
+        RefundRequest request = sampleRefundRequest();
+        request.getRefund().setGatewayStatusMsg("gateway-msg");
+        java.lang.reflect.Method method = NotificationService.class.getDeclaredMethod(
+                "getRefundFinalMessage", RefundRequest.class, String.class, String.class);
+        method.setAccessible(true);
+        String msg = (String) method.invoke(notificationService, request, "FAILURE", "topic");
+        assertTrue(msg.contains("gateway-msg"));
+    }
+
+    @Test
+    public void refundInitiateSmsNotificationSkipsCitizenUserTest() {
+        when(appProperties.getIsSMSEnable()).thenReturn(true);
+        RefundRequest refundRequest = sampleRefundRequest();
+        refundRequest.getRequestInfo().getUserInfo().setType("CITIZEN");
+        notificationService.refundInitiateSmsNotification(refundRequest, "topic");
+        verify(notificationUtil, never()).sendSMS(any());
+    }
+
+    @Test
+    public void refundInitiateSmsNotificationSendsWhenSystemUserTest() {
+        when(appProperties.getIsSMSEnable()).thenReturn(true);
+        when(notificationUtil.getLocalizationMessages(anyString(), any(), anyString())).thenReturn("{}");
+        when(notificationUtil.getCustomizedMsgByNotificationType(anyString(), anyString(), anyString()))
+                .thenReturn("Refund {amount} for {txnId}");
+
+        RefundRequest refundRequest = sampleRefundRequest();
+        notificationService.refundInitiateSmsNotification(refundRequest, "update-refund");
         verify(notificationUtil).sendSMS(any());
     }
 
     @Test
-    public void smsNotificationSkippedForCitizen() {
-        Transaction transaction = Transaction.builder()
-                .txnStatus(Transaction.TxnStatusEnum.SUCCESS)
-                .user(org.egov.pg.web.models.User.builder().mobileNumber("7777777777").build())
-                .build();
-        TransactionRequest request = new TransactionRequest(citizenRequestInfo, transaction);
-
-        notificationService.smsNotification(request, "topic");
-
-        verify(notificationUtil, never()).sendSMS(any());
+    public void refundSuccessSmsNotificationSendsWhenSystemUserTest() {
+        when(appProperties.getIsSMSEnable()).thenReturn(true);
+        when(notificationUtil.getLocalizationMessages(anyString(), any(), anyString())).thenReturn("{}");
+        when(notificationUtil.getCustomizedMsgByNotificationType(anyString(), anyString(), anyString()))
+                .thenReturn("Refund done {amount} {txnId}");
+        notificationService.refundSuccessSmsNotification(samplePaymentRequest(), "payment-refund");
+        verify(notificationUtil).sendSMS(any());
     }
 
     @Test
-    public void smsNotificationSkippedWhenSmsDisabled() {
+    public void getPaymentRefundFinalMessageMissingTemplateTest() throws Exception {
+        when(notificationUtil.getLocalizationMessages(anyString(), any(), anyString())).thenReturn("{}");
+        when(notificationUtil.getCustomizedMsgByNotificationType(anyString(), anyString(), anyString()))
+                .thenReturn(null);
+        java.lang.reflect.Method method = NotificationService.class.getDeclaredMethod(
+                "getPaymentRefundFinalMessage", CollectionPaymentRequest.class, String.class);
+        method.setAccessible(true);
+        assertEquals(null, method.invoke(notificationService, samplePaymentRequest(), "topic"));
+    }
+
+    @Test
+    public void refundSuccessSmsNotificationSkipsWhenDisabledTest() {
         when(appProperties.getIsSMSEnable()).thenReturn(false);
-        TransactionRequest request = new TransactionRequest(systemRequestInfo,
-                Transaction.builder().txnStatus(Transaction.TxnStatusEnum.SUCCESS).build());
-
-        notificationService.smsNotification(request, "topic");
-
+        notificationService.refundSuccessSmsNotification(samplePaymentRequest(), "payment-refund");
         verify(notificationUtil, never()).sendSMS(any());
     }
 
     @Test
-    public void getSmsRequestReplacesPlaceholdersIncludingPaymentLink() {
-        Transaction transaction = Transaction.builder()
-                .tenantId("pb")
-                .txnAmount("150")
-                .consumerCode("PT-99")
-                .txnId("TXN-99")
-                .txnStatus(Transaction.TxnStatusEnum.FAILURE)
-                .txnStatusMsg("declined")
-                .user(org.egov.pg.web.models.User.builder().mobileNumber("6666666666").build())
-                .build();
-        TransactionRequest request = new TransactionRequest(systemRequestInfo, transaction);
-        when(notificationUtil.getLocalizationMessages(eq("pb"), any(), anyString())).thenReturn("{}");
-        when(notificationUtil.getCustomizedMsg(anyString(), anyString()))
-                .thenReturn("Pay {amount} {consumerCode} {txnId} {Payment failure reason} {payment link}");
-        when(notificationUtil.getBusinessService(request)).thenReturn("PT");
-        when(notificationUtil.getShortnerURL(anyString())).thenReturn("https://short/pay");
-
-        List<SMSRequest> smsRequests = notificationService.getSmsRequest(request, "topic");
-
-        assertEquals(1, smsRequests.size());
-        String message = smsRequests.get(0).getMessage();
-        assertTrue(message.contains("150"));
-        assertTrue(message.contains("PT-99"));
-        assertTrue(message.contains("TXN-99"));
-        assertTrue(message.contains("declined"));
-        assertTrue(message.contains("https://short/pay"));
+    public void getRefundFinalMessageSkipsFailureReasonWhenNullTest() throws Exception {
+        when(notificationUtil.getLocalizationMessages(anyString(), any(), anyString())).thenReturn("{}");
+        when(notificationUtil.getCustomizedMsgByNotificationType(anyString(), anyString(), anyString()))
+                .thenReturn("msg {Refund failure reason}");
+        RefundRequest request = sampleRefundRequest();
+        request.getRefund().setGatewayStatusMsg(null);
+        java.lang.reflect.Method method = NotificationService.class.getDeclaredMethod(
+                "getRefundFinalMessage", RefundRequest.class, String.class, String.class);
+        method.setAccessible(true);
+        String msg = (String) method.invoke(notificationService, request, "SUCCESS", "topic");
+        assertTrue(msg.contains("{Refund failure reason}"));
     }
 
     @Test
-    public void getSmsRequestReturnsEmptyWhenNoTemplate() {
-        TransactionRequest request = new TransactionRequest(systemRequestInfo,
-                Transaction.builder()
-                        .txnStatus(Transaction.TxnStatusEnum.SUCCESS)
-                        .user(org.egov.pg.web.models.User.builder().mobileNumber("6666666666").build())
-                        .build());
-        assertTrue(notificationService.getSmsRequest(request, "topic").isEmpty());
+    public void getRefundInitiateSmsRequestBlankMobileTest() {
+        when(notificationUtil.getLocalizationMessages(anyString(), any(), anyString())).thenReturn("{}");
+        when(notificationUtil.getCustomizedMsgByNotificationType(anyString(), anyString(), anyString()))
+                .thenReturn("msg");
+        RefundRequest request = sampleRefundRequest();
+        request.getRequestInfo().getUserInfo().setMobileNumber(null);
+        assertTrue(notificationService.getRefundInitiateSmsRequest(request, "topic").isEmpty());
     }
 
     @Test
-    public void refundInitiateSmsNotificationSendsForSystemUser() {
-        Refund refund = Refund.builder()
-                .tenantId("pb")
-                .refundId("RF-1")
-                .refundAmount(new BigDecimal("50"))
-                .status(Refund.RefundStatusEnum.INITIATED)
-                .gatewayStatusMsg("pending")
-                .build();
-        RefundRequest refundRequest = new RefundRequest();
-        refundRequest.setRequestInfo(systemRequestInfo);
-        refundRequest.setRefund(refund);
+    public void getRefundInitiateSmsRequestTest() {
         when(notificationUtil.getLocalizationMessages(anyString(), any(), anyString())).thenReturn("{}");
         when(notificationUtil.getCustomizedMsgByNotificationType(anyString(), anyString(), anyString()))
                 .thenReturn("Refund {amount} {txnId} {Refund failure reason}");
-
-        notificationService.refundInitiateSmsNotification(refundRequest, "refund-topic");
-
-        verify(notificationUtil).sendSMS(any());
+        List<SMSRequest> requests = notificationService.getRefundInitiateSmsRequest(sampleRefundRequest(), "topic");
+        assertEquals(1, requests.size());
     }
 
     @Test
-    public void getRefundInitiateSmsRequestSkipsBlankMobile() {
-        Refund refund = Refund.builder()
-                .tenantId("pb")
-                .refundId("RF-2")
-                .refundAmount(BigDecimal.TEN)
-                .status(Refund.RefundStatusEnum.INITIATED)
-                .build();
-        RefundRequest refundRequest = new RefundRequest();
-        refundRequest.setRequestInfo(RequestInfo.builder()
-                .userInfo(User.builder().type("SYSTEM").mobileNumber("").build())
-                .build());
-        refundRequest.setRefund(refund);
+    public void getRefundSuccessSmsRequestTest() {
         when(notificationUtil.getLocalizationMessages(anyString(), any(), anyString())).thenReturn("{}");
         when(notificationUtil.getCustomizedMsgByNotificationType(anyString(), anyString(), anyString()))
-                .thenReturn("Refund {amount}");
-
-        assertTrue(notificationService.getRefundInitiateSmsRequest(refundRequest, "t").isEmpty());
-    }
-
-    @Test
-    public void refundSuccessSmsNotificationSendsForSystemUser() {
-        CollectionPayment payment = CollectionPayment.builder()
-                .tenantId("pb")
-                .totalAmountPaid(new BigDecimal("75"))
-                .transactionNumber("TXN-75")
-                .mobileNumber("5555555555")
-                .build();
-        CollectionPaymentRequest paymentRequest = CollectionPaymentRequest.builder()
-                .requestInfo(systemRequestInfo)
-                .payment(payment)
-                .build();
-        when(notificationUtil.getLocalizationMessages(anyString(), any(), anyString())).thenReturn("{}");
-        when(notificationUtil.getCustomizedMsgByNotificationType(anyString(), eq("SUCCESS"), anyString()))
-                .thenReturn("Refunded {amount} for {txnId}");
-
-        notificationService.refundSuccessSmsNotification(paymentRequest, "success-topic");
-
-        verify(notificationUtil).sendSMS(any());
-    }
-
-    @Test
-    public void getRefundSuccessSmsRequestBuildsMessage() {
-        CollectionPayment payment = CollectionPayment.builder()
-                .tenantId("pb")
-                .totalAmountPaid(new BigDecimal("80"))
-                .transactionNumber("TXN-80")
-                .mobileNumber("4444444444")
-                .build();
-        CollectionPaymentRequest paymentRequest = CollectionPaymentRequest.builder()
-                .requestInfo(systemRequestInfo)
-                .payment(payment)
-                .build();
-        when(notificationUtil.getLocalizationMessages(anyString(), any(), anyString())).thenReturn("{}");
-        when(notificationUtil.getCustomizedMsgByNotificationType(anyString(), eq("SUCCESS"), anyString()))
-                .thenReturn("Done {amount} {txnId}");
-
-        List<SMSRequest> requests = notificationService.getRefundSuccessSmsRequest(paymentRequest, "t");
-
+                .thenReturn("Paid {amount} txn {txnId}");
+        List<SMSRequest> requests = notificationService.getRefundSuccessSmsRequest(samplePaymentRequest(), "topic");
         assertEquals(1, requests.size());
-        assertTrue(requests.get(0).getMessage().contains("80"));
-        assertTrue(requests.get(0).getMessage().contains("TXN-80"));
+    }
+
+    private RefundRequest sampleRefundRequest() {
+        RequestInfo requestInfo = new RequestInfo();
+        requestInfo.setUserInfo(User.builder().type("SYSTEM").mobileNumber("9999999999").build());
+        Refund refund = Refund.builder()
+                .tenantId("pb")
+                .refundId("RF-1")
+                .status(Refund.RefundStatusEnum.SUCCESS)
+                .refundAmount(new java.math.BigDecimal("10"))
+                .gatewayStatusMsg("reason")
+                .build();
+        return new RefundRequest(requestInfo, refund);
+    }
+
+    private CollectionPaymentRequest samplePaymentRequest() {
+        RequestInfo requestInfo = new RequestInfo();
+        requestInfo.setUserInfo(User.builder().type("SYSTEM").build());
+        CollectionPayment payment = CollectionPayment.builder()
+                .tenantId("pb")
+                .mobileNumber("9999999999")
+                .totalAmountPaid(new java.math.BigDecimal("100"))
+                .transactionNumber("TXN-1")
+                .build();
+        return CollectionPaymentRequest.builder().requestInfo(requestInfo).payment(payment).build();
+    }
+
+    private TransactionRequest sampleRequest() {
+        org.egov.pg.web.models.User user = org.egov.pg.web.models.User.builder()
+                .name("Citizen").mobileNumber("9999999999").tenantId("pb.amritsar").build();
+        Transaction transaction = Transaction.builder()
+                .txnId("TXN1")
+                .txnAmount("100")
+                .consumerCode("CC001")
+                .txnStatus(Transaction.TxnStatusEnum.FAILURE)
+                .txnStatusMsg("failed-msg")
+                .tenantId("pb.amritsar")
+                .user(user)
+                .billId("BILL1")
+                .build();
+        RequestInfo requestInfo = new RequestInfo();
+        requestInfo.setUserInfo(User.builder().type("SYSTEM").build());
+        return TransactionRequest.builder().requestInfo(requestInfo).transaction(transaction).build();
     }
 }

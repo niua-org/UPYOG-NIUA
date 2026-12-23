@@ -158,8 +158,10 @@ public class NttdataGateway implements Gateway {
 			serverResp = AipayService.getAtomTokenId(merchantId, encryptedData,MERCHANT_PATH_ATOM);
 			//serverResp="merchId";
 			System.out.println("serverResp Result------: " + serverResp);
-			System.out.println("serverResp Length------: " + serverResp.length());
-			System.out.println("serverResp Condition---: " + serverResp.startsWith("merchId"));
+			if (serverResp != null) {
+				System.out.println("serverResp Length------: " + serverResp.length());
+				System.out.println("serverResp Condition---: " + serverResp.startsWith("merchId"));
+			}
 
 			if ((serverResp != null) && (serverResp.startsWith("merchId"))) {
 				decryptResponse = serverResp.split("\\&encData=")[1];
@@ -259,8 +261,10 @@ public class NttdataGateway implements Gateway {
 				serverResp = AipayService.getTransactionStatus(merchantId, encryptedData,MERCHANT_PATH_STATUS);
 				//serverResp="merchId";
 				System.out.println("serverResp Result------: " + serverResp);
-				System.out.println("serverResp Length------: " + serverResp.length());
-				System.out.println("serverResp Condition---: " + serverResp.startsWith("encData"));
+				if (serverResp != null) {
+					System.out.println("serverResp Length------: " + serverResp.length());
+					System.out.println("serverResp Condition---: " + serverResp.startsWith("encData"));
+				}
 
 				if ((serverResp != null) && (serverResp.startsWith("encData"))) {
 					decryptResponsee = serverResp.split("\\&merchId=")[0];

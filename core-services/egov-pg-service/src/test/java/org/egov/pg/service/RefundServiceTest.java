@@ -32,6 +32,7 @@ import java.util.Map;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
@@ -120,6 +121,143 @@ public class RefundServiceTest {
     public void getRefundTransactionDbError() {
         when(refundRepository.fetchRefundTransactions(any())).thenThrow(new TransientDataAccessResourceException("db"));
         refundService.getRefundTransaction(RefundCriteria.builder().build());
+    }
+
+    @Test
+    public void initiateRefundNullRequestUserSetsAuditTest() {
+        Refund refund = Refund.builder()
+                .originalTxnId("TXN-1")
+                .status(RefundStatusEnum.INITIATED)
+                .build();
+        RequestInfo noUser = RequestInfo.builder().build();
+        RefundRequest refundRequest = new RefundRequest(noUser, refund);
+        when(gatewayService.initiateRefund(refund)).thenReturn(Refund.builder().status(RefundStatusEnum.FAILURE).build());
+        refundService.initiateRefund(refundRequest);
+    }
+
+    @Test
+    public void updateRefundTransactionGatewayNullReturnsEmpty() {
+        Refund current = Refund.builder().refundId("RF-3").refundAmount(BigDecimal.TEN).gateway("PAYTM").build();
+        Map<String, String> params = Collections.singletonMap("refundId", "RF-3");
+        when(refundValidator.validateUpdateRefundTransaction(params)).thenReturn(current);
+        when(refundValidator.skipGateway(current)).thenReturn(false);
+        when(gatewayService.getRefundLiveStatus(current)).thenReturn(null);
+
+        assertTrue(refundService.updateRefundTransaction(requestInfo, params).isEmpty());
+    }
+
+    @Test
+    public void updateRefundTransactionSuccessTriggersPaymentRefund() {
+        Refund current = Refund.builder().refundId("RF-4").refundAmount(BigDecimal.TEN).gateway("PAYTM").build();
+        Refund gatewayRefund = Refund.builder()
+                .refundId("RF-4")
+                .originalTxnId("TXN-44")
+                .status(RefundStatusEnum.SUCCESS)
+                .refundAmount(BigDecimal.TEN)
+                .build();
+        Map<String, String> params = Collections.singletonMap("refundId", "RF-4");
+        when(refundValidator.validateUpdateRefundTransaction(params)).thenReturn(current);
+        when(refundValidator.skipGateway(current)).thenReturn(false);
+        when(gatewayService.getRefundLiveStatus(current)).thenReturn(gatewayRefund);
+        Transaction txn = Transaction.builder().txnId("TXN-44").build();
+        when(transactionRepository.fetchTransactions(any(TransactionCriteria.class)))
+                .thenReturn(Collections.singletonList(txn));
+
+        List<Refund> updated = refundService.updateRefundTransaction(requestInfo, params);
+        assertEquals(1, updated.size());
+        verify(paymentsService).refundTransaction(any());
+    }
+
+    @Test
+    public void updateRefundTransactionSuccessWithoutMatchingTxn() {
+        Refund current = Refund.builder().refundId("RF-5").refundAmount(BigDecimal.TEN).gateway("PAYTM").build();
+        Refund gatewayRefund = Refund.builder()
+                .originalTxnId("TXN-55")
+                .status(RefundStatusEnum.SUCCESS)
+                .build();
+        when(refundValidator.validateUpdateRefundTransaction(any())).thenReturn(current);
+        when(refundValidator.skipGateway(current)).thenReturn(false);
+        when(gatewayService.getRefundLiveStatus(current)).thenReturn(gatewayRefund);
+        when(transactionRepository.fetchTransactions(any(TransactionCriteria.class))).thenReturn(Collections.emptyList());
+
+        assertEquals(1, refundService.updateRefundTransaction(requestInfo, params("RF-5")).size());
+        verify(paymentsService, never()).refundTransaction(any());
+    }
+
+    @Test
+    public void updateRefundTransactionSuccessWithoutMatchingTxnNullList() {
+        Refund current = Refund.builder().refundId("RF-5B").refundAmount(BigDecimal.TEN).gateway("PAYTM").build();
+        Refund gatewayRefund = Refund.builder().originalTxnId("TXN-55B").status(RefundStatusEnum.SUCCESS).build();
+        when(refundValidator.validateUpdateRefundTransaction(any())).thenReturn(current);
+        when(refundValidator.skipGateway(current)).thenReturn(false);
+        when(gatewayService.getRefundLiveStatus(current)).thenReturn(gatewayRefund);
+        when(transactionRepository.fetchTransactions(any(TransactionCriteria.class))).thenReturn(null);
+
+        assertEquals(1, refundService.updateRefundTransaction(requestInfo, params("RF-5B")).size());
+        verify(paymentsService, never()).refundTransaction(any());
+    }
+
+    @Test
+    public void updateRefundTransactionSuccessWithExistingAuditDetails() {
+        Refund current = Refund.builder().refundId("RF-9").refundAmount(BigDecimal.TEN).gateway("PAYTM").build();
+        Refund gatewayRefund = Refund.builder().originalTxnId("TXN-99").status(RefundStatusEnum.SUCCESS).build();
+        when(refundValidator.validateUpdateRefundTransaction(any())).thenReturn(current);
+        when(refundValidator.skipGateway(current)).thenReturn(false);
+        when(gatewayService.getRefundLiveStatus(current)).thenReturn(gatewayRefund);
+        org.egov.pg.models.AuditDetails existing = org.egov.pg.models.AuditDetails.builder().createdBy("u1").build();
+        Transaction txn = Transaction.builder().txnId("TXN-99").auditDetails(existing).build();
+        when(transactionRepository.fetchTransactions(any(TransactionCriteria.class)))
+                .thenReturn(Collections.singletonList(txn));
+
+        refundService.updateRefundTransaction(requestInfo, params("RF-9"));
+        verify(paymentsService).refundTransaction(any());
+    }
+
+    @Test
+    public void updateRefundTransactionNullRequestUserAuditTest() {
+        RequestInfo noUser = RequestInfo.builder().build();
+        Refund current = Refund.builder().refundId("RF-8").refundAmount(BigDecimal.TEN).gateway("PAYTM").build();
+        Refund gatewayRefund = Refund.builder().originalTxnId("TXN-88").status(RefundStatusEnum.SUCCESS).build();
+        when(refundValidator.validateUpdateRefundTransaction(any())).thenReturn(current);
+        when(refundValidator.skipGateway(current)).thenReturn(false);
+        when(gatewayService.getRefundLiveStatus(current)).thenReturn(gatewayRefund);
+        when(transactionRepository.fetchTransactions(any(TransactionCriteria.class)))
+                .thenReturn(Collections.singletonList(Transaction.builder().txnId("TXN-88").build()));
+        refundService.updateRefundTransaction(noUser, params("RF-8"));
+    }
+
+    @Test
+    public void updateRefundTransactionSuccessCreatesAuditDetails() {
+        Refund current = Refund.builder().refundId("RF-6").refundAmount(BigDecimal.TEN).gateway("PAYTM").build();
+        Refund gatewayRefund = Refund.builder()
+                .originalTxnId("TXN-66")
+                .status(RefundStatusEnum.SUCCESS)
+                .build();
+        when(refundValidator.validateUpdateRefundTransaction(any())).thenReturn(current);
+        when(refundValidator.skipGateway(current)).thenReturn(false);
+        when(gatewayService.getRefundLiveStatus(current)).thenReturn(gatewayRefund);
+        Transaction txn = Transaction.builder().txnId("TXN-66").build();
+        when(transactionRepository.fetchTransactions(any(TransactionCriteria.class)))
+                .thenReturn(Collections.singletonList(txn));
+
+        refundService.updateRefundTransaction(requestInfo, params("RF-6"));
+        verify(paymentsService).refundTransaction(any());
+    }
+
+    private static Map<String, String> params(String refundId) {
+        return Collections.singletonMap("refundId", refundId);
+    }
+
+    @Test
+    public void updateRefundTransactionGatewayFailureSkipsPaymentRefund() {
+        Refund current = Refund.builder().refundId("RF-7").refundAmount(BigDecimal.TEN).gateway("PAYTM").build();
+        Refund gatewayRefund = Refund.builder().status(RefundStatusEnum.FAILURE).build();
+        when(refundValidator.validateUpdateRefundTransaction(any())).thenReturn(current);
+        when(refundValidator.skipGateway(current)).thenReturn(false);
+        when(gatewayService.getRefundLiveStatus(current)).thenReturn(gatewayRefund);
+
+        refundService.updateRefundTransaction(requestInfo, params("RF-7"));
+        verify(paymentsService, never()).refundTransaction(any());
     }
 
     @Test

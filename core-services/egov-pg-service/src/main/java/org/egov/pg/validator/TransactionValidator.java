@@ -1,7 +1,7 @@
 package org.egov.pg.validator;
 
 import static java.util.Objects.isNull;
-import static org.springframework.util.StringUtils.isEmpty;
+import static org.springframework.util.StringUtils.hasText;
 
 import java.math.BigDecimal;
 import java.util.HashMap;
@@ -78,8 +78,9 @@ public class TransactionValidator {
 
         Optional<String> optional = gatewayService.getTxnId(requestParams);
 
-        if (!optional.isPresent())
+        if (optional.isEmpty()) {
             throw new CustomException("MISSING_UPDATE_TXN_ID", "Cannot process request, missing transaction id");
+        }
 
         TransactionCriteria criteria = TransactionCriteria.builder()
                 .txnId(optional.get())
@@ -87,7 +88,6 @@ public class TransactionValidator {
 
         List<Transaction> statuses = transactionRepository.fetchTransactions(criteria);
 
-        //TODO Add to error queue
         if (statuses.isEmpty()) {
             throw new CustomException("TXN_UPDATE_NOT_FOUND", "Transaction not found");
         }
@@ -100,7 +100,7 @@ public class TransactionValidator {
     }
 
     public boolean shouldGenerateReceipt(Transaction prevStatus, Transaction newStatus) {
-        if(prevStatus.getTxnStatus().equals(Transaction.TxnStatusEnum.SUCCESS) && !isEmpty(prevStatus.getReceipt())) {
+        if (prevStatus.getTxnStatus().equals(Transaction.TxnStatusEnum.SUCCESS) && hasText(prevStatus.getReceipt())) {
             return false;
         }
 
@@ -153,7 +153,7 @@ public class TransactionValidator {
 
     private void isUserDetailPresent(TransactionRequest transactionRequest, Map<String, String> errorMap) {
         User user = transactionRequest.getRequestInfo().getUserInfo();
-        if (isNull(user) || isNull(user.getUuid()) || isEmpty(user.getName()) || isNull(user.getUserName()) ||
+        if (isNull(user) || isNull(user.getUuid()) || !hasText(user.getName()) || isNull(user.getUserName()) ||
                 isNull(user.getTenantId()) || isNull(user.getMobileNumber()))
             errorMap.put("INVALID_USER_DETAILS", "User UUID, Name, Username, Mobile Number and Tenant Id are " +
                     "mandatory");

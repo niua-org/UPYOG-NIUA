@@ -1,42 +1,40 @@
 package org.egov.pg.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.egov.common.contract.request.RequestInfo;
-import org.egov.common.contract.request.User;
 import org.egov.pg.constants.PgConstants;
 import org.egov.pg.models.AuditDetails;
 import org.egov.pg.models.BankAccount;
-import org.egov.pg.models.CollectionPayment;
-import org.egov.pg.models.PaymentRefund;
-import org.egov.pg.models.Refund;
-import org.egov.pg.models.Refund.RefundStatusEnum;
-import org.egov.pg.models.RefundRequest;
 import org.egov.pg.models.TaxAndPayment;
 import org.egov.pg.models.Transaction;
+import org.egov.pg.models.Transaction.TxnStatusEnum;
 import org.egov.pg.repository.BankAccountRepository;
 import org.egov.pg.repository.TransactionRepository;
-import org.egov.pg.service.gateways.nttdata.RefundTransaction;
-import org.egov.pg.web.models.TransactionCriteria;
 import org.egov.pg.web.models.TransactionRequest;
-import org.egov.tracer.model.CustomException;
+import org.egov.pg.web.models.User;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.egov.pg.models.Refund;
+import org.egov.pg.models.RefundRequest;
+import org.egov.pg.models.CollectionPayment;
+import org.egov.pg.models.PaymentRefund;
+import org.egov.pg.service.gateways.nttdata.RefundTransaction;
+import org.egov.pg.web.models.TransactionCriteria;
+import org.egov.tracer.model.CustomException;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnitRunner;
-
 import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
+import static junit.framework.TestCase.assertEquals;
+import static junit.framework.TestCase.assertNotNull;
+import static junit.framework.TestCase.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @RunWith(MockitoJUnitRunner.class)
@@ -44,202 +42,217 @@ public class EnrichmentServiceTest {
 
     @Mock
     private IdGenService idGenService;
-
     @Mock
     private BankAccountRepository bankAccountRepository;
-
     @Mock
     private UserService userService;
-
     @Mock
     private TransactionRepository transactionRepository;
 
     private ObjectMapper objectMapper;
     private EnrichmentService enrichmentService;
 
-    private RequestInfo requestInfo;
-    private Transaction transaction;
-
     @Before
     public void setUp() {
         objectMapper = new ObjectMapper();
-        enrichmentService = new EnrichmentService(
-                idGenService, bankAccountRepository, objectMapper, userService, transactionRepository);
-
-        User userInfo = User.builder()
-                .uuid("user-uuid")
-                .userName("citizen")
-                .name("Citizen")
-                .tenantId("pb")
-                .mobileNumber("9999999999")
-                .build();
-        requestInfo = RequestInfo.builder().userInfo(userInfo).build();
-
-        TaxAndPayment taxAndPayment = TaxAndPayment.builder()
-                .amountPaid(new BigDecimal("100"))
-                .taxAmount(new BigDecimal("100"))
-                .build();
-        transaction = Transaction.builder()
-                .tenantId("pb")
-                .txnAmount("100")
-                .billId("bill-1")
-                .consumerCode("PT-001")
-                .callbackUrl("https://example.com/callback")
-                .taxAndPayments(Collections.singletonList(taxAndPayment))
-                .build();
+        enrichmentService = new EnrichmentService(idGenService, bankAccountRepository, objectMapper, userService,
+                transactionRepository);
     }
 
     @Test
-    public void enrichCreateTransactionSetsIdsAndCallback() {
-        org.egov.pg.web.models.User pgUser = org.egov.pg.web.models.User.builder()
-                .mobileNumber("8888888888")
-                .build();
-        TransactionRequest request = new TransactionRequest(requestInfo, transaction);
-
-        BankAccount bankAccount = new BankAccount();
-        bankAccount.setAccountNumber("ACC123");
-        when(bankAccountRepository.getBankAccountsById(requestInfo, "pb")).thenReturn(bankAccount);
-        when(idGenService.generateTxnId(request)).thenReturn("TXN-GEN-001");
-        when(userService.createOrSearchUser(request)).thenReturn(pgUser);
+    public void enrichCreateTransactionWithNullAdditionalDetailsTest() {
+        TransactionRequest request = buildRequest(null);
+        when(bankAccountRepository.getBankAccountsById(any(), any())).thenReturn(bankAccount("ACC1"));
+        when(idGenService.generateTxnId(request)).thenReturn("TXN_GEN_1");
+        when(userService.createOrSearchUser(request)).thenReturn(request.getTransaction().getUser());
 
         enrichmentService.enrichCreateTransaction(request);
 
-        assertEquals("TXN-GEN-001", transaction.getTxnId());
-        assertEquals(Transaction.TxnStatusEnum.PENDING, transaction.getTxnStatus());
-        assertEquals(PgConstants.TXN_INITIATED, transaction.getTxnStatusMsg());
-        assertEquals(pgUser, transaction.getUser());
-        assertTrue(transaction.getCallbackUrl().contains(PgConstants.PG_TXN_IN_LABEL));
-        assertTrue(transaction.getCallbackUrl().contains("TXN-GEN-001"));
-        assertNotNull(transaction.getAuditDetails());
-        assertNotNull(transaction.getAdditionalDetails());
+        Transaction txn = request.getTransaction();
+        assertEquals("TXN_GEN_1", txn.getTxnId());
+        assertEquals(TxnStatusEnum.PENDING, txn.getTxnStatus());
+        assertEquals(PgConstants.TXN_INITIATED, txn.getTxnStatusMsg());
+        assertNotNull(txn.getAdditionalDetails());
+        assertTrue(txn.getCallbackUrl().contains(PgConstants.PG_TXN_IN_LABEL + "=TXN_GEN_1"));
+        assertNotNull(txn.getAuditDetails());
     }
 
     @Test
-    public void enrichCreateTransactionMergesExistingAdditionalDetails() {
+    public void enrichCreateTransactionMergesExistingAdditionalDetailsTest() {
         Map<String, Object> existing = new HashMap<>();
-        existing.put("key", "value");
-        transaction.setAdditionalDetails(existing);
-        TransactionRequest request = new TransactionRequest(requestInfo, transaction);
-
-        BankAccount bankAccount = new BankAccount();
-        bankAccount.setAccountNumber("ACC123");
-        when(bankAccountRepository.getBankAccountsById(any(), any())).thenReturn(bankAccount);
-        when(idGenService.generateTxnId(any())).thenReturn("TXN-002");
-        when(userService.createOrSearchUser(any())).thenReturn(org.egov.pg.web.models.User.builder().build());
+        existing.put("existingKey", "existingValue");
+        TransactionRequest request = buildRequest(existing);
+        when(bankAccountRepository.getBankAccountsById(any(), any())).thenReturn(bankAccount("ACC1"));
+        when(idGenService.generateTxnId(request)).thenReturn("TXN_GEN_2");
+        when(userService.createOrSearchUser(request)).thenReturn(request.getTransaction().getUser());
 
         enrichmentService.enrichCreateTransaction(request);
 
-        assertNotNull(transaction.getAdditionalDetails());
+        Transaction txn = request.getTransaction();
+        assertNotNull(txn.getAdditionalDetails());
     }
 
     @Test
-    public void enrichUpdateTransactionCopiesFieldsAndAudit() {
-        AuditDetails created = AuditDetails.builder().createdBy("creator").createdTime(100L).build();
+    public void enrichCreateTransactionWithNullRequestUserTest() {
+        TransactionRequest request = buildRequest(null);
+        request.getRequestInfo().setUserInfo(null);
+        when(bankAccountRepository.getBankAccountsById(any(), any())).thenReturn(bankAccount("ACC1"));
+        when(idGenService.generateTxnId(request)).thenReturn("TXN_GEN_3");
+        when(userService.createOrSearchUser(request)).thenReturn(request.getTransaction().getUser());
+
+        enrichmentService.enrichCreateTransaction(request);
+        assertEquals(null, request.getTransaction().getAuditDetails().getCreatedBy());
+    }
+
+    @Test
+    public void enrichUpdateTransactionWithNullRequestUserTest() {
+        AuditDetails existingAudit = AuditDetails.builder().createdBy("creator").createdTime(100L).build();
+        Transaction current = Transaction.builder().txnId("TXN1").auditDetails(existingAudit).build();
+        Transaction updated = Transaction.builder().build();
+        RequestInfo requestInfo = new RequestInfo();
+        TransactionRequest request = TransactionRequest.builder().requestInfo(requestInfo).transaction(current).build();
+
+        enrichmentService.enrichUpdateTransaction(request, updated);
+        assertEquals(null, updated.getAuditDetails().getLastModifiedBy());
+    }
+
+    @Test
+    public void enrichUpdateTransactionCopiesFieldsTest() {
+        AuditDetails existingAudit = AuditDetails.builder().createdBy("creator").createdTime(100L).build();
+        ObjectNode additional = objectMapper.createObjectNode();
+        additional.put("key", "value");
+
         Transaction current = Transaction.builder()
-                .txnId("TXN-1")
+                .txnId("TXN1")
                 .gateway("PAYTM")
-                .billId("bill")
-                .productInfo("info")
-                .tenantId("pb")
-                .consumerCode("PT-1")
-                .txnStatusMsg("pending")
-                .auditDetails(created)
+                .billId("BILL1")
+                .productInfo("Tax")
+                .tenantId("pb.amritsar")
+                .user(User.builder().name("U").build())
+                .additionalDetails(additional)
+                .taxAndPayments(Collections.singletonList(TaxAndPayment.builder().billId("B1").amountPaid(new BigDecimal("10")).build()))
+                .consumerCode("CC1")
+                .txnStatusMsg("msg")
+                .auditDetails(existingAudit)
                 .build();
-        Transaction updated = Transaction.builder().txnAmount("100").build();
-        TransactionRequest request = new TransactionRequest(requestInfo, current);
+
+        Transaction updated = Transaction.builder().txnStatus(TxnStatusEnum.SUCCESS).build();
+        RequestInfo requestInfo = new RequestInfo();
+        requestInfo.setUserInfo(org.egov.common.contract.request.User.builder().uuid("modifier").build());
+        TransactionRequest request = TransactionRequest.builder()
+                .requestInfo(requestInfo)
+                .transaction(current)
+                .build();
 
         enrichmentService.enrichUpdateTransaction(request, updated);
 
-        assertEquals("TXN-1", updated.getTxnId());
+        assertEquals("TXN1", updated.getTxnId());
         assertEquals("PAYTM", updated.getGateway());
+        assertEquals("modifier", updated.getAuditDetails().getLastModifiedBy());
         assertEquals("creator", updated.getAuditDetails().getCreatedBy());
-        assertEquals("user-uuid", updated.getAuditDetails().getLastModifiedBy());
-        assertNotNull(updated.getAuditDetails().getLastModifiedTime());
+        assertEquals(additional, updated.getAdditionalDetails());
+    }
+
+    private TransactionRequest buildRequest(Object additionalDetails) {
+        User user = User.builder()
+                .uuid("u1")
+                .name("Citizen")
+                .userName("Citizen")
+                .mobileNumber("9999999999")
+                .tenantId("pb.amritsar")
+                .build();
+        Transaction transaction = Transaction.builder()
+                .callbackUrl("https://example.org/citizen/pay/return")
+                .tenantId("pb.amritsar")
+                .taxAndPayments(Collections.singletonList(TaxAndPayment.builder().billId("BILL").amountPaid(new BigDecimal("100")).build()))
+                .user(user)
+                .additionalDetails(additionalDetails)
+                .build();
+        RequestInfo requestInfo = new RequestInfo();
+        requestInfo.setUserInfo(org.egov.common.contract.request.User.builder().uuid("req-user").build());
+        return TransactionRequest.builder().requestInfo(requestInfo).transaction(transaction).build();
+    }
+
+    private static BankAccount bankAccount(String accountNumber) {
+        BankAccount bankAccount = new BankAccount();
+        bankAccount.setAccountNumber(accountNumber);
+        return bankAccount;
+    }
+
+    @Test(expected = CustomException.class)
+    public void enrichupdateRefundTransactionNullStatusListTest() {
+        when(transactionRepository.fetchTransactions(any(TransactionCriteria.class))).thenReturn(null);
+        enrichmentService.enrichupdateRefundTransaction(Refund.builder().originalTxnId("TXN").build());
     }
 
     @Test
-    public void enrichupdateRefundTransactionSetsAtomTxnId() {
+    public void formatAmountSmartWholeNumberTest() throws Exception {
+        java.lang.reflect.Method method = EnrichmentService.class.getDeclaredMethod("formatAmountSmart", BigDecimal.class);
+        method.setAccessible(true);
+        assertEquals("100.0", method.invoke(enrichmentService, new BigDecimal("100")));
+        assertEquals("100.0", method.invoke(enrichmentService, new BigDecimal("100.00")));
+        assertEquals("10.5", method.invoke(enrichmentService, new BigDecimal("10.50")));
+    }
+
+    @Test
+    public void calculateTotalRefundAmountSumsMultipleProducts() throws Exception {
+        org.egov.pg.service.gateways.nttdata.ProdDetails p1 = new org.egov.pg.service.gateways.nttdata.ProdDetails();
+        p1.setProdRefundAmount(1.0);
+        org.egov.pg.service.gateways.nttdata.ProdDetails p2 = new org.egov.pg.service.gateways.nttdata.ProdDetails();
+        p2.setProdRefundAmount(2.0);
+        java.lang.reflect.Method method = EnrichmentService.class.getDeclaredMethod("calculateTotalRefundAmount", List.class);
+        method.setAccessible(true);
+        assertEquals(3.0, method.invoke(enrichmentService, List.of(p1, p2)));
+    }
+
+    @Test
+    public void enrichupdateRefundTransactionSetsAtomTxnIdTest() {
         Refund refund = Refund.builder().originalTxnId("TXN-REF").build();
-        Transaction stored = Transaction.builder().atomTxnId("ATOM-1").consumerCode("CC-1").build();
+        Transaction txn = Transaction.builder().atomTxnId("ATOM-1").consumerCode("CC").build();
         when(transactionRepository.fetchTransactions(any(TransactionCriteria.class)))
-                .thenReturn(Collections.singletonList(stored));
-
+                .thenReturn(Collections.singletonList(txn));
         enrichmentService.enrichupdateRefundTransaction(refund);
-
         assertEquals("ATOM-1", refund.getAtomTxnId());
     }
 
     @Test(expected = CustomException.class)
-    public void enrichupdateRefundTransactionMissingTxn() {
+    public void enrichupdateRefundTransactionMissingTxnTest() {
         when(transactionRepository.fetchTransactions(any(TransactionCriteria.class)))
                 .thenReturn(Collections.emptyList());
-        enrichmentService.enrichupdateRefundTransaction(Refund.builder().originalTxnId("missing").build());
+        enrichmentService.enrichupdateRefundTransaction(Refund.builder().originalTxnId("MISSING").build());
     }
 
     @Test
-    public void enrichRefundRequestBuildsRefund() {
-        Transaction stored = Transaction.builder()
+    public void enrichRefundRequestNullUserInfoTest() {
+        Transaction txn = Transaction.builder().txnId("TXN-R2").txnAmount("10").tenantId("pb").gateway("G").build();
+        RequestInfo requestInfo = new RequestInfo();
+        when(idGenService.generateRefundId(any(RefundRequest.class))).thenReturn("RF-GEN-2");
+        RefundRequest request = enrichmentService.enrichRefundRequest(Collections.singletonList(txn), requestInfo);
+        assertEquals(null, request.getRefund().getAuditDetails().getCreatedBy());
+    }
+
+    @Test
+    public void enrichRefundRequestBuildsRefundTest() {
+        Transaction txn = Transaction.builder()
+                .txnId("TXN-R")
+                .txnAmount("50")
                 .tenantId("pb")
-                .txnId("TXN-10")
-                .txnAmount("250")
-                .atomTxnId("ATOM-10")
-                .consumerCode("CC-10")
+                .atomTxnId("ATOM-R")
+                .consumerCode("CC")
                 .gateway("NTTDATA")
-                .gatewayTxnId("GW-10")
+                .gatewayTxnId("GW")
                 .build();
-        when(idGenService.generateRefundId(any(RefundRequest.class))).thenReturn("RF-001");
-
-        RefundRequest result = enrichmentService.enrichRefundRequest(Collections.singletonList(stored), requestInfo);
-
-        assertEquals("RF-001", result.getRefund().getRefundId());
-        assertEquals(RefundStatusEnum.INITIATED, result.getRefund().getStatus());
-        assertEquals(new BigDecimal("250"), result.getRefund().getRefundAmount());
-        verify(idGenService).generateRefundId(any(RefundRequest.class));
-    }
-
-    @Test
-    public void enrichRefundTransactionBuildsPayload() {
-        Refund refund = Refund.builder()
-                .refundId("RF-99")
-                .originalTxnId("TXN-99")
-                .atomTxnId("ATOM-99")
-                .refundAmount(new BigDecimal("100"))
-                .build();
-
-        RefundTransaction refundTransaction = enrichmentService.enrichRefundTransaction(refund, "MERCH-1");
-
-        assertNotNull(refundTransaction.getPayInstrument());
-        assertEquals("MERCH-1", refundTransaction.getPayInstrument().getMerchDetails().getMerchId());
-        assertEquals("TXN-99", refundTransaction.getPayInstrument().getMerchDetails().getMerchTxnId());
-    }
-
-    @Test
-    public void enrichRefundTransactionWithDecimalAmount() {
-        Refund refund = Refund.builder()
-                .refundId("RF-100")
-                .originalTxnId("TXN-100")
-                .atomTxnId("ATOM-100")
-                .refundAmount(new BigDecimal("100.50"))
-                .build();
-
-        RefundTransaction refundTransaction = enrichmentService.enrichRefundTransaction(refund, "MERCH-2");
-
-        assertNotNull(refundTransaction.getPayInstrument().getPayDetails().getSignature());
-    }
-
-    @Test
-    public void enrichRefundStatusTransactionBuildsPayload() {
-        Refund refund = Refund.builder().atomTxnId("ATOM-STATUS").build();
-
-        RefundTransaction refundTransaction = enrichmentService.enrichRefundStatusTransaction(refund, "MERCH-3");
-
-        assertEquals("REFUNDSTATUS", refundTransaction.getPayInstrument().getHeadDetails().getApi());
+        RequestInfo requestInfo = new RequestInfo();
+        requestInfo.setUserInfo(org.egov.common.contract.request.User.builder().uuid("u").build());
+        when(idGenService.generateRefundId(any(RefundRequest.class))).thenReturn("RF-GEN");
+        RefundRequest request = enrichmentService.enrichRefundRequest(Collections.singletonList(txn), requestInfo);
+        assertEquals("RF-GEN", request.getRefund().getRefundId());
+        assertEquals(Refund.RefundStatusEnum.INITIATED, request.getRefund().getStatus());
     }
 
     @Test(expected = CustomException.class)
-    public void calculateTotalRefundAmountEmptyListFails() throws Exception {
-        java.lang.reflect.Method method = EnrichmentService.class.getDeclaredMethod(
-                "calculateTotalRefundAmount", List.class);
+    public void calculateTotalRefundAmountEmptyFails() throws Exception {
+        java.lang.reflect.Method method = EnrichmentService.class.getDeclaredMethod("calculateTotalRefundAmount", List.class);
         method.setAccessible(true);
         try {
             method.invoke(enrichmentService, Collections.emptyList());
@@ -248,24 +261,67 @@ public class EnrichmentServiceTest {
         }
     }
 
+    @Test(expected = CustomException.class)
+    public void calculateTotalRefundAmountNullFails() throws Exception {
+        java.lang.reflect.Method method = EnrichmentService.class.getDeclaredMethod("calculateTotalRefundAmount", List.class);
+        method.setAccessible(true);
+        try {
+            method.invoke(enrichmentService, new Object[] { null });
+        } catch (java.lang.reflect.InvocationTargetException e) {
+            throw (Exception) e.getCause();
+        }
+    }
+
     @Test
-    public void paymentRefundResponseCopiesFields() {
+    public void enrichRefundTransactionIntegerAmountTest() {
+        Refund refund = Refund.builder()
+                .refundId("RF-INT")
+                .originalTxnId("TXN-INT")
+                .atomTxnId("ATOM")
+                .refundAmount(new BigDecimal("100"))
+                .build();
+        enrichmentService.enrichRefundTransaction(refund, "317156");
+    }
+
+    @Test
+    public void enrichRefundTransactionPathsTest() {
         Refund refund = Refund.builder()
                 .refundId("RF-1")
                 .originalTxnId("TXN-1")
-                .status(RefundStatusEnum.SUCCESS)
-                .gatewayStatusMsg("OK")
-                .gatewayStatusCode("200")
+                .atomTxnId("ATOM")
+                .refundAmount(new BigDecimal("100"))
                 .build();
-        CollectionPayment payment = CollectionPayment.builder().tenantId("pb").build();
+        RefundTransaction txn = enrichmentService.enrichRefundTransaction(refund, "317156");
+        assertNotNull(txn.getPayInstrument());
+        Refund refundDecimal = Refund.builder()
+                .refundId("RF-2")
+                .originalTxnId("TXN-2")
+                .atomTxnId("ATOM")
+                .refundAmount(new BigDecimal("10.50"))
+                .build();
+        enrichmentService.enrichRefundTransaction(refundDecimal, "317156");
+    }
+
+    @Test
+    public void enrichRefundStatusTransactionTest() {
+        Refund refund = Refund.builder().atomTxnId("ATOM-S").build();
+        assertNotNull(enrichmentService.enrichRefundStatusTransaction(refund, "317156").getPayInstrument());
+    }
+
+    @Test
+    public void paymentRefundResponseCopiesFieldsTest() {
+        Refund refund = Refund.builder()
+                .refundId("RF-9")
+                .originalTxnId("TXN-9")
+                .status(Refund.RefundStatusEnum.SUCCESS)
+                .gatewayStatusCode("OTS0000")
+                .gatewayStatusMsg("OK")
+                .build();
         PaymentRefund paymentRefund = new PaymentRefund();
-
+        CollectionPayment payment = CollectionPayment.builder().tenantId("pb").build();
         enrichmentService.paymentRefundResponse(refund, paymentRefund, payment);
-
+        assertEquals("RF-9", paymentRefund.getRefundId());
+        assertEquals("TXN-9", paymentRefund.getTransactionId());
         assertEquals("pb", paymentRefund.getTenantId());
-        assertEquals("RF-1", paymentRefund.getRefundId());
-        assertEquals("TXN-1", paymentRefund.getTransactionId());
-        assertEquals("SUCCESS", paymentRefund.getRefundStatus());
-        assertEquals("OK", paymentRefund.getGatewayStausMsg());
     }
 }

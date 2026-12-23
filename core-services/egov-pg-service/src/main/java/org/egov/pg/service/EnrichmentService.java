@@ -38,19 +38,12 @@ import org.egov.pg.web.models.TransactionCriteria;
 import org.egov.pg.web.models.TransactionRequest;
 import org.egov.tracer.model.CustomException;
 import org.egov.pg.web.models.User;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-
-import jakarta.validation.Valid;
-
-import java.util.Collections;
-import java.util.Map;
-import java.util.Objects;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -64,13 +57,13 @@ public class EnrichmentService {
     private UserService userService;
     private TransactionRepository transactionRepository;
 
-    @Autowired
-    EnrichmentService(IdGenService idGenService, BankAccountRepository bankAccountRepository, ObjectMapper objectMapper, UserService userService,TransactionRepository transactionRepository) {
+    EnrichmentService(IdGenService idGenService, BankAccountRepository bankAccountRepository, ObjectMapper objectMapper,
+            UserService userService, TransactionRepository transactionRepository) {
         this.idGenService = idGenService;
         this.bankAccountRepository = bankAccountRepository;
         this.objectMapper = objectMapper;
         this.userService = userService;
-        this.transactionRepository=transactionRepository;
+        this.transactionRepository = transactionRepository;
     }
 
     void enrichCreateTransaction(TransactionRequest transactionRequest) {
@@ -93,7 +86,8 @@ public class EnrichmentService {
                     objectMapper.valueToTree(transaction.getTaxAndPayments()));
         }
         else{
-            Map<String, Object> additionDetailsMap = objectMapper.convertValue(transaction.getAdditionalDetails(), Map.class);
+            Map<String, Object> additionDetailsMap = objectMapper.convertValue(transaction.getAdditionalDetails(),
+                    objectMapper.getTypeFactory().constructMapType(Map.class, String.class, Object.class));
             additionDetailsMap.put("taxAndPayments",(Object) transaction.getTaxAndPayments());
             transaction.setAdditionalDetails(objectMapper.convertValue(additionDetailsMap,Object.class));
         }
