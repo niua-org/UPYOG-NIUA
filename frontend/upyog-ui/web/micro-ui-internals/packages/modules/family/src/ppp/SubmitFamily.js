@@ -75,7 +75,6 @@ const SubmitFamily = ({ config, formData, embedded = false }) => {
       if (!createdFamilyId) {
         throw new Error(t("ERR_FAMILY_ID_NOT_GENERATED"));
       }
-
       const acknowledgement = {
         familyId: createdFamilyId,
         tenantId,
@@ -112,6 +111,7 @@ const SubmitFamily = ({ config, formData, embedded = false }) => {
         sessionStorage.removeItem("Digit.family.aadhaarLast4");
         sessionStorage.removeItem("Digit.family.cleanAadhaar");
         sessionStorage.removeItem("Digit.family.maskedMobile");
+        sessionStorage.removeItem("Digit.family.resumeDraft");
       } catch (storageError) {
         console.error("Error clearing temporary session keys:", storageError);
       }

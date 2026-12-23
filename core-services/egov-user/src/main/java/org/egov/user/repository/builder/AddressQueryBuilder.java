@@ -1,6 +1,7 @@
 package org.egov.user.repository.builder;
 
 import org.egov.user.domain.model.AddressSearchCriteria;
+import org.egov.user.config.UserConfiguration;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 
@@ -11,6 +12,12 @@ import java.util.List;
  */
 @Component
 public class AddressQueryBuilder {
+
+    private final UserConfiguration userConfiguration;
+
+    public AddressQueryBuilder(UserConfiguration userConfiguration) {
+        this.userConfiguration = userConfiguration;
+    }
 
     public static final String GET_ADDRESSBY_IDAND_TENANT = "select * from eg_user_address where userid=:userId and tenantid=:tenantId";
 
@@ -80,6 +87,17 @@ public class AddressQueryBuilder {
         final StringBuilder selectQuery;
         selectQuery = new StringBuilder(GET_ADDRESS_BY_USER_UUID_V2);
         addWhereClause(addressSearchCriteria, selectQuery, prepareStatementValues);
+
+        int maxLimit = userConfiguration.getAddressSearchMaxLimit();
+        int limit = (addressSearchCriteria.getLimit() != null && addressSearchCriteria.getLimit() > 0)
+                ? Math.min(addressSearchCriteria.getLimit(), maxLimit)
+                : maxLimit;
+        int offset = (addressSearchCriteria.getOffset() != null && addressSearchCriteria.getOffset() > 0)
+                ? addressSearchCriteria.getOffset()
+                : 0;
+        selectQuery.append(" ORDER BY uadd.id LIMIT ? OFFSET ?");
+        prepareStatementValues.add(limit);
+        prepareStatementValues.add(offset);
 
         return selectQuery.toString();
     }

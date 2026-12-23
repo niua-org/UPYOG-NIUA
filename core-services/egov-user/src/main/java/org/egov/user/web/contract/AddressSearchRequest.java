@@ -53,6 +53,12 @@ public class AddressSearchRequest {
     @Schema(description = "Address status: active or inactive", example = "active")
     private String status;
 
+    @Schema(description = "Maximum number of addresses to return (capped at egov.user.address.search.max.limit)", example = "50")
+    private Integer limit;
+
+    @Schema(description = "Zero-based pagination offset", example = "0")
+    private Integer offset;
+
     @Schema(description = "Nested AddressSearchCriteria payload (if provided)")
     @JsonProperty("AddressSearchCriteria")
     private AddressSearchCriteria criteria;

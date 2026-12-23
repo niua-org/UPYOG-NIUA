@@ -21,10 +21,12 @@ const addressesOf = (profile) => ["PERMANENT", "CORRESPONDENCE"].map((type) =>
 
 const request = (path, data) => Digit.CustomService.getResponse({ url: `/user/${path}`, data, useCache: false });
 
-export async function loadCitizenProfile(uuid, tenantId) {
-  const response = await request("profile/_search", { uuid, tenantId, include: ["PROFILE", "ADDRESS"] });
+export async function loadCitizenProfile(uuid, tenantId, { addressOnly = false } = {}) {
+  const response = await request("profile/_search", { uuid, tenantId, include: addressOnly ? ["ADDRESS"] : ["PROFILE", "ADDRESS"] });
   const profile = response?.user?.find((item) => item.uuid === uuid);
   if (!profile || response.errors?.length) throw new Error("Citizen profile could not be loaded completely");
+  if (addressOnly) return profile;
+
   const dob = dateInput(profile.dob);
   const fatherName = parentName(profile);
   if (dob && fatherName) return profile;
@@ -102,14 +104,18 @@ export function getCitizenProfileChanges(profile, values) {
     if (current && current !== normalizeField(original[field])) demographics[key] = current;
   }
 
-  const references = { vendorUuid: profile.uuid };
+  return { demographics, references: getAddressReferences(profile.uuid, values) };
+}
+
+export function getAddressReferences(vendorUuid, values) {
+  const references = { vendorUuid: vendorUuid };
   const permanentAddressId = values.address?.savedAddressId;
   const correspondenceAddressId = values.correspondenceAddress?.isAddressSame
     ? permanentAddressId
     : values.correspondenceAddress?.savedAddressId;
-  if (permanentAddressId) references.permanentAddressId = permanentAddressId;
-  if (correspondenceAddressId) references.correspondenceAddressId = correspondenceAddressId;
-  return { demographics, references };
+  if (permanentAddressId != null) references.permanentAddressId = permanentAddressId;
+  if (correspondenceAddressId != null) references.correspondenceAddressId = correspondenceAddressId;
+  return references;
 }
 
 export async function saveCitizenProfileChanges(profile, changes, tenantId) {

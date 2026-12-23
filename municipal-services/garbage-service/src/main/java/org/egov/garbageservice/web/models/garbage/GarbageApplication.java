@@ -80,7 +80,7 @@ public class GarbageApplication {
     @CustomSafeHtml
     @JsonProperty("connectionStatus")
     @Builder.Default
-    private String connectionStatus = "INACTIVE";
+    private String connectionStatus = "IN_WORKFLOW";
 
     @JsonProperty("arrears")
     @Builder.Default

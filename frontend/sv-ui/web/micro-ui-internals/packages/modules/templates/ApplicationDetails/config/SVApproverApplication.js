@@ -3,7 +3,8 @@
  * Returning the Header ad lable of the card as well as the comment box
  * 
  */
-import { Dropdown, UploadFile } from "@nudmcdgnpm/digit-ui-react-components";
+import { Dropdown } from "@nudmcdgnpm/digit-ui-react-components";
+import UploadFile from "../../../../react-components/src/atoms/UploadFile";
 import React, { Fragment } from "react";
 
 export const configSVApproverApplication = ({ t, action, selectFile, uploadedFile, setUploadedFile, approvers, selectedApprover, setSelectedApprover, isUploading, geoLocationData, vending_Zone, vendingZones, setvendingZones, UserVendingZone, selectApprover }) => {
@@ -66,7 +67,9 @@ export const configSVApproverApplication = ({ t, action, selectFile, uploadedFil
             populators: (
               <Fragment>
                 <UploadFile
-                  id={"workflow-doc-sv"}
+                  id="workflow-doc-sv"
+                  buttonType="button"
+                  chooseFileLabel={t("CS_COMMON_CHOOSE_FILE", { defaultValue: "Choose file" })}
                   onUpload={selectFile}
                   onDelete={() => {
                     setUploadedFile(null);

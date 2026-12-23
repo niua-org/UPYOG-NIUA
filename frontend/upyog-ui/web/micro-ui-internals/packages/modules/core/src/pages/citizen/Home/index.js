@@ -776,7 +776,16 @@ const buildUserActionCards = (aggregateData, t, navigate, tenantId, handlers = {
         statusVariant: "neutral",
         icon: getModuleIcon(draft?.businessService || draft?.serviceName || draft?.module),
         onClick: () => {
-          if (draft?.redirectUrl) navigate(draft.redirectUrl.replace("/digit-ui/", "/upyog-ui/"));
+          if (draft?.businessService === "FAMILY_ID") {
+            const draftId = draft?.draftId || draft?.id;
+            if (!draftId) {
+              console.error("Unable to resume Family ID draft without a draft identifier:", draft);
+              return;
+            }
+            navigate(`/upyog-ui/citizen/family/create-family/info?draftId=${encodeURIComponent(draftId)}`);
+          } else if (draft?.redirectUrl) {
+            navigate(draft.redirectUrl.replace("/digit-ui/", "/upyog-ui/"));
+          }
         },
       })),
     });
@@ -1018,4 +1027,3 @@ function returnConstants(t, type, fn, navigate) {
 }
 
 export default Home;
-

@@ -21,6 +21,7 @@ import org.upyog.family.web.contract.AddMemberRequest;
 import org.upyog.family.web.contract.AuditDetails;
 import org.upyog.family.web.contract.CitizenProfile;
 import org.upyog.family.web.contract.Family;
+import org.upyog.family.web.contract.FamilyDocument;
 import org.upyog.family.web.contract.FamilyMember;
 import org.upyog.family.web.contract.FamilyRequest;
 import org.upyog.family.web.contract.FamilySearchCriteria;
@@ -339,6 +340,21 @@ public class FamilyMemberServiceImpl implements FamilyMemberService {
             existingFamily.setMembers(new ArrayList<>());
         }
         existingFamily.getMembers().add(joinedMember);
+
+        if (request.getDocuments() != null && !request.getDocuments().isEmpty()) {
+            if (existingFamily.getDocuments() == null) {
+                existingFamily.setDocuments(new ArrayList<>());
+            }
+            for (FamilyDocument document : request.getDocuments()) {
+                FamilyDetailEnricher.enrichDocument(
+                        document,
+                        existingFamily.getFamilyId(),
+                        FamilyConstants.DOC_OWNER_FAMILY,
+                        existingFamily.getTenantId(),
+                        existingFamily.getAuditDetails());
+                existingFamily.getDocuments().add(document);
+            }
+        }
 
         existingFamily.getAuditDetails().setLastModifiedBy(userUuid);
         existingFamily.getAuditDetails().setLastModifiedTime(now);

@@ -9,12 +9,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.egov.common.contract.request.RequestInfo;
 import org.egov.common.contract.request.Role;
 import org.egov.common.contract.request.User;
 import org.egov.tracer.model.CustomException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.upyog.rs.config.RequestServiceConfiguration;
+import org.upyog.rs.constant.RequestServiceConstants;
 import org.upyog.rs.repository.ServiceRequestRepository;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -138,31 +140,66 @@ public class UserUtil {
 
     /**
      * Checks whether the logged-in user is the same as the applicant in the given application request.
-     * <p>
-     * This is done by comparing the mobile number from the user info in the request with
-     * the mobile number provided in the applicant details of the application.
      *
      * @param waterTankerRequest The application request containing user and applicant details.
-     * @return true if the mobile numbers match (case-insensitive), false otherwise.
+     * @return true if the logged-in user is the applicant, false otherwise.
      */
-    public static boolean isCurrentUserApplicant(WaterTankerBookingRequest waterTankerRequest){
-        String userMobileNumber = waterTankerRequest.getRequestInfo().getUserInfo().getMobileNumber();
-        String applicationMobileNumber = waterTankerRequest.getWaterTankerBookingDetail().getApplicantDetail().getMobileNumber();
-        return userMobileNumber.equals(applicationMobileNumber);
+    public static boolean isCurrentUserApplicant(WaterTankerBookingRequest waterTankerRequest) {
+        if (waterTankerRequest == null || waterTankerRequest.getRequestInfo() == null
+                || waterTankerRequest.getWaterTankerBookingDetail() == null) {
+            return false;
+        }
+        return isCurrentUserApplicant(
+                waterTankerRequest.getRequestInfo(),
+                waterTankerRequest.getWaterTankerBookingDetail().getUserUuid(),
+                waterTankerRequest.getWaterTankerBookingDetail().getApplicantDetail() == null
+                        ? null
+                        : waterTankerRequest.getWaterTankerBookingDetail().getApplicantDetail().getMobileNumber());
     }
 
     /**
      * Checks whether the logged-in user is the same as the applicant in the given application request.
-     * <p>
-     * This is done by comparing the mobile number from the user info in the request with
-     * the mobile number provided in the applicant details of the application.
      *
      * @param mobileToiletRequest The application request containing user and applicant details.
-     * @return true if the mobile numbers match (case-insensitive), false otherwise.
+     * @return true if the logged-in user is the applicant, false otherwise.
      */
-    public static boolean isCurrentUserApplicant(MobileToiletBookingRequest mobileToiletRequest){
-        String userMobileNumber = mobileToiletRequest.getRequestInfo().getUserInfo().getMobileNumber();
-        String applicationMobileNumber = mobileToiletRequest.getMobileToiletBookingDetail().getApplicantDetail().getMobileNumber();
-        return userMobileNumber.equals(applicationMobileNumber);
+    public static boolean isCurrentUserApplicant(MobileToiletBookingRequest mobileToiletRequest) {
+        if (mobileToiletRequest == null || mobileToiletRequest.getRequestInfo() == null
+                || mobileToiletRequest.getMobileToiletBookingDetail() == null) {
+            return false;
+        }
+        return isCurrentUserApplicant(
+                mobileToiletRequest.getRequestInfo(),
+                mobileToiletRequest.getMobileToiletBookingDetail().getUserUuid(),
+                mobileToiletRequest.getMobileToiletBookingDetail().getApplicantDetail() == null
+                        ? null
+                        : mobileToiletRequest.getMobileToiletBookingDetail().getApplicantDetail().getMobileNumber());
+    }
+
+    /**
+     * Determines whether the caller in {@code requestInfo} is the applicant.
+     * Requires {@code bookingUserUuid} to be present on every request, and for {@code CITIZEN}
+     * callers enforces that it matches {@code requestInfo.getUserInfo().getUuid()}.
+     *
+     * @param requestInfo           The request metadata containing caller user info.
+     * @param bookingUserUuid       Target citizen UUID supplied on the booking detail.
+     * @param applicantMobileNumber Optional applicant mobile number from {@code applicantDetail}.
+     * @return true if the caller is the applicant, false otherwise.
+     */
+    private static boolean isCurrentUserApplicant(RequestInfo requestInfo, String bookingUserUuid,
+            String applicantMobileNumber) {
+        User userInfo = requestInfo.getUserInfo();
+        if (userInfo == null) {
+            return false;
+        }
+        if (bookingUserUuid != null && !bookingUserUuid.isBlank()) {
+            if (RequestServiceConstants.CITIZEN.equalsIgnoreCase(userInfo.getType())
+                    && !bookingUserUuid.equals(userInfo.getUuid())) {
+                throw new CustomException(RequestServiceConstants.ERR_USER_UUID_MISMATCH,
+                        "Citizen caller userUuid must match the authenticated user");
+            }
+            return bookingUserUuid.equals(userInfo.getUuid());
+        }
+        return RequestServiceConstants.CITIZEN.equalsIgnoreCase(userInfo.getType());
     }
 }

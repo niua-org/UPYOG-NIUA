@@ -40,6 +40,7 @@ const GCTenantDetails = ({
   detectedFloorCount = 1,
   floorOptions = [],
   ownerFloor = "0",
+  occupiedFloors = [],
   setToast,
 }) => {
   const isEmployee = user?.type === "EMPLOYEE";
@@ -54,13 +55,17 @@ const GCTenantDetails = ({
     return next;
   };
 
-  const occupiedOwnerFloors =
-    ownerFloor && ownerFloor !== "NONE"
-      ? String(ownerFloor)
-          .split(",")
-          .map((s) => s.trim())
-          .filter(Boolean)
-      : [];
+  const occupiedOwnerFloors = [
+    ...new Set([
+      ...(ownerFloor && ownerFloor !== "NONE"
+        ? String(ownerFloor)
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean)
+        : []),
+      ...occupiedFloors,
+    ]),
+  ];
 
   const selectableFloorOptions =
     occupiedOwnerFloors.length > 0
@@ -245,14 +250,15 @@ const GCTenantDetails = ({
               + {t("GC_ADD_ALL_FLOORS_BTN")} ({maxAllowedTenants})
             </button>
           )}
-          <button
-            type="button"
-            className="gc-tenant-add-btn"
-            onClick={handleAddTenant}
-            disabled={tenants.length >= maxAllowedTenants}
-          >
-            + {t("GC_ADD_TENANT_BTN")}
-          </button>
+          {tenants.length < maxAllowedTenants && (
+            <button
+              type="button"
+              className="gc-tenant-add-btn"
+              onClick={handleAddTenant}
+            >
+              + {t("GC_ADD_TENANT_BTN")}
+            </button>
+          )}
         </div>
       </div>
 

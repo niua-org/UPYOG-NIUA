@@ -1,6 +1,10 @@
-// assets/audio.js — Audio Recording, Speech Recognition, Barge-in, and Voice Playback
+// assets/audio.js — Audio Recording, Speech Recognition, Barge-in v2, and Voice Playback
 
 let recognition = null;
+let recognitionGen = 0;
+let recognitionStartTimer = null;
+let lastInterruptAt = 0;
+
 let currentAudio = null;
 let currentTranscript = '';
 let finalTranscript = '';
@@ -10,20 +14,214 @@ let forceTimer = null;
 const audioPool = [];
 let analyser = null;
 let micStream = null;
+// @deprecated legacy threshold kept for fallback compatibility only
 let bargeInThreshold = (typeof CONFIG !== 'undefined' && CONFIG.bargeInThreshold) ? CONFIG.bargeInThreshold : 0.03;
 let voiceFrames = 0;
 
-// ============== SESSION INACTIVITY TIMER (5 SECONDS) ==============
+
+/**
+ * Clears any pending recognition restart timeout so stale timers cannot fire.
+ *
+ * @returns {void}
+ */
+function clearRecognitionStartTimer() {
+  if (recognitionStartTimer) {
+    clearTimeout(recognitionStartTimer);
+    recognitionStartTimer = null;
+  }
+}
+
+
+/**
+ * Lazily instantiates the shared BargeInController and wires Stage 1 (soft pause),
+ * Stage 2 (hard cancel / resume), and auto-disable callbacks to UI state.
+ */
+function ensureBargeInController() {
+  if (!bargeInController) {
+    bargeInController = new BargeInController({
+      audioQueue: activeAudioQueue,
+      onSoftPause: () => {
+        if (typeof setState === 'function' && typeof States !== 'undefined') {
+          setState(States.PAUSED_CHECK);
+        }
+        showListeningCheckIndicator(true);
+      },
+      onHardCancel: () => {
+        playbackStopRequested = true;
+        showListeningCheckIndicator(false);
+        hideInterruptBtn();
+        if (typeof currentFetch !== 'undefined' && currentFetch) {
+          currentFetch.abort();
+          currentFetch = null;
+        }
+        sendStopToBackend();
+        clearTimeout(silenceTimer);
+        clearTimeout(forceTimer);
+        silenceTimer = null;
+        forceTimer = null;
+
+        const carriedFinal = confirmCapturedFinal;
+        const carriedInterim = confirmCapturedInterim;
+        confirmCapturedFinal = '';
+        confirmCapturedInterim = '';
+
+        // Capture last 1200ms audio pre-roll from ring buffer so the first 1-2 words aren't lost
+        if (bargeInController) {
+          startPrerollTranscription(bargeInController.getRecentAudio(1200));
+        }
+
+        finalTranscript = carriedFinal;
+        currentTranscript = '';
+
+        if (typeof sessionActive !== 'undefined' && sessionActive) {
+          const gen = ++recognitionGen;
+          clearRecognitionStartTimer();
+          if (typeof setState === 'function' && typeof States !== 'undefined') {
+            setState(States.LISTENING);
+          }
+
+          const combinedSeed = (carriedFinal + carriedInterim).trim();
+          if (combinedSeed) {
+            const interimText = document.getElementById('speech-preview-text');
+            const interimDisplay = document.getElementById('speech-preview');
+            if (interimText) interimText.innerText = combinedSeed;
+            if (interimDisplay) interimDisplay.classList.add('show');
+            silenceTimer = setTimeout(() => { attemptSend(combinedSeed); }, CONFIG.silenceWaitMs);
+            forceTimer = setTimeout(() => { if (combinedSeed) attemptSend(combinedSeed); }, CONFIG.forceSendMs);
+          } else {
+            clearInterimDisplay();
+          }
+
+          // Seamlessly promote the already-running confirm recognition so opening words are not dropped
+          if (recognition) {
+            _attachRecognitionListeners(recognition, gen);
+          } else {
+            recognitionStartTimer = setTimeout(() => {
+              if (gen !== recognitionGen || !sessionActive) return;
+              createRecognition(lastDetectedLang);
+              if (recognition) {
+                try { recognition.start(); } catch (e) { }
+              }
+            }, 150);
+          }
+        } else {
+          clearInterimDisplay();
+          destroyRecognition();
+          if (typeof setState === 'function' && typeof States !== 'undefined') {
+            setState(States.IDLE);
+          }
+        }
+      },
+      onResume: () => {
+        confirmCapturedFinal = '';
+        confirmCapturedInterim = '';
+        showListeningCheckIndicator(false);
+        if (typeof setState === 'function' && typeof States !== 'undefined') {
+          setState(States.SPEAKING);
+        }
+      },
+      onAutoDisable: () => {
+        showListeningCheckIndicator(false);
+        showInterruptBtn();
+      },
+      onMoveCloserHint: () => {
+        if (typeof showToast === 'function') {
+          showToast('Move closer to mic');
+        }
+      },
+      startConfirmRecognition: () => {
+        startConfirmStageRecognition();
+      },
+      stopConfirmRecognition: () => {
+        confirmCapturedFinal = '';
+        confirmCapturedInterim = '';
+        destroyRecognition();
+      }
+    });
+  }
+  return bargeInController;
+}
+
+/**
+ * Shows or hides the "Listening..." badge during Stage 2 PAUSED_CHECK confirmation.
+ *
+ * @param {boolean} show - True to display the indicator; false to hide it.
+ * @returns {void}
+ */
+function showListeningCheckIndicator(show) {
+  const el = document.getElementById('barge-listening-indicator');
+  if (el) {
+    el.style.display = show ? 'inline-flex' : 'none';
+  }
+}
+
+/**
+ * Opens Web Speech API during PAUSED_CHECK (up to 900ms) to confirm real user speech
+ * and capture early words; uses recognitionGen to ignore stale callbacks after state changes.
+ */
+function startConfirmStageRecognition() {
+  clearRecognitionStartTimer();
+  destroyRecognition();
+  confirmCapturedFinal = '';
+  confirmCapturedInterim = '';
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return;
+
+  const confirmGen = ++recognitionGen;
+  recognition = new SR();
+  recognition.continuous = true;
+  recognition.interimResults = true;
+  recognition.maxAlternatives = 1;
+  const confirmLang = (typeof getSelectedSpeechLang === 'function') ? getSelectedSpeechLang() : 'en';
+  recognition.lang = (typeof getSpeechRecognitionLang === 'function')
+    ? getSpeechRecognitionLang(confirmLang)
+    : (confirmLang === 'hi' ? 'hi-IN' : 'en-IN');
+
+  recognition.onresult = (event) => {
+    if (confirmGen !== recognitionGen) return;
+    if (!bargeInController || !bargeInController.isPausedCheck) return;
+    let interim = '';
+    let newFinal = '';
+    let minConf = 1.0;
+    for (let i = event.resultIndex; i < event.results.length; i++) {
+      const alt = event.results[i][0];
+      const text = alt.transcript || '';
+      if (event.results[i].isFinal) newFinal += text + ' ';
+      else interim += text;
+      if (typeof alt.confidence === 'number' && alt.confidence > 0) {
+        minConf = Math.min(minConf, alt.confidence);
+      }
+    }
+    if (newFinal) confirmCapturedFinal += newFinal;
+    confirmCapturedInterim = interim;
+    const combined = (confirmCapturedFinal + confirmCapturedInterim).trim();
+    if (combined) {
+      const interimText = document.getElementById('speech-preview-text');
+      const interimDisplay = document.getElementById('speech-preview');
+      if (interimText) interimText.innerText = combined;
+      if (interimDisplay) interimDisplay.classList.add('show');
+    }
+    bargeInController.onConfirmTranscript(combined, minConf);
+  };
+  recognition.onerror = () => { };
+  recognition.onend = () => { };
+  try { recognition.start(); } catch (e) { }
+}
+
+// ============== SESSION INACTIVITY TIMER ==============
 let sessionInactivityTimer = null;
 
 function startSessionInactivityTimer() {
   clearSessionInactivityTimer();
-  if (sessionActive && currentState === States.LISTENING) {
+  const timeoutMs = isBargeInV2Enabled()
+    ? ((typeof CONFIG !== 'undefined' && typeof CONFIG.autoEndOnSilenceMs === 'number') ? CONFIG.autoEndOnSilenceMs : 0)
+    : 5000;
+  if (timeoutMs > 0 && sessionActive && currentState === States.LISTENING) {
     sessionInactivityTimer = setTimeout(() => {
       if (sessionActive && currentState === States.LISTENING) {
         endSessionAuto();
       }
-    }, 5000);
+    }, timeoutMs);
   }
 }
 
@@ -40,8 +238,11 @@ function endSessionAuto() {
   clearTimeout(silenceTimer);
   clearTimeout(forceTimer);
   clearSessionInactivityTimer();
+  clearRecognitionStartTimer();
 
   destroyRecognition();
+  activeAudioQueue.clear();
+  if (bargeInController) bargeInController.resetSession();
 
   if (currentAudio) {
     currentAudio.pause();
@@ -59,7 +260,26 @@ function endSessionAuto() {
 }
 
 // ============== SPEECH RECOGNITION ==============
+/**
+ * Returns the currently selected UI speech language code ("hi" or "en").
+ *
+ * @returns {string} Language code ("hi" or "en").
+ */
+function getSelectedSpeechLang() {
+  return (typeof currentLang !== 'undefined' && (currentLang === 'hi' || currentLang === 'en')) ? currentLang : 'en';
+}
+
+/**
+ * Increments recognitionGen, clears any pending restart timer, and aborts the
+ * active Web Speech API instance so stale callbacks cannot fire after state changes.
+ *
+ * @returns {void}
+ */
 function destroyRecognition() {
+  recognitionGen++;
+  clearRecognitionStartTimer();
+  pendingPrerollText = '';
+  pendingPrerollPromise = null;
   if (recognition) {
     recognition.onstart = null;
     recognition.onresult = null;
@@ -71,39 +291,47 @@ function destroyRecognition() {
   }
 }
 
-function createRecognition(lang) {
-  destroyRecognition();
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) {
-    console.warn('Speech recognition not supported in this browser');
-    if (typeof addBotMessage === 'function') {
-      addBotMessage('Speech recognition is not supported in this browser. Please use Google Chrome, Edge, or a WebSpeech-compatible browser.', 'error', null, null, null);
-    }
-    return null;
-  }
-
-  recognition = new SR();
-  recognition.continuous = true;
-  recognition.interimResults = true;
-  recognition.maxAlternatives = 1;
-  recognition.lang = 'en-IN';
-
-  recognition.onstart = function onRecognitionStart() {
+/**
+ * Binds onstart, onresult, onspeechend, onend, and onerror handlers to a SpeechRecognition
+ * instance, guarded by the recognitionGen token to prevent stale-timer races.
+ *
+ * @param {SpeechRecognition} rec - Active Web Speech API instance.
+ * @param {number} myGen - Generation token captured when rec was created.
+ * @returns {void}
+ */
+function _attachRecognitionListeners(rec, myGen) {
+  if (!rec) return;
+  rec.onstart = function onRecognitionStart() {
+    if (myGen !== recognitionGen) return;
     setState(States.LISTENING);
   };
-  recognition.onresult = handleResult;
-  recognition.onspeechend = handleSpeechEnd;
-  recognition.onend = function onRecognitionEnd() {
+  rec.onresult = handleResult;
+  rec.onspeechend = handleSpeechEnd;
+  rec.onend = function onRecognitionEnd() {
+    if (myGen !== recognitionGen) return;
     if (sessionActive && currentState === States.LISTENING) {
-      setTimeout(() => {
-        if (sessionActive && recognition) {
+      clearRecognitionStartTimer();
+      recognitionStartTimer = setTimeout(() => {
+        if (myGen !== recognitionGen) return;
+        if (sessionActive && currentState === States.LISTENING) {
           try {
-            recognition.start();
+            if (recognition) {
+              recognition.start();
+            } else {
+              createRecognition(lastDetectedLang);
+              if (recognition) recognition.start();
+            }
           } catch (e) {
-            console.warn('[UPYOG SPEECH] Recognition restart failed, resetting to idle:', e);
-            sessionActive = false;
-            updateSessionBtnIcon(false);
-            setState(States.IDLE);
+            console.warn('[UPYOG SPEECH] Recognition restart failed, recreating listener:', e);
+            recognitionStartTimer = setTimeout(() => {
+              if (myGen !== recognitionGen || !sessionActive || currentState !== States.LISTENING) return;
+              createRecognition(lastDetectedLang);
+              try {
+                if (recognition) recognition.start();
+              } catch (e2) {
+                console.warn('[UPYOG SPEECH] Recognition recreate failed:', e2);
+              }
+            }, 250);
           }
         }
       }, 100);
@@ -111,7 +339,8 @@ function createRecognition(lang) {
       setState(States.IDLE);
     }
   };
-  recognition.onerror = function onRecognitionError(e) {
+  rec.onerror = function onRecognitionError(e) {
+    if (myGen !== recognitionGen) return;
     console.warn('[UPYOG SPEECH] Recognition error:', e.error);
     if (e.error === 'no-speech' || e.error === 'aborted') return;
     if (e.error === 'not-allowed' || e.error === 'service-not-allowed' || e.error === 'audio-capture') {
@@ -123,18 +352,56 @@ function createRecognition(lang) {
       }
       return;
     }
-    setTimeout(() => {
-      if (sessionActive) {
+    clearRecognitionStartTimer();
+    recognitionStartTimer = setTimeout(() => {
+      if (myGen !== recognitionGen) return;
+      if (sessionActive && currentState === States.LISTENING) {
         createRecognition(lastDetectedLang);
-        try { recognition.start(); } catch (err) { }
+        try { if (recognition) recognition.start(); } catch (err) { }
       }
     }, 500);
   };
+}
+
+/**
+ * Creates a fresh SpeechRecognition instance configured with getSpeechRecognitionLang().
+ *
+ * @param {string} [lang] - Optional language override ("hi" or "en").
+ * @returns {SpeechRecognition|null} Configured SpeechRecognition instance or null if unsupported.
+ */
+function createRecognition(lang) {
+  destroyRecognition();
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) {
+    console.warn('Speech recognition not supported in this browser');
+    if (typeof addBotMessage === 'function') {
+      addBotMessage('Speech recognition is not supported in this browser. Please use Google Chrome, Edge, or a WebSpeech-compatible browser.', 'error', null, null, null);
+    }
+    return null;
+  }
+
+  const myGen = ++recognitionGen;
+  recognition = new SR();
+  recognition.continuous = true;
+  recognition.interimResults = true;
+  recognition.maxAlternatives = 1;
+  const resolvedLang = lang || (typeof getSelectedSpeechLang === 'function' ? getSelectedSpeechLang() : 'en');
+  recognition.lang = (typeof getSpeechRecognitionLang === 'function')
+    ? getSpeechRecognitionLang(resolvedLang)
+    : (resolvedLang === 'hi' ? 'hi-IN' : 'en-IN');
+  console.info('[UPYOG SPEECH] Initialized SpeechRecognition with lang=' + recognition.lang);
+  _attachRecognitionListeners(recognition, myGen);
   return recognition;
 }
 
+/**
+ * Starts Channel A (Web Speech API) in LISTENING state using the current
+ * speech language (en-IN in Hands-Free mode, or selected English/Hindi otherwise).
+ *
+ * @returns {void}
+ */
 function createAndStartRecognition() {
-  const lang = lastDetectedLang || 'en';
+  const lang = getSelectedSpeechLang();
   createRecognition(lang);
   if (recognition) {
     try {
@@ -158,6 +425,8 @@ function createAndStartRecognition() {
 function handleResult(event) {
   clearTimeout(silenceTimer);
   clearTimeout(forceTimer);
+  silenceTimer = null;
+  forceTimer = null;
   let interim = '';
   let newFinal = '';
   for (let i = event.resultIndex; i < event.results.length; i++) {
@@ -166,7 +435,7 @@ function handleResult(event) {
     else interim += transcript;
   }
   if (newFinal) finalTranscript += newFinal;
-  const displayText = finalTranscript + interim;
+  const displayText = mergePrerollAndLiveTranscript(pendingPrerollText, finalTranscript + interim);
   if (displayText) {
     clearSessionInactivityTimer();
     const interimText = document.getElementById('speech-preview-text');
@@ -174,32 +443,59 @@ function handleResult(event) {
     if (interimText) interimText.innerText = displayText;
     if (interimDisplay) interimDisplay.classList.add('show');
   }
-  const textToSend = finalTranscript.trim() || interim.trim();
-  if (textToSend) {
-    silenceTimer = setTimeout(() => { attemptSend(textToSend); }, CONFIG.silenceWaitMs);
-    if (!forceTimer) {
-      forceTimer = setTimeout(() => { if (textToSend) attemptSend(textToSend); }, CONFIG.forceSendMs);
-    }
+  const textToSend = (finalTranscript + interim).trim();
+  if (textToSend || pendingPrerollText) {
+    const sendArg = textToSend || pendingPrerollText;
+    silenceTimer = setTimeout(() => { attemptSend(sendArg); }, CONFIG.silenceWaitMs);
+    forceTimer = setTimeout(() => { if (sendArg) attemptSend(sendArg); }, CONFIG.forceSendMs);
   }
 }
 
 function handleSpeechEnd() { }
 
-function attemptSend(text) {
+/**
+ * Finalizes the current speech utterance (merging any pre-roll ASR text), stops timers
+ * and recognition, and dispatches the query to sendQuery().
+ *
+ * @param {string} text - Recognized transcript to send.
+ * @returns {Promise<void>}
+ */
+async function attemptSend(text) {
   clearTimeout(silenceTimer);
   clearTimeout(forceTimer);
-  const words = text.trim().split(/\s+/);
+  silenceTimer = null;
+  forceTimer = null;
+
+  if (pendingPrerollPromise && !pendingPrerollText) {
+    await Promise.race([
+      pendingPrerollPromise,
+      new Promise(r => setTimeout(r, 400))
+    ]);
+  }
+  const merged = mergePrerollAndLiveTranscript(pendingPrerollText, text);
+  pendingPrerollText = '';
+  pendingPrerollPromise = null;
+
+  const words = merged.trim().split(/\s+/).filter(Boolean);
   if (words.length < CONFIG.minWordsToSend) return;
-  try { recognition.stop(); } catch (e) { }
+  try { if (recognition) recognition.stop(); } catch (e) { }
   finalTranscript = '';
   currentTranscript = '';
-  sendQuery(text.trim());
+  sendQuery(merged.trim());
 }
 
+/**
+ * Called when bot TTS playback finishes: stops Channel B mic monitoring and
+ * returns to LISTENING (if sessionActive) or IDLE.
+ *
+ * @returns {void}
+ */
 function onTurnComplete() {
   turnCount++;
   finalTranscript = '';
   currentTranscript = '';
+  pendingPrerollText = '';
+  pendingPrerollPromise = null;
   clearTimeout(silenceTimer);
   clearTimeout(forceTimer);
   silenceTimer = null;
@@ -210,7 +506,7 @@ function onTurnComplete() {
   }
 
   destroyRecognition();
-  createRecognition(lastDetectedLang);
+  createRecognition(getSelectedSpeechLang());
 
   try {
     recognition.start();
@@ -219,22 +515,34 @@ function onTurnComplete() {
     if (e.name === 'InvalidStateError') {
       setState(States.LISTENING);
     } else {
-      setTimeout(() => {
-        if (sessionActive) {
-          destroyRecognition();
-          createRecognition(lastDetectedLang);
-          recognition.start();
-          setState(States.LISTENING);
-        }
+      const gen = recognitionGen;
+      clearRecognitionStartTimer();
+      recognitionStartTimer = setTimeout(() => {
+        if (gen !== recognitionGen || !sessionActive) return;
+        destroyRecognition();
+        createRecognition(isBargeInV2Enabled() ? lastDetectedLang : getSelectedSpeechLang());
+        try { if (recognition) recognition.start(); } catch (err) { }
+        setState(States.LISTENING);
       }, 300);
     }
   }
 }
 
-// ============== BARGE-IN MONITOR ==============
+// ============== LEGACY BARGE-IN MONITOR (DEPRECATED — UNCALLED) ==============
+/**
+ * @deprecated Replaced by BargeInController (AudioWorklet + Silero VAD). Kept uncalled for Phase 1 safety.
+ */
 async function startBargeInMonitor() {
   try {
-    micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    micStream = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: false,
+        channelCount: 1,
+        sampleRate: 16000
+      }
+    });
     const audioCtx = new AudioContext();
     const source = audioCtx.createMediaStreamSource(micStream);
     analyser = audioCtx.createAnalyser();
@@ -267,12 +575,14 @@ async function startBargeInMonitor() {
   } catch (e) { }
 }
 
+/**
+ * @deprecated Replaced by BargeInController.hardCancel(). Kept uncalled for Phase 1 safety.
+ */
 function triggerBargeIn() {
   if (currentAudio) {
     currentAudio.onerror = null;
     currentAudio.onended = null;
     currentAudio.pause();
-    currentAudio.currentTime = 0;
     currentAudio.src = '';
     currentAudio = null;
   }
@@ -280,7 +590,7 @@ function triggerBargeIn() {
     currentFetch.abort();
     currentFetch = null;
   }
-  fetch(`${API_URL}/stop`, { method: 'POST' }).catch(() => { });
+  sendStopToBackend();
 
   finalTranscript = '';
   currentTranscript = '';
@@ -291,10 +601,13 @@ function triggerBargeIn() {
   destroyRecognition();
   setState('LISTENING');
   clearInterimDisplay();
-  setTimeout(() => {
+  const gen = recognitionGen;
+  clearRecognitionStartTimer();
+  recognitionStartTimer = setTimeout(() => {
+    if (gen !== recognitionGen) return;
     if (sessionActive) {
       createRecognition(lastDetectedLang);
-      try { recognition.start(); } catch (e) { }
+      try { if (recognition) recognition.start(); } catch (e) { }
     }
   }, 300);
 }
@@ -312,6 +625,7 @@ function clearInterimDisplay() {
 
 // ============== INTERRUPT & STOP VOICE BUTTONS ==============
 function showInterruptBtn() {
+  if (typeof BARGE_IN_V2 !== 'undefined' && !BARGE_IN_V2.enabled) return;
   const interruptWrapper = document.getElementById('interrupt-wrapper');
   if (interruptWrapper) interruptWrapper.classList.add('visible');
 }
@@ -321,9 +635,20 @@ function hideInterruptBtn() {
   if (interruptWrapper) interruptWrapper.classList.remove('visible');
 }
 
+/**
+ * Manual Stop handler: aborts in-flight fetch, sends per-session POST /stop,
+ * clears AudioQueue, stops Channel B monitoring, and ends the session to IDLE.
+ *
+ * @returns {void}
+ */
 function handleStopVoiceClick() {
   console.log('[UPYOG STOP] handleStopVoiceClick invoked — stopping audio and ending session');
+  playbackStopRequested = true;
   removeThinkingIndicator();
+  if (bargeInController) bargeInController.resetSession();
+  activeAudioQueue.clear();
+  showListeningCheckIndicator(false);
+
   if (currentAudio) {
     currentAudio.onended = null;
     currentAudio.onerror = null;
@@ -337,7 +662,7 @@ function handleStopVoiceClick() {
     currentFetch = null;
   }
 
-  fetch(`${API_URL}/stop`, { method: 'POST' }).catch(() => { });
+  sendStopToBackend();
 
   audioPool.forEach(u => { try { URL.revokeObjectURL(u); } catch (e) { } });
   audioPool.length = 0;
@@ -360,9 +685,34 @@ function handleStopVoiceClick() {
   setState(States.IDLE);
 }
 
+/**
+ * Manual Interrupt handler: during PAUSED_CHECK resumes playback; during SPEAKING
+ * or PROCESSING stops playback/fetch and returns to LISTENING or IDLE.
+ *
+ * @returns {void}
+ */
 function handleInterruptClick() {
+  const now = Date.now();
+  if (now - lastInterruptAt < 300) {
+    console.log('[UPYOG INTERRUPT] Ignored duplicate interrupt within 300ms');
+    return;
+  }
+  if (typeof States !== 'undefined' && currentState === States.PAUSED_CHECK && bargeInController && bargeInController.isPausedCheck) {
+    const elapsedPaused = bargeInController._now() - bargeInController.softPauseTime;
+    if (elapsedPaused < 300) {
+      console.log('[UPYOG INTERRUPT] Ignored second interrupt within 300ms while in PAUSED_CHECK');
+      return;
+    }
+  }
+  lastInterruptAt = now;
+  playbackStopRequested = true;
+
   console.log('[UPYOG INTERRUPT] handleInterruptClick invoked — pausing voice and starting listening');
   removeThinkingIndicator();
+  if (bargeInController) bargeInController.stopMonitoring();
+  activeAudioQueue.clear();
+  showListeningCheckIndicator(false);
+
   if (currentAudio) {
     currentAudio.onended = null;
     currentAudio.onerror = null;
@@ -376,7 +726,7 @@ function handleInterruptClick() {
     currentFetch = null;
   }
 
-  fetch(`${API_URL}/stop`, { method: 'POST' }).catch(() => { });
+  sendStopToBackend();
 
   audioPool.forEach(u => { try { URL.revokeObjectURL(u); } catch (e) { } });
   audioPool.length = 0;
@@ -392,10 +742,13 @@ function handleInterruptClick() {
 
   if (sessionActive) {
     destroyRecognition();
-    createRecognition(lastDetectedLang);
+    const gen = recognitionGen;
+    createRecognition(isBargeInV2Enabled() ? lastDetectedLang : getSelectedSpeechLang());
     setState(States.LISTENING);
     clearInterimDisplay();
-    setTimeout(() => {
+    clearRecognitionStartTimer();
+    recognitionStartTimer = setTimeout(() => {
+      if (gen !== recognitionGen) return;
       if (sessionActive && recognition) {
         try { recognition.start(); } catch (e) { }
       }
@@ -404,7 +757,94 @@ function handleInterruptClick() {
 }
 
 // ============== AUDIO PLAYBACK ==============
+let playbackStopRequested = false;
+
+/**
+ * Plays synthesized sentence audio chunks via AudioQueue while running BargeInController
+ * monitoring for hands-free voice interruption, then triggers onTurnComplete().
+ *
+ * @param {Array<{sentence_index: number, text: string, audio_base64: string, is_last: boolean}>} audioChunks - Ordered sentence TTS chunks.
+ * @returns {Promise<void>}
+ */
+async function playAudioChunks(audioChunks) {
+  if (!Array.isArray(audioChunks) || audioChunks.length === 0) {
+    hideInterruptBtn();
+    if (sessionActive) {
+      setState(States.LISTENING);
+      onTurnComplete();
+    } else {
+      setState(States.IDLE);
+    }
+    return;
+  }
+
+  playbackStopRequested = false;
+  setState(States.SPEAKING);
+  destroyRecognition();
+  showInterruptBtn();
+  showListeningCheckIndicator(false);
+
+  if (currentAudio) {
+    currentAudio.onerror = null;
+    currentAudio.onended = null;
+    try { currentAudio.pause(); } catch (e) { }
+    currentAudio.src = '';
+    currentAudio = null;
+  }
+  audioPool.forEach(url => { try { URL.revokeObjectURL(url); } catch (e) { } });
+  audioPool.length = 0;
+
+  activeAudioQueue.clear();
+  const ctrl = isBargeInV2Enabled() ? ensureBargeInController() : null;
+
+  activeAudioQueue.callbacks = {
+    onSentenceStart: () => {
+      if (ctrl) ctrl.notifySentenceStart();
+    },
+    onSentenceEnd: () => {
+      if (playbackStopRequested || (!sessionActive && currentState === States.IDLE)) {
+        return false;
+      }
+      return true;
+    },
+    onQueueComplete: () => {
+      if (ctrl) ctrl.stopMonitoring();
+      showListeningCheckIndicator(false);
+      hideInterruptBtn();
+      currentAudio = null;
+      if (sessionActive) {
+        setState(States.LISTENING);
+        onTurnComplete();
+      } else {
+        setState(States.IDLE);
+      }
+    },
+    onError: (err) => {
+      console.warn('[UPYOG AUDIO] Chunk playback error:', err);
+    }
+  };
+
+  activeAudioQueue.enqueue(audioChunks);
+
+  if (ctrl && sessionActive && !ctrl.autoDisabled) {
+    ctrl.startMonitoring().catch((err) => {
+      console.warn('[BARGE-IN v2] Monitoring unavailable:', err);
+    });
+  }
+
+  await activeAudioQueue.play();
+}
+
 async function playAudio(base64) {
+  if (isBargeInV2Enabled() && base64) {
+    return playAudioChunks([{
+      sentence_index: 0,
+      text: '',
+      audio_base64: base64,
+      is_last: true
+    }]);
+  }
+
   setState(States.SPEAKING);
 
   destroyRecognition();
@@ -422,13 +862,7 @@ async function playAudio(base64) {
     audioPool.forEach(url => { try { URL.revokeObjectURL(url); } catch (e) { } });
     audioPool.length = 0;
 
-    const mimeType = base64.startsWith('UklGR') ? 'audio/wav' : 'audio/mp3';
-    const byteCharacters = atob(base64);
-    const byteNumbers = new Array(byteCharacters.length);
-    for (let i = 0; i < byteCharacters.length; i++) byteNumbers[i] = byteCharacters.charCodeAt(i);
-    const byteArray = new Uint8Array(byteNumbers);
-    const blob = new Blob([byteArray], { type: mimeType });
-    const url = URL.createObjectURL(blob);
+    const url = base64ToAudioBlobUrl(base64);
     audioPool.push(url);
 
     const audio = currentAudio = new Audio(url);
@@ -477,7 +911,11 @@ function updateSessionBtnIcon(active) {
     sessionBtn.className = 'icon-button voice-button end speaking';
     sessionBtn.innerHTML = ICONS.pause;
     sessionBtn.title = 'Interrupt & Ask';
-  } else if (currentState === States.PROCESSING) {
+  } else if (currentState === States.PAUSED_CHECK) {
+    sessionBtn.className = 'icon-button voice-button end speaking';
+    sessionBtn.innerHTML = ICONS.pause;
+    sessionBtn.title = 'Resume Speaking';
+  } else if (currentState === States.PROCESSING || currentState === States.GENERATING_VOICE) {
     sessionBtn.className = 'icon-button voice-button end processing';
     sessionBtn.innerHTML = ICONS.mic;
     sessionBtn.title = 'End Session';
@@ -493,7 +931,11 @@ function updateSessionBtnIcon(active) {
 }
 
 async function handleSessionToggle() {
-  if (currentState === States.SPEAKING) {
+  if (currentState === States.PAUSED_CHECK && bargeInController && bargeInController.isPausedCheck) {
+    bargeInController.resume();
+    return;
+  }
+  if (currentState === States.SPEAKING || currentState === States.GENERATING_VOICE) {
     handleInterruptClick();
     return;
   }
@@ -505,6 +947,8 @@ async function handleSessionToggle() {
     clearTimeout(forceTimer);
     clearSessionInactivityTimer();
     destroyRecognition();
+    activeAudioQueue.clear();
+    if (bargeInController) bargeInController.resetSession();
     if (currentAudio) {
       currentAudio.onerror = null;
       currentAudio.onended = null;
@@ -524,6 +968,12 @@ async function handleSessionToggle() {
     finalTranscript = '';
     currentTranscript = '';
     try {
+      if (isBargeInV2Enabled()) {
+        const ctrl = ensureBargeInController();
+        ctrl.resetSession();
+        // Warm VAD model asynchronously so mic listening starts with zero delay
+        ctrl._ensureVadReady().catch(() => { });
+      }
       createAndStartRecognition();
       setState(States.LISTENING);
     } catch (e) {
@@ -554,10 +1004,21 @@ function bindAudioControls() {
   }
 }
 
-if (typeof onDOMReady === 'function') {
-  onDOMReady(bindAudioControls);
-} else if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', bindAudioControls);
-} else {
-  bindAudioControls();
+if (typeof document !== 'undefined') {
+  if (typeof onDOMReady === 'function') {
+    onDOMReady(bindAudioControls);
+  } else if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bindAudioControls);
+  } else {
+    bindAudioControls();
+  }
+}
+
+
+if (typeof window !== 'undefined') {
+  window.ensureBargeInController = ensureBargeInController;
+  window.playAudioChunks = playAudioChunks;
+}
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = require('./audio-barge-in.js');
 }

@@ -59,6 +59,8 @@ const getPropertyApiError = (error, t) =>
  * @param {Function} props.onChange Callback invoked when the property selection changes.
  * @param {boolean} [props.disabled=false] Whether property search and editing are disabled.
  * @param {string[]} [props.existingPropertyIds=[]] Property IDs already in the portfolio, used to block duplicates.
+ * @description Searches by exact Property ID; an empty result displays a prominent
+ * "Property not found" alert, while request failures display a separate search error.
  * @returns {JSX.Element} The urban property search form and property cards.
  */
 const UrbanPropertyForm = ({ data = {}, onChange, disabled = false, existingPropertyIds = [] }) => {
@@ -373,7 +375,9 @@ const UrbanPropertyForm = ({ data = {}, onChange, disabled = false, existingProp
             </div>
           )}
           {searched && !isLoading && !searchError && resultsCount === 0 && (
-            <div className="urban-property-no-property">{t("PROFILE_NO_PROPERTY_FOUND")}</div>
+            <div className="urban-property-no-property urban-property-not-found" role="alert">
+              {t("PROFILE_NO_PROPERTY_FOUND")}
+            </div>
           )}
           {duplicateProperty && (
             <div className="urban-property-duplicate-error" role="alert">
@@ -427,7 +431,6 @@ const UrbanPropertyForm = ({ data = {}, onChange, disabled = false, existingProp
               <CardLabel className="urban-property-otp-sent">
                 {t("PROFILE_PROPERTY_OTP_SENT", {
                   mobile: maskedMobile,
-                  defaultValue: `OTP sent to registered owner mobile ending in ${maskedMobile.slice(-4)}.`,
                 })}
               </CardLabel>
               <OTPInput length={OTP_LENGTH} onChange={setOtp} value={otp} />

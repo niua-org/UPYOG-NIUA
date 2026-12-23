@@ -12,8 +12,64 @@ window.isMicActive = function () {
   const btnActive = sessionBtn ? sessionBtn.classList.contains('active') : false;
   return Boolean((typeof sessionActive !== 'undefined' && sessionActive) || btnActive);
 };
-let currentLang = 'auto';
+const _savedSpeechLang = (typeof localStorage !== 'undefined' && localStorage.getItem('upyog_speech_lang')) || 'en';
+let currentLang = (_savedSpeechLang === 'hi' || _savedSpeechLang === 'en') ? _savedSpeechLang : 'en';
 let currentFetch = null;
+
+/**
+ * Maps internal language code ("hi" or "en") to BCP-47 SpeechRecognition tag ("hi-IN" / "en-IN").
+ *
+ * @param {string} [lang] - Optional language code override.
+ * @returns {string} BCP-47 locale tag.
+ */
+function getSpeechRecognitionLang(lang) {
+  const code = lang || currentLang || 'en';
+  return code === 'hi' ? 'hi-IN' : 'en-IN';
+}
+
+/**
+ * Sets and persists the active speech language ("en" or "hi"), updates header/settings UI,
+ * and restarts active recognition if currently in LISTENING state.
+ *
+ * @param {string} lang - Target language code ("en" or "hi").
+ * @returns {void}
+ */
+function setSpeechLanguage(lang) {
+  const normalized = (lang === 'hi' || lang === 'en') ? lang : 'en';
+  currentLang = normalized;
+  try {
+    localStorage.setItem('upyog_speech_lang', normalized);
+  } catch (e) { }
+
+  document.querySelectorAll('.lang-btn').forEach(btn => {
+    const isActive = btn.dataset.lang === normalized;
+    btn.classList.toggle('active', isActive);
+    btn.setAttribute('aria-pressed', String(isActive));
+  });
+
+  const langPreference = document.getElementById('lang-preference');
+  if (langPreference && langPreference.value !== normalized) {
+    langPreference.value = normalized;
+  }
+
+  const targetSpeechLang = getSpeechRecognitionLang(normalized);
+  console.info('[UPYOG SPEECH] Selected speech recognition language:', targetSpeechLang);
+
+  // If mic is currently active & listening, restart webkitSpeechRecognition immediately with the new language
+  if (sessionActive && currentState === States.LISTENING && typeof createRecognition === 'function') {
+    if (typeof destroyRecognition === 'function') destroyRecognition();
+    const rec = createRecognition(normalized);
+    if (rec) {
+      try {
+        rec.start();
+      } catch (err) {
+        console.warn('[UPYOG SPEECH] Restart after language switch failed:', err);
+      }
+    }
+  } else if (typeof recognition !== 'undefined' && recognition) {
+    recognition.lang = targetSpeechLang;
+  }
+}
 
 let turnCount = 0;
 let lastDetectedLang = 'en';
@@ -262,7 +318,8 @@ function activateGuest(sessionId) {
 
   const header = document.getElementById("main-header");
   if (header) {
-    header.style.display = isLocal ? "flex" : "none";
+    header.style.display = "flex";
+    header.classList.toggle("header--compact", !isLocal);
   }
   const loginBtn = document.getElementById("login-btn");
   const logoutBtn = document.getElementById("logout-btn");
@@ -291,7 +348,8 @@ function activateUser(sessionId, sendGreeting = false) {
 
   const header = document.getElementById("main-header");
   if (header) {
-    header.style.display = isLocal ? "flex" : "none";
+    header.style.display = "flex";
+    header.classList.toggle("header--compact", !isLocal);
   }
   const loginBtn = document.getElementById("login-btn");
   const logoutBtn = document.getElementById("logout-btn");
@@ -452,9 +510,23 @@ const getRequestInfo = () => {
 };
 
 // ============== STATE MACHINE ==============
+function isDebugTimingEnabled() {
+  try {
+    return typeof localStorage !== 'undefined' && localStorage.getItem('upyog_debug') === '1';
+  } catch (_) {
+    return false;
+  }
+}
+
 function setState(newState) {
   console.log('[UPYOG STATE] Transitioning state: ' + currentState + ' -> ' + newState);
+  if (isDebugTimingEnabled() && (newState === States.SPEAKING || newState === States.LISTENING || newState === States.PAUSED_CHECK)) {
+    console.log(`[BARGE] ${new Date().toISOString()} state change to ${newState}`);
+  }
   currentState = newState;
+  if (typeof updateBargeDebugBadge === 'function') {
+    updateBargeDebugBadge({ state: newState });
+  }
   const statusDot = document.getElementById('status-dot');
   const statusText = document.getElementById('status-text');
   const sendBtn = document.getElementById('send-text-btn');
@@ -470,8 +542,20 @@ function setState(newState) {
       sendBtn.title = 'Stop Voice & End Session';
       sendBtn.classList.add('stop-mode');
     }
+    if (typeof showInterruptBtn === 'function') showInterruptBtn();
     if (typeof updateSessionBtnIcon === 'function') updateSessionBtnIcon(sessionActive);
-  } else if (newState === States.PROCESSING) {
+  } else if (newState === States.PAUSED_CHECK) {
+    statusDot.className = 'status-dot listening';
+    statusDot.innerHTML = '';
+    if (sendBtn) {
+      sendBtn.disabled = false;
+      sendBtn.innerHTML = (typeof ICONS !== 'undefined' && ICONS.stop) ? ICONS.stop : '';
+      sendBtn.title = 'Hard Cancel & End Turn';
+      sendBtn.classList.add('stop-mode');
+    }
+    if (typeof showInterruptBtn === 'function') showInterruptBtn();
+    if (typeof updateSessionBtnIcon === 'function') updateSessionBtnIcon(sessionActive);
+  } else if (newState === States.PROCESSING || newState === States.GENERATING_VOICE) {
     statusDot.className = 'status-dot processing';
     statusDot.innerHTML = '';
     if (sendBtn) {
@@ -480,6 +564,7 @@ function setState(newState) {
       sendBtn.title = 'Stop Voice & End Session';
       sendBtn.classList.add('stop-mode');
     }
+    if (typeof hideInterruptBtn === 'function') hideInterruptBtn();
     if (typeof updateSessionBtnIcon === 'function') updateSessionBtnIcon(sessionActive);
   } else if (newState === States.LISTENING) {
     statusDot.className = 'status-dot listening';
@@ -490,6 +575,7 @@ function setState(newState) {
       sendBtn.title = 'Send message';
       sendBtn.classList.remove('stop-mode');
     }
+    if (typeof hideInterruptBtn === 'function') hideInterruptBtn();
     if (typeof updateSessionBtnIcon === 'function') updateSessionBtnIcon(sessionActive);
     if (typeof startSessionInactivityTimer === 'function') startSessionInactivityTimer();
   } else {
@@ -501,6 +587,7 @@ function setState(newState) {
       sendBtn.title = 'Send message';
       sendBtn.classList.remove('stop-mode');
     }
+    if (typeof hideInterruptBtn === 'function') hideInterruptBtn();
     if (typeof updateSessionBtnIcon === 'function') updateSessionBtnIcon(sessionActive);
     if (typeof clearSessionInactivityTimer === 'function') clearSessionInactivityTimer();
     if (typeof clearInterimDisplay === 'function') clearInterimDisplay();
@@ -510,23 +597,27 @@ function setState(newState) {
 }
 
 function toggleSettingsPanel() {
+  if (typeof BARGE_IN_V2 !== 'undefined' && !BARGE_IN_V2.enabled) return;
   const settingsPanel = document.getElementById('settings-panel');
   if (settingsPanel) settingsPanel.classList.toggle('show');
 }
 
 function updateBargeSensitivity(e) {
-  if (typeof bargeInThreshold !== 'undefined') {
-    bargeInThreshold = parseFloat(e.target.value);
+  const val = parseFloat(e.target.value);
+  if (typeof BARGE_IN_V2 !== 'undefined' && BARGE_IN_V2.enabled) {
+    BARGE_IN_V2.vadThreshold = val;
+    if (typeof bargeInController !== 'undefined' && bargeInController && bargeInController.config) {
+      bargeInController.config.vadThreshold = val;
+    }
+  } else if (typeof bargeInThreshold !== 'undefined') {
+    bargeInThreshold = val;
   }
   const sensitivityValue = document.getElementById('sensitivity-value');
-  if (sensitivityValue) sensitivityValue.innerText = parseFloat(e.target.value).toFixed(2);
+  if (sensitivityValue) sensitivityValue.innerText = val.toFixed(2);
 }
 
 function syncLangPreference(e) {
-  currentLang = e.target.value;
-  document.querySelectorAll('.lang-btn').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.lang === currentLang);
-  });
+  setSpeechLanguage(e.target.value);
 }
 
 function showTextInputBar(field) {
@@ -542,13 +633,36 @@ function removeTextInputBar() {
   if (input) input.placeholder = 'Ask anything about UPYOG services...';
 }
 
-// ============== THINKING INDICATOR ==============
-function showThinkingIndicator() {
-  console.log('[UPYOG UI] Displaying Thinking indicator bubble');
+// ============== THINKING & VOICE CONVERSION INDICATOR ==============
+let _thinkingPhaseLabel = 'Thinking...';
+
+/**
+ * Renders the current _thinkingPhaseLabel into #thinking-indicator using textContent.
+ *
+ * @returns {void}
+ */
+function _renderThinkingLabel() {
+  const indicator = document.getElementById('thinking-indicator');
+  if (!indicator) return;
+  const textEl = indicator.querySelector('.thinking-text');
+  if (!textEl) return;
+  textEl.textContent = _thinkingPhaseLabel;
+}
+
+/**
+ * Displays the animated thinking/voice-conversion indicator bubble in chat.
+ *
+ * @param {string} [label="Thinking..."] - Status text to display.
+ * @returns {void}
+ */
+function showThinkingIndicator(label = 'Thinking...') {
+  console.log('[UPYOG UI] Displaying Thinking indicator bubble:', label);
   removeThinkingIndicator();
 
   const chatContainer = document.getElementById('chat-container');
   if (!chatContainer) return;
+
+  _thinkingPhaseLabel = label;
 
   const wrapper = document.createElement('div');
   wrapper.className = 'message-wrapper bot thinking-wrapper';
@@ -562,14 +676,41 @@ function showThinkingIndicator() {
           <span></span>
           <span></span>
       </div>
-      <span class="thinking-text">Thinking...</span>
+      <span class="thinking-text"></span>
   `;
+  const textEl = bubble.querySelector('.thinking-text');
+  if (textEl) textEl.textContent = label;
 
   wrapper.appendChild(bubble);
   chatContainer.appendChild(wrapper);
   chatContainer.scrollTop = chatContainer.scrollHeight;
 }
 
+/**
+ * Updates the existing thinking indicator bubble text (e.g. to "Converting to voice...").
+ *
+ * @param {string} label - Updated status text.
+ * @returns {void}
+ */
+function updateThinkingIndicator(label) {
+  const indicator = document.getElementById('thinking-indicator');
+  if (!indicator) {
+    showThinkingIndicator(label || 'Converting to voice...');
+    return;
+  }
+  _thinkingPhaseLabel = label || 'Converting to voice...';
+  const bubble = indicator.querySelector('.thinking-bubble');
+  if (bubble) {
+    bubble.classList.toggle('voice-phase', _thinkingPhaseLabel.toLowerCase().includes('voice'));
+  }
+  _renderThinkingLabel();
+}
+
+/**
+ * Removes the thinking/voice-conversion indicator bubble from the chat container.
+ *
+ * @returns {void}
+ */
 function removeThinkingIndicator() {
   const indicator = document.getElementById('thinking-indicator');
   if (indicator) {
@@ -892,7 +1033,20 @@ function formatMarkdown(text) {
   return str.trim();
 }
 
-function addBotMessage(text, mode, inputType, options, field, minDate) {
+/**
+ * Appends a formatted bot message bubble (with optional choice/date controls and
+ * debug-gated timing metadata) to #chat-container.
+ *
+ * @param {string} text - Bot reply text (markdown supported).
+ * @param {string|null} [mode] - Active conversation mode (e.g. "faq", "grievance_collecting").
+ * @param {string|null} [inputType] - Optional UI input type ("choice", "date", "text").
+ * @param {Array<string>} [options] - Optional choice options.
+ * @param {string|null} [field] - Optional active form field name.
+ * @param {string|null} [minDate] - Optional min date string for date pickers.
+ * @param {{thinkSec?: string, ttsSec?: string}|null} [timingMeta=null] - Debug timing metadata.
+ * @returns {void}
+ */
+function addBotMessage(text, mode, inputType, options, field, minDate, timingMeta = null) {
   removeThinkingIndicator();
   disablePreviousInteractiveElements();
   const hero = document.getElementById('hero-welcome');
@@ -908,7 +1062,20 @@ function addBotMessage(text, mode, inputType, options, field, minDate) {
   bubble.className = 'message bot';
   if (mode === 'grievance_collecting') bubble.classList.add('grievance-collecting');
   bubble.innerHTML = formatMarkdown(text);
+  // NOTE: Timing badge & indicator strings ("Response:", "Voice:", "Converting to voice...") are English-only debug/UI strings.
+  // TODO(prod-readiness): Localize status and debug timing strings via i18n/config.
+  if (isDebugTimingEnabled() && timingMeta && (timingMeta.thinkSec || timingMeta.ttsSec)) {
+    const parts = [];
+    if (timingMeta.thinkSec) parts.push(`Response: ${timingMeta.thinkSec}s`);
+    if (timingMeta.ttsSec) parts.push(`Voice: ${timingMeta.ttsSec}s`);
+    const metaDiv = document.createElement('div');
+    metaDiv.className = 'bot-timing-meta';
+    metaDiv.textContent = parts.join(' · ');
+    bubble.appendChild(metaDiv);
+  }
   wrapper.appendChild(bubble);
+  // Expose bubble reference so two-phase /tts can attach Voice timing in debug mode after text renders
+  window._lastBotBubble = bubble;
 
   if (inputType === 'choice' && options && options.length > 0) {
     if (options.length > 6) {
@@ -1359,6 +1526,7 @@ async function sendQuery(transcript, file_name = null, file_data = null, display
     addUserMessage(display_text || transcript);
   }
   currentFetch = new AbortController();
+  const thinkStart = performance.now();
 
   try {
     const activeBaseUrl = getActiveBaseUrl();
@@ -1375,19 +1543,111 @@ async function sendQuery(transcript, file_name = null, file_data = null, display
         auth_token: localStorage.getItem("upyog_auth_token"),
         file_name: file_name,
         file_data: file_data,
-        base_url: activeBaseUrl || undefined
+        base_url: activeBaseUrl || undefined,
+        skip_tts: true
       }),
       signal: currentFetch.signal
     });
 
     const data = await response.json();
+    const thinkSec = ((performance.now() - thinkStart) / 1000).toFixed(1);
     currentFetch = null;
+
+    if (data.stopped || (!sessionActive && currentState === States.IDLE)) {
+      removeThinkingIndicator();
+      if (sessionActive) {
+        setState(States.LISTENING);
+        if (typeof onTurnComplete === 'function') onTurnComplete();
+      } else {
+        setState(States.IDLE);
+      }
+      return;
+    }
 
     const inputArea = document.querySelector('.input-area');
     if (inputArea) {
       const isGrievance = data.mode === 'grievance' || data.mode === 'grievance_collecting' || data.mode === 'grievance_offered';
       inputArea.classList.toggle('input-area--grievance', isGrievance);
     }
+
+    const isBargeV2 = (typeof BARGE_IN_V2 !== 'undefined' && BARGE_IN_V2.enabled);
+    const detectedLang = data.lang || 'en';
+    lastDetectedLang = detectedLang;
+    console.info('[UPYOG LANG] Detected lang for turn:', detectedLang);
+    if (typeof recognition !== 'undefined' && recognition) {
+      recognition.lang = getSpeechRecognitionLang();
+    }
+
+    // Two-phase TTS: render bot text first, then fetch /tts audio while keeping GENERATING_VOICE indicator visible.
+    // NOTE: "Converting to voice..." is currently an English UI string.
+    // TODO(prod-readiness): Localize "Converting to voice..." via i18n/config for Hindi sessions.
+    /**
+     * Requests /tts for the rendered bot reply while showing Converting to voice... state.
+     *
+     * @param {string} textToSpeak - Reply text to synthesize.
+     * @param {string} langCode - Target language code ("en" or "hi").
+     * @returns {Promise<{audio: string|null, audio_chunks: Array|null, stopped: boolean, ttsSec: string|null}>}
+     */
+    const fetchSeparateTtsIfNeeded = async (textToSpeak, langCode) => {
+      const hasExistingAudio = Boolean(data.audio || (Array.isArray(data.audio_chunks) && data.audio_chunks.length > 0));
+      if (hasExistingAudio || !textToSpeak || !String(textToSpeak).trim()) {
+        return {
+          audio: data.audio || null,
+          audio_chunks: Array.isArray(data.audio_chunks) ? data.audio_chunks : null,
+          stopped: false,
+          ttsSec: null
+        };
+      }
+      setState(States.GENERATING_VOICE);
+      updateThinkingIndicator('Converting to voice...');
+      console.info(`[UPYOG TTS] Requesting /tts (lang=${langCode}, chunked=${isBargeV2}, session=${activeSessionId})`);
+      const ttsStart = performance.now();
+      currentFetch = new AbortController();
+      try {
+        const ttsResp = await fetch(`${API_URL}/tts`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            text: textToSpeak,
+            lang: langCode,
+            session_id: activeSessionId,
+            chunked: isBargeV2
+          }),
+          signal: currentFetch.signal
+        });
+        if (!ttsResp.ok) {
+          throw new Error(`TTS HTTP ${ttsResp.status}`);
+        }
+        const ttsData = await ttsResp.json();
+        const ttsSec = ((performance.now() - ttsStart) / 1000).toFixed(1);
+        currentFetch = null;
+        console.info(`[UPYOG TTS] /tts completed in ${ttsSec}s (chunks=${Array.isArray(ttsData.audio_chunks) ? ttsData.audio_chunks.length : 0}, hasAudio=${Boolean(ttsData.audio)}, stopped=${Boolean(ttsData.stopped)})`);
+        return {
+          audio: ttsData.audio || null,
+          audio_chunks: Array.isArray(ttsData.audio_chunks) ? ttsData.audio_chunks : null,
+          stopped: Boolean(ttsData.stopped),
+          ttsSec
+        };
+      } catch (ttsErr) {
+        currentFetch = null;
+        if (ttsErr && ttsErr.name === 'AbortError') throw ttsErr;
+        console.warn('[UPYOG TTS] Separate TTS request failed (continuing with text):', ttsErr);
+        return { audio: null, audio_chunks: null, stopped: false, ttsSec: null };
+      }
+    };
+
+    const _attachVoiceTimingIfDebug = (ttsSec) => {
+      if (!isDebugTimingEnabled() || !ttsSec || !window._lastBotBubble) return;
+      let metaDiv = window._lastBotBubble.querySelector('.bot-timing-meta');
+      if (!metaDiv) {
+        metaDiv = document.createElement('div');
+        metaDiv.className = 'bot-timing-meta';
+        window._lastBotBubble.appendChild(metaDiv);
+      }
+      metaDiv.textContent = metaDiv.textContent ? `${metaDiv.textContent} · Voice: ${ttsSec}s` : `Voice: ${ttsSec}s`;
+    };
 
     if (data.error) {
       let errContent = data.response;
@@ -1401,10 +1661,17 @@ async function sendQuery(transcript, file_name = null, file_data = null, display
           errContent = "I am currently unable to process your request. Please try again in a few moments.";
         }
       }
-      addBotMessage(errContent, 'error', null, null, null);
-      if (data.audio && typeof playAudio === 'function') {
-        playAudio(data.audio);
+      addBotMessage(errContent, 'error', null, null, null, null, { thinkSec, ttsSec: null });
+      const errTts = await fetchSeparateTtsIfNeeded(errContent, detectedLang);
+      _attachVoiceTimingIfDebug(errTts.ttsSec);
+      if (errTts.stopped) {
+        removeThinkingIndicator();
+      } else if (isBargeV2 && Array.isArray(errTts.audio_chunks) && errTts.audio_chunks.length > 0 && typeof playAudioChunks === 'function') {
+        playAudioChunks(errTts.audio_chunks);
+      } else if (errTts.audio && typeof playAudio === 'function') {
+        playAudio(errTts.audio);
       } else {
+        removeThinkingIndicator();
         if (sessionActive) {
           setState(States.LISTENING);
           if (typeof onTurnComplete === 'function') onTurnComplete();
@@ -1415,10 +1682,7 @@ async function sendQuery(transcript, file_name = null, file_data = null, display
       return;
     }
 
-    const detectedLang = data.lang || 'en';
-    lastDetectedLang = detectedLang;
-    if (typeof recognition !== 'undefined' && recognition) recognition.lang = 'en-IN';
-
+    const timingMeta = { thinkSec, ttsSec: null };
     if (data.messages && Array.isArray(data.messages) && data.messages.length > 1) {
       data.messages.forEach((msg, idx) => {
         const isLast = (idx === data.messages.length - 1);
@@ -1428,16 +1692,33 @@ async function sendQuery(transcript, file_name = null, file_data = null, display
           isLast ? data.input_type : 'text',
           isLast ? data.options : [],
           data.field,
-          data.min_date
+          data.min_date,
+          isLast ? timingMeta : null
         );
       });
     } else {
-      addBotMessage(data.response, data.mode, data.input_type, data.options, data.field, data.min_date);
+      addBotMessage(data.response, data.mode, data.input_type, data.options, data.field, data.min_date, timingMeta);
     }
 
-    if (data.audio && typeof playAudio === 'function') {
-      playAudio(data.audio);
+    const ttsResult = await fetchSeparateTtsIfNeeded(data.response, detectedLang);
+    _attachVoiceTimingIfDebug(ttsResult.ttsSec);
+    const separateAudio = ttsResult.audio;
+    const audioChunks = ttsResult.audio_chunks;
+
+    if (ttsResult.stopped) {
+      removeThinkingIndicator();
+      if (sessionActive) {
+        setState(States.LISTENING);
+        if (typeof onTurnComplete === 'function') onTurnComplete();
+      } else {
+        setState(States.IDLE);
+      }
+    } else if (isBargeV2 && Array.isArray(audioChunks) && audioChunks.length > 0 && typeof playAudioChunks === 'function') {
+      playAudioChunks(audioChunks);
+    } else if (separateAudio && typeof playAudio === 'function') {
+      playAudio(separateAudio);
     } else {
+      removeThinkingIndicator();
       if (sessionActive) {
         setState(States.LISTENING);
         if (typeof onTurnComplete === 'function') onTurnComplete();
@@ -1447,9 +1728,12 @@ async function sendQuery(transcript, file_name = null, file_data = null, display
     }
 
   } catch (error) {
+    if (typeof bargeInController !== 'undefined' && bargeInController) bargeInController.stopMonitoring();
+    if (typeof activeAudioQueue !== 'undefined') activeAudioQueue.clear();
     if (error.name !== 'AbortError') {
       addBotMessage("I am unable to reach the server at the moment. Please check your internet connection and try again.", null, null, null, null);
     }
+    removeThinkingIndicator();
     currentFetch = null;
     if (sessionActive) {
       setState(States.LISTENING);
@@ -1461,7 +1745,7 @@ async function sendQuery(transcript, file_name = null, file_data = null, display
 }
 
 function handleTextSubmit() {
-  if (currentState === States.SPEAKING || currentState === States.PROCESSING) return;
+  if (currentState === States.SPEAKING || currentState === States.PROCESSING || currentState === States.GENERATING_VOICE || currentState === States.PAUSED_CHECK) return;
   const textInput = document.getElementById('text-input');
   if (!textInput) return;
   const text = textInput.value.trim();
@@ -1471,7 +1755,7 @@ function handleTextSubmit() {
 }
 
 function handleSendBtnClick() {
-  if (currentState === States.SPEAKING || currentState === States.PROCESSING) {
+  if (currentState === States.SPEAKING || currentState === States.PROCESSING || currentState === States.GENERATING_VOICE || currentState === States.PAUSED_CHECK) {
     if (typeof handleStopVoiceClick === 'function') handleStopVoiceClick();
   } else {
     handleTextSubmit();
@@ -1526,7 +1810,8 @@ function initializeChatApp() {
   const logoutBtn = document.getElementById("logout-btn");
   const header = document.getElementById("main-header");
   if (header) {
-    header.style.display = isLocal ? "flex" : "none";
+    header.style.display = "flex";
+    header.classList.toggle("header--compact", !isLocal);
   }
 
   closeLoginModal();
@@ -1551,20 +1836,107 @@ function initializeChatApp() {
     activateGuest(sessionId);
   }
 
-  // Language buttons
+// Syncs top-bar Hands-Free toggle, #lang-toggle visibility, and sensitivity slider with BARGE_IN_V2.enabled
+/**
+ * Syncs the top-bar Hands-Free toggle, #lang-toggle controls, and sensitivity slider
+ * with BARGE_IN_V2.enabled.
+ *
+ * @returns {void}
+ */
+function syncBargeInV2Ui() {
+  const isEnabled = (typeof BARGE_IN_V2 !== 'undefined' && Boolean(BARGE_IN_V2.enabled));
+
+  const bargeBtn = document.getElementById('barge-toggle-btn');
+  if (bargeBtn) {
+    bargeBtn.classList.toggle('active', isEnabled);
+    bargeBtn.setAttribute('aria-pressed', String(isEnabled));
+    const labelEl = bargeBtn.querySelector('.barge-toggle-label');
+    if (labelEl) {
+      labelEl.textContent = isEnabled ? 'Hands-Free: ON' : 'Hands-Free: OFF';
+    }
+  }
+
+  // Language buttons (English / हिन्दी selector in top bar) — kept visible in both modes so user can switch language
+  const langToggleEl = document.getElementById('lang-toggle');
+  if (langToggleEl) {
+    langToggleEl.style.display = '';
+  }
+  setSpeechLanguage(currentLang);
   document.querySelectorAll('.lang-btn').forEach(btn => {
-    btn.addEventListener('click', function handleLangBtnClick() {
-      document.querySelectorAll('.lang-btn').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      currentLang = btn.dataset.lang;
-    });
+    if (!btn.dataset.bound) {
+      btn.dataset.bound = "true";
+      btn.addEventListener('click', function handleLangBtnClick() {
+        setSpeechLanguage(btn.dataset.lang);
+      });
+    }
   });
+
+  const bargeSensitivity = document.getElementById('barge-sensitivity');
+  const settingsPanel = document.getElementById('settings-panel');
+  const sensitivityValue = document.getElementById('sensitivity-value');
+  if (isEnabled) {
+    if (bargeSensitivity) {
+      bargeSensitivity.min = '0.3';
+      bargeSensitivity.max = '0.9';
+      bargeSensitivity.step = '0.05';
+      bargeSensitivity.value = String(BARGE_IN_V2.vadThreshold);
+      if (sensitivityValue) sensitivityValue.innerText = BARGE_IN_V2.vadThreshold.toFixed(2);
+    }
+  } else if (settingsPanel) {
+    settingsPanel.style.display = 'none';
+  }
+}
+
+/**
+ * Toggles Hands-Free (Barge-In v2) mode ON or OFF, stops any active voice session
+ * cleanly, persists the preference in localStorage, and syncs the top-bar UI.
+ *
+ * @param {boolean} enabled - True to enable Hands-Free mode; false for language-button mode.
+ * @returns {void}
+ */
+function setBargeInV2Enabled(enabled) {
+  if (typeof BARGE_IN_V2 === 'undefined') return;
+  const nextVal = Boolean(enabled);
+  if (BARGE_IN_V2.enabled === nextVal) {
+    syncBargeInV2Ui();
+    return;
+  }
+
+  if (typeof sessionActive !== 'undefined' && sessionActive && typeof handleStopVoiceClick === 'function') {
+    handleStopVoiceClick();
+  } else {
+    if (typeof bargeInController !== 'undefined' && bargeInController) bargeInController.stopMonitoring();
+    if (typeof activeAudioQueue !== 'undefined') activeAudioQueue.clear();
+  }
+
+  BARGE_IN_V2.enabled = nextVal;
+  try {
+    localStorage.setItem('upyog_barge_in_v2_enabled', String(nextVal));
+  } catch (_) {}
+
+  console.info('[UPYOG MODE] Barge-In v2 toggled:', nextVal ? 'ON' : 'OFF');
+  syncBargeInV2Ui();
+}
+
+  const bargeToggleBtn = document.getElementById('barge-toggle-btn');
+  if (bargeToggleBtn && !bargeToggleBtn.dataset.bound) {
+    bargeToggleBtn.dataset.bound = "true";
+    bargeToggleBtn.addEventListener('click', function handleBargeToggleClick() {
+      const currentVal = (typeof BARGE_IN_V2 !== 'undefined' && Boolean(BARGE_IN_V2.enabled));
+      setBargeInV2Enabled(!currentVal);
+    });
+  }
+
+  syncBargeInV2Ui();
 
   const settingsToggle = document.getElementById('settings-toggle');
   if (settingsToggle) settingsToggle.addEventListener('click', toggleSettingsPanel);
 
   const bargeSensitivity = document.getElementById('barge-sensitivity');
-  if (bargeSensitivity) bargeSensitivity.addEventListener('input', updateBargeSensitivity);
+  if (bargeSensitivity && !bargeSensitivity.dataset.bound) {
+    bargeSensitivity.dataset.bound = "true";
+    bargeSensitivity.addEventListener('input', updateBargeSensitivity);
+  }
 
   const langPreference = document.getElementById('lang-preference');
   if (langPreference) langPreference.addEventListener('change', syncLangPreference);

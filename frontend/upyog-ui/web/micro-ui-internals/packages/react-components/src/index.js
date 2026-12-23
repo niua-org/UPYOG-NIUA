@@ -237,6 +237,7 @@ import CitizenConsentForm from "./atoms/CitizenConsentForm";
 import GeoLocationWithDigipin from "./atoms/GeoLocationWithDigipin";
 import AddressDetails from "./molecules/AddressDetails";
 import ApplicantDetails from "./molecules/ApplicantDetails";
+import PropertyAddressDetails from "./molecules/PropertyAddressDetails";
 import Stepper from "./customComponents/Stepper";
 import Timeline from "./molecules/Timeline";
 
@@ -532,6 +533,7 @@ export {
   CHBIcon,
   AddressDetails,
   ApplicantDetails,
+  PropertyAddressDetails,
   Stepper,
   Timeline,
   SuccessSvg,

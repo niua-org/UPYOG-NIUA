@@ -30,6 +30,11 @@ const Urls = {
 
   InboxSearch: "/inbox/v1/_search",
 
+  draft: {
+    save: "/upyog-draft-service/draft/v1/_save",
+    search: "/upyog-draft-service/draft/v1/_search",
+  },
+
   UserSearch: "/user/_search",
   UserLogout: "/user/_logout",
   UserCreate: "/user/users/_createnovalidate",
@@ -382,6 +387,7 @@ const Urls = {
     update: "/gc-services/garbage/v1/_update",
     connectionHistory: "/gc-services/garbage/connection/_history",
     bill: "/gc-services/garbage/v1/_bill",
+    estimate: "/gc-services/garbage/v1/_estimate",
   },
 
   loginV2: {
