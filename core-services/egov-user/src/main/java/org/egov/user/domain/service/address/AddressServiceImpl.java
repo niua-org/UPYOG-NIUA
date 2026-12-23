@@ -269,9 +269,6 @@ public class AddressServiceImpl implements AddressService {
         if (StringUtils.isBlank(address.getFilestoreId()) && StringUtils.isNotBlank(existing.getFilestoreId())) {
             address.setFilestoreId(existing.getFilestoreId());
         }
-        if (address.getAdditionalInfo() == null) {
-            address.setAdditionalInfo(existing.getAdditionalInfo());
-        }
 
         // Validate attached address proof filestoreId if provided
         validateFileStoreId(tenantId, address.getFilestoreId());
@@ -534,8 +531,7 @@ public class AddressServiceImpl implements AddressService {
                 && equalsIgnoreCaseAndTrim(a1.getLocality(), a2.getLocality())
                 && equalsIgnoreCaseAndTrim(a1.getCity(), a2.getCity())
                 && equalsIgnoreCaseAndTrim(a1.getPinCode(), a2.getPinCode())
-                && equalsIgnoreCaseAndTrim(a1.getTenantId(), a2.getTenantId())
-                && addressDoorMatches(a1, a2);
+                && equalsIgnoreCaseAndTrim(a1.getTenantId(), a2.getTenantId());
 
         boolean hasGranular = StringUtils.isNotBlank(a1.getHouseNumber())
                 || StringUtils.isNotBlank(a1.getHouseName())
@@ -549,16 +545,7 @@ public class AddressServiceImpl implements AddressService {
         return equalsIgnoreCaseAndTrim(a1.getAddress(), a2.getAddress())
                 && equalsIgnoreCaseAndTrim(a1.getCity(), a2.getCity())
                 && equalsIgnoreCaseAndTrim(a1.getPinCode(), a2.getPinCode())
-                && equalsIgnoreCaseAndTrim(a1.getTenantId(), a2.getTenantId())
-                && addressDoorMatches(a1, a2);
-    }
-
-    private boolean addressDoorMatches(Address first, Address second) {
-        Object firstDoor = first.getAdditionalInfo() == null ? null : first.getAdditionalInfo().get("doorNo");
-        Object secondDoor = second.getAdditionalInfo() == null ? null : second.getAdditionalInfo().get("doorNo");
-        return firstDoor instanceof String firstValue && secondDoor instanceof String secondValue
-                ? equalsIgnoreCaseAndTrim(firstValue, secondValue)
-                : firstDoor == null && secondDoor == null;
+                && equalsIgnoreCaseAndTrim(a1.getTenantId(), a2.getTenantId());
     }
 
     /**

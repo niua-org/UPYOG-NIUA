@@ -5,8 +5,6 @@ import static org.springframework.util.CollectionUtils.isEmpty;
 import java.util.*;
 import java.util.stream.Collectors;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.egov.user.domain.model.Address;
@@ -30,7 +28,6 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class AddressRepository {
 
-    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
     public static final String GET_ADDRESS_BY_USERID = AddressQueryBuilder.GET_ADDRESS_BY_USERID;
     public static final String INSERT_ADDRESS_BYUSERID = AddressQueryBuilder.INSERT_ADDRESS_BYUSERID;
     public static final String SELECT_NEXT_SEQUENCE = AddressQueryBuilder.SELECT_NEXT_SEQUENCE;
@@ -291,7 +288,6 @@ public class AddressRepository {
         addressInputs.put("latitude", address.getLatitude());
         addressInputs.put("longitude", address.getLongitude());
         addressInputs.put("filestore_id", address.getFilestoreId());
-        addressInputs.put("additional_info", serializeAdditionalInfo(address.getAdditionalInfo()));
 
         try {
             String query = AddressQueryBuilder.INSERT_ADDRESS_BYUSERID_V2;
@@ -367,7 +363,6 @@ public class AddressRepository {
         params.put("latitude", address.getLatitude());
         params.put("longitude", address.getLongitude());
         params.put("filestore_id", address.getFilestoreId());
-        params.put("additional_info", serializeAdditionalInfo(address.getAdditionalInfo()));
         params.put("lastmodifieddate", new Date());
         params.put("lastmodifiedby", userId);
 
@@ -377,17 +372,6 @@ public class AddressRepository {
         address.setTenantId(tenantId);
         address.setStatus(status);
         return address;
-    }
-
-    private String serializeAdditionalInfo(Map<String, Object> additionalInfo) {
-        if (additionalInfo == null) {
-            return null;
-        }
-        try {
-            return OBJECT_MAPPER.writeValueAsString(additionalInfo);
-        } catch (JsonProcessingException ex) {
-            throw new IllegalArgumentException("Failed to serialize address additionalInfo", ex);
-        }
     }
 
     /**
