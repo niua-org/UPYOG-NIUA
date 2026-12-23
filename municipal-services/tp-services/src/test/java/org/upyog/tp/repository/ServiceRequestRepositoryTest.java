@@ -19,6 +19,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+/**
+ * Unit tests for {@link ServiceRequestRepository}.
+ */
 class ServiceRequestRepositoryTest {
 
     @Test
@@ -32,7 +35,7 @@ class ServiceRequestRepositoryTest {
                 throw new HttpClientErrorException(HttpStatus.BAD_REQUEST, "bad request");
             }
         };
-        ServiceRequestRepository repo4xx = new ServiceRequestRepository(mapper, fourXx);
+        ServiceRequestRepository repo4xx = new ServiceRequestRepository(fourXx);
         assertThrows(ServiceCallException.class,
                 () -> repo4xx.fetchResult(new StringBuilder("http://example/api"), Collections.emptyMap()));
         assertTrue(mapper.isEnabled(SerializationFeature.FAIL_ON_EMPTY_BEANS));
@@ -43,7 +46,7 @@ class ServiceRequestRepositoryTest {
                 throw new HttpServerErrorException(HttpStatus.INTERNAL_SERVER_ERROR, "server error");
             }
         };
-        ServiceRequestRepository repo5xx = new ServiceRequestRepository(mapper, fiveXx);
+        ServiceRequestRepository repo5xx = new ServiceRequestRepository(fiveXx);
         assertThrows(ServiceCallException.class,
                 () -> repo5xx.fetchResult(new StringBuilder("http://example/api"), Collections.emptyMap()));
 
@@ -53,7 +56,7 @@ class ServiceRequestRepositoryTest {
                 throw new ResourceAccessException("Connection timed out");
             }
         };
-        ServiceRequestRepository repoTimeout = new ServiceRequestRepository(mapper, timeout);
+        ServiceRequestRepository repoTimeout = new ServiceRequestRepository(timeout);
         CustomException ex = assertThrows(CustomException.class,
                 () -> repoTimeout.fetchResult(new StringBuilder("http://example/api"), Collections.emptyMap()));
         assertEquals("EXTERNAL_SERVICE_ERROR", ex.getCode());
@@ -68,7 +71,7 @@ class ServiceRequestRepositoryTest {
                 return (T) Collections.singletonMap("ok", true);
             }
         };
-        ServiceRequestRepository repo = new ServiceRequestRepository(new ObjectMapper(), ok);
+        ServiceRequestRepository repo = new ServiceRequestRepository(ok);
         @SuppressWarnings("unchecked")
         Map<String, Object> result = (Map<String, Object>) repo.fetchResult(
                 new StringBuilder("http://example/api"), Collections.emptyMap());

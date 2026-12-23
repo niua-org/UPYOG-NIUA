@@ -6,6 +6,9 @@ import org.upyog.tp.enums.AddressType;
 import org.upyog.tp.web.models.Address;
 import org.upyog.tp.web.models.user.AddressV2;
 
+import java.util.Collections;
+import java.util.Map;
+
 /**
  * Maps between Tree Pruning {@link Address} and egov-user {@link AddressV2} models.
  */
@@ -23,13 +26,16 @@ public class UserAddressMapper {
         if (address == null) {
             return null;
         }
-        String houseNumber = StringUtils.hasText(address.getDoorNo()) ? address.getDoorNo() : address.getHouseNo();
         String localityVal = StringUtils.hasText(address.getLocalityCode()) ? address.getLocalityCode() : address.getLocality();
         AddressType type = address.getAddressType() != null ? address.getAddressType() : AddressType.PERMANENT;
+        // Keep houseNo in houseNumber and store doorNo in additionalInfo so egov-user preserves both distinctly
+        Object additionalInfo = StringUtils.hasText(address.getDoorNo())
+                ? Collections.singletonMap("doorNo", address.getDoorNo())
+                : null;
 
         return AddressV2.builder()
                 .tenantId(tenantId)
-                .houseNumber(houseNumber)
+                .houseNumber(address.getHouseNo())
                 .streetName(address.getStreetName())
                 .address(address.getAddressLine1())
                 .address2(address.getAddressLine2())
@@ -39,6 +45,7 @@ public class UserAddressMapper {
                 .pinCode(address.getPincode())
                 .type(type)
                 .addressType(type.name())
+                .additionalInfo(additionalInfo)
                 .build();
     }
 
@@ -60,9 +67,17 @@ public class UserAddressMapper {
                 type = null;
             }
         }
+        // Restore doorNo from additionalInfo rather than duplicating houseNumber
+        String doorNo = null;
+        if (addressV2.getAdditionalInfo() instanceof Map<?, ?> additionalMap) {
+            Object rawDoorNo = additionalMap.get("doorNo");
+            if (rawDoorNo != null) {
+                doorNo = String.valueOf(rawDoorNo);
+            }
+        }
         return Address.builder()
                 .addressId(addressV2.getId() != null ? String.valueOf(addressV2.getId()) : null)
-                .doorNo(addressV2.getHouseNumber())
+                .doorNo(doorNo)
                 .houseNo(addressV2.getHouseNumber())
                 .streetName(addressV2.getStreetName())
                 .addressLine1(addressV2.getAddress())

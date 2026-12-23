@@ -1,6 +1,5 @@
 package org.upyog.tp.repository;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.egov.tracer.model.CustomException;
 import org.egov.tracer.model.ServiceCallException;
@@ -19,18 +18,14 @@ import java.util.Map;
 @Slf4j
 public class ServiceRequestRepository {
 
-    private final ObjectMapper mapper;
-
     private final RestTemplate restTemplate;
 
     /**
-     * Constructs a {@link ServiceRequestRepository} with the given mapper and REST template.
+     * Constructs a {@link ServiceRequestRepository} with the given REST template.
      *
-     * @param mapper       the Jackson object mapper
      * @param restTemplate the Spring REST template for HTTP calls
      */
-    public ServiceRequestRepository(ObjectMapper mapper, RestTemplate restTemplate) {
-        this.mapper = mapper;
+    public ServiceRequestRepository(RestTemplate restTemplate) {
         this.restTemplate = restTemplate;
     }
 
@@ -60,7 +55,7 @@ public class ServiceRequestRepository {
         try {
             return restTemplate.postForObject(uri.toString(), request, responseType);
         } catch (HttpStatusCodeException e) {
-            log.error("HTTP error while calling {}: status={}, body={}", uri, e.getStatusCode(), e.getResponseBodyAsString(), e);
+            log.error("HTTP error while calling {}: status={}", uri, e.getStatusCode(), e);
             throw new ServiceCallException(e.getResponseBodyAsString());
         } catch (Exception e) {
             log.error("Exception while fetching from {}: {}", uri, e.getMessage(), e);

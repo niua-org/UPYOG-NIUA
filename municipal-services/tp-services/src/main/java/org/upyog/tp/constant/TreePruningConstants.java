@@ -55,6 +55,34 @@ public class TreePruningConstants {
 
     public static final String EXTERNAL_SERVICE_ERROR = "EXTERNAL_SERVICE_ERROR";
 
+    public static final String BACKFILL_DISABLED = "BACKFILL_DISABLED";
+
+    public static final String INVALID_DATE = "INVALID_DATE";
+
+    public static final String INVALID_DATE_FORMAT = "INVALID_DATE_FORMAT";
+
+    public static final String INVALID_BOOKING_CODE = "INVALID_BOOKING_CODE";
+
+    public static final String UPDATE_FAILED = "UPDATE_FAILED";
+
+    public static final String FEE_NOT_FOUND = "FEE_NOT_FOUND";
+
+    public static final String FEE_NOT_AVAILABLE = "FEE_NOT_AVAILABLE";
+
+    public static final String APPLICANT_UUID_NULL = "APPLICANT_UUID_NULL";
+
+    public static final String ADDRESS_CREATION_FAILED = "ADDRESS_CREATION_FAILED";
+
+    public static final String IDGEN_ERROR = "IDGEN_ERROR";
+
+    public static final String IDGEN_ERROR_SPACE = "IDGEN ERROR";
+
+    public static final String INVALID_USER_RESPONSE = "INVALID USER RESPONSE";
+
+    public static final String ILLEGAL_ARGUMENT_EXCEPTION = "IllegalArgumentException";
+
+    public static final String UG_RS_LOCALE_ERROR = "UG_RS_LOCALE_ERROR";
+
     public static final String RS_APPLICANT_DETAIL_ENCRYPTION_KEY = "RSApplicantDetail";
 
     public static final String RS_APPLICANT_DETAIL_PLAIN_DECRYPTION_KEY = "RSApplicantDetailDecrypDisabled";

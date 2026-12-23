@@ -18,11 +18,23 @@ public class UrlShortenerUtil {
     private final RestTemplate restTemplate;
     private final TreePruningConfiguration config;
 
+    /**
+     * Constructs a {@link UrlShortenerUtil} with the given REST template and configuration.
+     *
+     * @param restTemplate the REST template
+     * @param config       the tree pruning configuration
+     */
     public UrlShortenerUtil(RestTemplate restTemplate, TreePruningConfiguration config) {
         this.restTemplate = restTemplate;
         this.config = config;
     }
 
+    /**
+     * Shortens the given URL using the configured URL shortener service.
+     *
+     * @param url the original URL
+     * @return the shortened URL, or the original URL if shortening fails
+     */
     public String getShortenedUrl(String url){
 
         HashMap<String,String> body = new HashMap<>();

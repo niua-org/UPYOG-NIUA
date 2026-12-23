@@ -31,9 +31,11 @@ public class TpBackfillService {
     /**
      * Returns the number of legacy bookings that still need {@code applicant_uuid} or {@code address_detail_id} backfill.
      *
+     * @param requestInfo the request info of the caller
      * @return remaining booking count
      */
-    public long getRemainingCount() {
+    public long getRemainingCount(RequestInfo requestInfo) {
+        authorizeEmployee(requestInfo);
         return backfillRepository.getRemainingCount();
     }
 
@@ -46,12 +48,9 @@ public class TpBackfillService {
      * @return typed {@link BackfillBatchResult} summary
      */
     public BackfillBatchResult runBackfillBatch(RequestInfo requestInfo, String lastId, Integer batchSize) {
-        if (requestInfo == null || requestInfo.getUserInfo() == null
-                || TreePruningConstants.CITIZEN.equalsIgnoreCase(requestInfo.getUserInfo().getType())) {
-            throw new CustomException(TreePruningConstants.UNAUTHORIZED, "Only authorized employees may run backfill");
-        }
+        authorizeEmployee(requestInfo);
         if (!config.isBackfillEnabled()) {
-            throw new CustomException("BACKFILL_DISABLED", "Backfill is disabled in configuration");
+            throw new CustomException(TreePruningConstants.BACKFILL_DISABLED, "Backfill is disabled in configuration");
         }
         int effectiveLimit = Math.min(
                 batchSize != null && batchSize > 0 ? batchSize : config.getBackfillMaxBatchSize(),
@@ -117,6 +116,13 @@ public class TpBackfillService {
 
         long remaining = backfillRepository.getRemainingCount();
         return new BackfillBatchResult(processed, failed, currentLastId, remaining);
+    }
+
+    private void authorizeEmployee(RequestInfo requestInfo) {
+        if (requestInfo == null || requestInfo.getUserInfo() == null
+                || !TreePruningConstants.EMPLOYEE.equalsIgnoreCase(requestInfo.getUserInfo().getType())) {
+            throw new CustomException(TreePruningConstants.UNAUTHORIZED, "Only authorized employees may run backfill");
+        }
     }
 
     /**

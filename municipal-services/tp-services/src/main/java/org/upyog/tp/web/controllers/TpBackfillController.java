@@ -56,7 +56,7 @@ public class TpBackfillController {
     @Operation(summary = "Count remaining bookings for backfill", description = "Returns the count of bookings still needing backfill")
     public ResponseEntity<Map<String, Long>> getRemainingCount(
             @Valid @RequestBody RequestInfoWrapper requestInfoWrapper) {
-        long remaining = backfillService.getRemainingCount();
+        long remaining = backfillService.getRemainingCount(requestInfoWrapper.getRequestInfo());
         return new ResponseEntity<>(Collections.singletonMap("remainingCount", remaining), HttpStatus.OK);
     }
 }

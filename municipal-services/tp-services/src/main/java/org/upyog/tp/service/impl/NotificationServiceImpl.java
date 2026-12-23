@@ -81,7 +81,8 @@ public class NotificationServiceImpl implements NotificationService {
         }
 
         EventRequest eventRequest = getEventsForRS(request, messageMap);
-        log.info("Event Request in RequestService process method: " + eventRequest);
+        log.info("Prepared event notification count={}",
+                eventRequest != null && eventRequest.getEvents() != null ? eventRequest.getEvents().size() : 0);
 
         Set<String> mobileNumbers = new HashSet<>(util.fetchUserUUIDs(new HashSet<>(), requestInfo, tenantId).keySet());
         List<String> configuredChannelNames = util.fetchChannelList(new RequestInfo(), tenantId.split("\\.")[0], config.getModuleName(), status);
@@ -146,10 +147,8 @@ public class NotificationServiceImpl implements NotificationService {
 
         toUsers.add(mapOfPhoneNoAndUUIDs.get(mobileNumber));
         String message = messageMap.get(NotificationUtil.MESSAGE_TEXT);
-        log.info("Message for event in RequestService: " + message);
-
         Recepient recepient = Recepient.builder().toUsers(toUsers).toRoles(null).build();
-        log.info("Recipient object in RequestService: " + recepient);
+        log.debug("Prepared event notification for tenant={} with recipientCount={}", tenantId, toUsers.size());
 
         events.add(Event.builder().tenantId(tenantId).description(message)
                 .eventType(TreePruningConstants.USREVENTS_EVENT_TYPE)
@@ -164,20 +163,44 @@ public class NotificationServiceImpl implements NotificationService {
 
 
     private void resolveApplicantDetailFromUuidIfMissing(RequestInfo requestInfo, TreePruningBookingDetail detail) {
-        if (detail == null || detail.getApplicantDetail() != null
-                || StringUtils.isBlank(detail.getApplicantUuid())) {
+        if (detail == null || StringUtils.isBlank(detail.getApplicantUuid())) {
             return;
         }
-        Map<String, User> users = userIdentityResolutionService.fetchUsersMap(
-                requestInfo, Collections.singletonList(detail.getApplicantUuid()));
-        User user = users.get(detail.getApplicantUuid());
-        if (user != null) {
-            detail.setApplicantDetail(ApplicantDetail.builder()
-                    .name(user.getName())
-                    .mobileNumber(user.getMobileNumber())
-                    .emailId(user.getEmailId())
-                    .bookingId(detail.getBookingId())
-                    .build());
+        ApplicantDetail existing = detail.getApplicantDetail();
+        if (existing != null && StringUtils.isNotBlank(existing.getMobileNumber())) {
+            return;
+        }
+        try {
+            Map<String, User> users = userIdentityResolutionService.fetchUsersMap(
+                    requestInfo, Collections.singletonList(detail.getApplicantUuid()));
+            User user = users.get(detail.getApplicantUuid());
+            if (user != null) {
+                if (existing == null) {
+                    detail.setApplicantDetail(ApplicantDetail.builder()
+                            .name(user.getName())
+                            .mobileNumber(user.getMobileNumber())
+                            .emailId(user.getEmailId())
+                            .bookingId(detail.getBookingId())
+                            .build());
+                } else {
+                    if (StringUtils.isBlank(existing.getName())) {
+                        existing.setName(user.getName());
+                    }
+                    if (StringUtils.isBlank(existing.getMobileNumber())) {
+                        existing.setMobileNumber(user.getMobileNumber());
+                    }
+                    if (StringUtils.isBlank(existing.getEmailId())) {
+                        existing.setEmailId(user.getEmailId());
+                    }
+                    if (StringUtils.isBlank(existing.getBookingId())) {
+                        existing.setBookingId(detail.getBookingId());
+                    }
+                }
+            }
+        } catch (Exception e) {
+            // Do not fail notification consumption when egov-user is temporarily unavailable
+            log.warn("Failed to resolve applicant contact details for booking {}: {}",
+                    detail.getBookingId(), e.getMessage());
         }
     }
 

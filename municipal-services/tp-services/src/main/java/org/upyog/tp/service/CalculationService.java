@@ -20,17 +20,29 @@ public class CalculationService {
 
     private final MdmsUtil mdmsUtil;
 
+    /**
+     * Constructs a {@link CalculationService} with the given MDMS utility.
+     *
+     * @param mdmsUtil the MDMS utility
+     */
     public CalculationService(MdmsUtil mdmsUtil) {
         this.mdmsUtil = mdmsUtil;
     }
 
+    /**
+     * Fetches the fee calculation configuration from MDMS for the given tenant.
+     *
+     * @param requestInfo the incoming request info
+     * @param tenantId    the tenant ID
+     * @return the matching {@link CalculationType}
+     */
     public CalculationType calculateFee(RequestInfo requestInfo, String tenantId) {
         List<CalculationType> calculationTypes = mdmsUtil.getCalculationType(requestInfo,TreePruningUtil.extractTenantId(tenantId),
                 TreePruningConstants.MDMS_MODULE_NAME);
 
         if (calculationTypes.isEmpty()) {
             log.info("No calculationTypes found for Tree Pruning booking.");
-            throw new CustomException("FEE_NOT_FOUND", "Fee not found for application type: ");
+            throw new CustomException(TreePruningConstants.FEE_NOT_FOUND, "Fee not found for application type: ");
         }
 
         log.info("calculationTypes for Tree Pruning booking : {}", calculationTypes);

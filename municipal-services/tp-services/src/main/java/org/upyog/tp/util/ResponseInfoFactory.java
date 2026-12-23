@@ -10,6 +10,13 @@ import org.springframework.stereotype.Component;
 @Component
 public class ResponseInfoFactory {
 
+    /**
+     * Builds a {@link ResponseInfo} contract object from the incoming {@link RequestInfo}.
+     *
+     * @param requestInfo the incoming request info
+     * @param success     whether the operation succeeded
+     * @return the populated {@link ResponseInfo}
+     */
     public ResponseInfo createResponseInfoFromRequestInfo(final RequestInfo requestInfo, final Boolean success) {
 
         final String apiId = requestInfo != null ? requestInfo.getApiId() : "";

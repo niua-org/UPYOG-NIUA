@@ -9,6 +9,7 @@ import org.egov.tracer.model.CustomException;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 import org.upyog.tp.config.TreePruningConfiguration;
+import org.upyog.tp.constant.TreePruningConstants;
 import org.upyog.tp.enums.TreePruningStatus;
 import org.upyog.tp.repository.IdGenRepository;
 import org.upyog.tp.util.TreePruningUtil;
@@ -171,23 +172,18 @@ public class EnrichmentService {
     private void enrichAddressDetails(TreePruningBookingRequest treePruningRequest, TreePruningBookingDetail treePruningDetail) {
 
         if (StringUtils.isBlank(treePruningRequest.getTreePruningBookingDetail().getApplicantUuid())) {
-            throw new CustomException("APPLICANT_UUID_NULL", "Applicant UUID is blank");
+            throw new CustomException(TreePruningConstants.APPLICANT_UUID_NULL, "Applicant UUID is blank");
         }
 
+        // Do not copy booking lat/long onto AddressV2; tree-site coordinates belong to the booking, not the citizen's profile address
         AddressV2 addressDetails = UserService.convertApplicantAddressToUserAddress(treePruningRequest.getTreePruningBookingDetail().getAddress(), TreePruningUtil.extractTenantId(treePruningRequest.getTreePruningBookingDetail().getTenantId()));
-        if (treePruningDetail.getLatitude() != null) {
-            addressDetails.setLatitude(treePruningDetail.getLatitude().doubleValue());
-        }
-        if (treePruningDetail.getLongitude() != null) {
-            addressDetails.setLongitude(treePruningDetail.getLongitude().doubleValue());
-        }
         AddressV2 address = userService.createNewAddressV2ByUserUuid(addressDetails,treePruningRequest.getRequestInfo(),treePruningRequest.getTreePruningBookingDetail().getApplicantUuid());
 
         if (address != null) {
             treePruningDetail.setAddressDetailId(String.valueOf(address.getId()));
             log.info("Address successfully enriched with ID: {}", address.getId());
         } else {
-            throw new CustomException("ADDRESS_CREATION_FAILED", "Failed to create address for the given applicant UUID");
+            throw new CustomException(TreePruningConstants.ADDRESS_CREATION_FAILED, "Failed to create address for the given applicant UUID");
         }
     }
 
@@ -209,7 +205,7 @@ public class EnrichmentService {
                 .getIdResponses();
 
         if (CollectionUtils.isEmpty(idResponses))
-            throw new CustomException("IDGEN_ERROR", "No ids returned from idgen Service");
+            throw new CustomException(TreePruningConstants.IDGEN_ERROR, "No ids returned from idgen Service");
 
         return idResponses.stream().map(IdResponse::getId).toList();
     }

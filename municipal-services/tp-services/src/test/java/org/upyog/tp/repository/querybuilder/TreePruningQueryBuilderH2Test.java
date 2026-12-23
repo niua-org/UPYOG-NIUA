@@ -16,6 +16,9 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
+/**
+ * H2 PostgreSQL-mode integration tests for {@link TreePruningQueryBuilder} and {@link GenericRowMapper}.
+ */
 class TreePruningQueryBuilderH2Test {
 
     @Test
@@ -41,8 +44,8 @@ class TreePruningQueryBuilderH2Test {
 
         jdbcTemplate.update("INSERT INTO public.upyog_rs_tree_pruning_booking_detail " +
                 "(booking_id, booking_no, applicant_uuid, address_detail_id, " +
-                "reason_for_pruning, booking_status, createdtime, tenant_id) " +
-                "VALUES ('bk-1', 'TP-001', 'usr-1', '101', 'Overgrown', 'BOOKED', 1000, 'pg.citya')");
+                "reason_for_pruning, booking_status, application_date, createdtime, tenant_id) " +
+                "VALUES ('bk-1', 'TP-001', 'usr-1', '101', 'Overgrown', 'BOOKED', 5000, 1000, 'pg.citya')");
 
         TreePruningConfiguration config = new TreePruningConfiguration();
         config.setDefaultLimit(10);
@@ -75,5 +78,30 @@ class TreePruningQueryBuilderH2Test {
                     wildcardSql, new GenericRowMapper<>(TreePruningBookingDetail.class), wildcardParams.toArray());
             assertEquals(0, wildcardResults.size(), "Wildcard/prefix tenantId should not match pg.citya: " + wildcardTenant);
         }
+
+        // No tenantId + bookingNo (e.g. PaymentUpdateConsumer) must produce valid WHERE ... AND ... SQL
+        List<Object> noTenantParams = new ArrayList<>();
+        String noTenantSql = queryBuilder.getTreePruningQuery(
+                TreePruningBookingSearchCriteria.builder().bookingNo("TP-001").build(),
+                noTenantParams);
+        List<TreePruningBookingDetail> noTenantResults = jdbcTemplate.query(
+                noTenantSql, new GenericRowMapper<>(TreePruningBookingDetail.class), noTenantParams.toArray());
+        assertEquals(1, noTenantResults.size());
+        assertEquals("bk-1", noTenantResults.get(0).getBookingId());
+
+        // Date-range filtering on application_date
+        List<Object> inRangeParams = new ArrayList<>();
+        String inRangeSql = queryBuilder.getTreePruningQuery(
+                TreePruningBookingSearchCriteria.builder().fromDate("4000").toDate("6000").build(),
+                inRangeParams);
+        assertEquals(1, jdbcTemplate.query(
+                inRangeSql, new GenericRowMapper<>(TreePruningBookingDetail.class), inRangeParams.toArray()).size());
+
+        List<Object> outOfRangeParams = new ArrayList<>();
+        String outOfRangeSql = queryBuilder.getTreePruningQuery(
+                TreePruningBookingSearchCriteria.builder().fromDate("6001").toDate("7000").build(),
+                outOfRangeParams);
+        assertEquals(0, jdbcTemplate.query(
+                outOfRangeSql, new GenericRowMapper<>(TreePruningBookingDetail.class), outOfRangeParams.toArray()).size());
     }
 }

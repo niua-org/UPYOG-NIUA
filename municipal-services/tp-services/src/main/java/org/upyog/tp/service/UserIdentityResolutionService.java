@@ -4,7 +4,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.common.contract.request.Role;
-import org.egov.common.contract.request.User;
 import org.egov.tracer.model.CustomException;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
@@ -19,6 +18,7 @@ import org.upyog.tp.web.models.user.AddressRequestV2;
 import org.upyog.tp.web.models.user.AddressResponseV2;
 import org.upyog.tp.web.models.user.AddressV2;
 import org.upyog.tp.web.models.user.CreateUserRequest;
+import org.upyog.tp.web.models.user.User;
 import org.upyog.tp.web.models.user.UserDetailResponse;
 import org.upyog.tp.web.models.user.UserSearchRequest;
 
@@ -56,21 +56,29 @@ public class UserIdentityResolutionService {
         if (requestInfo == null || requestInfo.getUserInfo() == null) {
             throw new CustomException(TreePruningConstants.UNAUTHORIZED, "User information is missing in RequestInfo");
         }
-        User caller = requestInfo.getUserInfo();
+        var caller = requestInfo.getUserInfo();
         String tenantId = detail.getTenantId();
         boolean isCitizen = TreePruningConstants.CITIZEN.equalsIgnoreCase(caller.getType());
-        boolean isOnBehalfEmployee = !isCitizen && hasOnBehalfRole(caller);
+        boolean isOnBehalfEmployee = !isCitizen && hasOnBehalfRole(caller.getRoles());
 
         if (!isCitizen && !isOnBehalfEmployee) {
             throw new CustomException(TreePruningConstants.UNAUTHORIZED_ROLE,
                     "Caller is not authorized to create a booking");
         }
 
-        String resolvedUuid = resolveUserUuid(requestInfo, detail, caller, isCitizen, tenantId);
+        String resolvedUuid = resolveUserUuid(requestInfo, detail, caller.getUuid(), isCitizen, tenantId);
         detail.setApplicantUuid(resolvedUuid);
 
         if (StringUtils.hasText(detail.getAddressDetailId())) {
-            verifyAddressOwnership(requestInfo, resolvedUuid, Long.valueOf(detail.getAddressDetailId()), tenantId);
+            Long addressId;
+            try {
+                // Reject non-numeric addressDetailId as a business error rather than letting NumberFormatException trigger a 500
+                addressId = Long.valueOf(detail.getAddressDetailId().trim());
+            } catch (NumberFormatException e) {
+                throw new CustomException(TreePruningConstants.INVALID_ADDRESS_ID,
+                        "addressDetailId must be a valid numeric ID");
+            }
+            verifyAddressOwnership(requestInfo, resolvedUuid, addressId, tenantId);
         } else if (detail.getAddress() != null) {
             Long createdAddressId = createAddressForUser(requestInfo, resolvedUuid, detail, tenantId);
             detail.setAddressDetailId(String.valueOf(createdAddressId));
@@ -100,7 +108,7 @@ public class UserIdentityResolutionService {
             return Collections.emptyList();
         }
         return response.getUser().stream()
-                .map(org.upyog.tp.web.models.user.User::getUuid)
+                .map(User::getUuid)
                 .filter(StringUtils::hasText)
                 .distinct()
                 .collect(Collectors.toList());
@@ -113,8 +121,8 @@ public class UserIdentityResolutionService {
      * @param uuids       the user UUIDs to fetch
      * @return map of user UUID to {@link org.upyog.tp.web.models.user.User}
      */
-    public Map<String, org.upyog.tp.web.models.user.User> fetchUsersMap(RequestInfo requestInfo,
-                                                                          Collection<String> uuids) {
+    public Map<String, User> fetchUsersMap(RequestInfo requestInfo,
+                                           Collection<String> uuids) {
         if (CollectionUtils.isEmpty(uuids)) {
             return Collections.emptyMap();
         }
@@ -136,34 +144,10 @@ public class UserIdentityResolutionService {
         return response.getUser().stream()
                 .filter(u -> StringUtils.hasText(u.getUuid()))
                 .collect(Collectors.toMap(
-                        org.upyog.tp.web.models.user.User::getUuid,
+                        User::getUuid,
                         Function.identity(),
                         (a, b) -> a,
                         LinkedHashMap::new));
-    }
-
-    /**
-     * Batch-fetches addresses for the given bookings (once per distinct {@code applicantUuid},
-     * with an {@code INACTIVE} retry for missing {@code addressDetailId}s) and indexes them by address ID.
-     *
-     * @param requestInfo the request info
-     * @param bookings    the bookings requiring address enrichment
-     * @return map of numeric address ID to {@link Address}
-     */
-    public Map<Long, Address> fetchAddressesMap(RequestInfo requestInfo,
-                                                Collection<TreePruningBookingDetail> bookings) {
-        Map<Long, AddressV2> v2Map = fetchAddressV2Map(requestInfo, bookings);
-        if (v2Map.isEmpty()) {
-            return Collections.emptyMap();
-        }
-        Map<Long, Address> result = new LinkedHashMap<>();
-        for (Map.Entry<Long, AddressV2> entry : v2Map.entrySet()) {
-            Address mapped = userAddressMapper.toAddress(entry.getValue());
-            if (mapped != null) {
-                result.put(entry.getKey(), mapped);
-            }
-        }
-        return result;
     }
 
     /**
@@ -264,15 +248,20 @@ public class UserIdentityResolutionService {
                 .orElse(null);
     }
 
-    private String resolveUserUuid(RequestInfo requestInfo, TreePruningBookingDetail detail, User caller,
+    private String resolveUserUuid(RequestInfo requestInfo, TreePruningBookingDetail detail, String callerUuid,
                                    boolean isCitizen, String tenantId) {
         String requestedUuid = detail.getApplicantUuid();
         if (isCitizen) {
-            if (StringUtils.hasText(requestedUuid) && !requestedUuid.equals(caller.getUuid())) {
+            // Fail closed when the citizen caller's UUID is blank instead of propagating an empty applicantUuid
+            if (!StringUtils.hasText(callerUuid)) {
+                throw new CustomException(TreePruningConstants.INVALID_USER_UUID,
+                        "Citizen user UUID is missing");
+            }
+            if (StringUtils.hasText(requestedUuid) && !requestedUuid.equals(callerUuid)) {
                 throw new CustomException(TreePruningConstants.UNAUTHORIZED_USER_UUID,
                         "Citizen cannot create booking for another userUuid");
             }
-            return caller.getUuid();
+            return callerUuid;
         }
 
         if (StringUtils.hasText(requestedUuid)) {
@@ -294,11 +283,11 @@ public class UserIdentityResolutionService {
         return createCitizenUser(requestInfo, applicant, tenantId);
     }
 
-    private boolean hasOnBehalfRole(User caller) {
-        if (CollectionUtils.isEmpty(caller.getRoles()) || CollectionUtils.isEmpty(config.getOnBehalfRoles())) {
+    private boolean hasOnBehalfRole(List<Role> roles) {
+        if (CollectionUtils.isEmpty(roles) || CollectionUtils.isEmpty(config.getOnBehalfRoles())) {
             return false;
         }
-        return caller.getRoles().stream()
+        return roles.stream()
                 .map(Role::getCode)
                 .filter(StringUtils::hasText)
                 .anyMatch(code -> config.getOnBehalfRoles().contains(code));
@@ -326,7 +315,7 @@ public class UserIdentityResolutionService {
      * @return the created user's UUID
      */
     public String createCitizenUser(RequestInfo requestInfo, ApplicantDetail applicant, String tenantId) {
-        org.upyog.tp.web.models.user.User userToCreate = new org.upyog.tp.web.models.user.User();
+        User userToCreate = new User();
         userToCreate.setUserName(applicant.getMobileNumber());
         userToCreate.setName(applicant.getName());
         userToCreate.setMobileNumber(applicant.getMobileNumber());
@@ -375,13 +364,8 @@ public class UserIdentityResolutionService {
      */
     public Long createAddressForUser(RequestInfo requestInfo, String userUuid,
                                      TreePruningBookingDetail detail, String tenantId) {
+        // Do not copy booking lat/long onto AddressV2; tree-site coordinates belong to the booking, not the citizen's profile address
         AddressV2 addressV2 = userAddressMapper.toAddressV2(detail.getAddress(), tenantId);
-        if (detail.getLatitude() != null) {
-            addressV2.setLatitude(detail.getLatitude().doubleValue());
-        }
-        if (detail.getLongitude() != null) {
-            addressV2.setLongitude(detail.getLongitude().doubleValue());
-        }
         AddressRequestV2 addressRequest = AddressRequestV2.builder()
                 .requestInfo(requestInfo)
                 .userUuid(userUuid)

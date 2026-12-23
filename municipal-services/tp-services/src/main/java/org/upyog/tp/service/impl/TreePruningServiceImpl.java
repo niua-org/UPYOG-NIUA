@@ -19,7 +19,6 @@ import org.egov.common.contract.request.Role;
 import org.egov.tracer.model.CustomException;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
-import org.upyog.tp.config.TreePruningConfiguration;
 import org.upyog.tp.constant.TreePruningConstants;
 import org.upyog.tp.repository.TreePruningRepository;
 import org.upyog.tp.service.DemandService;
@@ -27,13 +26,14 @@ import org.upyog.tp.service.EnrichmentService;
 import org.upyog.tp.service.TpEncryptionService;
 import org.upyog.tp.service.TreePruningService;
 import org.upyog.tp.service.UserIdentityResolutionService;
-import org.upyog.tp.service.UserService;
 import org.upyog.tp.service.WorkflowService;
 import org.upyog.tp.web.models.Address;
 import org.upyog.tp.web.models.ApplicantDetail;
 import org.upyog.tp.web.models.treePruning.TreePruningBookingDetail;
 import org.upyog.tp.web.models.treePruning.TreePruningBookingRequest;
 import org.upyog.tp.web.models.treePruning.TreePruningBookingSearchCriteria;
+import org.upyog.tp.web.models.user.AddressV2;
+import org.upyog.tp.web.models.user.User;
 import org.upyog.tp.web.models.workflow.State;
 
 import digit.models.coremodels.PaymentRequest;
@@ -53,8 +53,6 @@ public class TreePruningServiceImpl implements TreePruningService {
     private final TreePruningRepository treePruningRepository;
     private final WorkflowService workflowService;
     private final DemandService demandService;
-    private final UserService userService;
-    private final TreePruningConfiguration config;
     private final UserIdentityResolutionService userIdentityResolutionService;
     private final TpEncryptionService tpEncryptionService;
 
@@ -65,22 +63,17 @@ public class TreePruningServiceImpl implements TreePruningService {
      * @param treePruningRepository         the booking repository
      * @param workflowService               the workflow service
      * @param demandService                 the demand service
-     * @param userService                   the user service
-     * @param config                        the tree pruning configuration
      * @param userIdentityResolutionService the user identity resolution service
      * @param tpEncryptionService           the encryption service
      */
     public TreePruningServiceImpl(EnrichmentService enrichmentService, TreePruningRepository treePruningRepository,
-                                  WorkflowService workflowService, DemandService demandService, UserService userService,
-                                  TreePruningConfiguration config,
+                                  WorkflowService workflowService, DemandService demandService,
                                   UserIdentityResolutionService userIdentityResolutionService,
                                   TpEncryptionService tpEncryptionService) {
         this.enrichmentService = enrichmentService;
         this.treePruningRepository = treePruningRepository;
         this.workflowService = workflowService;
         this.demandService = demandService;
-        this.userService = userService;
-        this.config = config;
         this.userIdentityResolutionService = userIdentityResolutionService;
         this.tpEncryptionService = tpEncryptionService;
     }
@@ -215,13 +208,13 @@ public class TreePruningServiceImpl implements TreePruningService {
                 .filter(StringUtils::isNotBlank)
                 .distinct()
                 .collect(Collectors.toList());
-        Map<String, org.upyog.tp.web.models.user.User> usersMap =
+        Map<String, User> usersMap =
                 userIdentityResolutionService.fetchUsersMap(requestInfo, applicantUuids);
-        Map<Long, org.upyog.tp.web.models.user.AddressV2> addressV2Map =
+        Map<Long, AddressV2> addressV2Map =
                 userIdentityResolutionService.fetchAddressV2Map(requestInfo, applications);
 
         for (TreePruningBookingDetail booking : applications) {
-            org.upyog.tp.web.models.user.User user = usersMap.get(booking.getApplicantUuid());
+            User user = usersMap.get(booking.getApplicantUuid());
             if (user != null) {
                 ApplicantDetail applicantDetail = booking.getApplicantDetail() != null
                         ? booking.getApplicantDetail()
@@ -237,7 +230,7 @@ public class TreePruningServiceImpl implements TreePruningService {
             if (StringUtils.isNotBlank(booking.getAddressDetailId())) {
                 try {
                     Long addrId = Long.valueOf(booking.getAddressDetailId());
-                    org.upyog.tp.web.models.user.AddressV2 addrV2 = addressV2Map.get(addrId);
+                    AddressV2 addrV2 = addressV2Map.get(addrId);
                     if (addrV2 != null) {
                         Address matchedAddress = userIdentityResolutionService.toAddress(addrV2);
                         if (matchedAddress != null) {
@@ -372,7 +365,7 @@ public class TreePruningServiceImpl implements TreePruningService {
                 .userUuids(null)
                 .build();
 
-        org.egov.common.contract.request.User caller = requestInfo.getUserInfo();
+        var caller = requestInfo.getUserInfo();
         String userType = caller.getType();
         if (TreePruningConstants.CITIZEN.equalsIgnoreCase(userType)) {
             if (StringUtils.isBlank(caller.getUuid())) {
@@ -386,7 +379,7 @@ public class TreePruningServiceImpl implements TreePruningService {
             return scoped;
         }
 
-        if (TreePruningConstants.EMPLOYEE.equalsIgnoreCase(userType) && hasEmployeeRole(caller)) {
+        if (TreePruningConstants.EMPLOYEE.equalsIgnoreCase(userType) && hasEmployeeRole(caller.getRoles())) {
             if (StringUtils.isNotBlank(scoped.getMobileNumber())) {
                 List<String> uuids = userIdentityResolutionService.searchUserUuidsByMobile(
                         requestInfo, scoped.getMobileNumber(), scoped.getTenantId());
@@ -402,11 +395,11 @@ public class TreePruningServiceImpl implements TreePruningService {
                 "Caller is not authorized to search bookings");
     }
 
-    private boolean hasEmployeeRole(org.egov.common.contract.request.User caller) {
-        if (CollectionUtils.isEmpty(caller.getRoles())) {
+    private boolean hasEmployeeRole(List<Role> roles) {
+        if (CollectionUtils.isEmpty(roles)) {
             return false;
         }
-        return caller.getRoles().stream()
+        return roles.stream()
                 .filter(Objects::nonNull)
                 .map(Role::getCode)
                 .filter(StringUtils::isNotBlank)
@@ -438,11 +431,22 @@ public class TreePruningServiceImpl implements TreePruningService {
     @Override
     public TreePruningBookingDetail updateTreePruningBooking(TreePruningBookingRequest treePruningRequest,
                                                              String applicationStatus) {
+        // Authorize employee caller before transitioning workflow or creating demand so unauthorized callers cause no side effects
+        if (treePruningRequest == null || treePruningRequest.getRequestInfo() == null
+                || treePruningRequest.getRequestInfo().getUserInfo() == null) {
+            throw new CustomException(TreePruningConstants.UNAUTHORIZED, "User information is missing in RequestInfo");
+        }
+        var caller = treePruningRequest.getRequestInfo().getUserInfo();
+        if (!TreePruningConstants.EMPLOYEE.equalsIgnoreCase(caller.getType()) || !hasEmployeeRole(caller.getRoles())) {
+            throw new CustomException(TreePruningConstants.UNAUTHORIZED_UPDATE,
+                    "Only employees are allowed to update booking status");
+        }
+
         String bookingNo = treePruningRequest.getTreePruningBookingDetail().getBookingNo();
         log.info("Updating booking for booking no: {}", bookingNo);
 
         if (bookingNo == null) {
-            throw new CustomException("INVALID_BOOKING_CODE",
+            throw new CustomException(TreePruningConstants.INVALID_BOOKING_CODE,
                     "Booking no not valid. Failed to update booking status for : " + bookingNo);
         }
 
@@ -456,12 +460,6 @@ public class TreePruningServiceImpl implements TreePruningService {
             }
         }
 
-        if (treePruningRequest.getRequestInfo() != null
-                && treePruningRequest.getRequestInfo().getUserInfo() != null
-                && TreePruningConstants.CITIZEN.equalsIgnoreCase(treePruningRequest.getRequestInfo().getUserInfo().getType())) {
-            throw new CustomException(TreePruningConstants.UNAUTHORIZED_UPDATE,
-                    "Only employees are allowed to update booking status");
-        }
         log.info("Payment request is null, updating Tree Pruning booking without payment");
         treePruningRequest.getTreePruningBookingDetail().setAdditionalDetails(null);
         treePruningRepository.updateTreePruningBooking(buildSanitizedKafkaRequest(treePruningRequest));
@@ -504,7 +502,7 @@ public class TreePruningServiceImpl implements TreePruningService {
             }
             catch (Exception e) {
                 log.error("Error while updating Tree Pruning booking: {}", e.getMessage(), e);
-                throw new CustomException("UPDATE_FAILED", "Failed to update Tree Pruning booking");
+                throw new CustomException(TreePruningConstants.UPDATE_FAILED, "Failed to update Tree Pruning booking");
             }
 
         }

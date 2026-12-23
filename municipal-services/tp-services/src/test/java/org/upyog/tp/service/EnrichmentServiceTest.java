@@ -26,6 +26,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
+/**
+ * Unit tests for {@link EnrichmentService}.
+ */
 class EnrichmentServiceTest {
 
     private AtomicInteger userServiceCalls;
@@ -47,7 +50,7 @@ class EnrichmentServiceTest {
             }
         };
 
-        UserService userService = new UserService(new ObjectMapper(), new ServiceRequestRepository(new ObjectMapper(), null), config) {
+        UserService userService = new UserService(new ObjectMapper(), new ServiceRequestRepository(null), config) {
             @Override
             public org.upyog.tp.web.models.user.User fetchExistingUser(String tenantId, ApplicantDetail applicantDetail, RequestInfo requestInfo) {
                 userServiceCalls.incrementAndGet();

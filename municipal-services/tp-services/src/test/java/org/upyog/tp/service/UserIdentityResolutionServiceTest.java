@@ -9,10 +9,12 @@ import org.junit.jupiter.api.Test;
 import org.upyog.tp.config.TreePruningConfiguration;
 import org.upyog.tp.repository.ServiceRequestRepository;
 import org.upyog.tp.web.models.Address;
+import org.upyog.tp.web.models.ApplicantDetail;
 import org.upyog.tp.web.models.treePruning.TreePruningBookingDetail;
 import org.upyog.tp.web.models.user.AddressRequestV2;
 import org.upyog.tp.web.models.user.AddressResponseV2;
 import org.upyog.tp.web.models.user.AddressV2;
+import org.upyog.tp.web.models.user.UserDetailResponse;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -25,8 +27,12 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+/**
+ * Unit tests for {@link UserIdentityResolutionService}.
+ */
 class UserIdentityResolutionServiceTest {
 
     @Test
@@ -34,7 +40,7 @@ class UserIdentityResolutionServiceTest {
         TreePruningConfiguration config = new TreePruningConfiguration();
         config.setOnBehalfRoles(Collections.singletonList("EMPLOYEE"));
 
-        ServiceRequestRepository repo = new ServiceRequestRepository(new ObjectMapper(), null);
+        ServiceRequestRepository repo = new ServiceRequestRepository(null);
         UserIdentityResolutionService service = new UserIdentityResolutionService(
                 config, repo, new UserAddressMapper(), new ObjectMapper());
 
@@ -55,7 +61,7 @@ class UserIdentityResolutionServiceTest {
         TreePruningConfiguration config = new TreePruningConfiguration();
         config.setOnBehalfRoles(Collections.singletonList("TP_CEMP"));
 
-        ServiceRequestRepository repo = new ServiceRequestRepository(new ObjectMapper(), null);
+        ServiceRequestRepository repo = new ServiceRequestRepository(null);
         UserIdentityResolutionService service = new UserIdentityResolutionService(
                 config, repo, new UserAddressMapper(), new ObjectMapper());
 
@@ -75,13 +81,13 @@ class UserIdentityResolutionServiceTest {
     }
 
     @Test
-    void resolveAndAuthorize_createAddress_includesLatitudeLongitudeAndLocality() {
+    void resolveAndAuthorize_createAddress_doesNotCopyBookingCoordinatesOntoPersonalAddress() {
         TreePruningConfiguration config = new TreePruningConfiguration();
         config.setUserHost("http://egov-user");
         config.setUserCreateAddressEndpointV2("/user/v2/address/_create");
 
         AtomicReference<AddressRequestV2> capturedRequest = new AtomicReference<>();
-        ServiceRequestRepository repo = new ServiceRequestRepository(new ObjectMapper(), null) {
+        ServiceRequestRepository repo = new ServiceRequestRepository(null) {
             @Override
             public Object fetchResult(StringBuilder uri, Object request) {
                 capturedRequest.set((AddressRequestV2) request);
@@ -107,8 +113,8 @@ class UserIdentityResolutionServiceTest {
         assertEquals("citizen-1", capturedRequest.get().getUuid());
         assertEquals("citizen-1", capturedRequest.get().getUserUuid());
         AddressV2 sentAddress = capturedRequest.get().getAddress();
-        assertEquals(28.6139, sentAddress.getLatitude());
-        assertEquals(77.2090, sentAddress.getLongitude());
+        assertNull(sentAddress.getLatitude());
+        assertNull(sentAddress.getLongitude());
         assertEquals("LOC-1", sentAddress.getLocality());
     }
 
@@ -119,7 +125,7 @@ class UserIdentityResolutionServiceTest {
         config.setUserSearchAddressEndpointV2("/user/v2/address/_search");
 
         List<Map<String, Object>> capturedRequests = new ArrayList<>();
-        ServiceRequestRepository repo = new ServiceRequestRepository(new ObjectMapper(), null) {
+        ServiceRequestRepository repo = new ServiceRequestRepository(null) {
             @Override
             @SuppressWarnings("unchecked")
             public Object fetchResult(StringBuilder uri, Object request) {
@@ -141,15 +147,155 @@ class UserIdentityResolutionServiceTest {
                 TreePruningBookingDetail.builder().applicantUuid("u-1").addressDetailId("101").tenantId("pg.citya").build(),
                 TreePruningBookingDetail.builder().applicantUuid("u-1").addressDetailId("202").tenantId("pg.citya").build()
         );
-        Map<Long, Address> map = service.fetchAddressesMap(requestInfo, bookings);
+        Map<Long, AddressV2> map = service.fetchAddressV2Map(requestInfo, bookings);
 
         assertEquals(2, capturedRequests.size());
         assertFalse(capturedRequests.get(0).containsKey("requestInfo"));
         assertEquals("u-1", capturedRequests.get(0).get("uuid"));
         assertEquals("INACTIVE", capturedRequests.get(1).get("status"));
         assertNotNull(map.get(101L));
-        assertEquals("ACTIVE-LOC", map.get(101L).getLocality());
+        assertEquals("ACTIVE-LOC", service.toAddress(map.get(101L)).getLocality());
         assertNotNull(map.get(202L));
-        assertEquals("OLD-LOC", map.get(202L).getLocality());
+        assertEquals("OLD-LOC", service.toAddress(map.get(202L)).getLocality());
+    }
+
+    @Test
+    void resolveAndAuthorize_nonNumericAddressDetailId_throwsInvalidAddressId() {
+        TreePruningConfiguration config = new TreePruningConfiguration();
+        ServiceRequestRepository repo = new ServiceRequestRepository(null);
+        UserIdentityResolutionService service = new UserIdentityResolutionService(
+                config, repo, new UserAddressMapper(), new ObjectMapper());
+
+        RequestInfo citizen = RequestInfo.builder()
+                .userInfo(User.builder().uuid("citizen-1").type("CITIZEN").build())
+                .build();
+        TreePruningBookingDetail detail = TreePruningBookingDetail.builder()
+                .tenantId("pg.citya")
+                .addressDetailId("not-a-number")
+                .build();
+
+        CustomException ex = assertThrows(CustomException.class,
+                () -> service.resolveAndAuthorize(citizen, detail));
+        assertEquals("INVALID_ADDRESS_ID", ex.getCode());
+    }
+
+    @Test
+    void resolveAndAuthorize_citizenBlankUuid_throwsInvalidUserUuid() {
+        TreePruningConfiguration config = new TreePruningConfiguration();
+        ServiceRequestRepository repo = new ServiceRequestRepository(null);
+        UserIdentityResolutionService service = new UserIdentityResolutionService(
+                config, repo, new UserAddressMapper(), new ObjectMapper());
+
+        RequestInfo citizenBlankUuid = RequestInfo.builder()
+                .userInfo(User.builder().uuid("  ").type("CITIZEN").build())
+                .build();
+        TreePruningBookingDetail detail = TreePruningBookingDetail.builder()
+                .tenantId("pg.citya")
+                .addressDetailId("101")
+                .build();
+
+        CustomException ex = assertThrows(CustomException.class,
+                () -> service.resolveAndAuthorize(citizenBlankUuid, detail));
+        assertEquals("INVALID_USER_UUID", ex.getCode());
+    }
+
+    @Test
+    void resolveAndAuthorize_addressTenantOrOwnerMismatch_throwsInvalidAddressId() {
+        TreePruningConfiguration config = new TreePruningConfiguration();
+        config.setUserHost("http://egov-user");
+        config.setUserSearchAddressEndpointV2("/user/v2/address/_search");
+
+        AtomicReference<String> requestedTenant = new AtomicReference<>();
+        ServiceRequestRepository repo = new ServiceRequestRepository(null) {
+            @Override
+            @SuppressWarnings("unchecked")
+            public Object fetchResult(StringBuilder uri, Object request) {
+                Map<String, Object> body = (Map<String, Object>) request;
+                requestedTenant.set((String) body.get("tenantId"));
+                return new AddressResponseV2(null, Collections.singletonList(
+                        AddressV2.builder().id(999L).build()));
+            }
+        };
+        UserIdentityResolutionService service = new UserIdentityResolutionService(
+                config, repo, new UserAddressMapper(), new ObjectMapper());
+
+        RequestInfo citizen = RequestInfo.builder()
+                .userInfo(User.builder().uuid("citizen-1").type("CITIZEN").build())
+                .build();
+        TreePruningBookingDetail detail = TreePruningBookingDetail.builder()
+                .tenantId("pg.cityb")
+                .addressDetailId("101")
+                .build();
+
+        CustomException ex = assertThrows(CustomException.class,
+                () -> service.resolveAndAuthorize(citizen, detail));
+        assertEquals("INVALID_ADDRESS_ID", ex.getCode());
+        assertEquals("pg.cityb", requestedTenant.get());
+    }
+
+    @Test
+    void resolveAndAuthorize_employeeUnknownApplicantUuid_throwsInvalidUserUuid() {
+        TreePruningConfiguration config = new TreePruningConfiguration();
+        config.setUserHost("http://egov-user");
+        config.setUserSearchEndpoint("/user/_search");
+        config.setStateLevelTenantId("pg");
+        config.setOnBehalfRoles(Collections.singletonList("TP_CEMP"));
+
+        ServiceRequestRepository repo = new ServiceRequestRepository(null) {
+            @Override
+            public Object fetchResult(StringBuilder uri, Object request) {
+                return new UserDetailResponse(null, Collections.emptyList());
+            }
+        };
+        UserIdentityResolutionService service = new UserIdentityResolutionService(
+                config, repo, new UserAddressMapper(), new ObjectMapper());
+
+        RequestInfo employee = RequestInfo.builder()
+                .userInfo(User.builder()
+                        .uuid("emp-1")
+                        .type("EMPLOYEE")
+                        .roles(Collections.singletonList(Role.builder().code("TP_CEMP").build()))
+                        .build())
+                .build();
+        TreePruningBookingDetail detail = TreePruningBookingDetail.builder()
+                .tenantId("pg.citya")
+                .applicantUuid("unknown-uuid")
+                .build();
+
+        CustomException ex = assertThrows(CustomException.class,
+                () -> service.resolveAndAuthorize(employee, detail));
+        assertEquals("INVALID_USER_UUID", ex.getCode());
+    }
+
+    @Test
+    void resolveAndAuthorize_citizenWithDifferentApplicantName_keepsCallerUuid() {
+        TreePruningConfiguration config = new TreePruningConfiguration();
+        config.setUserHost("http://egov-user");
+        config.setUserSearchAddressEndpointV2("/user/v2/address/_search");
+
+        ServiceRequestRepository repo = new ServiceRequestRepository(null) {
+            @Override
+            public Object fetchResult(StringBuilder uri, Object request) {
+                return new AddressResponseV2(null, Collections.singletonList(
+                        AddressV2.builder().id(101L).build()));
+            }
+        };
+        UserIdentityResolutionService service = new UserIdentityResolutionService(
+                config, repo, new UserAddressMapper(), new ObjectMapper());
+
+        RequestInfo citizen = RequestInfo.builder()
+                .userInfo(User.builder().uuid("citizen-1").name("Account Owner").type("CITIZEN").build())
+                .build();
+        TreePruningBookingDetail detail = TreePruningBookingDetail.builder()
+                .tenantId("pg.citya")
+                .addressDetailId("101")
+                .applicantDetail(ApplicantDetail.builder()
+                        .name("Different Name")
+                        .mobileNumber("9999999999")
+                        .build())
+                .build();
+
+        service.resolveAndAuthorize(citizen, detail);
+        assertEquals("citizen-1", detail.getApplicantUuid());
     }
 }

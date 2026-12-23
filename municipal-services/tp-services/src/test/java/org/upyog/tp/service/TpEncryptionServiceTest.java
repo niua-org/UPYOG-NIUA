@@ -15,6 +15,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+/**
+ * Unit tests for {@link TpEncryptionService}.
+ */
 class TpEncryptionServiceTest {
 
     @Test
@@ -25,7 +28,7 @@ class TpEncryptionServiceTest {
         config.setStateLevelTenantId("pg");
 
         AtomicReference<Class<?>> capturedResponseType = new AtomicReference<>();
-        ServiceRequestRepository repo = new ServiceRequestRepository(new ObjectMapper(), null) {
+        ServiceRequestRepository repo = new ServiceRequestRepository(null) {
             @Override
             @SuppressWarnings("unchecked")
             public <T> T fetchResult(StringBuilder uri, Object request, Class<T> responseType) {
@@ -48,7 +51,7 @@ class TpEncryptionServiceTest {
         config.setEncDecryptEndpoint("/crypto/v1/_decrypt");
 
         AtomicReference<Class<?>> capturedResponseType = new AtomicReference<>();
-        ServiceRequestRepository repo = new ServiceRequestRepository(new ObjectMapper(), null) {
+        ServiceRequestRepository repo = new ServiceRequestRepository(null) {
             @Override
             @SuppressWarnings("unchecked")
             public <T> T fetchResult(StringBuilder uri, Object request, Class<T> responseType) {
@@ -69,7 +72,7 @@ class TpEncryptionServiceTest {
         config.setEncHost("http://egov-enc");
         config.setEncDecryptEndpoint("/crypto/v1/_decrypt");
 
-        ServiceRequestRepository repo = new ServiceRequestRepository(new ObjectMapper(), null) {
+        ServiceRequestRepository repo = new ServiceRequestRepository(null) {
             @Override
             @SuppressWarnings("unchecked")
             public <T> T fetchResult(StringBuilder uri, Object request, Class<T> responseType) {

@@ -1,11 +1,16 @@
 package org.upyog.tp.repository.querybuilder;
 
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.Collections;
 import java.util.List;
 
+import org.egov.tracer.model.CustomException;
 import org.springframework.stereotype.Component;
 import org.springframework.util.ObjectUtils;
+import org.springframework.util.StringUtils;
 import org.upyog.tp.config.TreePruningConfiguration;
+import org.upyog.tp.constant.TreePruningConstants;
 import org.upyog.tp.web.models.treePruning.TreePruningBookingSearchCriteria;
 
 /**
@@ -60,15 +65,19 @@ public class TreePruningQueryBuilder {
             query = new StringBuilder(TREE_PRUNING_BOOKING_COUNT);
         }
 
+        // Track WHERE emission explicitly because parameterless predicates (e.g. applicant_uuid IS NOT NULL)
+        // leave preparedStmtList empty and would otherwise cause duplicate WHERE clauses when tenantId is omitted.
+        boolean hasWhere = false;
+
         if (!ObjectUtils.isEmpty(criteria.getTenantId())) {
-            addClauseIfRequired(query, preparedStmtList);
+            hasWhere = addClauseIfRequired(query, hasWhere);
             query.append(" uptbd.tenant_id = ? ");
             preparedStmtList.add(criteria.getTenantId());
         }
-        addClauseIfRequired(query, preparedStmtList);
+        hasWhere = addClauseIfRequired(query, hasWhere);
         query.append(" uptbd.applicant_uuid IS NOT NULL ");
         if (!ObjectUtils.isEmpty(criteria.getBookingNo())) {
-            addClauseIfRequired(query, preparedStmtList);
+            hasWhere = addClauseIfRequired(query, hasWhere);
 
             String bookingNosPlaceholders = String.join(",", Collections.nCopies(criteria.getBookingNo().split(",").length, "?"));
             query.append(" uptbd.booking_no IN (").append(bookingNosPlaceholders).append(")");
@@ -78,28 +87,40 @@ public class TreePruningQueryBuilder {
         }
 
         if (!ObjectUtils.isEmpty(criteria.getMobileNumber())) {
-            addClauseIfRequired(query, preparedStmtList);
+            hasWhere = addClauseIfRequired(query, hasWhere);
             query.append(" uptbd.mobile_number = ? ");
             preparedStmtList.add(criteria.getMobileNumber());
         }
 
         if (!ObjectUtils.isEmpty(criteria.getUserUuids())) {
-            addClauseIfRequired(query, preparedStmtList);
+            hasWhere = addClauseIfRequired(query, hasWhere);
             String placeholders = String.join(",", Collections.nCopies(criteria.getUserUuids().size(), "?"));
             query.append(" uptbd.applicant_uuid IN (").append(placeholders).append(") ");
             preparedStmtList.addAll(criteria.getUserUuids());
         }
 
-        if(!ObjectUtils.isEmpty(criteria.getLocalityCode())){
-            addClauseIfRequired(query, preparedStmtList);
+        if (!ObjectUtils.isEmpty(criteria.getLocalityCode())) {
+            hasWhere = addClauseIfRequired(query, hasWhere);
             query.append(" uptbd.locality_code = ? ");
             preparedStmtList.add(criteria.getLocalityCode());
         }
 
         if (!ObjectUtils.isEmpty(criteria.getStatus())) {
-            addClauseIfRequired(query, preparedStmtList);
+            hasWhere = addClauseIfRequired(query, hasWhere);
             query.append(" uptbd.booking_status = ? ");
             preparedStmtList.add(criteria.getStatus());
+        }
+
+        if (StringUtils.hasText(criteria.getFromDate())) {
+            hasWhere = addClauseIfRequired(query, hasWhere);
+            query.append(" uptbd.application_date >= ? ");
+            preparedStmtList.add(parseDateToEpochMillis(criteria.getFromDate(), false));
+        }
+
+        if (StringUtils.hasText(criteria.getToDate())) {
+            hasWhere = addClauseIfRequired(query, hasWhere);
+            query.append(" uptbd.application_date <= ? ");
+            preparedStmtList.add(parseDateToEpochMillis(criteria.getToDate(), true));
         }
 
         if (criteria.isCountCall()) {
@@ -110,11 +131,41 @@ public class TreePruningQueryBuilder {
 
     }
 
-    private void addClauseIfRequired(StringBuilder query, List<Object> preparedStmtList) {
-        if (preparedStmtList.isEmpty()) {
+    /**
+     * Appends {@code WHERE} for the first predicate or {@code AND} for subsequent predicates.
+     *
+     * @param query    the SQL query builder
+     * @param hasWhere whether a {@code WHERE} clause has already been appended
+     * @return {@code true} indicating a {@code WHERE} clause is now present
+     */
+    private boolean addClauseIfRequired(StringBuilder query, boolean hasWhere) {
+        if (!hasWhere) {
             query.append(" WHERE ");
         } else {
             query.append(" AND ");
+        }
+        return true;
+    }
+
+    /**
+     * Parses a date filter value (epoch milliseconds or ISO {@code yyyy-MM-dd}) into epoch milliseconds.
+     *
+     * @param value    the raw date filter string
+     * @param endOfDay {@code true} to resolve ISO dates to end-of-day UTC ({@code 23:59:59.999})
+     * @return epoch milliseconds
+     */
+    private long parseDateToEpochMillis(String value, boolean endOfDay) {
+        String trimmed = value.trim();
+        if (trimmed.matches("\\d+")) {
+            return Long.parseLong(trimmed);
+        }
+        try {
+            LocalDate date = LocalDate.parse(trimmed);
+            return endOfDay
+                    ? date.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli() - 1
+                    : date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli();
+        } catch (Exception e) {
+            throw new CustomException(TreePruningConstants.INVALID_DATE, "Invalid date filter value: " + trimmed);
         }
     }
 

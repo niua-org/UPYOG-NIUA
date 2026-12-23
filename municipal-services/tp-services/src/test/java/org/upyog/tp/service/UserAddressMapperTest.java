@@ -5,10 +5,16 @@ import org.upyog.tp.enums.AddressType;
 import org.upyog.tp.web.models.Address;
 import org.upyog.tp.web.models.user.AddressV2;
 
+import java.util.Collections;
+import java.util.Map;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
+/**
+ * Unit tests for {@link UserAddressMapper}.
+ */
 class UserAddressMapperTest {
 
     private final UserAddressMapper mapper = new UserAddressMapper();
@@ -31,7 +37,11 @@ class UserAddressMapperTest {
 
         AddressV2 result = mapper.toAddressV2(address, "pg.citya");
         assertNotNull(result);
-        assertEquals("12A", result.getHouseNumber());
+        assertEquals("99", result.getHouseNumber());
+        @SuppressWarnings("unchecked")
+        Map<String, Object> additionalInfo = (Map<String, Object>) result.getAdditionalInfo();
+        assertNotNull(additionalInfo);
+        assertEquals("12A", additionalInfo.get("doorNo"));
         assertEquals("LOC001", result.getLocality());
         assertEquals("pg.citya", result.getTenantId());
         assertEquals("110001", result.getPinCode());
@@ -42,19 +52,21 @@ class UserAddressMapperTest {
     void toAddress_mapsAddressV2BackToAddress() {
         AddressV2 addressV2 = AddressV2.builder()
                 .id(42L)
-                .houseNumber("12A")
+                .houseNumber("99")
                 .streetName("MG Road")
                 .address("Line 1")
                 .city("CityA")
                 .locality("LOC001")
                 .pinCode("110001")
                 .addressType("PERMANENT")
+                .additionalInfo(Collections.singletonMap("doorNo", "12A"))
                 .build();
 
         Address result = mapper.toAddress(addressV2);
         assertNotNull(result);
         assertEquals("42", result.getAddressId());
         assertEquals("12A", result.getDoorNo());
+        assertEquals("99", result.getHouseNo());
         assertEquals("LOC001", result.getLocalityCode());
         assertEquals(AddressType.PERMANENT, result.getAddressType());
     }

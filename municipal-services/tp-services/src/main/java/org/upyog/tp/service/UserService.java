@@ -1,5 +1,4 @@
 package org.upyog.tp.service;
-import java.lang.reflect.Method;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -20,7 +19,6 @@ import org.upyog.tp.util.TreePruningUtil;
 import org.upyog.tp.util.UserUtil;
 import org.upyog.tp.web.models.Address;
 import org.upyog.tp.web.models.ApplicantDetail;
-import org.upyog.tp.web.models.AuditDetails;
 import org.upyog.tp.web.models.user.AddressRequestV2;
 import org.upyog.tp.web.models.user.AddressResponseV2;
 import org.upyog.tp.web.models.user.AddressV2;
@@ -49,6 +47,13 @@ public class UserService {
     private final ServiceRequestRepository serviceRequestRepository;
     private final TreePruningConfiguration requestConfig;
 
+    /**
+     * Constructs a {@link UserService} with required mapper, service repository, and configuration.
+     *
+     * @param mapper                   the Jackson object mapper
+     * @param serviceRequestRepository the HTTP service request repository
+     * @param requestConfig            the tree pruning configuration
+     */
     public UserService(ObjectMapper mapper, ServiceRequestRepository serviceRequestRepository,
                        TreePruningConfiguration requestConfig) {
         this.mapper = mapper;
@@ -82,7 +87,7 @@ public class UserService {
         UserDetailResponse userDetailResponse = userServiceCall(userRequest, uri);
 
         if (ObjectUtils.isEmpty(userDetailResponse)) {
-            throw new CustomException("INVALID USER RESPONSE",
+            throw new CustomException(TreePruningConstants.INVALID_USER_RESPONSE,
                     "The user create has failed for the mobileNumber : " + user.getUserName());
         }
         return userDetailResponse;
@@ -195,7 +200,8 @@ public class UserService {
             return new UserDetailResponse();
         }
         catch (IllegalArgumentException e) {
-            throw new CustomException("IllegalArgumentException", "ObjectMapper not able to convertValue in userCall");
+            throw new CustomException(TreePruningConstants.ILLEGAL_ARGUMENT_EXCEPTION,
+                    "ObjectMapper not able to convertValue in userCall");
         }
     }
 
@@ -242,110 +248,6 @@ public class UserService {
     }
 
     /**
-     * Converts a user object to an applicant detail object.
-     *
-     * @param user The user object.
-     * @return The converted applicant detail.
-     */
-    public ApplicantDetail convertUserToApplicantDetail(User user, String applicantUuid, String bookingId, AuditDetails auditDetails) {
-        if (user == null) {
-            return null;
-        }
-        return ApplicantDetail.builder()
-                .name(user.getName())
-                .emailId(user.getEmailId())
-                .mobileNumber(user.getMobileNumber())
-                .alternateNumber(user.getAltContactNumber())
-                .bookingId(bookingId)
-                .applicantId(applicantUuid)
-                .auditDetails(auditDetails)
-                .build();
-    }
-
-    /**
-     * Converts a user address to an address detail object.
-     *
-     * @param user The set of addresses.
-     * @return The converted address detail.
-     */
-    public Address convertUserAddressToAddressDetail(User user, String applicantUuid) {
-        if (CollectionUtils.isEmpty(user.getAddresses())) {
-            return null;
-        }
-        AddressV2 addressV2 = user.getAddresses().get(0);
-        return Address.builder()
-                .addressLine1(addressV2.getAddress())
-                .addressLine2(addressV2.getAddress2())
-                .city(addressV2.getCity())
-                .pincode(addressV2.getPinCode())
-                .streetName(addressV2.getStreetName())
-                .landmark(addressV2.getLandmark())
-                .houseNo(addressV2.getHouseNumber())
-                .locality(addressV2.getLocality())
-                .addressId(addressV2.getId() != null ? addressV2.getId().toString() : null)
-                .addressType(addressV2.getType())
-                .applicantId(applicantUuid)
-                .build();
-    }
-
-    /**
-     * Enriches a generic booking object with user details by using reflection to dynamically
-     * access and invoke methods on TreePruningBookingDetail.
-     *
-     * @param booking         The booking object TreePruningBookingDetail.
-     * @param searchCriteria  The corresponding search criteria object used to determine enrichment behavior.
-     */
-    public void enrichBookingWithUserDetails(Object booking, Object searchCriteria) {
-        try {
-            Method getApplicantUuid = booking.getClass().getMethod("getApplicantUuid");
-            String applicantUuid = (String) getApplicantUuid.invoke(booking);
-
-            if (applicantUuid == null) {
-                return;
-            }
-
-            Method getBookingNo = searchCriteria.getClass().getMethod("getBookingNo");
-            boolean excludeAddressDetails = getBookingNo.invoke(searchCriteria) != null;
-
-            Method getAddressDetailId = booking.getClass().getMethod("getAddressDetailId");
-            String addressDetailId = (String) getAddressDetailId.invoke(booking);
-
-            Method getBookingId = booking.getClass().getMethod("getBookingId");
-            String bookingId = (String) getBookingId.invoke(booking);
-
-            UserSearchRequest userSearchRequest = UserSearchRequest.builder()
-                    .uuid(Collections.singleton(applicantUuid))
-                    .excludeAddressDetails(excludeAddressDetails)
-                    .build();
-
-            if (excludeAddressDetails) {
-                userSearchRequest.setAddressId(addressDetailId);
-            }
-
-            UserDetailResponse userDetailResponse = getUser(userSearchRequest);
-
-            if (userDetailResponse != null && !CollectionUtils.isEmpty(userDetailResponse.getUser())) {
-                User user = userDetailResponse.getUser().get(0);
-
-                Method getAuditDetails = booking.getClass().getMethod("getAuditDetails");
-                AuditDetails auditDetails = (AuditDetails) getAuditDetails.invoke(booking);
-
-                Object applicantDetail = convertUserToApplicantDetail(user, applicantUuid, bookingId, auditDetails);
-                Method setApplicantDetail = booking.getClass().getMethod("setApplicantDetail", applicantDetail.getClass());
-                setApplicantDetail.invoke(booking, applicantDetail);
-
-                if (excludeAddressDetails) {
-                    Object address = convertUserAddressToAddressDetail(user, applicantUuid);
-                    Method setAddress = booking.getClass().getMethod("setAddress", address.getClass());
-                    setAddress.invoke(booking, address);
-                }
-            }
-        } catch (Exception e) {
-            log.error("Error while enriching booking with user details: " + e.getMessage(), e);
-        }
-    }
-
-    /**
      * Converts an applicant address to a User address object to send in user create call with address object.
      *
      * @param address The address details.
@@ -355,7 +257,12 @@ public class UserService {
     public static AddressV2 convertApplicantAddressToUserAddress(Address address, String tenantId) {
         if (address == null) {
             log.info("The address details are empty or null");
+            return null;
         }
+        // Keep houseNo in houseNumber and store doorNo in additionalInfo so egov-user preserves both distinctly
+        Object additionalInfo = org.apache.commons.lang3.StringUtils.isNotBlank(address.getDoorNo())
+                ? Collections.singletonMap("doorNo", address.getDoorNo())
+                : null;
         return AddressV2.builder().
                 address(address.getAddressLine1()).
                 address2(address.getAddressLine2()).
@@ -367,6 +274,7 @@ public class UserService {
                 streetName(address.getStreetName()).
                 tenantId(tenantId).
                 type(address.getAddressType()).
+                additionalInfo(additionalInfo).
                 build();
     }
 

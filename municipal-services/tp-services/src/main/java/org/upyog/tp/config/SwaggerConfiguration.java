@@ -14,6 +14,11 @@ import java.util.List;
 @Configuration
 public class SwaggerConfiguration {
 
+	/**
+	 * Builds the OpenAPI specification metadata for the Tree Pruning service.
+	 *
+	 * @return configured {@link OpenAPI} instance
+	 */
 	@Bean
 	public OpenAPI customOpenAPI() {
 		return new OpenAPI()

@@ -15,6 +15,7 @@ import org.upyog.tp.web.models.ApplicantDetail;
 import org.upyog.tp.web.models.treePruning.TreePruningBookingDetail;
 import org.upyog.tp.web.models.user.AddressV2;
 
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -23,6 +24,9 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+/**
+ * Unit tests for {@link TpBackfillService}.
+ */
 class TpBackfillServiceTest {
 
     @Test
@@ -95,7 +99,7 @@ class TpBackfillServiceTest {
         };
 
         UserIdentityResolutionService resolutionService = new UserIdentityResolutionService(
-                config, new ServiceRequestRepository(new ObjectMapper(), null), new UserAddressMapper(), new ObjectMapper()) {
+                config, new ServiceRequestRepository(null), new UserAddressMapper(), new ObjectMapper()) {
             @Override
             public List<String> searchUserUuidsByMobile(RequestInfo requestInfo, String mobileNumber, String tenantId) {
                 return Collections.emptyList();
@@ -138,5 +142,107 @@ class TpBackfillServiceTest {
         assertEquals(1, userCreateCalls.get());
         assertEquals(1, addressCreateCalls.get());
         assertEquals("bk-1:created-uuid:555", updatedProfile.get());
+    }
+
+    @Test
+    void getRemainingCount_requiresEmployeeAuthorization() {
+        TreePruningConfiguration config = new TreePruningConfiguration();
+        TpBackfillRepository repo = new TpBackfillRepository(null, null) {
+            @Override
+            public long getRemainingCount() {
+                return 42L;
+            }
+        };
+        TpBackfillService service = new TpBackfillService(config, repo, null);
+
+        assertEquals("UNAUTHORIZED", assertThrows(CustomException.class,
+                () -> service.getRemainingCount(null)).getCode());
+        assertEquals("UNAUTHORIZED", assertThrows(CustomException.class,
+                () -> service.getRemainingCount(RequestInfo.builder()
+                        .userInfo(User.builder().uuid("c-1").type("CITIZEN").build()).build())).getCode());
+        assertEquals("UNAUTHORIZED", assertThrows(CustomException.class,
+                () -> service.getRemainingCount(RequestInfo.builder()
+                        .userInfo(User.builder().uuid("u-1").type("").build()).build())).getCode());
+
+        RequestInfo employee = RequestInfo.builder()
+                .userInfo(User.builder().uuid("e-1").type("EMPLOYEE").build())
+                .build();
+        assertEquals(42L, service.getRemainingCount(employee));
+    }
+
+    @Test
+    void runBackfillBatch_usesRowTenantAndIsIdempotentWhenProfileAlreadySet() {
+        TreePruningConfiguration config = new TreePruningConfiguration();
+        config.setBackfillEnabled(true);
+        config.setBackfillMaxBatchSize(10);
+        config.setUserAutoCreate(true);
+        config.setAddressAutoCreate(true);
+
+        AtomicInteger userSearchCalls = new AtomicInteger(0);
+        AtomicInteger userCreateCalls = new AtomicInteger(0);
+        AtomicInteger addressCreateCalls = new AtomicInteger(0);
+        AtomicReference<String> searchedAddressTenant = new AtomicReference<>();
+        AtomicReference<String> updatedProfile = new AtomicReference<>();
+
+        TpBackfillRepository repo = new TpBackfillRepository(null, null) {
+            @Override
+            public List<BackfillBookingRow> fetchBatch(String lastId, int limit) {
+                return Arrays.asList(
+                        new BackfillBookingRow("bk-1", "pg.cityb", "9999999999", "existing-uuid", null),
+                        new BackfillBookingRow("bk-2", "pg.citya", "8888888888", "existing-uuid-2", "303"));
+            }
+
+            @Override
+            public long getRemainingCount() {
+                return 0L;
+            }
+
+            @Override
+            public void updateUserProfile(String bookingId, String applicantUuid, String addressDetailId) {
+                updatedProfile.set(bookingId + ":" + applicantUuid + ":" + addressDetailId);
+            }
+        };
+
+        UserIdentityResolutionService resolutionService = new UserIdentityResolutionService(
+                config, new ServiceRequestRepository(null), new UserAddressMapper(), new ObjectMapper()) {
+            @Override
+            public List<String> searchUserUuidsByMobile(RequestInfo requestInfo, String mobileNumber, String tenantId) {
+                userSearchCalls.incrementAndGet();
+                return Collections.emptyList();
+            }
+
+            @Override
+            public List<AddressV2> searchAddresses(RequestInfo requestInfo, String userUuid, String tenantId) {
+                searchedAddressTenant.set(tenantId);
+                return Collections.singletonList(AddressV2.builder().id(202L).build());
+            }
+
+            @Override
+            public String createCitizenUser(RequestInfo requestInfo, ApplicantDetail applicant, String tenantId) {
+                userCreateCalls.incrementAndGet();
+                return "unexpected";
+            }
+
+            @Override
+            public Long createAddressForUser(RequestInfo requestInfo, String userUuid, TreePruningBookingDetail detail, String tenantId) {
+                addressCreateCalls.incrementAndGet();
+                return 999L;
+            }
+        };
+
+        RequestInfo employee = RequestInfo.builder()
+                .userInfo(User.builder().uuid("e-1").type("EMPLOYEE").build())
+                .build();
+        TpBackfillService service = new TpBackfillService(config, repo, resolutionService);
+
+        BackfillBatchResult result = service.runBackfillBatch(employee, null, 10);
+        assertEquals(2, result.processed());
+        assertEquals(0, result.failed());
+        assertEquals("bk-2", result.lastId());
+        assertEquals(0, userSearchCalls.get());
+        assertEquals(0, userCreateCalls.get());
+        assertEquals(0, addressCreateCalls.get());
+        assertEquals("pg.cityb", searchedAddressTenant.get());
+        assertEquals("bk-2:existing-uuid-2:303", updatedProfile.get());
     }
 }

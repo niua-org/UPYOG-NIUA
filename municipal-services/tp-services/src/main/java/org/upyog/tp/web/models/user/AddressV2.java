@@ -1,7 +1,12 @@
 package org.upyog.tp.web.models.user;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
-import lombok.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.EqualsAndHashCode;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 import org.apache.commons.lang3.StringUtils;
 import org.upyog.tp.enums.AddressType;
 
@@ -42,6 +47,8 @@ public class AddressV2 {
     private String streetName;
     private String landmark;
     private String locality;
+    // Extensible metadata (e.g., doorNo) persisted as JSONB in eg_user_address.additional_info
+    private Object additionalInfo;
 
 
     boolean isInvalid() {

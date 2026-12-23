@@ -9,6 +9,11 @@ public enum TreePruningStatus {
 
     String status;
 
+    /**
+     * Returns the status label associated with this enum constant.
+     *
+     * @return the status string
+     */
     public String getStatus() {
         return status;
     }

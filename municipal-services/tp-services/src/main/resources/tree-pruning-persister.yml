@@ -6,7 +6,7 @@ serviceMaps:
       fromTopic: create-tree-pruning-booking-with-profile
       isTransaction: true
       queryMaps:
-        - query: INSERT INTO public.upyog_rs_tree_pruning_booking_detail(booking_id, booking_no, tenant_id, applicant_uuid, reason_for_pruning, payment_date, application_date, booking_createdby, booking_status, address_detail_id, payment_receipt_filestore_id, createdby, lastmodifiedby, createdtime, lastmodifiedtime, additional_details) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+        - query: INSERT INTO public.upyog_rs_tree_pruning_booking_detail(booking_id, booking_no, tenant_id, applicant_uuid, reason_for_pruning, latitude, longitude, payment_date, application_date, booking_createdby, booking_status, address_detail_id, payment_receipt_filestore_id, locality_code, createdby, lastmodifiedby, createdtime, lastmodifiedtime, additional_details) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
           basePath: treePruningBookingDetail
           jsonMaps:
             - jsonPath: $.treePruningBookingDetail.bookingId
@@ -14,12 +14,15 @@ serviceMaps:
             - jsonPath: $.treePruningBookingDetail.tenantId
             - jsonPath: $.treePruningBookingDetail.applicantUuid
             - jsonPath: $.treePruningBookingDetail.reasonForPruning
+            - jsonPath: $.treePruningBookingDetail.latitude
+            - jsonPath: $.treePruningBookingDetail.longitude
             - jsonPath: $.treePruningBookingDetail.paymentDate
             - jsonPath: $.treePruningBookingDetail.applicationDate
             - jsonPath: $.treePruningBookingDetail.bookingCreatedBy
             - jsonPath: $.treePruningBookingDetail.bookingStatus
             - jsonPath: $.treePruningBookingDetail.addressDetailId
             - jsonPath: $.treePruningBookingDetail.paymentReceiptFilestoreId
+            - jsonPath: $.treePruningBookingDetail.localityCode
             - jsonPath: $.treePruningBookingDetail.auditDetails.createdBy
             - jsonPath: $.treePruningBookingDetail.auditDetails.lastModifiedBy
             - jsonPath: $.treePruningBookingDetail.auditDetails.createdTime
@@ -28,7 +31,7 @@ serviceMaps:
               type: JSON
               dbType: JSONB
 
-        - query: INSERT INTO public.upyog_rs_tree_pruning_booking_detail_audit (booking_id, booking_no, tenant_id, applicant_uuid, reason_for_pruning, payment_date, application_date, booking_createdby, booking_status, address_detail_id, payment_receipt_filestore_id, createdby, lastmodifiedby, createdtime, lastmodifiedtime, additional_details, audit_timestamp) SELECT booking_id, booking_no, tenant_id, applicant_uuid, reason_for_pruning, payment_date, application_date, booking_createdby, booking_status, address_detail_id, payment_receipt_filestore_id, createdby, lastmodifiedby, createdtime, lastmodifiedtime, additional_details, CURRENT_TIMESTAMP FROM public.upyog_rs_tree_pruning_booking_detail WHERE booking_id = ?;
+        - query: INSERT INTO public.upyog_rs_tree_pruning_booking_detail_audit (booking_id, booking_no, tenant_id, applicant_uuid, reason_for_pruning, latitude, longitude, payment_date, application_date, booking_createdby, booking_status, address_detail_id, payment_receipt_filestore_id, locality_code, createdby, lastmodifiedby, createdtime, lastmodifiedtime, additional_details, audit_timestamp) SELECT booking_id, booking_no, tenant_id, applicant_uuid, reason_for_pruning, latitude, longitude, payment_date, application_date, booking_createdby, booking_status, address_detail_id, payment_receipt_filestore_id, locality_code, createdby, lastmodifiedby, createdtime, lastmodifiedtime, additional_details, CURRENT_TIMESTAMP FROM public.upyog_rs_tree_pruning_booking_detail WHERE booking_id = ?;
           basePath: treePruningBookingDetail
           jsonMaps:
             - jsonPath: $.treePruningBookingDetail.bookingId
@@ -50,7 +53,7 @@ serviceMaps:
       fromTopic: create-tree-pruning-booking
       isTransaction: true
       queryMaps:
-        - query: INSERT INTO public.upyog_rs_tree_pruning_booking_detail(booking_id, booking_no, tenant_id, applicant_uuid, reason_for_pruning, payment_date, application_date, booking_createdby, booking_status, address_detail_id, payment_receipt_filestore_id, createdby, lastmodifiedby, createdtime, lastmodifiedtime, additional_details) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+        - query: INSERT INTO public.upyog_rs_tree_pruning_booking_detail(booking_id, booking_no, tenant_id, applicant_uuid, reason_for_pruning, latitude, longitude, payment_date, application_date, booking_createdby, booking_status, address_detail_id, payment_receipt_filestore_id, locality_code, createdby, lastmodifiedby, createdtime, lastmodifiedtime, additional_details) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
           basePath: treePruningBookingDetail
           jsonMaps:
             - jsonPath: $.treePruningBookingDetail.bookingId
@@ -58,12 +61,15 @@ serviceMaps:
             - jsonPath: $.treePruningBookingDetail.tenantId
             - jsonPath: $.treePruningBookingDetail.applicantUuid
             - jsonPath: $.treePruningBookingDetail.reasonForPruning
+            - jsonPath: $.treePruningBookingDetail.latitude
+            - jsonPath: $.treePruningBookingDetail.longitude
             - jsonPath: $.treePruningBookingDetail.paymentDate
             - jsonPath: $.treePruningBookingDetail.applicationDate
             - jsonPath: $.treePruningBookingDetail.bookingCreatedBy
             - jsonPath: $.treePruningBookingDetail.bookingStatus
             - jsonPath: $.treePruningBookingDetail.addressDetailId
             - jsonPath: $.treePruningBookingDetail.paymentReceiptFilestoreId
+            - jsonPath: $.treePruningBookingDetail.localityCode
             - jsonPath: $.treePruningBookingDetail.auditDetails.createdBy
             - jsonPath: $.treePruningBookingDetail.auditDetails.lastModifiedBy
             - jsonPath: $.treePruningBookingDetail.auditDetails.createdTime
@@ -72,7 +78,7 @@ serviceMaps:
               type: JSON
               dbType: JSONB
 
-        - query: INSERT INTO public.upyog_rs_tree_pruning_booking_detail_audit (booking_id, booking_no, tenant_id, applicant_uuid, reason_for_pruning, payment_date, application_date, booking_createdby, booking_status, address_detail_id, payment_receipt_filestore_id, createdby, lastmodifiedby, createdtime, lastmodifiedtime, additional_details, audit_timestamp) SELECT booking_id, booking_no, tenant_id, applicant_uuid, reason_for_pruning, payment_date, application_date, booking_createdby, booking_status, address_detail_id, payment_receipt_filestore_id, createdby, lastmodifiedby, createdtime, lastmodifiedtime, additional_details, CURRENT_TIMESTAMP FROM public.upyog_rs_tree_pruning_booking_detail WHERE booking_id = ?;
+        - query: INSERT INTO public.upyog_rs_tree_pruning_booking_detail_audit (booking_id, booking_no, tenant_id, applicant_uuid, reason_for_pruning, latitude, longitude, payment_date, application_date, booking_createdby, booking_status, address_detail_id, payment_receipt_filestore_id, locality_code, createdby, lastmodifiedby, createdtime, lastmodifiedtime, additional_details, audit_timestamp) SELECT booking_id, booking_no, tenant_id, applicant_uuid, reason_for_pruning, latitude, longitude, payment_date, application_date, booking_createdby, booking_status, address_detail_id, payment_receipt_filestore_id, locality_code, createdby, lastmodifiedby, createdtime, lastmodifiedtime, additional_details, CURRENT_TIMESTAMP FROM public.upyog_rs_tree_pruning_booking_detail WHERE booking_id = ?;
           basePath: treePruningBookingDetail
           jsonMaps:
             - jsonPath: $.treePruningBookingDetail.bookingId
@@ -103,7 +109,7 @@ serviceMaps:
             - jsonPath: $.treePruningBookingDetail.auditDetails.lastModifiedTime
             - jsonPath: $.treePruningBookingDetail.bookingId
 
-        - query: INSERT INTO public.upyog_rs_tree_pruning_booking_detail_audit (booking_id, booking_no, tenant_id, applicant_uuid, reason_for_pruning, payment_date, application_date, booking_createdby, booking_status, address_detail_id, payment_receipt_filestore_id, createdby, lastmodifiedby, createdtime, lastmodifiedtime, additional_details, audit_timestamp) SELECT booking_id, booking_no, tenant_id, applicant_uuid, reason_for_pruning, payment_date, application_date, booking_createdby, booking_status, address_detail_id, payment_receipt_filestore_id, createdby, lastmodifiedby, createdtime, lastmodifiedtime, additional_details, CURRENT_TIMESTAMP FROM public.upyog_rs_tree_pruning_booking_detail WHERE booking_id = ?;
+        - query: INSERT INTO public.upyog_rs_tree_pruning_booking_detail_audit (booking_id, booking_no, tenant_id, applicant_uuid, reason_for_pruning, latitude, longitude, payment_date, application_date, booking_createdby, booking_status, address_detail_id, payment_receipt_filestore_id, locality_code, createdby, lastmodifiedby, createdtime, lastmodifiedtime, additional_details, audit_timestamp) SELECT booking_id, booking_no, tenant_id, applicant_uuid, reason_for_pruning, latitude, longitude, payment_date, application_date, booking_createdby, booking_status, address_detail_id, payment_receipt_filestore_id, locality_code, createdby, lastmodifiedby, createdtime, lastmodifiedtime, additional_details, CURRENT_TIMESTAMP FROM public.upyog_rs_tree_pruning_booking_detail WHERE booking_id = ?;
           basePath: treePruningBookingDetail
           jsonMaps:
             - jsonPath: $.treePruningBookingDetail.bookingId

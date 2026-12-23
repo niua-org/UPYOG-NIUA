@@ -131,6 +131,9 @@ public class TreePruningConfiguration {
     @Value("${upyog.mdms.v2.enabled}")
     private boolean mdmsV2Enabled;
 
+    /**
+     * Switches MDMS host and endpoint to v2 values when {@code upyog.mdms.v2.enabled} is true.
+     */
     @PostConstruct
     public void init() {
         if (mdmsV2Enabled) {

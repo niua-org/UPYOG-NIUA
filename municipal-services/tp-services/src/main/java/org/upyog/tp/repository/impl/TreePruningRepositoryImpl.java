@@ -28,6 +28,14 @@ public class TreePruningRepositoryImpl implements TreePruningRepository {
     private final JdbcTemplate jdbcTemplate;
     private final TreePruningConfiguration treePruningConfiguration;
 
+    /**
+     * Constructs a {@link TreePruningRepositoryImpl} with required Kafka producer, query builder, and JDBC template.
+     *
+     * @param producer                 the Kafka producer
+     * @param queryBuilder             the SQL query builder
+     * @param jdbcTemplate             the JDBC template
+     * @param treePruningConfiguration the service configuration
+     */
     public TreePruningRepositoryImpl(Producer producer, TreePruningQueryBuilder queryBuilder,
                                        JdbcTemplate jdbcTemplate, TreePruningConfiguration treePruningConfiguration) {
         this.producer = producer;
@@ -36,6 +44,11 @@ public class TreePruningRepositoryImpl implements TreePruningRepository {
         this.treePruningConfiguration = treePruningConfiguration;
     }
 
+    /**
+     * Publishes a new Tree Pruning booking request to Kafka for persistence.
+     *
+     * @param treePruningRequest the booking creation request
+     */
     @Override
     public void saveTreePruningBooking(TreePruningBookingRequest treePruningRequest) {
         log.info("Saving tree pruning booking request data for booking no : "
@@ -48,6 +61,12 @@ public class TreePruningRepositoryImpl implements TreePruningRepository {
     }
 
 
+    /**
+     * Queries Tree Pruning booking details matching the given search criteria.
+     *
+     * @param treePruningBookingSearchCriteria the search criteria
+     * @return list of matching {@link TreePruningBookingDetail} records
+     */
     @Override
     public List<TreePruningBookingDetail> getTreePruningBookingDetails(
             TreePruningBookingSearchCriteria treePruningBookingSearchCriteria) {
@@ -58,6 +77,12 @@ public class TreePruningRepositoryImpl implements TreePruningRepository {
                 preparedStmtList.toArray());
     }
 
+    /**
+     * Counts Tree Pruning bookings matching the given search criteria.
+     *
+     * @param criteria the search criteria
+     * @return matching booking count
+     */
     @Override
     public Integer getApplicationsCount(TreePruningBookingSearchCriteria criteria) {
         List<Object> preparedStatement = new ArrayList<>();
@@ -72,6 +97,11 @@ public class TreePruningRepositoryImpl implements TreePruningRepository {
         return jdbcTemplate.queryForObject(query, Integer.class, preparedStatement.toArray());
     }
 
+    /**
+     * Publishes an updated Tree Pruning booking request to Kafka for persistence.
+     *
+     * @param treePruningRequest the booking update request
+     */
     @Override
     public void updateTreePruningBooking(TreePruningBookingRequest treePruningRequest) {
         log.info("Updating Tree Pruning request data for booking no : "
