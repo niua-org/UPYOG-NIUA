@@ -38,6 +38,9 @@ import com.jayway.jsonpath.JsonPath;
 
 import lombok.extern.slf4j.Slf4j;
 
+/**
+ * Utility for building and dispatching Tree Pruning SMS, email, localization, and URL-shortening requests.
+ */
 @Slf4j
 @Component
 public class NotificationUtil {
@@ -54,6 +57,14 @@ public class NotificationUtil {
     private final Producer producer;
     private final RestTemplate restTemplate;
 
+    /**
+     * Constructs a {@link NotificationUtil} with required repository, configuration, producer, and REST client.
+     *
+     * @param serviceRequestRepository the external service request repository
+     * @param config                   the tree pruning configuration
+     * @param producer                 the Kafka producer
+     * @param restTemplate             the Spring REST template
+     */
     public NotificationUtil(ServiceRequestRepository serviceRequestRepository, TreePruningConfiguration config,
                             Producer producer, RestTemplate restTemplate) {
         this.serviceRequestRepository = serviceRequestRepository;
@@ -341,6 +352,11 @@ public class NotificationUtil {
             localizationMessages = getLocalizationMessages(tenantId, requestInfo);
             messageMap = getCustomizedMsg(requestInfo, waterRequest.getTreePruningBookingDetail(), localizationMessages);
             message = messageMap.get(TreePruningConstants.MESSAGE_TEXT);
+            if (waterRequest.getTreePruningBookingDetail().getApplicantDetail() == null
+                    || org.apache.commons.lang3.StringUtils.isBlank(
+                            waterRequest.getTreePruningBookingDetail().getApplicantDetail().getMobileNumber())) {
+                return;
+            }
             mobileNumber = waterRequest.getTreePruningBookingDetail().getApplicantDetail().getMobileNumber();
         } else {
             throw new IllegalArgumentException("Unsupported request type: " + request.getClass().getSimpleName());
@@ -516,7 +532,10 @@ public class NotificationUtil {
     }
 
     private String getMessageWithNumberAndFinalDetails(TreePruningBookingDetail treePruningDetail, String message) {
-        return String.format(message, treePruningDetail.getApplicantDetail().getName(), treePruningDetail.getBookingNo());
+        String name = treePruningDetail.getApplicantDetail() != null
+                ? treePruningDetail.getApplicantDetail().getName()
+                : "";
+        return String.format(message, name, treePruningDetail.getBookingNo());
     }
 
     /**
@@ -526,9 +545,12 @@ public class NotificationUtil {
      * @return
      */
     public String getPayUrl(TreePruningBookingDetail treePruningDetail, String message) {
+        String mobile = treePruningDetail.getApplicantDetail() != null
+                ? treePruningDetail.getApplicantDetail().getMobileNumber()
+                : "";
         String actionLink = String.format("%s?mobile=%s&applicationNo=%s&tenantId=%s&businessService=%s",
                 config.getPayLink(),
-                treePruningDetail.getApplicantDetail().getMobileNumber(),
+                mobile,
                 treePruningDetail.getBookingNo(),
                 treePruningDetail.getTenantId(),
                 config.getTreePruningBusinessService());
