@@ -103,7 +103,7 @@ public class EscalationUtil {
         if(day == null)
             return null;
 
-        return (long) (day * 24 * 60 * 60 * 1000);
+        return Double.valueOf(day * 24 * 60 * 60 * 1000).longValue();
     }
 
 

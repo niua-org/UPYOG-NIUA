@@ -32,13 +32,13 @@ public class Main {
     @Bean
     public ObjectMapper objectMapper(){
         return new ObjectMapper()
-                .enable(MapperFeature.ACCEPT_CASE_INSENSITIVE_PROPERTIES)
+                .configure(MapperFeature.ACCEPT_CASE_INSENSITIVE_PROPERTIES, true)
                 .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
                 .enable(DeserializationFeature.ACCEPT_SINGLE_VALUE_AS_ARRAY)
                 .setTimeZone(TimeZone.getTimeZone(timeZone));
     }
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws Exception {
         SpringApplication.run(Main.class, args);
     }
 
