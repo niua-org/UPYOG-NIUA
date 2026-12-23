@@ -4,7 +4,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.kafka.listener.DefaultErrorHandler;
 import org.springframework.kafka.listener.MessageListenerContainer;
@@ -17,26 +16,32 @@ import java.util.List;
 @Slf4j
 public class KafkaConsumerErrorHandler extends DefaultErrorHandler {
 
-	@Autowired
-	private ExceptionAdvise exceptionAdvise;
+    private final ExceptionAdvise exceptionAdvise;
 
     @Value("${tracer.errorsPublish}")
     private boolean sendErrorsToKafka;
+
+    /**
+     * @param exceptionAdvise tracer error handler used to publish consumer failures when configured
+     */
+    public KafkaConsumerErrorHandler(ExceptionAdvise exceptionAdvise) {
+        this.exceptionAdvise = exceptionAdvise;
+    }
 
     @Override
     public void handleRemaining (Exception thrownException, List<ConsumerRecord<?, ?>> records,
                                  Consumer<?, ?> consumer, MessageListenerContainer container) {
         if (sendErrorsToKafka) {
-            records.forEach(record -> {
-                log.error("Error while processing1: " + ObjectUtils.nullSafeToString(record), thrownException);
+            records.forEach(consumerRecord -> {
+                log.error("Error while processing1: " + ObjectUtils.nullSafeToString(consumerRecord), thrownException);
                 ObjectMapper objectMapper = new ObjectMapper();
                 String body = null;
                 try {
-                    body = objectMapper.writeValueAsString(record.value());
+                    body = objectMapper.writeValueAsString(consumerRecord.value());
                 } catch (Exception ex) {
                     log.error("KafkaConsumerErrorHandller Kafka consumer can not parse json data " + ex.getMessage());
                 }
-                exceptionAdvise.sendErrorMessage(body, thrownException, record.topic(), false);
+                exceptionAdvise.sendErrorMessage(body, thrownException, consumerRecord.topic(), false);
             });
         }
     }

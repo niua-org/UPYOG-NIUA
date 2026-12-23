@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.egov.tracer.config.ObjectMapperFactory;
 import org.egov.tracer.config.TracerProperties;
+import org.egov.tracer.model.CustomException;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.support.SendResult;
 import org.springframework.stereotype.Component;
@@ -28,9 +29,12 @@ public class LogAwareKafkaTemplate<K, V> {
         "Sending of message to topic: %s, key: %s failed.";
     private static final String SEND_FAILURE_MESSAGE_WITH_TOPIC_KEY_PARTITION =
         "Sending of message to topic: %s, partition: %s, key: %s failed.";
-    private TracerProperties tracerProperties;
-    private KafkaTemplate<K, V> kafkaTemplate;
-    private ObjectMapper objectMapper;
+    private static final String KAFKA_SEND_ERROR_CODE = "EVENT_BUS_FAILURE";
+    private static final String KAFKA_SEND_ERROR_MSG = "Failed to push event onto the event bus";
+
+    private final TracerProperties tracerProperties;
+    private final KafkaTemplate<K, V> kafkaTemplate;
+    private final ObjectMapper objectMapper;
 
     public LogAwareKafkaTemplate(TracerProperties tracerProperties,
                                  KafkaTemplate<K, V> kafkaTemplate,
@@ -42,34 +46,46 @@ public class LogAwareKafkaTemplate<K, V> {
 
     public SendResult<K, V> send(String topic, V value) {
         try {
-            final SendResult<K, V> result = kafkaTemplate.send(topic, value).get();
+            SendResult<K, V> result = kafkaTemplate.send(topic, value).get();
             logSuccessMessage(value, result);
             return result;
-        } catch (InterruptedException | ExecutionException e) {
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
             log.error(String.format(SEND_FAILURE_MESSAGE_WITH_TOPIC, topic), e);
-            throw new RuntimeException(e);
+            throw new CustomException(KAFKA_SEND_ERROR_CODE, KAFKA_SEND_ERROR_MSG);
+        } catch (ExecutionException e) {
+            log.error(String.format(SEND_FAILURE_MESSAGE_WITH_TOPIC, topic), e);
+            throw new CustomException(KAFKA_SEND_ERROR_CODE, KAFKA_SEND_ERROR_MSG);
         }
     }
 
     public SendResult<K, V> send(String topic, K key, V value) {
         try {
-            final SendResult<K, V> result = kafkaTemplate.send(topic, key, value).get();
+            SendResult<K, V> result = kafkaTemplate.send(topic, key, value).get();
             logSuccessMessage(value, result);
             return result;
-        } catch (InterruptedException | ExecutionException e) {
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
             log.error(String.format(SEND_FAILURE_MESSAGE_WITH_TOPIC_KEY, topic, key), e);
-            throw new RuntimeException(e);
+            throw new CustomException(KAFKA_SEND_ERROR_CODE, KAFKA_SEND_ERROR_MSG);
+        } catch (ExecutionException e) {
+            log.error(String.format(SEND_FAILURE_MESSAGE_WITH_TOPIC_KEY, topic, key), e);
+            throw new CustomException(KAFKA_SEND_ERROR_CODE, KAFKA_SEND_ERROR_MSG);
         }
     }
 
     public SendResult<K, V> send(String topic, K key, int partition, V value) {
         try {
-            final SendResult<K, V> result = kafkaTemplate.send(topic, partition, key, value).get();
+            SendResult<K, V> result = kafkaTemplate.send(topic, partition, key, value).get();
             logSuccessMessage(value, result);
             return result;
-        } catch (InterruptedException | ExecutionException e) {
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
             log.error(String.format(SEND_FAILURE_MESSAGE_WITH_TOPIC_KEY_PARTITION, topic, key, partition), e);
-            throw new RuntimeException(e);
+            throw new CustomException(KAFKA_SEND_ERROR_CODE, KAFKA_SEND_ERROR_MSG);
+        } catch (ExecutionException e) {
+            log.error(String.format(SEND_FAILURE_MESSAGE_WITH_TOPIC_KEY_PARTITION, topic, key, partition), e);
+            throw new CustomException(KAFKA_SEND_ERROR_CODE, KAFKA_SEND_ERROR_MSG);
         }
     }
 
@@ -78,11 +94,11 @@ public class LogAwareKafkaTemplate<K, V> {
         final Integer partition = result.getProducerRecord().partition();
         final String key = ObjectUtils.nullSafeToString(result.getProducerRecord().key());
         if (tracerProperties.isKafkaMessageLoggingEnabled()) {
-			final String bodyAsJsonString = getMessageBodyAsJsonString(message);
-			log.info(SEND_SUCCESS_MESSAGE_WITH_BODY, topic, partition, bodyAsJsonString, key);
-		} else {
-			log.info(SEND_SUCCESS_MESSAGE, topic, partition, key);
-		}
+            final String bodyAsJsonString = getMessageBodyAsJsonString(message);
+            log.info(SEND_SUCCESS_MESSAGE_WITH_BODY, topic, partition, bodyAsJsonString, key);
+        } else {
+            log.info(SEND_SUCCESS_MESSAGE, topic, partition, key);
+        }
     }
 
     private String getMessageBodyAsJsonString(Object value) {
