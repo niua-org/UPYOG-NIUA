@@ -1,4 +1,5 @@
 import React from "react";
+import { Row, StatusTable } from "@nudmcdgnpm/digit-ui-react-components";
 
 export const hasReviewValue = (value) => value != null && (typeof value !== "string" || value.trim() !== "");
 
@@ -7,13 +8,12 @@ export const ReviewFacts = ({ fields, t }) => {
   if (!filled.length) return null;
 
   return (
-    <dl className="sv-review-facts">
-      {filled.map(([label, value]) => (
-        <div key={label}>
-          <dt>{t(label)}</dt>
-          <dd>{value}</dd>
-        </div>
-      ))}
-    </dl>
+    <div className="sv-review-facts">
+      <StatusTable>
+        {filled.map(([label, value]) => (
+          <Row key={label} label={t(label)} text={value} />
+        ))}
+      </StatusTable>
+    </div>
   );
 };
