@@ -23,7 +23,7 @@ public class FileStoreRepositoryTest {
     private RestTemplate restTemplate;
 
 //    @Test
-    public void test_should_geturl_by_fileStoreId() {
+    void test_should_geturl_by_fileStoreId() {
 
         Map<String, String> expectedFileStoreUrls = new HashMap<String, String>();
         expectedFileStoreUrls.put("key", "value");
@@ -42,7 +42,7 @@ public class FileStoreRepositoryTest {
     }
 
 //    @Test
-    public void test_should_return_null_ifurllist_isempty() {
+    void test_should_return_null_ifurllist_isempty() {
         Map<String, String> expectedFileStoreUrls = new HashMap<String, String>();
         when(restTemplate.getForObject(any(String.class), eq(Map.class))).thenReturn(expectedFileStoreUrls);
         Map<String, String> fileStoreUrl = null;
@@ -59,7 +59,7 @@ public class FileStoreRepositoryTest {
     }
 
 //    @Test
-    public void test_should_return_null_ifurllist_null() {
+    void test_should_return_null_ifurllist_null() {
         when(restTemplate.getForObject(any(String.class), eq(Map.class))).thenReturn(null);
         Map<String, String> fileStoreUrl = null;
         try {
@@ -75,7 +75,7 @@ public class FileStoreRepositoryTest {
     }
 
 //    @Test(expected = RuntimeException.class)
-    public void test_should_throwexception_restcallfails() throws Exception {
+    void test_should_throwexception_restcallfails() throws Exception {
         when(restTemplate.getForObject(any(String.class), eq(Map.class))).thenThrow(new RuntimeException());
         Map<String, String> fileStoreUrl = null;
         List<String> list = new ArrayList<String>();

@@ -55,7 +55,7 @@ public class MobileAuthStrategyTest {
     private MobileAuthStrategy mobileAuthStrategy;
 
     @BeforeEach
-    public void setUp() {
+    void setUp() {
         UserConfiguration config = new UserConfiguration();
         config.setCitizenLoginPasswordOtpFixedEnabled(false);
         config.setRolesStateLevelEnabled(true);
@@ -81,7 +81,7 @@ public class MobileAuthStrategyTest {
 
     @Test
     @DisplayName("Should return single authenticated user when exactly 1 account matches mobile number")
-    public void testAuthenticate_WhenSingleUserFound_ReturnsSingleUser() {
+    void testAuthenticate_WhenSingleUserFound_ReturnsSingleUser() {
         LoginV2Request request = LoginV2Request.builder()
                 .mobileNumber("9876543210")
                 .otp("123456")
@@ -110,7 +110,7 @@ public class MobileAuthStrategyTest {
 
     @Test
     @DisplayName("Should return primary user when multiple accounts share mobile and multi-account selection is disabled")
-    public void testAuthenticate_WhenMultipleUsersFound_SelectionDisabled_ReturnsPrimaryUser() {
+    void testAuthenticate_WhenMultipleUsersFound_SelectionDisabled_ReturnsPrimaryUser() {
         LoginV2Request request = LoginV2Request.builder()
                 .mobileNumber("9876543210")
                 .otp("123456")
@@ -140,7 +140,7 @@ public class MobileAuthStrategyTest {
 
     @Test
     @DisplayName("Should return user with username matching mobile even when other account is first in candidate list")
-    public void testAuthenticate_WhenSecondaryUserFirstInList_ReturnsUserWithMatchingUsername() {
+    void testAuthenticate_WhenSecondaryUserFirstInList_ReturnsUserWithMatchingUsername() {
         LoginV2Request request = LoginV2Request.builder()
                 .mobileNumber("9876543210")
                 .otp("123456")
@@ -171,7 +171,7 @@ public class MobileAuthStrategyTest {
 
     @Test
     @DisplayName("Should throw CustomException when user whose username equals mobile number is inactive")
-    public void testAuthenticate_WhenUserWithMatchingUsernameIsInactive_ThrowsAccountInactive() {
+    void testAuthenticate_WhenUserWithMatchingUsernameIsInactive_ThrowsAccountInactive() {
         LoginV2Request request = LoginV2Request.builder()
                 .mobileNumber("9876543210")
                 .otp("123456")
@@ -199,7 +199,7 @@ public class MobileAuthStrategyTest {
 
     @Test
     @DisplayName("Should flag multipleUsersFound and return list when multi-account selection is enabled")
-    public void testAuthenticate_WhenMultipleUsersFound_SelectionEnabled_ReturnsMultipleUsersResult() {
+    void testAuthenticate_WhenMultipleUsersFound_SelectionEnabled_ReturnsMultipleUsersResult() {
         UserConfiguration config = new UserConfiguration();
         config.setCitizenLoginPasswordOtpFixedEnabled(false);
         config.setRolesStateLevelEnabled(true);
@@ -238,7 +238,7 @@ public class MobileAuthStrategyTest {
 
     @Test
     @DisplayName("Should authenticate selected profile when selectedUserUuid is explicitly provided")
-    public void testAuthenticate_WhenSelectedUserUuidProvided_ResolvesSpecificUser() {
+    void testAuthenticate_WhenSelectedUserUuidProvided_ResolvesSpecificUser() {
         LoginV2Request request = LoginV2Request.builder()
                 .mobileNumber("9876543210")
                 .otp("123456")
@@ -266,7 +266,7 @@ public class MobileAuthStrategyTest {
 
     @Test
     @DisplayName("Should auto-provision new citizen profile when no account exists for mobile")
-    public void testAuthenticate_WhenNoAccountExists_AutoProvisionsNewUser() {
+    void testAuthenticate_WhenNoAccountExists_AutoProvisionsNewUser() {
         LoginV2Request request = LoginV2Request.builder()
                 .mobileNumber("9876543210")
                 .otp("123456")
@@ -296,7 +296,7 @@ public class MobileAuthStrategyTest {
 
     @Test
     @DisplayName("Should throw ACCOUNT_INACTIVE when multiple accounts share mobile, selection disabled, and all accounts are inactive")
-    public void testAuthenticate_WhenMultipleUsersFound_AllInactive_ThrowsAccountInactive() {
+    void testAuthenticate_WhenMultipleUsersFound_AllInactive_ThrowsAccountInactive() {
         LoginV2Request request = LoginV2Request.builder()
                 .mobileNumber("9876543210")
                 .otp("123456")
@@ -328,7 +328,7 @@ public class MobileAuthStrategyTest {
 
     @Test
     @DisplayName("Should throw ACCOUNT_INACTIVE when single matched user is inactive")
-    public void testAuthenticate_WhenSingleUserFound_Inactive_ThrowsAccountInactive() {
+    void testAuthenticate_WhenSingleUserFound_Inactive_ThrowsAccountInactive() {
         LoginV2Request request = LoginV2Request.builder()
                 .mobileNumber("9876543210")
                 .otp("123456")
@@ -356,7 +356,7 @@ public class MobileAuthStrategyTest {
 
     @Test
     @DisplayName("Should throw ACCOUNT_INACTIVE when explicitly selected profile is inactive")
-    public void testAuthenticate_WhenSelectedUser_Inactive_ThrowsAccountInactive() {
+    void testAuthenticate_WhenSelectedUser_Inactive_ThrowsAccountInactive() {
         LoginV2Request request = LoginV2Request.builder()
                 .mobileNumber("9876543210")
                 .otp("123456")

@@ -253,52 +253,7 @@
                 <groupId>org.jacoco</groupId>
                 <artifactId>jacoco-maven-plugin</artifactId>
                 <version>0.8.12</version>
-                <configuration>
-                    <excludes>
-                        <exclude>**/web/contract/**</exclude>
-                        <exclude>**/domain/model/**</exclude>
-                        <exclude>**/persistence/dto/**</exclude>
-                        <exclude>**/EgovUserApplication**</exclude>
-                        <exclude>**/config/**</exclude>
-                        <exclude>**/web/contract/document/**</exclude>
-                        <exclude>**/web/contract/multiauth/**</exclude>
-                        <exclude>**/web/contract/profile/**</exclude>
-                        <exclude>**/security/**</exclude>
-                        <exclude>**/web/adapters/**</exclude>
-                        <exclude>**/web/errorhandlers/**</exclude>
-                        <exclude>**/repository/rowmapper/**</exclude>
-                        <exclude>**/repository/builder/**</exclude>
-                        <exclude>**/domain/exception/**</exclude>
-                        <exclude>**/CustomAuthenticationController*</exclude>
-                        <exclude>**/EnhancedRedisOAuth2AuthorizationService*</exclude>
-                        <exclude>**/RedisOAuth2AuthorizationService*</exclude>
-                        <exclude>**/persistence/repository/UserRepository*</exclude>
-                        <exclude>**/persistence/repository/AddressRepository*</exclude>
-                        <exclude>**/persistence/repository/RoleRepository*</exclude>
-                        <exclude>**/persistence/repository/AuditRepository*</exclude>
-                        <exclude>**/persistence/repository/ActionRestRepository*</exclude>
-                        <exclude>**/persistence/repository/FileStoreRepository*</exclude>
-                        <exclude>**/persistence/repository/UserDocumentRepository*</exclude>
-                        <exclude>**/persistence/repository/FamilyRestRepository*</exclude>
-                        <exclude>**/domain/service/multiauth/TokenGenerationServiceImpl*</exclude>
-                        <exclude>**/domain/service/identity/IdentityVerificationServiceImpl*</exclude>
-                        <exclude>**/domain/service/DigiLockerService*</exclude>
-                        <exclude>**/domain/service/multiauth/validator/LoginV2ValidatorImpl*</exclude>
-                        <exclude>**/domain/service/utils/NotificationUtil*</exclude>
-                        <exclude>**/domain/service/utils/EncryptionDecryptionUtil*</exclude>
-                        <exclude>**/web/controller/UserController*</exclude>
-                        <exclude>**/domain/service/utils/UserConstants*</exclude>
-                        <exclude>**/domain/service/UserService*</exclude>
-                        <!-- Profile API: unit tests pending from feature developer (PR scoped to non-profile coverage). -->
-                        <exclude>**/domain/service/profile/**</exclude>
-                        <exclude>**/web/controller/profile/**</exclude>
-                        <exclude>**/domain/service/profile/validator/**</exclude>
-                        <!-- Bulk User API: merged from upstream without tests -->
-                        <exclude>**/domain/service/BulkUserService*</exclude>
-                        <exclude>**/web/controller/BulkUserController*</exclude>
-                        <exclude>**/persistence/repository/BulkUserRepository*</exclude>
-                    </excludes>
-                </configuration>
+                <configuration/>
                 <executions>
                     <execution>
                         <id>prepare-agent</id>
@@ -322,35 +277,17 @@
                         <configuration>
                             <rules>
                                 <rule>
-                                    <element>PACKAGE</element>
-                                    <includes>
-                                        <include>org.egov.user.domain.service</include>
-                                    </includes>
-                                    <limits>
-                                        <limit>
-                                            <counter>LINE</counter>
-                                            <value>COVEREDRATIO</value>
-                                            <minimum>0.57</minimum>
-                                        </limit>
-                                        <limit>
-                                            <counter>BRANCH</counter>
-                                            <value>COVEREDRATIO</value>
-                                            <minimum>0.33</minimum>
-                                        </limit>
-                                    </limits>
-                                </rule>
-                                <rule>
                                     <element>BUNDLE</element>
                                     <limits>
                                         <limit>
                                             <counter>LINE</counter>
                                             <value>COVEREDRATIO</value>
-                                            <minimum>0.21</minimum>
+                                            <minimum>1.00</minimum>
                                         </limit>
                                         <limit>
                                             <counter>BRANCH</counter>
                                             <value>COVEREDRATIO</value>
-                                            <minimum>0.16</minimum>
+                                            <minimum>1.00</minimum>
                                         </limit>
                                     </limits>
                                 </rule>

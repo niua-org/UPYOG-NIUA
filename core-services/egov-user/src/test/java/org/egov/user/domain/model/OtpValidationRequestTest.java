@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.*;
 public class OtpValidationRequestTest {
 
     @Test
-    public void test_should_return_true_when_both_instances_have_same_field_values() {
+    void test_should_return_true_when_both_instances_have_same_field_values() {
         final OtpValidationRequest request1 = OtpValidationRequest.builder()
                 .tenantId("tenantId")
                 .mobileNumber("mobileNumber")
@@ -22,7 +22,7 @@ public class OtpValidationRequestTest {
     }
 
     @Test
-    public void test_hash_code_should_be_same_when_both_instances_have_same_field_values() {
+    void test_hash_code_should_be_same_when_both_instances_have_same_field_values() {
         final OtpValidationRequest request1 = OtpValidationRequest.builder()
                 .tenantId("tenantId")
                 .mobileNumber("mobileNumber")
@@ -38,7 +38,7 @@ public class OtpValidationRequestTest {
     }
 
     @Test
-    public void test_should_return_false_when_both_instances_have_different_field_values() {
+    void test_should_return_false_when_both_instances_have_different_field_values() {
         final OtpValidationRequest request1 = OtpValidationRequest.builder()
                 .tenantId("tenantId")
                 .mobileNumber("mobileNumber")
@@ -54,7 +54,7 @@ public class OtpValidationRequestTest {
     }
 
     @Test
-    public void test_hash_code_should_be_different_when_both_instances_have_different_field_values() {
+    void test_hash_code_should_be_different_when_both_instances_have_different_field_values() {
         final OtpValidationRequest request1 = OtpValidationRequest.builder()
                 .tenantId("tenantId")
                 .mobileNumber("mobileNumber")

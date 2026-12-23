@@ -9,14 +9,14 @@ import static org.junit.jupiter.api.Assertions.*;
 public class OtpResponseTest {
 
     @Test
-    public void test_validation_successful_is_false_when_otp_response_is_null() {
+    void test_validation_successful_is_false_when_otp_response_is_null() {
         final OtpResponse otpResponse = new OtpResponse(null, null);
 
         assertFalse(otpResponse.isValidationComplete("mobileNumber"));
     }
 
     @Test
-    public void test_validation_successful_is_false_when_success_flag_is_false() {
+    void test_validation_successful_is_false_when_success_flag_is_false() {
         final Otp otp = Otp.builder().validationSuccessful(false).build();
         final OtpResponse otpResponse = new OtpResponse(otp, null);
 
@@ -24,7 +24,7 @@ public class OtpResponseTest {
     }
 
     @Test
-    public void test_validation_successful_is_false_when_identity_differs_from_mobile_number() {
+    void test_validation_successful_is_false_when_identity_differs_from_mobile_number() {
         final Otp otp = Otp.builder().validationSuccessful(true).identity("someOtherMobileNumber").build();
         final OtpResponse otpResponse = new OtpResponse(otp, null);
 
@@ -32,7 +32,7 @@ public class OtpResponseTest {
     }
 
     @Test
-    public void test_validation_successful_is_true_when_identity_is_same_as_mobile_number_and_flag_is_successful() {
+    void test_validation_successful_is_true_when_identity_is_same_as_mobile_number_and_flag_is_successful() {
         final Otp otp = Otp.builder().validationSuccessful(true).identity("mobileNumber").build();
         final OtpResponse otpResponse = new OtpResponse(otp, null);
 

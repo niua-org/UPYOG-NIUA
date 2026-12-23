@@ -25,7 +25,7 @@ public class AddressControllerTest {
     private AddressController addressController;
 
     @BeforeEach
-    public void setup() {
+    void setup() {
         addressService = mock(AddressService.class);
         addressMasterDataService = mock(AddressMasterDataService.class);
         addressController = new AddressController(addressService, addressMasterDataService);
@@ -33,7 +33,7 @@ public class AddressControllerTest {
 
     @Test
     @DisplayName("Should refresh address type cache for specific tenant")
-    public void testRefreshAddressTypeCache_WithTenant() {
+    void testRefreshAddressTypeCache_WithTenant() {
         Set<String> expectedTypes = new HashSet<>(Arrays.asList("PERMANENT", "CORRESPONDENCE", "OTHER"));
         when(addressMasterDataService.refreshCache(any(RequestInfo.class), eq("pg.citya")))
                 .thenReturn(expectedTypes);
@@ -58,7 +58,7 @@ public class AddressControllerTest {
 
     @Test
     @DisplayName("Should clear address type cache globally when tenantId is not supplied")
-    public void testRefreshAddressTypeCache_GlobalClear() {
+    void testRefreshAddressTypeCache_GlobalClear() {
         AddressCacheRefreshRequest request = AddressCacheRefreshRequest.builder()
                 .requestInfo(new RequestInfo())
                 .build();
@@ -74,7 +74,7 @@ public class AddressControllerTest {
 
     @Test
     @DisplayName("Should create address and return CREATED status")
-    public void testCreateAddress() {
+    void testCreateAddress() {
         Address created = Address.builder()
                 .id(101L)
                 .addressType("PERMANENT")
@@ -103,7 +103,7 @@ public class AddressControllerTest {
 
     @Test
     @DisplayName("Should search address and return OK status")
-    public void testSearchAddress() {
+    void testSearchAddress() {
         Address address = Address.builder()
                 .id(101L)
                 .city("Amritsar")
@@ -126,7 +126,7 @@ public class AddressControllerTest {
 
     @Test
     @DisplayName("Should delete address and return OK status")
-    public void testDeleteAddress() {
+    void testDeleteAddress() {
         Address deleted = Address.builder()
                 .id(101L)
                 .status("INACTIVE")

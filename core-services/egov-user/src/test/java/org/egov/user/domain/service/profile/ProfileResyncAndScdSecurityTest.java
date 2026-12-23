@@ -61,13 +61,13 @@ public class ProfileResyncAndScdSecurityTest {
         }
 
         @BeforeEach
-        public void setUp() throws Exception {
+        void setUp() throws Exception {
             validator = new ProfileValidatorImpl();
         }
 
         @Test
         @DisplayName("Re-sync succeeds when authenticated user UUID matches target citizen record")
-        public void testResync_WhenAuthenticatedUserMatchesTarget_Succeeds() {
+        void testResync_WhenAuthenticatedUserMatchesTarget_Succeeds() {
             RequestInfo requestInfo = createRequestInfo("citizen-uuid-1");
 
             ProfileResyncRequest request = ProfileResyncRequest.builder()
@@ -89,7 +89,7 @@ public class ProfileResyncAndScdSecurityTest {
 
         @Test
         @DisplayName("Re-sync rejected with UNAUTHORIZED_RESYNC when logged-in user is Citizen A but targets Citizen B")
-        public void testResync_WhenCitizenATriesToResyncCitizenB_ThrowsUnauthorized() {
+        void testResync_WhenCitizenATriesToResyncCitizenB_ThrowsUnauthorized() {
             RequestInfo requestInfo = createRequestInfo("citizen-A-uuid");
 
             ProfileResyncRequest request = ProfileResyncRequest.builder()
@@ -110,7 +110,7 @@ public class ProfileResyncAndScdSecurityTest {
 
         @Test
         @DisplayName("Re-sync rejected when Aadhaar number does not match registered citizen Aadhaar")
-        public void testResync_WhenAadhaarNumberDoesNotMatchRegistered_ThrowsMismatch() {
+        void testResync_WhenAadhaarNumberDoesNotMatchRegistered_ThrowsMismatch() {
             RequestInfo requestInfo = createRequestInfo("citizen-uuid-1");
 
             ProfileResyncRequest request = ProfileResyncRequest.builder()
@@ -151,7 +151,7 @@ public class ProfileResyncAndScdSecurityTest {
         private AddressServiceImpl addressService;
 
         @BeforeEach
-        public void setUp() throws Exception {
+        void setUp() throws Exception {
             addressService = new AddressServiceImpl(addressRepository, userRepository, encryptionDecryptionUtil, fileStoreRepository);
             lenient().when(encryptionDecryptionUtil.encryptObject(any(), any(), any())).thenAnswer(invocation -> invocation.getArgument(0));
             lenient().when(encryptionDecryptionUtil.decryptObject(any(), any(), any(), any())).thenAnswer(invocation -> invocation.getArgument(0));
@@ -161,7 +161,7 @@ public class ProfileResyncAndScdSecurityTest {
 
         @Test
         @DisplayName("Creating PERMANENT address deactivates existing active PERMANENT address")
-        public void testCreateAddress_PermanentDeactivatesExistingPermanent() {
+        void testCreateAddress_PermanentDeactivatesExistingPermanent() {
             Address existingPermanent = Address.builder()
                     .id(101L)
                     .userId(1L)
@@ -208,7 +208,7 @@ public class ProfileResyncAndScdSecurityTest {
 
         @Test
         @DisplayName("Creating CORRESPONDENCE address does NOT deactivate existing active CORRESPONDENCE address")
-        public void testCreateAddress_CorrespondenceAllowsMultipleActive() {
+        void testCreateAddress_CorrespondenceAllowsMultipleActive() {
             Address existingCorr = Address.builder()
                     .id(102L)
                     .userId(1L)
@@ -255,7 +255,7 @@ public class ProfileResyncAndScdSecurityTest {
 
         @Test
         @DisplayName("Updating address performs SCD Type 2: soft-deactivates previous record and creates new active entry")
-        public void testUpdateAddress_PerformsScdType2() {
+        void testUpdateAddress_PerformsScdType2() {
             Address existing = Address.builder()
                     .id(205L)
                     .userId(1L)
@@ -326,13 +326,13 @@ public class ProfileResyncAndScdSecurityTest {
         private UserDocumentServiceImpl documentService;
 
         @BeforeEach
-        public void setUp() throws Exception {
+        void setUp() throws Exception {
             documentService = new UserDocumentServiceImpl(documentRepository, userRepository, fileStoreRepository);
         }
 
         @Test
         @DisplayName("Updating document performs SCD Type 2: soft-deactivates previous document and inserts new active version")
-        public void testUpdateDocument_PerformsScdType2() throws Exception {
+        void testUpdateDocument_PerformsScdType2() throws Exception {
             UserDocument existingDoc = UserDocument.builder()
                     .id("doc-uuid-1")
                     .userId(101L)
@@ -372,7 +372,7 @@ public class ProfileResyncAndScdSecurityTest {
 
         @Test
         @DisplayName("Document creation rejected with FILESTORE_NOT_FOUND when filestoreId is invalid")
-        public void testCreateDocument_WhenFilestoreNotFound_ThrowsException() throws Exception {
+        void testCreateDocument_WhenFilestoreNotFound_ThrowsException() throws Exception {
             when(fileStoreRepository.getUrlByFileStoreId(anyString(), anyList()))
                     .thenReturn(Collections.emptyMap());
             when(userRepository.getTenantIdByUserId(anyLong())).thenReturn("pg.citya");
@@ -412,7 +412,7 @@ public class ProfileResyncAndScdSecurityTest {
         private MobileAuthStrategy mobileAuthStrategy;
 
         @BeforeEach
-        public void setUp() throws Exception {
+        void setUp() throws Exception {
             UserConfiguration userConfig = UserConfiguration.builder()
                     .citizenLoginPasswordOtpFixedEnabled(false)
                     .otpMaxInvalidAttempts(3)
@@ -422,7 +422,7 @@ public class ProfileResyncAndScdSecurityTest {
 
         @Test
         @DisplayName("Mobile OTP locks after 3 invalid attempts and throws MAX_OTP_ATTEMPTS_EXCEEDED")
-        public void testMobileOtp_LocksAfter3FailedAttempts() {
+        void testMobileOtp_LocksAfter3FailedAttempts() {
             when(otpRepository.validateOtp(any())).thenReturn(false);
 
             LoginV2Request request = LoginV2Request.builder()

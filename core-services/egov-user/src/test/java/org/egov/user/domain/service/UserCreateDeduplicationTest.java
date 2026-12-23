@@ -82,7 +82,7 @@ public class UserCreateDeduplicationTest {
     private UserService userService;
 
     @BeforeEach
-    public void setUp() {
+    void setUp() {
         userService = new UserService(
                 userRepository,
                 otpRepository,
@@ -114,7 +114,7 @@ public class UserCreateDeduplicationTest {
 
     @Test
     @DisplayName("Employee creation: Allowed when a citizen already exists with the same mobile number")
-    public void testCreateEmployee_AllowedWhenCitizenExistsOnSameMobile() {
+    void testCreateEmployee_AllowedWhenCitizenExistsOnSameMobile() {
         String mobile = "8588070881";
 
         // DB returns a citizen when queried for CITIZEN, but empty when queried for EMPLOYEE
@@ -146,7 +146,7 @@ public class UserCreateDeduplicationTest {
 
     @Test
     @DisplayName("Employee creation: Rejected when another active employee already exists with the same mobile number")
-    public void testCreateEmployee_ThrowsExceptionWhenAnotherEmployeeAlreadyExistsOnSameMobile() {
+    void testCreateEmployee_ThrowsExceptionWhenAnotherEmployeeAlreadyExistsOnSameMobile() {
         String mobile = "8588070881";
 
         User existingEmployee = User.builder()
@@ -183,7 +183,7 @@ public class UserCreateDeduplicationTest {
 
     @Test
     @DisplayName("Citizen creation: Rejected when an unverified citizen already exists on the same mobile and incoming is unverified")
-    public void testCreateCitizen_ThrowsExceptionWhenUnverifiedCitizenAlreadyExistsOnSameMobile() {
+    void testCreateCitizen_ThrowsExceptionWhenUnverifiedCitizenAlreadyExistsOnSameMobile() {
         String mobile = "8588070881";
 
         User existingUnverifiedCitizen = User.builder()
@@ -222,7 +222,7 @@ public class UserCreateDeduplicationTest {
 
     @Test
     @DisplayName("Citizen creation: Allowed when unverified citizen exists on mobile but incoming citizen is identity verified with Aadhaar")
-    public void testCreateCitizen_AllowedWhenIncomingCitizenIsIdentityVerifiedWithDistinctAadhaar() {
+    void testCreateCitizen_AllowedWhenIncomingCitizenIsIdentityVerifiedWithDistinctAadhaar() {
         String mobile = "8588070881";
 
         User existingUnverifiedCitizen = User.builder()
@@ -266,7 +266,7 @@ public class UserCreateDeduplicationTest {
 
     @Test
     @DisplayName("Citizen creation: Rejected when incoming verified citizen has duplicate Aadhaar number on same mobile")
-    public void testCreateCitizen_ThrowsExceptionWhenIncomingCitizenHasDuplicateAadhaarOnSameMobile() {
+    void testCreateCitizen_ThrowsExceptionWhenIncomingCitizenHasDuplicateAadhaarOnSameMobile() {
         String mobile = "8588070881";
 
         User existingVerifiedCitizen = User.builder()
@@ -357,7 +357,7 @@ public class UserCreateDeduplicationTest {
 
     @Test
     @DisplayName("createUser: When no user exists with same mobile, proceed with standard creation")
-    public void testCreateUserWhenMobileDoesNotExist() {
+    void testCreateUserWhenMobileDoesNotExist() {
         String mobile = "9999999999";
 
         when(userRepository.findAll(any(UserSearchCriteria.class))).thenReturn(Collections.emptyList());
@@ -398,7 +398,7 @@ public class UserCreateDeduplicationTest {
 
     @Test
     @DisplayName("createUserWithAddressV2: When mobile has no conflicts, creates new user with address")
-    public void testCreateUserWithAddressV2_Success() {
+    void testCreateUserWithAddressV2_Success() {
         String mobile = "9999999999";
 
         when(userRepository.findAll(any(UserSearchCriteria.class))).thenReturn(Collections.emptyList());
@@ -438,7 +438,7 @@ public class UserCreateDeduplicationTest {
 
     @Test
     @DisplayName("createUser: When username is duplicate, throws DuplicateUserNameException")
-    public void testCreateUser_DuplicateUserNameThrowsException() {
+    void testCreateUser_DuplicateUserNameThrowsException() {
         String mobile = "9999999999";
 
         when(userRepository.findAll(any(UserSearchCriteria.class))).thenReturn(Collections.emptyList());

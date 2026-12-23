@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.*;
 public class LoggedInUserUpdatePasswordRequestTest {
 
     @Test
-    public void test_should_map_from_contract_to_domain() {
+    void test_should_map_from_contract_to_domain() {
         final User userInfo = User.builder()
                 .userName("abcd")
                 .build();
@@ -33,7 +33,7 @@ public class LoggedInUserUpdatePasswordRequestTest {
     }
 
     @Test
-    public void test_should_return_user_id_as_null_when_request_info_is_not_present() {
+    void test_should_return_user_id_as_null_when_request_info_is_not_present() {
         final LoggedInUserUpdatePasswordRequest loggedInUserUpdatePasswordRequest = LoggedInUserUpdatePasswordRequest.builder()
                 .requestInfo(null)
                 .existingPassword("existingPassword")
@@ -46,7 +46,7 @@ public class LoggedInUserUpdatePasswordRequestTest {
     }
 
     @Test
-    public void test_should_return_user_id_as_null_when_user_info_is_not_present() {
+    void test_should_return_user_id_as_null_when_user_info_is_not_present() {
         final RequestInfo requestInfo = RequestInfo.builder()
                 .userInfo(null)
                 .build();

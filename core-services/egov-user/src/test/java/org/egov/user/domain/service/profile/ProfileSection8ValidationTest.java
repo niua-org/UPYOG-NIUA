@@ -33,7 +33,7 @@ public class ProfileSection8ValidationTest {
     private ProfileValidatorImpl profileValidator;
 
     @BeforeEach
-    public void setUp() {
+    void setUp() {
         profileValidator = new ProfileValidatorImpl();
     }
 
@@ -66,14 +66,14 @@ public class ProfileSection8ValidationTest {
 
         @Test
         @DisplayName("validateMandatoryProfileFields should succeed when all mandatory fields are present")
-        public void shouldSucceedWhenAllMandatoryDemographicsPresent() {
+        void shouldSucceedWhenAllMandatoryDemographicsPresent() {
             User user = createValidUser();
             assertDoesNotThrow(user::validateMandatoryProfileFields);
         }
 
         @Test
         @DisplayName("validateMandatoryProfileFields should fail when Name is missing")
-        public void shouldFailWhenNameMissing() {
+        void shouldFailWhenNameMissing() {
             User user = createValidUser();
             user.setName(null);
             CustomException ex = assertThrows(CustomException.class, user::validateMandatoryProfileFields);
@@ -83,7 +83,7 @@ public class ProfileSection8ValidationTest {
 
         @Test
         @DisplayName("validateMandatoryProfileFields should fail when Father's Name is missing")
-        public void shouldFailWhenFatherNameMissing() {
+        void shouldFailWhenFatherNameMissing() {
             User user = createValidUser();
             user.setFatherName("");
             CustomException ex = assertThrows(CustomException.class, user::validateMandatoryProfileFields);
@@ -93,7 +93,7 @@ public class ProfileSection8ValidationTest {
 
         @Test
         @DisplayName("validateMandatoryProfileFields should fail when Mother's Name is missing")
-        public void shouldFailWhenMotherNameMissing() {
+        void shouldFailWhenMotherNameMissing() {
             User user = createValidUser();
             user.setMotherName(null);
             CustomException ex = assertThrows(CustomException.class, user::validateMandatoryProfileFields);
@@ -103,7 +103,7 @@ public class ProfileSection8ValidationTest {
 
         @Test
         @DisplayName("validateMandatoryProfileFields should fail when Mobile Number is missing")
-        public void shouldFailWhenMobileNumberMissing() {
+        void shouldFailWhenMobileNumberMissing() {
             User user = createValidUser();
             user.setMobileNumber("   ");
             CustomException ex = assertThrows(CustomException.class, user::validateMandatoryProfileFields);
@@ -113,7 +113,7 @@ public class ProfileSection8ValidationTest {
 
         @Test
         @DisplayName("validateMandatoryProfileFields should fail when DOB is missing")
-        public void shouldFailWhenDobMissing() {
+        void shouldFailWhenDobMissing() {
             User user = createValidUser();
             user.setDob(null);
             CustomException ex = assertThrows(CustomException.class, user::validateMandatoryProfileFields);
@@ -123,7 +123,7 @@ public class ProfileSection8ValidationTest {
 
         @Test
         @DisplayName("validateMandatoryProfileFields should fail when Email ID is missing")
-        public void shouldFailWhenEmailIdMissing() {
+        void shouldFailWhenEmailIdMissing() {
             User user = createValidUser();
             user.setEmailId(null);
             CustomException ex = assertThrows(CustomException.class, user::validateMandatoryProfileFields);
@@ -133,7 +133,7 @@ public class ProfileSection8ValidationTest {
 
         @Test
         @DisplayName("validateMandatoryProfileFields should fail when Gender is missing")
-        public void shouldFailWhenGenderMissing() {
+        void shouldFailWhenGenderMissing() {
             User user = createValidUser();
             user.setGender(null);
             CustomException ex = assertThrows(CustomException.class, user::validateMandatoryProfileFields);
@@ -143,7 +143,7 @@ public class ProfileSection8ValidationTest {
 
         @Test
         @DisplayName("validateNonEditableProfileFields should reject modification of Mobile Number")
-        public void shouldRejectMobileNumberModification() {
+        void shouldRejectMobileNumberModification() {
             User existing = createValidUser();
             User incoming = createValidUser();
             incoming.setMobileNumber("9999999999");
@@ -156,7 +156,7 @@ public class ProfileSection8ValidationTest {
 
         @Test
         @DisplayName("validateNonEditableProfileFields should reject modification of Father's Name")
-        public void shouldRejectFatherNameModification() {
+        void shouldRejectFatherNameModification() {
             User existing = createValidUser();
             User incoming = createValidUser();
             incoming.setFatherName("Vikram Sharma");
@@ -169,7 +169,7 @@ public class ProfileSection8ValidationTest {
 
         @Test
         @DisplayName("validateNonEditableProfileFields should reject modification of Mother's Name")
-        public void shouldRejectMotherNameModification() {
+        void shouldRejectMotherNameModification() {
             User existing = createValidUser();
             User incoming = createValidUser();
             incoming.setMotherName("Anita Sharma");
@@ -182,7 +182,7 @@ public class ProfileSection8ValidationTest {
 
         @Test
         @DisplayName("validateNonEditableProfileFields should reject modification of Email ID")
-        public void shouldRejectEmailIdModification() {
+        void shouldRejectEmailIdModification() {
             User existing = createValidUser();
             User incoming = createValidUser();
             incoming.setEmailId("new.email@example.com");
@@ -195,7 +195,7 @@ public class ProfileSection8ValidationTest {
 
         @Test
         @DisplayName("validateNonEditableProfileFields should reject Name modification without Aadhaar re-sync")
-        public void shouldRejectNameModificationWithoutResync() {
+        void shouldRejectNameModificationWithoutResync() {
             User existing = createValidUser();
             User incoming = createValidUser();
             incoming.setName("Aarav K. Sharma");
@@ -208,7 +208,7 @@ public class ProfileSection8ValidationTest {
 
         @Test
         @DisplayName("validateNonEditableProfileFields should allow Name modification with Aadhaar re-sync")
-        public void shouldAllowNameModificationWithResync() {
+        void shouldAllowNameModificationWithResync() {
             User existing = createValidUser();
             User incoming = createValidUser();
             incoming.setName("Aarav K. Sharma");
@@ -218,7 +218,7 @@ public class ProfileSection8ValidationTest {
 
         @Test
         @DisplayName("validateNonEditableProfileFields should allow modifying editable fields: Spouse Name, Guardian, Alternate Mobile, Photo")
-        public void shouldAllowModifyingEditableDemographicFields() {
+        void shouldAllowModifyingEditableDemographicFields() {
             User existing = createValidUser();
             User incoming = createValidUser();
             incoming.setSpouseName("Pooja A. Sharma");
@@ -252,14 +252,14 @@ public class ProfileSection8ValidationTest {
 
         @Test
         @DisplayName("validateMandatoryAddressFields should succeed when all mandatory fields are present")
-        public void shouldSucceedWhenAllMandatoryAddressFieldsPresent() {
+        void shouldSucceedWhenAllMandatoryAddressFieldsPresent() {
             Address address = createValidAddress();
             assertDoesNotThrow(address::validateMandatoryAddressFields);
         }
 
         @Test
         @DisplayName("validateMandatoryAddressFields should fail when City is missing")
-        public void shouldFailWhenCityMissing() {
+        void shouldFailWhenCityMissing() {
             Address address = createValidAddress();
             address.setCity(null);
             CustomException ex = assertThrows(CustomException.class, address::validateMandatoryAddressFields);
@@ -269,7 +269,7 @@ public class ProfileSection8ValidationTest {
 
         @Test
         @DisplayName("validateMandatoryAddressFields should fail when Locality is missing")
-        public void shouldFailWhenLocalityMissing() {
+        void shouldFailWhenLocalityMissing() {
             Address address = createValidAddress();
             address.setLocality("");
             CustomException ex = assertThrows(CustomException.class, address::validateMandatoryAddressFields);
@@ -279,7 +279,7 @@ public class ProfileSection8ValidationTest {
 
         @Test
         @DisplayName("validateMandatoryAddressFields should fail when Street Name is missing")
-        public void shouldFailWhenStreetNameMissing() {
+        void shouldFailWhenStreetNameMissing() {
             Address address = createValidAddress();
             address.setStreetName("   ");
             CustomException ex = assertThrows(CustomException.class, address::validateMandatoryAddressFields);
@@ -289,7 +289,7 @@ public class ProfileSection8ValidationTest {
 
         @Test
         @DisplayName("validateMandatoryAddressFields should fail when House Number is missing")
-        public void shouldFailWhenHouseNumberMissing() {
+        void shouldFailWhenHouseNumberMissing() {
             Address address = createValidAddress();
             address.setHouseNumber(null);
             CustomException ex = assertThrows(CustomException.class, address::validateMandatoryAddressFields);
@@ -299,7 +299,7 @@ public class ProfileSection8ValidationTest {
 
         @Test
         @DisplayName("validateMandatoryAddressFields should fail when Landmark is missing")
-        public void shouldFailWhenLandmarkMissing() {
+        void shouldFailWhenLandmarkMissing() {
             Address address = createValidAddress();
             address.setLandmark(null);
             CustomException ex = assertThrows(CustomException.class, address::validateMandatoryAddressFields);
@@ -309,7 +309,7 @@ public class ProfileSection8ValidationTest {
 
         @Test
         @DisplayName("validateMandatoryAddressFields should fail when Pin Code is missing")
-        public void shouldFailWhenPinCodeMissing() {
+        void shouldFailWhenPinCodeMissing() {
             Address address = createValidAddress();
             address.setPinCode("");
             CustomException ex = assertThrows(CustomException.class, address::validateMandatoryAddressFields);
@@ -319,7 +319,7 @@ public class ProfileSection8ValidationTest {
 
         @Test
         @DisplayName("validateMandatoryAddressFields should fail when Address Type is missing")
-        public void shouldFailWhenAddressTypeMissing() {
+        void shouldFailWhenAddressTypeMissing() {
             Address address = createValidAddress();
             address.setType(null);
             address.setAddressType(null);
@@ -330,7 +330,7 @@ public class ProfileSection8ValidationTest {
 
         @Test
         @DisplayName("validateNonEditableAddressFields should reject City modification")
-        public void shouldRejectCityModification() {
+        void shouldRejectCityModification() {
             Address existing = createValidAddress();
             Address incoming = createValidAddress();
             incoming.setCity("Ludhiana");
@@ -343,7 +343,7 @@ public class ProfileSection8ValidationTest {
 
         @Test
         @DisplayName("validateNonEditableAddressFields should reject Locality modification")
-        public void shouldRejectLocalityModification() {
+        void shouldRejectLocalityModification() {
             Address existing = createValidAddress();
             Address incoming = createValidAddress();
             incoming.setLocality("Civil Lines");
@@ -356,7 +356,7 @@ public class ProfileSection8ValidationTest {
 
         @Test
         @DisplayName("validateNonEditableAddressFields should reject House Number modification")
-        public void shouldRejectHouseNumberModification() {
+        void shouldRejectHouseNumberModification() {
             Address existing = createValidAddress();
             Address incoming = createValidAddress();
             incoming.setHouseNumber("Plot 101");
@@ -369,7 +369,7 @@ public class ProfileSection8ValidationTest {
 
         @Test
         @DisplayName("validateNonEditableAddressFields should reject Pin Code modification")
-        public void shouldRejectPinCodeModification() {
+        void shouldRejectPinCodeModification() {
             Address existing = createValidAddress();
             Address incoming = createValidAddress();
             incoming.setPinCode("143002");
@@ -382,7 +382,7 @@ public class ProfileSection8ValidationTest {
 
         @Test
         @DisplayName("validateNonEditableAddressFields should allow modifying editable fields: Street Name, House Name, Landmark, Lat/Lng, Address Type")
-        public void shouldAllowModifyingEditableAddressFields() {
+        void shouldAllowModifyingEditableAddressFields() {
             Address existing = createValidAddress();
             Address incoming = createValidAddress();
             incoming.setStreetName("Lawrence Road");
@@ -430,14 +430,14 @@ public class ProfileSection8ValidationTest {
 
         @Test
         @DisplayName("validateCreate should succeed with all mandatory demographics, address, and document proofs")
-        public void shouldSucceedWithAllMandatoryFieldsAndProofs() {
+        void shouldSucceedWithAllMandatoryFieldsAndProofs() {
             ProfileCreateRequest request = createValidProfileRequest();
             assertDoesNotThrow(() -> profileValidator.validateCreate(request));
         }
 
         @Test
         @DisplayName("validateCreate should accept document proofs provided via documents list")
-        public void shouldAcceptDocumentProofsFromDocumentsList() {
+        void shouldAcceptDocumentProofsFromDocumentsList() {
             ProfileCreateRequest request = createValidProfileRequest();
             request.setAddressProofFileStoreId(null);
             request.setIdentityProofFileStoreId(null);
@@ -454,7 +454,7 @@ public class ProfileSection8ValidationTest {
 
         @Test
         @DisplayName("validateCreate should succeed when Address Proof is omitted")
-        public void shouldSucceedWhenAddressProofMissing() {
+        void shouldSucceedWhenAddressProofMissing() {
             ProfileCreateRequest request = createValidProfileRequest();
             request.setAddressProofFileStoreId(null);
             if (request.getAddress() != null) {
@@ -474,7 +474,7 @@ public class ProfileSection8ValidationTest {
 
         @Test
         @DisplayName("validateCreate should fail when Identity Proof is missing")
-        public void shouldFailWhenIdentityProofMissing() {
+        void shouldFailWhenIdentityProofMissing() {
             ProfileCreateRequest request = createValidProfileRequest();
             request.setIdentityProofFileStoreId(null);
             request.setDocuments(Collections.emptyList());
@@ -486,7 +486,7 @@ public class ProfileSection8ValidationTest {
 
         @Test
         @DisplayName("validateCreate should fail when DOB Proof is missing")
-        public void shouldFailWhenDobProofMissing() {
+        void shouldFailWhenDobProofMissing() {
             ProfileCreateRequest request = createValidProfileRequest();
             request.setDobProofFileStoreId(null);
             request.setDocuments(Collections.emptyList());
@@ -498,7 +498,7 @@ public class ProfileSection8ValidationTest {
 
         @Test
         @DisplayName("validateUpdate should reject non-editable field modifications in ProfileUpdateRequest")
-        public void shouldRejectNonEditableUpdateInValidator() {
+        void shouldRejectNonEditableUpdateInValidator() {
             User existing = User.builder()
                     .id(1001L)
                     .uuid("u-1234")
@@ -530,7 +530,7 @@ public class ProfileSection8ValidationTest {
 
         @Test
         @DisplayName("validateUpdate should reject email change for external call but allow email and parent names for inter-service call")
-        public void shouldAllowDemographicsAndEmailUpdateForInterServiceCall() {
+        void shouldAllowDemographicsAndEmailUpdateForInterServiceCall() {
             User existing = User.builder()
                     .id(1001L)
                     .uuid("u-1234")

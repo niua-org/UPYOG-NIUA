@@ -20,12 +20,12 @@ public class InvalidNonLoggedInUserUpdatePasswordRequestErrorHandlerTest {
     private InvalidNonLoggedInUserUpdatePasswordRequestErrorHandler errorHandler;
 
     @BeforeEach
-    public void before() {
+    void before() {
         errorHandler = new InvalidNonLoggedInUserUpdatePasswordRequestErrorHandler();
     }
 
     @Test
-    public void test_should_return_error_when_mobile_number_is_not_present() {
+    void test_should_return_error_when_mobile_number_is_not_present() {
         final NonLoggedInUserUpdatePasswordRequest updatePassword = mock(NonLoggedInUserUpdatePasswordRequest.class);
         when(updatePassword.isUsernameAbsent()).thenReturn(true);
 
@@ -40,7 +40,7 @@ public class InvalidNonLoggedInUserUpdatePasswordRequestErrorHandlerTest {
     }
 
     @Test
-    public void test_should_return_error_when_otp_reference_is_not_present() {
+    void test_should_return_error_when_otp_reference_is_not_present() {
         final NonLoggedInUserUpdatePasswordRequest updatePassword = mock(NonLoggedInUserUpdatePasswordRequest.class);
         when(updatePassword.isOtpReferenceAbsent()).thenReturn(true);
 
@@ -55,7 +55,7 @@ public class InvalidNonLoggedInUserUpdatePasswordRequestErrorHandlerTest {
     }
 
     @Test
-    public void test_should_return_error_when_tenant_id_is_not_present() {
+    void test_should_return_error_when_tenant_id_is_not_present() {
         final NonLoggedInUserUpdatePasswordRequest updatePassword = mock(NonLoggedInUserUpdatePasswordRequest.class);
         when(updatePassword.isTenantIdAbsent()).thenReturn(true);
 
@@ -70,7 +70,7 @@ public class InvalidNonLoggedInUserUpdatePasswordRequestErrorHandlerTest {
     }
 
     @Test
-    public void test_should_return_error_when_new_password_is_not_present() {
+    void test_should_return_error_when_new_password_is_not_present() {
         final NonLoggedInUserUpdatePasswordRequest updatePassword = mock(NonLoggedInUserUpdatePasswordRequest.class);
         when(updatePassword.isNewPasswordAbsent()).thenReturn(true);
 

@@ -46,7 +46,7 @@ public class UpdateWithoutOtpValidationSecurityTest {
     private UserController userController;
 
     @BeforeEach
-    public void setUp() {
+    void setUp() {
         userService = new UserService(
                 userRepository,
                 null,
@@ -66,7 +66,7 @@ public class UpdateWithoutOtpValidationSecurityTest {
 
     @Test
     @DisplayName("Should allow updateWithoutOtpValidation when target user is CITIZEN, matching createnovalidate behavior")
-    public void testUpdateWithoutOtpValidation_AllowsCitizenTargetUser() {
+    void testUpdateWithoutOtpValidation_AllowsCitizenTargetUser() {
         RequestInfo requestInfo = RequestInfo.builder()
                 .userInfo(org.egov.common.contract.request.User.builder()
                         .id(501L)
@@ -106,7 +106,7 @@ public class UpdateWithoutOtpValidationSecurityTest {
 
     @Test
     @DisplayName("Should allow updateWithoutOtpValidation when caller is CITIZEN")
-    public void testUpdateWithoutOtpValidation_AllowsCitizenCaller() {
+    void testUpdateWithoutOtpValidation_AllowsCitizenCaller() {
         RequestInfo requestInfo = RequestInfo.builder()
                 .userInfo(org.egov.common.contract.request.User.builder()
                         .id(101L)
@@ -146,7 +146,7 @@ public class UpdateWithoutOtpValidationSecurityTest {
 
     @Test
     @DisplayName("Should reject updateWithoutOtpValidation when provided ID mismatches DB ID")
-    public void testUpdateWithoutOtpValidation_WhenIdMismatch_ThrowsDataMismatch() {
+    void testUpdateWithoutOtpValidation_WhenIdMismatch_ThrowsDataMismatch() {
         RequestInfo requestInfo = RequestInfo.builder()
                 .userInfo(org.egov.common.contract.request.User.builder()
                         .id(501L)

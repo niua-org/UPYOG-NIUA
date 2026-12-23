@@ -38,6 +38,18 @@ class LocalizationUtilTest {
     }
 
     @Test
+    void getLocalizedMessage_honorsExplicitLocale() {
+        Map<String, Object> response = new HashMap<>();
+        response.put("messages", List.of(Map.of("code", "ERR", "message", "Hindi")));
+        when(restTemplate.postForObject(any(String.class), any(RequestInfo.class), eq(Map.class)))
+                .thenReturn(response);
+
+        String message = localizationUtil.getLocalizedMessage("ERR", "hi_IN", RequestInfo.builder().build());
+
+        assertThat(message).isEqualTo("Hindi");
+    }
+
+    @Test
     void getLocalizedMessage_resolvesCodeFromResponse() {
         Map<String, Object> response = new HashMap<>();
         response.put("messages", List.of(Map.of("code", "USER_NOT_FOUND", "message", "User missing")));
@@ -47,6 +59,18 @@ class LocalizationUtilTest {
         String message = localizationUtil.getLocalizedMessage("USER_NOT_FOUND", null, RequestInfo.builder().build());
 
         assertThat(message).isEqualTo("User missing");
+    }
+
+    @Test
+    void getLocalizedMessage_usesDefaultLocaleWhenMissing() {
+        Map<String, Object> response = new HashMap<>();
+        response.put("messages", List.of(Map.of("code", "ERR", "message", "Default locale hit")));
+        when(restTemplate.postForObject(any(String.class), any(RequestInfo.class), eq(Map.class)))
+                .thenReturn(response);
+
+        String message = localizationUtil.getLocalizedMessage("ERR", null, RequestInfo.builder().build());
+
+        assertThat(message).isEqualTo("Default locale hit");
     }
 
     @Test

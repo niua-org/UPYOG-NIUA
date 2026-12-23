@@ -34,6 +34,15 @@ class LogoutControllerTest {
     }
 
     @Test
+    void deleteToken_nullToken_throwsIllegalArgumentException() {
+        TokenWrapper wrapper = new TokenWrapper();
+        wrapper.setAccessToken(null);
+
+        assertThatThrownBy(() -> controller.deleteToken(wrapper))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     void deleteToken_missingToken_throwsIllegalArgumentException() {
         TokenWrapper wrapper = new TokenWrapper();
         wrapper.setAccessToken("  ");

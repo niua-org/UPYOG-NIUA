@@ -45,7 +45,7 @@ public class IdentityVerificationProtectionTest {
     private UserService userService;
 
     @BeforeEach
-    public void setUp() {
+    void setUp() {
         userService = new UserService(
                 userRepository,
                 null,
@@ -69,7 +69,7 @@ public class IdentityVerificationProtectionTest {
 
     @Test
     @DisplayName("updateWithoutOtpValidation should preserve existing isIdentityVerified=false even if caller sends true")
-    public void testUpdateWithoutOtpValidation_PreservesUnverifiedStatus() {
+    void testUpdateWithoutOtpValidation_PreservesUnverifiedStatus() {
         RequestInfo requestInfo = RequestInfo.builder()
                 .userInfo(org.egov.common.contract.request.User.builder()
                         .id(1L)
@@ -118,7 +118,7 @@ public class IdentityVerificationProtectionTest {
 
     @Test
     @DisplayName("updateWithoutOtpValidation should preserve existing isIdentityVerified=true even if caller sends false")
-    public void testUpdateWithoutOtpValidation_PreservesVerifiedStatus() {
+    void testUpdateWithoutOtpValidation_PreservesVerifiedStatus() {
         RequestInfo requestInfo = RequestInfo.builder()
                 .userInfo(org.egov.common.contract.request.User.builder()
                         .id(1L)
@@ -168,7 +168,7 @@ public class IdentityVerificationProtectionTest {
 
     @Test
     @DisplayName("updateUserV2 should preserve existing isIdentityVerified fields from existing database record")
-    public void testUpdateUserV2_PreservesIdentityVerificationFields() {
+    void testUpdateUserV2_PreservesIdentityVerificationFields() {
         RequestInfo requestInfo = RequestInfo.builder()
                 .userInfo(org.egov.common.contract.request.User.builder()
                         .id(300L)
@@ -219,7 +219,7 @@ public class IdentityVerificationProtectionTest {
 
     @Test
     @DisplayName("UserRequest.toDomain and UserRequestV2.toDomain should not accept isIdentityVerified from payload")
-    public void testContractToDomain_DoesNotPassUntrustedIdentityVerification() {
+    void testContractToDomain_DoesNotPassUntrustedIdentityVerification() {
         UserRequest requestV1 = UserRequest.builder()
                 .isIdentityVerified(true)
                 .identityVerifiedDate(new Date())

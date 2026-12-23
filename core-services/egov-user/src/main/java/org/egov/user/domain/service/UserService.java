@@ -99,29 +99,12 @@ public class UserService {
     private PasswordEncoder passwordEncoder;
     private FileStoreRepository fileRepository;
     private EncryptionDecryptionUtil encryptionDecryptionUtil;
-    //private TokenStore tokenStore;
     private AddressRepository addressRepository;
-    
-    // CHANGED: TokenStore -> OAuth2AuthorizationService
-    private OAuth2AuthorizationService authorizationService;
 
-    // Fix for PR Comment #19 (UserService.java:156):
-    // Removed legacy fallback fields (pwdRegex, maxInvalidLoginAttempts, etc.) and made
-    // UserConfiguration mandatory (no required = false) to eliminate degraded config fallbacks.
-    @Autowired
     private UserConfiguration userConfiguration;
-
-    @Autowired
     private RestTemplate restTemplate;
-
-    @Autowired
     private NotificationUtil notificationUtil;
-
-    @Autowired
-    @Lazy
     private TokenGenerationService tokenGenerationService;
-
-    @Autowired(required = false)
     private ObjectMapper objectMapper;
 
     /**
@@ -141,7 +124,11 @@ public class UserService {
     public UserService(UserRepository userRepository, OtpRepository otpRepository, FileStoreRepository fileRepository,
                        PasswordEncoder passwordEncoder, EncryptionDecryptionUtil encryptionDecryptionUtil,
                        AddressRepository addressRepository,
-                       UserConfiguration userConfiguration) {
+                       UserConfiguration userConfiguration,
+                       RestTemplate restTemplate,
+                       NotificationUtil notificationUtil,
+                       @Lazy TokenGenerationService tokenGenerationService,
+                       @Autowired(required = false) ObjectMapper objectMapper) {
         this.userRepository = userRepository;
         this.otpRepository = otpRepository;
         this.passwordEncoder = passwordEncoder;
@@ -149,6 +136,10 @@ public class UserService {
         this.encryptionDecryptionUtil = encryptionDecryptionUtil;
         this.addressRepository = addressRepository;
         this.userConfiguration = userConfiguration;
+        this.restTemplate = restTemplate;
+        this.notificationUtil = notificationUtil;
+        this.tokenGenerationService = tokenGenerationService;
+        this.objectMapper = objectMapper;
     }
 
 	/**
@@ -250,15 +241,6 @@ public class UserService {
      */
     private Long getMaxInvalidLoginAttempts() {
         return userConfiguration != null ? userConfiguration.getMaxInvalidLoginAttempts() : null;
-    }
-
-    /**
-     * Resolves whether DigiLocker search is enabled from UserConfiguration.
-     *
-     * @return true if DigiLocker search is enabled
-     */
-    private boolean isDigiLockerSearch() {
-        return userConfiguration != null && Boolean.TRUE.equals(userConfiguration.getDigilockerSearch());
     }
 
     /**
@@ -1471,7 +1453,6 @@ public class UserService {
         if (address.getAdditionalInfo() == null) {
             address.setAdditionalInfo(existingAddress.getAdditionalInfo());
         }
-        address.validateAdditionalInfo();
         // Encrypt address before updating
         address = encryptionDecryptionUtil.encryptObject(address, UserConstants.USER_ADDRESS_ENCRYPTION_KEY, Address.class);
         // Update the old address status to inactive

@@ -31,7 +31,7 @@
  * 
  * private Resources resources=new Resources();
  * 
- * @Test public void test_should_encrypt() throws JsonProcessingException {
+ * @Test void test_should_encrypt() throws JsonProcessingException {
  * 
  * User user=getUser(); String
  * encUserfromSetvice=objectMapper.writeValueAsString(encryptionDecryptionUtil.
@@ -39,7 +39,7 @@
  * expectedUser=resources.getFileContents("encryptedUser.json");
  * assertEquals(expectedUser,encUserfromSetvice); }
  * 
- * @Test public void test_should_decrypt() throws IOException {
+ * @Test void test_should_decrypt() throws IOException {
  * 
  * User
  * user=objectMapper.readValue(resources.getFileContents("encryptedUser.json"),

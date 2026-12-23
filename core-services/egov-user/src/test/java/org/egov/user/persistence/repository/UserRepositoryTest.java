@@ -74,7 +74,7 @@ public class UserRepositoryTest {
     private RestTemplate restTemplate;
 
     @BeforeEach
-    public void before() {
+    void before() {
 
         server = MockRestServiceServer.bindTo(restTemplate).build();
 
@@ -90,14 +90,14 @@ public class UserRepositoryTest {
 
     @Test
     @Sql(scripts = {"/sql/clearUserRoles.sql", "/sql/clearUsers.sql", "/sql/createUsers.sql"})
-    public void test_should_return_true_when_user_exists_with_given_user_name_and_tenant() {
+    void test_should_return_true_when_user_exists_with_given_user_name_and_tenant() {
         boolean isPresent = userRepository.isUserPresent("bigcat399", "ap.public", UserType.EMPLOYEE);
 
         assertTrue(isPresent);
     }
 
     @Test
-    public void test_should_return_false_when_user_does_not_exist_with_given_user_name_and_tenant() {
+    void test_should_return_false_when_user_does_not_exist_with_given_user_name_and_tenant() {
         boolean isPresent = userRepository.isUserPresent("userName", "ap.public", UserType.EMPLOYEE);
 
         assertFalse(isPresent);
@@ -106,7 +106,7 @@ public class UserRepositoryTest {
     @Test
     @Sql(scripts = {"/sql/clearUserRoles.sql", "/sql/clearUsers.sql", "/sql/createUsers.sql", "/sql/createUserRoles" +
             ".sql"})
-    public void test_get_user_by_userName() {
+    void test_get_user_by_userName() {
         User user = userRepository.findAll(UserSearchCriteria.builder().userName("bigcat399")
                 .tenantId("ap.public").type(UserType.EMPLOYEE).build()).get(0);
         assertThat(user.getId().equals(1l));
@@ -119,7 +119,7 @@ public class UserRepositoryTest {
 
     @Test
     @Sql(scripts = {"/sql/clearUserRoles.sql", "/sql/clearUsers.sql", "/sql/clearRoles.sql", "/sql/createRoles.sql"})
-    public void test_should_save_entity_user() {
+    void test_should_save_entity_user() {
         final Set<Role> roles = new HashSet<>();
         final String roleCode = "EMP";
         roles.add(Role.builder().code(roleCode).tenantId("ap.public").build());
@@ -145,7 +145,7 @@ public class UserRepositoryTest {
     @Test
     @Sql(scripts = {"/sql/clearUserRoles.sql", "/sql/clearUsers.sql", "/sql/clearRoles.sql", "/sql/createRoles.sql",
             "/sql/clearAddresses.sql"})
-    public void test_should_save_correspondence_address_on_creating_new_user() {
+    void test_should_save_correspondence_address_on_creating_new_user() {
         Address correspondenceAddress = Address.builder().address("address").type(AddressType.CORRESPONDENCE)
                 .addressType("CORRESPONDENCE").city("city").pinCode("123").build();
         final Set<Role> roles = new HashSet<>();
@@ -171,7 +171,7 @@ public class UserRepositoryTest {
     @Test
     @Sql(scripts = {"/sql/clearUserRoles.sql", "/sql/clearUsers.sql", "/sql/clearRoles.sql", "/sql/createRoles.sql",
             "/sql/clearAddresses.sql"})
-    public void test_should_save_permanent_address_on_creating_new_user() {
+    void test_should_save_permanent_address_on_creating_new_user() {
         Address permanentAddress = Address.builder().address("address").type(AddressType.PERMANENT)
                 .addressType("PERMANENT").city("city").pinCode("123").build();
         final Set<Role> roles = new HashSet<>();
@@ -195,7 +195,7 @@ public class UserRepositoryTest {
     }
 
 //    @Test(expected = CustomException.class)
-    public void test_should_throw_exception_when_role_does_not_exist_for_given_role_code() {
+    void test_should_throw_exception_when_role_does_not_exist_for_given_role_code() {
         final String roleCode = "roleCode1";
         final org.egov.user.domain.model.Role domainRole = org.egov.user.domain.model.Role.builder().name(roleCode)
                 .build();
@@ -208,7 +208,7 @@ public class UserRepositoryTest {
     @Test
     @Sql(scripts = {"/sql/clearUserRoles.sql", "/sql/clearUsers.sql", "/sql/clearRoles.sql", "/sql/createRoles.sql",
             "/sql/clearAddresses.sql"})
-    public void test_should_set_encrypted_password_to_new_user() {
+    void test_should_set_encrypted_password_to_new_user() {
         final Set<Role> roles = new HashSet<>();
         final String roleCode = "EMP";
         roles.add(org.egov.user.domain.model.Role.builder().code(roleCode).tenantId("ap.public").build());
@@ -224,7 +224,7 @@ public class UserRepositoryTest {
     @Test
     @Sql(scripts = {"/sql/clearUserRoles.sql", "/sql/clearUsers.sql", "/sql/clearRoles.sql", "/sql/createRoles.sql",
             "/sql/clearAddresses.sql"})
-    public void test_should_save_new_user_when_enriched_roles() {
+    void test_should_save_new_user_when_enriched_roles() {
 
         final Set<Role> roles = new HashSet<>();
         roles.add(Role.builder().code("EMP").tenantId("ap.public").build());
@@ -240,7 +240,7 @@ public class UserRepositoryTest {
     @Test
     @Sql(scripts = {"/sql/clearUserRoles.sql", "/sql/clearUsers.sql", "/sql/clearRoles.sql", "/sql/createRoles.sql",
             "/sql/clearAddresses.sql", "/sql/createUsers.sql"})
-    public void test_search_user_bytenant() {
+    void test_search_user_bytenant() {
         UserSearchCriteria userSearch = UserSearchCriteria.builder().tenantId("ap.public").build();
         List<User> actualList = userRepository.findAll(userSearch);
         assertThat(actualList.size() == 6);
@@ -249,7 +249,7 @@ public class UserRepositoryTest {
     @Test
     @Sql(scripts = {"/sql/clearUserRoles.sql", "/sql/clearUsers.sql", "/sql/clearRoles.sql", "/sql/createRoles.sql",
             "/sql/clearAddresses.sql", "/sql/createUsers.sql"})
-    public void test_search_user_byId() {
+    void test_search_user_byId() {
 
         List<Long> idList = new ArrayList<Long>();
         idList.add(1l);
@@ -263,7 +263,7 @@ public class UserRepositoryTest {
     @Test
     @Sql(scripts = {"/sql/clearUserRoles.sql", "/sql/clearUsers.sql", "/sql/clearRoles.sql", "/sql/createRoles.sql",
             "/sql/clearAddresses.sql", "/sql/createUsers.sql"})
-    public void test_search_user_byemail() {
+    void test_search_user_byemail() {
 
         UserSearchCriteria userSearch = UserSearchCriteria.builder().tenantId("ap.public").emailId("kay.alexander@example.com").build();
         List<User> actualList = userRepository.findAll(userSearch);
@@ -273,7 +273,7 @@ public class UserRepositoryTest {
     @Test
     @Sql(scripts = {"/sql/clearUserRoles.sql", "/sql/clearUsers.sql", "/sql/clearRoles.sql", "/sql/createRoles.sql",
             "/sql/clearAddresses.sql", "/sql/createUsers.sql"})
-    public void test_search_user_byUsername() {
+    void test_search_user_byUsername() {
 
         UserSearchCriteria userSearch = UserSearchCriteria.builder().tenantId("ap.public").userName("bigcat399").build();
         List<User> actualList = userRepository.findAll(userSearch);
@@ -283,7 +283,7 @@ public class UserRepositoryTest {
     @Test
     @Sql(scripts = {"/sql/clearUserRoles.sql", "/sql/clearUsers.sql", "/sql/clearRoles.sql", "/sql/createRoles.sql",
             "/sql/clearAddresses.sql", "/sql/createUsers.sql"})
-    public void test_search_user_byName() {
+    void test_search_user_byName() {
 
         UserSearchCriteria userSearch = UserSearchCriteria.builder().tenantId("ap.public").name("Kay Alexander").build();
         List<User> actualList = userRepository.findAll(userSearch);
@@ -293,7 +293,7 @@ public class UserRepositoryTest {
     @Test
     @Sql(scripts = {"/sql/clearUserRoles.sql", "/sql/clearUsers.sql", "/sql/clearRoles.sql", "/sql/createRoles.sql",
             "/sql/clearAddresses.sql", "/sql/createUsers.sql"})
-    public void test_search_user_bymobilenumber() {
+    void test_search_user_bymobilenumber() {
 
         UserSearchCriteria userSearch = UserSearchCriteria.builder().tenantId("ap.public").mobileNumber("9731123456").build();
         List<User> actualList = userRepository.findAll(userSearch);
@@ -303,7 +303,7 @@ public class UserRepositoryTest {
 //	@Test
 //	@Sql(scripts = { "/sql/clearUserRoles.sql", "/sql/clearUsers.sql", "/sql/clearRoles.sql", "/sql/createRoles.sql",
 //			"/sql/clearAddresses.sql", "/sql/createUsers.sql" })
-//	public void test_search_user_byadharnumberumber() {
+//	void test_search_user_byadharnumberumber() {
 //
 //		UserSearchCriteria userSearch = UserSearchCriteria.builder().tenantId("ap.public").aadhaarNumber("12346789011").build();
 //		List<User> actualList = userRepository.findAll(userSearch);
@@ -313,7 +313,7 @@ public class UserRepositoryTest {
 //	@Test
 //	@Sql(scripts = { "/sql/clearUserRoles.sql", "/sql/clearUsers.sql", "/sql/clearRoles.sql", "/sql/createRoles.sql",
 //			"/sql/clearAddresses.sql", "/sql/createUsers.sql" })
-//	public void test_search_user_bypan() {
+//	void test_search_user_bypan() {
 //
 //		UserSearchCriteria userSearch = UserSearchCriteria.builder().tenantId("ap.public").pan("ABCDE1234F").build();
 //		List<User> actualList = userRepository.findAll(userSearch);
@@ -323,7 +323,7 @@ public class UserRepositoryTest {
     @Disabled
     @Sql(scripts = {"/sql/clearUserRoles.sql", "/sql/clearUsers.sql", "/sql/clearRoles.sql", "/sql/createRoles.sql",
             "/sql/clearAddresses.sql", "/sql/createUsers.sql"})
-    public void test_search_user_bytype() {
+    void test_search_user_bytype() {
 
         UserSearchCriteria userSearch = UserSearchCriteria.builder().tenantId("ap.public").type(UserType.EMPLOYEE)
                 .build();
@@ -334,7 +334,7 @@ public class UserRepositoryTest {
     @Test
     @Sql(scripts = {"/sql/clearUserRoles.sql", "/sql/clearUsers.sql", "/sql/clearRoles.sql", "/sql/createRoles.sql",
             "/sql/clearAddresses.sql", "/sql/createUsers.sql"})
-    public void test_search_user_bytenantid() {
+    void test_search_user_bytenantid() {
 
         UserSearchCriteria userSearch = UserSearchCriteria.builder().tenantId("ap.public").limit(2).build();
         List<User> actualList = userRepository.findAll(userSearch);
@@ -343,7 +343,7 @@ public class UserRepositoryTest {
 
     @Disabled
     @Test
-    public void test_should_update_entity_user() {
+    void test_should_update_entity_user() {
         final Set<Role> roles = new HashSet<>();
         final String roleCode = "EMP";
         roles.add(Role.builder().code(roleCode).build());
@@ -370,7 +370,7 @@ public class UserRepositoryTest {
 
     @Disabled
 //    @Test(expected = InvalidRoleCodeException.class)
-    public void test_should_throw_exception_when_updating_user_with_invalid_role_code() {
+    void test_should_throw_exception_when_updating_user_with_invalid_role_code() {
         final String roleCode = "roleCode1";
         final org.egov.user.domain.model.Role domainRole = org.egov.user.domain.model.Role.builder().name(roleCode)
                 .build();
@@ -381,7 +381,7 @@ public class UserRepositoryTest {
 
     @Test
     @Disabled
-    public void test_should_return_user() {
+    void test_should_return_user() {
 
         List<User> actualUsers = userRepository.findAll(UserSearchCriteria.builder().userName("bigcat399")
                 .tenantId("ap.public").type(UserType.EMPLOYEE).build());
