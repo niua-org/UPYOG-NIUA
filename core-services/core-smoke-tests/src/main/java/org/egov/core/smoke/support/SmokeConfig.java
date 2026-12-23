@@ -41,21 +41,22 @@ public final class SmokeConfig {
     }
 
     public static SmokeConfig load() {
-        String environment = required("ENVIRONMENT");
-        String baseUrl = stripTrailingSlash(required("BASE_URL"));
-        String tenantId = required("SMOKE_TENANT_ID");
-        String token = optional("SMOKE_TOKEN").orElse("");
-        String user = optional("SMOKE_USER").orElse("");
-        String password = optional("SMOKE_PASSWORD").orElse("");
+        return load(EnvReader.system());
+    }
+
+    static SmokeConfig load(EnvReader env) {
+        String environment = required(env, "ENVIRONMENT");
+        String baseUrl = stripTrailingSlash(required(env, "BASE_URL"));
+        String tenantId = required(env, "SMOKE_TENANT_ID");
+        String token = env.optional("SMOKE_TOKEN").orElse("");
+        String user = env.optional("SMOKE_USER").orElse("");
+        String password = env.optional("SMOKE_PASSWORD").orElse("");
         if (token.isBlank() && (user.isBlank() || password.isBlank())) {
             throw new IllegalStateException(
                     "Missing credentials: set SMOKE_TOKEN, or both SMOKE_USER and SMOKE_PASSWORD");
         }
-        String expectedVersion = optional("EXPECTED_VERSION").filter(v -> !v.isBlank()).orElse(null);
-        String service = optional("SERVICE")
-                .or(() -> optionalProperty("service"))
-                .filter(v -> !v.isBlank())
-                .orElse(ALL_SERVICES);
+        String expectedVersion = expectedVersionOrNull(env);
+        String service = serviceFilter(env);
         return new SmokeConfig(environment, baseUrl, tenantId, token, user, password, expectedVersion, service);
     }
 
@@ -99,36 +100,31 @@ public final class SmokeConfig {
         return ALL_SERVICES.equalsIgnoreCase(service) || service.equalsIgnoreCase(serviceName);
     }
 
-    private static String required(String name) {
-        String value = read(name);
-        if (value == null || value.isBlank()) {
+    static String expectedVersionOrNull(EnvReader env) {
+        return env.optional("EXPECTED_VERSION").filter(SmokeConfig::nonBlank).orElse(null);
+    }
+
+    static String serviceFilter(EnvReader env) {
+        return env.optional("SERVICE")
+                .or(() -> env.optionalProperty("service"))
+                .filter(SmokeConfig::nonBlank)
+                .orElse(ALL_SERVICES);
+    }
+
+    static boolean nonBlank(String value) {
+        return value != null && !value.isBlank();
+    }
+
+    static String required(EnvReader env, String name) {
+        String value = env.read(name);
+        if (missingRequired(value)) {
             throw new IllegalStateException("Missing required environment variable: " + name);
         }
         return value.trim();
     }
 
-    private static Optional<String> optional(String name) {
-        String value = read(name);
-        if (value == null) {
-            return Optional.empty();
-        }
-        return Optional.of(value.trim());
-    }
-
-    private static Optional<String> optionalProperty(String name) {
-        String value = System.getProperty(name);
-        if (value == null || value.isBlank()) {
-            return Optional.empty();
-        }
-        return Optional.of(value.trim());
-    }
-
-    private static String read(String name) {
-        String fromEnv = System.getenv(name);
-        if (fromEnv != null && !fromEnv.isBlank()) {
-            return fromEnv;
-        }
-        return System.getProperty(name);
+    static boolean missingRequired(String value) {
+        return value == null || value.isBlank();
     }
 
     private static String stripTrailingSlash(String url) {

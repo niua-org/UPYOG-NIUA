@@ -38,7 +38,18 @@ Jenkins credential IDs (bind these; do not commit values):
 
 ## Run
 
-Without `-Psmoke`, Surefire and Failsafe skip every test.
+### Unit tests (offline, JaCoCo gate)
+
+```bash
+cd core-services/core-smoke-tests
+mvn -Punit verify
+```
+
+This runs WireMock-backed unit tests for catalog parsing, URL building, configuration, and HTTP helpers. It does not call a live gateway.
+
+### Post-deploy smoke
+
+Without `-Psmoke`, Surefire and Failsafe skip every tagged smoke test.
 
 ```bash
 export ENVIRONMENT=dev
@@ -58,8 +69,8 @@ mvn -Psmoke verify -Dservice="${SERVICE:-all}"
 
 1. Confirm the folder is a deployable service (`pom.xml` or `package.json`) and is not `build/`, `docs/`, `libraries/`, or this module.
 2. Read context path and health path only from `application.properties` or `application.yml`. If health is not there, look for a controller `@RequestMapping` / `@GetMapping` before writing a path. If you cannot confirm a path, leave it empty in `services.yaml` and skip that check with `Assumptions`.
-3. Add one class `src/test/java/org/egov/core/smoke/<service>/<Service>SmokeTest.java` with `@Tag("smoke")`.
-4. Add one `services.yaml` entry: `name`, `basePath`, `healthPath`, `versionPath`, `dependsOn`.
+3. Extend the shared `CoreServicesSmokeTest` catalog in `services.yaml` (one row per service) instead of adding a class per service.
+4. Add one `services.yaml` entry: `name`, `basePath`, `healthPath`, `versionPath`, and other confirmed paths.
 5. Do not invent create, search, or auth paths. Document unconfirmed checks as skipped in the test class.
 6. Add a cross-service journey only after both sides of the call are confirmed. Otherwise record it as deferred in this README.
 

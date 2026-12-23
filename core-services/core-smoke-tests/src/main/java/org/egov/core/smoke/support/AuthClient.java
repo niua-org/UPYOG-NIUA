@@ -3,8 +3,6 @@ package org.egov.core.smoke.support;
 import io.restassured.http.ContentType;
 import io.restassured.response.Response;
 
-import java.util.Optional;
-
 /**
  * Resolves a bearer token from {@code SMOKE_TOKEN}, or from
  * {@code SMOKE_USER} + {@code SMOKE_PASSWORD} posted to {@code SMOKE_AUTH_PATH}.
@@ -13,25 +11,31 @@ import java.util.Optional;
 public final class AuthClient {
 
     private final SmokeConfig config;
+    private final EnvReader env;
 
-    private AuthClient(SmokeConfig config) {
+    private AuthClient(SmokeConfig config, EnvReader env) {
         this.config = config;
+        this.env = env;
     }
 
     public static AuthClient from(SmokeConfig config) {
-        return new AuthClient(config);
+        return from(config, EnvReader.system());
+    }
+
+    static AuthClient from(SmokeConfig config, EnvReader env) {
+        return new AuthClient(config, env);
     }
 
     public String accessToken() {
         if (config.hasStaticToken()) {
             return config.token().orElseThrow();
         }
-        String authPath = optional("SMOKE_AUTH_PATH").orElse("");
+        String authPath = env.optional("SMOKE_AUTH_PATH").orElse("");
         if (authPath.isBlank()) {
             throw new IllegalStateException(
                     "SMOKE_TOKEN is unset and SMOKE_AUTH_PATH is unset; refusing to guess a token URL");
         }
-        String userType = optional("SMOKE_USER_TYPE").orElse("");
+        String userType = env.optional("SMOKE_USER_TYPE").orElse("");
         if (userType.isBlank()) {
             throw new IllegalStateException(
                     "Password grant requires SMOKE_USER_TYPE (the token endpoint rejects a missing userType)");
@@ -53,16 +57,5 @@ public final class AuthClient {
             throw new IllegalStateException("Token response did not contain access_token");
         }
         return token;
-    }
-
-    private static Optional<String> optional(String name) {
-        String value = System.getenv(name);
-        if (value == null || value.isBlank()) {
-            value = System.getProperty(name);
-        }
-        if (value == null || value.isBlank()) {
-            return Optional.empty();
-        }
-        return Optional.of(value.trim());
     }
 }
