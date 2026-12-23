@@ -48,7 +48,7 @@ const CheckPage = ({ onSubmit, value = {} }) => {
   const { t } = useTranslation();
   const navigate = Digit.Hooks.useCustomNavigate();
 
-  const { address, ownerKey, ewdet } = value;
+  const { address, owner, ewdet } = value;
 
   /**
    * Configuration for product details table columns
@@ -121,17 +121,22 @@ const CheckPage = ({ onSubmit, value = {} }) => {
           <StatusTable>
             <Row
               label={t("EWASTE_APPLICANT_NAME")}
-              text={`${t(checkForNA(ownerKey?.applicantName))}`}
+              text={`${t(checkForNA(owner?.applicantName))}`}
               actionButton={<ActionButton jumpTo={`${`/upyog-ui/citizen/ew/raiseRequest/owner-details`}`} />}
             />
             <Row
               label={t("EWASTE_MOBILE_NUMBER")}
-              text={`${t(checkForNA(ownerKey?.mobileNumber))}`}
+              text={`${t(checkForNA(owner?.mobileNumber))}`}
+              actionButton={<ActionButton jumpTo={`${`/upyog-ui/citizen/ew/raiseRequest/owner-details`}`} />}
+            />
+            <Row
+              label={t("EWASTE_ALT_MOBILE_NUMBER")}
+              text={`${t(checkForNA(owner?.alternateNumber))}`}
               actionButton={<ActionButton jumpTo={`${`/upyog-ui/citizen/ew/raiseRequest/owner-details`}`} />}
             />
             <Row
               label={t("EWASTE_EMAIL_ID")}
-              text={`${t(checkForNA(ownerKey?.emailId))}`}
+              text={`${t(checkForNA(owner?.emailId))}`}
               actionButton={<ActionButton jumpTo={`${`/upyog-ui/citizen/ew/raiseRequest/owner-details`}`} />}
             />
           </StatusTable>
@@ -142,44 +147,54 @@ const CheckPage = ({ onSubmit, value = {} }) => {
           <br />
           <StatusTable>
             <Row
-              label={t("EWASTE_SEARCH_PINCODE")}
-              text={`${t(checkForNA(address?.pincode))}`}
-              actionButton={<ActionButton jumpTo={`${`/upyog-ui/citizen/ew/raiseRequest/pincode`}`} />}
+              label={t("EWASTE_SEARCH_HOUSE_NO")}
+              text={`${t(checkForNA(address?.houseNo))}`}
+              actionButton={<ActionButton jumpTo={`${`/upyog-ui/citizen/ew/raiseRequest/address`}`} />}
             />
             <Row
-              label={t("EWASTE_SEARCH_CITY")}
-              text={`${t(checkForNA(address?.city?.name))}`}
+              label={t("EWASTE_SEARCH_HOUSE_NAME")}
+              text={`${t(checkForNA(address?.houseName))}`}
               actionButton={<ActionButton jumpTo={`${`/upyog-ui/citizen/ew/raiseRequest/address`}`} />}
             />
             <Row
               label={t("EWASTE_SEARCH_STREET_NAME")}
-              text={`${t(checkForNA(address?.street))}`}
-              actionButton={<ActionButton jumpTo={`${`/upyog-ui/citizen/ew/raiseRequest/street`}`} />}
-            />
-            <Row
-              label={t("EWASTE_SEARCH_HOUSE_NO")}
-              text={`${t(checkForNA(address?.doorNo))}`}
-              actionButton={<ActionButton jumpTo={`${`/upyog-ui/citizen/ew/raiseRequest/street`}`} />}
-            />
-            <Row
-              label={t("EWASTE_SEARCH_HOUSE_NAME")}
-              text={`${t(checkForNA(address?.buildingName))}`}
-              actionButton={<ActionButton jumpTo={`${`/upyog-ui/citizen/ew/raiseRequest/street`}`} />}
+              text={`${t(checkForNA(address?.streetName))}`}
+              actionButton={<ActionButton jumpTo={`${`/upyog-ui/citizen/ew/raiseRequest/address`}`} />}
             />
             <Row
               label={t("EWASTE_SEARCH_ADDRESS_LINE1")}
               text={`${t(checkForNA(address?.addressLine1))}`}
-              actionButton={<ActionButton jumpTo={`${`/upyog-ui/citizen/ew/raiseRequest/street`}`} />}
+              actionButton={<ActionButton jumpTo={`${`/upyog-ui/citizen/ew/raiseRequest/address`}`} />}
             />
             <Row
               label={t("EWASTE_SEARCH_ADDRESS_LINE2")}
               text={`${t(checkForNA(address?.addressLine2))}`}
-              actionButton={<ActionButton jumpTo={`${`/upyog-ui/citizen/ew/raiseRequest/street`}`} />}
+              actionButton={<ActionButton jumpTo={`${`/upyog-ui/citizen/ew/raiseRequest/address`}`} />}
+            />
+            <Row
+              label={t("EWASTE_SEARCH_CITY")}
+              text={`${t(checkForNA(address?.city?.code))}`}
+              actionButton={<ActionButton jumpTo={`${`/upyog-ui/citizen/ew/raiseRequest/address`}`} />}
+            />
+            <Row
+              label={t("EWASTE_LOCALITY")}
+              text={`${t(checkForNA(address?.locality?.code))}`}
+              actionButton={<ActionButton jumpTo={`${`/upyog-ui/citizen/ew/raiseRequest/address`}`} />}
+            />
+            <Row
+              label={t("COMMON_WARD")}
+              text={`${t(checkForNA(address?.ward))}`}
+              actionButton={<ActionButton jumpTo={`${`/upyog-ui/citizen/ew/raiseRequest/address`}`} />}
+            />
+            <Row
+              label={t("EWASTE_SEARCH_PINCODE")}
+              text={`${t(checkForNA(address?.pincode))}`}
+              actionButton={<ActionButton jumpTo={`${`/upyog-ui/citizen/ew/raiseRequest/address`}`} />}
             />
             <Row
               label={t("EWASTE_SEARCH_LANDMARK")}
               text={`${t(checkForNA(address?.landmark))}`}
-              actionButton={<ActionButton jumpTo={`${`/upyog-ui/citizen/ew/raiseRequest/street`}`} />}
+              actionButton={<ActionButton jumpTo={`${`/upyog-ui/citizen/ew/raiseRequest/address`}`} />}
             />
           </StatusTable>
           <br />
