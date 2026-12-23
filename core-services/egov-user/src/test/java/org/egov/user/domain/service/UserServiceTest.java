@@ -693,6 +693,38 @@ class UserServiceTest {
                 eq(Address.class), eq(null));
     }
 
+    @Test
+    void updateAddress_whenAdditionalInfoOmitted_preservesExistingAdditionalInfo() {
+        Address existing = Address.builder()
+                .id(10L)
+                .userId(1L)
+                .tenantId("pb")
+                .city("City")
+                .additionalInfo(java.util.Map.of("wing", "A"))
+                .build();
+        Address incoming = Address.builder()
+                .id(10L)
+                .userId(1L)
+                .tenantId("pb")
+                .city("New City")
+                .pinCode("143001")
+                .address("Street 1")
+                .additionalInfo(null)
+                .build();
+
+        when(addressRepository.getAddressV2(any())).thenReturn(Collections.singletonList(existing));
+        when(encryptionDecryptionUtil.encryptObject(any(Address.class), any(), eq(Address.class)))
+                .thenAnswer(inv -> inv.getArgument(0));
+        when(addressRepository.createAddressV2(any(Address.class), eq(1L), eq("pb")))
+                .thenAnswer(inv -> inv.getArgument(0));
+        when(encryptionDecryptionUtil.decryptObject(any(Address.class), any(), eq(Address.class), eq(null)))
+                .thenAnswer(inv -> inv.getArgument(0));
+
+        Address result = userService.updateAddress(incoming);
+
+        assertThat(result.getAdditionalInfo()).isEqualTo(java.util.Map.of("wing", "A"));
+    }
+
     private RequestInfo requestWithUser() {
         return RequestInfo.builder()
                 .userInfo(org.egov.common.contract.request.User.builder().uuid("actor").id(1L).build())

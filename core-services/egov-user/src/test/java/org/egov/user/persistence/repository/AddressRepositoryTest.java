@@ -39,7 +39,8 @@ public class AddressRepositoryTest {
 
     @BeforeEach
     public void before() {
-        addressRepository = new AddressRepository(namedParameterJdbcTemplate, jdbcTemplate, addressQueryBuilder);
+        addressRepository = new AddressRepository(namedParameterJdbcTemplate, jdbcTemplate, addressQueryBuilder,
+                new com.fasterxml.jackson.databind.ObjectMapper());
     }
 
     @Test
