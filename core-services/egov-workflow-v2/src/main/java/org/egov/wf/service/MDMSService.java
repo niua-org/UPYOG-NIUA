@@ -26,11 +26,9 @@ import org.egov.mdms.model.ModuleDetail;
 import org.egov.wf.config.WorkflowConfig;
 import org.egov.wf.repository.ServiceRequestRepository;
 import org.egov.wf.util.WorkflowConstants;
-import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.stereotype.Service;
-import org.egov.wf.web.models.ProcessInstanceRequest;
 
 import java.util.*;
 

@@ -84,7 +84,8 @@ class UserServiceTest {
                 .thenReturn(new LinkedHashMap<>());
         when(this.objectMapper.convertValue((Object) any(), (Class<Object>) any())).thenReturn("Convert Value");
         RequestInfo requestInfo = new RequestInfo();
-
+        assertThrows(NullPointerException.class, () -> this.userService.searchUser(requestInfo, new ArrayList<>()));
+        verify(this.workflowConfig).getUserHost();
     }
 
     @Test
@@ -114,7 +115,11 @@ class UserServiceTest {
                 .thenReturn(new LinkedHashMap<>());
         when(this.objectMapper.convertValue((Object) any(), (Class<Object>) any())).thenReturn(null);
         RequestInfo requestInfo = new RequestInfo();
-
+        assertThrows(NullPointerException.class, () -> this.userService.searchUser(requestInfo, new ArrayList<>()));
+        verify(this.workflowConfig).getUserHost();
+        verify(this.workflowConfig).getUserSearchEndpoint();
+        verify(this.serviceRequestRepository).fetchResult((StringBuilder) any(), (Object) any());
+        verify(this.objectMapper).convertValue((Object) any(), (Class<Object>) any());
     }
 
 
@@ -210,7 +215,8 @@ class UserServiceTest {
         userSearchRequest.setUserName("janedoe");
         userSearchRequest.setUserType("User Type");
         userSearchRequest.setUuid(new ArrayList<>());
-
+        assertThrows(NullPointerException.class, () -> this.userService.searchUserUuidsBasedOnRoleCodes(userSearchRequest));
+        verify(this.workflowConfig).getUserHost();
     }
 
 
@@ -275,7 +281,11 @@ class UserServiceTest {
         userSearchRequest.setUserName("janedoe");
         userSearchRequest.setUserType("User Type");
         userSearchRequest.setUuid(new ArrayList<>());
-
+        assertThrows(NullPointerException.class, () -> this.userService.searchUserUuidsBasedOnRoleCodes(userSearchRequest));
+        verify(this.workflowConfig).getUserHost();
+        verify(this.workflowConfig).getUserSearchEndpoint();
+        verify(this.serviceRequestRepository).fetchResult((StringBuilder) any(), (Object) any());
+        verify(this.objectMapper).convertValue((Object) any(), (Class<Object>) any());
     }
 
 

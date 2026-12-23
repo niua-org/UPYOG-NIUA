@@ -166,6 +166,172 @@ paths:
             $ref: 'https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml#/definitions/ErrorRes'
       tags:
         - WorkFlow
+
+  /process/_search:
+    post:
+      summary: Search workflow process instances (implementation path).
+      description: |
+        Same behaviour as `/_search`, exposed under `/process` for gateway context paths.
+        Request body carries `RequestInfo`; search filters are bound as query/model attributes (`ProcessInstanceSearchCriteria`).
+      parameters:
+        - name: RequestInfoWrapper
+          in: body
+          required: true
+          schema:
+            $ref: '#/definitions/RequestInfoWrapper'
+        - $ref: 'https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml#/parameters/tenantId'
+        - name: ids
+          type: array
+          items:
+            type: string
+          in: query
+          maxItems: 50
+          description: Process instance identifiers
+        - name: businessService
+          in: query
+          description: Workflow business service code
+          type: string
+          minLength: 2
+          maxLength: 64
+        - name: moduleName
+          in: query
+          description: Module name for the application
+          type: string
+          minLength: 2
+          maxLength: 64
+        - name: businessIds
+          type: array
+          items:
+            type: string
+          in: query
+          maxItems: 50
+          description: Business identifiers to filter on
+        - name: assignee
+          in: query
+          description: User uuid of the assignee
+          type: string
+          minLength: 2
+          maxLength: 64
+        - name: history
+          in: query
+          description: When true, return full workflow history
+          type: boolean
+        - name: status
+          type: array
+          items:
+            type: string
+          in: query
+          description: Filter by workflow action/status
+        - name: limit
+          in: query
+          description: Page size
+          type: integer
+        - name: offset
+          in: query
+          description: Pagination offset
+          type: integer
+      responses:
+        '200':
+          description: Application(s) retrieved successfully
+          schema:
+            $ref: '#/definitions/ProcessIntanceResponse'
+        '400':
+          description: Invalid input.
+          schema:
+            $ref: 'https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml#/definitions/ErrorRes'
+      tags:
+        - WorkFlow
+
+  /process/_count:
+    post:
+      summary: Count workflow applications for inbox views.
+      description: |
+        Returns an integer count for the given `ProcessInstanceSearchCriteria` (query/model attributes).
+        Request body carries `RequestInfo`; server sets `isNearingSlaCount` to false before counting.
+      parameters:
+        - name: RequestInfoWrapper
+          in: body
+          required: true
+          schema:
+            $ref: '#/definitions/RequestInfoWrapper'
+        - $ref: 'https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml#/parameters/tenantId'
+        - name: ids
+          type: array
+          items:
+            type: string
+          in: query
+          maxItems: 50
+          description: Process instance identifiers
+        - name: businessService
+          in: query
+          description: Workflow business service code
+          type: string
+          minLength: 2
+          maxLength: 64
+        - name: businessIds
+          type: array
+          items:
+            type: string
+          in: query
+          maxItems: 50
+          description: Business identifiers to filter on
+        - name: assignee
+          in: query
+          description: User uuid of the assignee
+          type: string
+          minLength: 2
+          maxLength: 64
+        - name: history
+          in: query
+          description: When true, include historical process rows in the count
+          type: boolean
+        - name: status
+          type: array
+          items:
+            type: string
+          in: query
+          description: Filter by workflow action/status
+      responses:
+        '200':
+          description: Count retrieved
+          schema:
+            type: integer
+      tags:
+        - WorkFlow
+
+  /process/dashboard/_count:
+    post:
+      summary: Dashboard aggregate application count.
+      parameters:
+        - name: StatusCountRequest
+          in: body
+          required: true
+          schema:
+            $ref: '#/definitions/StatusCountRequest'
+      responses:
+        '200':
+          description: Dashboard count
+          schema:
+            $ref: '#/definitions/DashboardProcessInstanceResponse'
+      tags:
+        - WorkFlow
+
+  /process/dashboard/_search:
+    post:
+      summary: Search dashboard workflow applications.
+      parameters:
+        - name: StatusCountRequest
+          in: body
+          required: true
+          schema:
+            $ref: '#/definitions/StatusCountRequest'
+      responses:
+        '200':
+          description: Dashboard search results
+          schema:
+            $ref: '#/definitions/DashboardProcessInstanceResponse'
+      tags:
+        - WorkFlow
         
   /businessservice/_create:
     post:
