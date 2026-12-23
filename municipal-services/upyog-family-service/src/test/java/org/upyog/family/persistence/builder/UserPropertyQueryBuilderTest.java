@@ -23,13 +23,13 @@ import static org.mockito.Mockito.when;
  * @author UPYOG Team
  * @since 1.0.0
  */
-public class UserPropertyQueryBuilderTest {
+class UserPropertyQueryBuilderTest {
 
     private UserPropertyQueryBuilder queryBuilder;
     private FamilyConfiguration userConfiguration;
 
     @BeforeEach
-    public void setUp() {
+    void setUp() {
         userConfiguration = mock(FamilyConfiguration.class);
         when(userConfiguration.getAssetSearchDefaultLimit()).thenReturn(50);
         when(userConfiguration.getAssetSearchMaxLimit()).thenReturn(100);
@@ -39,7 +39,7 @@ public class UserPropertyQueryBuilderTest {
 
     @Test
     @DisplayName("Should build default rural property search query filtering active properties")
-    public void testBuildRuralPropertySearchQuery_DefaultActive() {
+    void testBuildRuralPropertySearchQuery_DefaultActive() {
         RuralPropertySearchCriteria criteria = RuralPropertySearchCriteria.builder()
                 .userUuid("user-uuid-1")
                 .build();
@@ -61,7 +61,7 @@ public class UserPropertyQueryBuilderTest {
 
     @Test
     @DisplayName("Should apply and cap search limit and offset when provided in criteria")
-    public void testBuildRuralPropertySearchQuery_PaginationAndCapping() {
+    void testBuildRuralPropertySearchQuery_PaginationAndCapping() {
         RuralPropertySearchCriteria criteria = RuralPropertySearchCriteria.builder()
                 .userUuid("user-uuid-1")
                 .limit(250) // exceeds MAX_SEARCH_LIMIT (100)
@@ -78,7 +78,7 @@ public class UserPropertyQueryBuilderTest {
 
     @Test
     @DisplayName("Should use search pagination limits from FamilyConfiguration when configured")
-    public void testBuildRuralPropertySearchQuery_CustomConfiguration() {
+    void testBuildRuralPropertySearchQuery_CustomConfiguration() {
         org.upyog.family.config.FamilyConfiguration config = org.upyog.family.config.FamilyConfiguration.builder()
                 .assetSearchDefaultLimit(25)
                 .assetSearchMaxLimit(75)
@@ -97,7 +97,7 @@ public class UserPropertyQueryBuilderTest {
 
     @Test
     @DisplayName("Should build rural property search query with multiple user UUIDs and specific status")
-    public void testBuildRuralPropertySearchQuery_MultipleUsersAndInactiveStatus() {
+    void testBuildRuralPropertySearchQuery_MultipleUsersAndInactiveStatus() {
         RuralPropertySearchCriteria criteria = RuralPropertySearchCriteria.builder()
                 .userUuids(Arrays.asList("user-1", "user-2"))
                 .status("INACTIVE")
@@ -114,7 +114,7 @@ public class UserPropertyQueryBuilderTest {
 
     @Test
     @DisplayName("Should omit status filter when includeDeactivated is true or status is ALL")
-    public void testBuildRuralPropertySearchQuery_IncludeDeactivated() {
+    void testBuildRuralPropertySearchQuery_IncludeDeactivated() {
         RuralPropertySearchCriteria criteria = RuralPropertySearchCriteria.builder()
                 .propertyId("prop-id-123")
                 .includeDeactivated(true)
@@ -131,7 +131,7 @@ public class UserPropertyQueryBuilderTest {
 
     @Test
     @DisplayName("Should build rural property search query with propertyIds matching record id or property id")
-    public void testBuildRuralPropertySearchQuery_PropertyIds() {
+    void testBuildRuralPropertySearchQuery_PropertyIds() {
         RuralPropertySearchCriteria criteria = RuralPropertySearchCriteria.builder()
                 .propertyIds(Arrays.asList("prop-1", "prop-2"))
                 .build();
@@ -145,7 +145,7 @@ public class UserPropertyQueryBuilderTest {
 
     @Test
     @DisplayName("Should bind Gram Panchayat, Village Name, and Survey Number filters properly")
-    public void testBuildRuralPropertySearchQuery_LandholdingFilters() {
+    void testBuildRuralPropertySearchQuery_LandholdingFilters() {
         RuralPropertySearchCriteria criteria = RuralPropertySearchCriteria.builder()
                 .tenantId("pg.citya")
                 .gramPanchayat("Rampur")
@@ -168,7 +168,7 @@ public class UserPropertyQueryBuilderTest {
 
     @Test
     @DisplayName("Should provide correct SQL strings for property owner and status update queries")
-    public void testStaticQueries() {
+    void testStaticQueries() {
         assertEquals(UserPropertyQueryBuilder.UPDATE_PROPERTY_STATUS_SQL, queryBuilder.getUpdatePropertyStatusQuery());
         assertEquals(UserPropertyQueryBuilder.DEACTIVATE_PROPERTY_OWNERS_SQL, queryBuilder.getDeactivatePropertyOwnersQuery());
         assertEquals(UserPropertyQueryBuilder.SELECT_PROPERTY_OWNERS_BY_PROPERTY_IDS_SQL, queryBuilder.getSelectPropertyOwnersByPropertyIdsQuery());
@@ -178,7 +178,7 @@ public class UserPropertyQueryBuilderTest {
 
     @Test
     @DisplayName("Should build properties by user query with active status")
-    public void testBuildPropertiesByUserQuery_Active() {
+    void testBuildPropertiesByUserQuery_Active() {
         Map<String, Object> params = new HashMap<>();
         String sql = queryBuilder.buildPropertiesByUserQuery(true, params);
         assertNotNull(sql);
@@ -189,7 +189,7 @@ public class UserPropertyQueryBuilderTest {
 
     @Test
     @DisplayName("Should build properties by user query with inactive status")
-    public void testBuildPropertiesByUserQuery_Inactive() {
+    void testBuildPropertiesByUserQuery_Inactive() {
         Map<String, Object> params = new HashMap<>();
         String sql = queryBuilder.buildPropertiesByUserQuery(false, params);
         assertNotNull(sql);
@@ -200,7 +200,7 @@ public class UserPropertyQueryBuilderTest {
 
     @Test
     @DisplayName("Should build properties by user query without status filter when active is null")
-    public void testBuildPropertiesByUserQuery_AllStatus() {
+    void testBuildPropertiesByUserQuery_AllStatus() {
         Map<String, Object> params = new HashMap<>();
         String sql = queryBuilder.buildPropertiesByUserQuery(null, params);
         assertNotNull(sql);

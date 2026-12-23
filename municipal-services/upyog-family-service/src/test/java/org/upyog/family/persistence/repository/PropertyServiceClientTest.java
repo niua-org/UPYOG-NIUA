@@ -20,7 +20,7 @@ import static org.mockito.Mockito.when;
 /**
  * Unit tests validating property-services REST integration, response parsing, and owner mapping in {@link PropertyServiceClient}.
  */
-public class PropertyServiceClientTest {
+class PropertyServiceClientTest {
 
     private ServiceRequestRepository serviceRequestRepository;
     private FamilyConfiguration userConfiguration;

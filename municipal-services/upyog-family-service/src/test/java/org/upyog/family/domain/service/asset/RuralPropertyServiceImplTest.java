@@ -27,9 +27,9 @@ import java.util.Collections;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -45,7 +45,7 @@ import static org.mockito.Mockito.when;
  * @author UPYOG Team
  * @since 1.0.0
  */
-public class RuralPropertyServiceImplTest {
+class RuralPropertyServiceImplTest {
 
     private UserPropertyRepository propertyRepository;
     private UserClient userClient;
@@ -63,7 +63,7 @@ public class RuralPropertyServiceImplTest {
     private static final Long TEST_OPERATOR_ID = 50L;
 
     @BeforeEach
-    public void setUp() {
+    void setUp() {
         propertyRepository = mock(UserPropertyRepository.class);
         userClient = mock(UserClient.class);
         idGenRepository = mock(IdGenRepository.class);
@@ -128,7 +128,7 @@ public class RuralPropertyServiceImplTest {
 
     @Test
     @DisplayName("Should create rural property successfully when valid request is provided")
-    public void testCreateRuralProperty_Success() {
+    void testCreateRuralProperty_Success() {
         stubCitizenExists(TEST_USER_UUID);
 
         RuralPropertyDetail ruralDetail = RuralPropertyDetail.builder()
@@ -183,16 +183,16 @@ public class RuralPropertyServiceImplTest {
 
     @Test
     @DisplayName("Should generate rural property ID via IdGen when IdGenRepository is available")
-    public void testCreateRuralProperty_WithIdGen_GeneratesPropertyId() {
-        IdGenRepository idGenRepository = mock(IdGenRepository.class);
+    void testCreateRuralProperty_WithIdGen_GeneratesPropertyId() {
+        IdGenRepository idGenRepositoryMock = mock(IdGenRepository.class);
         RuralPropertyServiceImpl serviceWithIdGen = new RuralPropertyServiceImpl(
                 propertyRepository,
-                idGenRepository,
+                idGenRepositoryMock,
                 assetAuthorizationService
         );
 
         stubCitizenExists(TEST_USER_UUID);
-        when(idGenRepository.generateRuralPropertyId(any(RequestInfo.class), eq(TEST_TENANT_ID)))
+        when(idGenRepositoryMock.generateRuralPropertyId(any(RequestInfo.class), eq(TEST_TENANT_ID)))
                 .thenReturn("PG-RP-2026-11-16-000001");
 
         RuralPropertyDetail ruralDetail = RuralPropertyDetail.builder()
@@ -218,7 +218,7 @@ public class RuralPropertyServiceImplTest {
 
     @Test
     @DisplayName("Should throw CustomException when IdGen fails during property creation")
-    public void testCreateRuralProperty_IdGenFailure_ThrowsCustomException() {
+    void testCreateRuralProperty_IdGenFailure_ThrowsCustomException() {
         stubCitizenExists(TEST_USER_UUID);
         when(idGenRepository.generateRuralPropertyId(any(RequestInfo.class), eq(TEST_TENANT_ID)))
                 .thenThrow(new CustomException("IDGEN_ERROR", "IdGen connection refused"));
@@ -241,7 +241,7 @@ public class RuralPropertyServiceImplTest {
 
     @Test
     @DisplayName("Should deduplicate by existing propertyId when propertyId is explicitly provided")
-    public void testCreateRuralProperty_DeduplicationByPropertyId() {
+    void testCreateRuralProperty_DeduplicationByPropertyId() {
         stubCitizenExists(TEST_USER_UUID);
 
         String existingRecordId = "existing-prop-uuid-999";
@@ -280,7 +280,7 @@ public class RuralPropertyServiceImplTest {
 
     @Test
     @DisplayName("Should throw CustomException when userUuid is missing during creation")
-    public void testCreateRuralProperty_MissingUserUuid() {
+    void testCreateRuralProperty_MissingUserUuid() {
         RuralPropertyRequest request = RuralPropertyRequest.builder()
                 .requestInfo(createTestRequestInfo())
                 .tenantId(TEST_TENANT_ID)
@@ -293,7 +293,7 @@ public class RuralPropertyServiceImplTest {
 
     @Test
     @DisplayName("Should throw CustomException when citizen does not exist in eg_user")
-    public void testCreateRuralProperty_CitizenNotFound() {
+    void testCreateRuralProperty_CitizenNotFound() {
         when(userClient.searchUsersByUuids(any(), any())).thenReturn(Collections.emptyMap());
 
         RuralPropertyRequest request = RuralPropertyRequest.builder()
@@ -309,7 +309,7 @@ public class RuralPropertyServiceImplTest {
 
     @Test
     @DisplayName("Should throw CustomException when Gram Panchayat or Village Name is missing")
-    public void testCreateRuralProperty_MissingMandatoryRuralFields() {
+    void testCreateRuralProperty_MissingMandatoryRuralFields() {
         stubCitizenExists(TEST_USER_UUID);
 
         RuralPropertyRequest request = RuralPropertyRequest.builder()
@@ -325,7 +325,7 @@ public class RuralPropertyServiceImplTest {
 
     @Test
     @DisplayName("Should update existing rural property and enforce ownership boundary")
-    public void testUpdateRuralProperty_Success() {
+    void testUpdateRuralProperty_Success() {
         UserProperty existing = UserProperty.builder()
                 .id(TEST_PROPERTY_ID)
                 .userUuid(TEST_USER_UUID)
@@ -363,7 +363,7 @@ public class RuralPropertyServiceImplTest {
 
     @Test
     @DisplayName("Should reject update if property belongs to a different citizen")
-    public void testUpdateRuralProperty_UnauthorizedCrossUserAccess() {
+    void testUpdateRuralProperty_UnauthorizedCrossUserAccess() {
         UserProperty existing = UserProperty.builder()
                 .id(TEST_PROPERTY_ID)
                 .userUuid("different-citizen-uuid")
@@ -385,7 +385,7 @@ public class RuralPropertyServiceImplTest {
 
     @Test
     @DisplayName("Should search rural properties matching query filters")
-    public void testSearchRuralProperties_Success() {
+    void testSearchRuralProperties_Success() {
         RuralPropertySearchCriteria criteria = RuralPropertySearchCriteria.builder()
                 .userUuid(TEST_USER_UUID)
                 .tenantId(TEST_TENANT_ID)
@@ -409,7 +409,7 @@ public class RuralPropertyServiceImplTest {
 
     @Test
     @DisplayName("Should reject search when no query filters are specified")
-    public void testSearchRuralProperties_EmptyCriteria() {
+    void testSearchRuralProperties_EmptyCriteria() {
         RuralPropertySearchCriteria criteria = new RuralPropertySearchCriteria();
 
         CustomException ex = assertThrows(CustomException.class,
@@ -419,7 +419,7 @@ public class RuralPropertyServiceImplTest {
 
     @Test
     @DisplayName("Should soft-deactivate rural property and mark status as INACTIVE")
-    public void testDeleteRuralProperty_Success() {
+    void testDeleteRuralProperty_Success() {
         UserProperty existing = UserProperty.builder()
                 .id(TEST_PROPERTY_ID)
                 .userUuid(TEST_USER_UUID)
@@ -464,7 +464,7 @@ public class RuralPropertyServiceImplTest {
 
     @Test
     @DisplayName("Should reject deactivation when property belongs to a different citizen")
-    public void testDeactivateRuralProperty_UnauthorizedCrossUserAccess() {
+    void testDeactivateRuralProperty_UnauthorizedCrossUserAccess() {
         UserProperty existing = UserProperty.builder()
                 .id(TEST_PROPERTY_ID)
                 .userUuid("other-user-uuid")
@@ -480,7 +480,7 @@ public class RuralPropertyServiceImplTest {
 
     @Test
     @DisplayName("Should throw CustomException when userInfo is absent during creation")
-    public void testCreateRuralProperty_CallerMissing() {
+    void testCreateRuralProperty_CallerMissing() {
         stubCitizenExists(TEST_USER_UUID);
 
         RuralPropertyRequest request = RuralPropertyRequest.builder()
@@ -499,7 +499,7 @@ public class RuralPropertyServiceImplTest {
 
     @Test
     @DisplayName("Should throw CustomException when userInfo is absent during update")
-    public void testUpdateRuralProperty_CallerMissing() {
+    void testUpdateRuralProperty_CallerMissing() {
         UserProperty existing = UserProperty.builder()
                 .id(TEST_PROPERTY_ID)
                 .userUuid(TEST_USER_UUID)
@@ -519,7 +519,7 @@ public class RuralPropertyServiceImplTest {
 
     @Test
     @DisplayName("Should throw CustomException when userInfo is absent during deactivation")
-    public void testDeactivateRuralProperty_CallerMissing() {
+    void testDeactivateRuralProperty_CallerMissing() {
         UserProperty existing = UserProperty.builder()
                 .id(TEST_PROPERTY_ID)
                 .userUuid(TEST_USER_UUID)
@@ -533,7 +533,7 @@ public class RuralPropertyServiceImplTest {
 
     @Test
     @DisplayName("Should permit citizen to create own rural property")
-    public void testCreateRuralProperty_CitizenSelfAccess_Success() {
+    void testCreateRuralProperty_CitizenSelfAccess_Success() {
         stubCitizenExists(TEST_USER_UUID);
         when(idGenRepository.generateRuralPropertyId(any(), any())).thenReturn("PG-RP-2026-11-17-000001");
 
@@ -559,7 +559,7 @@ public class RuralPropertyServiceImplTest {
 
     @Test
     @DisplayName("Should permit Head of Family to create rural property for household member")
-    public void testCreateRuralProperty_HeadOfFamily_Success() {
+    void testCreateRuralProperty_HeadOfFamily_Success() {
         stubCitizenExists(TEST_MEMBER_UUID);
         stubHeadOfFamily(TEST_USER_UUID, TEST_MEMBER_UUID, true);
         when(idGenRepository.generateRuralPropertyId(any(), any())).thenReturn("PG-RP-2026-11-17-000002");
@@ -586,7 +586,7 @@ public class RuralPropertyServiceImplTest {
 
     @Test
     @DisplayName("Should reject rural property creation when citizen caller is NOT Head of Family")
-    public void testCreateRuralProperty_UnauthorizedCitizen_ThrowsException() {
+    void testCreateRuralProperty_UnauthorizedCitizen_ThrowsException() {
         stubHeadOfFamily(TEST_USER_UUID, "stranger-uuid", false);
 
         RuralPropertyRequest request = RuralPropertyRequest.builder()
@@ -602,7 +602,7 @@ public class RuralPropertyServiceImplTest {
 
     @Test
     @DisplayName("Should auto-scope unconstrained citizen rural property search to caller UUID")
-    public void testSearchRuralProperties_CitizenSelfSearch_AutoScoped() {
+    void testSearchRuralProperties_CitizenSelfSearch_AutoScoped() {
         RuralPropertySearchCriteria criteria = RuralPropertySearchCriteria.builder()
                 .tenantId(TEST_TENANT_ID)
                 .build();
@@ -621,7 +621,7 @@ public class RuralPropertyServiceImplTest {
 
     @Test
     @DisplayName("Should pass pagination limit and offset parameters to repository during rural property search")
-    public void testSearchRuralProperties_PaginationParametersPassed() {
+    void testSearchRuralProperties_PaginationParametersPassed() {
         RuralPropertySearchCriteria criteria = RuralPropertySearchCriteria.builder()
                 .userUuid(TEST_USER_UUID)
                 .tenantId(TEST_TENANT_ID)
@@ -644,7 +644,7 @@ public class RuralPropertyServiceImplTest {
 
     @Test
     @DisplayName("Should allow privileged employee caller to search rural properties without citizen userUuid scoping")
-    public void testSearchRuralProperties_EmployeeCaller_AllowedWithoutUserUuid() {
+    void testSearchRuralProperties_EmployeeCaller_AllowedWithoutUserUuid() {
         RuralPropertySearchCriteria criteria = RuralPropertySearchCriteria.builder()
                 .tenantId(TEST_TENANT_ID)
                 .gramPanchayat("Rampur")
@@ -662,7 +662,7 @@ public class RuralPropertyServiceImplTest {
 
     @Test
     @DisplayName("Should ignore client-supplied property record ID during create to prevent hijacking foreign records")
-    public void testCreateRuralProperty_IgnoresClientSuppliedId() {
+    void testCreateRuralProperty_IgnoresClientSuppliedId() {
         stubCitizenExists(TEST_USER_UUID);
         when(idGenRepository.generateRuralPropertyId(any(), any())).thenReturn("PG-RP-2026-11-17-000099");
 

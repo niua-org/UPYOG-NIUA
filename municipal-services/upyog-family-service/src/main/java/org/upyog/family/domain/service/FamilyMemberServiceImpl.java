@@ -458,7 +458,7 @@ public class FamilyMemberServiceImpl implements FamilyMemberService {
                 .map(FamilyMember::getUserUuid)
                 .filter(StringUtils::isNotBlank)
                 .distinct()
-                .collect(Collectors.toList());
+                .toList();
 
         if (allMemberUuids.isEmpty()) {
             return;

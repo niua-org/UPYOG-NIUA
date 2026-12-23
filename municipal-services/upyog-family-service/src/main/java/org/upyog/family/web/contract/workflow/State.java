@@ -47,7 +47,7 @@ public class State {
 
     @Size(max = 256)
     @JsonProperty("state")
-    private String state;
+    private String workflowState;
 
     @Size(max = 256)
     @JsonProperty("applicationStatus")

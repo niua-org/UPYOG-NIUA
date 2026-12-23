@@ -467,7 +467,7 @@ public class UserPropertyRepository {
         }
 
         // Hydrate co-owners for all retrieved properties
-        List<String> propertyIds = properties.stream().map(UserProperty::getId).collect(Collectors.toList());
+        List<String> propertyIds = properties.stream().map(UserProperty::getId).toList();
         Map<String, List<PropertyOwner>> ownersByProperty = fetchPropertyOwners(propertyIds);
 
         for (UserProperty prop : properties) {
@@ -610,7 +610,7 @@ public class UserPropertyRepository {
             return Collections.emptyList();
         }
 
-        List<String> propertyIds = properties.stream().map(UserProperty::getId).collect(Collectors.toList());
+        List<String> propertyIds = properties.stream().map(UserProperty::getId).toList();
         Map<String, List<PropertyOwner>> ownersByProperty = fetchPropertyOwners(propertyIds);
 
         for (UserProperty prop : properties) {
@@ -724,7 +724,7 @@ public class UserPropertyRepository {
                 return Collections.emptyMap();
             }
 
-            List<String> propertyIds = properties.stream().map(UserProperty::getId).collect(Collectors.toList());
+            List<String> propertyIds = properties.stream().map(UserProperty::getId).toList();
             Map<String, List<PropertyOwner>> ownersByProperty = fetchPropertyOwners(propertyIds);
 
             for (UserProperty prop : properties) {

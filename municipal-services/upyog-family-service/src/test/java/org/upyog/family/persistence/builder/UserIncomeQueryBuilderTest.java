@@ -22,13 +22,13 @@ import static org.mockito.Mockito.when;
  * @author UPYOG Team
  * @since 1.0.0
  */
-public class UserIncomeQueryBuilderTest {
+class UserIncomeQueryBuilderTest {
 
     private UserIncomeQueryBuilder queryBuilder;
     private FamilyConfiguration userConfiguration;
 
     @BeforeEach
-    public void setUp() {
+    void setUp() {
         userConfiguration = mock(FamilyConfiguration.class);
         when(userConfiguration.getAssetSearchDefaultLimit()).thenReturn(50);
         when(userConfiguration.getAssetSearchMaxLimit()).thenReturn(100);
@@ -38,7 +38,7 @@ public class UserIncomeQueryBuilderTest {
 
     @Test
     @DisplayName("Should build income by user query with active status filter")
-    public void testBuildIncomeByUserQuery_Active() {
+    void testBuildIncomeByUserQuery_Active() {
         String sql = queryBuilder.buildIncomeByUserQuery(true);
         assertNotNull(sql);
         assertTrue(sql.contains("WHERE i.user_uuid = :user_uuid"));
@@ -48,7 +48,7 @@ public class UserIncomeQueryBuilderTest {
 
     @Test
     @DisplayName("Should build income by user query with inactive status filter")
-    public void testBuildIncomeByUserQuery_Inactive() {
+    void testBuildIncomeByUserQuery_Inactive() {
         String sql = queryBuilder.buildIncomeByUserQuery(false);
         assertNotNull(sql);
         assertTrue(sql.contains("WHERE i.user_uuid = :user_uuid"));
@@ -58,7 +58,7 @@ public class UserIncomeQueryBuilderTest {
 
     @Test
     @DisplayName("Should build income by user query without status filter when active is null")
-    public void testBuildIncomeByUserQuery_AllStatus() {
+    void testBuildIncomeByUserQuery_AllStatus() {
         String sql = queryBuilder.buildIncomeByUserQuery(null);
         assertNotNull(sql);
         assertTrue(sql.contains("WHERE i.user_uuid = :user_uuid"));
@@ -68,14 +68,14 @@ public class UserIncomeQueryBuilderTest {
 
     @Test
     @DisplayName("Should return valid active income ID selection query")
-    public void testStaticQueries() {
+    void testStaticQueries() {
         assertNotNull(UserIncomeQueryBuilder.SELECT_ACTIVE_INCOME_ID_BY_USER_SQL);
         assertTrue(UserIncomeQueryBuilder.SELECT_ACTIVE_INCOME_ID_BY_USER_SQL.contains("FROM ug_user_income"));
     }
 
     @Test
     @DisplayName("Should build default active status search query with default limit and offset")
-    public void testBuildSearchQuery_DefaultLimitAndOffset() {
+    void testBuildSearchQuery_DefaultLimitAndOffset() {
         Map<String, Object> params = new HashMap<>();
         IncomeSearchCriteria criteria = IncomeSearchCriteria.builder()
                 .userUuid("user-uuid-001")
@@ -96,7 +96,7 @@ public class UserIncomeQueryBuilderTest {
 
     @Test
     @DisplayName("Should cap search limit to MAX_SEARCH_LIMIT when input exceeds cap")
-    public void testBuildSearchQuery_CapSearchLimit() {
+    void testBuildSearchQuery_CapSearchLimit() {
         Map<String, Object> params = new HashMap<>();
         IncomeSearchCriteria criteria = IncomeSearchCriteria.builder()
                 .userUuid("user-uuid-001")
@@ -113,7 +113,7 @@ public class UserIncomeQueryBuilderTest {
 
     @Test
     @DisplayName("Should use income search pagination limits from FamilyConfiguration when configured")
-    public void testBuildSearchQuery_CustomConfiguration() {
+    void testBuildSearchQuery_CustomConfiguration() {
         org.upyog.family.config.FamilyConfiguration config = org.upyog.family.config.FamilyConfiguration.builder()
                 .assetSearchDefaultLimit(20)
                 .assetSearchMaxLimit(60)

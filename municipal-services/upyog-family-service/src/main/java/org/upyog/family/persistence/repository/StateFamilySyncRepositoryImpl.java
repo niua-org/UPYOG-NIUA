@@ -27,7 +27,6 @@ public class StateFamilySyncRepositoryImpl implements StateFamilySyncRepository 
 
     private final JdbcTemplate jdbcTemplate;
     private final ObjectMapper objectMapper;
-    private final StateFamilySyncQueryBuilder queryBuilder;
 
     // Dual-layer cache for fast sub-millisecond retrieval
     private final Map<String, StateFamily> cacheByReferenceId = new ConcurrentHashMap<>();
@@ -38,15 +37,12 @@ public class StateFamilySyncRepositoryImpl implements StateFamilySyncRepository 
      *
      * @param jdbcTemplate Spring JdbcTemplate for database query execution
      * @param objectMapper Jackson ObjectMapper for serializing and deserializing state family payloads
-     * @param queryBuilder SQL query builder holding state sync SQL templates
      */
     @Autowired
     public StateFamilySyncRepositoryImpl(JdbcTemplate jdbcTemplate,
-                                         ObjectMapper objectMapper,
-                                         StateFamilySyncQueryBuilder queryBuilder) {
+                                         ObjectMapper objectMapper) {
         this.jdbcTemplate = jdbcTemplate;
         this.objectMapper = objectMapper;
-        this.queryBuilder = queryBuilder;
     }
 
     /**

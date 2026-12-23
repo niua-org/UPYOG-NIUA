@@ -144,7 +144,7 @@ public class FamilyDashboardServiceImpl implements FamilyDashboardService {
         List<FamilyMember> activeMembers = members.stream()
                 .filter(m -> Boolean.TRUE.equals(m.getActive()))
                 .sorted((m1, m2) -> Boolean.compare(Boolean.TRUE.equals(m2.getIsHead()), Boolean.TRUE.equals(m1.getIsHead())))
-                .collect(Collectors.toList());
+                .toList();
         int activeCount = activeMembers.size();
         int verifiedCount = (int) members.stream()
                 .filter(m -> Boolean.TRUE.equals(m.getIsVerified()))

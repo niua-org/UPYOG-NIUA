@@ -205,7 +205,7 @@ public class IdGenRepositoryImpl implements IdGenRepository {
                     List<String> generatedIds = idResponses.stream()
                             .map(r -> (String) r.get("id"))
                             .filter(StringUtils::isNotBlank)
-                            .collect(Collectors.toList());
+                            .toList();
                     if (generatedIds.size() == count) {
                         log.info("[UPYOG-IDGEN-CLIENT] Successfully generated {} IDs for idName: {}", count, idName);
                         return generatedIds;

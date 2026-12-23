@@ -43,8 +43,11 @@ class MdmsFamilyConfigurationServiceImplTest {
     private ObjectMapper objectMapper;
     private MdmsFamilyConfigurationServiceImpl service;
 
+    private RequestInfo requestInfo;
+
     @BeforeEach
     void setUp() {
+        requestInfo = new RequestInfo();
         objectMapper = new ObjectMapper();
         org.mockito.Mockito.lenient().when(configuration.getMdmsHost()).thenReturn("http://localhost:8080");
         org.mockito.Mockito.lenient().when(configuration.getMdmsSearchPath()).thenReturn("/egov-mdms-service/v1/_search");
@@ -78,7 +81,7 @@ class MdmsFamilyConfigurationServiceImplTest {
 
         when(serviceRequestRepository.fetchResult(anyString(), any())).thenReturn(response);
 
-        FamilyConfig config = service.getActiveFamilyConfiguration(new RequestInfo(), "hr");
+        FamilyConfig config = service.getActiveFamilyConfiguration(requestInfo, "hr");
 
         assertNotNull(config);
         assertTrue(config.isFamilySupported());
@@ -87,7 +90,7 @@ class MdmsFamilyConfigurationServiceImplTest {
         assertEquals("STATE_REGISTRY", config.getFamilyType());
 
         // Subsequent call should hit cache and not serviceRequestRepository
-        FamilyConfig cached = service.getActiveFamilyConfiguration(new RequestInfo(), "hr");
+        FamilyConfig cached = service.getActiveFamilyConfiguration(requestInfo, "hr");
         assertEquals(config.getFamilyType(), cached.getFamilyType());
         verify(serviceRequestRepository, times(1)).fetchResult(anyString(), any());
     }
@@ -97,7 +100,7 @@ class MdmsFamilyConfigurationServiceImplTest {
     void testGetActiveFamilyConfiguration_FallbackDefault() {
         when(serviceRequestRepository.fetchResult(anyString(), any())).thenReturn(null);
 
-        FamilyConfig config = service.getActiveFamilyConfiguration(new RequestInfo(), "pg");
+        FamilyConfig config = service.getActiveFamilyConfiguration(requestInfo, "pg");
 
         assertNotNull(config);
         assertTrue(config.isFamilySupported());
@@ -111,12 +114,12 @@ class MdmsFamilyConfigurationServiceImplTest {
         when(serviceRequestRepository.fetchResult(anyString(), any())).thenReturn(null);
 
         // Native lifecycle operations should pass
-        assertDoesNotThrow(() -> service.validateUpyogNativeFamily(new RequestInfo(), "pg"));
-        assertDoesNotThrow(() -> service.validateFamilySupported(new RequestInfo(), "pg"));
+        assertDoesNotThrow(() -> service.validateUpyogNativeFamily(requestInfo, "pg"));
+        assertDoesNotThrow(() -> service.validateFamilySupported(requestInfo, "pg"));
 
         // State sync operations should be blocked
         CustomException ex = assertThrows(CustomException.class, () ->
-                service.validateStateRegistryFamily(new RequestInfo(), "pg"));
+                service.validateStateRegistryFamily(requestInfo, "pg"));
         assertEquals("OPERATION_NOT_ALLOWED", ex.getCode());
     }
 
@@ -142,12 +145,12 @@ class MdmsFamilyConfigurationServiceImplTest {
         when(serviceRequestRepository.fetchResult(anyString(), any())).thenReturn(response);
 
         // State wrapper actions should be allowed
-        assertDoesNotThrow(() -> service.validateStateRegistryFamily(new RequestInfo(), "hr"));
-        assertDoesNotThrow(() -> service.validateFamilySupported(new RequestInfo(), "hr"));
+        assertDoesNotThrow(() -> service.validateStateRegistryFamily(requestInfo, "hr"));
+        assertDoesNotThrow(() -> service.validateFamilySupported(requestInfo, "hr"));
 
         // Native lifecycle actions should be blocked
         CustomException ex = assertThrows(CustomException.class, () ->
-                service.validateUpyogNativeFamily(new RequestInfo(), "hr"));
+                service.validateUpyogNativeFamily(requestInfo, "hr"));
         assertEquals("OPERATION_NOT_ALLOWED", ex.getCode());
     }
 
@@ -173,15 +176,15 @@ class MdmsFamilyConfigurationServiceImplTest {
         when(serviceRequestRepository.fetchResult(anyString(), any())).thenReturn(response);
 
         CustomException ex1 = assertThrows(CustomException.class, () ->
-                service.validateFamilySupported(new RequestInfo(), "ul"));
+                service.validateFamilySupported(requestInfo, "ul"));
         assertEquals("FAMILY_NOT_SUPPORTED", ex1.getCode());
 
         CustomException ex2 = assertThrows(CustomException.class, () ->
-                service.validateUpyogNativeFamily(new RequestInfo(), "ul"));
+                service.validateUpyogNativeFamily(requestInfo, "ul"));
         assertEquals("FAMILY_NOT_SUPPORTED", ex2.getCode());
 
         CustomException ex3 = assertThrows(CustomException.class, () ->
-                service.validateStateRegistryFamily(new RequestInfo(), "ul"));
+                service.validateStateRegistryFamily(requestInfo, "ul"));
         assertEquals("FAMILY_NOT_SUPPORTED", ex3.getCode());
     }
 }

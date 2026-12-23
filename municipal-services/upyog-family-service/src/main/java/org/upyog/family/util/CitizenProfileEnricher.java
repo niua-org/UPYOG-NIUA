@@ -7,6 +7,7 @@ import org.upyog.family.web.contract.CitizenProfile;
 import org.upyog.family.web.contract.Family;
 import org.upyog.family.web.contract.FamilyMember;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -41,13 +42,13 @@ public final class CitizenProfileEnricher {
             return;
         }
 
-        List<String> allMemberUuids = families.stream()
+        List<String> allMemberUuids = new ArrayList<>(families.stream()
                 .filter(f -> f.getMembers() != null)
                 .flatMap(f -> f.getMembers().stream())
                 .map(FamilyMember::getUserUuid)
                 .filter(StringUtils::isNotBlank)
                 .distinct()
-                .collect(Collectors.toList());
+                .toList());
 
         for (Family f : families) {
             if (StringUtils.isNotBlank(f.getHeadUserUuid()) && !allMemberUuids.contains(f.getHeadUserUuid())) {

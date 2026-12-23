@@ -62,7 +62,7 @@ public class FamilyDocumentRepository {
                 .filter(StringUtils::isNotBlank)
                 .map(String::trim)
                 .distinct()
-                .collect(Collectors.toList());
+                .toList();
         if (uniqueIds.isEmpty()) {
             return Collections.emptyMap();
         }

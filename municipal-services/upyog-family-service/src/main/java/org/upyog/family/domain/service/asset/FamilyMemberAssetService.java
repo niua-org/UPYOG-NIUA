@@ -147,14 +147,14 @@ public class FamilyMemberAssetService {
                 .map(FamilyMember::getUserUuid)
                 .filter(StringUtils::isNotBlank)
                 .distinct()
-                .collect(Collectors.toList());
+                .toList();
         List<String> memberIds = families.stream()
                 .filter(f -> f != null && f.getMembers() != null)
                 .flatMap(f -> f.getMembers().stream())
                 .map(this::resolveMemberKey)
                 .filter(StringUtils::isNotBlank)
                 .distinct()
-                .collect(Collectors.toList());
+                .toList();
         if (memberIds.isEmpty()) {
             throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
                     FamilyConstants.MSG_MEMBER_ID_REQUIRED_FOR_HYDRATION);
@@ -200,19 +200,19 @@ public class FamilyMemberAssetService {
                     if (!CollectionUtils.isEmpty(dbProps)) {
                         member.setProperties(dbProps.stream()
                                 .map(p -> toContractProperty(p, hydratedDocs))
-                                .collect(Collectors.toList()));
+                                .toList());
                     }
                     List<UserIncome> dbIncomes = incomesByUser.get(uuid);
                     if (!CollectionUtils.isEmpty(dbIncomes)) {
                         member.setIncomes(dbIncomes.stream()
                                 .map(inc -> toContractIncome(inc, hydratedDocs))
-                                .collect(Collectors.toList()));
+                                .toList());
                     }
                     List<UserVehicle> dbVehicles = vehiclesByUser.get(uuid);
                     if (!CollectionUtils.isEmpty(dbVehicles)) {
                         member.setVehicles(dbVehicles.stream()
                                 .map(v -> toContractVehicle(v, hydratedDocs))
-                                .collect(Collectors.toList()));
+                                .toList());
                     }
                 }
                 String memberKey = resolveMemberKey(member);
@@ -253,7 +253,7 @@ public class FamilyMemberAssetService {
         List<FamilyDocument> deathDocs = member.getDocuments().stream()
                 .filter(d -> d != null && FamilyConstants.DOC_OWNER_DEATH_CERT.equalsIgnoreCase(d.getOwnerType())
                         && StringUtils.isNotBlank(d.getFilestoreId()))
-                .collect(Collectors.toList());
+                .toList();
         if (deathDocs.isEmpty()) {
             return;
         }
@@ -527,7 +527,7 @@ public class FamilyMemberAssetService {
         });
         vehiclesByUser.values().stream().flatMap(List::stream)
                 .map(UserVehicle::getRcDocId).filter(StringUtils::isNotBlank).forEach(docIds::add);
-        List<String> uniqueIds = docIds.stream().distinct().collect(Collectors.toList());
+        List<String> uniqueIds = docIds.stream().distinct().toList();
         if (uniqueIds.isEmpty()) {
             return Collections.emptyMap();
         }

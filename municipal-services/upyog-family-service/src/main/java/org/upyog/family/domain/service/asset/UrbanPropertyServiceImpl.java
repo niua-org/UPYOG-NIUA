@@ -326,7 +326,7 @@ public class UrbanPropertyServiceImpl implements UrbanPropertyService {
                         && StringUtils.isNotBlank(u))
                 .map(row -> String.valueOf(row.get(AssetConstants.JSON_KEY_USER_UUID)))
                 .distinct()
-                .collect(java.util.stream.Collectors.toList());
+                .toList();
         if (uuidsToFetch.isEmpty()) {
             return;
         }

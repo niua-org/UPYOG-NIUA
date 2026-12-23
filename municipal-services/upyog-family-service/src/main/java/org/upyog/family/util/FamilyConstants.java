@@ -55,8 +55,9 @@ public final class FamilyConstants {
      * @deprecated In accordance with MDMS taxonomy (#356), {@code HEAD} relationship is deactivated
      *             and {@code SELF} is used for Head of Family. Retained for backwards compatibility.
      */
-    @Deprecated
+    @Deprecated(since = "1.0.0", forRemoval = true)
     public static final String RELATIONSHIP_HEAD = "HEAD";
+    public static final String RELATIONSHIP_MEMBER = "MEMBER";
     public static final String RELATIONSHIP_SPOUSE = "SPOUSE";
     public static final String RELATIONSHIP_SON = "SON";
     public static final String RELATIONSHIP_DAUGHTER = "DAUGHTER";
@@ -119,8 +120,8 @@ public final class FamilyConstants {
     public static final String MDMS_ACTIVE_FILTER = "[?(@.active==true)]";
 
     public static final String VOTER_ID_REGEX = "^[A-Z]{3}[0-9]{7}$";
-    public static final String AADHAAR_UIDAI_REGEX = "^[2-9][0-9]{11}$";
-    public static final String AADHAAR_TWELVE_DIGIT_REGEX = "^[0-9]{12}$";
+    public static final String AADHAAR_UIDAI_REGEX = "^[2-9]\\d{11}$";
+    public static final String AADHAAR_TWELVE_DIGIT_REGEX = "^\\d{12}$";
     public static final String AADHAAR_MASKED_PREFIX = "XXXXXXXX";
     public static final String MARITAL_STATUS_DIVORCED = "DIVORCED";
     public static final String MARITAL_STATUS_UNMARRIED = "UNMARRIED";
@@ -414,4 +415,10 @@ public final class FamilyConstants {
     public static final String MSG_USER_CLIENT_UNAVAILABLE_FOR_CONSENT = "User verification client is unavailable for validating property consent";
     public static final String MSG_CITIZEN_NOT_HEAD_OF_FAMILY = "Citizen is not verified as Head of Family or does not have an active family record";
     public static final String MSG_MEMBER_ID_REQUIRED_FOR_HYDRATION = "Every family member must have a valid memberId for member detail lookup.";
+    public static final String MSG_AADHAAR_NUMBER_MANDATORY = "Aadhaar number is mandatory";
+    public static final String MSG_AUTHENTICATED_CALLER_REQUIRED = "Authenticated caller info is required";
+    public static final String MSG_INVALID_AADHAAR_FORMAT = "Invalid Aadhaar number format. Expected 12 digits.";
+    public static final String DEFAULT_STATE_LEVEL_TENANT = "pg";
+    public static final String MSG_CITIZEN_VERIFIED_AS_HOF = "Citizen is verified as Head of Family";
+    public static final String MSG_APPLICANT_ALREADY_IN_ACTIVE_FAMILY_PREFIX = "Applicant already belongs to active family: ";
 }

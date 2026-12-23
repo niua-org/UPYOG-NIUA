@@ -43,8 +43,11 @@ class FamilyMasterDataServiceImplTest {
     @InjectMocks
     private FamilyMasterDataServiceImpl masterDataService;
 
+    private RequestInfo requestInfo;
+
     @BeforeEach
     void setUp() {
+        requestInfo = new RequestInfo();
         lenient().when(configuration.getMdmsHost()).thenReturn("https://upyog.niua.org");
         lenient().when(configuration.getMdmsSearchPath()).thenReturn("/egov-mdms-service/v1/_search");
         lenient().when(configuration.getMdmsFamilyModule()).thenReturn("Family");
@@ -78,7 +81,7 @@ class FamilyMasterDataServiceImplTest {
 
         when(serviceRequestRepository.fetchResult(anyString(), any())).thenReturn(response);
 
-        Set<String> result = masterDataService.getAllowedRelationships(new RequestInfo(), "pg.citya");
+        Set<String> result = masterDataService.getAllowedRelationships(requestInfo, "pg.citya");
 
         assertNotNull(result);
         assertEquals(3, result.size());
@@ -105,7 +108,7 @@ class FamilyMasterDataServiceImplTest {
 
         when(serviceRequestRepository.fetchResult(anyString(), any())).thenReturn(response);
 
-        assertDoesNotThrow(() -> masterDataService.validateRelationship(new RequestInfo(), "pg.citya", "HEAD"));
+        assertDoesNotThrow(() -> masterDataService.validateRelationship(requestInfo, "pg.citya", "HEAD"));
     }
 
     @Test
@@ -127,7 +130,7 @@ class FamilyMasterDataServiceImplTest {
         when(serviceRequestRepository.fetchResult(anyString(), any())).thenReturn(response);
 
         CustomException ex = assertThrows(CustomException.class, () ->
-                masterDataService.validateRelationship(new RequestInfo(), "pg.citya", "NEIGHBOR"));
+                masterDataService.validateRelationship(requestInfo, "pg.citya", "NEIGHBOR"));
         assertEquals(FamilyConstants.ERROR_INVALID_RELATIONSHIP, ex.getCode());
     }
 
@@ -136,7 +139,7 @@ class FamilyMasterDataServiceImplTest {
     void getAllowedRelationships_FallbackOnException() {
         when(serviceRequestRepository.fetchResult(anyString(), any())).thenThrow(new RuntimeException("Connection timed out"));
 
-        Set<String> result = masterDataService.getAllowedRelationships(new RequestInfo(), "pg.citya");
+        Set<String> result = masterDataService.getAllowedRelationships(requestInfo, "pg.citya");
 
         assertNotNull(result);
         assertTrue(result.isEmpty());
@@ -164,11 +167,11 @@ class FamilyMasterDataServiceImplTest {
 
         when(serviceRequestRepository.fetchResult(anyString(), any())).thenReturn(response);
 
-        assertDoesNotThrow(() -> masterDataService.validateCategory(new RequestInfo(), "pg.citya", "GENERAL"));
-        assertDoesNotThrow(() -> masterDataService.validateCategory(new RequestInfo(), "pg.citya", "OBC"));
+        assertDoesNotThrow(() -> masterDataService.validateCategory(requestInfo, "pg.citya", "GENERAL"));
+        assertDoesNotThrow(() -> masterDataService.validateCategory(requestInfo, "pg.citya", "OBC"));
 
         CustomException ex = assertThrows(CustomException.class, () ->
-                masterDataService.validateCategory(new RequestInfo(), "pg.citya", "INVALID_CAT"));
+                masterDataService.validateCategory(requestInfo, "pg.citya", "INVALID_CAT"));
         assertEquals(FamilyConstants.ERROR_INVALID_CATEGORY, ex.getCode());
     }
 
@@ -194,11 +197,11 @@ class FamilyMasterDataServiceImplTest {
 
         when(serviceRequestRepository.fetchResult(anyString(), any())).thenReturn(response);
 
-        assertDoesNotThrow(() -> masterDataService.validateOccupation(new RequestInfo(), "pg.citya", "SALARIED"));
-        assertDoesNotThrow(() -> masterDataService.validateOccupation(new RequestInfo(), "pg.citya", "BUSINESS"));
+        assertDoesNotThrow(() -> masterDataService.validateOccupation(requestInfo, "pg.citya", "SALARIED"));
+        assertDoesNotThrow(() -> masterDataService.validateOccupation(requestInfo, "pg.citya", "BUSINESS"));
 
         CustomException ex = assertThrows(CustomException.class, () ->
-                masterDataService.validateOccupation(new RequestInfo(), "pg.citya", "ASTRONAUT_INVALID"));
+                masterDataService.validateOccupation(requestInfo, "pg.citya", "ASTRONAUT_INVALID"));
         assertEquals(FamilyConstants.ERROR_INVALID_REQUEST, ex.getCode());
     }
 
@@ -222,16 +225,16 @@ class FamilyMasterDataServiceImplTest {
 
         when(serviceRequestRepository.fetchResult(anyString(), any())).thenReturn(response);
 
-        assertDoesNotThrow(() -> masterDataService.validateIncomeSource(new RequestInfo(), "pg.citya", "SALARIED"));
-        assertDoesNotThrow(() -> masterDataService.validateIncomeSource(new RequestInfo(), "pg.citya", "AGRICULTURE"));
-        assertDoesNotThrow(() -> masterDataService.validateIncomeSource(new RequestInfo(), "pg.citya", "DAILY_WAGER"));
-        assertDoesNotThrow(() -> masterDataService.validateIncomeSource(new RequestInfo(), "pg.citya", "CATTLE"));
-        assertDoesNotThrow(() -> masterDataService.validateIncomeSource(new RequestInfo(), "pg.citya", "GOVT_PENSION"));
-        assertDoesNotThrow(() -> masterDataService.validateIncomeSource(new RequestInfo(), "pg.citya", "HONORARIUM"));
-        assertDoesNotThrow(() -> masterDataService.validateIncomeSource(new RequestInfo(), "pg.citya", "INTEREST"));
+        assertDoesNotThrow(() -> masterDataService.validateIncomeSource(requestInfo, "pg.citya", "SALARIED"));
+        assertDoesNotThrow(() -> masterDataService.validateIncomeSource(requestInfo, "pg.citya", "AGRICULTURE"));
+        assertDoesNotThrow(() -> masterDataService.validateIncomeSource(requestInfo, "pg.citya", "DAILY_WAGER"));
+        assertDoesNotThrow(() -> masterDataService.validateIncomeSource(requestInfo, "pg.citya", "CATTLE"));
+        assertDoesNotThrow(() -> masterDataService.validateIncomeSource(requestInfo, "pg.citya", "GOVT_PENSION"));
+        assertDoesNotThrow(() -> masterDataService.validateIncomeSource(requestInfo, "pg.citya", "HONORARIUM"));
+        assertDoesNotThrow(() -> masterDataService.validateIncomeSource(requestInfo, "pg.citya", "INTEREST"));
 
         CustomException ex = assertThrows(CustomException.class, () ->
-                masterDataService.validateIncomeSource(new RequestInfo(), "pg.citya", "INVALID_SOURCE"));
+                masterDataService.validateIncomeSource(requestInfo, "pg.citya", "INVALID_SOURCE"));
         assertEquals(FamilyConstants.ERROR_INVALID_REQUEST, ex.getCode());
     }
 
@@ -257,11 +260,11 @@ class FamilyMasterDataServiceImplTest {
 
         when(serviceRequestRepository.fetchResult(anyString(), any())).thenReturn(response);
 
-        assertDoesNotThrow(() -> masterDataService.validatePropertyType(new RequestInfo(), "pg.citya", "RESIDENTIAL"));
-        assertDoesNotThrow(() -> masterDataService.validatePropertyType(new RequestInfo(), "pg.citya", "BUILTUP.SHAREDPROPERTY"));
+        assertDoesNotThrow(() -> masterDataService.validatePropertyType(requestInfo, "pg.citya", "RESIDENTIAL"));
+        assertDoesNotThrow(() -> masterDataService.validatePropertyType(requestInfo, "pg.citya", "BUILTUP.SHAREDPROPERTY"));
 
         CustomException ex = assertThrows(CustomException.class, () ->
-                masterDataService.validatePropertyType(new RequestInfo(), "pg.citya", "SPACE_STATION_INVALID"));
+                masterDataService.validatePropertyType(requestInfo, "pg.citya", "SPACE_STATION_INVALID"));
         assertEquals(FamilyConstants.ERROR_INVALID_REQUEST, ex.getCode());
     }
 
@@ -287,11 +290,11 @@ class FamilyMasterDataServiceImplTest {
 
         when(serviceRequestRepository.fetchResult(anyString(), any())).thenReturn(response);
 
-        assertDoesNotThrow(() -> masterDataService.validatePropertyUsage(new RequestInfo(), "pg.citya", "SELF_OCCUPIED"));
-        assertDoesNotThrow(() -> masterDataService.validatePropertyUsage(new RequestInfo(), "pg.citya", "RENTED"));
+        assertDoesNotThrow(() -> masterDataService.validatePropertyUsage(requestInfo, "pg.citya", "SELF_OCCUPIED"));
+        assertDoesNotThrow(() -> masterDataService.validatePropertyUsage(requestInfo, "pg.citya", "RENTED"));
 
         CustomException ex = assertThrows(CustomException.class, () ->
-                masterDataService.validatePropertyUsage(new RequestInfo(), "pg.citya", "UNKNOWN_USAGE"));
+                masterDataService.validatePropertyUsage(requestInfo, "pg.citya", "UNKNOWN_USAGE"));
         assertEquals(FamilyConstants.ERROR_INVALID_REQUEST, ex.getCode());
     }
 
@@ -308,11 +311,11 @@ class FamilyMasterDataServiceImplTest {
                 .thenThrow(new RuntimeException("MDMS temporary outage"))
                 .thenReturn(createValidRelationshipResponse("SELF", "SPOUSE"));
 
-        Set<String> firstAttempt = masterDataService.getAllowedRelationships(new RequestInfo(), "pg.citya");
+        Set<String> firstAttempt = masterDataService.getAllowedRelationships(requestInfo, "pg.citya");
         assertTrue(firstAttempt.isEmpty());
 
         // Second call immediately succeeds because the empty failure was NOT cached
-        Set<String> secondAttempt = masterDataService.getAllowedRelationships(new RequestInfo(), "pg.citya");
+        Set<String> secondAttempt = masterDataService.getAllowedRelationships(requestInfo, "pg.citya");
         assertNotNull(secondAttempt);
         assertEquals(2, secondAttempt.size());
         assertTrue(secondAttempt.contains("SELF"));
@@ -330,14 +333,14 @@ class FamilyMasterDataServiceImplTest {
         when(serviceRequestRepository.fetchResult(anyString(), any()))
                 .thenReturn(createValidRelationshipResponse("SELF", "SON"));
 
-        Set<String> initial = masterDataService.getAllowedRelationships(new RequestInfo(), "pg.citya");
+        Set<String> initial = masterDataService.getAllowedRelationships(requestInfo, "pg.citya");
         assertEquals(2, initial.size());
 
         // Next refresh fails
         when(serviceRequestRepository.fetchResult(anyString(), any()))
                 .thenThrow(new RuntimeException("Network timeout"));
 
-        Set<String> refreshed = masterDataService.refreshCache(new RequestInfo(), "pg.citya");
+        Set<String> refreshed = masterDataService.refreshCache(requestInfo, "pg.citya");
         // Must retain previous valid cached relationships rather than returning/caching empty
         assertEquals(2, refreshed.size());
         assertTrue(refreshed.contains("SELF"));
@@ -369,7 +372,7 @@ class FamilyMasterDataServiceImplTest {
 
         when(serviceRequestRepository.fetchResult(anyString(), any())).thenReturn(response);
 
-        Set<String> result = masterDataService.getAllowedOwnershipTypes(new RequestInfo(), "pg.citya");
+        Set<String> result = masterDataService.getAllowedOwnershipTypes(requestInfo, "pg.citya");
 
         assertNotNull(result);
         assertEquals(3, result.size());
@@ -402,9 +405,9 @@ class FamilyMasterDataServiceImplTest {
 
         when(serviceRequestRepository.fetchResult(anyString(), any())).thenReturn(response);
 
-        assertDoesNotThrow(() -> masterDataService.validateOwnershipType(new RequestInfo(), "pg.citya", "INDIVIDUAL"));
-        assertDoesNotThrow(() -> masterDataService.validateOwnershipType(new RequestInfo(), "pg.citya", "JOINT"));
-        assertDoesNotThrow(() -> masterDataService.validateOwnershipType(new RequestInfo(), "pg.citya", "ORGANISATION"));
+        assertDoesNotThrow(() -> masterDataService.validateOwnershipType(requestInfo, "pg.citya", "INDIVIDUAL"));
+        assertDoesNotThrow(() -> masterDataService.validateOwnershipType(requestInfo, "pg.citya", "JOINT"));
+        assertDoesNotThrow(() -> masterDataService.validateOwnershipType(requestInfo, "pg.citya", "ORGANISATION"));
     }
 
     @Test
@@ -426,7 +429,7 @@ class FamilyMasterDataServiceImplTest {
         when(serviceRequestRepository.fetchResult(anyString(), any())).thenReturn(response);
 
         CustomException ex = assertThrows(CustomException.class, () ->
-                masterDataService.validateOwnershipType(new RequestInfo(), "pg.citya", "INSTITUTION"));
+                masterDataService.validateOwnershipType(requestInfo, "pg.citya", "INSTITUTION"));
         assertEquals(FamilyConstants.ERROR_INVALID_REQUEST, ex.getCode());
     }
 
@@ -449,11 +452,11 @@ class FamilyMasterDataServiceImplTest {
         when(serviceRequestRepository.fetchResult(anyString(), any())).thenReturn(response);
 
         CustomException ex = assertThrows(CustomException.class, () ->
-                masterDataService.validateOwnershipType(new RequestInfo(), "pg.citya", "INDIVIDUAL.SINGLEOWNER"));
+                masterDataService.validateOwnershipType(requestInfo, "pg.citya", "INDIVIDUAL.SINGLEOWNER"));
         assertEquals(FamilyConstants.ERROR_INVALID_REQUEST, ex.getCode());
 
         CustomException ex2 = assertThrows(CustomException.class, () ->
-                masterDataService.validateOwnershipType(new RequestInfo(), "pg.citya", "INSTITUTIONALPRIVATE"));
+                masterDataService.validateOwnershipType(requestInfo, "pg.citya", "INSTITUTIONALPRIVATE"));
         assertEquals(FamilyConstants.ERROR_INVALID_REQUEST, ex2.getCode());
     }
 
@@ -463,7 +466,7 @@ class FamilyMasterDataServiceImplTest {
         when(serviceRequestRepository.fetchResult(anyString(), any())).thenReturn(Collections.emptyMap());
 
         CustomException ex = assertThrows(CustomException.class, () ->
-                masterDataService.validateOwnershipType(new RequestInfo(), "pg.cityb", "INDIVIDUAL"));
+                masterDataService.validateOwnershipType(requestInfo, "pg.cityb", "INDIVIDUAL"));
         assertEquals(FamilyConstants.ERROR_INVALID_REQUEST, ex.getCode());
         assertTrue(ex.getMessage().contains(FamilyConstants.MSG_PROPERTY_OWNERSHIP_TYPE_NOT_CONFIGURED));
     }
@@ -474,7 +477,7 @@ class FamilyMasterDataServiceImplTest {
         when(serviceRequestRepository.fetchResult(anyString(), any())).thenReturn(Collections.emptyMap());
 
         CustomException ex = assertThrows(CustomException.class, () ->
-                masterDataService.getAllowedOwnershipTypes(new RequestInfo(), "pg.cityc"));
+                masterDataService.getAllowedOwnershipTypes(requestInfo, "pg.cityc"));
         assertEquals(FamilyConstants.ERROR_INVALID_REQUEST, ex.getCode());
         assertTrue(ex.getMessage().contains(FamilyConstants.MSG_PROPERTY_OWNERSHIP_TYPE_NOT_CONFIGURED));
     }
@@ -483,7 +486,7 @@ class FamilyMasterDataServiceImplTest {
     @DisplayName("validateOwnershipType should throw CustomException when ownershipType is blank")
     void validateOwnershipType_BlankFails() {
         CustomException ex = assertThrows(CustomException.class, () ->
-                masterDataService.validateOwnershipType(new RequestInfo(), "pg.citya", "   "));
+                masterDataService.validateOwnershipType(requestInfo, "pg.citya", "   "));
         assertEquals(FamilyConstants.ERROR_INVALID_REQUEST, ex.getCode());
         assertEquals(FamilyConstants.MSG_PROPERTY_OWNERSHIP_TYPE_MANDATORY, ex.getMessage());
     }
@@ -498,7 +501,7 @@ class FamilyMasterDataServiceImplTest {
         when(configuration.getMdmsHost()).thenReturn(null);
 
         CustomException ex = assertThrows(CustomException.class, () ->
-                masterDataService.getAllowedCategories(new RequestInfo(), "pg.citya"));
+                masterDataService.getAllowedCategories(requestInfo, "pg.citya"));
         assertEquals(FamilyConstants.ERROR_INVALID_REQUEST, ex.getCode());
     }
 
@@ -508,7 +511,7 @@ class FamilyMasterDataServiceImplTest {
         when(configuration.getRelationshipCacheTtl()).thenReturn(null);
 
         CustomException ex = assertThrows(CustomException.class, () ->
-                masterDataService.getAllowedOwnershipTypes(new RequestInfo(), "pg.citya"));
+                masterDataService.getAllowedOwnershipTypes(requestInfo, "pg.citya"));
         assertEquals(FamilyConstants.ERROR_INVALID_REQUEST, ex.getCode());
         assertEquals(FamilyConstants.MSG_RELATIONSHIP_CACHE_TTL_NOT_CONFIGURED, ex.getMessage());
     }
@@ -519,7 +522,7 @@ class FamilyMasterDataServiceImplTest {
         when(configuration.getRelationshipCacheTtl()).thenReturn(null);
 
         CustomException ex = assertThrows(CustomException.class, () ->
-                masterDataService.getAllowedRelationships(new RequestInfo(), "pg.citya"));
+                masterDataService.getAllowedRelationships(requestInfo, "pg.citya"));
         assertEquals(FamilyConstants.ERROR_INVALID_REQUEST, ex.getCode());
         assertEquals(FamilyConstants.MSG_RELATIONSHIP_CACHE_TTL_NOT_CONFIGURED, ex.getMessage());
     }

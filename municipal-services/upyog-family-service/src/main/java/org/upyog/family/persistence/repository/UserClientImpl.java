@@ -635,22 +635,26 @@ public class UserClientImpl implements UserClient {
         try {
             return Long.parseLong(text);
         } catch (NumberFormatException ignored) {
+            // not epoch millis; try date patterns below
         }
         for (DateTimeFormatter fmt : new DateTimeFormatter[]{DateTimeFormatter.ISO_LOCAL_DATE, DMY_DATE_FORMAT}) {
             try {
                 return LocalDate.parse(text, fmt).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli();
             } catch (Exception ignored) {
+                // try next supported date pattern
             }
         }
         for (DateTimeFormatter fmt : new DateTimeFormatter[]{DMY_DATETIME_FORMAT, YMD_DATETIME_FORMAT}) {
             try {
                 return LocalDateTime.parse(text, fmt).toInstant(ZoneOffset.UTC).toEpochMilli();
             } catch (Exception ignored) {
+                // try next supported datetime pattern
             }
         }
         try {
             return Instant.parse(text).toEpochMilli();
         } catch (Exception ignored) {
+            // unparseable timestamp representation
             return null;
         }
     }

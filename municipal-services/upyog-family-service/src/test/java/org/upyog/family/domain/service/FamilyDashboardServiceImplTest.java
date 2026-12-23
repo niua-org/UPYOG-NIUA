@@ -23,7 +23,6 @@ import org.upyog.family.web.contract.FamilyDashboardResponse;
 import org.upyog.family.web.contract.FamilyDocument;
 import org.upyog.family.web.contract.FamilyLineage;
 import org.upyog.family.web.contract.FamilyMember;
-import org.upyog.family.web.contract.FamilySearchCriteria;
 import org.upyog.family.web.contract.UserDocument;
 import org.upyog.family.web.contract.UserIncomeDetail;
 import org.upyog.family.web.contract.UserProperty;
@@ -214,7 +213,7 @@ class FamilyDashboardServiceImplTest {
         assertEquals("Head Of Family", head.getName());
         assertEquals(FamilyConstants.RELATIONSHIP_SELF, head.getRelationshipWithHead());
         assertNull(head.getId());
-        org.junit.jupiter.api.Assertions.assertTrue(Boolean.TRUE.equals(head.getIsHead()));
+        assertEquals(Boolean.TRUE, head.getIsHead());
 
         // Second member is the father
         FamilyMember father = response.getDashboard().getActiveMembers().get(1);

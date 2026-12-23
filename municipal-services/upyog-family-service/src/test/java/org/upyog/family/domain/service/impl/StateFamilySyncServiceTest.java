@@ -1,7 +1,6 @@
 package org.upyog.family.domain.service.impl;
 
 import org.egov.common.contract.request.RequestInfo;
-import org.egov.tracer.model.CustomException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -9,7 +8,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.upyog.family.domain.model.FamilyStatus;
-import org.upyog.family.domain.model.MemberStatus;
 import org.upyog.family.persistence.repository.FamilyRepository;
 import org.upyog.family.persistence.repository.StateFamilySyncRepository;
 import org.upyog.family.util.ResponseInfoFactory;
@@ -30,7 +28,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-public class StateFamilySyncServiceTest {
+class StateFamilySyncServiceTest {
 
     @Mock
     private StateFamilySyncRepository stateFamilySyncRepository;
@@ -44,7 +42,7 @@ public class StateFamilySyncServiceTest {
     private StateFamilySyncServiceImpl stateFamilySyncService;
 
     @BeforeEach
-    public void setUp() {
+    void setUp() {
         stateFamilySyncService = new StateFamilySyncServiceImpl(
                 stateFamilySyncRepository, familyRepository, responseInfoFactory
         );
@@ -85,7 +83,7 @@ public class StateFamilySyncServiceTest {
 
     @Test
     @DisplayName("Should sync state family and return referenceId with masked identifiers")
-    public void testSyncStateFamily_Success() {
+    void testSyncStateFamily_Success() {
         StateFamily stateFamily = buildStateFamily();
         StateFamilySyncRequest request = StateFamilySyncRequest.builder()
                 .requestInfo(new RequestInfo())
@@ -109,7 +107,7 @@ public class StateFamilySyncServiceTest {
 
     @Test
     @DisplayName("Should retrieve staged state family for Family Found screen")
-    public void testGetStateFamily_Success() {
+    void testGetStateFamily_Success() {
         StateFamily stateFamily = buildStateFamily();
         when(stateFamilySyncRepository.findByReferenceId("REF-123")).thenReturn(stateFamily);
 
@@ -123,7 +121,7 @@ public class StateFamilySyncServiceTest {
 
     @Test
     @DisplayName("JIT: Should create new Family when family does not exist in UPYOG")
-    public void testJitProvision_WhenFamilyDoesNotExist_CreatesFamily() {
+    void testJitProvision_WhenFamilyDoesNotExist_CreatesFamily() {
         StateFamily stateFamily = buildStateFamily();
         when(familyRepository.search(any())).thenReturn(Collections.emptyList());
         when(stateFamilySyncRepository.findByReferenceId("REF-123")).thenReturn(stateFamily);
@@ -154,7 +152,7 @@ public class StateFamilySyncServiceTest {
 
     @Test
     @DisplayName("JIT: Should map member to existing Family when family already exists in UPYOG")
-    public void testJitProvision_WhenFamilyExists_MapsMember() {
+    void testJitProvision_WhenFamilyExists_MapsMember() {
         Family existingFamily = Family.builder()
                 .id("fam-uuid-1")
                 .familyId("HR-2020-12342356")
