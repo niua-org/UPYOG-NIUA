@@ -1,5 +1,11 @@
 export default {
   en_IN: {
+    SV_ADDRESS_LANDMARK_REQUIRED: "Enter a landmark to continue.",
+    SV_ADDRESS_STREET_NAME_REQUIRED: "Enter a street name to continue.",
+    STREET_NAME: "Street Name",
+    SV_NO_APPLICATION_FOUND: "No Application Found",
+    APPROVALPENDING: "Approval pending",
+    CITIZENACTIONREQUIRED: "Citizen action required",
     COMMON_NEXT: "Next",
     CS_COMMON_BACK: "Back",
     CS_COMMON_CLOSE: "Close",
@@ -92,6 +98,12 @@ export default {
     SV_VERIFY_CITIZEN: "Verify Citizen",
   },
   hi_IN: {
+    SV_ADDRESS_LANDMARK_REQUIRED: "जारी रखने के लिए पहचान चिह्न दर्ज करें।",
+    SV_ADDRESS_STREET_NAME_REQUIRED: "जारी रखने के लिए सड़क का नाम दर्ज करें।",
+    STREET_NAME: "सड़क का नाम",
+    SV_NO_APPLICATION_FOUND: "कोई आवेदन नहीं मिला",
+    APPROVALPENDING: "अनुमोदन लंबित है",
+    CITIZENACTIONREQUIRED: "नागरिक की कार्रवाई आवश्यक है",
     COMMON_NEXT: "अगला",
     CS_COMMON_BACK: "वापस",
     CS_COMMON_CLOSE: "बंद करें",
@@ -184,6 +196,12 @@ export default {
     SV_VERIFY_CITIZEN: "नागरिक का सत्यापन करें",
   },
   pa_IN: {
+    SV_ADDRESS_LANDMARK_REQUIRED: "ਜਾਰੀ ਰੱਖਣ ਲਈ ਨੇੜਲੀ ਪਛਾਣ ਦਰਜ ਕਰੋ।",
+    SV_ADDRESS_STREET_NAME_REQUIRED: "ਜਾਰੀ ਰੱਖਣ ਲਈ ਗਲੀ ਦਾ ਨਾਮ ਦਰਜ ਕਰੋ।",
+    STREET_NAME: "ਗਲੀ ਦਾ ਨਾਮ",
+    SV_NO_APPLICATION_FOUND: "ਕੋਈ ਅਰਜ਼ੀ ਨਹੀਂ ਮਿਲੀ",
+    APPROVALPENDING: "ਮਨਜ਼ੂਰੀ ਬਾਕੀ ਹੈ",
+    CITIZENACTIONREQUIRED: "ਨਾਗਰਿਕ ਦੀ ਕਾਰਵਾਈ ਲੋੜੀਂਦੀ ਹੈ",
     COMMON_NEXT: "ਅੱਗੇ",
     CS_COMMON_BACK: "ਪਿੱਛੇ",
     CS_COMMON_CLOSE: "ਬੰਦ ਕਰੋ",

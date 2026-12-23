@@ -456,6 +456,7 @@ const SVAdrressDetails = ({ t, config, onSelect, userType, formData, editdata, p
           onSelect={goNext}
           onSkip={onSkip}
           t={t}
+          cardStyle={{ border: "1px solid #D6D5D4", borderRadius: "8px" }}
           isDisabled={!city || !houseNo || !locality || !addressline1 || !addressline2 || !pincode || !landmark.trim() || !streetName.trim()}
         >
           <div className="sv-booking-fields sv-booking-address-fields">

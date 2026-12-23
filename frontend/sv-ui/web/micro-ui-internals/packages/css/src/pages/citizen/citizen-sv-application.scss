@@ -1210,38 +1210,80 @@ body:has(.sv-citizen-map-overlay) .pac-container {
 .sv-details-download {
   position: relative;
 
-  summary {
-    padding: 10px 16px;
-    border-radius: 6px;
-    background: var(--sv-flow-accent);
-    color: #fff;
-    font-weight: 700;
-    cursor: pointer;
+  .sv-details-download-trigger {
+    margin: 0;
+    padding: 0;
+
+    .multilink-link-button {
+      margin: 0;
+      color: inherit;
+    }
+
+    button {
+      padding: 10px 16px;
+      border-radius: 6px;
+      background: var(--sv-flow-accent);
+      color: #fff;
+      font-weight: 700;
+    }
   }
 
-  ul {
+  .sv-details-download-options {
     position: absolute;
     z-index: 2;
     inset-inline-end: 0;
+    width: max-content;
     min-width: min(230px, 75vw);
+    max-width: 75vw;
     margin: 6px 0 0;
     padding: 4px;
     border: 1px solid var(--sv-flow-border);
     border-radius: 8px;
     background: var(--sv-flow-surface);
     box-shadow: 0 6px 16px rgb(40 38 45 / 12%);
-    list-style: none;
+
+    .multilink-option {
+      padding: 0;
+    }
+
+    button {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 4px;
+      color: var(--sv-flow-accent);
+      text-align: start;
+
+      &:hover, &:focus-visible {
+        background: var(--sv-flow-subtle);
+      }
+    }
+  }
+}
+
+.sv-citizen-details.sv-review {
+  .sv-citizen-details-header .h1 {
+    margin: 0;
+    font-weight: 700;
   }
 
-  button {
-    width: 100%;
-    padding: 10px 12px;
-    border-radius: 4px;
-    color: var(--sv-flow-accent);
-    text-align: start;
+  .sv-review-card:is(.card, .employeeCard) {
+    margin: 0;
 
-    &:hover, &:focus-visible {
-      background: var(--sv-flow-subtle);
+    &:not(.sv-review-body) {
+      padding: 0;
+    }
+  }
+
+  > .sv-application-back {
+    min-height: auto;
+    padding: 0;
+    border: 0;
+    background: transparent;
+
+    h2 {
+      margin: 0;
+      color: inherit;
+      font: inherit;
     }
   }
 }
@@ -2223,6 +2265,10 @@ body:has(.sv-citizen-map-overlay) .pac-container {
     }
   }
 
+  .sv-saved-address-new-form {
+    margin-bottom: 16px;
+  }
+
   .sv-saved-address-options {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 245px), 1fr));
@@ -2437,4 +2483,168 @@ body:has(.sv-citizen-map-overlay) .pac-container {
   border-radius: 8px;
   background: #e7f2ed;
   color: #295846;
+}
+.sv-booking-document.sv-document-field {
+  margin-bottom: 24px;
+
+  .sv-document-label {
+    width: 100%;
+    white-space: normal;
+  }
+
+  .sv-document-select {
+    width: 100%;
+  }
+
+  &.sv-document-field-employee {
+    .sv-document-label {
+      width: 30%;
+    }
+
+    .sv-document-select {
+      width: 50%;
+    }
+
+    .sv-booking-document-upload {
+      margin-left: 30%;
+    }
+  }
+}
+
+.sv-special-standalone {
+  margin-top: 10px;
+  padding: 20px 10px 10px;
+  border: solid #f3f3f3;
+  border-radius: 5px;
+  background: #fafafa;
+}
+
+.sv-special-input:not(.sv-special-enrollment),
+.sv-special-enrollment input {
+  width: 100%;
+}
+
+.sv-special-input-narrow:not(.sv-special-enrollment),
+.sv-special-enrollment.sv-special-input-narrow input {
+  width: 50%;
+}
+
+.sv-booking-scheme-fields .sv-special-input .options-card {
+  max-height: 315px;
+  overflow-y: auto;
+}
+
+.sv-special-upload {
+  margin-bottom: 10px;
+
+  &.sv-special-upload-narrow {
+    margin-right: 50%;
+  }
+}
+
+.sv-special-upload-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sv-special-add {
+  display: flex;
+  margin-top: 10px;
+  padding-bottom: 15px;
+  color: #ff8c00;
+
+  button {
+    padding-top: 10px;
+  }
+}
+
+.application-details-content {
+  position: relative;
+
+  :is(.application-details-subheading, .application-details-heading) {
+    margin-bottom: 16px;
+    font-size: 24px;
+  }
+
+  :is(.application-details-heading, .application-details-timeline-heading) {
+    margin-top: 32px;
+    margin-bottom: 16px;
+  }
+
+  .application-details-table {
+    width: 63%;
+    border-collapse: collapse;
+    table-layout: fixed;
+
+    &, th, td {
+      border: 1px solid #000;
+    }
+
+    th {
+      padding: 10px 10px 10px 0;
+    }
+
+    td {
+      padding-top: 20px;
+    }
+
+    .application-details-file-cell {
+      vertical-align: middle;
+    }
+
+    .application-details-value-cell {
+      text-align: center;
+    }
+  }
+
+  .application-details-files {
+    display: flex;
+    gap: 5px;
+  }
+
+  .application-details-file-link {
+    display: inline-block;
+    margin-right: 5px;
+    cursor: pointer;
+
+    svg {
+      width: 35px;
+      height: 35px;
+      // PDFSvg supplies these defaults inline.
+      background: transparent !important;
+      padding: 0 !important;
+      box-shadow: none !important;
+      border-radius: 0 !important;
+    }
+  }
+
+  .application-details-link {
+    color: #a82227;
+  }
+
+  .application-details-redirect {
+    padding: 10px 0;
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 24px;
+  }
+  .application-details-wrap-row > :is(h2, .value) {
+    word-break: break-all;
+  }
+
+  .application-details-emphasized-row > :is(h2, .value) {
+    font-weight: bold;
+    font-style: italic;
+  }
+
+  .application-details-regular-row > :is(h2, .value) {
+    font-weight: normal;
+    font-style: normal;
+  }
+}
+
+.sv-document-field .upload-file > input[type="file"] {
+  // UploadFile sets the hit area width inline.
+  width: 280px !important;
 }

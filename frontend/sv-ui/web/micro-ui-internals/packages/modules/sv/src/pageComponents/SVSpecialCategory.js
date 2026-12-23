@@ -17,7 +17,7 @@ const SVSpecialCategory = ({ t, config, onSelect, userType, formData, editdata, 
   const user = Digit.UserService.getUser().info;
   const convertToObject = (String) => String ? { i18nKey: String, code: String, value: String } : null;
   const [ownerCategory, setownerCategory] = useState(formData?.specialCategoryData?.ownerCategory || convertToObject(previousData?.disabilityStatus || editdata?.disabilityStatus) || "");
-  const inputStyles = { width: !config.inAccordion && user.type === "EMPLOYEE" ? "50%" : "100%" };
+  const narrowFields = !config.inAccordion && user.type === "EMPLOYEE";
   const [file, setFile] = useState(null);
   const filteredDraftDocument = previousData?.documentDetails?.find((item) => item?.documentType?.includes(ownerCategory?.code));
   const filteredDocument = editdata?.documentDetails?.find((item) => item?.documentType?.includes(ownerCategory?.code));
@@ -457,17 +457,7 @@ const SVSpecialCategory = ({ t, config, onSelect, userType, formData, editdata, 
         >
           <div>
             <div
-              className="sv-booking-field-group"
-              style={config.inAccordion ? undefined : {
-                border: "solid",
-                borderRadius: "5px",
-                padding: "10px",
-                paddingTop: "20px",
-                marginTop: "10px",
-                borderColor: "#f3f3f3",
-                background: "#FAFAFA",
-                width: inputStyles,
-              }}
+              className={config.inAccordion ? "sv-booking-field-group" : "sv-booking-field-group sv-special-standalone"}
             >
               <div className="sv-booking-category-control">
                 <CardLabel>{`${t("SV_CATEGORY")}`} <span className="astericColor">*</span></CardLabel>
@@ -478,7 +468,7 @@ const SVSpecialCategory = ({ t, config, onSelect, userType, formData, editdata, 
                   rules={{ required: t("CORE_COMMON_REQUIRED_ERRMSG") }}
                   render={({ field }) => (
                     <Dropdown
-                      className="form-field"
+                      className={`form-field sv-special-input${narrowFields ? " sv-special-input-narrow" : ""}`}
                       selected={ownerCategory}
                       disable={config.inAccordion && isUploading}
                       select={(category) => {
@@ -489,7 +479,6 @@ const SVSpecialCategory = ({ t, config, onSelect, userType, formData, editdata, 
                         setownerCategory(category);
                       }}
                       option={specialcategory}
-                      style={inputStyles}
                       optionKey="i18nKey"
                       t={t}
                       placeholder={"Select"}
@@ -525,7 +514,7 @@ const SVSpecialCategory = ({ t, config, onSelect, userType, formData, editdata, 
                   )}
                 </div>
               ) : (
-                <div className="field" style={{ marginRight: !config.inAccordion && user?.type === "EMPLOYEE" ? "50%" : null, marginBottom: "10px" }}>
+                <div className={`field sv-special-upload${narrowFields ? " sv-special-upload-narrow" : ""}`}>
                   <UploadFile
                     onUpload={handleFileUpload}
                     onDelete={() => {
@@ -533,7 +522,7 @@ const SVSpecialCategory = ({ t, config, onSelect, userType, formData, editdata, 
                     }}
                     id={"SV"}
                     message={isUploading ? (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <div className="sv-special-upload-row">
                         <LoadingSpinner />
                         <span>Uploading...</span>
                       </div>
@@ -560,17 +549,7 @@ const SVSpecialCategory = ({ t, config, onSelect, userType, formData, editdata, 
                 return (
                   <div
                     key={`${item}-${index}`}
-                    className={config.inAccordion ? "sv-booking-scheme" : "sv-booking-field-group"}
-                    style={config.inAccordion ? undefined : {
-                      border: "solid",
-                      borderRadius: "5px",
-                      padding: "10px",
-                      paddingTop: "20px",
-                      marginTop: "10px",
-                      borderColor: "#f3f3f3",
-                      background: "#FAFAFA",
-                      width: inputStyles,
-                    }}
+                    className={config.inAccordion ? "sv-booking-scheme" : "sv-booking-field-group sv-special-standalone"}
                   >
                     {beneficiaryList.length > 1 && (
                       <div className="sv-booking-scheme-actions">
@@ -588,11 +567,9 @@ const SVSpecialCategory = ({ t, config, onSelect, userType, formData, editdata, 
                           rules={{ required: t("CORE_COMMON_REQUIRED_ERRMSG") }}
                           render={({ field }) => (
                             <Dropdown
-                              className="form-field"
+                              className={`form-field sv-special-input${narrowFields ? " sv-special-input-narrow" : ""}`}
                               selected={convertToObject(beneficiaryList[index]?.schemeName)}
                               select={(e) => selectbeneficiary(index, e)}
-                              style={inputStyles}
-                              optionCardStyles={{ overflowY: "auto", maxHeight: "315px" }}
                               option={schemes_data}
                               optionKey="i18nKey"
                               t={t}
@@ -604,6 +581,7 @@ const SVSpecialCategory = ({ t, config, onSelect, userType, formData, editdata, 
                       <div className="sv-booking-field">
                         <CardLabel>{`${t("SV_ENROLLMENT_APPLICATION_NUMBER")}`}</CardLabel>
                         <TextInput
+                          className={`sv-special-enrollment sv-special-input${narrowFields ? " sv-special-input-narrow" : ""}`}
                           t={t}
                           type={"text"}
                           isMandatory={false}
@@ -611,7 +589,6 @@ const SVSpecialCategory = ({ t, config, onSelect, userType, formData, editdata, 
                           name="enrollmentId"
                           value={beneficiaryList[index]?.enrollmentId}
                           onChange={(e) => selectenrollment(index, e)}
-                          style={inputStyles}
                           ValidationRequired={false}
                           {...(validation = {
                             isRequired: false,
@@ -628,8 +605,8 @@ const SVSpecialCategory = ({ t, config, onSelect, userType, formData, editdata, 
 
             </section>
             {!config.inAccordion && (
-              <div className="astericColor" style={{ display: "flex", paddingBottom: "15px", color: "#FF8C00", marginTop: "10px" }}>
-                <button type="button" style={{ paddingTop: "10px" }} onClick={() => handleAdd()}>
+              <div className="astericColor sv-special-add">
+                <button type="button" onClick={() => handleAdd()}>
                   {`${t("SV_ADD_ANOTHER_BENEFICIARY")}`}
                 </button>
               </div>
