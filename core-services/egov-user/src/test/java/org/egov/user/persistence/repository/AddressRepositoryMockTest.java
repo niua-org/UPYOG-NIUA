@@ -40,7 +40,8 @@ class AddressRepositoryMockTest {
 
     @BeforeEach
     void setUp() {
-        repository = new AddressRepository(namedParameterJdbcTemplate, jdbcTemplate, addressQueryBuilder);
+        repository = new AddressRepository(namedParameterJdbcTemplate, jdbcTemplate, addressQueryBuilder,
+                new com.fasterxml.jackson.databind.ObjectMapper());
     }
 
     @Test
@@ -127,5 +128,28 @@ class AddressRepositoryMockTest {
         assertThat(mapped).isNotNull();
         assertThat(mapped.getAdditionalInfo()).isInstanceOf(Map.class);
         assertThat((Map<String, Object>) mapped.getAdditionalInfo()).containsEntry("zone", "North");
+    }
+
+    @Test
+    void createAddressV2_whenAdditionalInfoNotSerializable_throwsCustomException() {
+        Object unserializable = new Object() {
+            @SuppressWarnings("unused")
+            public Object getSelf() {
+                return this;
+            }
+        };
+        Address address = Address.builder()
+                .type(AddressType.PERMANENT)
+                .address("Street 1")
+                .city("City")
+                .pinCode("123456")
+                .userUuid("user-uuid-1")
+                .additionalInfo(unserializable)
+                .build();
+        when(jdbcTemplate.queryForObject(eq(AddressQueryBuilder.SELECT_NEXT_SEQUENCE), eq(Long.class))).thenReturn(1002L);
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> repository.createAddressV2(address, 1L, "pb"))
+                .isInstanceOf(org.egov.tracer.model.CustomException.class)
+                .hasFieldOrPropertyWithValue("code", "INVALID_ADDITIONAL_INFO");
     }
 }

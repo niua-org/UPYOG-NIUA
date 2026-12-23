@@ -126,6 +126,7 @@ public class AddressServiceImpl implements AddressService {
 
         // Validate Section 8 mandatory address fields
         address.validateMandatoryAddressFields();
+        address.validateAdditionalInfo();
 
         // Validate Address Type against UPYOG MDMS / application.properties master data
         if (addressMasterDataService != null) {
@@ -171,6 +172,9 @@ public class AddressServiceImpl implements AddressService {
                     if (existing.getType() == address.getType()) {
                         log.info("[ADDRESS-SERVICE] Active address of type PERMANENT already exists for userUuid: {}. Soft-versioning to new record.",
                                 resolvedUuid);
+                        if (address.getAdditionalInfo() == null && existing.getAdditionalInfo() != null) {
+                            address.setAdditionalInfo(existing.getAdditionalInfo());
+                        }
                         addressRepository.updateAddressV2(existing.getId(), userId, UserConstants.ADDRESS_INACTIVE_STATUS);
                     }
                 }
@@ -258,6 +262,7 @@ public class AddressServiceImpl implements AddressService {
         Address existingDecrypted = decryptAddress(existing);
         // Enforce Section 8 non-editable address fields (City, Locality, House Number, Pin Code)
         address.validateNonEditableAddressFields(existingDecrypted);
+        address.validateAdditionalInfo();
 
         // Validate Address Type against UPYOG MDMS / application.properties master data if provided
         if (addressMasterDataService != null && (address.getType() != null || StringUtils.isNotBlank(address.getAddressType()))) {
@@ -270,6 +275,11 @@ public class AddressServiceImpl implements AddressService {
         // Preserve existing address proof if not provided in update request
         if (StringUtils.isBlank(address.getFilestoreId()) && StringUtils.isNotBlank(existing.getFilestoreId())) {
             address.setFilestoreId(existing.getFilestoreId());
+        }
+
+        // Preserve existing additionalInfo when omitted (null); an explicit empty object {} clears it
+        if (address.getAdditionalInfo() == null && existingDecrypted != null) {
+            address.setAdditionalInfo(existingDecrypted.getAdditionalInfo());
         }
 
         // Validate attached address proof filestoreId if provided

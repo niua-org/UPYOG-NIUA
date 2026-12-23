@@ -2,7 +2,10 @@ package org.egov.user.domain.model;
 
 
 import java.util.Collections;
+import java.util.List;
+import java.util.Map;
 
+import org.egov.tracer.model.CustomException;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -57,6 +60,23 @@ public class AddressTest {
 
     private String multiplyCharacter(int count, String character) {
         return String.join("", Collections.nCopies(count, character));
+    }
+
+    @Test
+    public void test_validateAdditionalInfo_allowsValidMapWithinLimits() {
+        Address address = Address.builder()
+                .additionalInfo(Map.of("wing", "A", "meta", Map.of("floor", 2)))
+                .build();
+        assertDoesNotThrow(() -> address.validateAdditionalInfo());
+    }
+
+    @Test
+    public void test_validateAdditionalInfo_rejectsNonObject() {
+        Address address = Address.builder()
+                .additionalInfo(List.of("a", "b"))
+                .build();
+        CustomException ex = assertThrows(CustomException.class, address::validateAdditionalInfo);
+        assertEquals("INVALID_ADDITIONAL_INFO", ex.getCode());
     }
 
 }

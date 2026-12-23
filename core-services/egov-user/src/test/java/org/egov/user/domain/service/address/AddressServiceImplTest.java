@@ -251,6 +251,175 @@ class AddressServiceImplTest {
         verify(addressRepository).updateAddressV2(50L, 10L, UserConstants.ADDRESS_INACTIVE_STATUS);
     }
 
+    @Test
+    void updateAddress_whenAdditionalInfoOmittedAndOtherFieldChanges_preservesExistingAdditionalInfo() throws Exception {
+        Address existing = validAddress();
+        existing.setId(50L);
+        existing.setUserId(10L);
+        existing.setUserUuid("citizen-uuid");
+        existing.setVersion(0L);
+        existing.setAdditionalInfo(Map.of("wing", "A"));
+
+        Address incoming = validAddress();
+        incoming.setId(50L);
+        incoming.setLandmark("Near New Park");
+        incoming.setAdditionalInfo(null);
+
+        Address saved = validAddress();
+        saved.setId(51L);
+        saved.setUserId(10L);
+        saved.setUserUuid("citizen-uuid");
+        saved.setVersion(1L);
+        saved.setLandmark("Near New Park");
+        saved.setAdditionalInfo(Map.of("wing", "A"));
+
+        AddressRequest request = AddressRequest.builder()
+                .requestInfo(new RequestInfo())
+                .uuid("citizen-uuid")
+                .address(incoming)
+                .build();
+
+        when(addressRepository.getAddressV2(any(AddressSearchCriteria.class))).thenReturn(List.of(existing));
+        when(userRepository.getTenantIdByUserId(10L)).thenReturn("pb.amritsar");
+        when(encryptionDecryptionUtil.decryptObject(any(), eq(UserConstants.USER_ADDRESS_ENCRYPTION_KEY), eq(Address.class), any()))
+                .thenAnswer(inv -> inv.getArgument(0));
+        when(encryptionDecryptionUtil.encryptObject(any(Address.class), eq(UserConstants.USER_ADDRESS_ENCRYPTION_KEY), eq(Address.class)))
+                .thenAnswer(inv -> inv.getArgument(0));
+        when(addressRepository.createAddressV2(any(Address.class), eq(10L), eq("pb.amritsar"))).thenReturn(saved);
+
+        Address result = service.updateAddress(request);
+
+        assertThat(result.getAdditionalInfo()).isEqualTo(Map.of("wing", "A"));
+        verify(addressRepository).createAddressV2(
+                org.mockito.ArgumentMatchers.argThat(addr -> Map.of("wing", "A").equals(addr.getAdditionalInfo())),
+                eq(10L),
+                eq("pb.amritsar"));
+    }
+
+    @Test
+    void updateAddress_whenAdditionalInfoOmittedAndAllFieldsUnchanged_rejectsAsDuplicate() throws Exception {
+        Address existing = validAddress();
+        existing.setId(50L);
+        existing.setUserId(10L);
+        existing.setUserUuid("citizen-uuid");
+        existing.setVersion(0L);
+        existing.setAdditionalInfo(Map.of("wing", "A"));
+
+        Address incoming = validAddress();
+        incoming.setId(50L);
+        incoming.setAdditionalInfo(null);
+
+        AddressRequest request = AddressRequest.builder()
+                .requestInfo(new RequestInfo())
+                .uuid("citizen-uuid")
+                .address(incoming)
+                .build();
+
+        when(addressRepository.getAddressV2(any(AddressSearchCriteria.class))).thenReturn(List.of(existing));
+        when(userRepository.getTenantIdByUserId(10L)).thenReturn("pb.amritsar");
+        when(encryptionDecryptionUtil.decryptObject(any(), eq(UserConstants.USER_ADDRESS_ENCRYPTION_KEY), eq(Address.class), any()))
+                .thenAnswer(inv -> inv.getArgument(0));
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.updateAddress(request))
+                .isInstanceOf(CustomException.class)
+                .hasFieldOrPropertyWithValue("code", UserConstants.ERROR_DUPLICATE_ADDRESS);
+
+        verify(addressRepository, never()).updateAddressV2(org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.anyString());
+        verify(addressRepository, never()).createAddressV2(any(), org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.anyString());
+    }
+
+    @Test
+    void updateAddress_whenAdditionalInfoIsEmptyMap_clearsStoredMetadata() throws Exception {
+        Address existing = validAddress();
+        existing.setId(50L);
+        existing.setUserId(10L);
+        existing.setUserUuid("citizen-uuid");
+        existing.setVersion(0L);
+        existing.setAdditionalInfo(Map.of("wing", "A"));
+
+        Address incoming = validAddress();
+        incoming.setId(50L);
+        incoming.setAdditionalInfo(Collections.emptyMap());
+
+        Address saved = validAddress();
+        saved.setId(51L);
+        saved.setUserId(10L);
+        saved.setUserUuid("citizen-uuid");
+        saved.setVersion(1L);
+        saved.setAdditionalInfo(Collections.emptyMap());
+
+        AddressRequest request = AddressRequest.builder()
+                .requestInfo(new RequestInfo())
+                .uuid("citizen-uuid")
+                .address(incoming)
+                .build();
+
+        when(addressRepository.getAddressV2(any(AddressSearchCriteria.class))).thenReturn(List.of(existing));
+        when(userRepository.getTenantIdByUserId(10L)).thenReturn("pb.amritsar");
+        when(encryptionDecryptionUtil.decryptObject(any(), eq(UserConstants.USER_ADDRESS_ENCRYPTION_KEY), eq(Address.class), any()))
+                .thenAnswer(inv -> inv.getArgument(0));
+        when(encryptionDecryptionUtil.encryptObject(any(Address.class), eq(UserConstants.USER_ADDRESS_ENCRYPTION_KEY), eq(Address.class)))
+                .thenAnswer(inv -> inv.getArgument(0));
+        when(addressRepository.createAddressV2(any(Address.class), eq(10L), eq("pb.amritsar"))).thenReturn(saved);
+
+        Address result = service.updateAddress(request);
+
+        assertThat(result.getAdditionalInfo()).isEqualTo(Collections.emptyMap());
+        verify(addressRepository).createAddressV2(
+                org.mockito.ArgumentMatchers.argThat(addr -> Collections.emptyMap().equals(addr.getAdditionalInfo())),
+                eq(10L),
+                eq("pb.amritsar"));
+    }
+
+    @Test
+    void createAddress_whenReplacingPermanentAndAdditionalInfoOmitted_preservesExistingAdditionalInfo() throws Exception {
+        Address existingPermanent = validAddress();
+        existingPermanent.setId(40L);
+        existingPermanent.setUserId(10L);
+        existingPermanent.setType(AddressType.PERMANENT);
+        existingPermanent.setAddressType("PERMANENT");
+        existingPermanent.setAdditionalInfo(Map.of("wing", "A"));
+
+        Address incoming = validAddress();
+        incoming.setType(AddressType.PERMANENT);
+        incoming.setAddressType("PERMANENT");
+        incoming.setHouseNumber("Flat 505");
+        incoming.setAdditionalInfo(null);
+
+        Address saved = validAddress();
+        saved.setId(41L);
+        saved.setUserId(10L);
+        saved.setUserUuid("citizen-uuid");
+        saved.setType(AddressType.PERMANENT);
+        saved.setAddressType("PERMANENT");
+        saved.setHouseNumber("Flat 505");
+        saved.setAdditionalInfo(Map.of("wing", "A"));
+
+        AddressRequest request = AddressRequest.builder()
+                .requestInfo(new RequestInfo())
+                .uuid("citizen-uuid")
+                .address(incoming)
+                .build();
+
+        when(userRepository.getUserIdByUuid("citizen-uuid")).thenReturn(10L);
+        when(userRepository.getTenantIdByUserId(10L)).thenReturn("pb.amritsar");
+        when(addressRepository.getAddressV2(any(AddressSearchCriteria.class))).thenReturn(List.of(existingPermanent));
+        when(encryptionDecryptionUtil.decryptObject(any(), eq(UserConstants.USER_ADDRESS_ENCRYPTION_KEY), eq(Address.class), any()))
+                .thenAnswer(inv -> inv.getArgument(0));
+        when(encryptionDecryptionUtil.encryptObject(any(Address.class), eq(UserConstants.USER_ADDRESS_ENCRYPTION_KEY), eq(Address.class)))
+                .thenAnswer(inv -> inv.getArgument(0));
+        when(addressRepository.createAddressV2(any(Address.class), eq(10L), eq("pb.amritsar"))).thenReturn(saved);
+
+        Address result = service.createAddress(request);
+
+        assertThat(result.getAdditionalInfo()).isEqualTo(Map.of("wing", "A"));
+        verify(addressRepository).updateAddressV2(40L, 10L, UserConstants.ADDRESS_INACTIVE_STATUS);
+        verify(addressRepository).createAddressV2(
+                org.mockito.ArgumentMatchers.argThat(addr -> Map.of("wing", "A").equals(addr.getAdditionalInfo())),
+                eq(10L),
+                eq("pb.amritsar"));
+    }
+
     private static Address validAddress() {
         return Address.builder()
                 .city("Amritsar")

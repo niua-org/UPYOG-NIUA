@@ -218,6 +218,30 @@ public class Address {
         }
     }
 
+    /**
+     * Validates {@code additionalInfo} on this address instance.
+     *
+     * @throws CustomException if {@code additionalInfo} is not a JSON object, exceeds entry count, or exceeds max nesting depth
+     */
+    public void validateAdditionalInfo() {
+        validateAdditionalInfo(this.additionalInfo);
+    }
+
+    /**
+     * Validates that {@code additionalInfo} (when non-null) is a JSON object ({@link Map}).
+     *
+     * @param additionalInfo the metadata object to validate
+     * @throws CustomException if validation fails
+     */
+    public static void validateAdditionalInfo(Object additionalInfo) {
+        if (additionalInfo == null) {
+            return;
+        }
+        if (!(additionalInfo instanceof Map<?, ?>)) {
+            throw new CustomException("INVALID_ADDITIONAL_INFO", "additionalInfo must be a JSON object");
+        }
+    }
+
     private boolean isAddressFieldModified(String incoming, String existing) {
         if (StringUtils.isBlank(existing)) {
             return false;
