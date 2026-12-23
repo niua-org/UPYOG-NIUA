@@ -107,6 +107,7 @@ system_messages:
       stages_en: "• **Advertisement & Slot Details**: Selection of advertisement category, location, dimensions, and booking schedule.\n• **Applicant Information**: Collection of applicant name, contact information, and address.\n• **Review & Confirmation**: Verification of all booking details prior to final submission."
       stages_hi: "• **विज्ञापन एवं स्लॉट विवरण**: विज्ञापन श्रेणी, स्थान, माप तथा बुकिंग समय-सारणी का चयन।\n• **आवेदक का विवरण**: आवेदक का नाम, मोबाइल नंबर एवं पते की जानकारी।\n• **समीक्षा एवं पुष्टि**: आवेदन अंतिम रूप से जमा करने से पूर्व सभी विवरणों की समीक्षा।" 
 
+# Outside an active workflow, ask for clarification when routing confidence is below threshold.
 intent_confidence:
   enabled: true
   threshold: 0.75
@@ -240,6 +241,7 @@ upyog:
   # ── Search / Query Defaults ──────────────────────────────
   search_defaults:
     ads_limit: 4
+    # Page sizes control how many records we fetch. Card limits control how many we display.
     ads_recent_limit: 10
     ads_filtered_page_size: 100
     ads_filtered_max_pages: 2

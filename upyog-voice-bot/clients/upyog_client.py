@@ -786,8 +786,10 @@ def search_ads(
     verbose: bool = True,
 ) -> str:
     """Searches UPYOG database for past advertisement bookings using the citizen's mobile number."""
+    # Page requests override the defaults. An explicit zero offset selects the first page.
     eff_limit = limit if limit is not None else _sd.get("ads_limit")
     eff_offset = offset if offset is not None else _sd.get("ads_offset")
+    # Pagination disables these extra logs after page one without changing the API request.
     if verbose:
         logger.info(
             f"[search_ads] Called with mobile_number={mobile_number}, booking_no={booking_no}, "
@@ -813,6 +815,7 @@ def search_ads(
     payload = {"RequestInfo": api_client.get_request_info(mobile_number)}
     try:
         data = api_client.post(url, payload)
+        # An empty list is a valid search result. A missing list signals a failed response.
         bookings = data.get("bookingApplication")
         if data.get("Errors") or data.get("error") or not isinstance(bookings, list):
             raise ValueError("Invalid booking search response")
@@ -823,6 +826,7 @@ def search_ads(
 
         optimized = []
         for b in bookings:
+            # Derive IST calendar dates and slot bounds so temporal_search can filter locally
             cart_items = [c for c in (b.get("cartDetails") or []) if isinstance(c, dict)]
             cart_dates = sorted({str(c["bookingDate"]).strip() for c in cart_items if c.get("bookingDate")})
             primary_booking_date = (cart_items[0].get("bookingDate") if cart_items else None) or (cart_dates[0] if cart_dates else None)
@@ -830,6 +834,7 @@ def search_ads(
             created_date = None
             if isinstance(created_ms, (int, float)) and created_ms > 0:
                 try:
+                    # Convert epoch ms to IST (+05:30) so createdDate matches local calendar queries
                     created_date = (datetime.utcfromtimestamp(created_ms / 1000.0) + timedelta(hours=5, minutes=30)).strftime("%Y-%m-%d")
                 except Exception:
                     created_date = None
@@ -1409,6 +1414,7 @@ def pgr_search_complaints_raw(
         if limit is not None:
             url += f"&limit={limit}&offset={offset or 0}"
 
+        # The search caller sets verbose only on the first page to avoid duplicate logs.
         if verbose:
             logger.info(f"[pgr_search_complaints] Called with mobile={mobile}, complaint_id={complaint_id}, status={status}, limit={limit}, offset={offset}")
 
@@ -1461,6 +1467,7 @@ def pgr_search_complaints_raw(
                 "locality": loc_name,
             })
 
+        # Sort this response page by filing time before applying the local result limit.
         results.sort(key=lambda r: r.get("createdTime") or 0, reverse=True)
         return results[:limit] if limit is not None else results[:4]
     except Exception as e:

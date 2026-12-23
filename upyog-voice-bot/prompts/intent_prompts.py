@@ -8,6 +8,7 @@ def build_intent_classifier_prompt(
     active_workflow: str = None,
 ) -> str:
     """Builds the prompt used by LLM to classify user intents into routing categories."""
+    # A short reply may refine a search or answer a field prompt in the active workflow.
     search_context_block = ""
     if search_context:
         import json

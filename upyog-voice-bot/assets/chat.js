@@ -1430,6 +1430,7 @@ function addBotMessage(text, mode, inputType, options, field, minDate, timingMet
       const typeVal = opt.serviceCode || (opt.applicantDetail && opt.applicantDetail.applicantName) || opt.name || 'N/A';
       const dateLabel = isComplaint ? "Date Registered" : "Booking Date";
       let dateVal = opt.filed_on || opt.bookingDate || 'N/A';
+      // Keep the filing date for complaints and show the full slot range for multi-day bookings.
       if (!isComplaint && opt.startDate && opt.endDate && opt.startDate !== opt.endDate) {
         dateVal = `${opt.startDate} - ${opt.endDate}`;
       }

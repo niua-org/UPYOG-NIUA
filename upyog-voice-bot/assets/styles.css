@@ -1759,7 +1759,7 @@ header.header--compact #header-brand {
     width: 100%;
 }
 
-/* UI COMPONENTS: Card List (Scrollable Window) */
+/* Scroll long result lists inside the message so the chat stays easy to navigate. */
 .ui-card-list {
     display: flex;
     flex-direction: column;
@@ -1794,7 +1794,7 @@ header.header--compact #header-brand {
 }
 
 .ui-card {
-    flex-shrink: 0;
+    flex-shrink: 0; /* Keep cards from compressing inside the scrollable list */
     background: rgba(255, 255, 255, 0.7);
     backdrop-filter: blur(16px);
     border-radius: 16px;

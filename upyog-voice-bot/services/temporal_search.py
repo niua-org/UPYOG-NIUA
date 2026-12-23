@@ -54,11 +54,13 @@ def matches_record_filters(record: dict, filters: dict, id_key: str, date_extrac
 def merge_search_filters(extracted: dict, previous_filters: dict, id_key: str, pending_clarify: bool = False) -> Dict[str, Any]:
     """Merges extracted filters with previous context without leaking stale IDs, statuses, or date boundaries."""
     date_keys = ("date_str", "date_from", "date_to")
+    # A status-only reply can refine the previous search unless it asks for all or latest records.
     is_all_or_latest = any(bool(extracted.get(k)) for k in ("latest_only", "all_bookings", "all_complaints", "all_records"))
     is_refinement = pending_clarify or extracted.get("is_followup") is True or (bool(extracted.get("status") or extracted.get("date_attribute")) and not any(extracted.get(k) for k in date_keys) and not extracted.get(id_key) and not is_all_or_latest)
     if extracted.get("temporal_state") == "unfiltered" and not is_refinement:
         return {k: extracted[k] for k in (id_key, "status") if extracted.get(k)}
     active = dict(previous_filters) if is_refinement else {}
+    # Replace the entire date window so a new bound cannot inherit an unrelated old bound.
     if any(extracted.get(k) for k in date_keys):
         for k in date_keys:
             active.pop(k, None)
@@ -67,6 +69,7 @@ def merge_search_filters(extracted: dict, previous_filters: dict, id_key: str, p
     for k in (*date_keys, "date_attribute", id_key, "status"):
         if extracted.get(k) is not None:
             active[k] = extracted[k]
+    # Exact date takes precedence over any inherited range bounds
     if active.get("date_str"):
         for k in ("date_from", "date_to"):
             active.pop(k, None)
@@ -153,6 +156,7 @@ def execute_temporal_search(
     id_field = sd_cfg.get(f"{prefix}_id_field") or "bookingNo"
     status_field = sd_cfg.get(f"{prefix}_status_field") or "status"
 
+    # A filtered latest search may need several pages before finding its first match.
     is_latest = bool(extracted.get("latest_only"))
     is_all = any(bool(extracted.get(k)) for k in ("all_bookings", "all_complaints", "all_records"))
     has_filters = any(active_filters.get(k) for k in ("date_str", "date_from", "date_to", id_key, "status"))
@@ -167,6 +171,7 @@ def execute_temporal_search(
     try:
         logger.info(f"[{service_key} search] Fetching (limit={page_size}, max_pages={max_pages})")
         for page_idx in range(max_pages):
+            # The final argument enables verbose API logs only for page zero.
             parsed_page = fetch_page_fn(phone_number, active_filters, page_size, page_idx * page_size, (is_latest and not has_filters), page_idx == 0)
             if isinstance(parsed_page, dict) and parsed_page.get("error"):
                 api_error = parsed_page.get("message") or parsed_page["error"]
@@ -189,6 +194,7 @@ def execute_temporal_search(
         logger.error(f"[{service_key} search] Error: {err}")
         api_error = str(err)
 
+    # Even an exception with an empty message must bypass the no-results response.
     if api_error is not None:
         message = (
             "I'm facing a temporary issue while fetching your booking. Please try again shortly."

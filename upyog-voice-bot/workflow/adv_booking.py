@@ -448,6 +448,7 @@ def intent_and_ui_node(state: AdvBookingState) -> dict:
             except Exception:
                 return None
 
+        # The shared search checks slot dates or submission dates using the booking-specific extractor.
         return execute_temporal_search(
             state=state,
             service_key="adv_booking",

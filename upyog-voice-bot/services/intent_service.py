@@ -124,6 +124,7 @@ def classify_intent(query: str, history: list, lang: str, search_context: Option
         else:
             result["is_question"] = bool(result["is_question"])
 
+        # Route status questions to the record search even when phrased as general questions.
         if result.get("intent") in ("adv_status_candidate", "grievance_status_candidate"):
             result["operation"] = "search"
             result["is_question"] = False
@@ -142,6 +143,7 @@ def classify_intent(query: str, history: list, lang: str, search_context: Option
             and 0 <= confidence <= 1
             else None
         )
+        # Default to routing clarification whenever confidence/scope is missing or inconsistent
         scope = result.get("clarification_scope")
         if (
             scope not in ("routing", "field", "none")
@@ -287,6 +289,7 @@ def process_user_message(
         "active_service": intent,
         "user_language": user_language,
     }
+    # Pass the resolved action separately from the message so each workflow can route it directly.
     if operation is not None:
         graph_payload["operation"] = operation
     if search_context is not None:

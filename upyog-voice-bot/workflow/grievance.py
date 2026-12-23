@@ -315,6 +315,7 @@ def intent_and_ui_node(state: GrievanceState):
                 verbose=verbose,
             )
 
+        # Keep the complaint ID from the message as a fallback if filter extraction misses it.
         return execute_temporal_search(
             state=state,
             service_key="grievance",

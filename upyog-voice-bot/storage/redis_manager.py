@@ -145,6 +145,7 @@ class ResilientRedisClient:
                 pass
 
     def _evict_if_expired(self, key) -> bool:
+        """Evicts in-memory fallback keys whose monotonic TTL has elapsed."""
         exp = self._memory_expiry.get(key)
         if exp is not None and time.monotonic() >= exp:
             self._memory_store.pop(key, None)
@@ -157,6 +158,7 @@ class ResilientRedisClient:
         if self._is_connected and self._redis:
             try:
                 # Read value and remaining lifetime atomically, including writes from other pods.
+                # Start the local TTL clock before the request so network latency cannot extend expiry.
                 started = time.monotonic()
                 try:
                     with self._redis.pipeline(transaction=True) as pipe:
@@ -167,6 +169,7 @@ class ResilientRedisClient:
                     # Some proxies disallow transactions. Serve GET without caching an unknown TTL.
                     val, ttl_ms = self._redis.get(key), None
 
+                # Drop the fallback copy when the TTL is unknown, the key is missing or time is up.
                 if val is None or ttl_ms in (None, -2, 0):
                     self._memory_store.pop(key, None)
                     self._memory_expiry.pop(key, None)

@@ -23,6 +23,7 @@ def build_temporal_understanding_section(
     tz_name: Optional[str] = None,
 ) -> str:
     """Builds a compact, operation-aware Universal Temporal Understanding prompt block."""
+    # Anchor relative dates (today, last week, etc.) to the configured local timezone
     timezone_name = tz_name or "Asia/Kolkata"
     current_dt = datetime.now(get_timezone(timezone_name))
     operations = set(available_operations or [])
@@ -33,6 +34,7 @@ def build_temporal_understanding_section(
         draft_dates = {k: v for k, v in draft.items() if v and re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(v).strip())}
         if draft_dates:
             context_lines.append(f"- Draft dates: {json.dumps(draft_dates)}")
+    # Prior search dates should only influence record lookups, never a new application.
     if is_search and previous_filters:
         context_lines.append(f"- Prev filters: {json.dumps(previous_filters, ensure_ascii=False)}")
     if conversation_history:
