@@ -12,32 +12,7 @@ import lombok.ToString;
  */
 @Configuration
 @ToString
-@SuppressWarnings("unused")
 public class PropertiesManager {
-
-	private String invalidInput;
-
-	private String dbUrl;
-
-	private String dbUserName;
-
-	private String dbPassword;
-
-	private String idGenerationTable;
-
-	private String idSequenceOverflow;
-
-	private String idSequenceNotFound;
-
-	private String invalidIdFormat;
-
-	private String success;
-
-	private String failed;
-
-	private String serverContextpath;
-
-	private String timeZone;
 
 	private final Environment environment;
 

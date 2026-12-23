@@ -33,10 +33,7 @@ public class IdGenerationController {
 	@PostMapping(path = "_generate")
 	public IdGenerationResponse generateIdResponse(
 			@RequestBody @Valid IdGenerationRequest idGenerationRequest) throws Exception {
-
-		IdGenerationResponse idGenerationResponse = idGenerationService.generateIdResponse(idGenerationRequest);
-
-		return idGenerationResponse;
+		return idGenerationService.generateIdResponse(idGenerationRequest);
 	}
 
 }

@@ -22,7 +22,7 @@ class ResponseInfoFactoryTest {
 		assertThat(responseInfo.getVer()).isEqualTo("1.0");
 		assertThat(responseInfo.getTs()).isEqualTo(42L);
 		assertThat(responseInfo.getMsgId()).isEqualTo("message-id");
-		assertThat(responseInfo.getResMsgId()).isEqualTo("uief87324");
+		assertThat(responseInfo.getResMsgId()).isEqualTo("message-id_res");
 		assertThat(responseInfo.getStatus()).isEqualTo(ResponseStatusEnum.SUCCESSFUL);
 	}
 
@@ -33,7 +33,7 @@ class ResponseInfoFactoryTest {
 
 		ResponseInfo responseInfo = factory.createResponseInfoFromRequestInfo(requestInfo, false);
 
-		assertThat(responseInfo.getResMsgId()).isEqualTo("uief87324");
+		assertThat(responseInfo.getResMsgId()).isEqualTo("_res");
 		assertThat(responseInfo.getStatus()).isEqualTo(ResponseStatusEnum.FAILED);
 	}
 }

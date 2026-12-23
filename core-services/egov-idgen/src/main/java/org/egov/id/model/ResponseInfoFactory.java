@@ -1,6 +1,8 @@
 package org.egov.id.model;
 
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
+
 /**
  * <h1>ResponseInfoFactory</h1>
  *
@@ -22,7 +24,7 @@ public class ResponseInfoFactory {
 		String ver = requestInfo.getVer();
 		Long ts = requestInfo.getTs();
 		String msgId = requestInfo.getMsgId();
-		String resMsgId = "uief87324";
+		String resMsgId = StringUtils.hasText(msgId) ? msgId + "_res" : "_res";
 		ResponseStatusEnum responseStatus = success ? ResponseStatusEnum.SUCCESSFUL : ResponseStatusEnum.FAILED;
 		return new ResponseInfo(apiId, ver, ts, resMsgId, msgId, responseStatus);
 	}
