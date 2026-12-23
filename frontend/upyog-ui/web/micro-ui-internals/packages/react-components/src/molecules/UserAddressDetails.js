@@ -588,9 +588,13 @@ const UserAddressDetails = ({
                     </div>
                     <div className="user-address-details-card-body">
                       {[
-                        { label: t(fieldLabels.addressLine1), value: [addr.address, addr.address2].filter(Boolean).join(", ") },
-                        { label: t(fieldLabels.locality), value: addr.locality ? t(addr.locality) : "" },
+                        { label: t(fieldLabels.houseNo), value: addr.houseNumber },
+                        { label: t(fieldLabels.houseName), value: addr.houseName },
+                        { label: t(fieldLabels.streetName), value: addr.streetName },
+                        { label: t(fieldLabels.addressLine1), value: addr.address },
+                        { label: t(fieldLabels.addressLine2), value: addr.address2 },
                         { label: t(fieldLabels.city), value: addr.city ? t(addr.city) : "" },
+                        { label: t(fieldLabels.locality), value: addr.locality ? t(addr.locality) : "" },
                         { label: t(fieldLabels.ward), value: addr.ward },
                         { label: t(fieldLabels.pincode), value: addr.pinCode },
                         { label: t(fieldLabels.landmark), value: addr.landmark },
