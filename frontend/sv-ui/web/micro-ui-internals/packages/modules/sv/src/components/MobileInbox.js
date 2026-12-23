@@ -16,6 +16,7 @@ const MobileInbox = ({
   onSort,
   parentRoute,
   searchParams,
+  defaultSearchParams,
   sortParams,
   linkPrefix,
   tableConfig,
@@ -34,7 +35,7 @@ const MobileInbox = ({
   };
 
   return (
-    <div style={{ padding: 0 }}>
+    <div className="sv-mobile-inbox-body" style={{ padding: 0 }}>
       <div className="inbox-container">
         <div className="filters-container">
           {!isSearch && <ApplicationLinks classNameForMobileView="linksWrapperForMobileInbox" linkPrefix={parentRoute} isMobile={true} />}
@@ -47,6 +48,7 @@ const MobileInbox = ({
             onSearch={onSearch}
             onSort={onSort}
             searchParams={searchParams}
+            defaultSearchParams={defaultSearchParams}
             searchFields={searchFields}
             linkPrefix={linkPrefix}
             sortParams={sortParams}

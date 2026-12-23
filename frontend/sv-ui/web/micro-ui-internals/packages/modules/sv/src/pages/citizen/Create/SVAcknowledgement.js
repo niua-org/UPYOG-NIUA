@@ -49,7 +49,7 @@ const BannerPicker = (props) => {
   );
 };
 
-const SVAcknowledgement = ({ data, onSuccess }) => {
+const SVAcknowledgement = ({ data, onSuccess, applicationWizard }) => {
   const { t } = useTranslation();
   const tenantId = Digit.ULBService.getCitizenCurrentTenant(true) || Digit.ULBService.getCurrentTenantId();
   const mutation = Digit.Hooks.sv.useSvCreateApi(tenantId, !window.location.href.includes("edit"));
@@ -85,7 +85,7 @@ const SVAcknowledgement = ({ data, onSuccess }) => {
   const outcome = mutation.isPending ? <Loader /> : (
     <Card>
       <BannerPicker t={t} data={mutation.data} isSuccess={mutation.isSuccess} isPending={mutation.isPending} />
-      <div className={isCitizen ? "sv-acknowledgement-actions" : undefined}>
+      <div className={isCitizen || applicationWizard ? "sv-acknowledgement-actions" : undefined}>
         {mutation.isSuccess && <SubmitBar label={t("SV_ACKNOWLEDGEMENT_BUTTON")} onSubmit={handleDownloadPdf} />}
         <Link to={isCitizen ? "/sv-ui/citizen" : "/sv-ui/employee"}>
           <LinkButton label={t("CORE_COMMON_GO_TO_HOME")} />
@@ -98,10 +98,12 @@ const SVAcknowledgement = ({ data, onSuccess }) => {
     <div className="sv-acknowledgement">
       <Link className="back-btn2" to="/sv-ui/citizen">
         <span aria-hidden="true"><ArrowLeft /></span>
-        <span>{t("CS_COMMON_BACK", { defaultValue: "Back" })}</span>
+        <span>{t("CS_COMMON_BACK")}</span>
       </Link>
       {outcome}
     </div>
+  ) : applicationWizard ? (
+    <div className="sv-application-flow sv-acknowledgement sv-employee-apply-outcome">{outcome}</div>
   ) : outcome;
 };
 

@@ -89,6 +89,30 @@ public class RequestServiceController {
 				.waterTankerBookingDetails(applications).responseInfo(responseInfo).count(count).build();
 		return new ResponseEntity<>(response, HttpStatus.OK);
 	}
+
+	/**
+	 * Searches water tanker booking details with full address enrichment and decrypted fields.
+	 *
+	 * @param requestInfoWrapper              the request info wrapper
+	 * @param waterTankerBookingSearchCriteria the search criteria
+	 * @return response entity containing full water tanker booking details
+	 */
+	@PostMapping("/water-tanker/v1/_detailsearch")
+	@Operation(summary = "Detail search application details", description = "Full details for water tanker booking including address and decrypted fields")
+	public ResponseEntity<WaterTankerBookingSearchResponse> detailSearchWaterTankerBookingDetails(
+			@Valid @RequestBody RequestInfoWrapper requestInfoWrapper,
+			@ModelAttribute WaterTankerBookingSearchCriteria waterTankerBookingSearchCriteria) {
+
+		List<WaterTankerBookingDetail> applications = waterTankerService.getWaterTankerBookingDetails(
+				requestInfoWrapper.getRequestInfo(), waterTankerBookingSearchCriteria, true);
+		Integer count = waterTankerService.getApplicationsCount(waterTankerBookingSearchCriteria,
+				requestInfoWrapper.getRequestInfo());
+		ResponseInfo responseInfo = RequestServiceUtil.createReponseInfo(requestInfoWrapper.getRequestInfo(),
+				RequestServiceConstants.BOOKING_DETAIL_FOUND, StatusEnum.SUCCESSFUL);
+		WaterTankerBookingSearchResponse response = WaterTankerBookingSearchResponse.builder()
+				.waterTankerBookingDetails(applications).responseInfo(responseInfo).count(count).build();
+		return new ResponseEntity<>(response, HttpStatus.OK);
+	}
 	
 	@PostMapping("/water-tanker/v1/_update")
 	@Operation(summary = "Update application details", description = "Updated water tanker details and RequestInfo meta data.")
@@ -143,6 +167,30 @@ public class RequestServiceController {
 		 * Build search response using builder and retrieve booking details and response
 		 * metadata
 		 */
+		MobileToiletBookingSearchResponse response = MobileToiletBookingSearchResponse.builder()
+				.mobileToiletBookingDetails(applications).responseInfo(responseInfo).count(count).build();
+		return new ResponseEntity<>(response, HttpStatus.OK);
+	}
+
+	/**
+	 * Searches mobile toilet booking details with full address enrichment and decrypted fields.
+	 *
+	 * @param requestInfoWrapper               the request info wrapper
+	 * @param mobileToiletBookingSearchCriteria the search criteria
+	 * @return response entity containing full mobile toilet booking details
+	 */
+	@PostMapping("/mobile-toilet/v1/_detailsearch")
+	@Operation(summary = "Detail search application details", description = "Full details for mobile toilet booking including address and decrypted fields")
+	public ResponseEntity<MobileToiletBookingSearchResponse> detailSearchMobileToiletBookingDetails(
+			@Valid @RequestBody RequestInfoWrapper requestInfoWrapper,
+			@ModelAttribute MobileToiletBookingSearchCriteria mobileToiletBookingSearchCriteria) {
+
+		List<MobileToiletBookingDetail> applications = mobileToiletService.getMobileToiletBookingDetails(
+				requestInfoWrapper.getRequestInfo(), mobileToiletBookingSearchCriteria, true);
+		Integer count = mobileToiletService.getApplicationsCount(mobileToiletBookingSearchCriteria,
+				requestInfoWrapper.getRequestInfo());
+		ResponseInfo responseInfo = RequestServiceUtil.createReponseInfo(requestInfoWrapper.getRequestInfo(),
+				RequestServiceConstants.MOBILE_TOILET_BOOKING_DETAIL_FOUND, StatusEnum.SUCCESSFUL);
 		MobileToiletBookingSearchResponse response = MobileToiletBookingSearchResponse.builder()
 				.mobileToiletBookingDetails(applications).responseInfo(responseInfo).count(count).build();
 		return new ResponseEntity<>(response, HttpStatus.OK);

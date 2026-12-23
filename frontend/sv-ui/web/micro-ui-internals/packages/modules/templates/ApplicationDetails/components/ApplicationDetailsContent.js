@@ -24,6 +24,7 @@ function ApplicationDetailsContent({
   applicationData,
   timelineStatusPrefix,
   showTimeLine = true,
+  reviewLayout = false,
   statusAttribute = "status"
 }) {
   const { t } = useTranslation();
@@ -137,12 +138,31 @@ function ApplicationDetailsContent({
     });
   };
 
+  const SectionBody = reviewLayout ? "div" : Fragment;
+  const sectionBodyProps = reviewLayout ? { className: "sv-review-body" } : {};
+  const sections = applicationDetails?.applicationDetails ?? [];
+  const visibleSections = reviewLayout
+    ? sections.filter((detail) =>
+        detail.values?.some(({ value }) => value != null && (typeof value !== "string" || value.trim() !== "")) ||
+        detail.additionalDetails?.documents?.some(({ values }) => values?.length > 0) ||
+        (detail.isTable && detail.tableRows?.length > 0) ||
+        detail.Component ||
+        detail.belowComponent ||
+        detail.additionalDetails?.redirectUrl
+      )
+    : sections;
+
   return (
     <Card style={{ position: "relative" }} className={isSV ? "employeeCard-override" : ""}>
-      {applicationDetails?.applicationDetails?.map((detail, index) => (
+      {visibleSections.map((detail, index) => (
         <React.Fragment key={index}>
-          <div>
-            {index === 0 && !detail.asSectionHeader ? (
+          <div className={reviewLayout ? "sv-review-card" : undefined}>
+            {reviewLayout ? (
+              <header>
+                <h2>{t(detail.title)}</h2>
+                {detail?.Component ? <detail.Component /> : null}
+              </header>
+            ) : index === 0 && !detail.asSectionHeader ? (
               <CardSubHeader style={{ marginBottom: "16px", fontSize: "24px" }}>{t(detail.title)}</CardSubHeader>
             ) : (
               <React.Fragment>
@@ -156,102 +176,106 @@ function ApplicationDetailsContent({
                 </CardSectionHeader>
               </React.Fragment>
             )}
-            {/* TODO, Later will move to classes */}
-            {/* Here Render the table for adjustment amount details detail.isTable is true for that table*/}
+            <SectionBody {...sectionBodyProps}>
+              {/* TODO, Later will move to classes */}
+              {/* Here Render the table for adjustment amount details detail.isTable is true for that table*/}
 
-            {detail?.isTable && (
-              <table style={{ tableLayout: "fixed", width: "63%", borderCollapse: "collapse", border: "1px solid black" }}>
-                <tr style={{ textAlign: "centre" }}>
-                  {detail?.headers.map((header, hIdx) => (
-                    <th key={hIdx} style={{ padding: "10px", paddingLeft: "0px", border: "1px solid black" }}>{t(header)}</th>
-                  ))}
-                </tr>
-                {detail?.tableRows.map((row, index) => {
-                  return <tr key={index}>
-                    {row.map((element, idx) => (
-                      Array.isArray(element) && element.length > 1 ? (
-                        <td style={{ paddingTop: "20px", textAlign: "centre", border: "1px solid black", verticalAlign: "middle" }} key={idx}>
-                          <div style={{ display: "flex", flexWrap: "nowrap", gap: "5px" }}>
-                            {element.map((file, fileIndex) => (
-                              <a
-                                key={fileIndex} // Ensure each <a> tag has a unique key
-                                onClick={() => openFilePDF(file.fileStoreId)}
-                                rel="noopener noreferrer"
-                                style={{ marginRight: "5px", display: "inline-block", cursor: "pointer" }}
-                              >
-                                <PDFSvg style={{ width: "35px", height: "35px" }} />
-                              </a>
-                            ))}
-                          </div>
-                        </td>
-
-                      ) : (
-                        <td key={idx} style={{ paddingTop: "20px", textAlign: "center", border: "1px solid black" }}>
-                          {t(element)}
-                        </td>
-                      )
+              {detail?.isTable && (
+                <table style={{ tableLayout: "fixed", width: "63%", borderCollapse: "collapse", border: "1px solid black" }}>
+                  <tr style={{ textAlign: "centre" }}>
+                    {detail?.headers.map((header, hIdx) => (
+                      <th key={hIdx} style={{ padding: "10px", paddingLeft: "0px", border: "1px solid black" }}>{t(header)}</th>
                     ))}
                   </tr>
-                })}
-              </table>
-            )}
+                  {detail?.tableRows.map((row, index) => {
+                    return <tr key={index}>
+                      {row.map((element, idx) => (
+                        Array.isArray(element) && element.length > 1 ? (
+                          <td style={{ paddingTop: "20px", textAlign: "centre", border: "1px solid black", verticalAlign: "middle" }} key={idx}>
+                            <div style={{ display: "flex", flexWrap: "nowrap", gap: "5px" }}>
+                              {element.map((file, fileIndex) => (
+                                <a
+                                  key={fileIndex} // Ensure each <a> tag has a unique key
+                                  onClick={() => openFilePDF(file.fileStoreId)}
+                                  rel="noopener noreferrer"
+                                  style={{ marginRight: "5px", display: "inline-block", cursor: "pointer" }}
+                                >
+                                  <PDFSvg style={{ width: "35px", height: "35px" }} />
+                                </a>
+                              ))}
+                            </div>
+                          </td>
 
-            {detail?.additionalDetails?.documents && <DocumentPreview documents={detail?.additionalDetails?.documents} />}
+                        ) : (
+                          <td key={idx} style={{ paddingTop: "20px", textAlign: "center", border: "1px solid black" }}>
+                            {t(element)}
+                          </td>
+                        )
+                      ))}
+                    </tr>
+                  })}
+                </table>
+              )}
 
-            <StatusTable>
-              {detail?.title &&
-                detail?.values?.map((value, index) => {
-                  if (value.map === true && value.value !== "N/A") {
-                    return <Row labelStyle={{ wordBreak: "break-all" }} textStyle={{ wordBreak: "break-all" }} key={t(value.title)} label={t(value.title)} text={<img src={t(value.value)} alt="" privacy={value?.privacy} />} />;
-                  }
-                  if (value?.isLink == true) {
+              {detail?.additionalDetails?.documents && (
+                <DocumentPreview documents={detail.additionalDetails.documents} reviewLayout={reviewLayout} />
+              )}
+
+              <StatusTable>
+                {detail?.title &&
+                  detail?.values?.map((value, index) => {
+                    if (value.map === true && value.value !== "N/A") {
+                      return <Row labelStyle={{ wordBreak: "break-all" }} textStyle={{ wordBreak: "break-all" }} key={t(value.title)} label={t(value.title)} text={<img src={t(value.value)} alt="" privacy={value?.privacy} />} />;
+                    }
+                    if (value?.isLink == true) {
+                      return (
+                        <Row
+                          key={t(value.title)}
+                          label={t(value.title)}
+                          text={
+                            <div>
+                              <Link to={value?.to}>
+                                <span className="link" style={{ color: "#a82227" }}>
+                                  {value?.value}
+                                </span>
+                              </Link>
+                            </div>
+                          }
+                          last={index === detail?.values?.length - 1}
+                          caption={value.caption}
+                          className="border-none"
+                          labelStyle={{ wordBreak: "break-all" }}
+                          textStyle={{ wordBreak: "break-all" }}
+                        />
+                      );
+                    }
                     return (
-                      <Row
-                        key={t(value.title)}
-                        label={t(value.title)}
-                        text={
-                          <div>
-                            <Link to={value?.to}>
-                              <span className="link" style={{ color: "#a82227" }}>
-                                {value?.value}
-                              </span>
-                            </Link>
-                          </div>
-                        }
-                        last={index === detail?.values?.length - 1}
-                        caption={value.caption}
-                        className="border-none"
-                        labelStyle={{ wordBreak: "break-all" }}
-                        textStyle={{ wordBreak: "break-all" }}
-                      />
-                    );
-                  }
-                  return (
-                    <div key={t(value.title)}>
-                      {(<Row
-                        key={t(value.title)}
-                        label={t(value.title)}
-                        text={getTextValue(value)}
-                        last={index === detail?.values?.length - 1}
-                        caption={value.caption}
-                        className="border-none"
-                        privacy={value?.privacy}
-                        labelStyle={{
-                          wordBreak: "break-all",
-                          fontWeight: value.isBold ? 'bold' : 'normal',
-                          fontStyle: value.isBold ? 'italic' : 'normal'
-                        }}
-                        textStyle={{
-                          wordBreak: "break-all",
-                          fontWeight: value.isBold ? 'bold' : 'normal',
-                          fontStyle: value.isBold ? 'italic' : 'normal'
-                        }}
-                      />
-                      )}
-                    </div>
-                  )
-                })}
-            </StatusTable>
+                      <div key={t(value.title)}>
+                        {(<Row
+                          key={t(value.title)}
+                          label={t(value.title)}
+                          text={getTextValue(value)}
+                          last={index === detail?.values?.length - 1}
+                          caption={value.caption}
+                          className="border-none"
+                          privacy={value?.privacy}
+                          labelStyle={{
+                            wordBreak: "break-all",
+                            fontWeight: value.isBold ? 'bold' : 'normal',
+                            fontStyle: value.isBold ? 'italic' : 'normal'
+                          }}
+                          textStyle={{
+                            wordBreak: "break-all",
+                            fontWeight: value.isBold ? 'bold' : 'normal',
+                            fontStyle: value.isBold ? 'italic' : 'normal'
+                          }}
+                        />
+                        )}
+                      </div>
+                    )
+                  })}
+              </StatusTable>
+            </SectionBody>
           </div>
           {detail?.belowComponent && <detail.belowComponent />}
           {detail?.additionalDetails?.redirectUrl && (
@@ -272,46 +296,53 @@ function ApplicationDetailsContent({
 
       {showTimeLine && workflowDetails?.data?.timeline?.length > 0 && (
         <React.Fragment>
-          <BreakLine />
+          {!reviewLayout && <BreakLine />}
           {(workflowDetails?.isLoading || isDataLoading) && <Loader />}
           {!workflowDetails?.isLoading && !isDataLoading && (
             <Fragment>
-              <div id="timeline">
-                <CardSectionHeader style={{ marginBottom: "16px", marginTop: "32px" }}>
-                  {t("ES_APPLICATION_DETAILS_APPLICATION_TIMELINE")}
-                </CardSectionHeader>
-                {workflowDetails?.data?.timeline && workflowDetails?.data?.timeline?.length === 1 ? (
-                  <CheckPoint
-                    isCompleted={true}
-                    label={t(`${timelineStatusPrefix}${workflowDetails?.data?.timeline[0]?.state}`)}
-                    customChild={getTimelineCaptions(workflowDetails?.data?.timeline[0], workflowDetails?.data?.timeline)}
-                  />
+              <div id="timeline" className={reviewLayout ? "sv-review-card" : undefined}
+                aria-labelledby={reviewLayout ? "sv-application-timeline" : undefined}>
+                {reviewLayout ? (
+                  <header><h2 id="sv-application-timeline">{t("ES_APPLICATION_DETAILS_APPLICATION_TIMELINE")}</h2></header>
                 ) : (
-                  <ConnectingCheckPoints>
-                    {workflowDetails?.data?.timeline &&
-                      workflowDetails?.data?.timeline.slice(0, showAllTimeline ? workflowDetails?.data.timeline.length : 2).map((checkpoint, index, arr) => {
-                        let timelineStatusPostfix = "";
-                        return (
-                          <React.Fragment key={index}>
-                            <CheckPoint
-                              keyValue={index}
-                              isCompleted={index === 0}
-                              info={checkpoint.comment}
-                              label={t(
-                                `${timelineStatusPrefix}${checkpoint?.[statusAttribute]
-                                }${timelineStatusPostfix}`
-                              )}
-                              customChild={getTimelineCaptions(checkpoint, index, workflowDetails?.data?.timeline)}
-                            />
-                          </React.Fragment>
-                        );
-                      })}
-                  </ConnectingCheckPoints>
+                  <CardSectionHeader style={{ marginBottom: "16px", marginTop: "32px" }}>
+                    {t("ES_APPLICATION_DETAILS_APPLICATION_TIMELINE")}
+                  </CardSectionHeader>
                 )}
-                {workflowDetails?.data?.timeline?.length > 2 && (
-                  <LinkButton label={showAllTimeline ? t("COLLAPSE") : t("VIEW_TIMELINE")} onClick={toggleTimeline}>
-                  </LinkButton>
-                )}
+                <SectionBody {...sectionBodyProps}>
+                  {workflowDetails?.data?.timeline && workflowDetails?.data?.timeline?.length === 1 ? (
+                    <CheckPoint
+                      isCompleted={true}
+                      label={t(`${timelineStatusPrefix}${workflowDetails?.data?.timeline[0]?.state}`)}
+                      customChild={getTimelineCaptions(workflowDetails?.data?.timeline[0], workflowDetails?.data?.timeline)}
+                    />
+                  ) : (
+                    <ConnectingCheckPoints>
+                      {workflowDetails?.data?.timeline &&
+                        workflowDetails?.data?.timeline.slice(0, showAllTimeline ? workflowDetails?.data.timeline.length : 2).map((checkpoint, index, arr) => {
+                          let timelineStatusPostfix = "";
+                          return (
+                            <React.Fragment key={index}>
+                              <CheckPoint
+                                keyValue={index}
+                                isCompleted={index === 0}
+                                info={checkpoint.comment}
+                                label={t(
+                                  `${timelineStatusPrefix}${checkpoint?.[statusAttribute]
+                                  }${timelineStatusPostfix}`
+                                )}
+                                customChild={getTimelineCaptions(checkpoint, index, workflowDetails?.data?.timeline)}
+                              />
+                            </React.Fragment>
+                          );
+                        })}
+                    </ConnectingCheckPoints>
+                  )}
+                  {workflowDetails?.data?.timeline?.length > 2 && (
+                    <LinkButton label={showAllTimeline ? t("COLLAPSE") : t("VIEW_TIMELINE")} onClick={toggleTimeline}>
+                    </LinkButton>
+                  )}
+                </SectionBody>
               </div>
             </Fragment>
           )}

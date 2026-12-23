@@ -143,6 +143,7 @@ const ApplicationDetails = (props) => {
       {!isLoading ? (
         <React.Fragment>
           <ApplicationDetailsContent
+            reviewLayout={props.reviewLayout}
             applicationDetails={applicationDetails}
             id={id}
             workflowDetails={workflowDetails}
