@@ -24,7 +24,6 @@ Baseline export: `egov-workflow-v2_78f8.json` (**629** issues).
 | --- | --- | --- |
 | `java:S1700` | `Action`, `BusinessService`, `State` | JSON field names match eGov Digit API contracts; renaming breaks clients. |
 | `java:S3776` | `WorkflowQueryBuilder`, `WorkflowUtil`, `WorkflowValidator`, `TransitionService` | Complexity tracks tenant/inbox/escalation product rules; splitting would duplicate SQL and risk search/REST drift. |
-| `java:S6813` | Legacy `@Autowired` field injection on a few beans | Constructor-only injection would alter Spring wiring; behaviour unchanged. |
 | `java:S116` / `java:S117` | SQL constant names in `WorkflowQueryBuilder` | Names match Flyway SQL and reviewer expectations. |
 | `java:S1192` | Repeated literals in large query tests | Stable fixture strings (`tenant-1`, `42`) aligned with sibling UPYOG modules. |
 

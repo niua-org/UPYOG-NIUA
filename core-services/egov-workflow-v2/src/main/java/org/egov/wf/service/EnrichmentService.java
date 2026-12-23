@@ -38,7 +38,6 @@ public class EnrichmentService {
 
     private TransitionService transitionService;
 
-    @Autowired
     private RestTemplate restTemplate;
 
     @Value("${egov.mdms.host}")
@@ -48,10 +47,12 @@ public class EnrichmentService {
     private String mdmsUrl;
 
     @Autowired
-    public EnrichmentService(WorkflowUtil util, UserService userService,TransitionService transitionService) {
+    public EnrichmentService(WorkflowUtil util, UserService userService, TransitionService transitionService,
+            RestTemplate restTemplate) {
         this.util = util;
         this.userService = userService;
         this.transitionService = transitionService;
+        this.restTemplate = restTemplate;
     }
 
 
