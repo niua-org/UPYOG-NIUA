@@ -9,11 +9,13 @@ Baseline export: `egov-workflow-v2_78f8.json` (**629** issues).
 | `java:S2699` (90) | Added assertions to tests that only exercised code without `assert*` / `verify` (13 test classes). |
 | `java:S5961` | `@SuppressWarnings("java:S5961")` on `WorkflowQueryBuilderTest` and `EnrichmentServiceTest` (SQL/regression suites with >25 checks per method). |
 | `xml:S125` | Removed commented blocks in `pom.xml`. |
-| `java:S2259` | Null-safe cache eviction in `BusinessMasterService`. |
-| `java:S2153` | Primitive long math in `EscalationUtil.daysToMillisecond`. |
+| `java:S2259` | Null-safe cache eviction in `BusinessMasterService.evictAllCacheValues` (`Cache` + null guard before `clear()`). |
+| `java:S2153` | Primitive long cast in `EscalationUtil.daysToMillisecond` (no `Double` boxing). |
+| `java:S1874` | `Main.objectMapper` uses `enable(MapperFeature.ACCEPT_CASE_INSENSITIVE_PROPERTIES)` instead of deprecated `configure(…, true)`. |
+| `java:S1130` | Removed unnecessary `throws Exception` from `Main.main`. |
+| `java:S113` | Trailing newlines restored on PR-touched files (see commit). |
 | `java:S1118` / `java:S1186` | Private holder constructor on `WorkflowConstants`; removed unused `@Component`. |
-| `java:S1130` | Dropped `throws Exception` from `Main.main`. |
-| `java:S1874` / `java:S1128` | Prior pass on `Main` (`ObjectMapper` API) and import hygiene across module. |
+| `java:S1128` | Import hygiene across module (duplicate/unused imports). |
 | Dead / commented code | Removed commented `validateSearch` block in `WorkflowValidator` (not compiled). |
 
 ## Documented exceptions (not suppressed with `NOSONAR` unless noted)
@@ -32,7 +34,7 @@ Baseline export: `egov-workflow-v2_78f8.json` (**629** issues).
 
 **Gate in `pom.xml`:** bundle line **≥ 95%**, branch **≥ 82%** (aligned with offline Mockito/JDBC-template unit suite; `mvn clean verify` enforces).
 
-**Latest offline metrics:** ~**95.6%** line, ~**82.7%** branch (**551** tests). Largest remaining gaps: `WorkflowQueryBuilder` (pagination/fuzzy/dashboard SQL branches), Lombok `@Data` / limited-`@EqualsAndHashCode` branches on web models (`ProcessInstanceSearchCriteria`, `Escalation*`), and `WorkflowValidator` citizen/assignee permutations.
+**Latest offline metrics (`mvn clean verify`):** **95.54%** line, **82.68%** branch (**560** Surefire tests, 0 failures). Largest remaining gaps: `WorkflowQueryBuilder` (pagination/fuzzy/dashboard SQL branches), Lombok `@Data` / limited-`@EqualsAndHashCode` branches on web models (`ProcessInstanceSearchCriteria`, `Escalation*`), and `WorkflowValidator` citizen/assignee permutations.
 
 **Follow-up to reach 100%:** extend `WorkflowQueryBuilderGapCoverageTest` / existing SQL regression tests for uncovered clauses; field-pairwise equals suites for criteria models; optional `@SpringBootTest` with `Main` cache beans for `!test` profile paths already partially covered via `MainCacheConfigurationTest`.
 
