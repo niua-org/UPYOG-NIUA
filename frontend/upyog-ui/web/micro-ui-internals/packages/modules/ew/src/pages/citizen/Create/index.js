@@ -1,5 +1,5 @@
 import { Loader } from "@nudmcdgnpm/digit-ui-react-components";
-import React, { Fragment } from "react";
+import React, { Fragment, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
 import { Route, useLocation,  Routes, Navigate } from "react-router-dom";
@@ -26,6 +26,7 @@ const EWCreate = ({ parentRoute }) => {
   let config = [];
   const tenantId = Digit.ULBService.getCitizenCurrentTenant(true);
   const mutation = Digit.Hooks.ew.useEWCreateAPI(tenantId);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [params, setParams, clearParams] = Digit.Hooks.useSessionStorage("EWASTE_CREATE", {});
   let { data: commonFields, isLoading } = Digit.Hooks.pt.useMDMS(stateId, "PropertyTax", "CommonFieldsConfig");
 
@@ -95,6 +96,10 @@ const EWCreate = ({ parentRoute }) => {
    */
 
   const handleSubmit = async ({ updateProfileConsent = false } = {}) => {
+    if (isSubmitting) return;
+    setIsSubmitting(true);
+    let shouldIncludeApplicant = !updateProfileConsent;
+
     if (updateProfileConsent) {
       const userInfo = Digit.UserService.getUser()?.info;
       try {
@@ -105,14 +110,17 @@ const EWCreate = ({ parentRoute }) => {
           },
           stateId
         );
-      } catch (e) {}
+      } catch (e) {
+        shouldIncludeApplicant = true;
+      }
     }
     const formdata = EWDataConvert(params, {
-      includeApplicant: !updateProfileConsent,
+      includeApplicant: shouldIncludeApplicant,
     });
     formdata.EwasteApplication[0].tenantId = tenantId;
     mutation.mutate(formdata, {
       onSuccess: (response) => {
+        setIsSubmitting(false);
         clearParams();
         queryClient.invalidateQueries("EWASTE_CREATE");
         navigate("acknowledgement", {
@@ -122,13 +130,14 @@ const EWCreate = ({ parentRoute }) => {
           },
         });
       },
-  
+
       onError: (error) => {
+        setIsSubmitting(false);
         navigate("acknowledgement", {
           state: {
             data: null,
             isSuccess: false,
-            error:error
+            error: error,
           },
         });
       },
@@ -213,7 +222,7 @@ const EWCreate = ({ parentRoute }) => {
         );
       })}
 
-      <Route path={`check`} element={<CheckPage onSubmit={handleSubmit} value={params} />} />
+      <Route path={`check`} element={<CheckPage onSubmit={handleSubmit} value={params} isSubmitting={isSubmitting} />} />
       <Route path={`acknowledgement`} element={<EWASTEAcknowledgement/>} />
       <Route path="*" element={<Navigate to={`${config.indexRoute}`} replace />} />
     </Routes>

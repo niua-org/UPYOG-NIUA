@@ -45,7 +45,7 @@ const ActionButton = ({ jumpTo }) => {
  * @param {Object} props.value Form data containing address, owner, and product details
  * @returns {JSX.Element} Review page with form summary
  */
-const CheckPage = ({ onSubmit, value = {} }) => {
+const CheckPage = ({ onSubmit, value = {}, isSubmitting = false }) => {
   const { t } = useTranslation();
   const navigate = Digit.Hooks.useCustomNavigate();
 
@@ -220,7 +220,7 @@ const CheckPage = ({ onSubmit, value = {} }) => {
         <SubmitBar
           label={t("EWASTE_COMMON_BUTTON_SUBMIT")}
           onSubmit={handleSubmitClick}
-          disabled={!agree}
+          disabled={!agree || isSubmitting}
         />
       </Card>
 
@@ -229,6 +229,7 @@ const CheckPage = ({ onSubmit, value = {} }) => {
         open={showConsentModal}
         header="EWASTE_TITLE_OWNER_DETAILS"
         message="CORE_COMMON_UPDATE_PROFILE_CONFIRM"
+        isDisabled={isSubmitting}
         onClose={() => setShowConsentModal(false)}
         onDecline={() => {
           setShowConsentModal(false);

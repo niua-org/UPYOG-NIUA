@@ -70,8 +70,8 @@ export const setProductDetails = (data) => {
 // Utility function to convert E-Waste data into the required format
 export const EWDataConvert = (data, { includeApplicant = true } = {}) => {
   data = setProductDetails({ ...data });
-  const addressId = data?.address?.addressId || null;
-  const userUuid = Digit.UserService.getUser()?.info?.uuid || null;
+  const addressId = data?.address?.addressId;
+  const userUuid = Digit.UserService.getUser()?.info?.uuid;
 
   if (!addressId) {
     data = setAddressDetails(data);
@@ -214,11 +214,23 @@ export const checkArrayLength = (obj = [], length = 0) => {
   return checkIsAnArray(obj) && obj.length > length ? true : false;
 };
 
-// Utility function to check if applicant details differ from the logged-in user profile
-export const isApplicantDetailsModified = (owner = {}, userInfo = {}) =>
-  owner?.applicantName !== userInfo?.name ||
-  owner?.mobileNumber !== userInfo?.mobileNumber ||
-  owner?.emailId !== userInfo?.emailId;
+/**
+ * Checks whether the applicant's core profile fields differ from the logged-in user profile.
+ * Trims values and treats `null` / `undefined` / `""` as equal so empty-value format differences
+ * do not trigger the profile-update consent modal.
+ *
+ * @param {Object} [owner={}] Applicant form values (`applicantName`, `mobileNumber`, `emailId`).
+ * @param {Object} [userInfo={}] Logged-in user profile values (`name`, `mobileNumber`, `emailId`).
+ * @returns {boolean} `true` if any compared profile field changed; otherwise `false`.
+ */
+export const isApplicantDetailsModified = (owner = {}, userInfo = {}) => {
+  const trim = (value) => (value == null ? "" : String(value).trim());
+  return (
+    trim(owner?.applicantName) !== trim(userInfo?.name) ||
+    trim(owner?.mobileNumber) !== trim(userInfo?.mobileNumber) ||
+    trim(owner?.emailId) !== trim(userInfo?.emailId)
+  );
+};
 
 // Utility function to get workflow details for E-Waste
 export const getWorkflow = (data = {}) => {

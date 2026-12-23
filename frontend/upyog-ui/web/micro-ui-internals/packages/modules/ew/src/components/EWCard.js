@@ -19,7 +19,7 @@ const EWCard = () => {
     filters: { limit: 10, offset: 0, services: ["ewst"] },
     config: {
       select: (data) => {
-        return { totalCount: data?.totalCount, nearingSlaCount: data?.nearingSlaCount } || "-";
+        return { totalCount: data?.totalCount, nearingSlaCount: data?.nearingSlaCount };
       },
       enabled: Digit.Utils.ewAccess(),
     },
@@ -27,7 +27,7 @@ const EWCard = () => {
 
   useEffect(() => {
     if (!isFetching && isSuccess) setTotal(data);
-  }, [isFetching]);
+  }, [isFetching, isSuccess, data]);
 
   if (!Digit.Utils.ewAccess()) {
     return null;
@@ -38,9 +38,10 @@ const EWCard = () => {
    * Each link may have role-based access restrictions.
    * @type {Array<{label: string, link: string, role?: string, count?: number|string}>}
    */
+  const inboxCount = isLoading ? "-" : total?.totalCount ?? "-";
   const links = [
     {
-      count: isLoading ? "-" : total?.totalCount,
+      count: inboxCount,
       label: t("INBOX"),
       link: `/upyog-ui/employee/ew/inbox`,
       role: "EW_CEMP",
@@ -58,7 +59,7 @@ const EWCard = () => {
     moduleName: <div className="ew-ewcard-wrapper">{t("TITLE_E_WASTE")}</div>,
     kpis: [
       {
-        count: total?.totalCount,
+        count: inboxCount,
         label: t("ES_TITLE_INBOX"),
         link: `/upyog-ui/employee/ew/inbox`,
       },
