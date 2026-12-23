@@ -420,6 +420,40 @@ class AddressServiceImplTest {
                 eq("pb.amritsar"));
     }
 
+    @Test
+    void createAddress_whenIdenticalPermanentAndAdditionalInfoOmitted_rejectsAsDuplicate() throws Exception {
+        Address existingPermanent = validAddress();
+        existingPermanent.setId(40L);
+        existingPermanent.setUserId(10L);
+        existingPermanent.setType(AddressType.PERMANENT);
+        existingPermanent.setAddressType("PERMANENT");
+        existingPermanent.setAdditionalInfo(Map.of("wing", "A"));
+
+        Address incoming = validAddress();
+        incoming.setType(AddressType.PERMANENT);
+        incoming.setAddressType("PERMANENT");
+        incoming.setAdditionalInfo(null);
+
+        AddressRequest request = AddressRequest.builder()
+                .requestInfo(new RequestInfo())
+                .uuid("citizen-uuid")
+                .address(incoming)
+                .build();
+
+        when(userRepository.getUserIdByUuid("citizen-uuid")).thenReturn(10L);
+        when(userRepository.getTenantIdByUserId(10L)).thenReturn("pb.amritsar");
+        when(addressRepository.getAddressV2(any(AddressSearchCriteria.class))).thenReturn(List.of(existingPermanent));
+        when(encryptionDecryptionUtil.decryptObject(any(), eq(UserConstants.USER_ADDRESS_ENCRYPTION_KEY), eq(Address.class), any()))
+                .thenAnswer(inv -> inv.getArgument(0));
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.createAddress(request))
+                .isInstanceOf(CustomException.class)
+                .hasFieldOrPropertyWithValue("code", UserConstants.ERROR_DUPLICATE_ADDRESS);
+
+        verify(addressRepository, never()).updateAddressV2(org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.anyString());
+        verify(addressRepository, never()).createAddressV2(any(), org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.anyString());
+    }
+
     private static Address validAddress() {
         return Address.builder()
                 .city("Amritsar")

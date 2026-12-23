@@ -156,6 +156,17 @@ public class AddressServiceImpl implements AddressService {
         List<Address> existingDbAddresses = addressRepository.getAddressV2(activeCriteria);
         List<Address> decryptedExistingList = decryptAddressList(existingDbAddresses);
 
+        // Carry over existing PERMANENT additionalInfo when omitted before duplicate check
+        if (AddressType.PERMANENT == address.getType() && address.getAdditionalInfo() == null
+                && !CollectionUtils.isEmpty(decryptedExistingList)) {
+            for (Address existing : decryptedExistingList) {
+                if (existing.getType() == AddressType.PERMANENT && existing.getAdditionalInfo() != null) {
+                    address.setAdditionalInfo(existing.getAdditionalInfo());
+                    break;
+                }
+            }
+        }
+
         if (!CollectionUtils.isEmpty(decryptedExistingList)) {
             for (Address existing : decryptedExistingList) {
                 if (isAddressSame(address, existing)) {
@@ -172,9 +183,6 @@ public class AddressServiceImpl implements AddressService {
                     if (existing.getType() == address.getType()) {
                         log.info("[ADDRESS-SERVICE] Active address of type PERMANENT already exists for userUuid: {}. Soft-versioning to new record.",
                                 resolvedUuid);
-                        if (address.getAdditionalInfo() == null && existing.getAdditionalInfo() != null) {
-                            address.setAdditionalInfo(existing.getAdditionalInfo());
-                        }
                         addressRepository.updateAddressV2(existing.getId(), userId, UserConstants.ADDRESS_INACTIVE_STATUS);
                     }
                 }

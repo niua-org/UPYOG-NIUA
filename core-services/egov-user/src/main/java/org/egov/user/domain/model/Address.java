@@ -56,7 +56,8 @@ public class Address {
     private String status;
 
     /**
-     * Extensible JSON metadata associated with this address (persisted as JSONB in {@code additional_info}).
+     * Extensible non-PII JSON object ({@link Map}) metadata associated with this address
+     * (stored unencrypted as JSONB in {@code additional_info}).
      */
     private Object additionalInfo;
 
@@ -221,7 +222,7 @@ public class Address {
     /**
      * Validates {@code additionalInfo} on this address instance.
      *
-     * @throws CustomException if {@code additionalInfo} is not a JSON object, exceeds entry count, or exceeds max nesting depth
+     * @throws CustomException if {@code additionalInfo} is non-null and not a JSON object ({@link Map})
      */
     public void validateAdditionalInfo() {
         validateAdditionalInfo(this.additionalInfo);
