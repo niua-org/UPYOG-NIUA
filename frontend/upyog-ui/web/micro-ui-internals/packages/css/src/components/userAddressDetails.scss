@@ -175,6 +175,11 @@
   gap: 8px;
   margin-top: 20px;
   flex-wrap: wrap;
+
+  .customBtn,
+  .customBtn-selected {
+    margin: 0;
+  }
 }
 
 .user-address-details-form {
