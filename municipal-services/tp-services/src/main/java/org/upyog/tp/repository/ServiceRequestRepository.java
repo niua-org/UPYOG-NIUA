@@ -35,8 +35,9 @@ public class ServiceRequestRepository {
      *
      * @param uri     the target service URI
      * @param request the request payload
-     * @return the response body as a {@link Map} (or {@code null} on non-HTTP errors)
-     * @throws ServiceCallException if the target service returns an HTTP 4xx error
+     * @return the response body as a {@link Map}
+     * @throws ServiceCallException if the target service returns an HTTP 4xx or 5xx error
+     * @throws CustomException      if a connection, serialization, or unexpected client error occurs
      */
     public Object fetchResult(StringBuilder uri, Object request) {
         return fetchResult(uri, request, Map.class);
@@ -50,6 +51,8 @@ public class ServiceRequestRepository {
      * @param responseType the expected response class
      * @param <T>          the response type
      * @return the deserialized response body
+     * @throws ServiceCallException if the target service returns an HTTP 4xx or 5xx error
+     * @throws CustomException      if a connection, serialization, or unexpected client error occurs
      */
     public <T> T fetchResult(StringBuilder uri, Object request, Class<T> responseType) {
         try {

@@ -9,6 +9,7 @@ import org.upyog.tp.web.models.treePruning.TreePruningBookingDetail;
 import org.upyog.tp.web.models.treePruning.TreePruningBookingSearchCriteria;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
@@ -43,9 +44,9 @@ class TreePruningQueryBuilderH2Test {
                 "document_detail_id VARCHAR(64) PRIMARY KEY, booking_id VARCHAR(64), document_type VARCHAR(64), filestore_id VARCHAR(64))");
 
         jdbcTemplate.update("INSERT INTO public.upyog_rs_tree_pruning_booking_detail " +
-                "(booking_id, booking_no, applicant_uuid, address_detail_id, " +
+                "(booking_id, booking_no, applicant_uuid, address_detail_id, locality_code, " +
                 "reason_for_pruning, booking_status, application_date, createdtime, tenant_id) " +
-                "VALUES ('bk-1', 'TP-001', 'usr-1', '101', 'Overgrown', 'BOOKED', 5000, 1000, 'pg.citya')");
+                "VALUES ('bk-1', 'TP-001', 'usr-1', '101', 'LOC-1', 'Overgrown', 'BOOKED', 5000, 1000, 'pg.citya')");
 
         TreePruningConfiguration config = new TreePruningConfiguration();
         config.setDefaultLimit(10);
@@ -103,5 +104,20 @@ class TreePruningQueryBuilderH2Test {
                 outOfRangeParams);
         assertEquals(0, jdbcTemplate.query(
                 outOfRangeSql, new GenericRowMapper<>(TreePruningBookingDetail.class), outOfRangeParams.toArray()).size());
+
+        // Search by list of localities (localityCodes) and comma-separated localityCode
+        List<Object> localityListParams = new ArrayList<>();
+        String localityListSql = queryBuilder.getTreePruningQuery(
+                TreePruningBookingSearchCriteria.builder().localityCodes(Arrays.asList("LOC-2", "LOC-1")).build(),
+                localityListParams);
+        assertEquals(1, jdbcTemplate.query(
+                localityListSql, new GenericRowMapper<>(TreePruningBookingDetail.class), localityListParams.toArray()).size());
+
+        List<Object> localityCsvParams = new ArrayList<>();
+        String localityCsvSql = queryBuilder.getTreePruningQuery(
+                TreePruningBookingSearchCriteria.builder().localityCode("LOC-2, LOC-3").build(),
+                localityCsvParams);
+        assertEquals(0, jdbcTemplate.query(
+                localityCsvSql, new GenericRowMapper<>(TreePruningBookingDetail.class), localityCsvParams.toArray()).size());
     }
 }

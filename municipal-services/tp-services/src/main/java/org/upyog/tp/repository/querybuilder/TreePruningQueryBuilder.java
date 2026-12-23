@@ -3,7 +3,9 @@ package org.upyog.tp.repository.querybuilder;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 import org.egov.tracer.model.CustomException;
 import org.springframework.stereotype.Component;
@@ -99,10 +101,12 @@ public class TreePruningQueryBuilder {
             preparedStmtList.addAll(criteria.getUserUuids());
         }
 
-        if (!ObjectUtils.isEmpty(criteria.getLocalityCode())) {
+        Set<String> localities = collectLocalities(criteria);
+        if (!localities.isEmpty()) {
             hasWhere = addClauseIfRequired(query, hasWhere);
-            query.append(" uptbd.locality_code = ? ");
-            preparedStmtList.add(criteria.getLocalityCode());
+            String placeholders = String.join(",", Collections.nCopies(localities.size(), "?"));
+            query.append(" uptbd.locality_code IN (").append(placeholders).append(") ");
+            preparedStmtList.addAll(localities);
         }
 
         if (!ObjectUtils.isEmpty(criteria.getStatus())) {
@@ -129,6 +133,33 @@ public class TreePruningQueryBuilder {
 
         return addPaginationWrapper(query.toString(), preparedStmtList, criteria);
 
+    }
+
+    /**
+     * Collects distinct non-blank locality codes from {@code localityCode} (comma-separated)
+     * and {@code localityCodes}.
+     */
+    private Set<String> collectLocalities(TreePruningBookingSearchCriteria criteria) {
+        Set<String> localities = new LinkedHashSet<>();
+        if (StringUtils.hasText(criteria.getLocalityCode())) {
+            for (String token : criteria.getLocalityCode().split(",")) {
+                if (StringUtils.hasText(token)) {
+                    localities.add(token.trim());
+                }
+            }
+        }
+        if (!ObjectUtils.isEmpty(criteria.getLocalityCodes())) {
+            for (String item : criteria.getLocalityCodes()) {
+                if (StringUtils.hasText(item)) {
+                    for (String token : item.split(",")) {
+                        if (StringUtils.hasText(token)) {
+                            localities.add(token.trim());
+                        }
+                    }
+                }
+            }
+        }
+        return localities;
     }
 
     /**

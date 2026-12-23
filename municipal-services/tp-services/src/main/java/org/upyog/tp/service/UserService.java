@@ -279,13 +279,6 @@ public class UserService {
     }
 
     /**
-     * Creates a new address for the user UUID provided in the treePruningRequest.
-     *
-     * @param address The request object containing the application data and user information.
-     * @return The newly created Address object, or null if creation fails.
-     */
-    @SuppressWarnings("unchecked")
-    /**
      * Creates a new {@link AddressV2} for the given applicant UUID in {@code egov-user}, falling back
      * to searching an existing address on {@code DUPLICATE_ADDRESS}.
      *
@@ -294,6 +287,7 @@ public class UserService {
      * @param applicantUuid the target user UUID
      * @return the created or existing {@link AddressV2}, or {@code null} on failure
      */
+    @SuppressWarnings("unchecked")
     public AddressV2 createNewAddressV2ByUserUuid(AddressV2 address, @Valid RequestInfo requestInfo, String applicantUuid) {
         AddressRequestV2 addressRequest = AddressRequestV2.builder().requestInfo(requestInfo).address(address).userUuid(applicantUuid).uuid(applicantUuid).build();
 

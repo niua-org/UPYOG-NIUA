@@ -104,7 +104,7 @@ paths:
           description: RequestInfo metadata
           required: True
           schema:
-            $ref: "#/definitions/TreePruningSearchResponse"
+            $ref: "https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml#/definitions/RequestInfo"
   /tree-pruning/v1/_backfill:
     post:
       summary: Backfill applicant_uuid and address_detail_id

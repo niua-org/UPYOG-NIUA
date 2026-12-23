@@ -37,6 +37,9 @@ public class TreePruningBookingSearchCriteria {
     @JsonProperty("localityCode")
     private String localityCode;
 
+    @JsonProperty("localityCodes")
+    private List<String> localityCodes;
+
     @JsonProperty("offset")
     private Integer offset;
 
@@ -70,7 +73,7 @@ public class TreePruningBookingSearchCriteria {
         return (this.tenantId == null && this.status == null && this.bookingNo == null
                 && this.mobileNumber == null
                 && this.fromDate == null && this.toDate == null && this.createdBy==null
-                && this.userUuids == null && localityCode==null);
+                && this.userUuids == null && this.localityCode == null && this.localityCodes == null);
     }
 
     /**
@@ -82,6 +85,6 @@ public class TreePruningBookingSearchCriteria {
         return (this.tenantId != null && this.status == null && this.bookingNo == null
                 && this.mobileNumber == null
                 && this.fromDate == null && this.toDate == null && this.createdBy==null
-                && this.userUuids == null && this.localityCode==null);
+                && this.userUuids == null && this.localityCode == null && this.localityCodes == null);
     }
 }

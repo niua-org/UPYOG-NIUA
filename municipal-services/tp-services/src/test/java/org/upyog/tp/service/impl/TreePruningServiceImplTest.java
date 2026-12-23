@@ -436,7 +436,7 @@ class TreePruningServiceImplTest {
 
         Map<String, Object> injectedAdditional = new LinkedHashMap<>();
         injectedAdditional.put("encryptedEmailId", "forged-cipher");
-        injectedAdditional.put("arbitraryKey", "arbitraryValue");
+        injectedAdditional.put("digipin", "123456");
 
         TreePruningBookingDetail detail = TreePruningBookingDetail.builder()
                 .tenantId("pg.citya")
@@ -470,8 +470,9 @@ class TreePruningServiceImplTest {
         assertNull(kafkaDetail.getMobileNumber());
         @SuppressWarnings("unchecked")
         Map<String, Object> kafkaAdditional = (Map<String, Object>) kafkaDetail.getAdditionalDetails();
-        assertEquals(Collections.singletonMap("encryptedEmailId", "enc(alice@example.com)"), kafkaAdditional);
-        assertNull(result.getAdditionalDetails());
+        assertEquals("enc(alice@example.com)", kafkaAdditional.get("encryptedEmailId"));
+        assertEquals("123456", kafkaAdditional.get("digipin"));
+        assertEquals(Collections.singletonMap("digipin", "123456"), result.getAdditionalDetails());
 
         detail.setAdditionalDetails(Collections.singletonMap("injected", "bad"));
         detail.setWorkflow(Workflow.builder().action("VERIFY").build());
@@ -990,5 +991,237 @@ class TreePruningServiceImplTest {
                                         .build())
                                 .build(), null)).getCode());
         assertEquals(Collections.emptyList(), sideEffects);
+    }
+
+    @Test
+    void updateTreePruningBooking_approveWithoutApplicantDetail_resolvesFromApplicantUuidBeforeDemand() {
+        TreePruningConfiguration config = new TreePruningConfiguration();
+        EnrichmentService enrichmentService = new EnrichmentService(config, null, null) {
+            @Override
+            public void enrichTreePruningBookingUponUpdate(String bookingStatus, TreePruningBookingRequest treePruningRequest) {
+                treePruningRequest.getTreePruningBookingDetail().setBookingStatus(bookingStatus);
+            }
+        };
+        WorkflowService workflowService = new WorkflowService(config, null, new ObjectMapper()) {
+            @Override
+            public State updateWorkflowStatus(PaymentRequest paymentRequest, TreePruningBookingRequest treePruningRequest) {
+                State state = new State();
+                state.setApplicationStatus("PENDING_FOR_PAYMENT");
+                return state;
+            }
+        };
+        AtomicReference<ApplicantDetail> demandApplicant = new AtomicReference<>();
+        DemandService demandService = new DemandService(null, null, config) {
+            @Override
+            public List<Demand> createDemand(TreePruningBookingRequest request) {
+                demandApplicant.set(request.getTreePruningBookingDetail().getApplicantDetail());
+                return Collections.emptyList();
+            }
+        };
+        TreePruningRepository repository = new TreePruningRepository() {
+            @Override
+            public void saveTreePruningBooking(TreePruningBookingRequest treePruningRequest) {
+            }
+
+            @Override
+            public List<TreePruningBookingDetail> getTreePruningBookingDetails(TreePruningBookingSearchCriteria criteria) {
+                return Collections.singletonList(TreePruningBookingDetail.builder()
+                        .bookingNo("TP-1").applicantUuid("citizen-1").build());
+            }
+
+            @Override
+            public Integer getApplicationsCount(TreePruningBookingSearchCriteria criteria) {
+                return 0;
+            }
+
+            @Override
+            public void updateTreePruningBooking(TreePruningBookingRequest treePruningRequest) {
+            }
+        };
+        UserIdentityResolutionService resolutionService = new UserIdentityResolutionService(
+                config, new ServiceRequestRepository(null), new UserAddressMapper(), new ObjectMapper()) {
+            @Override
+            public Map<String, org.upyog.tp.web.models.user.User> fetchUsersMap(
+                    RequestInfo requestInfo, Collection<String> uuids) {
+                org.upyog.tp.web.models.user.User user = new org.upyog.tp.web.models.user.User();
+                user.setUuid("citizen-1");
+                user.setName("Alice");
+                user.setMobileNumber("9999999999");
+                user.setEmailId("alice@example.com");
+                return Collections.singletonMap("citizen-1", user);
+            }
+        };
+
+        TreePruningServiceImpl service = new TreePruningServiceImpl(
+                enrichmentService, repository, workflowService, demandService, resolutionService, null);
+        RequestInfo employee = RequestInfo.builder()
+                .userInfo(User.builder()
+                        .uuid("emp-1")
+                        .type("EMPLOYEE")
+                        .roles(Collections.singletonList(Role.builder().code("TP_APPROVER").build()))
+                        .build())
+                .build();
+        TreePruningBookingRequest request = TreePruningBookingRequest.builder()
+                .requestInfo(employee)
+                .treePruningBookingDetail(TreePruningBookingDetail.builder()
+                        .bookingNo("TP-1")
+                        .tenantId("pg.citya")
+                        .workflow(Workflow.builder().action("APPROVE").build())
+                        .build())
+                .build();
+
+        service.updateTreePruningBooking(request, null);
+        assertEquals("Alice", demandApplicant.get().getName());
+        assertEquals("9999999999", demandApplicant.get().getMobileNumber());
+    }
+
+    @Test
+    void createNewTreePruningBookingRequest_uuidAndAddressIdOnly_hydratesApplicantAndAddressInResponse() {
+        TreePruningConfiguration config = new TreePruningConfiguration();
+        AtomicReference<TreePruningBookingRequest> kafkaPayload = new AtomicReference<>();
+
+        UserIdentityResolutionService resolutionService = new UserIdentityResolutionService(
+                config, new ServiceRequestRepository(null), new UserAddressMapper(), new ObjectMapper()) {
+            @Override
+            public void resolveAndAuthorize(RequestInfo requestInfo, TreePruningBookingDetail detail) {
+            }
+
+            @Override
+            public Address fetchAddressById(RequestInfo requestInfo, String userUuid, Long addressId, String tenantId) {
+                return Address.builder()
+                        .addressId("101")
+                        .houseNo("46")
+                        .locality("OTH6")
+                        .localityCode("OTH6")
+                        .pincode("143004")
+                        .build();
+            }
+
+            @Override
+            public Map<String, org.upyog.tp.web.models.user.User> fetchUsersMap(
+                    RequestInfo requestInfo, Collection<String> uuids) {
+                org.upyog.tp.web.models.user.User u = new org.upyog.tp.web.models.user.User();
+                u.setUuid("citizen-1");
+                u.setName("Arjun Kapoor");
+                u.setMobileNumber("9999999999");
+                u.setEmailId("arjun@example.com");
+                return Collections.singletonMap("citizen-1", u);
+            }
+        };
+        EnrichmentService enrichmentService = new EnrichmentService(config, null, null) {
+            @Override
+            public void enrichCreateTreePruningRequest(TreePruningBookingRequest treePruningRequest) {
+                treePruningRequest.getTreePruningBookingDetail().setBookingId("bk-ack");
+                treePruningRequest.getTreePruningBookingDetail().setBookingNo("TP-ACK");
+            }
+        };
+        WorkflowService workflowService = new WorkflowService(config, null, new ObjectMapper()) {
+            @Override
+            public State updateWorkflowStatus(PaymentRequest paymentRequest, TreePruningBookingRequest treePruningRequest) {
+                return new State();
+            }
+        };
+        TreePruningRepository repository = new TreePruningRepository() {
+            @Override
+            public void saveTreePruningBooking(TreePruningBookingRequest treePruningRequest) {
+                kafkaPayload.set(treePruningRequest);
+            }
+
+            @Override
+            public List<TreePruningBookingDetail> getTreePruningBookingDetails(TreePruningBookingSearchCriteria criteria) {
+                return Collections.emptyList();
+            }
+
+            @Override
+            public Integer getApplicationsCount(TreePruningBookingSearchCriteria criteria) {
+                return 0;
+            }
+
+            @Override
+            public void updateTreePruningBooking(TreePruningBookingRequest treePruningRequest) {
+            }
+        };
+
+        TreePruningServiceImpl service = new TreePruningServiceImpl(
+                enrichmentService, repository, workflowService, null, resolutionService, null);
+        TreePruningBookingRequest request = TreePruningBookingRequest.builder()
+                .requestInfo(RequestInfo.builder()
+                        .userInfo(User.builder().uuid("citizen-1").type("CITIZEN").build())
+                        .build())
+                .treePruningBookingDetail(TreePruningBookingDetail.builder()
+                        .tenantId("pg.citya")
+                        .applicantUuid("citizen-1")
+                        .addressDetailId("101")
+                        .bookingStatus("BOOKING_CREATED")
+                        .build())
+                .build();
+
+        TreePruningBookingDetail result = service.createNewTreePruningBookingRequest(request);
+
+        assertNull(kafkaPayload.get().getTreePruningBookingDetail().getApplicantDetail());
+        assertNull(kafkaPayload.get().getTreePruningBookingDetail().getAddress());
+        assertEquals("Arjun Kapoor", result.getApplicantDetail().getName());
+        assertEquals("9999999999", result.getApplicantDetail().getMobileNumber());
+        assertEquals("arjun@example.com", result.getApplicantDetail().getEmailId());
+        assertEquals("46", result.getAddress().getHouseNo());
+        assertEquals("OTH6", result.getAddress().getLocalityCode());
+    }
+
+    @Test
+    void search_employeeWithMobileNumber_resolvesUserUuidsAndFallsBackWhenEmpty() {
+        AtomicReference<TreePruningBookingSearchCriteria> captured = new AtomicReference<>();
+        TreePruningRepository repository = new TreePruningRepository() {
+            @Override
+            public void saveTreePruningBooking(TreePruningBookingRequest treePruningRequest) {
+            }
+
+            @Override
+            public List<TreePruningBookingDetail> getTreePruningBookingDetails(TreePruningBookingSearchCriteria criteria) {
+                captured.set(criteria);
+                return Collections.emptyList();
+            }
+
+            @Override
+            public Integer getApplicationsCount(TreePruningBookingSearchCriteria criteria) {
+                captured.set(criteria);
+                return 0;
+            }
+
+            @Override
+            public void updateTreePruningBooking(TreePruningBookingRequest treePruningRequest) {
+            }
+        };
+
+        TreePruningConfiguration config = new TreePruningConfiguration();
+        UserIdentityResolutionService resolutionService = new UserIdentityResolutionService(
+                config, new ServiceRequestRepository(null), new UserAddressMapper(), new ObjectMapper()) {
+            @Override
+            public List<String> searchUserUuidsByMobile(RequestInfo requestInfo, String mobileNumber, String tenantId) {
+                if ("9999999999".equals(mobileNumber)) {
+                    return Collections.singletonList("citizen-1");
+                }
+                return Collections.emptyList();
+            }
+        };
+
+        TreePruningServiceImpl service = new TreePruningServiceImpl(
+                null, repository, null, null, resolutionService, null);
+        RequestInfo employee = RequestInfo.builder()
+                .userInfo(User.builder()
+                        .uuid("emp-1")
+                        .type("EMPLOYEE")
+                        .roles(Collections.singletonList(Role.builder().code("TP_VERIFIER").build()))
+                        .build())
+                .build();
+
+        service.getTreePruningBookingDetails(employee, TreePruningBookingSearchCriteria.builder()
+                .tenantId("pg.citya").mobileNumber("9999999999").build());
+        assertEquals(Collections.singletonList("citizen-1"), captured.get().getUserUuids());
+        assertNull(captured.get().getMobileNumber());
+
+        service.getTreePruningBookingDetails(employee, TreePruningBookingSearchCriteria.builder()
+                .tenantId("pg.citya").mobileNumber("8888888888").build());
+        assertNull(captured.get().getUserUuids());
+        assertEquals("8888888888", captured.get().getMobileNumber());
     }
 }

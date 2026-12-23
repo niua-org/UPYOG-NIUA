@@ -3,18 +3,22 @@ package org.upyog.tp.service;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.egov.common.contract.request.RequestInfo;
+import org.egov.common.contract.request.Role;
 import org.egov.tracer.model.CustomException;
 import org.springframework.stereotype.Service;
+import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 import org.upyog.tp.config.TreePruningConfiguration;
 import org.upyog.tp.constant.TreePruningConstants;
 import org.upyog.tp.repository.TpBackfillRepository;
 import org.upyog.tp.repository.TpBackfillRepository.BackfillBookingRow;
+import org.upyog.tp.web.models.Address;
 import org.upyog.tp.web.models.ApplicantDetail;
 import org.upyog.tp.web.models.treePruning.TreePruningBookingDetail;
 import org.upyog.tp.web.models.user.AddressV2;
 
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Service for keyset-paginated backfill of {@code applicant_uuid} and {@code address_detail_id} on legacy bookings.
@@ -86,23 +90,13 @@ public class TpBackfillService {
                 }
 
                 if (StringUtils.hasText(applicantUuid) && !StringUtils.hasText(addressDetailId)) {
-                    List<AddressV2> addresses =
-                            userIdentityResolutionService.searchAddresses(requestInfo, applicantUuid, tenantId);
-                    if (addresses != null && !addresses.isEmpty() && addresses.get(0).getId() != null) {
-                        addressDetailId = String.valueOf(addresses.get(0).getId());
-                    } else if (config.isAddressAutoCreate()) {
-                        TreePruningBookingDetail legacyDetail = backfillRepository.fetchLegacyAddressDetail(bookingId);
-                        if (legacyDetail != null && legacyDetail.getAddress() != null) {
-                            Long createdId = userIdentityResolutionService.createAddressForUser(
-                                    requestInfo, applicantUuid, legacyDetail, tenantId);
-                            if (createdId != null) {
-                                addressDetailId = String.valueOf(createdId);
-                            }
-                        }
-                    }
+                    addressDetailId = resolveAddressDetailId(requestInfo, bookingId, applicantUuid, tenantId);
                 }
 
-                if (StringUtils.hasText(applicantUuid) || StringUtils.hasText(addressDetailId)) {
+                // Only persist and count as processed when at least one profile reference actually changed
+                boolean changed = !Objects.equals(applicantUuid, row.applicantUuid())
+                        || !Objects.equals(addressDetailId, row.addressDetailId());
+                if (changed && (StringUtils.hasText(applicantUuid) || StringUtils.hasText(addressDetailId))) {
                     backfillRepository.updateUserProfile(bookingId, applicantUuid, addressDetailId);
                     processed++;
                 } else {
@@ -118,10 +112,96 @@ public class TpBackfillService {
         return new BackfillBatchResult(processed, failed, currentLastId, remaining);
     }
 
+    /**
+     * Resolves an {@code address_detail_id} for a legacy booking by matching existing profile addresses
+     * against the legacy address row before auto-creating or falling back.
+     */
+    private String resolveAddressDetailId(RequestInfo requestInfo, String bookingId, String applicantUuid, String tenantId) {
+        TreePruningBookingDetail legacyDetail = backfillRepository.fetchLegacyAddressDetail(bookingId);
+        Address legacyAddress = legacyDetail != null ? legacyDetail.getAddress() : null;
+        List<AddressV2> addresses = userIdentityResolutionService.searchAddresses(requestInfo, applicantUuid, tenantId);
+
+        if (legacyAddress != null) {
+            Long matchedId = findMatchingAddressId(addresses, legacyAddress);
+            if (matchedId != null) {
+                return String.valueOf(matchedId);
+            }
+            if (config.isAddressAutoCreate()) {
+                Long createdId = userIdentityResolutionService.createAddressForUser(
+                        requestInfo, applicantUuid, legacyDetail, tenantId);
+                return createdId != null ? String.valueOf(createdId) : null;
+            }
+            // Do not attach an unrelated profile address when a legacy address exists but auto-create is disabled
+            return null;
+        }
+
+        if (addresses != null && !addresses.isEmpty() && addresses.get(0).getId() != null) {
+            return String.valueOf(addresses.get(0).getId());
+        }
+        return null;
+    }
+
+    /**
+     * Finds the first profile address whose populated fields match the legacy booking address.
+     */
+    private Long findMatchingAddressId(List<AddressV2> addresses, Address legacyAddress) {
+        if (addresses == null || addresses.isEmpty() || legacyAddress == null) {
+            return null;
+        }
+        String legacyLocality = StringUtils.hasText(legacyAddress.getLocalityCode())
+                ? legacyAddress.getLocalityCode()
+                : legacyAddress.getLocality();
+        boolean hasComparableField = StringUtils.hasText(legacyAddress.getHouseNo())
+                || StringUtils.hasText(legacyAddress.getStreetName())
+                || StringUtils.hasText(legacyAddress.getAddressLine1())
+                || StringUtils.hasText(legacyLocality)
+                || StringUtils.hasText(legacyAddress.getPincode())
+                || StringUtils.hasText(legacyAddress.getCity());
+        if (!hasComparableField) {
+            return null;
+        }
+        for (AddressV2 candidate : addresses) {
+            if (candidate == null || candidate.getId() == null) {
+                continue;
+            }
+            if (fieldMatchesIfPresent(legacyAddress.getHouseNo(), candidate.getHouseNumber())
+                    && fieldMatchesIfPresent(legacyAddress.getStreetName(), candidate.getStreetName())
+                    && fieldMatchesIfPresent(legacyAddress.getAddressLine1(), candidate.getAddress())
+                    && fieldMatchesIfPresent(legacyLocality, candidate.getLocality())
+                    && fieldMatchesIfPresent(legacyAddress.getPincode(), candidate.getPinCode())
+                    && fieldMatchesIfPresent(legacyAddress.getCity(), candidate.getCity())) {
+                return candidate.getId();
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Compares an expected legacy field value against an actual profile address field when expected is non-blank.
+     */
+    private boolean fieldMatchesIfPresent(String expected, String actual) {
+        if (!StringUtils.hasText(expected)) {
+            return true;
+        }
+        return StringUtils.hasText(actual) && expected.trim().equalsIgnoreCase(actual.trim());
+    }
+
+    /**
+     * Enforces that backfill and backfill-count callers are EMPLOYEE users holding the SUPERUSER role.
+     */
     private void authorizeEmployee(RequestInfo requestInfo) {
-        if (requestInfo == null || requestInfo.getUserInfo() == null
-                || !TreePruningConstants.EMPLOYEE.equalsIgnoreCase(requestInfo.getUserInfo().getType())) {
-            throw new CustomException(TreePruningConstants.UNAUTHORIZED, "Only authorized employees may run backfill");
+        if (requestInfo == null || requestInfo.getUserInfo() == null) {
+            throw new CustomException(TreePruningConstants.UNAUTHORIZED, "Only authorized superuser employees may run backfill");
+        }
+        var caller = requestInfo.getUserInfo();
+        boolean hasSuperuserRole = !CollectionUtils.isEmpty(caller.getRoles())
+                && caller.getRoles().stream()
+                        .filter(Objects::nonNull)
+                        .map(Role::getCode)
+                        .filter(StringUtils::hasText)
+                        .anyMatch(code -> TreePruningConstants.SUPERUSER.equalsIgnoreCase(code.trim()));
+        if (!TreePruningConstants.EMPLOYEE.equalsIgnoreCase(caller.getType()) || !hasSuperuserRole) {
+            throw new CustomException(TreePruningConstants.UNAUTHORIZED, "Only authorized superuser employees may run backfill");
         }
     }
 

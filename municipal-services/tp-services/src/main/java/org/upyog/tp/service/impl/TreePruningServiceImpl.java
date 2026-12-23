@@ -99,16 +99,19 @@ public class TreePruningServiceImpl implements TreePruningService {
         enrichmentService.enrichCreateTreePruningRequest(treePruningRequest);
 
         workflowService.updateWorkflowStatus(null, treePruningRequest);
-        if (StringUtils.isBlank(detail.getLocalityCode()) && StringUtils.isNotBlank(detail.getAddressDetailId())) {
+        Address resolvedAddr = null;
+        if (StringUtils.isNotBlank(detail.getAddressDetailId())
+                && (StringUtils.isBlank(detail.getLocalityCode()) || detail.getAddress() == null)) {
             try {
-                Address resolvedAddr = userIdentityResolutionService.fetchAddressById(
+                resolvedAddr = userIdentityResolutionService.fetchAddressById(
                         treePruningRequest.getRequestInfo(), detail.getApplicantUuid(),
                         Long.valueOf(detail.getAddressDetailId()), detail.getTenantId());
-                if (resolvedAddr != null && StringUtils.isNotBlank(resolvedAddr.getLocality())) {
+                if (resolvedAddr != null && StringUtils.isBlank(detail.getLocalityCode())
+                        && StringUtils.isNotBlank(resolvedAddr.getLocality())) {
                     detail.setLocalityCode(resolvedAddr.getLocality());
                 }
             } catch (NumberFormatException ignored) {
-                // Non-numeric legacy addressDetailId; skip locality enrichment
+                // Non-numeric legacy addressDetailId; skip address lookup
             }
         }
 
@@ -117,8 +120,45 @@ public class TreePruningServiceImpl implements TreePruningService {
         treePruningRepository.saveTreePruningBooking(buildSanitizedKafkaRequest(treePruningRequest));
 
         stripEncryptedFieldsFromAdditionalDetails(detail);
+        // Hydrate full applicantDetail and address on the HTTP response for acknowledgement rendering
+        // when the client created the booking using only applicantUuid / addressDetailId.
+        hydrateCreateResponseProfile(treePruningRequest.getRequestInfo(), detail, resolvedAddr);
 
         return detail;
+    }
+
+    /**
+     * Populates {@code applicantDetail} and {@code address} on the create response when the caller supplied
+     * only {@code applicantUuid} or {@code addressDetailId}, so acknowledgement views have complete details.
+     */
+    private void hydrateCreateResponseProfile(RequestInfo requestInfo, TreePruningBookingDetail detail,
+                                              Address resolvedAddr) {
+        if (detail.getAddress() == null && resolvedAddr != null) {
+            detail.setAddress(resolvedAddr);
+        }
+        if (detail.getApplicantDetail() == null && StringUtils.isNotBlank(detail.getApplicantUuid())) {
+            try {
+                User user = userIdentityResolutionService
+                        .fetchUsersMap(requestInfo, Collections.singletonList(detail.getApplicantUuid()))
+                        .get(detail.getApplicantUuid());
+                if (user != null) {
+                    detail.setApplicantDetail(ApplicantDetail.builder()
+                            .name(user.getName())
+                            .mobileNumber(user.getMobileNumber())
+                            .emailId(user.getEmailId())
+                            .alternateNumber(user.getAltContactNumber())
+                            .bookingId(detail.getBookingId())
+                            .build());
+                    if (StringUtils.isBlank(detail.getMobileNumber())
+                            && StringUtils.isNotBlank(user.getMobileNumber())) {
+                        detail.setMobileNumber(user.getMobileNumber());
+                    }
+                }
+            } catch (Exception e) {
+                log.warn("Failed to hydrate applicantDetail on create response for booking {}: {}",
+                        detail.getBookingId(), e.getMessage());
+            }
+        }
     }
 
     /**
@@ -144,6 +184,9 @@ public class TreePruningServiceImpl implements TreePruningService {
                 .collect(Collectors.toList());
     }
 
+    /**
+     * Projects a full booking detail into a summary view for {@code _search} without exposing decrypted PII.
+     */
     private TreePruningBookingDetail toSearchSummary(TreePruningBookingDetail booking) {
         ApplicantDetail summaryApplicant = booking.getApplicantDetail() != null
                 ? ApplicantDetail.builder()
@@ -202,6 +245,9 @@ public class TreePruningServiceImpl implements TreePruningService {
         return applications;
     }
 
+    /**
+     * Batch-enriches applicant contact details, address fields, and coordinates across all bookings in one page.
+     */
     private void enrichBookingsBatch(RequestInfo requestInfo, List<TreePruningBookingDetail> applications) {
         List<String> applicantUuids = applications.stream()
                 .map(TreePruningBookingDetail::getApplicantUuid)
@@ -254,23 +300,41 @@ public class TreePruningServiceImpl implements TreePruningService {
         }
     }
 
+    /**
+     * Preserves non-PII {@code additionalDetails} entries while overwriting/removing client-supplied encrypted keys
+     * and encrypting applicant email and alternate number.
+     */
     @SuppressWarnings("unchecked")
     private void encryptApplicantFieldsIntoAdditionalDetails(TreePruningBookingDetail detail) {
-        Map<String, Object> sanitized = new LinkedHashMap<>();
+        Map<String, Object> merged = new LinkedHashMap<>();
+        if (detail.getAdditionalDetails() instanceof Map<?, ?> rawMap) {
+            merged.putAll((Map<String, Object>) rawMap);
+        } else if (detail.getAdditionalDetails() instanceof JsonNode jsonNode && jsonNode.isObject()) {
+            merged.putAll(ADDITIONAL_DETAILS_MAPPER.convertValue(
+                    jsonNode, new TypeReference<LinkedHashMap<String, Object>>() {
+                    }));
+        }
+        // Always overwrite or remove client-supplied encrypted keys so callers cannot forge ciphertext
+        merged.remove(TreePruningConstants.ENCRYPTED_EMAIL_ID);
+        merged.remove(TreePruningConstants.ENCRYPTED_ALTERNATE_NUMBER);
+
         ApplicantDetail applicant = detail.getApplicantDetail();
         if (applicant != null) {
             if (StringUtils.isNotBlank(applicant.getEmailId())) {
-                sanitized.put(TreePruningConstants.ENCRYPTED_EMAIL_ID,
+                merged.put(TreePruningConstants.ENCRYPTED_EMAIL_ID,
                         tpEncryptionService.encrypt(applicant.getEmailId()));
             }
             if (StringUtils.isNotBlank(applicant.getAlternateNumber())) {
-                sanitized.put(TreePruningConstants.ENCRYPTED_ALTERNATE_NUMBER,
+                merged.put(TreePruningConstants.ENCRYPTED_ALTERNATE_NUMBER,
                         tpEncryptionService.encrypt(applicant.getAlternateNumber()));
             }
         }
-        detail.setAdditionalDetails(sanitized.isEmpty() ? null : sanitized);
+        detail.setAdditionalDetails(merged.isEmpty() ? null : merged);
     }
 
+    /**
+     * Builds a sanitized Kafka payload that strips plaintext {@code applicantDetail}, {@code address}, and {@code mobileNumber}.
+     */
     private TreePruningBookingRequest buildSanitizedKafkaRequest(TreePruningBookingRequest source) {
         TreePruningBookingDetail detail = source.getTreePruningBookingDetail();
         TreePruningBookingDetail sanitizedDetail = TreePruningBookingDetail.builder()
@@ -300,6 +364,9 @@ public class TreePruningServiceImpl implements TreePruningService {
                 .build();
     }
 
+    /**
+     * Strips ciphertext keys from {@code additionalDetails} before returning a booking response.
+     */
     @SuppressWarnings("unchecked")
     private void stripEncryptedFieldsFromAdditionalDetails(TreePruningBookingDetail detail) {
         if (detail.getAdditionalDetails() instanceof Map<?, ?> rawMap) {
@@ -310,6 +377,10 @@ public class TreePruningServiceImpl implements TreePruningService {
         }
     }
 
+    /**
+     * Collects ciphertext fields from {@code additionalDetails} and pairs them with target {@link ApplicantDetail} setters
+     * for single-round-trip batch decryption.
+     */
     @SuppressWarnings("unchecked")
     private void collectEncryptedAdditionalDetails(TreePruningBookingDetail booking,
                                                    List<String> ciphertexts,
@@ -340,6 +411,9 @@ public class TreePruningServiceImpl implements TreePruningService {
         booking.setAdditionalDetails(additionalMap.isEmpty() ? null : additionalMap);
     }
 
+    /**
+     * Fail-closed scoping of search/count criteria based on caller type and role.
+     */
     private TreePruningBookingSearchCriteria scopeSearchCriteria(RequestInfo requestInfo,
                                                                  TreePruningBookingSearchCriteria source,
                                                                  boolean countCall) {
@@ -356,6 +430,7 @@ public class TreePruningServiceImpl implements TreePruningService {
                 .bookingNo(source.getBookingNo())
                 .mobileNumber(source.getMobileNumber())
                 .localityCode(source.getLocalityCode())
+                .localityCodes(source.getLocalityCodes())
                 .offset(source.getOffset())
                 .limit(source.getLimit())
                 .fromDate(source.getFromDate())
@@ -395,6 +470,9 @@ public class TreePruningServiceImpl implements TreePruningService {
                 "Caller is not authorized to search bookings");
     }
 
+    /**
+     * Checks whether the caller holds at least one non-{@code CITIZEN} role.
+     */
     private boolean hasEmployeeRole(List<Role> roles) {
         if (CollectionUtils.isEmpty(roles)) {
             return false;
@@ -460,6 +538,7 @@ public class TreePruningServiceImpl implements TreePruningService {
         enrichmentService.enrichTreePruningBookingUponUpdate(state.getApplicationStatus(), treePruningRequest);
 
         if (TreePruningConstants.ACTION_APPROVE.equals(detail.getWorkflow().getAction())) {
+            resolveApplicantDetailForDemandIfMissing(treePruningRequest.getRequestInfo(), detail);
             demandService.createDemand(treePruningRequest);
         }
 
@@ -468,6 +547,45 @@ public class TreePruningServiceImpl implements TreePruningService {
         treePruningRepository.updateTreePruningBooking(buildSanitizedKafkaRequest(treePruningRequest));
 
         return detail;
+    }
+
+    /**
+     * Resolves {@code applicantDetail} from {@code applicantUuid} (looking up the stored booking if omitted)
+     * before {@code DemandService.createDemand} builds the demand payer on {@code ACTION_APPROVE}.
+     */
+    private void resolveApplicantDetailForDemandIfMissing(RequestInfo requestInfo, TreePruningBookingDetail detail) {
+        if (detail.getApplicantDetail() != null && StringUtils.isNotBlank(detail.getApplicantDetail().getName())) {
+            return;
+        }
+        if (StringUtils.isBlank(detail.getApplicantUuid()) && treePruningRepository != null) {
+            TreePruningBookingDetail existing = treePruningRepository
+                    .getTreePruningBookingDetails(
+                            TreePruningBookingSearchCriteria.builder().bookingNo(detail.getBookingNo()).build())
+                    .stream().findFirst().orElse(null);
+            if (existing != null && StringUtils.isNotBlank(existing.getApplicantUuid())) {
+                detail.setApplicantUuid(existing.getApplicantUuid());
+            }
+        }
+        if (StringUtils.isNotBlank(detail.getApplicantUuid()) && userIdentityResolutionService != null) {
+            User user = userIdentityResolutionService
+                    .fetchUsersMap(requestInfo, Collections.singletonList(detail.getApplicantUuid()))
+                    .get(detail.getApplicantUuid());
+            if (user != null) {
+                ApplicantDetail applicant = detail.getApplicantDetail() != null
+                        ? detail.getApplicantDetail()
+                        : new ApplicantDetail();
+                if (StringUtils.isBlank(applicant.getName())) {
+                    applicant.setName(user.getName());
+                }
+                if (StringUtils.isBlank(applicant.getMobileNumber())) {
+                    applicant.setMobileNumber(user.getMobileNumber());
+                }
+                if (StringUtils.isBlank(applicant.getEmailId())) {
+                    applicant.setEmailId(user.getEmailId());
+                }
+                detail.setApplicantDetail(applicant);
+            }
+        }
     }
 
     /**

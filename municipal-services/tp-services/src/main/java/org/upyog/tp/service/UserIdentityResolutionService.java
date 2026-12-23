@@ -5,12 +5,14 @@ import lombok.RequiredArgsConstructor;
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.common.contract.request.Role;
 import org.egov.tracer.model.CustomException;
+import org.egov.tracer.model.ServiceCallException;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 import org.upyog.tp.config.TreePruningConfiguration;
 import org.upyog.tp.constant.TreePruningConstants;
 import org.upyog.tp.repository.ServiceRequestRepository;
+import org.upyog.tp.util.UserUtil;
 import org.upyog.tp.web.models.Address;
 import org.upyog.tp.web.models.ApplicantDetail;
 import org.upyog.tp.web.models.treePruning.TreePruningBookingDetail;
@@ -315,16 +317,20 @@ public class UserIdentityResolutionService {
      * @return the created user's UUID
      */
     public String createCitizenUser(RequestInfo requestInfo, ApplicantDetail applicant, String tenantId) {
+        // Citizen accounts in egov-user are state-level so subsequent mobile/UUID searches find them consistently
+        String stateTenantId = StringUtils.hasText(config.getStateLevelTenantId())
+                ? config.getStateLevelTenantId()
+                : UserUtil.getStateLevelTenant(tenantId);
         User userToCreate = new User();
         userToCreate.setUserName(applicant.getMobileNumber());
         userToCreate.setName(applicant.getName());
         userToCreate.setMobileNumber(applicant.getMobileNumber());
         userToCreate.setEmailId(applicant.getEmailId());
-        userToCreate.setTenantId(tenantId);
+        userToCreate.setTenantId(stateTenantId);
         userToCreate.setType(TreePruningConstants.CITIZEN);
         userToCreate.setActive(true);
         userToCreate.setRoles(Collections.singletonList(
-                Role.builder().code(TreePruningConstants.CITIZEN).tenantId(tenantId).build()));
+                Role.builder().code(TreePruningConstants.CITIZEN).tenantId(stateTenantId).build()));
 
         CreateUserRequest createRequest = CreateUserRequest.builder()
                 .requestInfo(requestInfo)
@@ -374,14 +380,61 @@ public class UserIdentityResolutionService {
                 .build();
 
         StringBuilder uri = new StringBuilder(config.getUserHost()).append(config.getUserCreateAddressEndpointV2());
-        Object response = serviceRequestRepository.fetchResult(uri, addressRequest);
-        AddressResponseV2 addressResponse = objectMapper.convertValue(response, AddressResponseV2.class);
-        if (addressResponse == null || CollectionUtils.isEmpty(addressResponse.getAddress())
-                || addressResponse.getAddress().get(0).getId() == null) {
-            throw new CustomException(TreePruningConstants.ADDRESS_CREATE_ERROR,
-                    "Failed to create address in egov-user");
+        try {
+            Object response = serviceRequestRepository.fetchResult(uri, addressRequest);
+            AddressResponseV2 addressResponse = objectMapper.convertValue(response, AddressResponseV2.class);
+            if (addressResponse == null || CollectionUtils.isEmpty(addressResponse.getAddress())
+                    || addressResponse.getAddress().get(0).getId() == null) {
+                throw new CustomException(TreePruningConstants.ADDRESS_CREATE_ERROR,
+                        "Failed to create address in egov-user");
+            }
+            return addressResponse.getAddress().get(0).getId();
+        } catch (ServiceCallException ex) {
+            // Reuse existing egov-user address ID when address creation reports DUPLICATE_ADDRESS
+            if (isDuplicateAddressException(ex)) {
+                return findExistingAddressId(requestInfo, userUuid, addressV2, tenantId);
+            }
+            throw ex;
         }
-        return addressResponse.getAddress().get(0).getId();
+    }
+
+    /**
+     * Checks whether a {@link ServiceCallException} from {@code egov-user} indicates {@code DUPLICATE_ADDRESS}.
+     */
+    private boolean isDuplicateAddressException(ServiceCallException ex) {
+        return (ex.getError() != null && ex.getError().contains(TreePruningConstants.DUPLICATE_ADDRESS))
+                || (ex.getMessage() != null && ex.getMessage().contains(TreePruningConstants.DUPLICATE_ADDRESS));
+    }
+
+    /**
+     * Searches existing addresses for the user and returns the matching (or first) address ID on duplicate creation.
+     */
+    private Long findExistingAddressId(RequestInfo requestInfo, String userUuid, AddressV2 target, String tenantId) {
+        List<AddressV2> existing = searchAddresses(requestInfo, userUuid, tenantId);
+        if (!CollectionUtils.isEmpty(existing)) {
+            for (AddressV2 candidate : existing) {
+                if (candidate != null && candidate.getId() != null && addressMatches(target, candidate)) {
+                    return candidate.getId();
+                }
+            }
+            if (existing.get(0) != null && existing.get(0).getId() != null) {
+                return existing.get(0).getId();
+            }
+        }
+        throw new CustomException(TreePruningConstants.ADDRESS_CREATE_ERROR,
+                "Duplicate address reported by egov-user but no matching address found");
+    }
+
+    /**
+     * Returns true when key address fields of a candidate {@link AddressV2} match the target payload.
+     */
+    private boolean addressMatches(AddressV2 target, AddressV2 candidate) {
+        return Objects.equals(target.getHouseNumber(), candidate.getHouseNumber())
+                && Objects.equals(target.getStreetName(), candidate.getStreetName())
+                && Objects.equals(target.getAddress(), candidate.getAddress())
+                && Objects.equals(target.getLocality(), candidate.getLocality())
+                && Objects.equals(target.getPinCode(), candidate.getPinCode())
+                && Objects.equals(target.getCity(), candidate.getCity());
     }
 
     /**

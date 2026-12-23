@@ -298,4 +298,68 @@ class UserIdentityResolutionServiceTest {
         service.resolveAndAuthorize(citizen, detail);
         assertEquals("citizen-1", detail.getApplicantUuid());
     }
+
+    @Test
+    void resolveAndAuthorize_duplicateAddressOnCreate_reusesExistingAddressId() {
+        TreePruningConfiguration config = new TreePruningConfiguration();
+        config.setUserHost("http://egov-user");
+        config.setUserCreateAddressEndpointV2("/user/v2/address/_create");
+        config.setUserSearchAddressEndpointV2("/user/v2/address/_search");
+
+        ServiceRequestRepository repo = new ServiceRequestRepository(null) {
+            @Override
+            public Object fetchResult(StringBuilder uri, Object request) {
+                if (uri.toString().endsWith("/_create")) {
+                    throw new org.egov.tracer.model.ServiceCallException(
+                            "{\"Errors\":[{\"code\":\"DUPLICATE_ADDRESS\"}]}");
+                }
+                return new AddressResponseV2(null, Arrays.asList(
+                        AddressV2.builder().id(101L).houseNumber("1").locality("OTHER").pinCode("110001").build(),
+                        AddressV2.builder().id(202L).houseNumber("46").locality("LOC-1").pinCode("143004").build()));
+            }
+        };
+        UserIdentityResolutionService service = new UserIdentityResolutionService(
+                config, repo, new UserAddressMapper(), new ObjectMapper());
+
+        RequestInfo citizen = RequestInfo.builder()
+                .userInfo(User.builder().uuid("citizen-1").type("CITIZEN").build())
+                .build();
+        TreePruningBookingDetail detail = TreePruningBookingDetail.builder()
+                .tenantId("pg.citya")
+                .address(Address.builder().houseNo("46").localityCode("LOC-1").pincode("143004").build())
+                .build();
+
+        service.resolveAndAuthorize(citizen, detail);
+        assertEquals("202", detail.getAddressDetailId());
+    }
+
+    @Test
+    void createCitizenUser_usesStateLevelTenantIdForUserAndRole() {
+        TreePruningConfiguration config = new TreePruningConfiguration();
+        config.setUserHost("http://egov-user");
+        config.setUserCreateEndpointV2("/user/users/_createnovalidate");
+        config.setStateLevelTenantId("pg");
+
+        AtomicReference<org.upyog.tp.web.models.user.CreateUserRequest> captured = new AtomicReference<>();
+        ServiceRequestRepository repo = new ServiceRequestRepository(null) {
+            @Override
+            public Object fetchResult(StringBuilder uri, Object request) {
+                captured.set((org.upyog.tp.web.models.user.CreateUserRequest) request);
+                org.upyog.tp.web.models.user.User created = new org.upyog.tp.web.models.user.User();
+                created.setUuid("new-citizen-uuid");
+                return new UserDetailResponse(null, Collections.singletonList(created));
+            }
+        };
+        UserIdentityResolutionService service = new UserIdentityResolutionService(
+                config, repo, new UserAddressMapper(), new ObjectMapper());
+
+        String uuid = service.createCitizenUser(
+                new RequestInfo(),
+                ApplicantDetail.builder().name("Alice").mobileNumber("9999999999").build(),
+                "pg.citya");
+
+        assertEquals("new-citizen-uuid", uuid);
+        assertEquals("pg", captured.get().getUser().getTenantId());
+        assertEquals("pg", captured.get().getUser().getRoles().get(0).getTenantId());
+    }
 }

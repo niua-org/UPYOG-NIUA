@@ -15,6 +15,8 @@ public class TreePruningConstants {
 
     public static final String EMPLOYEE = "EMPLOYEE";
 
+    public static final String SUPERUSER = "SUPERUSER";
+
     public static final String CITIZEN_NAME = "Citizen";
 
     public static final String ENCRYPTED_EMAIL_ID = "encryptedEmailId";
