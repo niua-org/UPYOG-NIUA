@@ -3,18 +3,19 @@ package org.egov.tracer.model;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import lombok.Setter;
 import lombok.ToString;
 
-@Setter
 @Getter
 @ToString
-@NoArgsConstructor
 @AllArgsConstructor
-public class ServiceCallException extends RuntimeException{
-	/**
-	 * 
-	 */
-	private static final long serialVersionUID = 1L;
-	private String error;
+public class ServiceCallException extends RuntimeException {
+    private static final long serialVersionUID = 1L;
+    private final String error;
+
+    /**
+     * Creates an exception with no downstream error payload (for frameworks that require a no-arg constructor).
+     */
+    public ServiceCallException() {
+        this.error = null;
+    }
 }

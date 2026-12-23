@@ -6,7 +6,7 @@ import org.springframework.kafka.support.serializer.JsonDeserializer;
 import java.util.HashMap;
 import java.util.TimeZone;
 
-public class ISTTimeZoneHashMapDeserializer extends JsonDeserializer<HashMap> {
+public class ISTTimeZoneHashMapDeserializer extends JsonDeserializer<HashMap<String, Object>> {
 
     private static final String IST = "Asia/Kolkata";
 

@@ -54,6 +54,8 @@ public class TracerFeignLogger extends Logger {
 
     @Override
     protected void log(String configKey, String format, Object... args) {
-        log.debug(String.format(methodTag(configKey) + format, args));
+        if (log.isDebugEnabled()) {
+            log.debug("{}{}", methodTag(configKey), String.format(format, args));
+        }
     }
 }

@@ -40,7 +40,6 @@ public class TracerFilter implements Filter {
     private static final String POST = "POST";
     private static final String REQUEST_BODY_LOG_MESSAGE = "Request body - {}";
     private static final String FAILED_TO_LOG_REQUEST_MESSAGE = "Failed to log request body";
-    private static final String UTF_8 = "UTF-8";
     private static final String REQUEST_URI_LOG_MESSAGE = "Received request URI: {} ";
     private static final String REQUEST_PARAMS_LOG_MESSAGE = "Request Query params: {} ";
     private static final String LOG_RESPONSE_CODE_MESSAGE = "Response code sent: {}";
@@ -58,7 +57,7 @@ public class TracerFilter implements Filter {
 
     @Override
     public void init(FilterConfig filterConfig) {
-
+        // No initialization required.
     }
 
     /**
@@ -153,7 +152,6 @@ public class TracerFilter implements Filter {
 
     private void logRequestBodyAndParams(HttpServletRequest requestWrapper) {
         try {
-            //final String requestBody = IOUtils.toString(requestWrapper.getInputStream(), UTF_8);
             final ServletInputStream inputStream = requestWrapper.getInputStream();
             String requestBody = new String(inputStream.readAllBytes(), StandardCharsets.UTF_8);
             String requestParams = requestWrapper.getQueryString();
@@ -191,19 +189,22 @@ public class TracerFilter implements Filter {
     private String getCorrelationIdFromBody(HttpServletRequest httpServletRequest) {
         String correlationId = null;
         try {
-            final HashMap<String, Object> requestMap = (HashMap<String, Object>)
-                objectMapper.readValue(httpServletRequest.getInputStream(), HashMap.class);
+            @SuppressWarnings("unchecked")
+            final HashMap<String, Object> requestMap = objectMapper.readValue(
+                httpServletRequest.getInputStream(), HashMap.class);
             Object requestInfo = requestMap.containsKey(REQUEST_INFO_FIELD_NAME_IN_JAVA_CLASS_CASE) ? requestMap.get
                 (REQUEST_INFO_FIELD_NAME_IN_JAVA_CLASS_CASE) : requestMap.get(REQUEST_INFO_IN_CAMEL_CASE);
 
             if (isNull(requestInfo))
                 return null;
             else {
-                if (requestInfo instanceof Map) {
-                    correlationId = (String) ((Map) requestInfo).get(CORRELATION_ID_FIELD_NAME);
+                if (requestInfo instanceof Map<?, ?> requestInfoMap) {
+                    correlationId = (String) requestInfoMap.get(CORRELATION_ID_FIELD_NAME);
                 }
             }
-        } catch (IOException ignored){}
+        } catch (IOException ignored) {
+            // Body is optional for correlation id extraction.
+        }
 
         return correlationId;
     }

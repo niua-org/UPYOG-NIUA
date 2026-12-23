@@ -18,7 +18,7 @@ import java.util.Map;
 
 import static java.util.Objects.isNull;
 import static org.egov.tracer.constants.TracerConstants.*;
-import static org.springframework.util.StringUtils.isEmpty;
+import org.springframework.util.StringUtils;
 
 @Slf4j
 public class KafkaTemplateLoggingInterceptors<K,V> implements ConsumerInterceptor<K,V>, ProducerInterceptor<K,V> {
@@ -46,8 +46,9 @@ public class KafkaTemplateLoggingInterceptors<K,V> implements ConsumerIntercepto
             final String keyAsString = ObjectUtils.nullSafeToString(consumerRecord.key());
             String correlationId = getCorrelationIdFromBody(consumerRecord.value());
 
-            if(!isEmpty(correlationId))
+            if (StringUtils.hasText(correlationId)) {
                 MDC.put(CORRELATION_ID_MDC, correlationId);
+            }
 
             if (log.isDebugEnabled()) {
                 final String bodyAsJsonString = getMessageBodyAsJsonString(consumerRecord.value());
@@ -62,7 +63,7 @@ public class KafkaTemplateLoggingInterceptors<K,V> implements ConsumerIntercepto
 
     @Override
     public void onCommit(Map<TopicPartition, OffsetAndMetadata> map) {
-
+        // Default consumer interceptor behavior: no commit-side logic required.
     }
 
     @Override
@@ -90,12 +91,12 @@ public class KafkaTemplateLoggingInterceptors<K,V> implements ConsumerIntercepto
 
     @Override
     public void close() {
-
+        // No resources to close for this interceptor.
     }
 
     @Override
     public void configure(Map<String, ?> map) {
-
+        // Interceptor does not read custom configuration keys.
     }
 
     private String getMessageBodyAsJsonString(Object value) {
@@ -123,7 +124,9 @@ public class KafkaTemplateLoggingInterceptors<K,V> implements ConsumerIntercepto
                     correlationId = (String) ((Map) requestInfo).get(CORRELATION_ID_FIELD_NAME);
                 }
             }
-        } catch (Exception ignored){}
+        } catch (Exception ignored) {
+            // Payload shape is not guaranteed to contain RequestInfo.
+        }
 
         return correlationId;
     }

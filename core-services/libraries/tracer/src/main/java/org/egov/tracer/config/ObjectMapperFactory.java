@@ -9,12 +9,9 @@ import static org.egov.tracer.constants.TracerConstants.TIME_ZONE_PROPERTY;
 
 public class ObjectMapperFactory {
 
-    private TracerProperties tracerProperties;
-
-    private ObjectMapper objectMapper;
+    private final ObjectMapper objectMapper;
 
     public ObjectMapperFactory(TracerProperties tracerProperties, Environment environment) {
-        this.tracerProperties = tracerProperties;
         this.objectMapper = new ObjectMapper();
         objectMapper.setTimeZone(TimeZone.getTimeZone(environment.getProperty(TIME_ZONE_PROPERTY, "UTC")));
     }
