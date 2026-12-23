@@ -140,7 +140,7 @@ public class Boundary   {
 
   public Boundary addChildrenItem(Boundary childrenItem) {
     if (this.children == null) {
-      this.children = new ArrayList<Boundary>();
+      this.children = new ArrayList<>();
     }
     this.children.add(childrenItem);
     return this;

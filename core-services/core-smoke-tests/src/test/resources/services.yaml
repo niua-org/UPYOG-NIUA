@@ -46,7 +46,7 @@ services:
     versionPath: ""
     managementPath: ""
     readPath: ""
-    writePath: ""
+    writePath: /index-operations
     authPath: ""
     tenantPath: ""
   - name: egov-common-masters

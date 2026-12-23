@@ -4,7 +4,6 @@ import org.egov.infra.indexer.web.contract.Mapping.ConfigKeyEnum;
 
 
 import com.fasterxml.jackson.annotation.JsonCreator;
-import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonValue;
 
 import lombok.AllArgsConstructor;
@@ -18,23 +17,23 @@ import lombok.NoArgsConstructor;
 @Data
 public class IndexJob {
 	
-	public String jobId;
+	private String jobId;
 	
-	public String requesterId;
+	private String requesterId;
 	
-	public ConfigKeyEnum typeOfJob;
+	private ConfigKeyEnum typeOfJob;
 	
-	public String oldIndex;
+	private String oldIndex;
 	
-	public String newIndex;
+	private String newIndex;
 	
-	public StatusEnum jobStatus;
+	private StatusEnum jobStatus;
 	
-	public Long totalTimeTakenInMS;
+	private Long totalTimeTakenInMS;
 	
-	public Integer recordsToBeIndexed;
+	private Integer recordsToBeIndexed;
 	
-	public Integer totalRecordsIndexed;
+	private Integer totalRecordsIndexed;
 
 	
 	public enum StatusEnum {
@@ -68,8 +67,8 @@ public class IndexJob {
 		    }
 		  }
 	
-	public String tenantId;
+	private String tenantId;
 	
-	public AuditDetails auditDetails;
+	private AuditDetails auditDetails;
 
 }

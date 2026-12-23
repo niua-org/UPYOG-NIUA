@@ -1,12 +1,10 @@
 package org.egov.infra.indexer.custom.pt;
 
-import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
@@ -55,7 +53,7 @@ public class User   {
         @JsonProperty("gender")
         private String gender;
 
-        @Pattern(regexp = "^[5-9]{1}[0-9]{9}$", message = "MobileNumber should be 10 digit number and should start with 5 or higher digit")
+        @Pattern(regexp = "^[5-9]\\d{9}$", message = "MobileNumber should be 10 digit number and should start with 5 or higher digit")
         @JsonProperty("mobileNumber")
         private String mobileNumber;
 
@@ -71,7 +69,7 @@ public class User   {
         @JsonProperty("pan")
         private String pan;
 
-        @Pattern(regexp = "^[0-9]{12}$", message = "AdharNumber should be 12 digit number")
+        @Pattern(regexp = "^\\d{12}$", message = "AdharNumber should be 12 digit number")
         @JsonProperty("aadhaarNumber")
         private String aadhaarNumber;
 

@@ -8,8 +8,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.lang.reflect.Field;
-
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 
@@ -23,27 +21,24 @@ class CoreIndexMessageListenerTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        listener = new CoreIndexMessageListener();
-        Field field = CoreIndexMessageListener.class.getDeclaredField("indexerService");
-        field.setAccessible(true);
-        field.set(listener, indexerService);
+        listener = new CoreIndexMessageListener(indexerService);
     }
 
     @Test
     void onMessage_validRecord_delegatesToIndexerService() throws Exception {
-        ConsumerRecord<String, String> record = new ConsumerRecord<>("save-service", 0, 0L, "key", "{\"id\":1}");
+        ConsumerRecord<String, String> consumerRecord = new ConsumerRecord<>("save-service", 0, 0L, "key", "{\"id\":1}");
 
-        listener.onMessage(record);
+        listener.onMessage(consumerRecord);
 
         verify(indexerService).esIndexer("save-service", "{\"id\":1}");
     }
 
     @Test
     void onMessage_indexerThrows_doesNotPropagate() throws Exception {
-        ConsumerRecord<String, String> record = new ConsumerRecord<>("save-service", 0, 0L, "key", "{}");
+        ConsumerRecord<String, String> consumerRecord = new ConsumerRecord<>("save-service", 0, 0L, "key", "{}");
         doThrow(new RuntimeException("index failed")).when(indexerService).esIndexer("save-service", "{}");
 
-        listener.onMessage(record);
+        listener.onMessage(consumerRecord);
 
         verify(indexerService).esIndexer("save-service", "{}");
     }

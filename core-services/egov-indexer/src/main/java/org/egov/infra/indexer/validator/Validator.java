@@ -12,7 +12,6 @@ import org.egov.infra.indexer.web.contract.LegacyIndexRequest;
 import org.egov.infra.indexer.web.contract.Mapping;
 import org.egov.infra.indexer.web.contract.ReindexRequest;
 import org.egov.tracer.model.CustomException;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 
@@ -23,16 +22,19 @@ import lombok.extern.slf4j.Slf4j;
 @Component
 @Slf4j
 public class Validator {
-	
-	@Autowired
-	private IndexerApplicationRunnerImpl runner;
-	
-	@Autowired
-	private IndexerUtils indexerUtils;
-	
-	@Autowired
-	private BulkIndexer bulkIndexer;
-	
+
+	private final IndexerApplicationRunnerImpl runner;
+
+	private final IndexerUtils indexerUtils;
+
+	private final BulkIndexer bulkIndexer;
+
+	public Validator(IndexerApplicationRunnerImpl runner, IndexerUtils indexerUtils, BulkIndexer bulkIndexer) {
+		this.runner = runner;
+		this.indexerUtils = indexerUtils;
+		this.bulkIndexer = bulkIndexer;
+	}
+
 	/**
 	 * Validates reindex request as follows:
 	 * 1. Checks if required data like RI, userInfo is mentioned
@@ -61,10 +63,10 @@ public class Validator {
 			}
 		}
 	}
-	
+
 	/**
 	 * Validates the request for legacy index
-	 * 
+	 *
 	 * @param legacyIndexRequest
 	 */
 	public void validaterLegacyindexRequest(LegacyIndexRequest legacyIndexRequest) {
@@ -79,17 +81,17 @@ public class Validator {
 			}
 		}
 	}
-	
+
 	/**
 	 * Checks the following in regard to role based authentication:
-	 * 
+	 *
 	 * 1. Checks if the userInfo of the requester is present in the request
 	 * 2. Checks if the details like id, role and tenant are available of the requester
 	 * 3. Checks if the requester has a valid role to perform any action on the complaint.
-	 * 
+	 *
 	 * NOTE: We go with an assumption that zuul always replaces this info, but sometimes when port forwarding or any such bypass is done,
 	 * This information will be missing and application will not function.
-	 * 
+	 *
 	 * @param errorMap
 	 * @param requestInfo
 	 */

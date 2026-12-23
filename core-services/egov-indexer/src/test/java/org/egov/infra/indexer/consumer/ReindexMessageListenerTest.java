@@ -37,11 +37,8 @@ class ReindexMessageListenerTest {
 
 	@BeforeEach
 	void setUp() throws Exception {
-		listener = new ReindexMessageListener();
-		IndexerUtils indexerUtils = new IndexerUtils();
-		setField(listener, "indexerUtils", indexerUtils);
-		setField(listener, "reindexService", reindexService);
-		setField(listener, "indexerService", indexerService);
+		IndexerUtils indexerUtils = new IndexerUtils(null, null, null);
+		listener = new ReindexMessageListener(indexerUtils, reindexService, indexerService);
 		setField(listener, "reindexTopic", REINDEX_TOPIC);
 	}
 
@@ -49,9 +46,9 @@ class ReindexMessageListenerTest {
 	void onMessage_reindexTopic_delegatesToReindexService() throws Exception {
 		ReindexRequest request = sampleReindexRequest();
 		String payload = new ObjectMapper().writeValueAsString(request);
-		ConsumerRecord<String, String> record = new ConsumerRecord<>(REINDEX_TOPIC, 0, 0L, "key", payload);
+		ConsumerRecord<String, String> consumerRecord = new ConsumerRecord<>(REINDEX_TOPIC, 0, 0L, "key", payload);
 
-		listener.onMessage(record);
+		listener.onMessage(consumerRecord);
 
 		verify(reindexService).beginReindex(any(ReindexRequest.class));
 		verify(indexerService, never()).esIndexer(any(), any());
@@ -59,9 +56,9 @@ class ReindexMessageListenerTest {
 
 	@Test
 	void onMessage_otherTopic_delegatesToIndexerService() throws Exception {
-		ConsumerRecord<String, String> record = new ConsumerRecord<>("save-service", 0, 0L, "key", "{\"id\":1}");
+		ConsumerRecord<String, String> consumerRecord = new ConsumerRecord<>("save-service", 0, 0L, "key", "{\"id\":1}");
 
-		listener.onMessage(record);
+		listener.onMessage(consumerRecord);
 
 		verify(indexerService).esIndexer("save-service", "{\"id\":1}");
 		verify(reindexService, never()).beginReindex(any());
@@ -69,19 +66,19 @@ class ReindexMessageListenerTest {
 
 	@Test
 	void onMessage_invalidReindexPayload_doesNotPropagate() {
-		ConsumerRecord<String, String> record = new ConsumerRecord<>(REINDEX_TOPIC, 0, 0L, "key", "{bad");
+		ConsumerRecord<String, String> consumerRecord = new ConsumerRecord<>(REINDEX_TOPIC, 0, 0L, "key", "{bad");
 
-		listener.onMessage(record);
+		listener.onMessage(consumerRecord);
 
 		verify(reindexService, never()).beginReindex(any());
 	}
 
 	@Test
 	void onMessage_indexerThrows_doesNotPropagate() throws Exception {
-		ConsumerRecord<String, String> record = new ConsumerRecord<>("other", 0, 0L, "key", "{}");
+		ConsumerRecord<String, String> consumerRecord = new ConsumerRecord<>("other", 0, 0L, "key", "{}");
 		doThrow(new RuntimeException("index failed")).when(indexerService).esIndexer("other", "{}");
 
-		listener.onMessage(record);
+		listener.onMessage(consumerRecord);
 
 		verify(indexerService).esIndexer("other", "{}");
 	}

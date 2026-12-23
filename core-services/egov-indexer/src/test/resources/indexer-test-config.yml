@@ -1,0 +1,19 @@
+ServiceMaps:
+  serviceName: IndexerTest
+  version: 2.0.0
+  mappings:
+    - topic: test-index-topic
+      configKey: INDEX
+      indexes:
+        - name: test-index
+          type: test-type
+    - topic: test-reindex-topic
+      configKey: REINDEX
+      indexes:
+        - name: test-reindex
+          type: test-type
+    - topic: test-index-topic-2
+      configKey: INDEX
+      indexes:
+        - name: test-index-2
+          type: test-type

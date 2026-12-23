@@ -2,7 +2,6 @@ package org.egov.infra.indexer.consumer;
 
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.egov.infra.indexer.service.IndexerService;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.kafka.listener.MessageListener;
 import org.springframework.stereotype.Service;
 
@@ -12,8 +11,12 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class CoreIndexMessageListener implements MessageListener<String, String> {
 
-	@Autowired
-	private IndexerService indexerService;
+	private final IndexerService indexerService;
+
+	
+	public CoreIndexMessageListener(IndexerService indexerService) {
+		this.indexerService = indexerService;
+	}
 
 	@Override
 	/**

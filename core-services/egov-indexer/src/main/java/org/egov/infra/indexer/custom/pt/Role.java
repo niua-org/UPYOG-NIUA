@@ -2,7 +2,7 @@ package org.egov.infra.indexer.custom.pt;
 
 import lombok.*;
 
-import java.util.Date;
+import java.time.Instant;
 
 @Getter
 @Setter
@@ -15,9 +15,9 @@ public class Role {
     private String code;
     private String description;
     private Long createdBy;
-    private Date createdDate;
+    private Instant createdDate;
     private Long lastModifiedBy;
-    private Date lastModifiedDate;
+    private Instant lastModifiedDate;
     private String tenantId;
 
     public Role(){}

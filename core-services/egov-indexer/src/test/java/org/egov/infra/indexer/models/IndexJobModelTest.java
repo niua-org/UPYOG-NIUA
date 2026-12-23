@@ -1,5 +1,6 @@
 package org.egov.infra.indexer.models;
 
+import org.egov.infra.indexer.models.AuditDetails;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -16,7 +17,7 @@ class IndexJobModelTest {
 
     @Test
     void statusEnum_toString_returnsValue() {
-        assertThat(IndexJob.StatusEnum.INPROGRESS.toString()).isEqualTo("INPROGRESS");
+        assertThat(IndexJob.StatusEnum.INPROGRESS).hasToString("INPROGRESS");
     }
 
     @Test
@@ -40,10 +41,76 @@ class IndexJobModelTest {
         IndexJob same = IndexJob.builder().jobId("j").tenantId("t1").jobStatus(IndexJob.StatusEnum.FAILED).build();
         IndexJob other = IndexJob.builder().jobId("j2").tenantId("t1").build();
 
-        assertThat(left).isEqualTo(same);
-        assertThat(left.hashCode()).isEqualTo(same.hashCode());
-        assertThat(left).isNotEqualTo(other);
-        assertThat(left).isNotEqualTo(null);
-        assertThat(left).isNotEqualTo("string");
+        assertThat(left)
+                .isEqualTo(same)
+                .hasSameHashCodeAs(same)
+                .isNotEqualTo(other)
+                .isNotEqualTo(null)
+                .isNotEqualTo("string");
+    }
+
+    @Test
+    void equals_sameReference_returnsTrue() {
+        IndexJob job = IndexJob.builder().jobId("x").build();
+        assertThat(job.equals(job)).isTrue();
+    }
+
+    @Test
+    void lombokData_settersAndGetters() {
+        IndexJob job = new IndexJob();
+        job.setJobId("id");
+        job.setTenantId("t1");
+        assertThat(job.getJobId()).isEqualTo("id");
+        assertThat(job.getTenantId()).isEqualTo("t1");
+    }
+
+    @Test
+    void equals_detectsDifferencesOnEveryField() {
+        IndexJob base = fullJob();
+        assertThat(base).isNotEqualTo(fullJobMutated(base, b -> b.setJobId("other")));
+        assertThat(base).isNotEqualTo(fullJobMutated(base, b -> b.setRequesterId("other")));
+        assertThat(base).isNotEqualTo(fullJobMutated(base, b -> b.setTypeOfJob(org.egov.infra.indexer.web.contract.Mapping.ConfigKeyEnum.REINDEX)));
+        assertThat(base).isNotEqualTo(fullJobMutated(base, b -> b.setOldIndex("old2")));
+        assertThat(base).isNotEqualTo(fullJobMutated(base, b -> b.setNewIndex("new2")));
+        assertThat(base).isNotEqualTo(fullJobMutated(base, b -> b.setJobStatus(IndexJob.StatusEnum.COMPLETED)));
+        assertThat(base).isNotEqualTo(fullJobMutated(base, b -> b.setTotalTimeTakenInMS(99L)));
+        assertThat(base).isNotEqualTo(fullJobMutated(base, b -> b.setRecordsToBeIndexed(99)));
+        assertThat(base).isNotEqualTo(fullJobMutated(base, b -> b.setTotalRecordsIndexed(99)));
+        assertThat(base).isNotEqualTo(fullJobMutated(base, b -> b.setTenantId("other")));
+        assertThat(base).isNotEqualTo(fullJobMutated(base, b -> b.setAuditDetails(AuditDetails.builder().createdBy("x").build())));
+    }
+
+    private static IndexJob fullJob() {
+        return IndexJob.builder()
+                .jobId("j")
+                .requesterId("r")
+                .typeOfJob(org.egov.infra.indexer.web.contract.Mapping.ConfigKeyEnum.INDEX)
+                .oldIndex("old")
+                .newIndex("new")
+                .jobStatus(IndexJob.StatusEnum.INPROGRESS)
+                .totalTimeTakenInMS(1L)
+                .recordsToBeIndexed(1)
+                .totalRecordsIndexed(1)
+                .tenantId("t")
+                .auditDetails(AuditDetails.builder().createdBy("a").build())
+                .build();
+    }
+
+    private static IndexJob fullJobMutated(IndexJob copyFrom, java.util.function.Consumer<IndexJob> mutator) {
+        IndexJob job = IndexJob.builder()
+                .jobId(copyFrom.getJobId())
+                .requesterId(copyFrom.getRequesterId())
+                .typeOfJob(copyFrom.getTypeOfJob())
+                .oldIndex(copyFrom.getOldIndex())
+                .newIndex(copyFrom.getNewIndex())
+                .jobStatus(copyFrom.getJobStatus())
+                .totalTimeTakenInMS(copyFrom.getTotalTimeTakenInMS())
+                .recordsToBeIndexed(copyFrom.getRecordsToBeIndexed())
+                .totalRecordsIndexed(copyFrom.getTotalRecordsIndexed())
+                .tenantId(copyFrom.getTenantId())
+                .auditDetails(copyFrom.getAuditDetails())
+                .build();
+        mutator.accept(job);
+        return job;
     }
 }

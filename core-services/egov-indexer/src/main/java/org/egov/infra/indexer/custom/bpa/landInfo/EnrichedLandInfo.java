@@ -4,14 +4,9 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.*;
 import org.egov.infra.indexer.custom.bpa.AuditDetails;
 import org.egov.infra.indexer.custom.bpa.Document;
-import org.springframework.validation.annotation.Validated;
-
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 
 /**
  * LandInfo
@@ -46,7 +41,7 @@ public class EnrichedLandInfo {
 
   @JsonProperty("owners")
   @Valid
-  private List<OwnerInfo> owners = new ArrayList<OwnerInfo>();
+  private List<OwnerInfo> owners = new ArrayList<>();
 
   @JsonProperty("institution")
   private Institution institution = null;

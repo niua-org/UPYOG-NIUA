@@ -16,7 +16,6 @@ import org.egov.infra.indexer.web.contract.Mapping;
 import org.egov.infra.indexer.web.contract.Mapping.ConfigKeyEnum;
 import org.egov.infra.indexer.web.contract.ReindexRequest;
 import org.egov.infra.indexer.web.contract.ReindexResponse;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
@@ -30,20 +29,15 @@ import java.util.concurrent.TimeUnit;
 @Slf4j
 public class ReindexService {
 
-	@Autowired
-	private BulkIndexer bulkIndexer;
+	private final BulkIndexer bulkIndexer;
 
-	@Autowired
-	private IndexerApplicationRunnerImpl runner;
+	private final IndexerApplicationRunnerImpl runner;
 
-	@Autowired
-	private IndexerUtils indexerUtils;
+	private final IndexerUtils indexerUtils;
 
-	@Autowired
-	private ResponseInfoFactory factory;
+	private final ResponseInfoFactory factory;
 
-	@Autowired
-	private IndexerProducer indexerProducer;
+	private final IndexerProducer indexerProducer;
 
 	@Value("${egov.core.reindex.topic.name}")
 	private String reindexTopic;
@@ -81,7 +75,16 @@ public class ReindexService {
 	private final ScheduledExecutorService scheduler = Executors.newScheduledThreadPool(5);
 	private final ScheduledExecutorService schedulerofChildThreads = Executors.newScheduledThreadPool(1);
 
-	private static Long recordsIndexed = 0L;
+	private static final java.util.concurrent.atomic.AtomicLong recordsIndexed = new java.util.concurrent.atomic.AtomicLong();
+
+	public ReindexService(BulkIndexer bulkIndexer, IndexerApplicationRunnerImpl runner, IndexerUtils indexerUtils,
+			ResponseInfoFactory factory, IndexerProducer indexerProducer) {
+		this.bulkIndexer = bulkIndexer;
+		this.runner = runner;
+		this.indexerUtils = indexerUtils;
+		this.factory = factory;
+		this.indexerProducer = indexerProducer;
+	}
 	
 	/**
 	 * Creates a reindex job by creating its entry into the eg_indexer_job table and on success returns response with estimated time for job, total records etc
@@ -97,7 +100,7 @@ public class ReindexService {
 		Integer total = JsonPath.read(response, "$.hits.total");
 		StringBuilder url = new StringBuilder();
 		Index index = mappingsMap.get(reindexRequest.getReindexTopic()).getIndexes().get(0);
-		if(this.isLegacyVersionES) {
+		if (Boolean.TRUE.equals(this.isLegacyVersionES)) {
 			url.append(esHostUrl).append(index.getName()).append("/").append(index.getType()).append("/_search");
 		} else {
 			url.append(esHostUrl).append(index.getName()).append("/_search");
@@ -172,14 +175,14 @@ public class ReindexService {
 								break;
 							} else {
 								List<Object> modifiedHits = new ArrayList<>();
-								hits.stream().forEach(hit -> {
+								hits.forEach(hit -> {
 									if (!isHitAnInvalidRecord(JsonPath.read(hit, "$._source"))) {
 										modifiedHits.add(JsonPath.read(hit, "$._source"));
 									}
 								});
 								Map<String, Object> requestToReindex = new HashMap<>();
 								requestToReindex.put("hits", modifiedHits);
-								childThreadExecutor(reindexRequest, mapper, requestToReindex, modifiedHits.size());
+								childThreadExecutor(reindexRequest, requestToReindex, modifiedHits.size());
 							}
 						} else {
 							IndexJob job = IndexJob.builder().jobId(reindexRequest.getJobId())
@@ -233,7 +236,7 @@ public class ReindexService {
 	 * @param requestToReindex
 	 * @param resultSize
 	 */
-	public void childThreadExecutor(ReindexRequest reindexRequest, ObjectMapper mapper, Object requestToReindex,
+	public void childThreadExecutor(ReindexRequest reindexRequest, Object requestToReindex,
 			Integer resultSize) {
 		final Runnable childThreadJob = new Runnable() {
 			boolean threadRun = true;
@@ -242,8 +245,8 @@ public class ReindexService {
 				if (threadRun) {
 					try {
 						indexerProducer.producer(reindexRequest.getReindexTopic(), requestToReindex);
-						recordsIndexed += resultSize;
-						log.info("Records indexed: " + recordsIndexed);
+						recordsIndexed.addAndGet(resultSize);
+						log.info("Records indexed: {}", recordsIndexed.get());
 					} catch (Exception e) {
 						log.error("Error while indexing records: " + e.getMessage());
 						threadRun = false;
