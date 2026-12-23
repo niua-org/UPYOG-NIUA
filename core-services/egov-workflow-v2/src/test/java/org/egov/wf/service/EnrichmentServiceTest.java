@@ -1,5 +1,6 @@
 package org.egov.wf.service;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -39,16 +40,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
-import org.springframework.web.client.RestTemplate;
 
 @ContextConfiguration(classes = {EnrichmentService.class})
 @ExtendWith(SpringExtension.class)
+@SuppressWarnings("java:S5961")
 class EnrichmentServiceTest {
     @Autowired
     private EnrichmentService enrichmentService;
-
-    @MockBean
-    private RestTemplate restTemplate;
 
     @MockBean
     private TransitionService transitionService;
@@ -109,7 +107,9 @@ class EnrichmentServiceTest {
 
         ArrayList<ProcessStateAndAction> processStateAndActionList = new ArrayList<>();
         processStateAndActionList.add(processStateAndAction);
-
+        assertThrows(NullPointerException.class,
+                () -> this.enrichmentService.enrichProcessRequest(requestInfo, processStateAndActionList));
+        verify(this.workflowUtil).getAuditDetails((String) any(), (Boolean) any());
     }
 
 
@@ -177,7 +177,11 @@ class EnrichmentServiceTest {
 
         ArrayList<ProcessStateAndAction> processStateAndActionList = new ArrayList<>();
         processStateAndActionList.add(processStateAndAction);
-
+        assertThrows(NullPointerException.class,
+                () -> this.enrichmentService.enrichProcessRequest(requestInfo, processStateAndActionList));
+        verify(this.workflowUtil).getAuditDetails((String) any(), (Boolean) any());
+        verify(processStateAndAction, atLeast(1)).getAction();
+        verify(processStateAndAction, atLeast(1)).getProcessInstanceFromRequest();
     }
 
 
@@ -254,7 +258,11 @@ class EnrichmentServiceTest {
 
         ArrayList<ProcessStateAndAction> processStateAndActionList = new ArrayList<>();
         processStateAndActionList.add(processStateAndAction);
-
+        assertThrows(NullPointerException.class,
+                () -> this.enrichmentService.enrichProcessRequest(requestInfo, processStateAndActionList));
+        verify(this.workflowUtil).getAuditDetails((String) any(), (Boolean) any());
+        verify(processStateAndAction, atLeast(1)).getAction();
+        verify(processStateAndAction, atLeast(1)).getProcessInstanceFromRequest();
     }
 
 
@@ -289,7 +297,12 @@ class EnrichmentServiceTest {
         processStateAndAction.setResultantState(new State());
         ArrayList<ProcessStateAndAction> processStateAndActionList = new ArrayList<>();
         processStateAndActionList.add(processStateAndAction);
-
+        assertThrows(NullPointerException.class,
+                () -> this.enrichmentService.enrichProcessRequest(requestInfo, processStateAndActionList));
+        verify(this.workflowUtil).getAuditDetails((String) any(), (Boolean) any());
+        verify(auditDetails).getLastModifiedTime();
+        verify(processStateAndAction, atLeast(1)).getAction();
+        verify(processStateAndAction, atLeast(1)).getProcessInstanceFromRequest();
     }
 
 
@@ -326,7 +339,13 @@ class EnrichmentServiceTest {
 
         ArrayList<ProcessStateAndAction> processStateAndActionList = new ArrayList<>();
         processStateAndActionList.add(processStateAndAction);
-
+        assertThrows(NullPointerException.class,
+                () -> this.enrichmentService.enrichProcessRequest(requestInfo, processStateAndActionList));
+        verify(this.workflowUtil).getAuditDetails((String) any(), (Boolean) any());
+        verify(auditDetails).getLastModifiedTime();
+        verify(processStateAndAction, atLeast(1)).getAction();
+        verify(processStateAndAction, atLeast(1)).getProcessInstanceFromDb();
+        verify(processStateAndAction, atLeast(1)).getProcessInstanceFromRequest();
     }
 
 
@@ -369,7 +388,13 @@ class EnrichmentServiceTest {
 
         ArrayList<ProcessStateAndAction> processStateAndActionList = new ArrayList<>();
         processStateAndActionList.add(processStateAndAction);
-
+        assertThrows(NullPointerException.class,
+                () -> this.enrichmentService.enrichProcessRequest(requestInfo, processStateAndActionList));
+        verify(this.workflowUtil).getAuditDetails((String) any(), (Boolean) any());
+        verify(auditDetails).getLastModifiedTime();
+        verify(processStateAndAction, atLeast(1)).getAction();
+        verify(processStateAndAction, atLeast(1)).getProcessInstanceFromDb();
+        verify(processStateAndAction, atLeast(1)).getProcessInstanceFromRequest();
     }
 
     @Test
@@ -456,7 +481,8 @@ class EnrichmentServiceTest {
 
         ArrayList<ProcessStateAndAction> processStateAndActionList = new ArrayList<>();
         processStateAndActionList.add(processStateAndAction);
-
+        assertThrows(NullPointerException.class,
+                () -> this.enrichmentService.enrichUsers(requestInfo, processStateAndActionList));
     }
 
 
@@ -656,7 +682,9 @@ class EnrichmentServiceTest {
 
         ArrayList<ProcessStateAndAction> processStateAndActionList = new ArrayList<>();
         processStateAndActionList.add(processStateAndAction);
-
+        assertThrows(NullPointerException.class,
+                () -> this.enrichmentService.enrichUsers(requestInfo, processStateAndActionList));
+        verify(processStateAndAction, atLeast(1)).getProcessInstanceFromRequest();
     }
 
     @Test
@@ -676,7 +704,8 @@ class EnrichmentServiceTest {
 
         ArrayList<ProcessInstance> processInstanceList = new ArrayList<>();
         processInstanceList.add(new ProcessInstance());
-
+        assertThrows(NullPointerException.class,
+                () -> this.enrichmentService.enrichUsersFromSearch(requestInfo, processInstanceList));
     }
 
 
@@ -716,7 +745,8 @@ class EnrichmentServiceTest {
 
         ArrayList<ProcessInstance> processInstanceList = new ArrayList<>();
         processInstanceList.add(null);
-
+        assertThrows(NullPointerException.class,
+                () -> this.enrichmentService.enrichUsersFromSearch(requestInfo, processInstanceList));
     }
 
 
@@ -732,7 +762,8 @@ class EnrichmentServiceTest {
 
         ArrayList<ProcessInstance> processInstanceList = new ArrayList<>();
         processInstanceList.add(processInstance);
-
+        assertThrows(NullPointerException.class,
+                () -> this.enrichmentService.enrichUsersFromSearch(requestInfo, processInstanceList));
     }
 
 
@@ -765,7 +796,8 @@ class EnrichmentServiceTest {
 
         ArrayList<ProcessInstance> processInstanceList = new ArrayList<>();
         processInstanceList.add(processInstance);
-
+        assertThrows(NullPointerException.class,
+                () -> this.enrichmentService.enrichUsersFromSearch(requestInfo, processInstanceList));
     }
 
 
@@ -847,7 +879,8 @@ class EnrichmentServiceTest {
 
         ArrayList<ProcessInstance> processInstanceList = new ArrayList<>();
         processInstanceList.add(null);
-
+        assertThrows(NullPointerException.class,
+                () -> this.enrichmentService.enrichNextActionForSearch(requestInfo, processInstanceList));
     }
 
     @Test
@@ -953,7 +986,10 @@ class EnrichmentServiceTest {
         when(requestInfo.getUserInfo()).thenReturn(new User());
         ArrayList<ProcessInstance> processInstanceList = new ArrayList<>();
         processInstanceList.add(new ProcessInstance());
-
+        assertThrows(NullPointerException.class,
+                () -> this.enrichmentService.enrichNextActionForSearch(requestInfo, processInstanceList));
+        verify(this.transitionService).getProcessStateAndActions((List<ProcessInstance>) any(), (Boolean) any());
+        verify(requestInfo).getUserInfo();
     }
 
     @Test
@@ -1116,7 +1152,10 @@ class EnrichmentServiceTest {
 
         ArrayList<ProcessInstance> processInstanceList = new ArrayList<>();
         processInstanceList.add(new ProcessInstance());
-
+        assertThrows(NullPointerException.class,
+                () -> this.enrichmentService.enrichNextActionForSearch(requestInfo, processInstanceList));
+        verify(this.transitionService).getProcessStateAndActions((List<ProcessInstance>) any(), (Boolean) any());
+        verify(requestInfo).getUserInfo();
     }
 
 
@@ -1132,7 +1171,9 @@ class EnrichmentServiceTest {
 
         BusinessServiceRequest businessServiceRequest = new BusinessServiceRequest();
         businessServiceRequest.setRequestInfo(requestInfo);
-
+        assertThrows(NullPointerException.class,
+                () -> this.enrichmentService.enrichCreateBusinessService(businessServiceRequest));
+        verify(this.workflowUtil).getAuditDetails((String) any(), (Boolean) any());
     }
 
     @Test
@@ -1146,7 +1187,9 @@ class EnrichmentServiceTest {
         BusinessServiceRequest businessServiceRequest = new BusinessServiceRequest();
         businessServiceRequest.addBusinessServiceItem(new BusinessService());
         businessServiceRequest.setRequestInfo(requestInfo);
-
+        assertThrows(NullPointerException.class,
+                () -> this.enrichmentService.enrichCreateBusinessService(businessServiceRequest));
+        verify(this.workflowUtil).getAuditDetails((String) any(), (Boolean) any());
     }
 
     @Test
@@ -1209,7 +1252,9 @@ class EnrichmentServiceTest {
         BusinessServiceRequest businessServiceRequest = new BusinessServiceRequest();
         businessServiceRequest.addBusinessServiceItem(null);
         businessServiceRequest.setRequestInfo(requestInfo);
-
+        assertThrows(NullPointerException.class,
+                () -> this.enrichmentService.enrichCreateBusinessService(businessServiceRequest));
+        verify(this.workflowUtil).getAuditDetails((String) any(), (Boolean) any());
     }
 
     @Test
@@ -1259,7 +1304,9 @@ class EnrichmentServiceTest {
 
         BusinessServiceRequest businessServiceRequest = new BusinessServiceRequest();
         businessServiceRequest.setRequestInfo(requestInfo);
-
+        assertThrows(NullPointerException.class,
+                () -> this.enrichmentService.enrichUpdateBusinessService(businessServiceRequest));
+        verify(this.workflowUtil).getAuditDetails((String) any(), (Boolean) any());
     }
 
     @Test
@@ -1274,7 +1321,9 @@ class EnrichmentServiceTest {
         BusinessServiceRequest businessServiceRequest = new BusinessServiceRequest();
         businessServiceRequest.addBusinessServiceItem(new BusinessService());
         businessServiceRequest.setRequestInfo(requestInfo);
-
+        assertThrows(NullPointerException.class,
+                () -> this.enrichmentService.enrichUpdateBusinessService(businessServiceRequest));
+        verify(this.workflowUtil).getAuditDetails((String) any(), (Boolean) any());
     }
     @Test
     void testEnrichUpdateBusinessServiceWithAuditDetails() {
@@ -1338,7 +1387,9 @@ class EnrichmentServiceTest {
         BusinessServiceRequest businessServiceRequest = new BusinessServiceRequest();
         businessServiceRequest.addBusinessServiceItem(null);
         businessServiceRequest.setRequestInfo(requestInfo);
-
+        assertThrows(NullPointerException.class,
+                () -> this.enrichmentService.enrichUpdateBusinessService(businessServiceRequest));
+        verify(this.workflowUtil).getAuditDetails((String) any(), (Boolean) any());
     }
 
 
@@ -1384,7 +1435,7 @@ class EnrichmentServiceTest {
     @Test
     void testEnrichAndUpdateSlaForSearch() {
 
-        this.enrichmentService.enrichAndUpdateSlaForSearch(new ArrayList<>());
+        assertDoesNotThrow(() -> this.enrichmentService.enrichAndUpdateSlaForSearch(new ArrayList<>()));
     }
 
 
@@ -1395,7 +1446,8 @@ class EnrichmentServiceTest {
 
         ArrayList<ProcessInstance> processInstanceList = new ArrayList<>();
         processInstanceList.add(new ProcessInstance());
-
+        assertThrows(NullPointerException.class,
+                () -> this.enrichmentService.enrichAndUpdateSlaForSearch(processInstanceList));
     }
 
 
@@ -1408,7 +1460,8 @@ class EnrichmentServiceTest {
         processInstance.setAuditDetails(new AuditDetails());
         ArrayList<ProcessInstance> processInstanceList = new ArrayList<>();
         processInstanceList.add(processInstance);
-
+        assertThrows(NullPointerException.class,
+                () -> this.enrichmentService.enrichAndUpdateSlaForSearch(processInstanceList));
     }
 
 
@@ -1421,7 +1474,8 @@ class EnrichmentServiceTest {
         processInstance.setAuditDetails(auditDetails);
         ArrayList<ProcessInstance> processInstanceList = new ArrayList<>();
         processInstanceList.add(processInstance);
-
+        assertThrows(NullPointerException.class,
+                () -> this.enrichmentService.enrichAndUpdateSlaForSearch(processInstanceList));
     }
 
 
@@ -1440,7 +1494,8 @@ class EnrichmentServiceTest {
         processInstance.setAuditDetails(auditDetails);
         ArrayList<ProcessInstance> processInstanceList = new ArrayList<>();
         processInstanceList.add(processInstance);
-        this.enrichmentService.enrichAndUpdateSlaForSearch(processInstanceList);
+        assertDoesNotThrow(() -> this.enrichmentService.enrichAndUpdateSlaForSearch(processInstanceList));
+        assertTrue(processInstance.getBusinesssServiceSla() < 1L);
     }
 
 
@@ -1461,7 +1516,7 @@ class EnrichmentServiceTest {
 
         ArrayList<ProcessInstance> processInstanceList = new ArrayList<>();
         processInstanceList.add(processInstance);
-        this.enrichmentService.enrichAndUpdateSlaForSearch(processInstanceList);
+        assertDoesNotThrow(() -> this.enrichmentService.enrichAndUpdateSlaForSearch(processInstanceList));
     }
 
 
@@ -1493,7 +1548,7 @@ class EnrichmentServiceTest {
     @Test
     void testEnrichTenantIdForStateLevel() {
 
-        this.enrichmentService.enrichTenantIdForStateLevel("42", new ArrayList<>());
+        assertDoesNotThrow(() -> this.enrichmentService.enrichTenantIdForStateLevel("42", new ArrayList<>()));
     }
 
 
@@ -1507,7 +1562,8 @@ class EnrichmentServiceTest {
         ArrayList<State> states = new ArrayList<>();
         businessServiceList.add(new BusinessService("42", "01234567-89AB-CDEF-FEDC-BA9876543210", "Business Service",
                 "Business", "Get Uri", "Post Uri", 1L, states, new AuditDetails()));
-        this.enrichmentService.enrichTenantIdForStateLevel("42", businessServiceList);
+        assertDoesNotThrow(() -> this.enrichmentService.enrichTenantIdForStateLevel("42", businessServiceList));
+        assertEquals("42", businessServiceList.get(0).getTenantId());
     }
 
 
@@ -1607,7 +1663,9 @@ class EnrichmentServiceTest {
 
         ArrayList<BusinessService> businessServiceList = new ArrayList<>();
         businessServiceList.add(businessService);
-
+        assertThrows(NullPointerException.class,
+                () -> this.enrichmentService.enrichTenantIdForStateLevel("42", businessServiceList));
+        verify(businessService).getStates();
     }
 
 
