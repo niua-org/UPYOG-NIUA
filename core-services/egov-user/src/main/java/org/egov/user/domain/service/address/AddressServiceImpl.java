@@ -1,5 +1,6 @@
 package org.egov.user.domain.service.address;
 
+import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.egov.common.contract.request.RequestInfo;
@@ -335,12 +336,24 @@ public class AddressServiceImpl implements AddressService {
         }
 
         List<Address> decryptedList = decryptAddressList(addresses);
-        for (Address addr : decryptedList) {
-            if (StringUtils.isBlank(addr.getUserUuid())) {
-                if (StringUtils.isNotBlank(criteria.getUserUuid())) {
+        if (StringUtils.isNotBlank(criteria.getUserUuid())) {
+            for (Address addr : decryptedList) {
+                if (StringUtils.isBlank(addr.getUserUuid())) {
                     addr.setUserUuid(criteria.getUserUuid());
-                } else if (addr.getUserId() != null) {
-                    addr.setUserUuid(userRepository.getUuidByUserId(addr.getUserId()));
+                }
+            }
+        } else {
+            List<Long> missingUserIds = decryptedList.stream()
+                    .filter(a -> StringUtils.isBlank(a.getUserUuid()) && a.getUserId() != null)
+                    .map(Address::getUserId)
+                    .distinct()
+                    .collect(Collectors.toList());
+            if (!missingUserIds.isEmpty()) {
+                Map<Long, String> uuidByUserId = userRepository.getUuidsByUserIds(missingUserIds);
+                for (Address addr : decryptedList) {
+                    if (StringUtils.isBlank(addr.getUserUuid()) && addr.getUserId() != null) {
+                        addr.setUserUuid(uuidByUserId.get(addr.getUserId()));
+                    }
                 }
             }
         }

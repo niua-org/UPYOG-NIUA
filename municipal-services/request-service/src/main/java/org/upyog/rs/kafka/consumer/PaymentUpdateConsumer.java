@@ -11,6 +11,10 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
+/**
+ * Kafka consumer that listens for payment receipt creation events and delegates
+ * workflow updates to {@link PaymentService}.
+ */
 @Component
 @Slf4j
 @RequiredArgsConstructor
@@ -18,6 +22,11 @@ public class PaymentUpdateConsumer {
 
 	private final PaymentService paymentService;
 
+	/**
+	 * Consumes payment receipt events and updates the corresponding booking workflow.
+	 *
+	 * @param consumerRecord payment event payload received from Kafka
+	 */
 	@KafkaListener(topics = { "${kafka.topics.receipt.create}" })
 	public void listen(final HashMap<String, Object> consumerRecord) {
 

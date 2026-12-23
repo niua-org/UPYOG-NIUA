@@ -199,6 +199,15 @@ public class UserConfiguration {
     @Value("${egov.asset.privileged.roles}")
     private String assetPrivilegedRoles;
 
+    @Value("${egov.user.search.max.limit}")
+    private Integer userSearchMaxLimit;
+
+    @Value("${egov.user.address.search.max.limit}")
+    private Integer addressSearchMaxLimit;
+
+    @Value("${egov.user.uuid.lookup.batch.size}")
+    private Integer uuidLookupBatchSize;
+
     /**
      * Resolves the configured set of privileged role codes permitted to access citizen assets.
      *

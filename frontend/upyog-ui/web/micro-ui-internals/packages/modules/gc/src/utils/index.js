@@ -85,9 +85,10 @@ export const setApplicantDetails = (data) => {
  * Formats an address object into a single comma-separated string for display.
  * Prefers form addressLine1 / composed PT parts; does not alias addressline1 here.
  * @param {object} address
+ * @param {function} t
  * @returns {string}
  */
-export const formatPropertyAddress = (address = {}) => {
+export const formatPropertyAddress = (address = {}, t) => {
   if (!address || typeof address !== "object") return "";
 
   const addressLine1 = String(address?.addressLine1 ?? "").trim();
@@ -101,7 +102,7 @@ export const formatPropertyAddress = (address = {}) => {
   const street = String(address?.streetName ?? address?.street ?? "").trim();
   const rawLocality = address?.locality;
   const locality = String(
-    typeof rawLocality === "object" ? rawLocality?.code ?? "" : rawLocality ?? ""
+    typeof rawLocality === "object" ? rawLocality?.code || "" : rawLocality ?? ""
   ).trim();
   const landmark = String(address?.landmark ?? "").trim();
   const rawCity = address?.city;
@@ -109,16 +110,16 @@ export const formatPropertyAddress = (address = {}) => {
   const city = cityStr && !cityStr.includes(".") ? cityStr : "";
   const pincode = String(address?.pincode ?? "").trim();
 
-  return [houseNo, buildingName, street, locality, landmark, city, pincode].filter(Boolean).join(", ");
+  return [houseNo, buildingName, street, locality ? t(locality) : "", landmark, city, pincode].filter(Boolean).join(", ");
 };
 
 /**
  * Maps form address fields to backend propertyLocation (addressline1 / addressline2).
  */
-export const setPropertyLocationDetails = (data) => {
+export const setPropertyLocationDetails = (data, t) => {
   const gcpropertylocdetails = data?.gcpropertylocdetails || {};
   const address = data?.address || {};
-  const addressLine1 = address?.fullAddress || address?.addressLine1 || formatPropertyAddress({ ...gcpropertylocdetails, ...address });
+  const addressLine1 = address?.fullAddress || address?.addressLine1 || formatPropertyAddress({ ...gcpropertylocdetails, ...address }, t);
 
   data.propertyLocation = {
     propertyId: gcpropertylocdetails?.propertyId,
@@ -174,9 +175,9 @@ export const setDocumentsDetails = (data) => {
  * Main Payload Converter
  * Handles both Owner (master) and Tenant (child) applications in a single payload
  */
-export const GCDataConvert = (data) => {
+export const GCDataConvert = (data, t) => {
   data = setApplicantDetails(data);
-  data = setPropertyLocationDetails(data);
+  data = setPropertyLocationDetails(data, t);
   data = setGarbageSpecificationDetails(data);
   data = setDocumentsDetails(data);
 
@@ -186,6 +187,9 @@ export const GCDataConvert = (data) => {
   const tenants = isMulti && specs?.occupancyType !== "FULL_OWNER" && Array.isArray(specs?.tenants) ? specs.tenants : [];
   const tenantDocsMap = data?.gcdocuments?.tenantDocuments || {};
   const tenantId = data?.tenantId || Digit.ULBService.getCitizenCurrentTenant(true) || Digit.ULBService.getCurrentTenantId();
+  const existingOwnerApplication = data.gcpropertylocdetails.existingApplications.find(
+    (app) => app.garbageSpecification.propertyType === "OWNER"
+  );
 
   const ownerFloor = specs?.ownerFloor;
   const isOwnerNotOnFloor = ownerFloor === "NONE" || specs?.occupancyType === "FULLY_RENTED";
@@ -194,9 +198,7 @@ export const GCDataConvert = (data) => {
       ? null
       : String(ownerFloor);
   const ownerFloorList = ownerFloorNo ? ownerFloorNo.split(",").map((s) => s.trim()).filter(Boolean) : [];
-  const ownerUnitCount = tenants.length > 0
-    ? (!isOwnerNotOnFloor && ownerFloorList.length > 0 ? ownerFloorList.length : 1)
-    : (data?.garbageSpecification?.no_of_units || 1);
+  const ownerUnitCount = ownerFloorList.length > 0 ? ownerFloorList.length : 1;
 
   const ownersInfo = Array.isArray(data?.gcpropertylocdetails?.ownersInfo) ? data.gcpropertylocdetails.ownersInfo : [];
   const additionalDetail =
@@ -237,6 +239,7 @@ export const GCDataConvert = (data) => {
 
   const tenantApps = tenants.map((tenant) => {
     const tFloorNo = String(tenant.floorNo);
+    const tenantUnitCount = tFloorNo.split(",").map((floor) => floor.trim()).filter(Boolean).length;
     const rawDocs = tenant?.id ? (tenantDocsMap[tenant.id] || []) : [];
     const tDocs = rawDocs.map((doc) => ({
       uuid: doc?.uuid,
@@ -267,7 +270,7 @@ export const GCDataConvert = (data) => {
       propertyLocation: data.propertyLocation,
       garbageSpecification: {
         ...data.garbageSpecification,
-        no_of_units: 1,
+        no_of_units: tenantUnitCount,
         floorNo: tFloorNo,
         propertyType: "TENANT",
         specialCategory: "NONE",
@@ -277,11 +280,12 @@ export const GCDataConvert = (data) => {
       workflow: {
         action: "APPLY",
       },
+      ...(existingOwnerApplication ? { parentApplicationNo: existingOwnerApplication.applicationNo } : {}),
     };
   });
 
   return {
-    garbageApplications: [ownerApp, ...tenantApps],
+    garbageApplications: existingOwnerApplication ? tenantApps : [ownerApp, ...tenantApps],
   };
 };
 
@@ -347,18 +351,18 @@ export const downloadGCReceipt = async (tenantId, payments) => {
 };
 
 export const downloadGCAcknowledgement = async (application, tenants, t) => {
-  const tenantInfo = tenants?.find((tenant) => tenant.code === application?.tenantId);
+  const tenantInfo = tenants.find((tenant) => tenant.code === application.tenantId);
   const getGcAcknowledgementData = (await import("../getGcAcknowledgementData")).default;
   const ackData = await getGcAcknowledgementData({ garbageApplications: [application] }, tenantInfo, t);
   Digit.Utils.pdf.generate(ackData);
 };
 
 /** Maps one application person into a tenant card for the specifications step. */
-const mapApplicantToTenantForm = (application, applicant = {}) => {
+const mapApplicantToTenantForm = (application, applicant = {}, t) => {
   const floor = application?.floorNo ?? application?.garbageSpecification?.floorNo ?? "";
   const loc = application?.propertyLocation || {};
   // API often omits ownerDetails.permanentAddress; build from propertyLocation like Application Details.
-  const address = applicant?.permanentAddress || formatPropertyAddress(loc);
+  const address = applicant?.permanentAddress || formatPropertyAddress(loc, t);
   return {
     id: application?.applicationNo || String(application?.id || ""),
     floorNo: floor === null || floor === undefined ? "" : String(floor),
@@ -375,7 +379,7 @@ const mapApplicantToTenantForm = (application, applicant = {}) => {
 };
 
 /** Maps a garbage application from the API into wizard form values. */
-export const GCApiToFormParams = (application) => {
+export const GCApiToFormParams = (application, t) => {
   if (!application) return {};
   const applicant = application?.ownerDetails?.[0] || {};
   const loc = application?.propertyLocation || {};
@@ -398,10 +402,10 @@ export const GCApiToFormParams = (application) => {
   const wrapCode = (code, i18nPrefix = "") =>
     code ? { code, name: code, value: code, i18nKey: i18nPrefix ? `${i18nPrefix}${String(code).toUpperCase()}` : code } : "";
 
-  let tenants = childApps.map((child) => mapApplicantToTenantForm(child, child?.ownerDetails?.[0] || {}));
+  let tenants = childApps.map((child) => mapApplicantToTenantForm(child, child?.ownerDetails?.[0] || {}, t));
   // Editing a tenant application: there are no children, so fill the tenant card from this application.
   if (isTenantApp && tenants.length === 0) {
-    tenants = [mapApplicantToTenantForm(application, applicant)];
+    tenants = [mapApplicantToTenantForm(application, applicant, t)];
   }
 
   const tenantDocuments = {};
@@ -426,11 +430,12 @@ export const GCApiToFormParams = (application) => {
     landmark: loc?.landmark,
     city: loc?.city,
     pincode: loc?.pincode,
-  });
+  }, t);
 
   return {
     gcpropertylocdetails: {
       propertyId: application?.propertyId || loc?.propertyId || "",
+      existingApplications: [],
       fullAddress,
       houseNo: loc?.houseNo || "",
       houseName: loc?.houseName || "",
@@ -439,6 +444,7 @@ export const GCApiToFormParams = (application) => {
       addressline2: loc?.addressline2 || "",
       landmark: loc?.landmark || "",
       city: loc?.city || "",
+      cityName: loc?.city || "",
       locality: loc?.locality ? { code: loc.locality, name: loc.locality, label: loc.locality, i18nKey: loc.locality } : "",
       pincode: loc?.pincode || "",
       ownerInfo: {
@@ -570,7 +576,9 @@ export const GCApiToFormData = (application, params) => {
     subCategory: extractCode(specInput.subCategory) || existingSpec.subCategory || "",
     subCategoryType: extractCode(specInput.subCategoryType) || existingSpec.subCategoryType || "",
     specialCategory: extractCode(specInput.specialCategory) || "NONE",
-    no_of_units: specInput.no_of_units !== undefined ? Number(specInput.no_of_units) : existingSpec.no_of_units,
+    no_of_units: isTenantApp
+      ? String(ownerFloor).split(",").map((floor) => floor.trim()).filter(Boolean).length
+      : (specInput.no_of_units !== undefined ? Number(specInput.no_of_units) : existingSpec.no_of_units),
     floorNo: ownerFloor,
     isInheritance: specInput.isInheritance !== undefined ? Boolean(specInput.isInheritance) : Boolean(existingSpec.isInheritance),
   };

@@ -695,6 +695,7 @@ export const buildJoinFamilyPayload = ({
   applicantParams = {},
   relationshipCode,
   user,
+  selfAttestedFileStoreId,
 }) => {
   const profileDetails = applicantParams.profileDetails || {};
   const propertyDetails = applicantParams.property || {};
@@ -1117,6 +1118,15 @@ export const buildJoinFamilyPayload = ({
     relationshipWithHead: relationshipCode,
     txnId: verifiedData?.txnId || undefined,
     member,
+    ...(selfAttestedFileStoreId && {
+      documents: [{
+        ownerType: "FAMILY",
+        tenantId,
+        documentType: "SELF_ATTESTED_CERTIFICATE",
+        filestoreId: selfAttestedFileStoreId,
+        active: true,
+      }],
+    }),
     citizenDetails,
     ...(properties.length > 0 && { properties }),
     ...(incomes && { incomes }),

@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { FormStep, Dropdown, TextInput, UploadFile, RadioButtons, DeleteIcon, CardLabelError } from "@nudmcdgnpm/digit-ui-react-components";
 import { TAX_VALIDATORS, FormField, formatMasterOptions } from "../utils";
 import DocumentUploadCard from "../utils/DocumentUploadCard";
+import MandatoryFieldsNote from "../utils/MandatoryFieldsNote";
 
 /**
  * IncomeDetails — Multi-Income Step Component for Create Family / Join Family flow.
@@ -14,6 +15,7 @@ import DocumentUploadCard from "../utils/DocumentUploadCard";
  * - Individual Delete button for income cards (Income 1 cannot be removed if Yes).
  * - Independent Occupation, Annual Income, Tax ID validation/proof, and Income Proof upload per card.
  * - Keyed by stable `inc.id` (not index) to prevent async upload race conditions.
+ * - Displays a remaining mandatory-field count beside Save & Next.
  */
 
 const hasValidAnnualIncome = (value) => {
@@ -316,6 +318,21 @@ const IncomeDetails = ({ t, config, onSelect, formData }) => {
       : hasIncomeSource === "No"
       ? false
       : incomeList.length === 0 || !incomeList.every(isIncomeComplete);
+  const mandatoryFieldsRemaining = hasIncomeSource === null
+    ? 1
+    : hasIncomeSource === "No"
+      ? 0
+      : incomeList.reduce((count, inc) => {
+          let missing = 0;
+          if (!inc.incomeSource) missing += 1;
+          if (!hasValidAnnualIncome(inc.annualIncome)) missing += 1;
+          if (inc.hasTaxId === null) missing += 1;
+          if (inc.hasTaxId === "Yes" && inc.taxIdType) {
+            if (!inc.taxIdNumber) missing += 1;
+            if (!inc.taxIdValidated && !inc.uploadedTaxProof) missing += 1;
+          }
+          return count + missing;
+        }, 0);
 
   const goNext = () => {
     if (isViewMode) {
@@ -364,6 +381,7 @@ const IncomeDetails = ({ t, config, onSelect, formData }) => {
         onSkip={onSkip}
         t={t}
         isDisabled={isViewMode ? false : isDisabled}
+        submitBarNote={<MandatoryFieldsNote remaining={mandatoryFieldsRemaining} t={t} />}
       >
         <FormField label={t("PROFILE_HAS_INCOME_SOURCE")} required t={t} />
         <RadioButtons
@@ -575,6 +593,7 @@ const IncomeDetails = ({ t, config, onSelect, formData }) => {
                           disabled={isViewMode}
                         />
                         <p className="document-upload-file-restriction">{t("CS_FILE_SIZE_RESTRICTIONS")}</p>
+                        {!inc.uploadedTaxProof && <MandatoryFieldsNote t={t} showCount={false} />}
                       </FormField>
                     )}
 

@@ -1,5 +1,5 @@
 import { CitizenHomeCard, PTIcon } from "@nudmcdgnpm/digit-ui-react-components";
-import React, { useEffect } from "react";
+import React, { useEffect, useLayoutEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation } from "react-router-dom";
 import SVCreate from "./pages/citizen/Create";
@@ -26,6 +26,7 @@ import Caption from "./components/Caption";
 import ViewTimeline from "./components/ViewTimeline";
 import SVSpecialCategory from "./pageComponents/SVSpecialCategory";
 import RenewPopup from "./components/RenewPopup";
+import translations from "./translations";
 import { ReportSearchApplication, EnhancedReport } from "@nudmcdgnpm/digit-ui-module-reports";
 
 
@@ -62,6 +63,15 @@ const addComponentsToRegistry = () => {
 
 // Parent component of module
 export const SVModule = ({ stateCode, userType, tenants }) => {
+  const { i18n } = useTranslation();
+  const [translationsReady, setTranslationsReady] = useState(false);
+  useLayoutEffect(() => {
+    Object.entries(translations).forEach(([locale, messages]) => {
+      i18n.addResourceBundle(locale, "translations", messages, true, false);
+    });
+    setTranslationsReady(true);
+  }, [i18n]);
+
   const location = useLocation();
   const path = location.pathname;
   const url = location.pathname;
@@ -88,6 +98,8 @@ export const SVModule = ({ stateCode, userType, tenants }) => {
     }
   }, [userType]);
 
+
+  if (!translationsReady) return null;
 
   if (userType === "employee") {
     return <EmployeeApp path={path} url={url} userType={userType} />;

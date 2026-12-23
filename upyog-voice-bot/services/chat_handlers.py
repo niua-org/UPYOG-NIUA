@@ -57,7 +57,26 @@ def _load_system_messages() -> dict:
 _SYSTEM_MESSAGES: dict = _load_system_messages()
 
 from storage.qdrant_manager import MemoryManager
-from services.voice_service import text_to_speech, translate_text
+from services.voice_service import text_to_speech, translate_text, is_stop_requested
+
+
+def _stopped_response(user_language: str, session_id: str) -> dict:
+    """Returns an empty stopped payload without altering draft state or MemorySaver."""
+    logger.info(f"[CHAT STOP] Request aborted cleanly for session={session_id}; draft state preserved.")
+    return {
+        "response": "",
+        "lang": user_language,
+        "mode": "stopped",
+        "audio": None,
+        "stopped": True,
+    }
+
+
+def _maybe_tts(text: str, user_language: str, session_id: str = "default", skip_tts: bool = False) -> Optional[str]:
+    """Synthesizes full-blob TTS only when chunked TTS is disabled and session is not stopped."""
+    if skip_tts or is_stop_requested(session_id):
+        return None
+    return text_to_speech(text, user_language)
 
 # ====================================================================
 # CONFIG DEFAULTS & WORKFLOW METADATA REGISTRY
@@ -434,7 +453,9 @@ def handle_login_intent(
     user_language: str,
     is_authenticated: bool,
     cached_info: Optional[dict],
-    detected_intent: Optional[str] = None
+    detected_intent: Optional[str] = None,
+    session_id: str = "default",
+    skip_tts: bool = False
 ) -> Tuple[bool, Optional[dict]]:
     """Handles login guidance and login claim queries using config messages and detected intent.
 
@@ -480,7 +501,7 @@ def handle_login_intent(
                 "Enter your registered mobile number and then enter the OTP received on your phone. "
                 "Once logged in, you will be able to create bookings, register complaints, and check your application status."
             )
-        audio_output = text_to_speech(login_msg, user_language)
+        audio_output = _maybe_tts(login_msg, user_language, session_id=session_id, skip_tts=skip_tts)
         return True, {"response": login_msg, "lang": user_language, "mode": "faq", "audio": audio_output}
 
     if detected_intent == "login_claim":
@@ -508,7 +529,7 @@ def handle_login_intent(
                     "unverified_en",
                     "I do not detect an active logged-in session yet. Please complete the login by clicking **Login** in the left sidebar and entering your mobile number and OTP."
                 )
-        audio_output = text_to_speech(resp_msg, user_language)
+        audio_output = _maybe_tts(resp_msg, user_language, session_id=session_id, skip_tts=skip_tts)
         return True, {"response": resp_msg, "lang": user_language, "mode": "faq", "audio": audio_output}
 
     return False, None
@@ -526,7 +547,7 @@ def detect_special_intents(user_input: str) -> Optional[dict]:
 # 4. PENDING MULTI-DRAFT INTERCEPTION
 # ====================================================================
 
-def handle_pending_multi_draft(user_input: str, user_language: str, phone: str, session_id: str, workflows: dict, history:Optional[list]=None) -> Tuple[bool, Optional[dict]]:
+def handle_pending_multi_draft(user_input: str, user_language: str, phone: str, session_id: str, workflows: dict, history:Optional[list]=None, skip_tts: bool = False) -> Tuple[bool, Optional[dict]]:
     """Handle a reply while the generic multi-draft menu is pending.
 
     A valid draft selection opens that draft's review choices. Start New and
@@ -605,7 +626,7 @@ def handle_pending_multi_draft(user_input: str, user_language: str, phone: str, 
                 empty_d = get_workflow_reset_draft(wf_name)
                 wf_graph.update_state(cfg, {d_key: empty_d, "missing_fields": [], "messages": []})
         msg = NEW_SERVICE_PROMPT.get(user_language, NEW_SERVICE_PROMPT["en"])
-        audio = text_to_speech(msg, user_language)
+        audio = _maybe_tts(msg, user_language, session_id=session_id, skip_tts=skip_tts)
         options = NEW_SERVICE_OPTIONS.get(user_language, NEW_SERVICE_OPTIONS["en"])
         return True, {
             "response": msg,
@@ -649,7 +670,7 @@ def handle_pending_multi_draft(user_input: str, user_language: str, phone: str, 
             "response": msg,
             "lang": user_language,
             "mode": "agent_active",
-            "audio": text_to_speech(msg, user_language),
+            "audio": _maybe_tts(msg, user_language, session_id=session_id, skip_tts=skip_tts),
             "input_type": "choice",
             "options": DRAFT_REVIEW_CHOICE_OPTIONS[lang],
             "show_button": True,
@@ -683,7 +704,7 @@ def handle_pending_multi_draft(user_input: str, user_language: str, phone: str, 
             "response": msg,
             "lang": user_language,
             "mode": "agent_active",
-            "audio": text_to_speech(msg, user_language),
+            "audio": _maybe_tts(msg, user_language, session_id=session_id, skip_tts=skip_tts),
             "input_type": "choice",
             "options": switcher_res.get("options", []),
             "show_button": True,
@@ -762,7 +783,8 @@ def handle_pending_initiation_draft_choice(
     phone: str,
     session_id: str,
     workflows: dict,
-    is_authenticated: bool = True
+    is_authenticated: bool = True,
+    skip_tts: bool = False
 ) -> Tuple[bool, Optional[dict]]:
     """Handle Continue, Start New, or Cancel for a selected draft.
     Options: [Continue Application], [Start New Application], [Cancel Draft]
@@ -788,7 +810,6 @@ def handle_pending_initiation_draft_choice(
     if not (pending and pending.get("status") == "awaiting_initiation_draft_choice"):
         return False, None
 
-    from services.voice_service import text_to_speech
     from services.intent_service import process_user_message
     from storage.qdrant_manager import MemoryManager
     from draft_switcher import MultiDraftSwitcher, _SERVICES_MAP
@@ -816,7 +837,7 @@ def handle_pending_initiation_draft_choice(
                 workflows[target_wf].update_state(config_update, {draft_key: draft_data})
 
         agent_res = process_user_message("continue", phone, session_id, target_workflow=target_wf, user_language=user_language)
-        audio = text_to_speech(agent_res.get("response", ""), user_language)
+        audio = _maybe_tts(agent_res.get("response", ""), user_language, session_id=session_id, skip_tts=skip_tts)
         return True, {
             "response": agent_res.get("response", ""),
             "messages": agent_res.get("messages_list", []),
@@ -842,7 +863,7 @@ def handle_pending_initiation_draft_choice(
             empty_draft = get_workflow_reset_draft(target_wf)
             workflows[target_wf].update_state(config_update, {draft_key: empty_draft, "missing_fields": [], "messages": []})
         # Inform user their old draft was discarded before showing the consent/start of the new workflow
-        result = execute_workflow_plugin(target_wf, "start", user_language, phone, session_id, is_authenticated)
+        result = execute_workflow_plugin(target_wf, "start", user_language, phone, session_id, is_authenticated, skip_tts=skip_tts)
         notice = DRAFT_DISCARDED_NEW_MSG.get(user_language, DRAFT_DISCARDED_NEW_MSG["en"])
         result["response"] = notice + result.get("response", "")
         return True, result
@@ -877,7 +898,7 @@ def handle_pending_initiation_draft_choice(
             else f"Your {service_display} draft has been cancelled. How else can I assist you today?"
         )
 
-        audio = text_to_speech(msg, user_language)
+        audio = _maybe_tts(msg, user_language, session_id=session_id, skip_tts=skip_tts)
 
         return True, {
             "response": msg,
@@ -1159,7 +1180,8 @@ def handle_workflow_interruption_or_faq(
     workflows: dict,
     config: dict,
     is_ui_payload: bool,
-    intent_data: Optional[dict] = None
+    intent_data: Optional[dict] = None,
+    skip_tts: bool = False
 ) -> Tuple[bool, Optional[dict]]:
     """Detects mid-workflow questions via LLM intent classification, auto-saves active draft, and responds with FAQ.
 
@@ -1183,6 +1205,8 @@ def handle_workflow_interruption_or_faq(
     """
     if not active_plugin or active_plugin not in workflows or is_ui_payload:
         return False, None
+    if is_stop_requested(session_id):
+        return True, _stopped_response(user_language, session_id)
 
     # Never treat non-question workflow initiation requests as FAQ interruptions
     from workflow.workflow_helper import is_workflow_initiation
@@ -1253,6 +1277,8 @@ def handle_workflow_interruption_or_faq(
                 workflows[active_plugin].update_state(config, {draft_key: empty_draft, "missing_fields": []})
 
         faq_ans = retrieve_document(user_input, user_language, history, session_id=session_id)
+        if is_stop_requested(session_id):
+            return True, _stopped_response(user_language, session_id)
 
         draft_note = ""
         if draft_saved and saved_plugin_name:
@@ -1263,7 +1289,7 @@ def handle_workflow_interruption_or_faq(
                 draft_note = f"\n\n*(Note: Your {plugin_display} application draft has been saved. You can continue it anytime by saying 'Continue my application' or selecting it from your drafts.)*"
 
         full_ans = f"{faq_ans}{draft_note}"
-        audio = text_to_speech(full_ans, user_language)
+        audio = _maybe_tts(full_ans, user_language, session_id=session_id, skip_tts=skip_tts)
         return True, {
             "response": full_ans,
             "lang": user_language,
@@ -1354,7 +1380,7 @@ def _clear_abandoned_consent_states(
                 },
             )
 
-def handle_draft_management(intent: str, user_input: str, user_language: str, phone: str, session_id: str, active_plugin: Optional[str], workflows: dict, config: dict, system_config: Optional[dict] = None) -> Tuple[bool, Optional[dict]]:
+def handle_draft_management(intent: str, user_input: str, user_language: str, phone: str, session_id: str, active_plugin: Optional[str], workflows: dict, config: dict, system_config: Optional[dict] = None, skip_tts: bool = False) -> Tuple[bool, Optional[dict]]:
     """Handle explicit draft operations such as resume, continue, save, and delete.
 
     Service-specific requests are scoped to the named plugin; generic draft
@@ -1376,6 +1402,8 @@ def handle_draft_management(intent: str, user_input: str, user_language: str, ph
         A pair of (handled, response). If handled is False, normal routing
         should continue.
     """
+    if is_stop_requested(session_id):
+      return True, _stopped_response(user_language)
     from services.intent_service import process_user_message
     from draft_switcher import MultiDraftSwitcher, _SERVICES_MAP
     ui_lower = user_input.lower()
@@ -1427,7 +1455,7 @@ def handle_draft_management(intent: str, user_input: str, user_language: str, ph
                 clear_pending_interruption(phone)
 
             agent_res = process_user_message(msg_to_send, phone, session_id, target_workflow=target_wf, user_language=user_language)
-            audio = text_to_speech(agent_res.get("response", ""), user_language)
+            audio = _maybe_tts(agent_res.get("response", ""), user_language, session_id=session_id, skip_tts=skip_tts)
             return True, {
                 "response": agent_res.get("response", ""),
                 "messages": agent_res.get("messages_list", []),
@@ -1444,7 +1472,7 @@ def handle_draft_management(intent: str, user_input: str, user_language: str, ph
             switcher_res = MultiDraftSwitcher.inspect_and_render_switcher(phone, user_input=user_input, user_language=user_language)
             set_multi_draft_pending(phone, switcher_res["drafts"])
             msg = switcher_res["menu"]
-            audio = text_to_speech(msg, user_language)
+            audio = _maybe_tts(msg, user_language, session_id=session_id, skip_tts=skip_tts)
             return True, {
                 "response": msg,
                 "lang": user_language,
@@ -1455,8 +1483,12 @@ def handle_draft_management(intent: str, user_input: str, user_language: str, ph
                 "show_button": True
             }
         else:
-            msg = NO_SAVED_DRAFTS_CONTINUE_MSG.get(user_language, NO_SAVED_DRAFTS_CONTINUE_MSG["en"])
-            audio = text_to_speech(msg, user_language)
+            msg = (
+                "Aapka koi saved draft nahi mila. Kya aap naya application start karna chahte hain?"
+                if user_language == 'hi' else
+                "I couldn't find any saved drafts. Would you like to start a new application?"
+            )
+            audio = _maybe_tts(msg, user_language, session_id=session_id, skip_tts=skip_tts)
             return True, {"response": msg, "lang": user_language, "mode": "faq", "audio": audio}
 
     if intent == "draft_save":
@@ -1474,13 +1506,8 @@ def handle_draft_management(intent: str, user_input: str, user_language: str, ph
                             MemoryManager.save_draft_state(phone, active_plugin, draft)
                         except Exception as e:
                             logger.warning(f"[handle_draft_management] Qdrant save draft failed: {e}")
-        has_fields=any(v for k,v in saved_draft.items() if not k.startswith("_") and k.endswith("_code") and v is not None and str(v).strip()!="")
-        if active_plugin and has_fields:
-            summary=format_draft_summary(saved_draft, active_plugin)
-            msg=f"{summary}\n{DRAFT_SAVED_MSG}"
-        else:
-            msg = DRAFT_SAVED_MSG
-        audio = text_to_speech(msg, user_language)
+        msg = "Your draft application has been saved successfully. You can resume it anytime by saying 'Continue my application'!"
+        audio = _maybe_tts(msg, user_language, session_id=session_id, skip_tts=skip_tts)
         return True, {"response": msg, "lang": user_language, "mode": "faq", "audio": audio}
 
     if intent == "end_conversation":
@@ -1508,8 +1535,12 @@ def handle_draft_management(intent: str, user_input: str, user_language: str, ph
                             logger.warning(f"[handle_draft_management] Qdrant auto-save on goodbye failed: {e}")
 
         clear_pending_interruption(phone)
-        msg = GOODBYE_MSG.get(user_language, GOODBYE_MSG["en"])
-        audio = text_to_speech(msg, user_language)
+        msg = (
+            "अलविदा! आपका दिन शुभ हो!"
+            if user_language == "hi" else
+            "Goodbye! Have a great day!"
+        )
+        audio = _maybe_tts(msg, user_language, session_id=session_id, skip_tts=skip_tts)
         return True, {"response": msg, "lang": user_language, "mode": "faq", "audio": audio}
 
     if intent == "draft_resume":
@@ -1538,14 +1569,14 @@ def handle_draft_management(intent: str, user_input: str, user_language: str, ph
                 # Changing status to awaitinng_initiation_draft_choice handles false warning in case of "Continue Application".
                 # Adding draft_data lets that handler restore the selected draft when Continue is chosen. The multi-draft path already stores it in the same pending dictionary, so this aligns the single-draft path with the existing shape.
                 set_pending_interruption(phone, {"plugin": plugin, "status": "awaiting_initiation_draft_choice", "draft_data": draft_data})
-                audio = text_to_speech(msg, user_language)
+                audio = _maybe_tts(msg, user_language, session_id=session_id, skip_tts=skip_tts)
                 return True, {
                     "response": msg, "lang": user_language, "mode": "agent_active", "audio": audio,
                     "input_type": "choice", "options": DRAFT_REVIEW_CHOICE_OPTIONS[lang], "show_button": True
                 }
             else:
                 set_multi_draft_pending(phone, switcher_res["drafts"])
-                audio = text_to_speech(msg, user_language)
+                audio = _maybe_tts(msg, user_language, session_id=session_id, skip_tts=skip_tts)
                 return True, {
                     "response": msg, "lang": user_language, "mode": "agent_active", "audio": audio,
                     "input_type": "choice",
@@ -1553,8 +1584,8 @@ def handle_draft_management(intent: str, user_input: str, user_language: str, ph
                     "show_button": True
                 }
         else:
-            msg = NO_SAVED_DRAFTS_RESUME_MSG
-            audio = text_to_speech(msg, user_language)
+            msg = "I couldn't find any saved drafts for your account."
+            audio = _maybe_tts(msg, user_language, session_id=session_id, skip_tts=skip_tts)
             return True, {"response": msg, "lang": user_language, "mode": "faq", "audio": audio}
 
     if intent in ["draft_cancel", "draft_cancel_application", "draft_delete"]:
@@ -1740,13 +1771,9 @@ def handle_draft_management(intent: str, user_input: str, user_language: str, ph
                     )
                 )
 
-        audio = text_to_speech(msg, user_language)
-        return True, {
-            "response": msg,
-            "lang": user_language,
-            "mode": "faq",
-            "audio": audio,
-        }
+        audio = _maybe_tts(msg, user_language, session_id=session_id, skip_tts=skip_tts)
+        return True, {"response": msg, "lang": user_language, "mode": "faq", "audio": audio}
+
     return False, None
 
 
@@ -1754,14 +1781,21 @@ def handle_draft_management(intent: str, user_input: str, user_language: str, ph
 # 8. WORKFLOW EXECUTION & TRANSLATION
 # ====================================================================
 
-def execute_workflow_plugin(target_wf: str, user_input: str, user_language: str, phone: str, session_id: str, is_authenticated: bool) -> dict:
+def execute_workflow_plugin(target_wf: str, user_input: str, user_language: str, phone: str, session_id: str, is_authenticated: bool, skip_tts: bool = False) -> dict:
     """Executes target LangGraph plugin workflow with language checks."""
-    from services.voice_service import text_to_speech, translate_text
+    from services.voice_service import translate_text
     from services.intent_service import process_user_message
 
+    if is_stop_requested(session_id):
+        return _stopped_response(user_language, session_id)
+
     if not is_authenticated:
-        msg = AUTH_REQUIRED_WORKFLOW_MSG.get(user_language, AUTH_REQUIRED_WORKFLOW_MSG["en"])
-        audio = text_to_speech(msg, user_language)
+        msg = (
+            "शिकायत दर्ज करने या विज्ञापन बुकिंग के लिए, कृपया पहले लॉगिन करें। बाईं ओर के साइडबार में नीचे जाएं और **Login** विकल्प पर क्लिक करें, मोबाइल नंबर भरें और OTP दर्ज करें।"
+            if user_language == 'hi' else
+            "To file a complaint or create an advertisement booking, please log in first."
+        )
+        audio = _maybe_tts(msg, user_language, session_id=session_id, skip_tts=skip_tts)
         return {
             "response": msg,
             "lang": user_language,
@@ -1771,6 +1805,8 @@ def execute_workflow_plugin(target_wf: str, user_input: str, user_language: str,
         }
 
     agent_res = process_user_message(user_input, phone, session_id, target_workflow=target_wf, user_language=user_language)
+    if is_stop_requested(session_id):
+        return _stopped_response(user_language, session_id)
     resp_content = agent_res.get("response", "")
 
     if user_language == 'en' and any('ऀ' <= c <= 'ॿ' for c in resp_content):
@@ -1782,7 +1818,7 @@ def execute_workflow_plugin(target_wf: str, user_input: str, user_language: str,
         if trans and len(trans.strip()) > 0:
             resp_content = trans
 
-    audio = text_to_speech(resp_content, user_language)
+    audio = _maybe_tts(resp_content, user_language, session_id=session_id, skip_tts=skip_tts)
     return {
         "response": resp_content,
         "messages": agent_res.get("messages_list", []),
@@ -1802,10 +1838,12 @@ def execute_workflow_plugin(target_wf: str, user_input: str, user_language: str,
 # 9. RAG / FAQ RETRIEVAL FALLBACK
 # ====================================================================
 
-def execute_rag_fallback(user_input: str, user_language: str, detected_script: str, history: list, session_id: str) -> dict:
+def execute_rag_fallback(user_input: str, user_language: str, detected_script: str, history: list, session_id: str, skip_tts: bool = False) -> dict:
     """Executes domain checking, Faiss/Groq retrieval, and grievance offering checks."""
     from services.rag_service import is_in_domain, retrieve_document
-    from services.voice_service import text_to_speech
+
+    if is_stop_requested(session_id):
+        return _stopped_response(user_language, session_id)
 
     in_domain, reason = is_in_domain(user_input)
     if not in_domain and reason == "out_of_domain":
@@ -1815,7 +1853,7 @@ def execute_rag_fallback(user_input: str, user_language: str, detected_script: s
             if user_language == 'hi' else
             sys_blocked.get("response_en", "I can only help with UPYOG and urban government services.")
         )
-        audio_output = text_to_speech(message, user_language)
+        audio_output = _maybe_tts(message, user_language, session_id=session_id, skip_tts=skip_tts)
         return {
             "response": message,
             "lang": user_language,
@@ -1825,8 +1863,10 @@ def execute_rag_fallback(user_input: str, user_language: str, detected_script: s
         }
 
     response_text = retrieve_document(user_input, user_language, history, session_id=session_id)
+    if is_stop_requested(session_id):
+        return _stopped_response(user_language, session_id)
     response_text = re.sub(r'\bUpyog\b', 'UPYOG', response_text, flags=re.IGNORECASE)
-    audio_output = text_to_speech(response_text, user_language)
+    audio_output = _maybe_tts(response_text, user_language, session_id=session_id, skip_tts=skip_tts)
 
     return {
         "response": response_text,
@@ -1841,9 +1881,10 @@ def execute_rag_fallback(user_input: str, user_language: str, detected_script: s
 # 10. ERROR RESPONSE BUILDER
 # ====================================================================
 
-def build_chat_error_response(error: Exception, user_language: str = "en") -> dict:
+def build_chat_error_response(error: Exception, user_language: str = "en", session_id: str = "default", skip_tts: bool = False) -> dict:
     """Constructs localized, user-friendly fallback error messages."""
-    from services.voice_service import text_to_speech
+    if is_stop_requested(session_id):
+        return _stopped_response(user_language, session_id)
 
     err_str = str(error).lower()
     is_hi = (user_language == "hi")
@@ -1877,7 +1918,7 @@ def build_chat_error_response(error: Exception, user_language: str = "en") -> di
         )
         mode = "error"
 
-    audio_output = text_to_speech(fallback_msg, user_language)
+    audio_output = _maybe_tts(fallback_msg, user_language, session_id=session_id, skip_tts=skip_tts)
     return {
         "response": fallback_msg,
         "lang": user_language,
@@ -1949,7 +1990,8 @@ def dispatch_chat_request(
     cached_info: Optional[dict],
     workflows: dict,
     services_registry: list,
-    system_config: dict
+    system_config: dict,
+    skip_tts: bool = False
 ) -> dict:
     """Centralized dispatcher that processes citizen intent, resolves active workflows,
     handles interruptions, and executes either workflow plugins or knowledge base RAG.
@@ -1984,9 +2026,11 @@ def dispatch_chat_request(
         - Draft Auto-Save: Automatically saves active draft to Qdrant memory when citizen asks an FAQ.
         - LangGraph Checkpointer: Updates workflow checkpoint state for transactional dialogs.
     """
-    from services.voice_service import text_to_speech
     from services.intent_service import classify_intent, build_greeting_response
     from storage.redis_manager import save_user_profile_name
+
+    if is_stop_requested(session_id):
+        return _stopped_response(user_language, session_id)
 
     phone = phone_anchor if (phone_anchor and phone_anchor != "default") else session_id
     history_key = phone_anchor if (phone_anchor and phone_anchor != "default") else session_id
@@ -2005,10 +2049,9 @@ def dispatch_chat_request(
         logger.info(f"[Pre-NLU Normalizer] Applied {len(norm_audit)} normalization rules for NLU/routing.")
 
     # 1. Multi-Draft Selection Menu Interception (if citizen is selecting an option)
-    is_multi_handled, multi_resp = handle_pending_multi_draft(working_input, user_language, phone, session_id, workflows, history=history)
+    is_multi_handled, multi_resp = handle_pending_multi_draft(working_input, user_language, phone, session_id, workflows, history=history, skip_tts=skip_tts)
     if is_multi_handled:
         return multi_resp
-
     # Map numeric replies (e.g. "1") after Option 3 ("Start a New Service Request" ) to the
     # corresponding service button label before classify_intent() runs (prevents "1." from )
     # being misclassifed as draft_continue_application and re-opening the draft menu
@@ -2023,6 +2066,13 @@ def dispatch_chat_request(
         )
         if menu_choice is not None:
             working_input = service_options[menu_choice - 1]
+
+    # 1b. Draft Review Card at Initiation Interception (Continue / Start New / Cancel)
+    is_init_handled, init_resp = handle_pending_initiation_draft_choice(
+        user_input, user_language, phone, session_id, workflows, is_authenticated=is_authenticated, skip_tts=skip_tts
+    )
+    if is_init_handled:
+        return init_resp
 
     # 2. Fast-Path Keyword Matching (bypass expensive LLM call for exact greetings & login queries)
     clean_in = re.sub(r'[\s_]+', ' ', working_input.strip().lower())
@@ -2065,7 +2115,12 @@ def dispatch_chat_request(
             "reasoning": "fast-path login claim keyword match"
         }
     else:
+        if is_stop_requested(session_id):
+            return _stopped_response(user_language, session_id)
         intent_data = classify_intent(working_input, history, user_language)
+
+    if is_stop_requested(session_id):
+        return _stopped_response(user_language, session_id)
 
     # 3. Save citizen name if introduction was extracted and passes security validation
     extracted_name = intent_data.get("extracted_name")
@@ -2189,7 +2244,7 @@ def dispatch_chat_request(
                 if user_language != 'hi' else
                 f"आपके पास कोई सक्रिय {name_hi} आवेदन नहीं है। क्या आप अपने {active_name_hi} को जारी रखना चाहते हैं?"
             )
-            audio = text_to_speech(msg, user_language)
+            audio = _maybe_tts(msg, user_language, session_id=session_id, skip_tts=skip_tts)
             return {"response": msg, "lang": user_language, "mode": "faq", "audio": audio}
 
         else:
@@ -2224,13 +2279,13 @@ def dispatch_chat_request(
                 else:
                     msg = sys_cancel.get("general", {}).get("en") or f"Understood. The {plugin_display.lower()} request has been cancelled. How else can I assist you today?"
 
-            audio = text_to_speech(msg, user_language)
-            return {"response": msg, "lang": user_language, "mode": "faq", "audio": audio}
+        audio = _maybe_tts(msg, user_language, session_id=session_id, skip_tts=skip_tts)
+        return {"response": msg, "lang": user_language, "mode": "faq", "audio": audio}
 
     # 6. Pure greeting intent (only when NOT in an active transactional workflow)
     if not active_plugin and intent == "greeting":
         greet_msg = build_greeting_response(user_language, workflows)
-        audio_output = text_to_speech(greet_msg, user_language)
+        audio_output = _maybe_tts(greet_msg, user_language, session_id=session_id, skip_tts=skip_tts)
         return {"response": greet_msg, "lang": user_language, "mode": "greeting", "audio": audio_output}
 
     # 7. Out-of-domain conversational queries (Semantic Domain Filter - only when NOT in an active workflow)
@@ -2244,12 +2299,15 @@ def dispatch_chat_request(
             blocked_msg = sys_blocked.get("response_hi", "मैं केवल UPYOG और शहरी सरकारी सेवाओं के बारे में सहायता कर सकता हूँ।")
         else:
             blocked_msg = sys_blocked.get("response_en", "I can only help with UPYOG and urban government services.")
-        audio_output = text_to_speech(blocked_msg, user_language)
+        audio_output = _maybe_tts(blocked_msg, user_language, session_id=session_id, skip_tts=skip_tts)
         return {"response": blocked_msg, "lang": user_language, "audio": audio_output, "mode": "blocked"}
 
     # 8. Login guidance & claim verification
     if intent in ["login_query", "login_claim"]:
-        is_login_handled, login_resp = handle_login_intent(working_input, user_language, is_authenticated, cached_info, detected_intent=intent)
+        is_login_handled, login_resp = handle_login_intent(
+            working_input, user_language, is_authenticated, cached_info,
+            detected_intent=intent, session_id=session_id, skip_tts=skip_tts
+        )
         if is_login_handled:
             return login_resp
 
@@ -2321,14 +2379,16 @@ def dispatch_chat_request(
     ui_lower = working_input.strip().lower()
     is_ui_payload = (ui_lower.startswith("[") and ui_lower.endswith("]")) or (ui_lower.startswith("{") and ui_lower.endswith("}"))
     is_interrupted, faq_resp = handle_workflow_interruption_or_faq(
-        working_input, user_language, history, session_id, phone, active_plugin, workflows, config, is_ui_payload, intent_data=intent_data
+        working_input, user_language, history, session_id, phone, active_plugin, workflows, config,
+        is_ui_payload, intent_data=intent_data, skip_tts=skip_tts
     )
     if is_interrupted:
         return faq_resp
 
     # 10. Explicit Draft Management Operations (Continue, Save, Resume, Delete)
     is_draft_op, draft_resp = handle_draft_management(
-        intent, user_input, user_language, phone, session_id, active_plugin, workflows, config, system_config=system_config
+        intent, user_input, user_language, phone, session_id, active_plugin, workflows, config,
+        system_config=system_config, skip_tts=skip_tts
     )
     if is_draft_op:
         return draft_resp
@@ -2402,7 +2462,7 @@ def dispatch_chat_request(
                     "status": "awaiting_initiation_draft_choice",
                     "draft_data": existing_draft
                 })
-                audio = text_to_speech(prompt_msg, user_language)
+                audio = _maybe_tts(prompt_msg, user_language, session_id=session_id, skip_tts=skip_tts)
                 return {
                     "response": prompt_msg,
                     "lang": user_language,
@@ -2417,7 +2477,7 @@ def dispatch_chat_request(
         # Note: Pass raw user_input so citizen form answers (addresses, names, complaint descriptions)
         # remain unmutated and preserve exact formatting/spelling.
         return execute_workflow_plugin(
-            target_wf, user_input, user_language, phone, session_id, is_authenticated
+            target_wf, user_input, user_language, phone, session_id, is_authenticated, skip_tts=skip_tts
         )
 
         # Guard: Citizen targeted a workflow plugin that failed to load / is unavailable
@@ -2428,7 +2488,7 @@ def dispatch_chat_request(
             if user_language == 'hi' else
             "This service is currently unavailable due to technical maintenance. Please try again shortly or contact the municipal helpdesk."
         )
-        audio_output = text_to_speech(msg, user_language)
+        audio_output = _maybe_tts(msg, user_language, session_id=session_id, skip_tts=skip_tts)
         return {
             "response": msg,
             "lang": user_language,
@@ -2436,5 +2496,7 @@ def dispatch_chat_request(
             "audio": audio_output
         }
 
+
     # 12. Knowledge Base RAG / FAQ Retrieval Fallback
-    return execute_rag_fallback(working_input, user_language, detected_script, history, session_id)
+    return execute_rag_fallback(working_input, user_language, detected_script, history, session_id, skip_tts=skip_tts)
+

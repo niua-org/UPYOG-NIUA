@@ -45,6 +45,7 @@ import org.egov.user.domain.model.UserSearchCriteria;
 import org.egov.user.domain.service.utils.UserConstants;
 import org.egov.user.persistence.repository.RoleRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.egov.user.config.UserConfiguration;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 
@@ -64,6 +65,12 @@ import static org.springframework.util.CollectionUtils.isEmpty;
 @Component
 @Slf4j
 public class UserTypeQueryBuilder {
+
+    private final UserConfiguration userConfiguration;
+
+    public UserTypeQueryBuilder(UserConfiguration userConfiguration) {
+        this.userConfiguration = userConfiguration;
+    }
 
     private static final String SELECT_USER_QUERY = "SELECT userdata.title, userdata.salutation, userdata.dob, userdata.locale, userdata.username, userdata" +
     		".password, userdata.pwdexpirydate,  userdata.mobilenumber, userdata.altcontactnumber, userdata.emailid, userdata.createddate, userdata" +
@@ -185,13 +192,30 @@ public class UserTypeQueryBuilder {
      * @param preparedStatementValues list to accumulate positional query parameter bindings
      * @return constructed SQL query string
      */
-    @SuppressWarnings("rawtypes")
+    @SuppressWarnings({"unchecked", "rawtypes"})
     public String getQueryUserRoleSearch(final UserSearchCriteria userSearchCriteria, final List preparedStatementValues) {
         final StringBuilder selectQuery = new StringBuilder(SELECT_USER_ROLE_QUERY);
 
         addWhereClauseUserRoles(selectQuery, preparedStatementValues, userSearchCriteria);
+        selectQuery.append(" ORDER BY user_id LIMIT ?");
+        preparedStatementValues.add(getMaxUserLimit());
         return selectQuery.toString();
 
+    }
+
+    private int getMaxUserLimit() {
+        return userConfiguration.getUserSearchMaxLimit();
+    }
+
+    private static final String SELECT_UUIDS_BY_USER_IDS_QUERY = "SELECT id, uuid FROM eg_user WHERE id IN (:ids)";
+
+    /**
+     * Returns the SQL query used to fetch user IDs and UUIDs for a batch of numeric user IDs.
+     *
+     * @return parameterized SQL query string
+     */
+    public String getUuidsByUserIdsQuery() {
+        return SELECT_UUIDS_BY_USER_IDS_QUERY;
     }
 
 
@@ -342,18 +366,35 @@ public class UserTypeQueryBuilder {
     private String addPagingClause(final StringBuilder selectQuery, final List preparedStatementValues,
                                    final UserSearchCriteria criteria) {
 
+        boolean hasExplicitIds = !CollectionUtils.isEmpty(criteria.getId())
+                || !CollectionUtils.isEmpty(criteria.getUuid());
+        if (hasExplicitIds && (criteria.getLimit() == null || criteria.getLimit() <= 0)) {
+            return selectQuery.toString();
+        }
+
         if (isNull(criteria.getOffset()))
             criteria.setOffset(0);
 
-        if (criteria.getLimit() != null && criteria.getLimit() != 0) {
-            String finalQuery = PAGINATION_WRAPPER.replace("{baseQuery}", selectQuery);
-            preparedStatementValues.add(criteria.getOffset());
-            preparedStatementValues.add(criteria.getOffset() + criteria.getLimit());
+        int maxLimit = getMaxUserLimit();
+        int limit;
+        if (criteria.getLimit() != null && criteria.getLimit() > 0) {
+            if (criteria.getLimit() > maxLimit) {
+                log.warn("Requested user search limit {} exceeds max limit {}, capping at {}",
+                        criteria.getLimit(), maxLimit, maxLimit);
+                limit = maxLimit;
+            } else {
+                limit = criteria.getLimit();
+            }
+        } else {
+            log.warn("User search called without limit, capping results at max limit {}", maxLimit);
+            limit = maxLimit;
+        }
 
-            return finalQuery;
-        } else
-            return selectQuery.toString();
+        String finalQuery = PAGINATION_WRAPPER.replace("{baseQuery}", selectQuery);
+        preparedStatementValues.add(criteria.getOffset());
+        preparedStatementValues.add(criteria.getOffset() + limit);
 
+        return finalQuery;
     }
 
     /**

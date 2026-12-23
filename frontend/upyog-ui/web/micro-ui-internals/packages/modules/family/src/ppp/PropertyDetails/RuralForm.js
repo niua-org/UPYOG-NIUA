@@ -15,6 +15,8 @@ import DocumentUploadCard from "../../utils/DocumentUploadCard";
  * @param {object[]} [props.villageOptions=[]] Village options from MDMS.
  * @param {object[]} [props.wardOptions=[]] Ward options from MDMS.
  * @param {object[]} [props.documentTypeOptions=[]] Property document options from MDMS.
+ * @description After a document type is selected, a count-free reminder appears below
+ * the required property-proof upload while its file is missing.
  * @returns {JSX.Element} The rural property form.
  */
 
@@ -430,6 +432,7 @@ const RuralPropertyForm = ({
               stateId={stateId}
               uploadModule="property-upload"
               disabled={disabled}
+              showMandatoryFieldsNote={!!documentType}
             />
           </div>
         </div>

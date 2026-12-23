@@ -123,6 +123,21 @@ public class GarbageController {
     }
 
     /**
+     * Returns the fee estimate for one garbage bill as label and value rows.
+     */
+    @Operation(summary = "Get garbage payment amount estimate")
+    @PostMapping("/garbage/v1/_estimate")
+    public ResponseEntity<FeeEstimateResponse> getFeeEstimate(
+            @RequestParam String applicationNo,
+            @RequestParam String tenantId,
+            @RequestParam String billNo,
+            @RequestBody RequestInfoWrapper requestInfoWrapper) {
+        log.info("REST request for garbage fee estimate: applicationNo={}, tenantId={}, billNo={}", applicationNo, tenantId, billNo);
+        FeeEstimateResponse response = garbageService.getFeeEstimate(applicationNo, tenantId, billNo, requestInfoWrapper.getRequestInfo());
+        return ResponseEntity.ok(response);
+    }
+
+    /**
      * Manually triggers the billing scheduler for a specific date.
      */
     @Operation(summary = "Trigger billing scheduler")

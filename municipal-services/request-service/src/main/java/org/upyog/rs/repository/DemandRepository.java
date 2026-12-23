@@ -15,6 +15,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
+/**
+ * Repository for creating billing demands in {@code egov-billing-service}.
+ */
 @Slf4j
 @Repository
 @RequiredArgsConstructor

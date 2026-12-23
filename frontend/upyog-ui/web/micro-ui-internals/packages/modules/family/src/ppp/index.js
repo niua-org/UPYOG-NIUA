@@ -6,6 +6,8 @@
  * 
  * Capabilities:
  * - Manages session storage cache (`Family_Details`) mapped per `memberId`.
+ * - Saves wizard progress to UPYOG Draft Service and restores saved form data at
+ *   the first form step (Profile Details) when a draft is resumed.
  * - Handles forward and backward multi-step navigation via `goNext`.
  * - Supports two distinct business workflows:
  *   1. Create Family: Completes member details and review, then continues to the
@@ -27,7 +29,7 @@ import { createfamilyconfig } from "../config/createfamilyconfig";
 import { PROFILE_ROUTES } from "../utils/constants";
 import { stageVerifiedMember, getFamilyMembers, setFamilyMembers } from "../utils";
 import { Timeline } from "@nudmcdgnpm/digit-ui-react-components";
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 
 
 const FamilyCreate = ({ parentRoute }) => {
@@ -44,8 +46,6 @@ const FamilyCreate = ({ parentRoute }) => {
   const isViewMode = searchParams.get("mode") === "view";
   const [allParams, setAllParams, clearParams] = Digit.Hooks.useSessionStorage("Family_Details", {});
   const params = allParams?.[memberId] || {};
-
-  // Check if current flow is Join Family
   const isJoinFlow =
     searchParams.get("flow") === "join" ||
     (() => {
@@ -56,6 +56,217 @@ const FamilyCreate = ({ parentRoute }) => {
         return false;
       }
     })();
+  const requestedDraftId = searchParams.get("draftId");
+  const draftIdRef = useRef(requestedDraftId);
+  const locallySavedDraftIdRef = useRef(null);
+  const restoredDraftIdRef = useRef(null);
+  const draftLookupPromiseRef = useRef(null);
+  const draftLookupCompletedKeyRef = useRef(null);
+  const draftSaveVersionRef = useRef(0);
+  const draftSaveQueueRef = useRef(Promise.resolve());
+  const isDraftEntryRoute =
+    pathname.endsWith("/info") || pathname.endsWith("/profileDetails");
+  const shouldDiscoverDraft =
+    !requestedDraftId && !isJoinFlow && !isViewMode && isDraftEntryRoute;
+  const [draftReady, setDraftReady] = useState(!requestedDraftId && !shouldDiscoverDraft);
+  const [draftLoadError, setDraftLoadError] = useState("");
+  const [draftSaveError, setDraftSaveError] = useState("");
+
+  useEffect(() => {
+    if (!requestedDraftId && draftIdRef.current) {
+      const nextParams = new URLSearchParams(search);
+      nextParams.set("draftId", draftIdRef.current);
+      setDraftReady(true);
+      navigate(`${pathname}?${nextParams.toString()}`, { replace: true });
+      return undefined;
+    }
+
+    if (!requestedDraftId && !shouldDiscoverDraft) {
+      setDraftReady(true);
+      setDraftLoadError("");
+      return undefined;
+    }
+
+    if (requestedDraftId && requestedDraftId === draftIdRef.current) {
+      setDraftReady(true);
+      setDraftLoadError("");
+      return undefined;
+    }
+
+    if (requestedDraftId && requestedDraftId === locallySavedDraftIdRef.current) {
+      draftIdRef.current = requestedDraftId;
+      setDraftReady(true);
+      return undefined;
+    }
+    if (requestedDraftId && requestedDraftId === restoredDraftIdRef.current) {
+      setDraftReady(true);
+      return undefined;
+    }
+    const lookupKey = requestedDraftId || "AUTO_CREATE_DRAFT";
+    if (draftLookupCompletedKeyRef.current === lookupKey) return undefined;
+
+    let active = true;
+    setDraftReady(false);
+    if (requestedDraftId) setDraftLoadError("");
+    if (draftLookupPromiseRef.current?.key !== lookupKey) {
+      draftLookupPromiseRef.current = {
+        key: lookupKey,
+        promise: (async () => {
+          const limit = 100;
+          let offset = 0;
+          while (true) {
+            const response = await Digit.FamilyService.searchDrafts({
+              tenantId,
+              businessService: "FAMILY_ID",
+              moduleName: "family",
+              status: "ACTIVE",
+              offset,
+              limit,
+              sortBy: "lastModifiedTime",
+              sortOrder: "DESC",
+            });
+            const drafts = Array.isArray(response?.items)
+              ? response.items
+              : Array.isArray(response?.Drafts)
+                ? response.Drafts
+                : [];
+            const draft = requestedDraftId
+              ? drafts.find((item) => (item?.draftId || item?.id) === requestedDraftId)
+              : drafts.find((item) => item?.draftData?.flow === "CREATE");
+            if (draft || !requestedDraftId || drafts.length < limit) return draft;
+            offset += limit;
+          }
+        })(),
+      };
+    }
+
+    draftLookupPromiseRef.current.promise.then((response) => {
+      if (!active) return;
+      const draft = response;
+      if (!draft && !requestedDraftId) {
+        draftLookupCompletedKeyRef.current = lookupKey;
+        setDraftReady(true);
+        return;
+      }
+      if (!draft?.draftData) throw new Error("Family ID draft was not found");
+
+      const savedData = draft.draftData;
+      const requestedFlow = searchParams.get("flow");
+      const expectedFlow =
+        requestedFlow === "join" || (!requestedFlow && isJoinFlow)
+          ? "JOIN"
+          : requestedFlow === "create"
+            ? "CREATE"
+            : null;
+      if (expectedFlow && savedData.flow !== expectedFlow) {
+        throw new Error(`Expected ${expectedFlow} flow but found ${savedData.flow}`);
+      }
+      const restoredDraftId = draft.draftId || draft.id;
+      if (!restoredDraftId) throw new Error("Draft Service returned a Family ID draft without an identifier");
+      draftIdRef.current = restoredDraftId;
+      restoredDraftIdRef.current = restoredDraftId;
+      setAllParams(savedData.familyDetails || {});
+      setFamilyMembers(savedData.members || []);
+
+      const currentJoinData = (() => {
+        try {
+          return JSON.parse(sessionStorage.getItem("Digit.family.joinData") || "null");
+        } catch (error) {
+          console.error("Unable to read verified Family ID join context:", error);
+          return null;
+        }
+      })();
+      if (savedData.flow === "JOIN" && !currentJoinData?.verifiedData) {
+        sessionStorage.setItem("Digit.family.resumeDraft", JSON.stringify({ ...savedData, draftId: restoredDraftId }));
+        navigate(`/upyog-ui/citizen/family/join-family?draftId=${encodeURIComponent(restoredDraftId)}`, { replace: true });
+        return;
+      }
+
+      const nextParams = new URLSearchParams(search);
+      nextParams.set("draftId", restoredDraftId);
+      if (savedData.currentMemberId || loggedInUuid) nextParams.set("member", savedData.currentMemberId || loggedInUuid);
+      draftLookupCompletedKeyRef.current = lookupKey;
+      navigate(`profileDetails?${nextParams.toString()}`, { replace: true });
+    }).catch((error) => {
+      if (!active) return;
+      console.error("Unable to restore Family ID draft:", error);
+      draftLookupCompletedKeyRef.current = lookupKey;
+      if (requestedDraftId) {
+        setDraftLoadError("FAMILY_DRAFT_RESUME_FAILED");
+      } else {
+        setDraftSaveError("CS_SOMETHING_WENT_WRONG");
+        setDraftReady(true);
+      }
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [isDraftEntryRoute, isJoinFlow, isViewMode, loggedInUuid, navigate, requestedDraftId, search, setAllParams, shouldDiscoverDraft, tenantId]);
+
+  useEffect(() => {
+    if (!draftReady || isViewMode || !Object.keys(allParams || {}).length) return undefined;
+
+    const savedJoinData = (() => {
+      try {
+        return JSON.parse(sessionStorage.getItem("Digit.family.joinData") || "null");
+      } catch (error) {
+        console.error("Unable to read Family ID join draft context:", error);
+        return null;
+      }
+    })();
+    const flow = isJoinFlow ? "JOIN" : "CREATE";
+    const currentStep = pathname.split("/").pop();
+    const draftData = {
+      flow,
+      currentStep,
+      currentMemberId: memberId,
+      familyDetails: allParams,
+      members: getFamilyMembers(),
+      familyId: savedJoinData?.familyId || savedJoinData?.verifiedData?.familyId || null,
+    };
+
+    const stripCredentials = (value) => {
+      if (Array.isArray(value)) return value.map(stripCredentials);
+      if (!value || typeof value !== "object") return value;
+      return Object.fromEntries(
+        Object.entries(value)
+          .filter(([key]) => !/(otp|token|consent|reference|txn)/i.test(key))
+          .map(([key, child]) => [key, stripCredentials(child)])
+      );
+    };
+
+    const saveVersion = ++draftSaveVersionRef.current;
+    const timeout = setTimeout(() => {
+      draftSaveQueueRef.current = draftSaveQueueRef.current.then(async () => {
+        if (saveVersion !== draftSaveVersionRef.current) return;
+        try {
+          const response = await Digit.FamilyService.saveDraft({
+            draftId: draftIdRef.current || undefined,
+            tenantId,
+            businessService: "FAMILY_ID",
+            moduleName: "family",
+            draftData: stripCredentials(draftData),
+          });
+          const savedDraftId = response?.Draft?.draftId || response?.Draft?.id || response?.draft?.draftId;
+          if (!savedDraftId) throw new Error("Draft Service returned no draft identifier");
+          setDraftSaveError("");
+          draftIdRef.current = savedDraftId;
+          if (!searchParams.get("draftId")) {
+            locallySavedDraftIdRef.current = savedDraftId;
+            const nextParams = new URLSearchParams(search);
+            nextParams.set("draftId", savedDraftId);
+            navigate(`${pathname}?${nextParams.toString()}`, { replace: true });
+          }
+        } catch (error) {
+          console.error("Unable to save Family ID draft:", error);
+          setDraftSaveError("CS_SOMETHING_WENT_WRONG");
+        }
+      });
+    }, 1000);
+
+    return () => clearTimeout(timeout);
+  }, [allParams, draftReady, isJoinFlow, isViewMode, memberId, navigate, pathname, search, searchParams, tenantId]);
 
   // Fetches common field configurations from MDMS
   ///TODO - Need to remove it later / add Profile Details
@@ -80,7 +291,13 @@ const FamilyCreate = ({ parentRoute }) => {
 
     let nextStep = isAddMultiple ? key : currentRoute.nextStep;
 
-    const withMember = (to) => (to.startsWith("/") ? to : `${to}${search}`);
+    const withMember = (to) => {
+      if (to.startsWith("/")) return to;
+      const params = new URLSearchParams(search);
+      if (to === "previewDetails") params.delete("mode");
+      const query = params.toString();
+      return `${to}${query ? `?${query}` : ""}`;
+    };
     const redirect = (to, state) =>
       navigate(withMember(to), skipStep ? { replace: true, ...(state != null && { state }) } : state != null ? { state } : undefined);
 
@@ -135,6 +352,7 @@ const FamilyCreate = ({ parentRoute }) => {
 
   // Clears parameters on back navigation
   if (
+    !requestedDraftId &&
     params &&
     Object.keys(params).length > 0 &&
     window.location.href.includes("/info") &&
@@ -164,15 +382,11 @@ const FamilyCreate = ({ parentRoute }) => {
   if (isLoading) {
     return <Loader />;
   }
+  if (!draftReady) return <Loader />;
+  if (draftLoadError) return <div role="alert">{t(draftLoadError)}</div>;
 
   commonFields = createfamilyconfig
-    .filter((group) => !isJoinFlow || !group.body.some((step) => ["familyMembers", "previewDetails", "selfAttested", "submitFamily"].includes(step.route)))
-    .map((group) => isJoinFlow
-      ? {
-          ...group,
-          body: group.body.map((step) => step.route === "checkPage" ? { ...step, nextStep: null } : step),
-        }
-      : group);
+    .filter((group) => !isJoinFlow || !group.body.some((step) => ["familyMembers", "selfAttested", "submitFamily"].includes(step.route)));
   commonFields.forEach((obj) => {
     config = config.concat(obj.body.filter((a) => !a.hideInCitizen));
   });
@@ -181,6 +395,7 @@ const FamilyCreate = ({ parentRoute }) => {
 
   return (
     <React.Fragment>
+    {draftSaveError && <div role="alert">{t(draftSaveError)}</div>}
     <Timeline config={config} />
     <Routes>
       {config.map((routeObj, index) => {
