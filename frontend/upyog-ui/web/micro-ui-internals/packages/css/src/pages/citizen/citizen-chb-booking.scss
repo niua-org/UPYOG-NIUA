@@ -479,6 +479,24 @@
   text-decoration: none;
 }
 
+.chb-booking-flow .chb-flow-card:is(.card, .employeeCard) {
+  margin: 0 0 16px;
+}
+
+.chb-booking-flow .chb-flow-review-card:is(.card, .employeeCard) {
+  padding: 0;
+}
+
+:is(.chb-flow-primary, .chb-flow-button, .chb-flow-link):is(.submit-bar, .submit-bar-disabled) {
+  width: auto;
+
+  > header {
+    margin: 0;
+    color: inherit;
+    font: inherit;
+  }
+}
+
 .chb-flow-primary:has(.chb-flow-search-icon) {
   display: inline-flex;
   align-items: center;

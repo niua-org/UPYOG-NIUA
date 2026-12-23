@@ -1,3 +1,4 @@
+import { Card, SubmitBar } from "@nudmcdgnpm/digit-ui-react-components";
 import React from "react";
 import ChbCancellationPolicy from "../../../components/ChbCancellationPolicy";
 import CHBRequiredDoc from "../../../pageComponents/CHBRequiredDoc";
@@ -6,18 +7,18 @@ import CHBRequiredDoc from "../../../pageComponents/CHBRequiredDoc";
 export default function BookingSidebar({ venue, t, onSearch, priceTarget }) {
   return (
       <aside className="chb-flow-aside">
-        <section className="chb-flow-card chb-flow-panel">
-          <small className="chb-flow-accent">YOUR SELECTED VENUE</small>
+        <Card className="chb-flow-card chb-flow-panel">
+          <small className="chb-flow-accent">{t("CHB_SELECTED_VENUE")}</small>
           <h2>{venue.venueName?.value}</h2>
           <p>{venue.venueName?.address}</p>
           <dl>
-            <div><dt>Booking Date</dt><dd>{venue.bookingSlotDetails.map((slot) => slot.bookingDate).join(", ")}</dd></div>
-            <div><dt>Venue Slots</dt><dd>{venue.searchData?.fromTime} – {venue.searchData?.toTime}</dd></div>
-            <div><dt>Venue Codes</dt><dd>{venue.searchData?.unitCode}</dd></div>
+            <div><dt>{t("CHB_BOOKING_DATE")}</dt><dd>{venue.bookingSlotDetails.map((slot) => slot.bookingDate).join(", ")}</dd></div>
+            <div><dt>{t("CHB_VENUE_SLOTS")}</dt><dd>{venue.searchData?.fromTime} – {venue.searchData?.toTime}</dd></div>
+            <div><dt>{t("CHB_HALL_CODE_LABEL")}</dt><dd>{venue.searchData?.unitCode}</dd></div>
           </dl>
           <ChbCancellationPolicy slotDetail={venue.bookingSlotDetails} SlotSearchData={venue} priceTarget={priceTarget} />
-          <button type="button" className="chb-flow-link" onClick={onSearch}>Change Venue Or Date</button>
-        </section>
+          <SubmitBar className="chb-flow-link" onSubmit={onSearch} label={t("CHB_CHANGE_VENUE_OR_DATE")} />
+        </Card>
         <CHBRequiredDoc embedded t={t} formData={{ slotlist: venue }} />
       </aside>
   );
