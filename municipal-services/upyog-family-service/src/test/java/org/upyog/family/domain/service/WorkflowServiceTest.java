@@ -137,7 +137,7 @@ class WorkflowServiceTest {
                 .build();
 
         State stateResponse = State.builder()
-                .state(FamilyStatus.PENDING_FOR_APPROVAL.name())
+                .workflowState(FamilyStatus.PENDING_FOR_APPROVAL.name())
                 .applicationStatus(FamilyStatus.PENDING_FOR_APPROVAL.name())
                 .build();
 
@@ -157,7 +157,7 @@ class WorkflowServiceTest {
         State result = workflowService.updateWorkflowStatus(request);
 
         assertNotNull(result);
-        assertEquals(FamilyStatus.PENDING_FOR_APPROVAL.name(), result.getState());
+        assertEquals(FamilyStatus.PENDING_FOR_APPROVAL.name(), result.getWorkflowState());
         assertEquals(FamilyStatus.PENDING_FOR_APPROVAL.name(), result.getApplicationStatus());
         verify(serviceRequestRepository).fetchResult(any(StringBuilder.class), any(ProcessInstanceRequest.class));
     }
@@ -204,7 +204,7 @@ class WorkflowServiceTest {
         ProcessInstance pi = ProcessInstance.builder()
                 .businessId("FAM-2026-0001")
                 .action(FamilyConstants.ACTION_APPLY)
-                .state(State.builder().state(FamilyStatus.PENDING_FOR_APPROVAL.name()).build())
+                .state(State.builder().workflowState(FamilyStatus.PENDING_FOR_APPROVAL.name()).build())
                 .build();
 
         ProcessInstanceResponse response = ProcessInstanceResponse.builder()

@@ -276,7 +276,7 @@ public class FamilyOtpServiceImpl implements FamilyOtpService {
                 copy.setMobileNumber(MaskUtils.maskMobile(m.getMobileNumber()));
                 copy.setCitizenDetails(m.getCitizenDetails());
                 return copy;
-            }).collect(Collectors.toList());
+            }).toList();
         }
 
         return Family.builder()
@@ -311,7 +311,7 @@ public class FamilyOtpServiceImpl implements FamilyOtpService {
                 .map(FamilyMember::getUserUuid)
                 .filter(StringUtils::isNotBlank)
                 .distinct()
-                .collect(Collectors.toList());
+                .toList();
 
         if (allMemberUuids.isEmpty()) {
             return;

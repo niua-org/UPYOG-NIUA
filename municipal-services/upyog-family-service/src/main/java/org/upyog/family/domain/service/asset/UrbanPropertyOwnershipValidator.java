@@ -167,7 +167,7 @@ public class UrbanPropertyOwnershipValidator {
             // Identify unlinked owners
             List<UrbanPropertyOwnerInfo> unlinkedOwners = property.getOwners().stream()
                     .filter(o -> o.getRawMobileNumber() != null && !linkedMobiles.contains(o.getRawMobileNumber().trim()))
-                    .collect(Collectors.toList());
+                    .toList();
 
             if (unlinkedOwners.isEmpty()) {
                 throw new CustomException(AssetConstants.ERROR_PROPERTY_MAX_OWNERS_EXCEEDED,

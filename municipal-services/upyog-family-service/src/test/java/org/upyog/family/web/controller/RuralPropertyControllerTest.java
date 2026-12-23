@@ -30,7 +30,7 @@ import static org.mockito.Mockito.when;
  * @author UPYOG Team
  * @since 1.0.0
  */
-public class RuralPropertyControllerTest {
+class RuralPropertyControllerTest {
 
     private RuralPropertyService ruralPropertyService;
     private RuralPropertyController controller;
@@ -39,14 +39,14 @@ public class RuralPropertyControllerTest {
     private static final String TEST_USER_UUID = "citizen-uuid-001";
 
     @BeforeEach
-    public void setUp() {
+    void setUp() {
         ruralPropertyService = mock(RuralPropertyService.class);
         controller = new RuralPropertyController(ruralPropertyService);
     }
 
     @Test
     @DisplayName("Should return HTTP 201 CREATED when rural property is created successfully")
-    public void testCreateRuralProperty_ReturnsCreated() {
+    void testCreateRuralProperty_ReturnsCreated() {
         UserProperty createdProperty = UserProperty.builder()
                 .id(TEST_PROPERTY_ID)
                 .userUuid(TEST_USER_UUID)
@@ -82,7 +82,7 @@ public class RuralPropertyControllerTest {
 
     @Test
     @DisplayName("Should return HTTP 200 OK when rural property is updated successfully")
-    public void testUpdateRuralProperty_ReturnsOk() {
+    void testUpdateRuralProperty_ReturnsOk() {
         UserProperty updatedProperty = UserProperty.builder()
                 .id(TEST_PROPERTY_ID)
                 .userUuid(TEST_USER_UUID)
@@ -107,7 +107,7 @@ public class RuralPropertyControllerTest {
 
     @Test
     @DisplayName("Should return HTTP 200 OK with results when searching rural properties")
-    public void testSearchRuralProperties_ReturnsOk() {
+    void testSearchRuralProperties_ReturnsOk() {
         UserProperty property = UserProperty.builder()
                 .id(TEST_PROPERTY_ID)
                 .userUuid(TEST_USER_UUID)
@@ -133,7 +133,7 @@ public class RuralPropertyControllerTest {
 
     @Test
     @DisplayName("Should unwrap nested criteria during search if present")
-    public void testSearchRuralProperties_NestedCriteriaUnwrapping() {
+    void testSearchRuralProperties_NestedCriteriaUnwrapping() {
         RuralPropertySearchCriteria inner = RuralPropertySearchCriteria.builder()
                 .userUuid(TEST_USER_UUID)
                 .build();
@@ -154,7 +154,7 @@ public class RuralPropertyControllerTest {
 
     @Test
     @DisplayName("Should return HTTP 200 OK when deactivating rural property")
-    public void testDeleteRuralProperty_ReturnsOk() {
+    void testDeleteRuralProperty_ReturnsOk() {
         UserProperty deactivatedProperty = UserProperty.builder()
                 .id(TEST_PROPERTY_ID)
                 .userUuid(TEST_USER_UUID)

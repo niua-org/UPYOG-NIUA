@@ -376,7 +376,7 @@ public class FamilyRepositoryImpl implements FamilyRepository {
                 .map(Family::getFamilyId)
                 .filter(StringUtils::isNotBlank)
                 .distinct()
-                .collect(Collectors.toList());
+                .toList();
         if (familyIds.isEmpty()) {
             return;
         }

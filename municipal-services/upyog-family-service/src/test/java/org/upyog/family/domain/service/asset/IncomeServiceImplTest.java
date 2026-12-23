@@ -50,7 +50,7 @@ import static org.mockito.Mockito.when;
  * @author UPYOG Team
  * @since 1.0.0
  */
-public class IncomeServiceImplTest {
+class IncomeServiceImplTest {
 
     private UserIncomeRepository incomeRepository;
     private UserClient userClient;
@@ -68,7 +68,7 @@ public class IncomeServiceImplTest {
     private static final Long TEST_OPERATOR_ID = 50L;
 
     @BeforeEach
-    public void setUp() {
+    void setUp() {
         incomeRepository = mock(UserIncomeRepository.class);
         userClient = mock(UserClient.class);
         familyRepository = mock(FamilyRepository.class);
@@ -138,7 +138,7 @@ public class IncomeServiceImplTest {
 
     @Test
     @DisplayName("Should create income declaration successfully when valid request is provided")
-    public void testCreateIncome_Success() {
+    void testCreateIncome_Success() {
         stubCitizenExists(TEST_USER_UUID);
 
         UserIncome mockPersisted = UserIncome.builder()
@@ -180,7 +180,7 @@ public class IncomeServiceImplTest {
 
     @Test
     @DisplayName("Should attach salary proof and tax proof documents during creation")
-    public void testCreateIncome_WithDocuments_Success() {
+    void testCreateIncome_WithDocuments_Success() {
         stubCitizenExists(TEST_USER_UUID);
 
         UserDocument salaryDoc = UserDocument.builder()
@@ -220,14 +220,14 @@ public class IncomeServiceImplTest {
 
     @Test
     @DisplayName("Should throw CustomException when creation request is null")
-    public void testCreateIncome_ThrowsException_WhenRequestNull() {
+    void testCreateIncome_ThrowsException_WhenRequestNull() {
         CustomException ex = assertThrows(CustomException.class, () -> incomeService.createIncome(null));
         assertEquals(AssetConstants.ERROR_INVALID_INCOME_REQUEST, ex.getCode());
     }
 
     @Test
     @DisplayName("Should throw CustomException when userUuid is missing")
-    public void testCreateIncome_ThrowsException_WhenUserUuidMissing() {
+    void testCreateIncome_ThrowsException_WhenUserUuidMissing() {
         IncomeRequest request = IncomeRequest.builder()
                 .requestInfo(createTestRequestInfo())
                 .tenantId(TEST_TENANT_ID)
@@ -242,7 +242,7 @@ public class IncomeServiceImplTest {
 
     @Test
     @DisplayName("Should throw CustomException when citizen not found in eg_user")
-    public void testCreateIncome_ThrowsException_WhenCitizenNotFound() {
+    void testCreateIncome_ThrowsException_WhenCitizenNotFound() {
         when(userClient.searchUsersByUuids(any(), any())).thenReturn(Collections.emptyMap());
 
         IncomeRequest request = IncomeRequest.builder()
@@ -260,7 +260,7 @@ public class IncomeServiceImplTest {
 
     @Test
     @DisplayName("Should throw CustomException when tenantId is missing")
-    public void testCreateIncome_ThrowsException_WhenTenantIdMissing() {
+    void testCreateIncome_ThrowsException_WhenTenantIdMissing() {
         stubCitizenExists(TEST_USER_UUID);
 
         IncomeRequest request = IncomeRequest.builder()
@@ -277,7 +277,7 @@ public class IncomeServiceImplTest {
 
     @Test
     @DisplayName("Should throw CustomException when occupation or identifierType is missing")
-    public void testCreateIncome_ThrowsException_WhenMandatoryFieldMissing() {
+    void testCreateIncome_ThrowsException_WhenMandatoryFieldMissing() {
         stubCitizenExists(TEST_USER_UUID);
 
         IncomeRequest request = IncomeRequest.builder()
@@ -294,7 +294,7 @@ public class IncomeServiceImplTest {
 
     @Test
     @DisplayName("Should throw CustomException when annual income is negative")
-    public void testCreateIncome_ThrowsException_WhenAnnualIncomeNegative() {
+    void testCreateIncome_ThrowsException_WhenAnnualIncomeNegative() {
         stubCitizenExists(TEST_USER_UUID);
 
         IncomeRequest request = IncomeRequest.builder()
@@ -312,7 +312,7 @@ public class IncomeServiceImplTest {
 
     @Test
     @DisplayName("Should throw CustomException when identifierType is not in PAN/TAN/GSTIN")
-    public void testCreateIncome_ThrowsException_WhenIdentifierTypeInvalid() {
+    void testCreateIncome_ThrowsException_WhenIdentifierTypeInvalid() {
         stubCitizenExists(TEST_USER_UUID);
 
         IncomeRequest request = IncomeRequest.builder()
@@ -330,7 +330,7 @@ public class IncomeServiceImplTest {
 
     @Test
     @DisplayName("Should update existing income declaration successfully")
-    public void testUpdateIncome_Success() {
+    void testUpdateIncome_Success() {
         UserIncome existing = UserIncome.builder()
                 .id(TEST_INCOME_ID)
                 .userUuid(TEST_USER_UUID)
@@ -364,7 +364,7 @@ public class IncomeServiceImplTest {
 
     @Test
     @DisplayName("Should throw CustomException on update when income not found")
-    public void testUpdateIncome_ThrowsException_WhenIncomeNotFound() {
+    void testUpdateIncome_ThrowsException_WhenIncomeNotFound() {
         when(incomeRepository.findIncomeById(TEST_INCOME_ID)).thenReturn(null);
 
         IncomeRequest request = IncomeRequest.builder()
@@ -379,7 +379,7 @@ public class IncomeServiceImplTest {
 
     @Test
     @DisplayName("Should throw CustomException on update when ownership mismatch occurs")
-    public void testUpdateIncome_ThrowsException_WhenOwnershipMismatch() {
+    void testUpdateIncome_ThrowsException_WhenOwnershipMismatch() {
         UserIncome existing = UserIncome.builder()
                 .id(TEST_INCOME_ID)
                 .userUuid("other-citizen-999")
@@ -399,7 +399,7 @@ public class IncomeServiceImplTest {
 
     @Test
     @DisplayName("Should search income declarations when valid criteria provided")
-    public void testSearchIncome_Success() {
+    void testSearchIncome_Success() {
         UserIncome found = UserIncome.builder().id(TEST_INCOME_ID).build();
         when(incomeRepository.searchIncome(any(IncomeSearchCriteria.class))).thenReturn(Collections.singletonList(found));
 
@@ -415,7 +415,7 @@ public class IncomeServiceImplTest {
 
     @Test
     @DisplayName("Should throw CustomException on search when criteria has no filters")
-    public void testSearchIncome_ThrowsException_WhenCriteriaEmpty() {
+    void testSearchIncome_ThrowsException_WhenCriteriaEmpty() {
         IncomeSearchCriteria emptyCriteria = IncomeSearchCriteria.builder().build();
         CustomException ex = assertThrows(CustomException.class, () -> incomeService.searchIncome(emptyCriteria, createTestRequestInfo()));
         assertEquals(AssetConstants.ERROR_INVALID_SEARCH_CRITERIA, ex.getCode());
@@ -423,14 +423,14 @@ public class IncomeServiceImplTest {
 
     @Test
     @DisplayName("Should soft-delete income declaration successfully")
-    public void testDeleteIncome_Success() {
+    void testDeleteIncome_Success() {
         UserIncome existing = UserIncome.builder()
                 .id(TEST_INCOME_ID)
                 .userUuid(TEST_USER_UUID)
                 .status(AssetConstants.STATUS_ACTIVE_UPPERCASE)
                 .build();
         when(incomeRepository.findIncomeById(TEST_INCOME_ID)).thenReturn(existing);
-        when(incomeRepository.updateIncomeStatus(eq(TEST_INCOME_ID), eq(TEST_USER_UUID), eq(AssetConstants.STATUS_INACTIVE_UPPERCASE), eq(TEST_OPERATOR_UUID))).thenReturn(true);
+        when(incomeRepository.updateIncomeStatus(TEST_INCOME_ID, TEST_USER_UUID, AssetConstants.STATUS_INACTIVE_UPPERCASE, TEST_OPERATOR_UUID)).thenReturn(true);
 
         IncomeRequest request = IncomeRequest.builder()
                 .requestInfo(createTestRequestInfo())
@@ -446,7 +446,7 @@ public class IncomeServiceImplTest {
 
     @Test
     @DisplayName("Should permit citizen to create own income declaration")
-    public void testCreateIncome_CitizenSelfAccess_Success() {
+    void testCreateIncome_CitizenSelfAccess_Success() {
         stubCitizenExists(TEST_USER_UUID);
 
         UserIncome mockPersisted = UserIncome.builder()
@@ -473,7 +473,7 @@ public class IncomeServiceImplTest {
 
     @Test
     @DisplayName("Should permit Head of Family to create income declaration for household member")
-    public void testCreateIncome_HeadOfFamily_Success() {
+    void testCreateIncome_HeadOfFamily_Success() {
         stubCitizenExists(TEST_MEMBER_UUID);
         stubHeadOfFamily(TEST_USER_UUID, TEST_MEMBER_UUID, true);
 
@@ -505,7 +505,7 @@ public class IncomeServiceImplTest {
      */
     @Test
     @DisplayName("Should reject income creation when annualIncome is zero or negative")
-    public void testCreateIncome_ZeroAnnualIncome_ThrowsException() {
+    void testCreateIncome_ZeroAnnualIncome_ThrowsException() {
         stubCitizenExists(TEST_USER_UUID);
 
         IncomeRequest request = IncomeRequest.builder()
@@ -524,7 +524,7 @@ public class IncomeServiceImplTest {
 
     @Test
     @DisplayName("Should reject income creation with UNAUTHORIZED_ACCESS when citizen caller is NOT Head of Family")
-    public void testCreateIncome_UnauthorizedCitizen_ThrowsException() {
+    void testCreateIncome_UnauthorizedCitizen_ThrowsException() {
         stubHeadOfFamily(TEST_USER_UUID, "stranger-uuid", false);
 
         IncomeRequest request = IncomeRequest.builder()
@@ -542,7 +542,7 @@ public class IncomeServiceImplTest {
 
     @Test
     @DisplayName("Should auto-scope unconstrained citizen income search to caller UUID")
-    public void testSearchIncome_CitizenSelfSearch_AutoScoped() {
+    void testSearchIncome_CitizenSelfSearch_AutoScoped() {
         IncomeSearchCriteria criteria = IncomeSearchCriteria.builder()
                 .tenantId(TEST_TENANT_ID)
                 .build();
@@ -561,7 +561,7 @@ public class IncomeServiceImplTest {
 
     @Test
     @DisplayName("Should fetch and cache identifier types from MDMS when enabled")
-    public void testGetAllowedIdentifierTypes_FromMdms_Success() {
+    void testGetAllowedIdentifierTypes_FromMdms_Success() {
         ServiceRequestRepository mockServiceRequestRepository = mock(ServiceRequestRepository.class);
         FamilyConfiguration config = FamilyConfiguration.builder()
                 .mdmsHost("http://egov-mdms-service:8080/")
@@ -602,7 +602,7 @@ public class IncomeServiceImplTest {
 
     @Test
     @DisplayName("Should fallback to configured properties when MDMS fails")
-    public void testGetAllowedIdentifierTypes_MdmsFailure_FallbackToProperties() {
+    void testGetAllowedIdentifierTypes_MdmsFailure_FallbackToProperties() {
         ServiceRequestRepository mockServiceRequestRepository = mock(ServiceRequestRepository.class);
         FamilyConfiguration config = FamilyConfiguration.builder()
                 .mdmsHost("http://egov-mdms-service:8080/")
@@ -630,7 +630,7 @@ public class IncomeServiceImplTest {
 
     @Test
     @DisplayName("Should validate sourceOfIncome via FamilyMasterDataService during createIncome and updateIncome")
-    public void testIncome_ValidatesSourceOfIncomeViaMdmsMaster() {
+    void testIncome_ValidatesSourceOfIncomeViaMdmsMaster() {
         FamilyMasterDataService mockMasterDataService = mock(FamilyMasterDataService.class);
         IncomeServiceImpl validatedService = new IncomeServiceImpl(
                 incomeRepository, assetAuthorizationService, familyConfiguration, null, mockMasterDataService

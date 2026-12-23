@@ -977,7 +977,8 @@ public class FamilyServiceImpl implements FamilyService {
      */
     private Boolean getCachedWorkflowEnabled() {
         if (cachedWorkflowEnabled == null) {
-            cachedWorkflowEnabled = Boolean.TRUE.equals(configuration.getIsWorkflowEnabled());
+            Boolean enabled = configuration.getIsWorkflowEnabled();
+            cachedWorkflowEnabled = enabled != null ? enabled : Boolean.FALSE;
         }
         return cachedWorkflowEnabled;
     }
@@ -1003,20 +1004,25 @@ public class FamilyServiceImpl implements FamilyService {
                                           Workflow workflow, String userUuid, Long timestamp,
                                           boolean recordApprovalMetadata) {
         Boolean workflowEnabled = getCachedWorkflowEnabled();
-        if (Boolean.TRUE.equals(workflowEnabled) && workflow != null && workflowService != null) {
-            targetFamily.setWorkflow(workflow);
-            State state = workflowService.updateWorkflowStatus(new FamilyRequest(requestInfo, targetFamily));
-            if (state != null) {
-                targetFamily.setApplicationStatus(state.getApplicationStatus());
+        if (!Boolean.TRUE.equals(workflowEnabled) || workflow == null) {
+            if (!Boolean.TRUE.equals(workflowEnabled) && workflow != null) {
+                log.debug("[UPYOG-FAMILY-SERVICE] Skipping workflow transition for familyId={} because is.workflow.enabled=false",
+                        targetFamily.getFamilyId());
             }
-            if (recordApprovalMetadata && workflow.getAction() != null
-                    && FamilyConstants.ACTION_APPROVE.equalsIgnoreCase(workflow.getAction())) {
-                targetFamily.setApprovedBy(userUuid);
-                targetFamily.setApprovalDate(timestamp);
-            }
-        } else if (Boolean.FALSE.equals(workflowEnabled) && workflow != null) {
-            log.debug("[UPYOG-FAMILY-SERVICE] Skipping workflow transition for familyId={} because is.workflow.enabled=false",
-                    targetFamily.getFamilyId());
+            return;
+        }
+        if (workflowService == null) {
+            return;
+        }
+        targetFamily.setWorkflow(workflow);
+        State state = workflowService.updateWorkflowStatus(new FamilyRequest(requestInfo, targetFamily));
+        if (state != null) {
+            targetFamily.setApplicationStatus(state.getApplicationStatus());
+        }
+        if (recordApprovalMetadata
+                && FamilyConstants.ACTION_APPROVE.equalsIgnoreCase(workflow.getAction())) {
+            targetFamily.setApprovedBy(userUuid);
+            targetFamily.setApprovalDate(timestamp);
         }
     }
 }

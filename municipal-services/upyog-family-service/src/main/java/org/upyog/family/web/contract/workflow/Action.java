@@ -44,7 +44,7 @@ public class Action {
 
     @Size(max = 256)
     @JsonProperty("action")
-    private String action;
+    private String workflowAction;
 
     @Size(max = 256)
     @JsonProperty("nextState")

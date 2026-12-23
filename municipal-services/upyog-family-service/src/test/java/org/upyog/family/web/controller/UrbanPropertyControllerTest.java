@@ -25,7 +25,7 @@ import static org.mockito.Mockito.when;
 /**
  * Unit tests validating endpoint invocation and contract response mapping in {@link UrbanPropertyController}.
  */
-public class UrbanPropertyControllerTest {
+class UrbanPropertyControllerTest {
 
     private UrbanPropertyService urbanPropertyService;
     private UrbanPropertyController controller;

@@ -8,8 +8,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.upyog.family.domain.model.asset.PropertyOwner;
-import org.upyog.family.domain.model.asset.RuralPropertyDetail;
 import org.upyog.family.domain.model.asset.UrbanPropertyDetail;
 import org.upyog.family.domain.model.asset.UserIncome;
 import org.upyog.family.domain.model.asset.UserProperty;

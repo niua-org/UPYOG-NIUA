@@ -10,15 +10,12 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.upyog.family.config.FamilyConfiguration;
 import org.upyog.family.domain.model.FamilyStatus;
 import org.upyog.family.persistence.repository.FamilyRepository;
-import org.upyog.family.persistence.repository.IdGenRepository;
 import org.upyog.family.persistence.repository.OtpClient;
 import org.upyog.family.persistence.repository.RequesterDxClient;
 import org.upyog.family.persistence.repository.UserClient;
 import org.upyog.family.util.FamilyConstants;
-import org.upyog.family.util.KafkaProducer;
 import org.upyog.family.util.ResponseInfoFactory;
 import org.upyog.family.web.contract.CitizenProfile;
 import org.upyog.family.web.contract.Family;
@@ -27,11 +24,9 @@ import org.upyog.family.web.contract.FamilyOtpRequest;
 import org.upyog.family.web.contract.FamilyOtpResponse;
 import org.upyog.family.web.contract.FamilyOtpVerifyRequest;
 import org.upyog.family.web.contract.FamilyOtpVerifyResponse;
-import org.upyog.family.web.contract.FamilySearchCriteria;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -195,7 +190,7 @@ class FamilyOtpFlowTest {
         assertNotNull(response.getConsentToken());
         assertTrue(response.getConsentToken().startsWith("CONSENT-VERIFIED-"));
 
-        verify(requesterDxClient).registerConsentToken(eq(response.getConsentToken()), eq("FAM-2026-0001"), eq("applicant-uuid"));
+        verify(requesterDxClient).registerConsentToken(response.getConsentToken(), "FAM-2026-0001", "applicant-uuid");
     }
 
     @Test

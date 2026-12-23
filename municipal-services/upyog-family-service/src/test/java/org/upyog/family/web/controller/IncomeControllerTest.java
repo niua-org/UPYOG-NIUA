@@ -30,7 +30,7 @@ import static org.mockito.Mockito.when;
  * @author UPYOG Team
  * @since 1.0.0
  */
-public class IncomeControllerTest {
+class IncomeControllerTest {
 
     private IncomeService incomeService;
     private IncomeController controller;
@@ -39,14 +39,14 @@ public class IncomeControllerTest {
     private static final String TEST_USER_UUID = "citizen-uuid-001";
 
     @BeforeEach
-    public void setUp() {
+    void setUp() {
         incomeService = mock(IncomeService.class);
         controller = new IncomeController(incomeService);
     }
 
     @Test
     @DisplayName("Should return HTTP 201 CREATED when income declaration is created successfully")
-    public void testCreateIncome_ReturnsCreated() {
+    void testCreateIncome_ReturnsCreated() {
         UserIncome createdIncome = UserIncome.builder()
                 .id(TEST_INCOME_ID)
                 .userUuid(TEST_USER_UUID)
@@ -82,7 +82,7 @@ public class IncomeControllerTest {
 
     @Test
     @DisplayName("Should return HTTP 200 OK when income declaration is updated successfully")
-    public void testUpdateIncome_ReturnsOk() {
+    void testUpdateIncome_ReturnsOk() {
         UserIncome updatedIncome = UserIncome.builder()
                 .id(TEST_INCOME_ID)
                 .userUuid(TEST_USER_UUID)
@@ -110,7 +110,7 @@ public class IncomeControllerTest {
 
     @Test
     @DisplayName("Should return HTTP 200 OK when searching income declarations")
-    public void testSearchIncome_ReturnsOk() {
+    void testSearchIncome_ReturnsOk() {
         UserIncome foundIncome = UserIncome.builder()
                 .id(TEST_INCOME_ID)
                 .userUuid(TEST_USER_UUID)
@@ -135,7 +135,7 @@ public class IncomeControllerTest {
 
     @Test
     @DisplayName("Should unwrap nested criteria and return HTTP 200 OK")
-    public void testSearchIncome_UnwrapsNestedCriteria() {
+    void testSearchIncome_UnwrapsNestedCriteria() {
         UserIncome foundIncome = UserIncome.builder()
                 .id(TEST_INCOME_ID)
                 .userUuid(TEST_USER_UUID)
@@ -163,7 +163,7 @@ public class IncomeControllerTest {
 
     @Test
     @DisplayName("Should return HTTP 200 OK when income declaration is soft-deleted")
-    public void testDeleteIncome_ReturnsOk() {
+    void testDeleteIncome_ReturnsOk() {
         UserIncome deactivatedIncome = UserIncome.builder()
                 .id(TEST_INCOME_ID)
                 .userUuid(TEST_USER_UUID)

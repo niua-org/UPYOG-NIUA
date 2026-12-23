@@ -137,7 +137,7 @@ public class FamilyMemberDetailRepository {
         List<String> distinctIds = memberIds.stream()
                 .filter(StringUtils::isNotBlank)
                 .distinct()
-                .collect(Collectors.toList());
+                .toList();
         if (distinctIds.isEmpty()) {
             return Collections.emptyMap();
         }

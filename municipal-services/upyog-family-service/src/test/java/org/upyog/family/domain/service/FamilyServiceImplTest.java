@@ -8,11 +8,8 @@ import org.upyog.family.domain.service.asset.FamilyMemberAssetService;
 import org.upyog.family.domain.validator.FamilyValidator;
 import org.upyog.family.persistence.repository.FamilyRepository;
 import org.upyog.family.persistence.repository.IdGenRepository;
-import org.upyog.family.persistence.repository.OtpClient;
-import org.upyog.family.persistence.repository.RequesterDxClient;
 import org.upyog.family.persistence.repository.UserClient;
 import org.upyog.family.util.KafkaProducer;
-import org.upyog.family.util.ResponseInfoFactory;
 import org.upyog.family.web.contract.AuditDetails;
 import org.upyog.family.web.contract.CitizenProfile;
 import org.upyog.family.web.contract.Family;
@@ -149,7 +146,7 @@ class FamilyServiceImplTest {
         assertNotNull(result.getMembers().get(1).getId());
         assertTrue(!result.getMembers().get(1).getId().startsWith("MEM-"));
         assertEquals("MEM-2026-0002", result.getMembers().get(1).getMemberId());
-        verify(kafkaProducer).push(eq("save-ug-family"), eq(request));
+        verify(kafkaProducer).push("save-ug-family", request);
     }
 
     /**
@@ -177,7 +174,7 @@ class FamilyServiceImplTest {
         Family result = familyService.createFamily(request);
 
         assertNotNull(result);
-        verify(kafkaProducer).push(eq("save-ug-family"), eq(request));
+        verify(kafkaProducer).push("save-ug-family", request);
         Map<String, Object> details = (Map<String, Object>) result.getAdditionalDetails();
         assertNotNull(details);
         assertEquals(FamilyConstants.STATUS_SUCCESS, details.get(FamilyConstants.KEY_MEMBER_ASSET_SYNC_STATUS));
@@ -244,7 +241,7 @@ class FamilyServiceImplTest {
         assertEquals("FAM-CHILD-002", childFamily.getFamilyId());
         assertEquals("user-uuid-son", childFamily.getHeadUserUuid());
         verify(familyRepository).saveLineage(any());
-        verify(kafkaProducer).push(eq("split-ug-family"), eq(splitRequest));
+        verify(kafkaProducer).push("split-ug-family", splitRequest);
     }
 
     @Test
@@ -299,7 +296,7 @@ class FamilyServiceImplTest {
         assertEquals(2, mergedResult.getMembers().size());
         assertEquals(FamilyStatus.MERGED, merging.getStatus());
         verify(familyRepository).saveLineage(any());
-        verify(kafkaProducer).push(eq("merge-ug-family"), eq(mergeRequest));
+        verify(kafkaProducer).push("merge-ug-family", mergeRequest);
     }
 
     /**
@@ -404,7 +401,7 @@ class FamilyServiceImplTest {
         family.setWorkflow(Workflow.builder().action(FamilyConstants.ACTION_APPLY).build());
 
         State wfState = State.builder()
-                .state(FamilyStatus.PENDING_FOR_APPROVAL.name())
+                .workflowState(FamilyStatus.PENDING_FOR_APPROVAL.name())
                 .applicationStatus(FamilyStatus.PENDING_FOR_APPROVAL.name())
                 .build();
         when(workflowService.updateWorkflowStatus(any(FamilyRequest.class))).thenReturn(wfState);
@@ -442,7 +439,7 @@ class FamilyServiceImplTest {
         when(configuration.getIsWorkflowEnabled()).thenReturn(true);
 
         State wfState = State.builder()
-                .state(FamilyStatus.APPROVED.name())
+                .workflowState(FamilyStatus.APPROVED.name())
                 .applicationStatus(FamilyStatus.APPROVED.name())
                 .build();
         when(workflowService.updateWorkflowStatus(any(FamilyRequest.class))).thenReturn(wfState);
@@ -481,7 +478,7 @@ class FamilyServiceImplTest {
         when(configuration.getIsWorkflowEnabled()).thenReturn(true);
 
         State wfState = State.builder()
-                .state(FamilyStatus.REJECTED.name())
+                .workflowState(FamilyStatus.REJECTED.name())
                 .applicationStatus(FamilyStatus.REJECTED.name())
                 .build();
         when(workflowService.updateWorkflowStatus(any(FamilyRequest.class))).thenReturn(wfState);

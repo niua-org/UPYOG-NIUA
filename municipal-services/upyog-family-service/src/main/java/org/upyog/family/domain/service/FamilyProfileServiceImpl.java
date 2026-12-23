@@ -127,61 +127,22 @@ public class FamilyProfileServiceImpl implements FamilyProfileService {
     @Override
     public AadhaarHofCheckResponse checkAadhaarHof(AadhaarHofCheckRequest request) {
         if (request == null || StringUtils.isBlank(request.getAadhaarNumber())) {
-            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, "Aadhaar number is mandatory");
+            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_AADHAAR_NUMBER_MANDATORY);
         }
 
         RequestInfo requestInfo = request.getRequestInfo();
-        String callerUuid = (requestInfo != null && requestInfo.getUserInfo() != null)
-                ? requestInfo.getUserInfo().getUuid()
-                : null;
-        if (StringUtils.isBlank(callerUuid)) {
-            throw new CustomException(FamilyConstants.ERROR_UNAUTHORIZED_ACCESS,
-                    "Authenticated caller info is required");
-        }
+        String callerUuid = resolveCallerUuid(requestInfo);
+        String normalizedAadhaar = requireNormalizedAadhaar(request.getAadhaarNumber());
+        String stateTenant = resolveStateLevelTenant();
+        String requestedTenant = resolveRequestedTenant(request.getTenantId(), stateTenant);
 
-        String normalizedAadhaar = AadhaarNumberUtils.normalizeToTwelveDigits(request.getAadhaarNumber());
-        if (normalizedAadhaar == null) {
-            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
-                    "Invalid Aadhaar number format. Expected 12 digits.");
-        }
-
-        String stateTenant = configuration != null && StringUtils.isNotBlank(configuration.getStateLevelTenantId())
-                ? configuration.getStateLevelTenantId().trim()
-                : "pg";
-        String requestedTenant = StringUtils.isNotBlank(request.getTenantId())
-                ? request.getTenantId().trim()
-                : stateTenant;
-
-        CitizenProfile citizen = userClient != null
-                ? userClient.searchUserByAadhaar(normalizedAadhaar, requestedTenant, requestInfo)
-                : null;
-        if (citizen == null || StringUtils.isBlank(citizen.getUuid())
-                || Boolean.FALSE.equals(citizen.getActive())) {
-            throw new CustomException(FamilyConstants.ERROR_NOT_HEAD_OF_FAMILY,
-                    FamilyConstants.MSG_CITIZEN_NOT_HEAD_OF_FAMILY);
-        }
-
-        Family hofFamily = findHofFamilyForCitizen(citizen.getUuid(), requestedTenant, stateTenant);
-        if (hofFamily == null) {
-            throw new CustomException(FamilyConstants.ERROR_NOT_HEAD_OF_FAMILY,
-                    FamilyConstants.MSG_CITIZEN_NOT_HEAD_OF_FAMILY);
-        }
+        CitizenProfile citizen = resolveActiveCitizenByAadhaar(normalizedAadhaar, requestedTenant, requestInfo);
+        Family hofFamily = requireHofFamilyForCitizen(citizen.getUuid(), requestedTenant, stateTenant);
 
         boolean callerIsSelf = callerUuid.trim().equals(citizen.getUuid());
+        rejectCallerAlreadyInActiveFamily(callerUuid, requestInfo, callerIsSelf);
 
-        // When a citizen queries another HoF's Aadhaar (e.g. during Join Family flow),
-        // reject immediately if the applicant already belongs to an active family.
-        if (!callerIsSelf && !isEmployeeOrSystem(requestInfo)) {
-            List<String> callerActiveFamilies = familyRepository.findActiveFamilyIdsByMemberUuid(callerUuid.trim());
-            if (!CollectionUtils.isEmpty(callerActiveFamilies)) {
-                throw new CustomException(FamilyConstants.ERROR_MEMBER_ALREADY_EXISTS,
-                        "Applicant already belongs to active family: " + callerActiveFamilies.get(0));
-            }
-        }
-
-        String effectiveTenant = StringUtils.isNotBlank(hofFamily.getTenantId())
-                ? hofFamily.getTenantId()
-                : (StringUtils.isNotBlank(citizen.getTenantId()) ? citizen.getTenantId() : requestedTenant);
+        String effectiveTenant = resolveEffectiveTenant(hofFamily, citizen, requestedTenant);
 
         return AadhaarHofCheckResponse.builder()
                 .responseInfo(buildResponseInfo(requestInfo))
@@ -191,8 +152,85 @@ public class FamilyProfileServiceImpl implements FamilyProfileService {
                 .familyId(callerIsSelf ? hofFamily.getFamilyId() : null)
                 .maskedAadhaar(MaskUtils.maskAadhaar(normalizedAadhaar, null))
                 .tenantId(effectiveTenant)
-                .message("Citizen is verified as Head of Family")
+                .message(FamilyConstants.MSG_CITIZEN_VERIFIED_AS_HOF)
                 .build();
+    }
+
+    private String resolveCallerUuid(RequestInfo requestInfo) {
+        String callerUuid = (requestInfo != null && requestInfo.getUserInfo() != null)
+                ? requestInfo.getUserInfo().getUuid()
+                : null;
+        if (StringUtils.isBlank(callerUuid)) {
+            throw new CustomException(FamilyConstants.ERROR_UNAUTHORIZED_ACCESS,
+                    FamilyConstants.MSG_AUTHENTICATED_CALLER_REQUIRED);
+        }
+        return callerUuid;
+    }
+
+    private String requireNormalizedAadhaar(String aadhaarNumber) {
+        String normalizedAadhaar = AadhaarNumberUtils.normalizeToTwelveDigits(aadhaarNumber);
+        if (normalizedAadhaar == null) {
+            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
+                    FamilyConstants.MSG_INVALID_AADHAAR_FORMAT);
+        }
+        return normalizedAadhaar;
+    }
+
+    private String resolveStateLevelTenant() {
+        if (configuration != null && StringUtils.isNotBlank(configuration.getStateLevelTenantId())) {
+            return configuration.getStateLevelTenantId().trim();
+        }
+        return FamilyConstants.DEFAULT_STATE_LEVEL_TENANT;
+    }
+
+    private String resolveRequestedTenant(String tenantId, String stateTenant) {
+        if (StringUtils.isNotBlank(tenantId)) {
+            return tenantId.trim();
+        }
+        return stateTenant;
+    }
+
+    private CitizenProfile resolveActiveCitizenByAadhaar(String normalizedAadhaar, String requestedTenant,
+                                                         RequestInfo requestInfo) {
+        CitizenProfile citizen = userClient != null
+                ? userClient.searchUserByAadhaar(normalizedAadhaar, requestedTenant, requestInfo)
+                : null;
+        if (citizen == null || StringUtils.isBlank(citizen.getUuid())
+                || Boolean.FALSE.equals(citizen.getActive())) {
+            throw new CustomException(FamilyConstants.ERROR_NOT_HEAD_OF_FAMILY,
+                    FamilyConstants.MSG_CITIZEN_NOT_HEAD_OF_FAMILY);
+        }
+        return citizen;
+    }
+
+    private Family requireHofFamilyForCitizen(String citizenUuid, String requestedTenant, String stateTenant) {
+        Family hofFamily = findHofFamilyForCitizen(citizenUuid, requestedTenant, stateTenant);
+        if (hofFamily == null) {
+            throw new CustomException(FamilyConstants.ERROR_NOT_HEAD_OF_FAMILY,
+                    FamilyConstants.MSG_CITIZEN_NOT_HEAD_OF_FAMILY);
+        }
+        return hofFamily;
+    }
+
+    private void rejectCallerAlreadyInActiveFamily(String callerUuid, RequestInfo requestInfo, boolean callerIsSelf) {
+        if (callerIsSelf || isEmployeeOrSystem(requestInfo)) {
+            return;
+        }
+        List<String> callerActiveFamilies = familyRepository.findActiveFamilyIdsByMemberUuid(callerUuid.trim());
+        if (!CollectionUtils.isEmpty(callerActiveFamilies)) {
+            throw new CustomException(FamilyConstants.ERROR_MEMBER_ALREADY_EXISTS,
+                    FamilyConstants.MSG_APPLICANT_ALREADY_IN_ACTIVE_FAMILY_PREFIX + callerActiveFamilies.get(0));
+        }
+    }
+
+    private static String resolveEffectiveTenant(Family hofFamily, CitizenProfile citizen, String requestedTenant) {
+        if (StringUtils.isNotBlank(hofFamily.getTenantId())) {
+            return hofFamily.getTenantId();
+        }
+        if (StringUtils.isNotBlank(citizen.getTenantId())) {
+            return citizen.getTenantId();
+        }
+        return requestedTenant;
     }
 
     private Family findFamily(String familyId, String tenantId) {
@@ -302,7 +340,7 @@ public class FamilyProfileServiceImpl implements FamilyProfileService {
                 .map(FamilyMember::getUserUuid)
                 .filter(StringUtils::isNotBlank)
                 .distinct()
-                .collect(Collectors.toList());
+                .toList();
     }
 
     private FamilyDetail buildFamilyDetail(Family family,
