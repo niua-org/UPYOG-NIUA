@@ -17,7 +17,7 @@ const SVSpecialCategory = ({ t, config, onSelect, userType, formData, editdata, 
   const user = Digit.UserService.getUser().info;
   const convertToObject = (String) => String ? { i18nKey: String, code: String, value: String } : null;
   const [ownerCategory, setownerCategory] = useState(formData?.specialCategoryData?.ownerCategory || convertToObject(previousData?.disabilityStatus || editdata?.disabilityStatus) || "");
-  const inputStyles = { width: user.type === "EMPLOYEE" ? "50%" : "100%" };
+  const inputStyles = { width: !config.inAccordion && user.type === "EMPLOYEE" ? "50%" : "100%" };
   const [file, setFile] = useState(null);
   const filteredDraftDocument = previousData?.documentDetails?.find((item) => item?.documentType?.includes(ownerCategory?.code));
   const filteredDocument = editdata?.documentDetails?.find((item) => item?.documentType?.includes(ownerCategory?.code));
@@ -525,7 +525,7 @@ const SVSpecialCategory = ({ t, config, onSelect, userType, formData, editdata, 
                   )}
                 </div>
               ) : (
-                <div className="field" style={{ marginRight: user?.type === "EMPLOYEE" ? "50%" : null, marginBottom: "10px" }}>
+                <div className="field" style={{ marginRight: !config.inAccordion && user?.type === "EMPLOYEE" ? "50%" : null, marginBottom: "10px" }}>
                   <UploadFile
                     onUpload={handleFileUpload}
                     onDelete={() => {

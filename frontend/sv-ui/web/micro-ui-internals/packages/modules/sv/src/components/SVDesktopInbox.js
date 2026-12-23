@@ -34,10 +34,10 @@ const SVDesktopInbox = ({ tableConfig, filterComponent, ...props }) => {
     result = <Loader />;
   } else if (clearSearchCalled) {
     result = null;
-  } else if (!data || data?.length === 0 || (useNewInboxAPI && data?.[0].dataEmpty)) {
+  } else if (!data || data?.length === 0 || (useNewInboxAPI && data?.[0]?.dataEmpty)) {
     result =
       (EmptyInboxComp && <EmptyInboxComp data={data} />) ||
-      (data?.length === 0 || (useNewInboxAPI && data?.[0].dataEmpty) ? (
+      (data?.length === 0 || (useNewInboxAPI && data?.[0]?.dataEmpty) ? (
         <Card style={{ marginTop: 20 }}>
           {t("CS_MYAPPLICATIONS_NO_APPLICATION")
             .split("\\n")
@@ -60,8 +60,8 @@ const SVDesktopInbox = ({ tableConfig, filterComponent, ...props }) => {
           return {
             style: {
               minWidth: cellInfo.column.Header === t("ES_INBOX_APPLICATION_NO") ? "240px" : "",
-              padding: "20px 18px",
-              fontSize: "16px",
+              padding: props.isSearch ? "20px 18px" : "8px 14px",
+              fontSize: props.isSearch ? "16px" : "14px",
             },
           };
         }}
@@ -78,27 +78,7 @@ const SVDesktopInbox = ({ tableConfig, filterComponent, ...props }) => {
     );
   }
 
-  return (
-    <div className="inbox-container">
-      {!props.isSearch && (
-        <div className="filters-container">
-          <div>
-            {
-              <FilterComponent
-                defaultSearchParams={props.defaultSearchParams}
-                onFilterChange={props.onFilterChange}
-                searchParams={props.searchParams}
-                type="desktop"
-                useNewInboxAPI={useNewInboxAPI}
-                statusMap={useNewInboxAPI ? data?.[0].statusMap : null}
-                moduleCode={props.moduleCode}
-              />
-            }
-          </div>
-        </div>
-      )}
-      <div style={{ flex: 1 }}>
-        <SearchApplication
+  const searchForm = (<SearchApplication
           defaultSearchParams={props.defaultSearchParams}
           onSearch={(d) => {
             props.onSearch(d);
@@ -109,11 +89,42 @@ const SVDesktopInbox = ({ tableConfig, filterComponent, ...props }) => {
           isInboxPage={!props?.isSearch}
           searchParams={props.searchParams}
           clearSearch={() => setClearSearchCalled(true)}
-        />
-        <div className="result" style={{ marginLeft: !props?.isSearch ? "24px" : "", flex: 1 }}>
-          {result}
-        </div>
+        />);
+  if (props.isSearch) return <div>{searchForm}{result}</div>;
+
+  const total = props.totalRecords;
+  const first = props.currentPage * props.pageSizeLimit + 1;
+  const last = first + (data?.length || 0) - 1;
+
+  return (
+    <div className="sv-inbox-workspace">
+      <div className="sv-inbox-controls">
+        <section className="sv-inbox-search-panel" aria-label={t("SV_INBOX_FIND_APPLICATION")}>
+          {searchForm}
+        </section>
+        <section className="sv-inbox-filter-panel" aria-label={t("SV_INBOX_FILTER_RESULTS")}>
+          {FilterComponent && (
+            <FilterComponent
+              defaultSearchParams={props.defaultSearchParams}
+              onFilterChange={props.onFilterChange}
+              searchParams={props.searchParams}
+              type="desktop"
+              useNewInboxAPI={useNewInboxAPI}
+              statusMap={useNewInboxAPI ? data?.[0]?.statusMap : null}
+              moduleCode={props.moduleCode}
+            />
+          )}
+        </section>
       </div>
+      <section className="sv-inbox-results" aria-labelledby="sv-inbox-results-title" aria-busy={props.isLoading}>
+        <header>
+          <h2 id="sv-inbox-results-title">{t("SV_INBOX_APPLICATIONS")}</h2>
+          {!props.isLoading && total > 0 && last >= first && (
+            <p>{t("SV_INBOX_RESULT_RANGE", { first, last, total })}</p>
+          )}
+        </header>
+        <div className="sv-inbox-table-scroll">{result}</div>
+      </section>
     </div>
   );
 };

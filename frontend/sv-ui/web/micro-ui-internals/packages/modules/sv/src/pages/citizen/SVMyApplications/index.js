@@ -93,7 +93,7 @@ export const SVMyApplications = () => {
       </header>
 
       <section className="sv-citizen-application-panel" aria-labelledby="sv-application-filters">
-        <h2 id="sv-application-filters" className="sv-citizen-application-panel-heading">{t("SV_APPLICATIONS_FILTERS", { defaultValue: "Application filters" })}</h2>
+        <h2 id="sv-application-filters" className="sv-citizen-application-panel-heading">{t("SV_APPLICATIONS_FILTERS")}</h2>
         <form className="sv-citizen-application-search" onSubmit={handleSearch}>
           <div className="sv-citizen-application-search-fields">
             <div>
