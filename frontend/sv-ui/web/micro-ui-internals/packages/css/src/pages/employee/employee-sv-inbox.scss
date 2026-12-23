@@ -1424,13 +1424,19 @@
 
   .sv-application-wizard {
     // Leave room for the fixed employee header and footer.
-    height: calc(100dvh - 104px);
+    height: calc(100dvh - 118px);
     min-height: 0;
     max-width: max(1250px, 78vw);
   }
 
   .sv-application-scroll {
     padding-bottom: 16px;
+    scrollbar-width: none;
+    scrollbar-gutter: auto;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
   }
 
   @media (width < 640px) {
