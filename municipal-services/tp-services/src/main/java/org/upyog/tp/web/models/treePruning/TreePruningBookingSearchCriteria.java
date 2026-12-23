@@ -56,6 +56,11 @@ public class TreePruningBookingSearchCriteria {
     @JsonIgnore
     private List<String> userUuids;
 
+    /**
+     * Returns {@code true} if no search filter fields are set.
+     *
+     * @return {@code true} when all filter fields are {@code null}
+     */
     public boolean isEmpty() {
         return (this.tenantId == null && this.status == null && this.bookingNo == null
                 && this.mobileNumber == null
@@ -63,6 +68,11 @@ public class TreePruningBookingSearchCriteria {
                 && this.userUuids == null && localityCode==null);
     }
 
+    /**
+     * Returns {@code true} if only {@code tenantId} is set and all other filter fields are {@code null}.
+     *
+     * @return {@code true} when only {@code tenantId} is present
+     */
     public boolean tenantIdOnly() {
         return (this.tenantId != null && this.status == null && this.bookingNo == null
                 && this.mobileNumber == null

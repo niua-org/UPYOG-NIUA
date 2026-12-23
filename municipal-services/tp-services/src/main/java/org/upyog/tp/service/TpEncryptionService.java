@@ -1,13 +1,12 @@
 package org.upyog.tp.service;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.egov.tracer.model.CustomException;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 import org.upyog.tp.config.TreePruningConfiguration;
+import org.upyog.tp.constant.TreePruningConstants;
 import org.upyog.tp.repository.ServiceRequestRepository;
 
 import java.util.ArrayList;
@@ -20,19 +19,17 @@ import java.util.Map;
  * Service for encrypting and decrypting sensitive fields via {@code egov-enc-service}.
  */
 @Service
-@Slf4j
 @RequiredArgsConstructor
 public class TpEncryptionService {
 
     private final TreePruningConfiguration config;
     private final ServiceRequestRepository serviceRequestRepository;
-    private final ObjectMapper objectMapper;
 
     /**
      * Encrypts a single plaintext value using the configured state-level tenant ID.
      *
      * @param plaintext the plaintext value to encrypt
-     * @return the encrypted ciphertext, or {@code null} if {@code plaintext} is null or blank
+     * @return the encrypted ciphertext, or {@code plaintext} unchanged if it is {@code null} or blank
      */
     public String encrypt(String plaintext) {
         if (!StringUtils.hasText(plaintext)) {
@@ -40,7 +37,8 @@ public class TpEncryptionService {
         }
         List<String> encrypted = encryptBatch(Collections.singletonList(plaintext));
         if (encrypted.size() != 1 || !StringUtils.hasText(encrypted.get(0))) {
-            throw new CustomException("ENCRYPTION_ERROR", "Unexpected response from egov-enc-service during encryption");
+            throw new CustomException(TreePruningConstants.ENCRYPTION_ERROR,
+                    "Unexpected response from egov-enc-service during encryption");
         }
         return encrypted.get(0);
     }
@@ -59,7 +57,7 @@ public class TpEncryptionService {
         for (String value : plaintexts) {
             Map<String, Object> entry = new LinkedHashMap<>();
             entry.put("tenantId", config.getStateLevelTenantId());
-            entry.put("type", "Normal");
+            entry.put("type", TreePruningConstants.ENCRYPTION_TYPE_NORMAL);
             entry.put("value", value);
             encryptionRequests.add(entry);
         }
@@ -68,12 +66,14 @@ public class TpEncryptionService {
 
         Object response = serviceRequestRepository.fetchResult(uri, requestBody, List.class);
         if (!(response instanceof List<?> responseList) || responseList.size() != plaintexts.size()) {
-            throw new CustomException("ENCRYPTION_ERROR", "Unexpected response from egov-enc-service during batch encryption");
+            throw new CustomException(TreePruningConstants.ENCRYPTION_ERROR,
+                    "Unexpected response from egov-enc-service during batch encryption");
         }
         List<String> result = new ArrayList<>(responseList.size());
         for (Object item : responseList) {
             if (item == null) {
-                throw new CustomException("ENCRYPTION_ERROR", "Null entry returned from egov-enc-service");
+                throw new CustomException(TreePruningConstants.ENCRYPTION_ERROR,
+                        "Null entry returned from egov-enc-service");
             }
             result.add(String.valueOf(item));
         }
@@ -91,9 +91,10 @@ public class TpEncryptionService {
             return Collections.emptyList();
         }
         StringBuilder uri = new StringBuilder(config.getEncHost()).append(config.getEncDecryptEndpoint());
-        Object response = serviceRequestRepository.fetchResult(uri, ciphertexts);
+        Object response = serviceRequestRepository.fetchResult(uri, ciphertexts, List.class);
         if (!(response instanceof List<?> responseList) || responseList.size() != ciphertexts.size()) {
-            throw new CustomException("DECRYPTION_ERROR", "Unexpected response from egov-enc-service during batch decryption");
+            throw new CustomException(TreePruningConstants.DECRYPTION_ERROR,
+                    "Unexpected response from egov-enc-service during batch decryption");
         }
         List<String> result = new ArrayList<>(responseList.size());
         for (Object item : responseList) {

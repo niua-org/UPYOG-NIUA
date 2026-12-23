@@ -1,5 +1,7 @@
 package org.upyog.tp.service;
 import java.util.List;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.common.contract.request.Role;
@@ -22,6 +24,9 @@ import org.apache.commons.lang3.StringUtils;
 import digit.models.coremodels.IdResponse;
 import lombok.extern.slf4j.Slf4j;
 
+/**
+ * Enriches Tree Pruning booking requests with generated IDs, audit details, and status fields.
+ */
 @Service
 @Slf4j
 public class EnrichmentService {
@@ -30,12 +35,24 @@ public class EnrichmentService {
     private final IdGenRepository idGenRepository;
     private final UserService userService;
 
+    /**
+     * Constructs an {@link EnrichmentService} with required config, IDGen repository, and user service.
+     *
+     * @param config          the tree pruning configuration
+     * @param idGenRepository the ID generation repository
+     * @param userService     the user service
+     */
     public EnrichmentService(TreePruningConfiguration config, IdGenRepository idGenRepository, UserService userService) {
         this.config = config;
         this.idGenRepository = idGenRepository;
         this.userService = userService;
     }
 
+    /**
+     * Enriches a new Tree Pruning booking request with generated IDs, audit details, and default metadata.
+     *
+     * @param treePruningRequest the incoming booking request
+     */
     public void enrichCreateTreePruningRequest(TreePruningBookingRequest treePruningRequest) {
         String bookingId = TreePruningUtil.getRandonUUID();
         log.info("Enriching Tree Pruning booking id :" + bookingId);
@@ -45,7 +62,8 @@ public class EnrichmentService {
         String userUuid = requestInfo.getUserInfo().getUuid();
         AuditDetails auditDetails = TreePruningUtil.getAuditDetails(requestInfo.getUserInfo().getUuid(), true);
 
-        if (UserUtil.isCurrentUserApplicant(treePruningRequest)) {
+        if (StringUtils.isBlank(treePruningDetail.getApplicantUuid())
+                && UserUtil.isCurrentUserApplicant(treePruningRequest)) {
             treePruningDetail.setApplicantUuid(userUuid);
         }
 
@@ -56,12 +74,6 @@ public class EnrichmentService {
         if (StringUtils.isBlank(treePruningDetail.getAddressDetailId())
                 && treePruningDetail.getAddress() != null) {
             enrichAddressDetails(treePruningRequest, treePruningDetail);
-        }else{
-            if (!UserUtil.isCurrentUserApplicant(treePruningRequest)) {
-                enrichUserDetails(treePruningRequest);
-            }
-            treePruningDetail.setApplicantUuid(null);
-            treePruningDetail.setAddressDetailId(null);
         }
         treePruningDetail.setBookingId(bookingId);
         treePruningDetail.setApplicationDate(auditDetails.getCreatedTime());
@@ -80,28 +92,42 @@ public class EnrichmentService {
         treePruningDetail.setLatitude(treePruningRequest.getTreePruningBookingDetail().getLatitude());
         treePruningDetail.setLongitude(treePruningRequest.getTreePruningBookingDetail().getLongitude());
 
-        treePruningDetail.getDocumentDetails().stream().forEach(document -> {
-            document.setBookingId(bookingId);
-            document.setDocumentDetailId(TreePruningUtil.getRandonUUID());
-            document.setAuditDetails(auditDetails);
-        });
+        if (!CollectionUtils.isEmpty(treePruningDetail.getDocumentDetails())) {
+            treePruningDetail.getDocumentDetails().forEach(document -> {
+                document.setBookingId(bookingId);
+                document.setDocumentDetailId(TreePruningUtil.getRandonUUID());
+                document.setAuditDetails(auditDetails);
+            });
+        }
 
-        treePruningDetail.setDocumentDetails(treePruningRequest.getTreePruningBookingDetail().getDocumentDetails());
-        treePruningDetail.setMobileNumber(treePruningRequest.getTreePruningBookingDetail().getApplicantDetail().getMobileNumber());
-        treePruningDetail.setLocalityCode(treePruningRequest.getTreePruningBookingDetail().getAddress().getLocalityCode());
-        String roles = treePruningRequest.getRequestInfo().getUserInfo().getRoles()
-                .stream()
-                .map(Role::getName)
-                .collect(java.util.stream.Collectors.joining(", "));
+        treePruningDetail.setDocumentDetails(treePruningDetail.getDocumentDetails());
+        String roles = CollectionUtils.isEmpty(requestInfo.getUserInfo().getRoles())
+                ? ""
+                : requestInfo.getUserInfo().getRoles().stream()
+                        .filter(Objects::nonNull)
+                        .map(Role::getName)
+                        .filter(Objects::nonNull)
+                        .collect(Collectors.joining(", "));
         treePruningDetail.setBookingCreatedBy(roles);
 
-        treePruningDetail.getApplicantDetail().setBookingId(bookingId);
-        treePruningDetail.getApplicantDetail().setApplicantId(TreePruningUtil.getRandonUUID());
-        treePruningDetail.getAddress().setAddressId(TreePruningUtil.getRandonUUID());
-        treePruningDetail.getApplicantDetail().setAuditDetails(auditDetails);
-        treePruningDetail.getAddress().setApplicantId(treePruningDetail.getApplicantDetail().getApplicantId());
+        String applicantId = null;
+        if (treePruningDetail.getApplicantDetail() != null) {
+            applicantId = TreePruningUtil.getRandonUUID();
+            treePruningDetail.setMobileNumber(treePruningDetail.getApplicantDetail().getMobileNumber());
+            treePruningDetail.getApplicantDetail().setBookingId(bookingId);
+            treePruningDetail.getApplicantDetail().setApplicantId(applicantId);
+            treePruningDetail.getApplicantDetail().setAuditDetails(auditDetails);
+        }
+        if (treePruningDetail.getAddress() != null) {
+            treePruningDetail.setLocalityCode(treePruningDetail.getAddress().getLocalityCode());
+            treePruningDetail.getAddress().setAddressId(TreePruningUtil.getRandonUUID());
+            if (applicantId != null) {
+                treePruningDetail.getAddress().setApplicantId(applicantId);
+            }
+        }
 
-        log.info("Enriched application request data :" + treePruningDetail);
+        log.info("Enriched application request bookingId={}, bookingNo={}",
+                treePruningDetail.getBookingId(), treePruningDetail.getBookingNo());
 
     }
 
@@ -188,6 +214,12 @@ public class EnrichmentService {
         return idResponses.stream().map(IdResponse::getId).toList();
     }
 
+    /**
+     * Enriches audit details and booking status on an update request.
+     *
+     * @param bookingStatus      the target booking status
+     * @param treePruningRequest the booking update request
+     */
     public void enrichTreePruningBookingUponUpdate(String bookingStatus, TreePruningBookingRequest treePruningRequest) {
         TreePruningBookingDetail treePruningDetail = treePruningRequest.getTreePruningBookingDetail();
         treePruningDetail.getAuditDetails().setLastModifiedBy(treePruningRequest.getRequestInfo().getUserInfo().getUuid());

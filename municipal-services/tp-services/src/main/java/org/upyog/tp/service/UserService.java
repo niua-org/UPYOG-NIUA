@@ -9,6 +9,7 @@ import java.util.Optional;
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.common.contract.request.Role;
 import org.egov.tracer.model.CustomException;
+import org.egov.tracer.model.ServiceCallException;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.ObjectUtils;
@@ -20,7 +21,13 @@ import org.upyog.tp.util.UserUtil;
 import org.upyog.tp.web.models.Address;
 import org.upyog.tp.web.models.ApplicantDetail;
 import org.upyog.tp.web.models.AuditDetails;
-import org.upyog.tp.web.models.user.*;
+import org.upyog.tp.web.models.user.AddressRequestV2;
+import org.upyog.tp.web.models.user.AddressResponseV2;
+import org.upyog.tp.web.models.user.AddressV2;
+import org.upyog.tp.web.models.user.CreateUserRequest;
+import org.upyog.tp.web.models.user.User;
+import org.upyog.tp.web.models.user.UserDetailResponse;
+import org.upyog.tp.web.models.user.UserSearchRequest;
 import org.upyog.tp.web.models.treePruning.TreePruningBookingDetail;
 import org.upyog.tp.web.models.treePruning.TreePruningBookingRequest;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -28,6 +35,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import jakarta.validation.Valid;
 
+/**
+ * Service for interacting with {@code egov-user} for user lookup, creation, and address management.
+ */
 @Slf4j
 @Service
 public class UserService {
@@ -58,7 +68,7 @@ public class UserService {
         UserDetailResponse userDetailResponse = getUserDetails(applicantDetail, requestInfo, tenantId);
         List<User> existingUsers = userDetailResponse.getUser();
         if (CollectionUtils.isEmpty(existingUsers)) {
-            log.info("No existing user found for mobile number: {}", applicantDetail.getMobileNumber());
+            log.info("No existing user found for tenantId: {}", tenantId);
             return null;
         }
         return existingUsers.get(0);
@@ -272,7 +282,7 @@ public class UserService {
                 .landmark(addressV2.getLandmark())
                 .houseNo(addressV2.getHouseNumber())
                 .locality(addressV2.getLocality())
-                .addressId(addressV2.getId().toString())
+                .addressId(addressV2.getId() != null ? addressV2.getId().toString() : null)
                 .addressType(addressV2.getType())
                 .applicantId(applicantUuid)
                 .build();
@@ -367,6 +377,15 @@ public class UserService {
      * @return The newly created Address object, or null if creation fails.
      */
     @SuppressWarnings("unchecked")
+    /**
+     * Creates a new {@link AddressV2} for the given applicant UUID in {@code egov-user}, falling back
+     * to searching an existing address on {@code DUPLICATE_ADDRESS}.
+     *
+     * @param address       the address payload to create
+     * @param requestInfo   the request info
+     * @param applicantUuid the target user UUID
+     * @return the created or existing {@link AddressV2}, or {@code null} on failure
+     */
     public AddressV2 createNewAddressV2ByUserUuid(AddressV2 address, @Valid RequestInfo requestInfo, String applicantUuid) {
         AddressRequestV2 addressRequest = AddressRequestV2.builder().requestInfo(requestInfo).address(address).userUuid(applicantUuid).uuid(applicantUuid).build();
 
@@ -379,12 +398,12 @@ public class UserService {
                 return null;
             }
             LinkedHashMap<String, Object> responseMap = (LinkedHashMap<String, Object>) response;
-            log.info("Response from user service after address creation: {}", responseMap);
+            log.info("Received address creation response from user service for userUuid: {}", applicantUuid);
             AddressResponseV2 addressResponse = mapper.convertValue(responseMap, AddressResponseV2.class);
             return Optional.ofNullable(addressResponse).map(AddressResponseV2::getAddress).filter(addresses -> !addresses.isEmpty()).map(addresses -> addresses.get(0)).orElse(null);
-        } catch (org.egov.tracer.model.ServiceCallException ex) {
-            if ((ex.getError() != null && ex.getError().contains("DUPLICATE_ADDRESS"))
-                    || (ex.getMessage() != null && ex.getMessage().contains("DUPLICATE_ADDRESS"))) {
+        } catch (ServiceCallException ex) {
+            if ((ex.getError() != null && ex.getError().contains(TreePruningConstants.DUPLICATE_ADDRESS))
+                    || (ex.getMessage() != null && ex.getMessage().contains(TreePruningConstants.DUPLICATE_ADDRESS))) {
                 log.info("Duplicate address detected for user {}, searching existing address", applicantUuid);
                 return findExistingAddressV2(address, requestInfo, applicantUuid);
             }

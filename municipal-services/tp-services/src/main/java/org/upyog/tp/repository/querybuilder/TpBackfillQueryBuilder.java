@@ -5,7 +5,7 @@ import org.springframework.stereotype.Component;
 import java.util.List;
 
 /**
- * Builds keyset-paginated SQL queries for backfilling {@code user_uuid} and {@code address_id}.
+ * Builds keyset-paginated SQL queries for backfilling {@code applicant_uuid} and {@code address_detail_id}.
  */
 @Component
 public class TpBackfillQueryBuilder {
@@ -48,11 +48,35 @@ public class TpBackfillQueryBuilder {
     }
 
     /**
-     * Returns the SQL query to update {@code user_uuid} and {@code address_id} for a booking.
+     * Returns the SQL query to update {@code applicant_uuid} and {@code address_detail_id} for a booking.
      *
      * @return the update SQL query
      */
     public String getUpdateUserProfileQuery() {
         return "UPDATE upyog_rs_tree_pruning_booking_detail SET applicant_uuid = ?, address_detail_id = ? WHERE booking_id = ?";
+    }
+
+    /**
+     * Returns the SQL query to fetch legacy applicant details for a booking.
+     *
+     * @return the legacy applicant SQL query
+     */
+    public String getLegacyApplicantQuery() {
+        return "SELECT name, mobile_number, email_id FROM public.upyog_rs_tree_pruning_applicant_details WHERE booking_id = ? LIMIT 1";
+    }
+
+    /**
+     * Returns the SQL query to fetch legacy address details and coordinates for a booking.
+     *
+     * @return the legacy address SQL query
+     */
+    public String getLegacyAddressQuery() {
+        return "SELECT addr.house_no, addr.address_line_1, addr.address_line_2, addr.street_name, " +
+                "addr.landmark, addr.city, addr.city_code, addr.locality, addr.locality_code, addr.pincode, " +
+                "b.latitude, b.longitude " +
+                "FROM public.upyog_rs_tree_pruning_booking_detail b " +
+                "JOIN public.upyog_rs_tree_pruning_applicant_details a ON a.booking_id = b.booking_id " +
+                "JOIN public.upyog_rs_tree_pruning_address_details addr ON addr.applicant_id = a.applicant_id " +
+                "WHERE b.booking_id = ? LIMIT 1";
     }
 }

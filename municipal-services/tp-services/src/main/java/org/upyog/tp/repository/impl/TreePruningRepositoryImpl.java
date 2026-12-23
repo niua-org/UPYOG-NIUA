@@ -17,7 +17,7 @@ import lombok.extern.slf4j.Slf4j;
 
 
 /**
- * JDBC and Kafka implementation of {@link org.upyog.tp.repository.TreePruningRepository}.
+ * JDBC and Kafka implementation of {@link TreePruningRepository}.
  */
 @Service
 @Slf4j
@@ -53,7 +53,7 @@ public class TreePruningRepositoryImpl implements TreePruningRepository {
             TreePruningBookingSearchCriteria treePruningBookingSearchCriteria) {
         List<Object> preparedStmtList = new ArrayList<>();
         String query = queryBuilder.getTreePruningQuery(treePruningBookingSearchCriteria, preparedStmtList);
-        log.info("Final query for getTreePruningBookingDetails {} and paramsList {} : " , preparedStmtList);
+        log.debug("Executing getTreePruningBookingDetails with {} query parameters", preparedStmtList.size());
         return jdbcTemplate.query(query, new GenericRowMapper<>(TreePruningBookingDetail.class),
                 preparedStmtList.toArray());
     }
@@ -67,7 +67,7 @@ public class TreePruningRepositoryImpl implements TreePruningRepository {
             return 0;
         }
 
-        log.info("Final query for getTreePruningBookingDetails {} and paramsList {} : " , preparedStatement);
+        log.debug("Executing getApplicationsCount with {} query parameters", preparedStatement.size());
 
         return jdbcTemplate.queryForObject(query, Integer.class, preparedStatement.toArray());
     }

@@ -12,6 +12,9 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+/**
+ * Externalized configuration properties for Tree Pruning services.
+ */
 @Component
 @AllArgsConstructor
 @NoArgsConstructor

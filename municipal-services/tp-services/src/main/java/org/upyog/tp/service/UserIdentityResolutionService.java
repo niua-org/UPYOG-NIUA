@@ -2,7 +2,6 @@ package org.upyog.tp.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.common.contract.request.Role;
 import org.egov.common.contract.request.User;
@@ -23,19 +22,22 @@ import org.upyog.tp.web.models.user.CreateUserRequest;
 import org.upyog.tp.web.models.user.UserDetailResponse;
 import org.upyog.tp.web.models.user.UserSearchRequest;
 
+import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
  * Resolves and validates citizen identity and address references against {@code egov-user}.
  */
 @Service
-@Slf4j
 @RequiredArgsConstructor
 public class UserIdentityResolutionService {
 
@@ -52,7 +54,7 @@ public class UserIdentityResolutionService {
      */
     public void resolveAndAuthorize(RequestInfo requestInfo, TreePruningBookingDetail detail) {
         if (requestInfo == null || requestInfo.getUserInfo() == null) {
-            throw new CustomException("UNAUTHORIZED", "User information is missing in RequestInfo");
+            throw new CustomException(TreePruningConstants.UNAUTHORIZED, "User information is missing in RequestInfo");
         }
         User caller = requestInfo.getUserInfo();
         String tenantId = detail.getTenantId();
@@ -60,7 +62,8 @@ public class UserIdentityResolutionService {
         boolean isOnBehalfEmployee = !isCitizen && hasOnBehalfRole(caller);
 
         if (!isCitizen && !isOnBehalfEmployee) {
-            throw new CustomException("UNAUTHORIZED_ROLE", "Caller is not authorized to create a booking");
+            throw new CustomException(TreePruningConstants.UNAUTHORIZED_ROLE,
+                    "Caller is not authorized to create a booking");
         }
 
         String resolvedUuid = resolveUserUuid(requestInfo, detail, caller, isCitizen, tenantId);
@@ -69,7 +72,7 @@ public class UserIdentityResolutionService {
         if (StringUtils.hasText(detail.getAddressDetailId())) {
             verifyAddressOwnership(requestInfo, resolvedUuid, Long.valueOf(detail.getAddressDetailId()), tenantId);
         } else if (detail.getAddress() != null) {
-            Long createdAddressId = createAddressForUser(requestInfo, resolvedUuid, detail.getAddress(), tenantId);
+            Long createdAddressId = createAddressForUser(requestInfo, resolvedUuid, detail, tenantId);
             detail.setAddressDetailId(String.valueOf(createdAddressId));
         }
     }
@@ -104,7 +107,138 @@ public class UserIdentityResolutionService {
     }
 
     /**
-     * Fetches an address by ID for a given user UUID from {@code egov-user}.
+     * Batch-fetches users by UUID in a single {@code /user/_search} call.
+     *
+     * @param requestInfo the request info
+     * @param uuids       the user UUIDs to fetch
+     * @return map of user UUID to {@link org.upyog.tp.web.models.user.User}
+     */
+    public Map<String, org.upyog.tp.web.models.user.User> fetchUsersMap(RequestInfo requestInfo,
+                                                                          Collection<String> uuids) {
+        if (CollectionUtils.isEmpty(uuids)) {
+            return Collections.emptyMap();
+        }
+        Set<String> distinctUuids = uuids.stream()
+                .filter(StringUtils::hasText)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        if (distinctUuids.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        UserSearchRequest searchRequest = UserSearchRequest.builder()
+                .requestInfo(requestInfo)
+                .uuid(distinctUuids)
+                .tenantId(config.getStateLevelTenantId())
+                .build();
+        UserDetailResponse response = callUserSearch(searchRequest);
+        if (response == null || CollectionUtils.isEmpty(response.getUser())) {
+            return Collections.emptyMap();
+        }
+        return response.getUser().stream()
+                .filter(u -> StringUtils.hasText(u.getUuid()))
+                .collect(Collectors.toMap(
+                        org.upyog.tp.web.models.user.User::getUuid,
+                        Function.identity(),
+                        (a, b) -> a,
+                        LinkedHashMap::new));
+    }
+
+    /**
+     * Batch-fetches addresses for the given bookings (once per distinct {@code applicantUuid},
+     * with an {@code INACTIVE} retry for missing {@code addressDetailId}s) and indexes them by address ID.
+     *
+     * @param requestInfo the request info
+     * @param bookings    the bookings requiring address enrichment
+     * @return map of numeric address ID to {@link Address}
+     */
+    public Map<Long, Address> fetchAddressesMap(RequestInfo requestInfo,
+                                                Collection<TreePruningBookingDetail> bookings) {
+        Map<Long, AddressV2> v2Map = fetchAddressV2Map(requestInfo, bookings);
+        if (v2Map.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        Map<Long, Address> result = new LinkedHashMap<>();
+        for (Map.Entry<Long, AddressV2> entry : v2Map.entrySet()) {
+            Address mapped = userAddressMapper.toAddress(entry.getValue());
+            if (mapped != null) {
+                result.put(entry.getKey(), mapped);
+            }
+        }
+        return result;
+    }
+
+    /**
+     * Batch-fetches raw {@link AddressV2} entries for the given bookings (once per distinct {@code applicantUuid},
+     * with an {@code INACTIVE} retry for missing {@code addressDetailId}s) and indexes them by address ID.
+     *
+     * @param requestInfo the request info
+     * @param bookings    the bookings requiring address enrichment
+     * @return map of numeric address ID to {@link AddressV2}
+     */
+    public Map<Long, AddressV2> fetchAddressV2Map(RequestInfo requestInfo,
+                                                  Collection<TreePruningBookingDetail> bookings) {
+        if (CollectionUtils.isEmpty(bookings)) {
+            return Collections.emptyMap();
+        }
+        Map<String, String> tenantByUser = new LinkedHashMap<>();
+        Map<String, Set<Long>> neededIdsByUser = new LinkedHashMap<>();
+        for (TreePruningBookingDetail booking : bookings) {
+            if (booking == null || !StringUtils.hasText(booking.getApplicantUuid())
+                    || !StringUtils.hasText(booking.getAddressDetailId())) {
+                continue;
+            }
+            Long addrId;
+            try {
+                addrId = Long.valueOf(booking.getAddressDetailId());
+            } catch (NumberFormatException ignored) {
+                continue;
+            }
+            tenantByUser.putIfAbsent(booking.getApplicantUuid(), booking.getTenantId());
+            neededIdsByUser.computeIfAbsent(booking.getApplicantUuid(), k -> new LinkedHashSet<>()).add(addrId);
+        }
+
+        Map<Long, AddressV2> result = new LinkedHashMap<>();
+        for (Map.Entry<String, Set<Long>> entry : neededIdsByUser.entrySet()) {
+            String userUuid = entry.getKey();
+            String tenantId = tenantByUser.get(userUuid);
+            Set<Long> neededIds = entry.getValue();
+
+            List<AddressV2> activeAddresses = searchAddresses(requestInfo, userUuid, tenantId);
+            indexMatchingAddressV2(activeAddresses, neededIds, result);
+
+            boolean hasMissing = neededIds.stream().anyMatch(id -> !result.containsKey(id));
+            if (hasMissing) {
+                List<AddressV2> inactiveAddresses = searchAddresses(
+                        requestInfo, userUuid, tenantId, TreePruningConstants.STATUS_INACTIVE);
+                indexMatchingAddressV2(inactiveAddresses, neededIds, result);
+            }
+        }
+        return result;
+    }
+
+    /**
+     * Converts an {@link AddressV2} to a Tree Pruning {@link Address}.
+     *
+     * @param addressV2 the egov-user address
+     * @return the mapped {@link Address}, or {@code null} if input is {@code null}
+     */
+    public Address toAddress(AddressV2 addressV2) {
+        return userAddressMapper.toAddress(addressV2);
+    }
+
+    private void indexMatchingAddressV2(List<AddressV2> addresses, Set<Long> neededIds, Map<Long, AddressV2> target) {
+        if (CollectionUtils.isEmpty(addresses)) {
+            return;
+        }
+        for (AddressV2 addr : addresses) {
+            if (addr != null && addr.getId() != null && neededIds.contains(addr.getId())) {
+                target.putIfAbsent(addr.getId(), addr);
+            }
+        }
+    }
+
+    /**
+     * Fetches an address by ID for a given user UUID from {@code egov-user}, retrying with
+     * {@code INACTIVE} status when not found in active addresses.
      *
      * @param requestInfo the request info
      * @param userUuid    the user UUID
@@ -116,8 +250,14 @@ public class UserIdentityResolutionService {
         if (!StringUtils.hasText(userUuid) || addressId == null) {
             return null;
         }
-        List<AddressV2> addresses = searchAddresses(requestInfo, userUuid, tenantId);
-        return addresses.stream()
+        Optional<Address> activeMatch = searchAddresses(requestInfo, userUuid, tenantId).stream()
+                .filter(a -> Objects.equals(a.getId(), addressId))
+                .findFirst()
+                .map(userAddressMapper::toAddress);
+        if (activeMatch.isPresent()) {
+            return activeMatch.get();
+        }
+        return searchAddresses(requestInfo, userUuid, tenantId, TreePruningConstants.STATUS_INACTIVE).stream()
                 .filter(a -> Objects.equals(a.getId(), addressId))
                 .findFirst()
                 .map(userAddressMapper::toAddress)
@@ -129,7 +269,7 @@ public class UserIdentityResolutionService {
         String requestedUuid = detail.getApplicantUuid();
         if (isCitizen) {
             if (StringUtils.hasText(requestedUuid) && !requestedUuid.equals(caller.getUuid())) {
-                throw new CustomException("UNAUTHORIZED_USER_UUID",
+                throw new CustomException(TreePruningConstants.UNAUTHORIZED_USER_UUID,
                         "Citizen cannot create booking for another userUuid");
             }
             return caller.getUuid();
@@ -142,7 +282,7 @@ public class UserIdentityResolutionService {
 
         ApplicantDetail applicant = detail.getApplicantDetail();
         if (applicant == null || !StringUtils.hasText(applicant.getMobileNumber())) {
-            throw new CustomException("INVALID_APPLICANT",
+            throw new CustomException(TreePruningConstants.INVALID_APPLICANT,
                     "Either userUuid or applicantDetail with mobileNumber is required");
         }
 
@@ -172,11 +312,20 @@ public class UserIdentityResolutionService {
                 .build();
         UserDetailResponse response = callUserSearch(searchRequest);
         if (response == null || CollectionUtils.isEmpty(response.getUser())) {
-            throw new CustomException("INVALID_USER_UUID", "No user found for userUuid: " + userUuid);
+            throw new CustomException(TreePruningConstants.INVALID_USER_UUID,
+                    "User not found for the supplied userUuid");
         }
     }
 
-    private String createCitizenUser(RequestInfo requestInfo, ApplicantDetail applicant, String tenantId) {
+    /**
+     * Creates a new citizen user in {@code egov-user} and returns the generated user UUID.
+     *
+     * @param requestInfo the request info
+     * @param applicant   the applicant details
+     * @param tenantId    the tenant ID
+     * @return the created user's UUID
+     */
+    public String createCitizenUser(RequestInfo requestInfo, ApplicantDetail applicant, String tenantId) {
         org.upyog.tp.web.models.user.User userToCreate = new org.upyog.tp.web.models.user.User();
         userToCreate.setUserName(applicant.getMobileNumber());
         userToCreate.setName(applicant.getName());
@@ -198,7 +347,8 @@ public class UserIdentityResolutionService {
         UserDetailResponse userResponse = objectMapper.convertValue(response, UserDetailResponse.class);
         if (userResponse == null || CollectionUtils.isEmpty(userResponse.getUser())
                 || !StringUtils.hasText(userResponse.getUser().get(0).getUuid())) {
-            throw new CustomException("USER_CREATE_ERROR", "Failed to create citizen user in egov-user");
+            throw new CustomException(TreePruningConstants.USER_CREATE_ERROR,
+                    "Failed to create citizen user in egov-user");
         }
         return userResponse.getUser().get(0).getUuid();
     }
@@ -209,16 +359,33 @@ public class UserIdentityResolutionService {
                 .filter(a -> Objects.equals(a.getId(), addressId))
                 .findFirst();
         if (match.isEmpty()) {
-            throw new CustomException("INVALID_ADDRESS_ID",
-                    "Address ID " + addressId + " does not belong to user " + userUuid);
+            throw new CustomException(TreePruningConstants.INVALID_ADDRESS_ID,
+                    "Supplied addressDetailId does not belong to the applicant");
         }
     }
 
-    private Long createAddressForUser(RequestInfo requestInfo, String userUuid, Address address, String tenantId) {
-        AddressV2 addressV2 = userAddressMapper.toAddressV2(address, tenantId);
+    /**
+     * Creates a new address in {@code egov-user} for the given user UUID and returns the generated address ID.
+     *
+     * @param requestInfo the request info
+     * @param userUuid    the target user UUID
+     * @param detail      booking detail containing address and optional coordinates
+     * @param tenantId    the tenant ID
+     * @return the created address ID
+     */
+    public Long createAddressForUser(RequestInfo requestInfo, String userUuid,
+                                     TreePruningBookingDetail detail, String tenantId) {
+        AddressV2 addressV2 = userAddressMapper.toAddressV2(detail.getAddress(), tenantId);
+        if (detail.getLatitude() != null) {
+            addressV2.setLatitude(detail.getLatitude().doubleValue());
+        }
+        if (detail.getLongitude() != null) {
+            addressV2.setLongitude(detail.getLongitude().doubleValue());
+        }
         AddressRequestV2 addressRequest = AddressRequestV2.builder()
                 .requestInfo(requestInfo)
                 .userUuid(userUuid)
+                .uuid(userUuid)
                 .address(addressV2)
                 .build();
 
@@ -227,18 +394,42 @@ public class UserIdentityResolutionService {
         AddressResponseV2 addressResponse = objectMapper.convertValue(response, AddressResponseV2.class);
         if (addressResponse == null || CollectionUtils.isEmpty(addressResponse.getAddress())
                 || addressResponse.getAddress().get(0).getId() == null) {
-            throw new CustomException("ADDRESS_CREATE_ERROR", "Failed to create address in egov-user");
+            throw new CustomException(TreePruningConstants.ADDRESS_CREATE_ERROR,
+                    "Failed to create address in egov-user");
         }
         return addressResponse.getAddress().get(0).getId();
     }
 
+    /**
+     * Searches active addresses for a user in {@code egov-user}.
+     *
+     * @param requestInfo the request info
+     * @param userUuid    the user UUID
+     * @param tenantId    the tenant ID
+     * @return list of matching {@link AddressV2} entries
+     */
     public List<AddressV2> searchAddresses(RequestInfo requestInfo, String userUuid, String tenantId) {
+        return searchAddresses(requestInfo, userUuid, tenantId, null);
+    }
+
+    /**
+     * Searches addresses for a user in {@code egov-user}, optionally filtering by address status (e.g. {@code INACTIVE}).
+     *
+     * @param requestInfo the request info
+     * @param userUuid    the user UUID
+     * @param tenantId    the tenant ID
+     * @param status      optional address status filter
+     * @return list of matching {@link AddressV2} entries
+     */
+    public List<AddressV2> searchAddresses(RequestInfo requestInfo, String userUuid, String tenantId, String status) {
         Map<String, Object> requestBody = new LinkedHashMap<>();
         requestBody.put("RequestInfo", requestInfo);
-        requestBody.put("requestInfo", requestInfo);
         requestBody.put("userUuid", userUuid);
         requestBody.put("uuid", userUuid);
         requestBody.put("tenantId", tenantId);
+        if (StringUtils.hasText(status)) {
+            requestBody.put("status", status);
+        }
 
         StringBuilder uri = new StringBuilder(config.getUserHost()).append(config.getUserSearchAddressEndpointV2());
         Object response = serviceRequestRepository.fetchResult(uri, requestBody);

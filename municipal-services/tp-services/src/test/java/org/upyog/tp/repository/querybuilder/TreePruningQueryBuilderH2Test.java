@@ -11,6 +11,7 @@ import org.upyog.tp.web.models.treePruning.TreePruningBookingSearchCriteria;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -21,7 +22,8 @@ class TreePruningQueryBuilderH2Test {
     void queryBuilderAndGenericRowMapper_withH2PostgreSqlMode_returnsMatchingBooking() {
         DriverManagerDataSource dataSource = new DriverManagerDataSource();
         dataSource.setDriverClassName("org.h2.Driver");
-        dataSource.setUrl("jdbc:h2:mem:tp_test;MODE=PostgreSQL;DB_CLOSE_DELAY=-1;INIT=CREATE SCHEMA IF NOT EXISTS public");
+        dataSource.setUrl("jdbc:h2:mem:tp_test_" + UUID.randomUUID()
+                + ";MODE=PostgreSQL;DB_CLOSE_DELAY=-1;INIT=CREATE SCHEMA IF NOT EXISTS public");
         dataSource.setUsername("sa");
         dataSource.setPassword("");
 
@@ -30,6 +32,7 @@ class TreePruningQueryBuilderH2Test {
                 "booking_id VARCHAR(64) PRIMARY KEY, booking_no VARCHAR(30), applicant_uuid VARCHAR(64), " +
                 "mobile_number VARCHAR(20), locality_code VARCHAR(30), reason_for_pruning VARCHAR(255), " +
                 "latitude NUMERIC(10,8), longitude NUMERIC(11,8), payment_date BIGINT, application_date BIGINT, " +
+                "booking_createdby VARCHAR(64), " +
                 "payment_receipt_filestore_id VARCHAR(64), address_detail_id VARCHAR(64), booking_status VARCHAR(64), " +
                 "additional_details VARCHAR(1000), createdby VARCHAR(64), lastmodifiedby VARCHAR(64), " +
                 "createdtime BIGINT, lastmodifiedtime BIGINT, tenant_id VARCHAR(64))");
@@ -62,5 +65,15 @@ class TreePruningQueryBuilderH2Test {
         assertEquals("bk-1", results.get(0).getBookingId());
         assertEquals("usr-1", results.get(0).getApplicantUuid());
         assertEquals("101", results.get(0).getAddressDetailId());
+
+        for (String wildcardTenant : new String[]{"%", "_", "pg"}) {
+            List<Object> wildcardParams = new ArrayList<>();
+            String wildcardSql = queryBuilder.getTreePruningQuery(
+                    TreePruningBookingSearchCriteria.builder().tenantId(wildcardTenant).build(),
+                    wildcardParams);
+            List<TreePruningBookingDetail> wildcardResults = jdbcTemplate.query(
+                    wildcardSql, new GenericRowMapper<>(TreePruningBookingDetail.class), wildcardParams.toArray());
+            assertEquals(0, wildcardResults.size(), "Wildcard/prefix tenantId should not match pg.citya: " + wildcardTenant);
+        }
     }
 }

@@ -128,8 +128,15 @@ public class UserUtil {
      * @return true if the mobile numbers match (case-insensitive), false otherwise.
      */
     public static boolean isCurrentUserApplicant(TreePruningBookingRequest treePruningRequest){
+        if (treePruningRequest == null
+                || treePruningRequest.getRequestInfo() == null
+                || treePruningRequest.getRequestInfo().getUserInfo() == null
+                || treePruningRequest.getTreePruningBookingDetail() == null
+                || treePruningRequest.getTreePruningBookingDetail().getApplicantDetail() == null) {
+            return false;
+        }
         String userMobileNumber = treePruningRequest.getRequestInfo().getUserInfo().getMobileNumber();
         String applicationMobileNumber = treePruningRequest.getTreePruningBookingDetail().getApplicantDetail().getMobileNumber();
-        return userMobileNumber.equals(applicationMobileNumber);
+        return userMobileNumber != null && userMobileNumber.equals(applicationMobileNumber);
     }
 }

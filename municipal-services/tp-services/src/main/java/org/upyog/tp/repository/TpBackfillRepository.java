@@ -4,10 +4,12 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.upyog.tp.repository.querybuilder.TpBackfillQueryBuilder;
+import org.upyog.tp.web.models.Address;
+import org.upyog.tp.web.models.ApplicantDetail;
+import org.upyog.tp.web.models.treePruning.TreePruningBookingDetail;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 /**
  * Repository for reading and updating bookings during user-profile backfill.
@@ -24,12 +26,20 @@ public class TpBackfillRepository {
      *
      * @param lastId the last processed {@code booking_id}, or {@code null} for the first batch
      * @param limit  the maximum batch size
-     * @return list of booking rows as column maps
+     * @return list of typed {@link BackfillBookingRow} records
      */
-    public List<Map<String, Object>> fetchBatch(String lastId, int limit) {
+    public List<BackfillBookingRow> fetchBatch(String lastId, int limit) {
         List<Object> params = new ArrayList<>();
         String sql = queryBuilder.getBackfillBatchQuery(lastId, limit, params);
-        return jdbcTemplate.queryForList(sql, params.toArray());
+        return jdbcTemplate.query(
+                sql,
+                (rs, rowNum) -> new BackfillBookingRow(
+                        rs.getString("booking_id"),
+                        rs.getString("tenant_id"),
+                        rs.getString("mobile_number"),
+                        rs.getString("applicant_uuid"),
+                        rs.getString("address_detail_id")),
+                params.toArray());
     }
 
     /**
@@ -37,19 +47,77 @@ public class TpBackfillRepository {
      *
      * @return remaining booking count
      */
-    public long countRemaining() {
+    public long getRemainingCount() {
         Long count = jdbcTemplate.queryForObject(queryBuilder.getRemainingCountQuery(), Long.class);
         return count != null ? count : 0L;
     }
 
     /**
-     * Updates {@code user_uuid} and {@code address_id} for a single booking.
+     * Updates {@code applicant_uuid} and {@code address_detail_id} for a single booking.
      *
-     * @param bookingId the booking ID
-     * @param userUuid  the resolved user UUID
-     * @param addressId the resolved address ID
+     * @param bookingId       the booking ID
+     * @param applicantUuid   the resolved applicant UUID
+     * @param addressDetailId the resolved address detail ID
      */
     public void updateUserProfile(String bookingId, String applicantUuid, String addressDetailId) {
         jdbcTemplate.update(queryBuilder.getUpdateUserProfileQuery(), applicantUuid, addressDetailId, bookingId);
+    }
+
+    /**
+     * Fetches legacy applicant details for a booking, or {@code null} if none exist.
+     *
+     * @param bookingId the booking ID
+     * @return legacy {@link ApplicantDetail} or {@code null}
+     */
+    public ApplicantDetail fetchLegacyApplicant(String bookingId) {
+        List<ApplicantDetail> rows = jdbcTemplate.query(
+                queryBuilder.getLegacyApplicantQuery(),
+                (rs, rowNum) -> ApplicantDetail.builder()
+                        .name(rs.getString("name"))
+                        .mobileNumber(rs.getString("mobile_number"))
+                        .emailId(rs.getString("email_id"))
+                        .build(),
+                bookingId);
+        return rows.isEmpty() ? null : rows.get(0);
+    }
+
+    /**
+     * Fetches legacy address details and coordinates for a booking, or {@code null} if none exist.
+     *
+     * @param bookingId the booking ID
+     * @return {@link TreePruningBookingDetail} populated with legacy address and coordinates, or {@code null}
+     */
+    public TreePruningBookingDetail fetchLegacyAddressDetail(String bookingId) {
+        List<TreePruningBookingDetail> rows = jdbcTemplate.query(
+                queryBuilder.getLegacyAddressQuery(),
+                (rs, rowNum) -> TreePruningBookingDetail.builder()
+                        .latitude(rs.getBigDecimal("latitude"))
+                        .longitude(rs.getBigDecimal("longitude"))
+                        .address(Address.builder()
+                                .houseNo(rs.getString("house_no"))
+                                .addressLine1(rs.getString("address_line_1"))
+                                .addressLine2(rs.getString("address_line_2"))
+                                .streetName(rs.getString("street_name"))
+                                .landmark(rs.getString("landmark"))
+                                .city(rs.getString("city"))
+                                .cityCode(rs.getString("city_code"))
+                                .locality(rs.getString("locality"))
+                                .localityCode(rs.getString("locality_code"))
+                                .pincode(rs.getString("pincode"))
+                                .build())
+                        .build(),
+                bookingId);
+        return rows.isEmpty() ? null : rows.get(0);
+    }
+
+    /**
+     * Typed projection of a legacy booking row pending user-profile backfill.
+     */
+    public record BackfillBookingRow(
+            String bookingId,
+            String tenantId,
+            String mobileNumber,
+            String applicantUuid,
+            String addressDetailId) {
     }
 }

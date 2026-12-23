@@ -30,7 +30,7 @@ import lombok.ToString;
 @Setter
 @AllArgsConstructor
 @NoArgsConstructor
-@ToString
+@ToString(of = {"id", "uuid", "tenantId", "type"})
 
 public class User   {
 

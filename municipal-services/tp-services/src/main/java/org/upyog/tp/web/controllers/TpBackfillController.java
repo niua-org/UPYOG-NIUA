@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.upyog.tp.service.TpBackfillService;
+import org.upyog.tp.service.TpBackfillService.BackfillBatchResult;
 
 import java.util.Collections;
 import java.util.Map;
@@ -27,7 +28,7 @@ public class TpBackfillController {
     private final TpBackfillService backfillService;
 
     /**
-     * Triggers a keyset-paginated backfill batch for {@code user_uuid} and {@code address_id}.
+     * Triggers a keyset-paginated backfill batch for {@code applicant_uuid} and {@code address_detail_id}.
      *
      * @param requestInfoWrapper the request info wrapper
      * @param lastId             optional last processed {@code booking_id}
@@ -35,19 +36,25 @@ public class TpBackfillController {
      * @return backfill batch summary
      */
     @PostMapping("/tree-pruning/v1/_backfill")
-    @Operation(summary = "Backfill user_uuid and address_id", description = "Runs a keyset-paginated backfill batch")
-    public ResponseEntity<Map<String, Object>> backfill(
+    @Operation(summary = "Backfill applicant_uuid and address_detail_id", description = "Runs a keyset-paginated backfill batch")
+    public ResponseEntity<BackfillBatchResult> backfill(
             @Valid @RequestBody RequestInfoWrapper requestInfoWrapper,
             @RequestParam(required = false) String lastId,
             @RequestParam(required = false) Integer batchSize) {
-        Map<String, Object> result = backfillService.runBackfillBatch(
+        BackfillBatchResult result = backfillService.runBackfillBatch(
                 requestInfoWrapper.getRequestInfo(), lastId, batchSize);
         return new ResponseEntity<>(result, HttpStatus.OK);
     }
 
+    /**
+     * Returns the count of legacy bookings still needing backfill.
+     *
+     * @param requestInfoWrapper the request info wrapper
+     * @return map containing {@code remainingCount}
+     */
     @PostMapping("/tree-pruning/v1/_backfill/count")
     @Operation(summary = "Count remaining bookings for backfill", description = "Returns the count of bookings still needing backfill")
-    public ResponseEntity<Map<String, Object>> backfillCount(
+    public ResponseEntity<Map<String, Long>> getRemainingCount(
             @Valid @RequestBody RequestInfoWrapper requestInfoWrapper) {
         long remaining = backfillService.getRemainingCount();
         return new ResponseEntity<>(Collections.singletonMap("remainingCount", remaining), HttpStatus.OK);

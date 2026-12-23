@@ -7,7 +7,6 @@ import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
-import org.upyog.tp.config.TreePruningConfiguration;
 import org.upyog.tp.web.models.treePruning.TreePruningBookingDetail;
 import org.upyog.tp.web.models.treePruning.TreePruningBookingRequest;
 
@@ -27,17 +26,14 @@ import org.upyog.tp.web.models.treePruning.TreePruningBookingRequest;
 public class ValidatorService {
 
     private final Validator validator;
-    private final TreePruningConfiguration config;
 
     /**
-     * Constructs a {@link ValidatorService} with the given JSR-303 validator and configuration.
+     * Constructs a {@link ValidatorService} with the given JSR-303 validator.
      *
      * @param validator the bean validator
-     * @param config    the tree pruning configuration
      */
-    public ValidatorService(Validator validator, TreePruningConfiguration config) {
+    public ValidatorService(Validator validator) {
         this.validator = validator;
-        this.config = config;
     }
 
     /**

@@ -29,6 +29,9 @@ import lombok.extern.slf4j.Slf4j;
 
 @jakarta.annotation.Generated(value = "org.egov.codegen.SpringBootCodegen", date = "2025-01-16T15:46:56.897+05:30")
 
+/**
+ * REST controller exposing Tree Pruning booking create, search, detail search, and update endpoints.
+ */
 @Controller
 @Slf4j
 @Tag(name = "Tree Pruning", description = "APIs for Tree Pruning")
@@ -37,16 +40,31 @@ public class TreePruningController {
     private final TreePruningService treePruningService;
     private final ValidatorService validatorService;
 
+    /**
+     * Constructs a {@link TreePruningController} with required service and validator dependencies.
+     *
+     * @param treePruningService the tree pruning booking service
+     * @param validatorService   the request validator service
+     */
     public TreePruningController(TreePruningService treePruningService, ValidatorService validatorService) {
         this.treePruningService = treePruningService;
         this.validatorService = validatorService;
     }
 
+    /**
+     * Creates a new Tree Pruning booking request.
+     *
+     * @param treePruningbookingRequest the booking creation request
+     * @return response containing the created booking detail
+     */
     @PostMapping("/tree-pruning/v1/_create")
     @Operation(summary = "Create application details", description = "Create application details")
     public ResponseEntity<TreePruningBookingResponse> createTreePruningBooking(
             @RequestBody TreePruningBookingRequest treePruningbookingRequest) {
-        log.info("treePruningbookingRequest : {}" , treePruningbookingRequest);
+        log.info("Create Tree Pruning booking request received for tenant: {}",
+                treePruningbookingRequest != null && treePruningbookingRequest.getTreePruningBookingDetail() != null
+                        ? treePruningbookingRequest.getTreePruningBookingDetail().getTenantId()
+                        : null);
         validatorService.validateRequest(treePruningbookingRequest);
         TreePruningBookingDetail treePruningDetail = treePruningService.createNewTreePruningBookingRequest(treePruningbookingRequest);
         ResponseInfo info = TreePruningUtil.createReponseInfo(treePruningbookingRequest.getRequestInfo(),
@@ -57,6 +75,13 @@ public class TreePruningController {
         return new ResponseEntity<TreePruningBookingResponse>(response, HttpStatus.OK);
     }
 
+    /**
+     * Searches Tree Pruning bookings and returns summary results with total count.
+     *
+     * @param requestInfoWrapper               the request info wrapper
+     * @param treePruningBookingSearchCriteria the search criteria
+     * @return response containing matching booking summaries and count
+     */
     @PostMapping("/tree-pruning/v1/_search")
     @Operation(summary = "Search application details", description = "Search application details")
     public ResponseEntity<TreePruningSearchResponse> searchTreePruningBookingDetails(
@@ -112,6 +137,12 @@ public class TreePruningController {
         return new ResponseEntity<>(response, HttpStatus.OK);
     }
 
+    /**
+     * Updates an existing Tree Pruning booking's workflow and status.
+     *
+     * @param treePruningRequest the booking update request
+     * @return response containing the updated booking detail
+     */
     @PostMapping("/tree-pruning/v1/_update")
     @Operation(summary = "Update application details", description = "Update application details")
     public ResponseEntity<TreePruningBookingResponse> treePruningUpdate(

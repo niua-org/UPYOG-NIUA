@@ -29,7 +29,7 @@ import java.util.List;
 @AllArgsConstructor
 @NoArgsConstructor
 @Builder
-@ToString
+@ToString(of = {"bookingId", "bookingNo", "tenantId", "applicantUuid", "addressDetailId", "bookingStatus"})
 public class TreePruningBookingDetail {
 
 	@JsonProperty("bookingId")

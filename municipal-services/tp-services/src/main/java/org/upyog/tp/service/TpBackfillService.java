@@ -9,13 +9,15 @@ import org.springframework.util.StringUtils;
 import org.upyog.tp.config.TreePruningConfiguration;
 import org.upyog.tp.constant.TreePruningConstants;
 import org.upyog.tp.repository.TpBackfillRepository;
+import org.upyog.tp.repository.TpBackfillRepository.BackfillBookingRow;
+import org.upyog.tp.web.models.ApplicantDetail;
+import org.upyog.tp.web.models.treePruning.TreePruningBookingDetail;
+import org.upyog.tp.web.models.user.AddressV2;
 
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
 /**
- * Service for keyset-paginated backfill of {@code user_uuid} and {@code address_id} on legacy bookings.
+ * Service for keyset-paginated backfill of {@code applicant_uuid} and {@code address_detail_id} on legacy bookings.
  */
 @Service
 @Slf4j
@@ -27,21 +29,26 @@ public class TpBackfillService {
     private final UserIdentityResolutionService userIdentityResolutionService;
 
     /**
+     * Returns the number of legacy bookings that still need {@code applicant_uuid} or {@code address_detail_id} backfill.
+     *
+     * @return remaining booking count
+     */
+    public long getRemainingCount() {
+        return backfillRepository.getRemainingCount();
+    }
+
+    /**
      * Executes a single keyset-paginated backfill batch.
      *
      * @param requestInfo the request info
      * @param lastId      the last processed {@code booking_id}, or {@code null} to start from the beginning
      * @param batchSize   requested batch size (capped by {@code tp.backfill.max.batch.size})
-     * @return summary map containing {@code processed}, {@code failed}, {@code lastId}, and {@code remaining}
+     * @return typed {@link BackfillBatchResult} summary
      */
-    public long getRemainingCount() {
-        return backfillRepository.countRemaining();
-    }
-
-    public Map<String, Object> runBackfillBatch(RequestInfo requestInfo, String lastId, Integer batchSize) {
+    public BackfillBatchResult runBackfillBatch(RequestInfo requestInfo, String lastId, Integer batchSize) {
         if (requestInfo == null || requestInfo.getUserInfo() == null
                 || TreePruningConstants.CITIZEN.equalsIgnoreCase(requestInfo.getUserInfo().getType())) {
-            throw new CustomException("UNAUTHORIZED", "Only authorized employees may run backfill");
+            throw new CustomException(TreePruningConstants.UNAUTHORIZED, "Only authorized employees may run backfill");
         }
         if (!config.isBackfillEnabled()) {
             throw new CustomException("BACKFILL_DISABLED", "Backfill is disabled in configuration");
@@ -50,19 +57,19 @@ public class TpBackfillService {
                 batchSize != null && batchSize > 0 ? batchSize : config.getBackfillMaxBatchSize(),
                 config.getBackfillMaxBatchSize());
 
-        List<Map<String, Object>> batch = backfillRepository.fetchBatch(lastId, effectiveLimit);
+        List<BackfillBookingRow> batch = backfillRepository.fetchBatch(lastId, effectiveLimit);
         int processed = 0;
         int failed = 0;
         String currentLastId = lastId;
 
-        for (Map<String, Object> row : batch) {
-            String bookingId = (String) row.get("booking_id");
+        for (BackfillBookingRow row : batch) {
+            String bookingId = row.bookingId();
             currentLastId = bookingId;
             try {
-                String tenantId = (String) row.get("tenant_id");
-                String mobileNumber = (String) row.get("mobile_number");
-                String applicantUuid = (String) row.get("applicant_uuid");
-                String addressDetailId = (String) row.get("address_detail_id");
+                String tenantId = row.tenantId();
+                String mobileNumber = row.mobileNumber();
+                String applicantUuid = row.applicantUuid();
+                String addressDetailId = row.addressDetailId();
 
                 if (!StringUtils.hasText(applicantUuid) && StringUtils.hasText(mobileNumber)) {
                     List<String> uuids = userIdentityResolutionService.searchUserUuidsByMobile(
@@ -70,15 +77,29 @@ public class TpBackfillService {
                     if (!uuids.isEmpty()) {
                         applicantUuid = uuids.get(0);
                     } else if (config.isUserAutoCreate()) {
-                        log.debug("User auto-create enabled for booking {}", bookingId);
+                        ApplicantDetail legacyApplicant = backfillRepository.fetchLegacyApplicant(bookingId);
+                        ApplicantDetail toCreate = legacyApplicant != null
+                                ? legacyApplicant
+                                : ApplicantDetail.builder().name(mobileNumber).mobileNumber(mobileNumber).build();
+                        applicantUuid = userIdentityResolutionService.createCitizenUser(
+                                requestInfo, toCreate, tenantId);
                     }
                 }
 
                 if (StringUtils.hasText(applicantUuid) && !StringUtils.hasText(addressDetailId)) {
-                    List<org.upyog.tp.web.models.user.AddressV2> addresses =
+                    List<AddressV2> addresses =
                             userIdentityResolutionService.searchAddresses(requestInfo, applicantUuid, tenantId);
                     if (addresses != null && !addresses.isEmpty() && addresses.get(0).getId() != null) {
                         addressDetailId = String.valueOf(addresses.get(0).getId());
+                    } else if (config.isAddressAutoCreate()) {
+                        TreePruningBookingDetail legacyDetail = backfillRepository.fetchLegacyAddressDetail(bookingId);
+                        if (legacyDetail != null && legacyDetail.getAddress() != null) {
+                            Long createdId = userIdentityResolutionService.createAddressForUser(
+                                    requestInfo, applicantUuid, legacyDetail, tenantId);
+                            if (createdId != null) {
+                                addressDetailId = String.valueOf(createdId);
+                            }
+                        }
                     }
                 }
 
@@ -94,12 +115,13 @@ public class TpBackfillService {
             }
         }
 
-        long remaining = backfillRepository.countRemaining();
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("processed", processed);
-        result.put("failed", failed);
-        result.put("lastId", currentLastId);
-        result.put("remaining", remaining);
-        return result;
+        long remaining = backfillRepository.getRemainingCount();
+        return new BackfillBatchResult(processed, failed, currentLastId, remaining);
+    }
+
+    /**
+     * Typed summary returned by a single backfill batch execution.
+     */
+    public record BackfillBatchResult(int processed, int failed, String lastId, long remaining) {
     }
 }

@@ -7,24 +7,27 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.ObjectUtils;
 import org.upyog.tp.config.TreePruningConfiguration;
 import org.upyog.tp.web.models.treePruning.TreePruningBookingSearchCriteria;
-import lombok.extern.slf4j.Slf4j;
 
 /**
  * Builds dynamic parameterized SQL queries for searching and counting Tree Pruning bookings.
  */
-@Slf4j
 @Component
 public class TreePruningQueryBuilder {
 
     private final TreePruningConfiguration treePruningConfiguration;
 
+    /**
+     * Constructs a {@link TreePruningQueryBuilder} with the given configuration.
+     *
+     * @param treePruningConfiguration the tree pruning configuration
+     */
     public TreePruningQueryBuilder(TreePruningConfiguration treePruningConfiguration) {
         this.treePruningConfiguration = treePruningConfiguration;
     }
 
     private static final String TREE_PRUNING_BOOKING_DETAILS_SEARCH_QUERY_WITH_PROFILE = (
             "SELECT uptbd.booking_id, booking_no, applicant_uuid, mobile_number, locality_code, reason_for_pruning, " +
-                    "latitude, longitude, payment_date, application_date, payment_receipt_filestore_id, " +
+                    "latitude, longitude, payment_date, application_date, booking_createdby, payment_receipt_filestore_id, " +
                     "address_detail_id, booking_status, uptbd.additional_details, uptbd.createdby, uptbd.lastmodifiedby, uptbd.createdtime, " +
                     "uptbd.lastmodifiedtime, uptbd.tenant_id, " +
                     "doc.document_detail_id, doc.document_type, doc.filestore_id " +
@@ -40,6 +43,13 @@ public class TreePruningQueryBuilder {
             "SELECT count(uptbd.booking_id) FROM upyog_rs_tree_pruning_booking_detail uptbd";
 
 
+    /**
+     * Builds the parameterized SQL query for searching or counting Tree Pruning bookings.
+     *
+     * @param criteria         the search criteria
+     * @param preparedStmtList list populated with positional query parameters
+     * @return the constructed SQL query string
+     */
     public String getTreePruningQuery(TreePruningBookingSearchCriteria criteria, List<Object> preparedStmtList) {
 
         StringBuilder query;
@@ -52,8 +62,8 @@ public class TreePruningQueryBuilder {
 
         if (!ObjectUtils.isEmpty(criteria.getTenantId())) {
             addClauseIfRequired(query, preparedStmtList);
-            query.append(" uptbd.tenant_id LIKE ? ");
-            preparedStmtList.add("%" + criteria.getTenantId() + "%");
+            query.append(" uptbd.tenant_id = ? ");
+            preparedStmtList.add(criteria.getTenantId());
         }
         addClauseIfRequired(query, preparedStmtList);
         query.append(" uptbd.applicant_uuid IS NOT NULL ");

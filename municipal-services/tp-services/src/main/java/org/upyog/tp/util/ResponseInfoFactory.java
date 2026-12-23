@@ -5,7 +5,7 @@ import org.egov.common.contract.response.ResponseInfo;
 import org.springframework.stereotype.Component;
 
 /**
- * Factory for constructing standardized {@link org.egov.common.contract.response.ResponseInfo} headers.
+ * Factory for constructing standardized {@link ResponseInfo} headers.
  */
 @Component
 public class ResponseInfoFactory {

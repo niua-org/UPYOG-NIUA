@@ -13,7 +13,47 @@ public class TreePruningConstants {
 
     public static final String CITIZEN = "CITIZEN";
 
+    public static final String EMPLOYEE = "EMPLOYEE";
+
     public static final String CITIZEN_NAME = "Citizen";
+
+    public static final String ENCRYPTED_EMAIL_ID = "encryptedEmailId";
+
+    public static final String ENCRYPTED_ALTERNATE_NUMBER = "encryptedAlternateNumber";
+
+    public static final String ENCRYPTION_TYPE_NORMAL = "Normal";
+
+    public static final String STATUS_INACTIVE = "INACTIVE";
+
+    public static final String DUPLICATE_ADDRESS = "DUPLICATE_ADDRESS";
+
+    public static final String UNAUTHORIZED = "UNAUTHORIZED";
+
+    public static final String UNAUTHORIZED_ROLE = "UNAUTHORIZED_ROLE";
+
+    public static final String UNAUTHORIZED_USER_UUID = "UNAUTHORIZED_USER_UUID";
+
+    public static final String UNAUTHORIZED_SEARCH = "UNAUTHORIZED_SEARCH";
+
+    public static final String UNAUTHORIZED_UPDATE = "UNAUTHORIZED_UPDATE";
+
+    public static final String INVALID_USER_UUID = "INVALID_USER_UUID";
+
+    public static final String INVALID_ADDRESS_ID = "INVALID_ADDRESS_ID";
+
+    public static final String INVALID_APPLICANT = "INVALID_APPLICANT";
+
+    public static final String INVALID_SEARCH_CRITERIA = "INVALID_SEARCH_CRITERIA";
+
+    public static final String USER_CREATE_ERROR = "USER_CREATE_ERROR";
+
+    public static final String ADDRESS_CREATE_ERROR = "ADDRESS_CREATE_ERROR";
+
+    public static final String ENCRYPTION_ERROR = "ENCRYPTION_ERROR";
+
+    public static final String DECRYPTION_ERROR = "DECRYPTION_ERROR";
+
+    public static final String EXTERNAL_SERVICE_ERROR = "EXTERNAL_SERVICE_ERROR";
 
     public static final String RS_APPLICANT_DETAIL_ENCRYPTION_KEY = "RSApplicantDetail";
 

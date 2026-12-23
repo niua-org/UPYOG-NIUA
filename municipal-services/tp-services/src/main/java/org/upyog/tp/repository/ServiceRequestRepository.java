@@ -1,12 +1,13 @@
 package org.upyog.tp.repository;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
 import lombok.extern.slf4j.Slf4j;
+import org.egov.tracer.model.CustomException;
 import org.egov.tracer.model.ServiceCallException;
 import org.springframework.stereotype.Repository;
-import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.RestTemplate;
+import org.upyog.tp.constant.TreePruningConstants;
 
 import java.util.Map;
 
@@ -46,18 +47,26 @@ public class ServiceRequestRepository {
         return fetchResult(uri, request, Map.class);
     }
 
+    /**
+     * Executes an HTTP POST request to the given URI and deserializes the response into {@code responseType}.
+     *
+     * @param uri          the target service URI
+     * @param request      the request payload
+     * @param responseType the expected response class
+     * @param <T>          the response type
+     * @return the deserialized response body
+     */
     public <T> T fetchResult(StringBuilder uri, Object request, Class<T> responseType) {
-        mapper.configure(SerializationFeature.FAIL_ON_EMPTY_BEANS, false);
-        T response = null;
         try {
-            response = restTemplate.postForObject(uri.toString(), request, responseType);
-        }catch(HttpClientErrorException e) {
+            return restTemplate.postForObject(uri.toString(), request, responseType);
+        } catch (HttpStatusCodeException e) {
+            log.error("HTTP error while calling {}: status={}, body={}", uri, e.getStatusCode(), e.getResponseBodyAsString(), e);
             throw new ServiceCallException(e.getResponseBodyAsString());
-        }catch(Exception e) {
-            log.error("Exception while fetching from searcher: ",e);
+        } catch (Exception e) {
+            log.error("Exception while fetching from {}: {}", uri, e.getMessage(), e);
+            throw new CustomException(TreePruningConstants.EXTERNAL_SERVICE_ERROR,
+                    "Failed to call external service: " + e.getMessage());
         }
-
-        return response;
     }
 
 }
