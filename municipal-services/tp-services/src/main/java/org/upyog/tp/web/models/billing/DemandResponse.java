@@ -49,6 +49,9 @@ import org.egov.common.contract.response.ResponseInfo;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * Billing service response contract containing {@code ResponseInfo} and generated demands.
+ */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
