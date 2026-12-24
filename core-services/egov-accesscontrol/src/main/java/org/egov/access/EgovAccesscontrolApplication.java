@@ -23,6 +23,9 @@ import java.util.Locale;
 import java.util.TimeZone;
 import java.util.concurrent.TimeUnit;
 
+/**
+ * EgovAccesscontrolApplication for the access-control (org.egov.access).
+ */
 @SpringBootApplication
 @EnableCaching
 @Import(TracerConfiguration.class)

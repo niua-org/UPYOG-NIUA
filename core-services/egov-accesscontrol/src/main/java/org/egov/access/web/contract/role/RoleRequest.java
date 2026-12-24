@@ -14,6 +14,9 @@ import lombok.Data;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+/**
+ * RoleRequest for the access-control (org.egov.access.web.contract.role).
+ */
 @Getter
 @NoArgsConstructor
 @AllArgsConstructor

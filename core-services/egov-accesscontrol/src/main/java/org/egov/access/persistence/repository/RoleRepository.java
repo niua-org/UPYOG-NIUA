@@ -31,10 +31,15 @@ import com.jayway.jsonpath.JsonPath;
 
 
 
+/**
+ * JDBC and MDMS persistence for access-control roles.
+ */
 @Repository
 public class RoleRepository {
 
-		private static final Logger LOGGER = LoggerFactory.getLogger(RoleRepository.class);
+	private static final Logger LOGGER = LoggerFactory.getLogger(RoleRepository.class);
+
+	private static final String PARAM_DESCRIPTION = "description";
 
 	private final NamedParameterJdbcTemplate namedParameterJdbcTemplate;
 	private final RestTemplate restTemplate;
@@ -61,7 +66,10 @@ public class RoleRepository {
 	
 	public List<Role> createRole(final RoleRequest roleRequest) {
 
-		LOGGER.info("Create Role Repository::{}", roleRequest);
+		if (LOGGER.isInfoEnabled()) {
+			LOGGER.info("Create Role Repository roleCount={}",
+					roleRequest.getRoles() != null ? roleRequest.getRoles().size() : 0);
+		}
 		final String roleInsert = RoleQueryBuilder.insertRoleQuery();
 
 		List<Role> roles = roleRequest.getRoles();
@@ -69,7 +77,7 @@ public class RoleRepository {
 		List<Map<String, Object>> batchValues = new ArrayList<>(roles.size());
 		for (Role role : roles) {
 			batchValues.add(new MapSqlParameterSource("name", role.getName()).addValue("code", role.getCode())
-					.addValue("description", role.getDescription())
+					.addValue(PARAM_DESCRIPTION, role.getDescription())
 					.addValue("createdby", Long.valueOf(roleRequest.getRequestInfo().getUserInfo().getId()))
 					.addValue("createddate", new Date(new java.util.Date().getTime()))
 					.addValue("lastmodifiedby", Long.valueOf(roleRequest.getRequestInfo().getUserInfo().getId()))
@@ -84,7 +92,10 @@ public class RoleRepository {
 
 	public List<Role> updateRole(final RoleRequest roleRequest) {
 
-		LOGGER.info("update Role Repository::{}", roleRequest);
+		if (LOGGER.isInfoEnabled()) {
+			LOGGER.info("update Role Repository roleCount={}",
+					roleRequest.getRoles() != null ? roleRequest.getRoles().size() : 0);
+		}
 		final String roleUpdate = RoleQueryBuilder.updateRoleQuery();
 
 		List<Role> roles = roleRequest.getRoles();
@@ -93,7 +104,7 @@ public class RoleRepository {
 
 		for (Role role : roles) {
 			batchValues.add(new MapSqlParameterSource("name", role.getName()).addValue("code", role.getCode())
-					.addValue("description", role.getDescription())
+					.addValue(PARAM_DESCRIPTION, role.getDescription())
 					.addValue("lastmodifiedby", Long.valueOf(roleRequest.getRequestInfo().getUserInfo().getId()))
 					.addValue("lastmodifieddate", new Date(new java.util.Date().getTime())).getValues());
 		}
@@ -112,8 +123,11 @@ public class RoleRepository {
 		parametersMap.put("name", roleName);
 		SqlRowSet sqlRowSet = namedParameterJdbcTemplate.queryForRowSet(query, parametersMap);
 
-		return sqlRowSet != null && sqlRowSet.next() && sqlRowSet.getString("code") != null
-				&& !sqlRowSet.getString("code").isEmpty();
+		if (sqlRowSet == null || !sqlRowSet.next()) {
+			return false;
+		}
+		String code = sqlRowSet.getString(1);
+		return code != null && !code.isEmpty();
 	}
 public List<Role> getAllMDMSRoles(RoleSearchCriteria roleSearchCriteria) throws JSONException, UnsupportedEncodingException {
 		String res = "";

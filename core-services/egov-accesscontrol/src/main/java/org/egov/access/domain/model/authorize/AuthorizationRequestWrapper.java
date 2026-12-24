@@ -8,6 +8,9 @@ import lombok.NoArgsConstructor;
 import org.egov.common.contract.request.RequestInfo;
 
 
+/**
+ * AuthorizationRequestWrapper for the access-control (org.egov.access.domain.model.authorize).
+ */
 @NoArgsConstructor
 @AllArgsConstructor
 @Data

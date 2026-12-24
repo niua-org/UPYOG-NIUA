@@ -13,8 +13,6 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
-import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.context.junit4.SpringRunner;
 
@@ -24,9 +22,6 @@ public class RoleRepositoryTest {
 
 	@Autowired
 	private RoleRepository roleRepository;
-
-	@MockBean
-	private NamedParameterJdbcTemplate namedParamJdbcTemplat;
 
 	@Test
 	@Sql(scripts = { "/sql/clearRole.sql" })
@@ -82,7 +77,7 @@ public class RoleRepositoryTest {
 	@Sql(scripts = { "/sql/clearRole.sql", "/sql/insertRoleData.sql" })
 	public void testCheckRoleNameDuplicationValidationExist() {
 
-		boolean exist = roleRepository.checkRoleNameDuplicationValidationErrors("SUPERUSER");
+		boolean exist = roleRepository.checkRoleNameDuplicationValidationErrors("Super User");
 
 		assertThat(exist).isTrue();
 
@@ -92,7 +87,7 @@ public class RoleRepositoryTest {
 	@Sql(scripts = { "/sql/clearRole.sql", "/sql/insertRoleData.sql" })
 	public void testCheckRoleNameDuplicationValidationErrors() {
 
-		boolean exist = roleRepository.checkRoleNameDuplicationValidationErrors("Super User");
+		boolean exist = roleRepository.checkRoleNameDuplicationValidationErrors("UniqueRoleName");
 
 		assertThat(exist).isFalse();
 

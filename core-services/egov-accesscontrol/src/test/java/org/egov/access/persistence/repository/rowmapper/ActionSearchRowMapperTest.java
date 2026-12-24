@@ -21,7 +21,7 @@ public class ActionSearchRowMapperTest {
         stubRow("ESS", 1L);
         ActionSearchRowMapper mapper = new ActionSearchRowMapper();
         mapper.mapRow(resultSet, 0);
-        assertThat(mapper.actionMap.get("ESS")).hasSize(1);
+        assertThat(mapper.getActionMap().get("ESS")).hasSize(1);
     }
 
     @Test
@@ -33,7 +33,7 @@ public class ActionSearchRowMapperTest {
         mapper.mapRow(resultSet, 1);
         stubRow("PGR", 3L);
         mapper.mapRow(resultSet, 2);
-        assertThat(mapper.actionMap.get("PGR")).hasSize(3);
+        assertThat(mapper.getActionMap().get("PGR")).hasSize(3);
     }
 
     @Test
@@ -43,7 +43,7 @@ public class ActionSearchRowMapperTest {
         mapper.mapRow(resultSet, 0);
         stubRow("PGR", 2L);
         mapper.mapRow(resultSet, 1);
-        assertThat(mapper.actionMap).containsKeys("ESS", "PGR");
+        assertThat(mapper.getActionMap()).containsKeys("ESS", "PGR");
     }
 
     private void stubRow(String serviceCode, long id) throws Exception {

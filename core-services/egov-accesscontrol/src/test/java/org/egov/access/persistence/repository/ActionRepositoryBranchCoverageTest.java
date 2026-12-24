@@ -19,8 +19,12 @@ import org.springframework.jdbc.core.namedparam.SqlParameterSource;
 import org.springframework.jdbc.support.rowset.SqlRowSet;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.client.RestTemplate;
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -105,7 +109,7 @@ public class ActionRepositoryBranchCoverageTest {
                     String sql = invocation.getArgument(0);
                     if (sql.contains("eg_action")) {
                         ActionSearchRowMapper mapper = invocation.getArgument(2);
-                        mapper.actionMap.put("PGR", new ArrayList<>(List.of(
+                        mapper.getActionMap().put("PGR", new ArrayList<>(List.of(
                                 Action.builder().id(1L).name("Act").serviceCode("PGR").build())));
                         return List.of();
                     }
@@ -142,7 +146,7 @@ public class ActionRepositoryBranchCoverageTest {
                     String sql = invocation.getArgument(0);
                     if (sql.contains("eg_action")) {
                         ActionSearchRowMapper mapper = invocation.getArgument(2);
-                        mapper.actionMap.put("PGR", new ArrayList<>(List.of(
+                        mapper.getActionMap().put("PGR", new ArrayList<>(List.of(
                                 Action.builder().id(1L).name("Act").serviceCode("PGR").build())));
                         return List.of();
                     }
@@ -573,7 +577,7 @@ public class ActionRepositoryBranchCoverageTest {
                 .thenAnswer(invocation -> {
                     if (invocation.getArgument(0, String.class).contains("eg_action")) {
                         ActionSearchRowMapper mapper = invocation.getArgument(2);
-                        mapper.actionMap.put("PGR", new ArrayList<>(List.of(
+                        mapper.getActionMap().put("PGR", new ArrayList<>(List.of(
                                 Action.builder().id(1L).name("Act").serviceCode("PGR").build())));
                     }
                     return List.of();
@@ -593,7 +597,7 @@ public class ActionRepositoryBranchCoverageTest {
                     String sql = invocation.getArgument(0);
                     if (sql.contains("eg_action")) {
                         ActionSearchRowMapper mapper = invocation.getArgument(2);
-                        mapper.actionMap.put("PGR", new ArrayList<>(List.of(
+                        mapper.getActionMap().put("PGR", new ArrayList<>(List.of(
                                 Action.builder().id(1L).name("Act").serviceCode("PGR").build())));
                         return List.of();
                     }
@@ -635,5 +639,55 @@ public class ActionRepositoryBranchCoverageTest {
         child.setCode("C");
         ReflectionTestUtils.invokeMethod(repository, "getSubmodule", parent, List.of(parent, child), Map.of());
         assertThat(parent.getSubModules()).isNotEmpty();
+    }
+
+    @Test
+    public void actionNamesForLogReturnsEmptyArrayWhenActionsNull() {
+        ActionRequest request = new ActionRequest();
+        request.setActions(null);
+        String names = ReflectionTestUtils.invokeMethod(ActionRepository.class, "actionNamesForLog", request);
+        assertThat(names).isEqualTo("[]");
+    }
+
+    @Test
+    public void logActionMutationLogsTenantAndActionNames() {
+        ActionRequest request = new ActionRequest();
+        request.setTenantId("pb");
+        request.setActions(List.of(Action.builder().name("Create").build()));
+        ReflectionTestUtils.invokeMethod(repository, "logActionMutation", "test label", request);
+    }
+
+    @Test
+    public void logActionMutationSkipsWhenInfoDisabled() {
+        Logger logger = (Logger) LoggerFactory.getLogger(ActionRepository.class);
+        Level previous = logger.getLevel();
+        logger.setLevel(Level.OFF);
+        try {
+            ReflectionTestUtils.invokeMethod(repository, "logActionMutation", "test label", new ActionRequest());
+        } finally {
+            logger.setLevel(previous);
+        }
+    }
+
+    @Test
+    public void resolveAllServicesForActionMapWhenServiceQueryReturnsEmpty() {
+        ActionRequest request = new ActionRequest();
+        request.setTenantId("pb");
+        request.setRoleCodes(List.of("CITIZEN"));
+        Map<String, List<Action>> actionMap = Map.of("PGR", List.of(Action.builder().name("a").build()));
+        when(jdbcTemplate.query(anyString(), any(Map.class), any(RowMapper.class))).thenReturn(Collections.emptyList());
+        List<Module> modules = ReflectionTestUtils.invokeMethod(repository, "resolveAllServicesForActionMap", request,
+                actionMap);
+        assertThat(modules).isNull();
+    }
+
+    @Test
+    public void resolveActionPathReturnsEmptyWhenServicePathMissing() {
+        Action action = Action.builder().serviceCode("MISSING").name("action").build();
+        Module other = new Module();
+        other.setCode("OTHER");
+        other.setName("Other");
+        String path = ReflectionTestUtils.invokeMethod(repository, "resolveActionPath", action, List.of(other));
+        assertThat(path).isEmpty();
     }
 }

@@ -5,6 +5,9 @@ import lombok.Data;
 import java.util.HashSet;
 import java.util.Set;
 
+/**
+ * ActionContainer for the access-control (org.egov.access.domain.model).
+ */
 @Data
 public class ActionContainer {
 

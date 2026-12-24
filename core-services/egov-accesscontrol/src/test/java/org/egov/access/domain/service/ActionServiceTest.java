@@ -139,6 +139,7 @@ public class ActionServiceTest {
 	@Test
 	public void testGetAllMDMSActionsDelegatesToRepository() throws Exception {
 		ActionRequest request = new ActionRequest();
+		request.setRoleCodes(List.of("CITIZEN"));
 		when(actionRepository.getAllMDMSActions(request)).thenReturn(getActionList());
 		assertThat(actionService.getAllMDMSActions(request)).hasSize(2);
 	}
@@ -235,5 +236,21 @@ public class ActionServiceTest {
 		request.setUserInfo(user);
 
 		return request;
+	}
+
+	@Test
+	public void createActionAcceptsNullActionsListForLogging() {
+		ActionRequest actionRequest = new ActionRequest();
+		actionRequest.setActions(null);
+		when(actionRepository.createAction(actionRequest)).thenReturn(new ArrayList<>());
+		assertThat(actionService.createAction(actionRequest)).isEmpty();
+	}
+
+	@Test
+	public void getAllMdmsActionsAcceptsNullRoleCodesForLogging() throws JSONException, UnsupportedEncodingException {
+		ActionRequest actionRequest = new ActionRequest();
+		actionRequest.setRoleCodes(null);
+		when(actionRepository.getAllMDMSActions(actionRequest)).thenReturn(new ArrayList<>());
+		assertThat(actionService.getAllMDMSActions(actionRequest)).isEmpty();
 	}
 }

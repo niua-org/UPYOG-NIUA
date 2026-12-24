@@ -16,6 +16,9 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.support.rowset.SqlRowSet;
 import org.springframework.stereotype.Repository;
 
+/**
+ * RoleAction repository for the access-control (org.egov.access.persistence.repository).
+ */
 @Repository
 public class RoleActionRepository {
 

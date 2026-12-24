@@ -33,6 +33,7 @@ public class EqualsAndHashCodeBranchCoverageTest {
     @Test
     public void actionEqualsAndHashCodeBranches() {
         Action full = fullAction();
+        assertThat(full).isEqualTo(fullAction());
         assertThat(full.getName()).isNotNull();
         assertThat(full).isNotEqualTo(null);
         assertThat(full).isNotEqualTo("x");
@@ -58,6 +59,11 @@ public class EqualsAndHashCodeBranchCoverageTest {
         Action disabled = fullAction();
         disabled.setEnabled(false);
         assertThat(full).isNotEqualTo(disabled);
+
+        Action emptyBuilt = Action.builder().build();
+        assertThat(emptyBuilt).isEqualTo(Action.builder().build());
+        assertThat(full.getClass().isInstance(full)).isTrue();
+        assertThat(full).isEqualTo(full);
     }
 
     @Test
@@ -70,15 +76,18 @@ public class EqualsAndHashCodeBranchCoverageTest {
 
         ValidateActionCriteria criteria = ValidateActionCriteria.builder().tenantId("t").actionUrl("/u")
                 .roleNames(List.of("R")).build();
+        assertThat(criteria).isEqualTo(criteria);
         assertThat(criteria).isEqualTo(ValidateActionCriteria.builder().tenantId("t").actionUrl("/u")
                 .roleNames(List.of("R")).build());
         assertThat(criteria).isNotEqualTo(
                 ValidateActionCriteria.builder().tenantId("x").actionUrl("/u").roleNames(List.of("R")).build());
 
         ActionSearchCriteria asc = ActionSearchCriteria.builder().tenantId("t").roleCodes(List.of("A")).build();
+        assertThat(asc).isEqualTo(asc);
         assertThat(asc).isNotEqualTo(ActionSearchCriteria.builder().tenantId("x").roleCodes(List.of("A")).build());
 
         RoleSearchCriteria rsc = RoleSearchCriteria.builder().tenantId("t").codes(List.of("C")).build();
+        assertThat(rsc).isEqualTo(rsc);
         assertThat(rsc).isNotEqualTo(RoleSearchCriteria.builder().tenantId("x").codes(List.of("C")).build());
     }
 
@@ -87,6 +96,7 @@ public class EqualsAndHashCodeBranchCoverageTest {
         RequestInfo requestInfo = new RequestInfo();
         ActionRequest actionRequest = new ActionRequest(requestInfo, List.of("R"), List.of(1L), "pb", true,
                 List.of(fullAction()), "master", "nav", "l", "r");
+        assertThat(actionRequest).isEqualTo(actionRequest);
         assertThat(actionRequest).isEqualTo(new ActionRequest(requestInfo, List.of("R"), List.of(1L), "pb", true,
                 List.of(fullAction()), "master", "nav", "l", "r"));
         assertThat(actionRequest).isNotEqualTo(new ActionRequest(requestInfo, List.of("X"), List.of(1L), "pb", true,
@@ -94,11 +104,13 @@ public class EqualsAndHashCodeBranchCoverageTest {
         assertThat(actionRequest.hashCode()).isNotZero();
 
         RoleRequest roleRequest = new RoleRequest(requestInfo, List.of(Role.builder().code("c").name("n").build()));
+        assertThat(roleRequest).isEqualTo(roleRequest);
         assertThat(roleRequest).isEqualTo(new RoleRequest(requestInfo, List.of(Role.builder().code("c").name("n").build())));
         assertThat(roleRequest).isNotEqualTo(new RoleRequest(requestInfo, List.of(Role.builder().code("x").name("n").build())));
 
         RoleActionsRequest roleActionsRequest = new RoleActionsRequest(requestInfo,
                 Role.builder().code("CITIZEN").build(), "pb", List.of(fullAction()));
+        assertThat(roleActionsRequest).isEqualTo(roleActionsRequest);
         assertThat(roleActionsRequest).isNotEqualTo(
                 new RoleActionsRequest(requestInfo, Role.builder().code("EMP").build(), "pb", List.of(fullAction())));
 
@@ -130,6 +142,7 @@ public class EqualsAndHashCodeBranchCoverageTest {
 
         RequestInfo requestInfo = new RequestInfo();
         AuthorizationRequestWrapper wrapper = new AuthorizationRequestWrapper(requestInfo, authorizationRequest);
+        assertThat(wrapper).isEqualTo(wrapper);
         assertThat(wrapper).isEqualTo(new AuthorizationRequestWrapper(requestInfo, authorizationRequest));
         assertThat(wrapper).isNotEqualTo(new AuthorizationRequestWrapper(requestInfo, null));
 
@@ -139,15 +152,20 @@ public class EqualsAndHashCodeBranchCoverageTest {
         org.egov.access.domain.model.authorize.Role byCode2 = new org.egov.access.domain.model.authorize.Role();
         byCode2.setCode("B");
         byCode2.setTenantId("pb");
+        assertThat(byCode).isEqualTo(byCode);
         assertThat(byCode).isNotEqualTo(byCode2);
 
         ActionContainer first = new ActionContainer();
         first.getUris().add("/a");
         ActionContainer second = new ActionContainer();
         second.getRegexUris().add("/a");
+        assertThat(first).isEqualTo(first);
         assertThat(first).isNotEqualTo(second);
         second.getUris().add("/a");
         assertThat(first).isNotEqualTo(second);
+        ActionContainer same = new ActionContainer();
+        same.getUris().add("/a");
+        assertThat(first).isEqualTo(same);
     }
 
     private static Action fullAction() {

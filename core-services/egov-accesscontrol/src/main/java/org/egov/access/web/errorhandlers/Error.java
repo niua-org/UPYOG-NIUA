@@ -54,6 +54,9 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+/**
+ * Error for the access-control (org.egov.access.web.errorhandlers).
+ */
 @Getter
 @Setter
 @NoArgsConstructor

@@ -8,6 +8,9 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+/**
+ * Action service for the access-control (org.egov.access.web.contract.action).
+ */
 @Getter
 @NoArgsConstructor
 @Setter

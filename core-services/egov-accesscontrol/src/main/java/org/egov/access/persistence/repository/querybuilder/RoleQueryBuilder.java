@@ -4,10 +4,19 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
+/**
+ * RoleQueryBuilder for the access-control (org.egov.access.persistence.repository.querybuilder).
+ */
 @Component
 public class RoleQueryBuilder {
 
 	private static final Logger logger = LoggerFactory.getLogger(RoleQueryBuilder.class);
+
+	private static final String CHECK_ROLE_NAME_DUPLICATION_QUERY = "select code from eg_ms_role where name=:name";
+
+	private RoleQueryBuilder() {
+		// utility
+	}
 
 	public static String insertRoleQuery() {
 
@@ -22,9 +31,8 @@ public class RoleQueryBuilder {
 	}
 
 	public static String checkRoleNameDuplicationValidationErrors() {
-
-		return "select code from eg_ms_role where name=:name";
-
+		logger.info("RoleQueryBuilder : checkRoleNameDuplicationValidationErrors");
+		return CHECK_ROLE_NAME_DUPLICATION_QUERY;
 	}
 
 }

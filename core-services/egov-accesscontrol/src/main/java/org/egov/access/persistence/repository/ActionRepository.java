@@ -70,7 +70,11 @@ import java.io.UnsupportedEncodingException;
 import java.sql.Date;
 import java.util.*;
 import java.util.Map.Entry;
+import java.util.stream.Collectors;
 
+/**
+ * Persists actions and assembles role-scoped action trees from JDBC and MDMS.
+ */
 @Repository
 public class ActionRepository {
 
@@ -126,8 +130,7 @@ public class ActionRepository {
 
 	public List<Action> createAction(final ActionRequest actionRequest) {
 
-		LOGGER.info("Create Action Repository tenant={} actionNames={}", actionRequest.getTenantId(),
-				actionNamesForLog(actionRequest));
+		logActionMutation("Create Action Repository", actionRequest);
 		final String actionInsert = ActionQueryBuilder.insertActionQuery();
 
 		List<Action> actions = actionRequest.getActions();
@@ -150,8 +153,7 @@ public class ActionRepository {
 
 	public List<Action> updateAction(final ActionRequest actionRequest) {
 
-		LOGGER.info("update Action Repository tenant={} actionNames={}", actionRequest.getTenantId(),
-				actionNamesForLog(actionRequest));
+		logActionMutation("update Action Repository", actionRequest);
 		final String actionUpdate = ActionQueryBuilder.updateActionQuery();
 
 		List<Action> actions = actionRequest.getActions();
@@ -218,7 +220,7 @@ public class ActionRepository {
 
 		LOGGER.info("Action Query : {}", query);
 		namedParameterJdbcTemplate.query(query, parametersMap, actionRowMapper);
-		return actionRowMapper.actionMap;
+		return actionRowMapper.getActionMap();
 	}
 
 	private List<Module> getServiceQueryBuilder(ActionRequest actionRequest, Map<String, List<Action>> actionMap) {
@@ -249,9 +251,7 @@ public class ActionRepository {
 		}
 
 		LOGGER.info("services Query : {}", query);
-		List<Module> modules = namedParameterJdbcTemplate.query(query, parametersMap, moduleRowMapper);
-
-		return modules;
+		return namedParameterJdbcTemplate.query(query, parametersMap, moduleRowMapper);
 
 	}
 
@@ -303,10 +303,7 @@ public class ActionRepository {
 		}
 
 		LOGGER.info("All Services Query : {}", allservicesQueryBuilder);
-		List<Module> allServiceList = namedParameterJdbcTemplate.query(allservicesQueryBuilder.toString(),
-				parametersMap, moduleRowMapper);
-
-		return allServiceList;
+		return namedParameterJdbcTemplate.query(allservicesQueryBuilder.toString(), parametersMap, moduleRowMapper);
 	}
 
 	public ActionService getAllActionsBasedOnRoles(ActionRequest actionRequest) {
@@ -414,183 +411,112 @@ public class ActionRepository {
 	}
 
 	private void removeMainModuleDoesnotExistActions(List<Module> modules) {
-
-		if (!modules.isEmpty()) {
-
-			for (int i = 0; i < modules.size(); i++) {
-
-				if (modules.get(i).getSubModules() != null && modules.get(i).getSubModules().size() == 0
-						&& modules.get(i).getActionList() == null) {
-
-					modules.remove(i);
-				}
-
-			}
-		}
-
+		modules.removeIf(module -> module.getSubModules() != null && module.getSubModules().isEmpty()
+				&& module.getActionList() == null);
 	}
 
 	public List<Action> getAllActions(ActionRequest actionRequest) {
-
-		List<Module> moduleList = null;
-
-		List<Module> allServiceList = null;
-
 		Map<String, List<Action>> actionMap = getActionsQueryBuilder(actionRequest);
+		List<Module> allServiceList = resolveAllServicesForActionMap(actionRequest, actionMap);
+		return flattenActionsWithPaths(actionMap, allServiceList);
+	}
 
-		if (!actionMap.isEmpty()) {
-
-			moduleList = getServiceQueryBuilder(actionRequest, actionMap);
-
+	private List<Module> resolveAllServicesForActionMap(ActionRequest actionRequest,
+			Map<String, List<Action>> actionMap) {
+		if (actionMap.isEmpty()) {
+			return null;
 		}
-
-		if (moduleList != null && !moduleList.isEmpty()) {
-
-			allServiceList = getAllServicesQueryBuilder(actionRequest, moduleList);
-
+		List<Module> moduleList = getServiceQueryBuilder(actionRequest, actionMap);
+		if (moduleList.isEmpty()) {
+			return null;
 		}
+		return getAllServicesQueryBuilder(actionRequest, moduleList);
+	}
 
+	private List<Action> flattenActionsWithPaths(Map<String, List<Action>> actionMap, List<Module> allServiceList) {
 		List<Action> actionList = new ArrayList<>();
-
-		Set<Entry<String, List<Action>>> set = actionMap.entrySet();
-
-		Iterator<Entry<String, List<Action>>> iterator = set.iterator();
-
-		while (iterator.hasNext()) {
-
-			Entry<String, List<Action>> entry = iterator.next();
-
-			List<Action> actions = entry.getValue();
-
+		for (List<Action> actions : actionMap.values()) {
 			for (Action action : actions) {
-
-				String path = "";
-				if (allServiceList != null) {
-					path = getPath(action.getServiceCode(), allServiceList);
-				}
-
-				if (!path.isEmpty()) {
-					path = path + "." + action.getName();
-					String[] output = path.split("\\.");
-
-					for (Module mod : allServiceList) {
-
-						if (mod.getName().equals(output[0])) {
-
-							if (mod.getParentModule() != null) {
-								path = "";
-							}
-						}
-					}
-
-				}
-				action.setPath(path);
-
+				action.setPath(resolveActionPath(action, allServiceList));
 				actionList.add(action);
 			}
 		}
-
 		return actionList;
 	}
 	
 
-public List<Action> getAllMDMSActions(ActionRequest actionRequest) throws JSONException, UnsupportedEncodingException {
-		
-		
-		
-		String res = "";
-		String actionres = "";
-		Boolean enabled = true;
-		String tenantid = "";
-		String actFilter = actionFilter;
-		String rFilter = roleFilter;
-		String actSearchFilter = actionSearchFilter;
+	public List<Action> getAllMDMSActions(ActionRequest actionRequest)
+			throws JSONException, UnsupportedEncodingException {
 		List<String> rolecodes = actionRequest.getRoleCodes();
 		Utils.validateRoleCodes(rolecodes);
-		StringBuilder rolecodelist = new StringBuilder();
-		
-		for(int i=0;i<rolecodes.size();i++) {
-			rolecodelist.append("'");
-			rolecodelist.append(rolecodes.get(i));
-			rolecodelist.append("'");
-			if(i != rolecodes.size()-1)
-				rolecodelist.append(",");
-			
-		}
-		if(actionRequest.getTenantId() != null){
-		       tenantid = actionRequest.getTenantId();
-		}
-				if(actionRequest.getEnabled() != null){
-				enabled = actionRequest.getEnabled();
-				
-				}
-		
-		
-		rFilter = rFilter.replace("$rolecode", rolecodelist.toString());
+		String tenantid = actionRequest.getTenantId() != null ? actionRequest.getTenantId() : "";
+		boolean enabled = actionRequest.getEnabled() == null || Boolean.TRUE.equals(actionRequest.getEnabled());
+
+		String roleActionsResponse = fetchMdmsRoleActionsResponse(actionRequest, buildQuotedCsv(rolecodes), tenantid);
+		JSONArray mdmsArray = new JSONArray(JsonPath.read(roleActionsResponse, roleActionPath).toString());
+		String actionIdList = joinMdmsActionIds(mdmsArray);
+
+		String actFilter = actionFilter.replace("$actionid", actionIdList).replace("$enabled", Boolean.toString(enabled));
+		String actSearchFilter = actionSearchFilter.replace("$actionid", actionIdList);
+		String filterToUse = actionRequest.getEnabled() != null ? actFilter : actSearchFilter;
+
+		String actionResponse = fetchMdmsActionsResponse(actionRequest, filterToUse, tenantid);
+		String jsonpath = actionRequest.getActionMaster() != null
+				? actionTestPath + actionRequest.getActionMaster()
+				: actionPath;
+		JSONArray actionsArray = new JSONArray(JsonPath.read(actionResponse, jsonpath).toString());
+		return convertToAction(actionRequest, actionsArray);
+	}
+
+	private String fetchMdmsRoleActionsResponse(ActionRequest actionRequest, String quotedRoleCodes, String tenantid) {
+		String rFilter = roleFilter.replace("$rolecode", quotedRoleCodes);
 		MdmsCriteriaReq mcq = getRoleActionMDMSCriteria(actionRequest, rFilter);
-		
 		try {
-			res = restTemplate.postForObject(url, mcq, String.class);
+			String res = restTemplate.postForObject(url, mcq, String.class);
+			if (res == null || res.isBlank()) {
+				throw new CustomException("MDMS_FETCH_ERROR", "Failed to fetch role actions from MDMS");
+			}
+			return res;
+		} catch (CustomException ex) {
+			throw ex;
 		} catch (Exception e) {
 			LOGGER.error("Exception while fetching role actions from MDMS for tenant {}: {}", tenantid,
 					e.getMessage());
 			throw new CustomException("MDMS_FETCH_ERROR", "Failed to fetch role actions from MDMS");
 		}
-		if (res == null || res.isBlank()) {
-			throw new CustomException("MDMS_FETCH_ERROR", "Failed to fetch role actions from MDMS");
-		}
+	}
 
-		Object jsonObject = JsonPath.read(res,roleActionPath);
-		JSONArray mdmsArray = new JSONArray(jsonObject.toString());
+	private String fetchMdmsActionsResponse(ActionRequest actionRequest, String filterToUse, String tenantid) {
+		MdmsCriteriaReq actionmcq = new MdmsCriteriaReq();
+		List<MasterDetail> actionmasterDetails = new ArrayList<>();
+		List<ModuleDetail> actionmoduleDetail = new ArrayList<>();
+		actionmcq.setRequestInfo(getRInfo());
+		MdmsCriteria actionmc = new MdmsCriteria();
+		actionmc.setTenantId(resolveMdmsTenantId(tenantid));
+		getMdmsActionCriteria(actionRequest, filterToUse, actionmcq, actionmasterDetails, actionmoduleDetail, actionmc);
+		return restTemplate.postForObject(url, actionmcq, String.class);
+	}
+
+	private static String resolveMdmsTenantId(String tenantid) {
+		if (tenantid.contains(".")) {
+			return tenantid.split("\\.")[0];
+		}
+		return tenantid;
+	}
+
+	private static String buildQuotedCsv(List<String> values) {
+		return values.stream().map(value -> "'" + value + "'").collect(Collectors.joining(","));
+	}
+
+	private static String joinMdmsActionIds(JSONArray mdmsArray) throws JSONException {
 		StringBuilder actionids = new StringBuilder();
 		for (int i = 0; i < mdmsArray.length(); i++) {
-			
+			if (actionids.length() > 0) {
+				actionids.append(',');
+			}
 			actionids.append(mdmsArray.getJSONObject(i).getInt("actionid"));
-			
-			if(i != mdmsArray.length()-1)
-				actionids.append(",");
-			
 		}
-		actFilter = actFilter.replace("$actionid", actionids.toString());
-		actSearchFilter = actSearchFilter.replace("$actionid", actionids.toString());
-		actFilter = actFilter.replace("$enabled", enabled.toString());
-		
-
-		
-		 MdmsCriteriaReq actionmcq = new MdmsCriteriaReq();
-			List<MasterDetail> actionmasterDetails = new ArrayList<>();
-			List<ModuleDetail> actionmoduleDetail = new ArrayList<>();
-			actionmcq.setRequestInfo(getRInfo());
-			MdmsCriteria actionmc = new MdmsCriteria();
-			 if(tenantid.contains(".")){
-				 String[] stateid = tenantid.split("\\.");
-				 actionmc.setTenantId(stateid[0]);
-				 
-			 } else {
-				 actionmc.setTenantId(tenantid);
-				 
-			 }
-			 if(actionRequest.getEnabled() != null){
-			getMdmsActionCriteria(actionRequest, actFilter, actionmcq, actionmasterDetails, actionmoduleDetail,
-					actionmc);
-			 } else {
-				 getMdmsActionCriteria(actionRequest, actSearchFilter, actionmcq, actionmasterDetails, actionmoduleDetail,
-							actionmc); 
-			 }
-		
-		actionres = restTemplate.postForObject(url, actionmcq,String.class);
-		String jsonpath = "";
-		if(actionRequest.getActionMaster() != null){
-			jsonpath = actionTestPath + actionRequest.getActionMaster();
-		} else{
-		jsonpath = actionPath;
-		}
-		
-		
-		Object action  = JsonPath.read(actionres,jsonpath);
-		
-		JSONArray actionsArray = new JSONArray(action.toString());
-		return convertToAction(actionRequest, actionsArray);
+		return actionids.toString();
 	}
 
 private MdmsCriteriaReq getRoleActionMDMSCriteria(ActionRequest actionRequest, String roleFilter) {
@@ -664,10 +590,10 @@ private void getMdmsActionCriteria(ActionRequest actionRequest, String actionFil
 	}
 
 	private boolean resolveEnabledFlag(org.json.JSONObject jsonObject) throws JSONException {
-		if (!jsonObject.has("enabled")) {
+		if (!jsonObject.has(PARAM_ENABLED)) {
 			return false;
 		}
-		Object enabledValue = jsonObject.get("enabled");
+		Object enabledValue = jsonObject.get(PARAM_ENABLED);
 		if (enabledValue instanceof Boolean booleanValue) {
 			return booleanValue;
 		}
@@ -717,50 +643,56 @@ private void getMdmsActionCriteria(ActionRequest actionRequest, String actionFil
 	}
 
 	private String getCompletePath(Module module, String path, List<Module> modules) {
+		if (modules.isEmpty() || module.getParentModule() == null) {
+			return path;
+		}
+		for (Module loopmodule : modules) {
+			if (!module.getParentModule().equals(loopmodule.getId().toString())) {
+				continue;
+			}
+			String prefixed = loopmodule.getName() + "." + path;
+			if (loopmodule.getParentModule() == null || loopmodule.getParentModule().isEmpty()) {
+				return prefixed;
+			}
+			String path2 = getCompletePath(loopmodule, "", modules);
+			return path2.isEmpty() ? prefixed : path2 + prefixed;
+		}
+		return path;
+	}
 
-		if (!modules.isEmpty()) {
-
-			for (Module loopmodule : modules) {
-
-				if ((loopmodule.getParentModule() == null || loopmodule.getParentModule().isEmpty())
-						&& module.getParentModule() != null
-						&& module.getParentModule().equals(loopmodule.getId().toString())) {
-
-					path = loopmodule.getName() + "." + path;
-					return path;
-
-				} else {
-					if (loopmodule.getParentModule() != null && !loopmodule.getParentModule().isEmpty()
-							&& module.getParentModule().equals(loopmodule.getId().toString())) {
-
-						String path1 = "";
-						path = loopmodule.getName() + "." + path;
-
-						String path2 = getCompletePath(loopmodule, path1, modules);
-
-						if (!path2.isEmpty()) {
-							path = path2 + path;
-
-						}
-					}
-				}
-
+	private String resolveActionPath(Action action, List<Module> allServiceList) {
+		if (allServiceList == null) {
+			return "";
+		}
+		String path = getPath(action.getServiceCode(), allServiceList);
+		if (path.isEmpty()) {
+			return path;
+		}
+		path = path + "." + action.getName();
+		String[] output = path.split("\\.");
+		for (Module mod : allServiceList) {
+			if (mod.getName().equals(output[0]) && mod.getParentModule() != null) {
+				return "";
 			}
 		}
 		return path;
+	}
+
+	private void logActionMutation(String label, ActionRequest actionRequest) {
+		if (LOGGER.isInfoEnabled()) {
+			LOGGER.info("{} tenant={} actionNames={}", label, actionRequest.getTenantId(),
+					actionNamesForLog(actionRequest));
+		}
 	}
 
 	private static String actionNamesForLog(final ActionRequest actionRequest) {
 		if (actionRequest.getActions() == null) {
 			return "[]";
 		}
-		StringBuilder names = new StringBuilder();
+		StringJoiner names = new StringJoiner(",");
 		for (Action action : actionRequest.getActions()) {
-			if (names.length() > 0) {
-				names.append(',');
-			}
 			if (action.getName() != null) {
-				names.append(action.getName());
+				names.add(action.getName());
 			}
 		}
 		return names.toString();

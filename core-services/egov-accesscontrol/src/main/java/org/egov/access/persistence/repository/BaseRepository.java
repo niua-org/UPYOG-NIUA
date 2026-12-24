@@ -9,6 +9,9 @@ import org.springframework.stereotype.Repository;
 
 import java.util.List;
 
+/**
+ * Base repository for the access-control (org.egov.access.persistence.repository).
+ */
 @Repository
 @Slf4j
 public class BaseRepository {

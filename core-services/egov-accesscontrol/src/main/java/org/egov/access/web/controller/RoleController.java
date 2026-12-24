@@ -37,6 +37,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * Role REST controller for the access-control (org.egov.access.web.controller).
+ */
 @Validated
 @RestController
 @RequestMapping("/v1/roles")

@@ -14,6 +14,9 @@ import org.json.JSONException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+/**
+ * Role service for the access-control (org.egov.access.domain.service).
+ */
 @Service
 public class RoleService {
 

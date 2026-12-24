@@ -67,7 +67,8 @@ public class RoleActionRepositoryTest {
 
 		assertThat(roleActions.get(1).getRoleCode()).isEqualTo("CITIZEN");
 
-		assertThat(roleActions.get(1).getRoleCode()).isEqualTo("default");
+		assertThat(roleActions.get(0).getTenantId()).isEqualTo("default");
+		assertThat(roleActions.get(1).getTenantId()).isEqualTo("default");
 
 	}
 

@@ -5,6 +5,9 @@ import org.egov.tracer.model.CustomException;
 import java.util.List;
 import java.util.regex.Pattern;
 
+/**
+ * Utils for the access-control (org.egov.access.util).
+ */
 public class Utils {
 
     private static final Pattern ROLE_CODE_PATTERN = Pattern.compile("[A-Za-z0-9_.-]+");

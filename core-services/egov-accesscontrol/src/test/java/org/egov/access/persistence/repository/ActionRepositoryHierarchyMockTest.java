@@ -66,7 +66,7 @@ public class ActionRepositoryHierarchyMockTest {
                     String sql = invocation.getArgument(0);
                     if (sql.contains("eg_action")) {
                         ActionSearchRowMapper mapper = invocation.getArgument(2);
-                        mapper.actionMap.put("PGR", new ArrayList<>(List.of(
+                        mapper.getActionMap().put("PGR", new ArrayList<>(List.of(
                                 Action.builder().id(1L).name("One").serviceCode("PGR").build(),
                                 Action.builder().id(2L).name("Two").serviceCode("PGR").build())));
                     }
@@ -103,7 +103,7 @@ public class ActionRepositoryHierarchyMockTest {
                     String sql = invocation.getArgument(0);
                     if (sql.contains("eg_action")) {
                         ActionSearchRowMapper mapper = invocation.getArgument(2);
-                        mapper.actionMap.put("PGR", new ArrayList<>(List.of(
+                        mapper.getActionMap().put("PGR", new ArrayList<>(List.of(
                                 Action.builder().id(1L).name("Act").serviceCode("PGR").build())));
                         return List.of();
                     }
@@ -139,7 +139,7 @@ public class ActionRepositoryHierarchyMockTest {
                 .thenAnswer(invocation -> {
                     if (invocation.getArgument(0, String.class).contains("eg_action")) {
                         ActionSearchRowMapper mapper = invocation.getArgument(2);
-                        mapper.actionMap.put("UNKNOWN", new ArrayList<>(List.of(
+                        mapper.getActionMap().put("UNKNOWN", new ArrayList<>(List.of(
                                 Action.builder().id(1L).name("Act").serviceCode("UNKNOWN").build())));
                     }
                     return List.of();
@@ -164,7 +164,7 @@ public class ActionRepositoryHierarchyMockTest {
                     String sql = invocation.getArgument(0);
                     if (sql.contains("eg_action")) {
                         ActionSearchRowMapper mapper = invocation.getArgument(2);
-                        mapper.actionMap.put("PGR", new ArrayList<>(List.of(
+                        mapper.getActionMap().put("PGR", new ArrayList<>(List.of(
                                 Action.builder().id(1L).name("Act").serviceCode("PGR").build())));
                         return List.of();
                     }
@@ -191,7 +191,7 @@ public class ActionRepositoryHierarchyMockTest {
                     String sql = invocation.getArgument(0);
                     if (sql.contains("eg_action")) {
                         ActionSearchRowMapper mapper = invocation.getArgument(2);
-                        mapper.actionMap.put("PGR", new ArrayList<>(List.of(
+                        mapper.getActionMap().put("PGR", new ArrayList<>(List.of(
                                 Action.builder().id(1L).name("Act").serviceCode("PGR").build())));
                     }
                     return List.of();
@@ -208,7 +208,7 @@ public class ActionRepositoryHierarchyMockTest {
                     String sql = invocation.getArgument(0);
                     if (sql.contains("eg_action")) {
                         ActionSearchRowMapper mapper = invocation.getArgument(2);
-                        mapper.actionMap.put("PGR", new ArrayList<>(List.of(
+                        mapper.getActionMap().put("PGR", new ArrayList<>(List.of(
                                 Action.builder().id(1L).name("Act").serviceCode("PGR").build())));
                         return List.of();
                     }

@@ -2,6 +2,9 @@ package org.egov.access.web.contract.validateaction;
 
 import lombok.*;
 
+/**
+ * ActionValidationContract for the access-control (org.egov.access.web.contract.validateaction).
+ */
 @Getter
 @Builder
 @AllArgsConstructor

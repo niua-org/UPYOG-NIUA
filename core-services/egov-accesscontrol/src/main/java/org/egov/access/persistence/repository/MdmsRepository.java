@@ -27,6 +27,9 @@ import java.util.stream.Collectors;
 
 import static java.util.Objects.isNull;
 
+/**
+ * Mdms repository for the access-control (org.egov.access.persistence.repository).
+ */
 @Repository
 @Slf4j
 public class MdmsRepository {
@@ -90,7 +93,7 @@ public class MdmsRepository {
         mcq.setMdmsCriteria(mc);
 
         @SuppressWarnings("unchecked")
-        Map<String, Object> mdmsResponse = (Map<String, Object>) restTemplate.postForObject(url, mcq, Map.class);
+        Map<String, Object> mdmsResponse = restTemplate.postForObject(url, mcq, Map.class);
         if (mdmsResponse == null) {
             throw new CustomException("DATA_NOT_AVAILABLE", "Data not available for this tenant");
         }

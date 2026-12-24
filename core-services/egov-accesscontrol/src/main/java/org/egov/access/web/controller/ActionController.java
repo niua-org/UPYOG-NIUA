@@ -31,6 +31,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Action REST controller for the access-control (org.egov.access.web.controller).
+ */
 @RestController
 @RequestMapping("/v1/actions")
 public class ActionController {

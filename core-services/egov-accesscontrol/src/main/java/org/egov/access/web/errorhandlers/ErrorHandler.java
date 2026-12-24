@@ -52,6 +52,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.FieldError;
 
+/**
+ * ErrorHandler for the access-control (org.egov.access.web.errorhandlers).
+ */
 @Component
 public class ErrorHandler {
 
