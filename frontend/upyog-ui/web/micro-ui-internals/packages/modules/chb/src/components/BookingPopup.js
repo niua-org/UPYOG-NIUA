@@ -2,6 +2,17 @@ import React, { useEffect, useRef, useState } from "react";
 import { Close, Modal, SubmitBar } from "@nudmcdgnpm/digit-ui-react-components";
 import { ExistingBookingDetails } from "./ExistingBookingDetails";
 
+/**
+ * Lets the citizen reuse an existing booking's details or start a new booking.
+ * @param {Object} props Dialog props.
+ * @param {function(string): string} props.t Translates dialog labels.
+ * @param {string} props.tenantId Tenant used for slot lookup.
+ * @param {Function} props.closeModal Closes the dialog.
+ * @param {Function} props.onSubmit Advances the booking flow.
+ * @param {Function} props.setExistingDataSet Stores the selected booking data or new draft details.
+ * @param {Object} props.searchData Selected venue, booking dates, and time slot.
+ * @returns {React.ReactElement} The booking options dialog.
+ */
 const BookingPopup = ({ t, tenantId, closeModal, onSubmit, setExistingDataSet, searchData }) => {
   const [showExistingBookingDetails, setShowExistingBookingDetails] = useState(false);
   const [isDataSet, setIsDataSet] = useState(false);

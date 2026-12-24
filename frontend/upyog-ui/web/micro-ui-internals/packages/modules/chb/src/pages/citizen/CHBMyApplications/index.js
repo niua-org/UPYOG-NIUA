@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { SubmitBar, Loader, TextInput, Dropdown, SectionAccordion, SearchIconSvg } from "@nudmcdgnpm/digit-ui-react-components";
+import { Card, CardSubHeader, Header, SubmitBar, Loader, TextInput, Dropdown, SectionAccordion, SearchIconSvg } from "@nudmcdgnpm/digit-ui-react-components";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import ChbApplication from "./chb-application";
@@ -89,7 +89,7 @@ export const CHBMyApplications = () => {
   return (
     <div className="chb-booking-flow chb-my-bookings">
       <div className="chb-flow-actions chb-flow-heading">
-        <h1>{t("CHB_MY_APPLICATION_HEADER")}</h1>
+        <div role="heading" aria-level={1}><Header>{t("CHB_MY_APPLICATION_HEADER")}</Header></div>
         <Link className="chb-flow-button chb-flow-primary" to="/upyog-ui/citizen/chb/bookHall/searchvenue">
           + {t("CHB_NEW_BOOKING")}
         </Link>
@@ -97,7 +97,9 @@ export const CHBMyApplications = () => {
 
       {/* The filter panel uses the wizard's card styles and stays open. */}
       <SectionAccordion collapsible={false} className="chb-flow-card" headerClassName="chb-flow-card-heading"
-        summary={<h2>{t("CHB_BOOKING_FILTERS")}</h2>}>
+        summary={
+          <div role="heading" aria-level={2}><CardSubHeader>{t("CHB_BOOKING_FILTERS")}</CardSubHeader></div>
+        }>
         <form className="chb-flow-panel" onSubmit={(event) => { event.preventDefault(); handleSearch(); }}>
           <div className="chb-search-fields">
             <div>
@@ -126,7 +128,9 @@ export const CHBMyApplications = () => {
 
       <section aria-labelledby="chb-bookings-results">
         <div className="chb-flow-actions chb-flow-results">
-          <h2 id="chb-bookings-results">{t("CHB_BOOKING_RESULTS")}</h2>
+          <div id="chb-bookings-results" role="heading" aria-level={2}>
+            <CardSubHeader>{t("CHB_BOOKING_RESULTS")}</CardSubHeader>
+          </div>
           {!isLoading && !isError && <small aria-live="polite">{filteredApplications.length} {t("CHB_BOOKINGS_SHOWN")}</small>}
         </div>
         {isLoading ? <Loader /> : isError ? (
@@ -143,7 +147,7 @@ export const CHBMyApplications = () => {
             ))}
           </div>
         ) : (
-          <div className="chb-flow-card chb-flow-empty"><p>{t("CHB_NO_APPLICATION_FOUND_MSG")}</p></div>
+          <Card className="chb-flow-card chb-flow-empty"><p>{t("CHB_NO_APPLICATION_FOUND_MSG")}</p></Card>
         )}
 
         {!isLoading && !isError && filteredApplications.length > 0 && data?.count > t1 && (

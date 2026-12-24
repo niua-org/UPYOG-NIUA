@@ -288,11 +288,11 @@
                 }
                 const isSelected = bookingDetails?.bookingNo === row?.original?.bookingNo;
                 return (
-                  <span onClick={() => handleViewRefundStatus(row?.original)} className={`chb-refund-status-cell ${isSelected ? "selected" : "not-selected"}`}>
+                  <button type="button" onClick={() => handleViewRefundStatus(row?.original)} className={`chb-refund-status-cell ${isSelected ? "selected" : "not-selected"}`}>
                     {isSelected && refundStatus
                       ? refundStatus
                       : t("CHB_VIEW_REFUND_STATUS")}
-                  </span>
+                  </button>
                 );
               },
             },
@@ -654,13 +654,14 @@
                         ? t("CHB_REFUND_NOT_INITIATED")
                         : t("CHB_OFFLINE_PAYMENT_NO_REFUND")}
                     </span>
-                    <span
+                    <button
+                      type="button"
                       onClick={() => setBookingDetails("")}
                       className="chb-search-application-clickable-2"
-                      title={t("CS_COMMON_CLOSE")}
+                      aria-label={t("CS_COMMON_CLOSE")}
                     >
                       ✕
-                    </span>
+                    </button>
                   </div>
                 </div>
               )}

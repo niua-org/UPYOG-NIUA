@@ -1,8 +1,19 @@
-import { Card, Loader, SubmitBar } from "@nudmcdgnpm/digit-ui-react-components";
+import { Card, CardSubHeader, Loader, SubmitBar } from "@nudmcdgnpm/digit-ui-react-components";
 import React from "react";
 import { stringReplaceAll } from "../utils";
 import { TimerValues } from "../components/TimerValues";
 
+/**
+ * Displays required booking documents in the sidebar or as a wizard step.
+ * @param {Object} props Document step props.
+ * @param {boolean} [props.embedded=false] Displays the compact sidebar card.
+ * @param {boolean} [props.showTimer=true] Shows the timer on the standalone step.
+ * @param {function(string): string} props.t Translates document labels and instructions.
+ * @param {Function} props.onSelect Advances the standalone step.
+ * @param {Object} props.formData Booking form data containing the selected slot details.
+ * @param {Object} [props.value] Slot details for the timer. Defaults to `formData.slotlist`.
+ * @returns {React.ReactElement} The document requirements card or wizard step.
+ */
 const CHBRequiredDoc = ({ embedded = false, showTimer = true, t, onSelect, formData, value = formData.slotlist }) => {
   const stateId = Digit.ULBService.getStateId();
   // Only visiting the standalone document step resets the legacy Back flag.
@@ -14,7 +25,7 @@ const CHBRequiredDoc = ({ embedded = false, showTimer = true, t, onSelect, formD
 
   // The sidebar uses the same document requirements as the timed wizard step.
   if (embedded) return <Card className="chb-flow-card chb-flow-panel">
-    <h3>{t("CHB_REQ_SCREEN_LABEL")}</h3>
+    <CardSubHeader><h3>{t("CHB_REQ_SCREEN_LABEL")}</h3></CardSubHeader>
     <div className="chb-flow-notice">{t("CHB_UPLOAD_RESTRICTIONS_TYPES")}<br />{t("CHB_UPLOAD_RESTRICTIONS_SIZE")}</div>
     {isLoading && <Loader />}
     {docs?.map(({ code, dropdownData }, index) => <div className="chb-flow-proof" key={code}>
@@ -24,7 +35,7 @@ const CHBRequiredDoc = ({ embedded = false, showTimer = true, t, onSelect, formD
   </Card>;
 
   return (
-    <section className="chb-flow-card chb-required-documents" aria-labelledby="chb-required-documents-title">
+    <Card className="chb-flow-card chb-required-documents" role="region" aria-labelledby="chb-required-documents-title">
       <div className="chb-flow-card-heading chb-flow-actions">
         <h1 id="chb-required-documents-title">{t("CHB_REQ_SCREEN_LABEL")}</h1>
         {showTimer && (
@@ -58,7 +69,7 @@ const CHBRequiredDoc = ({ embedded = false, showTimer = true, t, onSelect, formD
           <SubmitBar className="chb-flow-primary" onSubmit={onSelect} label={t("CHB_COMMON_NEXT")} />
         </div>
       </div>
-    </section>
+    </Card>
   );
 };
 
