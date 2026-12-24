@@ -1,34 +1,39 @@
 package org.egov.id.service;
 
-import java.text.SimpleDateFormat;
-import java.util.*;
+import java.security.SecureRandom;
+import java.time.Clock;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedList;
+import java.util.List;
+import java.util.Map;
+import java.util.TimeZone;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import javax.sql.DataSource;
-
-import lombok.extern.slf4j.Slf4j;
 import org.egov.id.config.PropertiesManager;
-import org.egov.id.model.IDSeqOverflowException;
 import org.egov.id.model.IdGenerationRequest;
 import org.egov.id.model.IdGenerationResponse;
 import org.egov.id.model.IdRequest;
 import org.egov.id.model.IdResponse;
-import org.egov.id.model.InvalidIDFormatException;
 import org.egov.id.model.RequestInfo;
 import org.egov.id.model.ResponseInfoFactory;
 import org.egov.tracer.model.CustomException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.BadSqlGrammarException;
-import org.springframework.stereotype.Service;
-import org.springframework.util.ObjectUtils;
-import org.springframework.util.StringUtils;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 
+import lombok.extern.slf4j.Slf4j;
 
 /**
- * Description : IdGenerationService have methods related to the IdGeneration
+ * Service for generating business IDs from configured format templates (MDMS or DB), including
+ * sequence, date, city, and random placeholders.
  *
  * @author Pavan Kumar Kamma
  */
@@ -36,421 +41,420 @@ import org.springframework.jdbc.core.JdbcTemplate;
 @Slf4j
 public class IdGenerationService {
 
-    @Autowired
-    DataSource dataSource;
+	private static final String ID_FORMAT_BY_NAME_AND_TENANT_QUERY = "SELECT format FROM id_generator WHERE idname=? and tenantid=?";
+	private static final String ID_FORMAT_BY_NAME_QUERY = "SELECT format FROM id_generator WHERE idname=?";
 
-    @Autowired
-    PropertiesManager propertiesManager;
+	private static final int DEFAULT_COUNT = 1;
+	private static final Pattern PLACEHOLDER_PATTERN = Pattern.compile("\\[(.*?)]");
+	private static final Pattern RANDOM_LENGTH_PATTERN = Pattern.compile("\\{(.*?)}");
+	private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
-    @Autowired
-    private ResponseInfoFactory responseInfoFactory;
+	private final PropertiesManager propertiesManager;
+	private final ResponseInfoFactory responseInfoFactory;
+	private final MdmsService mdmsService;
+	private final JdbcTemplate jdbcTemplate;
+	private final boolean idFormatFromMdms;
+	private final boolean autoCreateNewSeq;
+	private final Clock clock;
 
-    @Autowired
-    private MdmsService mdmsService;
+	@Autowired
+	public IdGenerationService(PropertiesManager propertiesManager, ResponseInfoFactory responseInfoFactory,
+			MdmsService mdmsService, JdbcTemplate jdbcTemplate,
+			@Value("${idformat.from.mdms}") boolean idFormatFromMdms,
+			@Value("${autocreate.new.seq}") boolean autoCreateNewSeq) {
+		this(propertiesManager, responseInfoFactory, mdmsService, jdbcTemplate, idFormatFromMdms, autoCreateNewSeq,
+				null);
+	}
 
-    @Autowired
-    private JdbcTemplate jdbcTemplate;
+	IdGenerationService(PropertiesManager propertiesManager, ResponseInfoFactory responseInfoFactory,
+			MdmsService mdmsService, JdbcTemplate jdbcTemplate, boolean idFormatFromMdms, boolean autoCreateNewSeq,
+			Clock clock) {
+		this.propertiesManager = propertiesManager;
+		this.responseInfoFactory = responseInfoFactory;
+		this.mdmsService = mdmsService;
+		this.jdbcTemplate = jdbcTemplate;
+		this.idFormatFromMdms = idFormatFromMdms;
+		this.autoCreateNewSeq = autoCreateNewSeq;
+		this.clock = clock != null ? clock : Clock.systemDefaultZone();
+	}
 
-    // by default 'idformat' will be taken from MDMS. Change value of 'ismdms.on' to 'false'
-    // in application.properties to get data from DB instead.
-    @Value("${idformat.from.mdms}")
-    public boolean idFormatFromMDMS;
+	/**
+	 * Generates one or more IDs for each {@link IdRequest} in the payload.
+	 *
+	 * @param idGenerationRequest request wrapper with {@link RequestInfo} and id requests
+	 * @return generated ids and response metadata
+	 * @throws Exception when format resolution or placeholder substitution fails
+	 */
+	public IdGenerationResponse generateIdResponse(IdGenerationRequest idGenerationRequest) throws Exception {
+		RequestInfo requestInfo = idGenerationRequest.getRequestInfo();
+		List<IdRequest> idRequests = idGenerationRequest.getIdRequests();
+		List<IdResponse> idResponses = new LinkedList<>();
 
-    //By default the auto create sequence is disabled
-    @Value("${autocreate.new.seq}")
-    public boolean autoCreateNewSeq;
+		IdGenerationResponse idGenerationResponse = new IdGenerationResponse();
 
+		for (IdRequest idRequest : idRequests) {
+			List<String> generatedIds = generateIdFromIdRequest(idRequest, requestInfo);
+			for (String generatedId : generatedIds) {
+				IdResponse idResponse = new IdResponse();
+				idResponse.setId(generatedId);
+				idResponses.add(idResponse);
+			}
+			idGenerationResponse.setIdResponses(idResponses);
+		}
+		idGenerationResponse.setResponseInfo(responseInfoFactory.createResponseInfoFromRequestInfo(requestInfo, true));
+		return idGenerationResponse;
+	}
 
-    //default count value
-    public Integer defaultCount = 1;
+	/**
+	 * Resolves the id format (when {@code idName} is present) and returns formatted ids.
+	 *
+	 * @param idRequest   id generation input
+	 * @param requestInfo API request metadata
+	 * @return list of formatted id strings
+	 * @throws Exception propagated from format resolution or formatting
+	 */
+	private List<String> generateIdFromIdRequest(IdRequest idRequest, RequestInfo requestInfo) throws Exception {
+		boolean autoCreateNewSeqFlag = false;
+		if (StringUtils.hasText(idRequest.getIdName())) {
+			String idFormat = getIdFormatFinal(idRequest, requestInfo);
+			if (StringUtils.hasText(idFormat)) {
+				idRequest.setFormat(idFormat);
+				autoCreateNewSeqFlag = true;
+			}
+		}
 
+		if (!StringUtils.hasText(idRequest.getFormat())) {
+			throw new CustomException("ID_NOT_FOUND",
+					"No Format is available in the MDMS for the given name and tenant");
+		}
 
-    /**
-     * Description : This method to generate idGenerationResponse
-     *
-     * @param idGenerationRequest
-     * @return idGenerationResponse
-     * @throws Exception
-     */
+		return getFormattedId(idRequest, requestInfo, autoCreateNewSeqFlag);
+	}
 
-    public IdGenerationResponse generateIdResponse(IdGenerationRequest idGenerationRequest) throws Exception {
+	/**
+	 * Loads the id format from MDMS or DB depending on configuration.
+	 *
+	 * @param idRequest   id generation input
+	 * @param requestInfo API request metadata
+	 * @return resolved format string, or null when not found
+	 * @throws Exception propagated from MDMS/DB loaders
+	 */
+	private String getIdFormatFinal(IdRequest idRequest, RequestInfo requestInfo) throws Exception {
+		String idFormat = null;
+		try {
+			idFormat = loadIdFormat(idRequest, requestInfo);
+			afterIdFormatLoaded(requestInfo, idRequest, idFormat);
+		} catch (Exception ex) {
+			handleIdFormatResolveException(ex, idFormat);
+		}
+		return idFormat;
+	}
 
-        RequestInfo requestInfo = idGenerationRequest.getRequestInfo();
-        List<IdRequest> idRequests = idGenerationRequest.getIdRequests();
-        List<IdResponse> idResponses = new LinkedList<>();
+	/**
+	 * Loads id format from MDMS or DB depending on {@code idformat.from.mdms}.
+	 */
+	String loadIdFormat(IdRequest idRequest, RequestInfo requestInfo) throws Exception {
+		if (idFormatFromMdms) {
+			return mdmsService.getIdFormat(requestInfo, idRequest);
+		}
+		return getIdFormatfromDB(idRequest);
+	}
 
-        IdGenerationResponse idGenerationResponse = new IdGenerationResponse();
+	/**
+	 * Hook after format resolution succeeds (no-op in production).
+	 */
+	void afterIdFormatLoaded(RequestInfo requestInfo, IdRequest idRequest, String idFormat) {
+		// extension point kept empty for production; exercised in unit tests
+	}
 
-        for (IdRequest idRequest : idRequests) {
-            List<String> generatedId = generateIdFromIdRequest(idRequest, requestInfo);
-            for (String ListOfIds : generatedId) {
-                IdResponse idResponse = new IdResponse();
-                idResponse.setId(ListOfIds);
-                idResponses.add(idResponse);
-            }
-            idGenerationResponse.setIdResponses(idResponses);
-        }
-        idGenerationResponse.setResponseInfo(responseInfoFactory.createResponseInfoFromRequestInfo(requestInfo, true));
+	/**
+	 * Handles errors after a partial format result; throws when format is still blank.
+	 */
+	void handleIdFormatResolveException(Exception ex, String resolvedFormat) {
+		if (!StringUtils.hasText(resolvedFormat)) {
+			throw new CustomException("ID_NOT_FOUND",
+					"No Format is available in the MDMS for the given name and tenant");
+		}
+		log.error("Format returned NULL from both MDMS and DB", ex);
+	}
 
-        return idGenerationResponse;
+	/**
+	 * Retrieves the id format from the {@code id_generator} table, with a fallback query by id name only.
+	 *
+	 * @param idRequest id generation input containing id name and tenant
+	 * @return format from DB, or null when not found or on SQL error
+	 */
+	private String getIdFormatfromDB(IdRequest idRequest) {
+		String idFormat = null;
+		try {
+			String idName = idRequest.getIdName();
+			String tenantId = idRequest.getTenantId();
 
-    }
+			String rs = jdbcTemplate.queryForObject(ID_FORMAT_BY_NAME_AND_TENANT_QUERY, String.class, idName, tenantId);
+			if (StringUtils.hasText(rs)) {
+				idFormat = rs;
+			} else {
+				rs = jdbcTemplate.queryForObject(ID_FORMAT_BY_NAME_QUERY, String.class, idName);
+				if (StringUtils.hasText(rs)) {
+					idFormat = rs;
+				}
+			}
+		} catch (Exception ex) {
+			log.error("SQL error while trying to retrive format from DB", ex);
+		}
+		return idFormat;
+	}
 
-    ;
+	/**
+	 * Builds formatted ids from a template by resolving placeholders (seq, fy, cy, city, random).
+	 *
+	 * @param idRequest            id generation input
+	 * @param requestInfo          API request metadata
+	 * @param autoCreateNewSeqFlag whether missing DB sequences may be auto-created for named formats
+	 * @return list of formatted id strings (size = requested count)
+	 * @throws Exception propagated from placeholder resolution
+	 */
+	private List<String> getFormattedId(IdRequest idRequest, RequestInfo requestInfo, boolean autoCreateNewSeqFlag)
+			throws Exception {
+		String idFormat = applyTenantPlaceholders(idRequest);
+		List<String> matchList = extractPlaceholders(idFormat);
+		Integer count = getCount(idRequest);
+		FormatBuildContext context = new FormatBuildContext();
+		String idFormatTemplate = idFormat;
+		List<String> idFormatList = new LinkedList<>();
 
-    /**
-     * Description : This method to generate id
-     *
-     * @param idRequest
-     * @param requestInfo
-     * @return generatedId
-     * @throws Exception
-     */
-    private List generateIdFromIdRequest(IdRequest idRequest, RequestInfo requestInfo) throws Exception {
+		for (int i = 0; i < count; i++) {
+			idFormat = idFormatTemplate;
+			for (String attributeName : matchList) {
+				idFormat = resolvePlaceholder(idFormat, attributeName, context, requestInfo, idRequest,
+						autoCreateNewSeqFlag, i);
+			}
+			idFormatList.add(idFormat);
+		}
+		return idFormatList;
+	}
 
-        List<String> generatedId = new LinkedList<>();
-        boolean autoCreateNewSeqFlag = false;
-        if (!StringUtils.isEmpty(idRequest.getIdName()))
-        {
-            // If IDName is specified then check if it is defined in MDMS
-            String idFormat = getIdFormatFinal(idRequest, requestInfo);
+	/** Mutable placeholder state reused while formatting multiple ids from one template. */
+	private static final class FormatBuildContext {
+		private final HashMap<String, List<String>> sequences = new HashMap<>();
+		private String cityName;
+	}
 
-            // If the idname is defined then the format should be used
-            // else fallback to the format in the request itself
-            if (!StringUtils.isEmpty(idFormat)){
-                idRequest.setFormat(idFormat);
-                autoCreateNewSeqFlag=true;
-            }else if(StringUtils.isEmpty(idFormat)){
-                autoCreateNewSeqFlag=false;
-            }
-        }
+	/** Replaces {@code [tenantid]} / {@code [tenant_id]} tokens before other placeholders run. */
+	private String applyTenantPlaceholders(IdRequest idRequest) {
+		String idFormat = idRequest.getFormat();
+		try {
+			if (StringUtils.hasText(idFormat.trim()) && StringUtils.hasText(idRequest.getTenantId())) {
+				idFormat = idFormat.replace("[tenantid]", idRequest.getTenantId());
+				idFormat = idFormat.replace("[tenant_id]", idRequest.getTenantId().replace(".", "_"));
+				idFormat = idFormat.replace("[TENANT_ID]", idRequest.getTenantId().replace(".", "_").toUpperCase());
+			}
+		} catch (Exception ex) {
+			if (!StringUtils.hasText(idFormat)) {
+				throw new CustomException("IDGEN_FORMAT_ERROR", "Blank format is not allowed");
+			}
+		}
+		return idFormat;
+	}
 
-        if (StringUtils.isEmpty(idRequest.getFormat()))
-            throw new CustomException("ID_NOT_FOUND",
-                    "No Format is available in the MDMS for the given name and tenant");
+	/** Collects placeholder names inside {@code [...]} from the format string. */
+	private static List<String> extractPlaceholders(String idFormat) {
+		List<String> matchList = new ArrayList<>();
+		Matcher regExpMatcher = PLACEHOLDER_PATTERN.matcher(idFormat);
+		while (regExpMatcher.find()) {
+			matchList.add(regExpMatcher.group(1));
+		}
+		return matchList;
+	}
 
-        return getFormattedId(idRequest, requestInfo,autoCreateNewSeqFlag);
-    }
+	/** Resolves one placeholder token (seq / fy / cy / city / random) in the format string. */
+	private String resolvePlaceholder(String idFormat, String attributeName, FormatBuildContext context,
+			RequestInfo requestInfo, IdRequest idRequest, boolean autoCreateNewSeqFlag, int index) throws Exception {
+		String token = "[" + attributeName + "]";
+		if (attributeName.length() >= 3 && attributeName.substring(0, 3).equalsIgnoreCase("seq")) {
+			if (!context.sequences.containsKey(attributeName)) {
+				context.sequences.put(attributeName,
+						generateSequenceNumber(attributeName, idRequest, autoCreateNewSeqFlag));
+			}
+			return idFormat.replace(token, context.sequences.get(attributeName).get(index));
+		}
+		if (attributeName.length() >= 2 && attributeName.substring(0, 2).equalsIgnoreCase("fy")) {
+			return idFormat.replace(token, generateFinancialYearDateFormat(attributeName));
+		}
+		if (attributeName.length() >= 2 && attributeName.substring(0, 2).equalsIgnoreCase("cy")) {
+			return idFormat.replace(token, generateCurrentYearDateFormat(attributeName));
+		}
+		if (attributeName.length() >= 4 && attributeName.substring(0, 4).equalsIgnoreCase("city")) {
+			if (context.cityName == null) {
+				context.cityName = mdmsService.getCity(requestInfo, idRequest);
+			}
+			return idFormat.replace(token, context.cityName);
+		}
+		return idFormat.replace(token, generateRandomText(attributeName));
+	}
 
+	/**
+	 * Generates the current financial year string from a placeholder pattern (e.g. {@code fy:yyyy-yy}).
+	 *
+	 * @param financialYearFormat placeholder attribute including pattern after {@code :}
+	 * @return financial year string
+	 */
+	private String generateFinancialYearDateFormat(String financialYearFormat) {
+		try {
+			ZonedDateTime now = ZonedDateTime.now(clock);
+			financialYearFormat = financialYearFormat.substring(financialYearFormat.indexOf(':') + 1).trim();
+			String[] financialYearPatternArray = financialYearFormat.split("-");
+			int month = now.getMonthValue();
+			int preYear = 0;
+			int postYear = 0;
 
-    /**
-     * Description : This method to generate Id when format is unknown and select MDMS or DB.
-     *
-     * @param idRequest
-     * @param requestInfo
-     * @return generatedId
-     * @throws Exception
-     */
-    private String getIdFormatFinal(IdRequest idRequest, RequestInfo requestInfo) throws Exception {
+			for (String yearPattern : financialYearPatternArray) {
+				DateTimeFormatter formatter = DateTimeFormatter.ofPattern(yearPattern.trim());
+				String formattedYear = now.format(formatter);
 
-        String idFormat = null;
-        try{
-            if (idFormatFromMDMS == true) {
-                idFormat = mdmsService.getIdFormat(requestInfo, idRequest); //from MDMS
-            } else {
-                idFormat = getIdFormatfromDB(idRequest, requestInfo); //from DB
-            }
-        }catch(Exception ex){
-            if(StringUtils.isEmpty(idFormat)){
-                throw new CustomException("ID_NOT_FOUND",
-                        "No Format is available in the MDMS for the given name and tenant");
-            }
-            log.error("Format returned NULL from both MDMS and DB",ex);
-        }
-        return idFormat;
-    }
+				if (financialYearPatternArray[0].equals(yearPattern)) {
+					if (month > 3) {
+						preYear = Integer.parseInt(formattedYear);
+					} else {
+						preYear = Integer.parseInt(formattedYear) - 1;
+					}
+				} else if (month > 3) {
+					postYear = Integer.parseInt(formattedYear) + 1;
+				} else {
+					postYear = Integer.parseInt(formattedYear);
+				}
+			}
+			return preYear + "-" + postYear;
+		} catch (Exception e) {
+			throw new CustomException("INVALID_FORMAT",
+					"Error while generating financial year in provided format. Given format invalid.");
+		}
+	}
 
-    /**
-     * Description : This method to retrieve Id format from DB
-     *
-     * @param idRequest
-     * @param requestInfo
-     * @return idFormat
-     * @throws Exception
-     */
-    private String getIdFormatfromDB(IdRequest idRequest, RequestInfo requestInfo) throws Exception {
-        // connection and prepared statement
+	/**
+	 * Generates the current calendar year/date string from a placeholder pattern (e.g. {@code cy:yyyy}).
+	 *
+	 * @param dateFormat placeholder attribute including pattern after {@code :}
+	 * @return formatted date/year string
+	 */
+	private String generateCurrentYearDateFormat(String dateFormat) {
+		try {
+			ZonedDateTime now = ZonedDateTime.now(clock.withZone(resolveTimeZone()));
+			dateFormat = dateFormat.trim();
+			dateFormat = dateFormat.substring(dateFormat.indexOf(':') + 1).trim();
+			DateTimeFormatter formatter = DateTimeFormatter.ofPattern(dateFormat.trim());
+			return now.format(formatter);
+		} catch (Exception e) {
+			throw new CustomException("INVALID_FORMAT",
+					"Error while generating current year in provided format. Given format invalid.");
+		}
+	}
 
-        String idFormat = null;
-        try {
-            String idName = idRequest.getIdName();
-            String tenantId = idRequest.getTenantId();
-            // select the id format from the id generation table
-            StringBuffer idSelectQuery = new StringBuffer();
-            idSelectQuery.append("SELECT format FROM id_generator ").append(" WHERE idname=? and tenantid=?");
+	private ZoneId resolveTimeZone() {
+		return TimeZone.getTimeZone(propertiesManager.getTimeZone()).toZoneId();
+	}
 
-           String rs = jdbcTemplate.queryForObject(idSelectQuery.toString(),new Object[]{idName,tenantId}, String.class);
-            if (!StringUtils.isEmpty(rs)) {
-                idFormat = rs;
-            } else {
-                // querying for the id format with idname
-                StringBuffer idNameQuery = new StringBuffer();
-                idNameQuery.append("SELECT format FROM id_generator ").append(" WHERE idname=?");
-                 rs = jdbcTemplate.queryForObject(idSelectQuery.toString(),new Object[]{idName}, String.class);
-                if (!StringUtils.isEmpty(rs))
-                    idFormat = rs;
-            }
-        } catch (Exception ex){
-            log.error("SQL error while trying to retrive format from DB",ex);
-        }
-        return idFormat;
-    }
+	/**
+	 * Generates random alphabetic text for a format token, optionally with length {@code {n}} in the regex.
+	 *
+	 * @param regex format token / regex descriptor
+	 * @return random text of configured length
+	 */
+	private String generateRandomText(String regex) {
+		int length = 2;
+		try {
+			Pattern.compile(regex);
+		} catch (Exception e) {
+			throw new CustomException("INVALID_REGEX", "Random text could not be generated. Invalid regex provided.");
+		}
+		Matcher matcher = RANDOM_LENGTH_PATTERN.matcher(regex);
+		if (matcher.find()) {
+			length = Integer.parseInt(matcher.group(1));
+		}
+		StringBuilder stringBuilder = new StringBuilder();
+		for (int i = 0; i < length; i++) {
+			stringBuilder.append(SECURE_RANDOM.nextInt(25));
+		}
+		return stringBuilder.substring(0, length);
+	}
 
-    /**
-     * Description : This method to generate Id when format is known
-     *
-     * @param idRequest
-     * @param requestInfo
-     * @return formattedId
-     * @throws Exception
-     */
+	/**
+	 * Returns the requested id count, defaulting to {@link #DEFAULT_COUNT} when unset.
+	 *
+	 * @param idRequest id generation input
+	 * @return number of ids to generate
+	 */
+	private Integer getCount(IdRequest idRequest) {
+		return idRequest.getCount() == null ? DEFAULT_COUNT : idRequest.getCount();
+	}
 
-    private List getFormattedId(IdRequest idRequest, RequestInfo requestInfo, boolean autoCreateNewSeqFlag) throws Exception {
-        List<String> idFormatList = new LinkedList();
-        String idFormat = idRequest.getFormat();
+	/**
+	 * Creates a PostgreSQL sequence when auto-create is enabled and the sequence is missing.
+	 *
+	 * @param sequenceName sequence identifier used in format templates
+	 */
+	private void createSequenceInDb(String sequenceName) {
+		String query = "CREATE SEQUENCE " + sequenceName;
+		try {
+			jdbcTemplate.execute(query);
+		} catch (Exception ex) {
+			log.error("Error creating new sequence", ex);
+		}
+	}
 
-        try{
-            if (!StringUtils.isEmpty(idFormat.trim()) && !StringUtils.isEmpty(idRequest.getTenantId())) {
-                idFormat = idFormat.replace("[tenantid]", idRequest.getTenantId());
-                idFormat = idFormat.replace("[tenant_id]", idRequest.getTenantId().replace(".", "_"));
-                idFormat = idFormat.replace("[TENANT_ID]", idRequest.getTenantId().replace(".", "_").toUpperCase());
-            }
-        }catch (Exception ex){
-            if (StringUtils.isEmpty(idFormat)) {
-                throw new CustomException("IDGEN_FORMAT_ERROR", "Blank format is not allowed");
-            }
-        }
+	/**
+	 * Fetches formatted sequence values from the database, with optional auto-creation on missing sequences.
+	 *
+	 * @param sequenceName         sequence identifier from the format template
+	 * @param idRequest            id generation input (count drives batch size)
+	 * @param autoCreateNewSeqFlag whether this named format allows sequence auto-creation
+	 * @return zero-padded sequence values
+	 * @throws Exception on SQL or policy errors
+	 */
+	private List<String> generateSequenceNumber(String sequenceName, IdRequest idRequest, boolean autoCreateNewSeqFlag)
+			throws Exception {
+		Integer count = getCount(idRequest);
+		List<String> sequenceList = new LinkedList<>();
+		String sequenceSql = "SELECT NEXTVAL ('" + sequenceName + "') FROM GENERATE_SERIES(1,?)";
+		try {
+			sequenceList = jdbcTemplate.queryForList(sequenceSql, String.class, count);
+		} catch (BadSqlGrammarException ex) {
+			if ("42P01".equals(ex.getSQLException().getSQLState())) {
+				try {
+					if (shouldAutoCreateMissingSequence(sequenceList.isEmpty(), autoCreateNewSeqFlag, autoCreateNewSeq)) {
+						createSequenceInDb(sequenceName);
+						sequenceList = jdbcTemplate.queryForList(sequenceSql, String.class, count);
+					} else if (isDisallowedMissingSequence(sequenceList.isEmpty(), autoCreateNewSeqFlag)) {
+						throw new CustomException("SEQ_DOES_NOT_EXIST", "auto creation of seq is not allowed in DB");
+					}
+				} catch (CustomException e) {
+					throw e;
+				} catch (Exception e) {
+					throw new CustomException("ERROR_CREATING_SEQ", "Error occurred while auto creating seq in DB");
+				}
+			} else {
+				throw new CustomException("SEQ_NUMBER_ERROR", "Error in retrieving seq number from DB");
+			}
+		} catch (CustomException ex) {
+			throw ex;
+		} catch (Exception ex) {
+			log.error("Error retrieving seq number from DB", ex);
+			throw new CustomException("SEQ_NUMBER_ERROR", "Error retrieving seq number from existing seq in DB");
+		}
+		List<String> sequenceLists = new LinkedList<>();
+		for (String seqId : sequenceList) {
+			sequenceLists.add(String.format("%06d", Integer.parseInt(seqId)));
+		}
+		return sequenceLists;
+	}
 
-        List<String> matchList = new ArrayList<String>();
+	private static boolean shouldAutoCreateMissingSequence(boolean sequenceEmpty, boolean autoCreateNewSeqFlag,
+			boolean autoCreateNewSeqEnabled) {
+		return sequenceEmpty && autoCreateNewSeqFlag && autoCreateNewSeqEnabled;
+	}
 
-        Pattern regExpPattern = Pattern.compile("\\[(.*?)\\]");
-        Matcher regExpMatcher = regExpPattern.matcher(idFormat);
-
-        Integer count = getCount(idRequest);
-
-        while (regExpMatcher.find()) {// Finds Matching Pattern in String
-            matchList.add(regExpMatcher.group(1));// Fetching Group from String
-        }
-
-        HashMap<String, List<String>> sequences = new HashMap<>();
-        String idFormatTemplate = idFormat;
-        String cityName = null;
-
-        for (int i = 0; i < count; i++) {
-            idFormat = idFormatTemplate;
-
-            for (String attributeName : matchList) {
-
-                if (attributeName.substring(0, 3).equalsIgnoreCase("seq")) {
-                    if (!sequences.containsKey(attributeName)) {
-                        sequences.put(attributeName, generateSequenceNumber(attributeName, requestInfo, idRequest,autoCreateNewSeqFlag));
-                    }
-					idFormat = idFormat.replace("[" + attributeName + "]", sequences.get(attributeName).get(i));
-                } else if (attributeName.substring(0, 2).equalsIgnoreCase("fy")) {
-                    idFormat = idFormat.replace("[" + attributeName + "]",
-                            generateFinancialYearDateFormat(attributeName, requestInfo));
-                } else if (attributeName.substring(0, 2).equalsIgnoreCase("cy")) {
-                    idFormat = idFormat.replace("[" + attributeName + "]",
-                            generateCurrentYearDateFormat(attributeName, requestInfo));
-                } else if (attributeName.substring(0, 4).equalsIgnoreCase("city")) {
-                    if (cityName == null) {
-                        cityName = mdmsService.getCity(requestInfo, idRequest);
-                    }
-                    idFormat = idFormat.replace("[" + attributeName + "]", cityName);
-                } else {
-                    idFormat = idFormat.replace("[" + attributeName + "]", generateRandomText(attributeName, requestInfo));
-                }
-            }
-            idFormatList.add(idFormat);
-        }
-
-        return idFormatList;
-    }
-
-    /**
-     * Description : This method to generate current financial year in given
-     * format
-     *
-     * @param requestInfo
-     * @return formattedDate
-     */
-    private String generateFinancialYearDateFormat(String financialYearFormat, RequestInfo requestInfo) {
-        try {
-
-            Date date = new Date();
-            financialYearFormat = financialYearFormat.substring(financialYearFormat.indexOf(":") + 1);
-            financialYearFormat = financialYearFormat.trim();
-            String currentFinancialYear = null;
-            String[] financialYearPatternArray;
-            financialYearPatternArray = financialYearFormat.split("-");
-            int month = Calendar.getInstance().get(Calendar.MONTH) + 1;
-            int preYear = 0;
-            int postYear = 0;
-
-            for (String yearPattern : financialYearPatternArray) {
-
-                String formattedYear = null;
-                SimpleDateFormat formatter = new SimpleDateFormat(yearPattern.trim());
-                formattedYear = formatter.format(date);
-
-                if (financialYearPatternArray[0] == yearPattern) {
-                    if (month > 3) {
-                        preYear = Integer.valueOf(formattedYear);
-                    } else {
-                        preYear = Integer.valueOf(formattedYear) - 1;
-                    }
-                } else {
-                    if (month > 3) {
-                        postYear = Integer.valueOf(formattedYear) + 1;
-                    } else {
-                        postYear = Integer.valueOf(formattedYear);
-                    }
-                }
-            }
-            currentFinancialYear = preYear + "-" + postYear;
-            return currentFinancialYear;
-
-        } catch (Exception e) {
-
-            throw new CustomException("INVALID_FORMAT", "Error while generating financial year in provided format. Given format invalid.");
-            //throw new InvalidIDFormatException(propertiesManager.getInvalidIdFormat(), requestInfo);
-
-        }
-    }
-
-    /**
-     * Description : This method to generate current year date in given format
-     *
-     * @param dateFormat
-     * @param requestInfo
-     * @return formattedDate
-     */
-    private String generateCurrentYearDateFormat(String dateFormat, RequestInfo requestInfo) {
-        try {
-
-            Date date = new Date();
-            dateFormat = dateFormat.trim();
-            dateFormat = dateFormat.substring(dateFormat.indexOf(":") + 1);
-            dateFormat = dateFormat.trim();
-            SimpleDateFormat formatter = new SimpleDateFormat(dateFormat.trim());
-            formatter.setTimeZone(TimeZone.getTimeZone(propertiesManager.getTimeZone()));
-            String formattedDate = formatter.format(date);
-            return formattedDate;
-
-        } catch (Exception e) {
-
-            throw new CustomException("INVALID_FORMAT", "Error while generating current year in provided format. Given format invalid.");
-            //throw new InvalidIDFormatException(propertiesManager.getInvalidIdFormat(), requestInfo);
-
-        }
-    }
-
-    /**
-     * Description : This method to generate random text
-     *
-     * @param regex
-     * @param requestInfo
-     * @return randomTxt
-     */
-    private String generateRandomText(String regex, RequestInfo requestInfo) {
-        Random random = new Random();
-        List<String> matchList = new ArrayList<String>();
-        int length = 2;// default digits length
-        try {
-            Pattern.compile(regex);
-        } catch (Exception e) {
-            throw new CustomException("INVALID_REGEX", "Random text could not be generated. Invalid regex provided.");
-            //throw new InvalidIDFormatException(propertiesManager.getInvalidIdFormat(), requestInfo);
-        }
-        Matcher matcher = Pattern.compile("\\{(.*?)\\}").matcher(regex);
-        while (matcher.find()) {
-            matchList.add(matcher.group(1));
-        }
-        if (matchList.size() > 0) {
-            length = Integer.parseInt(matchList.get(0));
-        }
-        StringBuilder stringBuilder = new StringBuilder();
-        for (int i = 0; i < length; i++) {
-            stringBuilder.append(random.nextInt(25));
-        }
-        String randomTxt = stringBuilder.toString();
-        randomTxt = randomTxt.substring(0, length);
-        return randomTxt;
-    }
-
-    /**
-     * Description : This method to set default count value
-     *
-     * @param idRequest
-     * @return count
-     */
-    private Integer getCount(IdRequest idRequest) {
-        Integer count;
-        if (idRequest.getCount() == null) {
-            count = defaultCount;
-        } else {
-            count = idRequest.getCount();
-        }
-        return count;
-    }
-
-    /**
-     * Description : This method to generate sequence in DB
-     *
-     * @param sequenceName
-     */
-
-    private void createSequenceInDb(String sequenceName) throws Exception {
-
-        StringBuilder query = new StringBuilder("CREATE SEQUENCE ");
-        try {
-            query = query.append(sequenceName);
-            jdbcTemplate.execute(query.toString());
-        }catch (Exception ex){
-            log.error("Error creating new sequence",ex);
-        }
-    }
-
-    /**
-     * Description : This method to generate sequence number
-     *
-     * @param sequenceName
-     * @param requestInfo
-     * @return seqNumber
-     */
-    private List<String> generateSequenceNumber(String sequenceName, RequestInfo requestInfo, IdRequest idRequest,boolean autoCreateNewSeqFlag) throws Exception {
-        Integer count = getCount(idRequest);
-        List<String> sequenceList = new LinkedList<>();
-        List<String> sequenceLists = new LinkedList<>();
-        // To generate a block of seq numbers
-
-        String sequenceSql = "SELECT NEXTVAL ('" + sequenceName + "') FROM GENERATE_SERIES(1,?)";
-        try {
-            sequenceList = jdbcTemplate.queryForList(sequenceSql, new Object[]{count}, String.class);
-        } catch (BadSqlGrammarException ex) {
-            if (ex.getSQLException().getSQLState().equals("42P01")){
-                try{
-                    if (sequenceList.isEmpty() && autoCreateNewSeqFlag && autoCreateNewSeq){
-                        createSequenceInDb(sequenceName);
-                        sequenceList = jdbcTemplate.queryForList(sequenceSql, new Object[]{count}, String.class);
-                    }
-                    else if(sequenceList.isEmpty() && !autoCreateNewSeqFlag)
-                        throw new CustomException("SEQ_DOES_NOT_EXIST","auto creation of seq is not allowed in DB");
-                }catch(Exception e) {
-                    throw new CustomException("ERROR_CREATING_SEQ","Error occurred while auto creating seq in DB");
-                }
-            }else{
-                throw new CustomException("SEQ_NUMBER_ERROR","Error in retrieving seq number from DB");
-            }
-        } catch (Exception ex) {
-            log.error("Error retrieving seq number from DB",ex);
-            throw new CustomException("SEQ_NUMBER_ERROR","Error retrieving seq number from existing seq in DB");
-        }
-        for (String seqId : sequenceList) {
-            String seqNumber = String.format("%06d", Integer.parseInt(seqId)).toString();
-            sequenceLists.add(seqNumber.toString());
-        }
-        return sequenceLists;
-    }
+	private static boolean isDisallowedMissingSequence(boolean sequenceEmpty, boolean autoCreateNewSeqFlag) {
+		return sequenceEmpty && !autoCreateNewSeqFlag;
+	}
 
 }

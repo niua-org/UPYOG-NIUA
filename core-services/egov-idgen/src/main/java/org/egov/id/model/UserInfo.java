@@ -48,8 +48,8 @@ public class UserInfo {
 
 	@JsonProperty("primaryrole")
 	@NotNull
-	private List<Role> primaryrole = new ArrayList<Role>();
+	private List<Role> primaryrole = new ArrayList<>();
 
 	@JsonProperty("additionalroles")
-	private List<TenantRole> additionalroles = new ArrayList<TenantRole>();
+	private List<TenantRole> additionalroles = new ArrayList<>();
 }
