@@ -28,7 +28,4 @@ public class AddressRequestV2 {
     @JsonProperty("uuid")
     String uuid;
 
-    @JsonProperty("addressId")
-    String addressId;
-
 }

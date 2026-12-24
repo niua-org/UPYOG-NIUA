@@ -252,14 +252,15 @@ public class UserIdentityResolutionService {
         }
         if (existingUuids.size() == 1) {
             org.upyog.cdwm.web.models.user.User existing = fetchUserByUuid(requestInfo, existingUuids.get(0), stateLevelTenant);
-            if (existing != null) {
-                if (StringUtils.hasText(applicant.getNameOfApplicant())
-                        && !normalizeName(applicant.getNameOfApplicant()).equals(normalizeName(existing.getName()))) {
-                    throw new CustomException("USER_NAME_MISMATCH",
-                            "Existing user name does not match applicant name for the given mobileNumber");
-                }
-                return existing;
+            if (existing == null) {
+                throw new CustomException("USER_NOT_FOUND", "User not found for uuid: " + existingUuids.get(0));
             }
+            if (!StringUtils.hasText(applicant.getNameOfApplicant())
+                    || !normalizeName(applicant.getNameOfApplicant()).equals(normalizeName(existing.getName()))) {
+                throw new CustomException("USER_NAME_MISMATCH",
+                        "Existing user name does not match applicant name for the given mobileNumber");
+            }
+            return existing;
         }
         return userService.createUserHandler(requestInfo, applicant, detail.getAddressDetail(), stateLevelTenant);
     }

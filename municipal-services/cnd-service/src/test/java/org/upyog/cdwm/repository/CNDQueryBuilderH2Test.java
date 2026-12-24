@@ -40,13 +40,12 @@ class CNDQueryBuilderH2Test {
                     "vehicle_id VARCHAR(64), vendor_id VARCHAR(64), pickup_date DATE, " +
                     "completed_on TIMESTAMP, applicant_mobile_number VARCHAR(50), " +
                     "created_by VARCHAR(64), last_modified_by VARCHAR(64), " +
-                    "created_time BIGINT, last_modified_time BIGINT, created_by_usertype VARCHAR(50), " +
-                    "user_uuid VARCHAR(64), address_id BIGINT, alternate_mobile_no VARCHAR(50))");
+                    "created_time BIGINT, last_modified_time BIGINT, created_by_usertype VARCHAR(50))");
 
             jdbcTemplate.update(
                     "INSERT INTO ug_cnd_application_details (application_id, tenant_id, application_number, " +
-                    "applicant_detail_id, user_uuid, address_id, alternate_mobile_no, created_time) " +
-                    "VALUES ('app-1', 'pb.amritsar', 'CND-001', 'app-det-1', 'uuid-123', 42, 'enc-alt', 1000)");
+                    "applicant_detail_id, address_detail_id, created_time) " +
+                    "VALUES ('app-1', 'pb.amritsar', 'CND-001', 'uuid-123', '42', 1000)");
 
             CNDConfiguration config = new CNDConfiguration() {
                 @Override
@@ -80,7 +79,6 @@ class CNDQueryBuilderH2Test {
             assertEquals(1, results.size());
             assertEquals("uuid-123", results.get(0).getUserUuid());
             assertEquals(42L, results.get(0).getAddressId());
-            assertEquals("enc-alt", results.get(0).getAlternateMobileNo());
         } finally {
             db.shutdown();
         }

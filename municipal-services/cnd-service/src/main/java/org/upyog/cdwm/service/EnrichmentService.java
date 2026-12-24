@@ -95,10 +95,16 @@ public class EnrichmentService {
                 CNDStatus.valueOf(cndApplicationDetails.getApplicationStatus()).name());
         cndApplicationDetails.setAuditDetails(auditDetails);
         cndApplicationDetails.setTenantId(cndApplicationDetails.getTenantId());
-        cndApplicationDetails.getApplicantDetail().setApplicationId(applicationId);
-        cndApplicationDetails.getApplicantDetail().setAuditDetails(auditDetails);
-        cndApplicationDetails.getAddressDetail().setApplicationId(applicationId);
-        cndApplicationDetails.setLocality(cndApplicationDetails.getAddressDetail().getLocality());
+        if (cndApplicationDetails.getApplicantDetail() != null) {
+            cndApplicationDetails.getApplicantDetail().setApplicationId(applicationId);
+            cndApplicationDetails.getApplicantDetail().setAuditDetails(auditDetails);
+        }
+        if (cndApplicationDetails.getAddressDetail() != null) {
+            cndApplicationDetails.getAddressDetail().setApplicationId(applicationId);
+        }
+        if (cndApplicationDetails.getAddressDetail() != null) {
+            cndApplicationDetails.setLocality(cndApplicationDetails.getAddressDetail().getLocality());
+        }
         cndApplicationDetails.setApplicantMobileNumber(cndApplicationDetails.getApplicantDetail().getMobileNumber());
         cndApplicationDetails.setCreatedByUserType(requestInfo.getUserInfo().getType());
     }

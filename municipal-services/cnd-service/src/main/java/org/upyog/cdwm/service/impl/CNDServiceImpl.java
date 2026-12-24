@@ -148,8 +148,14 @@ public class CNDServiceImpl implements CNDService {
     @Override
     public List<CNDApplicationDetail> getCNDApplicationDetails(RequestInfo requestInfo,
                                                                CNDServiceSearchCriteria cndServiceSearchCriteria) {
+        return fetchAndScopeApplications(requestInfo, cndServiceSearchCriteria, false);
+    }
+
+    private List<CNDApplicationDetail> fetchAndScopeApplications(RequestInfo requestInfo,
+                                                                 CNDServiceSearchCriteria cndServiceSearchCriteria,
+                                                                 boolean includeFullDetails) {
         if (requestInfo == null || requestInfo.getUserInfo() == null) {
-            throw new CustomException("UNAUTHORIZED", "Authentication required");
+            throw new CustomException(CNDConstants.ERR_UNAUTHORIZED, "Authentication required");
         }
         org.egov.common.contract.request.User caller = requestInfo.getUserInfo();
         cndServiceSearchCriteria.setUserUuids(null);
@@ -160,10 +166,10 @@ public class CNDServiceImpl implements CNDService {
 
         if (CNDConstants.CITIZEN.equalsIgnoreCase(caller.getType()) || !hasNonCitizenRole) {
             if (!org.springframework.util.StringUtils.hasText(caller.getUuid())) {
-                throw new CustomException("INVALID_USER_UUID", "Citizen UUID is required");
+                throw new CustomException(CNDConstants.ERR_INVALID_USER_UUID, "Citizen UUID is required");
             }
             if (org.springframework.util.StringUtils.hasText(cndServiceSearchCriteria.getMobileNumber())) {
-                throw new CustomException("UNAUTHORIZED_SEARCH", "Citizen cannot search by mobile number");
+                throw new CustomException(CNDConstants.ERR_UNAUTHORIZED_SEARCH, "Citizen cannot search by mobile number");
             }
             cndServiceSearchCriteria.setUserUuids(Collections.singletonList(caller.getUuid()));
         } else if ("EMPLOYEE".equalsIgnoreCase(caller.getType())) {
@@ -178,12 +184,12 @@ public class CNDServiceImpl implements CNDService {
                 cndServiceSearchCriteria.setMobileNumber(null);
             }
         } else {
-            throw new CustomException("UNAUTHORIZED_SEARCH", "Unsupported user type for search");
+            throw new CustomException(CNDConstants.ERR_UNAUTHORIZED_SEARCH, "Unsupported user type for search");
         }
         List<CNDApplicationDetail> applications = cndApplicationRepository.getCNDApplicationDetail(cndServiceSearchCriteria);
 
         // Enrich only if isUserDetailRequired is true
-        if (!CollectionUtils.isEmpty(applications) && Boolean.TRUE.equals(cndServiceSearchCriteria.getIsUserDetailRequired())) {
+        if (!CollectionUtils.isEmpty(applications) && includeFullDetails) {
             log.info("Enriching CND applications with user, address, waste, and document details for applications: {}", applications);
 
             // Fetch waste, document and deposit center details
@@ -201,6 +207,7 @@ public class CNDServiceImpl implements CNDService {
             Map<String, List<FacilityCenterDetail>> facilityByAppId = facilityCenterDetails.stream()
                     .collect(Collectors.groupingBy(FacilityCenterDetail::getApplicationId));
 
+            Map<String, User> userCache = new HashMap<>();
             // Enrich each application with waste, document, user, and address details
             for (CNDApplicationDetail application : applications) {
                 application.setWasteTypeDetails(wasteByAppId.getOrDefault(application.getApplicationId(), Collections.emptyList()));
@@ -211,7 +218,8 @@ public class CNDServiceImpl implements CNDService {
                     application.setFacilityCenterDetail(facilityDetails.get(0));
                 }
                 
-				User user = userService.getUser(application.getApplicantDetailId(), application.getAddressDetailId() ,application.getTenantId(), requestInfo);
+				User user = userCache.computeIfAbsent(application.getApplicantDetailId(),
+						uuid -> userService.getUser(uuid, application.getAddressDetailId(), application.getTenantId(), requestInfo));
 				application.setApplicantDetail(userService.convertUserToApplicantDetail(user));
 				application.setAddressDetail(userService.convertUserAddressToAddressDetail(user.getAddresses()));
 				if (application.getApplicantDetail() != null) {
@@ -317,13 +325,11 @@ public class CNDServiceImpl implements CNDService {
 	@Override
 	public List<CNDApplicationDetail> getCNDApplicationDetailsWithFullInfo(RequestInfo requestInfo,
 			CNDServiceSearchCriteria cndServiceSearchCriteria) {
-		cndServiceSearchCriteria.setIsUserDetailRequired(true);
-		List<CNDApplicationDetail> applications = getCNDApplicationDetails(requestInfo, cndServiceSearchCriteria);
+		List<CNDApplicationDetail> applications = fetchAndScopeApplications(requestInfo, cndServiceSearchCriteria, true);
 		if (CollectionUtils.isEmpty(applications)) {
 			return applications;
 		}
 		enrichAddressesAndDecrypt(requestInfo, applications);
-		applications.forEach(app -> app.setApplicantDetail(null));
 		return applications;
 	}
 
@@ -432,7 +438,7 @@ public class CNDServiceImpl implements CNDService {
 
 		CNDApplicationDetail requestDetail = cndApplicationRequest.getCndApplication();
 		if (requestDetail == null || !org.springframework.util.StringUtils.hasText(requestDetail.getApplicationNumber())) {
-			throw new CustomException("INVALID_BOOKING_CODE",
+			throw new CustomException(CNDConstants.ERR_INVALID_BOOKING_CODE,
 					"Application no not valid. Failed to update application status");
 		}
 		String applicationNumber = requestDetail.getApplicationNumber();
@@ -441,7 +447,7 @@ public class CNDServiceImpl implements CNDService {
 		// Fetch existing application details
 		if (paymentRequest == null) {
 			if (requestDetail.getWorkflow() == null) {
-				throw new CustomException("INVALID_APPLICATION", "Workflow is mandatory for updating application");
+				throw new CustomException(CNDConstants.ERR_INVALID_APPLICATION, "Workflow is mandatory for updating application");
 			}
 			org.egov.common.contract.request.User caller = cndApplicationRequest.getRequestInfo() != null
 					? cndApplicationRequest.getRequestInfo().getUserInfo()
@@ -450,7 +456,7 @@ public class CNDServiceImpl implements CNDService {
 					&& caller.getRoles().stream()
 							.anyMatch(r -> r != null && r.getCode() != null && !CNDConstants.CITIZEN.equalsIgnoreCase(r.getCode()));
 			if (caller == null || !"EMPLOYEE".equalsIgnoreCase(caller.getType()) || !hasNonCitizenRole) {
-				throw new CustomException("UNAUTHORIZED_UPDATE",
+				throw new CustomException(CNDConstants.ERR_UNAUTHORIZED_UPDATE,
 						"Only EMPLOYEE callers with a non-CITIZEN role can update CND application status");
 			}
 		}

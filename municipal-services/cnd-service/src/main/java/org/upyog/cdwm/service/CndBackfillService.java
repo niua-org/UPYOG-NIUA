@@ -72,10 +72,12 @@ public class CndBackfillService {
                 if (!StringUtils.hasText(userUuid) && StringUtils.hasText(mobileNumber)) {
                     List<String> uuids = identityResolutionService.fetchUserUuidsByMobile(
                             requestInfo, mobileNumber, tenantId);
-                    if (!uuids.isEmpty()) {
+                    if (uuids.size() == 1) {
                         userUuid = uuids.get(0);
+                    } else if (uuids.size() > 1) {
+                        log.warn("Multiple users found for applicationId={}, skipping ambiguous mobile match", applicationId);
                     } else if (config.isUserAutoCreate()) {
-                        log.info("User auto-create enabled for applicationId={}, mobile={}", applicationId, mobileNumber);
+                        log.info("User auto-create enabled for applicationId={}", applicationId);
                     }
                 }
                 if (addressId == null && config.isAddressAutoCreate() && StringUtils.hasText(userUuid)) {

@@ -13,7 +13,9 @@ public class CndBackfillQueryBuilder {
 
     private static final String BASE_SELECT =
             "SELECT application_id, tenant_id, application_number, applicant_mobile_number, " +
-            "applicant_detail_id AS user_uuid, CAST(address_detail_id AS BIGINT) AS address_id, created_by " +
+            "applicant_detail_id AS user_uuid, " +
+            "CASE WHEN address_detail_id ~ '^[0-9]+$' THEN CAST(address_detail_id AS BIGINT) END AS address_id, " +
+            "created_by " +
             "FROM ug_cnd_application_details " +
             "WHERE (applicant_detail_id IS NULL OR address_detail_id IS NULL)";
 

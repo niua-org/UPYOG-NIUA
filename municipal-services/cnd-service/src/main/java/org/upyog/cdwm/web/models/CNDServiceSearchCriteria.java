@@ -10,7 +10,7 @@ import java.util.List;
 @Getter
 @Setter
 @Builder
-@ToString
+@ToString(of = {"tenantId", "status", "applicationNumber", "locality", "offset", "limit"})
 public class CNDServiceSearchCriteria {
     @JsonProperty("tenantId")
     private String tenantId;

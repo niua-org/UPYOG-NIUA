@@ -1,5 +1,8 @@
 package org.upyog.cdwm.constants;
 
+/**
+ * Shared constants, role codes, encryption types, and error codes for {@code cnd-service}.
+ */
 public class CNDConstants {
 
 	private CNDConstants() {
