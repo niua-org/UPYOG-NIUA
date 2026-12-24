@@ -62,7 +62,7 @@ public class TpBackfillQueryBuilder {
      * @return the legacy applicant SQL query
      */
     public String getLegacyApplicantQuery() {
-        return "SELECT name, mobile_number, email_id FROM public.upyog_rs_tree_pruning_applicant_details WHERE booking_id = ? LIMIT 1";
+        return "SELECT name, mobile_number, email_id FROM public.upyog_rs_tree_pruning_applicant_details_archive WHERE booking_id = ? LIMIT 1";
     }
 
     /**
@@ -75,8 +75,8 @@ public class TpBackfillQueryBuilder {
                 "addr.landmark, addr.city, addr.city_code, addr.locality, addr.locality_code, addr.pincode, " +
                 "b.latitude, b.longitude " +
                 "FROM public.upyog_rs_tree_pruning_booking_detail b " +
-                "JOIN public.upyog_rs_tree_pruning_applicant_details a ON a.booking_id = b.booking_id " +
-                "JOIN public.upyog_rs_tree_pruning_address_details addr ON addr.applicant_id = a.applicant_id " +
+                "JOIN public.upyog_rs_tree_pruning_applicant_details_archive a ON a.booking_id = b.booking_id " +
+                "JOIN public.upyog_rs_tree_pruning_address_details_archive addr ON addr.applicant_id = a.applicant_id " +
                 "WHERE b.booking_id = ? LIMIT 1";
     }
 }
