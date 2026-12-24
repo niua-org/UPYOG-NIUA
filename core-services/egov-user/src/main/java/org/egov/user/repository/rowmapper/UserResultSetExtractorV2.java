@@ -225,9 +225,30 @@ public class UserResultSetExtractorV2 implements ResultSetExtractor<List<User>> 
         } else {
             address.setStatus(UserConstants.ADDRESS_ACTIVE_STATUS);
         }
+        // Deserialize extensible JSONB address metadata if present in the joined result set
+        if (hasColumn(rs, "addr_additional_info")) {
+            address.setAdditionalInfo(deserializeJson(rs.getString("addr_additional_info")));
+        }
 
         return address;
 
+    }
+
+    /**
+     * Deserializes a raw JSON string from a JSONB column into an arbitrary object hierarchy.
+     *
+     * @param json raw JSON string
+     * @return deserialized {@link Object}, or {@code null} if blank or invalid JSON
+     */
+    private Object deserializeJson(String json) {
+        if (StringUtils.isBlank(json)) return null;
+        try {
+            ObjectMapper mapper = this.objectMapper != null ? this.objectMapper : new ObjectMapper();
+            return mapper.readValue(json, Object.class);
+        } catch (Exception e) {
+            log.warn("[USER-EXTRACTOR] Could not deserialize addr_additional_info: {}", e.getMessage());
+            return null;
+        }
     }
 
     private boolean hasColumn(ResultSet rs, String columnName) throws SQLException {

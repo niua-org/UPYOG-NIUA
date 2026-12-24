@@ -11,6 +11,9 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+/**
+ * Email message payload containing recipients, subject, body, and attachment details.
+ */
 @Setter
 @Getter
 @NoArgsConstructor

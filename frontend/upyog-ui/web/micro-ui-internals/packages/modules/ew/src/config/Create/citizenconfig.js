@@ -43,65 +43,76 @@ export const citizenConfig =
             "body": [
                 {
                     "route": "owner-details",
-                    "component": "EWASTEOwnerInfo",
+                    "component": "ApplicantDetails",
                     "withoutLabel": true,
-                    "key": "ownerKey",
+                    "key": "owner",
                     "type": "component",
                     "isMandatory": true,
                     "hideInEmployee": true,
-                    "nextStep": "pincode",
+                    "nextStep": "address",
                     "texts": {
+                        "header": "EWASTE_TITLE_OWNER_DETAILS",
                         "submitBarLabel": "EWASTE_COMMON_NEXT",
-                    }
+                    },
+                    "labels": {
+                        "applicantName": "EWASTE_APPLICANT_NAME",
+                        "mobileNumber": "EWASTE_MOBILE_NUMBER",
+                        "alternateNumber": "EWASTE_ALT_MOBILE_NUMBER",
+                        "emailId": "EWASTE_EMAIL_ID",
+                    },
+                    "disableFields": {
+                        "applicantName": true,
+                        "mobileNumber": true,
+                        "alternateNumber": false,
+                        "emailId": false,
+                    },
+                    "timeLine": [
+                        {
+                            "currentStep": 3,
+                            "actions": "EWASTE_TITLE_OWNER_DETAILS",
+                        }
+                    ],
                 },
             ],
         },
 
         {
             "head": "EWASTE_LOCATION_DETAILS",
-            "body":
-                [
-                    {
-                        "route": "pincode",
-                        "component": "EWASTESelectPincode",
-                        "texts": {
-
-                            "submitBarLabel": "EWASTE_COMMON_NEXT",
-                            "skipText": "CORE_COMMON_SKIP_CONTINUE",
-                        },
-                        "withoutLabel": true,
-                        "key": "address",
-                        "nextStep": "address",
-                        "type": "component",
+            "body": [
+                {
+                    "route": "address",
+                    "component": "UserAddressDetails",
+                    "withoutLabel": true,
+                    "key": "address",
+                    "type": "component",
+                    "isMandatory": true,
+                    "nextStep": null,
+                    "texts": {
+                        "header": "EWASTE_LOCATION_DETAILS",
+                        "submitBarLabel": "EWASTE_COMMON_NEXT",
                     },
-
-                    {
-                        "route": "address",
-                        "component": "EWASTESelectAddress",
-                        "withoutLabel": true,
-                        "texts": {
-
-                            "submitBarLabel": "EWASTE_COMMON_NEXT",
-                        },
-                        "key": "address",
-                        "nextStep": "street",
-                        "isMandatory": true,
-                        "type": "component",
+                    "labels": {
+                        "houseNo": "EWASTE_HOUSE_NO",
+                        "houseName": "EWASTE_HOUSE_NAME",
+                        "streetName": "EWASTE_STREET_NAME",
+                        "addressLine1": "EWASTE_ADDRESS_LINE1",
+                        "addressLine2": "EWASTE_ADDRESS_LINE2",
+                        "landmark": "EWASTE_LANDMARK",
+                        "city": "MYCITY_CODE_LABEL",
+                        "locality": "EWASTE_LOCALITY",
+                        "pincode": "EW_PINCODE",
                     },
-
-                    {
-                        "type": "component",
-                        "route": "street",
-                        "component": "EWASTECitizenAddress",
-                        "key": "address",
-                        "withoutLabel": true,
-                        "texts": {
-                            "submitBarLabel": "EWASTE_COMMON_NEXT",
-                        },
-                        "nextStep": null,
+                    "requiredFields": {
+                        "landmark": false,
+                        "addressLine2": false,
                     },
-
-
-                ],
+                    "timeLine": [
+                        {
+                            "currentStep": 4,
+                            "actions": "EWASTE_LOCATION_DETAILS",
+                        }
+                    ],
+                },
+            ],
         },
     ];

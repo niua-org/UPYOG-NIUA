@@ -50,7 +50,7 @@ export const EWSearch = {
    * @returns {Promise<Object>} Single application details
    */
   application: async (tenantId, filters = {}) => {
-    const response = await EwService.search({ tenantId, filters });
+    const response = await EwService.detailSearch({ tenantId, filters });
     return response.EwasteApplication[0];
   },
 
@@ -94,13 +94,16 @@ export const EWSearch = {
         title: "EW_ADDRESS_DETAILS",
         asSectionHeader: true,
         values: [
+          { title: "EWASTE_HOUSE_NO", value: response?.address?.doorNo },
+          { title: "EWASTE_HOUSE_NAME", value: response?.address?.buildingName },
+          { title: "EWASTE_STREET_NAME", value: response?.address?.street },
+          { title: "EWASTE_ADDRESS_LINE1", value: response?.address?.addressLine1 },
+          { title: "EWASTE_ADDRESS_LINE2", value: response?.address?.addressLine2 },
+          { title: "EW_CITY", value: response?.address?.city ? t(response.address.city) : null },
+          { title: "EWASTE_LOCALITY", value: response?.address?.locality?.code ? t(response.address.locality.code) : null },
+          { title: "COMMON_WARD", value: response?.address?.ward },
           { title: "EW_PINCODE", value: response?.address?.pincode },
-          { title: "EW_CITY", value: response?.address?.city },
-          { title: "EW_DOOR_NO", value: response?.address?.doorNo },
-          { title: "EW_STREET", value: response?.address?.street },
-          { title: "EW_ADDRESS_LINE_1", value: response?.address?.addressLine1 },
-          { title: "EW_ADDRESS_LINE_2", value: response?.address?.addressLine2 },
-          { title: "EW_BUILDING_NAME", value: response?.address?.buildingName },
+          { title: "EWASTE_LANDMARK", value: response?.address?.landmark },
         ],
       },
       {

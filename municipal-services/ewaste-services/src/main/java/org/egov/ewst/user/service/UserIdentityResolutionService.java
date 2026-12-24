@@ -388,7 +388,7 @@ public class UserIdentityResolutionService {
         if (StringUtils.isBlank(userUuid)) {
             return;
         }
-        List<AddressV2> addresses = searchAddresses(requestInfo, addressId, userUuid, tenantId, null);
+        List<AddressV2> addresses = searchAddresses(requestInfo, addressId, userUuid, toStateTenant(tenantId), null);
         if (CollectionUtils.isEmpty(addresses)) {
             throw new CustomException(EwasteConstants.ADDRESS_OWNERSHIP_ERROR,
                     "Provided addressId does not belong to the resolved userUuid");
@@ -442,7 +442,7 @@ public class UserIdentityResolutionService {
             return Collections.emptyList();
         }
         String stateTenantId = toStateTenant(tenantId);
-        List<User> users = searchUsers(requestInfo, mobileNumber, null, null, stateTenantId);
+        List<User> users = searchUsers(requestInfo, stateTenantId, mobileNumber, null, null);
         if (users == null || users.isEmpty()) {
             return Collections.emptyList();
         }

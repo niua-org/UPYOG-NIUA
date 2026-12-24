@@ -84,6 +84,7 @@ class EscalationControllerTest {
                 .andExpect(MockMvcResultMatchers.status().isOk())
                 .andExpect(MockMvcResultMatchers.content().contentType("application/json"))
                 .andExpect(MockMvcResultMatchers.content().string("[]"));
+        verify(this.escalationService).escalateApplicationsTest((RequestInfo) any(), eq("Business Service"));
     }
 }
 

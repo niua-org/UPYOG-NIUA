@@ -5,8 +5,10 @@ import static org.springframework.util.CollectionUtils.isEmpty;
 import java.util.*;
 import java.util.stream.Collectors;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
+import org.egov.tracer.model.CustomException;
 import org.egov.user.domain.model.Address;
 import org.egov.user.domain.model.AddressSearchCriteria;
 import org.egov.user.domain.model.enums.AddressType;
@@ -14,6 +16,7 @@ import org.egov.user.domain.service.utils.UserConstants;
 import org.egov.user.repository.builder.AddressQueryBuilder;
 import org.egov.user.repository.rowmapper.AddressRowMapper;
 import org.egov.user.repository.rowmapper.AddressRowMapperV2;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -37,12 +40,23 @@ public class AddressRepository {
     private NamedParameterJdbcTemplate namedParameterJdbcTemplate;
     private JdbcTemplate jdbcTemplate;
     private AddressQueryBuilder addressQueryBuilder;
+    private ObjectMapper objectMapper;
 
+    /**
+     * Primary constructor injecting JDBC templates, query builder, and {@link ObjectMapper}.
+     *
+     * @param namedParameterJdbcTemplate named-parameter JDBC template
+     * @param jdbcTemplate               standard JDBC template
+     * @param addressQueryBuilder        query builder for {@code eg_user_address}
+     * @param objectMapper               Jackson mapper for serializing/deserializing {@code additionalInfo}
+     */
+    @Autowired
     public AddressRepository(NamedParameterJdbcTemplate namedParameterJdbcTemplate, JdbcTemplate jdbcTemplate,
-                             AddressQueryBuilder addressQueryBuilder) {
+                             AddressQueryBuilder addressQueryBuilder, ObjectMapper objectMapper) {
         this.namedParameterJdbcTemplate = namedParameterJdbcTemplate;
         this.jdbcTemplate = jdbcTemplate;
-        this.addressQueryBuilder =  addressQueryBuilder;
+        this.addressQueryBuilder = addressQueryBuilder;
+        this.objectMapper = objectMapper != null ? objectMapper : new ObjectMapper();
     }
 
     /**
@@ -289,6 +303,8 @@ public class AddressRepository {
         addressInputs.put("latitude", address.getLatitude());
         addressInputs.put("longitude", address.getLongitude());
         addressInputs.put("filestore_id", address.getFilestoreId());
+        // Serialize extensible additionalInfo object as JSON for JSONB column storage
+        addressInputs.put("additional_info", serializeJson(address.getAdditionalInfo()));
 
         try {
             String query = AddressQueryBuilder.INSERT_ADDRESS_BYUSERID_V2;
@@ -365,6 +381,8 @@ public class AddressRepository {
         params.put("latitude", address.getLatitude());
         params.put("longitude", address.getLongitude());
         params.put("filestore_id", address.getFilestoreId());
+        // Serialize extensible additionalInfo object as JSON for JSONB column storage
+        params.put("additional_info", serializeJson(address.getAdditionalInfo()));
         params.put("lastmodifieddate", new Date());
         params.put("lastmodifiedby", userId);
 
@@ -390,7 +408,7 @@ public class AddressRepository {
         log.debug("Query: {}", queryStr);
         log.debug("Prepared Statement Values: {}", preparedStatementValues);
 
-        List<Address> addresses = jdbcTemplate.query(queryStr, preparedStatementValues.toArray(), new AddressRowMapperV2());
+        List<Address> addresses = jdbcTemplate.query(queryStr, preparedStatementValues.toArray(), new AddressRowMapperV2(objectMapper));
 
         return addresses;
     }
@@ -405,16 +423,26 @@ public class AddressRepository {
     public void updateExistingAddressesV2(List<Address> addresses, Long userId, String tenantId) {
         if (addresses == null || addresses.isEmpty()) return;
 
-        // Fetch existing addresses from DB for the user
-        List<Address> dbAddresses = find(userId, tenantId);
+        // Fetch existing active V2 addresses from DB (including V2 fields and additionalInfo)
+        AddressSearchCriteria criteria = AddressSearchCriteria.builder()
+                .userId(userId)
+                .tenantId(tenantId)
+                .status(UserConstants.ADDRESS_ACTIVE_STATUS)
+                .build();
+        List<Address> dbAddresses = getAddressV2(criteria);
         Map<String, Address> dbAddressMap = dbAddresses.stream()
-                .collect(Collectors.toMap(a -> a.getType().name(), a -> a));
+                .filter(a -> a.getType() != null)
+                .collect(Collectors.toMap(a -> a.getType().name(), a -> a, (a, b) -> a));
         // Iterate through payload addresses and compare with existing ones
         for (Address payloadAddress : addresses) {
             if (payloadAddress == null || payloadAddress.getType() == null) continue;
 
             String addressType = payloadAddress.getType().name();
             Address dbAddress = dbAddressMap.get(addressType);
+
+            if (dbAddress != null && payloadAddress.getAdditionalInfo() == null) {
+                payloadAddress.setAdditionalInfo(dbAddress.getAdditionalInfo());
+            }
 
             if (dbAddress != null && !isAddressSame(payloadAddress, dbAddress)) {
                 // Mark existing address as inactive
@@ -457,7 +485,26 @@ public class AddressRepository {
                 Objects.equals(a1.getPinCode(), a2.getPinCode()) &&
                 Objects.equals(a1.getCity(), a2.getCity()) &&
                 Objects.equals(a1.getType(), a2.getType()) &&
-                Objects.equals(a1.getTenantId(), a2.getTenantId());
+                Objects.equals(a1.getTenantId(), a2.getTenantId()) &&
+                Objects.equals(a1.getAdditionalInfo(), a2.getAdditionalInfo());
+    }
+
+    /**
+     * Validates and serializes an arbitrary object into a JSON string for JSONB column storage.
+     *
+     * @param obj object to serialize
+     * @return JSON string representation, or {@code null} if {@code obj} is null
+     * @throws CustomException if validation or serialization fails
+     */
+    private String serializeJson(Object obj) {
+        if (obj == null) return null;
+        Address.validateAdditionalInfo(obj);
+        try {
+            return objectMapper.writeValueAsString(obj);
+        } catch (Exception e) {
+            log.error("[ADDRESS-REPO] Could not serialize additionalInfo: {}", e.getMessage());
+            throw new CustomException("INVALID_ADDITIONAL_INFO", "Invalid additionalInfo payload: " + e.getMessage());
+        }
     }
 
 }

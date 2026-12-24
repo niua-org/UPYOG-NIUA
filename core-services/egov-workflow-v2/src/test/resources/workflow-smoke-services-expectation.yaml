@@ -1,0 +1,4 @@
+# Mirrors core-smoke-tests/services.yaml entry for egov-workflow-v2 (offline contract check).
+name: egov-workflow-v2
+basePath: /egov-workflow-v2
+readPath: /egov-wf/process/_search

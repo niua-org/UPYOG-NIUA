@@ -43,6 +43,9 @@ package org.upyog.tp.web.models.events;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
 
+/**
+ * Lifecycle status of a user notification {@link Event} (active, cancelled, or expired).
+ */
 public enum Status {
 	ACTIVE("ACTIVE"), INACTIVE("INACTIVE"), CANCELLED("CANCELLED");
 

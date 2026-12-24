@@ -9,6 +9,9 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+/**
+ * MDMS tax head master definition specifying billing category, service, and GL codes.
+ */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
