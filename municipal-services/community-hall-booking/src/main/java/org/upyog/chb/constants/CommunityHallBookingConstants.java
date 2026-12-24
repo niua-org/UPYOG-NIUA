@@ -183,4 +183,16 @@ public class CommunityHallBookingConstants {
 	
 	public static final String MESSAGE_TEXT = "MESSAGE_TEXT";
 
+	// egov-user v2 & address resolution constants (aligned with ewaste-services)
+	public static final String ADDRESS_TYPE_OTHER = "OTHER";
+	public static final String ADDRESS_STATUS_ACTIVE = "active";
+	public static final String ADDRESS_STATUS_INACTIVE = "inactive";
+	public static final String DUPLICATE_ADDRESS_CODE = "DUPLICATE_ADDRESS";
+	public static final String CALLER_UNAUTHORIZED = "CHB_CALLER_UNAUTHORIZED";
+	public static final String USER_UUID_REQUIRED = "CHB_USER_UUID_REQUIRED";
+	public static final String USER_CREATE_FAILED = "CHB_USER_CREATE_FAILED";
+	public static final String USER_NAME_CONFLICT = "CHB_USER_NAME_CONFLICT";
+	public static final String ADDRESS_CREATE_FAILED = "CHB_ADDRESS_CREATE_FAILED";
+	public static final String ADDRESS_OWNERSHIP_ERROR = "CHB_ADDRESS_OWNERSHIP_ERROR";
+
 }

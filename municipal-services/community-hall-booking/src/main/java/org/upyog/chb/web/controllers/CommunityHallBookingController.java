@@ -202,6 +202,29 @@ public class CommunityHallBookingController {
 				.responseInfo(info).build();
 		return new ResponseEntity<>(response, HttpStatus.OK);
 	}
+
+	/**
+	 * Performs a detailed search for a community hall booking by {@code bookingNo} or {@code bookingIds},
+	 * enriching citizen identity, address, and decrypted applicant/bank details.
+	 *
+	 * @param requestInfoWrapper request metadata wrapper
+	 * @param criteria            booking search criteria requiring {@code bookingNo} or {@code bookingIds}
+	 * @return response containing detailed booking record(s)
+	 */
+	@RequestMapping(value = "/v1/_detailsearch", method = RequestMethod.POST)
+	public ResponseEntity<CommunityHallBookingResponse> v1DetailSearchCommunityHallBooking(
+			@Valid @RequestBody RequestInfoWrapper requestInfoWrapper,
+			@Valid @ModelAttribute VenueBookingSearchCriteria criteria) {
+		List<VenueBookingDetail> applications = bookingService.getBookingDetailsFull(criteria,
+				requestInfoWrapper.getRequestInfo());
+		ResponseInfo info = CommunityHallBookingUtil.createReponseInfo(requestInfoWrapper.getRequestInfo(),
+				CommunityHallBookingConstants.COMMUNITY_HALL_BOOKING_LIST, StatusEnum.SUCCESSFUL);
+		CommunityHallBookingResponse response = CommunityHallBookingResponse.builder()
+				.venueBookingApplication(applications)
+				.responseInfo(info)
+				.build();
+		return new ResponseEntity<>(response, HttpStatus.OK);
+	}
 	
 	/**
 	 * Searches for available community hall slots and returns slot availability.
