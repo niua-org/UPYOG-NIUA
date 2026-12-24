@@ -10,7 +10,7 @@ import java.util.List;
 @Getter
 @Setter
 @Builder
-@ToString
+@ToString(of = {"tenantId", "status", "applicationNumber", "locality", "offset", "limit"})
 public class CNDServiceSearchCriteria {
     @JsonProperty("tenantId")
     private String tenantId;
@@ -26,6 +26,9 @@ public class CNDServiceSearchCriteria {
     
     @JsonProperty("locality")
     private String locality;
+
+    @JsonProperty("localityCodes")
+    private List<String> localityCodes;
 
     @JsonProperty("offset")
     private Integer offset;
@@ -47,18 +50,24 @@ public class CNDServiceSearchCriteria {
     @JsonIgnore
     private List<String> createdBy;
 
+    @JsonProperty("userUuids")
+    @JsonIgnore
+    private List<String> userUuids;
+
     @JsonProperty("isUserDetailRequired")
     private Boolean isUserDetailRequired = false; // default value is false
 
     public boolean isEmpty() {
         return (this.tenantId == null && this.status == null && this.applicationNumber == null
                 && this.mobileNumber == null
-                && this.fromDate == null && this.toDate == null && this.createdBy==null);
+                && this.fromDate == null && this.toDate == null && this.createdBy == null
+                && this.userUuids == null);
     }
 
     public boolean tenantIdOnly() {
         return (this.tenantId != null && this.status == null && this.applicationNumber == null
                 && this.mobileNumber == null
-                && this.fromDate == null && this.toDate == null && this.createdBy==null);
+                && this.fromDate == null && this.toDate == null && this.createdBy == null
+                && this.userUuids == null);
     }
 }

@@ -4,6 +4,7 @@ import java.util.Collections;
 import java.util.List;
 
 import org.springframework.stereotype.Component;
+import org.springframework.util.CollectionUtils;
 import org.springframework.util.ObjectUtils;
 import org.upyog.cdwm.config.CNDConfiguration;
 import org.upyog.cdwm.web.models.CNDServiceSearchCriteria;
@@ -11,10 +12,13 @@ import org.upyog.cdwm.web.models.CNDServiceSearchCriteria;
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
+/**
+ * SQL query builder for CND application, waste, document, and facility center searches.
+ */
 @Component
 public class CNDServiceQueryBuilder {
 
-    private static final String TENANT_ID_LIKE_CLAUSE = " ucad.tenant_id LIKE ? ";
+    private static final String TENANT_ID_LIKE_CLAUSE = " ucad.tenant_id = ? ";
     private static final String APPLICATION_STATUS_CLAUSE = " ucad.application_status = ? ";
     private static final String APPLICANT_MOBILE_NUMBER_CLAUSE = " ucad.applicant_mobile_number = ? ";
     private static final String LOCALITY_CLAUSE = " ucad.locality = ? ";
@@ -31,28 +35,12 @@ public class CNDServiceQueryBuilder {
     
     private static final String CND_APPLICATION_DETAILS_QUERY_WITH_PROFILE =
     	    "SELECT ucad.application_id, application_number, application_type, vehicle_type, locality, type_of_construction, deposit_centre_details, " +
-    	    "applicant_detail_id, requested_pickup_date, application_status, additional_details, house_area, " +
+    	    "requested_pickup_date, application_status, additional_details, house_area, " +
     	    "construction_from_date, construction_to_date, property_type, total_waste_quantity, no_of_trips, ucad.vehicle_id, " +
     	    "vendor_id, pickup_date, completed_on, ucad.created_by, ucad.last_modified_by, ucad.created_time, " +
     	    "ucad.last_modified_time, ucad.tenant_id, ucad.applicant_detail_id, ucad.address_detail_id, " +
 	    "ucad.applicant_mobile_number, created_by_usertype " +
     	    "FROM ug_cnd_application_details ucad";
-
-    private static final String CND_APPLICATION_DETAILS_QUERY =
-            "SELECT ucad.application_id, application_number, application_type, vehicle_type, ucad.locality, type_of_construction, deposit_centre_details, " +
-                    "applicant_detail_id, requested_pickup_date, application_status, additional_details, house_area, " +
-                    "construction_from_date, construction_to_date, property_type, total_waste_quantity, no_of_trips, ucad.vehicle_id, " +
-                    "vendor_id, pickup_date, completed_on, ucad.created_by, ucad.last_modified_by, ucad.created_time, " +
-                    "ucad.last_modified_time, ucad.tenant_id, ucad.applicant_detail_id, ucad.address_detail_id, " +
-                    "ucad.applicant_mobile_number, created_by_usertype, " +
-                    "uad.name_of_applicant, uad.mobile_number, uad.email_id, uad.alternate_mobile_number, " +
-                    "uad.createdby AS applicant_created_by, uad.lastmodifiedby AS applicant_last_modified_by, " +
-                    "uad.createdtime AS applicant_created_time, uad.lastmodifiedtime AS applicant_last_modified_time, " +
-                    "uaddr.house_number, uaddr.address_line_1, uaddr.address_line_2, uaddr.landmark, uaddr.floor_number, " +
-                    "uaddr.city, uaddr.locality, uaddr.pincode, uaddr.address_type " +
-                    "FROM ug_cnd_application_details ucad " +
-                    "LEFT JOIN ug_cnd_applicant_details uad ON ucad.application_id = uad.application_id " +
-                    "LEFT JOIN ug_cnd_address_details uaddr ON ucad.application_id = uaddr.application_id";
 
     private static final String WASTE_DETAIL_SELECT_QUERY =
     	    "SELECT wd.application_id as wasteDetailApplicationId, " +
@@ -102,11 +90,7 @@ public class CNDServiceQueryBuilder {
         
     	StringBuilder query;
     	if (!criteria.isCountCall()) {
-            if (Boolean.TRUE.equals(cndServiceConfiguration.getIsUserProfileEnabled())) {
-                query = new StringBuilder(CND_APPLICATION_DETAILS_QUERY_WITH_PROFILE);
-            } else {
-                query = new StringBuilder(CND_APPLICATION_DETAILS_QUERY);
-            }
+            query = new StringBuilder(CND_APPLICATION_DETAILS_QUERY_WITH_PROFILE);
     	} else {
     	    query = new StringBuilder(APPLICATIONS_COUNT_QUERY);
     	}
@@ -115,7 +99,7 @@ public class CNDServiceQueryBuilder {
         if (!ObjectUtils.isEmpty(criteria.getTenantId())) {
             addClauseIfRequired(query, preparedStmtList);
             query.append(TENANT_ID_LIKE_CLAUSE);
-            preparedStmtList.add("%" + criteria.getTenantId() + "%");
+            preparedStmtList.add(criteria.getTenantId());
         }
         
         if (!ObjectUtils.isEmpty(criteria.getApplicationNumber())) {
@@ -141,30 +125,23 @@ public class CNDServiceQueryBuilder {
             preparedStmtList.add(criteria.getMobileNumber());
         }
         
-        if (!ObjectUtils.isEmpty(criteria.getLocality())) {
+        addLocalityFilter(query, preparedStmtList, criteria);
+
+        if (!CollectionUtils.isEmpty(criteria.getUserUuids())) {
             addClauseIfRequired(query, preparedStmtList);
-            query.append(LOCALITY_CLAUSE);
-            preparedStmtList.add(criteria.getLocality());
+            String placeholders = String.join(",", Collections.nCopies(criteria.getUserUuids().size(), "?"));
+            query.append(" ucad.applicant_detail_id IN (").append(placeholders).append(") ");
+            preparedStmtList.addAll(criteria.getUserUuids());
         }
         
+        addClauseIfRequired(query, preparedStmtList);
+        query.append(APPLICANT_DETAIL_ID_NOT_NULL_CLAUSE);
+
         // If count query, return directly
         if (criteria.isCountCall()) {
             return query.toString();
         }
-        
-        /*
-         * Added at the end to filter results based on user profile setting.
-         * If enabled → fetch records with applicant_detail_id.
-         * If disabled → fetch records without applicant_detail_id.
-         */
-        if (Boolean.TRUE.equals(cndServiceConfiguration.getIsUserProfileEnabled())) {
-            addClauseIfRequired(query, preparedStmtList);
-            query.append(APPLICANT_DETAIL_ID_NOT_NULL_CLAUSE);
-        } else {
-            // If user profile is not enabled, we don't need to filter by applicant UUID
-            addClauseIfRequired(query, preparedStmtList);
-            query.append(APPLICANT_DETAIL_ID_NULL_CLAUSE);
-        }
+
         // Apply pagination for non-count queries
         return addPaginationWrapper(query.toString(), preparedStmtList, criteria);
     }
@@ -196,7 +173,7 @@ public class CNDServiceQueryBuilder {
         if (!ObjectUtils.isEmpty(criteria.getTenantId())) {
             addClauseIfRequired(query, preparedStmtList);
             query.append(TENANT_ID_LIKE_CLAUSE);
-            preparedStmtList.add("%" + criteria.getTenantId() + "%");
+            preparedStmtList.add(criteria.getTenantId());
         }
 
         if (!ObjectUtils.isEmpty(criteria.getStatus())) {
@@ -211,10 +188,13 @@ public class CNDServiceQueryBuilder {
             preparedStmtList.add(criteria.getMobileNumber());
         }
         
-        if (!ObjectUtils.isEmpty(criteria.getLocality())) {
+        addLocalityFilter(query, preparedStmtList, criteria);
+
+        if (!CollectionUtils.isEmpty(criteria.getUserUuids())) {
             addClauseIfRequired(query, preparedStmtList);
-            query.append(LOCALITY_CLAUSE);
-            preparedStmtList.add(criteria.getLocality());
+            String placeholders = String.join(",", Collections.nCopies(criteria.getUserUuids().size(), "?"));
+            query.append(" ucad.applicant_detail_id IN (").append(placeholders).append(") ");
+            preparedStmtList.addAll(criteria.getUserUuids());
         }
 
         return query.toString();
@@ -250,7 +230,7 @@ public class CNDServiceQueryBuilder {
         if (!ObjectUtils.isEmpty(criteria.getTenantId())) {
             addClauseIfRequired(query, preparedStmtList);
             query.append(TENANT_ID_LIKE_CLAUSE);
-            preparedStmtList.add("%" + criteria.getTenantId() + "%");
+            preparedStmtList.add(criteria.getTenantId());
         }
 
         if (!ObjectUtils.isEmpty(criteria.getStatus())) {
@@ -265,10 +245,13 @@ public class CNDServiceQueryBuilder {
             preparedStmtList.add(criteria.getMobileNumber());
         }
         
-        if (!ObjectUtils.isEmpty(criteria.getLocality())) {
+        addLocalityFilter(query, preparedStmtList, criteria);
+
+        if (!CollectionUtils.isEmpty(criteria.getUserUuids())) {
             addClauseIfRequired(query, preparedStmtList);
-            query.append(LOCALITY_CLAUSE);
-            preparedStmtList.add(criteria.getLocality());
+            String placeholders = String.join(",", Collections.nCopies(criteria.getUserUuids().size(), "?"));
+            query.append(" ucad.applicant_detail_id IN (").append(placeholders).append(") ");
+            preparedStmtList.addAll(criteria.getUserUuids());
         }
 
         return query.toString();
@@ -302,7 +285,7 @@ public class CNDServiceQueryBuilder {
         if (!ObjectUtils.isEmpty(criteria.getTenantId())) {
             addClauseIfRequired(query, preparedStmtList);
             query.append(TENANT_ID_LIKE_CLAUSE);
-            preparedStmtList.add("%" + criteria.getTenantId() + "%");
+            preparedStmtList.add(criteria.getTenantId());
         }
 
         if (!ObjectUtils.isEmpty(criteria.getStatus())) {
@@ -317,10 +300,13 @@ public class CNDServiceQueryBuilder {
             preparedStmtList.add(criteria.getMobileNumber());
         }
         
-        if (!ObjectUtils.isEmpty(criteria.getLocality())) {
+        addLocalityFilter(query, preparedStmtList, criteria);
+
+        if (!CollectionUtils.isEmpty(criteria.getUserUuids())) {
             addClauseIfRequired(query, preparedStmtList);
-            query.append(LOCALITY_CLAUSE);
-            preparedStmtList.add(criteria.getLocality());
+            String placeholders = String.join(",", Collections.nCopies(criteria.getUserUuids().size(), "?"));
+            query.append(" ucad.applicant_detail_id IN (").append(placeholders).append(") ");
+            preparedStmtList.addAll(criteria.getUserUuids());
         }
 
         return query.toString();
@@ -333,6 +319,30 @@ public class CNDServiceQueryBuilder {
      * @param query Query string being built
      * @param preparedStmtList List of parameters for prepared statement
      */
+    private void addLocalityFilter(StringBuilder query, List<Object> preparedStmtList, CNDServiceSearchCriteria criteria) {
+        List<String> localities = new java.util.ArrayList<>();
+        if (!ObjectUtils.isEmpty(criteria.getLocalityCodes())) {
+            for (String code : criteria.getLocalityCodes()) {
+                if (org.springframework.util.StringUtils.hasText(code)) {
+                    localities.add(code.trim());
+                }
+            }
+        }
+        if (!ObjectUtils.isEmpty(criteria.getLocality())) {
+            for (String code : criteria.getLocality().split(",")) {
+                if (org.springframework.util.StringUtils.hasText(code)) {
+                    localities.add(code.trim());
+                }
+            }
+        }
+        if (!localities.isEmpty()) {
+            addClauseIfRequired(query, preparedStmtList);
+            String placeholders = localities.stream().map(c -> "?").collect(java.util.stream.Collectors.joining(", "));
+            query.append(" ucad.locality IN (").append(placeholders).append(") ");
+            preparedStmtList.addAll(localities);
+        }
+    }
+
     private void addClauseIfRequired(StringBuilder query, List<Object> preparedStmtList) {
         query.append(preparedStmtList.isEmpty() ? " WHERE " : " AND ");
     }

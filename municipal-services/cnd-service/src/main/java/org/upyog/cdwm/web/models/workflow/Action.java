@@ -21,7 +21,7 @@ import lombok.Setter;
 import lombok.ToString;
 
 /**
- * A Object holds the basic data for c&d applicatio
+ * A Object holds the basic data for C&amp;D application
  */
 
 @Validated

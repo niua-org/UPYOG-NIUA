@@ -18,5 +18,6 @@ public class CNDAddressDetail {
     private String locality;
     private String city;
     private String pinCode;
+    private String streetName;
     private AddressType addressType;
 }
