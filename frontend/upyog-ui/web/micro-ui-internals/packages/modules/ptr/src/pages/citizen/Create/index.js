@@ -14,7 +14,7 @@
  * - Handles multi-step form submissions and navigates to acknowledgment or summary pages.
  */
 
-import { Loader } from "@nudmcdgnpm/digit-ui-react-components";
+import { Loader, Timeline } from "@nudmcdgnpm/digit-ui-react-components";
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
@@ -220,7 +220,7 @@ const handleSubmit = async ({ updateProfileConsent = false } = {}) => {
   }
 
 // Merges common fields configuration with citizen configuration
-  commonFields = commonFields ? commonFields : citizenConfig;
+  commonFields = citizenConfig;
   commonFields.forEach((obj) => {
     config = config.concat(obj.body.filter((a) => !a.hideInCitizen));
   });
@@ -234,6 +234,8 @@ const handleSubmit = async ({ updateProfileConsent = false } = {}) => {
 
 
   return (
+    <React.Fragment>
+    <Timeline config={config} />
     <Routes>
       {config.map((routeObj, index) => {
         const { component, texts, inputs, key } = routeObj;
@@ -253,6 +255,7 @@ const handleSubmit = async ({ updateProfileConsent = false } = {}) => {
       <Route path={`acknowledgement`} element={<PTRAcknowledgement/>} />
       <Route path="*" element={<Navigate to={`${config.indexRoute}`} replace />} />
     </Routes>
+    </React.Fragment>
   );
 };
 

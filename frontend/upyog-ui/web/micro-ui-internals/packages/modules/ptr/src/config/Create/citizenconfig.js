@@ -47,7 +47,11 @@ export const citizenConfig =
                     "isMandatory": true,
                     "texts": {
                         "submitBarLabel": "PTR_COMMON_NEXT",
-                    }
+                    },
+                    "timeLine":[{
+                        "currentStep":1,
+                        "actions":"ES_TITILE_OWNER_DETAILS"
+                    }]
                 },
             ],
         },
@@ -66,7 +70,11 @@ export const citizenConfig =
                     "nextStep": "address",
                     "texts": {
                         "submitBarLabel": "PTR_COMMON_NEXT",
-                    }
+                    },
+                    "timeLine":[{
+                        "currentStep":2,
+                        "actions":"ES_TITILE_PET_DETAILS"
+                    }]
                 },
             ],
         },
@@ -86,6 +94,12 @@ export const citizenConfig =
                         "nextStep": "documents",
                         "isMandatory": true,
                         "type": "component",
+                        "timeLine": [
+                        {
+                            "currentStep": 3,
+                            "actions": "PTR_LOCATION_DETAILS",
+                        }
+                    ],
                     },
                 ],
         },
@@ -104,6 +118,10 @@ export const citizenConfig =
                     "texts": {
                         "submitBarLabel": "PTR_COMMON_NEXT",
                     },
+                    "timeLine":[{
+                        "currentStep":4,
+                        "actions":"ES_TITILE_DOCUMENT_DETAILS"
+                    }]
 
                 }
             ],

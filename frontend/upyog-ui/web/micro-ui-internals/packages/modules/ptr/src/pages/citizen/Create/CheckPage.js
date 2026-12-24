@@ -27,7 +27,6 @@ import {
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { checkForNA } from "../../../utils";
-import Timeline from "../../../components/PTRTimeline";
 
 const ActionButton = ({ jumpTo }) => {
   const { t } = useTranslation();
@@ -69,7 +68,6 @@ const CheckPage = ({ onSubmit, value = {}, isSubmitting = false }) => {
 
   return (
     <React.Fragment>
-     {<Timeline currentStep={5}/>}
     <Card>
       <CardHeader>{t("PTR_CHECK_YOUR_DETAILS")}</CardHeader>
       <div>
