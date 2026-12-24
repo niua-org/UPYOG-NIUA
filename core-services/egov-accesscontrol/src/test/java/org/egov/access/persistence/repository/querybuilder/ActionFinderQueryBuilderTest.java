@@ -1,14 +1,13 @@
 package org.egov.access.persistence.repository.querybuilder;
 
-import static org.junit.Assert.assertArrayEquals;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.Arrays;
 import java.util.Collections;
 
 import org.egov.access.domain.criteria.ActionSearchCriteria;
 import org.junit.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
 public class ActionFinderQueryBuilderTest {
 
@@ -25,9 +24,9 @@ public class ActionFinderQueryBuilderTest {
 		ActionFinderQueryBuilder builder = new ActionFinderQueryBuilder(criteria);
 
 		String expectedQuery = BASE_QUERY + " WHERE ra.tenantid = ? AND ra.rolecode in (?,?) ORDER BY a.name";
-		
-		assertEquals(expectedQuery, builder.build());
-		assertArrayEquals(new Object[] { "ap.public", "CITIZEN", "EMPLOYEE" }, builder.getParameters());
+
+		assertThat(builder.build()).isEqualTo(expectedQuery);
+		assertThat(builder.getParameters()).containsExactly("ap.public", "CITIZEN", "EMPLOYEE");
 	}
 
 	@Test
@@ -37,9 +36,9 @@ public class ActionFinderQueryBuilderTest {
 		ActionFinderQueryBuilder builder = new ActionFinderQueryBuilder(criteria);
 
 		String expectedQuery = BASE_QUERY + " WHERE ra.rolecode in (?) ORDER BY a.name";
-		
-		assertEquals(expectedQuery, builder.build());
-		assertArrayEquals(new Object[] { "CITIZEN" }, builder.getParameters());
+
+		assertThat(builder.build()).isEqualTo(expectedQuery);
+		assertThat(builder.getParameters()).containsExactly("CITIZEN");
 	}
 
 	@Test
@@ -48,9 +47,9 @@ public class ActionFinderQueryBuilderTest {
 		ActionFinderQueryBuilder builder = new ActionFinderQueryBuilder(criteria);
 
 		String expectedQuery = BASE_QUERY + " WHERE ra.tenantid = ? ORDER BY a.name";
-		
-		assertEquals(expectedQuery, builder.build());
-		assertArrayEquals(new Object[] { "ap.public" }, builder.getParameters());
+
+		assertThat(builder.build()).isEqualTo(expectedQuery);
+		assertThat(builder.getParameters()).containsExactly("ap.public");
 	}
 
 	@Test
@@ -59,20 +58,50 @@ public class ActionFinderQueryBuilderTest {
 		ActionFinderQueryBuilder builder = new ActionFinderQueryBuilder(criteria);
 
 		String expectedQuery = BASE_QUERY + " ORDER BY a.name";
-		
-		assertEquals(expectedQuery, builder.build());
-		assertArrayEquals(new Object[0], builder.getParameters());
+
+		assertThat(builder.build()).isEqualTo(expectedQuery);
+		assertThat(builder.getParameters()).isEmpty();
 	}
 
+	@Test
+	public void shouldFilterRoleCodesReturnsFalseWhenCriteriaNull() {
+		ActionFinderQueryBuilder builder = new ActionFinderQueryBuilder(ActionSearchCriteria.builder().build());
+		ReflectionTestUtils.setField(builder, "criteria", null);
+		assertThat((Boolean) ReflectionTestUtils.invokeMethod(builder, "shouldFilterRoleCodes")).isFalse();
+	}
+
+	@Test
+	public void testQueryWhenRoleCodesEmpty() {
+		ActionSearchCriteria criteria = ActionSearchCriteria.builder().tenantId("ap.public")
+				.roleCodes(Collections.emptyList()).build();
+		ActionFinderQueryBuilder builder = new ActionFinderQueryBuilder(criteria);
+		assertThat(builder.build()).isEqualTo(BASE_QUERY + " WHERE ra.tenantid = ? ORDER BY a.name");
+	}
+
+	@Test
+	public void testQueryWhenRoleCodesNull() {
+		ActionSearchCriteria criteria = ActionSearchCriteria.builder().tenantId("ap.public").roleCodes(null).build();
+		ActionFinderQueryBuilder builder = new ActionFinderQueryBuilder(criteria);
+		assertThat(builder.build()).isEqualTo(BASE_QUERY + " WHERE ra.tenantid = ? ORDER BY a.name");
+	}
+
+	@Test
+	public void testQueryIgnoresBlankTenantId() {
+		ActionSearchCriteria criteria = ActionSearchCriteria.builder().tenantId("").roleCodes(Collections.singletonList("CITIZEN"))
+				.build();
+		ActionFinderQueryBuilder builder = new ActionFinderQueryBuilder(criteria);
+		assertThat(builder.build()).isEqualTo(BASE_QUERY + " WHERE ra.rolecode in (?) ORDER BY a.name");
+	}
+
+	@Test
 	public void testCriteriaValuesNeverAlterQueryStructure() {
 		ActionSearchCriteria criteria = ActionSearchCriteria.builder().tenantId("x' OR '1'='1' -- ")
 				.roleCodes(Collections.singletonList("x') UNION SELECT 1 -- ")).build();
 		ActionFinderQueryBuilder builder = new ActionFinderQueryBuilder(criteria);
 
 		String query = builder.build();
-		assertFalse(query.contains("OR '1'='1'"));
-		assertFalse(query.contains("UNION"));
-		assertArrayEquals(new Object[] { "x' OR '1'='1' -- ", "x') UNION SELECT 1 -- " }, builder.getParameters());
+		assertThat(query).doesNotContain("OR '1'='1'").doesNotContain("UNION");
+		assertThat(builder.getParameters()).containsExactly("x' OR '1'='1' -- ", "x') UNION SELECT 1 -- ");
 	}
 
 }

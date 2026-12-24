@@ -26,6 +26,9 @@ import java.io.UnsupportedEncodingException;
 import java.util.*;
 import java.util.stream.Collectors;
 
+/**
+ * Action service for the access-control (org.egov.access.domain.service).
+ */
 @Service
 @Slf4j
 public class ActionService {
@@ -43,18 +46,24 @@ public class ActionService {
 		this.mdmsRepository = mdmsRepository;
 	}
 
+	/**
+	 * Loads actions matching the supplied JDBC search criteria.
+	 */
 	public List<Action> getActions(ActionSearchCriteria actionSearchCriteria) {
+		log.debug("getActions tenantId={} roleCodes={}", actionSearchCriteria.getTenantId(),
+				actionSearchCriteria.getRoleCodes());
 		ActionFinderQueryBuilder queryBuilder = new ActionFinderQueryBuilder(actionSearchCriteria);
-		return (List<Action>) (List<?>) repository.run(queryBuilder, new ActionRowMapper());
+		return repository.run(queryBuilder, new ActionRowMapper());
 	}
 
 	public ActionValidation validate(ValidateActionCriteria criteria) {
 		ValidateActionQueryBuilder queryBuilder = new ValidateActionQueryBuilder(criteria);
-		return (ActionValidation) repository.run(queryBuilder, new ActionValidationRowMapper()).get(0);
+		return repository.run(queryBuilder, new ActionValidationRowMapper()).get(0);
 	}
 
 	public List<Action> createAction(ActionRequest actionRequest) {
-
+		log.debug("createAction tenantId={} actionCount={}", actionRequest.getTenantId(),
+				actionRequest.getActions() == null ? 0 : actionRequest.getActions().size());
 		return actionRepository.createAction(actionRequest);
 	}
 
@@ -84,8 +93,10 @@ public class ActionService {
 		return actionRepository.getAllActions(actionRequest);
 		
 	}
-	public List<Action> getAllMDMSActions(final ActionRequest actionRequest) throws JSONException, UnsupportedEncodingException{
-        
+	public List<Action> getAllMDMSActions(final ActionRequest actionRequest)
+			throws JSONException, UnsupportedEncodingException {
+		log.debug("getAllMDMSActions tenantId={} roleCodeCount={}", actionRequest.getTenantId(),
+				actionRequest.getRoleCodes() == null ? 0 : actionRequest.getRoleCodes().size());
 		return actionRepository.getAllMDMSActions(actionRequest);
 	}
 
@@ -115,9 +126,8 @@ public class ActionService {
 
 		boolean isAuthorized = uris.contains(uriToBeAuthorized) || containsRegexUri(regexUris, uriToBeAuthorized);
 
-		log.info("Request tenant ids:  " + authorizeRequest.getTenantIds());
-		log.info("Role {} has access to requested URI {} : {}", applicableRoles, uriToBeAuthorized,
-                isAuthorized);
+		log.info("Request tenant ids: {}", authorizeRequest.getTenantIds());
+		log.info("Role {} has access to requested URI {} : {}", applicableRoles, uriToBeAuthorized, isAuthorized);
 
 		return isAuthorized;
 	}

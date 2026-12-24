@@ -9,6 +9,9 @@ import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 
 
+/**
+ * Role for the access-control (org.egov.access.domain.model.authorize).
+ */
 @JsonIgnoreProperties(ignoreUnknown = true)
 @Data
 @AllArgsConstructor

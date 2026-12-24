@@ -7,6 +7,9 @@ import org.egov.access.domain.model.Role;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * RoleContract for the access-control (org.egov.access.web.contract.role).
+ */
 @Getter
 @Data
 @Builder
@@ -22,7 +25,7 @@ public class RoleContract {
 	private String description;
 
 	public List<RoleContract> getRoles(List<Role> roles) {
-		List<RoleContract> roleContracts = new ArrayList<RoleContract>();
+		List<RoleContract> roleContracts = new ArrayList<>();
 		for (Role role : roles) {
 			RoleContract roleContract = RoleContract.builder().name(role.getName()).code(role.getCode())
 					.description(role.getDescription()).build();

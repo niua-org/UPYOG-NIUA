@@ -11,6 +11,9 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 
+/**
+ * Role for the access-control (org.egov.access.domain.model).
+ */
 @Getter
 @Setter
 @Builder

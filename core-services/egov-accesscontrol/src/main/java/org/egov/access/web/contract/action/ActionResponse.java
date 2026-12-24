@@ -9,6 +9,9 @@ import org.egov.common.contract.response.ResponseInfo;
 
 import java.util.List;
 
+/**
+ * ActionResponse for the access-control (org.egov.access.web.contract.action).
+ */
 @Getter
 @Setter
 @AllArgsConstructor

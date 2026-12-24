@@ -72,7 +72,7 @@ public class RoleActionServiceTest {
 
 		boolean exist = roleActionService.checkActionNamesAreExistOrNot(any(RoleActionsRequest.class));
 
-		assertThat(exist == false);
+		assertThat(exist).isFalse();
 	}
 
 	@Test
@@ -83,7 +83,7 @@ public class RoleActionServiceTest {
 
 		boolean exist = roleActionService.addUniqueValidationForTenantAndRoleAndAction(any(RoleActionsRequest.class));
 
-		assertThat(exist == false);
+		assertThat(exist).isFalse();
 
 	}
 

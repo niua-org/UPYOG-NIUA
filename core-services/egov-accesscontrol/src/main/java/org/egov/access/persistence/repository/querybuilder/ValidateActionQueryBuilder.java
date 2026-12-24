@@ -5,12 +5,15 @@ import org.egov.access.domain.criteria.ValidateActionCriteria;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * ValidateActionQueryBuilder for the access-control (org.egov.access.persistence.repository.querybuilder).
+ */
 public class ValidateActionQueryBuilder implements BaseQueryBuilder {
 	private ValidateActionCriteria criteria;
 	private List<String> filters = new ArrayList<>();
 	private List<Object> parameters = new ArrayList<>();
 
-	private String BASE_QUERY = "SELECT exists(SELECT 1 from eg_roleaction AS ra"
+	private static final String BASE_QUERY = "SELECT exists(SELECT 1 from eg_roleaction AS ra"
 			+ " JOIN eg_ms_role AS r ON ra.rolecode = r.code" + " JOIN eg_action AS a on ra.actionid = a.id";
 	
 	@Override

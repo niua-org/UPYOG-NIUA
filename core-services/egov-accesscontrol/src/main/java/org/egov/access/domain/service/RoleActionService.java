@@ -8,6 +8,9 @@ import org.egov.access.web.contract.action.RoleActionsRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+/**
+ * RoleAction service for the access-control (org.egov.access.domain.service).
+ */
 @Service
 public class RoleActionService {
 

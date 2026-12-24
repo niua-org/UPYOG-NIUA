@@ -7,14 +7,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
 import org.egov.access.Resources;
 import org.egov.access.TestConfiguration;
-import org.egov.access.domain.criteria.ValidateActionCriteria;
 import org.egov.access.domain.model.Action;
-import org.egov.access.domain.model.ActionValidation;
 import org.egov.access.domain.service.ActionService;
 import org.egov.access.web.contract.action.Module;
 import org.egov.access.web.contract.action.ActionRequest;
@@ -45,37 +42,6 @@ public class ActionControllerTest {
 	@Autowired
 	private MockMvc mockMvc;
 
-	/*@Test
-	public void testShouldGetActionsForUserRoles() throws Exception {
-		List<String> roleCodesList = new ArrayList<String>();
-		roleCodesList.add("CITIZEN");
-		roleCodesList.add("SUPERUSER");
-		ActionSearchCriteria actionSearchCriteria = ActionSearchCriteria.builder().roleCodes(roleCodesList).build();
-
-		final List<Action> actions = getActions();
-		when(actionService.getActions(actionSearchCriteria)).thenReturn(actions);
-		when(actionService.getAllMDMSActions(actionSearchCriteria)).thenReturn(actions);
-
-		mockMvc.perform(post("/v1/actions/_search").contentType(MediaType.APPLICATION_JSON_UTF8)
-				.content(new Resources().getFileContents("actionRequest.json"))).andExpect(status().isOk())
-				.andExpect(content().contentType(MediaType.APPLICATION_JSON_UTF8))
-				.andExpect(content().json(new Resources().getFileContents("actionResponse.json")));
-	}*/
-
-	/*@Test
-	public void testActionValidation() throws Exception {
-		ActionValidation actionValidation = ActionValidation.builder().allowed(true).build();
-		ValidateActionCriteria criteria = ValidateActionCriteria.builder()
-				.roleNames(Arrays.asList("Citizen", "Employee")).tenantId("ap.public").actionUrl("/pgr/_statuses")
-				.build();
-		when(actionService.validate(criteria)).thenReturn(actionValidation);
-
-		mockMvc.perform(post("/v1/actions/_validate").contentType(MediaType.APPLICATION_JSON_UTF8)
-				.content(new Resources().getFileContents("validateActionRequest.json"))).andExpect(status().isOk())
-				.andExpect(content().contentType(MediaType.APPLICATION_JSON_UTF8))
-				.andExpect(content().json(new Resources().getFileContents("validateActionResponse.json")));
-	}*/
-
 	private List<Action> getActions() {
 		List<Action> actions = new ArrayList<Action>();
 		Action action1 = Action.builder().id(1L).displayName("Create Complaint").name("Create Complaint").createdBy(1L)
@@ -99,9 +65,9 @@ public class ActionControllerTest {
 		when(responseInfoFactory.createResponseInfoFromRequestInfo(any(RequestInfo.class), any(Boolean.class)))
 				.thenReturn(responseInfo);
 
-		mockMvc.perform(post("/v1/actions/_create").contentType(MediaType.APPLICATION_JSON_UTF8)
+		mockMvc.perform(post("/v1/actions/_create").contentType(MediaType.APPLICATION_JSON)
 				.content(new Resources().getFileContents("actionRequest.json"))).andExpect(status().isOk())
-				.andExpect(content().contentType(MediaType.APPLICATION_JSON_UTF8))
+				.andExpect(content().contentType(MediaType.APPLICATION_JSON))
 				.andExpect(content().json(new Resources().getFileContents("actionResponse.json")));
 
 	}
@@ -118,9 +84,9 @@ public class ActionControllerTest {
 		when(responseInfoFactory.createResponseInfoFromRequestInfo(any(RequestInfo.class), any(Boolean.class)))
 				.thenReturn(responseInfo);
 
-		mockMvc.perform(post("/v1/actions/_create").contentType(MediaType.APPLICATION_JSON_UTF8)
+		mockMvc.perform(post("/v1/actions/_create").contentType(MediaType.APPLICATION_JSON)
 				.content(new Resources().getFileContents("actionRequestWithoutActions.json")))
-				.andExpect(status().isBadRequest()).andExpect(content().contentType(MediaType.APPLICATION_JSON_UTF8))
+				.andExpect(status().isBadRequest()).andExpect(content().contentType(MediaType.APPLICATION_JSON))
 				.andExpect(content().json(new Resources().getFileContents("actionResponseWithoutActions.json")));
 
 	}
@@ -135,7 +101,7 @@ public class ActionControllerTest {
 		when(responseInfoFactory.createResponseInfoFromRequestInfo(any(RequestInfo.class), any(Boolean.class)))
 				.thenReturn(responseInfo);
 
-		mockMvc.perform(post("/v1/actions/_create").contentType(MediaType.APPLICATION_JSON_UTF8)
+		mockMvc.perform(post("/v1/actions/_create").contentType(MediaType.APPLICATION_JSON)
 				.content(new Resources().getFileContents("actionCreateRequestWithWrongRequestInfo.json")))
 				.andExpect(status().isBadRequest());
 
@@ -151,7 +117,7 @@ public class ActionControllerTest {
 		when(responseInfoFactory.createResponseInfoFromRequestInfo(any(RequestInfo.class), any(Boolean.class)))
 				.thenReturn(responseInfo);
 
-		mockMvc.perform(post("/v1/actions/_update").contentType(MediaType.APPLICATION_JSON_UTF8)
+		mockMvc.perform(post("/v1/actions/_update").contentType(MediaType.APPLICATION_JSON)
 				.content(new Resources().getFileContents("actionCreateRequestWithWrongRequestInfo.json")))
 				.andExpect(status().isBadRequest());
 
@@ -169,9 +135,9 @@ public class ActionControllerTest {
 		when(responseInfoFactory.createResponseInfoFromRequestInfo(any(RequestInfo.class), any(Boolean.class)))
 				.thenReturn(responseInfo);
 
-		mockMvc.perform(post("/v1/actions/_update").contentType(MediaType.APPLICATION_JSON_UTF8)
+		mockMvc.perform(post("/v1/actions/_update").contentType(MediaType.APPLICATION_JSON)
 				.content(new Resources().getFileContents("actionUpdateRequest.json")))
-				.andExpect(status().isBadRequest()).andExpect(content().contentType(MediaType.APPLICATION_JSON_UTF8))
+				.andExpect(status().isBadRequest()).andExpect(content().contentType(MediaType.APPLICATION_JSON))
 				.andExpect(content().json(new Resources().getFileContents("actionUpdateResponse.json")));
 
 	}
@@ -219,9 +185,9 @@ public class ActionControllerTest {
 		responseInfo.setTs("Thu Mar 09 18:30:00 UTC 2017");
 		responseInfo.setResMsgId("uief87324");
 
-		mockMvc.perform(post("/v1/actions/_update").contentType(MediaType.APPLICATION_JSON_UTF8)
+		mockMvc.perform(post("/v1/actions/_update").contentType(MediaType.APPLICATION_JSON)
 				.content(new Resources().getFileContents("actionUpdateRequest.json"))).andExpect(status().isOk())
-				.andExpect(content().contentType(MediaType.APPLICATION_JSON_UTF8))
+				.andExpect(content().contentType(MediaType.APPLICATION_JSON))
 				.andExpect(content().json(new Resources().getFileContents("actionUpdateSuccessResponse.json")));
 
 	}
@@ -238,9 +204,9 @@ public class ActionControllerTest {
 		when(responseInfoFactory.createResponseInfoFromRequestInfo(any(RequestInfo.class), any(Boolean.class)))
 				.thenReturn(responseInfo);
 
-		mockMvc.perform(post("/v1/actions/_update").contentType(MediaType.APPLICATION_JSON_UTF8)
+		mockMvc.perform(post("/v1/actions/_update").contentType(MediaType.APPLICATION_JSON)
 				.content(new Resources().getFileContents("actionUpdateRequestWithoutName.json")))
-				.andExpect(status().isBadRequest()).andExpect(content().contentType(MediaType.APPLICATION_JSON_UTF8))
+				.andExpect(status().isBadRequest()).andExpect(content().contentType(MediaType.APPLICATION_JSON))
 				.andExpect(content().json(new Resources().getFileContents("actionUpdateResponseWithoutName.json")));
 
 	}
@@ -261,7 +227,7 @@ public class ActionControllerTest {
 		when(responseInfoFactory.createResponseInfoFromRequestInfo(any(RequestInfo.class), any(Boolean.class)))
 				.thenReturn(responseInfo);
 
-		mockMvc.perform(post("/v1/actions/_get").contentType(MediaType.APPLICATION_JSON_UTF8)
+		mockMvc.perform(post("/v1/actions/_get").contentType(MediaType.APPLICATION_JSON)
 				.content(new Resources().getFileContents("actionListRequest.json"))).andExpect(status().isOk());
 
 	}
@@ -276,9 +242,9 @@ public class ActionControllerTest {
 		when(responseInfoFactory.createResponseInfoFromRequestInfo(any(RequestInfo.class), any(Boolean.class)))
 				.thenReturn(responseInfo);
 
-		mockMvc.perform(post("/v1/actions/_get").contentType(MediaType.APPLICATION_JSON_UTF8)
+		mockMvc.perform(post("/v1/actions/_get").contentType(MediaType.APPLICATION_JSON)
 				.content(new Resources().getFileContents("actionListRequestWithoutTenant.json")))
-				.andExpect(status().isBadRequest()).andExpect(content().contentType(MediaType.APPLICATION_JSON_UTF8))
+				.andExpect(status().isBadRequest()).andExpect(content().contentType(MediaType.APPLICATION_JSON))
 				.andExpect(content().json(new Resources().getFileContents("actionListResponseWithoutTenant.json")));
 
 	}
@@ -293,9 +259,9 @@ public class ActionControllerTest {
 		when(responseInfoFactory.createResponseInfoFromRequestInfo(any(RequestInfo.class), any(Boolean.class)))
 				.thenReturn(responseInfo);
 
-		mockMvc.perform(post("/v1/actions/_get").contentType(MediaType.APPLICATION_JSON_UTF8)
+		mockMvc.perform(post("/v1/actions/_get").contentType(MediaType.APPLICATION_JSON)
 				.content(new Resources().getFileContents("actionListRequestWithoutRoleCode.json")))
-				.andExpect(status().isBadRequest()).andExpect(content().contentType(MediaType.APPLICATION_JSON_UTF8))
+				.andExpect(status().isBadRequest()).andExpect(content().contentType(MediaType.APPLICATION_JSON))
 				.andExpect(content().json(new Resources().getFileContents("actionListResponseWithoutRoleCode.json")));
 
 	}

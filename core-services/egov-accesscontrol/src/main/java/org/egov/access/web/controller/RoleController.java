@@ -37,6 +37,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * Role REST controller for the access-control (org.egov.access.web.controller).
+ */
 @Validated
 @RestController
 @RequestMapping("/v1/roles")
@@ -46,13 +49,15 @@ public class RoleController {
 
 	private static final String[] taskAction = { "create", "update" };
 
-	private RoleService roleService;
+	private final RoleService roleService;
 
-	@Autowired
-	private ResponseInfoFactory responseInfoFactory;
+	private final ResponseInfoFactory responseInfoFactory;
 
-	public RoleController(RoleService roleService) {
+	private static final String OBJECT_SUFFIX = " Object";
+
+	public RoleController(RoleService roleService, ResponseInfoFactory responseInfoFactory) {
 		this.roleService = roleService;
+		this.responseInfoFactory = responseInfoFactory;
 	}
 
 		@PostMapping(value = "_search")
@@ -61,11 +66,11 @@ public class RoleController {
 
 		RoleSearchCriteria roleSearchCriteria = RoleSearchCriteria.builder().codes(new ArrayList<String>()).tenantId(tenantId).build();
 		
-		System.out.println("Tenant id from the controller: "+tenantId);
+		logger.debug("Tenant id from the controller: {}", tenantId);
 
 		if (code != null && !code.isEmpty()) {
 			roleSearchCriteria.getCodes()
-					.addAll(Arrays.stream(code.split(",")).map(String::trim).collect(Collectors.toList()));
+					.addAll(Arrays.stream(code.split(",")).map(String::trim).toList());
 		}
 
 		
@@ -81,14 +86,14 @@ public class RoleController {
 	}
 
 	@PostMapping(value = "_create")
-	public ResponseEntity<?> createRole(@RequestBody @Valid final RoleRequest roleRequest, final BindingResult errors) {
+	public ResponseEntity<Object> createRole(@RequestBody @Valid final RoleRequest roleRequest, final BindingResult errors) {
 
 		if (errors.hasErrors()) {
 			final ErrorResponse errRes = populateErrors(errors);
 			return new ResponseEntity<>(errRes, HttpStatus.BAD_REQUEST);
 		}
 
-		logger.info("Create Role Type Request::" + roleRequest);
+		logger.info("Create Role Type Request::{}", roleRequest);
 
 		final List<ErrorResponse> errorResponses = validatRoleRequest(roleRequest, taskAction[0]);
 
@@ -101,14 +106,14 @@ public class RoleController {
 	}
 
 	@PostMapping(value = "_update")
-	public ResponseEntity<?> updateRole(@RequestBody @Valid final RoleRequest roleRequest, final BindingResult errors) {
+	public ResponseEntity<Object> updateRole(@RequestBody @Valid final RoleRequest roleRequest, final BindingResult errors) {
 
 		if (errors.hasErrors()) {
 			final ErrorResponse errRes = populateErrors(errors);
 			return new ResponseEntity<>(errRes, HttpStatus.BAD_REQUEST);
 		}
 
-		logger.info("Update Role Request::" + roleRequest);
+		logger.info("Update Role Request::{}", roleRequest);
 
 		final List<ErrorResponse> errorResponses = validatRoleRequest(roleRequest, taskAction[1]);
 
@@ -119,7 +124,7 @@ public class RoleController {
 		return getSuccessResponse(roles, roleRequest.getRequestInfo());
 	}
 
-	private ResponseEntity<?> getSuccessResponse(final List<Role> roleList, final RequestInfo requestInfo) {
+	private ResponseEntity<Object> getSuccessResponse(final List<Role> roleList, final RequestInfo requestInfo) {
 		final RoleResponse roleRes = new RoleResponse();
 		final ResponseInfo responseInfo = responseInfoFactory.createResponseInfoFromRequestInfo(requestInfo, true);
 		responseInfo.setStatus(HttpStatus.OK.toString());
@@ -167,8 +172,8 @@ public class RoleController {
 			addRoleameValidationErrors(roleRequest, errorFields);
 			if (action.equals(taskAction[0])) {
 				checkRoleNameExistValidationErrors(roleRequest, errorFields);
-			} else if (action.equals(taskAction[1])) {
-
+			}
+			if (action.equals(taskAction[1])) {
 				checkRoleNameDoesNotExitValidationErrors(roleRequest, errorFields);
 			}
 
@@ -183,7 +188,7 @@ public class RoleController {
 			if (roleRequest.getRoles().get(i).getName() == null || roleRequest.getRoles().get(i).getName().isEmpty()) {
 				final ErrorField errorField = ErrorField.builder().code(AccessControlConstants.ROLE_NAME_MANDATORY_CODE)
 						.message(AccessControlConstants.ROLE_NAME_MANADATORY_ERROR_MESSAGE + " in " + (i + 1)
-								+ " Object")
+								+ OBJECT_SUFFIX)
 						.field(AccessControlConstants.ROLE_NAME_MANADATORY_FIELD_NAME).build();
 				errorFields.add(errorField);
 			}
@@ -196,7 +201,7 @@ public class RoleController {
 			if (roleService.checkRoleNameDuplicationValidationErrors(roleRequest.getRoles().get(i).getName())) {
 				final ErrorField errorField = ErrorField.builder().code(AccessControlConstants.ROLE_NAME_DUPLICATE_CODE)
 						.message(
-								AccessControlConstants.ROLE_NAME_DUPLICATE_ERROR_MESSAGE + " in " + (i + 1) + " Object")
+								AccessControlConstants.ROLE_NAME_DUPLICATE_ERROR_MESSAGE + " in " + (i + 1) + OBJECT_SUFFIX)
 						.field(AccessControlConstants.ROLE_NAME_DUPLICATEFIELD_NAME).build();
 				errorFields.add(errorField);
 			}
@@ -211,7 +216,7 @@ public class RoleController {
 				final ErrorField errorField = ErrorField.builder()
 						.code(AccessControlConstants.ROLE_NAME_DOES_NOT_EXIT_CODE)
 						.message(AccessControlConstants.ROLE_NAME_DOES_NOT_EXIT_ERROR_MESSAGE + " in " + (i + 1)
-								+ " Object")
+								+ OBJECT_SUFFIX)
 						.field(AccessControlConstants.ROLE_NAME_DOES_NOT_EXIT_FIELD_NAME).build();
 				errorFields.add(errorField);
 			}

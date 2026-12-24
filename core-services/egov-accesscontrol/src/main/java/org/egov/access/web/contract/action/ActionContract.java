@@ -8,6 +8,9 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 
+/**
+ * ActionContract for the access-control (org.egov.access.web.contract.action).
+ */
 @Getter
 @Builder
 @NoArgsConstructor
@@ -34,7 +37,7 @@ public class ActionContract {
 	private Long lastModifiedBy;
 
 	public List<ActionContract> getActions(List<Action> actions) {
-		List<ActionContract> actionsContractList = new ArrayList<ActionContract>();
+		List<ActionContract> actionsContractList = new ArrayList<>();
 		for (Action action : actions) {
 			ActionContract actionContract = ActionContract.builder().name(action.getName()).id(action.getId())
 					.createdBy(action.getCreatedBy()).createdDate(action.getCreatedDate())

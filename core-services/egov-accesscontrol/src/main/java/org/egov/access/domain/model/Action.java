@@ -10,6 +10,9 @@ import lombok.Setter;
 
 import java.util.Date;
 
+/**
+ * Action for the access-control (org.egov.access.domain.model).
+ */
 @Getter
 @Setter
 @Builder

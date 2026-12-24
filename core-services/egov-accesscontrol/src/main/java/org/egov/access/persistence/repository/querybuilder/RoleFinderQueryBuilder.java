@@ -5,12 +5,15 @@ import org.egov.access.domain.criteria.RoleSearchCriteria;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * RoleFinderQueryBuilder for the access-control (org.egov.access.persistence.repository.querybuilder).
+ */
 public class RoleFinderQueryBuilder implements BaseQueryBuilder {
 	private RoleSearchCriteria criteria;
 	private List<String> filters = new ArrayList<>();
 	private List<Object> parameters = new ArrayList<>();
 	
-	private String BASE_QUERY = "SELECT r.name as r_name,r.code as r_code, r.description as r_description from eg_ms_role r";
+	private static final String BASE_QUERY = "SELECT r.name as r_name,r.code as r_code, r.description as r_description from eg_ms_role r";
 
 	public RoleFinderQueryBuilder(RoleSearchCriteria criteria) {
 		this.criteria = criteria;

@@ -61,13 +61,14 @@ public class RoleActionRepositoryTest {
 
 		List<RoleAction> roleActions = roleActionRepository.createRoleActions(roleRequest);
 
-		assertThat(roleActions.size()).isEqualTo(2);
+		assertThat(roleActions).hasSize(2);
 
-		assertThat(roleActions.get(0).getRoleCode().equals("CITIZEN"));
+		assertThat(roleActions.get(0).getRoleCode()).isEqualTo("CITIZEN");
 
-		assertThat(roleActions.get(1).getRoleCode().equals("CITIZEN"));
+		assertThat(roleActions.get(1).getRoleCode()).isEqualTo("CITIZEN");
 
-		assertThat(roleActions.get(1).getRoleCode().equals("default"));
+		assertThat(roleActions.get(0).getTenantId()).isEqualTo("default");
+		assertThat(roleActions.get(1).getTenantId()).isEqualTo("default");
 
 	}
 
@@ -98,7 +99,7 @@ public class RoleActionRepositoryTest {
 
 		List<RoleAction> roleActions = roleActionRepository.createRoleActions(roleRequest);
 
-		assertThat(roleActions.size()).isEqualTo(2);
+		assertThat(roleActions).hasSize(2);
 
 	}
 
@@ -119,7 +120,7 @@ public class RoleActionRepositoryTest {
 
 		List<RoleAction> roleActions = roleActionRepository.createRoleActions(roleRequest);
 
-		assertThat(roleActions.size()).isEqualTo(2);
+		assertThat(roleActions).hasSize(2);
 
 	}
 
@@ -144,7 +145,7 @@ public class RoleActionRepositoryTest {
 
 		List<RoleAction> roleActions = roleActionRepository.createRoleActions(roleRequest);
 
-		assertThat(roleActions.size()).isEqualTo(2);
+		assertThat(roleActions).hasSize(2);
 
 	}
 
@@ -167,7 +168,7 @@ public class RoleActionRepositoryTest {
 
 		boolean exist = roleActionRepository.checkActionNamesAreExistOrNot(roleActionRequest);
 
-		assertThat(exist == true);
+		assertThat(exist).isTrue();
 	}
 
 	@Test
@@ -189,7 +190,28 @@ public class RoleActionRepositoryTest {
 
 		boolean exist = roleActionRepository.checkActionNamesAreExistOrNot(roleActionRequest);
 
-		assertThat(exist == false);
+		assertThat(exist).isFalse();
+	}
+
+	@Test
+	public void checkActionNamesAreExistOrNotReturnsFalseWhenNoActions() {
+		RoleActionsRequest request = new RoleActionsRequest();
+		request.setActions(new ArrayList<>());
+		assertThat(roleActionRepository.checkActionNamesAreExistOrNot(request)).isFalse();
+	}
+
+	@Test
+	@Sql(scripts = { "/sql/clearRole.sql", "/sql/clearAction.sql", "/sql/insertRoleData.sql",
+			"/sql/insertActionData.sql" })
+	public void testAddUniqueValidationDetectsExistingMapping() {
+		RoleActionsRequest roleActionRequest = new RoleActionsRequest();
+		Role role = Role.builder().code("CITIZEN").build();
+		Action action1 = Action.builder().name("Get all ReceivingMode").build();
+		roleActionRequest.setActions(List.of(action1));
+		roleActionRequest.setRole(role);
+		roleActionRequest.setTenantId("ap.public");
+
+		assertThat(roleActionRepository.addUniqueValidationForTenantAndRoleAndAction(roleActionRequest)).isFalse();
 	}
 
 	@Test
@@ -215,7 +237,7 @@ public class RoleActionRepositoryTest {
 
 		boolean exist = roleActionRepository.addUniqueValidationForTenantAndRoleAndAction(roleActionRequest);
 
-		assertThat(exist == true);
+		assertThat(exist).isTrue();
 	}
 
 	private RequestInfo getRequestInfo() {

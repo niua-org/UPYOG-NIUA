@@ -13,8 +13,6 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
-import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.context.junit4.SpringRunner;
 
@@ -24,9 +22,6 @@ public class RoleRepositoryTest {
 
 	@Autowired
 	private RoleRepository roleRepository;
-
-	@MockBean
-	private NamedParameterJdbcTemplate namedParamJdbcTemplat;
 
 	@Test
 	@Sql(scripts = { "/sql/clearRole.sql" })
@@ -38,7 +33,7 @@ public class RoleRepositoryTest {
 		roleRequest.setRoles(getRoles());
 
 		List<Role> roles = roleRepository.createRole(roleRequest);
-		assertThat(roles.size()).isEqualTo(2);
+		assertThat(roles).hasSize(2);
 	}
 
 	@Test
@@ -53,7 +48,7 @@ public class RoleRepositoryTest {
 
 		List<Role> roles = roleRepository.createRole(roleRequest);
 
-		assertThat(roles.size()).isEqualTo(0);
+		assertThat(roles).isEmpty();
 	}
 
 	@Test
@@ -73,18 +68,18 @@ public class RoleRepositoryTest {
 
 		List<Role> roles = roleRepository.updateRole(roleRequest);
 
-		assertThat(roles.size()).isEqualTo(1);
-		assertThat(roles.get(0).getCode().equals("citizencode"));
-		assertThat(roles.get(0).getDescription().equals("citizendescription"));
+		assertThat(roles).hasSize(1);
+		assertThat(roles.get(0)).returns("citizencode", Role::getCode)
+				.returns("citizendescription", Role::getDescription);
 	}
 
 	@Test
 	@Sql(scripts = { "/sql/clearRole.sql", "/sql/insertRoleData.sql" })
 	public void testCheckRoleNameDuplicationValidationExist() {
 
-		boolean exist = roleRepository.checkRoleNameDuplicationValidationErrors("SUPERUSER");
+		boolean exist = roleRepository.checkRoleNameDuplicationValidationErrors("Super User");
 
-		assertThat(exist == true);
+		assertThat(exist).isTrue();
 
 	}
 
@@ -92,9 +87,9 @@ public class RoleRepositoryTest {
 	@Sql(scripts = { "/sql/clearRole.sql", "/sql/insertRoleData.sql" })
 	public void testCheckRoleNameDuplicationValidationErrors() {
 
-		boolean exist = roleRepository.checkRoleNameDuplicationValidationErrors("Super User");
+		boolean exist = roleRepository.checkRoleNameDuplicationValidationErrors("UniqueRoleName");
 
-		assertThat(exist == false);
+		assertThat(exist).isFalse();
 
 	}
 

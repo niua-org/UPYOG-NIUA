@@ -8,6 +8,9 @@ import lombok.NoArgsConstructor;
 
 import java.util.Set;
 
+/**
+ * AuthorizationRequest for the access-control (org.egov.access.domain.model.authorize).
+ */
 @NoArgsConstructor
 @AllArgsConstructor
 @Data

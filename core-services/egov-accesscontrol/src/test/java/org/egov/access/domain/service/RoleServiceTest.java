@@ -1,7 +1,6 @@
 package org.egov.access.domain.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.Assert.assertEquals;
 import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
@@ -49,19 +48,19 @@ public class RoleServiceTest {
 	}
 
 	@Test
-	public void testShouldReturnRolesForCodes() throws Exception {
+	public void testShouldReturnRolesForCodes() {
 
 		RoleSearchCriteria roleSearchCriteria = RoleSearchCriteria.builder().build();
-		List<Object> expectedRoles = getRoles();
+		List<Role> expectedRoles = getRoles();
 		when(repository.run(Mockito.any(RoleFinderQueryBuilder.class), Mockito.any(RoleRowMapper.class)))
 				.thenReturn(expectedRoles);
 
 		List<Role> actualActions = roleService.getRoles(roleSearchCriteria);
-		assertEquals(expectedRoles, actualActions);
+		assertThat(actualActions).isEqualTo(expectedRoles);
 	}
 
-	private List<Object> getRoles() {
-		List<Object> roles = new ArrayList<>();
+	private List<Role> getRoles() {
+		List<Role> roles = new ArrayList<>();
 		Role role1 = Role.builder().id(1L).name("Employee").code("EMP").description("Employee of an org").build();
 		Role role2 = Role.builder().id(1L).name("Another Employee").code("EMP").description("Employee of an org")
 				.build();
@@ -92,6 +91,21 @@ public class RoleServiceTest {
 
 		assertThat(rolesList).isEqualTo(roleRequest.getRoles());
 
+	}
+
+	@Test
+	public void testGetRolesFromMdmsDelegatesToRepository() throws Exception {
+		RoleSearchCriteria criteria = RoleSearchCriteria.builder().tenantId("pb").build();
+		List<Role> expected = getRoles();
+		when(roleRepository.getAllMDMSRoles(criteria)).thenReturn(expected);
+
+		assertThat(roleService.getRolesfromMDMS(criteria)).isEqualTo(expected);
+	}
+
+	@Test
+	public void testCheckRoleNameDuplicationDelegatesToRepository() {
+		when(roleRepository.checkRoleNameDuplicationValidationErrors("Citizen")).thenReturn(true);
+		assertThat(roleService.checkRoleNameDuplicationValidationErrors("Citizen")).isTrue();
 	}
 
 	@Test
