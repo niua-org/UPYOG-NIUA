@@ -48,7 +48,7 @@ const CheckPage = ({ onSubmit, value = {}, isSubmitting = false }) => {
     ownerss,
   } = value;
   const typeOfApplication = !isEditPET && !isUpdatePET ? `new-application` : `edit-application`;
-
+  
   const userInfo = Digit.UserService.getUser()?.info || {};
   const isApplicantModified = Digit.Utils.isApplicantDetailsModified(ownerss, userInfo);
 
@@ -78,11 +78,6 @@ const CheckPage = ({ onSubmit, value = {}, isSubmitting = false }) => {
         <Row
             label={t("PTR_APPLICANT_NAME")}
             text={`${t(checkForNA(ownerss?.applicantName))}`}
-            actionButton={<ActionButton jumpTo={`/upyog-ui/citizen/ptr/petservice/${typeOfApplication}/owners`} />}
-        />
-        <Row
-            label={t("PTR_FATHER_HUSBAND_NAME")}
-            text={`${t(checkForNA(ownerss?.fatherName))}`}
             actionButton={<ActionButton jumpTo={`/upyog-ui/citizen/ptr/petservice/${typeOfApplication}/owners`} />}
         />
         <Row
@@ -186,25 +181,13 @@ const CheckPage = ({ onSubmit, value = {}, isSubmitting = false }) => {
             actionButton={<ActionButton jumpTo={`/upyog-ui/citizen/ptr/petservice/${typeOfApplication}/address`} />}
         />
          <Row
-            label={t("PTR_ADDRESS_LINE1")}
-            text={`${t(checkForNA(address?.addressline1))}`}
-            actionButton={<ActionButton jumpTo={`/upyog-ui/citizen/ptr/petservice/${typeOfApplication}/address`} />}
-
-        />
-        {/* If data in addressline 2, then only it will render */}
-        {address?.addressline2 && <Row
-            label={t("PTR_ADDRESS_LINE2")}
-            text={`${t(checkForNA(address?.addressline2))}`}
-            actionButton={<ActionButton jumpTo={`/upyog-ui/citizen/ptr/petservice/${typeOfApplication}/address`} />}
-        />}
-         <Row
             label={t("PTR_ADDRESS_PINCODE")}
             text={`${t(checkForNA(address?.pincode))}`}
             actionButton={<ActionButton jumpTo={`/upyog-ui/citizen/ptr/petservice/${typeOfApplication}/address`} />}
         />
          <Row
             label={t("MYCITY_CODE_LABEL")}
-            text={`${t(checkForNA(address?.city?.name))}`}
+            text={`${t(checkForNA(address?.city?.city?.name))}`}
             actionButton={<ActionButton jumpTo={`/upyog-ui/citizen/ptr/petservice/${typeOfApplication}/address`} />}
         />
          <Row

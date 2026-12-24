@@ -41,6 +41,7 @@ export const shouldHideBackButton = (config = []) => {
 };
 
 
+/** Address details which will go in Payload of Pet */
 export const setAddressDetails = (data) => {
   let { address } = data;
   let propAddress = {
@@ -55,7 +56,6 @@ export const setAddressDetails = (data) => {
     },
     buildingName: address?.houseName,
     addressLine1: address?.addressline1,
-    addressLine2: address?.addressline2,
     ward: address?.ward,
     type: "OTHER",
     propertyId: address?.propertyId || null,

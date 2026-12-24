@@ -55,7 +55,6 @@ export const PTRSearch = {
             : []
           ),
           { title: "PTR_APPLICANT_NAME", value: response?.applicantName },
-          { title: "PTR_FATHER/HUSBAND_NAME", value: response?.fatherName },
           { title: "PTR_APPLICANT_MOBILE_NO", value: response?.mobileNumber },
           { title: "PTR_APPLICANT_EMAILID", value: response?.emailId },
         ],
@@ -90,7 +89,6 @@ export const PTRSearch = {
           { title: "PTR_ADDRESS_CITY", value: response?.address?.city },
           { title: "PTR_STREET_NAME",value: response?.address?.street },
           { title: "PTR_HOUSE_NO",value: response?.address?.houseNo},
-          { title: "PTR_ADDRESS_LINE1",value: response?.address?.addressLine1},
           { title: "PTR_HOUSE_NAME",value: response?.address?.buildingName},
           { title: "PTR_LOCALITY",value: response?.address?.locality?.code},
           { title: "PTR_LANDMARK",value: response?.address?.landmark},

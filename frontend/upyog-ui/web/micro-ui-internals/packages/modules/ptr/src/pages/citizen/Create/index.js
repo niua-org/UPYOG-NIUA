@@ -29,6 +29,8 @@ const PTRCreate = ({ parentRoute }) => {
   const { t } = useTranslation();
   const { pathname } = useLocation();
   const navigate = Digit.Hooks.useCustomNavigate();
+  const userInfo = Digit.UserService.getUser()?.info;
+  const isCitizenUser = userInfo?.type === "CITIZEN";
   const stateId = Digit.ULBService.getStateId();
   const [isSubmitting, setIsSubmitting] = useState(false);
   let config = [];
@@ -238,14 +240,14 @@ const handleSubmit = async ({ updateProfileConsent = false } = {}) => {
     <Timeline config={config} />
     <Routes>
       {config.map((routeObj, index) => {
-        const { component, texts, inputs, key } = routeObj;
+        const { component, texts, inputs, key, disableFields } = routeObj;
         const Component = typeof component === "string" ? Digit.ComponentRegistryService.getComponent(component) : component;
         return (
           <Route
             path={`${routeObj.route}`}
             key={index}
             element={
-              <Component config={{ texts, inputs, key }} onSelect={handleSelect} onSkip={handleSkip} t={t} formData={params} addressData={component === "UserAddressDetails" ? params?.address : undefined} onAdd={handleMultiple} renewApplication={pathname.includes("new-application") ? {} : dataComingfromAPI} />
+              <Component config={{ texts, inputs, key }} onSelect={handleSelect} disableFields={isCitizenUser ? disableFields : undefined} onSkip={handleSkip} t={t} formData={params} addressData={component === "UserAddressDetails" ? params?.address : undefined} onAdd={handleMultiple} renewApplication={pathname.includes("new-application") ? {} : dataComingfromAPI} />
             }
           />
         );

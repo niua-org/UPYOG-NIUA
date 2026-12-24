@@ -48,6 +48,12 @@ export const citizenConfig =
                     "texts": {
                         "submitBarLabel": "PTR_COMMON_NEXT",
                     },
+                    "disableFields": {
+                        "applicantName": true,
+                        "mobileNumber": true,
+                        "alternateNumber": false,
+                        "emailId": false,
+                    },
                     "timeLine":[{
                         "currentStep":1,
                         "actions":"ES_TITILE_OWNER_DETAILS"
