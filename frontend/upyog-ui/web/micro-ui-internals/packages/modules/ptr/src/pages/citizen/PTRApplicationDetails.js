@@ -33,6 +33,7 @@ const PTRApplicationDetails = () => {
     {
       tenantId,
       filters: { applicationNumber: acknowledgementIds },
+      isDetailSearch:true
     },
   );
 
@@ -63,17 +64,6 @@ const PTRApplicationDetails = () => {
 useEffect(()=>{
 fetchBillData();
 }, [tenantId, acknowledgementIds]); 
-
-  const { isLoading: auditDataLoading, isError: isAuditError, data: auditResponse } = Digit.Hooks.ptr.usePTRSearch(
-    {
-      tenantId,
-      filters: { applicationNumber: petId, audit: true },
-    },
-    {
-      enabled: true,
-      
-    }
-  );
 
   const { data: reciept_data, isLoading: recieptDataLoading } = Digit.Hooks.useRecieptSearch(
     {
@@ -106,7 +96,7 @@ fetchBillData();
   // let docs = [];
   // docs = application?.documents;
 
-  if (isLoading || auditDataLoading) {
+  if (isLoading) {
     return <Loader />;
   }
 

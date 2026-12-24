@@ -10,11 +10,11 @@
 import { PTRService } from "../../elements/PTR";
 export const PTRSearch = {
   all: async (tenantId, filters = {}) => {
-    const response = await PTRService.search({ tenantId, filters });
+    const response = await PTRService.detailSearch({ tenantId, filters });
     return response;
   },
   application: async (tenantId, filters = {}) => {
-    const response = await PTRService.search({ tenantId, filters });
+    const response = await PTRService.detailSearch({ tenantId, filters });
     return response.PetRegistrationApplications[0];
   },
   RegistrationDetails: ({ PetRegistrationApplications: response, t,pet_color }) => {
@@ -89,11 +89,10 @@ export const PTRSearch = {
           { title: "PTR_ADDRESS_PINCODE", value: response?.address?.pincode },
           { title: "PTR_ADDRESS_CITY", value: response?.address?.city },
           { title: "PTR_STREET_NAME",value: response?.address?.street },
-          { title: "PTR_HOUSE_NO",value: response?.address?.doorNo},
+          { title: "PTR_HOUSE_NO",value: response?.address?.houseNo},
           { title: "PTR_ADDRESS_LINE1",value: response?.address?.addressLine1},
-          { title: "PTR_ADDRESS_LINE2",value: response?.address?.addressLine2},
           { title: "PTR_HOUSE_NAME",value: response?.address?.buildingName},
-          { title: "PTR_LOCALITY",value: response?.address?.locality},
+          { title: "PTR_LOCALITY",value: response?.address?.locality?.code},
           { title: "PTR_LANDMARK",value: response?.address?.landmark},
         ],
       },
