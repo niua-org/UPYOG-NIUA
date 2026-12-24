@@ -8,6 +8,9 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+/**
+ * Notification request wrapping {@code RequestInfo} and an {@link Email} payload for Kafka dispatch.
+ */
 @AllArgsConstructor
 @NoArgsConstructor
 @Builder

@@ -20,6 +20,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import net.minidev.json.JSONArray;
 
+/**
+ * Utility for fetching master data from {@code egov-mdms-service}.
+ */
 @Slf4j
 @Component
 public class MdmsUtil {
@@ -28,12 +31,27 @@ public class MdmsUtil {
     private final ObjectMapper mapper;
     private final TreePruningConfiguration config;
 
+    /**
+     * Constructs an {@link MdmsUtil} with the given repository, mapper, and configuration.
+     *
+     * @param restRepo the HTTP service request repository
+     * @param mapper   the Jackson object mapper
+     * @param config   the tree pruning configuration
+     */
     public MdmsUtil(ServiceRequestRepository restRepo, ObjectMapper mapper, TreePruningConfiguration config) {
         this.restRepo = restRepo;
         this.mapper = mapper;
         this.config = config;
     }
 
+    /**
+     * Fetches {@code CalculationType} master data from MDMS for the given tenant and module.
+     *
+     * @param requestInfo the incoming request info
+     * @param tenantId    the tenant ID
+     * @param moduleName  the MDMS module name
+     * @return list of {@link CalculationType} entries
+     */
     public List<CalculationType> getCalculationType(RequestInfo requestInfo, String tenantId, String moduleName) {
 
         List<CalculationType> calculationTypes = new ArrayList<>();
@@ -44,7 +62,7 @@ public class MdmsUtil {
         MdmsResponse mdmsResponse = mapper.convertValue(restRepo.fetchResult(uri, mdmsCriteriaReq), MdmsResponse.class);
 
         if (mdmsResponse.getMdmsRes().get(TreePruningConstants.MDMS_MODULE_NAME) == null) {
-            throw new CustomException("FEE_NOT_AVAILABLE", "Tree Pruning fee not available.");
+            throw new CustomException(TreePruningConstants.FEE_NOT_AVAILABLE, "Tree Pruning fee not available.");
         }
         JSONArray jsonArray = mdmsResponse.getMdmsRes().get(TreePruningConstants.MDMS_MODULE_NAME)
                 .get(TreePruningConstants.MDMS_TREE_PRUNING_CALCULATION_TYPE);

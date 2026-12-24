@@ -5,6 +5,8 @@ import static org.egov.ptr.util.PTRConstants.PET_MASTER_BREED_TYPE;
 import static org.egov.ptr.util.PTRConstants.PET_MASTER_MODULE_NAME;
 import static org.egov.ptr.util.PTRConstants.PET_MASTER_PET_TYPE;
 
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -17,14 +19,17 @@ import org.egov.ptr.models.PetRegistrationApplication;
 import org.egov.ptr.models.PetRegistrationRequest;
 import org.egov.ptr.repository.PetRegistrationRepository;
 import org.egov.ptr.util.MdmsUtil;
+import org.egov.ptr.util.PTRConstants;
 import org.egov.tracer.model.CustomException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.ObjectUtils;
+import org.springframework.util.StringUtils;
 
 import lombok.extern.slf4j.Slf4j;
 
+/** Validates PET registration input and referenced master data. */
 @Slf4j
 @Component
 public class PetApplicationValidator {
@@ -46,18 +51,45 @@ public class PetApplicationValidator {
 			if (ObjectUtils.isEmpty(application.getTenantId()))
 				throw new CustomException("EG_BT_APP_ERR",
 						"tenantId is mandatory for creating pet registration application");
+			if (StringUtils.hasText(application.getDob()))
+				validateApplicantDob(application.getDob());
 		});
 		Map<String, String> errorMap = new HashMap<>();
 		validateMasterData(petRegistrationRequest, errorMap);
 		isMobileNumberValid(petRegistrationRequest.getPetRegistrationApplications().get(0).getMobileNumber());
 	}
 
+	/** Rejects invalid applicant dates of birth and dates in the future. */
+	private void validateApplicantDob(String dob) {
+		try {
+			if (LocalDate.parse(dob).isAfter(LocalDate.now())) {
+				throw new CustomException(PTRConstants.INVALID_APPLICANT_DOB,
+						PTRConstants.INVALID_APPLICANT_DOB_MESSAGE);
+			}
+		} catch (DateTimeParseException e) {
+			throw new CustomException(PTRConstants.INVALID_APPLICANT_DOB,
+					PTRConstants.INVALID_APPLICANT_DOB_MESSAGE);
+		}
+	}
+
+	/**
+	 * Loads the application identified by the supplied application number.
+	 *
+	 * @param petRegistrationApplication application containing the lookup number
+	 * @return matching stored application
+	 */
 	public PetRegistrationApplication validateApplicationExistence(
 			PetRegistrationApplication petRegistrationApplication) {
 		return repository.getApplications(PetApplicationSearchCriteria.builder()
 				.applicationNumber(petRegistrationApplication.getApplicationNumber()).build()).get(0);
 	}
 
+	/**
+	 * Loads pet master data and records validation errors for the application.
+	 *
+	 * @param request registration request and caller metadata
+	 * @param errorMap map populated with validation errors
+	 */
 	private void validateMasterData(PetRegistrationRequest request, Map<String, String> errorMap) {
 
 		PetRegistrationApplication application = request.getPetRegistrationApplications().get(0);

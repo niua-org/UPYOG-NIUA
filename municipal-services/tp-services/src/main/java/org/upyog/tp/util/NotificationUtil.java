@@ -38,6 +38,9 @@ import com.jayway.jsonpath.JsonPath;
 
 import lombok.extern.slf4j.Slf4j;
 
+/**
+ * Utility for building and dispatching Tree Pruning SMS, email, localization, and URL-shortening requests.
+ */
 @Slf4j
 @Component
 public class NotificationUtil {
@@ -54,6 +57,14 @@ public class NotificationUtil {
     private final Producer producer;
     private final RestTemplate restTemplate;
 
+    /**
+     * Constructs a {@link NotificationUtil} with required repository, configuration, producer, and REST client.
+     *
+     * @param serviceRequestRepository the external service request repository
+     * @param config                   the tree pruning configuration
+     * @param producer                 the Kafka producer
+     * @param restTemplate             the Spring REST template
+     */
     public NotificationUtil(ServiceRequestRepository serviceRequestRepository, TreePruningConfiguration config,
                             Producer producer, RestTemplate restTemplate) {
         this.serviceRequestRepository = serviceRequestRepository;
@@ -128,7 +139,7 @@ public class NotificationUtil {
                     getUri(tenantId, TreePruningConstants.NOTIFICATION_LOCALE), requestInfo);
             jsonString = new JSONObject(responseMap).toString();
             if (StringUtils.isEmpty(jsonString))
-                throw new CustomException("UG_RS_LOCALE_ERROR",
+                throw new CustomException(TreePruningConstants.UG_RS_LOCALE_ERROR,
                         "Localisation values not found for Request Service notifications");
         }
         return jsonString;
@@ -182,8 +193,7 @@ public class NotificationUtil {
                 log.info("Messages from localization couldn't be fetched!");
             for (SMSRequest smsRequest : smsRequestList) {
                 producer.push(config.getSmsNotifTopic(), smsRequest);
-                log.info("Sending SMS notification: ");
-                log.info("MobileNumber: " + smsRequest.getMobileNumber() + " Messages: " + smsRequest.getMessage());
+                log.info("Pushed SMS notification to topic={}", config.getSmsNotifTopic());
             }
         }
     }
@@ -209,15 +219,12 @@ public class NotificationUtil {
         try {
 
             Object user = serviceRequestRepository.fetchResult(uri, userSearchRequest);
-            log.info("User fetched in fetUserUUID method of RequestService notfication consumer" + user.toString());
             if (user != null) {
                 String uuid = JsonPath.read(user, "$.user[0].uuid");
                 mapOfPhoneNoAndUUIDs.put(mobileNumber, uuid);
-                log.info("mapOfPhoneNoAndUUIDs : " + mapOfPhoneNoAndUUIDs);
             }
         } catch (Exception e) {
-            log.error(EXCEPTION_FETCHING_USER + mobileNumber);
-            log.error(EXCEPTION_TRACE, e);
+            log.error("Exception while fetching user UUID from egov-user", e);
         }
 
         return mapOfPhoneNoAndUUIDs;
@@ -249,11 +256,10 @@ public class NotificationUtil {
                     String uuid = JsonPath.read(user, "$.user[0].uuid");
                     mapOfPhnoAndUUIDs.put(mobileNo, uuid);
                 } else {
-                    log.error("Service returned null while fetching user for username - " + mobileNo);
+                    log.error("Service returned null while fetching user UUID");
                 }
             } catch (Exception e) {
-                log.error(EXCEPTION_FETCHING_USER + mobileNo);
-                log.error(EXCEPTION_TRACE, e);
+                log.error("Exception while fetching user UUID from egov-user", e);
             }
         }
         return mapOfPhnoAndUUIDs;
@@ -265,7 +271,8 @@ public class NotificationUtil {
      * @param request
      */
     public void sendEventNotification(EventRequest request) {
-        log.info("EVENT notification sent!" + request);
+        log.info("Pushed EVENT notification count={}",
+                request != null && request.getEvents() != null ? request.getEvents().size() : 0);
         producer.push(config.getSaveUserEventsTopic(), request);
     }
 
@@ -308,8 +315,7 @@ public class NotificationUtil {
             for (EmailRequest emailRequest : emailRequestList) {
                 if (!StringUtils.isEmpty(emailRequest.getEmail().getBody())) {
                     producer.push(config.getEmailNotifTopic(), emailRequest);
-                    log.info("Sending EMAIL notification! ");
-                    log.info("Email Id: " + emailRequest.getEmail().toString());
+                    log.info("Pushed EMAIL notification to topic={}", config.getEmailNotifTopic());
                 } else {
                     log.info("Email body is empty, hence no email notification will be sent.");
                 }
@@ -341,6 +347,11 @@ public class NotificationUtil {
             localizationMessages = getLocalizationMessages(tenantId, requestInfo);
             messageMap = getCustomizedMsg(requestInfo, waterRequest.getTreePruningBookingDetail(), localizationMessages);
             message = messageMap.get(TreePruningConstants.MESSAGE_TEXT);
+            if (waterRequest.getTreePruningBookingDetail().getApplicantDetail() == null
+                    || StringUtils.isBlank(
+                            waterRequest.getTreePruningBookingDetail().getApplicantDetail().getMobileNumber())) {
+                return;
+            }
             mobileNumber = waterRequest.getTreePruningBookingDetail().getApplicantDetail().getMobileNumber();
         } else {
             throw new IllegalArgumentException("Unsupported request type: " + request.getClass().getSimpleName());
@@ -438,11 +449,10 @@ public class NotificationUtil {
                         mapOfPhnoAndEmailIds.put(mobileNo, email);
                     }
                 } else {
-                    log.error("Service returned null while fetching user for username - " + mobileNo);
+                    log.error("Service returned null while fetching user email");
                 }
             } catch (Exception e) {
-                log.error(EXCEPTION_FETCHING_USER + mobileNo);
-                log.error(EXCEPTION_TRACE, e);
+                log.error("Exception while fetching user email from egov-user", e);
             }
         }
         return mapOfPhnoAndEmailIds;
@@ -516,7 +526,10 @@ public class NotificationUtil {
     }
 
     private String getMessageWithNumberAndFinalDetails(TreePruningBookingDetail treePruningDetail, String message) {
-        return String.format(message, treePruningDetail.getApplicantDetail().getName(), treePruningDetail.getBookingNo());
+        String name = treePruningDetail.getApplicantDetail() != null
+                ? treePruningDetail.getApplicantDetail().getName()
+                : "";
+        return String.format(message, name, treePruningDetail.getBookingNo());
     }
 
     /**
@@ -526,9 +539,12 @@ public class NotificationUtil {
      * @return
      */
     public String getPayUrl(TreePruningBookingDetail treePruningDetail, String message) {
+        String mobile = treePruningDetail.getApplicantDetail() != null
+                ? treePruningDetail.getApplicantDetail().getMobileNumber()
+                : "";
         String actionLink = String.format("%s?mobile=%s&applicationNo=%s&tenantId=%s&businessService=%s",
                 config.getPayLink(),
-                treePruningDetail.getApplicantDetail().getMobileNumber(),
+                mobile,
                 treePruningDetail.getBookingNo(),
                 treePruningDetail.getTenantId(),
                 config.getTreePruningBusinessService());
