@@ -4,11 +4,7 @@ import time
 import json
 import logging
 import threading
-import numpy as np
-import pandas as pd
-from functools import lru_cache
 from sentence_transformers import SentenceTransformer
-import faiss
 from dotenv import load_dotenv
 from prompts.system_prompt import (
     HARD_BLOCK_TOPICS,
@@ -18,6 +14,7 @@ from prompts.system_prompt import (
 )
 
 from services.llm_client import get_llm_client
+from services.ingestion_service import Knowledge, MODEL
 
 from services.voice_service import (
     translate_text,
@@ -25,88 +22,67 @@ from services.voice_service import (
     is_stop_requested,
 )
 
-load_dotenv(override=True)
+load_dotenv()
 
 logger = logging.getLogger(__name__)
 
-GROQ_API_KEY = os.environ.get("GROQ_API_KEY")
 GROQ_MODEL = os.environ.get("GROQ_MODEL", "openai/gpt-oss-20b")
-groq_client = None
 
-# Global resources for FAISS and embeddings
+# Global resources for vector search and embeddings
 model = None
-data = None
-index = None
-frs_data = None
-frs_index = None
-prompt_embeddings = None
-is_loading = False
 load_lock = threading.Lock()
 resources_ready_event = threading.Event()
 
-FAISS_THRESHOLD = 1.08
-EMBEDDING_MODEL = 'all-mpnet-base-v2'
+# A smaller squared distance means a closer match.
+FAISS_THRESHOLD= 1.08
+EMBEDDING_MODEL = MODEL
+knowledge = Knowledge()
+
+
+def search_knowledge(query, limit, *, original_query=None):
+    # Use one cache version for the whole search.
+    snapshot = knowledge.current
+    logger.info("[RAG] Query: %s", " ".join((original_query or query).split())[:500])
+    if snapshot is None or not snapshot.count:
+        logger.info("[RAG] Retrieval skipped | %s", knowledge.retrieval_status())
+        return []
+    # encode() turns the question into a vector, a list of numbers FAISS can compare.
+    vector = model.encode([query], show_progress_bar=False)
+    matches = snapshot.search(vector, FAISS_THRESHOLD, limit)
+    logger.info("[RAG] Retrieved from %s | FAISS matches=%d",
+                os.path.relpath(snapshot.folder / "knowledge.faiss"), len(matches))
+    return matches
+
+
+def format_match(row):
+    prefix = f"[{row['module']}] " if row["module"] else ""
+    return prefix + (f"Q: {row['question']}\nA: {row['answer']}" if row["question"] else row["answer"])
 
 
 def load_resources():
-    """Loads all required AI models and FAISS resources into memory on startup."""
-    global model, data, index, prompt_embeddings, frs_data, frs_index, is_loading
+    """Loads the embedding model and opens the disk snapshot."""
+    global model
 
     with load_lock:
-        if resources_ready_event.is_set() and model is not None and index is not None:
+        if resources_ready_event.is_set() and model is not None:
             return
 
-        is_loading = True
         try:
-            base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-
             # 1. Initialize SentenceTransformer model
             if model is None:
                 logger.info(f"Loading SentenceTransformer model ({EMBEDDING_MODEL})...")
                 model = SentenceTransformer(EMBEDDING_MODEL)
                 logger.info("SentenceTransformer model loaded successfully.")
 
-            # 2. Load FAQ data & FAISS index
-            data_path = os.path.join(base_dir, 'data', 'UpyogFAQ.csv')
-            faq_idx_path = os.path.join(base_dir, 'data', 'UpyogFAQ_index.faiss')
-            if os.path.exists(data_path):
-                data = pd.read_csv(data_path)
-                logger.info(f"FAQ data loaded from {data_path} ({len(data)} rows)")
-
-                if os.path.exists(faq_idx_path):
-                    index = faiss.read_index(faq_idx_path)
-                    logger.info(f"FAQ FAISS index loaded from {faq_idx_path} ({index.ntotal} vectors).")
-                else:
-                    logger.info("Generating FAQ embeddings from scratch...")
-                    prompt_embeddings = model.encode(data['prompt'].tolist())
-                    dimension = prompt_embeddings.shape[1]
-                    index = faiss.IndexFlatL2(dimension)
-                    index.add(prompt_embeddings.astype(np.float32))
-                    faiss.write_index(index, faq_idx_path)
-                    logger.info(f"FAQ FAISS index generated and saved to {faq_idx_path}.")
-
-            # 3. Load FRS Knowledge Base
-            frs_path = os.path.join(base_dir, 'data', 'frs_smart_faq.csv')
-            frs_idx_path = os.path.join(base_dir, 'data', 'frs_smart_index.faiss')
-            if os.path.exists(frs_path) and os.path.exists(frs_idx_path):
-                frs_data = pd.read_csv(frs_path)
-                frs_index = faiss.read_index(frs_idx_path)
-                logger.info(f"FRS Knowledge Base loaded with {len(frs_data)} specifications.")
-            else:
-                logger.warning("FRS Knowledge Base NOT found.")
-
+            knowledge.startup(model)
+            # Chat can still answer without saved documents.
             resources_ready_event.set()
-            logger.info("All RAG resources loaded successfully.")
+            logger.info("[RAG] Embedding model ready. %s", knowledge.retrieval_status())
 
         except Exception as e:
             logger.error(f"Error loading RAG resources: {e}")
             raise
-        finally:
-            is_loading = False
 
-
-# Start loading resources immediately
-threading.Thread(target=load_resources, daemon=True).start()
 
 def is_hard_blocked(query: str) -> bool:
     q = query.lower()
@@ -136,9 +112,8 @@ def contains_urdu_script(text: str) -> bool:
 def contextualize_query_for_search(query: str, history: list) -> str:
     """
     Resolves pronouns and references (e.g. 'it', 'fees', 'iska process kya hai') 
-    using conversation history into a standalone search query for FAISS.
+    using conversation history into a standalone search query for vector search.
     """
-    global groq_client
     if not history or not query or len(query.strip()) < 2:
         return query
 
@@ -202,10 +177,9 @@ def contextualize_query_for_search(query: str, history: list) -> str:
 
 def get_rag_response(query: str, history: list, lang: str, search_lang: str = None, session_id: str = "default") -> str:
     """
-    LLM-first architecture: LLM understands human language, FAISS provides optional context.
-    FAISS is NOT a hard gate - if no context found, LLM answers from general knowledge.
+    LLM-first architecture: LLM understands human language, vector search provides optional context.
+    The LLM can answer from general knowledge when no relevant context is found.
     """
-    global groq_client
 
     if search_lang is None:
         search_lang = lang
@@ -263,7 +237,7 @@ def get_rag_response(query: str, history: list, lang: str, search_lang: str = No
     if long_term_chat_str:
         profile_details_str += long_term_chat_str
 
-    # Step 1: Try FAISS for supporting context
+    # Step 1: Try vector search for supporting context
     context = ""
     if is_stop_requested(session_id):
         logger.info(f"[RAG] Stop requested for session={session_id} before FAISS/contextualization")
@@ -277,7 +251,7 @@ def get_rag_response(query: str, history: list, lang: str, search_lang: str = No
             translated = translate_text(contextual_query, search_lang, "en")
             if translated and len(translated.strip()) > 2:
                 query_for_search = translated
-                logger.info(f"[RAG FAISS] Translated query for vector search: '{query_for_search}'")
+                logger.info(f"[RAG] Translated query for vector search: '{query_for_search}'")
 
         # Synonym expansion: append canonical service terms to boost vector recall for colloquial queries
         # Reason: Bridges citizen colloquial terms (e.g., 'ghar patti', 'ishtehaar') to English FAQ embeddings
@@ -288,36 +262,18 @@ def get_rag_response(query: str, history: list, lang: str, search_lang: str = No
                 c_name = syn_info["canonical_name"]
                 if c_name.lower() not in query_for_search.lower():
                     query_for_search = f"{query_for_search} {c_name}"
-                    logger.info(f"[RAG FAISS] Synonym-expanded query: '{query_for_search}' [Reason: Boost recall for '{syn_info.get('matched_expression')}']")
+                    logger.info(f"[RAG] Synonym-expanded query: '{query_for_search}' [Reason: Boost recall for '{syn_info.get('matched_expression')}']")
         except Exception as e:
-            logger.debug(f"[RAG FAISS] Synonym expansion skipped: {e}")
+            logger.debug(f"[RAG] Synonym expansion skipped: {e}")
 
-        relevant_chunks = []
-        if model and index is not None:
-            query_embedding = model.encode([query_for_search])
-            distances, indices = index.search(query_embedding.astype(np.float32), k=5)
-
-            for dist, idx in zip(distances[0], indices[0]):
-                if idx >= 0 and dist < FAISS_THRESHOLD:
-                    if data is not None and 'prompt' in data.columns and 'response' in data.columns:
-                        relevant_chunks.append(f"Q: {data['prompt'].iloc[idx]}\nA: {data['response'].iloc[idx]}")
-
-        # Also search FRS Knowledge Base if available
-        if model and frs_index is not None:
-            frs_dist, frs_indices = frs_index.search(model.encode([query_for_search]).astype(np.float32), k=5)
-            for dist, idx in zip(frs_dist[0], frs_indices[0]):
-                if idx >= 0 and dist < FAISS_THRESHOLD:
-                    if frs_data is not None:
-                        relevant_chunks.append(f"Q: {frs_data.iloc[idx]['question']}\nA: {frs_data.iloc[idx]['answer']}")
-
+        relevant_chunks = [format_match(row) for row in search_knowledge(query_for_search, 3, original_query=query)]
         if relevant_chunks:
             context = "\n\n".join(relevant_chunks[:3])
-            logger.info(f"[RAG FAISS] FAISS context found: {len(relevant_chunks)} relevant chunks")
         else:
-            logger.info("[RAG FAISS] No FAISS context found - LLM will answer from general knowledge")
+            logger.info("[RAG] No vector search context found - LLM will answer from general knowledge")
 
     except Exception as e:
-        logger.error(f"[RAG FAISS] FAISS search error (non-fatal): {e}")
+        logger.error(f"[RAG] Vector search error (non-fatal): {e}")
         context = ""
 
     # Step 2: Build language instruction
@@ -372,6 +328,8 @@ Keep the answer accurate, professional, and helpful.
             temperature=0.1
         )
         ans = response.choices[0].message.content.strip()
+        if context:
+            logger.info("[RAG] Context passed to LLM successfully")
         elapsed = time.time() - start_time
         logger.info(f"[RAG] Received answer in {elapsed:.2f}s (len: {len(ans)} chars)")
 
@@ -432,28 +390,12 @@ def retrieve_document_stream(query: str, user_lang: str, history: list, phone_an
         if not query_for_search or len(query_for_search.strip()) < 3:
             query_for_search = contextual_query
 
-        faq_context = []
-        if index is not None and model is not None:
-            faq_dist, faq_indices = index.search(model.encode([query_for_search]).astype(np.float32), 3)
-            for d, idx in zip(faq_dist[0], faq_indices[0]):
-                if idx != -1 and d < FAISS_THRESHOLD:
-                    if data is not None and 'prompt' in data.columns and 'response' in data.columns:
-                        faq_context.append({"q": data['prompt'].iloc[idx], "a": data['response'].iloc[idx]})
-
-        frs_context = []
-        if frs_index is not None and model is not None:
-            frs_dist, frs_indices = frs_index.search(model.encode([query_for_search]).astype(np.float32), 5)
-            for d, idx in zip(frs_dist[0], frs_indices[0]):
-                if idx != -1 and d < FAISS_THRESHOLD:
-                    if frs_data is not None:
-                        frs_context.append({"module": frs_data.iloc[idx]['module'], "text": f"Q: {frs_data.iloc[idx]['question']} A: {frs_data.iloc[idx]['answer']}"})
-
-        logger.info(f"[STREAMING] Context chunks matched: FAQ={len(faq_context)}, FRS={len(frs_context)}")
+        matches = search_knowledge(query_for_search, 5, original_query=query)
 
         client = get_llm_client()
         if not client.is_configured():
             logger.warning("[STREAMING] LLM client not configured — sending fallback response")
-            response_text = faq_context[0]['a'] if faq_context else "I'm sorry, I'm having trouble thinking right now."
+            response_text = matches[0]['answer'] if matches else "I'm sorry, I'm having trouble thinking right now."
             yield f"data: {json.dumps({'type': 'text', 'text': response_text})}\n\n"
             return
 
@@ -466,11 +408,7 @@ def retrieve_document_stream(query: str, user_lang: str, history: list, phone_an
         else:
             lang_instruction = "You MUST respond in clear, simple English only."
 
-        context_str = ""
-        if faq_context:
-            context_str += "FAQ Knowledge:\n" + "\n".join([f"Q: {c['q']} A: {c['a']}" for c in faq_context])
-        if frs_context:
-            context_str += "\nTechnical Specs:\n" + "\n".join([c['text'] for c in frs_context])
+        context_str = "\n\n".join(format_match(row) for row in matches)
 
         qdrant_summary_str = ""
         if phone_anchor != "default":
@@ -514,6 +452,8 @@ def retrieve_document_stream(query: str, user_lang: str, history: list, phone_an
 
                 if chunk.choices and chunk.choices[0].delta.content:
                     content = chunk.choices[0].delta.content
+                    if context_str and not full_response:
+                        logger.info("[RAG] Context passed to LLM successfully")
                     full_response += content
                     yield f"data: {json.dumps({'type': 'text', 'text': content})}\n\n"
 

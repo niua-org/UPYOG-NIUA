@@ -45,3 +45,5 @@ Desktop.ini
 *.swp
 *.swo
 *~
+
+.rag_cache/

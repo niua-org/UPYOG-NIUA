@@ -1,10 +1,8 @@
 import os
-import re
 import json
 import time
 import logging
 import threading
-from typing import Dict, Any, Optional
 from flask import Blueprint, request, jsonify, Response
 from dotenv import load_dotenv
 
@@ -16,9 +14,7 @@ logger = logging.getLogger(__name__)
 
 chat_bp = Blueprint("chat_routes", __name__)
 
-GROQ_API_KEY = os.environ.get("GROQ_API_KEY")
 GROQ_MODEL = os.environ.get("GROQ_MODEL", "openai/gpt-oss-20b")
-groq_client = None
 
 # Import modular handlers from chat_handlers
 from services.chat_handlers import (
@@ -31,7 +27,6 @@ from services.chat_handlers import (
 
 # Summarizes a block of older chat messages and archives them in Qdrant long-term memory
 def summarize_and_store_memory(phone_anchor, messages_to_summarize):
-    global groq_client
     try:
         from storage.qdrant_manager import MemoryManager
         from services.rag_service import model
@@ -172,22 +167,15 @@ def chat():
 
     try:
         t0 = time.perf_counter()
-        # 1. Warm-up wait for RAG models
-        if not rag_service.resources_ready_event.is_set() or any(x is None for x in [rag_service.model, rag_service.data, rag_service.index]):
-            logger.warning("[ENDPOINT /chat POST] Resources still warming up — waiting up to 10s...")
-            rag_service.resources_ready_event.wait(timeout=10)
-            if any(x is None for x in [rag_service.model, rag_service.data, rag_service.index]):
-                rag_service.load_resources()
-            if any(x is None for x in [rag_service.model, rag_service.data, rag_service.index]):
-                logger.error("[ENDPOINT /chat POST] Resources unavailable (503 Service Unavailable)")
-                return jsonify({"error": "Loading resources..."}), 503
+        # Chat needs the model but can run without the MDMS index.
+        if not rag_service.resources_ready_event.is_set() or rag_service.model is None:
+            return jsonify({"error": "Loading resources..."}), 503
 
         # 2. Extract request parameters
         user_input = user_data.get("query") or user_data.get("user_input") or ""
         request_info = user_data.get("request_info") or user_data.get("RequestInfo", {})
         file_name = user_data.get("file_name")
         file_data = user_data.get("file_data")
-        skip_tts = bool(user_data.get("skip_tts", False))
 
         # 3. Dynamic Authentication & Identity Resolution
         phone_anchor, token, cached_info, is_authenticated = resolve_auth_and_profile(session_id, request_info, user_data)
@@ -388,12 +376,9 @@ def stream():
     from storage.redis_manager import get_chat_history
 
     try:
-        if not rag_service.resources_ready_event.is_set() or any(x is None for x in [rag_service.model, rag_service.data, rag_service.index]):
-            rag_service.resources_ready_event.wait(timeout=10)
-            if any(x is None for x in [rag_service.model, rag_service.data, rag_service.index]):
-                rag_service.load_resources()
-            if any(x is None for x in [rag_service.model, rag_service.data, rag_service.index]):
-                return Response("data: {\"error\": \"Loading resources...\"}\n\n", mimetype='text/event-stream'), 503
+        # Send a streaming error while the model is loading.
+        if not rag_service.resources_ready_event.is_set() or rag_service.model is None:
+            return Response('data: {"error": "Loading resources..."}\n\n', mimetype='text/event-stream'), 503
 
         user_data = request.json or {}
         user_input = user_data.get("query", "")

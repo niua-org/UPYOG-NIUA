@@ -354,7 +354,7 @@ class UpyogAPI:
             f"&grant_type={auth_cfg.get('grant_type', 'password')}"
         )
         logger.info(f"Fetching live OAuth token from UPYOG ({b_url})...")
-        res = requests.post(url, headers=headers, data=data)
+        res = requests.post(url, headers=headers, data=data, timeout=(5, 30))
         res.raise_for_status()
         token_data = res.json()
         token = token_data.get("access_token")
@@ -502,7 +502,7 @@ class UpyogAPI:
             "plainAccessRequest": {}
         }
 
-    def post(self, url: str, payload: dict) -> dict:
+    def post(self, url: str, payload: dict, *, timeout=None, allow_redirects=True) -> dict:
         """POST with automatic token injection and 401 retry per environment."""
         parsed = urlparse(url)
         base_url = f"{parsed.scheme}://{parsed.netloc}" if parsed.netloc else get_current_base_url()
@@ -519,7 +519,7 @@ class UpyogAPI:
         headers = {"Content-Type": "application/json"}
         start_t = time.time()
         logger.info(f"[UpyogAPI.post] POST {url} | systemToken={is_system} | payloadKeys={list(payload.keys())}")
-        res = requests.post(url, json=payload, headers=headers)
+        res = requests.post(url, json=payload, headers=headers, timeout=timeout, allow_redirects=allow_redirects)
         elapsed = time.time() - start_t
         logger.info(f"[UpyogAPI.post] Response HTTP {res.status_code} from {url} in {elapsed:.2f}s")
         
@@ -528,7 +528,7 @@ class UpyogAPI:
             self._tokens.pop(base_url, None)
             try:
                 payload["RequestInfo"]["authToken"] = self.get_live_token(base_url)
-                res = requests.post(url, json=payload, headers=headers)
+                res = requests.post(url, json=payload, headers=headers, timeout=timeout, allow_redirects=allow_redirects)
                 logger.info(f"[UpyogAPI.post] Retry Response HTTP {res.status_code} from {url}")
             except Exception as e:
                 logger.warning(f"[UpyogAPI.post] Token refresh failed: {e}")
