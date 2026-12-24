@@ -155,7 +155,7 @@ public class ActionServiceTest {
 	}
 
 	@Test
-	public void testShouldGetModules() throws UnsupportedEncodingException, JSONException {
+	public void testShouldGetModules() {
 
 		ActionRequest actionRequest = new ActionRequest();
 

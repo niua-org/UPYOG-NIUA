@@ -2,7 +2,6 @@ package org.egov.access.web.contract;
 
 import org.egov.access.domain.model.Action;
 import org.egov.access.domain.model.Role;
-import org.egov.access.domain.model.RoleAction;
 import org.egov.access.web.contract.action.*;
 import org.egov.access.web.contract.role.RoleContract;
 import org.egov.access.web.contract.role.RoleRequest;
@@ -13,7 +12,7 @@ import org.egov.common.contract.request.RequestInfo;
 import org.egov.common.contract.response.ResponseInfo;
 import org.junit.Test;
 
-import java.util.Date;
+import static org.egov.access.testsupport.FixedTestClock.DATE;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -38,8 +37,7 @@ public class WebContractPojoCoverageTest {
         ActionRequest other = new ActionRequest(request.getRequestInfo(), request.getRoleCodes(), request.getFeatureIds(),
                 request.getTenantId(), request.getEnabled(), request.getActions(), request.getActionMaster(),
                 request.getNavigationURL(), request.getLeftIcon(), request.getRightIcon());
-        assertThat(request).isEqualTo(other);
-        assertThat(request.hashCode()).isEqualTo(other.hashCode());
+        assertThat(request).isEqualTo(other).hasSameHashCodeAs(other);
         other.setTenantId("other");
         assertThat(request).isNotEqualTo(other);
     }
@@ -47,8 +45,8 @@ public class WebContractPojoCoverageTest {
     @Test
     public void actionContractMapsDomainActions() {
         Action action = Action.builder().id(1L).name("n").url("/u").queryParams("q").parentModule("p")
-                .displayName("d").enabled(true).orderNumber(1).serviceCode("s").createdBy(1L).createdDate(new Date())
-                .lastModifiedBy(2L).lastModifiedDate(new Date()).build();
+                .displayName("d").enabled(true).orderNumber(1).serviceCode("s").createdBy(1L).createdDate(DATE)
+                .lastModifiedBy(2L).lastModifiedDate(DATE).build();
         List<ActionContract> contracts = new ActionContract().getActions(List.of(action));
         assertThat(contracts.get(0).getName()).isEqualTo("n");
     }

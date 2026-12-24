@@ -14,7 +14,7 @@ import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.FieldError;
 
-import java.util.Date;
+import static org.egov.access.testsupport.FixedTestClock.DATE;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
@@ -111,7 +111,7 @@ public class ErrorHandlerTest {
     @Test
     public void buildsBindingErrorsResponseIncludingDateFields() {
         BindingResult bindingResult = new BeanPropertyBindingResult(new Object(), "request");
-        bindingResult.addError(new FieldError("request", "startDate", new Date(), false, null, null, "invalid"));
+        bindingResult.addError(new FieldError("request", "startDate", DATE, false, null, null, "invalid"));
         RequestInfo requestInfo = new RequestInfo();
         when(responseInfoFactory.createResponseInfoFromRequestInfo(requestInfo, false))
                 .thenReturn(ResponseInfo.builder().status("400").build());

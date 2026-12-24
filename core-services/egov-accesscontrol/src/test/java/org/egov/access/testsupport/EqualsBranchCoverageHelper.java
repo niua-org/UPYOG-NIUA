@@ -19,10 +19,8 @@ public final class EqualsBranchCoverageHelper {
     public static <T> void coverEquals(Supplier<T> fullInstance, Consumer<T> nullOutField) {
         T left = fullInstance.get();
         T right = fullInstance.get();
-        assertThat(left).isEqualTo(right);
-        assertThat(left.hashCode()).isEqualTo(right.hashCode());
-        assertThat(left).isNotEqualTo(null);
-        assertThat(left).isNotEqualTo("not-" + left.getClass().getSimpleName());
+        assertThat(left).isEqualTo(right).hasSameHashCodeAs(right).isNotNull()
+                .isNotEqualTo("not-" + left.getClass().getSimpleName());
 
         T bothNullField = fullInstance.get();
         nullOutField.accept(bothNullField);
@@ -57,7 +55,7 @@ public final class EqualsBranchCoverageHelper {
         nullOutField.accept(leftNull);
         T rightNull = fullInstance.get();
         nullOutField.accept(rightNull);
-        assertThat(leftNull.hashCode()).isEqualTo(rightNull.hashCode());
+        assertThat(leftNull).hasSameHashCodeAs(rightNull);
 
         T full = fullInstance.get();
         assertThat(full.hashCode()).isNotEqualTo(leftNull.hashCode());
@@ -82,8 +80,8 @@ public final class EqualsBranchCoverageHelper {
             }
         }
 
-        public static <T> List<FieldCoverage<T>> allNullable(Class<T> type, Supplier<T> full,
-                List<String> fieldNames, Consumer<T> nullOutFactory) {
+        public static <T> List<FieldCoverage<T>> allNullable(Class<T> type, List<String> fieldNames,
+                Consumer<T> nullOutFactory) {
             List<FieldCoverage<T>> list = new ArrayList<>();
             for (String name : fieldNames) {
                 list.add(FieldCoverage.of(type, name, nullOutFactory, t -> {

@@ -16,11 +16,8 @@ public class CriteriaEqualsHashCodeCoverageTest {
     @Test
     public void validateActionCriteriaEqualsAndHashCodeBranches() {
         ValidateActionCriteria full = criteria("pb", "/u", List.of("R"));
-        assertThat(full)
-                .isEqualTo(criteria("pb", "/u", List.of("R")))
-                .isNotNull()
-                .isNotEqualTo("x");
-        assertThat(full.hashCode()).isEqualTo(criteria("pb", "/u", List.of("R")).hashCode());
+        ValidateActionCriteria same = criteria("pb", "/u", List.of("R"));
+        assertThat(full).isEqualTo(same).hasSameHashCodeAs(same).isNotNull().isNotEqualTo("x");
 
         ValidateActionCriteria nullTenantVac = criteria(null, "/u", List.of("R"));
         assertThat(nullTenantVac).isEqualTo(criteria(null, "/u", List.of("R")));
@@ -38,12 +35,13 @@ public class CriteriaEqualsHashCodeCoverageTest {
         assertThat(full).isNotEqualTo(nullRoles);
         assertThat(nullRoles).isNotEqualTo(full);
 
-        assertThat(full).isNotEqualTo(criteria("x", "/u", List.of("R")));
-        assertThat(full).isNotEqualTo(criteria("pb", "/x", List.of("R")));
-        assertThat(full).isNotEqualTo(criteria("pb", "/u", List.of("X")));
+        assertThat(full)
+                .isNotEqualTo(criteria("x", "/u", List.of("R")))
+                .isNotEqualTo(criteria("pb", "/x", List.of("R")))
+                .isNotEqualTo(criteria("pb", "/u", List.of("X")));
 
-        assertThat(criteria(null, null, null)).isEqualTo(criteria(null, null, null));
-        assertThat(criteria(null, null, null).hashCode()).isEqualTo(criteria(null, null, null).hashCode());
+        ValidateActionCriteria allNull = criteria(null, null, null);
+        assertThat(allNull).isEqualTo(criteria(null, null, null)).hasSameHashCodeAs(criteria(null, null, null));
         assertThat(full.hashCode()).isNotEqualTo(criteria(null, null, null).hashCode());
     }
 
@@ -84,8 +82,8 @@ public class CriteriaEqualsHashCodeCoverageTest {
                         .hashCode());
         ActionSearchCriteria allNull = ActionSearchCriteria.builder().tenantId(null).roleCodes(null).featureIds(null)
                 .build();
-        assertThat(allNull.hashCode()).isEqualTo(
-                ActionSearchCriteria.builder().tenantId(null).roleCodes(null).featureIds(null).build().hashCode());
+        assertThat(allNull).hasSameHashCodeAs(
+                ActionSearchCriteria.builder().tenantId(null).roleCodes(null).featureIds(null).build());
 
         assertThat(full).isNotEqualTo(new CannotEqualActionSearchCriteria());
 
@@ -119,8 +117,8 @@ public class CriteriaEqualsHashCodeCoverageTest {
         assertThat(full).isNotEqualTo(RoleSearchCriteria.builder().tenantId("x").codes(List.of("C")).build());
         assertThat(full.hashCode()).isNotEqualTo(RoleSearchCriteria.builder().tenantId(null).codes(List.of("C")).build()
                 .hashCode());
-        assertThat(RoleSearchCriteria.builder().tenantId(null).codes(null).build().hashCode()).isEqualTo(
-                RoleSearchCriteria.builder().tenantId(null).codes(null).build().hashCode());
+        assertThat(RoleSearchCriteria.builder().tenantId(null).codes(null).build()).hasSameHashCodeAs(
+                RoleSearchCriteria.builder().tenantId(null).codes(null).build());
         assertThat(full).isNotEqualTo(new CannotEqualRoleSearchCriteria());
         assertThat(RoleSearchCriteria.builder().tenantId(null).codes(null).build())
                 .isEqualTo(RoleSearchCriteria.builder().tenantId(null).codes(null).build());

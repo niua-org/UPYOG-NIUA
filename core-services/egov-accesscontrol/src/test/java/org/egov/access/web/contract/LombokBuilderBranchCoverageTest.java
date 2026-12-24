@@ -14,7 +14,7 @@ import java.util.Collections;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.Assert.assertThrows;
 
 public class LombokBuilderBranchCoverageTest {
 
@@ -48,7 +48,7 @@ public class LombokBuilderBranchCoverageTest {
                 .isEqualTo("false");
         assertThat(new ActionValidationContract()).isNotNull();
         assertThat(new ActionValidationContract("true").getAllowed()).isEqualTo("true");
-        assertThatThrownBy(() -> ActionValidationContract.builder().allowed(null)).isInstanceOf(NullPointerException.class);
+        assertThrows(NullPointerException.class, () -> ActionValidationContract.builder().allowed(null));
 
         ValidateActionResponse response = new ValidateActionResponse(
                 ResponseInfo.builder().status("200").build(), validation);
@@ -61,21 +61,17 @@ public class LombokBuilderBranchCoverageTest {
 
     @Test
     public void nonNullBuilderMethodsRejectNullArguments() {
-        assertThatThrownBy(() -> TenantRoleContract.builder().tenantId(null)).isInstanceOf(NullPointerException.class);
-        assertThatThrownBy(() -> TenantRoleContract.builder().roles(null)).isInstanceOf(NullPointerException.class);
+        assertThrows(NullPointerException.class, () -> TenantRoleContract.builder().tenantId(null));
+        assertThrows(NullPointerException.class, () -> TenantRoleContract.builder().roles(null));
 
         TenantRoleContract tenantRole = TenantRoleContract.builder().tenantId("pb").roles(List.of()).build();
-        assertThatThrownBy(() -> ValidateActionContract.builder().tenantRole(null))
-                .isInstanceOf(NullPointerException.class);
-        assertThatThrownBy(() -> ValidateActionContract.builder().actionUrl(null))
-                .isInstanceOf(NullPointerException.class);
+        assertThrows(NullPointerException.class, () -> ValidateActionContract.builder().tenantRole(null));
+        assertThrows(NullPointerException.class, () -> ValidateActionContract.builder().actionUrl(null));
 
         ValidateActionContract validateAction = ValidateActionContract.builder().actionUrl("/u").tenantRole(tenantRole)
                 .build();
-        assertThatThrownBy(() -> ValidateActionRequest.builder().requestInfo(null))
-                .isInstanceOf(NullPointerException.class);
-        assertThatThrownBy(() -> ValidateActionRequest.builder().validateAction(null))
-                .isInstanceOf(NullPointerException.class);
+        assertThrows(NullPointerException.class, () -> ValidateActionRequest.builder().requestInfo(null));
+        assertThrows(NullPointerException.class, () -> ValidateActionRequest.builder().validateAction(null));
         assertThat(ValidateActionRequest.builder().requestInfo(new RequestInfo()).validateAction(validateAction)
                 .build().getValidateAction()).isEqualTo(validateAction);
 
@@ -85,19 +81,15 @@ public class LombokBuilderBranchCoverageTest {
         assertThat(new ValidateActionContract()).isNotNull();
         assertThat(new TenantRoleContract()).isNotNull();
 
-        assertThatThrownBy(() -> new TenantRoleContract(null, Collections.emptyList()))
-                .isInstanceOf(NullPointerException.class);
-        assertThatThrownBy(() -> new TenantRoleContract("pb", null)).isInstanceOf(NullPointerException.class);
+        assertThrows(NullPointerException.class, () -> new TenantRoleContract(null, Collections.emptyList()));
+        assertThrows(NullPointerException.class, () -> new TenantRoleContract("pb", null));
 
-        assertThatThrownBy(() -> new ValidateActionContract(null, "/u")).isInstanceOf(NullPointerException.class);
-        assertThatThrownBy(() -> new ValidateActionContract(tenantRole, null)).isInstanceOf(NullPointerException.class);
+        assertThrows(NullPointerException.class, () -> new ValidateActionContract(null, "/u"));
+        assertThrows(NullPointerException.class, () -> new ValidateActionContract(tenantRole, null));
 
-        assertThatThrownBy(() -> new ValidateActionRequest(null, validateAction))
-                .isInstanceOf(NullPointerException.class);
-        assertThatThrownBy(() -> new ValidateActionRequest(new RequestInfo(), null))
-                .isInstanceOf(NullPointerException.class);
+        assertThrows(NullPointerException.class, () -> new ValidateActionRequest(null, validateAction));
+        assertThrows(NullPointerException.class, () -> new ValidateActionRequest(new RequestInfo(), null));
 
-        assertThatThrownBy(() -> new ActionValidationContract((String) null))
-                .isInstanceOf(NullPointerException.class);
+        assertThrows(NullPointerException.class, () -> new ActionValidationContract((String) null));
     }
 }

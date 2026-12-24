@@ -4,7 +4,7 @@ import org.egov.common.contract.request.RequestInfo;
 import org.egov.common.contract.response.ResponseInfo;
 import org.junit.Test;
 
-import java.util.Date;
+import static org.egov.access.testsupport.FixedTestClock.DATE;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -14,7 +14,7 @@ public class ResponseInfoFactoryTest {
     public void buildsResponseInfoFromRequestInfo() {
         RequestInfo requestInfo = new RequestInfo();
         requestInfo.setVer("1.0");
-        requestInfo.setTs(new Date());
+        requestInfo.setTs(DATE);
         requestInfo.setMsgId("m1");
 
         ResponseInfo responseInfo = new ResponseInfoFactory().createResponseInfoFromRequestInfo(requestInfo, true);

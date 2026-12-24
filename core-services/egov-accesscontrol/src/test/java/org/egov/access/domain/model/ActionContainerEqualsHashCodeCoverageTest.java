@@ -45,7 +45,7 @@ public class ActionContainerEqualsHashCodeCoverageTest {
         ActionContainer bothNullHashesPeer = new ActionContainer();
         bothNullHashesPeer.setUris(null);
         bothNullHashesPeer.setRegexUris(null);
-        assertThat(bothNullHashes.hashCode()).isEqualTo(bothNullHashesPeer.hashCode());
+        assertThat(bothNullHashes).hasSameHashCodeAs(bothNullHashesPeer);
 
         coverEquals(() -> container("/a", "/r"), c -> c.setUris(null));
         coverEquals(() -> container("/a", "/r"), c -> c.setRegexUris(null));

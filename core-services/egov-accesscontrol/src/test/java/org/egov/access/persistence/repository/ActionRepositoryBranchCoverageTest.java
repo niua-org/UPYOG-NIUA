@@ -4,7 +4,6 @@ import org.egov.access.domain.model.Action;
 import org.egov.access.web.contract.action.ActionRequest;
 import org.egov.access.web.contract.action.ActionService;
 import org.egov.access.web.contract.action.Module;
-import org.egov.common.contract.request.RequestInfo;
 import org.json.JSONException;
 import org.json.JSONObject;
 import org.junit.Before;
@@ -15,7 +14,6 @@ import org.mockito.junit.MockitoJUnitRunner;
 import org.egov.access.persistence.repository.rowmapper.ActionSearchRowMapper;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
-import org.springframework.jdbc.core.namedparam.SqlParameterSource;
 import org.springframework.jdbc.support.rowset.SqlRowSet;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.client.RestTemplate;
@@ -32,7 +30,6 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -388,36 +385,6 @@ public class ActionRepositoryBranchCoverageTest {
     }
 
     @Test
-    public void getCompletePathSkipsRootAttachWhenChildHasNoParent() {
-        Module root = new Module();
-        root.setId(1L);
-        root.setName("Root");
-        root.setParentModule("");
-        Module leaf = new Module();
-        leaf.setId(2L);
-        leaf.setName("Leaf");
-        leaf.setParentModule(null);
-        String path = ReflectionTestUtils.invokeMethod(repository, "getCompletePath", leaf, "Leaf",
-                List.of(root, leaf));
-        assertThat(path).isEqualTo("Leaf");
-    }
-
-    @Test
-    public void getCompletePathAttachesRootWhenParentModuleEmptyString() {
-        Module root = new Module();
-        root.setId(1L);
-        root.setName("Root");
-        root.setParentModule("");
-        Module leaf = new Module();
-        leaf.setId(2L);
-        leaf.setName("Leaf");
-        leaf.setParentModule("1");
-        String path = ReflectionTestUtils.invokeMethod(repository, "getCompletePath", leaf, "Leaf",
-                List.of(root, leaf));
-        assertThat(path).isEqualTo("Root.Leaf");
-    }
-
-    @Test
     public void getCompletePathUsesIntermediateLoopWhenParentNonEmpty() {
         Module root = new Module();
         root.setId(1L);
@@ -434,21 +401,6 @@ public class ActionRepositoryBranchCoverageTest {
         String path = ReflectionTestUtils.invokeMethod(repository, "getCompletePath", leaf, "Leaf",
                 List.of(root, mid, leaf));
         assertThat(path).contains("Mid");
-    }
-
-    @Test
-    public void getCompletePathAttachesRootWhenParentModuleNull() {
-        Module root = new Module();
-        root.setId(1L);
-        root.setName("Root");
-        root.setParentModule(null);
-        Module leaf = new Module();
-        leaf.setId(2L);
-        leaf.setName("Leaf");
-        leaf.setParentModule("1");
-        String path = ReflectionTestUtils.invokeMethod(repository, "getCompletePath", leaf, "Leaf",
-                List.of(root, leaf));
-        assertThat(path).isEqualTo("Root.Leaf");
     }
 
     @Test

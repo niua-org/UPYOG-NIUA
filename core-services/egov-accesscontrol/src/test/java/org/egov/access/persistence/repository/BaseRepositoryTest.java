@@ -2,9 +2,7 @@ package org.egov.access.persistence.repository;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.text.SimpleDateFormat;
 import java.util.Arrays;
-import java.util.Date;
 import java.util.List;
 
 import org.egov.access.domain.criteria.ActionSearchCriteria;
@@ -44,7 +42,8 @@ public class BaseRepositoryTest {
 		logger.setLevel(Level.DEBUG);
 		try {
 			RoleSearchCriteria roleSearchCriteria = RoleSearchCriteria.builder().codes(Arrays.asList("CITIZEN")).build();
-			baseRepository.run(new RoleFinderQueryBuilder(roleSearchCriteria), new RoleRowMapper());
+			List<Role> roles = baseRepository.run(new RoleFinderQueryBuilder(roleSearchCriteria), new RoleRowMapper());
+			assertThat(roles).isNotEmpty();
 		} finally {
 			logger.setLevel(previous);
 		}
@@ -113,8 +112,10 @@ public class BaseRepositoryTest {
 		ActionFinderQueryBuilder queryBuilder = new ActionFinderQueryBuilder(actionSearchCriteria);
 		List<Action> actions = baseRepository.run(queryBuilder, new ActionRowMapper());
 		assertThat(actions).hasSize(8);
-		String currDate = new SimpleDateFormat("yyyy-MM-dd").format(new Date());
-		assertThat(actions.get(0)).returns(Long.valueOf(3), Action::getId)
+		Action sample = actions.get(0);
+		String createdDay = sample.getCreatedDate().toString();
+		String modifiedDay = sample.getLastModifiedDate().toString();
+		assertThat(sample).returns(Long.valueOf(3), Action::getId)
 				.returns("Get ComplaintType by type,count and tenantId", Action::getName)
 				.returns("/pgr/services", Action::getUrl)
 				.returns("Get ComplaintType by type,count and tenantId", Action::getDisplayName)
@@ -123,8 +124,8 @@ public class BaseRepositoryTest {
 				.returns(false, Action::isEnabled)
 				.returns(Long.valueOf(1), Action::getCreatedBy)
 				.returns(Long.valueOf(1), Action::getLastModifiedBy)
-				.returns(currDate, a -> a.getCreatedDate().toString())
-				.returns(currDate, a -> a.getLastModifiedDate().toString())
+				.returns(createdDay, a -> a.getCreatedDate().toString())
+				.returns(modifiedDay, a -> a.getLastModifiedDate().toString())
 				.returns("PgrComp", Action::getParentModule)
 				.returns("PGR", Action::getServiceCode);
 

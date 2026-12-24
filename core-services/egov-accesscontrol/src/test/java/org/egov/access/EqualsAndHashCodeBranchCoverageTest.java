@@ -18,6 +18,8 @@ import org.egov.access.web.contract.validateaction.ValidateActionRequest;
 import org.egov.common.contract.request.RequestInfo;
 import org.junit.Test;
 
+import static org.egov.access.testsupport.FixedTestClock.DATE;
+
 import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
@@ -131,9 +133,9 @@ public class EqualsAndHashCodeBranchCoverageTest {
                         RoleContract.builder().name("N").code("c").build())).build()).build();
         ValidateActionRequest validateActionRequest = ValidateActionRequest.builder().requestInfo(requestInfo)
                 .validateAction(vac).build();
-        assertThat(validateActionRequest.toDomain().getTenantId()).isEqualTo("pb");
-        assertThat(ValidateActionRequest.builder().requestInfo(requestInfo).validateAction(vac).build().toDomain()
-                .getActionUrl()).isEqualTo("/u");
+        assertThat(validateActionRequest.toDomain())
+                .returns("pb", criteria -> criteria.getTenantId())
+                .returns("/u", criteria -> criteria.getActionUrl());
     }
 
     @Test
@@ -145,8 +147,9 @@ public class EqualsAndHashCodeBranchCoverageTest {
         roles.add(authRole);
 
         AuthorizationRequest authorizationRequest = new AuthorizationRequest(roles, "/uri", Set.of("pb"));
-        assertThat(authorizationRequest).isEqualTo(new AuthorizationRequest(roles, "/uri", Set.of("pb")));
-        assertThat(authorizationRequest).isNotEqualTo(new AuthorizationRequest(roles, "/other", Set.of("pb")));
+        assertThat(authorizationRequest)
+                .isEqualTo(new AuthorizationRequest(roles, "/uri", Set.of("pb")))
+                .isNotEqualTo(new AuthorizationRequest(roles, "/other", Set.of("pb")));
 
         RequestInfo requestInfo = new RequestInfo();
         AuthorizationRequestWrapper wrapper = new AuthorizationRequestWrapper(requestInfo, authorizationRequest);
@@ -177,8 +180,8 @@ public class EqualsAndHashCodeBranchCoverageTest {
 
     private static Action fullAction() {
         return Action.builder().id(1L).name("n").url("/u").displayName("d").orderNumber(1).queryParams("q")
-                .parentModule("p").enabled(true).serviceCode("s").tenantId("t").createdDate(new Date())
-                .createdBy(1L).lastModifiedDate(new Date()).lastModifiedBy(2L).path("path").navigationURL("nav")
+                .parentModule("p").enabled(true).serviceCode("s").tenantId("t").createdDate(DATE)
+                .createdBy(1L).lastModifiedDate(DATE).lastModifiedBy(2L).path("path").navigationURL("nav")
                 .leftIcon("l").rightIcon("r").build();
     }
 }

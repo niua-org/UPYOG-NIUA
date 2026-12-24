@@ -9,7 +9,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.Assert.assertThrows;
 
 public class UtilsTest {
 
@@ -44,11 +44,8 @@ public class UtilsTest {
 
     @Test
     public void validateRoleCodesRejectsInjectionCharacters() {
-        assertThatThrownBy(() -> Utils.validateRoleCodes(List.of("bad'; --")))
-                .isInstanceOf(CustomException.class);
-        assertThatThrownBy(() -> Utils.validateRoleCodes(Arrays.asList((String) null)))
-                .isInstanceOf(CustomException.class);
-        assertThatThrownBy(() -> Utils.validateRoleCodes(List.of("")))
-                .isInstanceOf(CustomException.class);
+        assertThrows(CustomException.class, () -> Utils.validateRoleCodes(List.of("bad'; --")));
+        assertThrows(CustomException.class, () -> Utils.validateRoleCodes(Arrays.asList((String) null)));
+        assertThrows(CustomException.class, () -> Utils.validateRoleCodes(List.of("")));
     }
 }

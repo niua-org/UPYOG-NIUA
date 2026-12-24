@@ -5,6 +5,8 @@ import org.egov.access.domain.criteria.RoleSearchCriteria;
 import org.egov.access.domain.criteria.ValidateActionCriteria;
 import org.junit.Test;
 
+import static org.egov.access.testsupport.FixedTestClock.DATE;
+
 import java.util.Date;
 import java.util.List;
 
@@ -95,8 +97,8 @@ public class DomainModelEqualsBranchTest {
 
     private static Action fullAction() {
         return Action.builder().id(1L).name("n").url("/u").displayName("d").orderNumber(1).queryParams("q")
-                .parentModule("p").enabled(true).serviceCode("s").tenantId("t").createdDate(new Date())
-                .createdBy(1L).lastModifiedDate(new Date()).lastModifiedBy(2L).path("path").navigationURL("nav")
+                .parentModule("p").enabled(true).serviceCode("s").tenantId("t").createdDate(DATE)
+                .createdBy(1L).lastModifiedDate(DATE).lastModifiedBy(2L).path("path").navigationURL("nav")
                 .leftIcon("l").rightIcon("r").build();
     }
 

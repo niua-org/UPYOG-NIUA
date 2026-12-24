@@ -66,9 +66,9 @@ public class ExhaustiveEqualsBranchCoverageTest {
                 field(Role.class, "name", r -> r.setName(null), r -> r.setName("x")),
                 field(Role.class, "description", r -> r.setDescription(null), r -> r.setDescription("x")),
                 field(Role.class, "code", r -> r.setCode(null), r -> r.setCode("x")),
-                field(Role.class, "createdDate", r -> r.setCreatedDate(null), r -> r.setCreatedDate(new Date(0))),
+                field(Role.class, "createdDate", r -> r.setCreatedDate(null), r -> r.setCreatedDate(new Date(1))),
                 field(Role.class, "createdBy", r -> r.setCreatedBy(null), r -> r.setCreatedBy(9L)),
-                field(Role.class, "lastModifiedDate", r -> r.setLastModifiedDate(null), r -> r.setLastModifiedDate(new Date(0))),
+                field(Role.class, "lastModifiedDate", r -> r.setLastModifiedDate(null), r -> r.setLastModifiedDate(new Date(1))),
                 field(Role.class, "lastModifiedBy", r -> r.setLastModifiedBy(null), r -> r.setLastModifiedBy(9L))));
         assertThat(fullRole()).isNotNull();
     }
@@ -153,14 +153,12 @@ public class ExhaustiveEqualsBranchCoverageTest {
         bothNullTenant.setTenantId(null);
         org.egov.access.domain.model.authorize.Role otherNullTenant = authRole("A");
         otherNullTenant.setTenantId(null);
-        assertThat(bothNullTenant).isEqualTo(otherNullTenant);
-        assertThat(bothNullTenant).isNotEqualTo(authRole("A"));
+        assertThat(bothNullTenant).isEqualTo(otherNullTenant).isNotEqualTo(authRole("A"));
         org.egov.access.domain.model.authorize.Role bothNullCode = new org.egov.access.domain.model.authorize.Role();
         bothNullCode.setTenantId("pb");
         org.egov.access.domain.model.authorize.Role otherNullCode = new org.egov.access.domain.model.authorize.Role();
         otherNullCode.setTenantId("pb");
-        assertThat(bothNullCode).isEqualTo(otherNullCode);
-        assertThat(bothNullCode.hashCode()).isEqualTo(otherNullCode.hashCode());
+        assertThat(bothNullCode).isEqualTo(otherNullCode).hasSameHashCodeAs(otherNullCode);
 
         coverEqualsForFields(ExhaustiveEqualsBranchCoverageTest::fullAuthorizationWrapper, List.of(
                 field(AuthorizationRequestWrapper.class, "requestInfo", w -> w.setRequestInfo(null), w -> {
@@ -275,8 +273,8 @@ public class ExhaustiveEqualsBranchCoverageTest {
     }
 
     private static Role fullRole() {
-        return Role.builder().id(1L).name("n").code("c").description("d").createdBy(1L).createdDate(new Date())
-                .lastModifiedBy(2L).lastModifiedDate(new Date()).build();
+        return Role.builder().id(1L).name("n").code("c").description("d").createdBy(1L).createdDate(FIXED_DATE)
+                .lastModifiedBy(2L).lastModifiedDate(FIXED_DATE).build();
     }
 
     private static Action fullAction() {
