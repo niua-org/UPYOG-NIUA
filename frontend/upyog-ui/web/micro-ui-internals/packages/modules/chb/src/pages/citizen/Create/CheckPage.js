@@ -7,6 +7,7 @@ import {
   CardSubHeader,
   CardText,
   CheckBox,
+  Header,
   LinkButton,
   Row,
   StatusTable,
@@ -183,7 +184,10 @@ const CheckPage = ({ embedded = false, onEdit, onBack, pending, onSubmit, value 
     // New CHB_REVIEW_* messages describe the review state and pending submission.
     return <>
       <div className="chb-flow-heading chb-flow-actions">
-        <div><h1>{t("CHB_CHECK_YOUR_DETAILS")}</h1><p>{t("CHB_REVIEW_ESTIMATED_CHARGES")}</p></div>
+        <div>
+          <div role="heading" aria-level={1}><Header>{t("CHB_CHECK_YOUR_DETAILS")}</Header></div>
+          <CardText>{t("CHB_REVIEW_ESTIMATED_CHARGES")}</CardText>
+        </div>
         {desktopTimer}
       </div>
       <div className="chb-flow-notice chb-flow-success"><strong>{t("CHB_REVIEW_READY")}</strong>
@@ -192,13 +196,19 @@ const CheckPage = ({ embedded = false, onEdit, onBack, pending, onSubmit, value 
         <div>
           {bookingSections.map(({ route, title }, index) => <Card className="chb-flow-card chb-flow-review-card" key={route}>
             <div className="chb-flow-card-heading chb-flow-actions">
-              <h2><span className="chb-flow-number">{index + 1}</span>{t(title)}</h2>
-              <SubmitBar className="chb-flow-link" onSubmit={() => onEdit(route)} disabled={pending} label={t("CS_COMMON_CHANGE")} />
+              <div role="heading" aria-level={2}>
+                <CardSubHeader className="chb-review-section-heading"><span className="chb-flow-number">{index + 1}</span>{t(title)}</CardSubHeader>
+              </div>
+              <button type="button" className="chb-flow-link" onClick={() => onEdit(route)} disabled={pending}>{t("CS_COMMON_CHANGE")}</button>
             </div>
             <div className="chb-flow-panel">{sectionContents[route]}</div>
           </Card>)}
           <Card className="chb-flow-card chb-flow-review-card">
-            <div className="chb-flow-card-heading"><h2><span className="chb-flow-number">6</span>{t("CHB_SUMMARY")}</h2></div>
+            <div className="chb-flow-card-heading">
+              <div role="heading" aria-level={2}>
+                <CardSubHeader className="chb-review-section-heading"><span className="chb-flow-number">6</span>{t("CHB_SUMMARY")}</CardSubHeader>
+              </div>
+            </div>
             <div className="chb-flow-panel">
               <div className="chb-flow-table"><ApplicationTable t={t} data={slotlistRows} columns={columns}
                 isPaginationRequired={false} totalRecords={slotlistRows.length} /></div>

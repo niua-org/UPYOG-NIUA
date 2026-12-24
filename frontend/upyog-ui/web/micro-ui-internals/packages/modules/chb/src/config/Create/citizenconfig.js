@@ -7,7 +7,7 @@ export const bookingSteps = [
 ];
 
 // These sections share one Booking Details route and retain their existing payload keys.
-// New CHB_BOOKING_*_HELP keys describe the accordion sections. English defaults cover deployments awaiting localization updates.
+// The accordion descriptions use CHB_BOOKING_*_HELP messages from the localization service.
 export const bookingSections = [
   { route: "applicant-details", component: "CHBCitizenDetails", key: "ownerss", title: "CHB_APPLICANT_DETAILS", description: "CHB_BOOKING_APPLICANT_HELP" },
   { route: "event-details", component: "CHBSlotDetails", key: "slots", title: "CHB_EVENT_DETAILS", description: "CHB_BOOKING_EVENT_HELP" },

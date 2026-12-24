@@ -1,4 +1,4 @@
-import { SubmitBar, Toast } from "@nudmcdgnpm/digit-ui-react-components";
+import { Card, SubmitBar, Toast } from "@nudmcdgnpm/digit-ui-react-components";
 import React, { useEffect, useState } from "react";
 
 import { useTranslation } from "react-i18next";
@@ -157,7 +157,7 @@ const ChbApplication = ({ application, tenantId, buttonLabel }) => {
   const statusClass = ({ BOOKED: "chb-flow-success", CANCELLED: "chb-flow-error", PAYMENT_FAILED: "chb-flow-error" })[status] || "";
 
   return (
-    <article className="chb-flow-card chb-booking-result">
+    <Card className="chb-flow-card chb-booking-result" role="article">
       <div className="chb-flow-card-heading chb-flow-actions">
         <div>
           <small>{t("CHB_BOOKING_NO")}</small>
@@ -188,7 +188,7 @@ const ChbApplication = ({ application, tenantId, buttonLabel }) => {
       </div>
       {showToast && <Toast error={showToast.error} warning={showToast.warning}
         label={t(showToast.label)} onClose={() => setShowToast(null)} />}
-    </article>
+    </Card>
   );
 };
 

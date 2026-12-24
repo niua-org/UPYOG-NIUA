@@ -1,4 +1,4 @@
-import { ArrowDown, BackButton, SectionAccordion, SubmitBar, TickMark } from "@nudmcdgnpm/digit-ui-react-components";
+import { ArrowDown, BackButton, CardText, Header, SectionAccordion, SubmitBar, TickMark } from "@nudmcdgnpm/digit-ui-react-components";
 import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
@@ -94,7 +94,10 @@ function BookingDetails({ params, update, navigate, t, desktopTimer }) {
 
   return <>
     <div className="chb-flow-actions chb-flow-heading">
-      <div><h1>{t("COMMUNITY_HALL_BOOKING")}</h1><p>{t("CHB_BOOKING_DETAILS_INTRO")}</p></div>
+      <div>
+        <div role="heading" aria-level={1}><Header>{t("COMMUNITY_HALL_BOOKING")}</Header></div>
+        <CardText>{t("CHB_BOOKING_DETAILS_INTRO")}</CardText>
+      </div>
       {desktopTimer}
     </div>
     {message && <div role="alert" className="chb-flow-notice chb-flow-error">{message}</div>}

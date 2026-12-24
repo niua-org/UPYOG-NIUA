@@ -8006,6 +8006,14 @@
   font-size: 14px;
 }
 
+.chb-search-application-clickable-2,
+.chb-refund-status-cell {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  font: inherit;
+}
+
 .chb-search-application-clickable-2 {
   cursor: pointer;
   font-weight: 600;
