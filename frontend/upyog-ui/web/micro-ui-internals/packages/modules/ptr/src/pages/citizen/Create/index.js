@@ -14,8 +14,8 @@
  * - Handles multi-step form submissions and navigates to acknowledgment or summary pages.
  */
 
-import { Loader } from "@nudmcdgnpm/digit-ui-react-components";
-import React, { Fragment, useContext, useEffect } from "react";
+import { Loader, Timeline } from "@nudmcdgnpm/digit-ui-react-components";
+import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
 import { PetDataConvert } from "../../../utils";
@@ -26,19 +26,20 @@ import { citizenConfig } from "../../../config/Create/citizenconfig";
 const PTRCreate = ({ parentRoute }) => {
 
   const queryClient = useQueryClient();
-  const match = Digit.Hooks.useModuleBasePath();
   const { t } = useTranslation();
   const { pathname } = useLocation();
   const navigate = Digit.Hooks.useCustomNavigate();
+  const userInfo = Digit.UserService.getUser()?.info;
+  const isCitizenUser = userInfo?.type === "CITIZEN";
   const stateId = Digit.ULBService.getStateId();
-
+  const [isSubmitting, setIsSubmitting] = useState(false);
   let config = [];
   const tenantId = Digit.ULBService.getCitizenCurrentTenant(true) || Digit.ULBService.getCurrentTenantId();; 
   const mutation = Digit.Hooks.ptr.usePTRCreateAPI(tenantId);
   const [params, setParams, clearParams] = Digit.Hooks.useSessionStorage("PTR_CREATE_PET", {});
 
   // Fetches common field configurations from MDMS
-  let { data: commonFields, isLoading } = Digit.Hooks.useEnabledMDMS(Digit.ULBService.getStateId(), "PetService", [{ name: "CommonFieldsConfig" }],
+  let { data: commonFields, isLoading } = Digit.Hooks.useEnabledMDMS(stateId, "PetService", [{ name: "CommonFieldsConfig" }],
     {
       select: (data) => {
         const formattedData = data?.["PetService"]?.["CommonFieldsConfigEmp"]
@@ -146,11 +147,34 @@ const PTRCreate = ({ parentRoute }) => {
     sessionStorage.removeItem("petToken");
   };
 
- const handleSubmit = () => {
-  const formdata = PetDataConvert(params);
+
+const handleSubmit = async ({ updateProfileConsent = false } = {}) => {
+  if (isSubmitting) return;
+    setIsSubmitting(true);
+    let shouldIncludeApplicant = !updateProfileConsent;
+
+    if (updateProfileConsent) {
+      const userInfo = Digit.UserService.getUser()?.info;
+      try {
+        await Digit.UserService.updateUser(
+          {
+            ...userInfo,
+            emailId: params?.ownerss?.emailId,
+            alternateMobileNumber: params?.ownerss?.alternateNumber
+          },
+          stateId
+        );
+      } catch (e) {
+        shouldIncludeApplicant = true;
+      }
+    }
+  const formdata = PetDataConvert(params,{
+      includeApplicant: shouldIncludeApplicant,
+    });
   formdata.PetRegistrationApplications[0].tenantId = tenantId;
   mutation.mutate(formdata, {
     onSuccess: (response) => {
+      setIsSubmitting(false);
       clearSession();
       navigate("acknowledgement", {
         state: {
@@ -161,7 +185,7 @@ const PTRCreate = ({ parentRoute }) => {
     },
 
     onError: (error) => {
-      console.log("error");
+      setIsSubmitting(false);
       navigate("acknowledgement", {
         state: {
           data: null,
@@ -199,7 +223,7 @@ const PTRCreate = ({ parentRoute }) => {
   }
 
 // Merges common fields configuration with citizen configuration
-  commonFields = commonFields ? commonFields : citizenConfig;
+  commonFields = citizenConfig;
   commonFields.forEach((obj) => {
     config = config.concat(obj.body.filter((a) => !a.hideInCitizen));
   });
@@ -213,25 +237,28 @@ const PTRCreate = ({ parentRoute }) => {
 
 
   return (
+    <React.Fragment>
+    <Timeline config={config} />
     <Routes>
       {config.map((routeObj, index) => {
-        const { component, texts, inputs, key } = routeObj;
+        const { component, texts, inputs, key, disableFields } = routeObj;
         const Component = typeof component === "string" ? Digit.ComponentRegistryService.getComponent(component) : component;
         return (
           <Route
             path={`${routeObj.route}`}
             key={index}
             element={
-              <Component config={{ texts, inputs, key }} onSelect={handleSelect} onSkip={handleSkip} t={t} formData={params} onAdd={handleMultiple} renewApplication={pathname.includes("new-application") ? {} : dataComingfromAPI} />
+              <Component config={{ texts, inputs, key }} onSelect={handleSelect} disableFields={isCitizenUser ? disableFields : undefined} onSkip={handleSkip} t={t} formData={params} addressData={component === "UserAddressDetails" ? params?.address : undefined} onAdd={handleMultiple} renewApplication={pathname.includes("new-application") ? {} : dataComingfromAPI} />
             }
           />
         );
       })}
 
-      <Route path={`check`} element={<CheckPage onSubmit={handleSubmit} value={params} />} />
+      <Route path={`check`} element={<CheckPage onSubmit={handleSubmit} value={params} isSubmitting={isSubmitting} />} />
       <Route path={`acknowledgement`} element={<PTRAcknowledgement/>} />
       <Route path="*" element={<Navigate to={`${config.indexRoute}`} replace />} />
     </Routes>
+    </React.Fragment>
   );
 };
 

@@ -14,7 +14,7 @@ import {
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { checkForNA, getFixedFilename, isApplicantDetailsModified } from "../../../utils";
+import { checkForNA, getFixedFilename } from "../../../utils";
 import Timeline from "../../../components/EWASTETimeline";
 import ApplicationTable from "../../../components/inbox/ApplicationTable";
 
@@ -81,7 +81,7 @@ const CheckPage = ({ onSubmit, value = {}, isSubmitting = false }) => {
   };
 
   const userInfo = Digit.UserService.getUser()?.info || {};
-  const isApplicantModified = isApplicantDetailsModified(owner, userInfo);
+  const isApplicantModified = Digit.Utils.isApplicantDetailsModified(owner, userInfo);
 
   const handleSubmitClick = () => {
     if (isApplicantModified) {

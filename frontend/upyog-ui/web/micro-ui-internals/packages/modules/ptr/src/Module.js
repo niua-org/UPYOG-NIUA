@@ -1,4 +1,4 @@
-import { CitizenHomeCard, PTIcon } from "@nudmcdgnpm/digit-ui-react-components";
+import { CitizenHomeCard, PTIcon, UserAddressDetails, ApplicantDetails } from "@nudmcdgnpm/digit-ui-react-components";
 import React, { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -41,7 +41,9 @@ const componentsToRegister = {
   PTRServiceDoc,
   PTRWFApplicationTimeline,
   EnhancedReport,
-  ReportSearchApplication
+  ReportSearchApplication,
+  UserAddressDetails,
+  ApplicantDetails
 };
 
 // function of component registry to add entries in the registry

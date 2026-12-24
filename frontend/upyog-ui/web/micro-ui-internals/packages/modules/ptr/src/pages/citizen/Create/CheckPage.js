@@ -21,15 +21,12 @@ import {
   LinkButton,
   Row,
   StatusTable,
-  SubmitBar
+  SubmitBar,
+  ProfileUpdateConsentModal
 } from "@nudmcdgnpm/digit-ui-react-components";
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
-
-import {
-  checkForNA 
-} from "../../../utils";
-import Timeline from "../../../components/PTRTimeline";
+import { checkForNA } from "../../../utils";
 
 const ActionButton = ({ jumpTo }) => {
   const { t } = useTranslation();
@@ -41,7 +38,7 @@ const ActionButton = ({ jumpTo }) => {
   return <LinkButton label={t("CS_COMMON_CHANGE")} className="check-page-link-button" onClick={routeTo} />;
 };
 
-const CheckPage = ({ onSubmit, value = {} }) => {
+const CheckPage = ({ onSubmit, value = {}, isSubmitting = false }) => {
   const { t } = useTranslation();
   const {
     address,
@@ -51,15 +48,26 @@ const CheckPage = ({ onSubmit, value = {} }) => {
     ownerss,
   } = value;
   const typeOfApplication = !isEditPET && !isUpdatePET ? `new-application` : `edit-application`;
-
+  
+  const userInfo = Digit.UserService.getUser()?.info || {};
+  const isApplicantModified = Digit.Utils.isApplicantDetailsModified(ownerss, userInfo);
 
   const [agree, setAgree] = useState(false);
+  const [showConsentModal, setShowConsentModal] = useState(false);
   const setdeclarationhandler = () => {
     setAgree(!agree);
   };
+
+  const handleSubmitClick = () => {
+    if (isApplicantModified) {
+      setShowConsentModal(true);
+    } else {
+      onSubmit({ updateProfileConsent: false });
+    }
+  };
+
   return (
     <React.Fragment>
-     {<Timeline currentStep={5}/>}
     <Card>
       <CardHeader>{t("PTR_CHECK_YOUR_DETAILS")}</CardHeader>
       <div>
@@ -70,11 +78,6 @@ const CheckPage = ({ onSubmit, value = {} }) => {
         <Row
             label={t("PTR_APPLICANT_NAME")}
             text={`${t(checkForNA(ownerss?.applicantName))}`}
-            actionButton={<ActionButton jumpTo={`/upyog-ui/citizen/ptr/petservice/${typeOfApplication}/owners`} />}
-        />
-        <Row
-            label={t("PTR_FATHER_HUSBAND_NAME")}
-            text={`${t(checkForNA(ownerss?.fatherName))}`}
             actionButton={<ActionButton jumpTo={`/upyog-ui/citizen/ptr/petservice/${typeOfApplication}/owners`} />}
         />
         <Row
@@ -178,25 +181,13 @@ const CheckPage = ({ onSubmit, value = {} }) => {
             actionButton={<ActionButton jumpTo={`/upyog-ui/citizen/ptr/petservice/${typeOfApplication}/address`} />}
         />
          <Row
-            label={t("PTR_ADDRESS_LINE1")}
-            text={`${t(checkForNA(address?.addressline1))}`}
-            actionButton={<ActionButton jumpTo={`/upyog-ui/citizen/ptr/petservice/${typeOfApplication}/address`} />}
-
-        />
-        {/* If data in addressline 2, then only it will render */}
-        {address?.addressline2 && <Row
-            label={t("PTR_ADDRESS_LINE2")}
-            text={`${t(checkForNA(address?.addressline2))}`}
-            actionButton={<ActionButton jumpTo={`/upyog-ui/citizen/ptr/petservice/${typeOfApplication}/address`} />}
-        />}
-         <Row
             label={t("PTR_ADDRESS_PINCODE")}
             text={`${t(checkForNA(address?.pincode))}`}
             actionButton={<ActionButton jumpTo={`/upyog-ui/citizen/ptr/petservice/${typeOfApplication}/address`} />}
         />
          <Row
             label={t("MYCITY_CODE_LABEL")}
-            text={`${t(checkForNA(address?.city?.name))}`}
+            text={`${t(checkForNA(address?.city?.city?.name))}`}
             actionButton={<ActionButton jumpTo={`/upyog-ui/citizen/ptr/petservice/${typeOfApplication}/address`} />}
         />
          <Row
@@ -219,8 +210,24 @@ const CheckPage = ({ onSubmit, value = {} }) => {
           styles={{ height: "auto" }}
         />
       </div>
-      <SubmitBar label={t("PTR_COMMON_BUTTON_SUBMIT")} onSubmit={onSubmit} disabled={!agree} />
+      <SubmitBar label={t("PTR_COMMON_BUTTON_SUBMIT")} onSubmit={handleSubmitClick} disabled={!agree || isSubmitting} />
     </Card>
+    <ProfileUpdateConsentModal
+            t={t}
+            open={showConsentModal}
+            header="PTR_TITLE_OWNER_DETAILS"
+            message="CORE_COMMON_UPDATE_PROFILE_CONFIRM"
+            isDisabled={isSubmitting}
+            onClose={() => setShowConsentModal(false)}
+            onDecline={() => {
+              setShowConsentModal(false);
+              onSubmit({ updateProfileConsent: false });
+            }}
+            onConfirm={() => {
+              setShowConsentModal(false);
+              onSubmit({ updateProfileConsent: true });
+            }}
+          />
    </React.Fragment>
   );
 };
