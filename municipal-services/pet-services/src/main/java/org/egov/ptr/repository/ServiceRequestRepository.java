@@ -14,6 +14,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import lombok.extern.slf4j.Slf4j;
 
+/** Executes outbound REST calls and translates client failures to service exceptions. */
 @Repository
 @Slf4j
 public class ServiceRequestRepository {
@@ -36,9 +37,7 @@ public class ServiceRequestRepository {
 		Object response = null;
 		log.info("URI: " + uri.toString());
 		try {
-			log.info("Request: " + request);
 			response = restTemplate.postForObject(uri.toString(), request, Map.class);
-			log.info("Response: " + response);
 		} catch (HttpClientErrorException e) {
 
 			log.error("External Service threw an Exception: ", e);

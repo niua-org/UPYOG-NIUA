@@ -92,6 +92,7 @@ class BusinessServiceControllerTest {
                         .string(
                                 "{\"ResponseInfo\":{\"apiId\":null,\"ver\":null,\"ts\":null,\"resMsgId\":null,\"msgId\":null,\"status\":null},"
                                         + "\"BusinessServices\":[]}"));
+        verify(this.businessMasterService).update((BusinessServiceRequest) any());
     }
 
 

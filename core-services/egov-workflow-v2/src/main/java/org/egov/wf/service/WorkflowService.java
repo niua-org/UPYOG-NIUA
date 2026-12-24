@@ -42,19 +42,17 @@ public class WorkflowService {
     private WorkflowUtil util;
 
     private BusinessServiceRepository businessServiceRepository;
-    
-    @Autowired
+
     private MDMSService mdmsService;
 
-    @Autowired
     private BusinessMasterService businessMasterService;
-
 
     @Autowired
     public WorkflowService(WorkflowConfig config, TransitionService transitionService,
                            EnrichmentService enrichmentService, WorkflowValidator workflowValidator,
                            StatusUpdateService statusUpdateService, WorKflowRepository workflowRepository,
-                           WorkflowUtil util,BusinessServiceRepository businessServiceRepository) {
+                           WorkflowUtil util, BusinessServiceRepository businessServiceRepository,
+                           MDMSService mdmsService, BusinessMasterService businessMasterService) {
         this.config = config;
         this.transitionService = transitionService;
         this.enrichmentService = enrichmentService;
@@ -63,6 +61,8 @@ public class WorkflowService {
         this.workflowRepository = workflowRepository;
         this.util = util;
         this.businessServiceRepository = businessServiceRepository;
+        this.mdmsService = mdmsService;
+        this.businessMasterService = businessMasterService;
     }
 
 

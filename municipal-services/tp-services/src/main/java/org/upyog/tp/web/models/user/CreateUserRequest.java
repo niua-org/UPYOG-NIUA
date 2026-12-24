@@ -10,6 +10,9 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+/**
+ * Request payload for creating a new citizen user in {@code egov-user}.
+ */
 @AllArgsConstructor
 @Getter
 @NoArgsConstructor

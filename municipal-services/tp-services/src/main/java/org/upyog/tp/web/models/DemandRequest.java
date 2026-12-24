@@ -50,6 +50,9 @@ import jakarta.validation.constraints.NotNull;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * Request contract carrying {@code RequestInfo} and demands for {@code egov-billing}.
+ */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

@@ -82,7 +82,8 @@ class BusinessMasterServiceTest {
         doNothing().when(this.producer).push((String) any(), (Object) any());
         doNothing().when(this.enrichmentService).enrichCreateBusinessService((BusinessServiceRequest) any());
         when(this.cacheManager.getCache((String) any())).thenReturn(null);
-
+        assertNull(this.businessMasterService.create(new BusinessServiceRequest()));
+        verify(this.producer).push((String) any(), (Object) any());
     }
 
 
@@ -92,7 +93,8 @@ class BusinessMasterServiceTest {
         doNothing().when(this.producer).push((String) any(), (Object) any());
         doNothing().when(this.enrichmentService).enrichCreateBusinessService((BusinessServiceRequest) any());
         when(this.cacheManager.getCache((String) any())).thenReturn(new ConcurrentMapCache("Name"));
-
+        assertNull(this.businessMasterService.create(new BusinessServiceRequest()));
+        verify(this.cacheManager, atLeast(1)).getCache((String) any());
     }
 
 
@@ -114,7 +116,8 @@ class BusinessMasterServiceTest {
         doNothing().when(this.enrichmentService).enrichTenantIdForStateLevel((String) any(), (List<BusinessService>) any());
         when(this.businessServiceRepository.getBusinessServices((BusinessServiceSearchCriteria) any()))
                 .thenReturn(new ArrayList<>());
-
+        assertTrue(this.businessMasterService.search(new BusinessServiceSearchCriteria()).isEmpty());
+        verify(this.businessServiceRepository).getBusinessServices((BusinessServiceSearchCriteria) any());
     }
 
 
@@ -138,7 +141,8 @@ class BusinessMasterServiceTest {
         doNothing().when(this.producer).push((String) any(), (Object) any());
         doNothing().when(this.enrichmentService).enrichUpdateBusinessService((BusinessServiceRequest) any());
         when(this.cacheManager.getCache((String) any())).thenReturn(null);
-
+        assertNull(this.businessMasterService.update(new BusinessServiceRequest()));
+        verify(this.producer).push((String) any(), (Object) any());
     }
 
 
@@ -149,7 +153,8 @@ class BusinessMasterServiceTest {
         doNothing().when(this.producer).push((String) any(), (Object) any());
         doNothing().when(this.enrichmentService).enrichUpdateBusinessService((BusinessServiceRequest) any());
         when(this.cacheManager.getCache((String) any())).thenReturn(new ConcurrentMapCache("Name"));
-
+        assertNull(this.businessMasterService.update(new BusinessServiceRequest()));
+        verify(this.cacheManager, atLeast(1)).getCache((String) any());
     }
 }
 

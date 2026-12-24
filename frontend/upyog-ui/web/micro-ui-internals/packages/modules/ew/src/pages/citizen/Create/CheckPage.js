@@ -186,7 +186,7 @@ const CheckPage = ({ onSubmit, value = {}, isSubmitting = false }) => {
             />
             <Row
               label={t("EWASTE_SEARCH_CITY")}
-              text={`${t(checkForNA(address?.city?.code))}`}
+              text={`${t(checkForNA(address?.city?.city?.name))}`}
               actionButton={<ActionButton jumpTo={`${`/upyog-ui/citizen/ew/raiseRequest/address`}`} />}
             />
             <Row

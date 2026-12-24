@@ -33,7 +33,7 @@ export const setAddressDetails = (data) => {
     ...address,
     pincode: address?.pincode,
     landmark: address?.landmark,
-    city: address?.city?.code,
+    city: address?.city?.city?.name,
     doorNo: address?.houseNo,
     buildingName: address?.houseName,
     street: address?.streetName,

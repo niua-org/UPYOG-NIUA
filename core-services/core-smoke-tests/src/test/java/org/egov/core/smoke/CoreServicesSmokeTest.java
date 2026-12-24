@@ -73,6 +73,8 @@ class CoreServicesSmokeTest {
                 "health path not confirmed in application.properties or application.yml");
         String url = endpoint(service.basePath(), service.healthPath());
         Polling.until(() -> healthy(given().spec(spec).get(url)));
+        Response response = given().spec(spec).get(url);
+        assertThat(healthy(response)).isTrue();
     }
 
     @ParameterizedTest(name = "{0} version")

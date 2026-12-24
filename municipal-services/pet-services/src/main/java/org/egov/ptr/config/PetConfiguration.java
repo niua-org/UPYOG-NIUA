@@ -16,6 +16,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
 import org.springframework.stereotype.Component;
 
+/** External service, messaging, workflow and PET feature settings. */
 @Import({ TracerConfiguration.class })
 @Getter
 @AllArgsConstructor
@@ -27,11 +28,13 @@ public class PetConfiguration {
 	@Value("${app.timezone}")
 	private String timeZone;
 
+	/** Applies the configured default timezone at startup. */
 	@PostConstruct
 	public void initialize() {
 		TimeZone.setDefault(TimeZone.getTimeZone(timeZone));
 	}
 
+	/** Creates the HTTP JSON converter using the shared mapper. */
 	@Bean
 	@Autowired
 	public MappingJackson2HttpMessageConverter jacksonConverter(ObjectMapper objectMapper) {
@@ -60,11 +63,17 @@ public class PetConfiguration {
 	@Value("${egov.user.context.path}")
 	private String userContextPath;
 
-	@Value("${egov.user.create.path}")
-	private String userCreateEndpoint;
-
 	@Value("${egov.user.update.path}")
 	private String userUpdateEndpoint;
+
+	@Value("${egov.user.address.create.path}")
+	private String userAddressCreateEndpoint;
+
+	@Value("${egov.user.address.search.path}")
+	private String userAddressSearchEndpoint;
+
+	@Value("${egov.user.address.auto.create}")
+	private boolean addressAutoCreate;
 	
 	// IDGEN config
 
@@ -171,6 +180,7 @@ public class PetConfiguration {
 	@Value("${upyog.mdms.v2.enabled}")
 	private boolean mdmsV2Enabled;
 	
+	/** Uses the MDMS v2 endpoint when the feature is enabled. */
 	@PostConstruct
 	public void init() {
 		if(mdmsV2Enabled) {
@@ -219,4 +229,19 @@ public class PetConfiguration {
 
 	@Value("${state.level.tenant.id}")
 	private String stateLevelTenantId;
+
+	@Value("${ptr.search.pagination.default.limit}")
+	private int defaultSearchLimit;
+
+	@Value("${ptr.search.pagination.default.offset}")
+	private int defaultSearchOffset;
+
+	@Value("${ptr.search.pagination.max.search.limit}")
+	private int maxSearchLimit;
+
+	@Value("${ptr.backfill.enabled}")
+	private boolean backfillEnabled;
+
+	@Value("${ptr.backfill.max.batch.size}")
+	private int backfillMaxBatchSize;
 }
