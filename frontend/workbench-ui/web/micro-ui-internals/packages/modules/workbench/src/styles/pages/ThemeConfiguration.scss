@@ -653,11 +653,19 @@
     }
   }
 
-  .modal-radio-container {
+  // Applied through RadioButtons' additionalWrapperClass; resets the shared .radio-wrap margins
+  // (mb-lg on the group, mb-md on each option) that left large gaps between popup fields.
+  .radio-wrap.modal-radio-container {
     display: flex;
-    gap: 20px;
+    flex-wrap: wrap;
+    gap: 4px 20px;
     align-items: center;
-    margin-top: 2px;
+    margin: 0;
+    line-height: normal;
+
+    > div {
+      margin-bottom: 0;
+    }
   }
 }
 

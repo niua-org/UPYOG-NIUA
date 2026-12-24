@@ -26,6 +26,7 @@ import {
     BUTTON_INVERSE_FIELDS
 } from "../../configs/colorFieldsConfig";
 import { ThemeConfig } from "../../configs/ThemeConfig";
+import { USER_TYPE_OPTIONS } from "../../configs/FormBuilderConfig";
 import {
     Modal,
     Toast,
@@ -44,7 +45,7 @@ import {
 // ─── Default 15-Color Palette Definitions (Color01 to Color15) ─────────────────────────────────────
 const DEFAULT_PALETTE = {
     Color01: "#a82227",
-    Color02: "#F18F5E",
+    Color02: "#6A4A91",
     Color03: "#C8602B",
     Color04: "#22394D",
     Color05: "#0B0C0C",
@@ -77,6 +78,13 @@ const PALETTE_DESCRIPTIONS = {
     Color14: "Color14",
     Color15: "Color15",
 };
+
+// Target MDMS environments selectable in the Save Theme modal
+const ENVIRONMENT_OPTIONS = [
+    { code: "UAT", name: "UAT" },
+    { code: "DEVT", name: "DEVT" },
+    { code: "PRO", name: "PRO" },
+];
 
 /**
  * LiveThemePreviewPanel Component
@@ -248,6 +256,7 @@ const setNestedValue = (obj, keys, value) => {
  * Subsequent Steps: Select colors exclusively via predefined palette dropdowns.
  */
 const EmployeeThemeBuilder = () => {
+    
     const { t } = useTranslation();
 
     // Load default base structure from ThemeConfig
@@ -268,6 +277,12 @@ const EmployeeThemeBuilder = () => {
     const [openPreviewAfterSave, setOpenPreviewAfterSave] = useState(false);
     const [themeName, setThemeName] = useState("Employee Theme");
     const [isDefaultTheme, setIsDefaultTheme] = useState(true);
+    // Who the theme is for (CITIZEN / EMPLOYEE), chosen in the save popup. upyog-ui loads the theme matching its route.
+    const [themeType, setThemeType] = useState(USER_TYPE_OPTIONS[0].code);
+    const [environment, setEnvironment] = useState(() => {
+        const configuredEnv = window?.globalConfigs?.getConfig?.("THEME_ENVIRONMENT");
+        return ENVIRONMENT_OPTIONS.some((opt) => opt.code === configuredEnv) ? configuredEnv : ENVIRONMENT_OPTIONS[0].code;
+    });
     const [copiedJson, setCopiedJson] = useState(false);
     const [toast, setToast] = useState(null);
 
@@ -292,7 +307,7 @@ const EmployeeThemeBuilder = () => {
         setThemeExtend((prev) => {
             const nextColors = { ...prev.colors };
             if (key === "Color01") nextColors.primary = { ...(nextColors.primary || {}), main: newValue };
-            if (key === "Color02") nextColors.primary = { ...(nextColors.primary || {}), light: newValue };
+            if (key === "Color02") nextColors.tertiary = { ...(nextColors.tertiary || {}), main: newValue };
             if (key === "Color03") nextColors.primary = { ...(nextColors.primary || {}), dark: newValue };
             if (key === "Color04") nextColors.secondary = newValue;
             if (key === "Color05") nextColors.text = { ...(nextColors.text || {}), primary: newValue };
@@ -378,14 +393,12 @@ const EmployeeThemeBuilder = () => {
 
     // Compile final JSON structure matching ThemeConfig object format
     const compiledFullConfig = useMemo(() => {
-        const environment = window?.globalConfigs?.getConfig?.("THEME_ENVIRONMENT");
         return {
             tenantId: Digit.ULBService.getStateId(),
-            themeType: "EMPLOYEE",
+            themeType,
             configType: "THEME",
             themeName: themeName || "Employee Theme",
-            // Omitted when not configured so mdms-v2 applies its default environment (PROD)
-            ...(environment && { environment }),
+            environment,
             isActive: true,
             setAsDefault: isDefaultTheme,
             config: {
@@ -395,7 +408,7 @@ const EmployeeThemeBuilder = () => {
                 },
             },
         };
-    }, [themeExtend, themeName, isDefaultTheme]);
+    }, [themeExtend, themeName, environment, isDefaultTheme, themeType]);
 
     const handleCopyJson = useCallback(() => {
         navigator.clipboard?.writeText(JSON.stringify(compiledFullConfig, null, 2)).then(() => {
@@ -404,9 +417,15 @@ const EmployeeThemeBuilder = () => {
         });
     }, [compiledFullConfig]);
 
-    // upyog-ui employee URL for preview (this builder saves an EMPLOYEE theme). Comes only from the
-    // UPYOG_EMPLOYEE_URL globalConfig; no guessing from the current host, so Preview is disabled when unset.
-    const previewUrl = window?.globalConfigs?.getConfig?.("UPYOG_EMPLOYEE_URL") || "";
+    // upyog-ui URL for preview: uses UPYOG_UI_ORIGIN if configured, localhost:3001 in local dev, or current origin on live.
+    const isLocalhost =
+        typeof window !== "undefined" &&
+        (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
+    const upyogUiOrigin = (
+        window?.globalConfigs?.getConfig?.("UPYOG_UI_ORIGIN") ||
+        (isLocalhost ? "http://localhost:3001" : typeof window !== "undefined" ? window.location.origin : "")
+    ).replace(/\/$/, "");
+    const previewUrl = `${upyogUiOrigin}/upyog-ui/${themeType.toLowerCase()}/login`;
 
     // Shared modal opener for both Save and Save & Preview (avoids duplicating modal/save logic)
     const openSaveThemeModal = useCallback((shouldPreview = false) => {
@@ -453,7 +472,12 @@ const EmployeeThemeBuilder = () => {
 
             if (openPreviewAfterSave) {
                 setOpenPreviewAfterSave(false);
-                window.open(previewUrl, "_blank", "noopener,noreferrer");
+                // Pass the newly created theme's ID in the query string so upyog-ui previews that specific theme
+                const themeId = response?.Configs?.[0]?.id || response?.config?.id || response?.id;
+                const targetUrl = themeId
+                    ? `${previewUrl}?themeId=${encodeURIComponent(themeId)}`
+                    : previewUrl;
+                window.open(targetUrl, "_blank", "noopener,noreferrer");
             }
         } catch (err) {
             console.error("Save Theme API Error:", err);
@@ -469,7 +493,6 @@ const EmployeeThemeBuilder = () => {
             });
         }
     }, [themeName, isDefaultTheme, compiledFullConfig, t, openPreviewAfterSave, previewUrl]);
-
     return (
         <div className="employee-theme-builder-wrapper">
             {/* Modern Header Banner */}
@@ -488,8 +511,6 @@ const EmployeeThemeBuilder = () => {
                         onClick={handlePreviewTheme}
                         className="preview-json-btn"
                         type="button"
-                        disabled={!previewUrl}
-                        title={previewUrl ? undefined : t("WBH_PREVIEW_URL_NOT_CONFIGURED")}
                     >
                         <ThemePreviewIcon fill="#FFFFFF" width="16" height="16" />
                         {t("WBH_PREVIEW")}
@@ -998,6 +1019,60 @@ const EmployeeThemeBuilder = () => {
                     popupModuleMianStyles={{ minHeight: "unset", padding: "18px 20px 16px 20px" }}
                 >
                     <div className="save-theme-modal-container">
+                        {/* Scoped overrides for the shared 40px RadioButtons so modal radios render cleanly at 18px with comfortable spacing */}
+                        <style>{`
+                            .save-theme-modal-container {
+                                gap: 20px !important;
+                                padding: 20px 22px !important;
+                            }
+                            .save-theme-modal-container .modal-form-group {
+                                gap: 10px !important;
+                            }
+                            .save-theme-modal-container .radio-wrap.modal-radio-container {
+                                display: flex !important;
+                                flex-wrap: wrap !important;
+                                gap: 12px 36px !important;
+                                align-items: center !important;
+                                margin: 2px 0 0 !important;
+                                line-height: normal !important;
+                            }
+                            .save-theme-modal-container .radio-wrap.modal-radio-container > div {
+                                display: inline-flex !important;
+                                align-items: center !important;
+                                gap: 10px !important;
+                                margin: 0 !important;
+                            }
+                            .save-theme-modal-container .radio-wrap.modal-radio-container .radio-btn-wrap {
+                                float: none !important;
+                                display: inline-flex !important;
+                                align-items: center !important;
+                                justify-content: center !important;
+                                width: 18px !important;
+                                height: 18px !important;
+                                flex-shrink: 0 !important;
+                            }
+                            .save-theme-modal-container .radio-wrap.modal-radio-container .radio-btn,
+                            .save-theme-modal-container .radio-wrap.modal-radio-container .radio-btn-checkmark {
+                                width: 18px !important;
+                                height: 18px !important;
+                                margin: 0 !important;
+                                box-sizing: border-box !important;
+                            }
+                            .save-theme-modal-container .radio-wrap.modal-radio-container .radio-btn-wrap input:checked ~ .radio-btn-checkmark::after {
+                                width: 10px !important;
+                                height: 10px !important;
+                                top: 50% !important;
+                                left: 50% !important;
+                                transform: translate(-50%, -50%) !important;
+                            }
+                            .save-theme-modal-container .radio-wrap.modal-radio-container label {
+                                margin-left: 0 !important;
+                                font-size: 14px !important;
+                                font-weight: 500 !important;
+                                color: #1E293B !important;
+                                line-height: 1.3 !important;
+                            }
+                        `}</style>
                         {/* Theme Name Input */}
                         <div className="modal-form-group">
                             <label className="modal-field-label">
@@ -1009,6 +1084,34 @@ const EmployeeThemeBuilder = () => {
                                 onChange={(e) => setThemeName(e.target.value)}
                                 placeholder={t("WBH_THEME_NAME_PLACEHOLDER")}
                                 className="modal-text-input"
+                            />
+                        </div>
+
+                        {/* Environment (UAT / DEVT / PRO) Radio Buttons */}
+                        <div className="modal-form-group">
+                            <label className="modal-field-label">
+                                {t("WBH_ENVIRONMENT")} <span className="required-asterisk">*</span>
+                            </label>
+                            <RadioButtons
+                                options={ENVIRONMENT_OPTIONS}
+                                optionsKey="name"
+                                selectedOption={ENVIRONMENT_OPTIONS.find((option) => option.code === environment)}
+                                onSelect={(option) => setEnvironment(option.code)}
+                                additionalWrapperClass="modal-radio-container"
+                            />
+                        </div>
+
+                        {/* Theme For (Citizen / Employee) Radio Buttons */}
+                        <div className="modal-form-group">
+                            <label className="modal-field-label">
+                                {t("WBH_THEME_FOR")} <span className="required-asterisk">*</span>
+                            </label>
+                            <RadioButtons
+                                options={USER_TYPE_OPTIONS}
+                                optionsKey="name"
+                                selectedOption={USER_TYPE_OPTIONS.find((option) => option.code === themeType)}
+                                onSelect={(option) => setThemeType(option.code)}
+                                additionalWrapperClass="modal-radio-container"
                             />
                         </div>
 
@@ -1025,9 +1128,7 @@ const EmployeeThemeBuilder = () => {
                                 optionsKey="label"
                                 selectedOption={isDefaultTheme ? { code: "YES", label: t("WBH_YES"), value: true } : { code: "NO", label: t("WBH_NO"), value: false }}
                                 onSelect={(val) => setIsDefaultTheme(val.value)}
-                                className="modal-radio-container"
-                                innerStyles={{ transform: "scale(0.7)", transformOrigin: "left center", display: "inline-flex", alignItems: "center" }}
-                                inputStyle={{ fontSize: "18px", fontWeight: "600", color: "#1E293B" }}
+                                additionalWrapperClass="modal-radio-container"
                             />
                         </div>
                     </div>

@@ -18,7 +18,7 @@ import {
 import React, { useState, useMemo, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Controller, useForm, useWatch } from "react-hook-form";
-import { Config } from "../../configs/FormBuilderConfig";
+import { Config, USER_TYPE_OPTIONS } from "../../configs/FormBuilderConfig";
 import { FORM_BUILDER_DATA } from "../../hooks/useFormBuilderSearch";
 import {
   useModalState,
@@ -36,10 +36,6 @@ const ENVIRONMENT_OPTIONS = [
   { code: "UAT", name: "UAT" },
   { code: "PRODUCTION", name: "Production" },
   { code: "TEST", name: "Test" },
-];
-const USER_TYPE_OPTIONS = [
-  { code: "CITIZEN", name: "Citizen" },
-  { code: "EMPLOYEE", name: "Employee" },
 ];
 
 // Default environment comes from the THEME_ENVIRONMENT globalConfig (same setting the theme screens use)

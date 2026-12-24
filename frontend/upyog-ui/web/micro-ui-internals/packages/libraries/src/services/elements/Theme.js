@@ -90,6 +90,15 @@ const getCurrentTenantId = () => (typeof window !== "undefined" ? window.globalC
 const getThemeEnvironment = () =>
   typeof window !== "undefined" ? window.globalConfigs?.getConfig?.("THEME_ENVIRONMENT") || undefined : undefined;
 
+/**
+ * Reads an optional `themeId` from the current URL query string (`?themeId=...`)
+ * when previewing a specific theme configuration from Workbench.
+ *
+ * @returns {string|undefined} The themeId if present, otherwise undefined
+ */
+const getThemeIdFromQuery = () =>
+  typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("themeId") || undefined : undefined;
+
 const getCacheKey = (tenantId, themeType) => `${THEME_CACHE_KEY_PREFIX}${tenantId || "default"}.${themeType}`;
 
 /**
@@ -161,11 +170,13 @@ export const ThemeService = {
    * @param {Object} [params]
    * @param {string} [params.tenantId] - Tenant to search; defaults to `Digit.ULBService.getStateId()`
    * @param {string} [params.themeType] - ThemeTypes.CITIZEN or ThemeTypes.EMPLOYEE; defaults to the current route
+   * @param {string} [params.themeId] - Optional theme record ID; defaults to `?themeId=` query param when previewing
    * @returns {Promise<Object>} The MDMS response when a theme was applied, otherwise the bundled default
    */
-  getTheme: async ({ tenantId, themeType } = {}) => {
+  getTheme: async ({ tenantId, themeType, themeId } = {}) => {
     try {
       const resolvedThemeType = themeType || getCurrentThemeType();
+      const resolvedThemeId = themeId || getThemeIdFromQuery();
 
       const payload = {
         config: {
@@ -173,6 +184,8 @@ export const ThemeService = {
           themeType: resolvedThemeType,
           configType: "THEME",
           environment: getThemeEnvironment(),
+          // Include themeId only when provided (e.g., Workbench theme preview redirect)
+          ...(resolvedThemeId && { themeId: resolvedThemeId }),
           isActive: true,
         },
       };
