@@ -44,8 +44,11 @@ public class UtilsTest {
 
     @Test
     public void validateRoleCodesRejectsInjectionCharacters() {
-        assertThrows(CustomException.class, () -> Utils.validateRoleCodes(List.of("bad'; --")));
-        assertThrows(CustomException.class, () -> Utils.validateRoleCodes(Arrays.asList((String) null)));
-        assertThrows(CustomException.class, () -> Utils.validateRoleCodes(List.of("")));
+        List<String> injectionPayload = List.of("bad'; --");
+        List<String> nullElementPayload = Arrays.asList((String) null);
+        List<String> emptyRolePayload = List.of("");
+        assertThrows(CustomException.class, () -> Utils.validateRoleCodes(injectionPayload));
+        assertThrows(CustomException.class, () -> Utils.validateRoleCodes(nullElementPayload));
+        assertThrows(CustomException.class, () -> Utils.validateRoleCodes(emptyRolePayload));
     }
 }

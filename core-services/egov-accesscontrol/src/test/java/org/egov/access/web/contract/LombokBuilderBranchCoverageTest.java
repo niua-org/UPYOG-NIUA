@@ -48,7 +48,8 @@ public class LombokBuilderBranchCoverageTest {
                 .isEqualTo("false");
         assertThat(new ActionValidationContract()).isNotNull();
         assertThat(new ActionValidationContract("true").getAllowed()).isEqualTo("true");
-        assertThrows(NullPointerException.class, () -> ActionValidationContract.builder().allowed(null));
+        ActionValidationContract.ActionValidationContractBuilder avBuilder = ActionValidationContract.builder();
+        assertThrows(NullPointerException.class, () -> avBuilder.allowed(null));
 
         ValidateActionResponse response = new ValidateActionResponse(
                 ResponseInfo.builder().status("200").build(), validation);
@@ -61,17 +62,20 @@ public class LombokBuilderBranchCoverageTest {
 
     @Test
     public void nonNullBuilderMethodsRejectNullArguments() {
-        assertThrows(NullPointerException.class, () -> TenantRoleContract.builder().tenantId(null));
-        assertThrows(NullPointerException.class, () -> TenantRoleContract.builder().roles(null));
+        TenantRoleContract.TenantRoleContractBuilder trBuilder = TenantRoleContract.builder();
+        assertThrows(NullPointerException.class, () -> trBuilder.tenantId(null));
+        assertThrows(NullPointerException.class, () -> trBuilder.roles(null));
 
         TenantRoleContract tenantRole = TenantRoleContract.builder().tenantId("pb").roles(List.of()).build();
-        assertThrows(NullPointerException.class, () -> ValidateActionContract.builder().tenantRole(null));
-        assertThrows(NullPointerException.class, () -> ValidateActionContract.builder().actionUrl(null));
+        ValidateActionContract.ValidateActionContractBuilder vaBuilder = ValidateActionContract.builder();
+        assertThrows(NullPointerException.class, () -> vaBuilder.tenantRole(null));
+        assertThrows(NullPointerException.class, () -> vaBuilder.actionUrl(null));
 
         ValidateActionContract validateAction = ValidateActionContract.builder().actionUrl("/u").tenantRole(tenantRole)
                 .build();
-        assertThrows(NullPointerException.class, () -> ValidateActionRequest.builder().requestInfo(null));
-        assertThrows(NullPointerException.class, () -> ValidateActionRequest.builder().validateAction(null));
+        ValidateActionRequest.ValidateActionRequestBuilder varBuilder = ValidateActionRequest.builder();
+        assertThrows(NullPointerException.class, () -> varBuilder.requestInfo(null));
+        assertThrows(NullPointerException.class, () -> varBuilder.validateAction(null));
         assertThat(ValidateActionRequest.builder().requestInfo(new RequestInfo()).validateAction(validateAction)
                 .build().getValidateAction()).isEqualTo(validateAction);
 
@@ -88,7 +92,8 @@ public class LombokBuilderBranchCoverageTest {
         assertThrows(NullPointerException.class, () -> new ValidateActionContract(tenantRole, null));
 
         assertThrows(NullPointerException.class, () -> new ValidateActionRequest(null, validateAction));
-        assertThrows(NullPointerException.class, () -> new ValidateActionRequest(new RequestInfo(), null));
+        RequestInfo reqInfo = new RequestInfo();
+        assertThrows(NullPointerException.class, () -> new ValidateActionRequest(reqInfo, null));
 
         assertThrows(NullPointerException.class, () -> new ActionValidationContract((String) null));
     }

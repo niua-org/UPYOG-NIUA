@@ -20,7 +20,6 @@ import org.junit.Test;
 
 import static org.egov.access.testsupport.FixedTestClock.DATE;
 
-import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -81,9 +80,9 @@ public class EqualsAndHashCodeBranchCoverageTest {
         assertThat(criteria)
                 .isEqualTo(criteria)
                 .isEqualTo(ValidateActionCriteria.builder().tenantId("t").actionUrl("/u")
+                        .roleNames(List.of("R")).build())
+                .isNotEqualTo(ValidateActionCriteria.builder().tenantId("x").actionUrl("/u")
                         .roleNames(List.of("R")).build());
-        assertThat(criteria).isNotEqualTo(
-                ValidateActionCriteria.builder().tenantId("x").actionUrl("/u").roleNames(List.of("R")).build());
 
         ActionSearchCriteria asc = ActionSearchCriteria.builder().tenantId("t").roleCodes(List.of("A")).build();
         assertThat(asc)
