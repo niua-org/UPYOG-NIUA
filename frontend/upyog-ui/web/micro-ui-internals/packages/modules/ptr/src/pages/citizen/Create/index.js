@@ -174,6 +174,7 @@ const handleSubmit = async ({ updateProfileConsent = false } = {}) => {
   formdata.PetRegistrationApplications[0].tenantId = tenantId;
   mutation.mutate(formdata, {
     onSuccess: (response) => {
+      setIsSubmitting(false);
       clearSession();
       navigate("acknowledgement", {
         state: {
@@ -184,7 +185,7 @@ const handleSubmit = async ({ updateProfileConsent = false } = {}) => {
     },
 
     onError: (error) => {
-      console.log("error");
+      setIsSubmitting(false);
       navigate("acknowledgement", {
         state: {
           data: null,

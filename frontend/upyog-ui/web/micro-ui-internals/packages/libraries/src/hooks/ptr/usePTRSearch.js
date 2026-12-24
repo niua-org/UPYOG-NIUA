@@ -13,7 +13,7 @@ const usePTRSearch = ({ tenantId, filters, auth, isDetailSearch = false }, confi
 
   const queryFn = () => isDetailSearch ? Digit.PTRService.detailSearch(args) : Digit.PTRService.search(args);
 
-  const { isLoading, error, data, isSuccess } = queryTemplate({ queryKey: ["ptrSearchList", tenantId, filters, auth, config], queryFn, select: defaultSelect, config });
+  const { isLoading, error, data, isSuccess } = queryTemplate({ queryKey: ["ptrSearchList", tenantId, filters, auth, isDetailSearch, config], queryFn, select: defaultSelect, config });
 
   return { isLoading, error, data, isSuccess, revalidate: () => client.invalidateQueries({ queryKey: ["ptrSearchList", tenantId, filters, auth] }) };
 };
