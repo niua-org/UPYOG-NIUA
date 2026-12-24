@@ -83,6 +83,13 @@ public class UserIdentityResolutionService {
         detail.setUserUuid(resolvedUser.getUuid());
         detail.setApplicantDetailId(resolvedUser.getUuid());
 
+        if (detail.getAddressId() == null && StringUtils.hasText(detail.getAddressDetailId())) {
+            try {
+                detail.setAddressId(Long.valueOf(detail.getAddressDetailId().trim()));
+            } catch (NumberFormatException ex) {
+                throw new CustomException("INVALID_ADDRESS_ID", "Invalid addressDetailId: " + detail.getAddressDetailId());
+            }
+        }
         if (detail.getAddressId() != null) {
             AddressV2 address = fetchAddressById(requestInfo, detail.getAddressId(), resolvedUser.getUuid(), stateLevelTenant);
             if (address.getUserId() != null && resolvedUser.getId() != null
@@ -330,7 +337,10 @@ public class UserIdentityResolutionService {
                     }
                 }
             }
-            throw e;
+            if (e instanceof CustomException ce) {
+                throw ce;
+            }
+            throw new CustomException("ADDRESS_CREATE_FAILED", "Failed to create address in egov-user");
         }
     }
 

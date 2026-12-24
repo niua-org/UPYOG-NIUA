@@ -134,18 +134,14 @@ public class CNDServiceQueryBuilder {
             preparedStmtList.addAll(criteria.getUserUuids());
         }
         
+        addClauseIfRequired(query, preparedStmtList);
+        query.append(APPLICANT_DETAIL_ID_NOT_NULL_CLAUSE);
+
         // If count query, return directly
         if (criteria.isCountCall()) {
             return query.toString();
         }
-        
-        /*
-         * Added at the end to filter results based on user profile setting.
-         * If enabled → fetch records with applicant_detail_id.
-         * If disabled → fetch records without applicant_detail_id.
-         */
-        addClauseIfRequired(query, preparedStmtList);
-        query.append(APPLICANT_DETAIL_ID_NOT_NULL_CLAUSE);
+
         // Apply pagination for non-count queries
         return addPaginationWrapper(query.toString(), preparedStmtList, criteria);
     }

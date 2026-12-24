@@ -64,20 +64,6 @@ public class EnrichmentService {
         assignApplicationNumber(cndApplicationDetails, requestInfo);
     }
 
-    private void enrichWhenUserProfileEnabled(CNDApplicationRequest cndApplicationRequest,
-            CNDApplicationDetail cndApplicationDetails, String userUuid) {
-        if (CNDServiceUtil.isCurrentUserApplicant(cndApplicationRequest)) {
-            cndApplicationDetails.setApplicantDetailId(userUuid);
-        } else {
-            cndApplicationDetails.setApplicantDetailId(null);
-            cndApplicationDetails.setAddressDetailId(null);
-        }
-
-        if (StringUtils.isBlank(cndApplicationDetails.getApplicantDetailId())) {
-            enrichUserDetails(cndApplicationRequest);
-        }
-    }
-
     private void enrichWhenUserProfileDisabled(CNDApplicationRequest cndApplicationRequest,
             CNDApplicationDetail cndApplicationDetails) {
         if (!CNDServiceUtil.isCurrentUserApplicant(cndApplicationRequest)) {
@@ -105,7 +91,9 @@ public class EnrichmentService {
         if (cndApplicationDetails.getAddressDetail() != null) {
             cndApplicationDetails.setLocality(cndApplicationDetails.getAddressDetail().getLocality());
         }
-        cndApplicationDetails.setApplicantMobileNumber(cndApplicationDetails.getApplicantDetail().getMobileNumber());
+        if (cndApplicationDetails.getApplicantDetail() != null) {
+            cndApplicationDetails.setApplicantMobileNumber(cndApplicationDetails.getApplicantDetail().getMobileNumber());
+        }
         cndApplicationDetails.setCreatedByUserType(requestInfo.getUserInfo().getType());
     }
 

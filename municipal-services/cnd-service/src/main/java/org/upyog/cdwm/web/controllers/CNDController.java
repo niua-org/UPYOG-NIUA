@@ -110,7 +110,7 @@ public class CNDController {
             .count(count)
             .build();
         
-        return new ResponseEntity<>(response, HttpStatus.CREATED);
+        return new ResponseEntity<>(response, HttpStatus.OK);
     }
     
     /**

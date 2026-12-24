@@ -146,6 +146,12 @@ public class CNDApplicationDetailRowmapper implements ResultSetExtractor<List<CN
         currentApplication.setAddressDetail(addressDetail);
     }
 
+    /**
+     * Parses a string to {@link Long}, returning {@code null} for blank or non-numeric values.
+     *
+     * @param value string value to parse
+     * @return parsed {@link Long}, or {@code null} if blank or invalid
+     */
     private Long parseLongSafely(String value) {
         if (value == null || value.trim().isEmpty()) {
             return null;

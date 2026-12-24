@@ -71,6 +71,9 @@ public class CndBackfillQueryBuilder {
      * @return The parameterized UPDATE query string.
      */
     public String getBackfillUpdateQuery() {
-        return "UPDATE ug_cnd_application_details SET applicant_detail_id = ?, address_detail_id = ? WHERE application_id = ?";
+        return "UPDATE ug_cnd_application_details SET " +
+                "applicant_detail_id = COALESCE(?, applicant_detail_id), " +
+                "address_detail_id = COALESCE(?, address_detail_id) " +
+                "WHERE application_id = ?";
     }
 }
