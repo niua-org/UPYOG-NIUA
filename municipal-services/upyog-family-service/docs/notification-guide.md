@@ -154,6 +154,15 @@ Configure the summary path once with `egov.usr.events.view.application.link` (de
 
 Supported tokens in the property value: `$familyId`, `$applicationNo`, `$tenantId`, `$businessService`. `$mobile` is not substituted.
 
+## Approved family certificate link
+
+When `applicationStatus` is **APPROVED**, `FamilyNotificationMapper` sets `{CERTIFICATE_URL}` from `familyCertificateId` on the family event:
+
+- if the value is already an `http` or `https` URL, it is used as-is;
+- otherwise it is treated as an egov-filestore id and resolved via `egov.filestore.host` + `egov.filestore.url.path` (same lookup as document validation).
+
+If the certificate id is missing or lookup fails, `{CERTIFICATE_URL}` is empty. Seed approve SMS/email templates in localization with `{CERTIFICATE_URL}` (see `src/main/resources/notification/family-localization-messages.json`).
+
 ## Recipient placeholders (citizens and employees)
 
 Localization templates may use `{RECIPIENT_NAME}` or the legacy `{APPLICANT_NAME}` for the person receiving the message. The value is the egov-user profile name when known. If the name is missing, citizens default to **Citizen** and employees (workflow assignees or an employee actor on the transition) default to **User** — employees are never labelled Citizen. `{EMPLOYEE_NAME}` is substituted only for employee recipients.

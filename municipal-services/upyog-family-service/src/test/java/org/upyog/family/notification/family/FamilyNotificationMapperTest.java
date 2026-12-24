@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import org.upyog.family.notification.NotificationPlaceholderKeys;
 import org.upyog.family.notification.config.NotificationSettings;
 import org.upyog.family.notification.model.NotificationContext;
+import org.upyog.family.persistence.repository.FileStoreClient;
 import org.upyog.family.persistence.repository.UserClient;
 import org.upyog.family.web.contract.CitizenProfile;
 import org.upyog.family.web.contract.Family;
@@ -28,6 +29,7 @@ import static org.mockito.Mockito.when;
 class FamilyNotificationMapperTest {
 
     private UserClient userClient;
+    private FileStoreClient fileStoreClient;
     private FamilyNotificationMapper mapper;
 
     @BeforeEach
@@ -40,7 +42,8 @@ class FamilyNotificationMapperTest {
         settings.setUiHost("https://staging.example.org");
         settings.setViewApplicationLink("upyog-ui/citizen/family/family-summary/$familyId");
         userClient = mock(UserClient.class);
-        mapper = new FamilyNotificationMapper(settings, userClient);
+        fileStoreClient = mock(FileStoreClient.class);
+        mapper = new FamilyNotificationMapper(settings, userClient, fileStoreClient);
     }
 
     @Test
@@ -121,7 +124,7 @@ class FamilyNotificationMapperTest {
         linkSettings.setBusinessService("family-service");
         linkSettings.setUiHost("https://custom.portal");
         linkSettings.setViewApplicationLink("custom-path/family/$familyId/details");
-        FamilyNotificationMapper linkMapper = new FamilyNotificationMapper(linkSettings, userClient);
+        FamilyNotificationMapper linkMapper = new FamilyNotificationMapper(linkSettings, userClient, fileStoreClient);
 
         Family family = Family.builder()
                 .tenantId("pg.citya")
@@ -173,5 +176,61 @@ class FamilyNotificationMapperTest {
                 .orElseThrow();
         assertEquals(NotificationRecipientAudience.EMPLOYEE, employee.getAudience());
         assertEquals("Ravi Officer", employee.getName());
+    }
+
+    @Test
+    void approvedTransitionResolvesCertificateUrlFromFilestore() {
+        when(userClient.searchUsersByUuids(anyList(), any())).thenReturn(Map.of(
+                "user-1", CitizenProfile.builder().uuid("user-1").name("Asha").mobileNumber("9999999999").build()));
+        when(fileStoreClient.resolveFileUrl("pg.citya", "fs-cert-1"))
+                .thenReturn(Optional.of("https://files.example.org/cert.pdf"));
+
+        Family family = Family.builder()
+                .tenantId("pg.citya")
+                .familyId("FAM-1")
+                .applicationNo("FAM-APP-1")
+                .applicationStatus("APPROVED")
+                .familyCertificateId("fs-cert-1")
+                .headUserUuid("user-1")
+                .members(List.of(FamilyMember.builder().userUuid("user-1").isHead(true).active(true).build()))
+                .workflow(Workflow.builder().action("APPROVE").build())
+                .build();
+
+        String certificateUrl = mapper.map(FamilyRequest.builder()
+                        .requestInfo(new RequestInfo())
+                        .family(family)
+                        .build())
+                .orElseThrow()
+                .getPlaceholders()
+                .get(NotificationPlaceholderKeys.CERTIFICATE_URL);
+
+        assertEquals("https://files.example.org/cert.pdf", certificateUrl);
+    }
+
+    @Test
+    void nonApprovedTransitionLeavesCertificateUrlEmpty() {
+        when(userClient.searchUsersByUuids(anyList(), any())).thenReturn(Map.of(
+                "user-1", CitizenProfile.builder().uuid("user-1").name("Asha").mobileNumber("9999999999").build()));
+
+        Family family = Family.builder()
+                .tenantId("pg.citya")
+                .familyId("FAM-1")
+                .applicationNo("FAM-APP-1")
+                .applicationStatus("PENDING_FOR_APPROVAL")
+                .familyCertificateId("fs-cert-1")
+                .headUserUuid("user-1")
+                .members(List.of(FamilyMember.builder().userUuid("user-1").isHead(true).active(true).build()))
+                .workflow(Workflow.builder().action("APPLY").build())
+                .build();
+
+        String certificateUrl = mapper.map(FamilyRequest.builder()
+                        .requestInfo(new RequestInfo())
+                        .family(family)
+                        .build())
+                .orElseThrow()
+                .getPlaceholders()
+                .get(NotificationPlaceholderKeys.CERTIFICATE_URL);
+
+        assertEquals("", certificateUrl);
     }
 }
