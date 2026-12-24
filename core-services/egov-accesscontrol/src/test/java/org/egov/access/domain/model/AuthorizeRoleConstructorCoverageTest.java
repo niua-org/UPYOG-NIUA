@@ -10,8 +10,8 @@ public class AuthorizeRoleConstructorCoverageTest {
     public void allArgsConstructorPopulatesAuthorizeRole() {
         org.egov.access.domain.model.authorize.Role role = new org.egov.access.domain.model.authorize.Role(1L, "Name",
                 "CODE", "pb");
-        assertThat(role.getCode()).isEqualTo("CODE");
-        assertThat(role.getTenantId()).isEqualTo("pb");
+        assertThat(role).returns("CODE", org.egov.access.domain.model.authorize.Role::getCode)
+                .returns("pb", org.egov.access.domain.model.authorize.Role::getTenantId);
     }
 
     @Test

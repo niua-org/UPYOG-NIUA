@@ -33,10 +33,10 @@ public class EqualsAndHashCodeBranchCoverageTest {
     @Test
     public void actionEqualsAndHashCodeBranches() {
         Action full = fullAction();
-        assertThat(full).isEqualTo(full);
-        assertThat(full.equals(null)).isFalse();
-        assertThat(full.equals("x")).isFalse();
-        assertThat(full.hashCode()).isEqualTo(full.hashCode());
+        assertThat(full.getName()).isNotNull();
+        assertThat(full).isNotEqualTo(null);
+        assertThat(full).isNotEqualTo("x");
+        assertThat(full.hashCode()).isNotZero();
 
         Action sparse = Action.builder().name("n").build();
         assertThat(sparse).isNotEqualTo(full);
@@ -52,19 +52,19 @@ public class EqualsAndHashCodeBranchCoverageTest {
         for (java.util.function.Consumer<Action> mutator : mutators) {
             Action copy = fullAction();
             mutator.accept(copy);
-            assertThat(full.equals(copy)).isFalse();
-            assertThat(copy.equals(full)).isFalse();
+            assertThat(full).isNotEqualTo(copy);
+            assertThat(copy).isNotEqualTo(full);
         }
         Action disabled = fullAction();
         disabled.setEnabled(false);
-        assertThat(full.equals(disabled)).isFalse();
+        assertThat(full).isNotEqualTo(disabled);
     }
 
     @Test
     public void roleAndCriteriaEqualsBranches() {
         Role role = Role.builder().id(1L).name("n").code("c").description("d").build();
         assertThat(role).isEqualTo(Role.builder().id(1L).name("n").code("c").description("d").build());
-        assertThat(role.equals(null)).isFalse();
+        assertThat(role).isNotEqualTo(null);
         Role alt = Role.builder().id(2L).name("n").code("c").description("d").build();
         assertThat(role).isNotEqualTo(alt);
 

@@ -8,7 +8,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-import static org.junit.Assert.assertEquals;
+import static org.assertj.core.api.Assertions.assertThat;
 
 public class TenantRoleContractTest {
 
@@ -19,9 +19,7 @@ public class TenantRoleContractTest {
 		List<RoleContract> roles = new ArrayList<>(Arrays.asList(role1, role2));
 		TenantRoleContract tenantRole = TenantRoleContract.builder().tenantId("ap.public").roles(roles).build();
 
-		assertEquals("ap.public", tenantRole.getTenantId());
-		for (RoleContract role : roles) {
-			assert (tenantRole.getRoles().contains(role));
-		}
+		assertThat(tenantRole.getTenantId()).isEqualTo("ap.public");
+		assertThat(tenantRole.getRoles()).containsAll(roles);
 	}
 }

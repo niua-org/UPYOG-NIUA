@@ -69,29 +69,17 @@ public class ActionRepositoryMdmsExtendedTest {
     }
 
     @Test
-    public void getAllMDMSActionsThrowsWhenFirstResponseNull() {
-        when(restTemplate.postForObject(eq("http://mdms/"), any(), eq(String.class))).thenReturn(null);
-
+    public void getAllMDMSActionsThrowsWhenFirstResponseNullOrBlank() {
         ActionRequest request = new ActionRequest();
         request.setRequestInfo(new RequestInfo());
         request.setTenantId("pb");
         request.setRoleCodes(List.of("CITIZEN"));
 
-        assertThatThrownBy(() -> repository.getAllMDMSActions(request))
-                .isInstanceOf(CustomException.class);
-    }
-
-    @Test
-    public void getAllMDMSActionsThrowsWhenFirstResponseBlank() {
-        when(restTemplate.postForObject(eq("http://mdms/"), any(), eq(String.class))).thenReturn("   ");
-
-        ActionRequest request = new ActionRequest();
-        request.setRequestInfo(new RequestInfo());
-        request.setTenantId("pb");
-        request.setRoleCodes(List.of("CITIZEN"));
-
-        assertThatThrownBy(() -> repository.getAllMDMSActions(request))
-                .isInstanceOf(CustomException.class);
+        for (String body : new String[] { null, "   " }) {
+            when(restTemplate.postForObject(eq("http://mdms/"), any(), eq(String.class))).thenReturn(body);
+            assertThatThrownBy(() -> repository.getAllMDMSActions(request))
+                    .isInstanceOf(CustomException.class);
+        }
     }
 
     @Test
@@ -110,19 +98,6 @@ public class ActionRepositoryMdmsExtendedTest {
     }
 
     @Test
-    public void getAllMDMSActionsThrowsWhenMdmsReturnsBlankBody() {
-        when(restTemplate.postForObject(eq("http://mdms/"), any(), eq(String.class))).thenReturn("   ");
-
-        ActionRequest request = new ActionRequest();
-        request.setRequestInfo(new RequestInfo());
-        request.setTenantId("pb");
-        request.setRoleCodes(List.of("CITIZEN"));
-
-        assertThatThrownBy(() -> repository.getAllMDMSActions(request))
-                .isInstanceOf(CustomException.class);
-    }
-
-    @Test
     public void getAllMDMSActionsRejectsUnsafeRoleCodes() {
         ActionRequest request = new ActionRequest();
         request.setRequestInfo(new RequestInfo());
@@ -135,7 +110,7 @@ public class ActionRepositoryMdmsExtendedTest {
     }
 
     @Test
-    public void resolveEnabledFlagHandlesBooleanAndDefault() throws Exception {
+    public void resolveEnabledFlagHandlesBooleanAndDefault() throws org.json.JSONException {
         JSONObject withBoolean = new JSONObject();
         withBoolean.put("enabled", true);
         boolean boolResult = ReflectionTestUtils.invokeMethod(repository, "resolveEnabledFlag", withBoolean);

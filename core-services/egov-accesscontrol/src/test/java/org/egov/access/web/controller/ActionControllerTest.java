@@ -7,14 +7,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
 import org.egov.access.Resources;
 import org.egov.access.TestConfiguration;
-import org.egov.access.domain.criteria.ValidateActionCriteria;
 import org.egov.access.domain.model.Action;
-import org.egov.access.domain.model.ActionValidation;
 import org.egov.access.domain.service.ActionService;
 import org.egov.access.web.contract.action.Module;
 import org.egov.access.web.contract.action.ActionRequest;
@@ -44,37 +41,6 @@ public class ActionControllerTest {
 
 	@Autowired
 	private MockMvc mockMvc;
-
-	/*@Test
-	public void testShouldGetActionsForUserRoles() throws Exception {
-		List<String> roleCodesList = new ArrayList<String>();
-		roleCodesList.add("CITIZEN");
-		roleCodesList.add("SUPERUSER");
-		ActionSearchCriteria actionSearchCriteria = ActionSearchCriteria.builder().roleCodes(roleCodesList).build();
-
-		final List<Action> actions = getActions();
-		when(actionService.getActions(actionSearchCriteria)).thenReturn(actions);
-		when(actionService.getAllMDMSActions(actionSearchCriteria)).thenReturn(actions);
-
-		mockMvc.perform(post("/v1/actions/_search").contentType(MediaType.APPLICATION_JSON)
-				.content(new Resources().getFileContents("actionRequest.json"))).andExpect(status().isOk())
-				.andExpect(content().contentType(MediaType.APPLICATION_JSON))
-				.andExpect(content().json(new Resources().getFileContents("actionResponse.json")));
-	}*/
-
-	/*@Test
-	public void testActionValidation() throws Exception {
-		ActionValidation actionValidation = ActionValidation.builder().allowed(true).build();
-		ValidateActionCriteria criteria = ValidateActionCriteria.builder()
-				.roleNames(Arrays.asList("Citizen", "Employee")).tenantId("ap.public").actionUrl("/pgr/_statuses")
-				.build();
-		when(actionService.validate(criteria)).thenReturn(actionValidation);
-
-		mockMvc.perform(post("/v1/actions/_validate").contentType(MediaType.APPLICATION_JSON)
-				.content(new Resources().getFileContents("validateActionRequest.json"))).andExpect(status().isOk())
-				.andExpect(content().contentType(MediaType.APPLICATION_JSON))
-				.andExpect(content().json(new Resources().getFileContents("validateActionResponse.json")));
-	}*/
 
 	private List<Action> getActions() {
 		List<Action> actions = new ArrayList<Action>();

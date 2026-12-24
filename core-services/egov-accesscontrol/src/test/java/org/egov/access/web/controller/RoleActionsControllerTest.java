@@ -100,7 +100,6 @@ public class RoleActionsControllerTest {
 		mockMvc.perform(post("/v1/role-actions/_create").contentType(MediaType.APPLICATION_JSON)
 				.content(new Resources().getFileContents("roleActionRequest.json"))).andExpect(status().isOk())
 				.andExpect(content().contentType(MediaType.APPLICATION_JSON));
-//				.andExpect(content().json(new Resources().getFileContents("roleActionCreateSuccessResponse.json")));
 
 	}
 

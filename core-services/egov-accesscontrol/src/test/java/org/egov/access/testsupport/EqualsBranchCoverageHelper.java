@@ -16,13 +16,13 @@ public final class EqualsBranchCoverageHelper {
     private EqualsBranchCoverageHelper() {
     }
 
-    public static <T> void coverEquals(Supplier<T> fullInstance, Consumer<T> nullOutField, Field field) {
+    public static <T> void coverEquals(Supplier<T> fullInstance, Consumer<T> nullOutField) {
         T left = fullInstance.get();
         T right = fullInstance.get();
         assertThat(left).isEqualTo(right);
         assertThat(left.hashCode()).isEqualTo(right.hashCode());
-        assertThat(left.equals(null)).isFalse();
-        assertThat(left.equals("not-" + left.getClass().getSimpleName())).isFalse();
+        assertThat(left).isNotEqualTo(null);
+        assertThat(left).isNotEqualTo("not-" + left.getClass().getSimpleName());
 
         T bothNullField = fullInstance.get();
         nullOutField.accept(bothNullField);
@@ -32,21 +32,21 @@ public final class EqualsBranchCoverageHelper {
 
         T rightNull = fullInstance.get();
         nullOutField.accept(rightNull);
-        assertThat(left.equals(rightNull)).isFalse();
-        assertThat(rightNull.equals(left)).isFalse();
+        assertThat(left).isNotEqualTo(rightNull);
+        assertThat(rightNull).isNotEqualTo(left);
 
         T leftNull = fullInstance.get();
         nullOutField.accept(leftNull);
         T rightSet = fullInstance.get();
-        assertThat(leftNull.equals(rightSet)).isFalse();
-        assertThat(rightSet.equals(leftNull)).isFalse();
+        assertThat(leftNull).isNotEqualTo(rightSet);
+        assertThat(rightSet).isNotEqualTo(leftNull);
     }
 
     public static <T> void coverEqualsForFields(Supplier<T> fullInstance, List<FieldCoverage<T>> fields) {
         for (FieldCoverage<T> coverage : fields) {
             coverFieldDifference(fullInstance, coverage.mutateToDifferentValue());
             if (coverage.nullOutField() != null) {
-                coverEquals(fullInstance, coverage.nullOutField(), coverage.field());
+                coverEquals(fullInstance, coverage.nullOutField());
                 coverHashCodeNullField(fullInstance, coverage.nullOutField());
             }
         }
@@ -67,8 +67,8 @@ public final class EqualsBranchCoverageHelper {
         T left = fullInstance.get();
         T different = fullInstance.get();
         mutateToDifferent.accept(different);
-        assertThat(left.equals(different)).isFalse();
-        assertThat(different.equals(left)).isFalse();
+        assertThat(left).isNotEqualTo(different);
+        assertThat(different).isNotEqualTo(left);
     }
 
     public record FieldCoverage<T>(Field field, Consumer<T> nullOutField, Consumer<T> mutateToDifferentValue) {
@@ -86,7 +86,7 @@ public final class EqualsBranchCoverageHelper {
                 List<String> fieldNames, Consumer<T> nullOutFactory) {
             List<FieldCoverage<T>> list = new ArrayList<>();
             for (String name : fieldNames) {
-                list.add(FieldCoverage.of(type, name, t -> nullOutFactory.accept(t), t -> {
+                list.add(FieldCoverage.of(type, name, nullOutFactory, t -> {
                     // mutate implemented per call site via overload
                 }));
             }

@@ -1,7 +1,6 @@
 package org.egov.access.domain.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.Assert.assertEquals;
 import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
@@ -57,7 +56,7 @@ public class RoleServiceTest {
 				.thenReturn(expectedRoles);
 
 		List<Role> actualActions = roleService.getRoles(roleSearchCriteria);
-		assertEquals(expectedRoles, actualActions);
+		assertThat(actualActions).isEqualTo(expectedRoles);
 	}
 
 	private List<Role> getRoles() {

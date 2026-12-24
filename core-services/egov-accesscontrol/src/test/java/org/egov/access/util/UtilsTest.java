@@ -8,15 +8,18 @@ import java.util.Arrays;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 public class UtilsTest {
 
     @Test
-    public void utilityClassHasPrivateConstructor() throws Exception {
-        var constructor = Utils.class.getDeclaredConstructor();
-        constructor.setAccessible(true);
-        assertThat(constructor.newInstance()).isNotNull();
+    public void utilityClassHasPrivateConstructor() {
+        assertThatCode(() -> {
+            var constructor = Utils.class.getDeclaredConstructor();
+            constructor.setAccessible(true);
+            assertThat(constructor.newInstance()).isNotNull();
+        }).doesNotThrowAnyException();
     }
 
     @Test

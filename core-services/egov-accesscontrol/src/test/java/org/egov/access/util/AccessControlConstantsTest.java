@@ -3,14 +3,17 @@ package org.egov.access.util;
 import org.junit.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 
 public class AccessControlConstantsTest {
 
     @Test
-    public void utilityClassHasPrivateConstructor() throws Exception {
-        var constructor = AccessControlConstants.class.getDeclaredConstructor();
-        constructor.setAccessible(true);
-        assertThat(constructor.newInstance()).isNotNull();
+    public void utilityClassHasPrivateConstructor() {
+        assertThatCode(() -> {
+            var constructor = AccessControlConstants.class.getDeclaredConstructor();
+            constructor.setAccessible(true);
+            assertThat(constructor.newInstance()).isNotNull();
+        }).doesNotThrowAnyException();
     }
 
     @Test

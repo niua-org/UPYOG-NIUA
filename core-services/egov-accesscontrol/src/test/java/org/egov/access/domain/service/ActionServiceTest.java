@@ -1,7 +1,6 @@
 package org.egov.access.domain.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.Assert.assertEquals;
 import static org.mockito.Mockito.when;
 
 import java.io.UnsupportedEncodingException;
@@ -60,7 +59,7 @@ public class ActionServiceTest {
 				.thenReturn(actionsExpected);
 
 		List<Action> actualActions = actionService.getActions(actionSearchCriteria);
-		assertEquals(actionsExpected, actualActions);
+		assertThat(actualActions).isEqualTo(actionsExpected);
 	}
 
 	@Test
@@ -165,8 +164,8 @@ public class ActionServiceTest {
 
 		List<Action> actions = actionService.getAllActions(actionRequest);
 
-		assertThat(getActionList().size() == actions.size());
-		assertThat(actions.equals(getActionList()));
+		assertThat(actions).hasSize(getActionList().size());
+		assertThat(actions).isEqualTo(getActionList());
 
 	}
 

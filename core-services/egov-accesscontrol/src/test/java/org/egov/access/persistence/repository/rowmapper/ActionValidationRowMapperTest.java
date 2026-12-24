@@ -8,8 +8,9 @@ import org.mockito.junit.MockitoJUnitRunner;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 
-import static org.junit.Assert.assertFalse;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
+
 @RunWith(MockitoJUnitRunner.class)
 public class ActionValidationRowMapperTest {
 	@Mock
@@ -19,9 +20,9 @@ public class ActionValidationRowMapperTest {
 	public void testActionValidationRowMapperShouldReturnTrueIfActionIsValidated() throws SQLException {
 		ActionValidationRowMapper actionValidationRowMapper = new ActionValidationRowMapper();
 		when(resultSet.getBoolean("exists")).thenReturn(true);
-		assert actionValidationRowMapper.mapRow(resultSet, 1).isAllowed();
+		assertThat(actionValidationRowMapper.mapRow(resultSet, 1).isAllowed()).isTrue();
 
 		when(resultSet.getBoolean("exists")).thenReturn(false);
-		assertFalse(actionValidationRowMapper.mapRow(resultSet, 1).isAllowed());
+		assertThat(actionValidationRowMapper.mapRow(resultSet, 1).isAllowed()).isFalse();
 	}
 }

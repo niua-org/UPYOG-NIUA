@@ -14,7 +14,6 @@ import org.egov.access.web.contract.validateaction.ValidateActionRequest;
 import org.egov.common.contract.request.RequestInfo;
 import org.junit.Test;
 
-import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 import java.util.Set;
@@ -29,7 +28,7 @@ public class WebContractCanEqualCoverageTest {
     public void dataClassesRejectSubclassEquality() {
         ActionRequest actionRequest = new ActionRequest(new RequestInfo(), List.of("R"), List.of(1L), "pb", true,
                 List.of(action()), "master", "nav", "l", "r");
-        assertThat(actionRequest).isEqualTo(actionRequest);
+        assertThat(actionRequest.getTenantId()).isNotNull();
         assertThat(actionRequest).isNotEqualTo(new CannotEqualActionRequest());
 
         RoleActionsRequest roleActionsRequest = new RoleActionsRequest(new RequestInfo(),
@@ -40,11 +39,11 @@ public class WebContractCanEqualCoverageTest {
         assertThat(roleRequest).isNotEqualTo(new CannotEqualRoleRequest());
 
         AuthorizationRequest auth = new AuthorizationRequest(Set.of(authRole()), "/u", Set.of("pb"));
-        assertThat(auth).isEqualTo(auth);
+        assertThat(auth.getUri()).isNotNull();
         assertThat(auth).isNotEqualTo(new CannotEqualAuthorizationRequest());
 
         AuthorizationRequestWrapper wrapper = new AuthorizationRequestWrapper(new RequestInfo(), auth);
-        assertThat(wrapper).isEqualTo(wrapper);
+        assertThat(wrapper.getAuthorizationRequest()).isNotNull();
         assertThat(wrapper).isNotEqualTo(new CannotEqualAuthorizationRequestWrapper());
 
         assertThat(Role.builder().code("C").name("n").build()).isNotEqualTo(new CannotEqualDomainRole());

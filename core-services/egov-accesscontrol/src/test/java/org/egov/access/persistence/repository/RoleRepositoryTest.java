@@ -38,7 +38,7 @@ public class RoleRepositoryTest {
 		roleRequest.setRoles(getRoles());
 
 		List<Role> roles = roleRepository.createRole(roleRequest);
-		assertThat(roles.size()).isEqualTo(2);
+		assertThat(roles).hasSize(2);
 	}
 
 	@Test
@@ -53,7 +53,7 @@ public class RoleRepositoryTest {
 
 		List<Role> roles = roleRepository.createRole(roleRequest);
 
-		assertThat(roles.size()).isEqualTo(0);
+		assertThat(roles).isEmpty();
 	}
 
 	@Test
@@ -73,9 +73,9 @@ public class RoleRepositoryTest {
 
 		List<Role> roles = roleRepository.updateRole(roleRequest);
 
-		assertThat(roles.size()).isEqualTo(1);
-		assertThat(roles.get(0).getCode().equals("citizencode"));
-		assertThat(roles.get(0).getDescription().equals("citizendescription"));
+		assertThat(roles).hasSize(1);
+		assertThat(roles.get(0)).returns("citizencode", Role::getCode)
+				.returns("citizendescription", Role::getDescription);
 	}
 
 	@Test
@@ -84,7 +84,7 @@ public class RoleRepositoryTest {
 
 		boolean exist = roleRepository.checkRoleNameDuplicationValidationErrors("SUPERUSER");
 
-		assertThat(exist == true);
+		assertThat(exist).isTrue();
 
 	}
 
@@ -94,7 +94,7 @@ public class RoleRepositoryTest {
 
 		boolean exist = roleRepository.checkRoleNameDuplicationValidationErrors("Super User");
 
-		assertThat(exist == false);
+		assertThat(exist).isFalse();
 
 	}
 

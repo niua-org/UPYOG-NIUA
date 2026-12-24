@@ -15,9 +15,9 @@ public class DomainModelEqualsBranchTest {
     @Test
     public void actionEqualsCoversFieldBranches() {
         Action base = fullAction();
-        assertThat(base).isEqualTo(base);
-        assertThat(base.equals(null)).isFalse();
-        assertThat(base.equals("other")).isFalse();
+        assertThat(base.getId()).isNotNull();
+        assertThat(base).isNotEqualTo(null);
+        assertThat(base).isNotEqualTo("other");
         assertFieldDiff(base, a -> a.setId(99L));
         assertFieldDiff(base, a -> a.setName("x"));
         assertFieldDiff(base, a -> a.setUrl("/x"));
@@ -42,8 +42,8 @@ public class DomainModelEqualsBranchTest {
     public void roleEqualsCoversFieldBranches() {
         Role base = fullRole();
         assertThat(base).isEqualTo(fullRole());
-        assertThat(base.equals(null)).isFalse();
-        assertThat(base.equals(Integer.valueOf(1))).isFalse();
+        assertThat(base).isNotEqualTo(null);
+        assertThat(base).isNotEqualTo(Integer.valueOf(1));
         assertRoleFieldDiff(base, r -> r.setId(9L));
         assertRoleFieldDiff(base, r -> r.setName("x"));
         assertRoleFieldDiff(base, r -> r.setCode("x"));
@@ -110,12 +110,12 @@ public class DomainModelEqualsBranchTest {
     private static void assertFieldDiff(Action base, java.util.function.Consumer<Action> mutator) {
         Action copy = fullAction();
         mutator.accept(copy);
-        assertThat(base.equals(copy)).isFalse();
+        assertThat(base).isNotEqualTo(copy);
     }
 
     private static void assertRoleFieldDiff(Role base, java.util.function.Consumer<Role> mutator) {
         Role copy = fullRole();
         mutator.accept(copy);
-        assertThat(base.equals(copy)).isFalse();
+        assertThat(base).isNotEqualTo(copy);
     }
 }

@@ -5,6 +5,7 @@ import org.egov.access.web.contract.action.ActionRequest;
 import org.egov.access.web.contract.action.ActionService;
 import org.egov.access.web.contract.action.Module;
 import org.egov.common.contract.request.RequestInfo;
+import org.json.JSONException;
 import org.json.JSONObject;
 import org.junit.Before;
 import org.junit.Test;
@@ -68,29 +69,23 @@ public class ActionRepositoryBranchCoverageTest {
     }
 
     @Test
-    public void checkUrlCombinationWhenRowMissing() {
-        SqlRowSet rowSet = mock(SqlRowSet.class);
-        when(rowSet.next()).thenReturn(false);
-        when(jdbcTemplate.queryForRowSet(anyString(), any(Map.class))).thenReturn(rowSet);
-        assertThat(repository.checkCombinationOfUrlAndqueryparamsExist("/u", "q")).isFalse();
-    }
-
-    @Test
-    public void checkUrlCombinationWhenIdZero() {
-        SqlRowSet rowSet = mock(SqlRowSet.class);
-        when(rowSet.next()).thenReturn(true);
-        when(rowSet.getLong("id")).thenReturn(0L);
-        when(jdbcTemplate.queryForRowSet(anyString(), any(Map.class))).thenReturn(rowSet);
-        assertThat(repository.checkCombinationOfUrlAndqueryparamsExist("/u", "q")).isFalse();
-    }
-
-    @Test
-    public void checkUrlCombinationWhenIdPositive() {
-        SqlRowSet rowSet = mock(SqlRowSet.class);
-        when(rowSet.next()).thenReturn(true);
-        when(rowSet.getLong("id")).thenReturn(2L);
-        when(jdbcTemplate.queryForRowSet(anyString(), any(Map.class))).thenReturn(rowSet);
-        assertThat(repository.checkCombinationOfUrlAndqueryparamsExist("/u", "q")).isTrue();
+    public void checkUrlCombinationReflectsRowPresenceAndId() {
+        record Case(boolean hasRow, long id, boolean expected) {
+        }
+        for (Case testCase : new Case[] { new Case(false, 0L, false), new Case(true, 0L, false),
+                new Case(true, 2L, true) }) {
+            SqlRowSet rowSet = mock(SqlRowSet.class);
+            when(rowSet.next()).thenReturn(testCase.hasRow());
+            if (testCase.hasRow()) {
+                when(rowSet.getLong("id")).thenReturn(testCase.id());
+            }
+            when(jdbcTemplate.queryForRowSet(anyString(), any(Map.class))).thenReturn(rowSet);
+            if (testCase.expected()) {
+                assertThat(repository.checkCombinationOfUrlAndqueryparamsExist("/u", "q")).isTrue();
+            } else {
+                assertThat(repository.checkCombinationOfUrlAndqueryparamsExist("/u", "q")).isFalse();
+            }
+        }
     }
 
     @Test
@@ -160,7 +155,7 @@ public class ActionRepositoryBranchCoverageTest {
     }
 
     @Test
-    public void mapJsonObjectToActionUsesDefaultsWhenFieldsMissing() throws Exception {
+    public void mapJsonObjectToActionUsesDefaultsWhenFieldsMissing() throws JSONException {
         JSONObject json = new JSONObject();
         json.put("name", "n");
         ActionRequest request = new ActionRequest();
@@ -171,7 +166,7 @@ public class ActionRepositoryBranchCoverageTest {
     }
 
     @Test
-    public void mapJsonObjectToActionReadsOptionalFields() throws Exception {
+    public void mapJsonObjectToActionReadsOptionalFields() throws JSONException {
         JSONObject json = new JSONObject();
         json.put("displayName", "d");
         json.put("url", "/u");
@@ -189,8 +184,7 @@ public class ActionRepositoryBranchCoverageTest {
         ActionRequest request = new ActionRequest();
         request.setTenantId("pb");
         Action action = ReflectionTestUtils.invokeMethod(repository, "mapJsonObjectToAction", json, request);
-        assertThat(action.getId()).isEqualTo(5L);
-        assertThat(action.getQueryParams()).isEqualTo("q");
+        assertThat(action).returns(5L, Action::getId).returns("q", Action::getQueryParams);
     }
 
     @Test

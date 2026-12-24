@@ -6,8 +6,7 @@ import org.junit.Test;
 import java.util.ArrayList;
 import java.util.List;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotEquals;
+import static org.assertj.core.api.Assertions.assertThat;
 
 public class ActionSearchCriteriaTest {
 
@@ -19,8 +18,8 @@ public class ActionSearchCriteriaTest {
 		ActionSearchCriteria searchCriteria1 = ActionSearchCriteria.builder().roleCodes(roleCodesList).build();
 		ActionSearchCriteria searchCriteria2 = ActionSearchCriteria.builder().roleCodes(roleCodesList).build();
 
-		assertEquals(searchCriteria1, searchCriteria2);
-		assertEquals(searchCriteria1.hashCode(), searchCriteria2.hashCode());
+		assertThat(searchCriteria1).isEqualTo(searchCriteria2);
+		assertThat(searchCriteria1.hashCode()).isEqualTo(searchCriteria2.hashCode());
 	}
 
 	@Test
@@ -34,7 +33,7 @@ public class ActionSearchCriteriaTest {
 		roleCodesList2.add("TEST");
 		ActionSearchCriteria searchCriteria2 = ActionSearchCriteria.builder().roleCodes(roleCodesList2).build();
 
-		assertNotEquals(searchCriteria1, searchCriteria2);
-		assertNotEquals(searchCriteria1.hashCode(), searchCriteria2.hashCode());
+		assertThat(searchCriteria1).isNotEqualTo(searchCriteria2);
+		assertThat(searchCriteria1.hashCode()).isNotEqualTo(searchCriteria2.hashCode());
 	}
 }

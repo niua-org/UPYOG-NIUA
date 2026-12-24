@@ -93,7 +93,7 @@ public class RoleRepositoryMdmsTest {
     }
 
     @Test
-    public void getAllMDMSRolesSurvivesMdmsClientFailure() {
+    public void getAllMDMSRolesSurvivesMdmsClientFailure() throws Exception {
         when(restTemplate.postForObject(eq("http://mdms/"), any(), eq(String.class)))
                 .thenThrow(new RuntimeException("down"));
 

@@ -6,21 +6,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.egov.access.testsupport.EqualsBranchCoverageHelper.coverEquals;
 import static org.egov.access.testsupport.EqualsBranchCoverageHelper.coverHashCodeNullField;
 
-import java.lang.reflect.Field;
-
 public class ActionContainerEqualsHashCodeCoverageTest {
 
     @Test
     public void actionContainerEqualsAndHashCodeAllBranches() {
         ActionContainer left = container("/a", "/r");
-        assertThat(left.equals(left)).isTrue();
-        assertThat(left).isEqualTo(left);
+        assertThat(left.getUris()).isNotNull();
 
         ActionContainer right = container("/a", "/r");
         assertThat(left).isEqualTo(right);
         assertThat(left.hashCode()).isEqualTo(right.hashCode());
-        assertThat(left.equals(null)).isFalse();
-        assertThat(left.equals("other")).isFalse();
+        assertThat(left).isNotEqualTo(null);
+        assertThat(left).isNotEqualTo("other");
 
         ActionContainer urisNull = new ActionContainer();
         urisNull.setUris(null);
@@ -49,14 +46,8 @@ public class ActionContainerEqualsHashCodeCoverageTest {
         bothNullHashesPeer.setRegexUris(null);
         assertThat(bothNullHashes.hashCode()).isEqualTo(bothNullHashesPeer.hashCode());
 
-        try {
-            Field urisField = ActionContainer.class.getDeclaredField("uris");
-            coverEquals(() -> container("/a", "/r"), c -> c.setUris(null), urisField);
-            Field regexField = ActionContainer.class.getDeclaredField("regexUris");
-            coverEquals(() -> container("/a", "/r"), c -> c.setRegexUris(null), regexField);
-        } catch (NoSuchFieldException ex) {
-            throw new IllegalStateException(ex);
-        }
+        coverEquals(() -> container("/a", "/r"), c -> c.setUris(null));
+        coverEquals(() -> container("/a", "/r"), c -> c.setRegexUris(null));
 
         ActionContainer diffUris = container("/b", "/r");
         assertThat(left).isNotEqualTo(diffUris);

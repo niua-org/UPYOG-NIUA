@@ -3,7 +3,6 @@ package org.egov.access.web.errorhandlers;
 import org.egov.common.contract.response.ErrorField;
 import org.junit.Test;
 
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -28,13 +27,12 @@ public class ErrorTest {
                 .errorFields(List.of(field))
                 .fields(new java.util.LinkedHashMap<>(Map.of("f", "v")))
                 .build();
-        assertThat(built.getCode()).isEqualTo(401);
-        assertThat(built.getMessage()).isEqualTo("built");
 
-        assertThat(error.getCode()).isEqualTo(400);
-        assertThat(built.getMessage()).isEqualTo("built");
-        assertThat(error.getMessage()).isEqualTo("msg");
-        assertThat(error.getDescription()).isEqualTo("desc");
+        assertThat(built).returns(401, Error::getCode).returns("built", Error::getMessage);
+
+        assertThat(error).returns(400, Error::getCode)
+                .returns("msg", Error::getMessage)
+                .returns("desc", Error::getDescription);
         assertThat(error.getErrorFields()).containsExactly(field);
         assertThat(error.getFields()).containsEntry("k", "v");
 

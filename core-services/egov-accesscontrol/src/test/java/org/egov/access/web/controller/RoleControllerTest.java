@@ -41,32 +41,6 @@ public class RoleControllerTest {
 	@Autowired
 	private MockMvc mockMvc;
 
-	/*@Test
-	public void testShouldGetRolesForCodes() throws Exception {
-		List<Role> roles = getRoles();
-		RoleSearchCriteria criteria = RoleSearchCriteria.builder().codes(Arrays.asList("CITIZEN", "EMPLOYEE")).tenantId("default").build();
-		when(roleService.getRoles(criteria)).thenReturn(roles);
-
-		mockMvc.perform(post("/v1/roles/_search").contentType(MediaType.APPLICATION_JSON)
-				.content(new Resources().getFileContents("roleRequest.json")).param("code", "CITIZEN,EMPLOYEE").param("tenantId", "default"))
-				.andExpect(status().isOk()).andExpect(content().contentType(MediaType.APPLICATION_JSON))
-				.andExpect(content().json(new Resources().getFileContents("roleResponse.json")));
-
-	}
-
-	@Test
-	public void testShouldGetRolesShouldTrimWhiteSpacesInCodes() throws Exception {
-		List<Role> roles = getRoles();
-		RoleSearchCriteria criteria = RoleSearchCriteria.builder().codes(Arrays.asList("CITIZEN", "EMPLOYEE")).tenantId("default").build();
-		when(roleService.getRoles(criteria)).thenReturn(roles);
-
-		mockMvc.perform(post("/v1/roles/_search").contentType(MediaType.APPLICATION_JSON)
-				.content(new Resources().getFileContents("roleRequest.json")).param("code", "  CITIZEN,   EMPLOYEE   ").param("tenantId", "default"))
-				.andExpect(status().isOk()).andExpect(content().contentType(MediaType.APPLICATION_JSON))
-				.andExpect(content().json(new Resources().getFileContents("roleResponse.json")));
-
-	}
-*/
 	@Test
 	public void createRole() throws Exception {
 

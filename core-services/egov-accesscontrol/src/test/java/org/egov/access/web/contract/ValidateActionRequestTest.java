@@ -10,7 +10,7 @@ import org.junit.Test;
 
 import java.util.Arrays;
 
-import static org.junit.Assert.assertEquals;
+import static org.assertj.core.api.Assertions.assertThat;
 
 public class ValidateActionRequestTest {
 
@@ -26,8 +26,8 @@ public class ValidateActionRequestTest {
 		ValidateActionRequest validateActionRequest = ValidateActionRequest.builder().requestInfo(requestInfo)
 				.validateAction(validateAction).build();
 
-		assertEquals(requestInfo, validateActionRequest.getRequestInfo());
-		assertEquals(validateAction, validateActionRequest.getValidateAction());
+		assertThat(validateActionRequest).returns(requestInfo, ValidateActionRequest::getRequestInfo)
+				.returns(validateAction, ValidateActionRequest::getValidateAction);
 	}
 
 	@Test
@@ -43,9 +43,9 @@ public class ValidateActionRequestTest {
 				.validateAction(validateAction).build();
 		ValidateActionCriteria criteria = validateActionRequest.toDomain();
 
-		assertEquals(Arrays.asList("role name"), criteria.getRoleNames());
-		assertEquals("tenantId", criteria.getTenantId());
-		assertEquals("url", criteria.getActionUrl());
+		assertThat(criteria).returns(Arrays.asList("role name"), ValidateActionCriteria::getRoleNames)
+				.returns("tenantId", ValidateActionCriteria::getTenantId)
+				.returns("url", ValidateActionCriteria::getActionUrl);
 
 	}
 }

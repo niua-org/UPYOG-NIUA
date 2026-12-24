@@ -1,7 +1,6 @@
 package org.egov.access.persistence.repository;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import java.text.SimpleDateFormat;
 import java.util.Arrays;
@@ -64,7 +63,7 @@ public class BaseRepositoryTest {
 		List<ActionValidation> validations = baseRepository.run(queryBuilder, new ActionValidationRowMapper());
 
 		ActionValidation validation = validations.get(0);
-		org.junit.Assert.assertTrue(validation.isAllowed());
+		assertThat(validation.isAllowed()).isTrue();
 	}
 
 	@Test
@@ -79,55 +78,55 @@ public class BaseRepositoryTest {
 		List<ActionValidation> validations = baseRepository.run(queryBuilder, new ActionValidationRowMapper());
 
 		ActionValidation validation = validations.get(0);
-		assertFalse(validation.isAllowed());
+		assertThat(validation.isAllowed()).isFalse();
 	}
 
 	@Test
 	@Sql(scripts = { "/sql/clearRole.sql", "/sql/insertRoleData.sql" })
-	public void testRoleFinderForGivenCodes() throws Exception {
+	public void testRoleFinderForGivenCodes() {
 		RoleSearchCriteria roleSearchCriteria = RoleSearchCriteria.builder().codes(Arrays.asList("CITIZEN", "EMPLOYEE"))
 				.build();
 		RoleFinderQueryBuilder queryBuilder = new RoleFinderQueryBuilder(roleSearchCriteria);
 		List<Role> roles = baseRepository.run(queryBuilder, new RoleRowMapper());
-		assertEquals(2, roles.size());
-		assertEquals("Citizen", roles.get(0).getName());
-		assertEquals("Citizen who can raise complaint", roles.get(0).getDescription());
+		assertThat(roles).hasSize(2);
+		assertThat(roles.get(0)).returns("Citizen", Role::getName)
+				.returns("Citizen who can raise complaint", Role::getDescription);
 	}
 
 	@Test
 	@Sql(scripts = { "/sql/clearRole.sql", "/sql/insertRoleData.sql" })
-	public void testRoleFinderWhenNoCodesAreGiven() throws Exception {
+	public void testRoleFinderWhenNoCodesAreGiven() {
 		RoleSearchCriteria roleSearchCriteria = RoleSearchCriteria.builder().build();
 		RoleFinderQueryBuilder queryBuilder = new RoleFinderQueryBuilder(roleSearchCriteria);
 		List<Role> roles = baseRepository.run(queryBuilder, new RoleRowMapper());
-		assertEquals(3, roles.size());
-		assertEquals("Citizen", roles.get(0).getName());
-		assertEquals("Employee", roles.get(1).getName());
-		assertEquals("Super User", roles.get(2).getName());
+		assertThat(roles).hasSize(3);
+		assertThat(roles.get(0).getName()).isEqualTo("Citizen");
+		assertThat(roles.get(1).getName()).isEqualTo("Employee");
+		assertThat(roles.get(2).getName()).isEqualTo("Super User");
 	}
 
 	@Test
 	@Sql(scripts = { "/sql/clearAction.sql", "/sql/insertActionData.sql" })
-	public void testShouldReturnActionForUserRole() throws Exception {
+	public void testShouldReturnActionForUserRole() {
 		ActionSearchCriteria actionSearchCriteria = ActionSearchCriteria.builder().tenantId("ap.public")
 				.roleCodes(Arrays.asList("CITIZEN", "SUPERUSER")).build();
 		ActionFinderQueryBuilder queryBuilder = new ActionFinderQueryBuilder(actionSearchCriteria);
 		List<Action> actions = baseRepository.run(queryBuilder, new ActionRowMapper());
-		assertEquals(8, actions.size());
-		assertEquals(Long.valueOf(3), actions.get(0).getId());
-		assertEquals("Get ComplaintType by type,count and tenantId", actions.get(0).getName());
-		assertEquals("/pgr/services", actions.get(0).getUrl());
-		assertEquals("Get ComplaintType by type,count and tenantId", actions.get(0).getDisplayName());
-		assertEquals("ap.public", actions.get(0).getTenantId());
-		assertEquals(Integer.valueOf(5), actions.get(0).getOrderNumber());
-		assertEquals(false, actions.get(0).isEnabled());
-		assertEquals(Long.valueOf(1), actions.get(0).getCreatedBy());
-		assertEquals(Long.valueOf(1), actions.get(0).getLastModifiedBy());
+		assertThat(actions).hasSize(8);
 		String currDate = new SimpleDateFormat("yyyy-MM-dd").format(new Date());
-		assertEquals(currDate, actions.get(0).getCreatedDate().toString());
-		assertEquals(currDate, actions.get(0).getLastModifiedDate().toString());
-		assertEquals("PgrComp", actions.get(0).getParentModule());
-		assertEquals("PGR", actions.get(0).getServiceCode());
+		assertThat(actions.get(0)).returns(Long.valueOf(3), Action::getId)
+				.returns("Get ComplaintType by type,count and tenantId", Action::getName)
+				.returns("/pgr/services", Action::getUrl)
+				.returns("Get ComplaintType by type,count and tenantId", Action::getDisplayName)
+				.returns("ap.public", Action::getTenantId)
+				.returns(Integer.valueOf(5), Action::getOrderNumber)
+				.returns(false, Action::isEnabled)
+				.returns(Long.valueOf(1), Action::getCreatedBy)
+				.returns(Long.valueOf(1), Action::getLastModifiedBy)
+				.returns(currDate, a -> a.getCreatedDate().toString())
+				.returns(currDate, a -> a.getLastModifiedDate().toString())
+				.returns("PgrComp", Action::getParentModule)
+				.returns("PGR", Action::getServiceCode);
 
 	}
 }

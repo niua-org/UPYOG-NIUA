@@ -5,9 +5,7 @@ import org.junit.Test;
 
 import java.util.Arrays;
 
-import static org.junit.Assert.assertArrayEquals;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
+import static org.assertj.core.api.Assertions.assertThat;
 
 public class RoleFinderQueryBuilderTest {
 
@@ -18,8 +16,8 @@ public class RoleFinderQueryBuilderTest {
 
 		String expectedQuery = "SELECT r.name as r_name,r.code as r_code, r.description as r_description from eg_ms_role r "
 				+ "WHERE r.code in (?,?) ORDER BY r_name";
-		assertEquals(expectedQuery, builder.build());
-		assertArrayEquals(new Object[] { "CITIZEN", "EMPLOYEE" }, builder.getParameters());
+		assertThat(builder.build()).isEqualTo(expectedQuery);
+		assertThat(builder.getParameters()).containsExactly("CITIZEN", "EMPLOYEE");
 	}
 
 	@Test
@@ -29,8 +27,8 @@ public class RoleFinderQueryBuilderTest {
 
 		String expectedQuery = "SELECT r.name as r_name,r.code as r_code, r.description as r_description from eg_ms_role r "
 				+ "ORDER BY r_name";
-		assertEquals(expectedQuery, builder.build());
-		assertArrayEquals(new Object[0], builder.getParameters());
+		assertThat(builder.build()).isEqualTo(expectedQuery);
+		assertThat(builder.getParameters()).isEmpty();
 	}
 	
 	@Test
@@ -39,8 +37,8 @@ public class RoleFinderQueryBuilderTest {
 		RoleFinderQueryBuilder builder = new RoleFinderQueryBuilder(criteria);
 		String expectedQuery = "SELECT r.name as r_name,r.code as r_code, r.description as r_description from eg_ms_role r "
 				+ "ORDER BY r_name";
-		assertEquals(expectedQuery, builder.build());
-		assertArrayEquals(new Object[0], builder.getParameters());
+		assertThat(builder.build()).isEqualTo(expectedQuery);
+		assertThat(builder.getParameters()).isEmpty();
 	}
 
 	@Test
@@ -50,8 +48,8 @@ public class RoleFinderQueryBuilderTest {
 		RoleFinderQueryBuilder builder = new RoleFinderQueryBuilder(criteria);
 
 		String query = builder.build();
-		assertFalse(query.contains("UNION"));
-		assertEquals(1, builder.getParameters().length);
+		assertThat(query).doesNotContain("UNION");
+		assertThat(builder.getParameters()).hasSize(1);
 	}
 
 }
