@@ -68,6 +68,11 @@ export const FamilyService = {
       userService: true,
     }),
 
+  /**
+   * Sends a one-time password to the selected urban property's registered owner.
+   * @param {Object} details Payload containing tenantId, propertyId, and optional ownerMobileNumber.
+   * @returns {Promise<Object>} Response containing the OTP reference and masked mobile number.
+   */
   sendUrbanPropertyOtp: (details) =>
     ServiceRequest({
       serviceName: "sendUrbanPropertyOtp",
@@ -78,6 +83,11 @@ export const FamilyService = {
       userService: true,
     }),
 
+  /**
+   * Verifies an OTP for an urban property and obtains its ownership-consent token.
+   * @param {Object} details Payload containing tenantId, propertyId, referenceId, and otp.
+   * @returns {Promise<Object>} Verification response containing the consent token and expiry.
+   */
   verifyUrbanPropertyOtp: (details) =>
     ServiceRequest({
       serviceName: "verifyUrbanPropertyOtp",
@@ -156,6 +166,45 @@ export const FamilyService = {
       data: data,
       params: params,
       auth: true,
+      method: "POST",
+      userService: true,
+    }),
+
+  /**
+   * Creates or updates a Family ID draft through Draft Service.
+   * @param {Object} draft Draft envelope containing the identifier (when updating),
+   * tenantId, businessService, moduleName, and draftData.
+   * @returns {Promise<Object>} Draft Service save response.
+   */
+  saveDraft: (draft) =>
+    Request({
+      url: Urls.draft.save,
+      data: { Draft: draft },
+      auth: true,
+      authHeader: true,
+      method: "POST",
+      userService: true,
+    }),
+
+  /**
+   * Searches Family ID drafts using Draft Service criteria.
+   * @param {Object} criteria Search criteria such as tenantId, businessService,
+   * moduleName, status, offset, and limit.
+   * @returns {Promise<Object>} Search response containing matching draft items.
+   */
+  searchDrafts: (criteria) =>
+    Request({
+      url: Urls.draft.search,
+      data: {
+        requestInfo: {
+          apiId: "Rainmaker",
+          authToken: Digit.UserService.getUser()?.access_token || null,
+          userInfo: Digit.UserService.getUser()?.info,
+        },
+        draftSearchCriteria: criteria,
+      },
+      auth: true,
+      authHeader: true,
       method: "POST",
       userService: true,
     }),

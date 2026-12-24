@@ -1,10 +1,11 @@
 import { Loader } from "@nudmcdgnpm/digit-ui-react-components";
-import React, { Fragment } from "react";
+import React, { Fragment, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
 import { Route, useLocation,  Routes, Navigate } from "react-router-dom";
 import { citizenConfig } from "../../../config/Create/citizenconfig";
 import { EWDataConvert } from "../../../utils";
+import Timeline from "../../../components/EWASTETimeline";
 
 /**
  * Main component for E-Waste creation workflow.
@@ -25,6 +26,7 @@ const EWCreate = ({ parentRoute }) => {
   let config = [];
   const tenantId = Digit.ULBService.getCitizenCurrentTenant(true);
   const mutation = Digit.Hooks.ew.useEWCreateAPI(tenantId);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [params, setParams, clearParams] = Digit.Hooks.useSessionStorage("EWASTE_CREATE", {});
   let { data: commonFields, isLoading } = Digit.Hooks.pt.useMDMS(stateId, "PropertyTax", "CommonFieldsConfig");
 
@@ -93,11 +95,32 @@ const EWCreate = ({ parentRoute }) => {
    * @param {boolean} isAddMultiple Whether adding multiple items
    */
 
-  const handleSubmit = () => {
-    const formdata = EWDataConvert(params);
+  const handleSubmit = async ({ updateProfileConsent = false } = {}) => {
+    if (isSubmitting) return;
+    setIsSubmitting(true);
+    let shouldIncludeApplicant = !updateProfileConsent;
+
+    if (updateProfileConsent) {
+      const userInfo = Digit.UserService.getUser()?.info;
+      try {
+        await Digit.UserService.updateUser(
+          {
+            ...userInfo,
+            emailId: params?.owner?.emailId,
+          },
+          stateId
+        );
+      } catch (e) {
+        shouldIncludeApplicant = true;
+      }
+    }
+    const formdata = EWDataConvert(params, {
+      includeApplicant: shouldIncludeApplicant,
+    });
     formdata.EwasteApplication[0].tenantId = tenantId;
     mutation.mutate(formdata, {
       onSuccess: (response) => {
+        setIsSubmitting(false);
         clearParams();
         queryClient.invalidateQueries("EWASTE_CREATE");
         navigate("acknowledgement", {
@@ -107,13 +130,14 @@ const EWCreate = ({ parentRoute }) => {
           },
         });
       },
-  
+
       onError: (error) => {
+        setIsSubmitting(false);
         navigate("acknowledgement", {
           state: {
             data: null,
             isSuccess: false,
-            error:error
+            error: error,
           },
         });
       },
@@ -169,20 +193,36 @@ const EWCreate = ({ parentRoute }) => {
   return (
     <Routes>
       {config.map((routeObj, index) => {
-        const { component, texts, inputs, key } = routeObj;
+        const { component, texts, inputs, key, labels, disableFields, requiredFields, additionaFields, timeLine } = routeObj;
         const Component = typeof component === "string" ? Digit.ComponentRegistryService.getComponent(component) : component;
         return (
           <Route
             path={`${routeObj.route}`}
             key={index}
             element={
-              <Component config={{ texts, inputs, key }} onSelect={handleSelect} onSkip={handleSkip} t={t} formData={params} onAdd={handleMultiple} />
+              <Fragment>
+                {timeLine?.[0]?.currentStep && window.location.href.includes("/citizen") ? (
+                  <Timeline currentStep={timeLine[0].currentStep} />
+                ) : null}
+                <Component
+                  config={{ texts, inputs, key, additionaFields }}
+                  labels={labels}
+                  disableFields={disableFields}
+                  requiredFields={requiredFields}
+                  addressData={component === "UserAddressDetails" ? params?.address : undefined}
+                  onSelect={handleSelect}
+                  onSkip={handleSkip}
+                  t={t}
+                  formData={params}
+                  onAdd={handleMultiple}
+                />
+              </Fragment>
             }
           />
         );
       })}
 
-      <Route path={`check`} element={<CheckPage onSubmit={handleSubmit} value={params} />} />
+      <Route path={`check`} element={<CheckPage onSubmit={handleSubmit} value={params} isSubmitting={isSubmitting} />} />
       <Route path={`acknowledgement`} element={<EWASTEAcknowledgement/>} />
       <Route path="*" element={<Navigate to={`${config.indexRoute}`} replace />} />
     </Routes>

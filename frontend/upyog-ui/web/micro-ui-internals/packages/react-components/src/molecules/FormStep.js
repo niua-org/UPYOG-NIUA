@@ -7,6 +7,13 @@ import CardLabelError from "../atoms/CardLabelError";
 import TextInput from "../atoms/TextInput";
 import InputCard from "./InputCard";
 
+/**
+ * Renders a configured form step and its actions inside an InputCard.
+ *
+ * @param {object} props Form-step props.
+ * @param {React.ReactNode} [props.submitBarNote] Optional content rendered immediately below the submit action.
+ * @returns {React.ReactElement} Configured form step.
+ */
 const FormStep = ({
   t,
   children,
@@ -25,7 +32,8 @@ const FormStep = ({
   showErrorBelowChildren = false,
   childrenAtTheBottom = true,
   textInputStyle,
-  isMandatory
+  isMandatory,
+  submitBarNote
 }) => {
   const {
     register,
@@ -152,6 +160,7 @@ const FormStep = ({
         {...inputCardProps}
         cardStyle={cardStyle}
         submit
+        submitBarNote={submitBarNote}
         {...{ onSkip, onAdd }}
         t={t}
       >
@@ -174,6 +183,7 @@ FormStep.propTypes = {
   onSelect: PropTypes.func,
   onSkip: PropTypes.func,
   onAdd: PropTypes.func,
+  submitBarNote: PropTypes.node,
   t: PropTypes.func,
 };
 

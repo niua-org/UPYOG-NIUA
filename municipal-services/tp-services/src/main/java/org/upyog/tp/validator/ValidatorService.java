@@ -6,6 +6,9 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
+import org.upyog.tp.web.models.treePruning.TreePruningBookingDetail;
+import org.upyog.tp.web.models.treePruning.TreePruningBookingRequest;
 
 
 /**
@@ -24,10 +27,21 @@ public class ValidatorService {
 
     private final Validator validator;
 
+    /**
+     * Constructs a {@link ValidatorService} with the given JSR-303 validator.
+     *
+     * @param validator the bean validator
+     */
     public ValidatorService(Validator validator) {
         this.validator = validator;
     }
 
+    /**
+     * Validates an incoming request using Bean Validation and user-profile reference rules.
+     *
+     * @param request the request object to validate
+     * @param <T>     the request type
+     */
     public <T> void validateRequest(T request) {
         Set<ConstraintViolation<T>> violations = validator.validate(request);
 
@@ -45,6 +59,20 @@ public class ValidatorService {
             }
 
             throw new ValidationException(errorMessage);
+        }
+
+        if (request instanceof TreePruningBookingRequest bookingRequest
+                && bookingRequest.getTreePruningBookingDetail() != null) {
+            validateProfileReferences(bookingRequest.getTreePruningBookingDetail());
+        }
+    }
+
+    private void validateProfileReferences(TreePruningBookingDetail detail) {
+        if (!StringUtils.hasText(detail.getApplicantUuid()) && detail.getApplicantDetail() == null) {
+            throw new ValidationException("Validation failed; either applicantUuid or applicantDetail must be provided");
+        }
+        if (!StringUtils.hasText(detail.getAddressDetailId()) && detail.getAddress() == null) {
+            throw new ValidationException("Validation failed; either addressDetailId or address must be provided");
         }
     }
 }

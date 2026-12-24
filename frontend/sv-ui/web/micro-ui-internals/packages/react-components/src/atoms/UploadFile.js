@@ -198,9 +198,10 @@ const UploadFile = (props) => {
         <div style= {extraStyles ? extraStyles?.containerStyles : null}>
           <ButtonSelector
             theme="border"
-            label={t("CS_COMMON_CHOOSE_FILE")}
+            label={props.chooseFileLabel ?? t("CS_COMMON_CHOOSE_FILE")}
             style={{ ...(extraStyles ? extraStyles?.buttonStyles : {}), ...(props.disabled ? { display: "none" } : {}) }}
             textStyles={props?.textStyles}
+            onSubmit={props.chooseFileLabel ? () => inpRef.current?.click() : undefined}
             type={props.buttonType}
           />
             {props?.uploadedFiles?.map((file, index) => {

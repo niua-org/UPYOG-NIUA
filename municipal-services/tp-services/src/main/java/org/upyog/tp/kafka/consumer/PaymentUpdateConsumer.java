@@ -11,16 +11,30 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 
 import lombok.extern.slf4j.Slf4j;
 
+/**
+ * Kafka consumer that listens to payment receipt events and updates Tree Pruning booking statuses.
+ */
 @Component
 @Slf4j
 public class PaymentUpdateConsumer {
 
     private final PaymentService paymentService;
 
+    /**
+     * Constructs a {@link PaymentUpdateConsumer} with the given payment service.
+     *
+     * @param paymentService the payment processing service
+     */
     public PaymentUpdateConsumer(PaymentService paymentService) {
         this.paymentService = paymentService;
     }
 
+    /**
+     * Consumes payment receipt events from Kafka and delegates processing to {@link PaymentService}.
+     *
+     * @param kafkaRecord the raw Kafka message payload
+     * @param topic       the Kafka topic name
+     */
     @KafkaListener(topics = { "${kafka.topics.receipt.create}" })
     public void listen(final Map<String, Object> kafkaRecord, @Header(KafkaHeaders.RECEIVED_TOPIC) String topic) {
 

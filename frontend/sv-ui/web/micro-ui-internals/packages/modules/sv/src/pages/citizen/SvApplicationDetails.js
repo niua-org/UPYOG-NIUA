@@ -139,13 +139,13 @@ const SvApplicationDetails = () => {
     <div className="sv-citizen-surface sv-citizen-details sv-review">
       <button type="button" className="sv-application-back" onClick={() => navigate(-1)}>
         <span aria-hidden="true"><ArrowLeft /></span>
-        {t("CS_COMMON_BACK", { defaultValue: "Back" })}
+        {t("CS_COMMON_BACK")}
       </button>
       <header className="sv-citizen-details-header">
         <h1>{t("SV_APPLICATION_DETAILS")}</h1>
         {application && (
           <details className="sv-details-download">
-            <summary>{t("CS_COMMON_DOWNLOAD", { defaultValue: "Download" })}</summary>
+            <summary>{t("CS_COMMON_DOWNLOAD")}</summary>
             <ul>
               {downloadOptions.map(({ label, onClick }) => (
                 <li key={label}><button type="button" onClick={(event) => {

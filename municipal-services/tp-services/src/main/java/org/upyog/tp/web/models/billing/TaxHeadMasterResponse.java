@@ -11,6 +11,9 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+/**
+ * Response contract wrapping MDMS {@link TaxHeadMaster} records.
+ */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

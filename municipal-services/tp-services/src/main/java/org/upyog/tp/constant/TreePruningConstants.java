@@ -1,5 +1,8 @@
 package org.upyog.tp.constant;
 
+/**
+ * Constants used across the Tree Pruning Services module, including workflow statuses, role codes, and response messages.
+ */
 public class TreePruningConstants {
 
     private TreePruningConstants() {
@@ -10,7 +13,77 @@ public class TreePruningConstants {
 
     public static final String CITIZEN = "CITIZEN";
 
+    public static final String EMPLOYEE = "EMPLOYEE";
+
+    public static final String SUPERUSER = "SUPERUSER";
+
     public static final String CITIZEN_NAME = "Citizen";
+
+    public static final String ENCRYPTED_EMAIL_ID = "encryptedEmailId";
+
+    public static final String ENCRYPTED_ALTERNATE_NUMBER = "encryptedAlternateNumber";
+
+    public static final String ENCRYPTION_TYPE_NORMAL = "Normal";
+
+    public static final String STATUS_INACTIVE = "INACTIVE";
+
+    public static final String DUPLICATE_ADDRESS = "DUPLICATE_ADDRESS";
+
+    public static final String UNAUTHORIZED = "UNAUTHORIZED";
+
+    public static final String UNAUTHORIZED_ROLE = "UNAUTHORIZED_ROLE";
+
+    public static final String UNAUTHORIZED_USER_UUID = "UNAUTHORIZED_USER_UUID";
+
+    public static final String UNAUTHORIZED_SEARCH = "UNAUTHORIZED_SEARCH";
+
+    public static final String UNAUTHORIZED_UPDATE = "UNAUTHORIZED_UPDATE";
+
+    public static final String INVALID_USER_UUID = "INVALID_USER_UUID";
+
+    public static final String INVALID_ADDRESS_ID = "INVALID_ADDRESS_ID";
+
+    public static final String INVALID_APPLICANT = "INVALID_APPLICANT";
+
+    public static final String INVALID_SEARCH_CRITERIA = "INVALID_SEARCH_CRITERIA";
+
+    public static final String USER_CREATE_ERROR = "USER_CREATE_ERROR";
+
+    public static final String ADDRESS_CREATE_ERROR = "ADDRESS_CREATE_ERROR";
+
+    public static final String ENCRYPTION_ERROR = "ENCRYPTION_ERROR";
+
+    public static final String DECRYPTION_ERROR = "DECRYPTION_ERROR";
+
+    public static final String EXTERNAL_SERVICE_ERROR = "EXTERNAL_SERVICE_ERROR";
+
+    public static final String BACKFILL_DISABLED = "BACKFILL_DISABLED";
+
+    public static final String INVALID_DATE = "INVALID_DATE";
+
+    public static final String INVALID_DATE_FORMAT = "INVALID_DATE_FORMAT";
+
+    public static final String INVALID_BOOKING_CODE = "INVALID_BOOKING_CODE";
+
+    public static final String UPDATE_FAILED = "UPDATE_FAILED";
+
+    public static final String FEE_NOT_FOUND = "FEE_NOT_FOUND";
+
+    public static final String FEE_NOT_AVAILABLE = "FEE_NOT_AVAILABLE";
+
+    public static final String APPLICANT_UUID_NULL = "APPLICANT_UUID_NULL";
+
+    public static final String ADDRESS_CREATION_FAILED = "ADDRESS_CREATION_FAILED";
+
+    public static final String IDGEN_ERROR = "IDGEN_ERROR";
+
+    public static final String IDGEN_ERROR_SPACE = "IDGEN ERROR";
+
+    public static final String INVALID_USER_RESPONSE = "INVALID USER RESPONSE";
+
+    public static final String ILLEGAL_ARGUMENT_EXCEPTION = "IllegalArgumentException";
+
+    public static final String UG_RS_LOCALE_ERROR = "UG_RS_LOCALE_ERROR";
 
     public static final String RS_APPLICANT_DETAIL_ENCRYPTION_KEY = "RSApplicantDetail";
 

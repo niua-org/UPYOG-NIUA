@@ -30,6 +30,11 @@ const Urls = {
 
   InboxSearch: "/inbox/v1/_search",
 
+  draft: {
+    save: "/upyog-draft-service/draft/v1/_save",
+    search: "/upyog-draft-service/draft/v1/_search",
+  },
+
   UserSearch: "/user/_search",
   UserLogout: "/user/_logout",
   UserCreate: "/user/users/_createnovalidate",
@@ -246,6 +251,7 @@ const Urls = {
   ew: {
     create: "/ewaste-services/ewaste-request/_create",
     search: "/ewaste-services/ewaste-request/_search",
+    detailSearch: "/ewaste-services/ewaste-request/_detailsearch",
     update: "/ewaste-services/ewaste-request/_update",
   },
 

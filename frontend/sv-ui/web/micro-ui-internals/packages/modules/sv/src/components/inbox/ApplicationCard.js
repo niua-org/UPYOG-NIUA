@@ -30,6 +30,7 @@ export const ApplicationCard = ({
   isLoading,
   isSearch,
   searchParams,
+  defaultSearchParams,
   searchFields,
   sortParams,
   linkPrefix,
@@ -56,12 +57,10 @@ export const ApplicationCard = ({
     setSortParams(sortParams);
   };
 
-  if (isLoading) {
-    return <Loader />;
-  }
-
   let result;
-  if (!data || data?.length === 0) {
+  if (isLoading) {
+    result = <Loader />;
+  } else if (!data || data?.length === 0) {
     result = (
       <Card style={{ marginTop: 20 }}>
         {t("CS_MYAPPLICATIONS_NO_APPLICATION")
@@ -106,12 +105,16 @@ export const ApplicationCard = ({
           }}
         />
       </div>
-      {result}
+      {!isSearch ? (
+        <section className="sv-inbox-mobile-results" aria-label={t("SV_INBOX_APPLICATIONS")} aria-busy={isLoading} tabIndex={0}>
+          {result}
+        </section>
+      ) : result}
       {popup && (
-        <PopUp>
+        <PopUp className={!isSearch ? "sv-inbox-mobile-popup" : ""}>
           {type === "FILTER" && (
             <div className="popup-module">
-              {<FilterComp onFilterChange={onSearchFilter} Close={handlePopupClose} type="mobile" searchParams={searchParams} />}
+              {<FilterComp onFilterChange={onSearchFilter} onClose={handlePopupClose} defaultSearchParams={defaultSearchParams} type="mobile" searchParams={searchParams} />}
             </div>
           )}
           {type === "SORT" && (
@@ -123,6 +126,7 @@ export const ApplicationCard = ({
             <div className="popup-module">
               <SearchApplication
                 type="mobile"
+                isInboxPage={!isSearch}
                 onClose={handlePopupClose}
                 onSearch={onSearch}
                 isFstpOperator={isFstpOperator}
