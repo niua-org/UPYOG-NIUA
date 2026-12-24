@@ -21,14 +21,12 @@ import {
   LinkButton,
   Row,
   StatusTable,
-  SubmitBar
+  SubmitBar,
+  ProfileUpdateConsentModal
 } from "@nudmcdgnpm/digit-ui-react-components";
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
-
-import {
-  checkForNA 
-} from "../../../utils";
+import { checkForNA } from "../../../utils";
 import Timeline from "../../../components/PTRTimeline";
 
 const ActionButton = ({ jumpTo }) => {
@@ -41,7 +39,7 @@ const ActionButton = ({ jumpTo }) => {
   return <LinkButton label={t("CS_COMMON_CHANGE")} className="check-page-link-button" onClick={routeTo} />;
 };
 
-const CheckPage = ({ onSubmit, value = {} }) => {
+const CheckPage = ({ onSubmit, value = {}, isSubmitting = false }) => {
   const { t } = useTranslation();
   const {
     address,
@@ -52,11 +50,23 @@ const CheckPage = ({ onSubmit, value = {} }) => {
   } = value;
   const typeOfApplication = !isEditPET && !isUpdatePET ? `new-application` : `edit-application`;
 
+  const userInfo = Digit.UserService.getUser()?.info || {};
+  const isApplicantModified = Digit.Utils.isApplicantDetailsModified(ownerss, userInfo);
 
   const [agree, setAgree] = useState(false);
+  const [showConsentModal, setShowConsentModal] = useState(false);
   const setdeclarationhandler = () => {
     setAgree(!agree);
   };
+
+  const handleSubmitClick = () => {
+    if (isApplicantModified) {
+      setShowConsentModal(true);
+    } else {
+      onSubmit({ updateProfileConsent: false });
+    }
+  };
+
   return (
     <React.Fragment>
      {<Timeline currentStep={5}/>}
@@ -219,8 +229,24 @@ const CheckPage = ({ onSubmit, value = {} }) => {
           styles={{ height: "auto" }}
         />
       </div>
-      <SubmitBar label={t("PTR_COMMON_BUTTON_SUBMIT")} onSubmit={onSubmit} disabled={!agree} />
+      <SubmitBar label={t("PTR_COMMON_BUTTON_SUBMIT")} onSubmit={handleSubmitClick} disabled={!agree || isSubmitting} />
     </Card>
+    <ProfileUpdateConsentModal
+            t={t}
+            open={showConsentModal}
+            header="PTR_TITLE_OWNER_DETAILS"
+            message="CORE_COMMON_UPDATE_PROFILE_CONFIRM"
+            isDisabled={isSubmitting}
+            onClose={() => setShowConsentModal(false)}
+            onDecline={() => {
+              setShowConsentModal(false);
+              onSubmit({ updateProfileConsent: false });
+            }}
+            onConfirm={() => {
+              setShowConsentModal(false);
+              onSubmit({ updateProfileConsent: true });
+            }}
+          />
    </React.Fragment>
   );
 };

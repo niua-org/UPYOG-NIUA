@@ -38,7 +38,7 @@ export const citizenConfig =
 
                 {
                     "route": "owners",
-                    "component": "PTRCitizenDetails",
+                    "component": "ApplicantDetails",
                     "withoutLabel": true,
                     "key": "ownerss",
                     "type": "component",
@@ -77,7 +77,7 @@ export const citizenConfig =
                 [
                     {
                         "route": "address",
-                        "component": "PTRSelectAddress",
+                        "component": "UserAddressDetails",
                         "withoutLabel": true,
                         "texts": {
                             "submitBarLabel": "PTR_COMMON_NEXT",
