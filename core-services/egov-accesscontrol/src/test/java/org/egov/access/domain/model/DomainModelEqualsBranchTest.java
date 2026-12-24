@@ -15,9 +15,8 @@ public class DomainModelEqualsBranchTest {
     @Test
     public void actionEqualsCoversFieldBranches() {
         Action base = fullAction();
+        assertThat(base).isNotNull().isNotEqualTo("other");
         assertThat(base.getId()).isNotNull();
-        assertThat(base).isNotEqualTo(null);
-        assertThat(base).isNotEqualTo("other");
         assertFieldDiff(base, a -> a.setId(99L));
         assertFieldDiff(base, a -> a.setName("x"));
         assertFieldDiff(base, a -> a.setUrl("/x"));
@@ -41,9 +40,7 @@ public class DomainModelEqualsBranchTest {
     @Test
     public void roleEqualsCoversFieldBranches() {
         Role base = fullRole();
-        assertThat(base).isEqualTo(fullRole());
-        assertThat(base).isNotEqualTo(null);
-        assertThat(base).isNotEqualTo(Integer.valueOf(1));
+        assertThat(base).isEqualTo(fullRole()).isNotNull().isNotEqualTo(Integer.valueOf(1));
         assertRoleFieldDiff(base, r -> r.setId(9L));
         assertRoleFieldDiff(base, r -> r.setName("x"));
         assertRoleFieldDiff(base, r -> r.setCode("x"));

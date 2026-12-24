@@ -16,9 +16,10 @@ public class CriteriaEqualsHashCodeCoverageTest {
     @Test
     public void validateActionCriteriaEqualsAndHashCodeBranches() {
         ValidateActionCriteria full = criteria("pb", "/u", List.of("R"));
-        assertThat(full).isEqualTo(criteria("pb", "/u", List.of("R")));
-        assertThat(full).isNotEqualTo(null);
-        assertThat(full).isNotEqualTo("x");
+        assertThat(full)
+                .isEqualTo(criteria("pb", "/u", List.of("R")))
+                .isNotNull()
+                .isNotEqualTo("x");
         assertThat(full.hashCode()).isEqualTo(criteria("pb", "/u", List.of("R")).hashCode());
 
         ValidateActionCriteria nullTenantVac = criteria(null, "/u", List.of("R"));

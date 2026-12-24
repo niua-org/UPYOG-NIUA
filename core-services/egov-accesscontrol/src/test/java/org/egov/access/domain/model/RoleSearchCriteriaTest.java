@@ -14,8 +14,7 @@ public class RoleSearchCriteriaTest {
 		RoleSearchCriteria searchCriteria1 = RoleSearchCriteria.builder().codes(Arrays.asList("EMP")).build();
 		RoleSearchCriteria searchCriteria2 = RoleSearchCriteria.builder().codes(Arrays.asList("EMP")).build();
 
-		assertThat(searchCriteria1).isEqualTo(searchCriteria2);
-		assertThat(searchCriteria1.hashCode()).isEqualTo(searchCriteria2.hashCode());
+		assertThat(searchCriteria1).isEqualTo(searchCriteria2).hasSameHashCodeAs(searchCriteria2);
 	}
 
 	@Test

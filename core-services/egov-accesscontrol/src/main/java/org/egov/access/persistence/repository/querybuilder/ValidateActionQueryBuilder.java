@@ -13,7 +13,7 @@ public class ValidateActionQueryBuilder implements BaseQueryBuilder {
 	private List<String> filters = new ArrayList<>();
 	private List<Object> parameters = new ArrayList<>();
 
-	private static final String baseQuery = "SELECT exists(SELECT 1 from eg_roleaction AS ra"
+	private static final String BASE_QUERY = "SELECT exists(SELECT 1 from eg_roleaction AS ra"
 			+ " JOIN eg_ms_role AS r ON ra.rolecode = r.code" + " JOIN eg_action AS a on ra.actionid = a.id";
 	
 	@Override
@@ -49,6 +49,6 @@ public class ValidateActionQueryBuilder implements BaseQueryBuilder {
 		filterRoleNames();
 		filterTenantId();
 		filterActionUrl();
-		return baseQuery + " WHERE " + String.join(" AND ", filters) + ") AS \"exists\"";
+		return BASE_QUERY + " WHERE " + String.join(" AND ", filters) + ") AS \"exists\"";
 	}
 }

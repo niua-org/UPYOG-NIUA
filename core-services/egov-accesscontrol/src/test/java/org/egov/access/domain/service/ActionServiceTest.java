@@ -165,8 +165,7 @@ public class ActionServiceTest {
 
 		List<Action> actions = actionService.getAllActions(actionRequest);
 
-		assertThat(actions).hasSize(getActionList().size());
-		assertThat(actions).isEqualTo(getActionList());
+		assertThat(actions).hasSize(getActionList().size()).isEqualTo(getActionList());
 
 	}
 

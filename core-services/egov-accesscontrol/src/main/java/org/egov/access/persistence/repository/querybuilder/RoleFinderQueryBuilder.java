@@ -13,7 +13,7 @@ public class RoleFinderQueryBuilder implements BaseQueryBuilder {
 	private List<String> filters = new ArrayList<>();
 	private List<Object> parameters = new ArrayList<>();
 	
-	private static final String baseQuery = "SELECT r.name as r_name,r.code as r_code, r.description as r_description from eg_ms_role r";
+	private static final String BASE_QUERY = "SELECT r.name as r_name,r.code as r_code, r.description as r_description from eg_ms_role r";
 
 	public RoleFinderQueryBuilder(RoleSearchCriteria criteria) {
 		this.criteria = criteria;
@@ -23,7 +23,7 @@ public class RoleFinderQueryBuilder implements BaseQueryBuilder {
 	public String build() {
 		filterRoleCodes();
 		String filterQuery = shouldFilter() ? " WHERE " + String.join(" AND ", filters) : "";
-		return baseQuery + filterQuery + " ORDER BY r_name";
+		return BASE_QUERY + filterQuery + " ORDER BY r_name";
 	}
 	
 	@Override

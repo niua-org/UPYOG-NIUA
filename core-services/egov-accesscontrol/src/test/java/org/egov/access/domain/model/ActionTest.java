@@ -13,8 +13,7 @@ public class ActionTest {
 		Action action2 = Action.builder().id(1L).name("Create Complaint").url("/createcomplaint")
 				.displayName("Create Complaint").serviceCode("test").build();
 
-		assertThat(action1).isEqualTo(action2);
-		assertThat(action1.hashCode()).isEqualTo(action2.hashCode());
+		assertThat(action1).isEqualTo(action2).hasSameHashCodeAs(action2);
 	}
 
 	@Test

@@ -11,8 +11,7 @@ public class RoleTest {
 		Role role1 = Role.builder().id(1L).name("Employee").code("EMP").description("Employee of an org").build();
 		Role role2 = Role.builder().id(1L).name("Employee").code("EMP").description("Employee of an org").build();
 
-		assertThat(role1).isEqualTo(role2);
-		assertThat(role1.hashCode()).isEqualTo(role2.hashCode());
+		assertThat(role1).isEqualTo(role2).hasSameHashCodeAs(role2);
 	}
 
 	@Test

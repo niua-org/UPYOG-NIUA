@@ -123,7 +123,7 @@ public class RoleRepository {
 		parametersMap.put("name", roleName);
 		SqlRowSet sqlRowSet = namedParameterJdbcTemplate.queryForRowSet(query, parametersMap);
 
-		if (sqlRowSet == null || !sqlRowSet.next()) {
+		if (!sqlRowSet.next()) {
 			return false;
 		}
 		String code = sqlRowSet.getString(1);
@@ -210,8 +210,8 @@ private List<Role> convertToRole(JSONArray roleArray)
 		if(roleArray.getJSONObject(i).has("name")){
 		role.setName(roleArray.getJSONObject(i).getString("name"));
 		} else {role.setName("");}
-		if(roleArray.getJSONObject(i).has("description")){
-		role.setDescription(roleArray.getJSONObject(i).getString("description"));
+		if(roleArray.getJSONObject(i).has(PARAM_DESCRIPTION)){
+		role.setDescription(roleArray.getJSONObject(i).getString(PARAM_DESCRIPTION));
 		} else {role.setDescription("");}
 		roleList.add(role);
 	}

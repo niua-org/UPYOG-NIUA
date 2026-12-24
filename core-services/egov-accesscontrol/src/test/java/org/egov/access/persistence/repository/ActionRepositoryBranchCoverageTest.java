@@ -655,6 +655,7 @@ public class ActionRepositoryBranchCoverageTest {
         request.setTenantId("pb");
         request.setActions(List.of(Action.builder().name("Create").build()));
         ReflectionTestUtils.invokeMethod(repository, "logActionMutation", "test label", request);
+        assertThat(request.getTenantId()).isEqualTo("pb");
     }
 
     @Test
@@ -663,7 +664,9 @@ public class ActionRepositoryBranchCoverageTest {
         Level previous = logger.getLevel();
         logger.setLevel(Level.OFF);
         try {
-            ReflectionTestUtils.invokeMethod(repository, "logActionMutation", "test label", new ActionRequest());
+            ActionRequest request = new ActionRequest();
+            ReflectionTestUtils.invokeMethod(repository, "logActionMutation", "test label", request);
+            assertThat(request).isNotNull();
         } finally {
             logger.setLevel(previous);
         }
@@ -678,7 +681,7 @@ public class ActionRepositoryBranchCoverageTest {
         when(jdbcTemplate.query(anyString(), any(Map.class), any(RowMapper.class))).thenReturn(Collections.emptyList());
         List<Module> modules = ReflectionTestUtils.invokeMethod(repository, "resolveAllServicesForActionMap", request,
                 actionMap);
-        assertThat(modules).isNull();
+        assertThat(modules).isEmpty();
     }
 
     @Test

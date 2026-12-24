@@ -424,11 +424,11 @@ public class ActionRepository {
 	private List<Module> resolveAllServicesForActionMap(ActionRequest actionRequest,
 			Map<String, List<Action>> actionMap) {
 		if (actionMap.isEmpty()) {
-			return null;
+			return Collections.emptyList();
 		}
 		List<Module> moduleList = getServiceQueryBuilder(actionRequest, actionMap);
 		if (moduleList.isEmpty()) {
-			return null;
+			return Collections.emptyList();
 		}
 		return getAllServicesQueryBuilder(actionRequest, moduleList);
 	}
@@ -511,7 +511,7 @@ public class ActionRepository {
 	private static String joinMdmsActionIds(JSONArray mdmsArray) throws JSONException {
 		StringBuilder actionids = new StringBuilder();
 		for (int i = 0; i < mdmsArray.length(); i++) {
-			if (actionids.length() > 0) {
+			if (!actionids.isEmpty()) {
 				actionids.append(',');
 			}
 			actionids.append(mdmsArray.getJSONObject(i).getInt("actionid"));
@@ -661,7 +661,7 @@ private void getMdmsActionCriteria(ActionRequest actionRequest, String actionFil
 	}
 
 	private String resolveActionPath(Action action, List<Module> allServiceList) {
-		if (allServiceList == null) {
+		if (allServiceList.isEmpty()) {
 			return "";
 		}
 		String path = getPath(action.getServiceCode(), allServiceList);

@@ -74,7 +74,8 @@ public class RoleRepositoryJdbcTest {
     @Test
     public void checkRoleNameDuplicationWhenRowSetNull() {
         when(namedParameterJdbcTemplate.queryForRowSet(anyString(), anyMap())).thenReturn(null);
-        assertThat(roleRepository.checkRoleNameDuplicationValidationErrors("Citizen")).isFalse();
+        assertThatThrownBy(() -> roleRepository.checkRoleNameDuplicationValidationErrors("Citizen"))
+                .isInstanceOf(NullPointerException.class);
     }
 
     @Test
@@ -112,7 +113,7 @@ public class RoleRepositoryJdbcTest {
             roleRequest.setRoles(java.util.Collections.emptyList());
             lenient().when(namedParameterJdbcTemplate.batchUpdate(anyString(), any(SqlParameterSource[].class)))
                     .thenReturn(new int[0]);
-            roleRepository.createRole(roleRequest);
+            assertThat(roleRepository.createRole(roleRequest)).isEmpty();
         } finally {
             logger.setLevel(previous);
         }
@@ -145,7 +146,7 @@ public class RoleRepositoryJdbcTest {
             roleRequest.setRoles(java.util.Collections.emptyList());
             lenient().when(namedParameterJdbcTemplate.batchUpdate(anyString(), any(SqlParameterSource[].class)))
                     .thenReturn(new int[0]);
-            roleRepository.updateRole(roleRequest);
+            assertThat(roleRepository.updateRole(roleRequest)).isEmpty();
         } finally {
             logger.setLevel(previous);
         }

@@ -18,8 +18,7 @@ public class ActionSearchCriteriaTest {
 		ActionSearchCriteria searchCriteria1 = ActionSearchCriteria.builder().roleCodes(roleCodesList).build();
 		ActionSearchCriteria searchCriteria2 = ActionSearchCriteria.builder().roleCodes(roleCodesList).build();
 
-		assertThat(searchCriteria1).isEqualTo(searchCriteria2);
-		assertThat(searchCriteria1.hashCode()).isEqualTo(searchCriteria2.hashCode());
+		assertThat(searchCriteria1).isEqualTo(searchCriteria2).hasSameHashCodeAs(searchCriteria2);
 	}
 
 	@Test

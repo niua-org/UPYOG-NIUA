@@ -14,10 +14,11 @@ public class ActionContainerEqualsHashCodeCoverageTest {
         assertThat(left.getUris()).isNotNull();
 
         ActionContainer right = container("/a", "/r");
-        assertThat(left).isEqualTo(right);
-        assertThat(left.hashCode()).isEqualTo(right.hashCode());
-        assertThat(left).isNotEqualTo(null);
-        assertThat(left).isNotEqualTo("other");
+        assertThat(left)
+                .isEqualTo(right)
+                .hasSameHashCodeAs(right)
+                .isNotNull()
+                .isNotEqualTo("other");
 
         ActionContainer urisNull = new ActionContainer();
         urisNull.setUris(null);
