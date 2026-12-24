@@ -24,7 +24,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.upyog.chb.constants.CommunityHallBookingConstants;
 import org.upyog.chb.repository.CommunityHallBookingRepository;
 import org.upyog.chb.service.BookingTimerService;
-import org.upyog.chb.user.service.BookingIdentityService;
 import org.upyog.chb.service.CHBEncryptionService;
 import org.upyog.chb.service.DemandService;
 import org.upyog.chb.service.EnrichmentService;
@@ -69,9 +68,6 @@ class CommunityHallBookingServiceImplBookingFlowTest {
 	@Mock
 	private BookingTimerService bookingTimerService;
 
-	@Mock
-	private BookingIdentityService bookingIdentityService;
-
 	private RequestInfo citizenRequest;
 
 	@BeforeEach
@@ -93,8 +89,6 @@ class CommunityHallBookingServiceImplBookingFlowTest {
 
 		lenient().doNothing().when(hallBookingValidator).validateCreate(any(), any(),any());
 		lenient().doNothing().when(enrichmentService).enrichCreateBookingRequest(any());
-		when(encryptionService.encryptObject(any(VenueBookingRequest.class)))
-				.thenReturn(request.getVenueBookingApplication());
 		when(demandService.createDemand(request, true)).thenReturn(Collections.emptyList());
 
 		var result = bookingService.createBooking(request);
@@ -116,6 +110,6 @@ class CommunityHallBookingServiceImplBookingFlowTest {
 
 		var captor = ArgumentCaptor.forClass(VenueBookingSearchCriteria.class);
 		verify(bookingRepository).getBookingDetails(captor.capture());
-		assertThat(captor.getValue().getCitizenOwnerUuid()).isEqualTo("citizen-uuid-99");
+		assertThat(captor.getValue().getCreatedBy()).containsExactly("citizen-uuid-99");
 	}
 }

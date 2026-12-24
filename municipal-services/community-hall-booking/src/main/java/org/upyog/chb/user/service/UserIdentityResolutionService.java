@@ -1,13 +1,10 @@
 package org.upyog.chb.user.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import digit.models.coremodels.CreateUserRequest;
-import digit.models.coremodels.UserDetailResponse;
-import digit.models.coremodels.UserSearchRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.egov.common.contract.request.RequestInfo;
-import org.egov.common.contract.request.User;
+import org.egov.common.contract.request.Role;
 import org.egov.tracer.model.CustomException;
 import org.egov.tracer.model.ServiceCallException;
 import org.springframework.stereotype.Service;
@@ -20,269 +17,153 @@ import org.upyog.chb.user.model.AddressRequest;
 import org.upyog.chb.user.model.AddressResponse;
 import org.upyog.chb.user.model.AddressSearchRequest;
 import org.upyog.chb.user.model.AddressV2;
-import org.upyog.chb.util.UserUtil;
+import org.upyog.chb.user.model.CreateUserV2Request;
+import org.upyog.chb.user.model.UserV2;
+import org.upyog.chb.user.model.UserV2DetailResponse;
+import org.upyog.chb.web.models.UserSearchRequest;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * Resolves a citizen and a personal address in egov-user before a community hall booking is stored.
- * A mobile-number match is reused only when the normalized name and the state tenant also match.
+ * Service for resolving, creating, and batch-enriching citizen identities and addresses
+ * via {@code egov-user} v2 APIs (mirroring {@code ewaste-services}).
  */
 @Service
 @Slf4j
 public class UserIdentityResolutionService {
 
     private final ServiceRequestRepository serviceRequestRepository;
-    private final UserUtil userUtil;
     private final ObjectMapper objectMapper;
-    private final CommunityHallBookingConfiguration properties;
+    private final CommunityHallBookingConfiguration config;
 
-    /**
-     * @param serviceRequestRepository HTTP client used for address calls
-     * @param userUtil                 existing egov-user search/create helper
-     * @param objectMapper             mapper for address responses
-     * @param properties               hosts and paths for egov-user
-     */
     public UserIdentityResolutionService(ServiceRequestRepository serviceRequestRepository,
-                                         UserUtil userUtil,
                                          ObjectMapper objectMapper,
-                                         CommunityHallBookingConfiguration properties) {
+                                         CommunityHallBookingConfiguration config) {
         this.serviceRequestRepository = serviceRequestRepository;
-        this.userUtil = userUtil;
         this.objectMapper = objectMapper;
-        this.properties = properties;
+        this.config = config;
     }
 
     /**
-     * Searches egov-user by mobile number and state tenant. Reuses the user only when the
-     * normalized name matches. A name or tenant mismatch is a business error and does not create
-     * a second user. A client-supplied {@code existingUserUuid} is accepted only when it is the
-     * uuid that was just resolved.
-     *
-     * @param requestInfo      caller context
-     * @param existingUserUuid uuid sent by the client, if any
-     * @param userInput        name, mobile and email from the booking
-     * @param addressInput     optional address included on user create
-     * @param tenantId         booking tenant (city or state)
-     * @param autoCreateFlag   when true, creates the citizen if the mobile is new
-     * @return resolved egov-user uuid
+     * Validates caller authorization for creating a booking request.
+     * Citizens can only book for themselves; employees with allowed on-behalf roles may supply another {@code userUuid}.
+     */
+    public String validateCallerAuthorization(RequestInfo requestInfo,
+                                              String requestedUuid,
+                                              String mobileNumber,
+                                              String applicantName,
+                                              String tenantId) {
+        if (requestInfo == null || requestInfo.getUserInfo() == null) {
+            throw new CustomException(CommunityHallBookingConstants.CALLER_UNAUTHORIZED, "Caller userInfo is required");
+        }
+        org.egov.common.contract.request.User caller = requestInfo.getUserInfo();
+        String userType = caller.getType();
+
+        if (CommunityHallBookingConstants.CITIZEN.equalsIgnoreCase(userType)) {
+            if (StringUtils.isNotBlank(requestedUuid) && !requestedUuid.trim().equals(caller.getUuid())) {
+                throw new CustomException(CommunityHallBookingConstants.CALLER_UNAUTHORIZED,
+                        "Citizen caller cannot create booking for another userUuid");
+            }
+            if (StringUtils.isNotBlank(mobileNumber) && StringUtils.isNotBlank(caller.getMobileNumber())
+                    && !mobileNumber.trim().equals(caller.getMobileNumber().trim())) {
+                throw new CustomException(CommunityHallBookingConstants.CALLER_UNAUTHORIZED,
+                        "Citizen caller mobileNumber does not match authenticated user");
+            }
+            if (StringUtils.isNotBlank(applicantName) && StringUtils.isNotBlank(caller.getName())
+                    && !normalizeName(applicantName).equals(normalizeName(caller.getName()))) {
+                throw new CustomException(CommunityHallBookingConstants.CALLER_UNAUTHORIZED,
+                        "Citizen caller name does not match authenticated user");
+            }
+            return caller.getUuid();
+        }
+
+        if (CommunityHallBookingConstants.EMPLOYEE.equalsIgnoreCase(userType)) {
+            validateEmployeeOnBehalfRole(caller.getRoles());
+            if (StringUtils.isNotBlank(requestedUuid)) {
+                String trimmedUuid = requestedUuid.trim();
+                String lookupTenant = StringUtils.isNotBlank(tenantId) ? tenantId : caller.getTenantId();
+                if (StringUtils.isNotBlank(lookupTenant)) {
+                    Map<String, UserV2> resolved = fetchUsersByUuids(
+                            requestInfo, Collections.singleton(trimmedUuid), lookupTenant);
+                    if (!resolved.containsKey(trimmedUuid)) {
+                        throw new CustomException(CommunityHallBookingConstants.CALLER_UNAUTHORIZED,
+                                "Provided userUuid does not exist in egov-user");
+                    }
+                }
+                return trimmedUuid;
+            }
+            return null;
+        }
+
+        throw new CustomException(CommunityHallBookingConstants.CALLER_UNAUTHORIZED, "Unsupported caller type");
+    }
+
+    private void validateEmployeeOnBehalfRole(List<Role> callerRoles) {
+        String configuredRoles = config.getOnBehalfRoles();
+        if (StringUtils.isBlank(configuredRoles)) {
+            return;
+        }
+        Set<String> allowedRoles = Arrays.stream(configuredRoles.split(","))
+                .map(String::trim)
+                .filter(StringUtils::isNotBlank)
+                .collect(Collectors.toSet());
+        if (allowedRoles.isEmpty()) {
+            return;
+        }
+        boolean hasAllowedRole = callerRoles != null && callerRoles.stream()
+                .map(Role::getCode)
+                .filter(StringUtils::isNotBlank)
+                .anyMatch(allowedRoles::contains);
+        if (!hasAllowedRole) {
+            throw new CustomException(CommunityHallBookingConstants.CALLER_UNAUTHORIZED,
+                    "Employee does not have permission to create booking on behalf of citizen");
+        }
+    }
+
+    /**
+     * Resolves an existing {@code userUuid} or searches/creates via {@code egov-user} {@code v2/_create}.
      */
     @SuppressWarnings("unchecked")
     public String resolveOrCreateUserUuid(RequestInfo requestInfo,
                                           String existingUserUuid,
-                                          User userInput,
+                                          UserV2 userInput,
                                           AddressV2 addressInput,
                                           String tenantId,
                                           boolean autoCreateFlag) {
-        if (userInput == null || StringUtils.isBlank(userInput.getMobileNumber()) || StringUtils.isBlank(tenantId)) {
+        if (StringUtils.isNotBlank(existingUserUuid)) {
+            return existingUserUuid.trim();
+        }
+        if (!autoCreateFlag || userInput == null || StringUtils.isBlank(userInput.getMobileNumber())) {
             throw new CustomException(CommunityHallBookingConstants.USER_UUID_REQUIRED,
-                    CommunityHallBookingConstants.USER_UUID_REQUIRED_MESSAGE);
+                    "userUuid is required when autoCreateUser is disabled or user details are missing");
         }
 
         String stateTenantId = toStateTenant(tenantId);
-        List<User> matched = searchUsers(requestInfo, stateTenantId, userInput.getMobileNumber(), null, null);
-        String resolvedUuid;
+        List<UserV2> matched = searchUsers(requestInfo, stateTenantId, userInput.getMobileNumber(), null, null);
         if (!CollectionUtils.isEmpty(matched)) {
-            User existing = pickMatchingUser(matched, userInput.getName(), stateTenantId);
-            if (existing == null || StringUtils.isBlank(existing.getUuid())) {
-                throw new CustomException(CommunityHallBookingConstants.USER_CREATE_FAILED,
-                        CommunityHallBookingConstants.USER_CREATE_FAILED_MESSAGE);
-            }
-            resolvedUuid = existing.getUuid();
-        } else if (!autoCreateFlag) {
-            throw new CustomException(CommunityHallBookingConstants.USER_UUID_REQUIRED,
-                    CommunityHallBookingConstants.USER_UUID_REQUIRED_MESSAGE);
-        } else {
-            resolvedUuid = createUser(requestInfo, userInput, addressInput, tenantId, stateTenantId);
-        }
-
-        if (StringUtils.isNotBlank(existingUserUuid) && !existingUserUuid.trim().equals(resolvedUuid)) {
-            throw new CustomException(CommunityHallBookingConstants.INVALID_USER_UUID,
-                    CommunityHallBookingConstants.INVALID_USER_UUID_MESSAGE);
-        }
-        return resolvedUuid;
-    }
-
-    /**
-     * Reuses {@code existingAddressId} after checking it belongs to {@code userUuid}, or creates
-     * the address in egov-user.
-     *
-     * @param requestInfo       caller context
-     * @param existingAddressId address id sent by the client, if any
-     * @param userUuid          citizen the address must belong to
-     * @param addressInput      personal address from the booking
-     * @param tenantId          booking tenant
-     * @param autoCreateFlag    when true, creates the address if no id was supplied
-     * @return egov-user address id
-     */
-    public Long resolveOrCreateAddressId(RequestInfo requestInfo,
-                                         Long existingAddressId,
-                                         String userUuid,
-                                         AddressV2 addressInput,
-                                         String tenantId,
-                                         boolean autoCreateFlag) {
-        if (existingAddressId != null) {
-            verifyAddressOwnership(requestInfo, userUuid, tenantId, existingAddressId);
-            return existingAddressId;
-        }
-        if (!autoCreateFlag || addressInput == null || StringUtils.isBlank(userUuid)) {
-            throw new CustomException(CommunityHallBookingConstants.ADDRESS_ID_REQUIRED,
-                    CommunityHallBookingConstants.ADDRESS_ID_REQUIRED_MESSAGE);
-        }
-
-        if (StringUtils.isBlank(addressInput.getTenantId())) {
-            addressInput.setTenantId(tenantId);
-        }
-        if (StringUtils.isBlank(addressInput.getUuid())) {
-            addressInput.setUuid(userUuid);
-        }
-
-        StringBuilder uri = new StringBuilder(properties.getUserHost())
-                .append(properties.getAddressCreateEndpoint());
-        AddressRequest request = AddressRequest.builder()
-                .requestInfo(requestInfo)
-                .uuid(userUuid)
-                .address(addressInput)
-                .build();
-
-        Object raw;
-        try {
-            raw = serviceRequestRepository.fetchResult(uri, request);
-        } catch (ServiceCallException ex) {
-            if (ex.getError() != null && ex.getError().contains("DUPLICATE_ADDRESS")) {
-                Long existingId = findExistingAddressId(requestInfo, userUuid, addressInput.getTenantId(), addressInput);
-                if (existingId != null) {
-                    return existingId;
-                }
-            }
-            throw ex;
-        } catch (HttpClientErrorException ex) {
-            if (ex.getResponseBodyAsString().contains("DUPLICATE_ADDRESS")) {
-                Long existingId = findExistingAddressId(requestInfo, userUuid, addressInput.getTenantId(), addressInput);
-                if (existingId != null) {
-                    return existingId;
-                }
-            }
-            throw ex;
-        }
-        AddressResponse response = objectMapper.convertValue(raw, AddressResponse.class);
-        if (response == null || CollectionUtils.isEmpty(response.getAddress())
-                || response.getAddress().get(0).getId() == null) {
-            throw new CustomException(CommunityHallBookingConstants.ADDRESS_CREATE_FAILED,
-                    CommunityHallBookingConstants.ADDRESS_CREATE_FAILED_MESSAGE);
-        }
-        return response.getAddress().get(0).getId();
-    }
-
-    /**
-     * Resolves a mobile number to citizen uuids for booking search. One egov-user call.
-     *
-     * @param requestInfo  caller context
-     * @param tenantId     booking tenant; narrowed to the state tenant before search
-     * @param mobileNumber plaintext mobile number
-     * @param name         optional name filter
-     * @return distinct uuids, possibly empty
-     */
-    public List<String> searchUserUuids(RequestInfo requestInfo,
-                                        String tenantId,
-                                        String mobileNumber,
-                                        String name) {
-        if (StringUtils.isBlank(mobileNumber) && StringUtils.isBlank(name)) {
-            return Collections.emptyList();
-        }
-        List<User> users = searchUsers(requestInfo, toStateTenant(tenantId), mobileNumber, name, null);
-        if (CollectionUtils.isEmpty(users)) {
-            return Collections.emptyList();
-        }
-        return users.stream()
-                .map(User::getUuid)
-                .filter(StringUtils::isNotBlank)
-                .distinct()
-                .collect(Collectors.toList());
-    }
-
-    /**
-     * Loads every requested citizen in a single {@code /user/_search} call.
-     *
-     * @param requestInfo caller context
-     * @param uuids       citizen uuids from the current page
-     * @return users keyed by uuid
-     */
-    public Map<String, User> fetchUsersMap(RequestInfo requestInfo, Collection<String> uuids) {
-        if (CollectionUtils.isEmpty(uuids)) {
-            return Collections.emptyMap();
-        }
-        List<String> distinctUuids = uuids.stream()
-                .filter(StringUtils::isNotBlank)
-                .distinct()
-                .collect(Collectors.toList());
-        if (distinctUuids.isEmpty()) {
-            return Collections.emptyMap();
-        }
-        List<User> users = searchUsers(requestInfo, null, null, null, distinctUuids);
-        if (CollectionUtils.isEmpty(users)) {
-            return Collections.emptyMap();
-        }
-        return users.stream()
-                .filter(user -> StringUtils.isNotBlank(user.getUuid()))
-                .collect(Collectors.toMap(User::getUuid, Function.identity(), (left, right) -> left, LinkedHashMap::new));
-    }
-
-    /**
-     * Loads active addresses for each distinct citizen and indexes them by address id.
-     * One {@code /address/_search} call per distinct citizen, not per booking row.
-     *
-     * @param requestInfo caller context
-     * @param userUuids   distinct citizen uuids on the page
-     * @return addresses keyed by id
-     */
-    public Map<Long, AddressV2> fetchAddressesMap(RequestInfo requestInfo, List<String> userUuids) {
-        Map<Long, AddressV2> addressesMap = new LinkedHashMap<>();
-        if (CollectionUtils.isEmpty(userUuids)) {
-            return addressesMap;
-        }
-        StringBuilder uri = new StringBuilder(properties.getUserHost()).append(properties.getAddressSearchEndpoint());
-        for (String userUuid : userUuids) {
-            if (StringUtils.isBlank(userUuid)) {
-                continue;
-            }
-            AddressSearchRequest request = AddressSearchRequest.builder()
-                    .requestInfo(requestInfo)
-                    .uuid(userUuid)
-                    .build();
-            Object raw = serviceRequestRepository.fetchResult(uri, request);
-            if (raw == null) {
-                continue;
-            }
-            AddressResponse response = objectMapper.convertValue(raw, AddressResponse.class);
-            if (response != null && !CollectionUtils.isEmpty(response.getAddress())) {
-                for (AddressV2 addr : response.getAddress()) {
-                    if (addr != null && addr.getId() != null) {
-                        addressesMap.putIfAbsent(addr.getId(), addr);
-                    }
-                }
+            UserV2 existing = pickMatchingUser(matched, userInput.getName(), stateTenantId);
+            if (existing != null && StringUtils.isNotBlank(existing.getUuid())) {
+                return existing.getUuid();
             }
         }
-        return addressesMap;
-    }
 
-    private String createUser(RequestInfo requestInfo,
-                              User userInput,
-                              AddressV2 addressInput,
-                              String tenantId,
-                              String stateTenantId) {
-        userUtil.addUserDefaultFields(userInput.getMobileNumber(), stateTenantId, userInput);
-        StringBuilder createUri = new StringBuilder(properties.getUserHost())
-                .append(properties.getUserContextPath())
-                .append(properties.getUserCreateEndpoint());
+        addUserDefaultFields(userInput.getMobileNumber(), stateTenantId, userInput);
+        StringBuilder createUri = new StringBuilder(config.getUserHost())
+                .append(config.getUserContextPath())
+                .append(config.getUserV2CreateEndpoint());
+
         Object createPayload;
         if (addressInput != null) {
             if (StringUtils.isBlank(addressInput.getTenantId())) {
@@ -295,135 +176,298 @@ public class UserIdentityResolutionService {
             requestMap.put("user", userMap);
             createPayload = requestMap;
         } else {
-            createPayload = new CreateUserRequest(requestInfo, userInput);
+            createPayload = CreateUserV2Request.builder()
+                    .requestInfo(requestInfo)
+                    .user(userInput)
+                    .build();
         }
-        UserDetailResponse response = userUtil.userCall(createPayload, createUri);
+
+        UserV2DetailResponse response = callUserService(createPayload, createUri);
         if (response == null || CollectionUtils.isEmpty(response.getUser())
                 || StringUtils.isBlank(response.getUser().get(0).getUuid())) {
             throw new CustomException(CommunityHallBookingConstants.USER_CREATE_FAILED,
-                    CommunityHallBookingConstants.USER_CREATE_FAILED_MESSAGE);
+                    "Failed to create citizen user in egov-user");
         }
         return response.getUser().get(0).getUuid();
     }
 
-    private void verifyAddressOwnership(RequestInfo requestInfo, String userUuid, String tenantId, Long addressId) {
-        if (StringUtils.isBlank(userUuid)) {
-            throw new CustomException(CommunityHallBookingConstants.INVALID_ADDRESS_ID,
-                    CommunityHallBookingConstants.INVALID_ADDRESS_ID_MESSAGE);
+    /**
+     * Resolves an existing {@code addressId} (verifying ownership) or creates it via {@code /address/_create}.
+     */
+    public Long resolveOrCreateAddressId(RequestInfo requestInfo,
+                                         Long existingAddressId,
+                                         String userUuid,
+                                         AddressV2 addressInput,
+                                         String tenantId,
+                                         boolean autoCreateFlag) {
+        if (existingAddressId != null) {
+            verifyAddressOwnership(requestInfo, userUuid, tenantId, existingAddressId);
+            return existingAddressId;
         }
-        StringBuilder uri = new StringBuilder(properties.getUserHost()).append(properties.getAddressSearchEndpoint());
-        AddressSearchRequest searchRequest = AddressSearchRequest.builder()
+        if (!autoCreateFlag || addressInput == null || StringUtils.isBlank(userUuid)) {
+            return null;
+        }
+
+        if (StringUtils.isBlank(addressInput.getTenantId())) {
+            addressInput.setTenantId(tenantId);
+        }
+        if (StringUtils.isBlank(addressInput.getType())) {
+            addressInput.setType(CommunityHallBookingConstants.ADDRESS_TYPE_OTHER);
+        }
+        if (StringUtils.isBlank(addressInput.getAddressType())) {
+            addressInput.setAddressType(CommunityHallBookingConstants.ADDRESS_TYPE_OTHER);
+        }
+
+        AddressRequest request = AddressRequest.builder()
                 .requestInfo(requestInfo)
                 .uuid(userUuid)
-                .tenantId(tenantId)
+                .address(addressInput)
                 .build();
-        Object raw = serviceRequestRepository.fetchResult(uri, searchRequest);
-        AddressResponse response = raw != null ? objectMapper.convertValue(raw, AddressResponse.class) : null;
-        boolean owned = response != null && !CollectionUtils.isEmpty(response.getAddress())
-                && response.getAddress().stream().anyMatch(addr -> addressId.equals(addr.getId()));
-        if (!owned) {
-            throw new CustomException(CommunityHallBookingConstants.INVALID_ADDRESS_ID,
-                    CommunityHallBookingConstants.INVALID_ADDRESS_ID_MESSAGE);
+
+        StringBuilder uri = new StringBuilder(config.getUserHost())
+                .append(config.getUserAddressCreateEndpoint());
+        try {
+            Object raw = unwrapOptional(serviceRequestRepository.fetchResult(uri, request));
+            AddressResponse response = raw == null ? null : objectMapper.convertValue(raw, AddressResponse.class);
+            if (response == null || CollectionUtils.isEmpty(response.getAddress())
+                    || response.getAddress().get(0).getId() == null) {
+                throw new CustomException(CommunityHallBookingConstants.ADDRESS_CREATE_FAILED,
+                        "Failed to create citizen address in egov-user");
+            }
+            return response.getAddress().get(0).getId();
+        } catch (ServiceCallException ex) {
+            if ((ex.getError() != null && ex.getError().contains(CommunityHallBookingConstants.DUPLICATE_ADDRESS_CODE))
+                    || (ex.getMessage() != null && ex.getMessage().contains(CommunityHallBookingConstants.DUPLICATE_ADDRESS_CODE))) {
+                return findMatchingAddressId(requestInfo, userUuid, tenantId, addressInput);
+            }
+            throw ex;
+        } catch (HttpClientErrorException ex) {
+            if (ex.getMessage() != null && ex.getMessage().contains(CommunityHallBookingConstants.DUPLICATE_ADDRESS_CODE)) {
+                return findMatchingAddressId(requestInfo, userUuid, tenantId, addressInput);
+            }
+            throw ex;
         }
     }
 
-    private Long findExistingAddressId(RequestInfo requestInfo, String userUuid, String tenantId, AddressV2 addressInput) {
-        StringBuilder uri = new StringBuilder(properties.getUserHost()).append(properties.getAddressSearchEndpoint());
-        AddressSearchRequest searchRequest = AddressSearchRequest.builder()
-                .requestInfo(requestInfo)
-                .uuid(userUuid)
-                .tenantId(tenantId)
-                .build();
-        Object raw = serviceRequestRepository.fetchResult(uri, searchRequest);
-        if (raw == null) {
+    /**
+     * Batch-fetches {@code egov-user} records for a collection of {@code userUuid}s.
+     */
+    public Map<String, UserV2> fetchUsersByUuids(RequestInfo requestInfo,
+                                                 Collection<String> userUuids,
+                                                 String tenantId) {
+        if (CollectionUtils.isEmpty(userUuids)) {
+            return Collections.emptyMap();
+        }
+        List<String> distinct = userUuids.stream()
+                .filter(StringUtils::isNotBlank)
+                .distinct()
+                .collect(Collectors.toList());
+        if (distinct.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        List<UserV2> users = searchUsers(requestInfo, toStateTenant(tenantId), null, distinct, null);
+        if (CollectionUtils.isEmpty(users)) {
+            return Collections.emptyMap();
+        }
+        return users.stream()
+                .filter(u -> StringUtils.isNotBlank(u.getUuid()))
+                .collect(Collectors.toMap(UserV2::getUuid, Function.identity(), (a, b) -> a));
+    }
+
+    /**
+     * Batch-fetches addresses for distinct {@code userUuid}s.
+     */
+    public Map<Long, AddressV2> fetchAddressesByUuids(RequestInfo requestInfo,
+                                                      Collection<String> userUuids,
+                                                      String tenantId) {
+        if (CollectionUtils.isEmpty(userUuids)) {
+            return Collections.emptyMap();
+        }
+        Map<Long, AddressV2> result = new LinkedHashMap<>();
+        List<String> distinct = userUuids.stream()
+                .filter(StringUtils::isNotBlank)
+                .distinct()
+                .collect(Collectors.toList());
+        for (String uuid : distinct) {
+            List<AddressV2> addresses = searchAddresses(requestInfo, null, uuid, tenantId, null);
+            for (AddressV2 addr : addresses) {
+                if (addr.getId() != null) {
+                    result.putIfAbsent(addr.getId(), addr);
+                }
+            }
+        }
+        return result;
+    }
+
+    /**
+     * Fetches a single address by its ID (including inactive SCD Type 2 versions).
+     */
+    public AddressV2 fetchAddressById(RequestInfo requestInfo, Long addressId, String tenantId) {
+        if (addressId == null) {
             return null;
         }
-        AddressResponse response = objectMapper.convertValue(raw, AddressResponse.class);
-        if (response == null || CollectionUtils.isEmpty(response.getAddress())) {
-            return null;
+        List<AddressV2> active = searchAddresses(requestInfo, addressId, null, tenantId,
+                CommunityHallBookingConstants.ADDRESS_STATUS_ACTIVE);
+        if (!CollectionUtils.isEmpty(active)) {
+            return active.get(0);
         }
-        for (AddressV2 existing : response.getAddress()) {
-            if (existing.getId() != null
-                    && StringUtils.equalsIgnoreCase(StringUtils.trimToEmpty(existing.getAddress()),
-                    StringUtils.trimToEmpty(addressInput.getAddress()))
-                    && StringUtils.equalsIgnoreCase(StringUtils.trimToEmpty(existing.getCity()),
-                    StringUtils.trimToEmpty(addressInput.getCity()))
-                    && StringUtils.equalsIgnoreCase(StringUtils.trimToEmpty(existing.getPinCode()),
-                    StringUtils.trimToEmpty(addressInput.getPinCode()))) {
-                return existing.getId();
+        List<AddressV2> inactive = searchAddresses(requestInfo, addressId, null, tenantId,
+                CommunityHallBookingConstants.ADDRESS_STATUS_INACTIVE);
+        return CollectionUtils.isEmpty(inactive) ? null : inactive.get(0);
+    }
+
+    /**
+     * Resolves all {@code egov-user} UUIDs matching {@code mobileNumber} in the state-level tenant.
+     */
+    public List<String> findUserUuidsByMobile(RequestInfo requestInfo, String mobileNumber, String tenantId) {
+        if (StringUtils.isBlank(mobileNumber)) {
+            return Collections.emptyList();
+        }
+        String stateTenantId = toStateTenant(tenantId);
+        List<UserV2> users = searchUsers(requestInfo, stateTenantId, mobileNumber, null, null);
+        if (CollectionUtils.isEmpty(users)) {
+            return Collections.emptyList();
+        }
+        List<String> uuids = new ArrayList<>();
+        for (UserV2 u : users) {
+            if (u != null && StringUtils.isNotBlank(u.getUuid())) {
+                uuids.add(u.getUuid());
+            }
+        }
+        return uuids;
+    }
+
+    private void verifyAddressOwnership(RequestInfo requestInfo, String userUuid, String tenantId, Long addressId) {
+        if (StringUtils.isBlank(userUuid)) {
+            return;
+        }
+        List<AddressV2> addresses = searchAddresses(requestInfo, addressId, userUuid, toStateTenant(tenantId), null);
+        if (CollectionUtils.isEmpty(addresses)) {
+            throw new CustomException(CommunityHallBookingConstants.ADDRESS_OWNERSHIP_ERROR,
+                    "Provided addressId does not belong to the resolved userUuid");
+        }
+    }
+
+    private Long findMatchingAddressId(RequestInfo requestInfo, String userUuid, String tenantId, AddressV2 input) {
+        List<AddressV2> existing = searchAddresses(requestInfo, null, userUuid, tenantId,
+                CommunityHallBookingConstants.ADDRESS_STATUS_ACTIVE);
+        for (AddressV2 addr : existing) {
+            if (Objects.equals(normalizeStr(addr.getAddress()), normalizeStr(input.getAddress()))
+                    && Objects.equals(normalizeStr(addr.getCity()), normalizeStr(input.getCity()))
+                    && Objects.equals(normalizeStr(addr.getPinCode()), normalizeStr(input.getPinCode()))) {
+                return addr.getId();
             }
         }
         return null;
     }
 
-    private List<User> searchUsers(RequestInfo requestInfo,
-                                   String tenantId,
-                                   String mobileNumber,
-                                   String name,
-                                   List<String> uuids) {
-        UserSearchRequest searchRequest = new UserSearchRequest();
-        searchRequest.setRequestInfo(requestInfo);
-        searchRequest.setTenantId(tenantId);
-        searchRequest.setMobileNumber(StringUtils.trimToNull(mobileNumber));
-        searchRequest.setName(StringUtils.trimToNull(name));
-        searchRequest.setUserType(CommunityHallBookingConstants.CITIZEN);
-        if (!CollectionUtils.isEmpty(uuids)) {
-            searchRequest.setUuid(new ArrayList<>(uuids));
+    private List<AddressV2> searchAddresses(RequestInfo requestInfo, Long id, String uuid, String tenantId, String status) {
+        AddressSearchRequest searchRequest = AddressSearchRequest.builder()
+                .requestInfo(requestInfo)
+                .id(id)
+                .uuid(uuid)
+                .tenantId(tenantId)
+                .status(status)
+                .build();
+        StringBuilder uri = new StringBuilder(config.getUserHost())
+                .append(config.getUserAddressSearchEndpoint());
+        try {
+            Object raw = unwrapOptional(serviceRequestRepository.fetchResult(uri, searchRequest));
+            AddressResponse response = raw == null ? null : objectMapper.convertValue(raw, AddressResponse.class);
+            return response != null && response.getAddress() != null ? response.getAddress() : Collections.emptyList();
+        } catch (Exception ex) {
+            log.warn("Address search failed for addressId={}: {}", id, ex.getMessage());
+            return Collections.emptyList();
         }
-
-        StringBuilder uri = new StringBuilder(properties.getUserHost()).append(properties.getUserSearchEndpoint());
-        UserDetailResponse response = userUtil.userCall(searchRequest, uri);
-        return response != null && response.getUser() != null ? response.getUser() : Collections.emptyList();
     }
 
-    /**
-     * Mobile number alone is not enough. The normalized name and the state tenant must match.
-     * A mismatch is not merged and is not turned into a second user.
-     */
-    private User pickMatchingUser(List<User> candidates, String requestedName, String stateTenantId) {
-        if (StringUtils.isBlank(requestedName)) {
-            log.warn("Citizen mobile matched an existing user but the request has no name; refusing to reuse");
-            throw new CustomException(CommunityHallBookingConstants.USER_IDENTITY_CONFLICT,
-                    CommunityHallBookingConstants.USER_IDENTITY_CONFLICT_MESSAGE);
+    private List<UserV2> searchUsers(RequestInfo requestInfo,
+                                     String stateTenantId,
+                                     String mobileNumber,
+                                     List<String> uuids,
+                                     String userName) {
+        UserSearchRequest searchRequest = UserSearchRequest.builder()
+                .requestInfo(requestInfo)
+                .tenantId(stateTenantId)
+                .mobileNumber(mobileNumber)
+                .uuid(uuids != null ? new HashSet<>(uuids) : null)
+                .userName(userName)
+                .userType(CommunityHallBookingConstants.CITIZEN)
+                .build();
+
+        StringBuilder uri = new StringBuilder(config.getUserHost())
+                .append(config.getUserSearchEndpoint());
+        UserV2DetailResponse response = callUserService(searchRequest, uri);
+        return response != null && response.getUser() != null ? response.getUser() : new ArrayList<>();
+    }
+
+    private Object unwrapOptional(Object raw) {
+        if (raw instanceof Optional<?> opt) {
+            return opt.orElse(null);
         }
-        String normalizedTarget = normalizeName(requestedName);
-        for (User candidate : candidates) {
-            if (!Objects.equals(normalizedTarget, normalizeName(candidate.getName()))) {
+        return raw;
+    }
+
+    @SuppressWarnings("unchecked")
+    private UserV2DetailResponse callUserService(Object request, StringBuilder uri) {
+        Object raw = unwrapOptional(serviceRequestRepository.fetchResult(uri, request));
+        if (raw == null) {
+            return null;
+        }
+        if (raw instanceof Map<?, ?> map && map.get("user") instanceof List<?> users) {
+            for (Object item : users) {
+                if (item instanceof Map<?, ?> userMap) {
+                    // Strip date fields that egov-user returns in non-ISO string format
+                    ((Map<String, Object>) userMap).remove("createdDate");
+                    ((Map<String, Object>) userMap).remove("lastModifiedDate");
+                    ((Map<String, Object>) userMap).remove("pwdExpiryDate");
+                    ((Map<String, Object>) userMap).remove("dob");
+                }
+            }
+        }
+        return objectMapper.convertValue(raw, UserV2DetailResponse.class);
+    }
+
+    private UserV2 pickMatchingUser(List<UserV2> matched, String requestedName, String stateTenantId) {
+        String normRequested = normalizeName(requestedName);
+        for (UserV2 candidate : matched) {
+            if (StringUtils.isNotBlank(candidate.getTenantId())
+                    && !candidate.getTenantId().equalsIgnoreCase(stateTenantId)) {
                 continue;
             }
-            if (!tenantMatches(candidate.getTenantId(), stateTenantId)) {
-                log.warn("Citizen name matched but tenant did not; refusing to reuse userUuid={}", candidate.getUuid());
-                throw new CustomException(CommunityHallBookingConstants.USER_TENANT_MISMATCH,
-                        CommunityHallBookingConstants.USER_TENANT_MISMATCH_MESSAGE);
+            if (StringUtils.isBlank(normRequested)
+                    || normRequested.equals(normalizeName(candidate.getName()))) {
+                return candidate;
             }
-            return candidate;
         }
-        log.warn("Citizen mobile matched an existing user whose name did not; refusing to reuse or create");
-        throw new CustomException(CommunityHallBookingConstants.USER_IDENTITY_CONFLICT,
-                CommunityHallBookingConstants.USER_IDENTITY_CONFLICT_MESSAGE);
+        log.warn("User mobile number matched existing record(s) in egov-user but name did not match");
+        throw new CustomException(CommunityHallBookingConstants.USER_NAME_CONFLICT,
+                "Existing user found for mobile number with a different name");
     }
 
-    private boolean tenantMatches(String userTenantId, String stateTenantId) {
-        if (StringUtils.isBlank(userTenantId)) {
-            return true;
+    private void addUserDefaultFields(String mobileNumber, String stateTenantId, UserV2 user) {
+        user.setUserName(mobileNumber);
+        user.setTenantId(stateTenantId);
+        user.setType(CommunityHallBookingConstants.CITIZEN);
+        user.setActive(true);
+    }
+
+    private String toStateTenant(String tenantId) {
+        if (StringUtils.isBlank(tenantId)) {
+            return tenantId;
         }
-        if (StringUtils.isBlank(stateTenantId)) {
-            return false;
-        }
-        return userTenantId.equals(stateTenantId) || userTenantId.startsWith(stateTenantId + ".");
+        int dotIdx = tenantId.indexOf('.');
+        return dotIdx > 0 ? tenantId.substring(0, dotIdx) : tenantId;
     }
 
     private String normalizeName(String name) {
         if (name == null) {
             return "";
         }
-        return name.trim().toLowerCase().replaceAll("\\s+", " ");
+        return name.trim().replaceAll("\\s+", " ").toLowerCase();
     }
 
-    private String toStateTenant(String tenantId) {
-        if (StringUtils.isBlank(tenantId)) {
-            return null;
-        }
-        return tenantId.split("\\.")[0];
+    private String normalizeStr(String value) {
+        return value == null ? "" : value.trim().toLowerCase();
     }
 }

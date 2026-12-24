@@ -16,19 +16,11 @@ import org.egov.common.contract.request.RequestInfo;
 @AllArgsConstructor
 public class AddressSearchRequest {
 
-    /** Standard UPYOG request metadata. */
     @JsonProperty("RequestInfo")
     private RequestInfo requestInfo;
 
-    /** Numeric address id to look up. */
     private Long id;
-
-    /** Citizen UUID filter. */
     private String uuid;
-
-    /** Tenant identifier filter. */
     private String tenantId;
-
-    /** Address status filter ({@code active} or {@code inactive}). */
     private String status;
 }

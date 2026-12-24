@@ -1,81 +1,116 @@
 package org.upyog.chb.user.mapper;
 
-import org.egov.common.contract.request.User;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Component;
 import org.upyog.chb.constants.CommunityHallBookingConstants;
 import org.upyog.chb.user.model.AddressV2;
+import org.upyog.chb.user.model.UserV2;
 import org.upyog.chb.web.models.Address;
 import org.upyog.chb.web.models.ApplicantDetail;
 
 /**
- * Maps community-hall applicant and address models to egov-user payloads and back.
- * {@code doorNo} is never copied onto {@link AddressV2}.
+ * Mapper converting between {@code egov-user} v2 DTOs and CHB request/response models.
  */
 @Component
 public class UserAddressMapper {
 
     /**
-     * Builds an egov-user create/search payload from the applicant on the booking request.
+     * Maps an {@code egov-user} {@link UserV2} into a CHB {@link ApplicantDetail}.
      *
-     * @param detail applicant submitted with the booking
-     * @return user payload, or {@code null} when {@code detail} is null
+     * @param bookingId booking identifier
+     * @param user      resolved {@code egov-user} record
+     * @return mapped {@link ApplicantDetail}, or {@code null} if {@code user} is {@code null}
      */
-    public User toUserInput(ApplicantDetail detail) {
-        if (detail == null) {
+    public ApplicantDetail toApplicantDetail(String bookingId, UserV2 user) {
+        if (user == null) {
             return null;
         }
-        return User.builder()
-                .name(detail.getApplicantName())
-                .mobileNumber(detail.getApplicantMobileNo())
-                .emailId(detail.getApplicantEmailId())
+        return ApplicantDetail.builder()
+                .bookingId(bookingId)
+                .applicantName(user.getName())
+                .applicantMobileNo(user.getMobileNumber())
+                .applicantEmailId(user.getEmailId())
                 .build();
     }
 
     /**
-     * Builds an egov-user address payload. Door number is omitted because egov-user does not store it.
+     * Maps a CHB {@link ApplicantDetail} input into an {@code egov-user} {@link UserV2} payload.
      *
-     * @param addr     personal address submitted with the booking
-     * @param tenantId booking tenant
-     * @return address payload, or {@code null} when {@code addr} is null
+     * @param applicant applicant details from the CHB booking request
+     * @return {@link UserV2} payload, or {@code null} if {@code applicant} is {@code null}
+     */
+    public UserV2 toUserInput(ApplicantDetail applicant) {
+        if (applicant == null) {
+            return null;
+        }
+        return UserV2.builder()
+                .name(applicant.getApplicantName())
+                .mobileNumber(applicant.getApplicantMobileNo())
+                .emailId(applicant.getApplicantEmailId())
+                .build();
+    }
+
+    /**
+     * Maps a CHB {@link Address} input into an {@code egov-user} {@link AddressV2} payload.
+     *
+     * @param addr     address details from the CHB booking request
+     * @param tenantId tenant identifier
+     * @return {@link AddressV2} payload, or {@code null} if {@code addr} is {@code null}
      */
     public AddressV2 toAddressV2Input(Address addr, String tenantId) {
         if (addr == null) {
             return null;
         }
         return AddressV2.builder()
-                .type(CommunityHallBookingConstants.ADDRESS_TYPE_OTHER)
-                .addressType(CommunityHallBookingConstants.ADDRESS_TYPE_OTHER)
+                .type(StringUtils.isNotBlank(addr.getType())
+                        ? addr.getType()
+                        : CommunityHallBookingConstants.ADDRESS_TYPE_OTHER)
+                .addressType(StringUtils.isNotBlank(addr.getAddressType())
+                        ? addr.getAddressType()
+                        : CommunityHallBookingConstants.ADDRESS_TYPE_OTHER)
                 .houseNumber(addr.getHouseNo())
+                .houseName(addr.getHouseName())
                 .streetName(addr.getStreetName())
                 .address(addr.getAddressLine1())
+                .address2(addr.getAddressLine2())
                 .landmark(addr.getLandmark())
-                .locality(addr.getLocalityCode())
-                .city(addr.getCityCode())
+                .locality(addr.getLocality())
+                .ward(addr.getWard())
+                .city(addr.getCity())
                 .pinCode(addr.getPincode())
+                .latitude(addr.getLatitude())
+                .longitude(addr.getLongitude())
                 .tenantId(tenantId)
                 .build();
     }
 
     /**
-     * Maps an egov-user address onto the booking response model.
-     * Door number is not filled here; callers may keep a legacy door number separately.
+     * Maps an {@code egov-user} {@link AddressV2} record into a CHB {@link Address}.
      *
-     * @param addr address returned by egov-user
-     * @return booking address, or {@code null} when {@code addr} is null
+     * @param addr {@link AddressV2} record returned by {@code egov-user}
+     * @return mapped {@link Address}, or {@code null} if {@code addr} is {@code null}
      */
-    public Address toBookingAddress(AddressV2 addr) {
+    public Address toChbAddress(AddressV2 addr) {
         if (addr == null) {
             return null;
         }
         return Address.builder()
                 .addressId(addr.getId() != null ? String.valueOf(addr.getId()) : null)
                 .houseNo(addr.getHouseNumber())
+                .houseName(addr.getHouseName())
                 .streetName(addr.getStreetName())
                 .addressLine1(addr.getAddress())
+                .addressLine2(addr.getAddress2())
                 .landmark(addr.getLandmark())
-                .localityCode(addr.getLocality())
-                .cityCode(addr.getCity())
+                .ward(addr.getWard())
+                .city(addr.getCity())
+                .locality(addr.getLocality())
                 .pincode(addr.getPinCode())
+                .latitude(addr.getLatitude())
+                .longitude(addr.getLongitude())
+                .type(addr.getType())
+                .addressType(addr.getAddressType())
+                .tenantId(addr.getTenantId())
                 .build();
     }
 }

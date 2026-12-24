@@ -121,17 +121,32 @@ public class CommunityHallBookingConfiguration {
 	@Value("${egov.user.update.path}")
 	private String userUpdateEndpoint;
 
+	@Value("${egov.user.v2.create.path}")
+	private String userV2CreateEndpoint;
+
 	@Value("${egov.user.address.create.path}")
-	private String addressCreateEndpoint;
+	private String userAddressCreateEndpoint;
 
 	@Value("${egov.user.address.search.path}")
-	private String addressSearchEndpoint;
+	private String userAddressSearchEndpoint;
 
-	@Value("${egov.user.auto.create}")
+	@Value("${chb.user.autocreate}")
 	private boolean userAutoCreate;
 
-	@Value("${egov.user.address.auto.create}")
+	@Value("${chb.address.autocreate}")
 	private boolean addressAutoCreate;
+
+	@Value("${chb.booking.onbehalf.roles}")
+	private String onBehalfRoles;
+
+	@Value("${egov.enc.host}")
+	private String encHost;
+
+	@Value("${egov.enc.encrypt.endpoint}")
+	private String encEncryptEndpoint;
+
+	@Value("${egov.enc.decypt.endpoint}")
+	private String encDecryptEndpoint;
 
 	// NOTIFICATION TOPICS
 	@Value("${kafka.topics.notification.sms}")

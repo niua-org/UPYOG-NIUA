@@ -38,7 +38,7 @@ serviceMaps:
    isTransaction: true
    queryMaps:
 
-       - query: INSERT INTO public.eg_chb_booking_detail(booking_id, booking_no, payment_date, application_date, tenant_id,venue_type, venue_code, booking_status, special_category, purpose, purpose_description, receipt_no, createdby, createdtime, lastmodifiedby, lastmodifiedtime, user_uuid, address_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,?, ?, ?, ?, ?);
+       - query: INSERT INTO public.eg_chb_booking_detail(booking_id, booking_no, payment_date, application_date, tenant_id, venue_type, venue_code, booking_status, special_category, purpose, purpose_description, receipt_no, user_uuid, address_id, alternate_mobile_no, additional_info, createdby, createdtime, lastmodifiedby, lastmodifiedtime) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
          basePath: venueBookingApplication
          jsonMaps:
           - jsonPath: $.venueBookingApplication.bookingId
@@ -65,6 +65,16 @@ serviceMaps:
 
           - jsonPath: $.venueBookingApplication.receiptNo
 
+          - jsonPath: $.venueBookingApplication.userUuid
+
+          - jsonPath: $.venueBookingApplication.addressId
+
+          - jsonPath: $.venueBookingApplication.alternateMobileNo
+
+          - jsonPath: $.venueBookingApplication.additionalInfo
+            type: JSON
+            dbType: JSONB
+
           - jsonPath: $.venueBookingApplication.auditDetails.createdBy
           
           - jsonPath: $.venueBookingApplication.auditDetails.createdTime
@@ -72,10 +82,6 @@ serviceMaps:
           - jsonPath: $.venueBookingApplication.auditDetails.lastModifiedBy
 
           - jsonPath: $.venueBookingApplication.auditDetails.lastModifiedTime
-
-          - jsonPath: $.venueBookingApplication.userUuid
-
-          - jsonPath: $.venueBookingApplication.addressId
           
        - query: INSERT INTO public.eg_chb_slot_detail(slot_id, booking_id, unit_code, capacity, booking_date, booking_from_time, booking_to_time, status, 
                createdby, createdtime, lastmodifiedby, lastmodifiedtime) VALUES (?, ?, ?, ?, ?::DATE, ?::TIME, ?::TIME, ?, ?, ?, ?, ?);
@@ -125,35 +131,6 @@ serviceMaps:
 
           - jsonPath: $.venueBookingApplication.auditDetails.lastModifiedTime
           
-       # Name, email and mobile are owned by egov-user. Columns stay in the table for legacy rows and are left null here.
-       - query: INSERT INTO public.eg_chb_applicant_detail(applicant_detail_id, booking_id, applicant_alternate_mobile_no, account_no, ifsc_code, bank_name, bank_branch_name, account_holder_name, createdby, lastmodifiedby, createdtime, lastmodifiedtime) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
-         basePath: venueBookingApplication.applicantDetail
-         jsonMaps:
-          - jsonPath: $.venueBookingApplication.applicantDetail.applicantDetailId
-
-          - jsonPath: $.venueBookingApplication.applicantDetail.bookingId
-
-          - jsonPath: $.venueBookingApplication.applicantDetail.applicantAlternateMobileNo
-          
-          - jsonPath: $.venueBookingApplication.applicantDetail.accountNumber
-          
-          - jsonPath: $.venueBookingApplication.applicantDetail.ifscCode
-
-          - jsonPath: $.venueBookingApplication.applicantDetail.bankName
-          
-          - jsonPath: $.venueBookingApplication.applicantDetail.bankBranchName
-
-          - jsonPath: $.venueBookingApplication.applicantDetail.accountHolderName
-
-          - jsonPath: $.venueBookingApplication.applicantDetail.auditDetails.createdBy
-
-          - jsonPath: $.venueBookingApplication.applicantDetail.auditDetails.lastModifiedBy
-
-          - jsonPath: $.venueBookingApplication.applicantDetail.auditDetails.createdTime
-
-          - jsonPath: $.venueBookingApplication.applicantDetail.auditDetails.lastModifiedTime
-
-       # Personal address is stored in egov-user (address_id on eg_chb_booking_detail). Legacy eg_chb_address_detail rows are not written for new bookings.
        - query: INSERT INTO public.eg_chb_booking_detail_audit SELECT * FROM public.eg_chb_booking_detail WHERE booking_id = ?;
          basePath: venueBookingApplication
          jsonMaps:

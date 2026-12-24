@@ -179,18 +179,18 @@ public class CommunityHallBookingController {
 	 * Searches for community hall bookings based on provided criteria.
 	 *
 	 * <p>
-	 * This API returns a short list for pagination: status, venue, applicant name and slot dates.
-	 * Bank, address, documents and contact numbers are returned by /v1/_detailsearch.
+	 * This API returns a list of matching bookings and the total count for the
+	 * current search criteria, supporting front-end pagination.
 	 * </p>
 	 *
 	 * @param requestInfoWrapper request metadata wrapper
 	 * @param criteria            booking search criteria
-	 * @return response containing booking summaries and count
+	 * @return response containing matching booking details and count
 	 */
 	@RequestMapping(value = "/v1/_search", method = RequestMethod.POST)
 	public ResponseEntity<CommunityHallBookingResponse> v1SearchCommunityHallBooking(@Valid @RequestBody RequestInfoWrapper requestInfoWrapper,
             @Valid @ModelAttribute VenueBookingSearchCriteria criteria) {
-		List<VenueBookingDetail> applications = bookingService.getBookingSummary(criteria, requestInfoWrapper.getRequestInfo());
+		List<VenueBookingDetail> applications = bookingService.getBookingDetails(criteria, requestInfoWrapper.getRequestInfo());
 		
 		/**
 		 * Count : it is used to show load more booking attribute on front end 
@@ -204,24 +204,25 @@ public class CommunityHallBookingController {
 	}
 
 	/**
-	 * Returns the full booking, including applicant, address, bank, slots and documents.
-	 * Requires bookingNo or bookingIds so a caller cannot pull every booking in one call.
+	 * Performs a detailed search for a community hall booking by {@code bookingNo} or {@code bookingIds},
+	 * enriching citizen identity, address, and decrypted applicant/bank details.
 	 *
 	 * @param requestInfoWrapper request metadata wrapper
-	 * @param criteria            booking search criteria containing bookingNo or bookingIds
-	 * @return response containing full booking details and count
+	 * @param criteria            booking search criteria requiring {@code bookingNo} or {@code bookingIds}
+	 * @return response containing detailed booking record(s)
 	 */
 	@RequestMapping(value = "/v1/_detailsearch", method = RequestMethod.POST)
 	public ResponseEntity<CommunityHallBookingResponse> v1DetailSearchCommunityHallBooking(
 			@Valid @RequestBody RequestInfoWrapper requestInfoWrapper,
 			@Valid @ModelAttribute VenueBookingSearchCriteria criteria) {
-		List<VenueBookingDetail> applications = bookingService.getBookingDetailSearch(criteria,
+		List<VenueBookingDetail> applications = bookingService.getBookingDetailsFull(criteria,
 				requestInfoWrapper.getRequestInfo());
-		Integer count = bookingService.getBookingCount(criteria, requestInfoWrapper.getRequestInfo());
 		ResponseInfo info = CommunityHallBookingUtil.createReponseInfo(requestInfoWrapper.getRequestInfo(),
 				CommunityHallBookingConstants.COMMUNITY_HALL_BOOKING_LIST, StatusEnum.SUCCESSFUL);
 		CommunityHallBookingResponse response = CommunityHallBookingResponse.builder()
-				.venueBookingApplication(applications).count(count).responseInfo(info).build();
+				.venueBookingApplication(applications)
+				.responseInfo(info)
+				.build();
 		return new ResponseEntity<>(response, HttpStatus.OK);
 	}
 	

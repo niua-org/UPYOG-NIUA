@@ -3,8 +3,10 @@ package org.upyog.chb.service.impl;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -26,14 +28,15 @@ import org.upyog.chb.service.CommunityHallBookingService;
 import org.upyog.chb.service.DemandService;
 import org.upyog.chb.service.EnrichmentService;
 import org.upyog.chb.service.WorkflowService;
-import org.upyog.chb.user.service.BookingIdentityService;
-import org.upyog.chb.user.service.BookingIdentityService.IdentitySnapshot;
+import org.upyog.chb.user.mapper.UserAddressMapper;
+import org.upyog.chb.user.model.AddressV2;
+import org.upyog.chb.user.model.UserV2;
+import org.upyog.chb.user.service.UserIdentityResolutionService;
 import org.upyog.chb.util.CommunityHallBookingUtil;
 import org.upyog.chb.util.MdmsUtil;
 import org.upyog.chb.validator.CommunityHallBookingValidator;
 import org.upyog.chb.web.models.ApplicantDetail;
 import org.upyog.chb.web.models.BookingPaymentTimerDetails;
-import org.upyog.chb.web.models.BookingSlotDetail;
 import org.upyog.chb.web.models.VenueBookingDetail;
 import org.upyog.chb.web.models.VenueBookingRequest;
 import org.upyog.chb.web.models.VenueBookingSearchCriteria;
@@ -41,6 +44,8 @@ import org.upyog.chb.web.models.VenueSlotAvailabilityDetail;
 import org.upyog.chb.web.models.VenueSlotAvailabilityResponse;
 import org.upyog.chb.web.models.VenueSlotSearchCriteria;
 import org.upyog.chb.web.models.workflow.State;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 import digit.models.coremodels.PaymentDetail;
 import lombok.NonNull;
@@ -62,24 +67,17 @@ public class CommunityHallBookingServiceImpl implements CommunityHallBookingServ
 	private final MdmsUtil mdmsUtil;
 	private final CHBEncryptionService encryptionService;
 	private final BookingTimerService bookingTimerService;
-	private final BookingIdentityService bookingIdentityService;
+	private final UserIdentityResolutionService userIdentityResolutionService;
+	private final UserAddressMapper userAddressMapper;
+	private final ObjectMapper objectMapper;
 
-	/**
-	 * @param bookingRepository     booking persistence
-	 * @param hallBookingValidator  create, update and search validation
-	 * @param workflowService       workflow transitions
-	 * @param enrichmentService     ids and audit enrichment
-	 * @param demandService         billing demand
-	 * @param mdmsUtil              master data
-	 * @param encryptionService     encryption of fields that stay in this module
-	 * @param bookingTimerService   payment timer
-	 * @param bookingIdentityService egov-user resolution and read enrichment
-	 */
 	public CommunityHallBookingServiceImpl(CommunityHallBookingRepository bookingRepository,
 			CommunityHallBookingValidator hallBookingValidator, WorkflowService workflowService,
 			EnrichmentService enrichmentService, DemandService demandService, MdmsUtil mdmsUtil,
 			CHBEncryptionService encryptionService, BookingTimerService bookingTimerService,
-			BookingIdentityService bookingIdentityService) {
+			UserIdentityResolutionService userIdentityResolutionService,
+			UserAddressMapper userAddressMapper,
+			ObjectMapper objectMapper) {
 		this.bookingRepository = bookingRepository;
 		this.hallBookingValidator = hallBookingValidator;
 		this.workflowService = workflowService;
@@ -88,7 +86,9 @@ public class CommunityHallBookingServiceImpl implements CommunityHallBookingServ
 		this.mdmsUtil = mdmsUtil;
 		this.encryptionService = encryptionService;
 		this.bookingTimerService = bookingTimerService;
-		this.bookingIdentityService = bookingIdentityService;
+		this.userIdentityResolutionService = userIdentityResolutionService;
+		this.userAddressMapper = userAddressMapper;
+		this.objectMapper = objectMapper;
 	}
 	
 	@Override
@@ -105,22 +105,41 @@ public class CommunityHallBookingServiceImpl implements CommunityHallBookingServ
 		Object venueTypeMasterData = mdmsUtil.mDMSCall(venueBookingRequest.getRequestInfo(), venueBookingRequest.getVenueBookingApplication().getTenantId());
 		hallBookingValidator.validateCreate(venueBookingRequest, mdmsData,venueTypeMasterData);
 		enrichmentService.enrichCreateBookingRequest(venueBookingRequest);
-		IdentitySnapshot identitySnapshot = bookingIdentityService.resolveAndStrip(venueBookingRequest);
 
-		encryptionService.encryptObject(venueBookingRequest);
+		VenueBookingDetail app = venueBookingRequest.getVenueBookingApplication();
+		ApplicantDetail originalApplicant = app.getApplicantDetail();
+		if (StringUtils.isNotBlank(app.getAlternateMobileNo())) {
+			app.setAlternateMobileNo(encryptionService.encrypt(app.getAlternateMobileNo(), app.getTenantId()));
+		}
+		if (app.getApplicantDetail() != null) {
+			try {
+				String applicantJson = objectMapper.writeValueAsString(app.getApplicantDetail());
+				app.setAdditionalInfo(encryptionService.encrypt(applicantJson, app.getTenantId()));
+			} catch (Exception ex) {
+				log.warn("Failed to serialize applicantDetail for additionalInfo encryption: {}", ex.getMessage());
+			}
+		}
 
 		demandService.createDemand(venueBookingRequest, true);
 
 		bookingRepository.saveCommunityHallBooking(venueBookingRequest);
+		app.setAlternateMobileNo(null);
+		app.setAdditionalInfo(null);
+		if (app.getApplicantDetail() == null || app.getAddress() == null) {
+			enrichBookingsWithUsers(venueBookingRequest.getRequestInfo(),
+					Collections.singletonList(app), app.getTenantId(), true);
+			if (originalApplicant != null) {
+				mergeMissingApplicantFields(app, originalApplicant);
+			}
+		}
 		bookingRepository.updateTimerBookingId(
-				venueBookingRequest.getVenueBookingApplication().getBookingId(),
-				venueBookingRequest.getVenueBookingApplication().getBookingNo(),
-				venueBookingRequest.getVenueBookingApplication().getDraftId());
-		venueBookingRequest.getVenueBookingApplication().setTimerValue(bookingTimerService
-				.getRemainingTimerValue(venueBookingRequest.getVenueBookingApplication().getBookingId()));
-		bookingIdentityService.restoreResponse(venueBookingRequest.getVenueBookingApplication(), identitySnapshot);
+				app.getBookingId(),
+				app.getBookingNo(),
+				app.getDraftId());
+		app.setTimerValue(bookingTimerService
+				.getRemainingTimerValue(app.getBookingId()));
 
-		return venueBookingRequest.getVenueBookingApplication();
+		return app;
 	}
 	
 	@Override
@@ -135,80 +154,213 @@ public class CommunityHallBookingServiceImpl implements CommunityHallBookingServ
 	@Override
 	public List<VenueBookingDetail> getBookingDetails(VenueBookingSearchCriteria bookingSearchCriteria,
 			RequestInfo info) {
-		return loadBookings(bookingSearchCriteria, info, false);
-	}
-
-	@Override
-	public List<VenueBookingDetail> getBookingSummary(VenueBookingSearchCriteria bookingSearchCriteria,
-			RequestInfo info) {
-		return loadBookings(bookingSearchCriteria, info, true).stream()
-				.map(this::toSummaryBookingDetail)
-				.collect(Collectors.toList());
-	}
-
-	@Override
-	public List<VenueBookingDetail> getBookingDetailSearch(VenueBookingSearchCriteria bookingSearchCriteria,
-			RequestInfo info) {
-		if (StringUtils.isBlank(bookingSearchCriteria.getBookingNo())
-				&& CollectionUtils.isEmpty(bookingSearchCriteria.getBookingIds())) {
-			throw new CustomException(CommunityHallBookingConstants.DETAIL_SEARCH_CRITERIA_REQUIRED,
-					CommunityHallBookingConstants.DETAIL_SEARCH_CRITERIA_REQUIRED_MESSAGE);
-		}
-		return getBookingDetails(bookingSearchCriteria, info);
-	}
-
-	private List<VenueBookingDetail> loadBookings(VenueBookingSearchCriteria bookingSearchCriteria,
-			RequestInfo info, boolean summaryOnly) {
 		hallBookingValidator.validateSearch(info, bookingSearchCriteria);
-		prepareSearchCriteria(bookingSearchCriteria, info);
+		bookingSearchCriteria = scopeCriteriaForCaller(bookingSearchCriteria, info);
 
-		log.info("loading data based on criteria" + bookingSearchCriteria);
-		
+		if (StringUtils.isNotBlank(bookingSearchCriteria.getMobileNumber())
+				&& CollectionUtils.isEmpty(bookingSearchCriteria.getUserUuids())) {
+			List<String> resolvedUuids = userIdentityResolutionService.findUserUuidsByMobile(
+					info, bookingSearchCriteria.getMobileNumber(), bookingSearchCriteria.getTenantId());
+			if (resolvedUuids.isEmpty()) {
+				return new ArrayList<>();
+			}
+			bookingSearchCriteria.setUserUuids(resolvedUuids);
+		}
+
+		log.info("loading summary bookings based on criteria: {}", bookingSearchCriteria);
 		List<VenueBookingDetail> bookingDetails = bookingRepository.getBookingDetails(bookingSearchCriteria);
-		if(CollectionUtils.isEmpty(bookingDetails)) {
+		if (CollectionUtils.isEmpty(bookingDetails)) {
 			return bookingDetails;
 		}
-		List<VenueBookingDetail> decrypted = encryptionService.decryptObject(bookingDetails, info);
-		bookingIdentityService.enrich(decrypted, info, summaryOnly);
-		return decrypted;
+		enrichBookingsWithUsers(info, bookingDetails, bookingSearchCriteria.getTenantId(), false);
+		return bookingDetails.stream().map(this::toSummaryBooking).collect(Collectors.toList());
 	}
 
-	/**
-	 * Keeps the fields a booking list needs: identity reference, status, venue and slot dates.
-	 * Bank, address, documents and contact numbers stay on detail search.
-	 */
-	private VenueBookingDetail toSummaryBookingDetail(VenueBookingDetail bookingDetail) {
+	@Override
+	public List<VenueBookingDetail> getBookingDetailsFull(VenueBookingSearchCriteria bookingSearchCriteria,
+			RequestInfo info) {
+		if (bookingSearchCriteria == null
+				|| (StringUtils.isBlank(bookingSearchCriteria.getBookingNo())
+						&& CollectionUtils.isEmpty(bookingSearchCriteria.getBookingIds()))) {
+			throw new CustomException(CommunityHallBookingConstants.INVALID_SEARCH,
+					"bookingNo or bookingIds is required for detail search");
+		}
+		bookingSearchCriteria = scopeCriteriaForCaller(bookingSearchCriteria, info);
+
+		if (StringUtils.isNotBlank(bookingSearchCriteria.getMobileNumber())
+				&& CollectionUtils.isEmpty(bookingSearchCriteria.getUserUuids())) {
+			List<String> resolvedUuids = userIdentityResolutionService.findUserUuidsByMobile(
+					info, bookingSearchCriteria.getMobileNumber(), bookingSearchCriteria.getTenantId());
+			if (resolvedUuids.isEmpty()) {
+				return new ArrayList<>();
+			}
+			bookingSearchCriteria.setUserUuids(resolvedUuids);
+		}
+
+		List<VenueBookingDetail> bookingDetails = bookingRepository.getBookingDetails(bookingSearchCriteria);
+		if (CollectionUtils.isEmpty(bookingDetails)) {
+			return new ArrayList<>();
+		}
+		enrichBookingsWithUsers(info, bookingDetails, bookingSearchCriteria.getTenantId(), true);
+		return bookingDetails;
+	}
+
+	private VenueBookingDetail toSummaryBooking(VenueBookingDetail app) {
 		ApplicantDetail summaryApplicant = null;
-		if (bookingDetail.getApplicantDetail() != null) {
+		if (app.getApplicantDetail() != null) {
 			summaryApplicant = ApplicantDetail.builder()
-					.applicantName(bookingDetail.getApplicantDetail().getApplicantName())
+					.applicantName(app.getApplicantDetail().getApplicantName())
+					.applicantMobileNo(app.getApplicantDetail().getApplicantMobileNo())
 					.build();
 		}
-		List<BookingSlotDetail> summarySlots = null;
-		if (bookingDetail.getBookingSlotDetails() != null) {
-			summarySlots = bookingDetail.getBookingSlotDetails().stream()
-					.map(slot -> BookingSlotDetail.builder()
-							.unitCode(slot.getUnitCode())
-							.bookingDate(slot.getBookingDate())
-							.bookingFromTime(slot.getBookingFromTime())
-							.bookingToTime(slot.getBookingToTime())
-							.status(slot.getStatus())
-							.build())
-					.collect(Collectors.toList());
-		}
 		return VenueBookingDetail.builder()
-				.bookingId(bookingDetail.getBookingId())
-				.bookingNo(bookingDetail.getBookingNo())
-				.userUuid(bookingDetail.getUserUuid())
-				.bookingStatus(bookingDetail.getBookingStatus())
-				.applicationDate(bookingDetail.getApplicationDate())
-				.tenantId(bookingDetail.getTenantId())
-				.venueCode(bookingDetail.getVenueCode())
-				.venueType(bookingDetail.getVenueType())
-				.purpose(bookingDetail.getPurpose())
+				.bookingId(app.getBookingId())
+				.bookingNo(app.getBookingNo())
+				.tenantId(app.getTenantId())
+				.venueCode(app.getVenueCode())
+				.venueType(app.getVenueType())
+				.bookingStatus(app.getBookingStatus())
+				.applicationDate(app.getApplicationDate())
 				.applicantDetail(summaryApplicant)
-				.bookingSlotDetails(summarySlots)
 				.build();
+	}
+
+	private void enrichBookingsWithUsers(RequestInfo requestInfo, List<VenueBookingDetail> bookings,
+			String tenantId, boolean includeDetails) {
+		Set<String> userUuids = bookings.stream()
+				.map(VenueBookingDetail::getUserUuid)
+				.filter(StringUtils::isNotBlank)
+				.collect(Collectors.toSet());
+		if (userUuids.isEmpty()) {
+			return;
+		}
+		String effectiveTenantId = StringUtils.isNotBlank(tenantId) ? tenantId : bookings.get(0).getTenantId();
+		try {
+			Map<String, UserV2> usersByUuid = userIdentityResolutionService.fetchUsersByUuids(
+					requestInfo, userUuids, effectiveTenantId);
+			Map<Long, AddressV2> addressesById = includeDetails
+					? userIdentityResolutionService.fetchAddressesByUuids(requestInfo, userUuids, effectiveTenantId)
+					: Collections.emptyMap();
+
+			for (VenueBookingDetail app : bookings) {
+				if (StringUtils.isNotBlank(app.getUserUuid())) {
+					UserV2 user = usersByUuid.get(app.getUserUuid());
+					if (user != null) {
+						app.setApplicantDetail(userAddressMapper.toApplicantDetail(app.getBookingId(), user));
+					}
+				}
+				if (includeDetails && app.getAddressId() != null) {
+					AddressV2 addr = addressesById.get(app.getAddressId());
+					if (addr == null) {
+						addr = userIdentityResolutionService.fetchAddressById(
+								requestInfo, app.getAddressId(), effectiveTenantId);
+					}
+					if (addr != null) {
+						app.setAddress(userAddressMapper.toChbAddress(addr));
+					}
+				}
+			}
+			if (!includeDetails) {
+				return;
+			}
+			decryptAdditionalDetails(bookings);
+		} catch (Exception ex) {
+			log.warn("Failed to batch-enrich CHB bookings from egov-user: {}", ex.getMessage());
+		}
+	}
+
+	private void decryptAdditionalDetails(List<VenueBookingDetail> bookings) {
+		List<String> ciphers = new ArrayList<>();
+		for (VenueBookingDetail app : bookings) {
+			if (StringUtils.isNotBlank(app.getAlternateMobileNo())) {
+				ciphers.add(app.getAlternateMobileNo());
+			}
+			if (app.getAdditionalInfo() instanceof String cipher && StringUtils.isNotBlank(cipher)) {
+				String rawCipher = cipher;
+				if (rawCipher.startsWith("\"") && rawCipher.endsWith("\"")) {
+					try {
+						rawCipher = objectMapper.readValue(rawCipher, String.class);
+					} catch (Exception ignored) {
+					}
+				}
+				ciphers.add(rawCipher);
+			}
+		}
+		if (ciphers.isEmpty()) {
+			return;
+		}
+		List<String> decrypted = encryptionService.decryptBatch(ciphers);
+		int idx = 0;
+		for (VenueBookingDetail app : bookings) {
+			if (StringUtils.isNotBlank(app.getAlternateMobileNo())) {
+				app.setAlternateMobileNo(idx < decrypted.size() ? decrypted.get(idx++) : null);
+			}
+			if (app.getAdditionalInfo() instanceof String cipher && StringUtils.isNotBlank(cipher)) {
+				String decryptedJson = idx < decrypted.size() ? decrypted.get(idx++) : null;
+				if (StringUtils.isNotBlank(decryptedJson)) {
+					try {
+						ApplicantDetail fallback = objectMapper.readValue(decryptedJson, ApplicantDetail.class);
+						mergeMissingApplicantFields(app, fallback);
+					} catch (Exception ex) {
+						log.warn("Failed to parse decrypted additionalInfo: {}", ex.getMessage());
+					}
+				}
+				app.setAdditionalInfo(null);
+			}
+		}
+	}
+
+	private void mergeMissingApplicantFields(VenueBookingDetail app, ApplicantDetail fallback) {
+		if (fallback == null) {
+			return;
+		}
+		if (app.getApplicantDetail() == null) {
+			app.setApplicantDetail(fallback);
+			return;
+		}
+		ApplicantDetail target = app.getApplicantDetail();
+		if (StringUtils.isBlank(target.getApplicantName())) {
+			target.setApplicantName(fallback.getApplicantName());
+		}
+		if (StringUtils.isBlank(target.getApplicantMobileNo())) {
+			target.setApplicantMobileNo(fallback.getApplicantMobileNo());
+		}
+		if (StringUtils.isBlank(target.getApplicantEmailId())) {
+			target.setApplicantEmailId(fallback.getApplicantEmailId());
+		}
+		if (StringUtils.isBlank(target.getApplicantAlternateMobileNo())) {
+			target.setApplicantAlternateMobileNo(fallback.getApplicantAlternateMobileNo());
+		}
+		if (StringUtils.isBlank(target.getAccountNumber())) {
+			target.setAccountNumber(fallback.getAccountNumber());
+		}
+		if (StringUtils.isBlank(target.getIfscCode())) {
+			target.setIfscCode(fallback.getIfscCode());
+		}
+		if (StringUtils.isBlank(target.getBankName())) {
+			target.setBankName(fallback.getBankName());
+		}
+		if (StringUtils.isBlank(target.getBankBranchName())) {
+			target.setBankBranchName(fallback.getBankBranchName());
+		}
+		if (StringUtils.isBlank(target.getAccountHolderName())) {
+			target.setAccountHolderName(fallback.getAccountHolderName());
+		}
+		if (StringUtils.isBlank(target.getRefundType())) {
+			target.setRefundType(fallback.getRefundType());
+		}
+		if (StringUtils.isBlank(target.getRefundStatus())) {
+			target.setRefundStatus(fallback.getRefundStatus());
+		}
+	}
+
+	private VenueBookingSearchCriteria scopeCriteriaForCaller(VenueBookingSearchCriteria criteria, RequestInfo info) {
+		if (info != null && info.getUserInfo() != null
+				&& CommunityHallBookingConstants.CITIZEN.equalsIgnoreCase(info.getUserInfo().getType())) {
+			criteria.setUserUuid(info.getUserInfo().getUuid());
+			criteria.setMobileNumber(null);
+		}
+		return addCreatedByMeToCriteria(criteria, info);
 	}
 	
 	
@@ -216,47 +368,29 @@ public class CommunityHallBookingServiceImpl implements CommunityHallBookingServ
 	public Integer getBookingCount(@Valid VenueBookingSearchCriteria criteria,
 			@NonNull RequestInfo requestInfo) {
 		criteria.setCountCall(true);
-		prepareSearchCriteria(criteria, requestInfo);
+		
+		criteria  = addCreatedByMeToCriteria(criteria, requestInfo);
 		return bookingRepository.getBookingCount(criteria);
 	}
 
-	private void prepareSearchCriteria(VenueBookingSearchCriteria criteria, RequestInfo requestInfo) {
-		if (criteria.isSearchFiltersPrepared()) {
-			return;
-		}
-		scopeCitizenSearchCriteria(criteria, requestInfo);
-		if (criteria.getMobileNumber() != null && criteria.getMobileNumber().trim().length() > 9) {
-			bookingIdentityService.applyMobileUserFilter(criteria, requestInfo);
-
-			ApplicantDetail applicantDetail = ApplicantDetail.builder()
-					.applicantMobileNo(criteria.getMobileNumber()).build();
-			VenueBookingDetail communityHallBookingDetail = VenueBookingDetail.builder()
-					.applicantDetail(applicantDetail).build();
-			VenueBookingRequest bookingRequest = VenueBookingRequest.builder()
-					.venueBookingApplication(communityHallBookingDetail).requestInfo(requestInfo).build();
-
-			communityHallBookingDetail = encryptionService.encryptObject(bookingRequest);
-			criteria.setMobileNumber(communityHallBookingDetail.getApplicantDetail().getApplicantMobileNo());
-			log.info("loading data based on criteria after encrypting mobile no : " + criteria);
-		}
-		criteria.setSearchFiltersPrepared(true);
-	}
-
-	private void scopeCitizenSearchCriteria(VenueBookingSearchCriteria criteria, RequestInfo requestInfo) {
-		if (requestInfo == null || requestInfo.getUserInfo() == null) {
-			return;
+	
+	private VenueBookingSearchCriteria addCreatedByMeToCriteria(VenueBookingSearchCriteria criteria, RequestInfo requestInfo) {
+		if(requestInfo.getUserInfo() == null) {
+			log.info("Request info is null returning criteira");
+			return criteria;
 		}
 		List<String> roles = new ArrayList<>();
 		for (Role role : requestInfo.getUserInfo().getRoles()) {
 			roles.add(role.getCode());
 		}
 		log.info("user roles for searching : " + roles);
-		if (roles.contains(CommunityHallBookingConstants.CITIZEN)
-				&& !StringUtils.isEmpty(requestInfo.getUserInfo().getUuid())) {
-			criteria.setCitizenOwnerUuid(requestInfo.getUserInfo().getUuid());
-			criteria.setMobileNumber(null);
-			log.debug("loading bookings owned by citizen {}", criteria.getCitizenOwnerUuid());
+		List<String> uuids = new ArrayList<>();
+		if (roles.contains(CommunityHallBookingConstants.CITIZEN) && !StringUtils.isEmpty(requestInfo.getUserInfo().getUuid())) {
+			uuids.add(requestInfo.getUserInfo().getUuid());
+			criteria.setCreatedBy(uuids);
+			log.debug("loading data of created and by me" + uuids.toString());
 		}
+		return criteria;
 	}
 
 	@Override
@@ -343,7 +477,6 @@ public class CommunityHallBookingServiceImpl implements CommunityHallBookingServ
 		if(bookingDetailRequest.getWorkflow()!=null) {
 			bookingDetailDB.setWorkflow(bookingDetailRequest.getWorkflow());
 		}
-		// userUuid and addressId stay on the stored booking. Update does not copy applicant identity again.
 		venueBookingRequest.setVenueBookingApplication(bookingDetailDB);
 		
 	}

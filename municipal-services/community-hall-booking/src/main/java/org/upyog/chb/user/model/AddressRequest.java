@@ -16,13 +16,9 @@ import org.egov.common.contract.request.RequestInfo;
 @AllArgsConstructor
 public class AddressRequest {
 
-    /** Standard UPYOG request metadata. */
     @JsonProperty("RequestInfo")
     private RequestInfo requestInfo;
 
-    /** Citizen UUID the address belongs to. */
     private String uuid;
-
-    /** Address payload persisted in egov-user. */
     private AddressV2 address;
 }

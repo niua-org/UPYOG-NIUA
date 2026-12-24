@@ -11,7 +11,7 @@ import org.egov.common.contract.response.ResponseInfo;
 import java.util.List;
 
 /**
- * Response envelope from {@code egov-user} address create and search.
+ * Response envelope from {@code egov-user} {@code /address/_create} and {@code /address/_search}.
  */
 @Data
 @Builder
@@ -20,10 +20,8 @@ import java.util.List;
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class AddressResponse {
 
-    /** Standard UPYOG response metadata. */
     @JsonProperty("ResponseInfo")
     private ResponseInfo responseInfo;
 
-    /** Created or matched address records. */
     private List<AddressV2> address;
 }
