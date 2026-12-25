@@ -130,10 +130,10 @@ public class CommunityHallBookingConfiguration {
 	@Value("${egov.user.address.search.path}")
 	private String userAddressSearchEndpoint;
 
-	@Value("${chb.user.autocreate}")
+	@Value("${egov.user.auto.create}")
 	private boolean userAutoCreate;
 
-	@Value("${chb.address.autocreate}")
+	@Value("${egov.user.address.auto.create}")
 	private boolean addressAutoCreate;
 
 	@Value("${chb.booking.onbehalf.roles}")

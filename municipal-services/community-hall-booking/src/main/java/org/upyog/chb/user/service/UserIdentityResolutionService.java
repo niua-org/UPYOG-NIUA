@@ -66,7 +66,8 @@ public class UserIdentityResolutionService {
                                               String applicantName,
                                               String tenantId) {
         if (requestInfo == null || requestInfo.getUserInfo() == null) {
-            throw new CustomException(CommunityHallBookingConstants.CALLER_UNAUTHORIZED, "Caller userInfo is required");
+            throw new CustomException(CommunityHallBookingConstants.CALLER_UNAUTHORIZED,
+                    CommunityHallBookingConstants.CALLER_USER_INFO_REQUIRED_MESSAGE);
         }
         org.egov.common.contract.request.User caller = requestInfo.getUserInfo();
         String userType = caller.getType();
@@ -74,17 +75,17 @@ public class UserIdentityResolutionService {
         if (CommunityHallBookingConstants.CITIZEN.equalsIgnoreCase(userType)) {
             if (StringUtils.isNotBlank(requestedUuid) && !requestedUuid.trim().equals(caller.getUuid())) {
                 throw new CustomException(CommunityHallBookingConstants.CALLER_UNAUTHORIZED,
-                        "Citizen caller cannot create booking for another userUuid");
+                        CommunityHallBookingConstants.CITIZEN_USER_UUID_MISMATCH_MESSAGE);
             }
             if (StringUtils.isNotBlank(mobileNumber) && StringUtils.isNotBlank(caller.getMobileNumber())
                     && !mobileNumber.trim().equals(caller.getMobileNumber().trim())) {
                 throw new CustomException(CommunityHallBookingConstants.CALLER_UNAUTHORIZED,
-                        "Citizen caller mobileNumber does not match authenticated user");
+                        CommunityHallBookingConstants.CITIZEN_MOBILE_MISMATCH_MESSAGE);
             }
             if (StringUtils.isNotBlank(applicantName) && StringUtils.isNotBlank(caller.getName())
                     && !normalizeName(applicantName).equals(normalizeName(caller.getName()))) {
                 throw new CustomException(CommunityHallBookingConstants.CALLER_UNAUTHORIZED,
-                        "Citizen caller name does not match authenticated user");
+                        CommunityHallBookingConstants.CITIZEN_NAME_MISMATCH_MESSAGE);
             }
             return caller.getUuid();
         }
@@ -99,7 +100,7 @@ public class UserIdentityResolutionService {
                             requestInfo, Collections.singleton(trimmedUuid), lookupTenant);
                     if (!resolved.containsKey(trimmedUuid)) {
                         throw new CustomException(CommunityHallBookingConstants.CALLER_UNAUTHORIZED,
-                                "Provided userUuid does not exist in egov-user");
+                                CommunityHallBookingConstants.EMPLOYEE_USER_UUID_NOT_FOUND_MESSAGE);
                     }
                 }
                 return trimmedUuid;
@@ -107,7 +108,8 @@ public class UserIdentityResolutionService {
             return null;
         }
 
-        throw new CustomException(CommunityHallBookingConstants.CALLER_UNAUTHORIZED, "Unsupported caller type");
+        throw new CustomException(CommunityHallBookingConstants.CALLER_UNAUTHORIZED,
+                CommunityHallBookingConstants.UNSUPPORTED_CALLER_TYPE_MESSAGE);
     }
 
     private void validateEmployeeOnBehalfRole(List<Role> callerRoles) {
@@ -128,7 +130,7 @@ public class UserIdentityResolutionService {
                 .anyMatch(allowedRoles::contains);
         if (!hasAllowedRole) {
             throw new CustomException(CommunityHallBookingConstants.CALLER_UNAUTHORIZED,
-                    "Employee does not have permission to create booking on behalf of citizen");
+                    CommunityHallBookingConstants.EMPLOYEE_ON_BEHALF_UNAUTHORIZED_MESSAGE);
         }
     }
 
@@ -147,7 +149,7 @@ public class UserIdentityResolutionService {
         }
         if (!autoCreateFlag || userInput == null || StringUtils.isBlank(userInput.getMobileNumber())) {
             throw new CustomException(CommunityHallBookingConstants.USER_UUID_REQUIRED,
-                    "userUuid is required when autoCreateUser is disabled or user details are missing");
+                    CommunityHallBookingConstants.USER_UUID_REQUIRED_MESSAGE);
         }
 
         String stateTenantId = toStateTenant(tenantId);
@@ -186,7 +188,7 @@ public class UserIdentityResolutionService {
         if (response == null || CollectionUtils.isEmpty(response.getUser())
                 || StringUtils.isBlank(response.getUser().get(0).getUuid())) {
             throw new CustomException(CommunityHallBookingConstants.USER_CREATE_FAILED,
-                    "Failed to create citizen user in egov-user");
+                    CommunityHallBookingConstants.USER_CREATE_FAILED_MESSAGE);
         }
         return response.getUser().get(0).getUuid();
     }
@@ -232,7 +234,7 @@ public class UserIdentityResolutionService {
             if (response == null || CollectionUtils.isEmpty(response.getAddress())
                     || response.getAddress().get(0).getId() == null) {
                 throw new CustomException(CommunityHallBookingConstants.ADDRESS_CREATE_FAILED,
-                        "Failed to create citizen address in egov-user");
+                        CommunityHallBookingConstants.ADDRESS_CREATE_FAILED_MESSAGE);
             }
             return response.getAddress().get(0).getId();
         } catch (ServiceCallException ex) {
@@ -344,7 +346,7 @@ public class UserIdentityResolutionService {
         List<AddressV2> addresses = searchAddresses(requestInfo, addressId, userUuid, toStateTenant(tenantId), null);
         if (CollectionUtils.isEmpty(addresses)) {
             throw new CustomException(CommunityHallBookingConstants.ADDRESS_OWNERSHIP_ERROR,
-                    "Provided addressId does not belong to the resolved userUuid");
+                    CommunityHallBookingConstants.ADDRESS_OWNERSHIP_ERROR_MESSAGE);
         }
     }
 
@@ -442,7 +444,7 @@ public class UserIdentityResolutionService {
         }
         log.warn("User mobile number matched existing record(s) in egov-user but name did not match");
         throw new CustomException(CommunityHallBookingConstants.USER_NAME_CONFLICT,
-                "Existing user found for mobile number with a different name");
+                CommunityHallBookingConstants.USER_NAME_CONFLICT_MESSAGE);
     }
 
     private void addUserDefaultFields(String mobileNumber, String stateTenantId, UserV2 user) {

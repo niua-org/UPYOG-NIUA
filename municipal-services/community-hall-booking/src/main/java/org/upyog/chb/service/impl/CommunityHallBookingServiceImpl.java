@@ -183,7 +183,7 @@ public class CommunityHallBookingServiceImpl implements CommunityHallBookingServ
 				|| (StringUtils.isBlank(bookingSearchCriteria.getBookingNo())
 						&& CollectionUtils.isEmpty(bookingSearchCriteria.getBookingIds()))) {
 			throw new CustomException(CommunityHallBookingConstants.INVALID_SEARCH,
-					"bookingNo or bookingIds is required for detail search");
+					CommunityHallBookingConstants.DETAIL_SEARCH_CRITERIA_REQUIRED_MESSAGE);
 		}
 		bookingSearchCriteria = scopeCriteriaForCaller(bookingSearchCriteria, info);
 

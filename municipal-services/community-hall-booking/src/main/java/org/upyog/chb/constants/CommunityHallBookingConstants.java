@@ -183,16 +183,38 @@ public class CommunityHallBookingConstants {
 	
 	public static final String MESSAGE_TEXT = "MESSAGE_TEXT";
 
-	// egov-user v2 & address resolution constants (aligned with ewaste-services)
+	// egov-user v2 & address resolution constants
 	public static final String ADDRESS_TYPE_OTHER = "OTHER";
 	public static final String ADDRESS_STATUS_ACTIVE = "active";
 	public static final String ADDRESS_STATUS_INACTIVE = "inactive";
 	public static final String DUPLICATE_ADDRESS_CODE = "DUPLICATE_ADDRESS";
 	public static final String CALLER_UNAUTHORIZED = "CHB_CALLER_UNAUTHORIZED";
+	public static final String CALLER_USER_INFO_REQUIRED_MESSAGE = "Caller userInfo is required";
+	public static final String CITIZEN_USER_UUID_MISMATCH_MESSAGE =
+			"Citizen caller cannot create booking for another userUuid";
+	public static final String CITIZEN_MOBILE_MISMATCH_MESSAGE =
+			"Citizen caller mobileNumber does not match authenticated user";
+	public static final String CITIZEN_NAME_MISMATCH_MESSAGE =
+			"Citizen caller name does not match authenticated user";
+	public static final String EMPLOYEE_USER_UUID_NOT_FOUND_MESSAGE =
+			"Provided userUuid does not exist in egov-user";
+	public static final String EMPLOYEE_ON_BEHALF_UNAUTHORIZED_MESSAGE =
+			"Employee does not have permission to create booking on behalf of citizen";
+	public static final String UNSUPPORTED_CALLER_TYPE_MESSAGE = "Unsupported caller type";
 	public static final String USER_UUID_REQUIRED = "CHB_USER_UUID_REQUIRED";
+	public static final String USER_UUID_REQUIRED_MESSAGE =
+			"userUuid is required when autoCreateUser is disabled or user details are missing";
 	public static final String USER_CREATE_FAILED = "CHB_USER_CREATE_FAILED";
+	public static final String USER_CREATE_FAILED_MESSAGE = "Failed to create citizen user in egov-user";
 	public static final String USER_NAME_CONFLICT = "CHB_USER_NAME_CONFLICT";
+	public static final String USER_NAME_CONFLICT_MESSAGE =
+			"Existing user found for mobile number with a different name";
 	public static final String ADDRESS_CREATE_FAILED = "CHB_ADDRESS_CREATE_FAILED";
+	public static final String ADDRESS_CREATE_FAILED_MESSAGE = "Failed to create citizen address in egov-user";
 	public static final String ADDRESS_OWNERSHIP_ERROR = "CHB_ADDRESS_OWNERSHIP_ERROR";
+	public static final String ADDRESS_OWNERSHIP_ERROR_MESSAGE =
+			"Provided addressId does not belong to the resolved userUuid";
+	public static final String DETAIL_SEARCH_CRITERIA_REQUIRED_MESSAGE =
+			"bookingNo or bookingIds is required for detail search";
 
 }
