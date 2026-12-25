@@ -3,57 +3,34 @@ import {
   CardSubHeader,
   CardSectionHeader,
   Header,
-  LinkButton,
+  // LinkButton,
   Loader,
   Row,
   StatusTable,
   MultiLink,
-  PopUp,
+  // PopUp,
   Toast,
-  SubmitBar,
-  CardHeader,
+  // SubmitBar,
+  // CardHeader,
 } from "@nudmcdgnpm/digit-ui-react-components";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { format } from "date-fns";
+// import { format } from "date-fns";
 
-import { useParams, Link,  } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import CHBWFApplicationTimeline from "../../pageComponents/CHBWFApplicationTimeline";
 import CHBDocument from "../../pageComponents/CHBDocument";
 import ApplicationTable from "../../components/inbox/ApplicationTable";
-import { pdfDownloadLink, downloadCHBAcknowledgement } from "../../utils";
+import { downloadCHBAcknowledgement } from "../../utils";
+// import { pdfDownloadLink } from "../../utils";
 
 import get from "lodash/get";
-import { size } from "lodash";
+// import { size } from "lodash";
 
 
 /**
-
- * This component is responsible for rendering a feedback popup for citizens in the CHB module.
- * It allows users to provide feedback on their application experience or service received.
- * 
- * Features:
- * - Displays a popup with a feedback form.
- * - Allows users to rate their experience and provide additional comments.
- * - Submits the feedback data to the backend for processing.
- * 
- * Props:
- * - `isOpen`: Boolean indicating whether the popup is open or closed.
- * - `onClose`: Callback function triggered when the popup is closed.
- * - `onSubmit`: Callback function triggered when the feedback form is submitted.
- * - `applicationId`: The ID of the application for which feedback is being provided.
- * 
- * Hooks:
- * - `useTranslation`: Provides the `t` function for internationalization.
- * 
- * Logic:
- * - Displays a rating component for users to rate their experience.
- * - Includes a text area for users to provide additional comments.
- * - Validates the feedback form before submission.
- * - Calls the `onSubmit` callback with the feedback data when the form is submitted.
- * 
- * Returns:
- * - A popup component containing the feedback form, with options to submit or close the popup.
+ * Displays a citizen's booking, documents, refund information, and workflow history.
+ * @returns {React.ReactElement} The booking details page or its loading state.
  */
 const CHBApplicationDetails = () => {
   const { t } = useTranslation();
@@ -61,7 +38,8 @@ const CHBApplicationDetails = () => {
   const { acknowledgementIds, tenantId } = useParams();
   const [acknowldgementData, setAcknowldgementData] = useState([]);
   const [showOptions, setShowOptions] = useState(false);
-  const [popup, setpopup] = useState(false);
+  // Feedback popup is currently disabled below.
+  // const [popup, setpopup] = useState(false);
   const [showToast, setShowToast] = useState(null);
   // const tenantId = Digit.ULBService.getCurrentTenantId();
   const { data: storeData } = Digit.Hooks.useStore.getInitData();
@@ -228,12 +206,13 @@ const CHBApplicationDetails = () => {
     window.open(fileStore[fileStoreId], "_blank");
   }
 
-  const handleDownload = async (document, tenantid) => {
-    let tenantId = tenantid ? tenantid : tenantId;
-    const res = await Digit.UploadServices.Filefetch([document?.fileStoreId], tenantId);
-    let documentLink = pdfDownloadLink(res.data, document?.fileStoreId);
-    window.open(documentLink, "_blank");
-  };
+  // Document links are rendered by CHBDocument.
+  // const handleDownload = async (document, tenantid) => {
+  //   let tenantId = tenantid ? tenantid : tenantId;
+  //   const res = await Digit.UploadServices.Filefetch([document?.fileStoreId], tenantId);
+  //   let documentLink = pdfDownloadLink(res.data, document?.fileStoreId);
+  //   window.open(documentLink, "_blank");
+  // };
 
   let dowloadOptions = [];
 
@@ -309,19 +288,20 @@ const CHBApplicationDetails = () => {
   )) || [];
   return (
     <React.Fragment>
-      <div>
-        <div className="cardHeaderWithOptions chb-card-header-max-width">
-          <Header className="chb-citizen-header">{t("CHB_BOOKING_DETAILS")}</Header>
+      <div className="chb-citizen-booking-details">
+        <div className="chb-booking-details-heading">
+          <div role="heading" aria-level={1}><Header>{t("CHB_BOOKING_DETAILS")}</Header></div>
           {dowloadOptions && dowloadOptions.length > 0 && (
             <MultiLink
-              className="multilinkWrapper"
+              className="chb-booking-details-download"
+              showOptions={setShowOptions}
               onHeadClick={() => setShowOptions(!showOptions)}
               displayOptions={showOptions}
               options={dowloadOptions}
             />
           )}
         </div>
-        <Card>
+        <Card className="chb-booking-details-card">
           {(isRefundInProgress || refundStatus || isRefunded) && (
             <div className="chb-refund-status-banner" style={refundBannerStyle}>
               {t("CHB_REFUND_STATUS") || "Refund Status"} &mdash; {refundStatus || (isRefunded ? "REFUNDED" : "")}
@@ -370,16 +350,18 @@ const CHBApplicationDetails = () => {
             <Row className="border-none" label={t("CHB_ACCOUNT_HOLDER_NAME")} text={chb_details?.applicantDetail?.accountHolderName || t("CS_NA")} />
           </StatusTable>
           <CardSubHeader className="chb-subheader-lg">{t("SLOT_DETAILS")}</CardSubHeader>
-          <ApplicationTable
-            t={t}
-            data={slotlistRows}
-            columns={columns}
-            getCellProps={(cellInfo) => ({
-              className: "chb-table-cell",
-            })}
-            isPaginationRequired={false}
-            totalRecords={slotlistRows.length}
-          />
+          <div className="chb-booking-details-slots">
+            <ApplicationTable
+              t={t}
+              data={slotlistRows}
+              columns={columns}
+              getCellProps={(cellInfo) => ({
+                className: "chb-table-cell",
+              })}
+              isPaginationRequired={false}
+              totalRecords={slotlistRows.length}
+            />
+          </div>
           <CardSubHeader className="chb-subheader-lg">{t("CHB_DOCUMENTS_DETAILS")}</CardSubHeader>
           <StatusTable>
             <Card className="chb-doc-card">

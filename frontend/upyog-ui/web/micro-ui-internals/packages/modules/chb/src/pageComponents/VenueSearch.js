@@ -1,5 +1,5 @@
 import React, {useEffect, useState} from "react";
-import { Card, CardLabel, Dropdown, Toast, InfoIcon, SectionAccordion, SearchIconSvg } from "@nudmcdgnpm/digit-ui-react-components";
+import { SubmitBar, Card, CardLabel, CardSectionHeader, CardText, Dropdown, Header, Toast, InfoIcon, SectionAccordion, SearchIconSvg } from "@nudmcdgnpm/digit-ui-react-components";
 import BookingPopup from "../components/BookingPopup";
 import VenueDetails from "../components/VenueDetails";
 import DateRangeFilter from "../components/DateRangeFilter";
@@ -303,8 +303,8 @@ const VenueSearch = ({ t, config, onSelect, userType, formData }) => {
 
     return(
     <React.Fragment>
-        <h1>Search Venue</h1>
-        <p className="chb-flow-intro">Find an available community hall and choose a date for your booking.</p>
+        <div role="heading" aria-level={1}><Header>{t("CHB_SEARCH_VENUE_TITLE")}</Header></div>
+        <CardText className="chb-flow-intro">{t("CHB_SEARCH_VENUE_INTRO")}</CardText>
         {/* Venue & Availability shares the panel styling and stays open. */}
         <SectionAccordion
           collapsible={false}
@@ -312,8 +312,8 @@ const VenueSearch = ({ t, config, onSelect, userType, formData }) => {
           headerClassName="chb-flow-card-heading chb-flow-actions chb-venue-availability-heading"
           aria-labelledby="chb-venue-availability"
           summary={<>
-            <h2 id="chb-venue-availability">Venue &amp; Availability</h2>
-            <small>Fields marked * are mandatory</small>
+            <div className="chb-venue-section-heading" role="heading" aria-level={2}><CardSectionHeader id="chb-venue-availability">{t("CHB_VENUE_AVAILABILITY")}</CardSectionHeader></div>
+            <small>{t("CHB_FIELDS_MANDATORY")}</small>
           </>}
         >
           <div className="chb-flow-panel">
@@ -402,8 +402,8 @@ const VenueSearch = ({ t, config, onSelect, userType, formData }) => {
         </SectionAccordion>
         {/* Display the results heading only after a search response. */}
         {showTable && <>
-          <div className="chb-flow-actions chb-flow-results"><h2>Available Bookings</h2>
-            <small>{data.filter((row) => row.status.props.children === "Available").length} available dates</small>
+          <div className="chb-flow-actions chb-flow-results"><div className="chb-venue-section-heading" role="heading" aria-level={2}><CardSectionHeader>{t("CHB_AVAILABLE_BOOKINGS")}</CardSectionHeader></div>
+            <small>{t("CHB_AVAILABLE_DATE_COUNT", { count: data.filter((row) => row.isAvailable).length })}</small>
           </div>
           {/* Keep the original bookings table, including booked rows, whenever the service returns results. */}
           {data.length ? <>
@@ -423,13 +423,21 @@ const VenueSearch = ({ t, config, onSelect, userType, formData }) => {
               <button type="button" className="chb-flow-primary" onClick={handleBookClick} disabled={!bookingSlotDetails.length}>{t("VENUE_BOOK")}</button>
             </div>
             {/* Reserve the empty state for a response with zero rows. */}
-          </> : <section className="chb-flow-card chb-flow-empty">
+          </> : <Card className="chb-flow-card chb-flow-empty">
             <span className="chb-flow-number" aria-hidden="true">×</span>
-            <h2>No Availability For Your Selected Dates &amp; Slot</h2>
-            <p>Try another date or time slot.</p>
-            <button type="button" className="chb-flow-primary" onClick={() => dateControl.current?.querySelector(".select")?.click()}>Change Date</button>
-            <button type="button" onClick={() => slotControl.current?.querySelector("input, button, [tabindex]")?.focus()}>Change Slot</button>
-          </section>}
+            <div className="chb-venue-section-heading" role="heading" aria-level={2}><CardSectionHeader>{t("CHB_NO_AVAILABILITY")}</CardSectionHeader></div>
+            <p>{t("CHB_TRY_ANOTHER_DATE_OR_SLOT")}</p>
+            <SubmitBar
+              className="chb-flow-primary"
+              onSubmit={() => dateControl.current?.querySelector(".select")?.click()}
+              label={t("CHB_CHANGE_DATE")}
+            />
+            <SubmitBar
+              className="chb-flow-button"
+              onSubmit={() => slotControl.current?.querySelector("input, button, [tabindex]")?.focus()}
+              label={t("CHB_CHANGE_SLOT")}
+            />
+          </Card>}
         </>}
             {showToast && (
                 <Toast

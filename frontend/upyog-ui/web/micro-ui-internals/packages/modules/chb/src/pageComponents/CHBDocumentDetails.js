@@ -1,55 +1,23 @@
 import CHBSectionForm from "../components/CHBSectionForm";
 import React, { useEffect, useState } from "react";
-import { CardLabel, Dropdown, UploadFile, Toast, Loader, LabelFieldPair,Card,CardSubHeader,CardLabelDesc} from "@nudmcdgnpm/digit-ui-react-components";
-import ChbCancellationPolicy from "../components/ChbCancellationPolicy";
-import Timeline from "../components/CHBTimeline";
-import { TimerValues } from "../components/TimerValues";
+import { CardLabel, Dropdown, UploadFile, Toast, Loader, LabelFieldPair} from "@nudmcdgnpm/digit-ui-react-components";
+// import ChbCancellationPolicy from "../components/ChbCancellationPolicy";
+// import Timeline from "../components/CHBTimeline";
+// import { TimerValues } from "../components/TimerValues";
 
 
 /**
- * CHBDocumentDetails Component
- * 
- * This component is responsible for rendering and managing the document details form for the CHB module.
- * It allows users to upload and manage required documents, such as identity proofs or other supporting files.
- * 
- * Props:
- * - `t`: Translation function for internationalization.
- * - `config`: Configuration object for the form step.
- * - `onSelect`: Callback function triggered when the form step is completed.
- * - `userType`: Type of the user (e.g., employee or citizen).
- * - `formData`: Existing form data to prefill the fields.
- * - `setError`: Function to set form-level errors.
- * - `clearErrors`: Function to clear form-level errors.
- * - `formState`: Current state of the form.
- * - `value`: Default value for the form fields.
- * 
- * State Variables:
- * - `documents`: State variable to manage the list of uploaded documents.
- * - `error`: State variable to manage error messages related to document uploads.
- * - `enableSubmit`: Boolean to enable or disable the submit button.
- * - `checkRequiredFields`: Boolean to check if all required fields are filled.
- * 
- * Hooks:
- * - `Digit.Hooks.chb.useChbDocumentsMDMS`: Custom hook to fetch the list of required documents from MDMS.
- * 
- * Logic:
- * - Fetches the list of required documents based on the state ID and module name.
- * - Allows users to upload documents and manage the list of uploaded files.
- * - Validates required fields and enables/disables the submit button accordingly.
- * - Handles the submission of the document details form by updating the form data with the uploaded documents.
- * 
- * Functions:
- * - `handleSubmit`: Prepares the document data and triggers the `onSelect` callback to proceed to the next step.
- * - `onSkip`: Skips the current step and triggers the `onSelect` callback.
- * - `onAdd`: Placeholder function for adding additional logic (currently empty).
- * 
- * Effects:
- * - Uses the configured document groups to determine whether uploads are complete.
- * 
- * Returns:
- * - A form step component that allows users to upload and manage documents, with validation and error handling.
+ * Renders the supporting document fields in the Booking Details accordion.
+ * @param {Object} props Section form props.
+ * @param {function(string): string} props.t Translates field labels.
+ * @param {Object} props.config Section configuration containing the draft key.
+ * @param {Function} props.onSelect Sends submitted section values to the booking wizard.
+ * @param {string} [props.userType] Selects the role-specific submission format.
+ * @param {Object} props.formData Saved booking draft used to prefill the section.
+ * @param {Object} [props.value] Selected venue and reused booking data. Defaults to formData.slotlist.
+ * @returns {React.ReactElement} The embedded section form.
  */
-const CHBDocumentDetails = ({ embedded = false, t, config, onSelect, userType, formData, setError: setFormError, clearErrors: clearFormErrors, formState,value=formData.slotlist}) => {
+const CHBDocumentDetails = ({ t, config, onSelect, userType, formData, setError: setFormError, clearErrors: clearFormErrors, formState,value=formData.slotlist}) => {
   const tenantId = Digit.ULBService.getStateId();
   const [documents, setDocuments] = useState(formData?.documents?.documents || value?.existingDataSet?.documents?.documents  || []);
   const [error, setError] = useState(null);
@@ -67,7 +35,8 @@ const CHBDocumentDetails = ({ embedded = false, t, config, onSelect, userType, f
     documentStep = { ...document, documents: documents };
     onSelect(config.key, documentStep);
   };
-  const onSkip = () => onSelect();
+  // The accordion is validated with the other sections, so the standalone Skip action is inactive.
+  // const onSkip = () => onSelect();
   function onAdd() {}
 
   const documentGroups = data?.CHB?.Documents || [];
@@ -77,23 +46,25 @@ const CHBDocumentDetails = ({ embedded = false, t, config, onSelect, userType, f
   );
   // Compute readiness from current uploads so removing a required file immediately blocks review.
   const isIncomplete = documents.length === 0 || missingRequiredDocument;
-  const DocumentGuidance = embedded ? "p" : CardLabelDesc;
+  // Standalone guidance used CardLabelDesc. The accordion uses paragraph styling.
+  // const DocumentGuidance = CardLabelDesc;
 
-  const formatSlotDetails = (slots) => {
-    const sortedSlots = slots.sort((a, b) => new Date(a.bookingDate) - new Date(b.bookingDate));
-    const firstDate = sortedSlots[0]?.bookingDate;
-    const lastDate = sortedSlots[sortedSlots.length - 1]?.bookingDate;
-    if(firstDate===lastDate){
-      return `${sortedSlots[0]?.name} (${firstDate})`;
-    }
-    else{
-    return `${sortedSlots[0]?.name} (${firstDate} - ${lastDate})`;
-    }
-  };
+  // Date summary used by the inactive standalone header.
+  // const formatSlotDetails = (slots) => {
+  //   const sortedSlots = slots.sort((a, b) => new Date(a.bookingDate) - new Date(b.bookingDate));
+  //   const firstDate = sortedSlots[0]?.bookingDate;
+  //   const lastDate = sortedSlots[sortedSlots.length - 1]?.bookingDate;
+  //   if(firstDate===lastDate){
+  //     return `${sortedSlots[0]?.name} (${firstDate})`;
+  //   }
+  //   else{
+  //   return `${sortedSlots[0]?.name} (${firstDate} - ${lastDate})`;
+  //   }
+  // };
 
   return (
     <div>
-      {/* Only the standalone upload screen owns its timeline and reservation header. */}
+      {/* Standalone header is inactive. The wizard supplies the timeline, reservation timer, and policy.
       {!embedded && <>
 <Timeline currentStep={5} />
       <Card>
@@ -108,15 +79,13 @@ const CHBDocumentDetails = ({ embedded = false, t, config, onSelect, userType, f
         <ChbCancellationPolicy slotDetail={value?.bookingSlotDetails} SlotSearchData={value}/>
       </Card>
       </>}
+      */}
       {!isLoading ? (
-        <CHBSectionForm embedded={embedded} t={t} config={config} onSelect={handleSubmit} onSkip={onSkip} isDisabled={isIncomplete} onAdd={onAdd}>
-          {embedded ? (
+        <CHBSectionForm embedded t={t} config={config} onSelect={handleSubmit} isDisabled={isIncomplete} onAdd={onAdd}>
             <h3 className="chb-documents-heading">{t("CHB_PROOF_OF_DOCUMENTS")}</h3>
-          ) : (
-            <CardSubHeader>{t("CHB_PROOF_OF_DOCUMENTS")}</CardSubHeader>
-          )}
-          <DocumentGuidance className="chb-document-proof-list">{t("CHB_UPLOAD_RESTRICTIONS_TYPES")}</DocumentGuidance>
-          <DocumentGuidance className="chb-document-file-guidance">{t("CHB_UPLOAD_RESTRICTIONS_SIZE")}</DocumentGuidance>
+            {/* Standalone heading retained for reference. <CardSubHeader>{t("CHB_PROOF_OF_DOCUMENTS")}</CardSubHeader> */}
+          <p className="chb-document-proof-list">{t("CHB_UPLOAD_RESTRICTIONS_TYPES")}</p>
+          <p className="chb-document-file-guidance">{t("CHB_UPLOAD_RESTRICTIONS_SIZE")}</p>
           {/* Render each configured upload group directly with its own document code. */}
           {documentGroups.map((document) => (
             <CHBSelectDocument key={document.code} document={document} t={t} setError={setError}

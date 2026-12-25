@@ -1,47 +1,27 @@
 import CHBSectionForm from "../components/CHBSectionForm";
 import React, { useEffect, useState } from "react";
-import { TextInput, CardLabel, MobileNumber, Card,CardSubHeader } from "@nudmcdgnpm/digit-ui-react-components";
-import { useLocation } from "react-router-dom";
-import Timeline from "../components/CHBTimeline";
-import ChbCancellationPolicy from "../components/ChbCancellationPolicy";
-import { TimerValues } from "../components/TimerValues";
+import { TextInput, CardLabel, MobileNumber } from "@nudmcdgnpm/digit-ui-react-components";
+
+// Standalone screen imports are inactive. The booking wizard owns the timeline, timer, and policy.
+// import { Card, CardSubHeader } from "@nudmcdgnpm/digit-ui-react-components";
+// import Timeline from "../components/CHBTimeline";
+// import ChbCancellationPolicy from "../components/ChbCancellationPolicy";
+// import { TimerValues } from "../components/TimerValues";
 
 
 /**
- * CHBCitizenDetails Component
- * 
- * This component is responsible for rendering the citizen details form for the CHB module.
- * It allows users to input and manage personal information such as name, email ID, mobile number, and alternate mobile number.
- * 
- * Props:
- * - `t`: Translation function for internationalization.
- * - `config`: Configuration object for the form step.
- * - `onSelect`: Callback function triggered when the form step is completed.
- * - `userType`: Type of the user (e.g., employee or citizen).
- * - `formData`: Existing form data to prefill the fields.
- * - `value`: Default value for the form fields.
- * 
- * State Variables:
- * - `applicantName`: State variable to manage the applicant's name.
- * - `emailId`: State variable to manage the applicant's email ID.
- * - `mobileNumber`: State variable to manage the applicant's mobile number.
- * - `alternateNumber`: State variable to manage the applicant's alternate mobile number.
- * 
- * Functions:
- * - `setOwnerName`: Updates the `applicantName` state after removing non-alphabetic characters.
- * - `setOwnerEmail`: Updates the `emailId` state with the entered email.
- * - `setMobileNo`: Updates the `mobileNumber` state with the entered mobile number.
- * 
- * Other Variables:
- * - `url`: The current URL path.
- * - `index`: The last character of the current URL, used to determine the index of the owner in the form data.
- * - `validation`: An object to store validation rules (currently empty).
- * - `user`: The current user's information fetched from the Digit User Service.
+ * Renders the applicant contact fields in the Booking Details accordion.
+ * @param {Object} props Section form props.
+ * @param {function(string): string} props.t Translates field labels.
+ * @param {Object} props.config Section configuration containing the draft key.
+ * @param {Function} props.onSelect Sends submitted section values to the booking wizard.
+ * @param {string} [props.userType] Selects the role-specific submission format.
+ * @param {Object} props.formData Saved booking draft used to prefill the section.
+ * @param {Object} [props.value] Selected venue and reused booking data. Defaults to formData.slotlist.
+ * @returns {React.ReactElement} The embedded section form.
  */
-// The embedded mode places the existing contact fields in the wizard grid and uses the parent Review action.
 const CHBCitizenDetails
- = ({ embedded = false, t, config, onSelect, userType, formData,value=formData.slotlist}) => {
-  const { pathname: url } = useLocation();
+ = ({ t, config, onSelect, userType, formData,value=formData.slotlist}) => {
   let index =window.location.href.charAt(window.location.href.length - 1);
   
   let validation = {};
@@ -86,7 +66,8 @@ const CHBCitizenDetails
 
   };
 
-  const onSkip = () => onSelect();
+  // The standalone FormStep exposed Skip. The wizard validates the accordion with the other sections.
+  // const onSkip = () => onSelect();
 
   
   
@@ -97,23 +78,24 @@ const CHBCitizenDetails
     }
   }, []);
 
-  const formatSlotDetails = (slots) => {
-    const sortedSlots = slots.sort((a, b) => new Date(a.bookingDate) - new Date(b.bookingDate));
-    const firstDate = sortedSlots[0]?.bookingDate;
-    const lastDate = sortedSlots[sortedSlots.length - 1]?.bookingDate;
-    if(firstDate===lastDate){
-      return `${sortedSlots[0]?.name} (${firstDate})`;
-    }
-    else{
-    return `${sortedSlots[0]?.name} (${firstDate} - ${lastDate})`;
-    }
-  };
+  // Date summary for the inactive standalone header.
+  // const formatSlotDetails = (slots) => {
+  // const sortedSlots = slots.sort((a, b) => new Date(a.bookingDate) - new Date(b.bookingDate));
+  // const firstDate = sortedSlots[0]?.bookingDate;
+  // const lastDate = sortedSlots[sortedSlots.length - 1]?.bookingDate;
+  // if(firstDate===lastDate){
+  // return `${sortedSlots[0]?.name} (${firstDate})`;
+  // }
+  // else{
+  // return `${sortedSlots[0]?.name} (${firstDate} - ${lastDate})`;
+  // }
+  // };
 
   return (
    
     <React.Fragment>
       
-    {/* Keep step headers and reservation controls on the standalone form path. */}
+    {/* Standalone header retained for reference. The wizard now displays these controls outside the accordion.
     {!embedded && <>
 {
       window.location.href.includes("/citizen") ?
@@ -132,15 +114,15 @@ const CHBCitizenDetails
         <ChbCancellationPolicy slotDetail={value?.bookingSlotDetails} SlotSearchData={value}/>
       </Card>
       </>}
-    <CHBSectionForm embedded={embedded}
+    */}
+    <CHBSectionForm embedded
       config={config}
       onSelect={goNext}
-      onSkip={onSkip}
       t={t}
       isDisabled={!applicantName || !mobileNumber || !emailId}
     >
       
-      <div className={embedded ? "chb-detail-fields" : undefined}>
+      <div className="chb-detail-fields">
 
         <div>
         {/* The applicant name and primary mobile share the first row. */}

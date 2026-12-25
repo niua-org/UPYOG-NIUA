@@ -1,4 +1,4 @@
-import { ArrowDown, BackButton, SectionAccordion, TickMark } from "@nudmcdgnpm/digit-ui-react-components";
+import { ArrowDown, BackButton, CardText, Header, SectionAccordion, SubmitBar, TickMark } from "@nudmcdgnpm/digit-ui-react-components";
 import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
@@ -10,8 +10,17 @@ import CHBRequiredDoc from "../../../pageComponents/CHBRequiredDoc";
 import BookingSidebar from "./BookingSidebar";
 
 const bookingHome = "/upyog-ui/citizen/chb/bookHall";
+/** @param {string} [route="searchvenue"] Route relative to the booking wizard. @returns {string} Booking URL. */
 const bookingPath = (route = "searchvenue") => `${bookingHome}/${route}`;
 
+/**
+ * Enables the review action once every embedded section reports readiness.
+ * @param {Object} props Action props.
+ * @param {React.RefObject} props.sectionsRef Container of the section forms.
+ * @param {Function} props.onReview Validates and saves the sections.
+ * @param {string} props.label Translated button label.
+ * @returns {React.ReactElement} The review action.
+ */
 function ReviewApplicationButton({ sectionsRef, onReview, label }) {
   const [canReview, setCanReview] = useState(false);
 
@@ -57,7 +66,18 @@ function ReviewApplicationButton({ sectionsRef, onReview, label }) {
   );
 }
 
-function BookingDetails({ params, update, navigate, t, desktopTimer }) {
+/**
+ * Collects and validates the booking accordion forms before Summary.
+ * @param {Object} props Booking Details props.
+ * @param {Object} props.params Saved draft used to prefill the fields.
+ * @param {Function} props.update Saves the collected values to the draft.
+ * @param {Function} props.navigate Routes the user back to venue search.
+ * @param {Function} props.onNext Advances after validation succeeds.
+ * @param {function(string): string} props.t Translates labels and instructions.
+ * @param {React.ReactNode} props.desktopTimer Reservation timer for desktop layouts.
+ * @returns {React.ReactElement} The Booking Details screen.
+ */
+function BookingDetails({ params, update, navigate, onNext, t, desktopTimer }) {
   const container = useRef(null);
   const capture = useRef(null);
   const [message, setMessage] = useState(null);
@@ -88,13 +108,17 @@ function BookingDetails({ params, update, navigate, t, desktopTimer }) {
       return;
     }
 
+    // Save validated sections before opening Summary and retain the selected slot and reservation.
     update({ ...params, ...collected });
-    navigate(bookingPath("check"));
+    onNext();
   }
 
   return <>
     <div className="chb-flow-actions chb-flow-heading">
-      <div><h1>Community Hall Booking</h1><p>Complete your details and upload the required documents.</p></div>
+      <div>
+        <div role="heading" aria-level={1}><Header>{t("COMMUNITY_HALL_BOOKING")}</Header></div>
+        <CardText>{t("CHB_BOOKING_DETAILS_INTRO")}</CardText>
+      </div>
       {desktopTimer}
     </div>
     {message && <div role="alert" className="chb-flow-notice chb-flow-error">{message}</div>}
@@ -114,6 +138,7 @@ function BookingDetails({ params, update, navigate, t, desktopTimer }) {
                 <span className="chb-accordion-arrow" aria-hidden="true"><ArrowDown /></span>
               </>}
             >
+              {/* Remounted forms prefill from the saved draft. During review, merge each form's submitted values into its existing section. */}
               <Component embedded t={t} config={{ key }} formData={params}
                 onSelect={(field, data) => { if (capture.current) capture.current[field] = { ...params[field], ...data }; }} />
             </SectionAccordion>
@@ -126,11 +151,16 @@ function BookingDetails({ params, update, navigate, t, desktopTimer }) {
   </>;
 }
 
+/**
+ * Coordinates the citizen booking routes, session draft, and submission.
+ * @returns {React.ReactElement} The booking wizard.
+ */
 export default function CHBCreate() {
   const queryClient = useQueryClient();
   const { t } = useTranslation();
   const { pathname, state, search, key: locationKey } = useLocation();
   const navigate = useNavigate();
+  // Keep the draft in session storage so it survives route changes and reloads in this tab.
   const [params, setParams, clearParams] = Digit.Hooks.useSessionStorage("CHB_CREATE", {});
   const tenantId = Digit.ULBService.getCitizenCurrentTenant(true) || Digit.ULBService.getCurrentTenantId();
   const mutation = Digit.Hooks.chb.useChbCreateAPI(tenantId);
@@ -141,6 +171,17 @@ export default function CHBCreate() {
   const leaf = pathname.replace(/\/$/, "").split("/").pop();
   // Derive the active step from the URL so browser navigation updates the indicator.
   const step = bookingSteps.findIndex(({ route }) => route === leaf);
+  // Forward transitions use the screen's configured destination. Accordion child routes still identify edit targets.
+  const nextStep = bookingSteps[step]?.nextStep;
+  /**
+   * Advances to the configured step or the action's original destination.
+   * @param {string} fallbackRoute Destination used when nextStep is absent or null.
+   * @param {Object} [options] Router navigation options.
+   * @returns {void}
+   */
+  const goToNextStep = (fallbackRoute, options) => {
+    navigate(bookingPath(nextStep ?? fallbackRoute), options);
+  };
   const hasVenue = !!params.slotlist?.bookingSlotDetails?.length;
   const [compactTimer, setCompactTimer] = useState(() => window.matchMedia("(max-width: 1024px)").matches);
   useEffect(() => {
@@ -182,14 +223,15 @@ export default function CHBCreate() {
       onSuccess: () => {
         clearParams();
         queryClient.invalidateQueries({ queryKey: ["CHB_CREATE"] });
-        navigate(bookingPath("acknowledgement"), { replace: true });
+        goToNextStep("acknowledgement", { replace: true });
       },
-      onError: () => navigate(bookingPath("acknowledgement"), { replace: true }),
+      onError: () => goToNextStep("acknowledgement", { replace: true }),
     });
   }
 
   const searchScreen = (
     <VenueSearch key={locationKey} t={t} config={{ key: "slotlist" }} formData={returningFromDocuments ? params : undefined} onSelect={(key, value) => {
+      // Start a draft with the selected reservation and copy eligible sections when reusing a booking.
       const next = { [key]: value };
       if (value.existingDataSet && typeof value.existingDataSet === "object") {
         bookingSections.forEach((section) => {
@@ -198,7 +240,7 @@ export default function CHBCreate() {
       }
       // Both booking-popup choices enter Required Documents with the selected slot reservation.
       setParams(next);
-      navigate(bookingPath("info"));
+      goToNextStep("info");
     }} />
   );
 
@@ -225,20 +267,18 @@ export default function CHBCreate() {
         <Route index element={<Navigate to={bookingPath() + search} state={state} replace />} />
         <Route path="searchvenue" element={searchScreen} />
         {/* Booking Details requires a venue selected through Search Venue. */}
-        <Route path="booking-details" element={hasVenue ? <BookingDetails params={params} t={t} update={setParams} navigate={navigate} desktopTimer={desktopTimer} />
+        <Route path="booking-details" element={hasVenue ? <BookingDetails params={params} t={t} update={setParams} navigate={navigate} onNext={() => goToNextStep("check")} desktopTimer={desktopTimer} />
           : <Navigate to={bookingPath()} replace />} />
         {/* Older section links open the matching panel within Booking Details. */}
         {bookingSections.map(({ route }) => <Route key={route} path={route}
           element={<Navigate to={bookingPath(`booking-details?section=${route}`)} replace />} />)}
         {/* The reservation countdown starts on Required Documents, after the booking popup. */}
         <Route path="info" element={hasVenue ?
-          <CHBRequiredDoc showTimer={!compactTimer} t={t} formData={params} onSelect={() => {
-            navigate(bookingPath("booking-details"));
-          }} /> : <Navigate to={bookingPath() + search} state={state} replace />
+          <CHBRequiredDoc showTimer={!compactTimer} t={t} formData={params} onSelect={() => goToNextStep("booking-details")} /> : <Navigate to={bookingPath() + search} state={state} replace />
         } />
-        {/* Summary requires submitted values for every booking section. */}
+        {/* Summary reads the saved draft. Change reopens the selected accordion with those same saved values. */}
         <Route path="check" element={hasVenue && bookingSections.every(({ key }) => params[key]) ?
-          <CheckPage embedded value={params} desktopTimer={desktopTimer} onSubmit={submit} onEdit={(route) => navigate(bookingPath(`booking-details?section=${route}`))}
+          <CheckPage value={params} desktopTimer={desktopTimer} onSubmit={submit} onEdit={(route) => navigate(bookingPath(`booking-details?section=${route}`))}
             onBack={() => navigate(bookingPath())} pending={mutation.isPending} />
           : <Navigate to={bookingPath("booking-details")} replace />} />
         {/* Show an outcome only when a submission has been attempted in this flow. */}

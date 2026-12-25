@@ -1,39 +1,25 @@
 import CHBSectionForm from "../components/CHBSectionForm";
 import React, { useEffect, useState } from "react";
-import { TextInput, CardLabel, Card,CardSubHeader,Toast } from "@nudmcdgnpm/digit-ui-react-components";
+import { TextInput, CardLabel,Toast } from "@nudmcdgnpm/digit-ui-react-components";
 import { useLocation } from "react-router-dom";
-import Timeline from "../components/CHBTimeline";
-import ChbCancellationPolicy from "../components/ChbCancellationPolicy";
-import { TimerValues } from "../components/TimerValues";
+// import Timeline from "../components/CHBTimeline";
+// import ChbCancellationPolicy from "../components/ChbCancellationPolicy";
+// import { TimerValues } from "../components/TimerValues";
 
 
 /**
- * CHBBankDetails Component
- * 
- * This component is responsible for rendering the bank details form for the CHB module.
- * It allows users to input and manage bank-related information such as account number, IFSC code, bank name, branch name, and account holder name.
- * 
- * Props:
- * - `t`: Translation function for internationalization.
- * - `config`: Configuration object for the form step.
- * - `onSelect`: Callback function triggered when the form step is completed.
- * - `userType`: Type of the user (e.g., employee or citizen).
- * - `formData`: Existing form data to prefill the fields.
- * - `ownerIndex`: Index of the owner in the form data.
- * - `searchParams`: Parameters for searching or filtering data.
- * - `value`: Default value for the form fields.
- * 
- * State Variables:
- * - `accountNumber`, `confirmAccountNumber`, `ifscCode`, `bankName`, `bankBranchName`, `accountHolderName`: State variables to manage bank details fields.
- * - `showToast`: State to manage the visibility of toast notifications.
- * 
- * Effects:
- * - Automatically fetches bank name and branch name based on the entered IFSC code.
+ * Renders the refund bank account fields in the Booking Details accordion.
+ * @param {Object} props Section form props.
+ * @param {function(string): string} props.t Translates field labels.
+ * @param {Object} props.config Section configuration containing the draft key.
+ * @param {Function} props.onSelect Sends submitted section values to the booking wizard.
+ * @param {string} [props.userType] Selects the role-specific submission format.
+ * @param {Object} props.formData Saved booking draft used to prefill the section.
+ * @param {Object} [props.value] Selected venue and reused booking data. Defaults to formData.slotlist.
+ * @returns {React.ReactElement} The embedded section form.
  */
-
-// Embedded bank details require matching account numbers before enabling Review. Standalone submission still reports the mismatch.
 const CHBBankDetails 
- = ({ embedded = false, t, config, onSelect, userType, formData, ownerIndex,searchParams,value=formData.slotlist}) => {
+ = ({ t, config, onSelect, userType, formData, ownerIndex,searchParams,value=formData.slotlist}) => {
   const { pathname: url } = useLocation();
 
   let index =window.location.href.charAt(window.location.href.length - 1);
@@ -135,7 +121,8 @@ const CHBBankDetails
 
   };
 
-  const onSkip = () => onSelect();
+  // The accordion is validated with the other sections, so the standalone Skip action is inactive.
+  // const onSkip = () => onSelect();
 
   
   useEffect(() => {
@@ -153,23 +140,24 @@ const CHBBankDetails
       goNext();
     }
   }, []);
-  const formatSlotDetails = (slots) => {
-    const sortedSlots = slots.sort((a, b) => new Date(a.bookingDate) - new Date(b.bookingDate));
-    const firstDate = sortedSlots[0]?.bookingDate;
-    const lastDate = sortedSlots[sortedSlots.length - 1]?.bookingDate;
-    if(firstDate===lastDate){
-      return `${sortedSlots[0]?.name} (${firstDate})`;
-    }
-    else{
-    return `${sortedSlots[0]?.name} (${firstDate} - ${lastDate})`;
-    }
-  };
+  // Date summary used by the inactive standalone header.
+  // const formatSlotDetails = (slots) => {
+  //   const sortedSlots = slots.sort((a, b) => new Date(a.bookingDate) - new Date(b.bookingDate));
+  //   const firstDate = sortedSlots[0]?.bookingDate;
+  //   const lastDate = sortedSlots[sortedSlots.length - 1]?.bookingDate;
+  //   if(firstDate===lastDate){
+  //     return `${sortedSlots[0]?.name} (${firstDate})`;
+  //   }
+  //   else{
+  //   return `${sortedSlots[0]?.name} (${firstDate} - ${lastDate})`;
+  //   }
+  // };
 
   return (
    
     <React.Fragment>
       
-    {/* Keep step headers and reservation controls on the standalone form path. */}
+    {/* Standalone header is inactive. The wizard supplies the timeline, reservation timer, and policy.
     {!embedded && <>
 {
       window.location.href.includes("/citizen") ?
@@ -188,23 +176,21 @@ const CHBBankDetails
         <ChbCancellationPolicy slotDetail={value?.bookingSlotDetails} SlotSearchData={value}/>
       </Card>
       </>}
+      */}
   
-    <CHBSectionForm embedded={embedded}
+    <CHBSectionForm embedded
       config={config}
       onSelect={goNext}
-      onSkip={onSkip}
+
       t={t}
-      isDisabled={!accountNumber || !confirmAccountNumber || !ifscCode || !bankName || !bankBranchName || !accountHolderName || (embedded && accountNumber !== confirmAccountNumber) }
+      isDisabled={!accountNumber || !confirmAccountNumber || !ifscCode || !bankName || !bankBranchName || !accountHolderName || accountNumber !== confirmAccountNumber }
     >
       
-      <div className={embedded ? "chb-detail-fields" : undefined}>
+      <div className="chb-detail-fields">
         {/* Keep the refund heading above both bank-detail columns. */}
         <div className="chb-flow-wide">
-          {embedded ? (
             <h3 className="chb-bank-refund-heading">{t("CHB_BANK_DETAILS_FOR_REFUND")}</h3>
-          ) : (
-            <CardSubHeader>{t("CHB_BANK_DETAILS_FOR_REFUND")}</CardSubHeader>
-          )}
+            {/* Standalone heading retained for reference. <CardSubHeader>{t("CHB_BANK_DETAILS_FOR_REFUND")}</CardSubHeader> */}
         </div>
         <div>
         {/* The account number sits beside its confirmation so both are visible together. */}
@@ -228,7 +214,6 @@ const CHBBankDetails
             type: "text",
             title: t("CHB_INVALID_ACCOUNT_NUMBER"),
           })}
-       
          
         />
         </div>
@@ -255,7 +240,6 @@ const CHBBankDetails
             type: "text",
             title: t("CHB_INVALID_CONFIRM_ACCOUNT_NUMBER"),
           })}
-       
          
         />
         </div>
@@ -336,7 +320,6 @@ const CHBBankDetails
             type: "text",
             title: t("CHB_INVALID_ACCOUNT_HOLDER_NAME"),
           })}
-       
          
         />
         </div>

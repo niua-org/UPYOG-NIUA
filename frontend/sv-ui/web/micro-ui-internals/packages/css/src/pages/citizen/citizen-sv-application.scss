@@ -359,7 +359,7 @@
   border-radius: 8px 8px 0 0;
   background: var(--sv-flow-heading, #f8f0f3);
 
-  h1 {
+  h1, .h1 {
     margin: 0;
     font-size: clamp(22px, 3vw, 28px);
     font-weight: 500;
@@ -370,7 +370,11 @@
 .sv-application-documents-panel {
   padding: 21px 22px;
 
-  p {
+  strong, .strong {
+    font-weight: 700;
+  }
+
+  p, .p {
     margin: 0;
   }
 
@@ -409,21 +413,29 @@
   flex-wrap: wrap;
   gap: 12px;
 
-  small {
+  small, .small {
     color: var(--sv-flow-muted);
     font-size: 12px;
   }
 
-  button {
+  button, .submit-bar {
     min-height: 44px;
     padding: 9px 16px;
     border: 1px solid var(--sv-flow-accent);
     border-radius: 6px;
-    background: var(--sv-flow-accent);
+    background: var(--sv-flow-accent) !important;
     color: var(--sv-flow-surface);
     font: inherit;
     font-weight: 650;
     cursor: pointer;
+    width: auto;
+    box-shadow: none;
+
+    header {
+      line-height: 1 !important;
+      height: auto !important;
+      font-weight: normal;
+    }
   }
 }
 
@@ -1233,12 +1245,8 @@ body:has(.sv-citizen-map-overlay) .pac-container {
     list-style: none;
   }
 
-  button {
-    width: 100%;
-    padding: 10px 12px;
-    border-radius: 4px;
-    color: var(--sv-flow-accent);
-    text-align: start;
+  > .sv-review-card:is(.card, .employeeCard) {
+    margin: 0 !important;
 
     &:hover, &:focus-visible {
       background: var(--sv-flow-subtle);
@@ -2096,21 +2104,35 @@ body:has(.sv-citizen-map-overlay) .pac-container {
     padding: clamp(14px, 2vw, 22px);
   }
 
-  .sv-review-facts {
+  .sv-review-facts > :is(.data-table, .employee-data-table) {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 14px 24px;
 
-    dt {
-      color: var(--sv-flow-muted);
-      font-size: 14px;
-    }
+    > .row {
+      display: block;
+      min-width: 0;
+      margin: 0;
+      padding: 0;
+      border: 0;
 
-    dd {
-      margin-top: 4px;
-      font-weight: 500;
-      line-height: 1.45;
-      overflow-wrap: anywhere;
+      > h2 {
+        width: auto;
+        color: var(--sv-flow-muted);
+        font-size: 14px;
+        font-weight: inherit;
+        line-height: inherit;
+      }
+
+      > .value {
+        width: auto;
+        margin-top: 4px;
+        font-size: inherit;
+        font-weight: 500;
+        line-height: 1.45;
+        word-break: normal;
+        overflow-wrap: anywhere;
+      }
     }
 
     a {
@@ -2131,7 +2153,7 @@ body:has(.sv-citizen-map-overlay) .pac-container {
       font-weight: 700;
     }
 
-    dl + dl {
+    .sv-review-facts + .sv-review-facts {
       padding-top: 10px;
       border-top: 1px solid var(--sv-flow-border);
     }
@@ -2314,9 +2336,16 @@ body:has(.sv-citizen-map-overlay) .pac-container {
   }
 }
 
-.sv-citizen-navbar .sv-citizen-menu-toggle {
-  display: none;
+.sv-citizen-navbar {
+  .sv-citizen-menu-toggle {
+    display: none;
+  }
+
+  .employee-select-wrap {
+    margin-bottom: 0;
+  }
 }
+
 
 @media (max-width: 1199px), (max-width: 1366px) and (pointer: coarse) {
   .RightMostTopBarOptions {
