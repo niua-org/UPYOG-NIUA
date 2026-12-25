@@ -89,8 +89,6 @@ class CommunityHallBookingServiceImplBookingFlowTest {
 
 		lenient().doNothing().when(hallBookingValidator).validateCreate(any(), any(),any());
 		lenient().doNothing().when(enrichmentService).enrichCreateBookingRequest(any());
-		when(encryptionService.encryptObject(any(VenueBookingRequest.class)))
-				.thenReturn(request.getVenueBookingApplication());
 		when(demandService.createDemand(request, true)).thenReturn(Collections.emptyList());
 
 		var result = bookingService.createBooking(request);

@@ -67,6 +67,14 @@ public class VenueBookingDetail {
 	private String purposeDescription;
 	
 	private String receiptNo;
+
+	private String userUuid;
+
+	private Long addressId;
+
+	private String alternateMobileNo;
+
+	private Object additionalInfo;
 	
 	private String permissionLetterFilestoreId;
 	

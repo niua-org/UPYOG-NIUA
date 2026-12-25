@@ -1,12 +1,19 @@
 package org.upyog.chb.service;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import org.apache.commons.lang3.StringUtils;
 import org.egov.common.contract.request.RequestInfo;
+import org.egov.tracer.model.CustomException;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestTemplate;
+import org.upyog.chb.config.CommunityHallBookingConfiguration;
 import org.upyog.chb.constants.CommunityHallBookingConstants;
 import org.upyog.chb.util.EncryptionDecryptionUtil;
 import org.upyog.chb.web.models.ApplicantDetail;
@@ -20,9 +27,60 @@ import lombok.extern.slf4j.Slf4j;
 public class CHBEncryptionService {
 
 	private final EncryptionDecryptionUtil encryptionDecryptionUtil;
+	private final RestTemplate restTemplate;
+	private final CommunityHallBookingConfiguration config;
 
-	public CHBEncryptionService(EncryptionDecryptionUtil encryptionDecryptionUtil) {
+	public CHBEncryptionService(EncryptionDecryptionUtil encryptionDecryptionUtil,
+			RestTemplate restTemplate,
+			CommunityHallBookingConfiguration config) {
 		this.encryptionDecryptionUtil = encryptionDecryptionUtil;
+		this.restTemplate = restTemplate;
+		this.config = config;
+	}
+
+	@SuppressWarnings("unchecked")
+	public String encrypt(String value, String tenantId) {
+		if (StringUtils.isBlank(value)) {
+			return null;
+		}
+		String effectiveTenant = StringUtils.isNotBlank(config.getStateLevelTenantId())
+				? config.getStateLevelTenantId()
+				: tenantId;
+		Map<String, Object> encReq = new LinkedHashMap<>();
+		encReq.put("tenantId", effectiveTenant);
+		encReq.put("type", "Normal");
+		encReq.put("value", value);
+
+		Map<String, Object> body = new LinkedHashMap<>();
+		body.put("encryptionRequests", Collections.singletonList(encReq));
+
+		StringBuilder uri = new StringBuilder(config.getEncHost()).append(config.getEncEncryptEndpoint());
+		List<?> list = restTemplate.postForObject(uri.toString(), body, List.class);
+		if (list != null && !list.isEmpty() && list.get(0) instanceof String cipher) {
+			return cipher;
+		}
+		throw new CustomException("CHB_ENCRYPTION_FAILED", "Unexpected response from egov-enc-service");
+	}
+
+	@SuppressWarnings("unchecked")
+	public List<String> decryptBatch(List<String> cipherTexts) {
+		if (cipherTexts == null || cipherTexts.isEmpty()) {
+			return Collections.emptyList();
+		}
+		try {
+			StringBuilder uri = new StringBuilder(config.getEncHost()).append(config.getEncDecryptEndpoint());
+			List<?> list = restTemplate.postForObject(uri.toString(), cipherTexts, List.class);
+			if (list != null && list.size() == cipherTexts.size()) {
+				List<String> result = new ArrayList<>(list.size());
+				for (Object item : list) {
+					result.add(item instanceof String plain ? plain : null);
+				}
+				return result;
+			}
+		} catch (Exception ex) {
+			log.warn("Failed to batch-decrypt sensitive fields: {}", ex.getMessage());
+		}
+		return Collections.nCopies(cipherTexts.size(), null);
 	}
 
 	public VenueBookingDetail encryptObject(VenueBookingRequest bookingRequest) {

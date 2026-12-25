@@ -86,6 +86,16 @@ public interface CommunityHallBookingService {
 	List<VenueBookingDetail> getBookingDetails(VenueBookingSearchCriteria bookingSearchCriteria, RequestInfo info);
 
 	/**
+	 * Retrieves full booking details (including address and decrypted applicant/bank details)
+	 * for a specific {@code bookingNo} or {@code bookingIds}.
+	 *
+	 * @param bookingSearchCriteria criteria containing {@code bookingNo} or {@code bookingIds}
+	 * @param info                  request metadata and user details
+	 * @return matching detailed booking records
+	 */
+	List<VenueBookingDetail> getBookingDetailsFull(VenueBookingSearchCriteria bookingSearchCriteria, RequestInfo info);
+
+	/**
 	 * Updates an existing booking based on the provided request and payment details.
 	 *
 	 * @param communityHallsBookingRequest booking request containing updated data

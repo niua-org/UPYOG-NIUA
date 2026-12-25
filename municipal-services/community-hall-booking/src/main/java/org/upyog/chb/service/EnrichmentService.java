@@ -2,6 +2,7 @@ package org.upyog.chb.service;
 
 import java.util.List;
 
+import org.apache.commons.lang3.StringUtils;
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.tracer.model.CustomException;
 import org.springframework.stereotype.Service;
@@ -9,6 +10,10 @@ import org.springframework.util.CollectionUtils;
 import org.upyog.chb.config.CommunityHallBookingConfiguration;
 import org.upyog.chb.enums.BookingStatusEnum;
 import org.upyog.chb.repository.IdGenRepository;
+import org.upyog.chb.user.mapper.UserAddressMapper;
+import org.upyog.chb.user.model.AddressV2;
+import org.upyog.chb.user.model.UserV2;
+import org.upyog.chb.user.service.UserIdentityResolutionService;
 import org.upyog.chb.util.CommunityHallBookingUtil;
 import org.upyog.chb.web.models.AuditDetails;
 import org.upyog.chb.web.models.VenueBookingDetail;
@@ -23,10 +28,17 @@ public class EnrichmentService {
 
 	private final CommunityHallBookingConfiguration config;
 	private final IdGenRepository idGenRepository;
+	private final UserIdentityResolutionService userIdentityResolutionService;
+	private final UserAddressMapper userAddressMapper;
 
-	public EnrichmentService(CommunityHallBookingConfiguration config, IdGenRepository idGenRepository) {
+	public EnrichmentService(CommunityHallBookingConfiguration config,
+			IdGenRepository idGenRepository,
+			UserIdentityResolutionService userIdentityResolutionService,
+			UserAddressMapper userAddressMapper) {
 		this.config = config;
 		this.idGenRepository = idGenRepository;
+		this.userIdentityResolutionService = userIdentityResolutionService;
+		this.userAddressMapper = userAddressMapper;
 	}
 
 	public void enrichCreateBookingRequest(VenueBookingRequest bookingRequest) {
@@ -36,6 +48,45 @@ public class EnrichmentService {
 		VenueBookingDetail bookingDetail = bookingRequest.getVenueBookingApplication();
 		RequestInfo requestInfo = bookingRequest.getRequestInfo();
 		AuditDetails auditDetails = CommunityHallBookingUtil.getAuditDetails(requestInfo.getUserInfo().getUuid(), true);
+
+		// Validate caller authorization and resolve/create userUuid and addressId in egov-user
+		String mobileNumber = bookingDetail.getApplicantDetail() != null
+				? bookingDetail.getApplicantDetail().getApplicantMobileNo() : null;
+		String applicantName = bookingDetail.getApplicantDetail() != null
+				? bookingDetail.getApplicantDetail().getApplicantName() : null;
+		String authorizedUuid = userIdentityResolutionService.validateCallerAuthorization(
+				requestInfo, bookingDetail.getUserUuid(), mobileNumber, applicantName, bookingDetail.getTenantId());
+
+		UserV2 userInput = userAddressMapper.toUserInput(bookingDetail.getApplicantDetail());
+		AddressV2 addressInput = userAddressMapper.toAddressV2Input(bookingDetail.getAddress(), bookingDetail.getTenantId());
+		String resolvedUserUuid = userIdentityResolutionService.resolveOrCreateUserUuid(
+				requestInfo,
+				authorizedUuid,
+				userInput,
+				addressInput,
+				bookingDetail.getTenantId(),
+				config.isUserAutoCreate());
+		bookingDetail.setUserUuid(resolvedUserUuid);
+
+		Long existingAddressId = bookingDetail.getAddressId();
+		if (existingAddressId == null && bookingDetail.getAddress() != null
+				&& StringUtils.isNumeric(bookingDetail.getAddress().getAddressId())) {
+			existingAddressId = Long.parseLong(bookingDetail.getAddress().getAddressId());
+		}
+		Long resolvedAddressId = userIdentityResolutionService.resolveOrCreateAddressId(
+				requestInfo,
+				existingAddressId,
+				resolvedUserUuid,
+				addressInput,
+				bookingDetail.getTenantId(),
+				config.isAddressAutoCreate());
+		bookingDetail.setAddressId(resolvedAddressId);
+
+		if (bookingDetail.getApplicantDetail() != null
+				&& StringUtils.isNotBlank(bookingDetail.getApplicantDetail().getApplicantAlternateMobileNo())
+				&& StringUtils.isBlank(bookingDetail.getAlternateMobileNo())) {
+			bookingDetail.setAlternateMobileNo(bookingDetail.getApplicantDetail().getApplicantAlternateMobileNo());
+		}
 		
 		bookingDetail.setAuditDetails(auditDetails);
 		bookingDetail.setBookingId(bookingId);
@@ -56,13 +107,17 @@ public class EnrichmentService {
 		});
 
 
-		bookingDetail.getApplicantDetail().setBookingId(bookingId);
-		bookingDetail.getApplicantDetail().setApplicantDetailId(CommunityHallBookingUtil.getRandonUUID());
-		bookingDetail.getApplicantDetail().setAuditDetails(auditDetails);
+		if (bookingDetail.getApplicantDetail() != null) {
+			bookingDetail.getApplicantDetail().setBookingId(bookingId);
+			bookingDetail.getApplicantDetail().setApplicantDetailId(CommunityHallBookingUtil.getRandonUUID());
+			bookingDetail.getApplicantDetail().setAuditDetails(auditDetails);
+		}
 	
-		
-		bookingDetail.getAddress().setAddressId(CommunityHallBookingUtil.getRandonUUID());
-		bookingDetail.getAddress().setApplicantDetailId(bookingDetail.getApplicantDetail().getApplicantDetailId());
+		if (bookingDetail.getAddress() != null) {
+			bookingDetail.getAddress().setAddressId(resolvedAddressId != null
+					? String.valueOf(resolvedAddressId)
+					: CommunityHallBookingUtil.getRandonUUID());
+		}
 
 		List<String> customIds = getIdList(requestInfo, bookingDetail.getTenantId(),
 				config.getCommunityHallBookingIdKey(), config.getCommunityHallBookingIdFromat(), 1);

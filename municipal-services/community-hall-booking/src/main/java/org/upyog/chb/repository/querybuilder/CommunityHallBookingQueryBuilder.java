@@ -51,16 +51,12 @@ public class CommunityHallBookingQueryBuilder {
 	private static final String DATE_CAST = " ?::DATE ";
 
 	private static final String BOOKING_DETAILS_QUERY = """
-			SELECT ecbd.booking_id, booking_no, payment_date, application_date, tenant_id, venue_code,venue_type,
-			booking_status, special_category, purpose, purpose_description, receipt_no, ecbd.createdby, ecbd.createdtime,
-			ecbd.lastmodifiedby, ecbd.lastmodifiedtime,ecbd.permission_letter_filestore_id, ecbd.payment_receipt_filestore_id,
-			appl.applicant_detail_id, applicant_name, applicant_email_id, applicant_mobile_no,
-			applicant_alternate_mobile_no, account_no, ifsc_code, bank_name, bank_branch_name,
-			account_holder_name, address_id, door_no, house_no, address_line_1,
-			landmark, city, city_code, pincode, street_name, locality, locality_code
-			FROM public.eg_chb_booking_detail ecbd
-			join public.eg_chb_applicant_detail appl on ecbd.booking_id = appl.booking_id
-			join public.eg_chb_address_detail addr on appl.applicant_detail_id = addr.applicant_detail_id """;
+			SELECT ecbd.booking_id, booking_no, payment_date, application_date, tenant_id, venue_code, venue_type,
+			booking_status, special_category, purpose, purpose_description, receipt_no,
+			ecbd.user_uuid, ecbd.address_id, ecbd.alternate_mobile_no, ecbd.additional_info,
+			ecbd.createdby, ecbd.createdtime, ecbd.lastmodifiedby, ecbd.lastmodifiedtime,
+			ecbd.permission_letter_filestore_id, ecbd.payment_receipt_filestore_id
+			FROM public.eg_chb_booking_detail ecbd """;
 
 	private static final String SLOT_DETAILS_QUERY =
 			"select * from public.eg_chb_slot_detail where booking_id in (";
@@ -83,7 +79,6 @@ public class CommunityHallBookingQueryBuilder {
 	private static final String BOOKING_DETAILS_COUNT_QUERY = """
 			SELECT count(ecbd.booking_id)
 			FROM public.eg_chb_booking_detail ecbd
-			join public.eg_chb_applicant_detail appl on ecbd.booking_id = appl.booking_id
 			""";
 
 	public static final String PAYMENT_TIMER_INSERT_QUERY = "INSERT INTO eg_chb_payment_timer(booking_id, createdby, createdtime, status, booking_no, venue_code, unit_code, booking_date, tenant_id, lastmodifiedby, lastmodifiedtime,start_time , end_time) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? , ? ,?);";
@@ -165,7 +160,7 @@ public class CommunityHallBookingQueryBuilder {
 		appendBookingNoFilter(criteria, builder, preparedStmtList);
 		appendStatusFilter(criteria, builder, preparedStmtList);
 		appendVenueCodeFilter(criteria, builder, preparedStmtList);
-		appendMobileNumberFilter(criteria, builder, preparedStmtList);
+		appendUserUuidFilter(criteria, builder, preparedStmtList);
 		appendCreatedByFilter(criteria, builder, preparedStmtList);
 		appendBookingDateRangeFilter(criteria, builder, preparedStmtList);
 		appendVenueTypeFilter(criteria,builder,preparedStmtList);
@@ -244,16 +239,19 @@ public class CommunityHallBookingQueryBuilder {
 		preparedStmtList.add(criteria.getVenueCode());
 	}
 
-	private void appendMobileNumberFilter(VenueBookingSearchCriteria criteria, StringBuilder builder,
+	private void appendUserUuidFilter(VenueBookingSearchCriteria criteria, StringBuilder builder,
 			List<Object> preparedStmtList) {
-		String mobileNo = criteria.getMobileNumber();
-		if (mobileNo == null) {
-			return;
+		if (StringUtils.isNotBlank(criteria.getUserUuid())) {
+			addClauseIfRequired(preparedStmtList, builder);
+			builder.append(" ecbd.user_uuid = ? ");
+			preparedStmtList.add(criteria.getUserUuid().trim());
 		}
-		List<String> mobileNos = Arrays.asList(mobileNo.split(","));
-		addClauseIfRequired(preparedStmtList, builder);
-		builder.append(" appl.applicant_mobile_no IN (").append(createQueryParams(mobileNos)).append(")");
-		addToPreparedStatement(preparedStmtList, mobileNos);
+		List<String> userUuids = criteria.getUserUuids();
+		if (!CollectionUtils.isEmpty(userUuids)) {
+			addClauseIfRequired(preparedStmtList, builder);
+			builder.append(" ecbd.user_uuid IN (").append(createQueryParams(userUuids)).append(")");
+			addToPreparedStatement(preparedStmtList, userUuids);
+		}
 	}
 
 	private void appendCreatedByFilter(VenueBookingSearchCriteria criteria, StringBuilder builder,
