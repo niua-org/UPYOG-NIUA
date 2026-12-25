@@ -37,7 +37,6 @@ public class AuthPreCheckFilter implements GlobalFilter, Ordered {
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
 
-        String authToken;
         String endPointPath = exchange.getRequest().getPath().value();
 
         if (applicationProperties.getOpenEndpointsWhitelist().contains(endPointPath)) {
