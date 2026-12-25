@@ -1,7 +1,14 @@
 package org.upyog.tp.web.models.notification;
 
-import lombok.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.ToString;
 
+/**
+ * SMS notification payload pairing a recipient mobile number with the rendered message text.
+ */
 @Getter
 @AllArgsConstructor
 @NoArgsConstructor

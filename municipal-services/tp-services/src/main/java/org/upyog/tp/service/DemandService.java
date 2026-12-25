@@ -25,6 +25,13 @@ public class DemandService {
     private final DemandRepository demandRepository;
     private final TreePruningConfiguration config;
 
+    /**
+     * Constructs a {@link DemandService} with required calculation, repository, and configuration dependencies.
+     *
+     * @param calculationService the fee calculation service
+     * @param demandRepository   the demand repository
+     * @param config             the tree pruning configuration
+     */
     public DemandService(CalculationService calculationService, DemandRepository demandRepository,
                          TreePruningConfiguration config) {
         this.calculationService = calculationService;
@@ -57,7 +64,14 @@ public class DemandService {
         return demandRepository.saveDemand(treePruningRequest.getRequestInfo(), Collections.singletonList(demand));
     }
 
+    /**
+     * Builds the demand payer {@link User}; falls back to tenant-only payer when {@code applicantDetail} is omitted on update.
+     */
     private User buildUser(ApplicantDetail applicantDetail, String tenantId) {
+        if (applicantDetail == null) {
+            // Profile-backed _update requests may omit applicantDetail; avoid NPE when building demand payer
+            return User.builder().tenantId(tenantId).build();
+        }
         return User.builder().name(applicantDetail.getName()).emailId(applicantDetail.getEmailId())
                 .mobileNumber(applicantDetail.getMobileNumber()).tenantId(tenantId).build();
     }

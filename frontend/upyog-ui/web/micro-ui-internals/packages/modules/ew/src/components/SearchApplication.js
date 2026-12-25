@@ -91,13 +91,6 @@ const EWSearchApplication = ({ tenantId, isLoading, t, onSubmit, onClear, data, 
         disableSortBy: true,
       },
       {
-        Header: t("EW_AMOUNT"), // Header for the "Amount" column
-        Cell: ({ row }) => {
-          return GetCell(`${row.original?.["calculatedAmount"]}`);
-        },
-        disableSortBy: true,
-      },
-      {
         Header: t("EW_STATUS"), // Header for the "Status" column
         Cell: ({ row }) => {
           return GetCell(t(`${row?.original?.["requestStatus"]}`));

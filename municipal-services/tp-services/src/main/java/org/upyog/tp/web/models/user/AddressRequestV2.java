@@ -43,6 +43,9 @@ public class AddressRequestV2 {
     @JsonProperty("userUuid")
     String userUuid;
 
+    @JsonProperty("uuid")
+    String uuid;
+
     @JsonProperty("addressId")
     String addressId;
 

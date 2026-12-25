@@ -15,7 +15,9 @@ import unittest
 from unittest.mock import patch
 import yaml
 
+from langchain_core.messages import HumanMessage
 from workflow.grievance import (
+    intent_and_ui_node,
     load_and_validate_grievance_config,
     router,
     error_node,
@@ -26,6 +28,14 @@ from workflow.grievance import (
 
 class TestGrievanceConfigLoader(unittest.TestCase):
     """Tests configuration loading, UTF-8 enforcement, and schema validation."""
+
+    @patch("workflow.grievance.execute_temporal_search")
+    def test_grievance_search_receives_config_and_extracts_filing_date(self, search):
+        intent_and_ui_node({"operation": "search", "messages": [HumanMessage(content="Show my complaints")]})
+        search.assert_called_once()
+        args = search.call_args.kwargs
+        self.assertIn("search_defaults", args["cfg"]["upyog"])
+        self.assertEqual(args["date_extractor"]({"createdTime": 1704067200000}), ["2024-01-01"])
 
     def test_actual_loader_loads_utf8_real_config(self):
         """Verify the loader successfully loads the real project config.yml."""

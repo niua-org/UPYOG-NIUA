@@ -45,7 +45,6 @@ import org.mockito.Captor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
 class WorkflowServiceTest {
@@ -85,9 +84,8 @@ class WorkflowServiceTest {
         lenient().when(config.getSaveTransitionTopic()).thenReturn(TRANSITION_TOPIC);
         StatusUpdateService statusUpdateService = new StatusUpdateService(producer, config);
         workflowService = new WorkflowService(config, transitionService, enrichmentService, workflowValidator,
-                statusUpdateService, workflowRepository, util, businessServiceRepository);
-        ReflectionTestUtils.setField(workflowService, "mdmsService", mdmsService);
-        ReflectionTestUtils.setField(workflowService, "businessMasterService", businessMasterService);
+                statusUpdateService, workflowRepository, util, businessServiceRepository, mdmsService,
+                businessMasterService);
     }
 
     @ParameterizedTest(name = "{0}")

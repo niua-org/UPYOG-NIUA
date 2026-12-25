@@ -24,7 +24,7 @@ import lombok.ToString;
 @AllArgsConstructor
 @NoArgsConstructor
 @Builder
-@ToString
+@ToString(of = {"applicantId", "bookingId"})
 public class ApplicantDetail   {
 
 	private String applicantId;

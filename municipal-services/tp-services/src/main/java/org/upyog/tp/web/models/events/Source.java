@@ -3,6 +3,9 @@ package org.upyog.tp.web.models.events;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
 
+/**
+ * Origin channel enum (webapp or mobileapp) for a user notification {@link Event}.
+ */
 public enum Source {
 	WEBAPP("WEBAPP"), MOBILEAPP("MOBILEAPP");
 

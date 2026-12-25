@@ -4,6 +4,9 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.Setter;
 
+/**
+ * Generic wrapper used by eGov persister to deserialize Kafka payloads.
+ */
 @AllArgsConstructor
 @Getter
 @Setter

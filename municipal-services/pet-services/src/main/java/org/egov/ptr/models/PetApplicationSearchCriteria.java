@@ -1,10 +1,12 @@
 package org.egov.ptr.models;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.*;
 
 import java.util.List;
 
+/** Search and pagination inputs for PET list and detail endpoints. */
 @Data
 @Getter
 @Setter
@@ -53,5 +55,29 @@ public class PetApplicationSearchCriteria {
 
 	@JsonProperty("applicationType")
 	private String applicationType = null;
+
+	@JsonProperty("offset")
+	private Integer offset;
+
+	@JsonProperty("limit")
+	private Integer limit;
+
+	/** Citizen uuids resolved from {@code mobileNumber}; set by the service and never read from the request. */
+	@JsonIgnore
+	private List<String> userUuids;
+
+	/** Limits results to applications owned by this citizen, including legacy mobile matches. */
+	@JsonIgnore
+	private String citizenOwnerUuid;
+
+	/** Authenticated citizen mobile for matching legacy rows without a user UUID. */
+	@JsonIgnore
+	private String citizenOwnerMobile;
+
+	@JsonIgnore
+	private boolean countCall;
+
+	@JsonIgnore
+	private boolean searchFiltersPrepared;
 
 }

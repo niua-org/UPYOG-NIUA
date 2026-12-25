@@ -178,11 +178,12 @@ public class UserUtil {
 
     /**
      * Determines whether the caller in {@code requestInfo} is the applicant.
-     * Requires {@code bookingUserUuid} to be present on every request, and for {@code CITIZEN}
-     * callers enforces that it matches {@code requestInfo.getUserInfo().getUuid()}.
+     * When {@code bookingUserUuid} is provided, {@code CITIZEN} callers must match
+     * {@code requestInfo.getUserInfo().getUuid()}. When omitted, {@code CITIZEN} callers
+     * default to their own UUID and {@code EMPLOYEE} callers are treated as on-behalf.
      *
      * @param requestInfo           The request metadata containing caller user info.
-     * @param bookingUserUuid       Target citizen UUID supplied on the booking detail.
+     * @param bookingUserUuid       Optional target citizen UUID supplied on the booking detail.
      * @param applicantMobileNumber Optional applicant mobile number from {@code applicantDetail}.
      * @return true if the caller is the applicant, false otherwise.
      */

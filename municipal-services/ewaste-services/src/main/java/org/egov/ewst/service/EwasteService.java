@@ -109,9 +109,18 @@ public class EwasteService {
 			}
 		}
 		producer.push(config.getCreateEwasteTopic(), ewasteRegistrationRequest);
+		boolean needsUserEnrichment = false;
 		for (EwasteApplication app : ewasteRegistrationRequest.getEwasteApplication()) {
 			app.setAlternateMobileNo(null);
 			app.setAdditionalInfo(null);
+			if (app.getApplicant() == null || app.getAddress() == null) {
+				needsUserEnrichment = true;
+			}
+		}
+		if (needsUserEnrichment && !ewasteRegistrationRequest.getEwasteApplication().isEmpty()) {
+			String tenantId = ewasteRegistrationRequest.getEwasteApplication().get(0).getTenantId();
+			enrichApplicationsWithUsers(ewasteRegistrationRequest.getRequestInfo(),
+					ewasteRegistrationRequest.getEwasteApplication(), tenantId, true);
 		}
 
 		return ewasteRegistrationRequest.getEwasteApplication();
@@ -149,7 +158,23 @@ public class EwasteService {
 		if (CollectionUtils.isEmpty(applications))
 			return new ArrayList<>();
 
-		enrichApplicationsWithUsers(requestInfo, applications, ewasteApplicationSearchCriteria.getTenantId(), false);
+		boolean hasLocalityFilter = !CollectionUtils.isEmpty(ewasteApplicationSearchCriteria.getLocality());
+		enrichApplicationsWithUsers(requestInfo, applications, ewasteApplicationSearchCriteria.getTenantId(),
+				hasLocalityFilter);
+		if (hasLocalityFilter) {
+			Set<String> targetLocalities = ewasteApplicationSearchCriteria.getLocality().stream()
+					.filter(StringUtils::isNotBlank)
+					.map(s -> s.replaceAll("[\\[\\]\"]", "").trim())
+					.filter(StringUtils::isNotBlank)
+					.collect(Collectors.toSet());
+			if (!targetLocalities.isEmpty()) {
+				applications = applications.stream()
+						.filter(app -> app.getAddress() != null
+								&& app.getAddress().getLocality() != null
+								&& targetLocalities.contains(app.getAddress().getLocality().getCode()))
+						.collect(Collectors.toList());
+			}
+		}
 		return applications.stream().map(this::toSummaryApplication).collect(Collectors.toList());
 	}
 

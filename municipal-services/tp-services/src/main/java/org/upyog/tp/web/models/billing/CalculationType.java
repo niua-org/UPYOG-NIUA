@@ -9,6 +9,9 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
 
+/**
+ * MDMS fee calculation rule defining rate, amount, and applicability for Tree Pruning.
+ */
 @Builder
 @AllArgsConstructor
 @NoArgsConstructor

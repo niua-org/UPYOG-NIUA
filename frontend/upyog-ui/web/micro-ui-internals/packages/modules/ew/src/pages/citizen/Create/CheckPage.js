@@ -6,6 +6,7 @@ import {
   CardText,
   CheckBox,
   LinkButton,
+  ProfileUpdateConsentModal,
   Row,
   StatusTable,
   SubmitBar,
@@ -13,7 +14,7 @@ import {
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { checkForNA, getFixedFilename } from "../../../utils";
+import { checkForNA, getFixedFilename, isApplicantDetailsModified } from "../../../utils";
 import Timeline from "../../../components/EWASTETimeline";
 import ApplicationTable from "../../../components/inbox/ApplicationTable";
 
@@ -44,11 +45,11 @@ const ActionButton = ({ jumpTo }) => {
  * @param {Object} props.value Form data containing address, owner, and product details
  * @returns {JSX.Element} Review page with form summary
  */
-const CheckPage = ({ onSubmit, value = {} }) => {
+const CheckPage = ({ onSubmit, value = {}, isSubmitting = false }) => {
   const { t } = useTranslation();
   const navigate = Digit.Hooks.useCustomNavigate();
 
-  const { address, ownerKey, ewdet } = value;
+  const { address, owner, ewdet } = value;
 
   /**
    * Configuration for product details table columns
@@ -74,8 +75,20 @@ const CheckPage = ({ onSubmit, value = {} }) => {
       })) || [];
 
   const [agree, setAgree] = useState(false);
+  const [showConsentModal, setShowConsentModal] = useState(false);
   const setdeclarationhandler = () => {
     setAgree(!agree);
+  };
+
+  const userInfo = Digit.UserService.getUser()?.info || {};
+  const isApplicantModified = isApplicantDetailsModified(owner, userInfo);
+
+  const handleSubmitClick = () => {
+    if (isApplicantModified) {
+      setShowConsentModal(true);
+    } else {
+      onSubmit({ updateProfileConsent: false });
+    }
   };
   return (
     <React.Fragment>
@@ -121,17 +134,22 @@ const CheckPage = ({ onSubmit, value = {} }) => {
           <StatusTable>
             <Row
               label={t("EWASTE_APPLICANT_NAME")}
-              text={`${t(checkForNA(ownerKey?.applicantName))}`}
+              text={`${t(checkForNA(owner?.applicantName))}`}
               actionButton={<ActionButton jumpTo={`${`/upyog-ui/citizen/ew/raiseRequest/owner-details`}`} />}
             />
             <Row
               label={t("EWASTE_MOBILE_NUMBER")}
-              text={`${t(checkForNA(ownerKey?.mobileNumber))}`}
+              text={`${t(checkForNA(owner?.mobileNumber))}`}
+              actionButton={<ActionButton jumpTo={`${`/upyog-ui/citizen/ew/raiseRequest/owner-details`}`} />}
+            />
+            <Row
+              label={t("EWASTE_ALT_MOBILE_NUMBER")}
+              text={`${t(checkForNA(owner?.alternateNumber))}`}
               actionButton={<ActionButton jumpTo={`${`/upyog-ui/citizen/ew/raiseRequest/owner-details`}`} />}
             />
             <Row
               label={t("EWASTE_EMAIL_ID")}
-              text={`${t(checkForNA(ownerKey?.emailId))}`}
+              text={`${t(checkForNA(owner?.emailId))}`}
               actionButton={<ActionButton jumpTo={`${`/upyog-ui/citizen/ew/raiseRequest/owner-details`}`} />}
             />
           </StatusTable>
@@ -142,44 +160,54 @@ const CheckPage = ({ onSubmit, value = {} }) => {
           <br />
           <StatusTable>
             <Row
-              label={t("EWASTE_SEARCH_PINCODE")}
-              text={`${t(checkForNA(address?.pincode))}`}
-              actionButton={<ActionButton jumpTo={`${`/upyog-ui/citizen/ew/raiseRequest/pincode`}`} />}
+              label={t("EWASTE_SEARCH_HOUSE_NO")}
+              text={`${t(checkForNA(address?.houseNo))}`}
+              actionButton={<ActionButton jumpTo={`${`/upyog-ui/citizen/ew/raiseRequest/address`}`} />}
             />
             <Row
-              label={t("EWASTE_SEARCH_CITY")}
-              text={`${t(checkForNA(address?.city?.name))}`}
+              label={t("EWASTE_SEARCH_HOUSE_NAME")}
+              text={`${t(checkForNA(address?.houseName))}`}
               actionButton={<ActionButton jumpTo={`${`/upyog-ui/citizen/ew/raiseRequest/address`}`} />}
             />
             <Row
               label={t("EWASTE_SEARCH_STREET_NAME")}
-              text={`${t(checkForNA(address?.street))}`}
-              actionButton={<ActionButton jumpTo={`${`/upyog-ui/citizen/ew/raiseRequest/street`}`} />}
-            />
-            <Row
-              label={t("EWASTE_SEARCH_HOUSE_NO")}
-              text={`${t(checkForNA(address?.doorNo))}`}
-              actionButton={<ActionButton jumpTo={`${`/upyog-ui/citizen/ew/raiseRequest/street`}`} />}
-            />
-            <Row
-              label={t("EWASTE_SEARCH_HOUSE_NAME")}
-              text={`${t(checkForNA(address?.buildingName))}`}
-              actionButton={<ActionButton jumpTo={`${`/upyog-ui/citizen/ew/raiseRequest/street`}`} />}
+              text={`${t(checkForNA(address?.streetName))}`}
+              actionButton={<ActionButton jumpTo={`${`/upyog-ui/citizen/ew/raiseRequest/address`}`} />}
             />
             <Row
               label={t("EWASTE_SEARCH_ADDRESS_LINE1")}
               text={`${t(checkForNA(address?.addressLine1))}`}
-              actionButton={<ActionButton jumpTo={`${`/upyog-ui/citizen/ew/raiseRequest/street`}`} />}
+              actionButton={<ActionButton jumpTo={`${`/upyog-ui/citizen/ew/raiseRequest/address`}`} />}
             />
             <Row
               label={t("EWASTE_SEARCH_ADDRESS_LINE2")}
               text={`${t(checkForNA(address?.addressLine2))}`}
-              actionButton={<ActionButton jumpTo={`${`/upyog-ui/citizen/ew/raiseRequest/street`}`} />}
+              actionButton={<ActionButton jumpTo={`${`/upyog-ui/citizen/ew/raiseRequest/address`}`} />}
+            />
+            <Row
+              label={t("EWASTE_SEARCH_CITY")}
+              text={`${t(checkForNA(address?.city?.city?.name))}`}
+              actionButton={<ActionButton jumpTo={`${`/upyog-ui/citizen/ew/raiseRequest/address`}`} />}
+            />
+            <Row
+              label={t("EWASTE_LOCALITY")}
+              text={`${t(checkForNA(address?.locality?.code))}`}
+              actionButton={<ActionButton jumpTo={`${`/upyog-ui/citizen/ew/raiseRequest/address`}`} />}
+            />
+            <Row
+              label={t("COMMON_WARD")}
+              text={`${t(checkForNA(address?.ward))}`}
+              actionButton={<ActionButton jumpTo={`${`/upyog-ui/citizen/ew/raiseRequest/address`}`} />}
+            />
+            <Row
+              label={t("EWASTE_SEARCH_PINCODE")}
+              text={`${t(checkForNA(address?.pincode))}`}
+              actionButton={<ActionButton jumpTo={`${`/upyog-ui/citizen/ew/raiseRequest/address`}`} />}
             />
             <Row
               label={t("EWASTE_SEARCH_LANDMARK")}
               text={`${t(checkForNA(address?.landmark))}`}
-              actionButton={<ActionButton jumpTo={`${`/upyog-ui/citizen/ew/raiseRequest/street`}`} />}
+              actionButton={<ActionButton jumpTo={`${`/upyog-ui/citizen/ew/raiseRequest/address`}`} />}
             />
           </StatusTable>
           <br />
@@ -189,8 +217,29 @@ const CheckPage = ({ onSubmit, value = {} }) => {
         </div>
 
         {/* Submit button */}
-        <SubmitBar label={t("EWASTE_COMMON_BUTTON_SUBMIT")} onSubmit={onSubmit} disabled={!agree} />
+        <SubmitBar
+          label={t("EWASTE_COMMON_BUTTON_SUBMIT")}
+          onSubmit={handleSubmitClick}
+          disabled={!agree || isSubmitting}
+        />
       </Card>
+
+      <ProfileUpdateConsentModal
+        t={t}
+        open={showConsentModal}
+        header="EWASTE_TITLE_OWNER_DETAILS"
+        message="CORE_COMMON_UPDATE_PROFILE_CONFIRM"
+        isDisabled={isSubmitting}
+        onClose={() => setShowConsentModal(false)}
+        onDecline={() => {
+          setShowConsentModal(false);
+          onSubmit({ updateProfileConsent: false });
+        }}
+        onConfirm={() => {
+          setShowConsentModal(false);
+          onSubmit({ updateProfileConsent: true });
+        }}
+      />
     </React.Fragment>
   );
 };

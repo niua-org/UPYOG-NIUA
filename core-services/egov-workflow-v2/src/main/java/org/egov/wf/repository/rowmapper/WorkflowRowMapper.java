@@ -1,11 +1,9 @@
 package org.egov.wf.repository.rowmapper;
 
 
-import java.sql.Array;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.*;
-import java.util.stream.Collectors;
 
 import org.egov.common.contract.request.User;
 import org.egov.wf.web.models.Action;
@@ -16,7 +14,6 @@ import org.egov.wf.web.models.State;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.ResultSetExtractor;
 import org.springframework.stereotype.Component;
-import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 
 @Component
