@@ -1,9 +1,17 @@
+/**
+ * @fileoverview Provides WT inbox filter controls and applies local search parameters.
+ * @module wt/components/inbox/NewInboxFilter
+ */
 import React, { useEffect, useState } from "react";
 import { Dropdown, RadioButtons, ActionBar, RemoveableTag, CloseSvg, CheckBox, Localities, SubmitBar } from "@nudmcdgnpm/digit-ui-react-components";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import _ from "lodash";
 
+/**
+ * Provides WT inbox filter controls and applies local search parameters.
+ * @returns {JSX.Element} The rendered WT module UI.
+ */
 const Filter = ({
   searchParams,
   onFilterChange,

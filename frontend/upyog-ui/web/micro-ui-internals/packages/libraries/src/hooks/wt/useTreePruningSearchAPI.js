@@ -7,7 +7,7 @@ import { useQueryClient } from "../../common/queryClientTemplate";
  * search results. It handles loading states and errors, and includes a
  * method to refetch data. The hook also allows for custom configurations 
  */
-const useTreePruningSearchAPI = ({ tenantId, filters, auth }, config = {}) => {
+const useTreePruningSearchAPI = ({ tenantId, filters, auth, isDetailSearch = false }, config = {}) => {
   const client = useQueryClient();
   const args = tenantId ? { tenantId, filters, auth } : { filters, auth };
 
@@ -16,9 +16,11 @@ const useTreePruningSearchAPI = ({ tenantId, filters, auth }, config = {}) => {
     return data;
   };
 
-  const { isLoading, error, data, isSuccess, refetch } = queryTemplate({ queryKey: ["tp_search_list_cache_key", tenantId, filters, auth, config], queryFn: () => Digit.TPService.search(args), select: defaultSelect, config });
+  const queryFn = () => isDetailSearch ? Digit.TPService.detailSearch(args) : Digit.TPService.search(args);
 
-  return { isLoading, error, data, isSuccess, refetch, revalidate: () => client.invalidateQueries({ queryKey: [tenantId, filters, auth] }) };
+  const { isLoading, error, data, isSuccess, refetch } = queryTemplate({ queryKey: ["tp_search_list_cache_key", tenantId, filters, auth, isDetailSearch, config], queryFn, select: defaultSelect, config });
+
+  return { isLoading, error, data, isSuccess, refetch, revalidate: () => client.invalidateQueries({ queryKey: ["tp_search_list_cache_key", tenantId, filters, auth, isDetailSearch] }) };
 };
 
 export default useTreePruningSearchAPI;

@@ -8,7 +8,7 @@ import { useQueryClient } from "../../common/queryClientTemplate";
  * search results. It handles loading states and errors, and includes a
  * method to refetch data. The hook also allows for custom configurations 
  */
-const useTankerSearchAPI = ({ tenantId, filters, auth }, config = {}) => {
+const useTankerSearchAPI = ({ tenantId, filters, auth, isDetailSearch = false }, config = {}) => {
   const client = useQueryClient();
   const args = tenantId ? { tenantId, filters, auth } : { filters, auth };
 
@@ -17,9 +17,11 @@ const useTankerSearchAPI = ({ tenantId, filters, auth }, config = {}) => {
     return data;
   };
 
-  const { isLoading, error, data, isSuccess, refetch } = queryTemplate({ queryKey: ["wtSearchList", tenantId, filters, auth, config], queryFn: () => Digit.WTService.search(args), select: defaultSelect, config });
+  const queryFn = () => isDetailSearch ? Digit.WTService.detailSearch(args) : Digit.WTService.search(args);
 
-  return { isLoading, error, data, isSuccess, refetch, revalidate: () => client.invalidateQueries({ queryKey: ["wtSearchList", tenantId, filters, auth] }) };
+  const { isLoading, error, data, isSuccess, refetch } = queryTemplate({ queryKey: ["wtSearchList", tenantId, filters, auth, isDetailSearch, config], queryFn, select: defaultSelect, config });
+
+  return { isLoading, error, data, isSuccess, refetch, revalidate: () => client.invalidateQueries({ queryKey: ["wtSearchList", tenantId, filters, auth, isDetailSearch] }) };
 };
 
 export default useTankerSearchAPI;

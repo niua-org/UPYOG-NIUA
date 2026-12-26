@@ -1,3 +1,7 @@
+/**
+ * @fileoverview Provides the booking confirmation popup for WT applications.
+ * @module wt/components/BookingPopup
+ */
 import React, { useState, useEffect, useCallback } from "react";
 import { Modal, Card, SubmitBar } from "@nudmcdgnpm/digit-ui-react-components";
 import { ExistingBookingDetails } from "./ExistingBookingDetails";
@@ -15,6 +19,10 @@ const CloseBtn = props => {
 // The BookingPopup component renders a modal popup for booking functionality.
 // It provides options to either use existing booking details or fill in new details.
 
+/**
+ * Provides the booking confirmation popup for WT applications.
+ * @returns {JSX.Element} The rendered WT module UI.
+ */
 const BookingPopup = ({ t, closeModal, onSubmit, setExistingDataSet , moduleKey}) => {
   const [showExistingBookingDetails, setShowExistingBookingDetails] = useState(false);
   const [isDataSet, setIsDataSet] = useState(false); // State to track if data has been set
