@@ -376,6 +376,7 @@
   display: inline-grid;
   place-items: center;
   width: 28px;
+  align-self: center;
   height: 28px;
   border: 1px solid var(--chb-border);
   border-radius: 50%;
@@ -558,9 +559,9 @@
 }
 
 :is(.chb-booking-picker, .chb-flow-empty) .chb-flow-button:not(.chb-flow-primary) {
-  color: var(--chb-accent);
-  background: var(--chb-surface);
-  border-color: var(--chb-border);
+  color: var(--chb-accent) !important;
+  background: var(--chb-surface) !important;
+  border-color: var(--chb-border) !important;
 
   &:is(:hover, :focus-visible) {
     background: var(--chb-accent-soft);
@@ -839,6 +840,10 @@
 .chb-flow-success {
   color: var(--chb-success);
   background: var(--chb-success-bg);
+
+  .strong {
+    color: inherit
+  }
 }
 
 /* The search and details grids share field spacing. Long inputs can span the full row. */
@@ -955,7 +960,8 @@
 }
 
 // .chb-flow-card[id="chb-section-documents"] > summary strong,
-.chb-section-form h3:is(.chb-documents-heading, .chb-bank-refund-heading) {
+.chb-section-form h3:is(.chb-documents-heading, .chb-bank-refund-heading),
+.chb-section-form p:is(.chb-documents-heading, .chb-bank-refund-heading) {
   color: var(--chb-text);
   font-size: 20px;
   font-weight: 650;
@@ -1156,15 +1162,20 @@
 .chb-flow-empty {
   text-align: center;
   padding: 36px 20px;
+  .chb-flow-actions {
+    justify-content: center;
+  }
 }
 
 .chb-flow-empty :is(h2, .chb-venue-section-heading) {
   margin-top: 12px;
 }
 
-.chb-flow-empty p {
+.chb-flow-empty p,
+.chb-flow-empty p.card-text {
   margin: 12px 0 18px;
   color: var(--chb-muted);
+  text-align: center;
 }
 
 .chb-acknowledgement > :is(.success-wrap, .emp-success-wrap, .error-wrap, .emp-error-wrap) {

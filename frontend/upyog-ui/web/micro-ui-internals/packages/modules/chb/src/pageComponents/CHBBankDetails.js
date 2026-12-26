@@ -1,6 +1,6 @@
 import CHBSectionForm from "../components/CHBSectionForm";
 import React, { useEffect, useState } from "react";
-import { TextInput, CardLabel,Toast } from "@nudmcdgnpm/digit-ui-react-components";
+import { TextInput, CardLabel, Toast, CardText } from "@nudmcdgnpm/digit-ui-react-components";
 import { useLocation } from "react-router-dom";
 // import Timeline from "../components/CHBTimeline";
 // import ChbCancellationPolicy from "../components/ChbCancellationPolicy";
@@ -189,7 +189,7 @@ const CHBBankDetails
       <div className="chb-detail-fields">
         {/* Keep the refund heading above both bank-detail columns. */}
         <div className="chb-flow-wide">
-            <h3 className="chb-bank-refund-heading">{t("CHB_BANK_DETAILS_FOR_REFUND")}</h3>
+          <CardText className="chb-bank-refund-heading">{t("CHB_BANK_DETAILS_FOR_REFUND")}</CardText>
             {/* Standalone heading retained for reference. <CardSubHeader>{t("CHB_BANK_DETAILS_FOR_REFUND")}</CardSubHeader> */}
         </div>
         <div>

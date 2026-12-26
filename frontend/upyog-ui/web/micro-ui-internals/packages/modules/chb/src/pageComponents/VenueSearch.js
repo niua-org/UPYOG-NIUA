@@ -427,17 +427,19 @@ const VenueSearch = ({ t, config, onSelect, userType, formData }) => {
           </> : <Card className="chb-flow-card chb-flow-empty">
             <span className="chb-flow-number" aria-hidden="true">×</span>
             <div className="chb-venue-section-heading" role="heading" aria-level={2}><CardSectionHeader>{t("CHB_NO_AVAILABILITY")}</CardSectionHeader></div>
-            <p>{t("CHB_TRY_ANOTHER_DATE_OR_SLOT")}</p>
-            <SubmitBar
-              className="chb-flow-primary"
-              onSubmit={() => dateControl.current?.querySelector(".select")?.click()}
-              label={t("CHB_CHANGE_DATE")}
-            />
-            <SubmitBar
-              className="chb-flow-button"
-              onSubmit={() => slotControl.current?.querySelector("input, button, [tabindex]")?.focus()}
-              label={t("CHB_CHANGE_SLOT")}
-            />
+            <CardText className="p">{t("CHB_TRY_ANOTHER_DATE_OR_SLOT")}</CardText>
+            <div className="chb-flow-actions chb-flow-panel">
+              <SubmitBar
+                className="chb-flow-primary"
+                onSubmit={() => dateControl.current?.querySelector(".select")?.click()}
+                label={t("CHB_CHANGE_DATE")}
+              />
+              <SubmitBar
+                className="chb-flow-button"
+                onSubmit={() => slotControl.current?.querySelector("input, button, [tabindex]")?.focus()}
+                label={t("CHB_CHANGE_SLOT")}
+              />
+            </div>
           </Card>}
         </>}
             {showToast && (

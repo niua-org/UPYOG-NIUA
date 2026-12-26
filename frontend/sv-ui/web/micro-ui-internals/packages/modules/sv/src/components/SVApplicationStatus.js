@@ -1,4 +1,5 @@
 import React from "react";
+import CardText from "../../../../react-components/src/atoms/CardText";
 
 /**
  * Displays an application status using the shared SV Inbox badge styles.
@@ -11,9 +12,9 @@ export default function SVApplicationStatus({ status, t }) {
   if (!status) return "—";
   const label = t(status);
   return (
-    <span className="sv-inbox-status" data-status={status} title={label}>
-      <span className="sv-inbox-status-dot" aria-hidden="true" />
-      <span className="sv-inbox-status-label">{label}</span>
-    </span>
+    <CardText className="sv-inbox-status" data-status={status} title={label}>
+      <CardText className="sv-inbox-status-dot" aria-hidden="true"></CardText>
+      <CardText className="sv-inbox-status-label">{label}</CardText>
+    </CardText>
   );
 }
