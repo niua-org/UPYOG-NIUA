@@ -12,7 +12,8 @@ import {
   MobileNumber,
   Dropdown,
   Localities,
-  CardLabel
+  CardLabel,
+  LinkLabel
 } from "@nudmcdgnpm/digit-ui-react-components";
 
 import { useTranslation } from "react-i18next";
@@ -109,9 +110,9 @@ const SearchApplication = ({ onSearch, type, onClose, searchFields, searchParams
 
   const clearAll = (mobileView) => {
     return (
-      <label className={`link-label sv-inbox-clear-label${mobileView ? " sv-inbox-clear-label-mobile" : ""}`} onClick={clearSearch}>
+      <LinkLabel className={`sv-inbox-clear-label${mobileView ? " sv-inbox-clear-label-mobile" : ""}`} onClick={clearSearch}>
         {t("ES_COMMON_CLEAR_SEARCH")}
-      </label>
+      </LinkLabel>
     );
   };
 
