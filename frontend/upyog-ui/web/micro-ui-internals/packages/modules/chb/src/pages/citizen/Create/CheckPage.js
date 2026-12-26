@@ -146,7 +146,7 @@ const CheckPage = ({ onEdit, onBack, pending, onSubmit, value = {}, desktopTimer
         return (
           <li key={doc.fileStoreId}>
             <div>
-              <strong>{t(groupKey)}</strong>
+              <CardText className="strong">{t(groupKey)}</CardText>
               {typeKey !== groupKey && <p>{t(typeKey, { defaultValue: codes.slice(2).join(" ").replaceAll("_", " ") })}</p>}
             </div>
             <CHBDocument value={[doc]} Code={doc.documentType} linkLabel={t("CS_COMMON_VIEW")} />
@@ -164,7 +164,8 @@ const CheckPage = ({ onEdit, onBack, pending, onSubmit, value = {}, desktopTimer
       </div>
       {desktopTimer}
     </div>
-    <div className="chb-flow-notice chb-flow-success"><strong>{t("CHB_REVIEW_READY")}</strong>
+    <div className="chb-flow-notice chb-flow-success">
+      <CardText className="strong">{t("CHB_REVIEW_READY")}</CardText>
       <div>{t("CHB_CHECK_CHECK_YOUR_ANSWERS_TEXT")}</div></div>
     <div className="chb-flow-columns">
       <div>

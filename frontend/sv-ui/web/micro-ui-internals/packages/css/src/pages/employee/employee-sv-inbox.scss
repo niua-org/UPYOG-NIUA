@@ -1692,6 +1692,8 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    font-size: inherit;
+    color: inherit;
   }
 
   > .sv-inbox-status-dot {

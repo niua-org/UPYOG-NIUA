@@ -1,6 +1,6 @@
 import CHBSectionForm from "../components/CHBSectionForm";
 import React, { useEffect, useState } from "react";
-import { CardLabel, Dropdown, UploadFile, Toast, Loader, LabelFieldPair} from "@nudmcdgnpm/digit-ui-react-components";
+import { CardLabel, Dropdown, UploadFile, Toast, CardText, Loader, LabelFieldPair} from "@nudmcdgnpm/digit-ui-react-components";
 // import ChbCancellationPolicy from "../components/ChbCancellationPolicy";
 // import Timeline from "../components/CHBTimeline";
 // import { TimerValues } from "../components/TimerValues";
@@ -82,10 +82,10 @@ const CHBDocumentDetails = ({ t, config, onSelect, userType, formData, setError:
       */}
       {!isLoading ? (
         <CHBSectionForm embedded t={t} config={config} onSelect={handleSubmit} isDisabled={isIncomplete} onAdd={onAdd}>
-            <h3 className="chb-documents-heading">{t("CHB_PROOF_OF_DOCUMENTS")}</h3>
+          <CardText className="chb-documents-heading">{t("CHB_PROOF_OF_DOCUMENTS")}</CardText>
             {/* Standalone heading retained for reference. <CardSubHeader>{t("CHB_PROOF_OF_DOCUMENTS")}</CardSubHeader> */}
-          <p className="chb-document-proof-list">{t("CHB_UPLOAD_RESTRICTIONS_TYPES")}</p>
-          <p className="chb-document-file-guidance">{t("CHB_UPLOAD_RESTRICTIONS_SIZE")}</p>
+            <CardText className="chb-document-proof-list">{t("CHB_UPLOAD_RESTRICTIONS_TYPES")}</CardText>
+            <CardText className="chb-document-file-guidance">{t("CHB_UPLOAD_RESTRICTIONS_SIZE")}</CardText>
           {/* Render each configured upload group directly with its own document code. */}
           {documentGroups.map((document) => (
             <CHBSelectDocument key={document.code} document={document} t={t} setError={setError}
