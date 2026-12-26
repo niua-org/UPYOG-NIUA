@@ -19,7 +19,7 @@ export const WTSearch = {
 
   
   application: async (tenantId, filters = {}) => {
-    const response = await WTService.search({ tenantId, filters });
+    const response = await WTService.detailSearch({ tenantId, filters });
     return response.waterTankerBookingDetail[0];
   },
   BookingDetails: ({ waterTankerBookingDetail: response, t }) => {
@@ -47,12 +47,10 @@ export const WTSearch = {
         values: [
           { title: "WT_PINCODE", value: response?.address?.pincode || t("CS_NA")},
           { title: "WT_CITY", value: response?.address?.city  || t("CS_NA")},
-          { title: "WT_LOCALITY", value: response?.address?.locality  || t("CS_NA")},
+          { title: "WT_LOCALITY", value: response?.address?.locality?.code || t("CS_NA")},
           { title: "WT_STREET_NAME", value: response?.address?.streetName  || t("CS_NA")},
           { title: "WT_HOUSE_NO", value: response?.address?.houseNo  || t("CS_NA")},
-          { title: "WT_LANDMARK", value: response?.address?.landmark  || t("CS_NA")},
-          { title: "WT_ADDRESS_LINE1", value: response?.address?.addressLine1  || t("CS_NA")},
-          { title: "WT_ADDRESS_LINE2", value: response?.address?.addressLine2  || t("CS_NA")}
+          { title: "WT_LANDMARK", value: response?.address?.landmark  || t("CS_NA")}
         ],
       },
       {
@@ -72,7 +70,7 @@ export const WTSearch = {
     ];
   },
   applicationDetails: async (t, tenantId, BookingNo, userType, args) => {
-    const filter = { BookingNo, ...args };
+    const filter = { bookingNo: BookingNo, ...args };
     const response = await WTSearch.application(tenantId, filter);
 
     return {
