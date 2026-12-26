@@ -1,52 +1,28 @@
 import CHBSectionForm from "../components/CHBSectionForm";
 import React, { useEffect, useState } from "react";
-import { CardLabel, TextInput,Dropdown, TextArea,Card,CardSubHeader} from "@nudmcdgnpm/digit-ui-react-components";
+import { CardLabel, TextInput,Dropdown, TextArea } from "@nudmcdgnpm/digit-ui-react-components";
 import { useLocation } from "react-router-dom";
-import Timeline from "../components/CHBTimeline";
+// Standalone screen imports are inactive. The wizard owns the timeline, timer, and policy.
+// import { Card, CardSubHeader } from "@nudmcdgnpm/digit-ui-react-components";
+// import Timeline from "../components/CHBTimeline";
 import { Controller, useForm } from "react-hook-form";
-import ChbCancellationPolicy from "../components/ChbCancellationPolicy";
-import { TimerValues } from "../components/TimerValues";
+// import ChbCancellationPolicy from "../components/ChbCancellationPolicy";
+// import { TimerValues } from "../components/TimerValues";
 
 
 /**
- * CHBSlotDetails Component
- * 
- * This component is responsible for rendering and managing the slot details form for the CHB module.
- * It allows users to input and manage details related to the booking slot, such as special category, purpose, and purpose description.
- * 
- * Props:
- * - `t`: Translation function for internationalization.
- * - `config`: Configuration object for the form step.
- * - `onSelect`: Callback function triggered when the form step is completed.
- * - `userType`: Type of the user (e.g., employee or citizen).
- * - `formData`: Existing form data to prefill the fields.
- * - `value`: Default value for the form fields.
- * 
- * State Variables:
- * - `specialCategory`: State variable to manage the selected special category for the booking slot.
- * - `purpose`: State variable to manage the purpose of the booking slot.
- * - `purposeDescription`: State variable to manage the description of the purpose for the booking slot.
- * 
- * Variables:
- * - `validation`: Object to store validation rules for the form fields.
- * - `tenantId`: The current tenant ID fetched using the Digit ULB Service.
- * - `stateId`: The state ID fetched using the Digit ULB Service.
- * - `Category`: Data fetched for special categories using the `useSpecialCategory` hook.
- * - `Purposes`: Data fetched for purposes using the `usePurpose` hook.
- * - `category`: Array to store formatted special category options for the dropdown.
- * - `purposes`: Array to store formatted purpose options for the dropdown.
- * 
- * Logic:
- * - Initializes state variables using the `formData` object, allowing for prefilled data if available.
- * - Fetches special categories and purposes from MDMS using custom hooks.
- * - Maps over the fetched data to format it into dropdown options for the form fields.
- * 
- * Returns:
- * - A form step component that allows users to input and manage slot details, with dropdowns for special category and purpose, and a text area for purpose description.
+ * Renders the event fields in the Booking Details accordion.
+ * @param {Object} props Section form props.
+ * @param {function(string): string} props.t Translates field labels.
+ * @param {Object} props.config Section configuration containing the draft key.
+ * @param {Function} props.onSelect Sends submitted section values to the booking wizard.
+ * @param {string} [props.userType] Selects the role-specific submission format.
+ * @param {Object} props.formData Saved booking draft used to prefill the section.
+ * @param {Object} [props.value] Selected venue and reused booking data. Defaults to formData.slotlist.
+ * @returns {React.ReactElement} The embedded section form.
  */
-// The event panel groups the existing category, purpose, and description inputs without changing their values.
 const CHBSlotDetails
-  = ({ embedded = false, t, config, onSelect, userType, formData,value=formData.slotlist}) => {
+  = ({ t, config, onSelect, userType, formData,value=formData.slotlist}) => {
     const { pathname: url } = useLocation();
     let index = window.location.href.charAt(window.location.href.length - 1);
     const [specialCategory, setspecialcategory] = useState((formData.slots && formData.slots[index] && formData.slots[index].specialCategory) || formData?.slots?.specialCategory || value?.existingDataSet?.slots?.specialCategory || "");
@@ -108,7 +84,8 @@ const CHBSlotDetails
 
     };
 
-    const onSkip = () => onSelect();
+    // The standalone form exposed Skip. The wizard validates this section with the other accordions.
+    // const onSkip = () => onSelect();
 
 
     useEffect(() => {
@@ -117,22 +94,22 @@ const CHBSlotDetails
       }
     }, [specialCategory,purpose,purposeDescription]);
 
-    const formatSlotDetails = (slots) => {
-      const sortedSlots = slots.sort((a, b) => new Date(a.bookingDate) - new Date(b.bookingDate));
-      const firstDate = sortedSlots[0]?.bookingDate;
-      const lastDate = sortedSlots[sortedSlots.length - 1]?.bookingDate;
-      if(firstDate===lastDate){
-        return `${sortedSlots[0]?.name} (${firstDate})`;
-      }
-      else{
-      return `${sortedSlots[0]?.name} (${firstDate} - ${lastDate})`;
-      }
-    };
-
+    // Date summary for the inactive standalone header.
+    // const formatSlotDetails = (slots) => {
+    //   const sortedSlots = slots.sort((a, b) => new Date(a.bookingDate) - new Date(b.bookingDate));
+    //   const firstDate = sortedSlots[0]?.bookingDate;
+    //   const lastDate = sortedSlots[sortedSlots.length - 1]?.bookingDate;
+    //   if(firstDate===lastDate){
+    //     return `${sortedSlots[0]?.name} (${firstDate})`;
+    //   }
+    //   else{
+    //   return `${sortedSlots[0]?.name} (${firstDate} - ${lastDate})`;
+    //   }
+    // };
 
     return (
       <React.Fragment>
-        {/* Keep step headers and reservation controls on the standalone form path. */}
+        {/* Standalone header retained for reference. The wizard renders these controls outside the accordion.
         {!embedded && <>
 {
           window.location.href.includes("/citizen") ?
@@ -151,14 +128,14 @@ const CHBSlotDetails
         <ChbCancellationPolicy slotDetail={value?.bookingSlotDetails} SlotSearchData={value}/>
       </Card>
       </>}
-        <CHBSectionForm embedded={embedded}
+        */}
+        <CHBSectionForm embedded
           config={config}
           onSelect={goNext}
-          onSkip={onSkip}
           t={t}
           isDisabled={!specialCategory || !purpose || !purposeDescription}
         >
-          <div className={embedded ? "chb-detail-fields" : undefined}>
+          <div className="chb-detail-fields">
 
         <div>
             {/* The category dropdown starts the two-column event row. */}

@@ -1,9 +1,11 @@
+import { Card, Header } from "@nudmcdgnpm/digit-ui-react-components";
 import _ from "lodash";
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useParams } from "react-router-dom";
 import ApplicationDetailsTemplate from "../../../../templates/ApplicationDetails";
 import { ReviewFacts } from "../../components/ReviewFacts";
+import SVDetailsDownload from "../../components/SVDetailsDownload";
 import getSVAcknowledgementData from "../../utils/getSVAcknowledgementData";
 /**
 * ApplicationDetails component displays the details of a SV application
@@ -158,33 +160,21 @@ const ApplicationDetails = () => {
 
   return (
     <div className="sv-application-page sv-application-detail sv-citizen-details sv-review">
-      <header className="sv-citizen-details-header">
-        <h1>{t("SV_APPLICATION_DETAILS")}</h1>
+      <div className="sv-citizen-details-header">
+        <div role="heading" aria-level={1}><Header>{t("SV_APPLICATION_DETAILS")}</Header></div>
         {application && (
-          <details className="sv-details-download">
-            <summary>{t("CS_COMMON_DOWNLOAD")}</summary>
-            <ul>
-              {dowloadOptions.map(({ label, onClick }) => (
-                <li key={label}>
-                  <button type="button" onClick={(event) => {
-                    event.currentTarget.closest("details").open = false;
-                    onClick();
-                  }}>{label}</button>
-                </li>
-              ))}
-            </ul>
-          </details>
+          <SVDetailsDownload options={dowloadOptions} label={t("CS_COMMON_DOWNLOAD")} />
         )}
-      </header>
+      </div>
       {application && (
-        <div className="sv-review-card sv-review-body">
+        <Card className="sv-review-card sv-review-body">
           <ReviewFacts t={t} fields={[
             ["SV_APPLICATION_NUMBER", application.applicationNo || applicationNumber],
             ["SV_APPLICATION_STATUS", status && t(status)],
             ["SV_VALIDITY_DATE", application.validityDate || application.validTo],
             ["SV_CERTIFICATE_NUMBER", application.certificateNo],
           ]} />
-        </div>
+        </Card>
       )}
 
       <ApplicationDetailsTemplate

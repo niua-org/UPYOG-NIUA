@@ -116,7 +116,7 @@ const ChbCancellationPolicy = ({ slotDetail, SlotSearchData, priceTarget }) => {
 
   const policy = cancelpolicyData?.[0]?.termsAndCondition;
   const policyLines = policy?.split(/\r?\n/).map((line) => line.trim()).filter(Boolean) ?? [];
-  const closeLabel = t("CS_COMMON_CLOSE", { defaultValue: "Close" });
+  const closeLabel = t("CS_COMMON_CLOSE");
 
   // The sidebar and inline Summary panel share the same demand estimate.
   const charges = mutation.data?.demands?.[0]?.demandDetails;
@@ -129,15 +129,15 @@ const ChbCancellationPolicy = ({ slotDetail, SlotSearchData, priceTarget }) => {
     <div>
       {priceTarget && createPortal(<div className="chb-flow-charges" id="chb-flow-price-breakup">
         <div className="chb-flow-actions">
-          <h3>Price Breakups</h3>
+          <h3>{t("CHB_PRICE_BREAKUPS")}</h3>
           <button type="button" className="chb-flow-link" onClick={handlePriceBreakupClick} aria-expanded={showPriceBreakup}>
-            {showPriceBreakup ? "Hide details" : "View charge details"}
+            {showPriceBreakup ? t("CHB_HIDE_PRICE_DETAILS") : t("CHB_VIEW_PRICE_DETAILS")}
           </button>
         </div>
         {showPriceBreakup && <ul>{charges?.map((charge, index) =>
           <li className="chb-flow-actions" key={index}><span>{t(charge.taxHeadMasterCode)}</span><span>{formatAmount(charge.taxAmount)}</span></li>
         )}</ul>}
-        <div className="chb-flow-actions chb-flow-estimate"><strong>Grand total · estimate</strong>
+        <div className="chb-flow-actions chb-flow-estimate"><strong>{t("CHB_ESTIMATED_GRAND_TOTAL")}</strong>
           <strong>{charges ? formatAmount(totalAmount) : "—"}</strong></div>
       </div>, priceTarget)}
       <CardSubHeader className="chb-chb-cancellation-policy-header">
@@ -145,7 +145,7 @@ const ChbCancellationPolicy = ({ slotDetail, SlotSearchData, priceTarget }) => {
       </CardSubHeader>
       <div className="chb-chb-cancellation-policy-flex-row">
         <div className="chb-chb-cancellation-policy-spacing-2">
-          Rs {totalAmount ?? 'Loading...'} /-
+          {totalAmount == null ? t("CHB_LOADING_CHARGES") : formatAmount(totalAmount)}
         </div>
         <div 
           onClick={() => {

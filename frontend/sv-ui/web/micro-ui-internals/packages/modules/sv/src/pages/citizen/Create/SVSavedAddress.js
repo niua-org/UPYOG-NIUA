@@ -60,6 +60,7 @@ export default function SVSavedAddress({ addresses, section, savedValue, review,
             </label>
           )}
         </div>
+        {selection === "new" && <div className="sv-saved-address-new-form">{renderForm(newAddress)}</div>}
         {sameAsPermanent && (
           <div className="sv-saved-address-preview" role="status">
             {permanent ? [...new Set([
@@ -88,9 +89,7 @@ export default function SVSavedAddress({ addresses, section, savedValue, review,
           </div>
         )}
       </fieldset>
-      {selection === "new"
-        ? renderForm(newAddress)
-        : <form data-sv-incomplete={!value} onSubmit={(event) => event.preventDefault()} />}
+      {selection !== "new" && <form data-sv-incomplete={!value} onSubmit={(event) => event.preventDefault()} />}
     </div>
   );
 }
