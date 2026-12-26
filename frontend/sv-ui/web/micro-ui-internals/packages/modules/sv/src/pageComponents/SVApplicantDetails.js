@@ -7,10 +7,6 @@ import { calculateAge, formatToInputDate } from "../utils";
 import { useLocation } from "react-router-dom";
 import { UPYOG_CONSTANTS } from "../utils";
 
-/**
- * Component will render Applicant Details both citizen and employee side 
- */
-
 const VendingParticipation = ({ inAccordion, label, checked, onChange }) => {
   if (!inAccordion) return <CheckBox label={label} checked={checked} onChange={onChange} />;
 
@@ -22,6 +18,20 @@ const VendingParticipation = ({ inAccordion, label, checked, onChange }) => {
   );
 };
 
+/**
+ * Renders vendor and family details in the citizen and employee application flows.
+ *
+ * @param {Object} props Applicant form configuration and data.
+ * @param {Function} props.t Translates field labels and messages.
+ * @param {Object} props.config Form step configuration.
+ * @param {Function} props.onSelect Collects the completed step.
+ * @param {string} props.userType User type for this application flow.
+ * @param {Object} [props.formData] Values already collected in the form.
+ * @param {Object} [props.editdata] Existing application values.
+ * @param {Object} [props.previousData] Saved draft values.
+ * @param {Object} [props.profileVendorFields] Vendor values supplied by the citizen profile and displayed in disabled fields.
+ * @returns {React.ReactElement} Applicant details form.
+ */
 const SVApplicantDetails = ({ t, config, onSelect, userType, formData, editdata, previousData, profileVendorFields }) => {
   const FormStep = config.inAccordion ? ReviewFormStep : LegacyFormStep;
   const birthFieldId = useId();
@@ -83,6 +93,13 @@ const SVApplicantDetails = ({ t, config, onSelect, userType, formData, editdata,
   const vendorDetails = profileVendorFields ? { ...editableVendorDetails, ...profileVendorFields } : editableVendorDetails;
 
   const [originalVendorFields, setOriginalVendorFields] = useState(() => formData?.owner?.originalVendorFields || {});
+  /**
+   * Records the first value of a field absent from the citizen profile so
+   * getCitizenProfileChanges can detect a value entered during the application.
+   *
+   * @param {string} field Vendor details field key.
+   * @returns {void}
+   */
   const trackVendorEdit = (field) => {
     if (!profileVendorFields || profileVendorFields[field]) return;
     setOriginalVendorFields((original) => Object.hasOwn(original, field)

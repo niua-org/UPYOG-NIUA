@@ -61,7 +61,7 @@ function ReviewApplicationButton({ sectionsRef, onReview, label }) {
 
   return (
     <div className="chb-flow-actions chb-flow-form-actions">
-      <button type="button" className="chb-flow-primary" onClick={onReview} disabled={!canReview}>{label}</button>
+      <SubmitBar className="chb-flow-primary" onSubmit={onReview} disabled={!canReview} label={label} />
     </div>
   );
 }
@@ -124,7 +124,7 @@ function BookingDetails({ params, update, navigate, onNext, t, desktopTimer }) {
     {message && <div role="alert" className="chb-flow-notice chb-flow-error">{message}</div>}
     <div className="chb-flow-columns">
       <div ref={container}>
-        {bookingSections.map(({ component, title, description, descriptionDefault, key, route }, index) => {
+        {bookingSections.map(({ component, title, description, key, route }, index) => {
           const Component = Digit.ComponentRegistryService.getComponent(component);
           return (
             <SectionAccordion
@@ -134,7 +134,7 @@ function BookingDetails({ params, update, navigate, onNext, t, desktopTimer }) {
               open={!editSection || editSection === route}
               summary={<>
                 <span className="chb-flow-number">{index + 1}</span>
-                <span><strong>{t(title)}</strong><small>{t(description, { defaultValue: descriptionDefault })}</small></span>
+                <span><strong>{t(title)}</strong><small>{t(description)}</small></span>
                 <span className="chb-accordion-arrow" aria-hidden="true"><ArrowDown /></span>
               </>}
             >
@@ -248,7 +248,7 @@ export default function CHBCreate() {
     {/* Use the shared Back button throughout the wizard and leave the outcome screen to its own actions. */}
     {leaf !== "acknowledgement" && <BackButton className="chb-flow-back" />}
     {step >= 0 && <div className="chb-flow-progress">
-      <ol className="timeline-container chb-flow-steps" aria-label="Booking progress">
+      <ol className="timeline-container chb-flow-steps" aria-label={t("CHB_BOOKING_PROGRESS")}>
         {bookingSteps.map(({ route, title }, index) => <li key={route} className="timeline-checkpoint" aria-current={step === index ? "step" : undefined}>
           <div className="timeline-content">
             <span className={index <= step ? "circle active" : "circle"}>{index < step ? <TickMark /> : index + 1}</span>

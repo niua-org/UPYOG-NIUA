@@ -210,7 +210,7 @@ const CHBAddressDetails = ({ t, config, onSelect, userType, formData, value = fo
             inputMode="numeric"
             value={pincode}
             onChange={setAddressPincode}
-            placeholder="Enter Pincode"
+            placeholder={t("CHB_ENTER_PINCODE")}
             className={user.type === "EMPLOYEE" ? "form-field-width--employee-50" : "form-field-width--citizen-86"}
             ValidationRequired={true}
             validation={{

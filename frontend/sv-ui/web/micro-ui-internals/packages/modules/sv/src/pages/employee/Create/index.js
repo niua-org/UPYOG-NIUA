@@ -5,7 +5,7 @@ import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import CitizenVerification from "./CitizenVerification";
 import { Loader } from "@nudmcdgnpm/digit-ui-react-components";
 import SVSavedAddress from "../../citizen/Create/SVSavedAddress";
-import { getAddressReferences, loadCitizenProfile } from "../../../utils/citizenProfile";
+import { getAddressReferences, isSavedAddressId, loadCitizenProfile } from "../../../utils/citizenProfile";
 import SVApplyForm from "../../citizen/Create/SVApplyForm";
 import SVApplicationStep from "../../citizen/Create/SVApplicationStep";
 import { Config } from "../../../config/config";
@@ -38,7 +38,7 @@ const SVEmpCreate = ({ parentRoute }) => {
     retry: false,
   });
   const addresses = [...new Map((profileQuery.data?.addresses || [])
-    .filter(({ id }) => id != null).map((address) => [String(address.id), address])).values()];
+    .filter(({ id }) => isSavedAddressId(id)).map((address) => [String(address.id), address])).values()];
 
   const resetApplication = () => {
     clearParams();

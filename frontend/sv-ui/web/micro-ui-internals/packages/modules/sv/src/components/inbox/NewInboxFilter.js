@@ -131,7 +131,7 @@ const Filter = ({ searchParams, onFilterChange, defaultSearchParams, statusMap, 
               ].map(([label, selected, select, option]) => (
                 <div key={label} role="group" aria-label={t(label)}>
                   <div className="filter-label">{t(label)}</div>
-                  <Dropdown selected={selected} select={select} option={option} optionKey="i18nKey" t={t} placeholder="Select" />
+                  <Dropdown selected={selected} select={select} option={option} optionKey="i18nKey" t={t} placeholder={t("CS_COMMON_SELECT")} />
                 </div>
               ))}
               <div className="sv-inbox-filter-actions">

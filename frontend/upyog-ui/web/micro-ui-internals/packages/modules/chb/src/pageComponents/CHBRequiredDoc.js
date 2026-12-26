@@ -32,7 +32,7 @@ const CHBRequiredDoc = ({ embedded = false, showTimer = true, t, onSelect, formD
       <CardText className="strong">{index + 1}. {t("CHB_" + stringReplaceAll(code, ".", "_"))}</CardText>
       <CardText className="p">{dropdownData?.map((option) => t("CHB_" + stringReplaceAll(option.code, ".", "_"))).join(" · ")}</CardText>
     </div>)}
-  </section>;
+  </Card>;
 
   return (
     <Card className="chb-flow-card chb-required-documents" role="region">

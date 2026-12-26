@@ -106,7 +106,7 @@ export const CHBMyApplications = () => {
               <label className="card-label" htmlFor="chb-booking-number">{t("CHB_BOOKING_NO")}</label>
               <TextInput
                 id="chb-booking-number"
-                placeholder={t("Enter Booking No.")}
+                placeholder={t("CHB_ENTER_BOOKING_NUMBER")}
                 value={searchTerm}
                 onChange={(event) => setSearchTerm(event.target.value)}
               />
@@ -115,7 +115,7 @@ export const CHBMyApplications = () => {
               <div className="card-label" id="chb-booking-status-label">{t("PT_COMMON_TABLE_COL_STATUS_LABEL")}</div>
               <div role="group" aria-labelledby="chb-booking-status-label">
                 <Dropdown className="form-field" selected={status} select={setStatus}
-                  option={statusOptions} placeholder={t("Select Status")} optionKey="value" t={t} />
+                  option={statusOptions} placeholder={t("CHB_SELECT_STATUS")} optionKey="value" t={t} />
               </div>
             </div>
           </div>

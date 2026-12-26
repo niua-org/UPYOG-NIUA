@@ -29,7 +29,7 @@ export default function BookingSidebar({ venue, t, onSearch, priceTarget }) {
             </StatusTable>
           </div>
           <ChbCancellationPolicy slotDetail={venue.bookingSlotDetails} SlotSearchData={venue} priceTarget={priceTarget} />
-          <button type="button" className="chb-flow-link" onClick={onSearch}>Change Venue Or Date</button>
+          <SubmitBar className="chb-flow-link" onSubmit={onSearch} label={t("CHB_CHANGE_VENUE_OR_DATE")} />
         </Card>
         <CHBRequiredDoc embedded t={t} formData={{ slotlist: venue }} />
       </aside>

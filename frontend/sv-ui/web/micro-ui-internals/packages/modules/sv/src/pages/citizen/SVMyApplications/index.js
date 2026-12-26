@@ -10,6 +10,12 @@ const STATUS_OPTIONS = [
   ...applicationStatuses.map(({ i18nKey }) => ({ code: i18nKey, i18nKey })),
 ];
 
+/**
+ * Lists the citizen's Street Vending applications by application number and status.
+ * Draft status loads only drafts, a workflow status loads only submitted records,
+ * and clearing the status loads both.
+ * @returns {React.ReactElement} Application filters and results.
+ */
 export const SVMyApplications = () => {
   const { t } = useTranslation();
   const navigate = Digit.Hooks.useCustomNavigate();
@@ -37,7 +43,7 @@ export const SVMyApplications = () => {
   const submitted = Digit.Hooks.sv.useSvSearchApplication({
     filters: {
       ...filters,
-      ...(submittedStatus && { status: submittedStatus }),
+      ...(submittedStatus && { status: submittedStatus === "INSPECTIONPENDING" ? "INPECTIONPENDING" : submittedStatus }),
       isDraftApplication: false,
       sortOrder: "ASC",
     },
@@ -107,7 +113,7 @@ export const SVMyApplications = () => {
                   selected={STATUS_OPTIONS.find(({ code }) => code === statusTerm)}
                   select={({ code }) => setStatusTerm(code)}
                   option={STATUS_OPTIONS}
-                  placeholder="Select"
+                  placeholder={t("CS_COMMON_SELECT")}
                   optionKey="i18nKey"
                   className="sv-application-status-filter"
                   t={t}

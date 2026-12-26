@@ -243,14 +243,15 @@ const VenueSearch = ({ t, config, onSelect, userType, formData }) => {
                 address: venueName?.address,
                 venueCode: slot.code,
                 bookingDate: slot.bookingDate,
+                isAvailable: slot.slotStaus === "AVAILABLE",
                 status:
                   slot.slotStaus === "AVAILABLE" ? (
                     <div className="sla-cell-success">
-                      Available
+                      {t("CHB_SLOT_AVAILABLE")}
                     </div>
                   ) : (
                     <div className="sla-cell-error">
-                      Booked
+                      {t("CHB_SLOT_BOOKED")}
                     </div>
                   ),
               })
@@ -259,7 +260,7 @@ const VenueSearch = ({ t, config, onSelect, userType, formData }) => {
           setData(newData);
           setShowTable(true);
         }
-    }, [slotSearchData, searchData?.venueCode]);
+    }, [slotSearchData, searchData?.venueCode, t]);
 
     useEffect(() => {
       if (searchData?.venueCode) {
@@ -275,12 +276,12 @@ const VenueSearch = ({ t, config, onSelect, userType, formData }) => {
         <input
           type="checkbox"
           checked={bookingSlotDetails.length === data.length}
-          disabled={data.every(row => row.status.props.children !== "Available")} 
+          disabled={data.every(row => !row.isAvailable)}
           onChange={() => {
             if (bookingSlotDetails.length === data.length) {
               setBookingSlotDetails([]);
             } else {
-              const allRows = data.filter(row => row.status.props.children === "Available");
+              const allRows = data.filter(row => row.isAvailable);
               setBookingSlotDetails(allRows);
             }
           }}
@@ -293,7 +294,7 @@ const VenueSearch = ({ t, config, onSelect, userType, formData }) => {
           type="checkbox"
           checked={bookingSlotDetails.some(selectedRow => selectedRow.slotId === row.original.slotId)}
           onChange={() => handleRowSelection(row.index)}
-          disabled={row.original.status.props.children !== "Available"} // Disable checkbox if status is "Booked"
+          disabled={!row.original.isAvailable} // Disable checkbox if status is "Booked"
         />
       </div>
     ),
@@ -395,7 +396,7 @@ const VenueSearch = ({ t, config, onSelect, userType, formData }) => {
                 /></div>
             </div>
             <div className="chb-flow-actions">
-              <small>Select your preferred date from the available results below.</small>
+              <small>{t("CHB_SELECT_AVAILABLE_DATE")}</small>
               <button type="button" className="chb-flow-primary" onClick={handleSearch}><span className="chb-flow-search-icon" aria-hidden="true"><SearchIconSvg /></span>{t("ES_COMMON_SEARCH")}</button>
             </div>
           </div>
@@ -418,9 +419,9 @@ const VenueSearch = ({ t, config, onSelect, userType, formData }) => {
               />
             </Card>
             <div className="chb-flow-actions chb-flow-panel">
-              <div><strong>{bookingSlotDetails.length} selected</strong>
+              <div><strong>{t("CHB_SELECTED_DATE_COUNT", { count: bookingSlotDetails.length })}</strong>
                 <small>{bookingSlotDetails.map((row) => row.bookingDate).join(", ")}</small></div>
-              <button type="button" className="chb-flow-primary" onClick={handleBookClick} disabled={!bookingSlotDetails.length}>{t("VENUE_BOOK")}</button>
+              <SubmitBar className="chb-flow-primary" onSubmit={handleBookClick} disabled={!bookingSlotDetails.length} label={t("VENUE_BOOK")} />
             </div>
             {/* Reserve the empty state for a response with zero rows. */}
           </> : <Card className="chb-flow-card chb-flow-empty">
