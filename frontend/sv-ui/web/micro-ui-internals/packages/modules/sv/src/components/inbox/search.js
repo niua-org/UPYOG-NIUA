@@ -108,10 +108,11 @@ const SearchApplication = ({ onSearch, type, onClose, searchFields, searchParams
   }
 
   const clearAll = (mobileView) => {
+    const mobileViewStyles = mobileView ? { margin: 0 } : {};
     return (
-      <label className={`link-label sv-inbox-clear-label${mobileView ? " sv-inbox-clear-label-mobile" : ""}`} onClick={clearSearch}>
+      <LinkLabel style={{ display: "inline", margin: "10px", ...mobileViewStyles }} onClick={clearSearch}>
         {t("ES_COMMON_CLEAR_SEARCH")}
-      </label>
+      </LinkLabel>
     );
   };
 

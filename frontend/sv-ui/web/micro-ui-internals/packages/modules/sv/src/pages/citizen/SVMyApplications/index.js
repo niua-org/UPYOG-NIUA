@@ -43,6 +43,7 @@ export const SVMyApplications = () => {
   const submitted = Digit.Hooks.sv.useSvSearchApplication({
     filters: {
       ...filters,
+      // SV search matches the stored workflow status exactly. The backend uses INPECTIONPENDING.
       ...(submittedStatus && { status: submittedStatus === "INSPECTIONPENDING" ? "INPECTIONPENDING" : submittedStatus }),
       isDraftApplication: false,
       sortOrder: "ASC",
