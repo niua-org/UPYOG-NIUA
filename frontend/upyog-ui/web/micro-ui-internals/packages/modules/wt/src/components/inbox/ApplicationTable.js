@@ -1,6 +1,14 @@
+/**
+ * @fileoverview Renders WT application results in a table layout.
+ * @module wt/components/inbox/ApplicationTable
+ */
 import React from "react";
 import { Table } from "@nudmcdgnpm/digit-ui-react-components";
 
+/**
+ * Renders WT application results in a table layout.
+ * @returns {JSX.Element} The rendered WT module UI.
+ */
 const ApplicationTable = ({
   t,
   currentPage,

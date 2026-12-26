@@ -1,6 +1,14 @@
+/**
+ * @fileoverview Provides sorting controls for WT inbox results.
+ * @module wt/components/inbox/SortBy
+ */
 import React, { useState } from "react";
 import { RadioButtons, CloseSvg } from "@nudmcdgnpm/digit-ui-react-components";
 import { useTranslation } from "react-i18next";
+/**
+ * Provides sorting controls for WT inbox results.
+ * @returns {JSX.Element} The rendered WT module UI.
+ */
 const SortBy = (props) => {
   const { t } = useTranslation();
   const [selectedOption, setSelectedOption] = useState(() => {

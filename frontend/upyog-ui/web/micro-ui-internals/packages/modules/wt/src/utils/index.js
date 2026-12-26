@@ -192,7 +192,8 @@ export const CustomToast = ({ showToast, setShowToast, onClose, autoCloseTime = 
 export const APPLICATION_PATH = "/upyog-ui";
 
 //Custom function which will return the formdata and inside formdata we are building the Payload.
-export const waterTankerPayload = (data) =>{
+export const waterTankerPayload = (data, { includeApplicant = true } = {}) =>{
+  const addressId = data?.address?.addressId || data?.address?.addressDetailId;
   const formdata={
     waterTankerBookingDetail: {
         tenantId: data?.tenantId,
@@ -205,13 +206,17 @@ export const waterTankerPayload = (data) =>{
         deliveryTime: data?.requestDetails?.deliveryTime,
         extraCharge: (data?.requestDetails?.extraCharge) ? "Y":"N",
         addressDetailId: data?.address?.addressDetailId || "",
+        addressId: addressId || undefined,
+        userUuid: data?.userUuid,
+        ...(includeApplicant ? {
         applicantDetail: {
             name: data?.owner?.applicantName,
             mobileNumber: data?.owner?.mobileNumber,
             alternateNumber: data?.owner?.alternateNumber,
             emailId: data?.owner?.emailId,
         },
-        address: {
+        } : {}),
+        address: addressId ? null : {
             addressType:data?.address?.addressType?.code,
             pincode: data?.address?.pincode,
             city: data?.address?.city?.city?.name,
@@ -236,7 +241,8 @@ export const waterTankerPayload = (data) =>{
   };
   return formdata;
 }
-  export const mobileToiletPayload = (data) =>{
+export const mobileToiletPayload = (data, { includeApplicant = true } = {}) =>{
+  const addressId = data?.address?.addressId || data?.address?.addressDetailId;
   const formdata={
     mobileToiletBookingDetail: {
         tenantId:data?.tenantId,
@@ -247,13 +253,17 @@ export const waterTankerPayload = (data) =>{
         deliveryFromTime: data?.toiletRequestDetails?.deliveryfromTime,
         deliveryToTime: data?.toiletRequestDetails?.deliverytoTime,
         addressDetailId: data?.address?.addressDetailId || "",
+        addressId: data?.address?.addressId || data?.address?.addressDetailId || undefined,
+        userUuid: data?.userUuid,
+        ...(includeApplicant ? {
         applicantDetail: {
             name: data?.owner?.applicantName,
             mobileNumber: data?.owner?.mobileNumber,
             alternateNumber: data?.owner?.alternateNumber,
             emailId: data?.owner?.emailId,
         },
-        address: {
+        } : {}),
+        address: addressId ? null : {
             addressType:data?.address?.addressType?.code,
             pincode: data?.address?.pincode,
             city: data?.address?.city?.city?.name,
@@ -279,20 +289,25 @@ export const waterTankerPayload = (data) =>{
   return formdata;
 }
 
-  export const treePruningPayload = (data) =>{
+  export const treePruningPayload = (data, { includeApplicant = true } = {}) =>{
+  const addressId = data?.address?.addressId || data?.address?.addressDetailId;
   const formdata={
     treePruningBookingDetail: {
         tenantId:data?.tenantId,
         latitude: data?.treePruningRequestDetails?.latitude,
         longitude:data?.treePruningRequestDetails?.longitude,
         reasonForPruning: data?.treePruningRequestDetails?.reasonOfPruning?.code,
+        addressId: data?.address?.addressId || data?.address?.addressDetailId || undefined,
+        userUuid: data?.userUuid,
+        ...(includeApplicant ? {
         applicantDetail: {
             name: data?.owner?.applicantName,
             mobileNumber: data?.owner?.mobileNumber,
             alternateNumber: data?.owner?.alternateNumber,
             emailId: data?.owner?.emailId,
         },
-         documentDetails: [
+        } : {}),
+        documentDetails: [
             {
                 documentType: "Site Photograph",
                 fileStoreId: data?.treePruningRequestDetails?.supportingDocumentFile,
@@ -301,7 +316,7 @@ export const waterTankerPayload = (data) =>{
         additionalDetails: {
             digipin: data?.treePruningRequestDetails?.digipin || "",
         },
-        address: {
+        address: addressId ? null : {
             addressType:data?.address?.addressType?.code,
             pincode: data?.address?.pincode,
             city: data?.address?.city?.city?.name,

@@ -1,3 +1,7 @@
+/**
+ * @fileoverview Renders a WT application entry in the citizen applications list.
+ * @module wt/pages/citizen/MyApplications/wt-application
+ */
 import { Card, KeyNote, SubmitBar } from "@nudmcdgnpm/digit-ui-react-components";
 import React from "react";
 
@@ -5,6 +9,10 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { APPLICATION_PATH } from "../../../utils";
 
+/**
+ * Renders a WT application entry in the citizen applications list.
+ * @returns {JSX.Element} The rendered WT module UI.
+ */
 const WTApplication = ({ application, tenantId, buttonLabel }) => {
  let bookingCode=application?.bookingNo.split("-")[0]; // for selecting the Module code from booking number
   const { t } = useTranslation();

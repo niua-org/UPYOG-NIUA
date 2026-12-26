@@ -1,3 +1,7 @@
+/**
+ * @fileoverview Defines column configuration for WT desktop inbox tables.
+ * @module wt/config/inbox-table-config
+ */
 import React from "react";
 import { Link } from "react-router-dom";
 
@@ -11,6 +15,11 @@ const GetSlaCell = (value) => {
 
 const GetMobCell = (value) => <span className="sla-cell">{value}</span>;
 
+/**
+ * Builds the column configuration for the WT desktop inbox.
+ * @param {Function} t - Localization translation function.
+ * @returns {Object} WT inbox column configuration keyed by service module.
+ */
 export const TableConfig = (t) => ({
    WT: {
     inboxColumns: (props) => [

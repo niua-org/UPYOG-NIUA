@@ -1,8 +1,16 @@
+/**
+ * @fileoverview Renders a caption for WT workflow timeline entries.
+ * @module wt/components/WTCaption
+ */
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { TelePhone } from "@nudmcdgnpm/digit-ui-react-components";
 import Reason from "./Reason";
 
+/**
+ * Renders a caption for WT workflow timeline entries.
+ * @returns {JSX.Element} The rendered WT module UI.
+ */
 const WTCaption = ({ data }) => {
   const { t } = useTranslation();
   return (

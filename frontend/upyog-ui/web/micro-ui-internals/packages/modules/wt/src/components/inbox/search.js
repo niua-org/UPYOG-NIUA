@@ -1,3 +1,7 @@
+/**
+ * @fileoverview Provides the WT inbox search form and input controls.
+ * @module wt/components/inbox/search
+ */
 import React, { useEffect, useState } from "react";
 import { useForm, Controller } from "react-hook-form";
 import {
@@ -25,6 +29,10 @@ const fieldComponents = {
     It also includes functionality for clearing search filters.
   */
 
+/**
+ * Provides the WT inbox search form and input controls.
+ * @returns {JSX.Element} The rendered WT module UI.
+ */
 const SearchApplication = ({
   onSearch,
   type,

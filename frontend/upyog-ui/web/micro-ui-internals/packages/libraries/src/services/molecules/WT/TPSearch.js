@@ -19,7 +19,7 @@ export const TPSearch = {
 
   
   application: async (tenantId, filters = {}) => {
-    const response = await TPService.search({ tenantId, filters });
+    const response = await TPService.detailSearch({ tenantId, filters });
     return response.treePruningBookingDetails[0];
   },
   BookingDetails: ({ treePruningBookingDetails: response, t }) => {
@@ -46,12 +46,10 @@ export const TPSearch = {
         values: [
           { title: "PINCODE", value: response?.address?.pincode || t("CS_NA")},
           { title: "CITY", value: response?.address?.city  || t("CS_NA")},
-          { title: "LOCALITY", value: response?.address?.locality  || t("CS_NA")},
-          { title: "STREET_NAME", value: response?.address?.streetName  || t("CS_NA")},
-          { title: "HOUSE_NO", value: response?.address?.houseNo  || t("CS_NA")},
-          { title: "LANDMARK", value: response?.address?.landmark  || t("CS_NA")},
-          { title: "ADDRESS_LINE1", value: response?.address?.addressLine1  || t("CS_NA")},
-          { title: "ADDRESS_LINE2", value: response?.address?.addressLine2  || t("CS_NA")}
+          { title: "LOCALITY", value: response?.address?.localityCode || response?.address?.locality?.code || response?.address?.locality || t("CS_NA")},
+          { title: "STREET_NAME", value: response?.address?.streetName || t("CS_NA")},
+          { title: "HOUSE_NO", value: response?.address?.houseNo || t("CS_NA")},
+          { title: "LANDMARK", value: response?.address?.landmark || t("CS_NA")}
         ],
       },
       {
@@ -105,7 +103,7 @@ export const TPSearch = {
       - Provides a transformation function (`MTSearch.BookingDetails`) for employee-specific data formatting.
     */
   applicationDetails: async (t, tenantId, BookingNo, userType, args) => {
-    const filter = { BookingNo, ...args };
+    const filter = { bookingNo: BookingNo, ...args };
     const response = await TPSearch.application(tenantId, filter);
 
     return {
