@@ -34,7 +34,7 @@
     align-items: flex-start;
     margin-bottom: 12px;
 
-    h1 {
+    h1, .h1 {
       margin: 0;
       font-size: clamp(28px, 2.8vw, 38px);
       line-height: 1.1;
@@ -42,13 +42,13 @@
       letter-spacing: -0.035em;
     }
 
-    p {
+    p, .p {
       margin-top: 6px;
       line-height: 1.4;
     }
   }
 
-  p {
+  p, .p {
     margin: 0 0;
     font-size: 14px;
     color: var(--sv-inbox-muted);
@@ -63,15 +63,19 @@
     border-radius: 12px;
     background: #f3e3ed;
 
-    strong {
+    strong, .strong {
       font-size: 28px;
+      margin: 0;
+      font-weight: bolder;
+      color: var(--sv-inbox-ink);
       line-height: 1.1;
       font-variant-numeric: tabular-nums;
     }
 
-    span {
+    span, .span {
       color: var(--sv-inbox-muted);
       font-size: 13px;
+      margin: 0;
     }
   }
 
@@ -208,6 +212,7 @@
     color: var(--sv-inbox-accent);
     text-decoration: underline;
     font-weight: 700;
+    text-decoration: underline;
   }
 
   :is(button, a, input):focus-visible {
@@ -254,33 +259,6 @@
     min-width: 150px;
   }
 
-  .sv-inbox-status {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    // max-width: min(100%, 180px);
-    box-sizing: border-box;
-    padding: 4px 8px;
-    border-radius: 6px;
-    font-size: 12px;
-    font-weight: 600;
-    line-height: 1.35;
-
-    .sv-inbox-status-label {
-      min-width: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    &::before {
-      flex: 0 0 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: currentColor;
-      content: "";
-    }
-  }
 
   .sv-inbox-workspace {
     display: grid;
@@ -786,7 +764,7 @@
   .sv-application-heading {
     margin: 4px 0 18px;
 
-    h1 {
+    h1, .h1 {
       margin: 0;
       font-size: clamp(26px, 2.5vw, 36px);
       font-weight: 750;
@@ -794,7 +772,7 @@
       line-height: 1.15;
     }
 
-    p {
+    p, .p {
       margin: 6px 0 0;
       color: var(--sv-inbox-muted);
       font-size: 14px;
@@ -1058,7 +1036,7 @@
     }
 
     .sv-inbox-status {
-      display: inline-block;
+      display: inline-flex;
       padding: 4px 9px;
       border-radius: 6px;
       font-size: 13px;
@@ -1510,20 +1488,39 @@
     gap: 5px;
   }
 
-  :is(input, select, button) {
+  :is(input, select, button, .submit-bar) {
     min-height: 42px;
     padding: 7px 12px;
     border: 1px solid var(--sv-flow-border);
     border-radius: 6px;
     background: #fff;
+    header {
+        height: auto !important;
+        font-size: 15px;
+        font-weight: normal;
+        line-height: normal !important;
+    }
   }
 
-  :is(button[type="submit"], .sv-verification-continue) {
+  :is(.submit-bar, .submit-bar-disabled) {
+    box-shadow: none;
+    width: auto;
+    height: auto !important;
+  }
+
+  :is(.secondary-button) {
+    background: transparent !important;
+    header {
+      color: var(--sv-flow-text);
+    }
+  }
+
+  :is(button[type="submit"], .sv-verification-continue, .submit-bar:not(.secondary-button)) {
     color: #fff;
-    background: var(--sv-flow-accent);
+    background: var(--sv-flow-accent) !important;
   }
 
-  button:disabled {
+  button:disabled, .submit-bar:disabled {
     opacity: 0.6;
   }
 
@@ -1676,6 +1673,33 @@
     .sv-review-body form > button {
       flex: 1 1 auto;
     }
+  }
+}
+
+:is(.sv-employee-inbox, .sv-employee-inbox-mobile, .sv-application-search) .sv-inbox-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+
+  .sv-inbox-status-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  > .sv-inbox-status-dot {
+    flex: 0 0 6px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
   }
 }
 
@@ -2109,7 +2133,7 @@
   color: #245942;
   overflow-wrap: anywhere;
 
-  > span {
+  > span, .span {
     display: grid;
     flex: 0 0 20px;
     place-items: center;
@@ -2119,7 +2143,7 @@
     font-weight: 700;
   }
 
-  p {
+  p, .p {
     margin: 0;
   }
 
@@ -2129,8 +2153,9 @@
     color: #842e2e;
     line-height: 1.5;
 
-    strong {
+    strong, .strong {
       display: block;
+      font-weight: 700;
       margin-bottom: 2px;
     }
   }

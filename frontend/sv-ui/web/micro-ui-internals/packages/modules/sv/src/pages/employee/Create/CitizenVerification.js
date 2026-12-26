@@ -1,6 +1,15 @@
-import { Dropdown } from "@nudmcdgnpm/digit-ui-react-components";
+import { CardText, Dropdown, Header, SubmitBar, CardLabel } from "@nudmcdgnpm/digit-ui-react-components";
 import React, { useRef, useState } from "react";
 
+/**
+ * Verifies or registers a citizen by OTP before an employee starts the application.
+ * @param {Object} props Verification props.
+ * @param {Object} [props.citizen] Previously verified citizen.
+ * @param {Function} props.onChange Receives the verified citizen or clears the selection.
+ * @param {Function} props.onContinue Advances to vendor details.
+ * @param {function(string): string} props.t Translates prompts and actions.
+ * @returns {React.ReactElement} The verification screen.
+ */
 export default function CitizenVerification({ citizen, onChange, onContinue, t }) {
   const [mobile, setMobile] = useState(citizen?.mobileNumber || "");
   const [accounts, setAccounts] = useState([]);
@@ -102,34 +111,36 @@ export default function CitizenVerification({ citizen, onChange, onContinue, t }
   return (
     <section className="sv-application-documents sv-citizen-verification" aria-labelledby="sv-verification-title">
       <header className="sv-application-documents-heading">
-        <h1 id="sv-verification-title">{t("SV_VERIFY_CITIZEN")}</h1>
+        <Header id="sv-verification-title">{t("SV_VERIFY_CITIZEN")}</Header>
       </header>
       <div className="sv-application-documents-panel">
         {citizen && (
           <div className="sv-verification-confirmation">
             <div className="sv-review-notice" role="status">
-              <strong>{t("SV_CITIZEN_VERIFIED")}</strong>
-              <p>{t("SV_VERIFICATION_SUCCESS_GUIDANCE", { name: citizen.name })}</p>
+              <CardText className="strong">{t("SV_CITIZEN_VERIFIED")}</CardText>
+              <CardText className="p">{t("SV_VERIFICATION_SUCCESS_GUIDANCE", { name: citizen.name })}</CardText>
             </div>
           </div>
         )}
         {!citizen && (
-          <p className="sv-verification-hint" role="status">
-            {stage === "verify"
-              ? t("SV_VERIFICATION_OTP_HINT")
-              : t("SV_VERIFICATION_MOBILE_HINT")}
-          </p>
+          <>
+            <CardText className="sv-verification-hint" role="status">
+              {stage === "verify" ? t("SV_VERIFICATION_OTP_HINT") : t("SV_VERIFICATION_MOBILE_HINT")}
+            </CardText>
+          </>
         )}
         {!citizen && stage === "mobile" && (
-          <p className="sv-verification-hint">
-            {t("SV_VERIFICATION_REGISTRATION_HINT")}
-          </p>
+          <>
+            <CardText className="sv-verification-hint">
+              {t("SV_VERIFICATION_REGISTRATION_HINT")}
+            </CardText>
+          </>
         )}
         {error && !registering && (
           <div className="sv-verification-banner sv-verification-banner-error" role="alert">
             <div>
-              <strong>{t("SV_VERIFICATION_ERROR_TITLE")}</strong>
-              <p>{t(error)}</p>
+              <CardText className="strong">{t("SV_VERIFICATION_ERROR_TITLE")}</CardText>
+              <CardText className="p">{t(error)}</CardText>
             </div>
           </div>
         )}
@@ -160,20 +171,33 @@ export default function CitizenVerification({ citizen, onChange, onContinue, t }
             ) : renderOtpField()}
           </>}
           <div className="sv-verification-actions">
-            {!citizen && stage === "verify" && <button type="button" disabled={busy} onClick={reset}>{t("SV_VERIFICATION_CHANGE_NUMBER")}</button>}
-            {!citizen && !registering &&
-              <button type="submit" disabled={busy || (stage === "verify" ? !selected || otp.length !== 6 : !/^[6-9][0-9]{9}$/.test(mobile))}>{stage === "verify" ? t("SV_VERIFICATION_VERIFY_OTP") : t("SV_VERIFICATION_SEND_OTP")}</button>}
-            {citizen && <button type="button" className="sv-verification-continue" onClick={onContinue}>
-              {t("COMMON_NEXT")}
-            </button>}
+            {!citizen && stage === "verify" && (
+              <>
+                <SubmitBar className="secondary-button" disabled={busy} onSubmit={reset} label={t("SV_VERIFICATION_CHANGE_NUMBER")} />
+              </>
+            )}
+            {!citizen && !registering && (
+              <>
+                <SubmitBar 
+                  submit 
+                  disabled={busy || (stage === "verify" ? !selected || otp.length !== 6 : !/^[6-9][0-9]{9}$/.test(mobile))} 
+                  label={stage === "verify" ? t("SV_VERIFICATION_VERIFY_OTP") : t("SV_VERIFICATION_SEND_OTP")} 
+                />
+              </>
+            )}
+            {citizen && (
+              <>
+                <SubmitBar className="sv-verification-continue" onSubmit={onContinue} label={t("COMMON_NEXT")} />
+              </>
+            )}
           </div>
         </form>
       </div>
       <dialog ref={dialog} aria-labelledby="sv-registration-title" onCancel={(event) => event.preventDefault()}>
         <form onSubmit={(event) => run(event, register, "SV_VERIFICATION_REGISTRATION_FAILURE")}>
           <header className="sv-registration-heading">
-            <h2 id="sv-registration-title">{t("SV_VERIFICATION_REGISTER")}</h2>
-            <p className="sv-verification-mobile">+91-{mobile}</p>
+            <CardLabel id="sv-registration-title">{t("SV_VERIFICATION_REGISTER")}</CardLabel>
+            <CardText className="sv-verification-mobile">+91-{mobile}</CardText>
           </header>
           <div className="sv-registration-fields">
             <label><span>{t("SV_VERIFICATION_NAME")}<span className="sv-registration-required" aria-hidden="true"> *</span></span><input value={name} required readOnly={stage === "registerOtp"} onChange={(event) => setName(event.target.value)} /></label>
@@ -184,8 +208,17 @@ export default function CitizenVerification({ citizen, onChange, onContinue, t }
             </div>}
           </div>
           <footer className="sv-verification-actions">
-            <button type="button" disabled={busy} onClick={() => { dialog.current.close(); reset(); }}>{t("SV_VERIFICATION_CANCEL")}</button>
-            <button type="submit" disabled={busy}>{stage === "registerOtp" ? t("SV_VERIFICATION_VERIFY_AND_REGISTER") : t("SV_VERIFICATION_SEND_REGISTRATION_OTP")}</button>
+            <SubmitBar 
+              className="secondary-button" 
+              disabled={busy} 
+              onSubmit={() => { dialog.current.close(); reset(); }} 
+              label={t("SV_VERIFICATION_CANCEL")} 
+            />
+            <SubmitBar 
+              submit 
+              disabled={busy || (stage === "verify" ? !selected || otp.length !== 6 : !/^[6-9][0-9]{9}$/.test(mobile))} 
+              label={stage === "verify" ? t("SV_VERIFICATION_VERIFY_AND_REGISTER") : t("SV_VERIFICATION_SEND_REGISTRATION_OTP")} 
+            />
           </footer>
         </form>
       </dialog>

@@ -121,7 +121,7 @@ export const CHBMyApplications = () => {
           </div>
           <div className="chb-flow-actions chb-flow-form-actions">
             <SubmitBar className="chb-flow-button" onSubmit={() => { setSearchTerm(""); setStatus(null); }} label={t("ES_COMMON_CLEAR_ALL")} />
-            <button className="chb-flow-primary" type="submit"><span className="chb-flow-search-icon" aria-hidden="true"><SearchIconSvg /></span>{t("ES_COMMON_SEARCH")}</button>
+            <SubmitBar submit className="chb-flow-button chb-flow-primary" label={<><span className="chb-flow-search-icon" aria-hidden="true"><SearchIconSvg /></span>{t("ES_COMMON_SEARCH")}</>} />
           </div>
         </form>
       </SectionAccordion>

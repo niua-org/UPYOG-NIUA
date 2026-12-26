@@ -1,6 +1,6 @@
 import { applicationStatuses } from "../../config/applicationStatuses";
 import React, { useEffect, useState } from "react";
-import { Dropdown, CloseSvg, FilterSvg, RefreshIcon } from "@nudmcdgnpm/digit-ui-react-components";
+import { Dropdown, CloseSvg, FilterSvg, RefreshIcon, CardLabel } from "@nudmcdgnpm/digit-ui-react-components";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
@@ -110,7 +110,7 @@ const Filter = ({ searchParams, onFilterChange, defaultSearchParams, statusMap, 
       <div className="filter">
         <div className="filter-card">
           <div className="sv-inbox-filter-heading">
-            <h2 className="sv-inbox-icon-heading"><span aria-hidden="true"><FilterSvg /></span>{t("SV_INBOX_FILTER_RESULTS")}</h2>
+            <CardLabel className="sv-inbox-icon-heading"><span aria-hidden="true"><FilterSvg /></span>{t("SV_INBOX_FILTER_RESULTS")}</CardLabel>
             <button type="button" className="sv-inbox-reset-action" disabled={!canResetFilters} onClick={clearAll}>
               <span aria-hidden="true"><RefreshIcon /></span>
               {t("SV_INBOX_RESET_FILTERS")}

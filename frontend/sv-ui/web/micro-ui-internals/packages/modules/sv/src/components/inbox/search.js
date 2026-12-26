@@ -12,6 +12,7 @@ import {
   MobileNumber,
   Dropdown,
   Localities,
+  CardLabel
 } from "@nudmcdgnpm/digit-ui-react-components";
 
 import { useTranslation } from "react-i18next";
@@ -129,7 +130,7 @@ const SearchApplication = ({ onSearch, type, onClose, searchFields, searchParams
             )}
             {isInboxPage && !mobileView && type !== "mobile" && (
               <div className="sv-inbox-find-heading">
-                <h2 className="sv-inbox-icon-heading"><span aria-hidden="true"><SearchIcon /></span>{t("SV_INBOX_FIND_APPLICATION")}</h2>
+                <CardLabel className="sv-inbox-icon-heading"><span aria-hidden="true"><SearchIcon /></span>{t("SV_INBOX_FIND_APPLICATION")}</CardLabel>
                 {/* <button type="button" className="sv-inbox-reset-action" onClick={clearSearch}>
                   <span aria-hidden="true"><RefreshIcon /></span>
                   {t("SV_INBOX_CLEAR_SEARCH")}

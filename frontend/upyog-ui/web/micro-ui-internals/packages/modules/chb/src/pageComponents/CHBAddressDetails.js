@@ -1,36 +1,36 @@
 import CHBSectionForm from "../components/CHBSectionForm";
 import React, { useEffect, useState } from "react";
-import { TextInput, CardLabel, Card, CardSubHeader, TextArea, Toast } from "@nudmcdgnpm/digit-ui-react-components";
+import { TextInput, CardLabel, TextArea, Toast } from "@nudmcdgnpm/digit-ui-react-components";
 import { useLocation } from "react-router-dom";
 import { useForm } from "react-hook-form";
-import Timeline from "../components/CHBTimeline";
-import ChbCancellationPolicy from "../components/ChbCancellationPolicy";
-import { TimerValues } from "../components/TimerValues";
+// import Timeline from "../components/CHBTimeline";
+// import ChbCancellationPolicy from "../components/ChbCancellationPolicy";
+// import { TimerValues } from "../components/TimerValues";
 
 /**
- * CHBAddressDetails Component
- * 
- * This component is responsible for rendering the address details form for the CHB module.
- * It allows users to input and manage address-related information such as pincode, city, locality, street name, house number, and landmark.
- * 
- * Props:
- * - `t`: Translation function for internationalization.
- * - `config`: Configuration object for the form step.
- * - `onSelect`: Callback function triggered when the form step is completed.
- * - `userType`: Type of the user (e.g., employee or citizen).
- * - `formData`: Existing form data to prefill the fields.
- * - `value`: Default value for the form fields.
- * 
- * State Variables:
- * - `pincode`, `city`, `locality`, `streetName`, `houseNo`, `landmark`: State variables to manage address fields.
- * - `localities`: List of localities fetched based on the selected city.
- * - `showToast`: State to manage the visibility of toast notifications.
+ * HTML input pattern for a six-digit pincode with a nonzero first digit.
+ * @type {string}
  */
-// The wizard reuses the address lookup and validation here. Its outer layout supplies the timer and sidebar.
 const PINCODE_PATTERN = "[1-9][0-9]{5}";
+
+/**
+ * Matches a complete pincode before address lookup or section submission.
+ * @type {RegExp}
+ */
 const validPincode = new RegExp(`^${PINCODE_PATTERN}$`);
 
-const CHBAddressDetails = ({ embedded = false, t, config, onSelect, userType, formData, value = formData.slotlist }) => {
+/**
+ * Renders the applicant address fields in the Booking Details accordion.
+ * @param {Object} props Section form props.
+ * @param {function(string): string} props.t Translates field labels.
+ * @param {Object} props.config Section configuration containing the draft key.
+ * @param {Function} props.onSelect Sends submitted section values to the booking wizard.
+ * @param {string} [props.userType] Selects the role-specific submission format.
+ * @param {Object} props.formData Saved booking draft used to prefill the section.
+ * @param {Object} [props.value] Selected venue and reused booking data. Defaults to formData.slotlist.
+ * @returns {React.ReactElement} The embedded section form.
+ */
+const CHBAddressDetails = ({ t, config, onSelect, userType, formData, value = formData.slotlist }) => {
   const { pathname: url } = useLocation();
   let index = window.location.href.charAt(window.location.href.length - 1);
   const allCities = Digit.Hooks.chb.useTenants();
@@ -141,7 +141,8 @@ const CHBAddressDetails = ({ embedded = false, t, config, onSelect, userType, fo
   };
 
   const { control } = useForm();
-  const onSkip = () => onSelect();
+  // The accordion is validated with the other sections, so the standalone Skip action is inactive.
+  // const onSkip = () => onSelect();
 
   useEffect(() => {
     if (userType === "citizen") {
@@ -149,16 +150,17 @@ const CHBAddressDetails = ({ embedded = false, t, config, onSelect, userType, fo
     }
   }, [goNext, userType]);
 
-  const formatSlotDetails = (slots) => {
-    const sortedSlots = slots.sort((a, b) => new Date(a.bookingDate) - new Date(b.bookingDate));
-    const firstDate = sortedSlots[0]?.bookingDate;
-    const lastDate = sortedSlots[sortedSlots.length - 1]?.bookingDate;
-    if (firstDate === lastDate) {
-      return `${sortedSlots[0]?.name} (${firstDate})`;
-    } else {
-      return `${sortedSlots[0]?.name} (${firstDate} - ${lastDate})`;
-    }
-  };
+  // Date summary used by the inactive standalone header.
+  // const formatSlotDetails = (slots) => {
+  //   const sortedSlots = slots.sort((a, b) => new Date(a.bookingDate) - new Date(b.bookingDate));
+  //   const firstDate = sortedSlots[0]?.bookingDate;
+  //   const lastDate = sortedSlots[sortedSlots.length - 1]?.bookingDate;
+  //   if (firstDate === lastDate) {
+  //     return `${sortedSlots[0]?.name} (${firstDate})`;
+  //   } else {
+  //     return `${sortedSlots[0]?.name} (${firstDate} - ${lastDate})`;
+  //   }
+  // };
 
   useEffect(() => {
     if (showToast) {
@@ -172,7 +174,7 @@ const CHBAddressDetails = ({ embedded = false, t, config, onSelect, userType, fo
 
   return (
     <React.Fragment>
-      {/* Keep step headers and reservation controls on the standalone form path. */}
+      {/* Standalone header is inactive. The wizard supplies the timeline, reservation timer, and policy.
       {!embedded && <>
 {window.location.href.includes("/citizen") ? <Timeline currentStep={3} /> : <Timeline currentStep={3} />}
       <Card>
@@ -187,14 +189,14 @@ const CHBAddressDetails = ({ embedded = false, t, config, onSelect, userType, fo
         <ChbCancellationPolicy slotDetail={value?.bookingSlotDetails} SlotSearchData={value}/>
       </Card>
       </>}
-      <CHBSectionForm embedded={embedded}
+      */}
+      <CHBSectionForm embedded
         config={config}
         onSelect={goNext}
-        onSkip={onSkip}
         t={t}
         isDisabled={!validPincode.test(pincode) || !city || !streetName || !houseNo || !landmark || !locality}
       >
-        <div className={embedded ? "chb-detail-fields" : undefined}>
+        <div className="chb-detail-fields">
 
         <div>
           {/* Pincode starts the address grid and still drives the city and locality lookup. */}

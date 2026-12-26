@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Route, Routes, useLocation, Navigate } from "react-router-dom";
 import { Loader, Toast } from "@nudmcdgnpm/digit-ui-react-components";
-import { Config } from "../../../config/config";
+import { Config, citizenConfig } from "../../../config/config";
 import SVApplicationStep from "./SVApplicationStep";
 import SVApplyForm from "./SVApplyForm";
 import { getCitizenProfileChanges, isSavedAddressId, loadCitizenProfile, prefillCitizenProfile, saveCitizenProfileChanges } from "../../../utils/citizenProfile";
@@ -25,6 +25,7 @@ const SVCreate = ({ parentRoute }) => {
   const history = Digit.Hooks.useCustomNavigate();
   const stateId = Digit.ULBService.getStateId();
   let config = [];
+  const [documentsStep, detailsStep, summaryStep] = citizenConfig;
   const [savedParams, setParams, clearParams] = Digit.Hooks.useSessionStorage("SV_CREATES", {});
 
   const FLOW_SEGMENTS = ["apply", "edit", "renew-application"];
@@ -138,8 +139,8 @@ const SVCreate = ({ parentRoute }) => {
       nextStep = key;
     }
 
-    if (isNewApplication && currentPath === "info") {
-      return redirectWithHistory(`${basePath}/booking-details`);
+    if (isNewApplication && currentPath === documentsStep.route) {
+      return redirectWithHistory(`${basePath}/${documentsStep.nextStep ?? detailsStep.route}`);
     }
 
     if (nextStep === null) {
@@ -280,16 +281,16 @@ const SVCreate = ({ parentRoute }) => {
     config = config.concat(obj.body.filter((a) => !a.hideInCitizen));
   });
   
-  config.indexRoute = "info";
+  config.indexRoute = documentsStep.route;
 
   const SVCheckPage = Digit?.ComponentRegistryService?.getComponent("CheckPage");
   const SVAcknowledgement = Digit?.ComponentRegistryService?.getComponent("SVAcknowledgement");
 
-  const formRoutes = config.filter(({ route }) => route !== config.indexRoute);
+  const formRoutes = isNewApplication ? detailsStep.body : config.filter(({ route }) => route !== config.indexRoute);
   const currentSection = pathParts[flowIndex + 1];
   const sectionIndex = formRoutes.findIndex(({ route }) => route === currentSection);
   const renderStep = (step, content) =>
-    isNewApplication ? <SVApplicationStep step={step} t={t}>{content}</SVApplicationStep> : content;
+    isNewApplication ? <SVApplicationStep step={step} t={t} steps={citizenConfig.map(({ head }) => head)}>{content}</SVApplicationStep> : content;
 
   const renderSection = ({ component, texts, inputs, key }, review = null) => {
     const inAccordion = !!review;
@@ -358,9 +359,9 @@ const SVCreate = ({ parentRoute }) => {
             />
           );
         })}
-        {isNewApplication && (currentSection === "booking-details" || sectionIndex >= 0) && (
+        {isNewApplication && (currentSection === detailsStep.route || sectionIndex >= 0) && (
           <Route
-            path={currentSection === "booking-details" ? "booking-details" : ":section"}
+            path={currentSection === detailsStep.route ? detailsStep.route : ":section"}
             element={renderStep(1,
               profileQuery.isLoading || vendingDraftLoading ? <Loader /> : <SVApplyForm
                 sections={formRoutes}
@@ -368,7 +369,7 @@ const SVCreate = ({ parentRoute }) => {
                 renderSection={renderSection}
                 onReview={(values) => {
                   setParams({ ...params, ...values });
-                  history(`${basePath}/check`);
+                  history(`${basePath}/${detailsStep.nextStep ?? summaryStep.route}`);
                 }}
                 t={t}
               />
