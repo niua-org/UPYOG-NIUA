@@ -441,12 +441,12 @@ const SVSpecialCategory = ({ t, config, onSelect, userType, formData, editdata, 
   );
 
 
+  const FormContainer = config.inAccordion ? React.Fragment : "div";
+
   return (
     <React.Fragment>
-      {
-        <Timeline currentStep={6} />
-      }
-      <div>
+      {!config.inAccordion && <Timeline currentStep={6} />}
+      <FormContainer>
 
         <FormStep
           config={config}
@@ -623,7 +623,7 @@ const SVSpecialCategory = ({ t, config, onSelect, userType, formData, editdata, 
             }}
           />
         )}
-      </div>
+      </FormContainer>
     </React.Fragment>
   );
 };

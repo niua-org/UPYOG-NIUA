@@ -1282,10 +1282,10 @@ body:has(.sv-citizen-map-overlay) .pac-container {
 
   > .sv-review-card:is(.card, .employeeCard) {
     margin: 0;
+  }
 
-    &:not(.sv-review-body) {
-      padding: 0;
-    }
+  .sv-review-card:is(.card, .employeeCard):not(.sv-review-body) {
+    padding: 0;
   }
 
   > .sv-application-back {

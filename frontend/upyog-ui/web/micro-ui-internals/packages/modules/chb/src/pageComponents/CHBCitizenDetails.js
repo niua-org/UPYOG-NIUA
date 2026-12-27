@@ -2,11 +2,6 @@ import CHBSectionForm from "../components/CHBSectionForm";
 import React, { useEffect, useState } from "react";
 import { TextInput, CardLabel, MobileNumber } from "@nudmcdgnpm/digit-ui-react-components";
 
-// Standalone screen imports are inactive. The booking wizard owns the timeline, timer, and policy.
-// import { Card, CardSubHeader } from "@nudmcdgnpm/digit-ui-react-components";
-// import Timeline from "../components/CHBTimeline";
-// import ChbCancellationPolicy from "../components/ChbCancellationPolicy";
-// import { TimerValues } from "../components/TimerValues";
 
 
 /**
@@ -67,7 +62,6 @@ const CHBCitizenDetails
   };
 
   // The standalone FormStep exposed Skip. The wizard validates the accordion with the other sections.
-  // const onSkip = () => onSelect();
 
   
   
@@ -78,43 +72,11 @@ const CHBCitizenDetails
     }
   }, []);
 
-  // Date summary for the inactive standalone header.
-  // const formatSlotDetails = (slots) => {
-  // const sortedSlots = slots.sort((a, b) => new Date(a.bookingDate) - new Date(b.bookingDate));
-  // const firstDate = sortedSlots[0]?.bookingDate;
-  // const lastDate = sortedSlots[sortedSlots.length - 1]?.bookingDate;
-  // if(firstDate===lastDate){
-  // return `${sortedSlots[0]?.name} (${firstDate})`;
-  // }
-  // else{
-  // return `${sortedSlots[0]?.name} (${firstDate} - ${lastDate})`;
-  // }
-  // };
 
   return (
    
     <React.Fragment>
       
-    {/* Standalone header retained for reference. The wizard now displays these controls outside the accordion.
-    {!embedded && <>
-{
-      window.location.href.includes("/citizen") ?
- <Timeline currentStep={1} />
-    : <Timeline currentStep={1} />
-    }
-    <Card>
-        <CardSubHeader>
-          <div className="chb-chbaddress-details-fullwidth">
-          {value?.bookingSlotDetails && value.bookingSlotDetails.length > 0
-            ? formatSlotDetails(value.bookingSlotDetails)
-            : null}
-            <TimerValues timerValues={value?.existingDataSet?.timervalue?.timervalue} SlotSearchData={value?.searchData} draftId={value?.existingDataSet?.draftId} />
-          </div>
-        </CardSubHeader>
-        <ChbCancellationPolicy slotDetail={value?.bookingSlotDetails} SlotSearchData={value}/>
-      </Card>
-      </>}
-    */}
     <CHBSectionForm embedded
       config={config}
       onSelect={goNext}

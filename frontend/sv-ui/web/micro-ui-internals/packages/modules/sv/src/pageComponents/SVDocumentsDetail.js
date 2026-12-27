@@ -317,9 +317,11 @@ const SVDocumentsDetail = ({ t, config, onSelect, formData, editdata, previousDa
     return () => clearTimeout(timer);
   }, [error]);
 
+  const FormContainer = config.inAccordion ? React.Fragment : "div";
+
   return (
-    <div>
-      <Timeline currentStep={5} />
+    <FormContainer>
+      {!config.inAccordion && <Timeline currentStep={5} />}
       {!isLoading ? (
         <FormStep t={t} config={config} onSelect={handleSubmit} onSkip={onSkip} isDisabled={isIncomplete}>
           {config.inAccordion && (
@@ -352,7 +354,7 @@ const SVDocumentsDetail = ({ t, config, onSelect, formData, editdata, previousDa
       ) : (
         <Loader />
       )}
-    </div>
+    </FormContainer>
   );
 };
 
