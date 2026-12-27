@@ -216,8 +216,8 @@ export default function CitizenVerification({ citizen, onChange, onContinue, t }
             />
             <SubmitBar 
               submit 
-              disabled={busy || (stage === "verify" ? !selected || otp.length !== 6 : !/^[6-9][0-9]{9}$/.test(mobile))} 
-              label={stage === "verify" ? t("SV_VERIFICATION_VERIFY_AND_REGISTER") : t("SV_VERIFICATION_SEND_REGISTRATION_OTP")} 
+              disabled={busy || (stage === "registerOtp" ? otp.length !== 6 : !/^[6-9][0-9]{9}$/.test(mobile))}
+              label={stage === "registerOtp" ? t("SV_VERIFICATION_VERIFY_AND_REGISTER") : t("SV_VERIFICATION_SEND_REGISTRATION_OTP")}
             />
           </footer>
         </form>
