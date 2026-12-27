@@ -2,9 +2,6 @@ import CHBSectionForm from "../components/CHBSectionForm";
 import React, { useEffect, useState } from "react";
 import { TextInput, CardLabel, Toast, CardText } from "@nudmcdgnpm/digit-ui-react-components";
 import { useLocation } from "react-router-dom";
-// import Timeline from "../components/CHBTimeline";
-// import ChbCancellationPolicy from "../components/ChbCancellationPolicy";
-// import { TimerValues } from "../components/TimerValues";
 
 
 /**
@@ -121,8 +118,6 @@ const CHBBankDetails
 
   };
 
-  // The accordion is validated with the other sections, so the standalone Skip action is inactive.
-  // const onSkip = () => onSelect();
 
   
   useEffect(() => {
@@ -140,44 +135,10 @@ const CHBBankDetails
       goNext();
     }
   }, []);
-  // Date summary used by the inactive standalone header.
-  // const formatSlotDetails = (slots) => {
-  //   const sortedSlots = slots.sort((a, b) => new Date(a.bookingDate) - new Date(b.bookingDate));
-  //   const firstDate = sortedSlots[0]?.bookingDate;
-  //   const lastDate = sortedSlots[sortedSlots.length - 1]?.bookingDate;
-  //   if(firstDate===lastDate){
-  //     return `${sortedSlots[0]?.name} (${firstDate})`;
-  //   }
-  //   else{
-  //   return `${sortedSlots[0]?.name} (${firstDate} - ${lastDate})`;
-  //   }
-  // };
 
   return (
    
     <React.Fragment>
-      
-    {/* Standalone header is inactive. The wizard supplies the timeline, reservation timer, and policy.
-    {!embedded && <>
-{
-      window.location.href.includes("/citizen") ?
- <Timeline currentStep={4} />
-    : <Timeline currentStep={4} />
-    }
-   <Card>
-        <CardSubHeader>
-        <div className="chb-chbaddress-details-fullwidth">
-          {value?.bookingSlotDetails && value.bookingSlotDetails.length > 0
-            ? formatSlotDetails(value.bookingSlotDetails)
-            : null}
-            <TimerValues timerValues={value?.existingDataSet?.timervalue?.timervalue} SlotSearchData={value?.searchData} draftId={value?.existingDataSet?.draftId} />
-          </div>
-        </CardSubHeader>
-        <ChbCancellationPolicy slotDetail={value?.bookingSlotDetails} SlotSearchData={value}/>
-      </Card>
-      </>}
-      */}
-  
     <CHBSectionForm embedded
       config={config}
       onSelect={goNext}
@@ -190,7 +151,6 @@ const CHBBankDetails
         {/* Keep the refund heading above both bank-detail columns. */}
         <div className="chb-flow-wide">
           <CardText className="chb-bank-refund-heading">{t("CHB_BANK_DETAILS_FOR_REFUND")}</CardText>
-            {/* Standalone heading retained for reference. <CardSubHeader>{t("CHB_BANK_DETAILS_FOR_REFUND")}</CardSubHeader> */}
         </div>
         <div>
         {/* The account number sits beside its confirmation so both are visible together. */}

@@ -1,9 +1,6 @@
 import CHBSectionForm from "../components/CHBSectionForm";
 import React, { useEffect, useState } from "react";
 import { CardLabel, Dropdown, UploadFile, Toast, CardText, Loader, LabelFieldPair} from "@nudmcdgnpm/digit-ui-react-components";
-// import ChbCancellationPolicy from "../components/ChbCancellationPolicy";
-// import Timeline from "../components/CHBTimeline";
-// import { TimerValues } from "../components/TimerValues";
 
 
 /**
@@ -22,7 +19,6 @@ const CHBDocumentDetails = ({ t, config, onSelect, userType, formData, setError:
   const [documents, setDocuments] = useState(formData?.documents?.documents || value?.existingDataSet?.documents?.documents  || []);
   const [error, setError] = useState(null);
 
-  // const tenantId = Digit.ULBService.getCurrentTenantId();
     const stateId = Digit.ULBService.getStateId();
   
 
@@ -35,8 +31,6 @@ const CHBDocumentDetails = ({ t, config, onSelect, userType, formData, setError:
     documentStep = { ...document, documents: documents };
     onSelect(config.key, documentStep);
   };
-  // The accordion is validated with the other sections, so the standalone Skip action is inactive.
-  // const onSkip = () => onSelect();
   function onAdd() {}
 
   const documentGroups = data?.CHB?.Documents || [];
@@ -46,44 +40,12 @@ const CHBDocumentDetails = ({ t, config, onSelect, userType, formData, setError:
   );
   // Compute readiness from current uploads so removing a required file immediately blocks review.
   const isIncomplete = documents.length === 0 || missingRequiredDocument;
-  // Standalone guidance used CardLabelDesc. The accordion uses paragraph styling.
-  // const DocumentGuidance = CardLabelDesc;
-
-  // Date summary used by the inactive standalone header.
-  // const formatSlotDetails = (slots) => {
-  //   const sortedSlots = slots.sort((a, b) => new Date(a.bookingDate) - new Date(b.bookingDate));
-  //   const firstDate = sortedSlots[0]?.bookingDate;
-  //   const lastDate = sortedSlots[sortedSlots.length - 1]?.bookingDate;
-  //   if(firstDate===lastDate){
-  //     return `${sortedSlots[0]?.name} (${firstDate})`;
-  //   }
-  //   else{
-  //   return `${sortedSlots[0]?.name} (${firstDate} - ${lastDate})`;
-  //   }
-  // };
 
   return (
     <div>
-      {/* Standalone header is inactive. The wizard supplies the timeline, reservation timer, and policy.
-      {!embedded && <>
-<Timeline currentStep={5} />
-      <Card>
-        <CardSubHeader>
-          <div className="chb-chbaddress-details-fullwidth">
-          {value?.bookingSlotDetails && value.bookingSlotDetails.length > 0
-            ? formatSlotDetails(value.bookingSlotDetails)
-            : null}
-            <TimerValues timerValues={value?.existingDataSet?.timervalue?.timervalue} SlotSearchData={value?.searchData} draftId={value?.existingDataSet?.draftId} />
-          </div>
-        </CardSubHeader>
-        <ChbCancellationPolicy slotDetail={value?.bookingSlotDetails} SlotSearchData={value}/>
-      </Card>
-      </>}
-      */}
       {!isLoading ? (
         <CHBSectionForm embedded t={t} config={config} onSelect={handleSubmit} isDisabled={isIncomplete} onAdd={onAdd}>
           <CardText className="chb-documents-heading">{t("CHB_PROOF_OF_DOCUMENTS")}</CardText>
-            {/* Standalone heading retained for reference. <CardSubHeader>{t("CHB_PROOF_OF_DOCUMENTS")}</CardSubHeader> */}
             <CardText className="chb-document-proof-list">{t("CHB_UPLOAD_RESTRICTIONS_TYPES")}</CardText>
             <CardText className="chb-document-file-guidance">{t("CHB_UPLOAD_RESTRICTIONS_SIZE")}</CardText>
           {/* Render each configured upload group directly with its own document code. */}

@@ -1,5 +1,4 @@
-import { ArrowLeft, Card, Header, ExternalLinkIcon, GenericFileIcon, Loader } from "@nudmcdgnpm/digit-ui-react-components";
-import Button from "../../../../../react-components/src/atoms/Button";
+import { ArrowLeft, Button, Card, Header, ExternalLinkIcon, GenericFileIcon, Loader } from "@nudmcdgnpm/digit-ui-react-components";
 import React, { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router-dom";

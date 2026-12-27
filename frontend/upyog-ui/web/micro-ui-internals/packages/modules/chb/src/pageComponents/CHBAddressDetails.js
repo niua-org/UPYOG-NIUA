@@ -3,9 +3,6 @@ import React, { useEffect, useState } from "react";
 import { TextInput, CardLabel, TextArea, Toast } from "@nudmcdgnpm/digit-ui-react-components";
 import { useLocation } from "react-router-dom";
 import { useForm } from "react-hook-form";
-// import Timeline from "../components/CHBTimeline";
-// import ChbCancellationPolicy from "../components/ChbCancellationPolicy";
-// import { TimerValues } from "../components/TimerValues";
 
 /**
  * HTML input pattern for a six-digit pincode with a nonzero first digit.
@@ -141,8 +138,6 @@ const CHBAddressDetails = ({ t, config, onSelect, userType, formData, value = fo
   };
 
   const { control } = useForm();
-  // The accordion is validated with the other sections, so the standalone Skip action is inactive.
-  // const onSkip = () => onSelect();
 
   useEffect(() => {
     if (userType === "citizen") {
@@ -150,17 +145,6 @@ const CHBAddressDetails = ({ t, config, onSelect, userType, formData, value = fo
     }
   }, [goNext, userType]);
 
-  // Date summary used by the inactive standalone header.
-  // const formatSlotDetails = (slots) => {
-  //   const sortedSlots = slots.sort((a, b) => new Date(a.bookingDate) - new Date(b.bookingDate));
-  //   const firstDate = sortedSlots[0]?.bookingDate;
-  //   const lastDate = sortedSlots[sortedSlots.length - 1]?.bookingDate;
-  //   if (firstDate === lastDate) {
-  //     return `${sortedSlots[0]?.name} (${firstDate})`;
-  //   } else {
-  //     return `${sortedSlots[0]?.name} (${firstDate} - ${lastDate})`;
-  //   }
-  // };
 
   useEffect(() => {
     if (showToast) {
@@ -174,22 +158,6 @@ const CHBAddressDetails = ({ t, config, onSelect, userType, formData, value = fo
 
   return (
     <React.Fragment>
-      {/* Standalone header is inactive. The wizard supplies the timeline, reservation timer, and policy.
-      {!embedded && <>
-{window.location.href.includes("/citizen") ? <Timeline currentStep={3} /> : <Timeline currentStep={3} />}
-      <Card>
-        <CardSubHeader>
-        <div className="chb-chbaddress-details-fullwidth">
-          {value?.bookingSlotDetails && value.bookingSlotDetails.length > 0
-            ? formatSlotDetails(value.bookingSlotDetails)
-            : null}
-          <TimerValues timerValues={value?.existingDataSet?.timervalue?.timervalue} SlotSearchData={value?.searchData} draftId={value?.existingDataSet?.draftId} />
-          </div>
-        </CardSubHeader>
-        <ChbCancellationPolicy slotDetail={value?.bookingSlotDetails} SlotSearchData={value}/>
-      </Card>
-      </>}
-      */}
       <CHBSectionForm embedded
         config={config}
         onSelect={goNext}
