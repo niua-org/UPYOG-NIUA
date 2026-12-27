@@ -22,6 +22,10 @@ import org.upyog.chb.web.models.idgen.IdResponse;
 
 import lombok.extern.slf4j.Slf4j;
 
+/**
+ * Enriches Community Hall Booking create and update requests with generated IDs, audit details,
+ * and {@code egov-user} identity/address references.
+ */
 @Service
 @Slf4j
 public class EnrichmentService {
@@ -41,6 +45,12 @@ public class EnrichmentService {
 		this.userAddressMapper = userAddressMapper;
 	}
 
+	/**
+	 * Enriches a new booking request with caller-authorized {@code userUuid} and {@code addressId}
+	 * resolved via {@code egov-user}, generated booking/slot/document IDs, audit metadata, and booking number.
+	 *
+	 * @param bookingRequest incoming booking create request to enrich in place
+	 */
 	public void enrichCreateBookingRequest(VenueBookingRequest bookingRequest) {
 		String bookingId = CommunityHallBookingUtil.getRandonUUID();
 		log.info("Enriching booking request for booking id :" + bookingId);

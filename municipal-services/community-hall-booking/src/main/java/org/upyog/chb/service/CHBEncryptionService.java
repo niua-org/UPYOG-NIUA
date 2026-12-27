@@ -12,9 +12,9 @@ import org.apache.commons.lang3.StringUtils;
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.tracer.model.CustomException;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.RestTemplate;
 import org.upyog.chb.config.CommunityHallBookingConfiguration;
 import org.upyog.chb.constants.CommunityHallBookingConstants;
+import org.upyog.chb.repository.ServiceRequestRepository;
 import org.upyog.chb.util.EncryptionDecryptionUtil;
 import org.upyog.chb.web.models.ApplicantDetail;
 import org.upyog.chb.web.models.VenueBookingDetail;
@@ -22,23 +22,41 @@ import org.upyog.chb.web.models.VenueBookingRequest;
 
 import lombok.extern.slf4j.Slf4j;
 
+/**
+ * Handles field-level and object-level encryption and decryption for Community Hall Booking
+ * applicant and bank details using {@code egov-enc-service}.
+ */
 @Service
 @Slf4j
 public class CHBEncryptionService {
 
 	private final EncryptionDecryptionUtil encryptionDecryptionUtil;
-	private final RestTemplate restTemplate;
+	private final ServiceRequestRepository serviceRequestRepository;
 	private final CommunityHallBookingConfiguration config;
 
+	/**
+	 * Creates the encryption service with required collaborators.
+	 *
+	 * @param encryptionDecryptionUtil helper for model-level encryption and decryption
+	 * @param serviceRequestRepository repository for calling external HTTP endpoints
+	 * @param config                   module configuration holding encryption service endpoints
+	 */
 	public CHBEncryptionService(EncryptionDecryptionUtil encryptionDecryptionUtil,
-			RestTemplate restTemplate,
+			ServiceRequestRepository serviceRequestRepository,
 			CommunityHallBookingConfiguration config) {
 		this.encryptionDecryptionUtil = encryptionDecryptionUtil;
-		this.restTemplate = restTemplate;
+		this.serviceRequestRepository = serviceRequestRepository;
 		this.config = config;
 	}
 
-	@SuppressWarnings("unchecked")
+	/**
+	 * Encrypts a single plaintext string via {@code egov-enc-service}.
+	 *
+	 * @param value    plaintext value to encrypt
+	 * @param tenantId fallback tenant ID when state-level tenant is not configured
+	 * @return encrypted ciphertext, or {@code null} if {@code value} is blank
+	 * @throws CustomException if the encryption service returns an unexpected response
+	 */
 	public String encrypt(String value, String tenantId) {
 		if (StringUtils.isBlank(value)) {
 			return null;
@@ -55,21 +73,26 @@ public class CHBEncryptionService {
 		body.put("encryptionRequests", Collections.singletonList(encReq));
 
 		StringBuilder uri = new StringBuilder(config.getEncHost()).append(config.getEncEncryptEndpoint());
-		List<?> list = restTemplate.postForObject(uri.toString(), body, List.class);
+		List<?> list = serviceRequestRepository.fetchListResult(uri, body);
 		if (list != null && !list.isEmpty() && list.get(0) instanceof String cipher) {
 			return cipher;
 		}
 		throw new CustomException("CHB_ENCRYPTION_FAILED", "Unexpected response from egov-enc-service");
 	}
 
-	@SuppressWarnings("unchecked")
+	/**
+	 * Batch-decrypts a list of ciphertext strings via {@code egov-enc-service}.
+	 *
+	 * @param cipherTexts list of encrypted values in request order
+	 * @return list of decrypted plaintext values aligned by index; entries are {@code null} on failure
+	 */
 	public List<String> decryptBatch(List<String> cipherTexts) {
 		if (cipherTexts == null || cipherTexts.isEmpty()) {
 			return Collections.emptyList();
 		}
 		try {
 			StringBuilder uri = new StringBuilder(config.getEncHost()).append(config.getEncDecryptEndpoint());
-			List<?> list = restTemplate.postForObject(uri.toString(), cipherTexts, List.class);
+			List<?> list = serviceRequestRepository.fetchListResult(uri, cipherTexts);
 			if (list != null && list.size() == cipherTexts.size()) {
 				List<String> result = new ArrayList<>(list.size());
 				for (Object item : list) {
@@ -83,6 +106,12 @@ public class CHBEncryptionService {
 		return Collections.nCopies(cipherTexts.size(), null);
 	}
 
+	/**
+	 * Encrypts the {@link ApplicantDetail} embedded inside the booking request before publishing to Kafka.
+	 *
+	 * @param bookingRequest booking request whose applicant details will be encrypted in place
+	 * @return the updated {@link VenueBookingDetail}
+	 */
 	public VenueBookingDetail encryptObject(VenueBookingRequest bookingRequest) {
 		ApplicantDetail applicantDetail = bookingRequest.getVenueBookingApplication().getApplicantDetail();
 		log.info("Applicant detail before encyption : " + applicantDetail.getApplicantMobileNo());

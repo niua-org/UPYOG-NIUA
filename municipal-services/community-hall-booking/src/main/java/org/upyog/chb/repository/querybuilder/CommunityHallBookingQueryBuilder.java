@@ -242,9 +242,11 @@ public class CommunityHallBookingQueryBuilder {
 	private void appendUserUuidFilter(VenueBookingSearchCriteria criteria, StringBuilder builder,
 			List<Object> preparedStmtList) {
 		if (StringUtils.isNotBlank(criteria.getUserUuid())) {
+			String userUuid = criteria.getUserUuid().trim();
 			addClauseIfRequired(preparedStmtList, builder);
-			builder.append(" ecbd.user_uuid = ? ");
-			preparedStmtList.add(criteria.getUserUuid().trim());
+			builder.append(" (ecbd.user_uuid = ? OR (ecbd.user_uuid IS NULL AND ecbd.createdby = ?)) ");
+			preparedStmtList.add(userUuid);
+			preparedStmtList.add(userUuid);
 		}
 		List<String> userUuids = criteria.getUserUuids();
 		if (!CollectionUtils.isEmpty(userUuids)) {

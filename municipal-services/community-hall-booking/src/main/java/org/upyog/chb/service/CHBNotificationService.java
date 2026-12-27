@@ -43,6 +43,9 @@ import com.jayway.jsonpath.JsonPath;
 
 import lombok.extern.slf4j.Slf4j;
 
+/**
+ * Sends SMS, email, and user-event notifications for Community Hall Booking lifecycle transitions.
+ */
 @Service
 @Slf4j
 public class CHBNotificationService {
@@ -68,6 +71,13 @@ public class CHBNotificationService {
 		this.userAddressMapper = userAddressMapper;
 	}
 	
+	/**
+	 * Dispatches configured notifications (event, SMS, email) for a booking status change,
+	 * decrypting applicant details and falling back to {@code egov-user} enrichment when identity fields are absent.
+	 *
+	 * @param bookingRequest booking event payload
+	 * @param status         booking status or workflow action triggering the notification
+	 */
 	public void process(VenueBookingRequest bookingRequest, String status) {
 		VenueBookingDetail bookingDetail = bookingRequest.getVenueBookingApplication();
 		bookingDetail = chbEncryptionService.decryptObject(bookingDetail, bookingRequest.getRequestInfo());

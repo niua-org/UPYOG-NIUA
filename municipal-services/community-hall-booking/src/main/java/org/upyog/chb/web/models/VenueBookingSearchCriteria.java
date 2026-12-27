@@ -65,13 +65,23 @@ public class VenueBookingSearchCriteria {
 
 	@JsonIgnore
 	private List<String> userUuids;
-	
+
+	/**
+	 * Returns {@code true} when no search filters are set on this criteria object.
+	 *
+	 * @return {@code true} if all filter fields are {@code null}
+	 */
 	public boolean isEmpty() {
 		return this.tenantId == null && this.status == null && this.bookingIds == null && this.bookingNo == null
 				&& this.mobileNumber == null && this.fromDate == null && this.toDate == null
 				&& this.createdBy == null && this.userUuid == null && this.userUuids == null;
 	}
 
+	/**
+	 * Returns {@code true} when only {@code tenantId} is set and no other search filters are provided.
+	 *
+	 * @return {@code true} if {@code tenantId} is non-null and all other filter fields are {@code null}
+	 */
 	public boolean tenantIdOnly() {
 		return this.tenantId != null && this.status == null && this.bookingIds == null && this.bookingNo == null
 				&& this.mobileNumber == null && this.fromDate == null && this.toDate == null

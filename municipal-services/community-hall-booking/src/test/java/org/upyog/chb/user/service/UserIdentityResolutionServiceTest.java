@@ -89,6 +89,36 @@ class UserIdentityResolutionServiceTest {
     }
 
     @Test
+    void validateCallerAuthorization_employeeRejectedWhenOnBehalfRolesBlank() {
+        config.setOnBehalfRoles("");
+        RequestInfo empInfo = RequestInfo.builder()
+                .userInfo(User.builder()
+                        .uuid("emp-1")
+                        .type(CommunityHallBookingConstants.EMPLOYEE)
+                        .roles(List.of(Role.builder().code("CHB_CEMP").build()))
+                        .build())
+                .build();
+
+        CustomException ex = assertThrows(CustomException.class,
+                () -> service.validateCallerAuthorization(empInfo, null, "9876543210", "Alice", "pg.citya"));
+        assertEquals(CommunityHallBookingConstants.CALLER_UNAUTHORIZED, ex.getCode());
+    }
+
+    @Test
+    void validateCallerAuthorization_citizenWithBlankUuidRejected() {
+        RequestInfo blankCitizen = RequestInfo.builder()
+                .userInfo(User.builder()
+                        .uuid("   ")
+                        .type(CommunityHallBookingConstants.CITIZEN)
+                        .build())
+                .build();
+
+        CustomException ex = assertThrows(CustomException.class,
+                () -> service.validateCallerAuthorization(blankCitizen, null, "9876543210", "Alice", "pg.citya"));
+        assertEquals(CommunityHallBookingConstants.CALLER_UNAUTHORIZED, ex.getCode());
+    }
+
+    @Test
     void resolveOrCreateUserUuid_returnsExistingUuidDirectly() {
         String result = service.resolveOrCreateUserUuid(citizenInfo, " uuid-123 ", null, null, "pg.citya", false);
         assertEquals("uuid-123", result);

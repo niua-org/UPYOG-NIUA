@@ -3,14 +3,16 @@ package org.upyog.chb.user.model;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
-import lombok.Data;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
 import org.egov.common.contract.request.RequestInfo;
 
 /**
  * Request envelope for {@code egov-user} {@code POST /address/_search}.
  */
-@Data
+@Getter
+@Setter
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor

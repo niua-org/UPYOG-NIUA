@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.common.contract.request.Role;
+import org.egov.common.contract.request.User;
 import org.egov.tracer.model.CustomException;
 import org.egov.tracer.model.ServiceCallException;
 import org.springframework.stereotype.Service;
@@ -69,10 +70,14 @@ public class UserIdentityResolutionService {
             throw new CustomException(CommunityHallBookingConstants.CALLER_UNAUTHORIZED,
                     CommunityHallBookingConstants.CALLER_USER_INFO_REQUIRED_MESSAGE);
         }
-        org.egov.common.contract.request.User caller = requestInfo.getUserInfo();
+        User caller = requestInfo.getUserInfo();
         String userType = caller.getType();
 
         if (CommunityHallBookingConstants.CITIZEN.equalsIgnoreCase(userType)) {
+            if (StringUtils.isBlank(caller.getUuid())) {
+                throw new CustomException(CommunityHallBookingConstants.CALLER_UNAUTHORIZED,
+                        CommunityHallBookingConstants.CALLER_USER_INFO_REQUIRED_MESSAGE);
+            }
             if (StringUtils.isNotBlank(requestedUuid) && !requestedUuid.trim().equals(caller.getUuid())) {
                 throw new CustomException(CommunityHallBookingConstants.CALLER_UNAUTHORIZED,
                         CommunityHallBookingConstants.CITIZEN_USER_UUID_MISMATCH_MESSAGE);
@@ -115,14 +120,16 @@ public class UserIdentityResolutionService {
     private void validateEmployeeOnBehalfRole(List<Role> callerRoles) {
         String configuredRoles = config.getOnBehalfRoles();
         if (StringUtils.isBlank(configuredRoles)) {
-            return;
+            throw new CustomException(CommunityHallBookingConstants.CALLER_UNAUTHORIZED,
+                    CommunityHallBookingConstants.EMPLOYEE_ON_BEHALF_UNAUTHORIZED_MESSAGE);
         }
         Set<String> allowedRoles = Arrays.stream(configuredRoles.split(","))
                 .map(String::trim)
                 .filter(StringUtils::isNotBlank)
                 .collect(Collectors.toSet());
         if (allowedRoles.isEmpty()) {
-            return;
+            throw new CustomException(CommunityHallBookingConstants.CALLER_UNAUTHORIZED,
+                    CommunityHallBookingConstants.EMPLOYEE_ON_BEHALF_UNAUTHORIZED_MESSAGE);
         }
         boolean hasAllowedRole = callerRoles != null && callerRoles.stream()
                 .map(Role::getCode)
@@ -166,23 +173,12 @@ public class UserIdentityResolutionService {
                 .append(config.getUserContextPath())
                 .append(config.getUserV2CreateEndpoint());
 
-        Object createPayload;
-        if (addressInput != null) {
-            if (StringUtils.isBlank(addressInput.getTenantId())) {
-                addressInput.setTenantId(tenantId);
-            }
-            Map<String, Object> userMap = objectMapper.convertValue(userInput, Map.class);
-            userMap.put("addresses", List.of(addressInput));
-            Map<String, Object> requestMap = new LinkedHashMap<>();
-            requestMap.put("RequestInfo", requestInfo);
-            requestMap.put("user", userMap);
-            createPayload = requestMap;
-        } else {
-            createPayload = CreateUserV2Request.builder()
-                    .requestInfo(requestInfo)
-                    .user(userInput)
-                    .build();
-        }
+        // Omit addresses from v2/_create so resolveOrCreateAddressId creates the address once
+        // and handles DUPLICATE_ADDRESS deterministically.
+        CreateUserV2Request createPayload = CreateUserV2Request.builder()
+                .requestInfo(requestInfo)
+                .user(userInput)
+                .build();
 
         UserV2DetailResponse response = callUserService(createPayload, createUri);
         if (response == null || CollectionUtils.isEmpty(response.getUser())
@@ -343,7 +339,7 @@ public class UserIdentityResolutionService {
         if (StringUtils.isBlank(userUuid)) {
             return;
         }
-        List<AddressV2> addresses = searchAddresses(requestInfo, addressId, userUuid, toStateTenant(tenantId), null);
+        List<AddressV2> addresses = searchAddresses(requestInfo, addressId, userUuid, tenantId, null);
         if (CollectionUtils.isEmpty(addresses)) {
             throw new CustomException(CommunityHallBookingConstants.ADDRESS_OWNERSHIP_ERROR,
                     CommunityHallBookingConstants.ADDRESS_OWNERSHIP_ERROR_MESSAGE);
@@ -360,7 +356,8 @@ public class UserIdentityResolutionService {
                 return addr.getId();
             }
         }
-        return null;
+        throw new CustomException(CommunityHallBookingConstants.ADDRESS_CREATE_FAILED,
+                CommunityHallBookingConstants.ADDRESS_CREATE_FAILED_MESSAGE);
     }
 
     private List<AddressV2> searchAddresses(RequestInfo requestInfo, Long id, String uuid, String tenantId, String status) {

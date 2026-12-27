@@ -14,7 +14,6 @@ import jakarta.validation.Valid;
 
 import org.apache.commons.lang.StringUtils;
 import org.egov.common.contract.request.RequestInfo;
-import org.egov.common.contract.request.Role;
 import org.egov.tracer.model.CustomException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -112,19 +111,21 @@ public class CommunityHallBookingServiceImpl implements CommunityHallBookingServ
 			app.setAlternateMobileNo(encryptionService.encrypt(app.getAlternateMobileNo(), app.getTenantId()));
 		}
 		if (app.getApplicantDetail() != null) {
-			try {
-				String applicantJson = objectMapper.writeValueAsString(app.getApplicantDetail());
-				app.setAdditionalInfo(encryptionService.encrypt(applicantJson, app.getTenantId()));
-			} catch (Exception ex) {
-				log.warn("Failed to serialize applicantDetail for additionalInfo encryption: {}", ex.getMessage());
+			String bankDetailsJson = serializeBankDetails(app.getApplicantDetail());
+			if (bankDetailsJson != null) {
+				app.setAdditionalInfo(encryptionService.encrypt(bankDetailsJson, app.getTenantId()));
 			}
 		}
 
 		demandService.createDemand(venueBookingRequest, true);
 
+		if (app.getApplicantDetail() != null) {
+			encryptionService.encryptObject(venueBookingRequest);
+		}
 		bookingRepository.saveCommunityHallBooking(venueBookingRequest);
 		app.setAlternateMobileNo(null);
 		app.setAdditionalInfo(null);
+		app.setApplicantDetail(originalApplicant);
 		if (app.getApplicantDetail() == null || app.getAddress() == null) {
 			enrichBookingsWithUsers(venueBookingRequest.getRequestInfo(),
 					Collections.singletonList(app), app.getTenantId(), true);
@@ -151,6 +152,16 @@ public class CommunityHallBookingServiceImpl implements CommunityHallBookingServ
 		return null;
 	}
 
+	/**
+	 * Retrieves summary booking listings matching the given search criteria.
+	 * Citizen callers are scoped to their own bookings (including on-behalf and legacy rows).
+	 * Enriches summary applicant identity from {@code egov-user} and retains {@code bookingSlotDetails}
+	 * for list views.
+	 *
+	 * @param bookingSearchCriteria search filters supplied by the caller
+	 * @param info                  request metadata containing caller identity and roles
+	 * @return list of summary {@link VenueBookingDetail} records
+	 */
 	@Override
 	public List<VenueBookingDetail> getBookingDetails(VenueBookingSearchCriteria bookingSearchCriteria,
 			RequestInfo info) {
@@ -176,6 +187,15 @@ public class CommunityHallBookingServiceImpl implements CommunityHallBookingServ
 		return bookingDetails.stream().map(this::toSummaryBooking).collect(Collectors.toList());
 	}
 
+	/**
+	 * Retrieves full booking details (including address, decrypted alternate mobile, and bank details)
+	 * for the specified {@code bookingNo} or {@code bookingIds}.
+	 * Enforces {@link CommunityHallBookingValidator#validateSearch} and caller scoping.
+	 *
+	 * @param bookingSearchCriteria search criteria requiring {@code bookingNo} or {@code bookingIds}
+	 * @param info                  request metadata containing caller identity and roles
+	 * @return list of fully enriched {@link VenueBookingDetail} records
+	 */
 	@Override
 	public List<VenueBookingDetail> getBookingDetailsFull(VenueBookingSearchCriteria bookingSearchCriteria,
 			RequestInfo info) {
@@ -185,6 +205,7 @@ public class CommunityHallBookingServiceImpl implements CommunityHallBookingServ
 			throw new CustomException(CommunityHallBookingConstants.INVALID_SEARCH,
 					CommunityHallBookingConstants.DETAIL_SEARCH_CRITERIA_REQUIRED_MESSAGE);
 		}
+		hallBookingValidator.validateSearch(info, bookingSearchCriteria);
 		bookingSearchCriteria = scopeCriteriaForCaller(bookingSearchCriteria, info);
 
 		if (StringUtils.isNotBlank(bookingSearchCriteria.getMobileNumber())
@@ -221,6 +242,7 @@ public class CommunityHallBookingServiceImpl implements CommunityHallBookingServ
 				.venueType(app.getVenueType())
 				.bookingStatus(app.getBookingStatus())
 				.applicationDate(app.getApplicationDate())
+				.bookingSlotDetails(app.getBookingSlotDetails())
 				.applicantDetail(summaryApplicant)
 				.build();
 	}
@@ -266,6 +288,10 @@ public class CommunityHallBookingServiceImpl implements CommunityHallBookingServ
 			decryptAdditionalDetails(bookings);
 		} catch (Exception ex) {
 			log.warn("Failed to batch-enrich CHB bookings from egov-user: {}", ex.getMessage());
+			for (VenueBookingDetail app : bookings) {
+				app.setAlternateMobileNo(null);
+				app.setAdditionalInfo(null);
+			}
 		}
 	}
 
@@ -354,13 +380,60 @@ public class CommunityHallBookingServiceImpl implements CommunityHallBookingServ
 		}
 	}
 
+	private String serializeBankDetails(ApplicantDetail applicant) {
+		ApplicantDetail bankOnly = ApplicantDetail.builder()
+				.accountNumber(applicant.getAccountNumber())
+				.ifscCode(applicant.getIfscCode())
+				.bankName(applicant.getBankName())
+				.bankBranchName(applicant.getBankBranchName())
+				.accountHolderName(applicant.getAccountHolderName())
+				.refundType(applicant.getRefundType())
+				.refundStatus(applicant.getRefundStatus())
+				.build();
+		boolean hasAnyField = StringUtils.isNotBlank(bankOnly.getAccountNumber())
+				|| StringUtils.isNotBlank(bankOnly.getIfscCode())
+				|| StringUtils.isNotBlank(bankOnly.getBankName())
+				|| StringUtils.isNotBlank(bankOnly.getBankBranchName())
+				|| StringUtils.isNotBlank(bankOnly.getAccountHolderName())
+				|| StringUtils.isNotBlank(bankOnly.getRefundType())
+				|| StringUtils.isNotBlank(bankOnly.getRefundStatus());
+		if (!hasAnyField) {
+			return null;
+		}
+		try {
+			return objectMapper.writeValueAsString(bankOnly);
+		} catch (Exception ex) {
+			throw new CustomException("CHB_ENCRYPTION_FAILED",
+					"Failed to serialize applicant bank details for encryption: " + ex.getMessage());
+		}
+	}
+
 	private VenueBookingSearchCriteria scopeCriteriaForCaller(VenueBookingSearchCriteria criteria, RequestInfo info) {
-		if (info != null && info.getUserInfo() != null
-				&& CommunityHallBookingConstants.CITIZEN.equalsIgnoreCase(info.getUserInfo().getType())) {
-			criteria.setUserUuid(info.getUserInfo().getUuid());
+		// Clear internal fields that may have been bound from query params via @ModelAttribute
+		criteria.setUserUuid(null);
+		criteria.setUserUuids(null);
+		criteria.setCreatedBy(null);
+
+		if (info == null || info.getUserInfo() == null) {
+			return criteria;
+		}
+		boolean isCitizen = CommunityHallBookingConstants.CITIZEN.equalsIgnoreCase(info.getUserInfo().getType());
+		if (!isCitizen && info.getUserInfo().getRoles() != null) {
+			isCitizen = info.getUserInfo().getRoles().stream()
+					.filter(r -> r != null && StringUtils.isNotBlank(r.getCode()))
+					.anyMatch(r -> CommunityHallBookingConstants.CITIZEN.equalsIgnoreCase(r.getCode()))
+					&& !CommunityHallBookingConstants.EMPLOYEE.equalsIgnoreCase(info.getUserInfo().getType());
+		}
+		if (isCitizen) {
+			String callerUuid = info.getUserInfo().getUuid();
+			if (StringUtils.isBlank(callerUuid)) {
+				throw new CustomException(CommunityHallBookingConstants.CALLER_UNAUTHORIZED,
+						CommunityHallBookingConstants.CALLER_USER_INFO_REQUIRED_MESSAGE);
+			}
+			criteria.setUserUuid(callerUuid.trim());
 			criteria.setMobileNumber(null);
 		}
-		return addCreatedByMeToCriteria(criteria, info);
+		return criteria;
 	}
 	
 	
@@ -368,29 +441,17 @@ public class CommunityHallBookingServiceImpl implements CommunityHallBookingServ
 	public Integer getBookingCount(@Valid VenueBookingSearchCriteria criteria,
 			@NonNull RequestInfo requestInfo) {
 		criteria.setCountCall(true);
-		
-		criteria  = addCreatedByMeToCriteria(criteria, requestInfo);
+		criteria = scopeCriteriaForCaller(criteria, requestInfo);
+		if (StringUtils.isNotBlank(criteria.getMobileNumber())
+				&& CollectionUtils.isEmpty(criteria.getUserUuids())) {
+			List<String> resolvedUuids = userIdentityResolutionService.findUserUuidsByMobile(
+					requestInfo, criteria.getMobileNumber(), criteria.getTenantId());
+			if (resolvedUuids.isEmpty()) {
+				return 0;
+			}
+			criteria.setUserUuids(resolvedUuids);
+		}
 		return bookingRepository.getBookingCount(criteria);
-	}
-
-	
-	private VenueBookingSearchCriteria addCreatedByMeToCriteria(VenueBookingSearchCriteria criteria, RequestInfo requestInfo) {
-		if(requestInfo.getUserInfo() == null) {
-			log.info("Request info is null returning criteira");
-			return criteria;
-		}
-		List<String> roles = new ArrayList<>();
-		for (Role role : requestInfo.getUserInfo().getRoles()) {
-			roles.add(role.getCode());
-		}
-		log.info("user roles for searching : " + roles);
-		List<String> uuids = new ArrayList<>();
-		if (roles.contains(CommunityHallBookingConstants.CITIZEN) && !StringUtils.isEmpty(requestInfo.getUserInfo().getUuid())) {
-			uuids.add(requestInfo.getUserInfo().getUuid());
-			criteria.setCreatedBy(uuids);
-			log.debug("loading data of created and by me" + uuids.toString());
-		}
-		return criteria;
 	}
 
 	@Override
@@ -425,9 +486,16 @@ public class CommunityHallBookingServiceImpl implements CommunityHallBookingServ
 		}
 		enrichmentService.enrichUpdateBookingRequest(venueBookingRequest, status);
 		bookingRepository.updateBooking(venueBookingRequest);
+		VenueBookingDetail updatedApp = venueBookingRequest.getVenueBookingApplication();
+		enrichBookingsWithUsers(venueBookingRequest.getRequestInfo(),
+				Collections.singletonList(updatedApp), updatedApp.getTenantId(), true);
+		if (StringUtils.isBlank(updatedApp.getUserUuid())) {
+			updatedApp.setAlternateMobileNo(null);
+		}
+		updatedApp.setAdditionalInfo(null);
 		log.info("fetched booking detail and updated status "
-				+ venueBookingRequest.getVenueBookingApplication().getBookingStatus());
-		return venueBookingRequest.getVenueBookingApplication();
+				+ updatedApp.getBookingStatus());
+		return updatedApp;
 	}
 	
 	@Transactional
