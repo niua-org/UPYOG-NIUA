@@ -81,15 +81,27 @@ const WTCheckPage = ({
   const isApplicantModified = isCitizenUser && Digit.Utils.isApplicantDetailsModified(owner, userInfo);
   const [agree, setAgree] = useState(false);
   const [showConsentModal, setShowConsentModal] = useState(false);
+  const [submitError, setSubmitError] = useState(null);
   const immediateRequired = requestDetails?.extraCharge ? "YES" : "NO";
   const setdeclarationhandler = () => {
     setAgree(!agree);
+  };
+  const submitRequest = async (updateProfileConsent) => {
+    setSubmitError(null);
+    try {
+      await onSubmit({
+        updateProfileConsent,
+      });
+    } catch (error) {
+      console.error("WT application submission failed", error);
+      setSubmitError(error?.message || t("WT_APPLICATION_FAILED"));
+    }
   };
   const handleSubmitClick = () => {
     if (isApplicantModified) {
       setShowConsentModal(true);
     } else {
-      onSubmit({ updateProfileConsent: false });
+      submitRequest(false);
     }
   };
   return <React.Fragment>
@@ -107,8 +119,14 @@ const WTCheckPage = ({
           <CardSubHeader>{t("ES_TITLE_ADDRESS_DETAILS")}</CardSubHeader>
           <StatusTable className="wt-check-page-link">
             <Row label={t("HOUSE_NO")} text={`${t(checkForNA(address?.houseNo))}`} actionButton={<ActionButton jumpTo={`${APPLICATION_PATH}/citizen/wt/request-service/address-details`} />} />
+            <Row label={t("HOUSE_NAME")} text={`${t(checkForNA(address?.houseName))}`} />
+            <Row label={t("STREET_NAME")} text={`${t(checkForNA(address?.streetName))}`} />
+            <Row label={t("ADDRESS_LINE1")} text={`${t(checkForNA(address?.addressLine1))}`} />
+            <Row label={t("ADDRESS_LINE2")} text={`${t(checkForNA(address?.addressLine2))}`} />
+            <Row label={t("LANDMARK")} text={`${t(checkForNA(address?.landmark))}`} />
             <Row label={t("CITY")} text={`${t(checkForNA(address?.city?.city?.name))}`} />
             <Row label={t("LOCALITY")} text={`${t(checkForNA(address?.locality?.code || address?.locality?.i18nKey))}`} />
+            <Row label={t("WARD")} text={`${t(checkForNA(address?.ward))}`} />
             <Row label={t("PINCODE")} text={`${t(checkForNA(address?.pincode))}`} />
           </StatusTable>
           {serviceType?.serviceType?.code === "WT" && <>
@@ -157,6 +175,7 @@ const WTCheckPage = ({
           marginTop: "10px"
         }} />
         </div>
+        {submitError && <p className="error-message" role="alert">{submitError}</p>}
         <SubmitBar label={t("COMMON_BUTTON_SUBMIT")} onSubmit={handleSubmitClick} disabled={!agree || isSubmitting} />
       </Card>
       <ProfileUpdateConsentModal
@@ -168,11 +187,11 @@ const WTCheckPage = ({
         onClose={() => setShowConsentModal(false)}
         onDecline={() => {
           setShowConsentModal(false);
-          onSubmit({ updateProfileConsent: false });
+          submitRequest(false);
         }}
         onConfirm={() => {
           setShowConsentModal(false);
-          onSubmit({ updateProfileConsent: true });
+          submitRequest(true);
         }}
       />
     </React.Fragment>;

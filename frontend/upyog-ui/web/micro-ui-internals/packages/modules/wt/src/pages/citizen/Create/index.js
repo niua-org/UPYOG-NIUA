@@ -22,6 +22,8 @@ const WTCreate = () => {
   const navigate = Digit.Hooks.useCustomNavigate();
   const stateId = Digit.ULBService.getStateId();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const userInfo = Digit.UserService.getUser()?.info || {};
+  const isCitizenUser = userInfo.type === "CITIZEN";
 
   let config = [];
   const tenantId = Digit.ULBService.getCitizenCurrentTenant(true) || Digit.ULBService.getCurrentTenantId();
@@ -132,14 +134,12 @@ const WTCreate = () => {
     if (isSubmitting) return;
     setIsSubmitting(true);
 
-    const currentUser = Digit.UserService.getUser()?.info;
-    let shouldIncludeApplicant = !updateProfileConsent;
-
-    if (updateProfileConsent) {
-      try {
+    try {
+      let shouldIncludeApplicant = !updateProfileConsent;
+      if (updateProfileConsent) {
         await Digit.UserService.updateUser(
           {
-            ...currentUser,
+            ...userInfo,
             name: params?.owner?.applicantName,
             mobileNumber: params?.owner?.mobileNumber,
             emailId: params?.owner?.emailId,
@@ -147,64 +147,46 @@ const WTCreate = () => {
           },
           stateId
         );
-      } catch (e) {
-        shouldIncludeApplicant = true;
       }
-    }
 
-    const requestParams = {
-      ...params,
-      userUuid: currentUser?.type === "CITIZEN"
-        ? currentUser.uuid
-        : params?.userUuid,
-    };
+      const currentUser = Digit.UserService.getUser()?.info;
+      const requestParams = {
+        ...params,
+        userUuid: currentUser?.type === "CITIZEN" ? currentUser.uuid : params?.userUuid,
+      };
 
-    if (params?.serviceType?.serviceType?.code === "WT") {
-      const formdata = waterTankerPayload(requestParams, { includeApplicant: shouldIncludeApplicant });
-      formdata.waterTankerBookingDetail.tenantId = tenantId;
-      wtMutation.mutate(formdata, {
+      const serviceType = params?.serviceType?.serviceType?.code;
+      const mutationConfig = (acknowledgementPath) => ({
         onSuccess: (response) => {
           setIsSubmitting(false);
           clearSession();
-          navigate("wt-acknowledgement", { state: { data: response, isSuccess: true } });
+          navigate(acknowledgementPath, { state: { data: response, isSuccess: true } });
         },
         onError: (error) => {
           setIsSubmitting(false);
-          navigate("wt-acknowledgement", { state: { data: null, isSuccess: false, error } });
+          navigate(acknowledgementPath, { state: { data: null, isSuccess: false, error } });
         },
       });
-    }
 
-    if (params?.serviceType?.serviceType?.code === "MobileToilet") {
-      const formdata = mobileToiletPayload(requestParams, { includeApplicant: shouldIncludeApplicant });
-      formdata.mobileToiletBookingDetail.tenantId = tenantId;
-      mtMutation.mutate(formdata, {
-        onSuccess: (response) => {
-          setIsSubmitting(false);
-          clearSession();
-          navigate("mt-acknowledgement", { state: { data: response, isSuccess: true } });
-        },
-        onError: (error) => {
-          setIsSubmitting(false);
-          navigate("mt-acknowledgement", { state: { data: null, isSuccess: false, error } });
-        },
-      });
-    }
-
-    if (params?.serviceType?.serviceType?.code === "TREE_PRUNING") {
-      const formdata = treePruningPayload(requestParams, { includeApplicant: shouldIncludeApplicant });
-      formdata.treePruningBookingDetail.tenantId = tenantId;
-      tpMutation.mutate(formdata, {
-        onSuccess: (response) => {
-          setIsSubmitting(false);
-          clearSession();
-          navigate("tp-acknowledgement", { state: { data: response, isSuccess: true } });
-        },
-        onError: (error) => {
-          setIsSubmitting(false);
-          navigate("tp-acknowledgement", { state: { data: null, isSuccess: false, error } });
-        },
-      });
+      if (serviceType === "WT") {
+        const formdata = waterTankerPayload(requestParams, { includeApplicant: shouldIncludeApplicant });
+        formdata.waterTankerBookingDetail.tenantId = tenantId;
+        wtMutation.mutate(formdata, mutationConfig("wt-acknowledgement"));
+      } else if (serviceType === "MobileToilet") {
+        const formdata = mobileToiletPayload(requestParams, { includeApplicant: shouldIncludeApplicant });
+        formdata.mobileToiletBookingDetail.tenantId = tenantId;
+        mtMutation.mutate(formdata, mutationConfig("mt-acknowledgement"));
+      } else if (serviceType === "TREE_PRUNING") {
+        const formdata = treePruningPayload(requestParams, { includeApplicant: shouldIncludeApplicant });
+        formdata.treePruningBookingDetail.tenantId = tenantId;
+        tpMutation.mutate(formdata, mutationConfig("tp-acknowledgement"));
+      } else {
+        throw new Error(`Unsupported Request Service type: ${serviceType || "unknown"}`);
+      }
+    } catch (error) {
+      setIsSubmitting(false);
+      console.error("Request Service submission failed", error);
+      throw error;
     }
   };
 

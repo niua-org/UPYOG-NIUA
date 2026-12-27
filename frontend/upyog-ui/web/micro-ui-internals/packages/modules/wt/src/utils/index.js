@@ -290,13 +290,14 @@ export const mobileToiletPayload = (data, { includeApplicant = true } = {}) =>{
 }
 
   export const treePruningPayload = (data, { includeApplicant = true } = {}) =>{
-  const addressId = data?.address?.addressId || data?.address?.addressDetailId;
-  const formdata={
+    const addressId = data?.address?.addressId || data?.address?.addressDetailId;
+    const formdata={
     treePruningBookingDetail: {
         tenantId:data?.tenantId,
         latitude: data?.treePruningRequestDetails?.latitude,
         longitude:data?.treePruningRequestDetails?.longitude,
         reasonForPruning: data?.treePruningRequestDetails?.reasonOfPruning?.code,
+        addressDetailId: addressId ? String(addressId) : "",
         addressId: data?.address?.addressId || data?.address?.addressDetailId || undefined,
         userUuid: data?.userUuid,
         ...(includeApplicant ? {
