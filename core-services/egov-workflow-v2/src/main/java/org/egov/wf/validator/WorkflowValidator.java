@@ -1,6 +1,5 @@
 package org.egov.wf.validator;
 
-import org.apache.commons.lang.StringUtils;
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.common.contract.request.Role;
 import org.egov.common.contract.request.User;
@@ -56,24 +55,6 @@ public class WorkflowValidator {
      * @param requestInfo The RequestInfo of the search request
      * @param processStateAndActions The ProcessStateAndAction object of the search result
      */
-/*    public void validateSearch(RequestInfo requestInfo, List<ProcessStateAndAction> processStateAndActions){
-        Map<String,String> errorMap = new HashMap<>();
-        Set<String> businessIds = util.getBusinessIds(processStateAndActions);
-        businessIds.forEach(businessId -> {
-            ProcessStateAndAction processStateAndAction = util.getLatestProcessStateAndAction(businessId,processStateAndActions);
-            List<String> rolesInState = util.getAllRolesFromState(processStateAndAction.getCurrentState());
-            Boolean isAssignedToMe = false;
-            if(processStateAndAction.getProcessInstanceFromRequest().getAssignee()!=null)
-                isAssignedToMe = (processStateAndAction.getProcessInstanceFromRequest().getAssignee().getUuid().equalsIgnoreCase(requestInfo.getUserInfo().getUuid())) ? true : false;
-            if(!util.isRoleAvailable(requestInfo.getUserInfo().getRoles(),rolesInState) && !isAssignedToMe)
-                errorMap.put("INVALID SEARCH","Access denied for processInstance: "+processStateAndAction.getProcessInstanceFromRequest().getId());
-        });
-        if(!errorMap.isEmpty())
-            throw new CustomException(errorMap);
-    }*/
-
-
-
     /**
      * Validates if documents are required to perform currentState change
      * @param processStateAndActions ProcessStateAndAction to be validated

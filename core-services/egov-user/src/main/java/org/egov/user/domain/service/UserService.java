@@ -1467,6 +1467,11 @@ public class UserService {
         if (existingAddress == null) {
             throw new IllegalArgumentException("ADDRESS_NOT_VALID: Address ID " + address.getId() + " does not exist.");
         }
+        // Preserve existing additionalInfo when omitted (null); an explicit empty object {} clears it
+        if (address.getAdditionalInfo() == null) {
+            address.setAdditionalInfo(existingAddress.getAdditionalInfo());
+        }
+        address.validateAdditionalInfo();
         // Encrypt address before updating
         address = encryptionDecryptionUtil.encryptObject(address, UserConstants.USER_ADDRESS_ENCRYPTION_KEY, Address.class);
         // Update the old address status to inactive

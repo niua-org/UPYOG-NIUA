@@ -8006,6 +8006,14 @@
   font-size: 14px;
 }
 
+.chb-search-application-clickable-2,
+.chb-refund-status-cell {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  font: inherit;
+}
+
 .chb-search-application-clickable-2 {
   cursor: pointer;
   font-weight: 600;
@@ -11132,8 +11140,11 @@
 }
 
 .ew-ewastecitizen-application-details-spacing {
-  margin-right: auto;
-  max-width: 960px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  max-width: 100%;
 }
 
 .ew-ewastecitizen-application-details-header {

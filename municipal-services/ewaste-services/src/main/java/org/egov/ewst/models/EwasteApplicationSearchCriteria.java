@@ -58,6 +58,9 @@ public class EwasteApplicationSearchCriteria {
 	@JsonProperty("userUuid")
 	private String userUuid;
 
+	@JsonProperty("locality")
+	private List<String> locality;
+
 	/** Internal list of resolved user UUIDs when searching by mobileNumber. */
 	@JsonIgnore
 	private List<String> userUuids;

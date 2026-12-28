@@ -759,6 +759,21 @@ function handleInterruptClick() {
 // ============== AUDIO PLAYBACK ==============
 let playbackStopRequested = false;
 
+// Retire old playback locally. Sending /stop here could cancel the incoming turn.
+function stopPreviousReply() {
+  clearTimeout(silenceTimer);
+  clearTimeout(forceTimer);
+  if (bargeInController) bargeInController.stopMonitoring();
+  activeAudioQueue.clear();
+  if (currentAudio) {
+    currentAudio.onended = null;
+    currentAudio.onerror = null;
+    currentAudio.pause();
+    currentAudio.src = '';
+    currentAudio = null;
+  }
+}
+
 /**
  * Plays synthesized sentence audio chunks via AudioQueue while running BargeInController
  * monitoring for hands-free voice interruption, then triggers onTurnComplete().
@@ -850,6 +865,7 @@ async function playAudio(base64) {
   destroyRecognition();
   showInterruptBtn();
 
+  let audio;
   try {
     if (currentAudio) {
       currentAudio.onerror = null;
@@ -865,11 +881,11 @@ async function playAudio(base64) {
     const url = base64ToAudioBlobUrl(base64);
     audioPool.push(url);
 
-    const audio = currentAudio = new Audio(url);
+    audio = currentAudio = new Audio(url);
     let audioHandled = false;
 
     function afterAudioDone() {
-      if (audioHandled) return;
+      if (audioHandled || currentAudio !== audio) return;
       audioHandled = true;
       URL.revokeObjectURL(url);
       currentAudio = null;
@@ -887,6 +903,7 @@ async function playAudio(base64) {
 
     await currentAudio.play();
   } catch (e) {
+    if (audio && currentAudio !== audio) return;
     hideInterruptBtn();
     if (sessionActive) {
       setState(States.LISTENING);

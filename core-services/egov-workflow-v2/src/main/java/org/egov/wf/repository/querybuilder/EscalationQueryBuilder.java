@@ -1,6 +1,5 @@
 package org.egov.wf.repository.querybuilder;
 
-import org.apache.commons.lang3.StringUtils;
 import org.egov.wf.web.models.EscalationSearchCriteria;
 import org.springframework.stereotype.Component;
 

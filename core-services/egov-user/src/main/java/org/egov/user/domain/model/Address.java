@@ -55,6 +55,12 @@ public class Address {
     private String filestoreId;
     private String status;
 
+    /**
+     * Extensible non-PII JSON object ({@link Map}) metadata associated with this address
+     * (stored unencrypted as JSONB in {@code additional_info}).
+     */
+    private Object additionalInfo;
+
     @JsonProperty("addressProof")
     public void setAddressProof(Object proof) {
         if (proof == null) return;
@@ -210,6 +216,30 @@ public class Address {
         // 4. Pin Code (Non-Editable)
         if (isAddressFieldModified(this.pinCode, existingAddress.getPinCode())) {
             throw new CustomException(UserConstants.UG_USER_ADDRESS_NON_EDITABLE_PIN_CODE, UserConstants.MSG_NON_EDITABLE_PIN_CODE);
+        }
+    }
+
+    /**
+     * Validates {@code additionalInfo} on this address instance.
+     *
+     * @throws CustomException if {@code additionalInfo} is non-null and not a JSON object ({@link Map})
+     */
+    public void validateAdditionalInfo() {
+        validateAdditionalInfo(this.additionalInfo);
+    }
+
+    /**
+     * Validates that {@code additionalInfo} (when non-null) is a JSON object ({@link Map}).
+     *
+     * @param additionalInfo the metadata object to validate
+     * @throws CustomException if validation fails
+     */
+    public static void validateAdditionalInfo(Object additionalInfo) {
+        if (additionalInfo == null) {
+            return;
+        }
+        if (!(additionalInfo instanceof Map<?, ?>)) {
+            throw new CustomException("INVALID_ADDITIONAL_INFO", "additionalInfo must be a JSON object");
         }
     }
 

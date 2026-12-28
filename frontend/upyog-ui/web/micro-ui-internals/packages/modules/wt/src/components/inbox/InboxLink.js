@@ -1,3 +1,7 @@
+/**
+ * @fileoverview Displays navigation links for the WT inbox.
+ * @module wt/components/inbox/InboxLink
+ */
 import { Card, CHBIcon } from "@nudmcdgnpm/digit-ui-react-components";
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -8,6 +12,10 @@ import { useTranslation } from "react-i18next";
     Renders a card displaying dynamic links related to the Water Tanker.
     Links are filtered based on the provided businessService and the user's roles.
   */
+/**
+ * Displays navigation links for the WT inbox.
+ * @returns {JSX.Element} The rendered WT module UI.
+ */
 const InboxLinks = ({ parentRoute, businessService }) => {
   const { t } = useTranslation();
 

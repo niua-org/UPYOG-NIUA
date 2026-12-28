@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * Implementation of {@link AddressService} managing citizen address lifecycle with soft-versioning.
@@ -125,6 +126,7 @@ public class AddressServiceImpl implements AddressService {
 
         // Validate Section 8 mandatory address fields
         address.validateMandatoryAddressFields();
+        address.validateAdditionalInfo();
 
         // Validate Address Type against UPYOG MDMS / application.properties master data
         if (addressMasterDataService != null) {
@@ -153,6 +155,17 @@ public class AddressServiceImpl implements AddressService {
                 .build();
         List<Address> existingDbAddresses = addressRepository.getAddressV2(activeCriteria);
         List<Address> decryptedExistingList = decryptAddressList(existingDbAddresses);
+
+        // Carry over existing PERMANENT additionalInfo when omitted before duplicate check
+        if (AddressType.PERMANENT == address.getType() && address.getAdditionalInfo() == null
+                && !CollectionUtils.isEmpty(decryptedExistingList)) {
+            for (Address existing : decryptedExistingList) {
+                if (existing.getType() == AddressType.PERMANENT && existing.getAdditionalInfo() != null) {
+                    address.setAdditionalInfo(existing.getAdditionalInfo());
+                    break;
+                }
+            }
+        }
 
         if (!CollectionUtils.isEmpty(decryptedExistingList)) {
             for (Address existing : decryptedExistingList) {
@@ -257,6 +270,7 @@ public class AddressServiceImpl implements AddressService {
         Address existingDecrypted = decryptAddress(existing);
         // Enforce Section 8 non-editable address fields (City, Locality, House Number, Pin Code)
         address.validateNonEditableAddressFields(existingDecrypted);
+        address.validateAdditionalInfo();
 
         // Validate Address Type against UPYOG MDMS / application.properties master data if provided
         if (addressMasterDataService != null && (address.getType() != null || StringUtils.isNotBlank(address.getAddressType()))) {
@@ -269,6 +283,11 @@ public class AddressServiceImpl implements AddressService {
         // Preserve existing address proof if not provided in update request
         if (StringUtils.isBlank(address.getFilestoreId()) && StringUtils.isNotBlank(existing.getFilestoreId())) {
             address.setFilestoreId(existing.getFilestoreId());
+        }
+
+        // Preserve existing additionalInfo when omitted (null); an explicit empty object {} clears it
+        if (address.getAdditionalInfo() == null && existingDecrypted != null) {
+            address.setAdditionalInfo(existingDecrypted.getAdditionalInfo());
         }
 
         // Validate attached address proof filestoreId if provided
@@ -536,6 +555,7 @@ public class AddressServiceImpl implements AddressService {
         if (a1 == null || a2 == null) return false;
         if (a1.getType() != a2.getType()) return false;
 
+        // Include additionalInfo in equality check so metadata-only updates trigger soft-versioning
         boolean granularFieldsMatch = equalsIgnoreCaseAndTrim(a1.getHouseNumber(), a2.getHouseNumber())
                 && equalsIgnoreCaseAndTrim(a1.getHouseName(), a2.getHouseName())
                 && equalsIgnoreCaseAndTrim(a1.getStreetName(), a2.getStreetName())
@@ -544,7 +564,8 @@ public class AddressServiceImpl implements AddressService {
                 && equalsIgnoreCaseAndTrim(a1.getLocality(), a2.getLocality())
                 && equalsIgnoreCaseAndTrim(a1.getCity(), a2.getCity())
                 && equalsIgnoreCaseAndTrim(a1.getPinCode(), a2.getPinCode())
-                && equalsIgnoreCaseAndTrim(a1.getTenantId(), a2.getTenantId());
+                && equalsIgnoreCaseAndTrim(a1.getTenantId(), a2.getTenantId())
+                && Objects.equals(a1.getAdditionalInfo(), a2.getAdditionalInfo());
 
         boolean hasGranular = StringUtils.isNotBlank(a1.getHouseNumber())
                 || StringUtils.isNotBlank(a1.getHouseName())
@@ -558,7 +579,8 @@ public class AddressServiceImpl implements AddressService {
         return equalsIgnoreCaseAndTrim(a1.getAddress(), a2.getAddress())
                 && equalsIgnoreCaseAndTrim(a1.getCity(), a2.getCity())
                 && equalsIgnoreCaseAndTrim(a1.getPinCode(), a2.getPinCode())
-                && equalsIgnoreCaseAndTrim(a1.getTenantId(), a2.getTenantId());
+                && equalsIgnoreCaseAndTrim(a1.getTenantId(), a2.getTenantId())
+                && Objects.equals(a1.getAdditionalInfo(), a2.getAdditionalInfo());
     }
 
     /**

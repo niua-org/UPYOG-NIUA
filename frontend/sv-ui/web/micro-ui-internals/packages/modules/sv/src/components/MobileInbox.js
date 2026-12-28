@@ -35,7 +35,7 @@ const MobileInbox = ({
   };
 
   return (
-    <div className="sv-mobile-inbox-body" style={{ padding: 0 }}>
+    <div className="sv-mobile-inbox-body">
       <div className="inbox-container">
         <div className="filters-container">
           {!isSearch && <ApplicationLinks classNameForMobileView="linksWrapperForMobileInbox" linkPrefix={parentRoute} isMobile={true} />}

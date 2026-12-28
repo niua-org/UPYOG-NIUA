@@ -38,6 +38,9 @@ public class Address {
 	@JsonProperty("doorNo")
 	private String doorNo = null;
 
+	@JsonProperty("houseNo")
+	private String houseNo = null;
+
 	@JsonProperty("latitude")
 	private Double latitude = null;
 

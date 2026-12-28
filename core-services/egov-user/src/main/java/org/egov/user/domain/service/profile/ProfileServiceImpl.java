@@ -359,11 +359,15 @@ public class ProfileServiceImpl implements ProfileService {
                 if (!CollectionUtils.isEmpty(activePerms)) {
                     for (Address p : activePerms) {
                         log.info("[PROFILE-SERVICE] Inactivating previous permanent address ID: {} for user: {}", p.getId(), savedUser.getUuid());
+                        if (addr.getAdditionalInfo() == null && p.getAdditionalInfo() != null) {
+                            addr.setAdditionalInfo(p.getAdditionalInfo());
+                        }
                         addressRepository.updateAddressV2(p.getId(), savedUser.getId(), UserConstants.ADDRESS_INACTIVE_STATUS);
                     }
                 }
             }
 
+            addr.validateAdditionalInfo();
             Address savedAddress = addressRepository.createAddressV2(addr, savedUser.getId(), request.getTenantId());
             Address finalAddr = savedAddress != null ? savedAddress : addr;
             savedAddresses.add(finalAddr);

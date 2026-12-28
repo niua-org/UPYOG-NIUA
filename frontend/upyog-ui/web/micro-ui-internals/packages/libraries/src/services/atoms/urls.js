@@ -251,6 +251,7 @@ const Urls = {
   ew: {
     create: "/ewaste-services/ewaste-request/_create",
     search: "/ewaste-services/ewaste-request/_search",
+    detailSearch: "/ewaste-services/ewaste-request/_detailsearch",
     update: "/ewaste-services/ewaste-request/_update",
   },
 
@@ -343,11 +344,13 @@ const Urls = {
     create: "/request-service/water-tanker/v1/_create",
     update: "/request-service/water-tanker/v1/_update",
     search: "/request-service/water-tanker/v1/_search",
+    detailSearch: "/request-service/water-tanker/v1/_detailsearch",
   },
   mt: {
     create: "/request-service/mobile-toilet/v1/_create",
     update: "/request-service/mobile-toilet/v1/_update",
     search: "/request-service/mobile-toilet/v1/_search",
+    detailSearch: "/request-service/mobile-toilet/v1/_detailsearch",
   },
 
   est: {
@@ -361,6 +364,7 @@ const Urls = {
     create: "/tp-services/tree-pruning/v1/_create",
     update: "/tp-services/tree-pruning/v1/_update",
     search: "/tp-services/tree-pruning/v1/_search",
+    detailSearch: "/tp-services/tree-pruning/v1/_detailsearch",
     generateDigipin: "/requester-services-dx/digipin/v1/_generate",
   },
 
