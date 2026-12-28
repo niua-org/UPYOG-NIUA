@@ -2,6 +2,7 @@ package org.egov.infra.mdms.controller;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.servlet.http.HttpServletRequest;
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.infra.mdms.model.Config;
 import org.egov.infra.mdms.model.ConfigResponse;
@@ -21,6 +22,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /** Covers configuration controller response, validation, and search behavior. */
@@ -92,15 +94,47 @@ class ConfigControllerTest {
         ConfigWorkflowRequest request = workflowRequest(criteria, RequestInfo.builder().build());
         Config result = Config.builder().id("theme-1").build();
         when(configService.search(
-                "pg", "THEME", "PROD", "LOGIN", null, null, null, false, 0, 100, request.getRequestInfo()))
+                null, "pg", "THEME", "PROD", "LOGIN", null, null, null, false, 0, 100, request.getRequestInfo(), null))
                 .thenReturn(List.of(result));
 
-        ResponseEntity<?> response = controller.search(request);
+        ResponseEntity<?> response = controller.search(request, mock(HttpServletRequest.class));
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         ConfigResponse body = (ConfigResponse) response.getBody();
         assertThat(body.getConfigs()).containsExactly(result);
         assertThat(body.getResponseInfo()).isNotNull();
+    }
+
+    /** Verifies search forwards the ID, status and Origin header to the service. */
+    @Test
+    void search_forwardsIdStatusAndBrowserOrigin() {
+        Config criteria = Config.builder().id("theme-1").tenantId("pg").configType("THEME")
+                .status("PENDING").build();
+        ConfigWorkflowRequest request = workflowRequest(criteria, RequestInfo.builder().build());
+        request.setOffset(0);
+        request.setLimit(5);
+        HttpServletRequest http = mock(HttpServletRequest.class);
+        when(http.getHeader("Origin")).thenReturn("https://niuatt.niua.in");
+        when(configService.search("theme-1", "pg", "THEME", null, null, null, null, "PENDING", null,
+                0, 5, request.getRequestInfo(), "https://niuatt.niua.in")).thenReturn(List.of());
+
+        assertThat(controller.search(request, http).getStatusCode()).isEqualTo(HttpStatus.OK);
+    }
+
+    /** Verifies Referer is used when the Origin header is absent. */
+    @Test
+    void search_fallsBackToRefererWhenOriginIsMissing() {
+        Config criteria = Config.builder().id("theme-1").tenantId("pg").configType("THEME").build();
+        ConfigWorkflowRequest request = workflowRequest(criteria, RequestInfo.builder().build());
+        request.setOffset(0);
+        request.setLimit(5);
+        HttpServletRequest http = mock(HttpServletRequest.class);
+        when(http.getHeader("Origin")).thenReturn(null);
+        when(http.getHeader("Referer")).thenReturn("https://niuatt.niua.in/upyog-ui/employee");
+        when(configService.search("theme-1", "pg", "THEME", null, null, null, null, null, null,
+                0, 5, request.getRequestInfo(), "https://niuatt.niua.in/upyog-ui/employee")).thenReturn(List.of());
+
+        assertThat(controller.search(request, http).getStatusCode()).isEqualTo(HttpStatus.OK);
     }
 
 }

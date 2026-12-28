@@ -1,5 +1,6 @@
 package org.egov.infra.mdms.model;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -25,7 +26,9 @@ public class Config {
 
     /**
      * Unique identifier of the configuration record.
+     * The search API also accepts {@code themeId} as an input alias.
      */
+    @JsonAlias("themeId")
     private String id;
 
     /**
@@ -78,7 +81,7 @@ public class Config {
 
     /**
      * Workflow status of theme configuration.
-     * Values: PENDING, APPROVED, REJECTED
+     * Values: DRAFT, PENDING, APPROVED, REJECTED, DEPLOYED
      */
     private String status;
 

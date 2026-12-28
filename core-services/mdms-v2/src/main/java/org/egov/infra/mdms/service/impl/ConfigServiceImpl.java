@@ -13,6 +13,8 @@ import org.egov.infra.mdms.service.WorkflowService;
 import org.egov.tracer.model.CustomException;
 import org.springframework.stereotype.Service;
 
+import java.net.URI;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -222,9 +224,10 @@ public class ConfigServiceImpl implements ConfigService {
     /**
      * Searches configurations while limiting results to the caller's permissions.
      *
+     * @param id optional exact configuration identifier
      * @param tenantId tenant identifier
      * @param configType configuration type
-     * @param environment deployment environment
+     * @param environment optional deployment environment; exact IDs ignore it
      * @param themeType optional theme type
      * @param businessService optional workflow scope
      * @param module optional workflow module
@@ -237,6 +240,7 @@ public class ConfigServiceImpl implements ConfigService {
      */
     @Override
     public List<Config> search(
+            String id,
             String tenantId,
             String configType,
             String environment,
@@ -248,6 +252,43 @@ public class ConfigServiceImpl implements ConfigService {
             int offset,
             int limit,
             RequestInfo requestInfo) {
+        return search(id, tenantId, configType, environment, themeType, businessService, module,
+                status, isActive, offset, limit, requestInfo, null);
+    }
+
+    /**
+     * Searches configurations using the browser origin to authorize unpublished theme previews.
+     *
+     * @param id optional exact configuration identifier
+     * @param tenantId tenant identifier
+     * @param configType configuration type
+     * @param environment optional deployment environment; exact IDs ignore it
+     * @param themeType optional theme type
+     * @param businessService optional workflow scope
+     * @param module optional workflow module
+     * @param status optional configuration status
+     * @param isActive optional active-state filter
+     * @param offset zero-based offset
+     * @param limit maximum number of results
+     * @param requestInfo authenticated request information
+     * @param origin browser Origin or Referer header, when supplied
+     * @return matching configurations visible to the caller
+     */
+    @Override
+    public List<Config> search(
+            String id,
+            String tenantId,
+            String configType,
+            String environment,
+            String themeType,
+            String businessService,
+            String module,
+            String status,
+            Boolean isActive,
+            int offset,
+            int limit,
+            RequestInfo requestInfo,
+            String origin) {
         if (isBlank(tenantId) || isBlank(configType)) {
             throw configError(
                     ConfigConstants.CONFIG_SEARCH_SCOPE_REQUIRED,
@@ -259,20 +300,49 @@ public class ConfigServiceImpl implements ConfigService {
                     "offset must be non-negative and limit must be between 1 and " + MAX_SEARCH_LIMIT);
         }
 
-        String safeStatus = status;
-        if (!hasConfigAdminRole(requestInfo)) {
-            if (!isBlank(status) && !DEPLOYED.equalsIgnoreCase(status)) {
+        String searchId = isBlank(id) ? null : validateSearchId(id);
+        String safeStatus = isBlank(status) ? null : status.trim().toUpperCase(Locale.ROOT);
+        boolean admin = hasConfigAdminRole(requestInfo);
+        boolean theme = THEME_CONFIG_TYPE.equalsIgnoreCase(configType);
+        boolean preview = theme && (searchId != null || safeStatus != null) && !DEPLOYED.equals(safeStatus)
+                && !Boolean.TRUE.equals(isActive);
+        boolean allowedOrigin = preview && isPreviewOriginAllowed(origin);
+        if (preview && !admin && !isBlank(origin) && !allowedOrigin) {
+            throw configError(ConfigConstants.THEME_PREVIEW_ORIGIN_INVALID,
+                    ConfigConstants.THEME_PREVIEW_ORIGIN_INVALID_MESSAGE);
+        }
+        String actorId = actorId(requestInfo);
+        boolean authenticatedPreview = preview && !admin && !isBlank(actorId) && allowedOrigin;
+        if (!admin) {
+            if (safeStatus != null && !DEPLOYED.equals(safeStatus) && !authenticatedPreview) {
                 throw configError(
                         ConfigConstants.CONFIG_ADMIN_REQUIRED,
                         "CONFIG_ADMIN role is required to search unpublished configs");
+            } else if (!authenticatedPreview) {
+                safeStatus = DEPLOYED;
             }
-            safeStatus = DEPLOYED;
         }
-
+        boolean listableWorkflowStatus = DRAFT.equals(safeStatus) || PENDING.equals(safeStatus)
+                || APPROVED.equals(safeStatus);
+        boolean activeTheme = theme && Boolean.TRUE.equals(isActive);
+        if (authenticatedPreview && searchId == null && !listableWorkflowStatus) {
+            return configRepository.searchByCreator(
+                    tenantId, configType,
+                    isBlank(environment) ? DEFAULT_ENVIRONMENT : environment.trim().toUpperCase(Locale.ROOT),
+                    themeType, businessService, module, safeStatus, isActive, offset, limit, actorId);
+        }
+        // An exact ID is globally unique; listable workflow states and active themes can span environments.
+        String searchEnvironment = null;
+        if (searchId == null && !isBlank(environment)) {
+            searchEnvironment = environment.trim().toUpperCase(Locale.ROOT);
+        } else if (searchId == null && !listableWorkflowStatus && !activeTheme) {
+            searchEnvironment = DEFAULT_ENVIRONMENT;
+        }
         return configRepository.search(
+                searchId,
                 tenantId,
                 configType,
-                isBlank(environment) ? DEFAULT_ENVIRONMENT : environment.trim().toUpperCase(Locale.ROOT),
+                searchEnvironment,
                 themeType,
                 businessService,
                 module,
@@ -280,6 +350,95 @@ public class ConfigServiceImpl implements ConfigService {
                 isActive,
                 offset,
                 limit);
+    }
+
+    /**
+     * Validates an optional search ID without accepting shortened or non-UUID forms.
+     *
+     * @param id supplied identifier
+     * @return trimmed identifier in its original case
+     */
+    private String validateSearchId(String id) {
+        try {
+            String normalized = id.trim();
+            if (UUID.fromString(normalized).toString().equalsIgnoreCase(normalized)) {
+                return normalized;
+            }
+        } catch (IllegalArgumentException ignored) {
+            // Report invalid identifiers consistently with other config operations.
+        }
+        throw configError(ConfigConstants.CONFIG_ID_INVALID, ConfigConstants.CONFIG_ID_INVALID_MESSAGE);
+    }
+
+    /**
+     * Checks an Origin or Referer against configured HTTP(S) origins. Loopback entries
+     * without a port allow any port; other entries must match scheme, host and effective port.
+     *
+     * @param origin request header value
+     * @return whether the origin is allowed
+     */
+    private boolean isPreviewOriginAllowed(String origin) {
+        if (isBlank(origin) || applicationConfig.getThemePreviewAllowedOrigins() == null) {
+            return false;
+        }
+        try {
+            URI source = URI.create(origin.trim());
+            if (source.getHost() == null || source.getUserInfo() != null
+                    || !isHttpOrigin(source) || source.getPort() > 65535) {
+                return false;
+            }
+            return Arrays.stream(applicationConfig.getThemePreviewAllowedOrigins().split(","))
+                    .map(String::trim)
+                    .filter(value -> !value.isEmpty())
+                    .anyMatch(value -> {
+                        URI allowed = URI.create(value);
+                        if (allowed.getHost() == null || allowed.getUserInfo() != null || !isHttpOrigin(allowed)
+                                || allowed.getPort() > 65535
+                                || (allowed.getRawPath() != null && !allowed.getRawPath().isEmpty()
+                                    && !"/".equals(allowed.getRawPath()))
+                                || allowed.getRawQuery() != null || allowed.getRawFragment() != null) {
+                            return false;
+                        }
+                        if (isLoopbackHost(allowed.getHost()) && allowed.getPort() == -1) {
+                            return isLoopbackHost(source.getHost());
+                        }
+                        return source.getScheme().equalsIgnoreCase(allowed.getScheme())
+                                && source.getHost().equalsIgnoreCase(allowed.getHost())
+                                && effectivePort(source) == effectivePort(allowed);
+                    });
+        } catch (IllegalArgumentException exception) {
+            return false;
+        }
+    }
+
+    /**
+     * Checks whether the URI uses an HTTP(S) scheme.
+     *
+     * @param uri origin to inspect
+     * @return whether the scheme is HTTP or HTTPS
+     */
+    private boolean isHttpOrigin(URI uri) {
+        return "http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme());
+    }
+
+    /**
+     * Uses the HTTP(S) default port when the origin omits an explicit port.
+     *
+     * @param uri origin to inspect
+     * @return explicit port or the default for the scheme
+     */
+    private int effectivePort(URI uri) {
+        return uri.getPort() != -1 ? uri.getPort() : "https".equalsIgnoreCase(uri.getScheme()) ? 443 : 80;
+    }
+
+    /**
+     * Recognizes the two supported loopback host spellings.
+     *
+     * @param host origin host
+     * @return whether the host is localhost or its IPv4 loopback alias
+     */
+    private boolean isLoopbackHost(String host) {
+        return "localhost".equalsIgnoreCase(host) || "127.0.0.1".equals(host);
     }
 
     /**

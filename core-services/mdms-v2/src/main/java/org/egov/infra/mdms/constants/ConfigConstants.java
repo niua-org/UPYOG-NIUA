@@ -110,8 +110,13 @@ public final class ConfigConstants {
     public static final String CONFIG_TENANT_REQUIRED_MESSAGE = "tenantId is mandatory";
     public static final String CONFIG_TYPE_REQUIRED = "CONFIG_TYPE_REQUIRED";
     public static final String CONFIG_TYPE_REQUIRED_MESSAGE = "configType is mandatory";
+    /** Error used when a search ID is not a UUID. */
     public static final String CONFIG_ID_INVALID = "CONFIG_ID_INVALID";
     public static final String CONFIG_ID_INVALID_MESSAGE = "Config id must be a UUID";
+    /** Error used when a non-admin requests an unpublished theme from a disallowed origin. */
+    public static final String THEME_PREVIEW_ORIGIN_INVALID = "THEME_PREVIEW_ORIGIN_INVALID";
+    public static final String THEME_PREVIEW_ORIGIN_INVALID_MESSAGE =
+            "Theme preview is not allowed from this origin";
     public static final String CONFIG_SCOPE_MISMATCH = "CONFIG_SCOPE_MISMATCH";
     public static final String CONFIG_SCOPE_MISMATCH_MESSAGE =
             "Configuration scope cannot be changed while updating a draft";

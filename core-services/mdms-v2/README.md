@@ -126,16 +126,50 @@ service. Workflow actions are accepted only for records in `PENDING` state. Dire
 Approval and rejection status changes are persisted synchronously after the
 workflow transition, so a subsequent deploy does not wait for the persister.
 
-Search supports tenant, type, environment, theme type, workflow business service,
-module, status and active-state filters, with `offset` and `limit` paging. Results
+Search supports tenant, type, optional `id` (`themeId` is also accepted), environment,
+theme type, workflow business service, module, status and active-state filters, with
+`offset` and `limit` paging. When supplied, `id` selects only that record within the
+tenant and type, across all environments; `environment` is ignored for an exact ID.
+Without an ID, the environment defaults to `PROD`, except for `DRAFT`, `PENDING`, `APPROVED`
+and active theme listings, which span environments when omitted. Status is optional. Results
 default to 100 and the maximum page size is 500. Callers without `CONFIG_ADMIN` only
-see `DEPLOYED` configurations.
+see `DEPLOYED` configurations, except that authenticated callers can preview an unpublished
+theme by exact ID from an allowed browser origin regardless of its creator. Without an ID,
+explicit `DRAFT`, `PENDING` and `APPROVED` statuses list all matching themes in the selected tenant/type
+across environments; an explicit environment narrows that list. Other unpublished status
+listings without an ID are creator-only. `CONFIG_ADMIN` can list unpublished configurations
+and search them by status. Ownerless legacy records are not included in creator-only listings.
+
+Example search body (omit `id` to search all eligible configurations in the scope):
+
+```json
+{"config":{"tenantId":"pg","themeType":"CITIZEN","configType":"THEME","id":"a730f7c6-ebe0-402a-91b1-4d324ae86d07","isActive":true}}
+```
+
+For a pending preview, omit `isActive` and optionally send `"status":"PENDING"`.
+For ID-based preview searches, omit `environment`; it is not required and is ignored even when supplied.
+The backend supports preview searches by exact theme ID. Frontend consumers can
+use `/upyog-ui/employee?themeId=<saved-id>` or the citizen route; the URL handling
+and tab-only preview behavior are frontend responsibilities. The Workbench
+`UPYOG_EMPLOYEE_URL` global config supplies the employee base URL.
+Set `THEME_PREVIEW_ALLOWED_ORIGINS` (comma-separated HTTP(S) origins) in the
+MDMS deployment to override `config.theme.preview.allowed-origins`. The default
+allows `http://localhost` on any port (including `127.0.0.1` and HTTPS), and the
+exact origin `https://niuatt.niua.in`; production is intentionally excluded.
+`Origin` or `Referer` is checked for non-admin preview requests; do not put
+production URLs in this list. The optional `THEME_ENVIRONMENT` frontend setting can
+select a specific environment. Without it, active-theme searches span environments;
+the frontend currently consumes the first result, so set it when only one environment
+should be used.
 
 #### Deployment dependencies
 
 Before deploying MDMS v2:
 
-1. Apply `V20261130100000__create_generic_config_tables.sql`.
+1. Apply `V20261130100000__create_generic_config_tables.sql` and
+   `V20261228120000__add_generic_config_audit_configid.sql`. The latter also upgrades
+   installations that already applied an older generic configuration schema without
+   the audit `configid` column.
 2. Ensure the `CONFIG` workflow business service and its transitions exist.
 3. Configure the MDMS `/v1/config` actions and `CONFIG_ADMIN` role-actions.
 4. Deploy the matching `mdms-persister.yml` topic mappings for configuration

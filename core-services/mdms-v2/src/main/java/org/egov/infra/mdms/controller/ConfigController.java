@@ -14,6 +14,7 @@ import org.egov.infra.mdms.constants.ConfigConstants;
 import org.egov.tracer.model.CustomException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import jakarta.servlet.http.HttpServletRequest;
 
 import java.util.List;
 
@@ -32,7 +33,6 @@ public class ConfigController {
      * Creates a configuration draft or starts its approval workflow.
      *
      * @param request configuration request
-     * @param servletRequest HTTP request used to preserve legacy response shape
      * @return configuration response
      */
     @PostMapping("/_create")
@@ -53,7 +53,6 @@ public class ConfigController {
      * Updates a saved configuration draft.
      *
      * @param request configuration request
-     * @param servletRequest HTTP request used to preserve legacy response shape
      * @return configuration response
      */
     @PostMapping("/_update")
@@ -68,15 +67,17 @@ public class ConfigController {
     }
 
     /**
-     * Searches configurations using scope, status and paging filters.
+     * Searches configurations using scope, id, status and paging filters.
+     * The Origin header takes precedence over Referer for preview access checks.
      *
      * @param request search criteria and request metadata
-     * @param servletRequest HTTP request used to preserve legacy response shape
+     * @param servletRequest HTTP request containing the browser origin for previews
      * @return paged configuration results
      */
     @PostMapping("/_search")
     public ResponseEntity<?> search(
-            @Valid @RequestBody ConfigWorkflowRequest request) {
+            @Valid @RequestBody ConfigWorkflowRequest request,
+            HttpServletRequest servletRequest) {
         Config criteria = request.getConfig();
         if (criteria == null) {
             throw new CustomException(
@@ -90,7 +91,10 @@ public class ConfigController {
         int limit = request.getLimit() == null
                 ? applicationConfig.getConfigSearchDefaultLimit()
                 : request.getLimit();
+        String origin = servletRequest.getHeader("Origin");
+        String referer = origin == null || origin.isBlank() ? servletRequest.getHeader("Referer") : null;
         List<Config> response = configService.search(
+                criteria.getId(),
                 criteria.getTenantId(),
                 criteria.getConfigType(),
                 criteria.getEnvironment(),
@@ -101,7 +105,8 @@ public class ConfigController {
                 criteria.getIsActive(),
                 offset,
                 limit,
-                request.getRequestInfo());
+                request.getRequestInfo(),
+                origin == null || origin.isBlank() ? referer : origin);
 
         return ResponseEntity.ok(ConfigResponse.builder()
                 .responseInfo(responseInfo(request.getRequestInfo()))
@@ -113,7 +118,6 @@ public class ConfigController {
      * Applies an approval, rejection or privileged deployment action.
      *
      * @param request action request
-     * @param servletRequest HTTP request used to preserve legacy response shape
      * @return updated configuration
      */
     @PostMapping("/_action")
