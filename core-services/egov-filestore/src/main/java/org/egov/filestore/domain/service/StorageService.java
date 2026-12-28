@@ -35,6 +35,10 @@ import org.springframework.web.multipart.MultipartFile;
 
 import lombok.extern.slf4j.Slf4j;
 
+/**
+ * Coordinates validation, cloud persistence, and metadata access for file store operations,
+ * including standard multipart uploads, image thumbnails, and direct audio/video uploads.
+ */
 @Service
 @Slf4j
 public class StorageService {
@@ -77,6 +81,16 @@ public class StorageService {
 		this.util = util;
 	}
 
+	/**
+	 * Validates multipart files, generates storage paths and thumbnails where applicable, and persists artifacts.
+	 *
+	 * @param filesToStore files to upload
+	 * @param module owning module name
+	 * @param tag optional classification tag
+	 * @param tenantId tenant identifier
+	 * @param requestInfo request context passed to persistence
+	 * @return generated file store IDs in upload order
+	 */
 	public List<String> save(List<MultipartFile> filesToStore, String module, String tag, String tenantId,
 			RequestInfo requestInfo) {
 
@@ -150,14 +164,36 @@ public class StorageService {
 		return minioConfig.getBucketName() + "/" + getFolderName(module, tenantId, now);
 	}
 
+	/**
+	 * Fetches file bytes and metadata for a file store ID within a tenant.
+	 *
+	 * @param fileStoreId persisted file identifier
+	 * @param tenantId tenant identifier
+	 * @return downloadable file resource
+	 * @throws IOException when cloud or repository access fails
+	 */
 	public Resource retrieve(String fileStoreId, String tenantId) throws IOException {
 		return artifactRepository.find(fileStoreId, tenantId);
 	}
 
+	/**
+	 * Lists stored file metadata for a tag within a tenant.
+	 *
+	 * @param tag tag to match
+	 * @param tenantId tenant identifier
+	 * @return matching file metadata, possibly empty
+	 */
 	public List<FileInfo> retrieveByTag(String tag, String tenantId) {
 		return artifactRepository.findByTag(tag, tenantId);
 	}
 
+	/**
+	 * Resolves access URLs (for example presigned links) for the given file store IDs.
+	 *
+	 * @param tenantId tenant identifier
+	 * @param fileStoreIds IDs to resolve
+	 * @return map of file store ID to URL
+	 */
 	public Map<String, String> getUrls(String tenantId, List<String> fileStoreIds) {
 		return getUrlMap(artifactRepository.getByTenantIdAndFileStoreIdList(tenantId, fileStoreIds));
 	}
@@ -171,6 +207,18 @@ public class StorageService {
 		return tenantId + "/" + module + "/" + month + "/" + calendar.getDayOfMonth() + "/";
 	}
 
+	/**
+	 * Validates and uploads a directly uploaded audio/video file to the configured cloud store
+	 * (Minio/S3/Azure — same path as regular multipart uploads), persists metadata in
+	 * {@code eg_filestoremap}, and returns a {@code fileStoreId}.
+	 *
+	 * @param file audio or video multipart upload
+	 * @param module owning module name
+	 * @param tag optional classification tag
+	 * @param tenantId tenant identifier
+	 * @param requestInfo request context passed to persistence
+	 * @return upload response including file store ID and basic file attributes
+	 */
 	public ExternalMediaUploadResponse saveMediaFile(MultipartFile file, String module, String tag, String tenantId,
 			RequestInfo requestInfo) {
 
