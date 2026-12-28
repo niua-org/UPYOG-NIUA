@@ -740,11 +740,11 @@ export const formatFloor = (floor, t) => {
  * @param {object} opts
  * @returns {Array}
  */
-export const buildFloorOptions = (floorCount, t, { includeUnit2 = false } = {}) => {
+export const buildFloorOptions = (floorCount, t, { hasMultipleGroundUnits = false } = {}) => {
   const maxFloors = Math.max(1, Number(floorCount) || 1);
   const options = [{ code: "0", i18nKey: "GC_FLOOR_0", name: t("GC_FLOOR_GROUND"), value: "0" }];
 
-  if (includeUnit2 && maxFloors === 1) {
+  if (hasMultipleGroundUnits && maxFloors === 1) {
     options.push({ code: "0-B", i18nKey: "GC_FLOOR_0_UNIT_2", name: t("GC_FLOOR_0_UNIT_2"), value: "0-B" });
   }
 
