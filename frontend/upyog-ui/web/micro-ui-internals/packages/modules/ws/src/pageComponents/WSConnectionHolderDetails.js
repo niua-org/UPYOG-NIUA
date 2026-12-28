@@ -538,8 +538,8 @@ const ConnectionDetails = _props => {
                             }) &&
                             !Digit.Utils.checkPrivacy(privacyData, { uuid: connectionHolderDetail?.uuid, fieldName: "mobileNumber", model: "User" })
                             ? ((isMobile && isEmployee) ? {} :{ width: "96%" })
-                            : ((isMobile && isEmployee) ? {} :{ width: "96%", background: "#FAFAFA" })
-                          : { background: "#FAFAFA" }
+                            : ((isMobile && isEmployee) ? {} :{ width: "96%", background: "var(--grey-light)" })
+                          : { background: "var(--grey-light)" }
                       }
                     />
                     {checkifPrivacyValid() && (

@@ -1,8 +1,8 @@
 .card {
-  background: #ffffff !important;
-  background-color: #ffffff !important;
+  background: var(--card-background, var(--white)) !important;
+  background-color: var(--card-background, var(--white)) !important;
   @apply bg-white m-sm px-md pt-md pb-lg shadow-card;
-  border-radius: 4px;
+  border-radius: var(--border-radius-sm);
   max-width: 960px;
 
   .card-header {
@@ -56,7 +56,7 @@
 }
 
 .docsDescription {
-  color: #0b0c0c !important;
+  color: var(--text-primary) !important;
 }
 
 .field-container {
@@ -65,31 +65,31 @@
 }
 
 .employeeCard {
-  background: #ffffff !important;
-  background-color: #ffffff !important;
+  background: var(--white) !important;
+  background-color: var(--white) !important;
   border-radius: 12px !important;
   padding: 28px 36px !important;
-  box-shadow: 0 4px 20px -2px rgba(32, 24, 44, 0.06), 0 2px 6px -1px rgba(32, 24, 44, 0.03) !important;
-  border: 1px solid #e8e2f2 !important;
-  margin-bottom: 24px !important;
+  box-shadow: 0 4px 20px -2px color-mix(in srgb, var(--primary-900) 6%, transparent), 0 2px 6px -1px color-mix(in srgb, var(--primary-900) 3%, transparent) !important;
+  border: 1px solid var(--primary-200) !important;
+  margin-bottom: var(--spacing-lg) !important;
   box-sizing: border-box !important;
 
   .card-header {
     @apply text-text-primary text-heading-xl font-bold font-rc align-middle text-left mb-md;
     font-size: 22px !important;
-    color: #1f1b2d !important;
+    color: var(--primary-900) !important;
     padding-bottom: 12px !important;
-    border-bottom: 1.5px solid #ede8f5 !important;
+    border-bottom: 1.5px solid var(--primary-100) !important;
   }
 
   .card-sub-header,
   .employee-card-sub-header {
     font-size: 20px !important;
-    font-weight: 700 !important;
-    color: #1f1b2d !important;
-    margin-bottom: 24px !important;
+    font-weight: var(--weight-bold) !important;
+    color: var(--primary-900) !important;
+    margin-bottom: var(--spacing-lg) !important;
     padding-bottom: 12px !important;
-    border-bottom: 1.5px solid #ede8f5 !important;
+    border-bottom: 1.5px solid var(--primary-100) !important;
     display: block !important;
     text-align: left;
   }
@@ -127,7 +127,7 @@
     line-height: 42px;
 
     &.card-label--section {
-      color: #505A5F !important;
+      color: var(--text-secondary) !important;
     }
 
     &.card-label--inline-14 {
@@ -135,7 +135,7 @@
     }
 
     &.card-label--inline-8 {
-      margin-bottom: 8px !important;
+      margin-bottom: var(--spacing-sm) !important;
     }
   }
 
@@ -143,7 +143,7 @@
     margin: 12px 0 !important;
     font-size: 14px !important;
     font-weight: 600 !important;
-    color: #64748b !important;
+    color: var(--slate-500) !important;
     text-align: center !important;
     line-height: 42px !important;
   }
@@ -154,7 +154,7 @@
 
   .form-composer-desc-text {
     font-size: 14px !important;
-    margin-top: -24px !important;
+    margin-top: -var(--spacing-lg) !important;
   }
 
   .form-composer-error-offset {
@@ -194,14 +194,14 @@
       max-width: 280px !important;
       font-size: 14px !important;
       font-weight: 600 !important;
-      color: #334155 !important;
+      color: var(--slate-700) !important;
       margin-bottom: 0 !important;
       line-height: 1.4 !important;
       flex-shrink: 0 !important;
 
       .check-page-link-button {
-        color: #e11d48 !important;
-        font-weight: 700 !important;
+        color: var(--primary-main) !important;
+        font-weight: var(--weight-bold) !important;
       }
     }
 
@@ -225,33 +225,33 @@
   .employee-card-input,
   .text-input input {
     height: 42px !important;
-    border: 1.5px solid #dcd3ea !important;
-    border-radius: 8px !important;
+    border: 1.5px solid var(--primary-200) !important;
+    border-radius: var(--border-radius-md) !important;
     padding: 0 14px !important;
     font-size: 14px !important;
-    color: #1e293b !important;
-    background: #ffffff !important;
+    color: var(--slate-800) !important;
+    background: var(--white) !important;
     box-sizing: border-box !important;
     width: 100% !important;
     transition: all 0.2s ease !important;
 
     &:focus {
-      border-color: #6A4A91 !important;
-      box-shadow: 0 0 0 3px rgba(106, 74, 145, 0.12) !important;
+      border-color: var(--primary-main) !important;
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary-main) 12%, transparent) !important;
       outline: none !important;
     }
 
     &::placeholder {
-      color: #94a3b8 !important;
+      color: var(--slate-400) !important;
       font-size: 13.5px !important;
     }
   }
 
   .employee-select-wrap {
     height: 42px !important;
-    border: 1.5px solid #dcd3ea !important;
-    border-radius: 8px !important;
-    background: #ffffff !important;
+    border: 1.5px solid var(--primary-200) !important;
+    border-radius: var(--border-radius-md) !important;
+    background: var(--white) !important;
     box-sizing: border-box !important;
     width: 100% !important;
     display: flex !important;
@@ -259,8 +259,8 @@
     transition: all 0.2s ease !important;
 
     &:focus-within {
-      border-color: #6A4A91 !important;
-      box-shadow: 0 0 0 3px rgba(106, 74, 145, 0.12) !important;
+      border-color: var(--primary-main) !important;
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary-main) 12%, transparent) !important;
     }
 
     .select,
@@ -278,7 +278,7 @@
         border: none !important;
         background: transparent !important;
         font-size: 14px !important;
-        color: #1e293b !important;
+        color: var(--slate-800) !important;
         padding: 0 !important;
         height: 100% !important;
         outline: none !important;
@@ -286,47 +286,47 @@
 
       svg {
         margin: 0 !important;
-        fill: #64748b !important;
+        fill: var(--slate-500) !important;
       }
     }
 
     .options-card {
       z-index: 1100 !important;
-      border-radius: 8px !important;
-      border: 1px solid #e2d9f3 !important;
-      box-shadow: 0 10px 30px rgba(32, 24, 44, 0.12) !important;
+      border-radius: var(--border-radius-md) !important;
+      border: 1px solid var(--primary-200) !important;
+      box-shadow: 0 10px 30px color-mix(in srgb, var(--primary-900) 12%, transparent) !important;
       max-height: 280px !important;
-      background: #ffffff !important;
+      background: var(--white) !important;
     }
   }
 
   .pt-select-documents-mb-md {
     margin-bottom: 20px !important;
-    padding: 20px 24px !important;
-    background: #faf8fd !important;
+    padding: 20px var(--spacing-lg) !important;
+    background: var(--primary-50) !important;
     border-radius: 10px !important;
-    border: 1px solid #ede8f5 !important;
+    border: 1px solid var(--primary-100) !important;
   }
 
   .upload-file {
-    border: 1.5px dashed #c9bcdb !important;
-    border-radius: 8px !important;
-    background: #ffffff !important;
-    padding: 8px 14px !important;
+    border: 1.5px dashed var(--primary-300) !important;
+    border-radius: var(--border-radius-md) !important;
+    background: var(--white) !important;
+    padding: var(--spacing-sm) 14px !important;
     min-height: 48px !important;
     box-sizing: border-box !important;
     display: flex !important;
     align-items: center !important;
 
     button.selector-button-border {
-      background: #6A4A91 !important;
-      color: #ffffff !important;
+      background: var(--primary-main) !important;
+      color: var(--white) !important;
       border: none !important;
       border-radius: 6px !important;
       font-size: 13px !important;
       font-weight: 600 !important;
       cursor: pointer !important;
-      padding: 6px 16px !important;
+      padding: 6px var(--spacing-md) !important;
       height: 34px !important;
       min-height: 34px !important;
       max-height: 34px !important;
@@ -336,11 +336,11 @@
       transition: all 0.2s ease !important;
 
       &:hover {
-        background: #583e7a !important;
+        background: var(--primary-main) !important;
       }
 
       h2 {
-        color: #ffffff !important;
+        color: var(--white) !important;
         font-size: 13px !important;
         font-weight: 600 !important;
         margin: 0 !important;
@@ -349,30 +349,30 @@
 
     .file-upload-status {
       font-size: 13px !important;
-      color: #64748b !important;
-      font-weight: 500 !important;
+      color: var(--slate-500) !important;
+      font-weight: var(--weight-medium) !important;
       margin-left: 12px !important;
     }
   }
 
   .pt-select-documents-text-sm-mt-sm {
     font-size: 12px !important;
-    color: #64748b !important;
+    color: var(--slate-500) !important;
     margin-top: 6px !important;
   }
 
   .break-line {
     border: none !important;
     height: 1.5px !important;
-    background-color: #ede8f5 !important;
-    margin: 24px 0 !important;
+    background-color: var(--primary-100) !important;
+    margin: var(--spacing-lg) 0 !important;
   }
 }
 
 .employeeCard.fsm {
   margin-bottom: 64px !important;
   margin-left: 0px !important;
-  margin-right: 16px !important;
+  margin-right: var(--spacing-md) !important;
 }
 
 .header-wrap {
@@ -399,6 +399,12 @@
 
 .submit-bar {
   @apply h-10 bg-primary-main text-center w-full outline-none;
+  background-color: var(--button-primary-background, var(--primary-main));
+  color: var(--button-primary-color, var(--white));
+
+  &:hover {
+    background-color: var(--button-primary-hover, var(--primary-dark));
+  }
 
   &:focus {
     @apply outline-none;
@@ -406,12 +412,13 @@
 
   header {
     @apply font-rc text-legend text-white;
+    color: var(--button-primary-color, var(--white));
   }
 }
 
 .submit-bar-disabled {
   @apply h-10 bg-primary-main text-center w-full outline-none opacity-50;
-  background-color: #882636 !important;
+  background-color: var(--primary-darker) !important;
 
   &:focus {
     @apply outline-none;
@@ -427,7 +434,7 @@
   .submit-bar,
   .submit-bar-disabled {
     width: 240px;
-    background-color: #882636 !important;
+    background-color: var(--primary-darker) !important;
     height: 2rem !important
   }
 
@@ -473,12 +480,12 @@
     }
 
     .employee-card-sub-header {
-      margin-bottom: 40px;
+      margin-bottom: var(--spacing-2xl);
       @apply text-heading-l-dt;
     }
 
     .card-section-header {
-      margin-bottom: 40px;
+      margin-bottom: var(--spacing-2xl);
       @apply text-heading-m-dt;
     }
 
@@ -568,7 +575,7 @@
 }
 
 .home-page-info-banner-wrap {
-  margin: "0px 16px 24px 16px";
+  margin: "0px var(--spacing-md) var(--spacing-lg) var(--spacing-md)";
 }
 
 @media (min-width: 780px) {
@@ -580,8 +587,8 @@
     max-width: 45%;
     min-width: 100%;
     margin-left: 0;
-    margin-right: 24px;
-    margin-bottom: 24px;
+    margin-right: var(--spacing-lg);
+    margin-bottom: var(--spacing-lg);
   }
 
   .info-banner-wrap-citizen-override {}
@@ -602,8 +609,8 @@
 .employeeCard-override {
   margin-left: 0px !important;
   padding: 15px !important;
-  background: #ffffff !important;
-  background-color: #ffffff !important;
+  background: var(--white) !important;
+  background-color: var(--white) !important;
   box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06);
 }
 
@@ -621,7 +628,7 @@
   flex-wrap: wrap !important;
   height: auto !important;
   max-height: unset !important;
-  margin-bottom: 16px !important;
+  margin-bottom: var(--spacing-md) !important;
 }
 
 .employee-main-application-details {
@@ -648,7 +655,7 @@
 
 .language-selector .submit-bar,
 .submit-bar-disabled {
-  background-color: #5a1166 !important;
+  background-color: var(--disabled) !important;
 }
 
 .owner-details {

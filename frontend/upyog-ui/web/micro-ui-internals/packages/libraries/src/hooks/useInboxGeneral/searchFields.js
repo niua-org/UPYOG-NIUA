@@ -191,6 +191,11 @@ const inboxSearchFields = {
         roles: [],
       },
       {
+        label: "GC_GARBAGE_NUMBER_LABEL",
+        name: "garbageNumber",
+        roles: [],
+      },
+      {
         label: "GC_MOBILE_NUMBER",
         name: "mobileNumber",
         type: "mobileNumber",

@@ -14,6 +14,7 @@ const EmployeeApp = ({ path }) => {
   const employeeHome = path?.replace(/\/est\/?$/, "") || "/upyog-ui/employee";
   const [isMobile, setIsMobile] = useState(window.innerWidth <= 768);
   const ESTApplicationDetails = Digit?.ComponentRegistryService?.getComponent("ESTApplicationDetails");
+  const EnhancedReport = Digit?.ComponentRegistryService?.getComponent("EnhancedReport");
 
   useEffect(() => {
     const handleResize = () => setIsMobile(window.innerWidth <= 768);
@@ -62,7 +63,7 @@ const EmployeeApp = ({ path }) => {
               style={
                 isMobile
                   ? { display: "flex", fontSize: "12px", padding: "5px" }
-                  : { margin: "0 0 4px", color: "#000000" }
+                  : { margin: "0 0 4px", color: "var(--black)" }
               }
               spanStyle={{ maxWidth: "min-content" }}
               crumbs={crumbs}
@@ -75,6 +76,7 @@ const EmployeeApp = ({ path }) => {
           <Route path="create-asset/*" element={<PrivateRoute><ESTRegCreate parentRoute={path} /></PrivateRoute>} />
           <Route path="assignassets/*" element={<PrivateRoute><ESTAssignAssetCreate parentRoute={path} /></PrivateRoute>} />
           <Route path="application-details/:assetNo" element={<PrivateRoute><ESTApplicationDetails /></PrivateRoute>} />
+          <Route path="EstateApplicationReport/*" element={<PrivateRoute><EnhancedReport parentRoute={path} moduleName="rainmaker-em" reportName="EstateApplicationReport" /></PrivateRoute>} />
         </Routes>
       </div>
     </AppContainer>

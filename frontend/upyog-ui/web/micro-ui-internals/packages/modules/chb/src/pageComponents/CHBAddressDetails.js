@@ -1,29 +1,31 @@
+import CHBSectionForm from "../components/CHBSectionForm";
 import React, { useEffect, useState } from "react";
-import { FormStep, TextInput, CardLabel, Card, CardSubHeader, TextArea, Toast } from "@nudmcdgnpm/digit-ui-react-components";
+import { TextInput, CardLabel, TextArea, Toast } from "@nudmcdgnpm/digit-ui-react-components";
 import { useLocation } from "react-router-dom";
 import { useForm } from "react-hook-form";
-import Timeline from "../components/CHBTimeline";
-import ChbCancellationPolicy from "../components/ChbCancellationPolicy";
-import { TimerValues } from "../components/TimerValues";
 
 /**
- * CHBAddressDetails Component
- * 
- * This component is responsible for rendering the address details form for the CHB module.
- * It allows users to input and manage address-related information such as pincode, city, locality, street name, house number, and landmark.
- * 
- * Props:
- * - `t`: Translation function for internationalization.
- * - `config`: Configuration object for the form step.
- * - `onSelect`: Callback function triggered when the form step is completed.
- * - `userType`: Type of the user (e.g., employee or citizen).
- * - `formData`: Existing form data to prefill the fields.
- * - `value`: Default value for the form fields.
- * 
- * State Variables:
- * - `pincode`, `city`, `locality`, `streetName`, `houseNo`, `landmark`: State variables to manage address fields.
- * - `localities`: List of localities fetched based on the selected city.
- * - `showToast`: State to manage the visibility of toast notifications.
+ * HTML input pattern for a six-digit pincode with a nonzero first digit.
+ * @type {string}
+ */
+const PINCODE_PATTERN = "[1-9][0-9]{5}";
+
+/**
+ * Matches a complete pincode before address lookup or section submission.
+ * @type {RegExp}
+ */
+const validPincode = new RegExp(`^${PINCODE_PATTERN}$`);
+
+/**
+ * Renders the applicant address fields in the Booking Details accordion.
+ * @param {Object} props Section form props.
+ * @param {function(string): string} props.t Translates field labels.
+ * @param {Object} props.config Section configuration containing the draft key.
+ * @param {Function} props.onSelect Sends submitted section values to the booking wizard.
+ * @param {string} [props.userType] Selects the role-specific submission format.
+ * @param {Object} props.formData Saved booking draft used to prefill the section.
+ * @param {Object} [props.value] Selected venue and reused booking data. Defaults to formData.slotlist.
+ * @returns {React.ReactElement} The embedded section form.
  */
 const CHBAddressDetails = ({ t, config, onSelect, userType, formData, value = formData.slotlist }) => {
   const { pathname: url } = useLocation();
@@ -50,7 +52,7 @@ const CHBAddressDetails = ({ t, config, onSelect, userType, formData, value = fo
   );
 
   useEffect(() => {
-    if (pincode.length === 6) {
+    if (validPincode.test(pincode)) {
       const matchedCity = allCities?.find((city) => city?.pincode?.some((pin) => pin == pincode));
       if (matchedCity) {
         setCity(matchedCity);
@@ -105,7 +107,8 @@ const CHBAddressDetails = ({ t, config, onSelect, userType, formData, value = fo
   };
 
   const setAddressPincode = (e) => {
-    const newPincode = e.target.value.slice(0, 6); // Truncate input to first 6 characters
+    // Normalize typing and paste before running the existing city and locality lookup.
+    const newPincode = e.target.value.replace(/[^0-9]/g, "").slice(0, 6);
     setPincode(newPincode);
 
     if (newPincode.length < 6) {
@@ -135,7 +138,6 @@ const CHBAddressDetails = ({ t, config, onSelect, userType, formData, value = fo
   };
 
   const { control } = useForm();
-  const onSkip = () => onSelect();
 
   useEffect(() => {
     if (userType === "citizen") {
@@ -143,16 +145,6 @@ const CHBAddressDetails = ({ t, config, onSelect, userType, formData, value = fo
     }
   }, [goNext, userType]);
 
-  const formatSlotDetails = (slots) => {
-    const sortedSlots = slots.sort((a, b) => new Date(a.bookingDate) - new Date(b.bookingDate));
-    const firstDate = sortedSlots[0]?.bookingDate;
-    const lastDate = sortedSlots[sortedSlots.length - 1]?.bookingDate;
-    if (firstDate === lastDate) {
-      return `${sortedSlots[0]?.name} (${firstDate})`;
-    } else {
-      return `${sortedSlots[0]?.name} (${firstDate} - ${lastDate})`;
-    }
-  };
 
   useEffect(() => {
     if (showToast) {
@@ -166,26 +158,16 @@ const CHBAddressDetails = ({ t, config, onSelect, userType, formData, value = fo
 
   return (
     <React.Fragment>
-      {window.location.href.includes("/citizen") ? <Timeline currentStep={3} /> : <Timeline currentStep={3} />}
-      <Card>
-        <CardSubHeader>
-        <div className="chb-chbaddress-details-fullwidth">
-          {value?.bookingSlotDetails && value.bookingSlotDetails.length > 0
-            ? formatSlotDetails(value.bookingSlotDetails)
-            : null}
-          <TimerValues timerValues={value?.existingDataSet?.timervalue?.timervalue} SlotSearchData={value?.searchData} draftId={value?.existingDataSet?.draftId} />
-          </div>
-        </CardSubHeader>
-        <ChbCancellationPolicy slotDetail={value?.bookingSlotDetails} SlotSearchData={value}/>
-      </Card>
-      <FormStep
+      <CHBSectionForm embedded
         config={config}
         onSelect={goNext}
-        onSkip={onSkip}
         t={t}
-        isDisabled={!pincode || !city || !streetName || !houseNo || !landmark || !locality}
+        isDisabled={!validPincode.test(pincode) || !city || !streetName || !houseNo || !landmark || !locality}
       >
+        <div className="chb-detail-fields">
+
         <div>
+          {/* Pincode starts the address grid and still drives the city and locality lookup. */}
           <CardLabel>{`${t("CHB_PINCODE")}`} <span className="check-page-link-button">*</span></CardLabel>
           <TextInput
             t={t}
@@ -193,19 +175,22 @@ const CHBAddressDetails = ({ t, config, onSelect, userType, formData, value = fo
             isMandatory={false}
             optionKey="i18nKey"
             name="pincode"
+            inputMode="numeric"
             value={pincode}
             onChange={setAddressPincode}
-            placeholder="Enter Pincode"
+            placeholder={t("CHB_ENTER_PINCODE")}
             className={user.type === "EMPLOYEE" ? "form-field-width--employee-50" : "form-field-width--citizen-86"}
             ValidationRequired={true}
             validation={{
-              pattern: "[0-9]{6}",
+              pattern: PINCODE_PATTERN,
+              isRequired: true,
               type: "text",
               title: t("CHB_ADDRESS_PINCODE_INVALID"),
             }}
-            minLength={6}
-            maxLength={6}
           />
+        </div>
+        <div>
+          {/* The resolved city is displayed beside the pincode. */}
           <CardLabel>{`${t("CHB_CITY")}`} <span className="check-page-link-button">*</span></CardLabel>
           <TextInput
             t={t}
@@ -219,6 +204,9 @@ const CHBAddressDetails = ({ t, config, onSelect, userType, formData, value = fo
             onChange={setCity}
             disabled={true}
           />
+        </div>
+        <div>
+          {/* The locality dropdown starts the second address row. */}
           <CardLabel>{`${t("CHB_LOCALITY")}`} <span className="check-page-link-button">*</span></CardLabel>
           <TextInput
             t={t}
@@ -232,6 +220,9 @@ const CHBAddressDetails = ({ t, config, onSelect, userType, formData, value = fo
             onChange={selectLocality}
             disabled={true}
           />
+        </div>
+        <div>
+          {/* Street name appears alongside locality. */}
           <CardLabel>{`${t("CHB_STREET_NAME")}`} <span className="check-page-link-button">*</span></CardLabel>
           <TextInput
             t={t}
@@ -250,6 +241,9 @@ const CHBAddressDetails = ({ t, config, onSelect, userType, formData, value = fo
               title: t("CHB_STREET_NAME_ERROR_MESSAGE"),
             })}
           />
+        </div>
+        <div className="chb-flow-wide">
+          {/* The house number uses its own full-width row. */}
           <CardLabel>{`${t("CHB_HOUSE_NO")}`} <span className="check-page-link-button">*</span></CardLabel>
           <TextInput
             t={t}
@@ -269,6 +263,9 @@ const CHBAddressDetails = ({ t, config, onSelect, userType, formData, value = fo
               title: t("CHB_HOUSE_NO_ERROR_MESSAGE"),
             })}
           />
+        </div>
+        <div className="chb-flow-wide">
+          {/* The landmark textarea spans both columns. */}
           <CardLabel>{`${t("CHB_LANDMARK")}`} <span className="check-page-link-button">*</span></CardLabel>
           <TextArea
             t={t}
@@ -289,7 +286,8 @@ const CHBAddressDetails = ({ t, config, onSelect, userType, formData, value = fo
             })}
           />
         </div>
-      </FormStep>
+      </div>
+      </CHBSectionForm>
       {showToast && (
         <Toast
           error={showToast.error}

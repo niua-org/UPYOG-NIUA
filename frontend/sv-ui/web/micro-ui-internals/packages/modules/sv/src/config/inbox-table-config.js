@@ -1,3 +1,4 @@
+import SVApplicationStatus from "../components/SVApplicationStatus";
   import React from "react";
   import { Link } from "react-router-dom";
 
@@ -27,15 +28,15 @@
               </div>
             );
           },
-          mobileCell: (original) => GetMobCell(original?.searchData?.["applicationNumber"]),
+          mobileCell: (original) => GetMobCell(original?.searchData?.applicationNo || original?.searchData?.applicationNumber),
         },
 
         {
           Header: t("SV_VENDOR_NAME"),
           Cell: ( row ) => {
-            return GetCell(`${row?.cell?.row?.original?.searchData?.vendorDetail[0]?.["name"]}`)
+            return GetCell(`${row?.cell?.row?.original?.searchData?.vendorDetail?.[0]?.["name"]}`)
           },
-          mobileCell: (original) => GetMobCell(original?.searchData?.vendorDetail[0]?.["name"]),
+          mobileCell: (original) => GetMobCell(original?.searchData?.vendorDetail?.[0]?.["name"]),
         }, 
 
         {
@@ -57,13 +58,17 @@
         {
           Header: t("SV_APPLICATION_STATUS"),
           Cell: ({ row }) => {
-            return GetCell(t(`${row?.original?.workflowData?.state?.["applicationStatus"]}`));
+            const status = row.original?.workflowData?.state?.applicationStatus || row.original?.searchData?.applicationStatus;
+            return <SVApplicationStatus status={status} t={t} />;
           },
-          mobileCell: (original) => GetMobCell(t(`ES_SV_COMMON_STATUS_${original?.workflowData?.state?.["applicationStatus"]}`)),
+          mobileCell: (original) => {
+            const status = original?.workflowData?.state?.applicationStatus || original?.searchData?.applicationStatus;
+            return <SVApplicationStatus status={status} t={t} />;
+          },
         },
         
       ],
-      serviceRequestIdKey: (original) => original?.[t("SV_INBOX_UNIQUE_APPLICATION_NUMBER")]?.props?.children,
+      serviceRequestIdKey: (original) => original?.[t("SV_APPLICATION_NUMBER")]?.props?.children,
 
       
     },

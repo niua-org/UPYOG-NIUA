@@ -177,11 +177,11 @@ const OwnerForm = _props => {
       {/* <FormStep config={config} onSelect={goNext} onSkip={onSkip} t={t} isDisabled={false} forcedError={t(errors)}> */}
         <div className="tl-owner-details-employee-item">
           <div style={typeOfOwner === "MULTIOWNER" ? {
-        border: "1px solid #D6D5D4",
+        border: "1px solid var(--border)",
         padding: "16px",
         marginTop: "8px",
         borderRadius: "4px",
-        background: "#FAFAFA"
+        background: "var(--grey-light)"
       } : {}}>
             {allOwners?.length > 1 ? <div className="tl-owner-details-employee-flex">
                 <div onClick={() => removeOwner(owner)} className="tl-owner-details-employee-btn-right-text-action">
@@ -433,7 +433,7 @@ const OwnerForm = _props => {
                             field.onBlur(e);
                           }}
                           disable={isSameAsPropertyOwner}
-                          style={isMulitpleOwners ? { background: "#FAFAFA" } : {}}
+                          style={isMulitpleOwners ? { background: "var(--grey-light)" } : {}}
                         />
                       )}
                     />
@@ -460,11 +460,11 @@ const OwnerForm = _props => {
                             field.onChange(e);
                             setFocusIndex({ index: owner.key, type: "mobileNumber" });
                           }}
-                          labelStyle={{ marginTop: "unset", border: "1px solid #464646", borderRight: "none" }}
+                          labelStyle={{ marginTop: "unset", border: "1px solid var(--input-border)", borderRight: "none" }}
                           onBlur={field.onBlur}
                           disable={isSameAsPropertyOwner}
                           errorStyle={localFormState.touchedFields?.mobileNumber && errors?.mobileNumber?.message ? true : false}
-                          style={isMulitpleOwners ? { background: "#FAFAFA" } : {}}
+                          style={isMulitpleOwners ? { background: "var(--grey-light)" } : {}}
                         />
                       )}
                     />
@@ -585,7 +585,7 @@ const OwnerForm = _props => {
                           labelStyle={{ marginTop: "unset" }}
                           onBlur={field.onBlur}
                           disable={isSameAsPropertyOwner}
-                          style={isMulitpleOwners ? { background: "#FAFAFA" } : {}}
+                          style={isMulitpleOwners ? { background: "var(--grey-light)" } : {}}
                         />
                       )}
                     />
@@ -640,7 +640,7 @@ const OwnerForm = _props => {
                           }}
                           onBlur={field.onBlur}
                           disable={isSameAsPropertyOwner}
-                          style={isMulitpleOwners ? { background: "#FAFAFA" } : {}}
+                          style={isMulitpleOwners ? { background: "var(--grey-light)" } : {}}
                         />
                       )}
                     />

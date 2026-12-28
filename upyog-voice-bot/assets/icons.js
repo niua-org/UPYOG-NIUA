@@ -75,12 +75,16 @@ if (document.getElementById('bg-layers')) {
         BG_LAYERS.map(cls => `<div class="${cls}"></div>`).join('');
 }
 
-// Render EN / HI / Auto language toggle buttons in the header if container exists
+// Render English / हिन्दी language toggle buttons in the top bar
 if (document.getElementById('lang-toggle')) {
+    const savedSpeechLang = (typeof localStorage !== 'undefined' && localStorage.getItem('upyog_speech_lang')) || 'en';
+    const initialLang = (savedSpeechLang === 'hi' || savedSpeechLang === 'en') ? savedSpeechLang : 'en';
     document.getElementById('lang-toggle').innerHTML =
-        LANG_OPTIONS.map(opt =>
-            `<button class="lang-btn${opt.active ? ' active' : ''}" data-lang="${opt.value}">${opt.label}</button>`
-        ).join('');
+        LANG_OPTIONS.map(opt => {
+            const isActive = opt.value === initialLang;
+            const title = `Speech input: ${opt.label} (${opt.speechLang || opt.value})`;
+            return `<button type="button" class="lang-btn${isActive ? ' active' : ''}" data-lang="${opt.value}" title="${title}" aria-pressed="${isActive}">${opt.label}</button>`;
+        }).join('');
 }
 
 // Populate the language preference dropdown in the settings panel

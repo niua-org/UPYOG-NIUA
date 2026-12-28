@@ -1,0 +1,14 @@
+// generated-by: generate_per_class_unit_tests.py
+package org.egov.garbageservice.web.models.billing;
+
+import org.junit.jupiter.api.Test;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class DemandRequestTest {
+
+    @Test
+    void newInstance_whenCreated_isNotNull() {
+        assertThat(new DemandRequest()).isNotNull();
+    }
+}

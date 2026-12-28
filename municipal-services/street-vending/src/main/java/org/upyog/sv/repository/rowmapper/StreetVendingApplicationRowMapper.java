@@ -1,5 +1,8 @@
 package org.upyog.sv.repository.rowmapper;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.extern.slf4j.Slf4j;
+
 import java.sql.Date;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -13,6 +16,8 @@ import java.util.Optional;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.ResultSetExtractor;
 import org.springframework.stereotype.Component;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.upyog.sv.constants.StreetVendingConstants;
 import org.upyog.sv.enums.ApplicationCreatedByEnum;
 import org.upyog.sv.util.StreetVendingUtil;
@@ -27,8 +32,11 @@ import org.upyog.sv.web.models.VendorDetail;
 import org.upyog.sv.web.models.common.AuditDetails;
 
 @Component
+@Slf4j
 @SuppressWarnings({ "java:S3437", "java:S2143", "java:S2638" })
 public class StreetVendingApplicationRowMapper implements ResultSetExtractor<List<StreetVendingDetail>> {
+
+	private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
 	private final StreetVendingUtil streetVendingUtil;
 
@@ -36,6 +44,14 @@ public class StreetVendingApplicationRowMapper implements ResultSetExtractor<Lis
 		this.streetVendingUtil = streetVendingUtil;
 	}
 
+	/**
+	 * Extracts street-vending applications and their child entities from the JDBC {@link ResultSet}.
+	 *
+	 * @param rs JDBC result set
+	 * @return list of mapped {@link StreetVendingDetail} records
+	 * @throws SQLException        if a database access error occurs
+	 * @throws DataAccessException if data extraction fails
+	 */
 	@SuppressWarnings("java:S2143")
 	public List<StreetVendingDetail> extractData(ResultSet rs) throws SQLException, DataAccessException {
 		Map<String, StreetVendingDetail> streetVendingApplicationMap = new LinkedHashMap<>();
@@ -100,6 +116,10 @@ public class StreetVendingApplicationRowMapper implements ResultSetExtractor<Lis
 						.vendingOperationTimeDetails(new ArrayList<>())
 						.benificiaryOfSocialSchemes(new ArrayList<>())
 						.vendorPaymentFrequency(rs.getString("SVPAYFREQUENCY"))
+						.vendorUuid(rs.getString("SVVENDORUUID"))
+						.permanentAddressId(rs.getObject("SVPERMANENTADDRESSID", Long.class))
+						.correspondenceAddressId(rs.getObject("SVCORRESPONDENCEADDRESSID", Long.class))
+						.additionalInfo(parseJson(rs.getString("SVADDITIONALINFO"), applicationId))
 						.build();
 
 				streetVendingApplicationMap.put(applicationId, streetVendingDetail);
@@ -150,7 +170,10 @@ public class StreetVendingApplicationRowMapper implements ResultSetExtractor<Lis
 	        String formattedDob = streetVendingUtil.formatSqlDateToString(rs, "VENDORDATEOFBIRTH", StreetVendingConstants.DATEFORMAT);
 
 
+			String vendorUserUuid = rs.getString("VENDORVENDORID");
 			VendorDetail vendorDetail = VendorDetail.builder().id(vendorId)
+					.vendorId(vendorUserUuid)
+					.userUuid(vendorUserUuid)
 					.applicationId(rs.getString("VENDORAPPLICATIONID")).name(rs.getString("VENDORNAME"))
 					.dob(formattedDob).fatherName(rs.getString("VENDORFATHERNAME"))
 					.mobileNo(rs.getString("VENDORMOBILENO")).emailId(rs.getString("VENDOREMAILID"))
@@ -205,6 +228,25 @@ public class StreetVendingApplicationRowMapper implements ResultSetExtractor<Lis
 					.enrollmentId(rs.getString("BENEFICIARYENROLLMENTID"))
 					.build();
 			streetVendingDetail.getBenificiaryOfSocialSchemes().add(beneficiarySchemeDetail);
+		}
+	}
+
+	/**
+	 * Parses a JSONB column string into a Java object, returning {@code null} for blank values.
+	 *
+	 * @param json          raw JSON string from JDBC
+	 * @param applicationId application ID for warning logs on parse failure
+	 * @return parsed object or raw string if parsing fails
+	 */
+	private Object parseJson(String json, String applicationId) {
+		if (json == null || json.isBlank()) {
+			return null;
+		}
+		try {
+			return OBJECT_MAPPER.readValue(json, Object.class);
+		} catch (Exception e) {
+			log.warn("Failed to parse additional_info for application {}: {}", applicationId, e.getMessage());
+			return json;
 		}
 	}
 }

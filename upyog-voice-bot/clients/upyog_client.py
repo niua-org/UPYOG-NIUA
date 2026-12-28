@@ -24,12 +24,11 @@ load_dotenv()
 logger = logging.getLogger(__name__)
 
 llm = None
-if os.environ.get("GROQ_API_KEY"):
-    try:
-        from langchain_groq import ChatGroq
-        llm = ChatGroq(model=os.environ.get("GROQ_MODEL", "openai/gpt-oss-20b"), temperature=0)
-    except ImportError:
-        pass
+try:
+    from services.llm_client import get_unified_chat_model
+    llm = get_unified_chat_model(temperature=0)
+except Exception as e:
+    logger.warning(f"Could not initialize unified LLM in upyog_client: {e}")
 
 
 SENSITIVE_LOG_KEYS = {
@@ -64,7 +63,7 @@ def _load_config() -> dict:
     base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     config_path = os.path.join(base_dir, "config.yml")
     try:
-        with open(config_path, "r") as f:
+        with open(config_path, "r", encoding="utf-8") as f:
             cfg = yaml.safe_load(f)
         logger.info(f"Config loaded from {config_path}")
         return cfg.get("upyog", {})
@@ -149,6 +148,9 @@ def resolve_environment(request_obj=None, base_url_or_env: Optional[str] = None)
 
         # 6. If it looks like a valid http/https URL (passed explicitly or via header/payload), use it directly
         if val_clean.startswith("http://") or val_clean.startswith("https://"):
+            # If the URL is the bot's own port/dev server (8090), do not treat it as a UPYOG backend
+            if any(p in val_clean for p in (":8090", "localhost:8090", "127.0.0.1:8090")):
+                return None
             default_tenant = _cfg.get("tenant_id", "pg.citya")
             default_state = _cfg.get("state_tenant", "pg")
             is_loc = any(loc in val_clean for loc in ("localhost", "127.0.0.1"))
@@ -441,7 +443,7 @@ class UpyogAPI:
         # Fallback 2: scan Redis/memory for any authenticated citizen profile
         if not user_info or not auth_token:
             try:
-                from database import r_client
+                from storage.redis_manager import r_client
                 for k in r_client.scan_iter("user_profile_info:*"):
                     raw = r_client.get(k)
                     if raw:
@@ -773,19 +775,36 @@ def upload_to_filestore(file_name: str, file_data_base64: str, token: str, base_
 # ADVERTISEMENT BOOKING APIS & MDMS
 # ==============================================================
 
-def search_ads(mobile_number: str, booking_no: str = None, status: str = None, latest: bool = False, base_url: Optional[str] = None) -> str:
+def search_ads(
+    mobile_number: str,
+    booking_no: str = None,
+    status: str = None,
+    latest: bool = False,
+    base_url: Optional[str] = None,
+    limit: Optional[int] = None,
+    offset: Optional[int] = None,
+    log_request_details: bool = True,
+) -> str:
     """Searches UPYOG database for past advertisement bookings using the citizen's mobile number."""
-    logger.info(f"[search_ads] Called with mobile_number={mobile_number}, booking_no={booking_no}, status={status}, latest={latest}")
+    # Page requests override the defaults. An explicit zero offset selects the first page.
+    eff_limit = limit if limit is not None else _sd.get("ads_limit")
+    eff_offset = offset if offset is not None else _sd.get("ads_offset")
+    # Pagination disables these extra logs after page one without changing the API request.
+    if log_request_details:
+        logger.info(
+            f"[search_ads] Called with mobile_number={mobile_number}, booking_no={booking_no}, "
+            f"status={status}, latest={latest}, limit={eff_limit}, offset={eff_offset}"
+        )
     b_url = get_current_base_url(base_url)
     env_cfg = get_current_environment_config(b_url)
     tenant_id = env_cfg.get("tenant_id") or MDMS_TENANT_ID
     url = (
         f"{b_url}{_ep.get('search_ads')}"
         f"?tenantId={tenant_id}"
-        f"&limit={_sd.get('ads_limit')}"
+        f"&limit={eff_limit}"
         f"&sortOrder={_sd.get('ads_sort_order')}"
         f"&sortBy={_sd.get('ads_sort_by')}"
-        f"&offset={_sd.get('ads_offset')}"
+        f"&offset={eff_offset}"
         f"&mobileNumber={mobile_number}"
     )
     if booking_no:
@@ -796,30 +815,54 @@ def search_ads(mobile_number: str, booking_no: str = None, status: str = None, l
     payload = {"RequestInfo": api_client.get_request_info(mobile_number)}
     try:
         data = api_client.post(url, payload)
-        bookings = data.get("bookingApplication", [])
-        logger.info(f"[search_ads] Successfully retrieved {len(bookings)} bookings for {mobile_number}")
+        # An empty list is a valid search result. A missing list signals a failed response.
+        bookings = data.get("bookingApplication")
+        if data.get("Errors") or data.get("error") or not isinstance(bookings, list):
+            raise ValueError("Invalid booking search response")
+        if log_request_details:
+            logger.info(f"[search_ads] Successfully retrieved {len(bookings)} bookings for {mobile_number}")
         if latest and bookings:
             bookings = [bookings[0]]
 
         optimized = []
         for b in bookings:
+            # Derive IST calendar dates and slot bounds so temporal_search can filter locally
+            cart_items = [c for c in (b.get("cartDetails") or []) if isinstance(c, dict)]
+            cart_dates = sorted({str(c["bookingDate"]).strip() for c in cart_items if c.get("bookingDate")})
+            primary_booking_date = (cart_items[0].get("bookingDate") if cart_items else None) or (cart_dates[0] if cart_dates else None)
+            created_ms = (b.get("auditDetails") or {}).get("createdTime")
+            created_date = None
+            if isinstance(created_ms, (int, float)) and created_ms > 0:
+                try:
+                    # Convert epoch ms to IST (+05:30) so createdDate matches local calendar queries
+                    created_date = (datetime.utcfromtimestamp(created_ms / 1000.0) + timedelta(hours=5, minutes=30)).strftime("%Y-%m-%d")
+                except Exception:
+                    created_date = None
+
+            applicant = b.get("applicantDetail") or {}
+            address = b.get("address") or {}
             optimized.append({
                 "bookingNo":     b.get("bookingNo"),
                 "applicationNo": b.get("applicationNo"),
-                "bookingDate":   (b.get("cartDetails") or [{}])[0].get("bookingDate"),
+                "bookingDate":   primary_booking_date,
+                "cartDates":     cart_dates,
+                "startDate":     cart_dates[0] if cart_dates else None,
+                "endDate":       cart_dates[-1] if cart_dates else None,
+                "createdTime":   created_ms,
+                "createdDate":   created_date,
                 "status":        b.get("bookingStatus"),
                 "applicantDetail": {
-                    "applicantName":     b.get("applicantDetail", {}).get("applicantName"),
-                    "applicantMobileNo": b.get("applicantDetail", {}).get("applicantMobileNo")
+                    "applicantName":     applicant.get("applicantName"),
+                    "applicantMobileNo": applicant.get("applicantMobileNo")
                 },
                 "address": {
-                    "houseNo":    b.get("address", {}).get("houseNo"),
-                    "streetName": b.get("address", {}).get("streetName"),
-                    "city":       b.get("address", {}).get("city")
+                    "houseNo":    address.get("houseNo"),
+                    "streetName": address.get("streetName"),
+                    "city":       address.get("city")
                 },
                 "documents": [
                     {"documentType": d.get("documentType")}
-                    for d in b.get("documents", [])
+                    for d in (b.get("documents") or []) if isinstance(d, dict)
                 ]
             })
         return json.dumps(optimized)
@@ -875,6 +918,11 @@ def mdms_get(module_name: str, master_name: str, base_url: Optional[str] = None)
         logger.error(f"[mdms_get] MDMS error for {module_name}/{master_name}: {e}")
         return []
 
+def _is_night_light_enabled(value: Any) -> bool:
+    """Check whether a night-light value represents an enabled state."""
+    return value is True or str(value).strip().lower() in {
+        "true", "yes", "1"
+    }
 
 def slot_search(addType: str, faceArea: str, location: str,
                 start_date: str, end_date: str, nightLight: bool,
@@ -895,15 +943,18 @@ def slot_search(addType: str, faceArea: str, location: str,
     if not req_info:
         req_info = api_client.get_system_request_info()
 
+    # UPYOG /_slot-search expects nightLight as a string ("true"/"false") and bookingId="" to match the frontend payload
+    is_nl_req=_is_night_light_enabled(nightLight)
     payload = {
         "RequestInfo": req_info,
         "advertisementSlotSearchCriteria": [{
+            "bookingId": "",
             "addType":          addType,
             "faceArea":         faceArea,
             "location":         location,
             "bookingStartDate": start_date,
             "bookingEndDate":   end_date,
-            "nightLight":       str(nightLight).lower() == "true" or nightLight is True or str(nightLight).lower() == "yes",
+            "nightLight":  "true" if is_nl_req else "false",           
             "isTimerRequired":  False,
             "tenantId":         tenant_id
         }]
@@ -926,10 +977,16 @@ def slot_search(addType: str, faceArea: str, location: str,
                 if not d or str(d).strip() <= today_str:
                     continue
 
+                # Parse nightLight explicitly so string "false" isn't treated as truthy in Python
+                raw_nl = s.get("nightLight")
+                if raw_nl is None:
+                    raw_nl=is_nl_req
+                is_nl_slot = _is_night_light_enabled(raw_nl)
+
                 normalized.append({
                     "type":   s.get("addType")       or addType,
                     "area":   s.get("faceArea")       or faceArea,
-                    "light":  "Yes" if s.get("nightLight", nightLight) else "No",
+                    "light":  "Yes" if is_nl_slot else "No",
                     "date":   d,
                     "status": s.get("status") or s.get("bookingStatus") or "AVAILABLE"
                 })
@@ -993,17 +1050,8 @@ def create_booking(booking_details_json: str, base_url: Optional[str] = None) ->
     if address_str and llm:
         try:
             from langchain_core.messages import SystemMessage
-            prompt = f"""You are a strict data parser for UPYOG addresses.
-Given this full address: "{address_str}"
-Extract these fields as a JSON object:
-- "pincode": 6-digit postal code (e.g. "110001", "180091")
-- "city": city name
-- "locality": locality name
-- "streetName": street name
-- "houseNo": house number or building number (e.g. "E-56", "23")
-- "landmark": landmark if present, else null
-
-Reply with ONLY the valid JSON object (no markdown, no other text)."""
+            from prompts.workflow_prompts import build_address_parser_prompt
+            prompt = build_address_parser_prompt(address_str=address_str)
             res = llm.invoke([SystemMessage(content=prompt)])
             import re
             m = re.search(r'\{.*\}', res.content.strip(), re.DOTALL)
@@ -1333,7 +1381,15 @@ def pgr_create_complaint(complaint_json: str, base_url: Optional[str] = None) ->
         )
 
 
-def pgr_search_complaints_raw(phone_anchor: str = None, complaint_id: str = None, base_url: Optional[str] = None) -> list:
+def pgr_search_complaints_raw(
+    phone_anchor: str = None,
+    complaint_id: str = None,
+    base_url: Optional[str] = None,
+    limit: Optional[int] = None,
+    offset: Optional[int] = None,
+    status: Optional[str] = None,
+    log_request_details: bool = True,
+) -> list:
     """Fetches raw JSON list of past complaints from UPYOG server for UI rendering."""
     try:
         b_url = get_current_base_url(base_url)
@@ -1347,13 +1403,21 @@ def pgr_search_complaints_raw(phone_anchor: str = None, complaint_id: str = None
         user_info = req_info.get("userInfo", {})
         tenant_id = user_info.get("tenantId") or env_cfg.get("tenant_id") or MDMS_TENANT_ID
         mobile = user_info.get("mobileNumber") or (phone_number if phone_number != "default" else "9999999999")
-        
+
         url = f"{b_url}{_ep.get('pgr_search', '/pgr-services/v2/request/_search')}?tenantId={tenant_id}"
         if complaint_id and ("PG-PGR" in complaint_id.upper() or "PGR" in complaint_id.upper()):
             url += f"&serviceRequestId={complaint_id.strip()}"
         else:
             url += f"&mobileNumber={mobile}"
-        
+        if status:
+            url += f"&status={status}"
+        if limit is not None:
+            url += f"&limit={limit}&offset={offset or 0}"
+
+        # The search caller sets log_request_details only on the first page to avoid duplicate logs.
+        if log_request_details:
+            logger.info(f"[pgr_search_complaints] Called with mobile={mobile}, complaint_id={complaint_id}, status={status}, limit={limit}, offset={offset}")
+
         data = api_client.post(url, {"RequestInfo": req_info})
         sw_list = data.get("ServiceWrappers", [])
 
@@ -1370,35 +1434,42 @@ def pgr_search_complaints_raw(phone_anchor: str = None, complaint_id: str = None
             svc = sw.get("service", {})
             req_id = svc.get("serviceRequestId", "N/A")
             service_code = svc.get("serviceCode", "N/A")
-            status = svc.get("applicationStatus") or svc.get("status") or "Submitted"
+            rec_status = svc.get("applicationStatus") or svc.get("status") or "Submitted"
             created_time = svc.get("auditDetails", {}).get("createdTime")
-            filed_on = "N/A"
-            if created_time:
+            filed_on, created_date = "N/A", None
+            if isinstance(created_time, (int, float)) and created_time > 0:
                 try:
-                    from datetime import datetime
-                    filed_on = datetime.fromtimestamp(created_time / 1000).strftime("%d %b %Y")
+                    dt_ist = datetime.utcfromtimestamp(created_time / 1000.0) + timedelta(hours=5, minutes=30)
+                    filed_on = dt_ist.strftime("%d %b %Y")
+                    created_date = dt_ist.strftime("%Y-%m-%d")
                 except Exception:
                     pass
             addr = svc.get("address", {})
             loc_name = addr.get("locality", {}).get("name") or addr.get("city") or "N/A"
-            
+
             if complaint_id:
                 cid_clean = complaint_id.lower().strip()
                 if cid_clean not in req_id.lower() and cid_clean not in service_code.lower():
                     continue
+            if status and status.strip().lower() != rec_status.strip().lower():
+                continue
 
             results.append({
                 "serviceRequestId": req_id,
                 "bookingNo": req_id,
                 "serviceCode": service_code,
-                "status": status,
-                "applicationStatus": status,
+                "status": rec_status,
+                "applicationStatus": rec_status,
                 "filed_on": filed_on,
                 "bookingDate": filed_on,
-                "locality": loc_name
+                "createdDate": created_date,
+                "createdTime": created_time,
+                "locality": loc_name,
             })
 
-        return results[:4]
+        # Sort this response page by filing time before applying the local result limit.
+        results.sort(key=lambda r: r.get("createdTime") or 0, reverse=True)
+        return results[:limit] if limit is not None else results[:4]
     except Exception as e:
         logger.error(f"[pgr_search_complaints_raw] error: {e}")
         return []

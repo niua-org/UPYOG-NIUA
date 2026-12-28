@@ -1,3 +1,7 @@
+/**
+ * @fileoverview Displays employee workflow details for a WT application.
+ * @module wt/pages/employee/ApplicationDetails
+ */
 import { Header, MultiLink } from "@nudmcdgnpm/digit-ui-react-components";
 import _ from "lodash";
 import React, { useEffect, useState } from "react";
@@ -14,6 +18,10 @@ import ApplicationDetailsTemplate from "../../../../templates/ApplicationDetails
     and provides a UI for interacting with the application details.
 */
 
+/**
+ * Displays employee workflow details for a WT application.
+ * @returns {JSX.Element} The rendered WT module UI.
+ */
 const ApplicationDetails = () => {
   const {
     t
@@ -94,7 +102,7 @@ const ApplicationDetails = () => {
       </div>
     </div>
     <ApplicationDetailsTemplate applicationDetails={appDetailsToShow?.applicationData} isLoading={isLoading} isDataLoading={isLoading} applicationData={appDetailsToShow?.applicationData?.applicationData} mutate={mutate} workflowDetails={workflowDetails} businessService={businessService} moduleCode="request-service" showToast={showToast} setShowToast={setShowToast} closeToast={closeToast} timelineStatusPrefix={""} forcedActionPrefix={"RS"} statusAttribute={"state"} MenuStyle={{
-      color: "#FFFFFF",
+      color: "var(--white)",
       fontSize: "18px"
     }} />
 

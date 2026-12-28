@@ -395,14 +395,15 @@ export const externalAPIMapping = async function (
       localisationCodes,
       pdfKey+'-externalMapping'
     );
-    resposnseMap.messages.map((item) => {
+    (resposnseMap?.messages || []).forEach((item) => {
       localisationMap[item.code + "_" + item.module] = item.message;
     });
   }
   catch (error) {
     logger.error(error.stack || error);
+    const detail = error?.response?.data?.Errors?.[0]?.message || error?.message || String(error);
     throw{
-      message: `Error in localisation service call: ${error.Errors[0].message}`
+      message: `Error in localisation service call: ${detail}`
     }; 
   }
 

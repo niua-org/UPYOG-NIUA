@@ -11,8 +11,6 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.ResultSetExtractor;
 import org.springframework.stereotype.Service;
 
-import lombok.extern.slf4j.Slf4j;
-
 import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
@@ -23,17 +21,34 @@ import static java.util.Objects.isNull;
 import static org.egov.user.domain.model.enums.AddressType.CORRESPONDENCE;
 import static org.egov.user.domain.model.enums.AddressType.PERMANENT;
 
+/**
+ * Result set extractor that aggregates tabular query results into domain {@link User} entities
+ * with attached roles and legacy permanent/correspondence addresses.
+ */
 @Service
 @Slf4j
 public class UserResultSetExtractor implements ResultSetExtractor<List<User>> {
 
     private ObjectMapper objectMapper;
 
+    /**
+     * Constructs a {@code UserResultSetExtractor} with the specified Jackson JSON mapper.
+     *
+     * @param objectMapper Jackson JSON mapper for parsing complex JSON types
+     */
     @Autowired
     UserResultSetExtractor(ObjectMapper objectMapper) {
         this.objectMapper = objectMapper;
     }
 
+    /**
+     * Extracts SQL {@link ResultSet} rows into a grouped list of {@link User} instances.
+     *
+     * @param rs database result set
+     * @return list of hydrated {@link User} entities
+     * @throws SQLException        if SQL error occurs
+     * @throws DataAccessException if Spring data access error occurs
+     */
     @Override
     public List<User> extractData(ResultSet rs) throws SQLException, DataAccessException {
 
@@ -56,9 +71,13 @@ public class UserResultSetExtractor implements ResultSetExtractor<List<User>> {
                         .pan(rs.getString("pan")).aadhaarNumber(rs.getString("aadhaarnumber")).createdBy(rs.getLong("createdby"))
                         .createdDate(rs.getTimestamp("createddate")).guardian(rs.getString("guardian")).signature(rs.getString("signature"))
                         .accountLocked(rs.getBoolean("accountlocked")).photo(rs.getString("photo"))
-                        .identificationMark(rs.getString("identificationmark")).uuid(rs.getString("uuid")).digilockerid(rs.getString("digilockerid"))
+                        .identificationMark(rs.getString("identificationmark")).uuid(rs.getString("uuid"))
                         .accountLockedDate(rs.getLong("accountlockeddate")).alternateMobileNumber(rs.getString("alternatemobilenumber"))
                         .build();
+
+                if (hasColumn(rs, "digilockerid")) {
+                    user.setDigilockerid(rs.getString("digilockerid"));
+                }
 
                 for (UserType type : UserType.values()) {
                     if (type.toString().equals(rs.getString("type"))) {
@@ -86,6 +105,40 @@ public class UserResultSetExtractor implements ResultSetExtractor<List<User>> {
                     if (guardianRelation.toString().equals(rs.getString("guardianrelation"))) {
                         user.setGuardianRelation(guardianRelation);
                     }
+                }
+
+                if (hasColumn(rs, "father_name")) {
+                    user.setFatherName(rs.getString("father_name"));
+                }
+                if (hasColumn(rs, "mother_name")) {
+                    user.setMotherName(rs.getString("mother_name"));
+                }
+                if (hasColumn(rs, "spouse_name")) {
+                    user.setSpouseName(rs.getString("spouse_name"));
+                }
+                if (hasColumn(rs, "caste")) {
+                    user.setCaste(rs.getString("caste"));
+                }
+                if (hasColumn(rs, "is_specially_abled")) {
+                    user.setIsSpeciallyAbled(rs.getBoolean("is_specially_abled"));
+                }
+                if (hasColumn(rs, "is_identity_verified")) {
+                    user.setIsIdentityVerified(rs.getBoolean("is_identity_verified"));
+                }
+                if (hasColumn(rs, "identity_verified_date")) {
+                    user.setIdentityVerifiedDate(rs.getTimestamp("identity_verified_date"));
+                }
+                if (hasColumn(rs, "identity_verified_source")) {
+                    user.setIdentityVerifiedSource(rs.getString("identity_verified_source"));
+                }
+                if (hasColumn(rs, "last_resync_date")) {
+                    user.setLastResyncDate(rs.getTimestamp("last_resync_date"));
+                }
+                if (hasColumn(rs, "editted_count")) {
+                    user.setEdittedCount(rs.getInt("editted_count"));
+                }
+                if (hasColumn(rs, "last_login_method")) {
+                    user.setLastLoginMethod(rs.getString("last_login_method"));
                 }
 
                 usersMap.put(userId, user);
@@ -116,6 +169,13 @@ public class UserResultSetExtractor implements ResultSetExtractor<List<User>> {
         return new ArrayList<>(usersMap.values());
     }
 
+    /**
+     * Extracts a {@link Role} domain model from the current result set row.
+     *
+     * @param rs database result set
+     * @return constructed {@link Role} instance or null if role_code is absent
+     * @throws SQLException if a database access error occurs
+     */
     private Role populateRole(ResultSet rs) throws SQLException {
         String code = rs.getString("role_code");
         String tenantId = rs.getString("role_tenantid");
@@ -134,7 +194,18 @@ public class UserResultSetExtractor implements ResultSetExtractor<List<User>> {
         return role;
     }
 
+    /**
+     * Extracts an {@link Address} domain model from the current result set row.
+     *
+     * @param rs database result set
+     * @param user parent user instance being populated
+     * @return constructed {@link Address} instance or null if no address row exists
+     * @throws SQLException if a database access error occurs
+     */
     private Address populateAddress(ResultSet rs, User user) throws SQLException {
+        if (!hasColumn(rs, "addr_id")) {
+            return null;
+        }
         long id = rs.getLong("addr_id");
         if (id == 0L) {
             return null;
@@ -148,10 +219,30 @@ public class UserResultSetExtractor implements ResultSetExtractor<List<User>> {
                 .city(rs.getString("addr_city"))
                 .pinCode(rs.getString("addr_pincode"))
                 .userId(rs.getLong("addr_userid"))
+                .userUuid(user != null ? user.getUuid() : null)
                 .tenantId(rs.getString("addr_tenantid"))
                 .build();
 
         return address;
 
+    }
+
+    /**
+     * Checks whether a column is present in the result set metadata to prevent invalid column exceptions.
+     *
+     * @param rs database result set
+     * @param columnName column label or name to check
+     * @return true if column exists in the metadata, false otherwise
+     * @throws SQLException if a database access error occurs
+     */
+    private boolean hasColumn(ResultSet rs, String columnName) throws SQLException {
+        ResultSetMetaData rsmd = rs.getMetaData();
+        int columns = rsmd.getColumnCount();
+        for (int x = 1; x <= columns; x++) {
+            if (columnName.equalsIgnoreCase(rsmd.getColumnLabel(x)) || columnName.equalsIgnoreCase(rsmd.getColumnName(x))) {
+                return true;
+            }
+        }
+        return false;
     }
 }

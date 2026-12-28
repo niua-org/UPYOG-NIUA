@@ -3,7 +3,13 @@ swagger: '2.0'
 info:
   version: "1.1.0"
   title: egov-localization
-  description: egov-localization services APIs, 
+  description: |
+    egov-localization message APIs. Deployed under context path `/localization`.
+    Search requires `module` (comma-separated list; segments trimmed). Limits:
+    `egov.localization.search.max-modules` (set in application.properties; shipped value 25),
+    `egov.localization.search.max-module-name-length` (set in application.properties; shipped value 255).
+    Validation failures return HTTP 400 with Errors[] codes MODULE_REQUIRED, TOO_MANY_MODULES,
+    or INVALID_MODULE. Redis caches raw and computed lists per `locale:tenant:module` hash field.
   contact:
     name: eGov
     email: info@egovernments.org
@@ -15,11 +21,51 @@ produces:
   
 #################################################  
 paths:
+  /:
+    get:
+      summary: Get messages by locale, tenant, and module(s)
+      description: |
+        Same semantics as POST /v1/_search. `module` is required and may list several modules
+        separated by commas (whitespace trimmed). Optional `codes` query param filters by message code.
+      parameters:
+        - name: tenantId
+          in: query
+          required: true
+          type: string
+        - name: locale
+          in: query
+          required: true
+          type: string
+        - name: module
+          in: query
+          required: true
+          type: string
+          description: Comma-separated module names (required). At most egov.localization.search.max-modules (set in application.properties; shipped value 25); each name at most max-module-name-length (set in application.properties; shipped value 255).
+        - name: codes
+          in: query
+          required: false
+          type: array
+          items:
+            type: string
+          collectionFormat: multi
+      tags:
+        - Messages
+      responses:
+        200:
+          description: Messages for the requested modules
+          schema:
+            $ref: '#/definitions/MessagesResponse'
+        '400':
+          description: |
+            MODULE_REQUIRED when `module` is missing (Errors[0].params includes "module") or blank;
+            TOO_MANY_MODULES or INVALID_MODULE when limits are exceeded (Errors[]).
+          schema:
+            $ref: 'https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-0-0.yml#/definitions/ErrorRes'
   /v1/_search:
     post:
-      summary: Get messages by locale and tenantId
+      summary: Get messages by locale, tenant, and module(s)
       description: |
-       Returns all the messages by locale and tenantId.
+       Returns messages for the requested locale and tenant. `module` is required (comma-separated).
       parameters:
         - name: tenantId
           in: query
@@ -35,10 +81,17 @@ paths:
           format: varchar
         - name : module
           in : query
-          description : Module name for message
+          description : Comma-separated module names (required). Trimming applied; see search limits in service README.
           required: true
           type : string
           format : varchar
+        - name: codes
+          in: query
+          required: false
+          type: array
+          items:
+            type: string
+          collectionFormat: multi
       tags:
         - Messages
       responses:
@@ -49,9 +102,57 @@ paths:
             items:
               $ref: '#/definitions/MessagesResponse'
         '400':
-          description: tenantId and locale is not present
+          description: |
+            MODULE_REQUIRED when `module` is missing (Errors[0].params includes "module") or blank;
+            TOO_MANY_MODULES, INVALID_MODULE, or binding error otherwise (Errors[]).
           schema:
-            $ref: 'https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-0-0.yml#/definitions/ErrorRes' 
+            $ref: 'https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-0-0.yml#/definitions/ErrorRes'
+  /v2/_search:
+    post:
+      summary: Search messages (criteria in body)
+      description: |
+        `messageSearchCriteria.module` is required and comma-separated. Same validation and caching as v1.
+      parameters:
+        - name: messageRequest
+          in: body
+          required: true
+          schema:
+            type: object
+            properties:
+              messageSearchCriteria:
+                type: object
+                properties:
+                  tenantId:
+                    type: string
+                  locale:
+                    type: string
+                  module:
+                    type: string
+                    description: Comma-separated module names (required)
+                  codes:
+                    type: array
+                    items:
+                      type: string
+      tags:
+        - Messages
+      responses:
+        200:
+          description: MessagesResponse
+          schema:
+            $ref: '#/definitions/MessagesResponse'
+        '400':
+          description: MODULE_REQUIRED, TOO_MANY_MODULES, or INVALID_MODULE
+          schema:
+            $ref: 'https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-0-0.yml#/definitions/ErrorRes'
+  /cache-bust:
+    post:
+      summary: Clear all localization Redis caches
+      description: Deletes entire `messages` and `computedMessages` Redis hashes. Run after rollout when cache key shape changes.
+      tags:
+        - Messages
+      responses:
+        200:
+          description: Cache cleared
             
 #################################################              
   /v1/_create:

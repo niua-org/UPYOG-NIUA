@@ -88,6 +88,31 @@ public class EwasteController {
 	}
 
 	/**
+	 * Endpoint for detailed search of an e-waste application by requestId.
+	 *
+	 * @param requestInfoWrapper              The wrapper containing request information.
+	 * @param ewasteApplicationSearchCriteria The search criteria containing requestId.
+	 * @return ResponseEntity containing the matching detailed e-waste application.
+	 */
+	@Operation(summary = "Detail Search E-waste Application", description = "Detail search for an e-waste application by requestId")
+	@PostMapping("/_detailsearch")
+	public ResponseEntity<EwasteRegistrationResponse> ewasteRegistrationDetailSearch(
+			@RequestBody RequestInfoWrapper requestInfoWrapper,
+			@Valid @ModelAttribute EwasteApplicationSearchCriteria ewasteApplicationSearchCriteria) {
+
+		List<EwasteApplication> applications = ewasteService
+				.searchEwasteApplicationDetails(requestInfoWrapper.getRequestInfo(), ewasteApplicationSearchCriteria);
+
+		ResponseInfo responseInfo = responseInfoFactory
+				.createResponseInfoFromRequestInfo(requestInfoWrapper.getRequestInfo(), true);
+
+		EwasteRegistrationResponse response = EwasteRegistrationResponse.builder().ewasteApplication(applications)
+				.responseInfo(responseInfo).build();
+
+		return new ResponseEntity<>(response, HttpStatus.OK);
+	}
+
+	/**
 	 * Endpoint for updating an existing e-waste application request.
 	 *
 	 * @param ewasteRegistrationRequest The request payload containing updated e-waste application details.

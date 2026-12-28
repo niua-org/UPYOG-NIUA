@@ -86,9 +86,9 @@ const EmployeeApp = ({
     Digit.UserService.setType("employee");
     const { commonConfig = {} } = layout || {};
     const vars = {
-      "--app-btn-primary-gradient": commonConfig?.gradient || "linear-gradient(90deg, #6A4A91 0%, #3E285F 100%)",
-      "--app-layout-primary-background": commonConfig?.commonBackground || "#F3F2FA",
-      "--app-layout-primary-color": commonConfig?.commonColor || "#7F7797",
+      "--app-btn-primary-gradient": commonConfig?.gradient || "linear-gradient(90deg, var(--primary-main) 0%, var(--primary-800) 100%)",
+      "--app-layout-primary-background": commonConfig?.commonBackground || "var(--primary-100)",
+      "--app-layout-primary-color": commonConfig?.commonColor || "var(--primary-main)",
     };
 
     Object.entries(vars).forEach(([k, v]) => {

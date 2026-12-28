@@ -5,7 +5,7 @@ import { configGCApproverApplication } from "../config";
 const Heading = (props) => <h1 className="heading-m">{props.label}</h1>;
 
 const Close = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#FFFFFF">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="var(--white)">
     <path d="M0 0h24v24H0V0z" fill="none" />
     <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12 19 6.41z" />
   </svg>
@@ -25,8 +25,12 @@ const GCActionModal = ({ t, action, tenantId, closeModal, submitAction, applicat
   const [isUploading, setIsUploading] = useState(false);
 
   function selectFile(e) {
-    setIsUploading(true);
-    setFile(e.target.files[0]);
+    const selectedFile = e?.target?.files?.[0];
+    if (!selectedFile) {
+      setIsUploading(false);
+      return;
+    }
+    setFile(selectedFile);
   }
 
   useEffect(() => {
@@ -35,19 +39,21 @@ const GCActionModal = ({ t, action, tenantId, closeModal, submitAction, applicat
       if (file) {
         if (file.size >= 5242880) {
           setError(t("CS_MAXIMUM_UPLOAD_SIZE_EXCEEDED"));
-        } else {
-          try {
-            const response = await Digit.UploadServices.Filestorage("GC", file, tenantId);
-            if (response?.data?.files?.length > 0) {
-              setUploadedFile(response.data.files[0].fileStoreId);
-            } else {
-              setError(t("CS_FILE_UPLOAD_ERROR"));
-            }
-          } catch (err) {
+          setIsUploading(false);
+          return;
+        }
+        setIsUploading(true);
+        try {
+          const response = await Digit.UploadServices.Filestorage("GC", file, tenantId);
+          if (response?.data?.files?.length > 0) {
+            setUploadedFile(response.data.files[0].fileStoreId);
+          } else {
             setError(t("CS_FILE_UPLOAD_ERROR"));
-          } finally {
-            setIsUploading(false);
           }
+        } catch (err) {
+          setError(t("CS_FILE_UPLOAD_ERROR"));
+        } finally {
+          setIsUploading(false);
         }
       }
     })();
@@ -83,7 +89,7 @@ const GCActionModal = ({ t, action, tenantId, closeModal, submitAction, applicat
       ];
     }
     const payload = {
-      garbageAccounts: [
+      garbageApplications: [
         {
           ...applicationData,
           workflowAction,

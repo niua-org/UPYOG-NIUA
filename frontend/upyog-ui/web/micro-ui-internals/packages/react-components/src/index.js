@@ -3,6 +3,7 @@ import ActionLinks from "./atoms/ActionLinks";
 import AppContainer from "./atoms/AppContainer";
 import ApplyFilterBar from "./atoms/ApplyFilterBar";
 import BackButton from "./atoms/BackButton";
+import SectionAccordion from "./molecules/SectionAccordion";
 import Banner from "./atoms/Banner";
 import Body from "./atoms/Body";
 import BreadCrumb from "./atoms/BreadCrumb";
@@ -236,10 +237,14 @@ import CitizenConsentForm from "./atoms/CitizenConsentForm";
 import GeoLocationWithDigipin from "./atoms/GeoLocationWithDigipin";
 import AddressDetails from "./molecules/AddressDetails";
 import ApplicantDetails from "./molecules/ApplicantDetails";
+import ProfileUpdateConsentModal from "./molecules/ProfileUpdateConsentModal";
+import PropertyAddressDetails from "./molecules/PropertyAddressDetails";
+import UserAddressDetails from "./molecules/UserAddressDetails";
 import Stepper from "./customComponents/Stepper";
 import Timeline from "./molecules/Timeline";
 
 import DynamicForm from "./molecules/DynamicForm"
+import EmployeeCitizenVerification from "./molecules/EmployeeCitizenVerification"
 export {
   flattenFormConfig,
   findFieldConfig,
@@ -303,6 +308,8 @@ export {
   Menu,
   LinkLabel,
   BackButton,
+  // Shared section panel with collapsible and static modes.
+  SectionAccordion,
   BreakLine,
   Card,
   CardCaption,
@@ -528,6 +535,9 @@ export {
   CHBIcon,
   AddressDetails,
   ApplicantDetails,
+  ProfileUpdateConsentModal,
+  PropertyAddressDetails,
+  UserAddressDetails,
   Stepper,
   Timeline,
   SuccessSvg,
@@ -536,5 +546,6 @@ export {
   DynamicObjectRenderer,
   DynamicCheckPage,
   GeoLocationWithDigipin,
-  UserActionCard
+  UserActionCard,
+  EmployeeCitizenVerification
 };

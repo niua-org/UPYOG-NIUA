@@ -41,7 +41,7 @@ const EmployeeApp = ({ path, url, userType }) => {
         show: location.pathname.includes("asset/assetservice/inbox") ? false : false,
       },
     ];
-    return <BreadCrumb style={isMobile?{display:"flex"}:{margin: "0 0 4px", color:"#000000" }}  spanStyle={{maxWidth:"min-content"}} crumbs={crumbs} />;
+    return <BreadCrumb style={isMobile?{display:"flex"}:{margin: "0 0 4px", color:"var(--black)" }}  spanStyle={{maxWidth:"min-content"}} crumbs={crumbs} />;
   }
 
   

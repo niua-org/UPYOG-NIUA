@@ -19,11 +19,11 @@ import java.util.List;
  * Behavior:
  * - Wraps {@link org.egov.common.contract.request.RequestInfo} and a list of {@link ProcessInstance} to transition.
  * - Posted by {@link WorkflowService#callWf(ProcessInstanceRequest)} to the workflow transition endpoint.
- * - {@link #addProcessInstanceItem(ProcessInstance)} appends another instance (e.g. parent + sub-accounts).
+ * - {@link #addProcessInstanceItem(ProcessInstance)} appends another instance.
  *
  * Notes:
  * - JSON keys use PascalCase ({@code RequestInfo}, {@code ProcessInstances}) per workflow contract.
- * - Built in GarbageAccountService when account create/update/status change runs workflow.
+ * - Built when creating or updating a garbage application runs workflow.
  */
 public class ProcessInstanceRequest {
     @JsonProperty("RequestInfo")

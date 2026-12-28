@@ -9,9 +9,17 @@ import java.time.Month;
 import java.time.YearMonth;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.Map;
 import java.util.UUID;
 
 import org.egov.common.contract.request.RequestInfo;
+import org.egov.common.contract.request.Role;
+import org.egov.common.contract.request.User;
+import org.egov.tracer.model.CustomException;
+import org.springframework.util.CollectionUtils;
+import org.upyog.rs.constant.RequestServiceConstants;
+import org.upyog.rs.web.models.Address;
+import org.upyog.rs.web.models.ApplicantDetail;
 import org.upyog.rs.web.models.AuditDetails;
 import org.upyog.rs.web.models.ResponseInfo;
 import org.upyog.rs.web.models.ResponseInfo.StatusEnum;
@@ -169,5 +177,56 @@ public class RequestServiceUtil {
             return localDate.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli();
         }
     }
-	
+
+    /**
+     * Checks whether the given user has the specified role code.
+     *
+     * @param caller       the caller user info
+     * @param requiredRole the required role code
+     * @return {@code true} if the user has a matching role code
+     */
+    public static boolean hasRole(User caller, String requiredRole) {
+        if (caller == null || CollectionUtils.isEmpty(caller.getRoles()) || requiredRole == null) {
+            return false;
+        }
+        for (Role role : caller.getRoles()) {
+            if (role != null && requiredRole.equalsIgnoreCase(role.getCode())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Validates conditional create-booking fields based on caller type:
+     * <ul>
+     *   <li>Every caller must provide either {@code addressId} or {@code address}.</li>
+     *   <li>Non-citizen (on-behalf) callers must provide either {@code userUuid} or valid {@code applicantDetail}.</li>
+     *   <li>{@code additionalInfo} map, if present, must not exceed 20 entries.</li>
+     * </ul>
+     */
+    public static void validateBookingCreateInput(RequestInfo requestInfo, Long addressId, Address address,
+            String userUuid, ApplicantDetail applicantDetail, Object additionalInfo) {
+        if (addressId == null && address == null) {
+            throw new CustomException("ADDRESS_REQUIRED", "Either addressId or address must be provided");
+        }
+        if (additionalInfo instanceof Map<?, ?> map && map.size() > 20) {
+            throw new CustomException("INVALID_ADDITIONAL_INFO",
+                    "additionalInfo cannot contain more than 20 entries");
+        }
+        String callerType = requestInfo != null && requestInfo.getUserInfo() != null
+                ? requestInfo.getUserInfo().getType()
+                : null;
+        if (!RequestServiceConstants.CITIZEN.equalsIgnoreCase(callerType)) {
+            boolean hasUserUuid = StringUtils.isNotBlank(userUuid);
+            boolean hasApplicant = applicantDetail != null
+                    && StringUtils.isNotBlank(applicantDetail.getName())
+                    && StringUtils.isNotBlank(applicantDetail.getMobileNumber());
+            if (!hasUserUuid && !hasApplicant) {
+                throw new CustomException("APPLICANT_REQUIRED",
+                        "Either userUuid or valid applicantDetail (name and mobileNumber) is required");
+            }
+        }
+    }
+
 }

@@ -1,7 +1,6 @@
-import React, { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Header } from "@nudmcdgnpm/digit-ui-react-components";
-
+import { Header, CardText } from "@nudmcdgnpm/digit-ui-react-components";
 import SVDesktopInbox from "../../components/SVDesktopInbox";
 import MobileInbox from "../../components/MobileInbox";
 /**
@@ -105,28 +104,44 @@ const Inbox = ({
   if (rest?.data?.length !== null) {
     if (isMobile) {
       return (
-        <MobileInbox
-          data={data}
-          isLoading={hookLoading}
-          isSearch={!isInbox}
-          searchFields={searchFields}
-          onFilterChange={handleFilterChange}
-          onSearch={handleFilterChange}
-          onSort={handleSort}
-          parentRoute={parentRoute}
-          searchParams={searchParams}
-          sortParams={sortParams}
-          linkPrefix={`${parentRoute}/application-details/`}
-          tableConfig={rest?.tableConfig ? rest?.tableConfig : TableConfig(t)["SV"]}
-          filterComponent={filterComponent}
-          EmptyResultInboxComp={EmptyResultInboxComp}
-          useNewInboxAPI={useNewInboxAPI}
-        />
+        <div className={isInbox ? "sv-employee-inbox sv-employee-inbox-mobile" : undefined}>
+          <MobileInbox
+            data={data}
+            isLoading={hookLoading}
+            isSearch={!isInbox}
+            searchFields={searchFields}
+            onFilterChange={handleFilterChange}
+            onSearch={handleFilterChange}
+            onSort={handleSort}
+            parentRoute={parentRoute}
+            searchParams={searchParams}
+            defaultSearchParams={initialStates.searchParams}
+            sortParams={sortParams}
+            linkPrefix={`${parentRoute}/application-details/`}
+            tableConfig={rest?.tableConfig ? rest?.tableConfig : TableConfig(t)["SV"]}
+            filterComponent={filterComponent}
+            EmptyResultInboxComp={EmptyResultInboxComp}
+            useNewInboxAPI={useNewInboxAPI}
+          />
+        </div>
       );
     } else {
       return (
-        <div>
-          {isInbox && <Header>{t("ES_COMMON_INBOX")}</Header>}
+        <div className={isInbox ? "sv-employee-inbox" : undefined}>
+          {isInbox && (
+            <header className="sv-inbox-title">
+              <div>
+                <Header>{t("ES_COMMON_INBOX")}</Header>
+                <CardText>{t("SV_INBOX_DESCRIPTION")}</CardText>
+              </div>
+              {!hookLoading && data?.[0]?.totalCount != null && (
+                <div className="sv-inbox-total">
+                  <CardText className="strong">{data[0].totalCount}</CardText>
+                  <CardText className="span">{t("SV_INBOX_TOTAL_APPLICATIONS")}</CardText>
+                </div>
+              )}
+            </header>
+          )}
 
           <SVDesktopInbox
             moduleCode={moduleCode}

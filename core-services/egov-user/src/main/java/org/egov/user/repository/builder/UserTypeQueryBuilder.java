@@ -45,6 +45,7 @@ import org.egov.user.domain.model.UserSearchCriteria;
 import org.egov.user.domain.service.utils.UserConstants;
 import org.egov.user.persistence.repository.RoleRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.egov.user.config.UserConfiguration;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 
@@ -57,23 +58,31 @@ import java.util.Set;
 import static java.util.Objects.isNull;
 import static org.springframework.util.CollectionUtils.isEmpty;
 
+/**
+ * SQL query builder component for generating dynamic SELECT, INSERT, and UPDATE statements
+ * against the {@code eg_user} table, including role and address joins and pagination.
+ */
 @Component
 @Slf4j
 public class UserTypeQueryBuilder {
 
-    @Autowired
-    private RoleRepository roleRepository;
+    private final UserConfiguration userConfiguration;
+
+    public UserTypeQueryBuilder(UserConfiguration userConfiguration) {
+        this.userConfiguration = userConfiguration;
+    }
 
     private static final String SELECT_USER_QUERY = "SELECT userdata.title, userdata.salutation, userdata.dob, userdata.locale, userdata.username, userdata" +
     		".password, userdata.pwdexpirydate,  userdata.mobilenumber, userdata.altcontactnumber, userdata.emailid, userdata.createddate, userdata" +
             ".lastmodifieddate,  userdata.createdby,userdata.digilockerid, userdata.lastmodifiedby, userdata.active, userdata.name, userdata.gender, userdata.pan, userdata.aadhaarnumber, userdata" +
             ".type,  userdata.version, userdata.guardian, userdata.guardianrelation, userdata.signature, userdata.accountlocked, userdata.accountlockeddate, userdata" +
-            ".bloodgroup, userdata.photo, userdata.identificationmark,  userdata.tenantid, userdata.id, userdata.uuid, userdata.alternatemobilenumber, addr.id as addr_id, addr.type as " +
+            ".bloodgroup, userdata.photo, userdata.identificationmark,  userdata.tenantid, userdata.id, userdata.uuid, userdata.alternatemobilenumber, " +
+            "userdata.father_name, userdata.mother_name, userdata.spouse_name, userdata.caste, userdata.is_specially_abled, userdata.is_identity_verified, userdata.identity_verified_date, userdata.identity_verified_source, userdata.last_resync_date, userdata.editted_count, userdata.last_login_method, " +
+            "addr.id as addr_id, addr.type as " +
             "addr_type, addr .address as addr_address,  addr.city as addr_city, addr.pincode as addr_pincode, addr" +
             ".tenantid as " +
             "addr_tenantid, addr.userid as addr_userid, ur.role_code as role_code, ur.role_tenantid as role_tenantid \n" +
-            "\tFROM eg_user userdata LEFT OUTER JOIN eg_user_address addr ON userdata.id = addr.userid AND userdata.tenantid = addr" +
-            ".tenantid AND addr.status = 'active' LEFT OUTER JOIN eg_userrole_v1 ur ON userdata.id = ur.user_id AND userdata.tenantid = ur.user_tenantid  ";
+            "\tFROM eg_user userdata LEFT OUTER JOIN eg_user_address addr ON userdata.id = addr.userid AND LOWER(addr.status) = 'active' LEFT OUTER JOIN eg_userrole_v1 ur ON userdata.id = ur.user_id AND userdata.tenantid = ur.user_tenantid  ";
 			
 
     private static final String PAGINATION_WRAPPER = "SELECT * FROM " +
@@ -94,32 +103,37 @@ public class UserTypeQueryBuilder {
     public static final String UPDATE_FAILED_ATTEMPTS_SQL = " UPDATE eg_user_login_failed_attempts SET active = " +
             "'false' WHERE user_uuid = :user_uuid";
 
+    public static final String INSERT_USER_SQL = "insert into eg_user (id,uuid,digilockerid,tenantid,salutation,dob,locale,username,password,pwdexpirydate,mobilenumber,altcontactnumber,emailid,active,name,gender,pan,aadhaarnumber,"
+            + "type,guardian,guardianrelation,signature,accountlocked,bloodgroup,photo,identificationmark,createddate,lastmodifieddate,createdby,lastmodifiedby,alternatemobilenumber,"
+            + "father_name,mother_name,spouse_name,caste,is_specially_abled,is_identity_verified,identity_verified_date,identity_verified_source,last_resync_date,editted_count,last_login_method) values (:id,:uuid,:digilockerid,:tenantid,:salutation,"
+            + ":dob,:locale,:username,:password,:pwdexpirydate,:mobilenumber,:altcontactnumber,:emailid,:active,:name,:gender,:pan,:aadhaarnumber,:type,:guardian,:guardianrelation,:signature,"
+            + ":accountlocked,:bloodgroup,:photo,:identificationmark,:createddate,:lastmodifieddate,:createdby,:lastmodifiedby,:alternatemobilenumber,"
+            + ":father_name,:mother_name,:spouse_name,:caste,:is_specially_abled,:is_identity_verified,:identity_verified_date,:identity_verified_source,:last_resync_date,:editted_count,:last_login_method) ";
+
+    public static final String UPDATE_DIGILOCKER_ID_SQL = "update eg_user set digilockerid=:DigilockerID, is_identity_verified=:IsIdentityVerified, identity_verified_date=:IdentityVerifiedDate, identity_verified_source=:IdentityVerifiedSource where id=:id";
+
+    public static final String UPDATE_LAST_LOGIN_METHOD_SQL = "update eg_user set last_login_method=:lastLoginMethod where id=:id";
+
+    public static final String UPDATE_USER_SQL = "update eg_user set salutation=:Salutation,dob=:Dob,locale=:Locale,password=:Password,pwdexpirydate=:PasswordExpiryDate,mobilenumber=:MobileNumber,altcontactnumber=:AltContactNumber,emailid=:EmailId,active=:Active,name=:Name,gender=:Gender,pan=:Pan,aadhaarnumber=:AadhaarNumber,"
+            + "type=:Type,guardian=:Guardian,guardianrelation=:GuardianRelation,signature=:Signature,"
+            + "accountlocked=:AccountLocked, accountlockeddate=:AccountLockedDate, bloodgroup=:BloodGroup,"
+            + "photo=:Photo, identificationmark=:IdentificationMark,lastmodifieddate=:LastModifiedDate,"
+            + "lastmodifiedby=:LastModifiedBy, alternatemobilenumber=:alternatemobilenumber, digilockerid=:DigilockerID,"
+            + "father_name=:FatherName, mother_name=:MotherName, spouse_name=:SpouseName, caste=:Caste, is_specially_abled=:IsSpeciallyAbled, is_identity_verified=:IsIdentityVerified, identity_verified_date=:IdentityVerifiedDate, identity_verified_source=:IdentityVerifiedSource, last_resync_date=:LastResyncDate, editted_count=:EdittedCount, last_login_method=:LastLoginMethod where id = :id or uuid = :uuid or (username=:username and tenantid=:tenantid and type=:type)";
+
+    public static final String USER_PRESENT_BY_USERNAME_AND_TENANT_SQL = "select count(*) from eg_user where username =:userName and tenantId =:tenantId and type = :userType ";
+
+    public static final String SELECT_USER_ID_BY_UUID_SQL = "select id from eg_user where uuid = :uuid";
+
+    public static final String SELECT_TENANT_ID_BY_USER_ID_SQL = "select tenantid from eg_user where id = :id";
+
+    public static final String SELECT_TENANT_ID_BY_UUID_SQL = "select tenantid from eg_user where uuid = :uuid";
+
+    public static final String SELECT_UUID_BY_USER_ID_SQL = "select uuid from eg_user where id = :id";
+
     private static final String SELECT_USER_ROLE_QUERY = "SELECT distinct(user_id) from eg_userrole_v1 ur";
 
-    // Below is the query to bring the user details along with the addresses and roles part of V2 api endpoints
-    private static final String SELECT_USER_QUERY_V2 = "SELECT userdata.title, userdata.salutation, userdata.dob, userdata.locale, userdata.username, userdata" +
-            ".password, userdata.pwdexpirydate,  userdata.mobilenumber, userdata.altcontactnumber, userdata.emailid, userdata.createddate, userdata" +
-            ".lastmodifieddate,  userdata.createdby, userdata.lastmodifiedby, userdata.active, userdata.name, userdata.gender, userdata.pan, userdata.aadhaarnumber, userdata" +
-            ".type,  userdata.version, userdata.guardian, userdata.guardianrelation, userdata.signature, userdata.accountlocked, userdata.accountlockeddate, userdata" +
-            ".bloodgroup, userdata.photo, userdata.identificationmark,  userdata.tenantid, userdata.id, userdata.uuid, userdata.alternatemobilenumber, addr.id as addr_id, addr.type as " +
-            "addr_type, addr .address as addr_address,  addr.city as addr_city, addr.pincode as addr_pincode, addr" +
-            ".tenantid as " +
-            "addr_tenantid, addr.userid as addr_userid, ur.role_code as role_code, ur.role_tenantid as role_tenantid, \n" +
-            // below are the additional columns added for V2 in the address table
-            "addr.address2 as addr_address2, addr.houseNumber as addr_houseNumber, addr.houseName as addr_houseName, addr.streetName as addr_streetName, addr.landmark as addr_landmark, addr.locality as addr_locality" +
-            "\tFROM eg_user userdata LEFT OUTER JOIN eg_user_address addr ON userdata.id = addr.userid AND userdata.tenantid = addr" +
-            ".tenantid AND addr.status = 'active' LEFT OUTER JOIN eg_userrole_v1 ur ON userdata.id = ur.user_id AND userdata.tenantid = ur.user_tenantid  ";
-
-    // Below is the query to bring the user details along with the addresses and roles part of V2 api endpoints without address
-    private static final String SELECT_USER_QUERY_V2_NO_ADDRESS = "SELECT userdata.title, userdata.salutation, userdata.dob, userdata.locale, userdata.username, userdata" +
-            ".password, userdata.pwdexpirydate,  userdata.mobilenumber, userdata.altcontactnumber, userdata.emailid, userdata.createddate, userdata" +
-            ".lastmodifieddate,  userdata.createdby, userdata.lastmodifiedby, userdata.active, userdata.name, userdata.gender, userdata.pan, userdata.aadhaarnumber, userdata" +
-            ".type,  userdata.version, userdata.guardian, userdata.guardianrelation, userdata.signature, userdata.accountlocked, userdata.accountlockeddate, userdata" +
-            ".bloodgroup, userdata.photo, userdata.identificationmark,  userdata.tenantid, userdata.id, userdata.uuid, userdata.alternatemobilenumber," +
-            " ur.role_code as role_code, ur.role_tenantid as role_tenantid \n" +
-            "\tFROM eg_user userdata LEFT OUTER JOIN eg_userrole_v1 ur ON userdata.id = ur.user_id AND userdata.tenantid = ur.user_tenantid  ";
-    
-    /*
+    /**
      * Sortable eg_user columns: every column in SELECT_USER_QUERY except password, pan,
      * aadhaarnumber, signature and photo. Those are deliberately excluded — ordering by a
      * sensitive column leaks the relative order of stored values (an extraction oracle in
@@ -130,27 +144,88 @@ public class UserTypeQueryBuilder {
             "mobilenumber", "countrycode", "alternatemobilenumber", "altcontactnumber", "emailid", "locale", "dob",
             "pwdexpirydate", "version", "guardian", "guardianrelation", "accountlocked", "accountlockeddate",
             "bloodgroup", "identificationmark", "createddate", "lastmodifieddate", "createdby", "lastmodifiedby"));
-    
+
+    // Below is the query to bring the user details along with the addresses and roles part of V2 api endpoints
+    private static final String SELECT_USER_QUERY_V2 = "SELECT userdata.title, userdata.salutation, userdata.dob, userdata.locale, userdata.username, userdata" +
+            ".password, userdata.pwdexpirydate,  userdata.mobilenumber, userdata.altcontactnumber, userdata.emailid, userdata.createddate, userdata" +
+            ".lastmodifieddate,  userdata.createdby, userdata.digilockerid, userdata.lastmodifiedby, userdata.active, userdata.name, userdata.gender, userdata.pan, userdata.aadhaarnumber, userdata" +
+            ".type,  userdata.version, userdata.guardian, userdata.guardianrelation, userdata.signature, userdata.accountlocked, userdata.accountlockeddate, userdata" +
+            ".bloodgroup, userdata.photo, userdata.identificationmark,  userdata.tenantid, userdata.id, userdata.uuid, userdata.alternatemobilenumber, " +
+            "userdata.father_name, userdata.mother_name, userdata.spouse_name, userdata.caste, userdata.is_specially_abled, userdata.is_identity_verified, userdata.identity_verified_date, userdata.identity_verified_source, userdata.last_resync_date, userdata.editted_count, userdata.last_login_method, " +
+            "addr.id as addr_id, addr.type as " +
+            "addr_type, addr .address as addr_address,  addr.city as addr_city, addr.pincode as addr_pincode, addr" +
+            ".tenantid as " +
+            "addr_tenantid, addr.userid as addr_userid, ur.role_code as role_code, ur.role_tenantid as role_tenantid, \n" +
+            // below are the additional columns added for V2 in the address table
+            "addr.address2 as addr_address2, addr.houseNumber as addr_houseNumber, addr.houseName as addr_houseName, addr.streetName as addr_streetName, addr.landmark as addr_landmark, addr.locality as addr_locality, addr.ward as addr_ward, addr.latitude as addr_latitude, addr.longitude as addr_longitude, addr.filestore_id as addr_filestore_id, addr.user_uuid as addr_user_uuid, addr.status as addr_status, addr.additional_info as addr_additional_info" +
+            "\tFROM eg_user userdata LEFT OUTER JOIN eg_user_address addr ON userdata.id = addr.userid AND LOWER(addr.status) = 'active' LEFT OUTER JOIN eg_userrole_v1 ur ON userdata.id = ur.user_id AND userdata.tenantid = ur.user_tenantid  ";
+
+    // Below is the query to bring the user details along with the addresses and roles part of V2 api endpoints without address
+    private static final String SELECT_USER_QUERY_V2_NO_ADDRESS = "SELECT userdata.title, userdata.salutation, userdata.dob, userdata.locale, userdata.username, userdata" +
+            ".password, userdata.pwdexpirydate,  userdata.mobilenumber, userdata.altcontactnumber, userdata.emailid, userdata.createddate, userdata" +
+            ".lastmodifieddate,  userdata.createdby, userdata.digilockerid, userdata.lastmodifiedby, userdata.active, userdata.name, userdata.gender, userdata.pan, userdata.aadhaarnumber, userdata" +
+            ".type,  userdata.version, userdata.guardian, userdata.guardianrelation, userdata.signature, userdata.accountlocked, userdata.accountlockeddate, userdata" +
+            ".bloodgroup, userdata.photo, userdata.identificationmark,  userdata.tenantid, userdata.id, userdata.uuid, userdata.alternatemobilenumber," +
+            "userdata.father_name, userdata.mother_name, userdata.spouse_name, userdata.caste, userdata.is_specially_abled, userdata.is_identity_verified, userdata.identity_verified_date, userdata.identity_verified_source, userdata.last_resync_date, userdata.editted_count, userdata.last_login_method, " +
+            " ur.role_code as role_code, ur.role_tenantid as role_tenantid \n" +
+            "\tFROM eg_user userdata LEFT OUTER JOIN eg_userrole_v1 ur ON userdata.id = ur.user_id AND userdata.tenantid = ur.user_tenantid  ";
+    /**
+     * Builds the main SQL select query for searching users without full address expansion.
+     *
+     * @param userSearchCriteria search filters
+     * @param preparedStatementValues list to accumulate positional query parameter bindings
+     * @return constructed SQL query string
+     */
     @SuppressWarnings("rawtypes")
     public String getQuery(final UserSearchCriteria userSearchCriteria, final List preparedStatementValues) {
-		StringBuilder selectQuery;
-        selectQuery = new StringBuilder(SELECT_USER_QUERY);
+        StringBuilder selectQuery = new StringBuilder(SELECT_USER_QUERY_V2_NO_ADDRESS);
         addWhereClause(selectQuery, preparedStatementValues, userSearchCriteria);
 
         addOrderByClause(selectQuery, userSearchCriteria);
         return addPagingClause(selectQuery, preparedStatementValues, userSearchCriteria);
     }
 
-    @SuppressWarnings("rawtypes")
+    /**
+     * Builds the SQL select query for retrieving user role mappings.
+     *
+     * @param userSearchCriteria search filters
+     * @param preparedStatementValues list to accumulate positional query parameter bindings
+     * @return constructed SQL query string
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
     public String getQueryUserRoleSearch(final UserSearchCriteria userSearchCriteria, final List preparedStatementValues) {
         final StringBuilder selectQuery = new StringBuilder(SELECT_USER_ROLE_QUERY);
 
         addWhereClauseUserRoles(selectQuery, preparedStatementValues, userSearchCriteria);
+        selectQuery.append(" ORDER BY user_id LIMIT ?");
+        preparedStatementValues.add(getMaxUserLimit());
         return selectQuery.toString();
 
     }
 
+    private int getMaxUserLimit() {
+        return userConfiguration.getUserSearchMaxLimit();
+    }
 
+    private static final String SELECT_UUIDS_BY_USER_IDS_QUERY = "SELECT id, uuid FROM eg_user WHERE id IN (:ids)";
+
+    /**
+     * Returns the SQL query used to fetch user IDs and UUIDs for a batch of numeric user IDs.
+     *
+     * @return parameterized SQL query string
+     */
+    public String getUuidsByUserIdsQuery() {
+        return SELECT_UUIDS_BY_USER_IDS_QUERY;
+    }
+
+
+    /**
+     * Appends dynamic WHERE criteria based on non-null search fields in {@link UserSearchCriteria}.
+     *
+     * @param selectQuery string builder holding the select query
+     * @param preparedStatementValues list to accumulate positional query parameter bindings
+     * @param userSearchCriteria user search criteria
+     */
     @SuppressWarnings({"unchecked", "rawtypes"})
     private void addWhereClause(final StringBuilder selectQuery, final List preparedStatementValues,
                                 final UserSearchCriteria userSearchCriteria) {
@@ -159,9 +234,7 @@ public class UserTypeQueryBuilder {
                 && userSearchCriteria.getName() == null && userSearchCriteria.getEmailId() == null
                 && userSearchCriteria.getActive() == null && userSearchCriteria.getTenantId() == null
                 && userSearchCriteria.getType() == null && userSearchCriteria.getUuid() == null
-                && userSearchCriteria.getType() == null && userSearchCriteria.getUuid() == null
-                && CollectionUtils.isEmpty(userSearchCriteria.getUserNames())
-                && CollectionUtils.isEmpty(userSearchCriteria.getMobileNumbers()))
+                && userSearchCriteria.getMobileNumber() == null && userSearchCriteria.getAadhaarNumber() == null)
             return;
 
         selectQuery.append(" WHERE");
@@ -229,19 +302,12 @@ public class UserTypeQueryBuilder {
             selectQuery.append(" userdata.mobilenumber = ? ");
             preparedStatementValues.add(userSearchCriteria.getMobileNumber().trim());
         }
-        
-        if (!isEmpty(userSearchCriteria.getMobileNumbers())) {
-            isAppendAndClause = addAndClauseIfRequired(isAppendAndClause, selectQuery);
-            selectQuery.append(" userdata.mobilenumber IN (")
-                    .append(getQueryForCollection(userSearchCriteria.getMobileNumbers(), preparedStatementValues))
-                    .append(" )");
-        }
 
-//        if (userSearchCriteria.getPan() != null) {
-//            isAppendAndClause = addAndClauseIfRequired(isAppendAndClause, selectQuery);
-//            selectQuery.append(" user.pan = ?");
-//            preparedStatementValues.add(userSearchCriteria.getPan().trim());
-//        }
+        if (StringUtils.isNotBlank(userSearchCriteria.getAadhaarNumber())) {
+            isAppendAndClause = addAndClauseIfRequired(isAppendAndClause, selectQuery);
+            selectQuery.append(" userdata.aadhaarnumber = ?");
+            preparedStatementValues.add(userSearchCriteria.getAadhaarNumber().trim());
+        }
 
         if (userSearchCriteria.getType() != null) {
             isAppendAndClause = addAndClauseIfRequired(isAppendAndClause, selectQuery);
@@ -260,16 +326,6 @@ public class UserTypeQueryBuilder {
             selectQuery.append(" userdata.uuid IN (").append(getQueryForCollection(userSearchCriteria.getUuid(),
                     preparedStatementValues)).append(" )");
         }
-        if (StringUtils.isNotBlank(userSearchCriteria.getAddressId())) {
-            isAppendAndClause = addAndClauseIfRequired(isAppendAndClause, selectQuery);
-            selectQuery.append(" addr.id = CAST(? AS INT)");
-            preparedStatementValues.add(userSearchCriteria.getAddressId().trim());
-        }
-        if (userSearchCriteria.getAddressStatus() != null) {
-            isAppendAndClause = addAndClauseIfRequired(isAppendAndClause, selectQuery);
-            selectQuery.append(" addr.status = ? ");
-            preparedStatementValues.add(userSearchCriteria.getAddressStatus());
-        }
 //        if(!isEmpty(userSearchCriteria.getRoleCodes())){
 //            isAppendAndClause = addAndClauseIfRequired(isAppendAndClause, selectQuery);
 //            selectQuery.append(" ur.role_code IN (").append(getQueryForCollection(userSearchCriteria.getRoleCodes(),
@@ -277,6 +333,12 @@ public class UserTypeQueryBuilder {
 //        }
     }
 
+    /**
+     * Appends an ORDER BY clause according to the requested sort field or defaults to userdata.name.
+     *
+     * @param selectQuery        string builder containing the query being constructed
+     * @param userSearchCriteria search criteria containing sort parameters
+     */
     private void addOrderByClause(final StringBuilder selectQuery, final UserSearchCriteria userSearchCriteria) {
     	 String sortBy = "userdata.name";
          if (userSearchCriteria.getSort() != null && !userSearchCriteria.getSort().isEmpty()) {
@@ -292,24 +354,56 @@ public class UserTypeQueryBuilder {
         selectQuery.append(" ORDER BY ").append(sortBy);
     }
 
+    /**
+     * Appends pagination wrapper and binds offset/limit parameters.
+     *
+     * @param selectQuery string builder holding the select query
+     * @param preparedStatementValues list to accumulate positional query parameter bindings
+     * @param criteria user search criteria containing offset and limit
+     * @return paginated SQL query string
+     */
     @SuppressWarnings({"unchecked", "rawtypes"})
     private String addPagingClause(final StringBuilder selectQuery, final List preparedStatementValues,
                                    final UserSearchCriteria criteria) {
 
+        boolean hasExplicitIds = !CollectionUtils.isEmpty(criteria.getId())
+                || !CollectionUtils.isEmpty(criteria.getUuid());
+        if (hasExplicitIds && (criteria.getLimit() == null || criteria.getLimit() <= 0)) {
+            return selectQuery.toString();
+        }
+
         if (isNull(criteria.getOffset()))
             criteria.setOffset(0);
 
-        if (criteria.getLimit() != null && criteria.getLimit() != 0) {
-            String finalQuery = PAGINATION_WRAPPER.replace("{baseQuery}", selectQuery);
-            preparedStatementValues.add(criteria.getOffset());
-            preparedStatementValues.add(criteria.getOffset() + criteria.getLimit());
+        int maxLimit = getMaxUserLimit();
+        int limit;
+        if (criteria.getLimit() != null && criteria.getLimit() > 0) {
+            if (criteria.getLimit() > maxLimit) {
+                log.warn("Requested user search limit {} exceeds max limit {}, capping at {}",
+                        criteria.getLimit(), maxLimit, maxLimit);
+                limit = maxLimit;
+            } else {
+                limit = criteria.getLimit();
+            }
+        } else {
+            log.warn("User search called without limit, capping results at max limit {}", maxLimit);
+            limit = maxLimit;
+        }
 
-            return finalQuery;
-        } else
-            return selectQuery.toString();
+        String finalQuery = PAGINATION_WRAPPER.replace("{baseQuery}", selectQuery);
+        preparedStatementValues.add(criteria.getOffset());
+        preparedStatementValues.add(criteria.getOffset() + limit);
 
+        return finalQuery;
     }
 
+    /**
+     * Appends WHERE clauses specific to user role searches matching role tenant and role codes.
+     *
+     * @param selectQuery            query string builder
+     * @param preparedStatementValues list accumulating prepared statement parameters
+     * @param userSearchCriteria     search criteria
+     */
     private void addWhereClauseUserRoles(final StringBuilder selectQuery, final List preparedStatementValues,
                                          final UserSearchCriteria userSearchCriteria) {
 
@@ -332,6 +426,13 @@ public class UserTypeQueryBuilder {
 
     }
 
+    /**
+     * Generates a comma-separated parameter placeholder string (e.g. "?, ?, ?") for SQL IN clauses.
+     *
+     * @param ids              collection of items to bind
+     * @param preparedStmtList list accumulating positional prepared statement parameters
+     * @return comma-separated placeholder string
+     */
     private String getQueryForCollection(List<?> ids, List<Object> preparedStmtList) {
         StringBuilder builder = new StringBuilder();
         Iterator<?> iterator = ids.iterator();
@@ -360,28 +461,6 @@ public class UserTypeQueryBuilder {
         return true;
     }
 
-    public String getInsertUserQuery() {
-        return "insert into eg_user (id,uuid,digilockerid,tenantid,salutation,dob,locale,username,password,pwdexpirydate,mobilenumber,altcontactnumber,emailid,active,name,gender,pan,aadhaarnumber,"
-                + "type,guardian,guardianrelation,signature,accountlocked,bloodgroup,photo,identificationmark,createddate,lastmodifieddate,createdby,lastmodifiedby,alternatemobilenumber) values (:id,:uuid,:digilockerid,:tenantid,:salutation,"
-                + ":dob,:locale,:username,:password,:pwdexpirydate,:mobilenumber,:altcontactnumber,:emailid,:active,:name,:gender,:pan,:aadhaarnumber,:type,:guardian,:guardianrelation,:signature,"
-                + ":accountlocked,:bloodgroup,:photo,:identificationmark,:createddate,:lastmodifieddate,:createdby,:lastmodifiedby,:alternatemobilenumber) ";
-    }
-    public String getDigilockerUpdateQuery(){
-        return "update eg_user set digilockerid=:DigilockerID where id=:id";
-    }
-    public String getUpdateUserQuery() {
-        return "update eg_user set salutation=:Salutation,dob=:Dob,locale=:Locale,password=:Password,pwdexpirydate=:PasswordExpiryDate,mobilenumber=:MobileNumber,altcontactnumber=:AltContactNumber,emailid=:EmailId,active=:Active,name=:Name,gender=:Gender,pan=:Pan,aadhaarnumber=:AadhaarNumber,"
-                + "type=:Type,guardian=:Guardian,guardianrelation=:GuardianRelation,signature=:Signature," +
-                "accountlocked=:AccountLocked, accountlockeddate=:AccountLockedDate, bloodgroup=:BloodGroup," +
-                "photo=:Photo, identificationmark=:IdentificationMark,lastmodifieddate=:LastModifiedDate," +
-                "lastmodifiedby=:LastModifiedBy, alternatemobilenumber=:alternatemobilenumber, digilockerid=:DigilockerID where username=:username and tenantid=:tenantid and type=:type";
-    }
-
-
-    public String getUserPresentByUserNameAndTenant() {
-        return "select count(*) from eg_user where username =:userName and tenantId =:tenantId and type = :userType ";
-    }
-
     /**
      * Constructs a SQL query to fetch user details based on the provided search criteria.
      *
@@ -394,21 +473,10 @@ public class UserTypeQueryBuilder {
      */
     @SuppressWarnings("rawtypes")
     public String getQueryV2(final UserSearchCriteria userSearchCriteria, final List preparedStatementValues) {
-        final StringBuilder selectQuery;
-        // If the address details excluded flag is true and addressId is null then the query without address will be used
-        if (Boolean.TRUE.equals(userSearchCriteria.getExcludeAddressDetails()) && StringUtils.isBlank(userSearchCriteria.getAddressId())) {
-            log.info("Excluding address details from the query");
-            selectQuery = new StringBuilder(SELECT_USER_QUERY_V2_NO_ADDRESS);
-        } else {
-            selectQuery = new StringBuilder(SELECT_USER_QUERY_V2);
-        }
+        final StringBuilder selectQuery = new StringBuilder(SELECT_USER_QUERY_V2_NO_ADDRESS);
         addWhereClause(selectQuery, preparedStatementValues, userSearchCriteria);
 
         addOrderByClause(selectQuery, userSearchCriteria);
         return addPagingClause(selectQuery, preparedStatementValues, userSearchCriteria);
-    }
-
-    public String getUserIdByUuid() {
-        return "select id from eg_user where uuid = :uuid";
     }
 }

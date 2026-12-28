@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
+import org.egov.tracer.model.CustomException;
 import org.egov.tracer.model.ServiceCallException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Repository;
@@ -37,9 +38,11 @@ public class RestCallRepository {
             if (!StringUtils.isEmpty(e.getResponseBodyAsString())) {
                 throw new ServiceCallException(e.getResponseBodyAsString());
             }
+            throw new ServiceCallException("External service call failed with status: " + e.getStatusCode());
         } catch (Exception e) {
-            log.error("Exception while fetching from searcher: ", e);
-            log.info("req: " + (request));
+            log.error("Exception while fetching from external service: ", e);
+            throw new CustomException(GrbgConstants.ERROR_TECHNICAL,
+                    "External service call failed for URI " + uri + ": " + e.getMessage());
         }
 
         return response;

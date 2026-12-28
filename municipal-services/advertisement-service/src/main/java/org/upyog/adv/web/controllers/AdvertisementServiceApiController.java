@@ -3,6 +3,10 @@ package org.upyog.adv.web.controllers;
 import java.util.List;
 
 import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.apache.commons.lang3.StringUtils;
+import org.egov.tracer.model.CustomException;
+import org.springframework.util.CollectionUtils;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -41,18 +45,12 @@ import lombok.extern.slf4j.Slf4j;
 @Tag(name = "Advertisement Controller", description = "Operations related to Advertisement Booking")
 @RequestMapping("/booking")
 @Slf4j
+@RequiredArgsConstructor
 public class AdvertisementServiceApiController {
 
 	private final AdvertisementValidationService validationService;
 	private final BookingService bookingService;
 	private final DemandService demandService;
-
-	public AdvertisementServiceApiController(AdvertisementValidationService validationService,
-			BookingService bookingService, DemandService demandService) {
-		this.validationService = validationService;
-		this.bookingService = bookingService;
-		this.demandService = demandService;
-	}
 
 	@Operation(summary = "Create Advertisement Booking", description = "Creates a new advertisement booking with all the required details")
 	@RequestMapping(value = "/v1/_create", method = RequestMethod.POST)
@@ -115,18 +113,67 @@ public class AdvertisementServiceApiController {
 	        return new ResponseEntity<>(advResponse, HttpStatus.OK);
 	    }
 
+	/**
+	 * Searches advertisement bookings returning only summary fields
+	 * (bookingNo, applicantName, bookingStatus, applicationDate, ads locality, bookingId, userUuid).
+	 * Citizen callers are restricted to their own bookings.
+	 */
+	@Operation(summary = "Search Advertisement Bookings (Summary)", description = "Searches advertisement bookings with limited summary fields")
 	@RequestMapping(value = "/v1/_search", method = RequestMethod.POST)
+	public ResponseEntity<AdvertisementResponse> searchSummary(
+			@RequestBody RequestInfoWrapper requestInfoWrapper,
+			@ModelAttribute AdvertisementSearchCriteria advertisementSearchCriteria) {
+
+		List<BookingDetail> applications;
+		Integer count;
+		if (Boolean.TRUE.toString().equals(advertisementSearchCriteria.getIsDraftApplication())) {
+			applications = bookingService.getAdvertisementDraftApplicationDetails(
+					requestInfoWrapper.getRequestInfo(), advertisementSearchCriteria);
+			count = applications.size();
+		} else {
+			applications = bookingService.getBookingSummary(
+					advertisementSearchCriteria, requestInfoWrapper.getRequestInfo());
+			count = bookingService.getBookingCount(
+					advertisementSearchCriteria, requestInfoWrapper.getRequestInfo());
+		}
+
+		ResponseInfo info = BookingUtil.createReponseInfo(requestInfoWrapper.getRequestInfo(),
+				BookingConstants.ADVERTISEMENT_BOOKING_LIST, StatusEnum.SUCCESSFUL);
+		AdvertisementResponse response = AdvertisementResponse.builder()
+				.bookingApplication(applications)
+				.count(count)
+				.responseInfo(info)
+				.build();
+		return new ResponseEntity<>(response, HttpStatus.OK);
+	}
+
+	/**
+	 * Fetches full advertisement booking details for a specific {@code bookingNo} or {@code bookingIds},
+	 * or draft applications when {@code isDraftApplication=true}.
+	 *
+	 * @param requestInfoWrapper request metadata
+	 * @param criteria           search criteria (must include {@code bookingNo} or {@code bookingIds} for non-draft detail search)
+	 * @return HTTP response containing full booking details and count
+	 */
+	@Operation(summary = "Detail Search Advertisement Bookings", description = "Fetches full advertisement booking details by bookingNo or bookingIds")
+	@RequestMapping(value = "/v1/_detailsearch", method = RequestMethod.POST)
 	public ResponseEntity<AdvertisementResponse> v1SearchAdvertisement(@Valid @RequestBody RequestInfoWrapper requestInfoWrapper,
 	        @Valid @ModelAttribute AdvertisementSearchCriteria criteria) {
 		
 		List<BookingDetail> applications = null;
 		Integer count = 0;
-		if ("true".equals(criteria.getIsDraftApplication())) {
+		if (Boolean.TRUE.toString().equals(criteria.getIsDraftApplication())) {
 			applications = bookingService.getAdvertisementDraftApplicationDetails(
 					requestInfoWrapper.getRequestInfo(), criteria);
-			count = applications != null ? applications.size() : 0;
+			count = applications.size();
 		} else {
-			applications = bookingService.getBookingDetails(criteria, requestInfoWrapper.getRequestInfo());					
+			boolean hasBookingKey = StringUtils.isNotBlank(criteria.getBookingNo())
+					|| !CollectionUtils.isEmpty(criteria.getBookingIds());
+			if (!hasBookingKey) {
+				throw new CustomException(BookingConstants.INVALID_SEARCH,
+						"bookingNo or bookingIds is required for detail search");
+			}
+			applications = bookingService.getBookingDetails(criteria, requestInfoWrapper.getRequestInfo());
 			count = bookingService.getBookingCount(criteria, requestInfoWrapper.getRequestInfo());
 		}
 		
@@ -163,7 +210,7 @@ public class AdvertisementServiceApiController {
 			AdvertisementResponse response = AdvertisementResponse.builder().responseInfo(responseInfo).build();
 			return new ResponseEntity<>(response, HttpStatus.OK);
 		}
-	 
+
 	
 
 }

@@ -13,7 +13,7 @@ const App = () => {
   return (
     <span className={"sv-citizen"} style={{ width: "100%" }}>
       <AppContainer>
-        <BackButton>Back</BackButton>
+        <BackButton className="sv-citizen-back" />
         <Routes>
           <Route path="apply/*" element={<PrivateRoute> <SVCreate /> </PrivateRoute>} />
           <Route path="renew-application/*" element={<PrivateRoute> <SVCreate /> </PrivateRoute>} />

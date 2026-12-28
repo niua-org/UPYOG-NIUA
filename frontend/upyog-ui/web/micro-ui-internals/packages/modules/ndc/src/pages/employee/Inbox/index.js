@@ -1,7 +1,7 @@
 import "../../../../css/ndc.css";
-import React, { Fragment, useCallback, useMemo, useReducer, useState, useEffect } from "react";
+import React, { useCallback, useMemo, useReducer, useState, useEffect } from "react";
 
-import { InboxComposer, ComplaintIcon, Header } from "@nudmcdgnpm/digit-ui-react-components";
+import { InboxComposer, Header } from "@nudmcdgnpm/digit-ui-react-components";
 
 import { useTranslation } from "react-i18next";
 
@@ -12,10 +12,24 @@ import useInboxMobileCardsData from "./useInboxMobileCardsData";
 
 import { businessServiceList } from "../../../utils";
 
-const Inbox = ({ parentRoute }) => {
+/**
+ * Employee NDC Inbox container supporting both the general NDC inbox and the
+ * `PT_VERIFICATION` inbox (`NDC_FOR_PT`) with isolated session storage, search/filter state,
+ * pagination, and responsive desktop/mobile views.
+ *
+ * @param {Object} props - Component props.
+ * @param {string} props.parentRoute - Base route prefix used to build overview navigation links.
+ * @param {"PT_VERIFICATION"} [props.inboxMode] - Optional inbox mode; when `"PT_VERIFICATION"`, locks status filtering to `PT-VERIFICATION`.
+ * @returns {JSX.Element} Rendered employee inbox page.
+ */
+const Inbox = ({ parentRoute, inboxMode }) => {
   const { t } = useTranslation();
 
   const tenantId = window.localStorage.getItem("Employee.tenant-id");
+  const isMobile = window.Digit?.Utils?.browser?.isMobile();
+  const isPTVerificationInbox = inboxMode === "PT_VERIFICATION";
+  const inboxStorageKey = isPTVerificationInbox ? "NDC.PT_INBOX" : "NDC.INBOX";
+  const inboxSubPath = isPTVerificationInbox ? "pt-inbox" : "inbox";
 
   const [getFilter, setFilter] = useState();
 
@@ -38,7 +52,7 @@ const Inbox = ({ parentRoute }) => {
 
   const filterFormDefaultValues = {
     moduleName: "ndc-services",
-    applicationStatus: [],
+    applicationStatus: isPTVerificationInbox ? ["PT-VERIFICATION"] : [],
     businessService: null,
     locality: [],
     assignee: "ASSIGNED_TO_ALL",
@@ -67,7 +81,7 @@ const Inbox = ({ parentRoute }) => {
   function formReducer(state, payload) {
     switch (payload.action) {
       case "mutateSearchForm":
-        Digit.SessionStorage.set("NDC.INBOX", {
+        Digit.SessionStorage.set(inboxStorageKey, {
           ...state,
           searchForm: payload.data,
         });
@@ -78,7 +92,7 @@ const Inbox = ({ parentRoute }) => {
         };
 
       case "mutateFilterForm":
-        Digit.SessionStorage.set("NDC.INBOX", {
+        Digit.SessionStorage.set(inboxStorageKey, {
           ...state,
           filterForm: payload.data,
         });
@@ -89,7 +103,7 @@ const Inbox = ({ parentRoute }) => {
         };
 
       case "mutateTableForm":
-        Digit.SessionStorage.set("NDC.INBOX", {
+        Digit.SessionStorage.set(inboxStorageKey, {
           ...state,
           tableForm: payload.data,
         });
@@ -110,7 +124,7 @@ const Inbox = ({ parentRoute }) => {
    * ------------------------------------------------------------
    */
 
-  const InboxObjectInSessionStorage = Digit.SessionStorage.get("NDC.INBOX");
+  const InboxObjectInSessionStorage = Digit.SessionStorage.get(inboxStorageKey);
 
   /*
    * ------------------------------------------------------------
@@ -138,7 +152,7 @@ const Inbox = ({ parentRoute }) => {
 
   const onFilterFormReset = (setFilterFormValue) => {
     setFilterFormValue("moduleName", "ndc-services");
-    setFilterFormValue("applicationStatus", []);
+    setFilterFormValue("applicationStatus", isPTVerificationInbox ? ["PT-VERIFICATION"] : []);
     setFilterFormValue("locality", []);
     setFilterFormValue("assignee", "ASSIGNED_TO_ALL");
     setFilterFormValue("businessService", null);
@@ -272,10 +286,18 @@ const Inbox = ({ parentRoute }) => {
    * ------------------------------------------------------------
    */
 
+  const effectiveFilterForm = isPTVerificationInbox
+    ? {
+        ...formState?.filterForm,
+        applicationStatus: ["PT-VERIFICATION"],
+      }
+    : formState?.filterForm;
+
   const { isLoading: isInboxLoading, data } = Digit.Hooks.ndc.useInbox({
     tenantId,
     filters: {
       ...formState,
+      filterForm: effectiveFilterForm,
       getFilter,
     },
   });
@@ -304,18 +326,40 @@ const Inbox = ({ parentRoute }) => {
    * ------------------------------------------------------------
    */
 
+  const NDCIcon = () => (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path
+        d="M14 2H6C4.9 2 4 2.9 4 4V20C4 21.1 4.89 22 5.99 22H18C19.1 22 20 21.1 20 20V8L14 2ZM16 18H8V16H16V18ZM16 14H8V12H16V14ZM13 9V3.5L18.5 9H13Z"
+        fill="#A82227"
+      />
+    </svg>
+  );
+
   const PropsForInboxLinks = {
-    logoIcon: <ComplaintIcon />,
+    logoIcon: <NDCIcon />,
 
     headerText: t("MODULE_NKS_NO_DUE_CERTIFICATE_FEES"),
 
-    links: [
-      {
-        text: "",
-        link: "",
-        accessTo: [""],
-      },
-    ],
+    links: isPTVerificationInbox
+      ? [
+          {
+            text: t("ES_COMMON_INBOX"),
+            link: "/upyog-ui/employee/ndc/inbox",
+            accessTo: [],
+          },
+        ]
+      : [
+          {
+            text: t("ES_COMMON_INBOX"),
+            link: "/upyog-ui/employee/ndc/inbox",
+            accessTo: [],
+          },
+          {
+            text: t("Create Application"),
+            link: "/upyog-ui/employee/ndc/create",
+            accessTo: [],
+          },
+        ],
   };
 
   /*
@@ -357,11 +401,12 @@ const Inbox = ({ parentRoute }) => {
           getFilterFormValue,
           localitiesForEmployeesCurrentTenant,
           loadingLocalitiesForEmployeesCurrentTenant,
+          isPTVerificationInbox,
         }}
         handleFilter={handleFilter}
       />
     ),
-    [statuses, isInboxLoading, localitiesForEmployeesCurrentTenant, loadingLocalitiesForEmployeesCurrentTenant, formState?.filterForm],
+    [statuses, isInboxLoading, localitiesForEmployeesCurrentTenant, loadingLocalitiesForEmployeesCurrentTenant, formState?.filterForm, isPTVerificationInbox],
   );
 
   /*
@@ -448,6 +493,7 @@ const Inbox = ({ parentRoute }) => {
 
   const propsForInboxTable = useInboxTableConfig({
     parentRoute,
+    inboxSubPath,
     onPageSizeChange,
     formState,
     totalCount,
@@ -464,6 +510,7 @@ const Inbox = ({ parentRoute }) => {
 
   const propsForInboxMobileCards = useInboxMobileCardsData({
     parentRoute,
+    inboxSubPath,
     table,
   });
 
@@ -486,34 +533,31 @@ const Inbox = ({ parentRoute }) => {
    */
 
   return (
-    <>
-      {/* =====================================================
-          NDC INBOX OVERRIDE CSS
-          ===================================================== */}
-<Header>
-        {t("ES_COMMON_INBOX")}
+    <div className={`ndc-employee-inbox-wrapper employee-inbox-module-wrapper ${isMobile ? "pt-employee-inbox-mobile" : "pt-employee-inbox-desktop"}`}>
+      <Header>
+        {isPTVerificationInbox
+          ? `${t("NDC_FOR_PT") !== "NDC_FOR_PT" ? t("NDC_FOR_PT") : "NDC_FOR_PT"} - ${t("ES_COMMON_INBOX")}`
+          : t("ES_COMMON_INBOX")}
 
         {totalCount ? <p className="inbox-count">{totalCount}</p> : null}
       </Header>
 
-      <div className="NDCSection">
-        <InboxComposer
-          {...{
-            isInboxLoading,
-            PropsForInboxLinks,
+      <InboxComposer
+        {...{
+          isInboxLoading,
+          PropsForInboxLinks,
 
-            ...propsForSearchForm,
-            ...propsForFilterForm,
-            ...propsForMobileSortForm,
+          ...propsForSearchForm,
+          ...propsForFilterForm,
+          ...propsForMobileSortForm,
 
-            propsForInboxTable,
-            propsForInboxMobileCards,
+          propsForInboxTable,
+          propsForInboxMobileCards,
 
-            formState,
-          }}
-        />
-      </div>
-    </>
+          formState,
+        }}
+      />
+    </div>
   );
 };
 

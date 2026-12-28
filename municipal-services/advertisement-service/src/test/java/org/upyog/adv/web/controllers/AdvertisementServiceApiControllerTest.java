@@ -67,6 +67,12 @@ class AdvertisementServiceApiControllerTest {
 	@Mock
 	private AdvertisementValidationService validationService;
 
+	@Mock
+	private org.upyog.adv.service.BookingBackfillService bookingBackfillService;
+
+	@Mock
+	private org.upyog.adv.config.BookingConfiguration bookingConfiguration;
+
 	private MockMvc mockMvc;
 
 	@BeforeEach

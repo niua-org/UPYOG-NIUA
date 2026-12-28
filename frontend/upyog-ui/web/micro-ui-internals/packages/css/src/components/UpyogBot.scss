@@ -70,7 +70,7 @@
   animation: popupOpen 0.35s ease;
 
   .chat-popup-header {
-    background: linear-gradient(135deg, #FFF7ED 0%, #FCE7F3 45%, #F3E8FF 100%);
+    background: linear-gradient(135deg, var(--orange-50) 0%, var(--primary-100) 45%, var(--primary-100) 100%);
     padding: 18px 22px;
     display: flex;
     justify-content: space-between;
@@ -103,7 +103,7 @@
     background: rgba(255, 255, 255, 0.75);
     -webkit-backdrop-filter: blur(12px);
     backdrop-filter: blur(12px);
-    color: #334155;
+    color: var(--slate-700);
     cursor: pointer;
     transition: all 0.3s ease;
     display: flex;

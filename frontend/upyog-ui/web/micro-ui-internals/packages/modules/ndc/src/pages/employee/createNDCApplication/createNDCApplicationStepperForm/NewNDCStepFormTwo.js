@@ -14,7 +14,7 @@ const NewNDCStepFormTwo = ({ config, onGoNext, onBackClick, t }) => {
   const stateId = Digit.ULBService.getStateId();
   const [showToast, setShowToast] = useState(false);
   const [error, setError] = useState("");
-  const { isLoading, data } = Digit.Hooks.pt.usePropertyMDMS(stateId, "NDC", ["Documents"]);
+  const { isLoading, data } = Digit.Hooks.ndc.useNDCDoc(stateId, "NDC", "Documents");
   function goNext(finaldata) {
     const missingFields = validation(finaldata);
     if (missingFields.length > 0) {
@@ -35,22 +35,22 @@ const NewNDCStepFormTwo = ({ config, onGoNext, onBackClick, t }) => {
   };
 
   function validation(documents) {
-    if (!isLoading) {
-      const ndcDocumentsType = data?.NDC?.Documents || [];
-      const documentsData = documents?.documents?.documents || [];
-
-      // Step 1: Extract required document codes from ndcDocumentsType
-      const requiredDocs = ndcDocumentsType.filter((doc) => doc.required).map((doc) => doc.code);
-
-      // Step 2: Extract uploaded documentTypes
-      const uploadedDocs = documentsData.map((doc) => doc.documentType);
-
-
-      // Step 3: Identify missing required document codes
-      const missingDocs = requiredDocs.filter((reqDoc) => !uploadedDocs.includes(reqDoc));
-
-      return missingDocs;
+    if (isLoading) {
+      return [];
     }
+    const ndcDocumentsType = data?.NDC?.Documents || [];
+    const documentsData = documents?.documents?.documents || [];
+
+    // Step 1: Extract required document codes from ndcDocumentsType
+    const requiredDocs = ndcDocumentsType.filter((doc) => doc?.required).map((doc) => doc?.code).filter(Boolean);
+
+    // Step 2: Extract uploaded documentTypes
+    const uploadedDocs = documentsData.map((doc) => doc?.documentType).filter(Boolean);
+
+    // Step 3: Identify missing required document codes
+    const missingDocs = requiredDocs.filter((reqDoc) => !uploadedDocs.includes(reqDoc));
+
+    return missingDocs;
   }
 
   function onGoBack(data) {

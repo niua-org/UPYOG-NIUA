@@ -25,6 +25,12 @@ public enum AddressType {
 
     PERMANENT("PERMANENT"), CORRESPONDENCE("CORRESPONDENCE"), OTHER("OTHER");
 
+    /**
+     * Resolves an {@link AddressType} from its string representation during JSON deserialization.
+     *
+     * @param text string representation of the address type
+     * @return matching {@link AddressType}, or {@code null} if no match is found
+     */
     @JsonCreator
     public static AddressType fromValue(String text) {
         for (AddressType b : AddressType.values()) {
@@ -37,6 +43,11 @@ public enum AddressType {
 
     private String value;
 
+    /**
+     * Constructs an {@link AddressType} enum constant.
+     *
+     * @param value string representation of the address type
+     */
     AddressType(String value) {
         this.value = value;
     }

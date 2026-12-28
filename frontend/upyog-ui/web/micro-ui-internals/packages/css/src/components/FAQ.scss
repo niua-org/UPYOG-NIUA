@@ -10,15 +10,15 @@
 
 .faq-page{
   width: 92%;
-  margin: 16px;
+  margin: var(--spacing-md);
 }
 
 .faqs{
   cursor: pointer;
   .faq-question{
-    font-weight: 400;
-    margin: 16px;
-    background: #fff;
+    font-weight: var(--weight-regular);
+    margin: var(--spacing-md);
+    background: var(--white);
     justify-content: space-between;
     display: flex;
     font-size: 16px;
@@ -29,7 +29,7 @@
   }
 
   .faq-answer{
-    background: #fff;
+    background: var(--white);
     overflow: hidden;
     margin: 5px;
     @apply text-form-field text-text-secondary mb-sm;
@@ -37,7 +37,7 @@
     span {
       display: block; 
       font-size: 14px;
-      font-weight: 400;
+      font-weight: var(--weight-regular);
       margin: 0px 12px 5px
     }
   }
@@ -46,16 +46,16 @@
     position: relative;
     border-bottom: 1px solid lightgray;;
     background: lightgray;
-    margin-left: 16px;
-    margin-right: 16px;
+    margin-left: var(--spacing-md);
+    margin-right: var(--spacing-md);
   }
 }
 
 .faq-list{
-  background: #fff;
+  background: var(--white);
   margin: 5px 0;
-  padding-top: 4px;
-  padding-bottom: 4px;
+  padding-top: var(--spacing-xs);
+  padding-bottom: var(--spacing-xs);
 }
   
 .rotate {

@@ -60,7 +60,7 @@ const EmployeeApp = ({
       content: t("ES_TITLE_APPLICATION_DETAILS"),
       show: isDetails ? true : false
     }];
-    return <BreadCrumb style={isMobile ? { display: "flex" } : { margin: 0, color: "#000000" }} spanStyle={{ maxWidth: "min-content" }} crumbs={crumbs} />;
+    return <BreadCrumb style={isMobile ? { display: "flex" } : { margin: 0, color: "var(--black)" }} spanStyle={{ maxWidth: "min-content" }} crumbs={crumbs} />;
   };
   const NewAssetAssignApplication = Digit?.ComponentRegistryService?.getComponent("AssignAssetApplication");
   const DisposeApplication = Digit?.ComponentRegistryService?.getComponent("DisposeApplication");

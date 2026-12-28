@@ -62,6 +62,9 @@ public class UserUtil {
             dobFormat = CREATE_DOB_FORMAT;
         try{
             Map<String, Object> responseMap = serviceRequestRepository.fetchResult(uri, userRequest);
+            if (responseMap == null) {
+                throw new CustomException("USER_SERVICE_UNAVAILABLE", "User service returned null response");
+            }
             parseResponse(responseMap, dobFormat);
             return mapper.convertValue(responseMap, UserDetailResponse.class);
         }

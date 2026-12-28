@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { FormStep, TextInput, CardLabel, MobileNumber, Card, CardSubHeader } from "@nudmcdgnpm/digit-ui-react-components";
+import { FormStep, TextInput, CardLabel, MobileNumber, Card, CardSubHeader, EmployeeCitizenVerification } from "@nudmcdgnpm/digit-ui-react-components";
 import { useLocation } from "react-router-dom";
 import Timeline from "../components/ADSTimeline";
 import ADSCartAndCancellationPolicyDetails from "../components/ADSCartAndCancellationPolicyDetails";
@@ -27,10 +27,14 @@ const ADSCitizenDetails = ({
   const user = Digit.UserService.getUser().info;
   const tenantId = Digit.ULBService.getCitizenCurrentTenant(true) || Digit.ULBService.getCurrentTenantId();
   const mutation = Digit.Hooks.ads.useADSCreateAPI();
-  const [applicantName, setName] = useState(formData.applicant && formData.applicant[index] && formData.applicant[index].applicantName || formData?.applicant?.applicantName || value?.existingDataSet?.applicant?.applicantName || "");
-  const [emailId, setEmail] = useState(formData.applicant && formData.applicant[index] && formData.applicant[index].emailId || formData?.applicant?.emailId || value?.existingDataSet?.applicant?.emailId || "");
-  const [mobileNumber, setMobileNumber] = useState(formData.applicant && formData.applicant[index] && formData.applicant[index].mobileNumber || value?.existingDataSet?.applicant?.mobileNumber || formData?.applicant?.mobileNumber || user?.mobileNumber);
-  const [alternateNumber, setAltMobileNumber] = useState(formData.applicant && formData.applicant[index] && formData.applicant[index].alternateNumber || formData?.applicant?.alternateNumber || value?.existingDataSet?.applicant?.alternateNumber || "");
+  const isEmployee = user?.type === "EMPLOYEE";
+  const [applicantName, setName] = useState(formData.applicant && formData.applicant[index] && formData.applicant[index].applicantName || formData?.applicant?.applicantName || value?.existingDataSet?.applicant?.applicantName || (!isEmployee ? user?.name : ""));
+  const [emailId, setEmail] = useState(formData.applicant && formData.applicant[index] && formData.applicant[index].emailId || formData?.applicant?.emailId || value?.existingDataSet?.applicant?.emailId || (!isEmployee ? user?.emailId : ""));
+  const [mobileNumber, setMobileNumber] = useState(formData.applicant && formData.applicant[index] && formData.applicant[index].mobileNumber || value?.existingDataSet?.applicant?.mobileNumber || formData?.applicant?.mobileNumber || (!isEmployee ? user?.mobileNumber : ""));
+  const [alternateNumber, setAltMobileNumber] = useState(formData.applicant && formData.applicant[index] && formData.applicant[index].alternateNumber || formData?.applicant?.alternateNumber || value?.existingDataSet?.applicant?.alternateNumber);
+  const [citizenUuid, setCitizenUuid] = useState(formData?.applicant?.userUuid || (!isEmployee ? user?.uuid : null));
+  const [originalEmailId, setOriginalEmailId] = useState(formData?.applicant?.originalEmailId ?? (!isEmployee ? user?.emailId || "" : ""));
+  const [isCitizenVerified, setIsCitizenVerified] = useState(Boolean(formData?.applicant?.isCitizenVerified));
   function setApplicantName(e) {
     const input = e.target.value.replace(/[^a-zA-Z\s]/g, ""); // Remove non-alphabetic characters and non-space characters
     setName(input);
@@ -62,12 +66,8 @@ const ADSCitizenDetails = ({
     const formdata = {
       bookingApplication: {
         tenantId: tenantId,
-        applicantDetail: {
-          applicantName: applicantName,
-          applicantMobileNo: mobileNumber,
-          applicantAlternateMobileNo: alternateNumber,
-          applicantEmailId: emailId
-        },
+        userUuid: citizenUuid || user?.uuid,
+        alternateMobileNo: alternateNumber,
         cartDetails: cartDetails,
         bookingStatus: "BOOKING_CREATED"
       },
@@ -87,6 +87,9 @@ const ADSCitizenDetails = ({
             mobileNumber,
             alternateNumber,
             emailId,
+            userUuid: citizenUuid,
+            originalEmailId,
+            isCitizenVerified,
             draftId: newDraftId
           };
           onSelect(config.key, {
@@ -100,6 +103,9 @@ const ADSCitizenDetails = ({
             mobileNumber,
             alternateNumber,
             emailId,
+            userUuid: citizenUuid,
+            originalEmailId,
+            isCitizenVerified,
             draftId: newDraftId
           };
           onSelect(config.key, applicantStep, false, index);
@@ -123,30 +129,62 @@ const ADSCitizenDetails = ({
         <ADSCartAndCancellationPolicyDetails />
       </div>
       </Card>
-      <FormStep config={config} onSelect={goNext} onSkip={onSkip} t={t} isDisabled={!applicantName || !mobileNumber || !emailId}>
+      <FormStep config={config} onSelect={goNext} onSkip={onSkip} t={t} isDisabled={!applicantName || !mobileNumber || !emailId || (isEmployee && !isCitizenVerified)}>
         <div>
+          {isEmployee && (
+            <EmployeeCitizenVerification
+              t={t}
+              mobileNumber={mobileNumber}
+              isVerified={isCitizenVerified}
+              onMobileChange={(val) => {
+                setMobileNumber(val);
+                setIsCitizenVerified(false);
+                setCitizenUuid(null);
+              }}
+              onReset={() => {
+                setMobileNumber("");
+                setName("");
+                setEmail("");
+                setOriginalEmailId("");
+                setCitizenUuid(null);
+                setIsCitizenVerified(false);
+              }}
+              onCitizenVerified={(citizen) => {
+                setName(citizen?.name || "");
+                setMobileNumber(citizen?.mobileNumber || mobileNumber);
+                setEmail(citizen?.emailId || "");
+                setOriginalEmailId(citizen?.emailId || "");
+                setCitizenUuid(citizen?.uuid || null);
+                setIsCitizenVerified(true);
+              }}
+            />
+          )}
           <CardLabel>
             {`${t("ADS_APPLICANT_NAME")}`} <span className="check-page-link-button">*</span>
           </CardLabel>
-          <TextInput t={t} type={"text"} isMandatory={false} optionKey="i18nKey" name="applicantName" placeholder={"Enter Applicant Name"} value={applicantName} onChange={setApplicantName} className={user.type === "EMPLOYEE" ? "form-field-width--employee-51-6" : ""} ValidationRequired={true} {...validation = {
+          <TextInput t={t} type={"text"} isMandatory={false} optionKey="i18nKey" name="applicantName" placeholder={"Enter Applicant Name"} value={applicantName} onChange={setApplicantName} disable={user?.type === "CITIZEN" || isCitizenVerified} className={user.type === "EMPLOYEE" ? "form-field-width--employee-51-6" : ""} ValidationRequired={true} {...validation = {
           // isRequired: true,
           pattern: "^[a-zA-Z ]+$",
           type: "tel",
           title: t("CHB_NAME_ERROR_MESSAGE")
         }} />
 
-          <CardLabel>
-            {`${t("ADS_MOBILE_NUMBER")}`} <span className="check-page-link-button">*</span>
-          </CardLabel>
-          <MobileNumber value={mobileNumber} name="mobileNumber" className={user.type === "EMPLOYEE" ? "form-field-width--employee-50" : ""} placeholder={"Enter Applicant Register Mobile Number"} onChange={value => setMobileNo({
-          target: {
-            value
-          }
-        })} {...{
-          pattern: "[6-9]{1}[0-9]{9}",
-          type: "tel",
-          title: t("CORE_COMMON_APPLICANT_MOBILE_NUMBER_INVALID")
-        }} />
+          {!isEmployee && (
+            <React.Fragment>
+              <CardLabel>
+                {`${t("ADS_MOBILE_NUMBER")}`} <span className="check-page-link-button">*</span>
+              </CardLabel>
+              <MobileNumber value={mobileNumber} name="mobileNumber" disable={user?.type === "CITIZEN"} className={user.type === "EMPLOYEE" ? "form-field-width--employee-50" : ""} placeholder={"Enter Applicant Register Mobile Number"} onChange={value => setMobileNo({
+              target: {
+                value
+              }
+            })} {...{
+              pattern: "[6-9]{1}[0-9]{9}",
+              type: "tel",
+              title: t("CORE_COMMON_APPLICANT_MOBILE_NUMBER_INVALID")
+            }} />
+            </React.Fragment>
+          )}
 
           <CardLabel>{`${t("ADS_ALT_MOBILE_NUMBER")}`}</CardLabel>
           <MobileNumber value={alternateNumber} name="alternateNumber" className={user.type === "EMPLOYEE" ? "form-field-width--employee-50" : ""} placeholder={"Enter Alternate Mobile Number"} onChange={value => setAltMobileNo({

@@ -18,6 +18,9 @@ import digit.models.coremodels.IdGenerationRequest;
 import digit.models.coremodels.IdGenerationResponse;
 import digit.models.coremodels.IdRequest;
 
+/**
+ * Repository for generating unique booking numbers via {@code egov-idgen}.
+ */
 @Repository
 public class IdGenRepository {
 
@@ -28,6 +31,12 @@ public class IdGenRepository {
     private final RequestServiceConfiguration config;
 
    
+    /**
+     * Constructs an {@link IdGenRepository}.
+     *
+     * @param restTemplate REST client for {@code egov-idgen} calls
+     * @param config       service configuration containing IDGen host and path
+     */
     public IdGenRepository(RestTemplate restTemplate, RequestServiceConfiguration config) {
         this.restTemplate = restTemplate;
         this.config = config;

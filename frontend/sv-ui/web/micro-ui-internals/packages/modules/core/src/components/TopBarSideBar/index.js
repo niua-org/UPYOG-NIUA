@@ -15,10 +15,8 @@ const TopBarSideBar = ({
   showSidebar = true,
   showLanguageChange,
   linkData,
-  islinkDataLoading,
 }) => {
   const [isSidebarOpen, toggleSidebar] = useState(false);
-  const [isSideBarScroll, setSideBarScrollTop] = useState(false);
   const navigate = Digit.Hooks.useCustomNavigate();
   const [showDialog, setShowDialog] = useState(false);
   const handleLogout = () => {
@@ -45,9 +43,7 @@ const TopBarSideBar = ({
         t={t}
         stateInfo={stateInfo}
         toggleSidebar={toggleSidebar}
-        setSideBarScrollTop={setSideBarScrollTop}
         isSidebarOpen={isSidebarOpen}
-        isSideBarScroll={isSideBarScroll}
         handleLogout={handleLogout}
         userDetails={userDetails}
         CITIZEN={CITIZEN}
@@ -57,6 +53,7 @@ const TopBarSideBar = ({
         handleUserDropdownSelection={handleUserDropdownSelection}
         logoUrl={logoUrl}
         showLanguageChange={showLanguageChange}
+        showSidebar={showSidebar}
       />
       {showDialog && (
         <LogoutDialog onSelect={handleOnSubmit} onCancel={handleOnCancel} onDismiss={handleOnCancel}></LogoutDialog>
@@ -67,13 +64,10 @@ const TopBarSideBar = ({
           CITIZEN={CITIZEN}
           isSidebarOpen={isSidebarOpen}
           toggleSidebar={toggleSidebar}
-          isSideBarScroll={isSideBarScroll}
-          setSideBarScrollTop={setSideBarScrollTop}
           handleLogout={handleLogout}
           mobileView={mobileView}
           userDetails={userDetails}
           linkData={linkData}
-          islinkDataLoading={islinkDataLoading}
         />
       )}
     </React.Fragment>

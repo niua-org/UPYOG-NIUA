@@ -562,7 +562,7 @@ app.post(
         null
       );
 
-      resposnseMap.messages.map((item) => {
+      (resposnseMap?.messages || []).forEach((item) => {
         if(unregisteredLocalisationCodes.includes(item.code)){
           var index = unregisteredLocalisationCodes.indexOf(item.code);
           unregisteredLocalisationCodes.splice(index, 1);
@@ -1096,7 +1096,9 @@ const generateQRCodes = async (
     'request-service.water_tanker-receipt',
     'request-service.mobile_toilet-receipt',
     'chbpermissionletter',
-    'advpermissionletter'
+    'advpermissionletter',
+    'family-certificate',
+    'garbage-service-receipt'
   ];
 
   for (var i = 0, len = qrcodeMappings.length; i < len; i++) {

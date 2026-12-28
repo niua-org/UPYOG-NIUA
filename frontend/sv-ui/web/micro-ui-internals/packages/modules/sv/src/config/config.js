@@ -1,3 +1,4 @@
+/** Shared section registry and route metadata for the street vending application flows. */
 export const Config =
 [
     {
@@ -88,6 +89,7 @@ export const Config =
                 "key": "documents",
                 "texts": {
                     "header": "SV_DOCUMENT_DETAILS_LABEL",
+                    "reviewHeader": "SV_BOOKING_UPLOAD_DOCUMENTS",
                     "submitBarLabel": "COMMON_SAVE_NEXT"
                 }
             },
@@ -108,4 +110,27 @@ export const Config =
             
         ],
     },
+];
+const citizenSections = Config.flatMap(({ body }) => body.filter(({ hideInCitizen }) => !hideInCitizen));
+
+/** New Citizen application screens and their registered form components. */
+export const citizenConfig = [
+  {
+    route: "info",
+    head: "SV_REQ_SCREEN_LABEL",
+    nextStep: "booking-details",
+    body: citizenSections.filter(({ route }) => route === "info"),
+  },
+  {
+    route: "booking-details",
+    head: "SV_VENDOR_DETAILS",
+    nextStep: "check",
+    body: citizenSections.filter(({ route }) => route !== "info"),
+  },
+  {
+    route: "check",
+    head: "SV_SUMMARY_PAGE",
+    nextStep: null,
+    body: [],
+  },
 ];

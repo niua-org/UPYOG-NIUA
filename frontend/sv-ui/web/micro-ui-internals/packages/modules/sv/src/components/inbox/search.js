@@ -4,13 +4,16 @@ import {
   TextInput,
   Label,
   SubmitBar,
-  LinkLabel,
   ActionBar,
   CloseSvg,
+  RefreshIcon,
+  SearchIcon,
   DatePicker,
   MobileNumber,
   Dropdown,
   Localities,
+  CardLabel,
+  LinkLabel
 } from "@nudmcdgnpm/digit-ui-react-components";
 
 import { useTranslation } from "react-i18next";
@@ -42,6 +45,11 @@ const SearchApplication = ({ onSearch, type, onClose, searchFields, searchParams
     return isEmpty;
   };
 
+  const searchValue = (value) => String(value ?? "").trim();
+  const searchChanged = searchFields?.some(({ name }) => searchValue(form[name]) !== searchValue(searchParams?.[name]));
+  const canClearSearch = searchFields?.some(({ name }) => searchValue(form[name]) || searchValue(searchParams?.[name]));
+  const canSearchInbox = searchChanged && !formValueEmpty() && !Object.keys(formState.errors).length;
+
   const mobileView = innerWidth <= 640;
 
   // useEffect(() => {
@@ -68,6 +76,7 @@ const SearchApplication = ({ onSearch, type, onClose, searchFields, searchParams
 
 
   const onSubmitInput = (data) => {
+    if (isInboxPage && !canSearchInbox) return;
     if (!data.mobileNumber) {
       delete data.mobileNumber;
     }
@@ -100,9 +109,8 @@ const SearchApplication = ({ onSearch, type, onClose, searchFields, searchParams
   }
 
   const clearAll = (mobileView) => {
-    const mobileViewStyles = mobileView ? { margin: 0 } : {};
     return (
-      <LinkLabel style={{ display: "inline", margin: "10px", ...mobileViewStyles }} onClick={clearSearch}>
+      <LinkLabel className={`sv-inbox-clear-label${mobileView ? " sv-inbox-clear-label-mobile" : ""}`} onClick={clearSearch}>
         {t("ES_COMMON_CLEAR_SEARCH")}
       </LinkLabel>
     );
@@ -111,22 +119,30 @@ const SearchApplication = ({ onSearch, type, onClose, searchFields, searchParams
   return (
     <form onSubmit={handleSubmit(onSubmitInput)}>
       <React.Fragment>
-        <div className="search-container" style={{ width: "auto", marginLeft: isInboxPage ? "24px" : "revert" }}>
+        <div className={`search-container sv-inbox-search-container${isInboxPage ? " sv-inbox-search-container-inbox" : ""}`}>
           <div className="search-complaint-container">
             {(type === "mobile" || mobileView) && (
               <div className="complaint-header">
                 <h2>{t("ES_COMMON_SEARCH_BY")}</h2>
-                <span onClick={onClose}>
+                <button className="sv-inbox-close" type="button" aria-label={t("CS_COMMON_CLOSE")} onClick={onClose}>
                   <CloseSvg />
-                </span>
+                </button>
               </div>
             )}
-            <div className={"complaint-input-container for-pt " + (!isInboxPage ? "for-search" : "")} style={{ width: "100%", display: "grid" }}>
+            {isInboxPage && !mobileView && type !== "mobile" && (
+              <div className="sv-inbox-find-heading">
+                <CardLabel className="sv-inbox-icon-heading"><span aria-hidden="true"><SearchIcon /></span>{t("SV_INBOX_FIND_APPLICATION")}</CardLabel>
+                {/* <button type="button" className="sv-inbox-reset-action" onClick={clearSearch}>
+                  <span aria-hidden="true"><RefreshIcon /></span>
+                  {t("SV_INBOX_CLEAR_SEARCH")}
+                </button> */}
+              </div>
+            )}
+            <div className={"complaint-input-container for-pt " + (!isInboxPage ? "for-search" : "")}>
               {searchFields
                 ?.filter((e) => true)
-                ?.map((input, index) => (
+                ?.map((input) => (
                   <div key={input.name} className="input-fields">
-                    {/* <span className={index === 0 ? "complaint-input" : "mobile-input"}> */}
                     <span className={"mobile-input"}>
                       <Label>{t(input.label) + ` ${input.isMendatory ? "*" : ""}`}</Label>
                       {!input.type ? (
@@ -150,44 +166,47 @@ const SearchApplication = ({ onSearch, type, onClose, searchFields, searchParams
                         />
                       )}
                     </span>
-                    {formState?.dirtyFields?.[input.name] ? (
+                    {formState.dirtyFields[input.name] && formState.errors[input.name]?.message && (
                       <span
-                        style={{ fontWeight: "700", color: "rgba(212, 53, 28)", paddingLeft: "8px", marginTop: "-20px", fontSize: "12px" }}
-                        className="inbox-search-form-error"
+                        className="inbox-search-form-error sv-inbox-search-error"
                       >
-                        {formState?.errors?.[input.name]?.message}
+                        {formState.errors[input.name].message}
                       </span>
-                    ) : null}
+                    )}
                   </div>
                 ))}
 
               {isInboxPage && (
-                <div style={{ gridColumn: "2/3", textAlign: "right", paddingTop: "10px" }} className="input-fields">
-                  <div>{clearAll()}</div>
+                <div className="sv-inbox-search-actions">
+                  <button type="button" className="sv-inbox-text-action" disabled={!canClearSearch} onClick={clearSearch}>
+                    {t("SV_INBOX_CLEAR_ACTION")}
+                  </button>
+                  <button type="submit" className="sv-inbox-search-button" disabled={!canSearchInbox}>
+                    {t("ES_COMMON_SEARCH")}
+                  </button>
                 </div>
               )}
 
-              {type === "desktop" && !mobileView && (
-                <div style={{ maxWidth: "unset", marginLeft: "unset" }} className="search-submit-wrapper">
+              {type === "desktop" && !mobileView && !isInboxPage && (
+                <div className="search-submit-wrapper sv-inbox-search-submit">
                   <SubmitBar
                     className="submit-bar-search"
                     label={t("ES_COMMON_SEARCH")}
                     disabled={!!Object.keys(formState.errors).length || formValueEmpty()}
                     submit
                   />
-                  {/* style={{ paddingTop: "16px", textAlign: "center" }} className="clear-search" */}
                   {!isInboxPage && <div>{clearAll()}</div>}
                 </div>
               )}
             </div>
           </div>
         </div>
-        {(type === "mobile" || mobileView) && (
+        {!isInboxPage && (type === "mobile" || mobileView) && (
           <ActionBar className="clear-search-container">
-            <button className="clear-search" style={{ flex: 1 }}>
+            <button className="clear-search sv-inbox-mobile-action">
               {clearAll(mobileView)}
             </button>
-            <SubmitBar disabled={!!Object.keys(formState.errors).length} label={t("ES_COMMON_SEARCH")} style={{ flex: 1 }} submit={true} />
+            <SubmitBar disabled={!!Object.keys(formState.errors).length} label={t("ES_COMMON_SEARCH")} className="sv-inbox-mobile-action" submit={true} />
           </ActionBar>
         )}
       </React.Fragment>

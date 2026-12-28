@@ -1,8 +1,8 @@
-import { Card, KeyNote, SubmitBar,Toast,CardSubHeader } from "@nudmcdgnpm/digit-ui-react-components";
+import { Card, SubmitBar, Toast } from "@nudmcdgnpm/digit-ui-react-components";
 import React, { useEffect, useState } from "react";
 
 import { useTranslation } from "react-i18next";
-import { Link,  } from "react-router-dom";
+import { Link } from "react-router-dom";
 
 
 /**
@@ -152,46 +152,42 @@ const ChbApplication = ({ application, tenantId, buttonLabel }) => {
     }
   }, [showToast]);
 
-  return (
-    <Card>
+  const status = application?.bookingStatus;
+  const canPay = ["BOOKING_CREATED", "PAYMENT_FAILED", "PENDING_FOR_PAYMENT"].includes(status);
+  const statusClass = ({ BOOKED: "chb-flow-success", CANCELLED: "chb-flow-error", PAYMENT_FAILED: "chb-flow-error" })[status] || "";
 
-      <KeyNote keyValue={t("CHB_BOOKING_NO")} note={application?.bookingNo} />
-      <KeyNote keyValue={t("CHB_APPLICANT_NAME")} note={application?.applicantDetail?.applicantName} />
-      <KeyNote keyValue={t("CHB_VENUE_NAME")} note={t(`${application?.venueCode}`)} />
-      <KeyNote keyValue={t("CHB_BOOKING_DATE")} note={getBookingDateRange(application?.bookingSlotDetails)} />
-      <KeyNote keyValue={t("PT_COMMON_TABLE_COL_STATUS_LABEL")} note={t(`${application?.bookingStatus}`)} />
-      {isCancelled && (
-        <KeyNote
-          keyValue={t("CHB_REFUND_STATUS") || "Refund Status"}
-          note={
-            <span className={`chb-refund-status-text ${(refundStatus?.toUpperCase() === "SUCCESS" || refundStatus?.toUpperCase() === "SUCCESSFUL" || refundStatus?.toUpperCase() === "COMPLETED" || refundStatus?.toUpperCase() === "REFUNDED") ? "status-success" : (refundStatus?.toUpperCase() === "INITIATED" || refundStatus?.toUpperCase() === "IN_PROGRESS" || refundStatus?.toUpperCase() === "INPROGRESS") ? "status-pending" : refundStatus ? "status-default" : "status-failed"}`}>
-              {refundStatus
-                ? refundStatus
-                : isOnlinePayment
-                ? t("CHB_REFUND_NOT_INITIATED") || t("CHB_REFUND_NOT_INITIATED")
-                : t("CHB_OFFLINE_PAYMENT_NO_REFUND") || t("CHB_OFFLINE_PAYMENT_NO_REFUND")}
-            </span>
-          }
-        />
-      )}
-      <div>
-        <Link to={`/upyog-ui/citizen/chb/application/${application?.bookingNo}/${application?.tenantId}`}>
-          <SubmitBar label={buttonLabel} />
-        </Link> 
-        {(application.bookingStatus === "BOOKING_CREATED" || application.bookingStatus === "PAYMENT_FAILED" || application.bookingStatus === "PENDING_FOR_PAYMENT") && (
-        <SubmitBar label={t("CS_APPLICATION_DETAILS_MAKE_PAYMENT")} onSubmit={handleMakePayment}  className="chb-chbsearch-hall-spacing-2"/>
-        )}
+  return (
+    <Card className="chb-flow-card chb-booking-result" role="article">
+      <div className="chb-flow-card-heading chb-flow-actions">
+        <div>
+          <small>{t("CHB_BOOKING_NO")}</small>
+          <h3>{application?.bookingNo}</h3>
+        </div>
+        {status && <span className={`chb-booking-status ${statusClass}`}
+          aria-label={`${t("PT_COMMON_TABLE_COL_STATUS_LABEL")}: ${t(status)}`}>{t(status)}</span>}
       </div>
-      {showToast && (
-      <Toast
-        error={showToast.error}
-        warning={showToast.warning}
-        label={t(showToast.label)}
-        onClose={() => {
-          setShowToast(null);
-        }}
-      />
-    )}
+
+      <dl className="chb-flow-panel chb-booking-facts">
+        <div><dt>{t("CHB_VENUE_NAME")}</dt><dd>{application?.venueCode ? t(application.venueCode) : t("CS_NA")}</dd></div>
+        <div><dt>{t("CHB_BOOKING_DATE")}</dt><dd>{getBookingDateRange(application?.bookingSlotDetails)}</dd></div>
+        <div><dt>{t("CHB_APPLICANT_NAME")}</dt><dd>{application?.applicantDetail?.applicantName || t("CS_NA")}</dd></div>
+        {isCancelled && (
+          <div><dt>{t("CHB_REFUND_STATUS")}</dt>
+            <dd>{refundStatus || t(isOnlinePayment ? "CHB_REFUND_NOT_INITIATED" : "CHB_OFFLINE_PAYMENT_NO_REFUND")}</dd>
+          </div>
+        )}
+      </dl>
+
+      {/* Preserve the original detail route and payment eligibility for each application. */}
+      <div className="chb-flow-panel chb-flow-buttons chb-booking-result-actions">
+        <Link className="chb-flow-button" to={`/upyog-ui/citizen/chb/application/${application?.bookingNo}/${application?.tenantId}`}>
+          {buttonLabel}
+        </Link>
+        {canPay && <SubmitBar className="chb-flow-primary" onSubmit={handleMakePayment}
+          label={t("CS_APPLICATION_DETAILS_MAKE_PAYMENT")} />}
+      </div>
+      {showToast && <Toast error={showToast.error} warning={showToast.warning}
+        label={t(showToast.label)} onClose={() => setShowToast(null)} />}
     </Card>
   );
 };

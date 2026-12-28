@@ -1,72 +1,37 @@
 import { AppContainer, BackButton, PrivateRoute } from "@nudmcdgnpm/digit-ui-react-components";
 import React from "react";
-import { Route, Routes } from "react-router-dom";
+import { Outlet, Route, Routes } from "react-router-dom";
 import { shouldHideBackButton } from "../../utils";
-import { useTranslation } from "react-i18next";
 
-const hideBackButtonConfig = [
-  { screenPath: "bookHall/acknowledgement" },
-  { screenPath: "editbookHall/acknowledgement" },
+const hideBackButtonConfig = [{ screenPath: "editbookHall/acknowledgement" }];
 
-];
-
-/**
- * Citizen App Component for CHB Module
- * 
- * This component serves as the entry point for the citizen-facing CHB module. It manages routing between different pages, such as creating a booking, viewing application details, and managing bookings.
- * 
- * Features:
- * - Configures routes for various citizen-facing pages in the CHB module.
- * - Displays a back button conditionally based on the current route.
- * - Integrates with the Digit Component Registry Service to dynamically load components.
- * 
- * Hooks:
- * - `useRouteMatch`: Provides information about the current route, including `path` and `url`.
- * - `useTranslation`: Provides the `t` function for internationalization.
- * 
- * Variables:
- * - `hideBackButtonConfig`: Array of route configurations where the back button should be hidden.
- * - `inboxInitialState`: Initial state for the inbox, including search parameters.
- * - `CHBCreate`: Component for creating a new booking, dynamically loaded from the Digit Component Registry Service.
- * - `CHBApplicationDetails`: Component for viewing application details, dynamically loaded from the Digit Component Registry Service.
- * - `CHBMyApplications`: Component for managing citizen bookings, dynamically loaded from the Digit Component Registry Service.
- * 
- * Logic:
- * - Determines whether to display the back button based on the current route using the `shouldHideBackButton` utility function.
- * - Configures private routes for:
- *    - Creating a new booking (`/bookHall`).
- *    - Viewing citizen bookings (`/myBookings`).
- *    - Viewing application details (`/application/:acknowledgementIds/:tenantId`).
- *    - Searching for bookings (`/bookHall/search`).
- * 
- * Returns:
- * - A `Switch` component that renders the appropriate page based on the current route.
- * - An `AppContainer` component that wraps the content and conditionally displays the back button.
- */
-const App = () => {
-  const { path, url, ...match } = Digit.Hooks.useModuleBasePath();
-  const { t } = useTranslation();
-  
-
-  const CHBCreate = Digit?.ComponentRegistryService?.getComponent("CHBCreate");
-  const CHBApplicationDetails = Digit?.ComponentRegistryService?.getComponent("CHBApplicationDetails");
-  const CHBMyApplications = Digit?.ComponentRegistryService?.getComponent("CHBMyApplications");
-  const CHBMapView = Digit?.ComponentRegistryService?.getComponent("CHBMapView");
- 
+function CitizenCHBLayout() {
   return (
-    <span className={`${"chb-citizen"} chb-index-fullwidth`}>
+    <span className="chb-citizen chb-index-fullwidth">
       <AppContainer>
-        {!shouldHideBackButton(hideBackButtonConfig) ? <BackButton>Back</BackButton> : ""}
-        <Routes>
-          <Route path= "bookHall/*" element={<PrivateRoute><CHBCreate /></PrivateRoute>} />
-          <Route path= "myBookings/*" element={<PrivateRoute><CHBMyApplications /></PrivateRoute>} />
-          <Route path= "application/:acknowledgementIds/:tenantId" element={<PrivateRoute><CHBApplicationDetails /></PrivateRoute>} />
-          <Route path= "map/*" element={<PrivateRoute><CHBMapView /></PrivateRoute>} />
-          {/* <Route path= "bookHall/search/*" element={<PrivateRoute><Search t={t} parentRoute={path} /></PrivateRoute>} /> */}
-        </Routes>
+        {!shouldHideBackButton(hideBackButtonConfig) && <BackButton />}
+        <Outlet />
       </AppContainer>
     </span>
   );
-};
+}
 
-export default App;
+export default function CitizenCHB() {
+  const registry = Digit.ComponentRegistryService;
+  const CHBCreate = registry.getComponent("CHBCreate");
+  const CHBApplicationDetails = registry.getComponent("CHBApplicationDetails");
+  const CHBMyApplications = registry.getComponent("CHBMyApplications");
+  const CHBMapView = registry.getComponent("CHBMapView");
+
+  return (
+    <Routes>
+      {/* The booking wizard supplies its own shared Back button and content layout. */}
+      <Route path="bookHall/*" element={<PrivateRoute><CHBCreate /></PrivateRoute>} />
+      <Route element={<CitizenCHBLayout />}>
+        <Route path="myBookings/*" element={<PrivateRoute><CHBMyApplications /></PrivateRoute>} />
+        <Route path="application/:acknowledgementIds/:tenantId" element={<PrivateRoute><CHBApplicationDetails /></PrivateRoute>} />
+        <Route path="map/*" element={<PrivateRoute><CHBMapView /></PrivateRoute>} />
+      </Route>
+    </Routes>
+  );
+}

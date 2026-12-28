@@ -92,7 +92,7 @@ const UserProfile = ({ stateCode, userType, cityDetails }) => {
   const userSearchNewV2 = async () => {
     const uuid = userInfo?.uuid;
     if (uuid) {
-      const usersResponse = await Digit.UserService.userSearchNewV2(tenant, { uuid: [uuid] }, {});
+      const usersResponse = await Digit.UserService.userSearchNewV2(tenant, { uuid: uuid }, {});
       if (usersResponse && usersResponse.user && usersResponse.user.length) {
         setUserAddresses(usersResponse.user[0]?.addresses || []); // Set addresses separately
       }
@@ -103,7 +103,6 @@ const UserProfile = ({ stateCode, userType, cityDetails }) => {
     const uuid = userInfo?.uuid;
     if (uuid) {
       const usersResponse = await Digit.UserService.userSearch(tenant, { uuid: [uuid] }, {});
-      console.log("usersResponseusersResponse", usersResponse)
       setAltMobileNo(usersResponse?.user?.[0]?.altContactNumber)
       if (usersResponse?.user?.[0]?.photo) {
         try {
@@ -509,6 +508,7 @@ const UserProfile = ({ stateCode, userType, cityDetails }) => {
                   </label>
                   <TextInput
                     t={t}
+                    className="w-full"
                     type={"text"}
                     name="name"
                     value={name}
@@ -588,6 +588,7 @@ const UserProfile = ({ stateCode, userType, cityDetails }) => {
                   <label className="employee-profile-form-label">{t("CORE_COMMON_PROFILE_EMAIL") || "Email Address"}</label>
                   <TextInput
                     t={t}
+                    className="w-full"
                     type={"email"}
                     placeholder="Enter email address"
                     name="email"

@@ -1,3 +1,4 @@
+import ReviewFormStep from "../../../../react-components/src/molecules/FormStep";
 /**
  * The SVBankDetails component is a form step that collects and validates user bank account details.
 
@@ -20,10 +21,11 @@
  */
 
 import React, { useEffect, useState, useCallback } from "react";
-import { FormStep, TextInput, CardLabel, Toast } from "@nudmcdgnpm/digit-ui-react-components";
+import { FormStep as LegacyFormStep, TextInput, CardLabel, Toast } from "@nudmcdgnpm/digit-ui-react-components";
 import Timeline from "../components/Timeline";
 
 const SVBankDetails = ({ t, config, onSelect, userType, formData, editdata, previousData }) => {
+  const FormStep = config.inAccordion ? ReviewFormStep : LegacyFormStep;
   const [bankDetails, setBankDetails] = useState({
     accountNumber: formData?.bankdetails?.accountNumber || previousData?.bankDetail?.accountNumber || editdata?.bankDetail?.accountNumber || "",
     confirmAccountNumber: formData?.bankdetails?.confirmAccountNumber || previousData?.bankDetail?.accountNumber || editdata?.bankDetail?.accountNumber || "",
@@ -212,7 +214,7 @@ const SVBankDetails = ({ t, config, onSelect, userType, formData, editdata, prev
           addressId: "",
           addressLine1: formData?.address?.addressline1,
           addressLine2: formData?.address?.addressline2,
-          addressType: "",
+          addressType: "PERMANENT",
           city: formData?.address?.city?.name,
           cityCode: formData?.address?.city?.code,
           doorNo: "",
@@ -221,14 +223,14 @@ const SVBankDetails = ({ t, config, onSelect, userType, formData, editdata, prev
           locality: formData?.address?.locality?.i18nKey,
           localityCode: formData?.address?.locality?.code,
           pincode: formData?.address?.pincode,
-          streetName: "",
+          streetName: formData?.address?.streetName ?? "",
           vendorId: ""
         },
         { // sending correspondence address here
           addressId: "",
           addressLine1: formData?.correspondenceAddress?.caddressline1,
           addressLine2: formData?.correspondenceAddress?.caddressline2,
-          addressType: "",
+          addressType: "CORRESPONDENCE",
           city: formData?.correspondenceAddress?.ccity?.name,
           cityCode: formData?.correspondenceAddress?.ccity?.code,
           doorNo: "",
@@ -237,7 +239,7 @@ const SVBankDetails = ({ t, config, onSelect, userType, formData, editdata, prev
           locality: formData?.correspondenceAddress?.clocality?.i18nKey,
           localityCode: formData?.correspondenceAddress?.clocality?.code,
           pincode: formData?.correspondenceAddress?.cpincode,
-          streetName: "",
+          streetName: formData?.correspondenceAddress?.cstreetName ?? "",
           vendorId: "",
           isAddressSame: formData?.correspondenceAddress?.isAddressSame
         }
@@ -347,10 +349,10 @@ const SVBankDetails = ({ t, config, onSelect, userType, formData, editdata, prev
       return;
     }
     onSelect(config.key, { ...formData.bankdetails, ...bankDetails }, false);
-    window.location.href.includes("edit") ? null : handleSaveasDraft();
+    if (!config.inAccordion && !window.location.href.includes("edit")) handleSaveasDraft();
   };
 
-  const inputStyles = { width: user.type === "EMPLOYEE" ? "50%" : null };
+  const inputStyles = { width: !config.inAccordion && user.type === "EMPLOYEE" ? "50%" : null };
 
   return (
     <React.Fragment>
@@ -360,35 +362,38 @@ const SVBankDetails = ({ t, config, onSelect, userType, formData, editdata, prev
         config={config}
         onSelect={goNext}
         onSkip={() => onSelect()}
+        isDisabled={config.inAccordion && bankDetails.accountNumber !== bankDetails.confirmAccountNumber}
         t={t}
       >
-        {[
-          { label: "SV_ACCOUNT_NUMBER", field: "accountNumber", maxLength: 16, regex: /\D/g },
-          { label: "SV_CONFIRM_ACCOUNT_NUMBER", field: "confirmAccountNumber", maxLength: 16, regex: /\D/g },
-          { label: "SV_IFSC_CODE", field: "ifscCode", maxLength: 11, regex: /[^a-zA-Z0-9]/g },
-          { label: "SV_BANK_NAME", field: "bankName", disabled: true },
-          { label: "SV_BANK_BRANCH_NAME", field: "bankBranchName", disabled: true },
-          { label: "SV_ACCOUNT_HOLDER_NAME", field: "accountHolderName", regex: /[^a-zA-Z\s]/g },
-        ].map(({ label, field, maxLength, regex, disabled }) => (
-          <div key={field}>
-            <CardLabel>
-              {t(label)}
-            </CardLabel>
-            <TextInput
-              t={t}
-              type="text"
-              name={field}
-              value={bankDetails[field]}
-              placeholder={t(`Enter ${label}`)}
-              onChange={(e) => handleInputChange(field, e.target.value, maxLength, regex)}
-              style={inputStyles}
-              disabled={disabled || false}
-              {...(field === "accountHolderName"
-                ? { pattern: "^[a-zA-Z ]+$", title: t("SV_INVALID_ACCOUNT_HOLDER_NAME") }
-                : { pattern: maxLength === 11 ? "[a-zA-Z0-9]{11}" : "[0-9]{8,16}", title: t(`SV_INVALID_${label}`) })}
-            />
-          </div>
-        ))}
+        <div className="sv-booking-fields">
+          {[
+            { label: "SV_ACCOUNT_NUMBER", field: "accountNumber", maxLength: 16, regex: /\D/g },
+            { label: "SV_CONFIRM_ACCOUNT_NUMBER", field: "confirmAccountNumber", maxLength: 16, regex: /\D/g },
+            { label: "SV_IFSC_CODE", field: "ifscCode", maxLength: 11, regex: /[^a-zA-Z0-9]/g },
+            { label: "SV_BANK_NAME", field: "bankName", disabled: true },
+            { label: "SV_BANK_BRANCH_NAME", field: "bankBranchName", disabled: true },
+            { label: "SV_ACCOUNT_HOLDER_NAME", field: "accountHolderName", regex: /[^a-zA-Z\s]/g },
+          ].map(({ label, field, maxLength, regex, disabled }) => (
+            <div key={field}>
+              <CardLabel>
+                {t(label)}
+              </CardLabel>
+              <TextInput
+                t={t}
+                type="text"
+                name={field}
+                value={bankDetails[field]}
+                placeholder={t(`Enter ${label}`)}
+                onChange={(e) => handleInputChange(field, e.target.value, maxLength, regex)}
+                style={inputStyles}
+                disabled={disabled || false}
+                {...(field === "accountHolderName"
+                  ? { pattern: "^[a-zA-Z ]+$", title: t("SV_INVALID_ACCOUNT_HOLDER_NAME") }
+                  : { pattern: maxLength === 11 ? "[a-zA-Z0-9]{11}" : "[0-9]{8,16}", title: t(`SV_INVALID_${label}`) })}
+              />
+            </div>
+          ))}
+        </div>
       </FormStep>
       {showToast && (
         <Toast

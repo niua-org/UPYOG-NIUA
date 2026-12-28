@@ -19,9 +19,10 @@ public class StreetVendingQueryBuilder {
 			+ "sv.terms_and_condition as svTermsAndCondition, sv.createdby as svCreatedBy, sv.lastmodifiedby as svLastModifiedBy, "
 			+ "sv.createdtime as svCreatedTime, sv.lastmodifiedtime as svLastModifiedTime, "
 			+ "sv.expire_flag as svExpireFlag, sv.renewal_status as svRenewalStatus, sv.validity_date as svValidityDate, "
-			+ "sv.old_application_no as svOldApplicationNo, sv.vendor_payment_frequency as svPayFrequency ";
+			+ "sv.old_application_no as svOldApplicationNo, sv.vendor_payment_frequency as svPayFrequency, "
+			+ "sv.vendor_uuid as svVendorUuid, sv.permanent_address_id as svPermanentAddressId, sv.correspondence_address_id as svCorrespondenceAddressId, sv.additional_info as svAdditionalInfo ";
 
-	private static final String VENDOR_SELECT_QUERY = " ,vendor.id as vendorId, vendor.application_id as vendorApplicationId, vendor.vendor_id as vendorVendorId, "
+	private static final String VENDOR_SELECT_QUERY = " ,vendor.id as vendorId, vendor.application_id as vendorApplicationId, vendor.vendor_user_uuid as vendorVendorId, "
 			+ "vendor.name as vendorName, vendor.father_name as vendorFatherName, vendor.date_of_birth as vendorDateOfBirth, "
 			+ "vendor.email_id as vendorEmailId, vendor.mobile_no as vendorMobileNo, vendor.gender as vendorGender,  "
 			+ "vendor.relationship_type as vendorRelationshipType, vendor.user_category as vendorusercategory, vendor.special_category as vendorspecialcategory, "
@@ -51,7 +52,7 @@ public class StreetVendingQueryBuilder {
 
 	private static final String FROM_TABLES = " FROM eg_sv_street_vending_detail sv "
 			+ "LEFT JOIN eg_sv_vendor_detail vendor ON sv.application_id = vendor.application_id "
-			+ "LEFT JOIN eg_sv_address_detail address ON vendor.id = address.vendor_id "
+			+ "LEFT JOIN eg_sv_address_detail_archive address ON vendor.id = address.vendor_id "
 			+ "LEFT JOIN eg_sv_document_detail doc ON sv.application_id = doc.application_id "
 			+ "LEFT JOIN eg_sv_bank_detail bank ON sv.application_id = bank.application_id "
 			+ "LEFT JOIN eg_sv_operation_time_detail opTime ON sv.application_id = opTime.application_id "
@@ -59,9 +60,9 @@ public class StreetVendingQueryBuilder {
 
 	private static final String ORDER_BY_CREATED_TIME = " ORDER BY sv.createdtime DESC ";
 
-	private static final String APPLICATIONS_COUNT = "SELECT count(sv.application_id) "
+	private static final String APPLICATIONS_COUNT = "SELECT count(DISTINCT sv.application_id) "
 			+ " FROM eg_sv_street_vending_detail sv "
-			+ " join eg_sv_vendor_detail vendor on sv.application_id = vendor.application_id  \n";
+			+ " LEFT JOIN eg_sv_vendor_detail vendor on sv.application_id = vendor.application_id  \n";
 
 	public String getStreetVendingSearchQuery(StreetVendingSearchCriteria criteria, List<Object> preparedStmtList) {
 		StringBuilder query = buildBaseQuery(criteria);
@@ -101,7 +102,6 @@ public class StreetVendingQueryBuilder {
 		appendMobileNumberFilter(criteria, query, preparedStmtList);
 		appendVendingTypeFilter(criteria, query, preparedStmtList);
 		appendVendingZoneFilter(criteria, query, preparedStmtList);
-		appendCreatedByFilter(criteria, query, preparedStmtList);
 		appendValidityDateFilter(criteria, query, preparedStmtList);
 		appendVendorPaymentFrequencyFilter(criteria, query, preparedStmtList);
 		appendCertificateNoFilter(criteria, query, preparedStmtList);
@@ -168,8 +168,8 @@ public class StreetVendingQueryBuilder {
 			List<Object> preparedStmtList) {
 		if (!ObjectUtils.isEmpty(criteria.getCreatedBy())) {
 			addClauseIfRequired(query, preparedStmtList);
-			query.append(" sv.createdby = ? ");
-			preparedStmtList.add(criteria.getToDate());
+			query.append(" sv.vendor_uuid IN (").append(createQuery(criteria.getCreatedBy())).append(") ");
+			addToPreparedStatement(preparedStmtList, criteria.getCreatedBy());
 		}
 	}
 

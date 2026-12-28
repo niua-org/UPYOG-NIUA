@@ -343,7 +343,7 @@ const TLSelectOwnerDetails = ({
             paddingTop: "20px",
             marginTop: "10px",
             borderColor: "#f3f3f3",
-            background: "#FAFAFA"
+            background: "var(--grey-light)"
           } : {}}>
                 <CardLabel className="">{`${t("TL_NEW_OWNER_DETAILS_NAME_LABEL")}`}<span className="check-page-link-button"> *</span></CardLabel>
                 {typeOfOwner === "MULTIOWNER" && <LinkButton label={<div>
@@ -359,7 +359,7 @@ const TLSelectOwnerDetails = ({
               }
             })} className="tl-select-owner-details-input" />}
                 <TextInput style={typeOfOwner === "MULTIOWNER" ? {
-              background: "#FAFAFA"
+              background: "var(--grey-light)"
             } : {}} t={t} type={"text"} isMandatory={false} optionKey="i18nKey" name="name" value={field.name} onChange={e => handleTextInputField(index, e, "name")} ValidationRequired={true}
             //disable={isUpdateProperty || isEditProperty}
             {...{
@@ -380,7 +380,7 @@ const TLSelectOwnerDetails = ({
                     +91
                   </span>
                   <TextInput style={typeOfOwner === "MULTIOWNER" ? {
-                background: "#FAFAFA",
+                background: "var(--grey-light)",
                 maxWidth: "500px"
               } : {
                 maxWidth: "500px"
@@ -397,7 +397,7 @@ const TLSelectOwnerDetails = ({
                 </div>
                 <CardLabel>{`${t("TL_NEW_OWNER_DETAILS_GUARDIAN_LABEL")}`}<span className="check-page-link-button"> *</span></CardLabel>
                 <TextInput style={typeOfOwner === "MULTIOWNER" ? {
-              background: "#FAFAFA"
+              background: "var(--grey-light)"
             } : {}} t={t} type={"text"} isMandatory={false} name="fatherOrHusbandName" value={field.fatherOrHusbandName} onChange={e => handleTextInputField(index, e, "fatherOrHusbandName")} ValidationRequired={true}
             //disable={isUpdateProperty || isEditProperty}
             {...{
@@ -429,7 +429,7 @@ const TLSelectOwnerDetails = ({
             </div>;
       })}
         {typeOfOwner === "MULTIOWNER" && <div>
-            {/* <hr color="#d6d5d4" className="break-line"></hr> */}
+            {/* <hr color="var(--border)" className="break-line"></hr> */}
             <div className="tl-select-owner-details-flex-3">
               <button type="button" onClick={() => dispatch({
             type: "ADD_NEW_OWNER"

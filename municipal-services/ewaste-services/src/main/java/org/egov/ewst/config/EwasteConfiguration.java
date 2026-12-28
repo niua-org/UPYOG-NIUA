@@ -200,6 +200,45 @@ public class EwasteConfiguration {
 	@Value("${upyog.ewaste.service.max.limit}")
 	private Integer maxSearchLimit;
 
+	@Value("${egov.user.context.path}")
+	private String userContextPath;
+
+	@Value("${egov.user.v2.create.path}")
+	private String userCreateEndpoint;
+
+	@Value("${egov.user.address.create.path}")
+	private String userAddressCreateEndpoint;
+
+	@Value("${egov.user.address.search.path}")
+	private String userAddressSearchEndpoint;
+
+	@Value("${ewaste.user.autocreate}")
+	private boolean userAutoCreate;
+
+	@Value("${ewaste.address.autocreate}")
+	private boolean addressAutoCreate;
+
+	@Value("${ewaste.booking.onbehalf.roles}")
+	private String onBehalfRoles;
+
+	@Value("${ewaste.backfill.enabled}")
+	private boolean backfillEnabled;
+
+	@Value("${ewaste.backfill.max.batch.size}")
+	private int backfillMaxBatchSize;
+
+	@Value("${egov.enc.host}")
+	private String encHost;
+
+	@Value("${egov.enc.encrypt.endpoint}")
+	private String encEncryptEndpoint;
+
+	@Value("${egov.enc.decrypt.endpoint}")
+	private String encDecryptEndpoint;
+
+	@Value("${state.level.tenant.id}")
+	private String stateLevelTenantId;
+
 	// Initialize method to set MDMS host and endpoint based on version
 	@PostConstruct
 	public void init() {

@@ -1,9 +1,10 @@
+import { useTranslation } from "react-i18next";
 import React, { useState, useEffect } from 'react';
 import { Modal, CardLabel, CardLabelDesc, CardSubHeader } from "@nudmcdgnpm/digit-ui-react-components";
 
 // Close button component
 const Close = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#FFFFFF">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="var(--white)">
     <path d="M0 0h24v24H0V0z" fill="none" />
     <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12 19 6.41z" />
   </svg>
@@ -52,6 +53,7 @@ const CloseBtn = (props) => {
  * - Includes a close button to hide the modal.
  */
 const ChbCommunityHallDetails = ({ hallId, setShowDetails }) => {
+  const { t } = useTranslation();
   const [selectedHall, setSelectedHall] = useState(null);
   const [showPopup, setShowPopup] = useState(false);
   const stateId = Digit.ULBService.getStateId();
@@ -94,38 +96,38 @@ const ChbCommunityHallDetails = ({ hallId, setShowDetails }) => {
     <div>
       {showPopup && selectedHall && (
         <Modal
-          headerBarMain={<CardSubHeader className="chb-chb-community-hall-details-header">Community Hall Details</CardSubHeader>}
+          headerBarMain={<CardSubHeader className="chb-chb-community-hall-details-header">{t("CHB_COMMUNITY_HALL_DETAILS")}</CardSubHeader>}
           headerBarEnd={<CloseBtn onClick={handleClosePopup} />}
-          popupStyles={{ backgroundColor: "#fff", position: 'relative', width: '90%', maxWidth: '1200px', maxHeight: '90vh', overflowY: 'auto' }}
+          popupStyles={{ backgroundColor: "var(--white)", position: 'relative', width: '90%', maxWidth: '1200px', maxHeight: '90vh', overflowY: 'auto' }}
           children={
             <div className="chb-chb-community-hall-details-container-padding">
               <div className="chb-chb-community-hall-details-flex-container">
                 <div className="chb-chb-community-hall-details-wrapper">
-                  <CardLabel className="chb-chb-cancellation-policy-card">Name</CardLabel>
+                  <CardLabel className="chb-chb-cancellation-policy-card">{t("CHB_HALL_NAME")}</CardLabel>
                   <CardLabelDesc>{selectedHall.name}</CardLabelDesc>
                 </div>
                 <div className="chb-chb-community-hall-details-wrapper">
-                  <CardLabel className="chb-chb-cancellation-policy-card">Geo Location</CardLabel>
+                  <CardLabel className="chb-chb-cancellation-policy-card">{t("CHB_HALL_GEO_LOCATION")}</CardLabel>
                   <CardLabelDesc>{selectedHall.geoLocation}</CardLabelDesc>
                 </div>
                 <div className="chb-chb-community-hall-details-wrapper">
-                  <CardLabel className="chb-chb-cancellation-policy-card">Address</CardLabel>
+                  <CardLabel className="chb-chb-cancellation-policy-card">{t("CHB_HALL_ADDRESS")}</CardLabel>
                   <CardLabelDesc>{selectedHall.address}</CardLabelDesc>
                 </div>
                 <div className="chb-chb-community-hall-details-wrapper">
-                  <CardLabel className="chb-chb-cancellation-policy-card">Contact Details</CardLabel>
+                  <CardLabel className="chb-chb-cancellation-policy-card">{t("CHB_HALL_CONTACT_DETAILS")}</CardLabel>
                   <CardLabelDesc>{selectedHall.contactDetails}</CardLabelDesc>
                 </div>
                 <div className="chb-chb-community-hall-details-wrapper">
-                  <CardLabel className="chb-chb-cancellation-policy-card">Description</CardLabel>
+                  <CardLabel className="chb-chb-cancellation-policy-card">{t("CHB_HALL_DESCRIPTION")}</CardLabel>
                   <CardLabelDesc>{selectedHall.hallDescription}</CardLabelDesc>
                 </div>
                 <div className="chb-chb-community-hall-details-wrapper">
-                  <CardLabel className="chb-chb-cancellation-policy-card">Type</CardLabel>
+                  <CardLabel className="chb-chb-cancellation-policy-card">{t("CHB_HALL_TYPE")}</CardLabel>
                   <CardLabelDesc>{selectedHall.type}</CardLabelDesc>
                 </div>
               </div>
-              <CardLabel className="chb-chb-community-hall-details-card">Terms and Conditions</CardLabel>
+              <CardLabel className="chb-chb-community-hall-details-card">{t("CHB_HALL_TERMS_AND_CONDITIONS")}</CardLabel>
               <CardLabelDesc>
                 <ul>{renderList(selectedHall.termsAndCondition)}</ul>
               </CardLabelDesc>
@@ -151,7 +153,7 @@ const ChbCommunityHallDetails = ({ hallId, setShowDetails }) => {
           isDisabled={false}
           hideSubmit={true}  // Ensure submit is hidden
           popupModuleMianStyles={{ padding: "10px" }}
-          headerBarMainStyle={{ position: "sticky",top: 0,backgroundColor: "#f5f5f5" }}
+          headerBarMainStyle={{ position: "sticky",top: 0,backgroundColor: "var(--neutral-100)" }}
           isOBPSFlow={false}
           popupModuleActionBarStyles={{ display: 'none' }}  // Hide Action Bar
           isOpen={showPopup}  // Pass isOpen prop
