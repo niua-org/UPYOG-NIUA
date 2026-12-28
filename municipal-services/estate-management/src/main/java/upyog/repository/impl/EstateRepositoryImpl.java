@@ -4,7 +4,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
-import upyog.config.EstateConfiguration;
 import upyog.kafka.Producer;
 import upyog.repository.EstateRepository;
 import upyog.repository.builder.AllotmentQueryBuilder;
@@ -19,11 +18,14 @@ import upyog.web.models.AssetSearchCriteria;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * JDBC and Kafka repository implementation for estate assets and allotments.
+ */
 @Repository
 @Slf4j
 @RequiredArgsConstructor
 public class EstateRepositoryImpl implements EstateRepository {
-    private final EstateConfiguration estateConfiguration;
+
     private final Producer producer;
     private final JdbcTemplate jdbcTemplate;
     private final AssetQueryBuilder assetQueryBuilder;
@@ -33,8 +35,7 @@ public class EstateRepositoryImpl implements EstateRepository {
 
     @Override
     public void save(String topic, Object value) {
-        log.info("Saving data to Kafka topic: {}", topic);
-        log.info("Value to be saved: {}", value);
+        log.info("Publishing event to Kafka topic: {}", topic);
         producer.push(topic, value);
     }
 
@@ -42,13 +43,7 @@ public class EstateRepositoryImpl implements EstateRepository {
     public List<Asset> searchAssets(AssetSearchCriteria criteria) {
         List<Object> preparedStmtList = new ArrayList<>();
         String query = assetQueryBuilder.getAssetSearchQuery(criteria, preparedStmtList);
-        
-        log.info("Executing asset search query: {}", query);
-        log.info("Query parameters: {}", preparedStmtList);
-        
         List<Asset> assets = jdbcTemplate.query(query, preparedStmtList.toArray(), assetRowMapper);
-        
-        log.info("Found {} assets matching the criteria", assets != null ? assets.size() : 0);
         return assets != null ? assets : new ArrayList<>();
     }
 
@@ -56,13 +51,15 @@ public class EstateRepositoryImpl implements EstateRepository {
     public List<Allotment> searchAllotments(AllotmentSearchCriteria criteria) {
         List<Object> preparedStmtList = new ArrayList<>();
         String query = allotmentQueryBuilder.getAllotmentSearchQuery(criteria, preparedStmtList);
-        
-        log.info("Executing allotment search query: {}", query);
-        log.info("Query parameters: {}", preparedStmtList);
-        
         List<Allotment> allotments = jdbcTemplate.query(query, preparedStmtList.toArray(), allotmentRowmapper);
-        
-        log.info("Found {} allotments matching the criteria", allotments != null ? allotments.size() : 0);
         return allotments != null ? allotments : new ArrayList<>();
+    }
+
+    @Override
+    public long countAllotments(AllotmentSearchCriteria criteria) {
+        List<Object> preparedStmtList = new ArrayList<>();
+        String query = allotmentQueryBuilder.getAllotmentCountQuery(criteria, preparedStmtList);
+        Long count = jdbcTemplate.queryForObject(query, preparedStmtList.toArray(), Long.class);
+        return count != null ? count : 0L;
     }
 }

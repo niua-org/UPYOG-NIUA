@@ -4,7 +4,7 @@ import java.util.Objects;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import io.swagger.v3.oas.annotations.media.Schema;
-import java.time.LocalDate;
+import lombok.ToString;
 import java.util.ArrayList;
 import java.util.List;
 import upyog.web.models.Role;
@@ -26,6 +26,7 @@ import lombok.Builder;
 @AllArgsConstructor
 @NoArgsConstructor
 @Builder
+@ToString(of = {"id", "uuid", "userName", "type", "tenantId"})
 public class User   {
         @JsonProperty("tenantId")
           @NotNull
@@ -171,22 +172,17 @@ public class User   {
                 private Long lastModifiedBy = null;
 
         @JsonProperty("createdDate")
-
-          @Valid
-                private LocalDate createdDate = null;
+                private String createdDate = null;
 
         @JsonProperty("lastModifiedDate")
-
-          @Valid
-                private LocalDate lastModifiedDate = null;
+                private String lastModifiedDate = null;
 
         @JsonProperty("dob")
-
-                private Long dob = null;
+                private String dob = null;
 
         @JsonProperty("pwdExpiryDate")
 
-                private Long pwdExpiryDate = null;
+                private String pwdExpiryDate = null;
 
 
         public User addRolesItem(Role rolesItem) {
