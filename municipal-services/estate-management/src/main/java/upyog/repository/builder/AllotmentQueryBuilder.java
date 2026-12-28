@@ -105,6 +105,10 @@ public class AllotmentQueryBuilder {
         }
         List<String> conditions = new ArrayList<>();
 
+        if (StringUtils.hasText(criteria.getAllotmentId())) {
+            conditions.add("allotment_id = ?");
+            preparedStmtList.add(criteria.getAllotmentId());
+        }
         if (StringUtils.hasText(criteria.getTenantId())) {
             conditions.add("tenant_id = ?");
             preparedStmtList.add(criteria.getTenantId());

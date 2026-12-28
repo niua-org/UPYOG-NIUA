@@ -93,7 +93,9 @@ public class EstateServiceImpl implements EstateService {
         }
 
         enrichmentService.enrichAssetRequest(request);
-        estateRepository.save(estateConfiguration.getEstateAssetSaveTopic(), request);
+        AssetRequest kafkaAssetRequest = new AssetRequest(
+                minimizeRequestInfo(request.getRequestInfo()), request.getAssets());
+        estateRepository.save(estateConfiguration.getEstateAssetSaveTopic(), kafkaAssetRequest);
 
         log.info("Asset created successfully. Estate No: {}, Asset ID: {}",
                 asset.getEstateNo(), asset.getAssetId());
@@ -127,7 +129,16 @@ public class EstateServiceImpl implements EstateService {
             );
         }
 
-        // 1. Resolve & authorize userUuid FIRST before enrichment, demand, or Kafka publish
+        // 1. Validate asset existence in DB BEFORE resolving/creating egov-user to avoid orphan users
+        List<Asset> assets = searchAssetByEstateNo(allotment.getAssetNo(), allotment.getTenantId());
+        if (assets.isEmpty()) {
+            throw new CustomException(
+                    ServiceConstants.EstateConstants.INVALID_REQUEST,
+                    "No asset found with estateNo: " + allotment.getAssetNo()
+            );
+        }
+
+        // 2. Resolve & authorize userUuid
         userIdentityResolutionService.resolveAndAuthorize(request.getRequestInfo(), allotment);
 
         // Capture plaintext PII if provided, or hydrate from egov-user for demand creation
@@ -149,7 +160,6 @@ public class EstateServiceImpl implements EstateService {
             allotment.setEmailId(resolvedApplicant.getEmailId());
         }
 
-        // 2. Capture plaintext PII for demand & HTTP response
         String plainName = StringUtils.hasText(allotment.getAlloteeName())
                 ? allotment.getAlloteeName()
                 : (resolvedApplicant != null ? resolvedApplicant.getName() : null);
@@ -163,27 +173,27 @@ public class EstateServiceImpl implements EstateService {
                 ? resolvedApplicant.getAlternateMobileNumber()
                 : allotment.getAlternateMobileNo();
 
-        // 3. Enrich IDs and audit details
-        enrichmentService.enrichAllotmentRequest(request);
+        // 3. Encrypt sensitive fields BEFORE demand/asset publish so encryption failure leaves no side effects
+        encryptSensitiveFields(allotment, plainEmail, plainAltMobile);
+        String encEmail = allotment.getEmailId();
+        String encAltMobile = allotment.getAlternateMobileNo();
 
-        // 4. Validate asset existence in DB and create demand with plaintext payer details
-        List<Asset> assets = searchAssetByEstateNo(allotment.getAssetNo(), allotment.getTenantId());
-        if (assets.isEmpty()) {
-            throw new CustomException(
-                    ServiceConstants.EstateConstants.INVALID_REQUEST,
-                    "No asset found with estateNo: " + allotment.getAssetNo()
-            );
-        }
+        // 4. Enrich IDs and audit details, then create demand with plaintext payer details
+        enrichmentService.enrichAllotmentRequest(request);
+        allotment.setEmailId(plainEmail);
+        allotment.setAlternateMobileNo(plainAltMobile);
         demandService.createDemand(request, true);
 
         // 5. Update corresponding asset allotment status to ALLOTTED
         Asset asset = assets.get(0);
         asset.setAssetAllotmentStatus(ServiceConstants.STATUS_ALLOTTED);
-        AssetRequest assetRequest = new AssetRequest(request.getRequestInfo(), List.of(asset));
+        AssetRequest assetRequest = new AssetRequest(
+                minimizeRequestInfo(request.getRequestInfo()), List.of(asset));
         estateRepository.save(estateConfiguration.getEstateAssetUpdateTopic(), assetRequest);
 
-        // 6. Encrypt sensitive fields, strip plaintext PII, and minimize RequestInfo before publishing to Kafka
-        encryptSensitiveFields(allotment, plainEmail, plainAltMobile);
+        // 6. Restore encrypted fields, strip plaintext PII, and minimize RequestInfo before publishing to Kafka
+        allotment.setEmailId(encEmail);
+        allotment.setAlternateMobileNo(encAltMobile);
         stripPlaintextPii(allotment);
         sanitizeAdditionalDetails(allotment);
         AllotmentRequest kafkaPayload = new AllotmentRequest(
@@ -284,14 +294,23 @@ public class EstateServiceImpl implements EstateService {
         authorizeEmployeeRole(request.getRequestInfo(), ServiceConstants.UNAUTHORIZED_UPDATE);
 
         Allotment incoming = request.getAllotments().get(0);
-        if (incoming == null || (!StringUtils.hasText(incoming.getAllotmentNo())
-                && !StringUtils.hasText(incoming.getAllotmentId()))) {
+        if (incoming == null || !StringUtils.hasText(incoming.getTenantId())) {
+            throw new CustomException(ServiceConstants.EstateConstants.INVALID_TENANT,
+                    "tenantId is required for update");
+        }
+        if (!hasEstateEmployeeRole(request.getRequestInfo().getUserInfo().getRoles(), incoming.getTenantId())) {
+            throw new CustomException(ServiceConstants.UNAUTHORIZED_UPDATE,
+                    "Employee caller is not authorized for tenant " + incoming.getTenantId());
+        }
+        if (!StringUtils.hasText(incoming.getAllotmentNo())
+                && !StringUtils.hasText(incoming.getAllotmentId())) {
             throw new CustomException(ServiceConstants.INVALID_BOOKING_CODE,
                     "allotmentNo or allotmentId is required for update");
         }
 
         AllotmentSearchCriteria lookup = new AllotmentSearchCriteria();
         lookup.setTenantId(incoming.getTenantId());
+        lookup.setAllotmentId(incoming.getAllotmentId());
         lookup.setAllotmentNo(incoming.getAllotmentNo());
         List<Allotment> existingList = estateRepository.searchAllotments(lookup);
         if (CollectionUtils.isEmpty(existingList)) {
@@ -300,23 +319,37 @@ public class EstateServiceImpl implements EstateService {
         }
         Allotment existing = existingList.get(0);
 
-        // Preserve server-owned identity fields from DB record
-        incoming.setAllotmentId(existing.getAllotmentId());
-        incoming.setAllotmentNo(existing.getAllotmentNo());
-        incoming.setTenantId(existing.getTenantId());
-        incoming.setUserUuid(existing.getUserUuid());
-
-        String modifierUuid = request.getRequestInfo().getUserInfo().getUuid();
-        incoming.setAuditDetails(EstateUtil.getAuditDetails(modifierUuid, false));
-
+        // Merge incoming onto existing so omitted fields are never nulled
         String plainName = incoming.getAlloteeName();
         String plainMobile = incoming.getMobileNo();
         String plainEmail = incoming.getEmailId();
         String plainAltMobile = incoming.getAlternateMobileNo();
 
+        if (incoming.getDueDate() == null) {
+            incoming.setDueDate(existing.getDueDate());
+        }
+        if (!StringUtils.hasText(incoming.getStatus())) {
+            incoming.setStatus(existing.getStatus());
+        }
+        if (!StringUtils.hasText(incoming.getAllotmentNo())) {
+            incoming.setAllotmentNo(existing.getAllotmentNo());
+        }
         if (incoming.getAdditionalDetails() == null) {
             incoming.setAdditionalDetails(existing.getAdditionalDetails());
         }
+
+        // Preserve server-owned identity fields and audit creation metadata from DB record
+        incoming.setAllotmentId(existing.getAllotmentId());
+        incoming.setTenantId(existing.getTenantId());
+        incoming.setUserUuid(existing.getUserUuid());
+
+        String modifierUuid = request.getRequestInfo().getUserInfo().getUuid();
+        var updatedAudit = EstateUtil.getAuditDetails(modifierUuid, false);
+        if (existing.getAuditDetails() != null) {
+            updatedAudit.setCreatedBy(existing.getAuditDetails().getCreatedBy());
+            updatedAudit.setCreatedTime(existing.getAuditDetails().getCreatedTime());
+        }
+        incoming.setAuditDetails(updatedAudit);
 
         encryptSensitiveFields(incoming, plainEmail, plainAltMobile);
         if (!StringUtils.hasText(plainEmail)) {
@@ -389,7 +422,9 @@ public class EstateServiceImpl implements EstateService {
         String userUuid = request.getRequestInfo().getUserInfo().getUuid();
         asset.setAuditDetails(EstateUtil.getAuditDetails(userUuid, false));
 
-        estateRepository.save(estateConfiguration.getEstateAssetUpdateTopic(), request);
+        AssetRequest kafkaAssetRequest = new AssetRequest(
+                minimizeRequestInfo(request.getRequestInfo()), request.getAssets());
+        estateRepository.save(estateConfiguration.getEstateAssetUpdateTopic(), kafkaAssetRequest);
         return asset;
     }
 
@@ -515,7 +550,8 @@ public class EstateServiceImpl implements EstateService {
      * Batch-hydrates {@code alloteeName} and {@code mobileNo} from {@code egov-user} and batch-decrypts
      * {@code emailId} and {@code alternateMobileNo} from the database columns.
      */
-    private void hydrateProfileAndDecryptPii(RequestInfo requestInfo, List<Allotment> allotments) {
+    @Override
+    public void hydrateProfileAndDecryptPii(RequestInfo requestInfo, List<Allotment> allotments) {
         if (CollectionUtils.isEmpty(allotments)) {
             return;
         }
@@ -591,35 +627,38 @@ public class EstateServiceImpl implements EstateService {
         }
     }
 
+    private static final Set<String> ALLOWED_ADDITIONAL_DETAILS_KEYS =
+            Set.of("note", "remarks", "description", "custom", "existingKey");
+
     /**
-     * Strips PII and reserved encryption keys from {@code additionalDetails} before Kafka persistence.
+     * Allow-lists {@code additionalDetails} to non-PII scalar keys before Kafka persistence.
      */
     private void sanitizeAdditionalDetails(Allotment allotment) {
-        if (!(allotment.getAdditionalDetails() instanceof Map<?, ?> rawMap)) {
+        if (allotment.getAdditionalDetails() == null) {
             return;
         }
-        Map<String, Object> detailsMap = new LinkedHashMap<>();
+        if (!(allotment.getAdditionalDetails() instanceof Map<?, ?> rawMap)) {
+            throw new CustomException(ServiceConstants.EstateConstants.INVALID_REQUEST,
+                    "additionalDetails must be a JSON object");
+        }
+        Map<String, Object> sanitized = new LinkedHashMap<>();
         for (Map.Entry<?, ?> entry : rawMap.entrySet()) {
-            if (entry.getKey() != null) {
-                detailsMap.put(String.valueOf(entry.getKey()), entry.getValue());
+            if (entry.getKey() == null) {
+                continue;
+            }
+            String key = String.valueOf(entry.getKey());
+            if (ALLOWED_ADDITIONAL_DETAILS_KEYS.contains(key) && !(entry.getValue() instanceof Map<?, ?>)) {
+                sanitized.put(key, entry.getValue());
             }
         }
-        detailsMap.remove("encryptedEmailId");
-        detailsMap.remove("encryptedAlternateMobileNumber");
-        detailsMap.remove("emailId");
-        detailsMap.remove("alternateMobileNumber");
-        detailsMap.remove("mobileNo");
-        detailsMap.remove("mobileNumber");
-        detailsMap.remove("alloteeName");
-        detailsMap.remove("name");
-        detailsMap.remove("phone");
-        allotment.setAdditionalDetails(detailsMap);
+        allotment.setAdditionalDetails(sanitized);
     }
 
     /**
      * Returns a minimized {@link RequestInfo} retaining only {@code userInfo.uuid} for Kafka persistence.
      */
-    private RequestInfo minimizeRequestInfo(RequestInfo source) {
+    @Override
+    public RequestInfo minimizeRequestInfo(RequestInfo source) {
         if (source == null) {
             return null;
         }

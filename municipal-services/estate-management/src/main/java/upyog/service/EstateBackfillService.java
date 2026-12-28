@@ -90,14 +90,17 @@ public class EstateBackfillService {
                         failed++;
                         continue;
                     } else if (uuids.size() == 1) {
+                        if (!StringUtils.hasText(row.alloteeName())) {
+                            log.warn("Skipping backfill for allotment {} due to blank legacy name", allotmentId);
+                            failed++;
+                            continue;
+                        }
                         String candidateUuid = uuids.get(0);
-                        if (StringUtils.hasText(row.alloteeName())) {
-                            var profile = userIdentityResolutionService.fetchUserByUuid(requestInfo, candidateUuid);
-                            if (!normalizeName(row.alloteeName()).equals(normalizeName(profile.getName()))) {
-                                log.warn("Skipping backfill for allotment {} due to name mismatch", allotmentId);
-                                failed++;
-                                continue;
-                            }
+                        var profile = userIdentityResolutionService.fetchUserByUuid(requestInfo, candidateUuid);
+                        if (!normalizeName(row.alloteeName()).equals(normalizeName(profile.getName()))) {
+                            log.warn("Skipping backfill for allotment {} due to name mismatch", allotmentId);
+                            failed++;
+                            continue;
                         }
                         userUuid = candidateUuid;
                     } else if (config.isUserAutoCreate()) {

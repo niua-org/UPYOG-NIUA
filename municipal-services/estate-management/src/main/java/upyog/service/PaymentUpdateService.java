@@ -29,6 +29,8 @@ public class PaymentUpdateService {
 
     @Autowired
     private EstateConfiguration config;
+    @Autowired
+    private EstateService estateService;
 
     @Autowired
     private EstateRepository estateRepository;
@@ -113,7 +115,12 @@ public class PaymentUpdateService {
                         allotment.setAuditDetails(upyog.util.EstateUtil.getAuditDetails(userUuid, false));
                     }
                     
-                    AllotmentRequest allotmentRequest = new AllotmentRequest(paymentRequest.getRequestInfo(), List.of(allotment));
+                    allotment.setAlloteeName(null);
+                    allotment.setMobileNo(null);
+                    allotment.setEmailId(null);
+                    allotment.setAlternateMobileNo(null);
+                    AllotmentRequest allotmentRequest = new AllotmentRequest(
+                            estateService.minimizeRequestInfo(paymentRequest.getRequestInfo()), List.of(allotment));
                     estateRepository.save(config.getEstateAllotmentUpdateTopic(), allotmentRequest);
                     log.info("Updated Allotment status to PAID for allotmentNo: {}", consumerCode);
                 }

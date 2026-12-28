@@ -71,4 +71,21 @@ public interface EstateService {
      * @return the updated {@link Asset}
      */
     Asset updateAsset(@Valid AssetRequest request);
+
+    /**
+     * Batch-hydrates {@code alloteeName}/{@code mobileNo} from {@code egov-user} and batch-decrypts
+     * {@code emailId}/{@code alternateMobileNo} on the given allotments.
+     *
+     * @param requestInfo the request info
+     * @param allotments  the allotments to enrich
+     */
+    void hydrateProfileAndDecryptPii(org.egov.common.contract.request.RequestInfo requestInfo, java.util.List<Allotment> allotments);
+
+    /**
+     * Returns a minimized {@link org.egov.common.contract.request.RequestInfo} retaining only {@code userInfo.uuid}.
+     *
+     * @param source the source request info
+     * @return minimized request info
+     */
+    org.egov.common.contract.request.RequestInfo minimizeRequestInfo(org.egov.common.contract.request.RequestInfo source);
 }

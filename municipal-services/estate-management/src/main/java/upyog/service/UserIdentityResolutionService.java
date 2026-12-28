@@ -213,7 +213,12 @@ public class UserIdentityResolutionService {
                         "Citizen cannot create allotment for another userUuid");
             }
             User profile = fetchUserByUuid(requestInfo, callerUuid);
-            verifyProfileMatchesInput(profile, allotment.getAlloteeName(), allotment.getMobileNo());
+            if (!ServiceConstants.CITIZEN.equalsIgnoreCase(profile.getType())
+                    || !Boolean.TRUE.equals(profile.getActive())) {
+                throw new CustomException(ServiceConstants.INVALID_USER_UUID,
+                        "Citizen caller profile is inactive or invalid");
+            }
+            verifyProfileMatchesInput(profile, allotment.getAlloteeName(), allotment.getMobileNo(), allotment.getEmailId());
             return callerUuid;
         }
 
@@ -224,7 +229,7 @@ public class UserIdentityResolutionService {
                 throw new CustomException(ServiceConstants.INVALID_USER_UUID,
                         "Supplied userUuid must belong to an active CITIZEN user");
             }
-            verifyProfileMatchesInput(profile, allotment.getAlloteeName(), allotment.getMobileNo());
+            verifyProfileMatchesInput(profile, allotment.getAlloteeName(), allotment.getMobileNo(), allotment.getEmailId());
             return requestedUuid;
         }
 
@@ -274,9 +279,9 @@ public class UserIdentityResolutionService {
     }
 
     /**
-     * Verifies that any caller-supplied name or mobile number matches the resolved {@code egov-user} profile.
+     * Verifies that any caller-supplied name, mobile number, or email matches the resolved {@code egov-user} profile.
      */
-    private void verifyProfileMatchesInput(User profile, String suppliedName, String suppliedMobile) {
+    private void verifyProfileMatchesInput(User profile, String suppliedName, String suppliedMobile, String suppliedEmail) {
         if (StringUtils.hasText(suppliedName)
                 && !normalizeName(suppliedName).equals(normalizeName(profile.getName()))) {
             throw new CustomException(ServiceConstants.USER_NAME_MISMATCH,
@@ -286,6 +291,11 @@ public class UserIdentityResolutionService {
                 && !suppliedMobile.trim().equals(profile.getMobileNumber())) {
             throw new CustomException(ServiceConstants.INVALID_APPLICANT,
                     "Supplied mobileNumber does not match the egov-user profile");
+        }
+        if (StringUtils.hasText(suppliedEmail) && StringUtils.hasText(profile.getEmailId())
+                && !suppliedEmail.trim().equalsIgnoreCase(profile.getEmailId().trim())) {
+            throw new CustomException(ServiceConstants.USER_NAME_MISMATCH,
+                    "Supplied emailId does not match the egov-user profile");
         }
     }
 

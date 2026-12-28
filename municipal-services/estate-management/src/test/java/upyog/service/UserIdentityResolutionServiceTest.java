@@ -42,7 +42,7 @@ class UserIdentityResolutionServiceTest {
         config.setUserHost("http://localhost:9598");
         config.setUserSearchEndpoint("/user/_search");
         config.setUserCreateEndpointV2("/user/users/_v2/_createnovalidate");
-        config.setOnBehalfRoles(List.of("EST_CEMP", "ESTATE_ADMIN"));
+        config.setOnBehalfRoles(List.of("EST_CEMP", "SUPERUSER"));
         service = new UserIdentityResolutionService(
                 config, serviceRequestRepository, new ObjectMapper());
     }
@@ -121,6 +121,12 @@ class UserIdentityResolutionServiceTest {
         assertThatThrownBy(() -> service.resolveAndAuthorize(req, allotment))
                 .isInstanceOf(CustomException.class)
                 .hasFieldOrPropertyWithValue("code", ServiceConstants.USER_NAME_MISMATCH);
+
+        org.mockito.ArgumentCaptor<upyog.web.models.user.UserSearchRequestV2> searchCaptor =
+                org.mockito.ArgumentCaptor.forClass(upyog.web.models.user.UserSearchRequestV2.class);
+        org.mockito.Mockito.verify(serviceRequestRepository, org.mockito.Mockito.times(1))
+                .fetchResult(any(StringBuilder.class), searchCaptor.capture());
+        assertThat(searchCaptor.getValue().getName()).isNull();
     }
 
     @Test
@@ -176,7 +182,8 @@ class UserIdentityResolutionServiceTest {
 
         when(serviceRequestRepository.fetchResult(any(StringBuilder.class), any()))
                 .thenReturn(Map.of("user", List.of(
-                        Map.of("uuid", "cit-1", "name", "Ramesh", "mobileNumber", "9999999999"))));
+                        Map.of("uuid", "cit-1", "name", "Ramesh", "mobileNumber", "9999999999",
+                                "type", "CITIZEN", "active", true))));
 
         assertThatThrownBy(() -> service.resolveAndAuthorize(req, allotment))
                 .isInstanceOf(CustomException.class)

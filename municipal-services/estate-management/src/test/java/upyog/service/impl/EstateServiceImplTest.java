@@ -64,7 +64,7 @@ class EstateServiceImplTest {
         estateConfiguration.setEstateAllotmentUpdateTopic("update-allotment-details");
         estateConfiguration.setEstateAssetUpdateTopic("update-asset-details");
         estateConfiguration.setStateLevelTenantId("pg");
-        estateConfiguration.setOnBehalfRoles(List.of("EST_CEMP", "ESTATE_ADMIN"));
+        estateConfiguration.setOnBehalfRoles(List.of("EST_CEMP", "SUPERUSER"));
         estateService = new EstateServiceImpl(
                 enrichmentService, estateRepository, userIdentityResolutionService,
                 encryptionService, estateConfiguration, assetService, demandService);
@@ -97,8 +97,8 @@ class EstateServiceImplTest {
         allotment.setAlternateMobileNo("8888888888");
         allotment.setAdditionalDetails(Map.of(
                 "encryptedEmailId", "spoofed",
-                "emailId", "leak@example.com",
-                "mobileNumber", "9999999999",
+                "EmailId", "case-variant@example.com",
+                "nested", Map.of("mobile", "9999999999"),
                 "note", "keep"));
 
         doAnswer(inv -> {
@@ -132,7 +132,7 @@ class EstateServiceImplTest {
         @SuppressWarnings("unchecked")
         Map<String, Object> publishedDetails = (Map<String, Object>) published.getAllotments().get(0).getAdditionalDetails();
         assertThat(publishedDetails)
-                .doesNotContainKeys("encryptedEmailId", "emailId", "mobileNumber")
+                .doesNotContainKeys("encryptedEmailId", "EmailId", "nested")
                 .containsEntry("note", "keep");
     }
 
@@ -147,6 +147,49 @@ class EstateServiceImplTest {
         assertThatThrownBy(() -> estateService.createAllotment(request))
                 .isInstanceOf(CustomException.class)
                 .hasFieldOrPropertyWithValue("code", ServiceConstants.EstateConstants.INVALID_REQUEST);
+    }
+
+    @Test
+    void createAllotment_unknownEstateNo_doesNotCreateUser() {
+        RequestInfo req = RequestInfo.builder()
+                .userInfo(User.builder().uuid("cit-1").type("CITIZEN")
+                        .roles(List.of(Role.builder().code("CITIZEN").build())).build())
+                .build();
+        Allotment allotment = new Allotment();
+        allotment.setTenantId("pg.citya");
+        allotment.setAssetNo("UNKNOWN-EST");
+        allotment.setAgreementStartDate(LocalDate.now().plusDays(1));
+
+        when(estateRepository.searchAssets(any())).thenReturn(List.of());
+
+        assertThatThrownBy(() -> estateService.createAllotment(new AllotmentRequest(req, List.of(allotment))))
+                .isInstanceOf(CustomException.class)
+                .hasFieldOrPropertyWithValue("code", ServiceConstants.EstateConstants.INVALID_REQUEST);
+
+        verify(userIdentityResolutionService, never()).resolveAndAuthorize(any(), any());
+    }
+
+    @Test
+    void createAllotment_encryptionFailure_doesNotCreateDemandOrUpdateAsset() {
+        RequestInfo req = RequestInfo.builder()
+                .userInfo(User.builder().uuid("cit-1").type("CITIZEN")
+                        .roles(List.of(Role.builder().code("CITIZEN").build())).build())
+                .build();
+        Allotment allotment = new Allotment();
+        allotment.setTenantId("pg.citya");
+        allotment.setAssetNo("EST-1");
+        allotment.setAgreementStartDate(LocalDate.now().plusDays(1));
+        allotment.setEmailId("alice@example.com");
+
+        when(estateRepository.searchAssets(any())).thenReturn(List.of(new Asset()));
+        when(encryptionService.encryptBatch(any())).thenThrow(new CustomException("ENCRYPTION_ERROR", "enc down"));
+
+        assertThatThrownBy(() -> estateService.createAllotment(new AllotmentRequest(req, List.of(allotment))))
+                .isInstanceOf(CustomException.class)
+                .hasFieldOrPropertyWithValue("code", "ENCRYPTION_ERROR");
+
+        verify(demandService, never()).createDemand(any(), eq(true));
+        verify(estateRepository, never()).save(eq("update-asset-details"), any());
     }
 
     @Test
@@ -329,10 +372,10 @@ class EstateServiceImplTest {
     }
 
     @Test
-    void updateAllotment_preservesServerOwnedFields() {
+    void updateAllotment_preservesServerOwnedFieldsAndAudit() {
         RequestInfo req = RequestInfo.builder()
                 .userInfo(User.builder().uuid("emp-1").type("EMPLOYEE")
-                        .roles(List.of(Role.builder().code("EST_CEMP").build())).build())
+                        .roles(List.of(Role.builder().code("EST_CEMP").tenantId("pg.citya").build())).build())
                 .build();
 
         Allotment existing = new Allotment();
@@ -340,12 +383,14 @@ class EstateServiceImplTest {
         existing.setAllotmentNo("AL-NO-1");
         existing.setTenantId("pg.citya");
         existing.setUserUuid("cit-1");
+        existing.setStatus("PENDING_FOR_PAYMENT");
         existing.setAdditionalDetails(Map.of("existingKey", "keep"));
+        existing.setAuditDetails(org.egov.common.contract.models.AuditDetails.builder()
+                .createdBy("creator-1").createdTime(1000L).build());
 
         Allotment incoming = new Allotment();
-        incoming.setAllotmentNo("AL-NO-1");
-        incoming.setTenantId("pg.cityb");
-        incoming.setUserUuid("spoofed-uuid");
+        incoming.setAllotmentId("AL-1");
+        incoming.setTenantId("pg.citya");
         incoming.setEmailId("new@example.com");
 
         when(estateRepository.searchAllotments(any())).thenReturn(List.of(existing));
@@ -356,8 +401,12 @@ class EstateServiceImplTest {
             Allotment saved = reqArg.getAllotments().get(0);
             assertThat(saved.getTenantId()).isEqualTo("pg.citya");
             assertThat(saved.getUserUuid()).isEqualTo("cit-1");
+            assertThat(saved.getAllotmentNo()).isEqualTo("AL-NO-1");
+            assertThat(saved.getStatus()).isEqualTo("PENDING_FOR_PAYMENT");
             assertThat(saved.getEmailId()).isEqualTo("12345|enc-new");
             assertThat(saved.getAdditionalDetails()).isEqualTo(Map.of("existingKey", "keep"));
+            assertThat(saved.getAuditDetails().getCreatedBy()).isEqualTo("creator-1");
+            assertThat(saved.getAuditDetails().getCreatedTime()).isEqualTo(1000L);
             return null;
         }).when(estateRepository).save(eq("update-allotment-details"), any(AllotmentRequest.class));
 
@@ -367,6 +416,35 @@ class EstateServiceImplTest {
         assertThat(response.getAllotments().get(0).getAllotmentId()).isEqualTo("AL-1");
         assertThat(response.getAllotments().get(0).getEmailId()).isEqualTo("new@example.com");
         verify(userIdentityResolutionService, never()).resolveAndAuthorize(any(), any());
+    }
+
+    @Test
+    void updateAllotment_crossTenantEmployee_throwsUnauthorizedUpdate() {
+        RequestInfo req = RequestInfo.builder()
+                .userInfo(User.builder().uuid("emp-1").type("EMPLOYEE")
+                        .roles(List.of(Role.builder().code("EST_CEMP").tenantId("pg.cityb").build())).build())
+                .build();
+
+        Allotment incoming = new Allotment();
+        incoming.setAllotmentId("AL-1");
+        incoming.setTenantId("pg.citya");
+
+        assertThatThrownBy(() -> estateService.updateAllotment(new AllotmentRequest(req, List.of(incoming))))
+                .isInstanceOf(CustomException.class)
+                .hasFieldOrPropertyWithValue("code", ServiceConstants.UNAUTHORIZED_UPDATE);
+    }
+
+    @Test
+    void updateAllotment_multipleAllotments_throwsInvalidApplication() {
+        RequestInfo req = RequestInfo.builder()
+                .userInfo(User.builder().uuid("emp-1").type("EMPLOYEE")
+                        .roles(List.of(Role.builder().code("EST_CEMP").tenantId("pg.citya").build())).build())
+                .build();
+        AllotmentRequest request = new AllotmentRequest(req, List.of(new Allotment(), new Allotment()));
+
+        assertThatThrownBy(() -> estateService.updateAllotment(request))
+                .isInstanceOf(CustomException.class)
+                .hasFieldOrPropertyWithValue("code", ServiceConstants.INVALID_APPLICATION);
     }
 
     @Test

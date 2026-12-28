@@ -16,6 +16,7 @@ import java.util.List;
 @ToString(of = {"tenantId", "assetNo", "allotmentNo", "status", "limit", "offset"})
 public class AllotmentSearchCriteria {
 
+    private String allotmentId;
     private String assetNo;
     private String allotmentNo;
     private String alloteeName;
