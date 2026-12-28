@@ -279,6 +279,8 @@ public class DemandService {
             Allotment updatePayload = new Allotment();
             updatePayload.setAllotmentId(allotment.getAllotmentId());
             updatePayload.setAllotmentNo(allotment.getAllotmentNo());
+            updatePayload.setTenantId(allotment.getTenantId());
+            updatePayload.setUserUuid(allotment.getUserUuid());
             updatePayload.setDueDate(periodTo);
             updatePayload.setStatus(ServiceConstants.STATUS_PENDING_FOR_PAYMENT);
             updatePayload.setAuditDetails(updatedAudit);
