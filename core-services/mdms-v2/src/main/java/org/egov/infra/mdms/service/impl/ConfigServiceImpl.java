@@ -436,7 +436,13 @@ public class ConfigServiceImpl implements ConfigService {
      * @return explicit port or the default for the scheme
      */
     private int effectivePort(URI uri) {
-        return uri.getPort() != -1 ? uri.getPort() : "https".equalsIgnoreCase(uri.getScheme()) ? 443 : 80;
+        String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
+        int defaultPort = switch (scheme) {
+            case "https" -> 443;
+            case "http" -> 80;
+            default -> throw new IllegalArgumentException("Unsupported scheme: " + uri.getScheme());
+        };
+        return uri.getPort() != -1 ? uri.getPort() : defaultPort;
     }
 
     /**
@@ -446,7 +452,7 @@ public class ConfigServiceImpl implements ConfigService {
      * @return whether the host is localhost or its IPv4 loopback alias
      */
     private boolean isLoopbackHost(String host) {
-        return "localhost".equalsIgnoreCase(host) || "127.0.0.1".equals(host);
+        return LOOPBACK_HOST.equalsIgnoreCase(host) || IPV4_LOOPBACK_HOST.equals(host);
     }
 
     /**

@@ -2,7 +2,6 @@ package org.egov.infra.mdms.controller;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import jakarta.servlet.http.HttpServletRequest;
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.infra.mdms.model.Config;
 import org.egov.infra.mdms.model.ConfigResponse;
@@ -17,12 +16,13 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.RequestHeader;
 
+import java.lang.reflect.Method;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /** Covers configuration controller response, validation, and search behavior. */
@@ -97,7 +97,7 @@ class ConfigControllerTest {
                 null, "pg", "THEME", "PROD", "LOGIN", null, null, null, false, 0, 100, request.getRequestInfo(), null))
                 .thenReturn(List.of(result));
 
-        ResponseEntity<?> response = controller.search(request, mock(HttpServletRequest.class));
+        ResponseEntity<?> response = controller.search(request, null, null);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         ConfigResponse body = (ConfigResponse) response.getBody();
@@ -113,12 +113,11 @@ class ConfigControllerTest {
         ConfigWorkflowRequest request = workflowRequest(criteria, RequestInfo.builder().build());
         request.setOffset(0);
         request.setLimit(5);
-        HttpServletRequest http = mock(HttpServletRequest.class);
-        when(http.getHeader("Origin")).thenReturn("https://niuatt.niua.in");
         when(configService.search("theme-1", "pg", "THEME", null, null, null, null, "PENDING", null,
                 0, 5, request.getRequestInfo(), "https://niuatt.niua.in")).thenReturn(List.of());
 
-        assertThat(controller.search(request, http).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(controller.search(request, "https://niuatt.niua.in", "https://ignored.example").getStatusCode())
+                .isEqualTo(HttpStatus.OK);
     }
 
     /** Verifies Referer is used when the Origin header is absent. */
@@ -128,13 +127,23 @@ class ConfigControllerTest {
         ConfigWorkflowRequest request = workflowRequest(criteria, RequestInfo.builder().build());
         request.setOffset(0);
         request.setLimit(5);
-        HttpServletRequest http = mock(HttpServletRequest.class);
-        when(http.getHeader("Origin")).thenReturn(null);
-        when(http.getHeader("Referer")).thenReturn("https://niuatt.niua.in/upyog-ui/employee");
         when(configService.search("theme-1", "pg", "THEME", null, null, null, null, null, null,
                 0, 5, request.getRequestInfo(), "https://niuatt.niua.in/upyog-ui/employee")).thenReturn(List.of());
 
-        assertThat(controller.search(request, http).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(controller.search(request, null, "https://niuatt.niua.in/upyog-ui/employee").getStatusCode())
+                .isEqualTo(HttpStatus.OK);
+    }
+
+    @Test
+    void search_bindsOptionalOriginAndRefererHeaders() throws NoSuchMethodException {
+        Method search = ConfigController.class.getMethod("search", ConfigWorkflowRequest.class, String.class, String.class);
+
+        RequestHeader origin = (RequestHeader) search.getParameterAnnotations()[1][0];
+        RequestHeader referer = (RequestHeader) search.getParameterAnnotations()[2][0];
+        assertThat(origin.value()).isEqualTo("Origin");
+        assertThat(origin.required()).isFalse();
+        assertThat(referer.value()).isEqualTo("Referer");
+        assertThat(referer.required()).isFalse();
     }
 
 }

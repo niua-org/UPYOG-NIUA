@@ -42,7 +42,7 @@ public class ApplicationConfig {
     private Integer configSearchDefaultLimit;
 
     /** Comma-separated HTTP(S) origins allowed to preview unpublished themes. */
-    @Value("${config.theme.preview.allowed-origins:}")
+    @Value("${config.theme.preview.allowed-origins}")
     private String themePreviewAllowedOrigins;
 
     /** Base URL of egov-user for access-token verification. */

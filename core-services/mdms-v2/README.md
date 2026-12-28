@@ -157,7 +157,7 @@ The backend supports preview searches by exact theme ID. Frontend consumers can
 use `/upyog-ui/employee?themeId=<saved-id>` or the citizen route; the URL handling
 and tab-only preview behavior are frontend responsibilities. The Workbench
 `UPYOG_EMPLOYEE_URL` global config supplies the employee base URL.
-Set `THEME_PREVIEW_ALLOWED_ORIGINS` (comma-separated HTTP(S) origins) in the
+Set `CONFIG_THEME_PREVIEW_ALLOWED_ORIGINS` (comma-separated HTTP(S) origins) in the
 MDMS deployment to override `config.theme.preview.allowed-origins`. The default
 allows `http://localhost` on any port (including `127.0.0.1` and HTTPS), and the
 exact origin `https://niuatt.niua.in`; production is intentionally excluded.

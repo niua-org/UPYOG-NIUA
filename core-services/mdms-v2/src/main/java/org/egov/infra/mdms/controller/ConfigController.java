@@ -13,8 +13,11 @@ import org.egov.infra.mdms.service.ConfigService;
 import org.egov.infra.mdms.constants.ConfigConstants;
 import org.egov.tracer.model.CustomException;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
-import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
@@ -71,13 +74,15 @@ public class ConfigController {
      * The Origin header takes precedence over Referer for preview access checks.
      *
      * @param request search criteria and request metadata
-     * @param servletRequest HTTP request containing the browser origin for previews
+     * @param origin optional browser Origin header
+     * @param referer optional browser Referer header
      * @return paged configuration results
      */
     @PostMapping("/_search")
     public ResponseEntity<?> search(
             @Valid @RequestBody ConfigWorkflowRequest request,
-            HttpServletRequest servletRequest) {
+            @RequestHeader(value = "Origin", required = false) String origin,
+            @RequestHeader(value = "Referer", required = false) String referer) {
         Config criteria = request.getConfig();
         if (criteria == null) {
             throw new CustomException(
@@ -91,8 +96,6 @@ public class ConfigController {
         int limit = request.getLimit() == null
                 ? applicationConfig.getConfigSearchDefaultLimit()
                 : request.getLimit();
-        String origin = servletRequest.getHeader("Origin");
-        String referer = origin == null || origin.isBlank() ? servletRequest.getHeader("Referer") : null;
         List<Config> response = configService.search(
                 criteria.getId(),
                 criteria.getTenantId(),

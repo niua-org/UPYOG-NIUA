@@ -49,6 +49,10 @@ public final class ConfigConstants {
     public static final int DEFAULT_SEARCH_OFFSET = 0;
     /** Default page size for configuration search. */
     public static final int DEFAULT_SEARCH_LIMIT = 100;
+    /** Localhost spelling accepted for preview origins. */
+    public static final String LOOPBACK_HOST = "localhost";
+    /** IPv4 loopback spelling accepted for preview origins. */
+    public static final String IPV4_LOOPBACK_HOST = "127.0.0.1";
 
     /** Error code for invalid configuration state transitions. */
     public static final String CONFIG_STATE_INVALID = "CONFIG_STATE_INVALID";
