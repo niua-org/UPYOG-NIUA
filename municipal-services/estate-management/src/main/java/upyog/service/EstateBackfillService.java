@@ -14,6 +14,7 @@ import upyog.repository.EstateBackfillRepository;
 import upyog.repository.EstateBackfillRepository.BackfillAllotmentRow;
 import upyog.web.models.ApplicantDetail;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
@@ -39,7 +40,7 @@ public class EstateBackfillService {
      * @return remaining allotment count
      */
     public long getRemainingCount(RequestInfo requestInfo, String tenantId) {
-        authorizeSuperuserEmployee(requestInfo);
+        authorizeSuperuserEmployee(requestInfo, tenantId);
         if (!config.isBackfillEnabled()) {
             throw new CustomException(ServiceConstants.BACKFILL_DISABLED, "Backfill is disabled in configuration");
         }
@@ -57,7 +58,7 @@ public class EstateBackfillService {
      */
     public BackfillBatchResult runBackfillBatch(RequestInfo requestInfo, String tenantId,
                                                 String lastId, Integer batchSize) {
-        authorizeSuperuserEmployee(requestInfo);
+        authorizeSuperuserEmployee(requestInfo, tenantId);
         if (!config.isBackfillEnabled()) {
             throw new CustomException(ServiceConstants.BACKFILL_DISABLED, "Backfill is disabled in configuration");
         }
@@ -67,6 +68,7 @@ public class EstateBackfillService {
 
         List<BackfillAllotmentRow> batch = backfillRepository.fetchBatch(tenantId, lastId, effectiveLimit);
         int processed = 0;
+        int skipped = 0;
         int failed = 0;
         String currentLastId = lastId;
         String operatorUuid = requestInfo.getUserInfo().getUuid();
@@ -87,19 +89,19 @@ public class EstateBackfillService {
                             requestInfo, mobileNumber, rowTenantId);
                     if (uuids.size() > 1) {
                         log.warn("Skipping backfill for allotment {} due to multiple user matches for mobile", allotmentId);
-                        failed++;
+                        skipped++;
                         continue;
                     } else if (uuids.size() == 1) {
                         if (!StringUtils.hasText(row.alloteeName())) {
                             log.warn("Skipping backfill for allotment {} due to blank legacy name", allotmentId);
-                            failed++;
+                            skipped++;
                             continue;
                         }
                         String candidateUuid = uuids.get(0);
                         var profile = userIdentityResolutionService.fetchUserByUuid(requestInfo, candidateUuid);
                         if (!normalizeName(row.alloteeName()).equals(normalizeName(profile.getName()))) {
                             log.warn("Skipping backfill for allotment {} due to name mismatch", allotmentId);
-                            failed++;
+                            skipped++;
                             continue;
                         }
                         userUuid = candidateUuid;
@@ -115,18 +117,33 @@ public class EstateBackfillService {
                     }
                 }
 
-                if (!Objects.equals(userUuid, row.userUuid()) && StringUtils.hasText(userUuid)) {
-                    String encEmail = StringUtils.hasText(plainEmail) ? encryptionService.encrypt(plainEmail) : null;
-                    String encAltMobile = StringUtils.hasText(plainAltMobile) ? encryptionService.encrypt(plainAltMobile) : null;
+                boolean hasLegacyPii = row.alloteeName() != null || row.mobileNumber() != null;
+                if (StringUtils.hasText(userUuid) && (!Objects.equals(userUuid, row.userUuid()) || hasLegacyPii)) {
+                    List<String> toEncrypt = new ArrayList<>(2);
+                    boolean hasEmail = StringUtils.hasText(plainEmail);
+                    boolean hasAlt = StringUtils.hasText(plainAltMobile);
+                    if (hasEmail) {
+                        toEncrypt.add(plainEmail);
+                    }
+                    if (hasAlt) {
+                        toEncrypt.add(plainAltMobile);
+                    }
+                    List<String> encrypted = toEncrypt.isEmpty()
+                            ? Collections.emptyList()
+                            : encryptionService.encryptBatch(toEncrypt);
+                    int idx = 0;
+                    String encEmail = hasEmail ? encrypted.get(idx++) : null;
+                    String encAltMobile = hasAlt ? encrypted.get(idx) : null;
                     int updated = backfillRepository.updateUserProfile(
-                            allotmentId, userUuid, encEmail, encAltMobile, operatorUuid, System.currentTimeMillis());
+                            allotmentId, userUuid, encEmail, encAltMobile, operatorUuid,
+                            System.currentTimeMillis(), row.lastModifiedTime());
                     if (updated > 0) {
                         processed++;
                     } else {
-                        failed++;
+                        skipped++;
                     }
                 } else {
-                    failed++;
+                    skipped++;
                 }
             } catch (Exception e) {
                 log.error("Backfill failed for allotment {}: {}", allotmentId, e.getMessage());
@@ -135,7 +152,7 @@ public class EstateBackfillService {
         }
 
         long remaining = backfillRepository.getRemainingCount(tenantId);
-        return new BackfillBatchResult(processed, failed, currentLastId, remaining);
+        return new BackfillBatchResult(processed, skipped, failed, currentLastId, remaining);
     }
 
     /**
@@ -152,6 +169,9 @@ public class EstateBackfillService {
         return decrypted.get(0);
     }
 
+    /**
+     * Checks whether a stored value matches the {@code <keyId>|<ciphertext>} format.
+     */
     private boolean isEncryptedValue(String value) {
         int pipeIdx = value.indexOf('|');
         if (pipeIdx <= 0 || pipeIdx == value.length() - 1) {
@@ -176,21 +196,29 @@ public class EstateBackfillService {
     }
 
     /**
-     * Enforces that backfill and backfill-count callers are {@code EMPLOYEE} users holding the {@code SUPERUSER} role.
+     * Enforces that backfill and backfill-count callers are {@code EMPLOYEE} users holding the {@code SUPERUSER} role
+     * for the target tenant, or at the state level for all-tenant runs.
      */
-    private void authorizeSuperuserEmployee(RequestInfo requestInfo) {
+    private void authorizeSuperuserEmployee(RequestInfo requestInfo, String tenantId) {
         if (requestInfo == null || requestInfo.getUserInfo() == null) {
             throw new CustomException(ServiceConstants.UNAUTHORIZED,
                     "Only authorized superuser employees may run backfill");
         }
         var caller = requestInfo.getUserInfo();
-        boolean hasSuperuserRole = !CollectionUtils.isEmpty(caller.getRoles())
+        String stateTenant = config.getStateLevelTenantId();
+        boolean hasAuthorizedSuperuserRole = !CollectionUtils.isEmpty(caller.getRoles())
                 && caller.getRoles().stream()
                 .filter(Objects::nonNull)
-                .map(Role::getCode)
-                .filter(StringUtils::hasText)
-                .anyMatch(code -> ServiceConstants.SUPERUSER.equalsIgnoreCase(code.trim()));
-        if (!ServiceConstants.EMPLOYEE.equalsIgnoreCase(caller.getType()) || !hasSuperuserRole) {
+                .filter(role -> StringUtils.hasText(role.getCode())
+                        && ServiceConstants.SUPERUSER.equalsIgnoreCase(role.getCode().trim()))
+                .anyMatch(role -> {
+                    if (!StringUtils.hasText(tenantId)) {
+                        return StringUtils.hasText(stateTenant) && stateTenant.equals(role.getTenantId());
+                    }
+                    return tenantId.equals(role.getTenantId())
+                            || (StringUtils.hasText(stateTenant) && stateTenant.equals(role.getTenantId()));
+                });
+        if (!ServiceConstants.EMPLOYEE.equalsIgnoreCase(caller.getType()) || !hasAuthorizedSuperuserRole) {
             throw new CustomException(ServiceConstants.UNAUTHORIZED,
                     "Only authorized superuser employees may run backfill");
         }
@@ -199,6 +227,6 @@ public class EstateBackfillService {
     /**
      * Typed summary returned by a single backfill batch execution.
      */
-    public record BackfillBatchResult(int processed, int failed, String lastId, long remaining) {
+    public record BackfillBatchResult(int processed, int skipped, int failed, String lastId, long remaining) {
     }
 }

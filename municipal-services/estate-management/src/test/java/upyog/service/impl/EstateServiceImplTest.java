@@ -287,7 +287,7 @@ class EstateServiceImplTest {
         AllotmentResponse response = estateService.detailSearchAllotments(new AllotmentSearchRequest(req, criteria));
 
         assertThat(response.getAllotments()).hasSize(1);
-        assertThat(response.getAllotments().get(0).getEmailId()).isEqualTo("12345|c-email");
+        assertThat(response.getAllotments().get(0).getEmailId()).isNull();
     }
 
     @Test
@@ -343,7 +343,7 @@ class EstateServiceImplTest {
 
         assertThatThrownBy(() -> estateService.searchAllotments(new AllotmentSearchRequest(req, criteria)))
                 .isInstanceOf(CustomException.class)
-                .hasFieldOrPropertyWithValue("code", ServiceConstants.UNAUTHORIZED_SEARCH);
+                .hasFieldOrPropertyWithValue("code", ServiceConstants.EstateConstants.INVALID_REQUEST);
     }
 
     @Test
@@ -416,6 +416,69 @@ class EstateServiceImplTest {
         assertThat(response.getAllotments().get(0).getAllotmentId()).isEqualTo("AL-1");
         assertThat(response.getAllotments().get(0).getEmailId()).isEqualTo("new@example.com");
         verify(userIdentityResolutionService, never()).resolveAndAuthorize(any(), any());
+    }
+
+    @Test
+    void updateAllotment_whenStoredAdditionalDetailsIsObjectNode_preservesWithoutThrowing() {
+        RequestInfo req = RequestInfo.builder()
+                .userInfo(User.builder().uuid("emp-1").type("EMPLOYEE")
+                        .roles(List.of(Role.builder().code("EST_CEMP").tenantId("pg.citya").build())).build())
+                .build();
+
+        com.fasterxml.jackson.databind.node.ObjectNode storedNode =
+                new com.fasterxml.jackson.databind.ObjectMapper().createObjectNode()
+                        .put("note", "keep")
+                        .put("encryptedEmailId", "drop");
+
+        Allotment existing = new Allotment();
+        existing.setAllotmentId("AL-1");
+        existing.setAllotmentNo("AL-NO-1");
+        existing.setTenantId("pg.citya");
+        existing.setUserUuid("cit-1");
+        existing.setStatus("PENDING_FOR_PAYMENT");
+        existing.setAdditionalDetails(storedNode);
+
+        Allotment incoming = new Allotment();
+        incoming.setAllotmentId("AL-1");
+        incoming.setTenantId("pg.citya");
+
+        when(estateRepository.searchAllotments(any())).thenReturn(List.of(existing));
+
+        org.mockito.Mockito.doAnswer(inv -> {
+            AllotmentRequest reqArg = inv.getArgument(1);
+            assertThat(reqArg.getAllotments().get(0).getAdditionalDetails()).isEqualTo(Map.of("note", "keep"));
+            return null;
+        }).when(estateRepository).save(eq("update-allotment-details"), any(AllotmentRequest.class));
+
+        AllotmentResponse response = estateService.updateAllotment(new AllotmentRequest(req, List.of(incoming)));
+
+        verify(estateRepository).save(eq("update-allotment-details"), any(AllotmentRequest.class));
+        assertThat(response.getAllotments().get(0).getAdditionalDetails()).isEqualTo(Map.of("note", "keep"));
+    }
+
+    @Test
+    void createAllotment_invalidAdditionalDetails_failsBeforeDemandOrAssetUpdate() {
+        RequestInfo req = RequestInfo.builder()
+                .userInfo(User.builder().uuid("emp-1").type("EMPLOYEE")
+                        .roles(List.of(Role.builder().code("EST_CEMP").tenantId("pg.citya").build())).build())
+                .build();
+        Allotment allotment = new Allotment();
+        allotment.setAssetNo("EST-1");
+        allotment.setTenantId("pg.citya");
+        allotment.setAlloteeName("Arjun Kapoor");
+        allotment.setMobileNo("9999999999");
+        allotment.setAgreementStartDate(java.time.LocalDate.of(2026, 12, 29));
+        allotment.setAgreementEndDate(java.time.LocalDate.of(2027, 9, 12));
+        allotment.setAdditionalDetails("not-a-json-object");
+
+        when(estateRepository.searchAssets(any())).thenReturn(List.of(new Asset()));
+
+        assertThatThrownBy(() -> estateService.createAllotment(new AllotmentRequest(req, List.of(allotment))))
+                .isInstanceOf(CustomException.class)
+                .hasMessageContaining("additionalDetails must be a JSON object");
+
+        verify(demandService, never()).createDemand(any(), org.mockito.ArgumentMatchers.anyBoolean());
+        verify(estateRepository, never()).save(any(), any());
     }
 
     @Test

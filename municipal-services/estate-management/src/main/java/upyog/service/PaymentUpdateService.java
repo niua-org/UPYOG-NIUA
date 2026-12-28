@@ -20,6 +20,10 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
+/**
+ * Processes billing payment events for estate allotments, updating allotment status,
+ * due dates, and audit details via Kafka without republishing plaintext PII.
+ */
 @Service
 @Slf4j
 public class PaymentUpdateService {

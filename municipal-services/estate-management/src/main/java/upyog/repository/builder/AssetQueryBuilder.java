@@ -68,6 +68,7 @@ public class AssetQueryBuilder {
                 preparedStmtList.addAll(criteria.getLocalityCodes());
             }
 
+            // Intentional exact IN (...) matching (with comma-separated support) for multi-locality MDMS filtering
             List<String> localities = parseCommaSeparated(criteria.getLocality());
             if (!localities.isEmpty()) {
                 conditions.add("locality IN (" + String.join(", ", Collections.nCopies(localities.size(), "?")) + ")");

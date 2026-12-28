@@ -1,7 +1,10 @@
 package upyog.service;
 
 import jakarta.validation.Valid;
+import org.egov.common.contract.request.RequestInfo;
 import upyog.web.models.*;
+
+import java.util.List;
 
 /**
  * Business service contract for managing estate assets and allotments.
@@ -79,13 +82,13 @@ public interface EstateService {
      * @param requestInfo the request info
      * @param allotments  the allotments to enrich
      */
-    void hydrateProfileAndDecryptPii(org.egov.common.contract.request.RequestInfo requestInfo, java.util.List<Allotment> allotments);
+    void hydrateProfileAndDecryptPii(RequestInfo requestInfo, List<Allotment> allotments);
 
     /**
-     * Returns a minimized {@link org.egov.common.contract.request.RequestInfo} retaining only {@code userInfo.uuid}.
+     * Returns a minimized {@link RequestInfo} retaining only {@code userInfo.uuid}.
      *
      * @param source the source request info
      * @return minimized request info
      */
-    org.egov.common.contract.request.RequestInfo minimizeRequestInfo(org.egov.common.contract.request.RequestInfo source);
+    RequestInfo minimizeRequestInfo(RequestInfo source);
 }

@@ -52,7 +52,8 @@ public class UserIdentityResolutionService {
         var caller = requestInfo.getUserInfo();
         String tenantId = allotment.getTenantId();
         boolean isCitizen = ServiceConstants.CITIZEN.equalsIgnoreCase(caller.getType());
-        boolean isOnBehalfEmployee = !isCitizen && hasOnBehalfRole(caller.getRoles());
+        boolean isEmployee = ServiceConstants.EMPLOYEE.equalsIgnoreCase(caller.getType());
+        boolean isOnBehalfEmployee = isEmployee && hasOnBehalfRole(caller.getRoles(), tenantId);
 
         if (!isCitizen && !isOnBehalfEmployee) {
             throw new CustomException(ServiceConstants.UNAUTHORIZED_ROLE,
@@ -185,7 +186,7 @@ public class UserIdentityResolutionService {
                 .user(userToCreate)
                 .build();
 
-        StringBuilder uri = new StringBuilder(config.getUserHost()).append(config.getUserCreateEndpointV2());
+        StringBuilder uri = buildUri(config.getUserHost(), config.getUserCreateEndpointV2());
         Object response = serviceRequestRepository.fetchResult(uri, createRequest);
         UserDetailResponseV2 userResponse = objectMapper.convertValue(response, UserDetailResponseV2.class);
         if (userResponse == null || CollectionUtils.isEmpty(userResponse.getUser())
@@ -236,7 +237,7 @@ public class UserIdentityResolutionService {
         ApplicantDetail applicant = resolveApplicantInput(allotment);
         if (applicant == null || !StringUtils.hasText(applicant.getMobileNumber())) {
             throw new CustomException(ServiceConstants.INVALID_APPLICANT,
-                    "Either userUuid or applicantDetail with mobileNumber is required");
+                    "Either userUuid or alloteeName and mobileNo are required");
         }
 
         List<User> candidates = searchUsersByMobile(requestInfo, applicant.getMobileNumber());
@@ -329,26 +330,38 @@ public class UserIdentityResolutionService {
     }
 
     /**
-     * Checks whether the caller holds any configured on-behalf creation role.
+     * Checks whether the caller holds any configured on-behalf creation role for the target tenant
+     * (or at the state level).
      */
-    private boolean hasOnBehalfRole(List<Role> roles) {
+    private boolean hasOnBehalfRole(List<Role> roles, String tenantId) {
         if (CollectionUtils.isEmpty(roles) || CollectionUtils.isEmpty(config.getOnBehalfRoles())) {
             return false;
         }
-        return roles.stream()
-                .map(Role::getCode)
-                .filter(StringUtils::hasText)
-                .anyMatch(code -> config.getOnBehalfRoles().contains(code));
+        String stateTenant = config.getStateLevelTenantId();
+        return roles.stream().anyMatch(role ->
+                StringUtils.hasText(role.getCode())
+                        && config.getOnBehalfRoles().contains(role.getCode())
+                        && (!StringUtils.hasText(tenantId)
+                            || tenantId.equals(role.getTenantId())
+                            || (StringUtils.hasText(stateTenant) && stateTenant.equals(role.getTenantId()))));
     }
 
     /**
      * Executes a synchronous {@code /user/_search} POST call and converts the response to {@link UserDetailResponseV2}.
      */
     private UserDetailResponseV2 callUserSearch(UserSearchRequestV2 searchRequest) {
-        StringBuilder uri = new StringBuilder(config.getUserHost())
-                .append(config.getUserSearchEndpoint());
+        StringBuilder uri = buildUri(config.getUserHost(), config.getUserSearchEndpoint());
         Object response = serviceRequestRepository.fetchResult(uri, searchRequest);
         return response != null ? objectMapper.convertValue(response, UserDetailResponseV2.class) : null;
+    }
+
+    /**
+     * Joins a base host URL and endpoint path without producing double slashes.
+     */
+    private StringBuilder buildUri(String host, String endpoint) {
+        String normalizedHost = host != null && host.endsWith("/") ? host.substring(0, host.length() - 1) : host;
+        String normalizedEndpoint = endpoint != null && endpoint.startsWith("/") ? endpoint.substring(1) : endpoint;
+        return new StringBuilder(normalizedHost).append('/').append(normalizedEndpoint);
     }
 
     /**

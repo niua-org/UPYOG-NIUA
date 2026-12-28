@@ -203,7 +203,7 @@ serviceMaps:
       fromTopic: update-allotment-details
       isTransaction: true
       queryMaps:
-        - query: UPDATE ug_em_allotment_details SET due_date = TO_DATE(?, 'DD-MM-YYYY'), allotment_no = ?, status = ?, alternate_contact_no = ?, email_id = ?, additional_details = COALESCE(?, additional_details), lastmodifiedby = ?, lastmodifiedtime = ? WHERE allotment_id = ?;
+        - query: UPDATE ug_em_allotment_details SET due_date = TO_DATE(?, 'DD-MM-YYYY'), allotment_no = ?, status = ?, alternate_contact_no = COALESCE(?, alternate_contact_no), email_id = COALESCE(?, email_id), additional_details = COALESCE(?, additional_details), lastmodifiedby = ?, lastmodifiedtime = ? WHERE allotment_id = ?;
           basePath: Allotments.*
           jsonMaps:
             - jsonPath: $.Allotments.*.dueDate

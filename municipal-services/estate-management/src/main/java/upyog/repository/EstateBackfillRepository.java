@@ -49,7 +49,8 @@ public class EstateBackfillRepository {
                 rs.getString("mobile_number"),
                 rs.getString("allotee_name"),
                 rs.getString("email_id"),
-                rs.getString("alternate_contact_no")
+                rs.getString("alternate_contact_no"),
+                rs.getObject("lastmodifiedtime", Long.class)
         ));
     }
 
@@ -66,9 +67,11 @@ public class EstateBackfillRepository {
      * @return number of rows updated (0 if already backfilled concurrently)
      */
     public int updateUserProfile(String allotmentId, String userUuid, String emailId,
-                                 String alternateContactNo, String lastModifiedBy, long lastModifiedTime) {
+                                 String alternateContactNo, String lastModifiedBy, long lastModifiedTime,
+                                 Long expectedLastModifiedTime) {
         return jdbcTemplate.update(queryBuilder.getUpdateProfileQuery(),
-                userUuid, emailId, alternateContactNo, lastModifiedBy, lastModifiedTime, allotmentId);
+                userUuid, emailId, alternateContactNo, lastModifiedBy, lastModifiedTime,
+                allotmentId, expectedLastModifiedTime);
     }
 
     /**
@@ -81,6 +84,12 @@ public class EstateBackfillRepository {
             String mobileNumber,
             String alloteeName,
             String emailId,
-            String alternateContactNo) {
+            String alternateContactNo,
+            Long lastModifiedTime) {
+        public BackfillAllotmentRow(String allotmentId, String tenantId, String userUuid,
+                                    String mobileNumber, String alloteeName,
+                                    String emailId, String alternateContactNo) {
+            this(allotmentId, tenantId, userUuid, mobileNumber, alloteeName, emailId, alternateContactNo, null);
+        }
     }
 }

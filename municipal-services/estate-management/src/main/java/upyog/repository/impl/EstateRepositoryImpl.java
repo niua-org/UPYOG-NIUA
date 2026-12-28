@@ -33,6 +33,7 @@ public class EstateRepositoryImpl implements EstateRepository {
     private final AllotmentQueryBuilder allotmentQueryBuilder;
     private final AllotmentRowmapper allotmentRowmapper;
 
+    /** {@inheritDoc} */
     @Override
     public void save(String topic, Object value) {
         log.info("Publishing event to Kafka topic: {}", topic);
@@ -55,6 +56,7 @@ public class EstateRepositoryImpl implements EstateRepository {
         return allotments != null ? allotments : new ArrayList<>();
     }
 
+    /** {@inheritDoc} */
     @Override
     public long countAllotments(AllotmentSearchCriteria criteria) {
         List<Object> preparedStmtList = new ArrayList<>();

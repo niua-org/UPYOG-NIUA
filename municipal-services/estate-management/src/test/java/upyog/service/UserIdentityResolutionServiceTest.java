@@ -190,10 +190,26 @@ class UserIdentityResolutionServiceTest {
                 .hasFieldOrPropertyWithValue("code", ServiceConstants.INVALID_APPLICANT);
     }
 
+    @Test
+    void resolveAndAuthorize_crossTenantEmployee_throwsUnauthorizedRole() {
+        RequestInfo req = RequestInfo.builder()
+                .userInfo(User.builder().uuid("emp-1").type("EMPLOYEE")
+                        .roles(List.of(Role.builder().code("EST_CEMP").tenantId("pg.cityb").build())).build())
+                .build();
+        Allotment allotment = new Allotment();
+        allotment.setTenantId("pg.citya");
+        allotment.setAlloteeName("Arjun Kapoor");
+        allotment.setMobileNo("9999999999");
+
+        assertThatThrownBy(() -> service.resolveAndAuthorize(req, allotment))
+                .isInstanceOf(CustomException.class)
+                .hasFieldOrPropertyWithValue("code", ServiceConstants.UNAUTHORIZED_ROLE);
+    }
+
     private RequestInfo employeeRequest() {
         return RequestInfo.builder()
                 .userInfo(User.builder().uuid("emp-1").type("EMPLOYEE")
-                        .roles(List.of(Role.builder().code("EST_CEMP").build())).build())
+                        .roles(List.of(Role.builder().code("EST_CEMP").tenantId("pg.citya").build())).build())
                 .build();
     }
 }

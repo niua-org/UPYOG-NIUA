@@ -90,4 +90,22 @@ class AllotmentQueryBuilderH2Test {
         Long count = jdbcTemplate.queryForObject(countQuery, countParams.toArray(), Long.class);
         assertThat(count).isEqualTo(1L);
     }
+
+    @Test
+    void coalesceUpdate_whenEmailAndAltMobileNull_preservesStoredValues() {
+        jdbcTemplate.update("UPDATE ug_em_allotment_details SET email_id = '12345|enc-email', " +
+                "alternate_contact_no = '12345|enc-alt' WHERE allotment_id = 'AL-1'");
+
+        jdbcTemplate.update("UPDATE ug_em_allotment_details SET status = 'PAID', " +
+                "alternate_contact_no = COALESCE(?, alternate_contact_no), " +
+                "email_id = COALESCE(?, email_id) WHERE allotment_id = ?",
+                null, null, "AL-1");
+
+        String email = jdbcTemplate.queryForObject(
+                "SELECT email_id FROM ug_em_allotment_details WHERE allotment_id = 'AL-1'", String.class);
+        String alt = jdbcTemplate.queryForObject(
+                "SELECT alternate_contact_no FROM ug_em_allotment_details WHERE allotment_id = 'AL-1'", String.class);
+        assertThat(email).isEqualTo("12345|enc-email");
+        assertThat(alt).isEqualTo("12345|enc-alt");
+    }
 }

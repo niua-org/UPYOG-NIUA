@@ -19,6 +19,10 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.stream.Collectors;
 
+/**
+ * Scheduled job that evaluates active estate allotments, hydrates citizen contact details
+ * for billing demand generation, and triggers recurring rent demands.
+ */
 @Service
 @RequiredArgsConstructor
 @Slf4j

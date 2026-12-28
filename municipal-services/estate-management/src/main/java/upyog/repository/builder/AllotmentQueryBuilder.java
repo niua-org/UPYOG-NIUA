@@ -126,11 +126,22 @@ public class AllotmentQueryBuilder {
             preparedStmtList.add(criteria.getStatus());
         }
         if (!CollectionUtils.isEmpty(criteria.getUserUuids())) {
-            conditions.add("user_uuid IN (" + createPlaceholders(criteria.getUserUuids().size()) + ")");
-            preparedStmtList.addAll(criteria.getUserUuids());
+            if (StringUtils.hasText(criteria.getMobileNumber())) {
+                // Temporary legacy fallback: include un-backfilled rows matching mobile_number until backfill completes
+                conditions.add("(user_uuid IN (" + createPlaceholders(criteria.getUserUuids().size())
+                        + ") OR ((user_uuid IS NULL OR user_uuid = '') AND mobile_number = ?))");
+                preparedStmtList.addAll(criteria.getUserUuids());
+                preparedStmtList.add(criteria.getMobileNumber());
+            } else {
+                conditions.add("user_uuid IN (" + createPlaceholders(criteria.getUserUuids().size()) + ")");
+                preparedStmtList.addAll(criteria.getUserUuids());
+            }
         } else if (StringUtils.hasText(criteria.getUserUuid())) {
             conditions.add("user_uuid = ?");
             preparedStmtList.add(criteria.getUserUuid());
+        } else if (StringUtils.hasText(criteria.getMobileNumber())) {
+            conditions.add("(user_uuid IS NULL OR user_uuid = '') AND mobile_number = ?");
+            preparedStmtList.add(criteria.getMobileNumber());
         }
         if (StringUtils.hasText(criteria.getCreatedBy())) {
             conditions.add("createdby = ?");

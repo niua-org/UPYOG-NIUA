@@ -47,6 +47,7 @@ class EstateBackfillServiceTest {
     @BeforeEach
     void setUp() {
         config = new EstateConfiguration();
+        config.setStateLevelTenantId("pg");
         config.setBackfillEnabled(true);
         config.setUserAutoCreate(false);
         config.setBackfillMaxBatchSize(100);
@@ -104,16 +105,17 @@ class EstateBackfillServiceTest {
         ramesh.setName("Ramesh");
         when(userIdentityResolutionService.fetchUserByUuid(superuserReq, "uuid-ramesh")).thenReturn(ramesh);
 
-        when(backfillRepository.updateUserProfile(eq("AL-2"), eq("uuid-bob"), any(), any(), eq("su-1"), anyLong()))
+        when(backfillRepository.updateUserProfile(eq("AL-2"), eq("uuid-bob"), any(), any(), eq("su-1"), anyLong(), any()))
                 .thenReturn(1);
         when(backfillRepository.getRemainingCount("pg.citya")).thenReturn(0L);
 
         BackfillBatchResult result = backfillService.runBackfillBatch(superuserReq, "pg.citya", null, 10);
 
         assertThat(result.processed()).isEqualTo(1);
-        assertThat(result.failed()).isEqualTo(2);
+        assertThat(result.skipped()).isEqualTo(2);
+        assertThat(result.failed()).isEqualTo(0);
         assertThat(result.lastId()).isEqualTo("AL-3");
-        verify(backfillRepository, never()).updateUserProfile(eq("AL-3"), any(), any(), any(), any(), anyLong());
+        verify(backfillRepository, never()).updateUserProfile(eq("AL-3"), any(), any(), any(), any(), anyLong(), any());
     }
 
     @Test
@@ -132,8 +134,8 @@ class EstateBackfillServiceTest {
                 eq(superuserReq),
                 argThat((ApplicantDetail d) -> "alice@example.com".equals(d.getEmailId())),
                 eq("pg.citya"))).thenReturn("new-uuid");
-        when(encryptionService.encrypt("alice@example.com")).thenReturn("12345|cipher-email");
-        when(backfillRepository.updateUserProfile(eq("AL-10"), eq("new-uuid"), eq("12345|cipher-email"), any(), eq("su-1"), anyLong()))
+        when(encryptionService.encryptBatch(List.of("alice@example.com"))).thenReturn(List.of("12345|cipher-email"));
+        when(backfillRepository.updateUserProfile(eq("AL-10"), eq("new-uuid"), eq("12345|cipher-email"), any(), eq("su-1"), anyLong(), any()))
                 .thenReturn(1);
         when(backfillRepository.getRemainingCount(null)).thenReturn(0L);
 
@@ -142,10 +144,22 @@ class EstateBackfillServiceTest {
         assertThat(result.processed()).isEqualTo(1);
     }
 
+    @Test
+    void runBackfillBatch_nonStateSuperuserForAllTenants_throwsUnauthorized() {
+        RequestInfo cityaSuperuser = RequestInfo.builder()
+                .userInfo(User.builder().uuid("su-citya").type("EMPLOYEE")
+                        .roles(List.of(Role.builder().code("SUPERUSER").tenantId("pg.citya").build())).build())
+                .build();
+
+        assertThatThrownBy(() -> backfillService.runBackfillBatch(cityaSuperuser, null, null, 10))
+                .isInstanceOf(CustomException.class)
+                .hasFieldOrPropertyWithValue("code", ServiceConstants.UNAUTHORIZED);
+    }
+
     private RequestInfo superuserRequest() {
         return RequestInfo.builder()
                 .userInfo(User.builder().uuid("su-1").type("EMPLOYEE")
-                        .roles(List.of(Role.builder().code("SUPERUSER").build())).build())
+                        .roles(List.of(Role.builder().code("SUPERUSER").tenantId("pg").build())).build())
                 .build();
     }
 }

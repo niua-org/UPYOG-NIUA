@@ -12,6 +12,7 @@ import upyog.web.models.AssetResponse;
 import upyog.web.models.AssetSearchCriteria;
 import upyog.web.models.AssetSearchRequest;
 import upyog.web.models.User;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.egov.common.contract.request.RequestInfo;
@@ -173,7 +174,8 @@ public class EstateServiceImpl implements EstateService {
                 ? resolvedApplicant.getAlternateMobileNumber()
                 : allotment.getAlternateMobileNo();
 
-        // 3. Encrypt sensitive fields BEFORE demand/asset publish so encryption failure leaves no side effects
+        // 3. Validate additionalDetails and encrypt sensitive fields BEFORE demand/asset publish so failures leave no side effects
+        sanitizeAdditionalDetails(allotment);
         encryptSensitiveFields(allotment, plainEmail, plainAltMobile);
         String encEmail = allotment.getEmailId();
         String encAltMobile = allotment.getAlternateMobileNo();
@@ -195,7 +197,6 @@ public class EstateServiceImpl implements EstateService {
         allotment.setEmailId(encEmail);
         allotment.setAlternateMobileNo(encAltMobile);
         stripPlaintextPii(allotment);
-        sanitizeAdditionalDetails(allotment);
         AllotmentRequest kafkaPayload = new AllotmentRequest(
                 minimizeRequestInfo(request.getRequestInfo()), request.getAllotments());
         estateRepository.save(estateConfiguration.getEstateAllotmentSaveTopic(), kafkaPayload);
@@ -223,6 +224,7 @@ public class EstateServiceImpl implements EstateService {
         if (scopedCriteria == null) {
             return AllotmentResponse.builder().allotments(Collections.emptyList()).build();
         }
+        applyPaginationBounds(scopedCriteria);
         List<Allotment> allotments = estateRepository.searchAllotments(scopedCriteria);
         if (CollectionUtils.isEmpty(allotments)) {
             return AllotmentResponse.builder().allotments(Collections.emptyList()).build();
@@ -257,6 +259,7 @@ public class EstateServiceImpl implements EstateService {
         if (scopedCriteria == null) {
             return AllotmentResponse.builder().allotments(Collections.emptyList()).build();
         }
+        applyPaginationBounds(scopedCriteria);
         List<Allotment> allotments = estateRepository.searchAllotments(scopedCriteria);
         enrichAllotmentAssetsIfFiltered(allotments, scopedCriteria);
         hydrateProfileAndDecryptPii(request.getRequestInfo(), allotments);
@@ -304,7 +307,7 @@ public class EstateServiceImpl implements EstateService {
         }
         if (!StringUtils.hasText(incoming.getAllotmentNo())
                 && !StringUtils.hasText(incoming.getAllotmentId())) {
-            throw new CustomException(ServiceConstants.INVALID_BOOKING_CODE,
+            throw new CustomException(ServiceConstants.INVALID_ALLOTMENT_ID,
                     "allotmentNo or allotmentId is required for update");
         }
 
@@ -314,7 +317,7 @@ public class EstateServiceImpl implements EstateService {
         lookup.setAllotmentNo(incoming.getAllotmentNo());
         List<Allotment> existingList = estateRepository.searchAllotments(lookup);
         if (CollectionUtils.isEmpty(existingList)) {
-            throw new CustomException(ServiceConstants.INVALID_BOOKING_CODE,
+            throw new CustomException(ServiceConstants.INVALID_ALLOTMENT_ID,
                     "Allotment not found for update");
         }
         Allotment existing = existingList.get(0);
@@ -328,18 +331,18 @@ public class EstateServiceImpl implements EstateService {
         if (incoming.getDueDate() == null) {
             incoming.setDueDate(existing.getDueDate());
         }
-        if (!StringUtils.hasText(incoming.getStatus())) {
-            incoming.setStatus(existing.getStatus());
+        if (StringUtils.hasText(incoming.getStatus()) && !incoming.getStatus().equals(existing.getStatus())) {
+            throw new CustomException(ServiceConstants.EstateConstants.INVALID_REQUEST,
+                    "Direct status updates are not allowed");
         }
-        if (!StringUtils.hasText(incoming.getAllotmentNo())) {
-            incoming.setAllotmentNo(existing.getAllotmentNo());
-        }
+        incoming.setStatus(existing.getStatus());
         if (incoming.getAdditionalDetails() == null) {
             incoming.setAdditionalDetails(existing.getAdditionalDetails());
         }
 
         // Preserve server-owned identity fields and audit creation metadata from DB record
         incoming.setAllotmentId(existing.getAllotmentId());
+        incoming.setAllotmentNo(existing.getAllotmentNo());
         incoming.setTenantId(existing.getTenantId());
         incoming.setUserUuid(existing.getUserUuid());
 
@@ -451,7 +454,7 @@ public class EstateServiceImpl implements EstateService {
         criteria.setCreatedBy(null);
 
         if (StringUtils.hasText(criteria.getAlloteeName())) {
-            throw new CustomException(ServiceConstants.UNAUTHORIZED_SEARCH,
+            throw new CustomException(ServiceConstants.EstateConstants.INVALID_REQUEST,
                     "Filtering by alloteeName is not supported; use mobileNumber or allotmentNo");
         }
 
@@ -476,6 +479,9 @@ public class EstateServiceImpl implements EstateService {
                         "Citizen callers cannot filter search by mobileNumber");
             }
             criteria.setUserUuids(Collections.singletonList(caller.getUuid()));
+            if (StringUtils.hasText(caller.getMobileNumber())) {
+                criteria.setMobileNumber(caller.getMobileNumber());
+            }
             return criteria;
         }
 
@@ -491,10 +497,9 @@ public class EstateServiceImpl implements EstateService {
         if (StringUtils.hasText(criteria.getMobileNumber())) {
             List<String> matchedUuids = userIdentityResolutionService.searchUserUuidsByMobile(
                     request.getRequestInfo(), criteria.getMobileNumber(), criteria.getTenantId());
-            if (CollectionUtils.isEmpty(matchedUuids)) {
-                return null;
+            if (!CollectionUtils.isEmpty(matchedUuids)) {
+                criteria.setUserUuids(matchedUuids);
             }
-            criteria.setUserUuids(matchedUuids);
         }
 
         return criteria;
@@ -589,12 +594,10 @@ public class EstateServiceImpl implements EstateService {
                 allotment.setAlloteeName(user.getName());
                 allotment.setMobileNo(user.getMobileNumber());
             }
-            if (StringUtils.hasText(allotment.getEmailId())
-                    && decryptedByCiphertext.containsKey(allotment.getEmailId())) {
+            if (isEncryptedValue(allotment.getEmailId())) {
                 allotment.setEmailId(decryptedByCiphertext.get(allotment.getEmailId()));
             }
-            if (StringUtils.hasText(allotment.getAlternateMobileNo())
-                    && decryptedByCiphertext.containsKey(allotment.getAlternateMobileNo())) {
+            if (isEncryptedValue(allotment.getAlternateMobileNo())) {
                 allotment.setAlternateMobileNo(decryptedByCiphertext.get(allotment.getAlternateMobileNo()));
             }
         }
@@ -628,28 +631,46 @@ public class EstateServiceImpl implements EstateService {
     }
 
     private static final Set<String> ALLOWED_ADDITIONAL_DETAILS_KEYS =
-            Set.of("note", "remarks", "description", "custom", "existingKey");
+            Set.of("note", "remarks", "description", "custom", "existingKey", "fileReferenceNumber");
 
     /**
      * Allow-lists {@code additionalDetails} to non-PII scalar keys before Kafka persistence.
      */
     private void sanitizeAdditionalDetails(Allotment allotment) {
-        if (allotment.getAdditionalDetails() == null) {
+        Object details = allotment.getAdditionalDetails();
+        if (details == null) {
             return;
         }
-        if (!(allotment.getAdditionalDetails() instanceof Map<?, ?> rawMap)) {
+        Map<String, Object> sanitized = new LinkedHashMap<>();
+        if (details instanceof Map<?, ?> rawMap) {
+            for (Map.Entry<?, ?> entry : rawMap.entrySet()) {
+                if (entry.getKey() == null) {
+                    continue;
+                }
+                String key = String.valueOf(entry.getKey());
+                if (ALLOWED_ADDITIONAL_DETAILS_KEYS.contains(key) && !(entry.getValue() instanceof Map<?, ?>)) {
+                    sanitized.put(key, entry.getValue());
+                }
+            }
+        } else if (details instanceof ObjectNode objectNode) {
+            objectNode.fields().forEachRemaining(entry -> {
+                String key = entry.getKey();
+                var val = entry.getValue();
+                if (ALLOWED_ADDITIONAL_DETAILS_KEYS.contains(key) && !val.isObject()) {
+                    if (val.isTextual()) {
+                        sanitized.put(key, val.asText());
+                    } else if (val.isNumber()) {
+                        sanitized.put(key, val.numberValue());
+                    } else if (val.isBoolean()) {
+                        sanitized.put(key, val.booleanValue());
+                    } else if (val.isNull()) {
+                        sanitized.put(key, null);
+                    }
+                }
+            });
+        } else {
             throw new CustomException(ServiceConstants.EstateConstants.INVALID_REQUEST,
                     "additionalDetails must be a JSON object");
-        }
-        Map<String, Object> sanitized = new LinkedHashMap<>();
-        for (Map.Entry<?, ?> entry : rawMap.entrySet()) {
-            if (entry.getKey() == null) {
-                continue;
-            }
-            String key = String.valueOf(entry.getKey());
-            if (ALLOWED_ADDITIONAL_DETAILS_KEYS.contains(key) && !(entry.getValue() instanceof Map<?, ?>)) {
-                sanitized.put(key, entry.getValue());
-            }
         }
         allotment.setAdditionalDetails(sanitized);
     }
@@ -820,8 +841,9 @@ public class EstateServiceImpl implements EstateService {
     }
 
     /**
-     * Decrypts ciphertexts in batch, falling back to per-value decryption if the batch call fails
-     * so legacy rows or transient encryption-service outages degrade gracefully without 500 errors.
+     * Decrypts ciphertexts in a single batch call. If the encryption service is unavailable,
+     * logs a warning and returns an empty map so encrypted fields are nulled rather than
+     * exposing ciphertext or issuing per-row fallback calls.
      */
     private Map<String, String> decryptSafely(List<String> ciphertexts) {
         Map<String, String> result = new LinkedHashMap<>();
@@ -833,19 +855,8 @@ public class EstateServiceImpl implements EstateService {
             for (int i = 0; i < ciphertexts.size(); i++) {
                 result.put(ciphertexts.get(i), plaintexts.get(i));
             }
-            return result;
         } catch (Exception e) {
-            log.warn("Batch decryption failed ({}); falling back to per-value decryption", e.getMessage());
-        }
-        for (String ct : ciphertexts) {
-            try {
-                List<String> single = encryptionService.decryptBatch(Collections.singletonList(ct));
-                if (!CollectionUtils.isEmpty(single)) {
-                    result.put(ct, single.get(0));
-                }
-            } catch (Exception ex) {
-                log.warn("Per-value decryption failed; retaining stored value");
-            }
+            log.warn("Batch decryption failed ({}); returning null for encrypted fields", e.getMessage());
         }
         return result;
     }
@@ -853,8 +864,26 @@ public class EstateServiceImpl implements EstateService {
     /**
      * Copies caller-supplied search filters into a new {@link AllotmentSearchCriteria} without user-scoping fields.
      */
+    private static final int DEFAULT_SEARCH_LIMIT = 50;
+    private static final int MAX_SEARCH_LIMIT = 100;
+
+    /**
+     * Applies default and maximum page-size bounds to public search criteria.
+     */
+    private void applyPaginationBounds(AllotmentSearchCriteria criteria) {
+        if (criteria.getLimit() == null || criteria.getLimit() <= 0) {
+            criteria.setLimit(DEFAULT_SEARCH_LIMIT);
+        } else if (criteria.getLimit() > MAX_SEARCH_LIMIT) {
+            criteria.setLimit(MAX_SEARCH_LIMIT);
+        }
+        if (criteria.getOffset() == null || criteria.getOffset() < 0) {
+            criteria.setOffset(0);
+        }
+    }
+
     private AllotmentSearchCriteria copyCriteria(AllotmentSearchCriteria src) {
         AllotmentSearchCriteria copy = new AllotmentSearchCriteria();
+        copy.setAllotmentId(src.getAllotmentId());
         copy.setAssetNo(src.getAssetNo());
         copy.setAllotmentNo(src.getAllotmentNo());
         copy.setAlloteeName(src.getAlloteeName());

@@ -62,7 +62,7 @@ public class EstateEncryptionService {
             encryptionRequests.add(entry);
         }
         Map<String, Object> requestBody = Collections.singletonMap("encryptionRequests", encryptionRequests);
-        StringBuilder uri = new StringBuilder(config.getEncHost()).append(config.getEncEncryptEndpoint());
+        StringBuilder uri = buildUri(config.getEncHost(), config.getEncEncryptEndpoint());
 
         Object response = serviceRequestRepository.fetchResult(uri, requestBody, List.class);
         if (!(response instanceof List<?> responseList) || responseList.size() != plaintexts.size()) {
@@ -90,7 +90,7 @@ public class EstateEncryptionService {
         if (CollectionUtils.isEmpty(ciphertexts)) {
             return Collections.emptyList();
         }
-        StringBuilder uri = new StringBuilder(config.getEncHost()).append(config.getEncDecryptEndpoint());
+        StringBuilder uri = buildUri(config.getEncHost(), config.getEncDecryptEndpoint());
         Object response = serviceRequestRepository.fetchResult(uri, ciphertexts, List.class);
         if (!(response instanceof List<?> responseList) || responseList.size() != ciphertexts.size()) {
             throw new CustomException(ServiceConstants.DECRYPTION_ERROR,
@@ -101,5 +101,14 @@ public class EstateEncryptionService {
             result.add(item != null ? String.valueOf(item) : null);
         }
         return result;
+    }
+
+    /**
+     * Joins a base host URL and endpoint path without producing double slashes.
+     */
+    private StringBuilder buildUri(String host, String endpoint) {
+        String normalizedHost = host != null && host.endsWith("/") ? host.substring(0, host.length() - 1) : host;
+        String normalizedEndpoint = endpoint != null && endpoint.startsWith("/") ? endpoint.substring(1) : endpoint;
+        return new StringBuilder(normalizedHost).append('/').append(normalizedEndpoint);
     }
 }

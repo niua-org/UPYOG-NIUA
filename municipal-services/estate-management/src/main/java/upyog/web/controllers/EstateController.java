@@ -16,6 +16,7 @@ import upyog.util.ResponseInfoFactory;
 import upyog.web.models.AllotmentRequest;
 import upyog.web.models.AllotmentResponse;
 import upyog.web.models.AllotmentSearchRequest;
+import upyog.web.models.CountResponse;
 import upyog.web.models.Asset;
 import upyog.web.models.AssetRequest;
 import upyog.web.models.AssetResponse;
@@ -88,13 +89,17 @@ public class EstateController {
      * Returns the count of allotments matching the search criteria.
      *
      * @param request AllotmentSearchRequest containing search parameters and request metadata
-     * @return ResponseEntity containing {@code count} with HTTP 200 status
+     * @return ResponseEntity containing {@link CountResponse} with HTTP 200 status
      */
     @PostMapping("/allotment/v1/_count")
-    public ResponseEntity<Map<String, Long>> countAllotments(
+    public ResponseEntity<CountResponse> countAllotments(
             @Valid @RequestBody AllotmentSearchRequest request) {
         long count = estateService.countAllotments(request);
-        return ResponseEntity.ok(Collections.singletonMap("count", count));
+        ResponseInfo responseInfo = responseInfoFactory.createResponseInfoFromRequestInfo(request.getRequestInfo(), true);
+        return ResponseEntity.ok(CountResponse.builder()
+                .responseInfo(responseInfo)
+                .count(count)
+                .build());
     }
 
     /**
