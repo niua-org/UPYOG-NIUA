@@ -141,9 +141,8 @@ const SearchApplication = ({ onSearch, type, onClose, searchFields, searchParams
             <div className={"complaint-input-container for-pt " + (!isInboxPage ? "for-search" : "")}>
               {searchFields
                 ?.filter((e) => true)
-                ?.map((input, index) => (
+                ?.map((input) => (
                   <div key={input.name} className="input-fields">
-                    {/* <span className={index === 0 ? "complaint-input" : "mobile-input"}> */}
                     <span className={"mobile-input"}>
                       <Label>{t(input.label) + ` ${input.isMendatory ? "*" : ""}`}</Label>
                       {!input.type ? (
@@ -167,13 +166,13 @@ const SearchApplication = ({ onSearch, type, onClose, searchFields, searchParams
                         />
                       )}
                     </span>
-                    {formState?.dirtyFields?.[input.name] ? (
+                    {formState.dirtyFields[input.name] && formState.errors[input.name]?.message && (
                       <span
                         className="inbox-search-form-error sv-inbox-search-error"
                       >
-                        {formState?.errors?.[input.name]?.message}
+                        {formState.errors[input.name].message}
                       </span>
-                    ) : null}
+                    )}
                   </div>
                 ))}
 
