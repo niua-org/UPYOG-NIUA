@@ -14,26 +14,50 @@ MODEL = "all-mpnet-base-v2"
 
 
 def read_records(items, tenant, master):
-    """Validate inline MDMS records before publishing any part of the new cache."""
+    """Read FAQ rows and module-level Knowledge lists from an MDMS master."""
     if not isinstance(items, list):
         raise ValueError(f"Invalid VoiceBot.{master} response")
+
     records = []
     for item in items:
         if not isinstance(item, dict) or not isinstance(item.get("active"), bool):
             raise ValueError("Expected an MDMS record with a boolean active field")
         if not item["active"]:
             continue
+
+        module = item.get("module", item.get("moduleName", ""))
+        source = item.get("source", f"{master}.json")
+        if not isinstance(module, str) or not isinstance(source, str) or not source.strip():
+            raise ValueError("Invalid MDMS module or source")
+
+        knowledge_items = item.get("Knowledge")
+        if knowledge_items is not None:
+            if not isinstance(knowledge_items, list):
+                raise ValueError("Knowledge must be a list")
+            for knowledge_item in knowledge_items:
+                if isinstance(knowledge_item, str):
+                    knowledge_text = knowledge_item
+                elif isinstance(knowledge_item, dict):
+                    knowledge_text = knowledge_item.get("knowledge")
+                else:
+                    knowledge_text = None
+                if not isinstance(knowledge_text, str) or not knowledge_text.strip():
+                    raise ValueError("Each Knowledge item must contain non-empty text")
+                records.append(dict(question="", answer=knowledge_text.strip(), module=module.strip(),
+                                    source=f"{tenant}/voice-bot/{source}"))
+            continue
+
         answer = item.get("answer")
         question = item.get("question", "")
-        module = item.get("module", "")
-        source = item.get("source", f"{master}.json")
-        if not all(isinstance(value, str) and value.strip() for value in (answer, source)):
-            raise ValueError("Expected inline MDMS records with an answer")
-        if not isinstance(question, str) or not isinstance(module, str):
-            raise ValueError("Invalid MDMS question or module")
+        if not answer and not str(question).strip():
+            answer = item.get("data")
+        if not isinstance(answer, str) or not answer.strip():
+            raise ValueError("Expected an inline MDMS record with answer or data text")
+        if not isinstance(question, str):
+            raise ValueError("Invalid MDMS question")
         records.append(dict(question=question.strip(), answer=answer.strip(), module=module.strip(),
                             source=f"{tenant}/voice-bot/{source}"))
-    # Sort by content so MDMS ordering alone does not rebuild embeddings.
+
     return sorted(records, key=lambda row: json.dumps(row, sort_keys=True, ensure_ascii=False))
 
 

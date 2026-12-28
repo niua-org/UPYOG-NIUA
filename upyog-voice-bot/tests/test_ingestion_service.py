@@ -80,6 +80,14 @@ class TestIngestionService(unittest.TestCase):
         self.rows.clear()
         self.assertEqual(self.start().current.count, 1)
 
+    def test_empty_question_record_can_use_data_field(self):
+        self.masters["FAQ"] = [
+            {"active": True, "question": "", "data": "Trade License information"}
+        ]
+        knowledge = self.start()
+        self.assertEqual(knowledge.current.count, 1)
+        self.assertEqual(knowledge.current._document(0)["answer"], "Trade License information")
+
     def test_all_inactive_records_clear_old_index(self):
         self.start()
         for row in self.rows:
