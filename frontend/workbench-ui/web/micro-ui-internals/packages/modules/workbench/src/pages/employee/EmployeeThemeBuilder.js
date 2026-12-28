@@ -132,90 +132,121 @@ const LiveThemePreviewPanel = React.memo(({ themeExtend, palette }) => {
     const btnInverseBg = themeExtend?.button?.inverse?.background || "#FFFFFF";
     const btnInverseColor = themeExtend?.button?.inverse?.color || "#000000";
 
+    const previewVars = {
+        "--ltp-font-sans": fontFamilySans,
+        "--ltp-weight-regular": fontWeightRegular,
+        "--ltp-weight-medium": fontWeightMedium,
+        "--ltp-weight-bold": fontWeightBold,
+        "--ltp-primary-main": primaryMain,
+        "--ltp-secondary": secondaryColor,
+        "--ltp-text-primary": textPrimary,
+        "--ltp-text-secondary": textSecondary,
+        "--ltp-link-normal": linkNormal,
+        "--ltp-border-color": borderColor,
+        "--ltp-input-border": inputBorderColor,
+        "--ltp-focus": focusColor,
+        "--ltp-error": errorColor,
+        "--ltp-success": successColor,
+        "--ltp-primary-gradient": primaryGradient,
+        "--ltp-secondary-gradient": secondaryGradient,
+        "--ltp-radius-md": borderRadiusMd,
+        "--ltp-border-width-sm": borderWidthSm,
+        "--ltp-shadow-md": boxShadowMd,
+        "--ltp-shadow-lg": boxShadowLg,
+        "--ltp-btn-primary-bg": btnPrimaryBg,
+        "--ltp-btn-primary-color": btnPrimaryColor,
+        "--ltp-btn-secondary-bg": btnSecondaryBg,
+        "--ltp-btn-secondary-color": btnSecondaryColor,
+        "--ltp-btn-tertiary-bg": btnTertiaryBg,
+        "--ltp-btn-tertiary-color": btnTertiaryColor,
+        "--ltp-btn-inverse-bg": btnInverseBg,
+        "--ltp-btn-inverse-color": btnInverseColor,
+    };
+
     return (
-        <div className="live-theme-preview-wrapper" style={{ fontFamily: fontFamilySans }}>
+        <div className="live-theme-preview-wrapper" style={previewVars}>
             {/* Simulated Header */}
-            <div className="preview-nav-header" style={{ background: secondaryColor }}>
+            <div className="preview-nav-header">
                 <div className="brand-section">
-                    <div className="brand-icon-box" style={{ background: primaryMain }}>
+                    <div className="brand-icon-box">
                         U
                     </div>
-                    <span className="brand-name" style={{ fontWeight: fontWeightBold }}>{t("WBH_PREVIEW_BRAND_NAME")}</span>
+                    <span className="brand-name">{t("WBH_PREVIEW_BRAND_NAME")}</span>
                 </div>
-                <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                    <span className="portal-tag" style={{ background: "rgba(255,255,255,0.15)", padding: "3px 10px", borderRadius: "12px" }}>
+                <div className="preview-header-status">
+                    <span className="portal-tag">
                         {t("WBH_PREVIEW_LIVE_UI")}
                     </span>
-                    <span style={{ width: "8px", height: "8px", borderRadius: "50%", background: successColor }} />
+                    <span className="preview-status-dot" />
                 </div>
             </div>
 
             {/* Simulated Hero Banner */}
-            <div className="preview-hero-banner" style={{ background: primaryGradient }}>
-                <h3 className="hero-title" style={{ fontWeight: fontWeightBold }}>
+            <div className="preview-hero-banner">
+                <h3 className="hero-title">
                     {t("WBH_PREVIEW_HERO_TITLE")}
                 </h3>
-                <p className="hero-subtitle" style={{ fontWeight: fontWeightRegular }}>
+                <p className="hero-subtitle">
                     {t("WBH_PREVIEW_HERO_SUBTITLE")}
                 </p>
             </div>
 
             <div className="preview-content-body">
                 {/* Buttons Preview Card */}
-                <div className="preview-card-block" style={{ borderRadius: borderRadiusMd, border: `${borderWidthSm} solid ${borderColor}`, boxShadow: boxShadowMd }}>
-                    <h4 className="card-block-title" style={{ fontWeight: fontWeightBold, color: textPrimary }}>
+                <div className="preview-card-block">
+                    <h4 className="card-block-title">
                         {t("WBH_PREVIEW_BUTTON_ACTIONS")}
                     </h4>
                     <div className="buttons-flex-row">
-                        <button className="preview-action-btn" style={{ background: btnPrimaryBg, color: btnPrimaryColor, borderRadius: borderRadiusMd, fontWeight: fontWeightMedium }}>
+                        <button className="preview-action-btn btn-primary">
                             {t("WBH_PREVIEW_BTN_PRIMARY")}
                         </button>
-                        <button className="preview-action-btn" style={{ background: btnSecondaryBg, color: btnSecondaryColor, borderRadius: borderRadiusMd, fontWeight: fontWeightMedium }}>
+                        <button className="preview-action-btn btn-secondary">
                             {t("WBH_PREVIEW_BTN_SECONDARY")}
                         </button>
-                        <button className="preview-action-btn" style={{ background: btnTertiaryBg, color: btnTertiaryColor, borderRadius: borderRadiusMd, fontWeight: fontWeightMedium }}>
+                        <button className="preview-action-btn btn-tertiary">
                             {t("WBH_PREVIEW_BTN_TERTIARY")}
                         </button>
-                        <button className="preview-action-btn" style={{ background: btnInverseBg, color: btnInverseColor, border: `1px solid ${borderColor}`, borderRadius: borderRadiusMd, fontWeight: fontWeightMedium }}>
+                        <button className="preview-action-btn btn-inverse">
                             {t("WBH_PREVIEW_BTN_INVERSE")}
                         </button>
                     </div>
                 </div>
 
                 {/* Form Controls & Badges */}
-                <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-                    <div className="preview-card-block" style={{ borderRadius: borderRadiusMd, border: `${borderWidthSm} solid ${borderColor}`, boxShadow: boxShadowMd }}>
-                        <h4 style={{ margin: "0 0 8px 0", fontSize: "12.5px", fontWeight: fontWeightBold, color: textPrimary }}>
+                <div className="preview-controls-stack">
+                    <div className="preview-card-block">
+                        <h4 className="card-block-title card-block-title--sm">
                             {t("WBH_PREVIEW_INPUTS_TITLE")}
                         </h4>
-                        <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+                        <div className="preview-inputs-stack">
                             <input
                                 type="text"
                                 value={t("WBH_PREVIEW_STANDARD_FIELD")}
                                 readOnly
-                                style={{ padding: "7px 10px", borderRadius: "6px", border: `1px solid ${inputBorderColor}`, fontSize: "12px", color: textPrimary, width: "100%", boxSizing: "border-box" }}
+                                className="preview-sample-input"
                             />
                             <input
                                 type="text"
                                 value={t("WBH_PREVIEW_FOCUSED_FIELD")}
                                 readOnly
-                                style={{ padding: "7px 10px", borderRadius: "6px", border: `1.5px solid ${focusColor}`, boxShadow: `0 0 0 3px ${focusColor}22`, fontSize: "12px", color: textPrimary, width: "100%", boxSizing: "border-box" }}
+                                className="preview-sample-input is-focused"
                             />
                         </div>
                     </div>
 
-                    <div className="preview-card-block" style={{ borderRadius: borderRadiusMd, border: `${borderWidthSm} solid ${borderColor}`, boxShadow: boxShadowMd }}>
-                        <h4 style={{ margin: "0 0 8px 0", fontSize: "12.5px", fontWeight: fontWeightBold, color: textPrimary }}>
+                    <div className="preview-card-block">
+                        <h4 className="card-block-title card-block-title--sm">
                             {t("WBH_PREVIEW_STATUS_BADGES")}
                         </h4>
-                        <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", alignItems: "center" }}>
-                            <span style={{ background: `${successColor}15`, color: successColor, border: `1px solid ${successColor}40`, padding: "3px 8px", borderRadius: "10px", fontSize: "11px", fontWeight: fontWeightBold }}>
+                        <div className="preview-badges-row">
+                            <span className="preview-status-pill pill-success">
                                 {t("WBH_PREVIEW_STATUS_SUCCESS")}
                             </span>
-                            <span style={{ background: `${errorColor}15`, color: errorColor, border: `1px solid ${errorColor}40`, padding: "3px 8px", borderRadius: "10px", fontSize: "11px", fontWeight: fontWeightBold }}>
+                            <span className="preview-status-pill pill-error">
                                 {t("WBH_PREVIEW_STATUS_ERROR")}
                             </span>
-                            <span style={{ background: `${focusColor}15`, color: focusColor, border: `1px solid ${focusColor}40`, padding: "3px 8px", borderRadius: "10px", fontSize: "11px", fontWeight: fontWeightBold }}>
+                            <span className="preview-status-pill pill-active">
                                 {t("WBH_PREVIEW_STATUS_ACTIVE")}
                             </span>
                         </div>
@@ -223,14 +254,14 @@ const LiveThemePreviewPanel = React.memo(({ themeExtend, palette }) => {
                 </div>
 
                 {/* Typography & Link */}
-                <div className="preview-card-block" style={{ borderRadius: borderRadiusMd, border: `${borderWidthSm} solid ${borderColor}`, boxShadow: boxShadowLg }}>
-                    <h4 style={{ margin: "0 0 4px 0", fontSize: "14px", fontWeight: fontWeightBold, color: textPrimary }}>
+                <div className="preview-card-block preview-card-block--lg">
+                    <h4 className="card-block-title card-block-title--lg">
                         {t("WBH_PREVIEW_TYPOGRAPHY_TITLE")}
                     </h4>
-                    <p style={{ margin: "0 0 8px 0", fontSize: "12px", color: textSecondary, fontWeight: fontWeightRegular }}>
-                        {t("WBH_PREVIEW_BODY_SAMPLE")} <a href="#preview" onClick={(e) => e.preventDefault()} style={{ color: linkNormal, fontWeight: fontWeightMedium, textDecoration: "underline" }}>{t("WBH_PREVIEW_INTERACTIVE_LINK")}</a>.
+                    <p className="preview-body-copy">
+                        {t("WBH_PREVIEW_BODY_SAMPLE")} <a href="#preview" onClick={(e) => e.preventDefault()}>{t("WBH_PREVIEW_INTERACTIVE_LINK")}</a>.
                     </p>
-                    <div style={{ background: secondaryGradient, height: "6px", borderRadius: "3px" }} />
+                    <div className="preview-gradient-divider" />
                 </div>
             </div>
         </div>
