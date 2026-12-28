@@ -89,8 +89,6 @@ class CommunityHallBookingServiceImplBookingFlowTest {
 
 		lenient().doNothing().when(hallBookingValidator).validateCreate(any(), any(),any());
 		lenient().doNothing().when(enrichmentService).enrichCreateBookingRequest(any());
-		when(encryptionService.encryptObject(any(VenueBookingRequest.class)))
-				.thenReturn(request.getVenueBookingApplication());
 		when(demandService.createDemand(request, true)).thenReturn(Collections.emptyList());
 
 		var result = bookingService.createBooking(request);
@@ -101,7 +99,7 @@ class CommunityHallBookingServiceImplBookingFlowTest {
 	}
 
 	@Test
-	@DisplayName("Given citizen role When getBookingDetails Then search criteria includes createdBy filter")
+	@DisplayName("Given citizen role When getBookingDetails Then search criteria scopes by userUuid")
 	void getBookingDetails_citizenScope() {
 		var criteria = VenueBookingSearchCriteria.builder().bookingNo("CHB-1").build();
 		lenient().doNothing().when(hallBookingValidator).validateSearch(eq(citizenRequest), any());
@@ -112,6 +110,7 @@ class CommunityHallBookingServiceImplBookingFlowTest {
 
 		var captor = ArgumentCaptor.forClass(VenueBookingSearchCriteria.class);
 		verify(bookingRepository).getBookingDetails(captor.capture());
-		assertThat(captor.getValue().getCreatedBy()).containsExactly("citizen-uuid-99");
+		assertThat(captor.getValue().getUserUuid()).isEqualTo("citizen-uuid-99");
+		assertThat(captor.getValue().getCreatedBy()).isNull();
 	}
 }

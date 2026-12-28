@@ -1,4 +1,8 @@
-import React from "react";
+/**
+ * @fileoverview Defines the WT application routes and component wiring.
+ * @module wt/pages/citizen/Create/index
+ */
+import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
 import { Navigate, Route, Routes, useLocation, useMatch } from "react-router-dom";
@@ -7,11 +11,19 @@ import { Timeline } from "@nudmcdgnpm/digit-ui-react-components";
 import { treePruningPayload, waterTankerPayload, mobileToiletPayload } from "../../../utils";
 
 
+/**
+ * Defines the WT application routes and component wiring.
+ * @returns {JSX.Element} The rendered WT module UI.
+ */
 const WTCreate = () => {
   const queryClient = useQueryClient();
   const { t } = useTranslation();
   const { pathname } = useLocation();
   const navigate = Digit.Hooks.useCustomNavigate();
+  const stateId = Digit.ULBService.getStateId();
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const userInfo = Digit.UserService.getUser()?.info || {};
+  const isCitizenUser = userInfo.type === "CITIZEN";
 
   let config = [];
   const tenantId = Digit.ULBService.getCitizenCurrentTenant(true) || Digit.ULBService.getCurrentTenantId();
@@ -118,82 +130,63 @@ const WTCreate = () => {
     queryClient.invalidateQueries("WT_Create");
   };
 
-  const handleSubmit = async () => {
-    if (params?.serviceType?.serviceType?.code === "WT") {
-      const formdata = waterTankerPayload(params);
-      formdata.waterTankerBookingDetail.tenantId = tenantId;
-            
-          wtMutation.mutate(formdata, {
-            onSuccess: (response) => {
-              clearSession();
-              navigate("wt-acknowledgement", {
-                state: {
-                  data: response,
-                  isSuccess: true,
-                },
-              });
-            },
-        
-            onError: (error) => {
-              navigate("wt-acknowledgement", {
-                state: {
-                  data: null,
-                  isSuccess: false,
-                  error:error
-                },
-              });
-            },
-          });
-    }
-    if (params?.serviceType?.serviceType?.code === "MobileToilet") {
-      const formdata = mobileToiletPayload(params);
-      formdata.mobileToiletBookingDetail.tenantId = tenantId;
-          mtMutation.mutate(formdata, {
-            onSuccess: (response) => {
-              clearSession();
-              navigate("mt-acknowledgement", {
-                state: {
-                  data: response,
-                  isSuccess: true,
-                },
-              });
-            },
-        
-            onError: (error) => {
-              navigate("mt-acknowledgement", {
-                state: {
-                  data: null,
-                  isSuccess: false,
-                  error:error
-                },
-              });
-            },
-          });
-    }
-    if (params?.serviceType?.serviceType?.code === "TREE_PRUNING") {
-         const formdata = treePruningPayload(params);
-         formdata.treePruningBookingDetail.tenantId = tenantId;  
-          tpMutation.mutate(formdata, {
-            onSuccess: (response) => {
-              clearSession();
-              navigate("tp-acknowledgement", {
-                state: {
-                  data: response,
-                  isSuccess: true,
-                },
-              });
-            },
-        
-            onError: (error) => {
-              navigate("tp-acknowledgement", {
-                state: {
-                  data: null,
-                  isSuccess: false,
-                  error:error
-                },
-              });
-            },
-          });
+  const handleSubmit = async ({ updateProfileConsent = false } = {}) => {
+    if (isSubmitting) return;
+    setIsSubmitting(true);
+
+    try {
+      let shouldIncludeApplicant = !updateProfileConsent;
+      if (updateProfileConsent) {
+        await Digit.UserService.updateUser(
+          {
+            ...userInfo,
+            name: params?.owner?.applicantName,
+            mobileNumber: params?.owner?.mobileNumber,
+            emailId: params?.owner?.emailId,
+            alternateMobileNumber: params?.owner?.alternateNumber,
+          },
+          stateId
+        );
+      }
+
+      const currentUser = Digit.UserService.getUser()?.info;
+      const requestParams = {
+        ...params,
+        userUuid: currentUser?.type === "CITIZEN" ? currentUser.uuid : params?.userUuid,
+      };
+
+      const serviceType = params?.serviceType?.serviceType?.code;
+      const mutationConfig = (acknowledgementPath) => ({
+        onSuccess: (response) => {
+          setIsSubmitting(false);
+          clearSession();
+          navigate(acknowledgementPath, { state: { data: response, isSuccess: true } });
+        },
+        onError: (error) => {
+          setIsSubmitting(false);
+          navigate(acknowledgementPath, { state: { data: null, isSuccess: false, error } });
+        },
+      });
+
+      if (serviceType === "WT") {
+        const formdata = waterTankerPayload(requestParams, { includeApplicant: shouldIncludeApplicant });
+        formdata.waterTankerBookingDetail.tenantId = tenantId;
+        wtMutation.mutate(formdata, mutationConfig("wt-acknowledgement"));
+      } else if (serviceType === "MobileToilet") {
+        const formdata = mobileToiletPayload(requestParams, { includeApplicant: shouldIncludeApplicant });
+        formdata.mobileToiletBookingDetail.tenantId = tenantId;
+        mtMutation.mutate(formdata, mutationConfig("mt-acknowledgement"));
+      } else if (serviceType === "TREE_PRUNING") {
+        const formdata = treePruningPayload(requestParams, { includeApplicant: shouldIncludeApplicant });
+        formdata.treePruningBookingDetail.tenantId = tenantId;
+        tpMutation.mutate(formdata, mutationConfig("tp-acknowledgement"));
+      } else {
+        throw new Error(`Unsupported Request Service type: ${serviceType || "unknown"}`);
+      }
+    } catch (error) {
+      setIsSubmitting(false);
+      console.error("Request Service submission failed", error);
+      throw error;
     }
   };
 
@@ -232,17 +225,17 @@ const WTCreate = () => {
       <Timeline config={config} />
       <Routes>
         {config.map((routeObj, index) => {
-          const { component, texts, inputs, key, additionaFields } = routeObj;
+          const { component, texts, inputs, key, additionaFields, disableFields } = routeObj;
           const Component = typeof component === "string" ? Digit.ComponentRegistryService.getComponent(component) : component;
           return (
             <Route
               path={`${routeObj.route}`}
               key={index}
-              element={<Component config={{ texts, inputs, key, additionaFields }} onSelect={handleSelect} t={t} formData={params} />}
+              element={<Component config={{ texts, inputs, key, additionaFields }} disableFields={isCitizenUser ? disableFields : undefined} addressData={component === "UserAddressDetails" ? params?.address : undefined} onSelect={handleSelect} t={t} formData={params} />}
             />
           );
         })}
-        <Route path="check/*" element={<CheckPage onSubmit={handleSubmit} value={params} />} />
+        <Route path="check/*" element={<CheckPage onSubmit={handleSubmit} value={params} isSubmitting={isSubmitting} />} />
         <Route path="wt-acknowledgement/*" element={<WTAcknowledgement />} />
         <Route path="mt-acknowledgement/*" element={<MTAcknowledgement />} />
         <Route path="tp-acknowledgement/*" element={<TPAcknowledgement />} />
