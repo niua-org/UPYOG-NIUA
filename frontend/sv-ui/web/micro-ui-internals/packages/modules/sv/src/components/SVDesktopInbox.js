@@ -60,7 +60,7 @@ const SVDesktopInbox = ({ tableConfig, filterComponent, ...props }) => {
           return {
             style: {
               minWidth: cellInfo.column.Header === t("ES_INBOX_APPLICATION_NO") ? "240px" : "",
-              padding: props.isSearch ? "20px 18px" : "8px 14px",
+              padding: props.isSearch ? "20px 18px" : undefined,
               fontSize: props.isSearch ? "16px" : "14px",
             },
           };
