@@ -38,10 +38,11 @@ public class EstateBackfillController {
     @PostMapping("/_backfill")
     public ResponseEntity<BackfillBatchResult> backfill(
             @Valid @RequestBody RequestInfoWrapper requestInfoWrapper,
+            @RequestParam(required = false) String tenantId,
             @RequestParam(required = false) String lastId,
             @RequestParam(required = false) Integer batchSize) {
         BackfillBatchResult result = backfillService.runBackfillBatch(
-                requestInfoWrapper.getRequestInfo(), lastId, batchSize);
+                requestInfoWrapper.getRequestInfo(), tenantId, lastId, batchSize);
         return new ResponseEntity<>(result, HttpStatus.OK);
     }
 
@@ -53,8 +54,9 @@ public class EstateBackfillController {
      */
     @PostMapping("/_backfill/count")
     public ResponseEntity<Map<String, Long>> getRemainingCount(
-            @Valid @RequestBody RequestInfoWrapper requestInfoWrapper) {
-        long remaining = backfillService.getRemainingCount(requestInfoWrapper.getRequestInfo());
+            @Valid @RequestBody RequestInfoWrapper requestInfoWrapper,
+            @RequestParam(required = false) String tenantId) {
+        long remaining = backfillService.getRemainingCount(requestInfoWrapper.getRequestInfo(), tenantId);
         return new ResponseEntity<>(Collections.singletonMap("remainingCount", remaining), HttpStatus.OK);
     }
 }

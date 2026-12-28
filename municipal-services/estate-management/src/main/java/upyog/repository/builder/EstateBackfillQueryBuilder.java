@@ -14,27 +14,40 @@ public class EstateBackfillQueryBuilder {
     /**
      * Builds the count query for allotment rows still needing {@code user_uuid} backfill.
      *
+     * @param tenantId         optional tenant filter
+     * @param preparedStmtList list populated with prepared statement parameters
      * @return SQL count query
      */
-    public String getRemainingCountQuery() {
-        return "SELECT COUNT(*) FROM ug_em_allotment_details a " +
-                "WHERE (a.user_uuid IS NULL OR a.user_uuid = '')";
+    public String getRemainingCountQuery(String tenantId, List<Object> preparedStmtList) {
+        StringBuilder query = new StringBuilder(
+                "SELECT COUNT(*) FROM ug_em_allotment_details a " +
+                "WHERE (a.user_uuid IS NULL OR a.user_uuid = '')");
+        if (StringUtils.hasText(tenantId)) {
+            query.append(" AND a.tenant_id = ?");
+            preparedStmtList.add(tenantId);
+        }
+        return query.toString();
     }
 
     /**
      * Builds a keyset-paginated batch query for legacy allotment rows needing profile backfill.
      *
+     * @param tenantId         optional tenant filter
      * @param lastId           optional last processed {@code allotment_id}
      * @param batchSize        maximum rows to fetch
      * @param preparedStmtList list populated with prepared statement parameters
      * @return parameterized SQL query
      */
-    public String getBatchQuery(String lastId, int batchSize, List<Object> preparedStmtList) {
+    public String getBatchQuery(String tenantId, String lastId, int batchSize, List<Object> preparedStmtList) {
         StringBuilder query = new StringBuilder(
                 "SELECT a.allotment_id, a.tenant_id, a.user_uuid, " +
                 "a.mobile_number, a.allotee_name, a.email_id, a.alternate_contact_no " +
                 "FROM ug_em_allotment_details a " +
                 "WHERE (a.user_uuid IS NULL OR a.user_uuid = '')");
+        if (StringUtils.hasText(tenantId)) {
+            query.append(" AND a.tenant_id = ?");
+            preparedStmtList.add(tenantId);
+        }
         if (StringUtils.hasText(lastId)) {
             query.append(" AND a.allotment_id > ?");
             preparedStmtList.add(lastId);
@@ -45,11 +58,16 @@ public class EstateBackfillQueryBuilder {
     }
 
     /**
-     * Builds the update statement for persisting the backfilled {@code user_uuid} on an allotment.
+     * Builds the guarded update statement for persisting {@code user_uuid}, encrypted PII,
+     * clearing legacy {@code allotee_name}/{@code mobile_number}, and updating audit fields.
      *
      * @return parameterized SQL update statement
      */
     public String getUpdateProfileQuery() {
-        return "UPDATE ug_em_allotment_details SET user_uuid = ? WHERE allotment_id = ?";
+        return "UPDATE ug_em_allotment_details " +
+                "SET user_uuid = ?, email_id = ?, alternate_contact_no = ?, " +
+                "allotee_name = NULL, mobile_number = NULL, " +
+                "lastmodifiedby = ?, lastmodifiedtime = ? " +
+                "WHERE allotment_id = ? AND (user_uuid IS NULL OR user_uuid = '')";
     }
 }

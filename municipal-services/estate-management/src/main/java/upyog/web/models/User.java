@@ -26,7 +26,7 @@ import lombok.Builder;
 @AllArgsConstructor
 @NoArgsConstructor
 @Builder
-@ToString(of = {"id", "uuid", "userName", "type", "tenantId"})
+@ToString(of = {"id", "uuid", "type", "tenantId"})
 public class User   {
         @JsonProperty("tenantId")
           @NotNull

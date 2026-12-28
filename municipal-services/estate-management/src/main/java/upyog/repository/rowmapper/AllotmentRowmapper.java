@@ -49,6 +49,8 @@ public class AllotmentRowmapper implements ResultSetExtractor<List<Allotment>> {
             allotment.setAssetNo(rs.getString("estate_no"));
             allotment.setTenantId(rs.getString("tenant_id"));
             allotment.setUserUuid(rs.getString("user_uuid"));
+            allotment.setAlloteeName(rs.getString("allotee_name"));
+            allotment.setMobileNo(rs.getString("mobile_number"));
             allotment.setAlternateMobileNo(rs.getString("alternate_contact_no"));
             allotment.setEmailId(rs.getString("email_id"));
             allotment.setAgreementStartDate(getLocalDate(rs, "agreement_start_date"));

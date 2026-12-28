@@ -43,12 +43,6 @@ public class EstateConfiguration {
     @Value("${egov.user.update.path}")
     private String userUpdateEndpoint;
 
-    @Value("${egov.user.create.address.endpointv2}")
-    private String userCreateAddressEndpointV2;
-
-    @Value("${egov.user.search.address.endpointv2}")
-    private String userSearchAddressEndpointV2;
-
     // Encryption Service Config
     @Value("${egov.enc.host}")
     private String encHost;
@@ -68,9 +62,6 @@ public class EstateConfiguration {
 
     @Value("${estate.backfill.user.auto.create}")
     private boolean userAutoCreate;
-
-    @Value("${estate.backfill.address.auto.create}")
-    private boolean addressAutoCreate;
 
     @Value("${estate.backfill.max.batch.size}")
     private int backfillMaxBatchSize;

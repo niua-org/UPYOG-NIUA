@@ -101,8 +101,6 @@ public class ServiceConstants {
     public static final String BACKFILL_DISABLED = "BACKFILL_DISABLED";
 
     public static final String ENCRYPTION_TYPE_NORMAL = "Normal";
-    public static final String ENCRYPTED_EMAIL_KEY = "encryptedEmailId";
-    public static final String ENCRYPTED_ALT_MOBILE_KEY = "encryptedAlternateMobileNumber";
 
     public static final class EstateConstants {
         public static final String INVALID_TENANT = "INVALID TENANT";

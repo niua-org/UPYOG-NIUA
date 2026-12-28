@@ -150,6 +150,39 @@ class UserIdentityResolutionServiceTest {
                 .hasFieldOrPropertyWithValue("code", ServiceConstants.USER_NOT_FOUND);
     }
 
+    @Test
+    void resolveAndAuthorize_explicitUuidOfEmployeeOrInactive_throwsInvalidUserUuid() {
+        Allotment allotment = new Allotment();
+        allotment.setTenantId("pg.citya");
+        allotment.setUserUuid("emp-target");
+
+        when(serviceRequestRepository.fetchResult(any(StringBuilder.class), any()))
+                .thenReturn(Map.of("user", List.of(
+                        Map.of("uuid", "emp-target", "type", "EMPLOYEE", "active", true))));
+
+        assertThatThrownBy(() -> service.resolveAndAuthorize(employeeRequest(), allotment))
+                .isInstanceOf(CustomException.class)
+                .hasFieldOrPropertyWithValue("code", ServiceConstants.INVALID_USER_UUID);
+    }
+
+    @Test
+    void resolveAndAuthorize_citizenWithAnotherPersonsMobile_throwsInvalidApplicant() {
+        RequestInfo req = RequestInfo.builder()
+                .userInfo(User.builder().uuid("cit-1").type("CITIZEN").build())
+                .build();
+        Allotment allotment = new Allotment();
+        allotment.setTenantId("pg.citya");
+        allotment.setMobileNo("8888888888");
+
+        when(serviceRequestRepository.fetchResult(any(StringBuilder.class), any()))
+                .thenReturn(Map.of("user", List.of(
+                        Map.of("uuid", "cit-1", "name", "Ramesh", "mobileNumber", "9999999999"))));
+
+        assertThatThrownBy(() -> service.resolveAndAuthorize(req, allotment))
+                .isInstanceOf(CustomException.class)
+                .hasFieldOrPropertyWithValue("code", ServiceConstants.INVALID_APPLICANT);
+    }
+
     private RequestInfo employeeRequest() {
         return RequestInfo.builder()
                 .userInfo(User.builder().uuid("emp-1").type("EMPLOYEE")

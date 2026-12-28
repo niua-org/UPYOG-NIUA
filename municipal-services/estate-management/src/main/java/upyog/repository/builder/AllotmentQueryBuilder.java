@@ -25,7 +25,7 @@ public class AllotmentQueryBuilder {
 
     private static final String BASE_SEARCH_QUERY = "SELECT " +
             "allotment_id, allotment_no, due_date, estate_no, tenant_id, user_uuid, " +
-            "alternate_contact_no, email_id, agreement_start_date, agreement_end_date, " +
+            "allotee_name, mobile_number, alternate_contact_no, email_id, agreement_start_date, agreement_end_date, " +
             "duration, rate, monthly_rent, advance_payment, allotment_date, " +
             "advance_payment_date, eoffice_file_no, asset_reference_no, property_type, " +
             "citizen_request_letter, allotment_letter, signed_deed, billing_cycle, status, " +

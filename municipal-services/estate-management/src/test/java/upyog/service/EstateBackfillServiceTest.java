@@ -14,11 +14,16 @@ import upyog.config.ServiceConstants;
 import upyog.repository.EstateBackfillRepository;
 import upyog.repository.EstateBackfillRepository.BackfillAllotmentRow;
 import upyog.service.EstateBackfillService.BackfillBatchResult;
+import upyog.web.models.ApplicantDetail;
 
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -33,6 +38,8 @@ class EstateBackfillServiceTest {
     private EstateBackfillRepository backfillRepository;
     @Mock
     private UserIdentityResolutionService userIdentityResolutionService;
+    @Mock
+    private EstateEncryptionService encryptionService;
 
     private EstateConfiguration config;
     private EstateBackfillService backfillService;
@@ -43,7 +50,8 @@ class EstateBackfillServiceTest {
         config.setBackfillEnabled(true);
         config.setUserAutoCreate(false);
         config.setBackfillMaxBatchSize(100);
-        backfillService = new EstateBackfillService(config, backfillRepository, userIdentityResolutionService);
+        backfillService = new EstateBackfillService(
+                config, backfillRepository, userIdentityResolutionService, encryptionService);
     }
 
     @Test
@@ -53,7 +61,7 @@ class EstateBackfillServiceTest {
                         .roles(List.of(Role.builder().code("CITIZEN").build())).build())
                 .build();
 
-        assertThatThrownBy(() -> backfillService.runBackfillBatch(citizenReq, null, 10))
+        assertThatThrownBy(() -> backfillService.runBackfillBatch(citizenReq, null, null, 10))
                 .isInstanceOf(CustomException.class)
                 .hasFieldOrPropertyWithValue("code", ServiceConstants.UNAUTHORIZED);
     }
@@ -63,33 +71,75 @@ class EstateBackfillServiceTest {
         config.setBackfillEnabled(false);
         RequestInfo superuserReq = superuserRequest();
 
-        assertThatThrownBy(() -> backfillService.runBackfillBatch(superuserReq, null, 10))
+        assertThatThrownBy(() -> backfillService.runBackfillBatch(superuserReq, null, null, 10))
                 .isInstanceOf(CustomException.class)
                 .hasFieldOrPropertyWithValue("code", ServiceConstants.BACKFILL_DISABLED);
     }
 
     @Test
-    void runBackfillBatch_skipsAmbiguousMultiUserMobileMatches() {
+    void runBackfillBatch_skipsAmbiguousAndMismatchedMobileMatches() {
         RequestInfo superuserReq = superuserRequest();
         BackfillAllotmentRow row1 = new BackfillAllotmentRow(
                 "AL-1", "pg.citya", null, "9999999999", "Alice", null, null);
         BackfillAllotmentRow row2 = new BackfillAllotmentRow(
                 "AL-2", "pg.citya", null, "8888888888", "Bob", null, null);
+        BackfillAllotmentRow row3 = new BackfillAllotmentRow(
+                "AL-3", "pg.citya", null, "7777777777", "Suresh", null, null);
 
-        when(backfillRepository.fetchBatch(null, 10)).thenReturn(List.of(row1, row2));
+        when(backfillRepository.fetchBatch("pg.citya", null, 10)).thenReturn(List.of(row1, row2, row3));
         when(userIdentityResolutionService.searchUserUuidsByMobile(superuserReq, "9999999999", "pg.citya"))
                 .thenReturn(List.of("uuid-1", "uuid-2"));
         when(userIdentityResolutionService.searchUserUuidsByMobile(superuserReq, "8888888888", "pg.citya"))
                 .thenReturn(List.of("uuid-bob"));
-        when(backfillRepository.getRemainingCount()).thenReturn(0L);
+        when(userIdentityResolutionService.searchUserUuidsByMobile(superuserReq, "7777777777", "pg.citya"))
+                .thenReturn(List.of("uuid-ramesh"));
 
-        BackfillBatchResult result = backfillService.runBackfillBatch(superuserReq, null, 10);
+        upyog.web.models.User bob = new upyog.web.models.User();
+        bob.setUuid("uuid-bob");
+        bob.setName("Bob");
+        when(userIdentityResolutionService.fetchUserByUuid(superuserReq, "uuid-bob")).thenReturn(bob);
+
+        upyog.web.models.User ramesh = new upyog.web.models.User();
+        ramesh.setUuid("uuid-ramesh");
+        ramesh.setName("Ramesh");
+        when(userIdentityResolutionService.fetchUserByUuid(superuserReq, "uuid-ramesh")).thenReturn(ramesh);
+
+        when(backfillRepository.updateUserProfile(eq("AL-2"), eq("uuid-bob"), any(), any(), eq("su-1"), anyLong()))
+                .thenReturn(1);
+        when(backfillRepository.getRemainingCount("pg.citya")).thenReturn(0L);
+
+        BackfillBatchResult result = backfillService.runBackfillBatch(superuserReq, "pg.citya", null, 10);
 
         assertThat(result.processed()).isEqualTo(1);
-        assertThat(result.failed()).isEqualTo(1);
-        assertThat(result.lastId()).isEqualTo("AL-2");
-        verify(backfillRepository, never()).updateUserProfile("AL-1", "uuid-1");
-        verify(backfillRepository).updateUserProfile("AL-2", "uuid-bob");
+        assertThat(result.failed()).isEqualTo(2);
+        assertThat(result.lastId()).isEqualTo("AL-3");
+        verify(backfillRepository, never()).updateUserProfile(eq("AL-3"), any(), any(), any(), any(), anyLong());
+    }
+
+    @Test
+    void runBackfillBatch_autoCreateDecryptsCiphertextEmailBeforeCallingUserCreate() {
+        config.setUserAutoCreate(true);
+        RequestInfo superuserReq = superuserRequest();
+        BackfillAllotmentRow row = new BackfillAllotmentRow(
+                "AL-10", "pg.citya", null, "9999999999", "Alice", "12345|cipher-email", null);
+
+        when(backfillRepository.fetchBatch(null, null, 10)).thenReturn(List.of(row));
+        when(encryptionService.decryptBatch(List.of("12345|cipher-email")))
+                .thenReturn(List.of("alice@example.com"));
+        when(userIdentityResolutionService.searchUserUuidsByMobile(superuserReq, "9999999999", "pg.citya"))
+                .thenReturn(List.of());
+        when(userIdentityResolutionService.createCitizenUser(
+                eq(superuserReq),
+                argThat((ApplicantDetail d) -> "alice@example.com".equals(d.getEmailId())),
+                eq("pg.citya"))).thenReturn("new-uuid");
+        when(encryptionService.encrypt("alice@example.com")).thenReturn("12345|cipher-email");
+        when(backfillRepository.updateUserProfile(eq("AL-10"), eq("new-uuid"), eq("12345|cipher-email"), any(), eq("su-1"), anyLong()))
+                .thenReturn(1);
+        when(backfillRepository.getRemainingCount(null)).thenReturn(0L);
+
+        BackfillBatchResult result = backfillService.runBackfillBatch(superuserReq, null, null, 10);
+
+        assertThat(result.processed()).isEqualTo(1);
     }
 
     private RequestInfo superuserRequest() {

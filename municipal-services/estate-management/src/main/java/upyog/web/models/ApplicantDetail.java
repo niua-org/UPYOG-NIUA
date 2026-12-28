@@ -13,7 +13,7 @@ import lombok.ToString;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-@ToString(of = {"name"})
+@ToString(onlyExplicitlyIncluded = true)
 public class ApplicantDetail {
     private String name;
     private String mobileNumber;

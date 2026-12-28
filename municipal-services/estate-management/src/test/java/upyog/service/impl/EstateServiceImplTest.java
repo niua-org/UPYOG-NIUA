@@ -63,9 +63,11 @@ class EstateServiceImplTest {
         estateConfiguration.setEstateAllotmentSaveTopic("save-allotment-details");
         estateConfiguration.setEstateAllotmentUpdateTopic("update-allotment-details");
         estateConfiguration.setEstateAssetUpdateTopic("update-asset-details");
+        estateConfiguration.setStateLevelTenantId("pg");
+        estateConfiguration.setOnBehalfRoles(List.of("EST_CEMP", "ESTATE_ADMIN"));
         estateService = new EstateServiceImpl(
                 enrichmentService, estateRepository, userIdentityResolutionService,
-                encryptionService, estateConfiguration, assetService, demandService, new ObjectMapper());
+                encryptionService, estateConfiguration, assetService, demandService);
     }
 
     @Test
@@ -93,7 +95,11 @@ class EstateServiceImplTest {
         allotment.setMobileNo("9999999999");
         allotment.setEmailId("alice@example.com");
         allotment.setAlternateMobileNo("8888888888");
-        allotment.setAdditionalDetails(Map.of("encryptedEmailId", "spoofed", "note", "keep"));
+        allotment.setAdditionalDetails(Map.of(
+                "encryptedEmailId", "spoofed",
+                "emailId", "leak@example.com",
+                "mobileNumber", "9999999999",
+                "note", "keep"));
 
         doAnswer(inv -> {
             Allotment a = inv.getArgument(1);
@@ -101,9 +107,15 @@ class EstateServiceImplTest {
             return null;
         }).when(userIdentityResolutionService).resolveAndAuthorize(eq(req), any(Allotment.class));
 
-        when(encryptionService.encrypt("alice@example.com")).thenReturn("enc-email");
-        when(encryptionService.encrypt("8888888888")).thenReturn("enc-alt");
+        when(encryptionService.encryptBatch(List.of("alice@example.com", "8888888888")))
+                .thenReturn(List.of("enc-email", "enc-alt"));
         when(estateRepository.searchAssets(any())).thenReturn(List.of(new Asset()));
+
+        doAnswer(inv -> {
+            AllotmentRequest reqArg = inv.getArgument(0);
+            assertThat(reqArg.getAllotments().get(0).getEmailId()).isEqualTo("alice@example.com");
+            return null;
+        }).when(demandService).createDemand(any(AllotmentRequest.class), eq(true));
 
         AllotmentRequest request = new AllotmentRequest(req, List.of(allotment));
         AllotmentResponse response = estateService.createAllotment(request);
@@ -112,7 +124,29 @@ class EstateServiceImplTest {
         Allotment result = response.getAllotments().get(0);
         assertThat(result.getEmailId()).isEqualTo("alice@example.com");
         assertThat(result.getAlternateMobileNo()).isEqualTo("8888888888");
-        verify(estateRepository).save(eq("save-allotment-details"), any(AllotmentRequest.class));
+        ArgumentCaptor<AllotmentRequest> kafkaCaptor = ArgumentCaptor.forClass(AllotmentRequest.class);
+        verify(estateRepository).save(eq("save-allotment-details"), kafkaCaptor.capture());
+        AllotmentRequest published = kafkaCaptor.getValue();
+        assertThat(published.getRequestInfo().getUserInfo().getName()).isNull();
+        assertThat(published.getRequestInfo().getUserInfo().getUuid()).isEqualTo("cit-1");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> publishedDetails = (Map<String, Object>) published.getAllotments().get(0).getAdditionalDetails();
+        assertThat(publishedDetails)
+                .doesNotContainKeys("encryptedEmailId", "emailId", "mobileNumber")
+                .containsEntry("note", "keep");
+    }
+
+    @Test
+    void createAllotment_multipleAllotments_throwsInvalidRequest() {
+        RequestInfo req = RequestInfo.builder()
+                .userInfo(User.builder().uuid("cit-1").type("CITIZEN")
+                        .roles(List.of(Role.builder().code("CITIZEN").build())).build())
+                .build();
+        AllotmentRequest request = new AllotmentRequest(req, List.of(new Allotment(), new Allotment()));
+
+        assertThatThrownBy(() -> estateService.createAllotment(request))
+                .isInstanceOf(CustomException.class)
+                .hasFieldOrPropertyWithValue("code", ServiceConstants.EstateConstants.INVALID_REQUEST);
     }
 
     @Test
@@ -146,7 +180,7 @@ class EstateServiceImplTest {
     void detailSearchAllotments_hydratesUsersAndDecryptsAdditionalDetails() {
         RequestInfo req = RequestInfo.builder()
                 .userInfo(User.builder().uuid("emp-1").type("EMPLOYEE")
-                        .roles(List.of(Role.builder().code("EST_CEMP").build())).build())
+                        .roles(List.of(Role.builder().code("EST_CEMP").tenantId("pg.citya").build())).build())
                 .build();
         AllotmentSearchCriteria criteria = new AllotmentSearchCriteria();
         criteria.setTenantId("pg.citya");
@@ -155,26 +189,143 @@ class EstateServiceImplTest {
         row.setAllotmentId("AL-1");
         row.setTenantId("pg.citya");
         row.setUserUuid("cit-1");
-        row.setEmailId("c-email");
-        row.setAlternateMobileNo("c-alt");
+        row.setEmailId("12345|c-email");
+        row.setAlternateMobileNo("12345|c-alt");
 
-        when(estateRepository.searchAllotments(any())).thenReturn(List.of(row));
+        Allotment legacyRow = new Allotment();
+        legacyRow.setAllotmentId("AL-LEGACY");
+        legacyRow.setTenantId("pg.citya");
+        legacyRow.setAlloteeName("Legacy User");
+        legacyRow.setMobileNo("7777777777");
+        legacyRow.setEmailId("legacy@example.com");
+        legacyRow.setAlternateMobileNo("6666666666");
+
+        when(estateRepository.searchAllotments(any())).thenReturn(List.of(row, legacyRow));
         upyog.web.models.User u = new upyog.web.models.User();
         u.setUuid("cit-1");
         u.setName("Alice");
         u.setMobileNumber("9999999999");
         when(userIdentityResolutionService.fetchUsersMap(eq(req), any())).thenReturn(Map.of("cit-1", u));
-        when(encryptionService.decryptBatch(List.of("c-email", "c-alt")))
+        when(encryptionService.decryptBatch(List.of("12345|c-email", "12345|c-alt")))
                 .thenReturn(List.of("alice@example.com", "8888888888"));
 
         AllotmentResponse response = estateService.detailSearchAllotments(new AllotmentSearchRequest(req, criteria));
 
-        assertThat(response.getAllotments()).hasSize(1);
+        assertThat(response.getAllotments()).hasSize(2);
         Allotment enriched = response.getAllotments().get(0);
         assertThat(enriched.getAlloteeName()).isEqualTo("Alice");
         assertThat(enriched.getMobileNo()).isEqualTo("9999999999");
         assertThat(enriched.getEmailId()).isEqualTo("alice@example.com");
         assertThat(enriched.getAlternateMobileNo()).isEqualTo("8888888888");
+        Allotment legacyResult = response.getAllotments().get(1);
+        assertThat(legacyResult.getAlloteeName()).isEqualTo("Legacy User");
+        assertThat(legacyResult.getEmailId()).isEqualTo("legacy@example.com");
+    }
+
+    @Test
+    void detailSearchAllotments_whenEncServiceDown_degradesGracefullyWithout500() {
+        RequestInfo req = RequestInfo.builder()
+                .userInfo(User.builder().uuid("emp-1").type("EMPLOYEE")
+                        .roles(List.of(Role.builder().code("EST_CEMP").tenantId("pg.citya").build())).build())
+                .build();
+        AllotmentSearchCriteria criteria = new AllotmentSearchCriteria();
+        criteria.setTenantId("pg.citya");
+
+        Allotment row = new Allotment();
+        row.setAllotmentId("AL-1");
+        row.setTenantId("pg.citya");
+        row.setUserUuid("cit-1");
+        row.setEmailId("12345|c-email");
+
+        when(estateRepository.searchAllotments(any())).thenReturn(List.of(row));
+        when(userIdentityResolutionService.fetchUsersMap(eq(req), any())).thenReturn(Map.of());
+        when(encryptionService.decryptBatch(any())).thenThrow(new CustomException("DECRYPTION_ERROR", "enc down"));
+
+        AllotmentResponse response = estateService.detailSearchAllotments(new AllotmentSearchRequest(req, criteria));
+
+        assertThat(response.getAllotments()).hasSize(1);
+        assertThat(response.getAllotments().get(0).getEmailId()).isEqualTo("12345|c-email");
+    }
+
+    @Test
+    void searchAllotments_nonEstateEmployeeRole_throwsUnauthorizedSearch() {
+        RequestInfo req = RequestInfo.builder()
+                .userInfo(User.builder().uuid("emp-1").type("EMPLOYEE")
+                        .roles(List.of(Role.builder().code("PGR_LME").tenantId("pg.citya").build())).build())
+                .build();
+        AllotmentSearchCriteria criteria = new AllotmentSearchCriteria();
+        criteria.setTenantId("pg.citya");
+
+        assertThatThrownBy(() -> estateService.searchAllotments(new AllotmentSearchRequest(req, criteria)))
+                .isInstanceOf(CustomException.class)
+                .hasFieldOrPropertyWithValue("code", ServiceConstants.UNAUTHORIZED_SEARCH);
+    }
+
+    @Test
+    void searchAllotments_cityaEmployeeSearchingCityb_throwsUnauthorizedSearch() {
+        RequestInfo req = RequestInfo.builder()
+                .userInfo(User.builder().uuid("emp-1").type("EMPLOYEE")
+                        .roles(List.of(Role.builder().code("EST_CEMP").tenantId("pg.citya").build())).build())
+                .build();
+        AllotmentSearchCriteria criteria = new AllotmentSearchCriteria();
+        criteria.setTenantId("pg.cityb");
+
+        assertThatThrownBy(() -> estateService.searchAllotments(new AllotmentSearchRequest(req, criteria)))
+                .isInstanceOf(CustomException.class)
+                .hasFieldOrPropertyWithValue("code", ServiceConstants.UNAUTHORIZED_SEARCH);
+    }
+
+    @Test
+    void searchAllotments_employeeBlankTenantId_throwsUnauthorizedSearch() {
+        RequestInfo req = RequestInfo.builder()
+                .userInfo(User.builder().uuid("emp-1").type("EMPLOYEE")
+                        .roles(List.of(Role.builder().code("EST_CEMP").tenantId("pg.citya").build())).build())
+                .build();
+
+        assertThatThrownBy(() -> estateService.searchAllotments(
+                new AllotmentSearchRequest(req, new AllotmentSearchCriteria())))
+                .isInstanceOf(CustomException.class)
+                .hasFieldOrPropertyWithValue("code", ServiceConstants.UNAUTHORIZED_SEARCH);
+    }
+
+    @Test
+    void searchAllotments_alloteeNameFilter_throwsUnauthorizedSearch() {
+        RequestInfo req = RequestInfo.builder()
+                .userInfo(User.builder().uuid("emp-1").type("EMPLOYEE")
+                        .roles(List.of(Role.builder().code("EST_CEMP").tenantId("pg.citya").build())).build())
+                .build();
+        AllotmentSearchCriteria criteria = new AllotmentSearchCriteria();
+        criteria.setTenantId("pg.citya");
+        criteria.setAlloteeName("Arjun");
+
+        assertThatThrownBy(() -> estateService.searchAllotments(new AllotmentSearchRequest(req, criteria)))
+                .isInstanceOf(CustomException.class)
+                .hasFieldOrPropertyWithValue("code", ServiceConstants.UNAUTHORIZED_SEARCH);
+    }
+
+    @Test
+    void searchAllotments_whenEgovUserDown_degradesGracefullyWithout500() {
+        RequestInfo req = RequestInfo.builder()
+                .userInfo(User.builder().uuid("emp-1").type("EMPLOYEE")
+                        .roles(List.of(Role.builder().code("EST_CEMP").tenantId("pg.citya").build())).build())
+                .build();
+        AllotmentSearchCriteria criteria = new AllotmentSearchCriteria();
+        criteria.setTenantId("pg.citya");
+
+        Allotment row = new Allotment();
+        row.setAllotmentId("AL-1");
+        row.setTenantId("pg.citya");
+        row.setUserUuid("cit-1");
+
+        when(estateRepository.searchAllotments(any())).thenReturn(List.of(row));
+        when(userIdentityResolutionService.fetchUsersMap(eq(req), any()))
+                .thenThrow(new CustomException("EXTERNAL_SERVICE_ERROR", "egov-user down"));
+
+        AllotmentResponse response = estateService.searchAllotments(new AllotmentSearchRequest(req, criteria));
+
+        assertThat(response.getAllotments()).hasSize(1);
+        assertThat(response.getAllotments().get(0).getAllotmentId()).isEqualTo("AL-1");
+        assertThat(response.getAllotments().get(0).getAlloteeName()).isNull();
     }
 
     @Test
@@ -189,22 +340,63 @@ class EstateServiceImplTest {
         existing.setAllotmentNo("AL-NO-1");
         existing.setTenantId("pg.citya");
         existing.setUserUuid("cit-1");
+        existing.setAdditionalDetails(Map.of("existingKey", "keep"));
 
         Allotment incoming = new Allotment();
         incoming.setAllotmentNo("AL-NO-1");
         incoming.setTenantId("pg.cityb");
         incoming.setUserUuid("spoofed-uuid");
+        incoming.setEmailId("new@example.com");
 
         when(estateRepository.searchAllotments(any())).thenReturn(List.of(existing));
+        when(encryptionService.encryptBatch(List.of("new@example.com"))).thenReturn(List.of("12345|enc-new"));
+
+        org.mockito.Mockito.doAnswer(inv -> {
+            AllotmentRequest reqArg = inv.getArgument(1);
+            Allotment saved = reqArg.getAllotments().get(0);
+            assertThat(saved.getTenantId()).isEqualTo("pg.citya");
+            assertThat(saved.getUserUuid()).isEqualTo("cit-1");
+            assertThat(saved.getEmailId()).isEqualTo("12345|enc-new");
+            assertThat(saved.getAdditionalDetails()).isEqualTo(Map.of("existingKey", "keep"));
+            return null;
+        }).when(estateRepository).save(eq("update-allotment-details"), any(AllotmentRequest.class));
 
         AllotmentResponse response = estateService.updateAllotment(new AllotmentRequest(req, List.of(incoming)));
 
-        ArgumentCaptor<AllotmentRequest> captor = ArgumentCaptor.forClass(AllotmentRequest.class);
-        verify(estateRepository).save(eq("update-allotment-details"), captor.capture());
-        Allotment saved = captor.getValue().getAllotments().get(0);
-        assertThat(saved.getTenantId()).isEqualTo("pg.citya");
-        assertThat(saved.getUserUuid()).isEqualTo("cit-1");
+        verify(estateRepository).save(eq("update-allotment-details"), any(AllotmentRequest.class));
         assertThat(response.getAllotments().get(0).getAllotmentId()).isEqualTo("AL-1");
+        assertThat(response.getAllotments().get(0).getEmailId()).isEqualTo("new@example.com");
         verify(userIdentityResolutionService, never()).resolveAndAuthorize(any(), any());
+    }
+
+    @Test
+    void updateAllotment_withoutEmail_keepsStoredCiphertext() {
+        RequestInfo req = RequestInfo.builder()
+                .userInfo(User.builder().uuid("emp-1").type("EMPLOYEE")
+                        .roles(List.of(Role.builder().code("EST_CEMP").tenantId("pg.citya").build())).build())
+                .build();
+
+        Allotment existing = new Allotment();
+        existing.setAllotmentId("AL-1");
+        existing.setAllotmentNo("AL-NO-1");
+        existing.setTenantId("pg.citya");
+        existing.setUserUuid("cit-1");
+        existing.setEmailId("12345|stored-enc");
+
+        Allotment incoming = new Allotment();
+        incoming.setAllotmentNo("AL-NO-1");
+        incoming.setTenantId("pg.citya");
+
+        when(estateRepository.searchAllotments(any())).thenReturn(List.of(existing));
+        org.mockito.Mockito.doAnswer(inv -> {
+            AllotmentRequest reqArg = inv.getArgument(1);
+            assertThat(reqArg.getAllotments().get(0).getEmailId()).isEqualTo("12345|stored-enc");
+            return null;
+        }).when(estateRepository).save(eq("update-allotment-details"), any(AllotmentRequest.class));
+
+        estateService.updateAllotment(new AllotmentRequest(req, List.of(incoming)));
+
+        verify(estateRepository).save(eq("update-allotment-details"), any(AllotmentRequest.class));
+        verify(encryptionService, never()).encryptBatch(any());
     }
 }

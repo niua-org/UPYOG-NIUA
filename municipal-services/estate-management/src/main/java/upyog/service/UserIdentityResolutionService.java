@@ -104,6 +104,7 @@ public class UserIdentityResolutionService {
                 .mobileNumber(mobileNumber)
                 .tenantId(config.getStateLevelTenantId())
                 .userType(ServiceConstants.CITIZEN)
+                .active(true)
                 .build();
         UserDetailResponseV2 response = callUserSearch(searchRequest);
         if (response == null || CollectionUtils.isEmpty(response.getUser())) {
@@ -137,6 +138,7 @@ public class UserIdentityResolutionService {
                 .requestInfo(requestInfo)
                 .uuid(distinctUuids)
                 .tenantId(config.getStateLevelTenantId())
+                .active(true)
                 .build();
         UserDetailResponseV2 response = callUserSearch(searchRequest);
         if (response == null || CollectionUtils.isEmpty(response.getUser())) {
@@ -210,11 +212,19 @@ public class UserIdentityResolutionService {
                 throw new CustomException(ServiceConstants.UNAUTHORIZED_USER_UUID,
                         "Citizen cannot create allotment for another userUuid");
             }
+            User profile = fetchUserByUuid(requestInfo, callerUuid);
+            verifyProfileMatchesInput(profile, allotment.getAlloteeName(), allotment.getMobileNo());
             return callerUuid;
         }
 
         if (StringUtils.hasText(requestedUuid)) {
-            fetchUserByUuid(requestInfo, requestedUuid);
+            User profile = fetchUserByUuid(requestInfo, requestedUuid);
+            if (!ServiceConstants.CITIZEN.equalsIgnoreCase(profile.getType())
+                    || !Boolean.TRUE.equals(profile.getActive())) {
+                throw new CustomException(ServiceConstants.INVALID_USER_UUID,
+                        "Supplied userUuid must belong to an active CITIZEN user");
+            }
+            verifyProfileMatchesInput(profile, allotment.getAlloteeName(), allotment.getMobileNo());
             return requestedUuid;
         }
 
@@ -224,7 +234,7 @@ public class UserIdentityResolutionService {
                     "Either userUuid or applicantDetail with mobileNumber is required");
         }
 
-        List<User> candidates = searchUsersByMobile(requestInfo, applicant.getMobileNumber(), applicant.getName());
+        List<User> candidates = searchUsersByMobile(requestInfo, applicant.getMobileNumber());
         if (candidates.size() > 1) {
             throw new CustomException(ServiceConstants.MULTIPLE_USERS_FOUND,
                     "Multiple users found for the supplied mobileNumber");
@@ -264,15 +274,32 @@ public class UserIdentityResolutionService {
     }
 
     /**
-     * Searches {@code egov-user} for citizen accounts matching the given mobile number and optional name at state-level tenant.
+     * Verifies that any caller-supplied name or mobile number matches the resolved {@code egov-user} profile.
      */
-    private List<User> searchUsersByMobile(RequestInfo requestInfo, String mobileNumber, String name) {
+    private void verifyProfileMatchesInput(User profile, String suppliedName, String suppliedMobile) {
+        if (StringUtils.hasText(suppliedName)
+                && !normalizeName(suppliedName).equals(normalizeName(profile.getName()))) {
+            throw new CustomException(ServiceConstants.USER_NAME_MISMATCH,
+                    "Supplied name does not match the egov-user profile");
+        }
+        if (StringUtils.hasText(suppliedMobile)
+                && !suppliedMobile.trim().equals(profile.getMobileNumber())) {
+            throw new CustomException(ServiceConstants.INVALID_APPLICANT,
+                    "Supplied mobileNumber does not match the egov-user profile");
+        }
+    }
+
+    /**
+     * Searches {@code egov-user} for citizen accounts matching the given mobile number at state-level tenant.
+     * Intentionally omits {@code name} so mismatched-name or duplicate-user cases are never masked.
+     */
+    private List<User> searchUsersByMobile(RequestInfo requestInfo, String mobileNumber) {
         UserSearchRequestV2 searchRequest = UserSearchRequestV2.builder()
                 .requestInfo(requestInfo)
                 .mobileNumber(mobileNumber)
-                .name(StringUtils.hasText(name) ? name.trim() : null)
                 .tenantId(config.getStateLevelTenantId())
                 .userType(ServiceConstants.CITIZEN)
+                .active(true)
                 .build();
         UserDetailResponseV2 response = callUserSearch(searchRequest);
         if (response == null || CollectionUtils.isEmpty(response.getUser())) {

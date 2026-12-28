@@ -1,7 +1,17 @@
 package upyog.service.impl;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import upyog.web.models.Allotment;
+import upyog.web.models.AllotmentRequest;
+import upyog.web.models.AllotmentResponse;
+import upyog.web.models.AllotmentSearchCriteria;
+import upyog.web.models.AllotmentSearchRequest;
+import upyog.web.models.ApplicantDetail;
+import upyog.web.models.Asset;
+import upyog.web.models.AssetRequest;
+import upyog.web.models.AssetResponse;
+import upyog.web.models.AssetSearchCriteria;
+import upyog.web.models.AssetSearchRequest;
+import upyog.web.models.User;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.egov.common.contract.request.RequestInfo;
@@ -20,7 +30,6 @@ import upyog.service.EstateEncryptionService;
 import upyog.service.EstateService;
 import upyog.service.UserIdentityResolutionService;
 import upyog.util.EstateUtil;
-import upyog.web.models.*;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -47,7 +56,6 @@ public class EstateServiceImpl implements EstateService {
     private final EstateConfiguration estateConfiguration;
     private final AssetService assetService;
     private final DemandService demandService;
-    private final ObjectMapper objectMapper;
 
     /**
      * Creates a new asset in the estate management system.
@@ -93,18 +101,19 @@ public class EstateServiceImpl implements EstateService {
     }
 
     /**
-     * Creates a new allotment after resolving citizen identity and address via {@code egov-user},
-     * encrypting sensitive PII into {@code additionalDetails}, and stripping plaintext PII from Kafka payloads.
+     * Creates a new allotment after resolving citizen identity via {@code egov-user},
+     * generating initial demand, encrypting {@code emailId} and {@code alternateMobileNo},
+     * and stripping plaintext {@code alloteeName}/{@code mobileNo} from Kafka payloads.
      *
      * @param request the allotment creation request
      * @return {@link AllotmentResponse} containing the created allotment with hydrated profile details
      */
     @Override
     public AllotmentResponse createAllotment(AllotmentRequest request) {
-        if (request.getAllotments() == null || request.getAllotments().isEmpty()) {
+        if (request.getAllotments() == null || request.getAllotments().size() != 1) {
             throw new CustomException(
                     ServiceConstants.EstateConstants.INVALID_REQUEST,
-                    "Allotment request must contain at least one allotment"
+                    "Allotment request must contain exactly one allotment"
             );
         }
 
@@ -140,7 +149,7 @@ public class EstateServiceImpl implements EstateService {
             allotment.setEmailId(resolvedApplicant.getEmailId());
         }
 
-        // 2. Capture plaintext PII for HTTP response, then encrypt emailId & alternateMobileNo into columns
+        // 2. Capture plaintext PII for demand & HTTP response
         String plainName = StringUtils.hasText(allotment.getAlloteeName())
                 ? allotment.getAlloteeName()
                 : (resolvedApplicant != null ? resolvedApplicant.getName() : null);
@@ -154,12 +163,10 @@ public class EstateServiceImpl implements EstateService {
                 ? resolvedApplicant.getAlternateMobileNumber()
                 : allotment.getAlternateMobileNo();
 
-        encryptSensitiveFields(allotment, plainEmail, plainAltMobile);
-
         // 3. Enrich IDs and audit details
         enrichmentService.enrichAllotmentRequest(request);
 
-        // 4. Validate asset existence in DB and create demand
+        // 4. Validate asset existence in DB and create demand with plaintext payer details
         List<Asset> assets = searchAssetByEstateNo(allotment.getAssetNo(), allotment.getTenantId());
         if (assets.isEmpty()) {
             throw new CustomException(
@@ -175,9 +182,13 @@ public class EstateServiceImpl implements EstateService {
         AssetRequest assetRequest = new AssetRequest(request.getRequestInfo(), List.of(asset));
         estateRepository.save(estateConfiguration.getEstateAssetUpdateTopic(), assetRequest);
 
-        // 6. Strip plaintext PII from Kafka payload before publishing
+        // 6. Encrypt sensitive fields, strip plaintext PII, and minimize RequestInfo before publishing to Kafka
+        encryptSensitiveFields(allotment, plainEmail, plainAltMobile);
         stripPlaintextPii(allotment);
-        estateRepository.save(estateConfiguration.getEstateAllotmentSaveTopic(), request);
+        sanitizeAdditionalDetails(allotment);
+        AllotmentRequest kafkaPayload = new AllotmentRequest(
+                minimizeRequestInfo(request.getRequestInfo()), request.getAllotments());
+        estateRepository.save(estateConfiguration.getEstateAllotmentSaveTopic(), kafkaPayload);
 
         // 7. Restore plaintext alloteeName, mobileNo, alternateMobileNo, emailId on HTTP response
         allotment.setAlloteeName(plainName);
@@ -214,7 +225,7 @@ public class EstateServiceImpl implements EstateService {
                 userUuids.add(allotment.getUserUuid());
             }
         }
-        Map<String, User> usersMap = userIdentityResolutionService.fetchUsersMap(request.getRequestInfo(), userUuids);
+        Map<String, User> usersMap = fetchUsersMapSafely(request.getRequestInfo(), userUuids);
 
         List<Allotment> summaries = new ArrayList<>(allotments.size());
         for (Allotment allotment : allotments) {
@@ -224,8 +235,8 @@ public class EstateServiceImpl implements EstateService {
     }
 
     /**
-     * Searches allotments with full profile hydration ({@code applicantDetail}, {@code addressDetail})
-     * and batch-decrypted {@code additionalDetails} PII.
+     * Searches allotments with {@code alloteeName}/{@code mobileNo} hydrated from {@code egov-user}
+     * and batch-decrypted {@code emailId}/{@code alternateMobileNo}.
      *
      * @param request the allotment search request
      * @return {@link AllotmentResponse} containing enriched allotments
@@ -265,9 +276,10 @@ public class EstateServiceImpl implements EstateService {
      */
     @Override
     public AllotmentResponse updateAllotment(AllotmentRequest request) {
-        if (request == null || CollectionUtils.isEmpty(request.getAllotments())) {
+        if (request == null || CollectionUtils.isEmpty(request.getAllotments())
+                || request.getAllotments().size() != 1) {
             throw new CustomException(ServiceConstants.INVALID_APPLICATION,
-                    "Allotment request must contain at least one allotment");
+                    "Allotment request must contain exactly one allotment");
         }
         authorizeEmployeeRole(request.getRequestInfo(), ServiceConstants.UNAUTHORIZED_UPDATE);
 
@@ -302,9 +314,22 @@ public class EstateServiceImpl implements EstateService {
         String plainEmail = incoming.getEmailId();
         String plainAltMobile = incoming.getAlternateMobileNo();
 
+        if (incoming.getAdditionalDetails() == null) {
+            incoming.setAdditionalDetails(existing.getAdditionalDetails());
+        }
+
         encryptSensitiveFields(incoming, plainEmail, plainAltMobile);
+        if (!StringUtils.hasText(plainEmail)) {
+            incoming.setEmailId(existing.getEmailId());
+        }
+        if (!StringUtils.hasText(plainAltMobile)) {
+            incoming.setAlternateMobileNo(existing.getAlternateMobileNo());
+        }
         stripPlaintextPii(incoming);
-        estateRepository.save(estateConfiguration.getEstateAllotmentUpdateTopic(), request);
+        sanitizeAdditionalDetails(incoming);
+        AllotmentRequest kafkaPayload = new AllotmentRequest(
+                minimizeRequestInfo(request.getRequestInfo()), request.getAllotments());
+        estateRepository.save(estateConfiguration.getEstateAllotmentUpdateTopic(), kafkaPayload);
 
         incoming.setAlloteeName(plainName);
         incoming.setMobileNo(plainMobile);
@@ -390,19 +415,24 @@ public class EstateServiceImpl implements EstateService {
         criteria.setUserUuid(null);
         criteria.setCreatedBy(null);
 
+        if (StringUtils.hasText(criteria.getAlloteeName())) {
+            throw new CustomException(ServiceConstants.UNAUTHORIZED_SEARCH,
+                    "Filtering by alloteeName is not supported; use mobileNumber or allotmentNo");
+        }
+
         boolean isCitizen = ServiceConstants.CITIZEN.equalsIgnoreCase(caller.getType());
         boolean isEmployee = ServiceConstants.EMPLOYEE.equalsIgnoreCase(caller.getType());
         if (!isCitizen && !isEmployee) {
             throw new CustomException(ServiceConstants.UNAUTHORIZED_SEARCH, "Unsupported caller user type");
         }
 
-        boolean hasNonCitizenRole = hasNonCitizenRole(caller.getRoles());
-        if (isEmployee && !hasNonCitizenRole) {
+        boolean hasEstateRole = hasEstateEmployeeRole(caller.getRoles(), null);
+        if (isEmployee && !hasEstateRole) {
             throw new CustomException(ServiceConstants.UNAUTHORIZED_SEARCH,
-                    "Employee caller lacks required non-CITIZEN role for search");
+                    "Employee caller lacks required estate role for search");
         }
 
-        if (isCitizen || !hasNonCitizenRole) {
+        if (isCitizen) {
             if (!StringUtils.hasText(caller.getUuid())) {
                 throw new CustomException(ServiceConstants.INVALID_USER_UUID, "Citizen user UUID is missing");
             }
@@ -412,6 +442,15 @@ public class EstateServiceImpl implements EstateService {
             }
             criteria.setUserUuids(Collections.singletonList(caller.getUuid()));
             return criteria;
+        }
+
+        if (!StringUtils.hasText(criteria.getTenantId())) {
+            throw new CustomException(ServiceConstants.UNAUTHORIZED_SEARCH,
+                    "tenantId is required for employee search");
+        }
+        if (!hasEstateEmployeeRole(caller.getRoles(), criteria.getTenantId())) {
+            throw new CustomException(ServiceConstants.UNAUTHORIZED_SEARCH,
+                    "Employee caller is not authorized for tenant " + criteria.getTenantId());
         }
 
         if (StringUtils.hasText(criteria.getMobileNumber())) {
@@ -427,30 +466,49 @@ public class EstateServiceImpl implements EstateService {
     }
 
     /**
-     * Authorizes that the caller is an {@code EMPLOYEE} holding at least one non-{@code CITIZEN} role.
+     * Authorizes that the caller is an {@code EMPLOYEE} holding an estate role.
      */
     private void authorizeEmployeeRole(RequestInfo requestInfo, String errorCode) {
         if (requestInfo == null || requestInfo.getUserInfo() == null) {
             throw new CustomException(ServiceConstants.UNAUTHORIZED, "User information is missing in RequestInfo");
         }
         var caller = requestInfo.getUserInfo();
-        if (!ServiceConstants.EMPLOYEE.equalsIgnoreCase(caller.getType()) || !hasNonCitizenRole(caller.getRoles())) {
+        if (!ServiceConstants.EMPLOYEE.equalsIgnoreCase(caller.getType())
+                || !hasEstateEmployeeRole(caller.getRoles(), null)) {
             throw new CustomException(errorCode, "Caller is not authorized for this operation");
         }
     }
 
     /**
-     * Returns {@code true} when the role list contains at least one role code other than {@code CITIZEN}.
+     * Returns {@code true} when the caller holds an estate role (from {@code estate.onbehalf.roles} or {@code SUPERUSER}),
+     * optionally scoped to {@code requiredTenantId}.
      */
-    private boolean hasNonCitizenRole(List<Role> roles) {
+    private boolean hasEstateEmployeeRole(List<Role> roles, String requiredTenantId) {
         if (CollectionUtils.isEmpty(roles)) {
             return false;
         }
+        List<String> allowedRoles = estateConfiguration.getOnBehalfRoles();
+        String stateTenant = estateConfiguration.getStateLevelTenantId();
         return roles.stream()
                 .filter(Objects::nonNull)
-                .map(Role::getCode)
-                .filter(StringUtils::hasText)
-                .anyMatch(code -> !ServiceConstants.CITIZEN.equalsIgnoreCase(code.trim()));
+                .filter(r -> StringUtils.hasText(r.getCode()))
+                .anyMatch(r -> {
+                    String code = r.getCode().trim();
+                    boolean roleAllowed = ServiceConstants.SUPERUSER.equalsIgnoreCase(code)
+                            || (allowedRoles != null && allowedRoles.contains(code));
+                    if (!roleAllowed) {
+                        return false;
+                    }
+                    if (!StringUtils.hasText(requiredTenantId)) {
+                        return true;
+                    }
+                    if (ServiceConstants.SUPERUSER.equalsIgnoreCase(code)
+                            && StringUtils.hasText(stateTenant)
+                            && stateTenant.equalsIgnoreCase(r.getTenantId())) {
+                        return true;
+                    }
+                    return requiredTenantId.equalsIgnoreCase(r.getTenantId());
+                });
     }
 
     /**
@@ -469,24 +527,22 @@ public class EstateServiceImpl implements EstateService {
             }
         }
 
-        Map<String, User> usersMap = userIdentityResolutionService.fetchUsersMap(requestInfo, userUuids);
+        Map<String, User> usersMap = fetchUsersMapSafely(requestInfo, userUuids);
 
         List<String> ciphertexts = new ArrayList<>();
         for (Allotment allotment : allotments) {
             if (allotment == null) {
                 continue;
             }
-            addIfText(ciphertexts, allotment.getEmailId());
-            addIfText(ciphertexts, allotment.getAlternateMobileNo());
-        }
-
-        Map<String, String> decryptedByCiphertext = new LinkedHashMap<>();
-        if (!ciphertexts.isEmpty()) {
-            List<String> plaintexts = encryptionService.decryptBatch(ciphertexts);
-            for (int i = 0; i < ciphertexts.size(); i++) {
-                decryptedByCiphertext.put(ciphertexts.get(i), plaintexts.get(i));
+            if (isEncryptedValue(allotment.getEmailId())) {
+                ciphertexts.add(allotment.getEmailId());
+            }
+            if (isEncryptedValue(allotment.getAlternateMobileNo())) {
+                ciphertexts.add(allotment.getAlternateMobileNo());
             }
         }
+
+        Map<String, String> decryptedByCiphertext = decryptSafely(ciphertexts);
 
         for (Allotment allotment : allotments) {
             if (allotment == null) {
@@ -509,16 +565,79 @@ public class EstateServiceImpl implements EstateService {
     }
 
     /**
-     * Encrypts {@code emailId} and {@code alternateMobileNo} directly onto the {@link Allotment}
+     * Encrypts {@code emailId} and {@code alternateMobileNo} in a single batch call
      * for persistence in {@code email_id} and {@code alternate_contact_no}.
      */
     private void encryptSensitiveFields(Allotment allotment, String emailId, String altMobile) {
-        if (StringUtils.hasText(emailId)) {
-            allotment.setEmailId(encryptionService.encrypt(emailId.trim()));
+        boolean hasEmail = StringUtils.hasText(emailId);
+        boolean hasAlt = StringUtils.hasText(altMobile);
+        if (!hasEmail && !hasAlt) {
+            return;
         }
-        if (StringUtils.hasText(altMobile)) {
-            allotment.setAlternateMobileNo(encryptionService.encrypt(altMobile.trim()));
+        List<String> plaintexts = new ArrayList<>(2);
+        if (hasEmail) {
+            plaintexts.add(emailId.trim());
         }
+        if (hasAlt) {
+            plaintexts.add(altMobile.trim());
+        }
+        List<String> encrypted = encryptionService.encryptBatch(plaintexts);
+        int idx = 0;
+        if (hasEmail) {
+            allotment.setEmailId(encrypted.get(idx++));
+        }
+        if (hasAlt) {
+            allotment.setAlternateMobileNo(encrypted.get(idx));
+        }
+    }
+
+    /**
+     * Strips PII and reserved encryption keys from {@code additionalDetails} before Kafka persistence.
+     */
+    private void sanitizeAdditionalDetails(Allotment allotment) {
+        if (!(allotment.getAdditionalDetails() instanceof Map<?, ?> rawMap)) {
+            return;
+        }
+        Map<String, Object> detailsMap = new LinkedHashMap<>();
+        for (Map.Entry<?, ?> entry : rawMap.entrySet()) {
+            if (entry.getKey() != null) {
+                detailsMap.put(String.valueOf(entry.getKey()), entry.getValue());
+            }
+        }
+        detailsMap.remove("encryptedEmailId");
+        detailsMap.remove("encryptedAlternateMobileNumber");
+        detailsMap.remove("emailId");
+        detailsMap.remove("alternateMobileNumber");
+        detailsMap.remove("mobileNo");
+        detailsMap.remove("mobileNumber");
+        detailsMap.remove("alloteeName");
+        detailsMap.remove("name");
+        detailsMap.remove("phone");
+        allotment.setAdditionalDetails(detailsMap);
+    }
+
+    /**
+     * Returns a minimized {@link RequestInfo} retaining only {@code userInfo.uuid} for Kafka persistence.
+     */
+    private RequestInfo minimizeRequestInfo(RequestInfo source) {
+        if (source == null) {
+            return null;
+        }
+        org.egov.common.contract.request.User minimalUser = source.getUserInfo() != null
+                ? org.egov.common.contract.request.User.builder()
+                        .uuid(source.getUserInfo().getUuid())
+                        .build()
+                : null;
+        return RequestInfo.builder()
+                .apiId(source.getApiId())
+                .ver(source.getVer())
+                .ts(source.getTs())
+                .action(source.getAction())
+                .did(source.getDid())
+                .key(source.getKey())
+                .msgId(source.getMsgId())
+                .userInfo(minimalUser)
+                .build();
     }
 
     /**
@@ -543,56 +662,6 @@ public class EstateServiceImpl implements EstateService {
                 .emailId(StringUtils.hasText(allotment.getEmailId()) ? allotment.getEmailId() : user.getEmailId())
                 .alternateMobileNumber(allotment.getAlternateMobileNo())
                 .build();
-    }
-
-    /**
-     * Converts {@code additionalDetails} (whether {@link Map}, JSON {@link String}, or POJO) into a mutable map.
-     */
-    private Map<String, Object> toMutableMap(Object additionalDetails) {
-        if (additionalDetails == null) {
-            return null;
-        }
-        if (additionalDetails instanceof Map<?, ?> map) {
-            Map<String, Object> copy = new LinkedHashMap<>();
-            for (Map.Entry<?, ?> entry : map.entrySet()) {
-                if (entry.getKey() != null) {
-                    copy.put(String.valueOf(entry.getKey()), entry.getValue());
-                }
-            }
-            return copy;
-        }
-        if (additionalDetails instanceof String json && StringUtils.hasText(json)) {
-            try {
-                return objectMapper.readValue(json, new TypeReference<LinkedHashMap<String, Object>>() {});
-            } catch (Exception e) {
-                log.warn("Unable to parse additionalDetails JSON string: {}", e.getMessage());
-                return null;
-            }
-        }
-        return objectMapper.convertValue(additionalDetails, new TypeReference<LinkedHashMap<String, Object>>() {});
-    }
-
-    /**
-     * Appends the string representation of {@code value} to {@code target} when non-blank.
-     */
-    private void addIfText(List<String> target, Object value) {
-        if (value != null) {
-            String str = String.valueOf(value);
-            if (StringUtils.hasText(str)) {
-                target.add(str);
-            }
-        }
-    }
-
-    private Long parseLongSafe(String raw) {
-        if (!StringUtils.hasText(raw)) {
-            return null;
-        }
-        try {
-            return Long.valueOf(raw.trim());
-        } catch (NumberFormatException ignored) {
-            return null;
-        }
     }
 
     /**
@@ -632,18 +701,40 @@ public class EstateServiceImpl implements EstateService {
     }
 
     /**
-     * Attaches the corresponding {@link Asset} when searching by a specific {@code allotmentNo}.
+     * Batch-fetches users from {@code egov-user}, degrading gracefully to an empty map on service errors.
+     */
+    private Map<String, User> fetchUsersMapSafely(RequestInfo requestInfo, Set<String> userUuids) {
+        if (CollectionUtils.isEmpty(userUuids)) {
+            return Collections.emptyMap();
+        }
+        try {
+            return userIdentityResolutionService.fetchUsersMap(requestInfo, userUuids);
+        } catch (Exception e) {
+            log.warn("Failed to hydrate users from egov-user ({}); degrading gracefully", e.getMessage());
+            return Collections.emptyMap();
+        }
+    }
+
+    /**
+     * Attaches the corresponding {@link Asset} when searching by a specific {@code allotmentNo},
+     * caching lookups by {@code estateNo} to avoid N+1 queries.
      */
     private void enrichAllotmentAssetsIfFiltered(List<Allotment> allotments, AllotmentSearchCriteria criteria) {
         if (CollectionUtils.isEmpty(allotments) || criteria == null || !StringUtils.hasText(criteria.getAllotmentNo())) {
             return;
         }
+        Map<String, Asset> assetCache = new LinkedHashMap<>();
         for (Allotment allotment : allotments) {
-            if (StringUtils.hasText(allotment.getAssetNo())) {
-                List<Asset> assets = searchAssetByEstateNo(allotment.getAssetNo(), allotment.getTenantId());
-                if (!assets.isEmpty()) {
-                    allotment.setAsset(assets.get(0));
-                }
+            String assetNo = allotment.getAssetNo();
+            if (!StringUtils.hasText(assetNo)) {
+                continue;
+            }
+            Asset cached = assetCache.computeIfAbsent(assetNo + "|" + allotment.getTenantId(), k -> {
+                List<Asset> assets = searchAssetByEstateNo(assetNo, allotment.getTenantId());
+                return assets.isEmpty() ? null : assets.get(0);
+            });
+            if (cached != null) {
+                allotment.setAsset(cached);
             }
         }
     }
@@ -666,10 +757,58 @@ public class EstateServiceImpl implements EstateService {
         summary.setAgreementStartDate(source.getAgreementStartDate());
         summary.setAgreementEndDate(source.getAgreementEndDate());
         User user = StringUtils.hasText(source.getUserUuid()) ? usersMap.get(source.getUserUuid()) : null;
-        if (user != null) {
-            summary.setAlloteeName(user.getName());
-        }
+        summary.setAlloteeName(user != null ? user.getName() : source.getAlloteeName());
         return summary;
+    }
+
+    /**
+     * Checks whether a value matches the {@code <keyId>|<ciphertext>} format produced by {@code egov-enc-service}.
+     */
+    private boolean isEncryptedValue(String value) {
+        if (!StringUtils.hasText(value)) {
+            return false;
+        }
+        int pipeIdx = value.indexOf('|');
+        if (pipeIdx <= 0 || pipeIdx == value.length() - 1) {
+            return false;
+        }
+        for (int i = 0; i < pipeIdx; i++) {
+            if (!Character.isDigit(value.charAt(i))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Decrypts ciphertexts in batch, falling back to per-value decryption if the batch call fails
+     * so legacy rows or transient encryption-service outages degrade gracefully without 500 errors.
+     */
+    private Map<String, String> decryptSafely(List<String> ciphertexts) {
+        Map<String, String> result = new LinkedHashMap<>();
+        if (CollectionUtils.isEmpty(ciphertexts)) {
+            return result;
+        }
+        try {
+            List<String> plaintexts = encryptionService.decryptBatch(ciphertexts);
+            for (int i = 0; i < ciphertexts.size(); i++) {
+                result.put(ciphertexts.get(i), plaintexts.get(i));
+            }
+            return result;
+        } catch (Exception e) {
+            log.warn("Batch decryption failed ({}); falling back to per-value decryption", e.getMessage());
+        }
+        for (String ct : ciphertexts) {
+            try {
+                List<String> single = encryptionService.decryptBatch(Collections.singletonList(ct));
+                if (!CollectionUtils.isEmpty(single)) {
+                    result.put(ct, single.get(0));
+                }
+            } catch (Exception ex) {
+                log.warn("Per-value decryption failed; retaining stored value");
+            }
+        }
+        return result;
     }
 
     /**

@@ -42,7 +42,7 @@ class AllotmentQueryBuilderH2Test {
         jdbcTemplate.execute("CREATE TABLE ug_em_allotment_details (" +
                 "allotment_id VARCHAR(64) PRIMARY KEY, allotment_no VARCHAR(64), due_date DATE, " +
                 "estate_no VARCHAR(64) NOT NULL, tenant_id VARCHAR(100), user_uuid VARCHAR(64), " +
-                "alternate_contact_no VARCHAR(256), email_id VARCHAR(256), " +
+                "allotee_name VARCHAR(200), mobile_number VARCHAR(15), alternate_contact_no VARCHAR(256), email_id VARCHAR(256), " +
                 "agreement_start_date DATE, agreement_end_date DATE, duration INT, rate NUMERIC, " +
                 "monthly_rent NUMERIC, advance_payment NUMERIC, allotment_date DATE, advance_payment_date DATE, " +
                 "eoffice_file_no VARCHAR(100), asset_reference_no VARCHAR(100), property_type VARCHAR(100), " +
