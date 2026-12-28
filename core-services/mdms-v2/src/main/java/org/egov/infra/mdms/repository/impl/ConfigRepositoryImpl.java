@@ -305,7 +305,7 @@ public class ConfigRepositoryImpl implements ConfigRepository {
         parameters.add(tenantId);
         parameters.add(configType);
 
-        // The service omits this filter for exact IDs and cross-environment theme lookups.
+        // The service omits this filter for exact IDs and cross-environment workflow listings.
         if (environment != null && !environment.isBlank()) {
             sql.append(" AND UPPER(environment) = UPPER(?)");
             parameters.add(environment);

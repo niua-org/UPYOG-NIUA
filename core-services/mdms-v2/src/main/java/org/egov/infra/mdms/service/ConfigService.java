@@ -30,7 +30,7 @@ public interface ConfigService {
      * @param id optional exact configuration identifier
      * @param tenantId tenant identifier
      * @param configType configuration type
-     * @param environment optional deployment environment; ignored when an exact ID is supplied
+     * @param environment optional deployment environment; exact IDs search all environments when omitted
      * @param themeType optional theme type
      * @param businessService optional workflow scope
      * @param module optional workflow module
@@ -61,7 +61,7 @@ public interface ConfigService {
      * @param id optional exact configuration identifier
      * @param tenantId tenant identifier
      * @param configType configuration type
-     * @param environment optional deployment environment; ignored when an exact ID is supplied
+     * @param environment optional deployment environment; exact IDs search all environments when omitted
      * @param themeType optional theme type
      * @param businessService optional workflow scope
      * @param module optional workflow module

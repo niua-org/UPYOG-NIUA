@@ -6,6 +6,7 @@ import org.egov.common.contract.request.User;
 import org.egov.infra.mdms.config.ApplicationConfig;
 import org.egov.infra.mdms.model.Config;
 import org.egov.infra.mdms.repository.ConfigRepository;
+import org.egov.infra.mdms.service.ConfigAuthService;
 import org.egov.infra.mdms.service.WorkflowService;
 import org.egov.tracer.model.CustomException;
 import org.junit.jupiter.api.BeforeEach;
@@ -20,6 +21,8 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -37,12 +40,24 @@ class ConfigServiceImplTest {
     private WorkflowService workflowService;
     @Mock
     private ApplicationConfig applicationConfig;
+    @Mock
+    private ConfigAuthService configAuthService;
 
     private ConfigServiceImpl service;
 
     @BeforeEach
     void setUp() {
-        service = new ConfigServiceImpl(configRepository, workflowService, applicationConfig);
+        service = new ConfigServiceImpl(configRepository, workflowService, applicationConfig, configAuthService);
+        lenient().when(configAuthService.authenticate(anyString())).thenAnswer(invocation -> {
+            String token = invocation.getArgument(0);
+            if ("token-admin".equals(token)) {
+                return adminRequestInfo().getUserInfo();
+            }
+            if (token.startsWith("token-")) {
+                return User.builder().uuid(token.substring(6)).build();
+            }
+            return null;
+        });
     }
 
     /** Verifies the first theme receives defaults and is staged for workflow approval. */
@@ -277,16 +292,15 @@ class ConfigServiceImplTest {
     }
 
     @Test
-    void search_draftListsAllCreatorsAcrossEnvironmentsWithoutAnId() {
+    void search_draftListsOnlyCreatorAcrossEnvironmentsWithoutAnId() {
         when(applicationConfig.getThemePreviewAllowedOrigins()).thenReturn("http://localhost");
-        Config draft = Config.builder().id(THEME_ID).createdBy("other").environment("UAT").status("DRAFT").build();
-        when(configRepository.search(null, "pg", "THEME", null, "EMPLOYEE", null, null, "DRAFT", null, 0, 25))
+        Config draft = Config.builder().id(THEME_ID).createdBy("caller").environment("UAT").status("DRAFT").build();
+        when(configRepository.searchByCreator("pg", "THEME", null, "EMPLOYEE", null, null, "DRAFT", null, 0, 25, "caller"))
                 .thenReturn(List.of(draft));
 
         assertThat(service.search(null, "pg", "THEME", null, "EMPLOYEE", null, null, "draft", null,
                 0, 25, userRequestInfo("caller"), "http://localhost:3001")).containsExactly(draft);
-        verify(configRepository, never()).searchByCreator(any(), any(), any(), any(), any(), any(), any(), any(),
-                any(Integer.class), any(Integer.class), any());
+        verify(configRepository, never()).search(null, "pg", "THEME", null, "EMPLOYEE", null, null, "DRAFT", null, 0, 25);
     }
 
     @Test
@@ -297,8 +311,18 @@ class ConfigServiceImplTest {
         service.search(THEME_ID, "pg", "THEME", "PROD", "EMPLOYEE", null, null, "DRAFT", null,
                 0, 25, userRequestInfo("caller"), "http://localhost:3001");
 
-        verify(configRepository).search(null, "pg", "THEME", "UAT", "EMPLOYEE", null, null, "DRAFT", null, 0, 25);
-        verify(configRepository).search(THEME_ID, "pg", "THEME", null, "EMPLOYEE", null, null, "DRAFT", null, 0, 25);
+        verify(configRepository).searchByCreator("pg", "THEME", "UAT", "EMPLOYEE", null, null, "DRAFT", null, 0, 25, "caller");
+        verify(configRepository).search(THEME_ID, "pg", "THEME", "PROD", "EMPLOYEE", null, null, "DRAFT", null, 0, 25);
+    }
+
+    @Test
+    void search_adminCanListDraftsFromAllCreators() {
+        service.search(null, "pg", "THEME", null, "EMPLOYEE", null, null, "DRAFT", null,
+                0, 25, adminRequestInfo());
+
+        verify(configRepository).search(null, "pg", "THEME", null, "EMPLOYEE", null, null, "DRAFT", null, 0, 25);
+        verify(configRepository, never()).searchByCreator(any(), any(), any(), any(), any(), any(), any(), any(),
+                any(Integer.class), any(Integer.class), any());
     }
 
     /** Verifies an authenticated caller can preview a known pending ID and still see published themes. */
@@ -342,7 +366,7 @@ class ConfigServiceImplTest {
                 null, 0, 25, userRequestInfo("creator"), "http://localhost:3001")).hasSize(1);
         assertThatThrownBy(() -> service.search(THEME_ID, "pg", "THEME", null, "CITIZEN", null, null, "PENDING",
                 null, 0, 25, RequestInfo.builder().build(), "http://localhost:3001"))
-                .isInstanceOf(CustomException.class).hasMessageContaining("CONFIG_ADMIN");
+                .isInstanceOf(CustomException.class).hasMessageContaining("A valid login is required");
     }
 
     /** Verifies an exact ID is not limited by the creator or last modifier. */
@@ -368,11 +392,18 @@ class ConfigServiceImplTest {
 
         assertThat(service.search(null, "pg", "THEME", null, "EMPLOYEE", null, null, "pending",
                 null, 5, 25, userRequestInfo("creator"), "https://niuatt.niua.in")).containsExactly(own, other);
-        assertThatThrownBy(() -> service.search(null, "pg", "THEME", null, "EMPLOYEE", null, null, "PENDING",
-                null, 0, 25, userRequestInfo("creator"), null))
-                .isInstanceOf(CustomException.class).hasMessageContaining("CONFIG_ADMIN");
         verify(configRepository, never()).searchByCreator(any(), any(), any(), any(), any(), any(), any(), any(),
                 any(Integer.class), any(Integer.class), any());
+    }
+
+    @Test
+    void search_validTokenAllowsPreviewWithoutBrowserOriginHeader() {
+        Config pending = Config.builder().id(THEME_ID).status("PENDING").build();
+        when(configRepository.search(THEME_ID, "pg", "THEME", "PROD", "CITIZEN", null, null, null, null, 0, 25))
+                .thenReturn(List.of(pending));
+
+        assertThat(service.search(THEME_ID, "pg", "THEME", "PROD", "CITIZEN", null, null, null, null,
+                0, 25, userRequestInfo("creator"), null)).containsExactly(pending);
     }
 
     @Test
@@ -391,10 +422,44 @@ class ConfigServiceImplTest {
 
         assertThatThrownBy(() -> service.search(THEME_ID, "pg", "THEME", null, "EMPLOYEE", null, null, "PENDING",
                 null, 0, 25, userRequestInfo("creator"), "https://production.niua.in"))
-                .isInstanceOf(CustomException.class).hasMessageContaining("not allowed from this origin");
+                .isInstanceOf(CustomException.class).hasMessageContaining("CONFIG_ADMIN role is required");
         assertThatThrownBy(() -> service.search(THEME_ID, "pg", "THEME", null, "EMPLOYEE", null, null, "PENDING",
                 null, 0, 25, RequestInfo.builder().build(), "https://niuatt.niua.in"))
-                .isInstanceOf(CustomException.class).hasMessageContaining("CONFIG_ADMIN");
+                .isInstanceOf(CustomException.class).hasMessageContaining("A valid login is required");
+    }
+
+    @Test
+    void search_rejectsForgedUserInfoAndInvalidToken() {
+        when(applicationConfig.getThemePreviewAllowedOrigins()).thenReturn("https://niuatt.niua.in");
+        RequestInfo forged = RequestInfo.builder().userInfo(adminRequestInfo().getUserInfo()).build();
+        RequestInfo invalid = RequestInfo.builder().authToken("invalid").userInfo(adminRequestInfo().getUserInfo()).build();
+
+        assertThatThrownBy(() -> service.search(THEME_ID, "pg", "THEME", null, "EMPLOYEE", null, null, "PENDING",
+                null, 0, 25, forged, "https://niuatt.niua.in"))
+                .isInstanceOf(CustomException.class).hasMessageContaining("A valid login is required");
+        assertThatThrownBy(() -> service.search(THEME_ID, "pg", "THEME", null, "EMPLOYEE", null, null, "PENDING",
+                null, 0, 25, invalid, "https://niuatt.niua.in"))
+                .isInstanceOf(CustomException.class).hasMessageContaining("A valid login is required");
+    }
+
+    @Test
+    void search_deployedIdRemainsPublicWhenOriginIsDisallowed() {
+        when(applicationConfig.getThemePreviewAllowedOrigins()).thenReturn("https://niuatt.niua.in");
+        service.search(THEME_ID, "pg", "THEME", null, "EMPLOYEE", null, null, null, null,
+                0, 25, RequestInfo.builder().build(), "https://production.niua.in");
+
+        verify(configRepository).search(THEME_ID, "pg", "THEME", null, "EMPLOYEE", null, null, "DEPLOYED", null, 0, 25);
+    }
+
+    @Test
+    void search_doesNotTrustAdminRoleFromBodyWhenTokenIsOrdinary() {
+        when(applicationConfig.getThemePreviewAllowedOrigins()).thenReturn("https://niuatt.niua.in");
+        RequestInfo forged = RequestInfo.builder().authToken("token-creator")
+                .userInfo(adminRequestInfo().getUserInfo()).build();
+
+        assertThatThrownBy(() -> service.search(THEME_ID, "pg", "THEME", null, "EMPLOYEE", null, null, "PENDING",
+                null, 0, 25, forged, "https://production.niua.in"))
+                .isInstanceOf(CustomException.class).hasMessageContaining("CONFIG_ADMIN role is required");
     }
 
     /** Verifies invalid IDs are rejected and explicit published IDs need no origin. */
@@ -420,11 +485,11 @@ class ConfigServiceImplTest {
     }
 
     @Test
-    void search_activeThemeWithoutIdOrEnvironmentFindsDeployedThemesAcrossEnvironments() {
+    void search_activeThemeWithoutIdOrEnvironmentDefaultsToProd() {
         service.search(null, "pg", "THEME", null, "CITIZEN", null, null, null, true,
                 0, 25, RequestInfo.builder().build(), "https://niuatt.niua.in");
 
-        verify(configRepository).search(null, "pg", "THEME", null, "CITIZEN", null, null, "DEPLOYED", true, 0, 25);
+        verify(configRepository).search(null, "pg", "THEME", "PROD", "CITIZEN", null, null, "DEPLOYED", true, 0, 25);
     }
 
     @Test
@@ -445,14 +510,17 @@ class ConfigServiceImplTest {
     }
 
     @Test
-    void search_exactIdIgnoresEnvironmentEvenWhenSupplied() {
+    void search_exactIdHonorsExplicitEnvironmentAndSearchesAllWhenOmitted() {
         service.search(THEME_ID, "pg", "THEME", "PROD", "EMPLOYEE", null, null, "PENDING", null,
                 0, 25, adminRequestInfo());
         service.search(THEME_ID, "pg", "THEME", "UAT", "EMPLOYEE", null, null, "PENDING", null,
                 0, 25, adminRequestInfo());
+        service.search(THEME_ID, "pg", "THEME", null, "EMPLOYEE", null, null, "PENDING", null,
+                0, 25, adminRequestInfo());
 
-        verify(configRepository, org.mockito.Mockito.times(2))
-                .search(THEME_ID, "pg", "THEME", null, "EMPLOYEE", null, null, "PENDING", null, 0, 25);
+        verify(configRepository).search(THEME_ID, "pg", "THEME", "PROD", "EMPLOYEE", null, null, "PENDING", null, 0, 25);
+        verify(configRepository).search(THEME_ID, "pg", "THEME", "UAT", "EMPLOYEE", null, null, "PENDING", null, 0, 25);
+        verify(configRepository).search(THEME_ID, "pg", "THEME", null, "EMPLOYEE", null, null, "PENDING", null, 0, 25);
     }
 
     /** Verifies configured external origins must match host, path and port rules. */
@@ -462,7 +530,7 @@ class ConfigServiceImplTest {
 
         assertThatThrownBy(() -> service.search(THEME_ID, "pg", "THEME", null, "EMPLOYEE", null, null, "PENDING",
                 null, 0, 25, userRequestInfo("creator"), "https://niuatt.niua.in"))
-                .isInstanceOf(CustomException.class).hasMessageContaining("not allowed from this origin");
+                .isInstanceOf(CustomException.class).hasMessageContaining("CONFIG_ADMIN role is required");
         service.search(THEME_ID, "pg", "THEME", null, "EMPLOYEE", null, null, "PENDING",
                 null, 0, 25, userRequestInfo("creator"), "https://niuatt.niua.in:8443/upyog-ui/employee");
         verify(configRepository).search(THEME_ID, "pg", "THEME", null, "EMPLOYEE", null, null, "PENDING", null, 0, 25);
@@ -508,7 +576,7 @@ class ConfigServiceImplTest {
                 "http://localhost:not-a-port")) {
             assertThatThrownBy(() -> service.search(THEME_ID, "pg", "THEME", null, "EMPLOYEE", null, null, "PENDING",
                     null, 0, 25, userRequestInfo("creator"), origin))
-                    .isInstanceOf(CustomException.class).hasMessageContaining("not allowed from this origin");
+                    .isInstanceOf(CustomException.class).hasMessageContaining("CONFIG_ADMIN role is required");
         }
     }
 
@@ -519,15 +587,16 @@ class ConfigServiceImplTest {
 
         assertThatThrownBy(() -> service.search(THEME_ID, "pg", "THEME", null, "EMPLOYEE", null, null, "PENDING",
                 null, 0, 25, userRequestInfo("creator"), "http://localhost:3001"))
-                .isInstanceOf(CustomException.class).hasMessageContaining("not allowed from this origin");
+                .isInstanceOf(CustomException.class).hasMessageContaining("CONFIG_ADMIN role is required");
     }
 
     private static RequestInfo userRequestInfo(String id) {
-        return RequestInfo.builder().userInfo(User.builder().uuid(id).build()).build();
+        return RequestInfo.builder().authToken("token-" + id).userInfo(User.builder().uuid(id).build()).build();
     }
 
     private static RequestInfo adminRequestInfo() {
         return RequestInfo.builder()
+                .authToken("token-admin")
                 .userInfo(User.builder()
                         .uuid("admin")
                         .roles(List.of(Role.builder().code("CONFIG_ADMIN").build()))

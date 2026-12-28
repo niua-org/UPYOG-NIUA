@@ -106,6 +106,10 @@ public final class ConfigConstants {
     public static final String CONFIG_SEARCH_PAGING_INVALID =
             "CONFIG_SEARCH_PAGING_INVALID";
     public static final String CONFIG_ADMIN_REQUIRED = "CONFIG_ADMIN_REQUIRED";
+    public static final String CONFIG_AUTH_REQUIRED = "CONFIG_AUTH_REQUIRED";
+    public static final String CONFIG_AUTH_REQUIRED_MESSAGE = "A valid login is required to search unpublished configs";
+    public static final String CONFIG_AUTH_UNAVAILABLE = "CONFIG_AUTH_UNAVAILABLE";
+    public static final String CONFIG_AUTH_UNAVAILABLE_MESSAGE = "Could not verify login; egov-user is unavailable";
     public static final String CONFIG_TENANT_REQUIRED = "CONFIG_TENANT_REQUIRED";
     public static final String CONFIG_TENANT_REQUIRED_MESSAGE = "tenantId is mandatory";
     public static final String CONFIG_TYPE_REQUIRED = "CONFIG_TYPE_REQUIRED";

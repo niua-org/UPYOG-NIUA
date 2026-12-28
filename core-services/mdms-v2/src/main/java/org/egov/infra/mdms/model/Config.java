@@ -26,7 +26,8 @@ public class Config {
 
     /**
      * Unique identifier of the configuration record.
-     * The search API also accepts {@code themeId} as an input alias.
+     * The shared request model accepts {@code themeId} as an input alias on
+     * create, update, action and search endpoints.
      */
     @JsonAlias("themeId")
     private String id;

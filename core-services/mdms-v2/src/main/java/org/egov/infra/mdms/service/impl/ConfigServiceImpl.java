@@ -4,10 +4,12 @@ import static org.egov.infra.mdms.constants.ConfigConstants.*;
 
 import lombok.RequiredArgsConstructor;
 import org.egov.common.contract.request.RequestInfo;
+import org.egov.common.contract.request.User;
 import org.egov.infra.mdms.config.ApplicationConfig;
 import org.egov.infra.mdms.model.Config;
 import org.egov.infra.mdms.repository.ConfigRepository;
 import org.egov.infra.mdms.constants.ConfigConstants;
+import org.egov.infra.mdms.service.ConfigAuthService;
 import org.egov.infra.mdms.service.ConfigService;
 import org.egov.infra.mdms.service.WorkflowService;
 import org.egov.tracer.model.CustomException;
@@ -29,6 +31,7 @@ public class ConfigServiceImpl implements ConfigService {
     private final ConfigRepository configRepository;
     private final WorkflowService workflowService;
     private final ApplicationConfig applicationConfig;
+    private final ConfigAuthService configAuthService;
 
     /**
      * Creates and publishes a configuration using the default publish action.
@@ -227,7 +230,7 @@ public class ConfigServiceImpl implements ConfigService {
      * @param id optional exact configuration identifier
      * @param tenantId tenant identifier
      * @param configType configuration type
-     * @param environment optional deployment environment; exact IDs ignore it
+     * @param environment optional deployment environment; exact IDs search all environments when omitted
      * @param themeType optional theme type
      * @param businessService optional workflow scope
      * @param module optional workflow module
@@ -262,7 +265,7 @@ public class ConfigServiceImpl implements ConfigService {
      * @param id optional exact configuration identifier
      * @param tenantId tenant identifier
      * @param configType configuration type
-     * @param environment optional deployment environment; exact IDs ignore it
+     * @param environment optional deployment environment; exact IDs search all environments when omitted
      * @param themeType optional theme type
      * @param businessService optional workflow scope
      * @param module optional workflow module
@@ -302,19 +305,24 @@ public class ConfigServiceImpl implements ConfigService {
 
         String searchId = isBlank(id) ? null : validateSearchId(id);
         String safeStatus = isBlank(status) ? null : status.trim().toUpperCase(Locale.ROOT);
-        boolean admin = hasConfigAdminRole(requestInfo);
         boolean theme = THEME_CONFIG_TYPE.equalsIgnoreCase(configType);
         boolean preview = theme && (searchId != null || safeStatus != null) && !DEPLOYED.equals(safeStatus)
                 && !Boolean.TRUE.equals(isActive);
+        boolean verifyLogin = theme && (preview || (searchId == null && safeStatus == null
+                && !Boolean.TRUE.equals(isActive)));
+        User verifiedUser = verifyLogin && requestInfo != null && !isBlank(requestInfo.getAuthToken())
+                ? configAuthService.authenticate(requestInfo.getAuthToken()) : null;
+        boolean admin = theme ? verifiedUser != null && hasConfigAdminRole(verifiedUser)
+                : hasConfigAdminRole(requestInfo);
         boolean allowedOrigin = preview && isPreviewOriginAllowed(origin);
-        if (preview && !admin && !isBlank(origin) && !allowedOrigin) {
-            throw configError(ConfigConstants.THEME_PREVIEW_ORIGIN_INVALID,
-                    ConfigConstants.THEME_PREVIEW_ORIGIN_INVALID_MESSAGE);
-        }
-        String actorId = actorId(requestInfo);
-        boolean authenticatedPreview = preview && !admin && !isBlank(actorId) && allowedOrigin;
+        String actorId = verifiedUser == null ? null : verifiedUser.getUuid();
+        boolean authenticatedPreview = preview && !admin && !isBlank(actorId)
+                && (allowedOrigin || isBlank(origin));
         if (!admin) {
             if (safeStatus != null && !DEPLOYED.equals(safeStatus) && !authenticatedPreview) {
+                if (verifiedUser == null) {
+                    throw configError(ConfigConstants.CONFIG_AUTH_REQUIRED, ConfigConstants.CONFIG_AUTH_REQUIRED_MESSAGE);
+                }
                 throw configError(
                         ConfigConstants.CONFIG_ADMIN_REQUIRED,
                         "CONFIG_ADMIN role is required to search unpublished configs");
@@ -324,18 +332,18 @@ public class ConfigServiceImpl implements ConfigService {
         }
         boolean listableWorkflowStatus = DRAFT.equals(safeStatus) || PENDING.equals(safeStatus)
                 || APPROVED.equals(safeStatus);
-        boolean activeTheme = theme && Boolean.TRUE.equals(isActive);
-        if (authenticatedPreview && searchId == null && !listableWorkflowStatus) {
+        if (authenticatedPreview && searchId == null && (!listableWorkflowStatus || DRAFT.equals(safeStatus))) {
             return configRepository.searchByCreator(
                     tenantId, configType,
-                    isBlank(environment) ? DEFAULT_ENVIRONMENT : environment.trim().toUpperCase(Locale.ROOT),
+                    isBlank(environment) ? (DRAFT.equals(safeStatus) ? null : DEFAULT_ENVIRONMENT)
+                            : environment.trim().toUpperCase(Locale.ROOT),
                     themeType, businessService, module, safeStatus, isActive, offset, limit, actorId);
         }
-        // An exact ID is globally unique; listable workflow states and active themes can span environments.
+        // An explicit environment always applies; exact IDs and workflow listings can span environments when omitted.
         String searchEnvironment = null;
-        if (searchId == null && !isBlank(environment)) {
+        if (!isBlank(environment)) {
             searchEnvironment = environment.trim().toUpperCase(Locale.ROOT);
-        } else if (searchId == null && !listableWorkflowStatus && !activeTheme) {
+        } else if (searchId == null && !listableWorkflowStatus) {
             searchEnvironment = DEFAULT_ENVIRONMENT;
         }
         return configRepository.search(
@@ -683,10 +691,11 @@ public class ConfigServiceImpl implements ConfigService {
      * @return true when CONFIG_ADMIN is present
      */
     private boolean hasConfigAdminRole(RequestInfo requestInfo) {
-        return requestInfo != null
-                && requestInfo.getUserInfo() != null
-                && requestInfo.getUserInfo().getRoles() != null
-                && requestInfo.getUserInfo().getRoles().stream()
+        return requestInfo != null && hasConfigAdminRole(requestInfo.getUserInfo());
+    }
+
+    private boolean hasConfigAdminRole(User user) {
+        return user != null && user.getRoles() != null && user.getRoles().stream()
                 .anyMatch(role -> role != null && CONFIG_ADMIN_ROLE.equalsIgnoreCase(role.getCode()));
     }
 

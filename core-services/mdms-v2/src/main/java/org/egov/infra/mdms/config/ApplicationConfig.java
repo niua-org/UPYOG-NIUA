@@ -45,6 +45,10 @@ public class ApplicationConfig {
     @Value("${config.theme.preview.allowed-origins:}")
     private String themePreviewAllowedOrigins;
 
+    /** Base URL of egov-user for access-token verification. */
+    @Value("${egov.user.host}")
+    private String userHost;
+
     @Value("${egov.mdms.data.delete.topic}")
     private String deleteMdmsDataTopicName;
 
