@@ -151,6 +151,11 @@
   }
 }
 
+.citizen .sv-application-scroll.sv-application-content {
+  padding-inline-end: 12px;
+  padding-bottom: 44px;
+}
+
 .sv-application-back {
   display: inline-flex;
   align-items: center;
@@ -1281,7 +1286,7 @@ body:has(.sv-citizen-map-overlay) .pac-container {
   }
 
   > .sv-review-card:is(.card, .employeeCard) {
-    margin: 0;
+    margin: 0 !important;
   }
 
   .sv-review-card:is(.card, .employeeCard):not(.sv-review-body) {
