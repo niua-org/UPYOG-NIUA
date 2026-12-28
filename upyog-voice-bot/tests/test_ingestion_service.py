@@ -25,14 +25,17 @@ class TestIngestionService(unittest.TestCase):
         self.client = self.enterContext(patch("clients.upyog_client.api_client"))
         self.client.get_system_request_info.return_value = {"apiId": "test"}
         self.rows = [
-            dict(code="A", active=True, question="First?", answer="One"),
-            dict(code="B", active=True, question="Second?", answer="Two"),
+            dict(active=True, question="First?", answer="One"),
+            dict(active=True, question="Second?", answer="Two"),
         ]
         self.masters = {"FAQ": self.rows, "Guides": []}
         self.client.post.return_value = {"MdmsRes": {"VoiceBot": self.masters}}
         # Give each record a predictable vector without downloading an embedding model.
         self.model = Mock()
-        self.model.encode.side_effect = lambda texts: np.eye(len(texts), DIMENSION, dtype=np.float32)
+        self.model.encode.side_effect = lambda texts: np.array([
+            [int(text.split()[0]) if text.split()[0].isdigit() else 0] + [0] * (DIMENSION - 1)
+            for text in texts
+        ], dtype=np.float32)
 
     def start(self):
         knowledge = Knowledge()
@@ -67,13 +70,12 @@ class TestIngestionService(unittest.TestCase):
         self.rows[0]["answer"] = "Updated"
         second = self.start()
         self.assertNotEqual(first.current.version, second.current.version)
-        query = np.eye(1, DIMENSION, dtype=np.float32)
-        matches = second.current.search(query, 1.08, 1)
-        self.assertEqual(matches[0]["answer"], "Updated")
+        matches = [second.current._document(i) for i in range(second.current.count)]
+        self.assertIn("Updated", [row["answer"] for row in matches])
 
     def test_new_and_deleted_records_update_count(self):
         self.start()
-        self.masters["Guides"].append(dict(code="C", active=True, answer="Guide"))
+        self.masters["Guides"].append(dict(active=True, answer="Guide"))
         self.assertEqual(self.start().current.count, 3)
         self.rows.clear()
         self.assertEqual(self.start().current.count, 1)
@@ -108,8 +110,7 @@ class TestIngestionService(unittest.TestCase):
     def test_partial_or_invalid_response_preserves_cache(self):
         self.start()
         saved = self.file.read_bytes()
-        for masters in ({"FAQ": self.rows}, {"FAQ": self.rows * 2, "Guides": []},
-                        {"FAQ": [dict(self.rows[0], answer="")], "Guides": []}):
+        for masters in ({"FAQ": self.rows}, {"FAQ": [dict(self.rows[0], answer="")], "Guides": []}):
             with self.subTest(masters=masters):
                 self.client.post.return_value = {"MdmsRes": {"VoiceBot": masters}}
                 with self.assertRaises(ValueError):

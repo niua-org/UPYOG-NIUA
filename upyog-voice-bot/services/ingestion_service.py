@@ -17,27 +17,24 @@ def read_records(items, tenant, master):
     """Validate inline MDMS records before publishing any part of the new cache."""
     if not isinstance(items, list):
         raise ValueError(f"Invalid VoiceBot.{master} response")
-    records = {}
+    records = []
     for item in items:
         if not isinstance(item, dict) or not isinstance(item.get("active"), bool):
             raise ValueError("Expected an MDMS record with a boolean active field")
         if not item["active"]:
             continue
-        code = item.get("code")
         answer = item.get("answer")
         question = item.get("question", "")
         module = item.get("module", "")
         source = item.get("source", f"{master}.json")
-        if not all(isinstance(v, str) and v.strip() for v in (code, answer, source)):
-            raise ValueError("Expected inline MDMS records with code and answer. Reload the VoiceBot masters")
+        if not all(isinstance(value, str) and value.strip() for value in (answer, source)):
+            raise ValueError("Expected inline MDMS records with an answer")
         if not isinstance(question, str) or not isinstance(module, str):
             raise ValueError("Invalid MDMS question or module")
-        if code in records:
-            raise ValueError("Duplicate MDMS record code")
-        records[code] = dict(question=question.strip(), answer=answer.strip(), module=module.strip(),
-                             source=f"{tenant}/voice-bot/{source}")
-    # Skip rebuilding if only the record order changed.
-    return [records[code] for code in sorted(records)]
+        records.append(dict(question=question.strip(), answer=answer.strip(), module=module.strip(),
+                            source=f"{tenant}/voice-bot/{source}"))
+    # Sort by content so MDMS ordering alone does not rebuild embeddings.
+    return sorted(records, key=lambda row: json.dumps(row, sort_keys=True, ensure_ascii=False))
 
 
 def search_url():
