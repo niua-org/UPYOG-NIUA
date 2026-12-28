@@ -1,5 +1,5 @@
 import { queryTemplate } from "../common/queryTemplate";
-import ThemeService from "../services/elements/Theme";
+import ThemeService, { getThemeIdFromQuery } from "../services/elements/Theme";
 import { ThemeTypes } from "../enums/Theme";
 
 /**
@@ -23,10 +23,8 @@ const useThemeConfig = (params = {}, config = {}) => {
     (typeof window !== "undefined" && window.location.pathname.includes("employee")
       ? ThemeTypes.EMPLOYEE
       : ThemeTypes.CITIZEN);
-  // Read optional themeId from URL query string (used when Workbench opens a preview tab)
-  const themeId =
-    params?.themeId ||
-    (typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("themeId") || undefined : undefined);
+  // Read optional themeId from URL query string (only allowed for CONFIG_ADMIN preview sessions)
+  const themeId = params?.themeId || getThemeIdFromQuery();
 
   return queryTemplate({
     queryKey: ["THEME_CONFIG", tenantId, themeType, themeId].filter(Boolean),

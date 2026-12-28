@@ -79,11 +79,15 @@ const PALETTE_DESCRIPTIONS = {
     Color15: "Color15",
 };
 
-// Target MDMS environments selectable in the Save Theme modal
+/**
+ * Target MDMS environments selectable in the Save Theme modal (matching `mdms-v2` codes).
+ *
+ * @type {Array<{code: string, name: string}>}
+ */
 const ENVIRONMENT_OPTIONS = [
+    { code: "PROD", name: "PROD" },
     { code: "UAT", name: "UAT" },
-    { code: "DEVT", name: "DEVT" },
-    { code: "PRO", name: "PRO" },
+    { code: "TEST", name: "TEST" },
 ];
 
 /**
@@ -95,7 +99,7 @@ const LiveThemePreviewPanel = React.memo(({ themeExtend, palette }) => {
     const { t } = useTranslation();
 
     const primaryMain = themeExtend?.colors?.primary?.main || palette.Color01 || "#a82227";
-    const primaryLight = themeExtend?.colors?.primary?.light || palette.Color02 || "#F18F5E";
+    const primaryLight = themeExtend?.colors?.primary?.light || "#F18F5E";
     const secondaryColor = themeExtend?.colors?.secondary || palette.Color04 || "#22394D";
     const textPrimary = themeExtend?.colors?.text?.primary || palette.Color05 || "#0B0C0C";
     const textSecondary = themeExtend?.colors?.text?.secondary || palette.Color06 || "#505A5F";
@@ -277,11 +281,12 @@ const EmployeeThemeBuilder = () => {
     const [openPreviewAfterSave, setOpenPreviewAfterSave] = useState(false);
     const [themeName, setThemeName] = useState("Employee Theme");
     const [isDefaultTheme, setIsDefaultTheme] = useState(true);
-    // Who the theme is for (CITIZEN / EMPLOYEE), chosen in the save popup. upyog-ui loads the theme matching its route.
-    const [themeType, setThemeType] = useState(USER_TYPE_OPTIONS[0].code);
+    // Who the theme is for (CITIZEN / EMPLOYEE), chosen in the save popup. Defaults to EMPLOYEE to preserve earlier behaviour.
+    const [themeType, setThemeType] = useState(() => USER_TYPE_OPTIONS.find((opt) => opt.code === "EMPLOYEE")?.code || "EMPLOYEE");
     const [environment, setEnvironment] = useState(() => {
         const configuredEnv = window?.globalConfigs?.getConfig?.("THEME_ENVIRONMENT");
-        return ENVIRONMENT_OPTIONS.some((opt) => opt.code === configuredEnv) ? configuredEnv : ENVIRONMENT_OPTIONS[0].code;
+        const normalizedEnv = configuredEnv === "PRODUCTION" ? "PROD" : configuredEnv;
+        return ENVIRONMENT_OPTIONS.some((opt) => opt.code === normalizedEnv) ? normalizedEnv : "PROD";
     });
     const [copiedJson, setCopiedJson] = useState(false);
     const [toast, setToast] = useState(null);
@@ -417,26 +422,42 @@ const EmployeeThemeBuilder = () => {
         });
     }, [compiledFullConfig]);
 
-    // upyog-ui URL for preview: uses UPYOG_UI_ORIGIN if configured, localhost:3001 in local dev, or current origin on live.
+    // upyog-ui URL for preview: uses UPYOG_UI_ORIGIN if configured; otherwise only falls back in dev/testing
+    // (localhost:3001 on local dev, current origin on UAT/TEST). Disabled in PROD when UPYOG_UI_ORIGIN is unset.
     const isLocalhost =
         typeof window !== "undefined" &&
         (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
-    const upyogUiOrigin = (
-        window?.globalConfigs?.getConfig?.("UPYOG_UI_ORIGIN") ||
-        (isLocalhost ? "http://localhost:3001" : typeof window !== "undefined" ? window.location.origin : "")
-    ).replace(/\/$/, "");
-    const previewUrl = `${upyogUiOrigin}/upyog-ui/${themeType.toLowerCase()}/login`;
+    const configuredOrigin = (window?.globalConfigs?.getConfig?.("UPYOG_UI_ORIGIN") || "").replace(/\/$/, "");
+    const fallbackOrigin = isLocalhost
+        ? "http://localhost:3001"
+        : environment !== "PROD" && typeof window !== "undefined"
+          ? window.location.origin
+          : "";
+    const upyogUiOrigin = configuredOrigin || fallbackOrigin;
+    const previewUrl = upyogUiOrigin ? `${upyogUiOrigin}/upyog-ui/${themeType.toLowerCase()}/login` : "";
 
-    // Shared modal opener for both Save and Save & Preview (avoids duplicating modal/save logic)
+    /**
+     * Opens the Save Theme confirmation modal for either plain Save or Save & Preview.
+     *
+     * @param {boolean} [shouldPreview=false] - Whether to open the upyog-ui preview tab after saving
+     */
     const openSaveThemeModal = useCallback((shouldPreview = false) => {
         setOpenPreviewAfterSave(shouldPreview);
         setShowSaveModal(true);
     }, []);
 
+    /** Opens the Save Theme modal without redirecting to preview after save. */
     const handleSaveTheme = useCallback(() => openSaveThemeModal(false), [openSaveThemeModal]);
+
+    /** Opens the Save Theme modal and redirects to upyog-ui preview with `themeId` after save. */
     const handlePreviewTheme = useCallback(() => openSaveThemeModal(true), [openSaveThemeModal]);
 
-    // Confirms and triggers API call after clicking Save in modal popup
+    /**
+     * Validates the modal form, submits the compiled theme config to MDMS (`/mdms-v2/v1/config/_create`),
+     * and opens the upyog-ui preview tab with `?themeId=` when triggered via Preview.
+     *
+     * @returns {Promise<void>}
+     */
     const handleConfirmSaveTheme = useCallback(async () => {
         if (!themeName || !themeName.trim()) {
             setToast({
@@ -472,12 +493,19 @@ const EmployeeThemeBuilder = () => {
 
             if (openPreviewAfterSave) {
                 setOpenPreviewAfterSave(false);
-                // Pass the newly created theme's ID in the query string so upyog-ui previews that specific theme
-                const themeId = response?.Configs?.[0]?.id || response?.config?.id || response?.id;
-                const targetUrl = themeId
-                    ? `${previewUrl}?themeId=${encodeURIComponent(themeId)}`
-                    : previewUrl;
-                window.open(targetUrl, "_blank", "noopener,noreferrer");
+                if (previewUrl) {
+                    // Pass the newly created theme's ID in the query string so upyog-ui previews that specific theme
+                    const themeId = response?.Configs?.[0]?.id || response?.config?.id || response?.id;
+                    const targetUrl = themeId
+                        ? `${previewUrl}?themeId=${encodeURIComponent(themeId)}`
+                        : previewUrl;
+                    window.open(targetUrl, "_blank", "noopener,noreferrer");
+                } else {
+                    setToast({
+                        key: "error",
+                        label: t("WBH_PREVIEW_URL_NOT_CONFIGURED"),
+                    });
+                }
             }
         } catch (err) {
             console.error("Save Theme API Error:", err);
@@ -511,6 +539,8 @@ const EmployeeThemeBuilder = () => {
                         onClick={handlePreviewTheme}
                         className="preview-json-btn"
                         type="button"
+                        disabled={!previewUrl}
+                        title={previewUrl ? undefined : t("WBH_PREVIEW_URL_NOT_CONFIGURED")}
                     >
                         <ThemePreviewIcon fill="#FFFFFF" width="16" height="16" />
                         {t("WBH_PREVIEW")}
@@ -533,13 +563,13 @@ const EmployeeThemeBuilder = () => {
             {/* Sleek Modern Pill Tabs with upyog-ui support status badges */}
             <div className="theme-builder-tabs-container">
                 {[
-                    { id: "palette", label: t("WBH_TAB_PALETTE"), badge: t("WBH_BADGE_LIVE"), badgeBg: "#DCFCE7", badgeColor: "#166534", hint: t("WBH_TAB_PALETTE_HINT") },
-                    { id: "colors", label: t("WBH_TAB_COLORS"), badge: t("WBH_BADGE_LIVE"), badgeBg: "#DCFCE7", badgeColor: "#166534", hint: t("WBH_TAB_COLORS_HINT") },
-                    { id: "gradients", label: t("WBH_TAB_GRADIENTS"), badge: t("WBH_BADGE_NOT_WIRED"), badgeBg: "#F1F5F9", badgeColor: "#64748B", hint: t("WBH_TAB_GRADIENTS_HINT") },
-                    { id: "typography", label: t("WBH_TAB_TYPOGRAPHY"), badge: t("WBH_BADGE_PARTIAL"), badgeBg: "#FEF3C7", badgeColor: "#92400E", hint: t("WBH_TAB_TYPOGRAPHY_HINT") },
-                    { id: "layout", label: t("WBH_TAB_LAYOUT"), badge: t("WBH_BADGE_PARTIAL"), badgeBg: "#FEF3C7", badgeColor: "#92400E", hint: t("WBH_TAB_LAYOUT_HINT") },
-                    { id: "shadows", label: t("WBH_TAB_SHADOWS"), badge: t("WBH_BADGE_NOT_WIRED"), badgeBg: "#F1F5F9", badgeColor: "#64748B", hint: t("WBH_TAB_SHADOWS_HINT") },
-                    { id: "buttons", label: t("WBH_TAB_BUTTONS"), badge: t("WBH_BADGE_PARTIAL"), badgeBg: "#FEF3C7", badgeColor: "#92400E", hint: t("WBH_TAB_BUTTONS_HINT") },
+                    { id: "palette", label: t("WBH_TAB_PALETTE"), badge: t("WBH_BADGE_LIVE"), badgeClass: "badge-live", hint: t("WBH_TAB_PALETTE_HINT") },
+                    { id: "colors", label: t("WBH_TAB_COLORS"), badge: t("WBH_BADGE_LIVE"), badgeClass: "badge-live", hint: t("WBH_TAB_COLORS_HINT") },
+                    { id: "gradients", label: t("WBH_TAB_GRADIENTS"), badge: t("WBH_BADGE_NOT_WIRED"), badgeClass: "badge-not-wired", hint: t("WBH_TAB_GRADIENTS_HINT") },
+                    { id: "typography", label: t("WBH_TAB_TYPOGRAPHY"), badge: t("WBH_BADGE_PARTIAL"), badgeClass: "badge-partial", hint: t("WBH_TAB_TYPOGRAPHY_HINT") },
+                    { id: "layout", label: t("WBH_TAB_LAYOUT"), badge: t("WBH_BADGE_PARTIAL"), badgeClass: "badge-partial", hint: t("WBH_TAB_LAYOUT_HINT") },
+                    { id: "shadows", label: t("WBH_TAB_SHADOWS"), badge: t("WBH_BADGE_NOT_WIRED"), badgeClass: "badge-not-wired", hint: t("WBH_TAB_SHADOWS_HINT") },
+                    { id: "buttons", label: t("WBH_TAB_BUTTONS"), badge: t("WBH_BADGE_PARTIAL"), badgeClass: "badge-partial", hint: t("WBH_TAB_BUTTONS_HINT") },
                 ].map((tab) => {
                     const isActive = activeTab === tab.id;
                     return (
@@ -548,20 +578,9 @@ const EmployeeThemeBuilder = () => {
                             onClick={() => setActiveTab(tab.id)}
                             className={`theme-tab-btn ${isActive ? "active" : ""}`}
                             title={tab.hint}
-                            style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}
                         >
                             <span>{tab.label}</span>
-                            <span
-                                style={{
-                                    fontSize: "10px",
-                                    fontWeight: 700,
-                                    padding: "1px 6px",
-                                    borderRadius: "999px",
-                                    backgroundColor: tab.badgeBg,
-                                    color: tab.badgeColor,
-                                    lineHeight: "14px",
-                                }}
-                            >
+                            <span className={`theme-tab-badge ${tab.badgeClass}`}>
                                 {tab.badge}
                             </span>
                         </button>
@@ -583,29 +602,9 @@ const EmployeeThemeBuilder = () => {
                             {Object.keys(DEFAULT_PALETTE).map((cKey) => {
                                 const colorVal = palette[cKey];
                                 return (
-                                    <div
-                                        key={cKey}
-                                        style={{
-                                            border: "1.5px solid #E2E8F0",
-                                            borderRadius: "10px",
-                                            padding: "14px",
-                                            backgroundColor: "#FFFFFF",
-                                            boxShadow: "0 2px 6px rgba(0,0,0,0.02)",
-                                            transition: "transform 0.2s ease, box-shadow 0.2s ease",
-                                        }}
-                                    >
-                                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
-                                            <span
-                                                style={{
-                                                    fontWeight: "800",
-                                                    fontSize: "12px",
-                                                    color: "#a82227",
-                                                    backgroundColor: "#FFF5F5",
-                                                    padding: "2px 8px",
-                                                    borderRadius: "12px",
-                                                    border: "1px solid #FFE3E3",
-                                                }}
-                                            >
+                                    <div key={cKey} className="palette-swatch-card">
+                                        <div className="palette-swatch-header">
+                                            <span className="palette-swatch-tag">
                                                 {cKey}
                                             </span>
                                         </div>
@@ -669,7 +668,7 @@ const EmployeeThemeBuilder = () => {
                 <div>
                     <SectionHeader number={3} title={t("WBH_GRADIENTS_CONFIG")} />
                     {[
-                        { key: "primary", title: t("WBH_GRADIENT_PRIMARY"), fallback1: "Color01", fallback2: "Color02" },
+                        { key: "primary", title: t("WBH_GRADIENT_PRIMARY"), fallback1: "Color01", fallback2: "Color03" },
                         { key: "secondary", title: t("WBH_GRADIENT_SECONDARY"), fallback1: "Color04", fallback2: "Color06" },
                         { key: "tertiary", title: t("WBH_GRADIENT_TERTIARY"), fallback1: "Color03", fallback2: "Color02" },
                         { key: "quaternary", title: t("WBH_GRADIENT_QUATERNARY"), fallback1: "Color06", fallback2: "Color14" },
@@ -687,25 +686,7 @@ const EmployeeThemeBuilder = () => {
                                     description={t("WBH_GRADIENT_CARD_DESC")}
                                 />
                                 {/* Gradient Live Swatch Banner */}
-                                <div
-                                    style={{
-                                        height: "44px",
-                                        borderRadius: "10px",
-                                        background: currentGradientStr,
-                                        boxShadow: "0 2px 10px rgba(0,0,0,0.06)",
-                                        border: "1px solid #E2E8F0",
-                                        marginBottom: "16px",
-                                        display: "flex",
-                                        alignItems: "center",
-                                        justifyContent: "flex-start",
-                                        padding: "0 24px",
-                                        color: "#FFFFFF",
-                                        fontWeight: "700",
-                                        fontSize: "13px",
-                                        textShadow: "0 1px 3px rgba(0,0,0,0.7)",
-                                        letterSpacing: "0.5px"
-                                    }}
-                                >
+                                <div className="gradient-swatch-banner" style={{ background: currentGradientStr }}>
                                     {currentGradientStr}
                                 </div>
                                 <FieldsRow>
@@ -745,7 +726,7 @@ const EmployeeThemeBuilder = () => {
             {activeTab === "typography" && (
                 <div>
                     <SectionHeader number={4} title={t("WBH_TYPOGRAPHY_SETTINGS")} />
-                    <div style={{ margin: "0 0 12px 0", padding: "8px 12px", borderRadius: "6px", background: "#FEF3C7", color: "#92400E", fontSize: "12.5px" }}>
+                    <div className="theme-status-banner">
                         {t("WBH_TYPOGRAPHY_STATUS_NOTE")}
                     </div>
                     <Card className="theme-card-margin">
@@ -808,7 +789,7 @@ const EmployeeThemeBuilder = () => {
             {activeTab === "layout" && (
                 <div>
                     <SectionHeader number={5} title={t("WBH_LAYOUT_SETTINGS")} />
-                    <div style={{ margin: "0 0 12px 0", padding: "8px 12px", borderRadius: "6px", background: "#FEF3C7", color: "#92400E", fontSize: "12.5px" }}>
+                    <div className="theme-status-banner">
                         {t("WBH_LAYOUT_STATUS_NOTE")}
                     </div>
                     <Card className="theme-card-margin">
@@ -889,20 +870,13 @@ const EmployeeThemeBuilder = () => {
                             />
                             {/* Live Interactive In-Card Shadow Preview Box */}
                             <div
+                                className="shadow-live-preview-box"
                                 style={{
-                                    marginTop: "16px",
-                                    padding: "18px 20px",
-                                    backgroundColor: "#FFFFFF",
                                     borderRadius: themeExtend?.borderRadius?.md || "10px",
                                     boxShadow: shVal,
-                                    border: "1px solid #F1F5F9",
-                                    display: "flex",
-                                    alignItems: "center",
-                                    justify: "center",
-                                    minHeight: "44px"
                                 }}
                             >
-                                <span style={{ fontWeight: "700", fontSize: "13.5px", color: themeExtend?.colors?.text?.primary || "#1E293B" }}>
+                                <span className="preview-label" style={{ color: themeExtend?.colors?.text?.primary || "#1E293B" }}>
                                     {t("WBH_LIVE_ELEVATION_PREVIEW")}
                                 </span>
                             </div>
@@ -947,7 +921,7 @@ const EmployeeThemeBuilder = () => {
             {activeTab === "buttons" && (
                 <div>
                     <SectionHeader number={7} title={t("WBH_BUTTON_STYLES")} />
-                    <div style={{ margin: "0 0 12px 0", padding: "8px 12px", borderRadius: "6px", background: "#FEF3C7", color: "#92400E", fontSize: "12.5px" }}>
+                    <div className="theme-status-banner">
                         {t("WBH_BUTTONS_STATUS_NOTE")}
                     </div>
                     <Card className="theme-card-margin">
@@ -1019,60 +993,6 @@ const EmployeeThemeBuilder = () => {
                     popupModuleMianStyles={{ minHeight: "unset", padding: "18px 20px 16px 20px" }}
                 >
                     <div className="save-theme-modal-container">
-                        {/* Scoped overrides for the shared 40px RadioButtons so modal radios render cleanly at 18px with comfortable spacing */}
-                        <style>{`
-                            .save-theme-modal-container {
-                                gap: 20px !important;
-                                padding: 20px 22px !important;
-                            }
-                            .save-theme-modal-container .modal-form-group {
-                                gap: 10px !important;
-                            }
-                            .save-theme-modal-container .radio-wrap.modal-radio-container {
-                                display: flex !important;
-                                flex-wrap: wrap !important;
-                                gap: 12px 36px !important;
-                                align-items: center !important;
-                                margin: 2px 0 0 !important;
-                                line-height: normal !important;
-                            }
-                            .save-theme-modal-container .radio-wrap.modal-radio-container > div {
-                                display: inline-flex !important;
-                                align-items: center !important;
-                                gap: 10px !important;
-                                margin: 0 !important;
-                            }
-                            .save-theme-modal-container .radio-wrap.modal-radio-container .radio-btn-wrap {
-                                float: none !important;
-                                display: inline-flex !important;
-                                align-items: center !important;
-                                justify-content: center !important;
-                                width: 18px !important;
-                                height: 18px !important;
-                                flex-shrink: 0 !important;
-                            }
-                            .save-theme-modal-container .radio-wrap.modal-radio-container .radio-btn,
-                            .save-theme-modal-container .radio-wrap.modal-radio-container .radio-btn-checkmark {
-                                width: 18px !important;
-                                height: 18px !important;
-                                margin: 0 !important;
-                                box-sizing: border-box !important;
-                            }
-                            .save-theme-modal-container .radio-wrap.modal-radio-container .radio-btn-wrap input:checked ~ .radio-btn-checkmark::after {
-                                width: 10px !important;
-                                height: 10px !important;
-                                top: 50% !important;
-                                left: 50% !important;
-                                transform: translate(-50%, -50%) !important;
-                            }
-                            .save-theme-modal-container .radio-wrap.modal-radio-container label {
-                                margin-left: 0 !important;
-                                font-size: 14px !important;
-                                font-weight: 500 !important;
-                                color: #1E293B !important;
-                                line-height: 1.3 !important;
-                            }
-                        `}</style>
                         {/* Theme Name Input */}
                         <div className="modal-form-group">
                             <label className="modal-field-label">
@@ -1087,7 +1007,7 @@ const EmployeeThemeBuilder = () => {
                             />
                         </div>
 
-                        {/* Environment (UAT / DEVT / PRO) Radio Buttons */}
+                        {/* Environment (PROD / UAT / TEST) Radio Buttons */}
                         <div className="modal-form-group">
                             <label className="modal-field-label">
                                 {t("WBH_ENVIRONMENT")} <span className="required-asterisk">*</span>

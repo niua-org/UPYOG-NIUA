@@ -16,20 +16,20 @@ export const PRIMARY_COLOR_FIELDS = [
     label: "Primary Main",
     path: "colors.primary.main",
     defaultToken: "Color01",
-    hint: "Main buttons, active tabs, links and focus borders (e.g. login page burgundy)",
+    hint: "WBH_HINT_PRIMARY_MAIN",
   },
   {
     label: "Tertiary",
     path: "colors.tertiary.main",
     defaultToken: "Color02",
-    hint: "Accent for dashboard banners and hero sections (e.g. purple)",
+    hint: "WBH_HINT_TERTIARY_MAIN",
   },
   { label: "Primary Dark", path: "colors.primary.dark", defaultToken: "Color03" },
   {
     label: "Secondary",
     path: "colors.secondary",
     defaultToken: "Color04",
-    hint: "Dark headers and headings (e.g. #22394D)",
+    hint: "WBH_HINT_SECONDARY",
   },
 ];
 

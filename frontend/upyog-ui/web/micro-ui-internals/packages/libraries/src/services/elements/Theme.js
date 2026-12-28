@@ -91,13 +91,32 @@ const getThemeEnvironment = () =>
   typeof window !== "undefined" ? window.globalConfigs?.getConfig?.("THEME_ENVIRONMENT") || undefined : undefined;
 
 /**
- * Reads an optional `themeId` from the current URL query string (`?themeId=...`)
- * when previewing a specific theme configuration from Workbench.
+ * Checks whether the current user (or logged-in employee session on the same origin)
+ * has the `CONFIG_ADMIN` role, so theme preview by `?themeId=` is restricted to admins.
  *
- * @returns {string|undefined} The themeId if present, otherwise undefined
+ * @returns {boolean} True when the user has `CONFIG_ADMIN` access
  */
-const getThemeIdFromQuery = () =>
-  typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("themeId") || undefined : undefined;
+const isConfigAdmin = () => {
+  if (typeof window === "undefined") return false;
+  if (window.Digit?.UserService?.hasAccess?.(["CONFIG_ADMIN"])) return true;
+  try {
+    const empInfo = JSON.parse(window.localStorage.getItem("Employee.user-info"));
+    return Array.isArray(empInfo?.roles) && empInfo.roles.some((r) => r?.code === "CONFIG_ADMIN");
+  } catch (e) {
+    return false;
+  }
+};
+
+/**
+ * Reads an optional `themeId` from the current URL query string (`?themeId=...`)
+ * only for `CONFIG_ADMIN` users previewing a theme from Workbench.
+ *
+ * @returns {string|undefined} The themeId for CONFIG_ADMIN users, otherwise undefined
+ */
+export const getThemeIdFromQuery = () => {
+  if (typeof window === "undefined" || !isConfigAdmin()) return undefined;
+  return new URLSearchParams(window.location.search).get("themeId") || undefined;
+};
 
 const getCacheKey = (tenantId, themeType) => `${THEME_CACHE_KEY_PREFIX}${tenantId || "default"}.${themeType}`;
 
@@ -200,7 +219,8 @@ export const ThemeService = {
       });
       const extend = getThemeExtend(response);
       if (extend) {
-        ThemeService.applyTheme(response, { tenantId: payload.config.tenantId, themeType: resolvedThemeType, cache: true });
+        // Do not cache preview themes (when resolvedThemeId is set) in localStorage
+        ThemeService.applyTheme(response, { tenantId: payload.config.tenantId, themeType: resolvedThemeType, cache: !resolvedThemeId });
         return response;
       }
 
