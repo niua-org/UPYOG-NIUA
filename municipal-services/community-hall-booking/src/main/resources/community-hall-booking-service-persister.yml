@@ -38,7 +38,7 @@ serviceMaps:
    isTransaction: true
    queryMaps:
 
-       - query: INSERT INTO public.eg_chb_booking_detail(booking_id, booking_no, payment_date, application_date, tenant_id,venue_type, venue_code, booking_status, special_category, purpose, purpose_description, receipt_no, createdby, createdtime, lastmodifiedby, lastmodifiedtime) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,?, ?, ?);
+       - query: INSERT INTO public.eg_chb_booking_detail(booking_id, booking_no, payment_date, application_date, tenant_id, venue_type, venue_code, booking_status, special_category, purpose, purpose_description, receipt_no, user_uuid, address_id, alternate_mobile_no, additional_info, createdby, createdtime, lastmodifiedby, lastmodifiedtime) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
          basePath: venueBookingApplication
          jsonMaps:
           - jsonPath: $.venueBookingApplication.bookingId
@@ -64,6 +64,16 @@ serviceMaps:
           - jsonPath: $.venueBookingApplication.purposeDescription
 
           - jsonPath: $.venueBookingApplication.receiptNo
+
+          - jsonPath: $.venueBookingApplication.userUuid
+
+          - jsonPath: $.venueBookingApplication.addressId
+
+          - jsonPath: $.venueBookingApplication.alternateMobileNo
+
+          - jsonPath: $.venueBookingApplication.additionalInfo
+            type: JSON
+            dbType: JSONB
 
           - jsonPath: $.venueBookingApplication.auditDetails.createdBy
           
@@ -120,67 +130,6 @@ serviceMaps:
           - jsonPath: $.venueBookingApplication.auditDetails.createdTime
 
           - jsonPath: $.venueBookingApplication.auditDetails.lastModifiedTime
-          
-       - query: INSERT INTO public.eg_chb_applicant_detail(applicant_detail_id, booking_id, applicant_name, applicant_email_id, applicant_mobile_no, applicant_alternate_mobile_no, account_no, ifsc_code, bank_name, bank_branch_name, account_holder_name, createdby, lastmodifiedby, createdtime, lastmodifiedtime) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
-         basePath: venueBookingApplication.applicantDetail
-         jsonMaps:
-          - jsonPath: $.venueBookingApplication.applicantDetail.applicantDetailId
-
-          - jsonPath: $.venueBookingApplication.applicantDetail.bookingId
-
-          - jsonPath: $.venueBookingApplication.applicantDetail.applicantName
-
-          - jsonPath: $.venueBookingApplication.applicantDetail.applicantEmailId
-          
-          - jsonPath: $.venueBookingApplication.applicantDetail.applicantMobileNo
-
-          - jsonPath: $.venueBookingApplication.applicantDetail.applicantAlternateMobileNo
-          
-          - jsonPath: $.venueBookingApplication.applicantDetail.accountNumber
-          
-          - jsonPath: $.venueBookingApplication.applicantDetail.ifscCode
-
-          - jsonPath: $.venueBookingApplication.applicantDetail.bankName
-          
-          - jsonPath: $.venueBookingApplication.applicantDetail.bankBranchName
-
-          - jsonPath: $.venueBookingApplication.applicantDetail.accountHolderName
-
-          - jsonPath: $.venueBookingApplication.applicantDetail.auditDetails.createdBy
-
-          - jsonPath: $.venueBookingApplication.applicantDetail.auditDetails.lastModifiedBy
-
-          - jsonPath: $.venueBookingApplication.applicantDetail.auditDetails.createdTime
-
-          - jsonPath: $.venueBookingApplication.applicantDetail.auditDetails.lastModifiedTime
-       
-       - query: INSERT INTO public.eg_chb_address_detail(address_id, applicant_detail_id, door_no, house_no, street_name, address_line_1, landmark, city, city_code, locality, locality_code, pincode) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
-         basePath: venueBookingApplication.address
-
-         jsonMaps:
-          - jsonPath: $.venueBookingApplication.address.addressId
-
-          - jsonPath: $.venueBookingApplication.address.applicantDetailId
-
-          - jsonPath: $.venueBookingApplication.address.doorNo
-
-          - jsonPath: $.venueBookingApplication.address.houseNo
-
-          - jsonPath: $.venueBookingApplication.address.streetName
-
-          - jsonPath: $.venueBookingApplication.address.addressLine1
-
-          - jsonPath: $.venueBookingApplication.address.landmark
-
-          - jsonPath: $.venueBookingApplication.address.city
-
-          - jsonPath: $.venueBookingApplication.address.cityCode
-
-          - jsonPath: $.venueBookingApplication.address.locality
-
-          - jsonPath: $.venueBookingApplication.address.localityCode
-
-          - jsonPath: $.venueBookingApplication.address.pincode
           
        - query: INSERT INTO public.eg_chb_booking_detail_audit SELECT * FROM public.eg_chb_booking_detail WHERE booking_id = ?;
          basePath: venueBookingApplication

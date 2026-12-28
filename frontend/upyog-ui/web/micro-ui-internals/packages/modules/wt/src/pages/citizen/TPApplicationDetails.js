@@ -16,7 +16,7 @@ import {
       import getTPAcknowledgementData from "../../utils/getTPAcknowledgementData";
       import { DiginpinMapPopup } from "@nudmcdgnpm/upyog-ui-module-gis";
       /**
-       * `TPApplicationDetails` is a React component that fetches and displays detailed information for a specific Mobile Toilet (MT) service application.
+       * `TPApplicationDetails` is a React component that fetches and displays detailed information for a specific Tree Pruning (TP) service application.
        * It fetches data for the booking using the `useMobileToiletSearchAPI` hook and displays the details in sections such as:
        * - Booking Number
        * - Applicant Information (name, mobile number, email, etc.)
@@ -27,7 +27,7 @@ import {
        * - A "toast" notification for any errors or status updates.
        * - Showing downloadable options via `MultiLink` if available.
        * 
-       * @returns {JSX.Element} Displays detailed Mobile Toilet application information with applicant details and address.
+       * @returns {JSX.Element} Displays detailed Tree Pruning application information with applicant and address details.
        */
       const TPApplicationDetails = () => {
         const { t } = useTranslation();
@@ -42,6 +42,7 @@ import {
         const { isLoading, data, refetch } = Digit.Hooks.wt.useTreePruningSearchAPI({
           tenantId,
           filters: { bookingNo: acknowledgementIds },
+          isDetailSearch: true,
         });
       
         const treePruningBookingDetail = get(data, "treePruningBookingDetails", []);
@@ -161,12 +162,9 @@ import {
                 <StatusTable>
                   <Row className="border-none" label={t("PINCODE")} text={tp_details?.address?.pincode || t("CS_NA")} />
                   <Row className="border-none" label={t("CITY")} text={tp_details?.address?.city || t("CS_NA")} />
-                  <Row className="border-none" label={t("LOCALITY")} text={tp_details?.address?.locality || t("CS_NA")} />
+                  <Row className="border-none" label={t("LOCALITY")} text={tp_details?.address?.localityCode || tp_details?.address?.locality?.code || tp_details?.address?.locality || t("CS_NA")} />
                   <Row className="border-none" label={t("STREET_NAME")} text={tp_details?.address?.streetName || t("CS_NA")} />
                   <Row className="border-none" label={t("HOUSE_NO")} text={tp_details?.address?.houseNo || t("CS_NA")} />
-                  <Row className="border-none" label={t("ADDRESS_LINE1")} text={tp_details?.address?.addressLine1 || t("CS_NA")} />
-                  <Row className="border-none" label={t("ADDRESS_LINE2")} text={tp_details?.address?.addressLine2 || t("CS_NA")} />
-                  <Row className="border-none" label={t("LANDMARK")} text={tp_details?.address?.landmark || t("CS_NA")} />
                 </StatusTable>
       
                 <CardSubHeader className="wt-tp-application-details-subheader-title-lg">{t("TP_REQUEST_DETAILS")}</CardSubHeader>

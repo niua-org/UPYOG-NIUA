@@ -12,47 +12,50 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 /**
- * Representation of a address. Indiavidual APIs may choose to extend from this using allOf if more details needed to be added in their case. 
+ * Representation of an address aligned with {@code egov-user} v2 address fields.
  */
-@Schema(description = "Representation of a address. Indiavidual APIs may choose to extend from this using allOf if more details needed to be added in their case. ")
+@Schema(description = "Representation of an address.")
 @Validated
-@jakarta.annotation.Generated(value = "org.egov.codegen.SpringBootCodegen", date = "2024-04-19T11:17:29.419+05:30")
-
 @Getter
 @Setter
 @AllArgsConstructor
 @NoArgsConstructor
 @Builder
-public class Address   {
-	
-		private String addressId;
-		
-		private String applicantDetailId;
+public class Address {
 
-        private String doorNo;
+	private String addressId;
 
-        private String houseNo;
-        
-        private String streetName;
+	private String houseNo;
 
-        private String addressLine1;
+	private String houseName;
 
-        private String landmark;
+	private String streetName;
 
-        @NotBlank
-        private String city;
-        
-        @NotBlank
-        private String cityCode;
+	private String addressLine1;
 
-        @NotBlank
-        private String locality;
+	private String addressLine2;
 
-        @NotBlank
-        private String localityCode;
-        
-        @NotBlank
-        private String pincode;
-        
+	private String landmark;
+
+	@NotBlank
+	private String city;
+
+	@NotBlank
+	private String locality;
+
+	private String ward;
+
+	@NotBlank
+	private String pincode;
+
+	private Double latitude;
+
+	private Double longitude;
+
+	private String type;
+
+	private String addressType;
+
+	private String tenantId;
+
 }
-
