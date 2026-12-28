@@ -102,6 +102,9 @@ public class ServiceConstants {
 
     public static final String ENCRYPTION_TYPE_NORMAL = "Normal";
 
+    /**
+     * Common estate validation error codes.
+     */
     public static final class EstateConstants {
         public static final String INVALID_TENANT = "INVALID TENANT";
         public static final String INVALID_REQUEST = "INVALID REQUEST";

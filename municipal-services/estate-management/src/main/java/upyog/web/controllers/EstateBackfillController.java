@@ -27,10 +27,10 @@ public class EstateBackfillController {
     private final EstateBackfillService backfillService;
 
     /**
-     * Triggers a keyset-paginated backfill batch for {@code user_uuid}, {@code applicant_detail_id},
-     * and {@code address_detail_id}.
+     * Triggers a keyset-paginated backfill batch for {@code user_uuid} and encrypted PII.
      *
      * @param requestInfoWrapper the request info wrapper
+     * @param tenantId           optional tenant filter
      * @param lastId             optional last processed {@code allotment_id}
      * @param batchSize          optional batch size
      * @return backfill batch summary
@@ -47,9 +47,10 @@ public class EstateBackfillController {
     }
 
     /**
-     * Returns the count of legacy allotments still needing profile backfill.
+     * Returns the count of legacy allotments still needing {@code user_uuid} backfill.
      *
      * @param requestInfoWrapper the request info wrapper
+     * @param tenantId           optional tenant filter
      * @return map containing {@code remainingCount}
      */
     @PostMapping("/_backfill/count")

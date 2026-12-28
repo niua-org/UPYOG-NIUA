@@ -185,6 +185,12 @@ public class User   {
                 private String pwdExpiryDate = null;
 
 
+        /**
+         * Appends a {@link Role} to this user's role list.
+         *
+         * @param rolesItem role to add
+         * @return this {@link User} instance
+         */
         public User addRolesItem(Role rolesItem) {
         this.roles.add(rolesItem);
         return this;
