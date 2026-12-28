@@ -669,6 +669,18 @@
   color: #0B0C0C;
 }
 
+.popup-module:has(.save-theme-modal-container) {
+  width: 500px;
+  min-height: unset;
+  height: auto;
+  border-radius: 12px;
+
+  .popup-module-main {
+    min-height: unset;
+    padding: 18px 20px 16px 20px;
+  }
+}
+
 .save-theme-modal-container {
   background-color: #F8FAFC;
   border: 1px solid #E2E8F0;

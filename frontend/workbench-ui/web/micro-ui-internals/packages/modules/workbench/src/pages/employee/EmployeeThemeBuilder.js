@@ -1020,8 +1020,6 @@ const EmployeeThemeBuilder = () => {
                             : t("WBH_SAVE_THEME_SUBMIT")
                     }
                     actionSaveOnSubmit={handleConfirmSaveTheme}
-                    popupStyles={{ width: "500px", minHeight: "unset", height: "auto", borderRadius: "12px" }}
-                    popupModuleMianStyles={{ minHeight: "unset", padding: "18px 20px 16px 20px" }}
                 >
                     <div className="save-theme-modal-container">
                         {/* Theme Name Input */}
