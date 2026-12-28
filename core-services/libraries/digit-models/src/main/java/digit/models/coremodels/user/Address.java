@@ -6,6 +6,10 @@ import org.apache.commons.lang3.StringUtils;
 
 import java.util.Date;
 
+/**
+ * @deprecated Not in use. Use {@link AddressV2} instead.
+ */
+@Deprecated
 @Getter
 @Setter
 @Builder
