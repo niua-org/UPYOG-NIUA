@@ -160,7 +160,7 @@ const GCSpecifications = ({ t, config, onSelect, formData }) => {
 
     // Floor options for tenants bounded to detectedFloorCount (0-B only for single-floor properties with >1 unit)
     const tenantFloorOptions = useMemo(
-        () => buildFloorOptions(detectedFloorCount, t, { includeUnit2: hasMultipleGroundUnits }),
+        () => buildFloorOptions(detectedFloorCount, t, { hasMultipleGroundUnits }),
         [detectedFloorCount, hasMultipleGroundUnits, t]
     );
 
