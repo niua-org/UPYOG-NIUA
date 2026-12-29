@@ -55,20 +55,33 @@ public class StreetVendingBackfillRepositoryImpl implements StreetVendingBackfil
 	@Override
 	public List<AddressV2> findArchiveAddressesByVendorId(String vendorRowId) {
 		return jdbcTemplate.query(StreetVendingBackfillQueryBuilder.ARCHIVE_ADDRESSES_BY_VENDOR_ID_QUERY,
-				new Object[] { vendorRowId }, (rs, rowNum) -> AddressV2.builder()
-						.uuid(rs.getString("address_id"))
-						.addressType(rs.getString("address_type"))
-						.userUuid(rs.getString("vendor_id"))
-						.houseNumber(rs.getString("house_no"))
-						.address(rs.getString("address_line_1"))
-						.address2(rs.getString("address_line_2"))
-						.landmark(rs.getString("landmark"))
-						.city(rs.getString("city"))
-						.city(rs.getString("city_code"))
-						.locality(rs.getString("locality"))
-						.locality(rs.getString("locality_code"))
-						.pinCode(rs.getString("pincode"))
-						.build());
+				new Object[] { vendorRowId }, (rs, rowNum) -> {
+					String rawId = rs.getString("address_id");
+					Long parsedId = null;
+					if (rawId != null) {
+						try {
+							parsedId = Long.valueOf(rawId);
+						} catch (NumberFormatException ignored) {
+							parsedId = null;
+						}
+					}
+					String cityCode = rs.getString("city_code");
+					String city = org.apache.commons.lang3.StringUtils.isNotBlank(cityCode) ? cityCode : rs.getString("city");
+					String localityCode = rs.getString("locality_code");
+					String locality = org.apache.commons.lang3.StringUtils.isNotBlank(localityCode) ? localityCode : rs.getString("locality");
+					return AddressV2.builder()
+							.id(parsedId)
+							.addressType(rs.getString("address_type"))
+							.uuid(rs.getString("vendor_id"))
+							.houseNumber(rs.getString("house_no"))
+							.address(rs.getString("address_line_1"))
+							.address2(rs.getString("address_line_2"))
+							.landmark(rs.getString("landmark"))
+							.city(city)
+							.locality(locality)
+							.pinCode(rs.getString("pincode"))
+							.build();
+				});
 	}
 
 	/** {@inheritDoc} */

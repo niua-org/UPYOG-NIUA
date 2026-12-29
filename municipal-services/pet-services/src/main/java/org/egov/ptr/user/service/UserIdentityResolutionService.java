@@ -298,8 +298,8 @@ public class UserIdentityResolutionService {
 	 * @return whether both addresses have the same door number
 	 */
 	private boolean addressDoorMatches(AddressV2 existing, AddressV2 input) {
-		Object door = input.getAdditionalInfo() == null ? null : ((java.util.Map<?, ?>) input.getAdditionalInfo()).get("doorNo");
-		Object existingDoor = existing.getAdditionalInfo() == null ? null : ((java.util.Map<?, ?>) existing.getAdditionalInfo()).get("doorNo");
+		Object door = input.getAdditionalInfo() instanceof java.util.Map<?, ?> inputMap ? inputMap.get("doorNo") : null;
+		Object existingDoor = existing.getAdditionalInfo() instanceof java.util.Map<?, ?> existingMap ? existingMap.get("doorNo") : null;
 		return door == null ? existingDoor == null : door.equals(existingDoor);
 	}
 

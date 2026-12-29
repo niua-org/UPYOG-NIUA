@@ -17,7 +17,6 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.ResultSetExtractor;
 import org.springframework.stereotype.Component;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.upyog.sv.constants.StreetVendingConstants;
 import org.upyog.sv.enums.ApplicationCreatedByEnum;
 import org.upyog.sv.util.StreetVendingUtil;
@@ -138,9 +137,18 @@ public class StreetVendingApplicationRowMapper implements ResultSetExtractor<Lis
 
 	private void addAddressToApplication(ResultSet rs, StreetVendingDetail streetVendingDetail) throws SQLException {
 		String addressId = rs.getString("ADDRESSID");
-		if (addressId != null && streetVendingDetail.getAddressDetails().stream()
-				.noneMatch(address -> address.getUuid().equals(addressId))) {
-			AddressV2 address = AddressV2.builder().uuid(addressId).userUuid(rs.getString("ADDRESSVENDORID"))
+		Long parsedAddressId = null;
+		if (addressId != null) {
+			try {
+				parsedAddressId = Long.valueOf(addressId);
+			} catch (NumberFormatException ignored) {
+				parsedAddressId = null;
+			}
+		}
+		final Long idToMatch = parsedAddressId;
+		if (idToMatch != null && streetVendingDetail.getAddressDetails().stream()
+				.noneMatch(address -> java.util.Objects.equals(address.getId(), idToMatch))) {
+			AddressV2 address = AddressV2.builder().id(idToMatch).uuid(rs.getString("ADDRESSVENDORID"))
 					.houseNumber(rs.getString("ADDRESSHOUSENO")).address(rs.getString("ADDRESSLINE1"))
 					.address2(rs.getString("ADDRESSLINE2")).landmark(rs.getString("ADDRESSLANDMARK"))
 					.city(rs.getString("ADDRESSCITY")).city(rs.getString("ADDRESSCITYCODE"))

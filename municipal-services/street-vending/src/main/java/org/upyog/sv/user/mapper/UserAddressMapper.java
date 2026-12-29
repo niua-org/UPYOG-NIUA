@@ -9,7 +9,6 @@ import org.egov.common.contract.request.User;
 import org.springframework.stereotype.Component;
 import org.upyog.sv.constants.StreetVendingConstants;
 import digit.models.coremodels.user.AddressV2;
-import digit.models.coremodels.user.AddressV2;
 import org.upyog.sv.web.models.VendorDetail;
 
 /**
@@ -140,8 +139,8 @@ public class UserAddressMapper {
         }
         String resolvedType = addr.getAddressType() != null ? addr.getAddressType() : addr.getAddressType();
         return AddressV2.builder()
-                .uuid(addr.getId() != null ? String.valueOf(addr.getId()) : null)
-                .userUuid(vendorId)
+                .id(addr.getId())
+                .uuid(vendorId)
                 .houseNumber(addr.getHouseNumber())
                 .streetName(addr.getStreetName())
                 .address(addr.getAddress())

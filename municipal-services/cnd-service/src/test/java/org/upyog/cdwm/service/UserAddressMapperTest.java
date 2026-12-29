@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import org.junit.jupiter.api.Test;
 import org.upyog.cdwm.web.models.CNDAddressDetail;
 import org.upyog.cdwm.web.models.CNDApplicantDetail;
-import org.upyog.cdwm.web.models.user.AddressV2;
+import digit.models.coremodels.user.AddressV2;
 import org.upyog.cdwm.web.models.user.User;
 import org.upyog.cdwm.web.models.user.enums.AddressType;
 
@@ -46,7 +46,7 @@ class UserAddressMapperTest {
                 .locality("LOC1")
                 .city("Pune")
                 .pinCode("411001")
-                .type(AddressType.CORRESPONDENCE)
+                .type(digit.models.coremodels.user.enums.AddressType.CORRESPONDENCE)
                 .build();
 
         CNDAddressDetail result = mapper.toCNDAddressDetail(address);

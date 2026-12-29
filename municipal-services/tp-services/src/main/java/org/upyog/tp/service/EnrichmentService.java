@@ -121,7 +121,6 @@ public class EnrichmentService {
         }
         if (treePruningDetail.getAddress() != null) {
             treePruningDetail.setLocalityCode(treePruningDetail.getAddress().getLocality());
-            treePruningDetail.getAddress().setUuid(TreePruningUtil.getRandonUUID());
             if (applicantId != null) {
                 treePruningDetail.getAddress().setUserUuid(applicantId);
             }

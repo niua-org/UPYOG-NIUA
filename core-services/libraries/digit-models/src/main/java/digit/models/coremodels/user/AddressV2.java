@@ -1,5 +1,6 @@
 package digit.models.coremodels.user;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
@@ -32,18 +33,27 @@ public class AddressV2 {
     @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     private Long userId;
     private String tenantId;
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private Long version;
 
     // Address & location details
+    @JsonAlias({"houseNo", "doorNo", "addressNumber"})
     private String houseNumber;
+    @JsonAlias("buildingName")
     private String houseName;
+    @JsonAlias("street")
     private String streetName;
+    @JsonAlias("addressLine1")
     private String address;
+    @JsonAlias("addressLine2")
     private String address2;
     private String landmark;
+    @JsonAlias("localityCode")
     private String locality;
     private String ward;
+    @JsonAlias("cityCode")
     private String city;
+    @JsonAlias("pincode")
     private String pinCode;
     private Double latitude;
     private Double longitude;
@@ -51,6 +61,7 @@ public class AddressV2 {
     // Type & status
     private AddressType type;
     private String addressType;
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private String status;
 
     // Document / attachment
@@ -58,9 +69,13 @@ public class AddressV2 {
     private String filestoreId;
 
     // Audit fields
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private Long createdBy;
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private Date createdDate;
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private Long LastModifiedBy;
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private Date LastModifiedDate;
 
     /**

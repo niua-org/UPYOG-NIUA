@@ -5,7 +5,6 @@ import digit.models.coremodels.user.AddressV2;
 import org.egov.ewst.models.Boundary;
 import org.egov.ewst.models.Applicant;
 import org.egov.ewst.models.user.User;
-import digit.models.coremodels.user.AddressV2;
 import org.egov.ewst.util.EwasteConstants;
 import org.springframework.stereotype.Component;
 
@@ -97,7 +96,7 @@ public class UserAddressMapper {
             return null;
         }
         return AddressV2.builder()
-                .uuid(addr.getId() != null ? String.valueOf(addr.getId()) : null)
+                .id(addr.getId()).uuid(addr.getUuid())
                 .houseNumber(addr.getHouseNumber())
                 .houseNumber(addr.getHouseNumber())
                 .houseName(addr.getHouseName())

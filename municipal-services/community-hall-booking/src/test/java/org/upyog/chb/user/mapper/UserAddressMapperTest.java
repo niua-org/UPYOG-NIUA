@@ -4,7 +4,6 @@ import org.junit.jupiter.api.Test;
 import org.upyog.chb.constants.CommunityHallBookingConstants;
 import digit.models.coremodels.user.AddressV2;
 import org.upyog.chb.user.model.UserV2;
-import digit.models.coremodels.user.AddressV2;
 import org.upyog.chb.web.models.ApplicantDetail;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -69,7 +68,7 @@ class UserAddressMapperTest {
 
         AddressV2 result = mapper.toAddressV2Input(addr, "pg.citya");
 
-        assertEquals(CommunityHallBookingConstants.ADDRESS_TYPE_OTHER, result.getType());
+        assertEquals(digit.models.coremodels.user.enums.AddressType.OTHER, result.getType());
         assertEquals(CommunityHallBookingConstants.ADDRESS_TYPE_OTHER, result.getAddressType());
         assertEquals("34534", result.getHouseNumber());
         assertEquals("Shanti Niwas", result.getHouseName());

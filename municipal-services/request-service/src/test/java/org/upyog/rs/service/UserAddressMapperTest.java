@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import org.junit.jupiter.api.Test;
 import digit.models.coremodels.user.AddressV2;
-import digit.models.coremodels.user.AddressV2;
 
 class UserAddressMapperTest {
 
@@ -13,7 +12,6 @@ class UserAddressMapperTest {
     @Test
     void toAddressV2_mapsDoorNoAddressNumberAndLocality() {
         AddressV2 address = AddressV2.builder()
-                .houseNumber("12A")
                 .houseNumber("H-45")
                 .locality("LOC-01")
                 .city("CityA")

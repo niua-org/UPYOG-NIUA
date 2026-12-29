@@ -13,7 +13,6 @@ import org.egov.ptr.models.PetApplicationSearchCriteria;
 import org.egov.ptr.models.PetDetails;
 import org.egov.ptr.models.PetRegistrationApplication;
 import org.egov.ptr.user.mapper.UserAddressMapper;
-import digit.models.coremodels.user.AddressV2;
 import org.egov.ptr.user.model.CitizenUser;
 import org.egov.ptr.util.PTRConstants;
 import org.egov.tracer.model.CustomException;
@@ -291,14 +290,33 @@ public class PetIdentityService {
 		if (source == null) {
 			return null;
 		}
-		return AddressV2.builder().id(source.getId()).tenantId(source.getTenantId())
-				.uuid(source.getUuid()).houseNumber(source.getHouseNumber()).houseNumber(source.getHouseNumber())
+		return AddressV2.builder()
+				.id(source.getId())
+				.uuid(source.getUuid())
+				.tenantId(source.getTenantId())
+				.houseNumber(source.getHouseNumber())
+				.houseName(source.getHouseName())
+				.streetName(source.getStreetName())
+				.address(source.getAddress())
+				.address2(source.getAddress2())
+				.landmark(source.getLandmark())
+				.locality(source.getLocality())
+				.ward(source.getWard())
+				.city(source.getCity())
+				.pinCode(source.getPinCode())
 				.latitude(source.getLatitude())
-				.longitude(source.getLongitude()).uuid(source.getUuid())
-				.houseNumber(source.getHouseNumber()).type(source.getType()).address(source.getAddress())
-				.address2(source.getAddress2()).landmark(source.getLandmark()).city(source.getCity())
-				.pinCode(source.getPinCode()).address(source.getAddress()).houseName(source.getHouseName())
-				.streetName(source.getStreetName()).locality(source.getLocality()).build();
+				.longitude(source.getLongitude())
+				.type(source.getType())
+				.addressType(source.getAddressType())
+				.status(source.getStatus())
+				.version(source.getVersion())
+				.filestoreId(source.getFilestoreId())
+				.additionalInfo(source.getAdditionalInfo())
+				.createdBy(source.getCreatedBy())
+				.createdDate(source.getCreatedDate())
+				.LastModifiedBy(source.getLastModifiedBy())
+				.LastModifiedDate(source.getLastModifiedDate())
+				.build();
 	}
 
 	/**

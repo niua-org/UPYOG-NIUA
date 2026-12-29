@@ -282,7 +282,7 @@ public class UserService {
 				.landmark(addressV2.getLandmark())
 				.houseNumber(addressV2.getHouseNumber())
 				.locality(addressV2.getLocality())
-				.uuid(addressV2.getId().toString())
+				.id(addressV2.getId())
 				.addressType(addressV2.getAddressType())
 				.userUuid(applicantUuid)
 				.build();
@@ -328,7 +328,7 @@ public class UserService {
 					.build();
 
 			if (excludeAddressDetails) {
-				userSearchRequest.setUuid(java.util.Collections.singleton(addressDetailId));
+				userSearchRequest.setAddressId(addressDetailId);
 			}
 
 			UserDetailResponse userDetailResponse = getUser(userSearchRequest);

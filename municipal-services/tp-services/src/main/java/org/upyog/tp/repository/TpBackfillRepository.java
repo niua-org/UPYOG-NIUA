@@ -99,10 +99,8 @@ public class TpBackfillRepository {
                                 .address2(rs.getString("address_line_2"))
                                 .streetName(rs.getString("street_name"))
                                 .landmark(rs.getString("landmark"))
-                                .city(rs.getString("city"))
-                                .city(rs.getString("city_code"))
-                                .locality(rs.getString("locality"))
-                                .locality(rs.getString("locality_code"))
+                                .city(org.apache.commons.lang3.StringUtils.isNotBlank(rs.getString("city_code")) ? rs.getString("city_code") : rs.getString("city"))
+                                .locality(org.apache.commons.lang3.StringUtils.isNotBlank(rs.getString("locality_code")) ? rs.getString("locality_code") : rs.getString("locality"))
                                 .pinCode(rs.getString("pincode"))
                                 .build())
                         .build(),

@@ -13,7 +13,6 @@ import org.egov.ptr.models.PetRegistrationApplication;
 import org.egov.ptr.repository.builder.PetBackfillQueryBuilder;
 import org.egov.ptr.user.mapper.UserAddressMapper;
 import org.egov.ptr.user.service.UserIdentityResolutionService;
-import digit.models.coremodels.user.AddressV2;
 import org.egov.ptr.util.PTRConstants;
 import org.egov.tracer.model.CustomException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -153,11 +152,14 @@ public class PetBackfillService {
 	 * @return mapped legacy address
 	 */
 	private AddressV2 toLegacyAddress(Map<String, Object> row) {
-		String locality = getString(row, "locality");
+		String doorNo = getString(row, "door_no");
+		Object additionalInfo = org.apache.commons.lang3.StringUtils.isNotBlank(doorNo)
+				? java.util.Collections.singletonMap("doorNo", doorNo)
+				: null;
+		String typeStr = getString(row, "type");
 		return AddressV2.builder()
-				.uuid(getString(row, "address_row_id"))
 				.tenantId(getString(row, "address_tenant_id"))
-				.houseNumber(getString(row, "door_no"))
+				.houseNumber(getString(row, "addressnumber"))
 				.latitude(getDouble(row, "latitude"))
 				.longitude(getDouble(row, "longitude"))
 				.houseName(getString(row, "building_name"))
@@ -168,6 +170,9 @@ public class PetBackfillService {
 				.city(getString(row, "city"))
 				.locality(getString(row, "locality"))
 				.pinCode(getString(row, "pincode"))
+				.type(typeStr != null ? digit.models.coremodels.user.enums.AddressType.fromValue(typeStr) : null)
+				.addressType(typeStr)
+				.additionalInfo(additionalInfo)
 				.build();
 	}
 

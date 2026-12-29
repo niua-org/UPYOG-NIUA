@@ -22,7 +22,7 @@ import org.upyog.cdwm.web.models.CNDApplicantDetail;
 import org.upyog.cdwm.web.models.CNDApplicationDetail;
 import org.upyog.cdwm.web.models.user.AddressRequestV2;
 import org.upyog.cdwm.web.models.user.AddressResponseV2;
-import org.upyog.cdwm.web.models.user.AddressV2;
+import digit.models.coremodels.user.AddressV2;
 import org.upyog.cdwm.web.models.user.UserDetailResponseV2;
 import org.upyog.cdwm.web.models.user.UserSearchRequestV2;
 

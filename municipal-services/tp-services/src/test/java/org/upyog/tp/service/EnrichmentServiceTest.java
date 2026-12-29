@@ -16,7 +16,6 @@ import digit.models.coremodels.user.AddressV2;
 import org.upyog.tp.web.models.ApplicantDetail;
 import org.upyog.tp.web.models.treePruning.TreePruningBookingDetail;
 import org.upyog.tp.web.models.treePruning.TreePruningBookingRequest;
-import digit.models.coremodels.user.AddressV2;
 
 import java.util.Collections;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -119,8 +118,6 @@ class EnrichmentServiceTest {
         assertEquals("citizen-1", detail.getApplicantUuid());
         assertEquals("202", detail.getAddressDetailId());
         assertEquals("LOC-9", detail.getLocalityCode());
-        assertNotNull(address.getUuid());
-        assertNull(address.getUserUuid());
         assertEquals("", detail.getBookingCreatedBy());
         assertEquals(0, userServiceCalls.get());
     }

@@ -107,7 +107,6 @@ public class EnrichmentService {
 			}
 		}
 		if (waterTankerDetail.getAddress() != null) {
-			waterTankerDetail.getAddress().setUuid(RequestServiceUtil.getRandonUUID());
 		}
 		
 		log.info("Enriched application request data :" + waterTankerDetail);
@@ -249,7 +248,6 @@ public class EnrichmentService {
 			}
 		}
 		if (mobileToiletDetail.getAddress() != null) {
-			mobileToiletDetail.getAddress().setUuid(RequestServiceUtil.getRandonUUID());
 		}
 
 		log.info("Enriched application request data :" + mobileToiletDetail);

@@ -123,7 +123,6 @@ public class EnrichmentService {
 		if (address == null) {
 			return;
 		}
-		address.setUuid(UUID.randomUUID().toString());
 	}
 	/**
 	 * Enriches pet details within the application.
