@@ -1,5 +1,6 @@
 package org.egov.ptr.repository.rowmapper;
 
+import digit.models.coremodels.user.AddressV2;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.egov.ptr.models.*;
@@ -135,14 +136,14 @@ public class PetApplicationRowMapper implements ResultSetExtractor<List<PetRegis
 		if (rs.getString("aid") == null) {
 			return;
 		}
-		Address address = Address.builder().id(rs.getString("aid")).tenantId(rs.getString("atenantid"))
-				.doorNo(rs.getString("adoorno")).latitude(rs.getObject("alatitude", Double.class))
-				.longitude(rs.getObject("alongitude", Double.class)).buildingName(rs.getString("abuildingname"))
-				.addressId(rs.getString("aaddressid")).addressNumber(rs.getString("aaddressnumber"))
-				.type(rs.getString("atype")).addressLine1(rs.getString("aaddressline1"))
-				.addressLine2(rs.getString("aaddressline2")).landmark(rs.getString("alandmark"))
-				.street(rs.getString("astreet")).city(rs.getString("acity")).pincode(rs.getString("apincode"))
-				.detail(rs.getString("adetail")).registrationId(rs.getString("aregistrationid")).build();
+		AddressV2 address = AddressV2.builder().uuid(rs.getString("aid")).tenantId(rs.getString("atenantid"))
+				.houseNumber(rs.getString("adoorno")).latitude(rs.getObject("alatitude", Double.class))
+				.longitude(rs.getObject("alongitude", Double.class)).houseName(rs.getString("abuildingname"))
+				.uuid(rs.getString("aaddressid")).houseNumber(rs.getString("aaddressnumber"))
+				.addressType(rs.getString("atype")).address(rs.getString("aaddressline1"))
+				.address2(rs.getString("aaddressline2")).landmark(rs.getString("alandmark"))
+				.streetName(rs.getString("astreet")).city(rs.getString("acity")).pinCode(rs.getString("apincode"))
+				.build();
 
 		petRegistrationApplication.setAddress(address);
 	}

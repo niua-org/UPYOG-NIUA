@@ -4,7 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.upyog.tp.repository.querybuilder.TpBackfillQueryBuilder;
-import org.upyog.tp.web.models.Address;
+import digit.models.coremodels.user.AddressV2;
 import org.upyog.tp.web.models.ApplicantDetail;
 import org.upyog.tp.web.models.treePruning.TreePruningBookingDetail;
 
@@ -93,17 +93,17 @@ public class TpBackfillRepository {
                 (rs, rowNum) -> TreePruningBookingDetail.builder()
                         .latitude(rs.getBigDecimal("latitude"))
                         .longitude(rs.getBigDecimal("longitude"))
-                        .address(Address.builder()
-                                .houseNo(rs.getString("house_no"))
-                                .addressLine1(rs.getString("address_line_1"))
-                                .addressLine2(rs.getString("address_line_2"))
+                        .address(AddressV2.builder()
+                                .houseNumber(rs.getString("house_no"))
+                                .address(rs.getString("address_line_1"))
+                                .address2(rs.getString("address_line_2"))
                                 .streetName(rs.getString("street_name"))
                                 .landmark(rs.getString("landmark"))
                                 .city(rs.getString("city"))
-                                .cityCode(rs.getString("city_code"))
+                                .city(rs.getString("city_code"))
                                 .locality(rs.getString("locality"))
-                                .localityCode(rs.getString("locality_code"))
-                                .pincode(rs.getString("pincode"))
+                                .locality(rs.getString("locality_code"))
+                                .pinCode(rs.getString("pincode"))
                                 .build())
                         .build(),
                 bookingId);

@@ -1,6 +1,7 @@
 
 package org.upyog.adv.repository.querybuilder;
 
+import digit.models.coremodels.user.AddressV2;
 import org.springframework.stereotype.Component;
 
 /**
@@ -27,7 +28,7 @@ public class BookingBackfillQueryBuilder {
      *
      * <p>The query retrieves booking details, applicant information, and
      * address details using the booking ID and applicant detail ID.
-     * Address information is optional; therefore, a LEFT JOIN is used.
+     * AddressV2 information is optional; therefore, a LEFT JOIN is used.
      *
      * <p>The LIMIT parameter determines the maximum number of records
      * retrieved in a single batch.
@@ -65,7 +66,7 @@ public class BookingBackfillQueryBuilder {
      * <p>Expected parameters:
      * <ol>
      *     <li>User UUID</li>
-     *     <li>Address ID</li>
+     *     <li>AddressV2 ID</li>
      *     <li>Booking ID</li>
      * </ol>
      */
@@ -82,7 +83,7 @@ public class BookingBackfillQueryBuilder {
      * <p>Expected parameters:
      * <ol>
      *     <li>User UUID</li>
-     *     <li>Address ID</li>
+     *     <li>AddressV2 ID</li>
      *     <li>Booking ID</li>
      * </ol>
      */

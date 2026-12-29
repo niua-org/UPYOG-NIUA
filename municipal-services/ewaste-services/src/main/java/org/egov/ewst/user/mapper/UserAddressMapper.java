@@ -1,11 +1,11 @@
 package org.egov.ewst.user.mapper;
 
 import org.apache.commons.lang3.StringUtils;
-import org.egov.ewst.models.Address;
+import digit.models.coremodels.user.AddressV2;
 import org.egov.ewst.models.Boundary;
 import org.egov.ewst.models.Applicant;
 import org.egov.ewst.models.user.User;
-import org.egov.ewst.user.model.AddressV2;
+import digit.models.coremodels.user.AddressV2;
 import org.egov.ewst.util.EwasteConstants;
 import org.springframework.stereotype.Component;
 
@@ -53,33 +53,33 @@ public class UserAddressMapper {
     }
 
     /**
-     * Maps an ewaste {@link Address} input into an {@code egov-user} {@link AddressV2} payload.
+     * Maps an ewaste {@link AddressV2} input into an {@code egov-user} {@link AddressV2} payload.
      * Note: {@code doorNo} is intentionally omitted as {@code egov-user} has no {@code doorNo} field.
      *
      * @param addr     address details from the ewaste request
      * @param tenantId tenant identifier for the address
      * @return {@link AddressV2} payload for {@code /address/_create}, or {@code null} if {@code addr} is {@code null}
      */
-    public AddressV2 toAddressV2Input(Address addr, String tenantId) {
+    public AddressV2 toAddressV2Input(AddressV2 addr, String tenantId) {
         if (addr == null) {
             return null;
         }
-        String houseNumber = addr.getAddressNumber() != null && !addr.getAddressNumber().isBlank()
-                ? addr.getAddressNumber()
-                : addr.getDoorNo();
+        String houseNumber = addr.getHouseNumber() != null && !addr.getHouseNumber().isBlank()
+                ? addr.getHouseNumber()
+                : addr.getHouseNumber();
         return AddressV2.builder()
-                .type(EwasteConstants.ADDRESS_TYPE_OTHER)
+                .addressType(EwasteConstants.ADDRESS_TYPE_OTHER)
                 .addressType(EwasteConstants.ADDRESS_TYPE_OTHER)
                 .houseNumber(houseNumber)
-                .houseName(addr.getBuildingName())
-                .streetName(addr.getStreet())
-                .address(addr.getAddressLine1())
-                .address2(addr.getAddressLine2())
+                .houseName(addr.getHouseName())
+                .streetName(addr.getStreetName())
+                .address(addr.getAddress())
+                .address2(addr.getAddress2())
                 .landmark(addr.getLandmark())
-                .locality(addr.getLocality() != null ? addr.getLocality().getCode() : null)
+                .locality(addr.getLocality() != null ? addr.getLocality() : null)
                 .ward(addr.getWard())
                 .city(addr.getCity())
-                .pinCode(addr.getPincode())
+                .pinCode(addr.getPinCode())
                 .latitude(addr.getLatitude())
                 .longitude(addr.getLongitude())
                 .tenantId(tenantId)
@@ -87,28 +87,28 @@ public class UserAddressMapper {
     }
 
     /**
-     * Maps an {@code egov-user} {@link AddressV2} record into an ewaste {@link Address} response DTO.
+     * Maps an {@code egov-user} {@link AddressV2} record into an ewaste {@link AddressV2} response DTO.
      *
      * @param addr {@link AddressV2} record returned by {@code egov-user}
-     * @return mapped {@link Address}, or {@code null} if {@code addr} is {@code null}
+     * @return mapped {@link AddressV2}, or {@code null} if {@code addr} is {@code null}
      */
-    public Address toEwasteAddress(AddressV2 addr) {
+    public AddressV2 toEwasteAddress(AddressV2 addr) {
         if (addr == null) {
             return null;
         }
-        return Address.builder()
-                .addressId(addr.getId() != null ? String.valueOf(addr.getId()) : null)
-                .doorNo(addr.getHouseNumber())
-                .addressNumber(addr.getHouseNumber())
-                .buildingName(addr.getHouseName())
-                .street(addr.getStreetName())
-                .addressLine1(addr.getAddress())
-                .addressLine2(addr.getAddress2())
+        return AddressV2.builder()
+                .uuid(addr.getId() != null ? String.valueOf(addr.getId()) : null)
+                .houseNumber(addr.getHouseNumber())
+                .houseNumber(addr.getHouseNumber())
+                .houseName(addr.getHouseName())
+                .streetName(addr.getStreetName())
+                .address(addr.getAddress())
+                .address2(addr.getAddress2())
                 .landmark(addr.getLandmark())
-                .locality(StringUtils.isNotBlank(addr.getLocality()) ? Boundary.builder().code(addr.getLocality()).build() : null)
+                .locality(addr.getLocality())
                 .ward(addr.getWard())
                 .city(addr.getCity())
-                .pincode(addr.getPinCode())
+                .pinCode(addr.getPinCode())
                 .latitude(addr.getLatitude())
                 .longitude(addr.getLongitude())
                 .tenantId(addr.getTenantId())

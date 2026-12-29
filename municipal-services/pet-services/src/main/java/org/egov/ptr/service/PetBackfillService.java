@@ -6,14 +6,14 @@ import java.util.Map;
 
 import org.apache.commons.lang3.StringUtils;
 import org.egov.common.contract.request.RequestInfo;
-import org.egov.ptr.models.Address;
+import digit.models.coremodels.user.AddressV2;
 import org.egov.ptr.models.Boundary;
 import org.egov.ptr.models.PetBackfillResponse;
 import org.egov.ptr.models.PetRegistrationApplication;
 import org.egov.ptr.repository.builder.PetBackfillQueryBuilder;
 import org.egov.ptr.user.mapper.UserAddressMapper;
 import org.egov.ptr.user.service.UserIdentityResolutionService;
-import org.egov.ptr.user.model.AddressV2;
+import digit.models.coremodels.user.AddressV2;
 import org.egov.ptr.util.PTRConstants;
 import org.egov.tracer.model.CustomException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -99,17 +99,17 @@ public class PetBackfillService {
 							getString(row, "tenant_id"), true);
 				} else if (getString(row, "address_row_id") != null) {
 					try {
-						Address legacyAddress = toLegacyAddress(row);
+						AddressV2 legacyAddress = toLegacyAddress(row);
 						AddressV2 addressInput = userAddressMapper.toAddressV2Input(legacyAddress,
 								getString(row, "tenant_id"));
 						addressId = identityResolutionService.resolveOrCreateAddressId(requestInfo, null, userUuid,
 								addressInput, getString(row, "tenant_id"), true);
 						if (addressId == null) {
-							throw new IllegalStateException("Address resolution returned no address ID");
+							throw new IllegalStateException("AddressV2 resolution returned no address ID");
 						}
 					} catch (RuntimeException ex) {
 						failedAddressRegistrationIds.add(registrationId);
-						log.warn("Address backfill failed for registrationId={} ({})", registrationId,
+						log.warn("AddressV2 backfill failed for registrationId={} ({})", registrationId,
 								ex.getClass().getSimpleName());
 					}
 				}
@@ -152,23 +152,22 @@ public class PetBackfillService {
 	 * @param row selected registration and legacy-address values
 	 * @return mapped legacy address
 	 */
-	private Address toLegacyAddress(Map<String, Object> row) {
+	private AddressV2 toLegacyAddress(Map<String, Object> row) {
 		String locality = getString(row, "locality");
-		return Address.builder()
-				.id(getString(row, "address_row_id"))
+		return AddressV2.builder()
+				.uuid(getString(row, "address_row_id"))
 				.tenantId(getString(row, "address_tenant_id"))
-				.registrationId(getString(row, "registration_id"))
-				.doorNo(getString(row, "door_no"))
+				.houseNumber(getString(row, "door_no"))
 				.latitude(getDouble(row, "latitude"))
 				.longitude(getDouble(row, "longitude"))
-				.buildingName(getString(row, "building_name"))
-				.addressLine1(getString(row, "address_line_1"))
-				.addressLine2(getString(row, "address_line_2"))
+				.houseName(getString(row, "building_name"))
+				.address(getString(row, "address_line_1"))
+				.address2(getString(row, "address_line_2"))
 				.landmark(getString(row, "landmark"))
-				.street(getString(row, "street"))
+				.streetName(getString(row, "street"))
 				.city(getString(row, "city"))
-				.locality(locality == null ? null : Boundary.builder().code(locality).name(locality).build())
-				.pincode(getString(row, "pincode"))
+				.locality(getString(row, "locality"))
+				.pinCode(getString(row, "pincode"))
 				.build();
 	}
 

@@ -2,9 +2,9 @@ package org.upyog.chb.user.mapper;
 
 import org.junit.jupiter.api.Test;
 import org.upyog.chb.constants.CommunityHallBookingConstants;
-import org.upyog.chb.user.model.AddressV2;
+import digit.models.coremodels.user.AddressV2;
 import org.upyog.chb.user.model.UserV2;
-import org.upyog.chb.web.models.Address;
+import digit.models.coremodels.user.AddressV2;
 import org.upyog.chb.web.models.ApplicantDetail;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -52,17 +52,17 @@ class UserAddressMapperTest {
 
     @Test
     void toAddressV2Input_mapsAllFieldsAndDefaultsType() {
-        Address addr = Address.builder()
-                .houseNo("34534")
+        AddressV2 addr = AddressV2.builder()
+                .houseNumber("34534")
                 .houseName("Shanti Niwas")
                 .streetName("Main St")
-                .addressLine1("Line 1")
-                .addressLine2("Line 2")
+                .address("Line 1")
+                .address2("Line 2")
                 .landmark("Near Park")
                 .city("1013")
                 .locality("Main Road Abadpura")
                 .ward("4534")
-                .pincode("143001")
+                .pinCode("143001")
                 .latitude(28.5)
                 .longitude(77.2)
                 .build();
@@ -102,24 +102,24 @@ class UserAddressMapperTest {
                 .pinCode("143001")
                 .latitude(28.5)
                 .longitude(77.2)
-                .type("PERMANENT")
+                .addressType("PERMANENT")
                 .addressType("PERMANENT")
                 .tenantId("pg.citya")
                 .build();
 
-        Address result = mapper.toChbAddress(v2);
+        AddressV2 result = mapper.toChbAddress(v2);
 
-        assertEquals("42", result.getAddressId());
-        assertEquals("34534", result.getHouseNo());
+        assertEquals("42", result.getUuid());
+        assertEquals("34534", result.getHouseNumber());
         assertEquals("Shanti Niwas", result.getHouseName());
         assertEquals("Main St", result.getStreetName());
-        assertEquals("Line 1", result.getAddressLine1());
-        assertEquals("Line 2", result.getAddressLine2());
+        assertEquals("Line 1", result.getAddress());
+        assertEquals("Line 2", result.getAddress2());
         assertEquals("Near Park", result.getLandmark());
         assertEquals("4534", result.getWard());
         assertEquals("1013", result.getCity());
         assertEquals("Main Road Abadpura", result.getLocality());
-        assertEquals("143001", result.getPincode());
+        assertEquals("143001", result.getPinCode());
         assertEquals(28.5, result.getLatitude());
         assertEquals(77.2, result.getLongitude());
         assertEquals("PERMANENT", result.getType());

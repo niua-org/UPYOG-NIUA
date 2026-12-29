@@ -1,5 +1,8 @@
 package org.upyog.cdwm.service;
 
+import digit.models.coremodels.user.enums.AddressType;
+
+import digit.models.coremodels.user.AddressV2;
 import java.util.*;
 
 import org.egov.common.contract.request.RequestInfo;
@@ -148,7 +151,7 @@ public class UserService {
                 pinCode(cndAddressDetail.getPinCode()).
                 houseNumber(cndAddressDetail.getHouseNumber()).
                 tenantId(tenantId).
-                type(cndAddressDetail.getAddressType()).
+                type(cndAddressDetail.getAddressType() != null ? AddressType.fromValue(cndAddressDetail.getAddressType().toString()) : null).
                 build();
     }
 
@@ -345,7 +348,7 @@ public class UserService {
                 .locality(address.getLocality())
                 .pinCode(address.getPinCode())
                 .houseNumber(address.getHouseNumber())
-                .addressType(address.getType())
+                .addressType(address.getType() != null ? org.upyog.cdwm.web.models.user.enums.AddressType.fromValue(address.getType().toString()) : null)
                 .build();
 
     }

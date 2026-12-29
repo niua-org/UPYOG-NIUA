@@ -21,7 +21,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.upyog.sv.constants.StreetVendingConstants;
 import org.upyog.sv.enums.ApplicationCreatedByEnum;
 import org.upyog.sv.util.StreetVendingUtil;
-import org.upyog.sv.web.models.Address;
+import digit.models.coremodels.user.AddressV2;
 import org.upyog.sv.web.models.BankDetail;
 import org.upyog.sv.web.models.BeneficiaryScheme;
 import org.upyog.sv.web.models.DocumentDetail;
@@ -139,13 +139,13 @@ public class StreetVendingApplicationRowMapper implements ResultSetExtractor<Lis
 	private void addAddressToApplication(ResultSet rs, StreetVendingDetail streetVendingDetail) throws SQLException {
 		String addressId = rs.getString("ADDRESSID");
 		if (addressId != null && streetVendingDetail.getAddressDetails().stream()
-				.noneMatch(address -> address.getAddressId().equals(addressId))) {
-			Address address = Address.builder().addressId(addressId).vendorId(rs.getString("ADDRESSVENDORID"))
-					.houseNo(rs.getString("ADDRESSHOUSENO")).addressLine1(rs.getString("ADDRESSLINE1"))
-					.addressLine2(rs.getString("ADDRESSLINE2")).landmark(rs.getString("ADDRESSLANDMARK"))
-					.city(rs.getString("ADDRESSCITY")).cityCode(rs.getString("ADDRESSCITYCODE"))
-					.locality(rs.getString("ADDRESSLOCALITY")).localityCode(rs.getString("ADDRESSLOCALITYCODE"))
-					.pincode(rs.getString("ADDRESSPINCODE")).addressType(rs.getString("ADDRESSTYPE")).build();
+				.noneMatch(address -> address.getUuid().equals(addressId))) {
+			AddressV2 address = AddressV2.builder().uuid(addressId).userUuid(rs.getString("ADDRESSVENDORID"))
+					.houseNumber(rs.getString("ADDRESSHOUSENO")).address(rs.getString("ADDRESSLINE1"))
+					.address2(rs.getString("ADDRESSLINE2")).landmark(rs.getString("ADDRESSLANDMARK"))
+					.city(rs.getString("ADDRESSCITY")).city(rs.getString("ADDRESSCITYCODE"))
+					.locality(rs.getString("ADDRESSLOCALITY")).locality(rs.getString("ADDRESSLOCALITYCODE"))
+					.pinCode(rs.getString("ADDRESSPINCODE")).addressType(rs.getString("ADDRESSTYPE")).build();
 			streetVendingDetail.getAddressDetails().add(address);
 		}
 	}

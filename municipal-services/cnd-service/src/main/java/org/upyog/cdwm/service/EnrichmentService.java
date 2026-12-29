@@ -20,7 +20,7 @@ import org.upyog.cdwm.web.models.WasteTypeDetail;
 import digit.models.coremodels.AuditDetails;
 import digit.models.coremodels.IdResponse;
 import lombok.extern.slf4j.Slf4j;
-import org.upyog.cdwm.web.models.user.AddressV2;
+import digit.models.coremodels.user.AddressV2;
 import org.upyog.cdwm.web.models.user.User;
 
 /**

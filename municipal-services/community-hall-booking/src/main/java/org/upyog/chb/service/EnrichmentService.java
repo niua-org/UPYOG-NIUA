@@ -11,7 +11,7 @@ import org.upyog.chb.config.CommunityHallBookingConfiguration;
 import org.upyog.chb.enums.BookingStatusEnum;
 import org.upyog.chb.repository.IdGenRepository;
 import org.upyog.chb.user.mapper.UserAddressMapper;
-import org.upyog.chb.user.model.AddressV2;
+import digit.models.coremodels.user.AddressV2;
 import org.upyog.chb.user.model.UserV2;
 import org.upyog.chb.user.service.UserIdentityResolutionService;
 import org.upyog.chb.util.CommunityHallBookingUtil;
@@ -80,8 +80,8 @@ public class EnrichmentService {
 
 		Long existingAddressId = bookingDetail.getAddressId();
 		if (existingAddressId == null && bookingDetail.getAddress() != null
-				&& StringUtils.isNumeric(bookingDetail.getAddress().getAddressId())) {
-			existingAddressId = Long.parseLong(bookingDetail.getAddress().getAddressId());
+				&& StringUtils.isNumeric(bookingDetail.getAddress().getUuid())) {
+			existingAddressId = Long.parseLong(bookingDetail.getAddress().getUuid());
 		}
 		Long resolvedAddressId = userIdentityResolutionService.resolveOrCreateAddressId(
 				requestInfo,
@@ -124,7 +124,7 @@ public class EnrichmentService {
 		}
 	
 		if (bookingDetail.getAddress() != null) {
-			bookingDetail.getAddress().setAddressId(resolvedAddressId != null
+			bookingDetail.getAddress().setUuid(resolvedAddressId != null
 					? String.valueOf(resolvedAddressId)
 					: CommunityHallBookingUtil.getRandonUUID());
 		}

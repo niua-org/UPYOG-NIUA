@@ -103,7 +103,7 @@
         <dependency>
         	<groupId>org.egov.services</groupId>
         	<artifactId>digit-models</artifactId>
-        	<version>1.0.0-beta-SNAPSHOT</version>
+        	<version>1.0.1-SNAPSHOT</version>
         </dependency>
     </dependencies>
     <repositories>
