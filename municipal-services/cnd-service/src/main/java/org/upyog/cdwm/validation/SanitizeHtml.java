@@ -16,7 +16,7 @@ import jakarta.validation.Payload;
  * It uses the SanitizeHtmlValidator to perform the actual validation.
  *
  * Usage:
- * @SanitizeHtml
+ * {@code @SanitizeHtml}
  * private String htmlContent;
  */
 
