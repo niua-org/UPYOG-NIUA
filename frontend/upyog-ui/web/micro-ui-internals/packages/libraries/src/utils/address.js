@@ -46,7 +46,7 @@ export const getAddressPayload = (address = {}) => {
     city: checkForNA(address.city),
     ward: checkForNA(address.ward),
     pinCode: checkForNA(address.pinCode),
-    type: address.type,
+    type: address.type || "OTHER",
     locality: checkForNA(address.locality),
   };
 };
