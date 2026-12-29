@@ -112,6 +112,8 @@ public class CNDApplicationDetailRowmapper implements ResultSetExtractor<List<CN
                         ? rs.getTimestamp("completed_on").toLocalDateTime()
                         : null)
                 .applicantMobileNumber(rs.getString("applicant_mobile_number"))
+                .userUuid(rs.getString("applicant_detail_id"))
+                .addressId(parseLongSafely(rs.getString("address_detail_id")))
                 .wasteTypeDetails(new ArrayList<>())
                 .documentDetails(new ArrayList<>())
                 .auditDetails(CNDServiceUtil.getAuditDetails(rs))
@@ -142,6 +144,23 @@ public class CNDApplicationDetailRowmapper implements ResultSetExtractor<List<CN
         currentApplication.setApplicantDetail(applicantDetail);
         currentApplication.getApplicantDetail().setAuditDetails(CNDServiceUtil.getAuditDetails(rs));
         currentApplication.setAddressDetail(addressDetail);
+    }
+
+    /**
+     * Parses a string to {@link Long}, returning {@code null} for blank or non-numeric values.
+     *
+     * @param value string value to parse
+     * @return parsed {@link Long}, or {@code null} if blank or invalid
+     */
+    private Long parseLongSafely(String value) {
+        if (value == null || value.trim().isEmpty()) {
+            return null;
+        }
+        try {
+            return Long.valueOf(value.trim());
+        } catch (NumberFormatException ex) {
+            return null;
+        }
     }
     
 }

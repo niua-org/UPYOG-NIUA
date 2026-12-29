@@ -38,6 +38,10 @@ export const ThemeConfig = [
 
             secondary: "#22394D",
 
+            tertiary: {
+              main: "#6A4A91",
+            },
+
             text: {
               primary: "#0B0C0C",
               secondary: "#505A5F",
