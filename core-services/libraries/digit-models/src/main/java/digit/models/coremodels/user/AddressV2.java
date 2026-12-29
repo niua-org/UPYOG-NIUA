@@ -1,6 +1,7 @@
 package digit.models.coremodels.user;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import digit.models.coremodels.user.enums.AdditionalInfoKey;
 import digit.models.coremodels.user.enums.AddressType;
@@ -10,12 +11,20 @@ import org.apache.commons.lang3.StringUtils;
 import java.util.Date;
 import java.util.Map;
 
+/**
+ * V2 user address contract shared across DIGIT/UPYOG services.
+ * <p>
+ * Replaces the legacy {@link Address} model (retained only for backward compatibility with
+ * {@link User}) and mirrors the V2 address fields persisted by {@code egov-user}
+ * ({@code org.egov.user.domain.model.Address}).
+ */
 @Getter
 @Setter
 @Builder
 @AllArgsConstructor
 @NoArgsConstructor
 @EqualsAndHashCode(of = {"id"})
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class AddressV2 {
     // Identifiers & tenancy
     private Long id;
@@ -114,6 +123,10 @@ public class AddressV2 {
     /**
      * Validates that {@code additionalInfo} (when non-null) is a JSON object ({@link Map})
      * containing only keys defined in {@link AdditionalInfoKey}.
+     * <p>
+     * Note: This key allow-list is intentionally narrower for {@code digit-models} consumers
+     * and is not enforced on write by {@code egov-user} (which only validates that
+     * {@code additionalInfo} is a JSON object).
      *
      * @param additionalInfo the metadata object to validate
      * @throws IllegalArgumentException if validation fails

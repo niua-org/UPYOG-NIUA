@@ -7,7 +7,8 @@ import org.apache.commons.lang3.StringUtils;
 import java.util.Date;
 
 /**
- * @deprecated Not in use. Use {@link AddressV2} instead.
+ * @deprecated Legacy address model retained for backward compatibility with {@link User}.
+ * Use {@link AddressV2} for new implementations.
  */
 @Deprecated
 @Getter

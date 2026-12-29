@@ -16,6 +16,11 @@ public enum AdditionalInfoKey {
         this.value = value;
     }
 
+    /**
+     * Returns the string key used in {@code additionalInfo} JSON objects.
+     *
+     * @return the JSON key string
+     */
     @JsonValue
     public String getValue() {
         return value;
