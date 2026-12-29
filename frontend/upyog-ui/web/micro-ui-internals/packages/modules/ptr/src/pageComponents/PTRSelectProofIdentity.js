@@ -2,8 +2,6 @@ import React, { useEffect, useState, useContext } from "react";
 import { useLocation } from "react-router-dom";
 // Importing required components and hooks from React and digit-ui
 import { CardLabel, Dropdown, UploadFile, Toast, Loader, FormStep, LabelFieldPair, ImageUploadHandler } from "@nudmcdgnpm/digit-ui-react-components";
-// Importing Timeline component
-import Timeline from "../components/PTRTimeline";
 
 const PTRSelectProofIdentity = ({ t, config, onSelect, formData, renewApplication }) => {
   // Initialize state for documents, error, enabling submit, and tracking required fields
@@ -69,8 +67,6 @@ const PTRSelectProofIdentity = ({ t, config, onSelect, formData, renewApplicatio
 
   return (
     <div>
-      {/* Render the timeline showing current step */}
-      <Timeline currentStep={4} />
 
       {/* Conditionally render the form or loader based on isLoading */}
       {!isLoading ? (
