@@ -257,7 +257,10 @@ public class AddressV2 {
      */
     @JsonIgnore
     public void clearServerOwnedFields() {
+        this.id = null;
+        this.uuid = null;
         this.userId = null;
+        this.tenantId = null;
         this.status = null;
         this.version = null;
         this.createdBy = null;
