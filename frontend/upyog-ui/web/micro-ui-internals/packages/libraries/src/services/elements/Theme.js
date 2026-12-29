@@ -18,7 +18,6 @@
  */
 
 import { Request } from "../atoms/Utils/Request";
-import { Storage } from "../atoms/Utils/Storage";
 import Urls from "../atoms/urls";
 import { ThemeTypes } from "../../enums/Theme";
 
@@ -91,40 +90,8 @@ const getCurrentTenantId = () => (typeof window !== "undefined" ? window.globalC
 const getThemeEnvironment = () =>
   typeof window !== "undefined" ? window.globalConfigs?.getConfig?.("THEME_ENVIRONMENT") || undefined : undefined;
 
-const PREVIEW_STORAGE_KEY = "THEME_PREVIEW";
-
-/**
- * Remembers `?themeId=` for this browser tab, with the theme type of the page it was opened on, so the
- * preview survives login redirects and in-app navigation. It ends on logout or when the tab is closed.
- */
-const rememberPreviewFromUrl = () => {
-  if (typeof window === "undefined") return;
-  const themeId = new URLSearchParams(window.location.search).get("themeId");
-  if (themeId) Storage.set(PREVIEW_STORAGE_KEY, { themeId, themeType: getCurrentThemeType() });
-};
-
-/**
- * Theme being previewed in this tab. It is sent whoever is logged in; mdms-v2 decides who may see it.
- *
- * @param {string} [themeType] - ThemeTypes.CITIZEN or ThemeTypes.EMPLOYEE; defaults to the current route
- * @returns {string|undefined} The theme id, or undefined when this is not a preview of that theme type
- */
-export const getPreviewThemeId = (themeType = getCurrentThemeType()) => {
-  if (typeof window === "undefined") return undefined;
-  const preview = Storage.get(PREVIEW_STORAGE_KEY);
-  return preview?.themeType === themeType ? preview.themeId : undefined;
-};
-
-/** Calls the MDMS THEME search. Previews skip the request cache so a refresh always reads the latest record. */
-const searchTheme = (criteria, useCache) =>
-  Request({
-    url: Urls.ThemeConfig,
-    data: { config: { configType: "THEME", ...criteria } },
-    method: "POST",
-    userService: true,
-    auth: true,
-    useCache,
-  });
+const getThemeIdFromQuery = () =>
+  typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("themeId") || undefined : undefined;
 
 const getCacheKey = (tenantId, themeType) => `${THEME_CACHE_KEY_PREFIX}${tenantId || "default"}.${themeType}`;
 
@@ -190,44 +157,47 @@ export const ThemeService = {
     return !!extend;
   },
 
-  /** Theme id being previewed in this tab, if any. See `getPreviewThemeId`. */
-  getPreviewThemeId,
-
   /**
-   * Fetches and applies the theme for the page. Never throws. Order:
-   *   1. Preview: the theme with `themeId`, whatever its approval status. Never cached.
-   *   2. The tenant's approved, active theme from MDMS.
-   *   3. The bundled default theme (or the cached theme when the request itself failed).
+   * Fetches the tenant's THEME config from MDMS and applies it. Falls back to the cached theme
+   * (request failed) or the bundled default (no theme / no cache). Never throws.
    *
    * @param {Object} [params]
    * @param {string} [params.tenantId] - Tenant to search; defaults to `Digit.ULBService.getStateId()`
    * @param {string} [params.themeType] - ThemeTypes.CITIZEN or ThemeTypes.EMPLOYEE; defaults to the current route
-   * @param {string} [params.themeId] - Theme record to preview; defaults to the tab's preview theme
+   * @param {string} [params.themeId] - Optional theme record ID; defaults to `?themeId=` query param
    * @returns {Promise<Object>} The MDMS response when a theme was applied, otherwise the bundled default
    */
-  getTheme: async ({ tenantId, themeType = getCurrentThemeType(), themeId = getPreviewThemeId(themeType) } = {}) => {
-    const resolvedTenantId = tenantId || Digit.ULBService.getStateId();
-
-    if (themeId) {
-      try {
-        const preview = await searchTheme({ tenantId: resolvedTenantId, themeType, themeId }, false);
-        // An mdms-v2 without themeId support ignores it and returns some other theme, so check the id
-        if (preview?.Configs?.[0]?.id === themeId && getThemeExtend(preview)) {
-          ThemeService.applyTheme(preview);
-          return preview;
-        }
-      } catch (error) {
-        console.error("Theme preview failed, using the approved theme:", error);
-      }
-    }
-
+  getTheme: async ({ tenantId, themeType, themeId } = {}) => {
     try {
-      const response = await searchTheme(
-        { tenantId: resolvedTenantId, themeType, environment: getThemeEnvironment(), isActive: true },
-        true
-      );
-      if (getThemeExtend(response)) {
-        ThemeService.applyTheme(response, { tenantId: resolvedTenantId, themeType, cache: true });
+      const resolvedThemeType = themeType || getCurrentThemeType();
+      const resolvedThemeId = themeId || getThemeIdFromQuery();
+
+      const payload = {
+        config: {
+          tenantId: tenantId || Digit.ULBService.getStateId(),
+          themeType: resolvedThemeType,
+          configType: "THEME",
+          environment: getThemeEnvironment(),
+          ...(resolvedThemeId && { themeId: resolvedThemeId }),
+          isActive: true,
+        },
+      };
+
+      const response = await Request({
+        url: Urls.ThemeConfig,
+        data: payload,
+        method: "POST",
+        userService: true,
+        auth: true,
+        useCache: !resolvedThemeId,
+      });
+      const extend = getThemeExtend(response);
+      if (extend) {
+        ThemeService.applyTheme(response, {
+          tenantId: payload.config.tenantId,
+          themeType: resolvedThemeType,
+          cache: !resolvedThemeId,
+        });
         return response;
       }
 
@@ -240,9 +210,6 @@ export const ThemeService = {
     }
   },
 };
-
-// Runs at import time, before any login redirect can drop `?themeId=` from the URL.
-rememberPreviewFromUrl();
 
 // Runs at import time, before React renders, so cached tenant colours are in place on first paint.
 ThemeService.applyCachedTheme();

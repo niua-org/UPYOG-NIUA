@@ -41,10 +41,7 @@ export const DigitApp = ({ stateCode, modules, appTenants, logoUrl, initData }) 
     const previousArea = previousPath?.includes("/employee/") || previousPath?.endsWith("/employee") ? "employee" : "citizen";
     const currentArea = pathname?.includes("/employee/") || pathname?.endsWith("/employee") ? "employee" : "citizen";
     const loggedInAsCitizen = userDetails?.info?.type === "CITIZEN";
-    // A Workbench admin previewing a citizen theme stays on the citizen pages with their employee login.
-    const isCitizenThemePreview =
-      currentArea === "citizen" && Digit.UserService.hasAccess(["CONFIG_ADMIN"]) && Boolean(Digit.ThemeService.getPreviewThemeId());
-    const accountAreaMismatch = currentArea === "employee" ? loggedInAsCitizen : !loggedInAsCitizen && !isCitizenThemePreview;
+    const accountAreaMismatch = currentArea === "employee" ? loggedInAsCitizen : !loggedInAsCitizen;
 
     if (isAuthenticated && (previousArea !== currentArea || accountAreaMismatch)) {
       setPendingArea(currentArea);

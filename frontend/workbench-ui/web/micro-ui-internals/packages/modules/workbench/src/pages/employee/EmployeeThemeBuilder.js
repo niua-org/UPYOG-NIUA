@@ -322,6 +322,8 @@ const EmployeeThemeBuilder = () => {
     // Who the theme is for (CITIZEN / EMPLOYEE), chosen in the save popup. Defaults to EMPLOYEE to preserve earlier behaviour.
     const [themeType, setThemeType] = useState(() => USER_TYPE_OPTIONS.find((opt) => opt.code === "EMPLOYEE")?.code || "EMPLOYEE");
     const [environment, setEnvironment] = useState(DEFAULT_ENVIRONMENT);
+    // Stores the created theme's ID so subsequent Save/Preview clicks call _update instead of _create
+    const [savedThemeId, setSavedThemeId] = useState(null);
     const [copiedJson, setCopiedJson] = useState(false);
     const [toast, setToast] = useState(null);
 
@@ -487,7 +489,8 @@ const EmployeeThemeBuilder = () => {
     const handlePreviewTheme = useCallback(() => openSaveThemeModal(true), [openSaveThemeModal]);
 
     /**
-     * Validates the modal form, submits the compiled theme config to MDMS (`/mdms-v2/v1/config/_create`),
+     * Validates the modal form, submits the compiled theme config to MDMS
+     * (`/mdms-v2/v1/config/_create` on first save, `/mdms-v2/v1/config/_update` once `savedThemeId` exists),
      * and opens the upyog-ui preview tab with `?themeId=` when triggered via Preview.
      *
      * @returns {Promise<void>}
@@ -509,15 +512,29 @@ const EmployeeThemeBuilder = () => {
             return;
         }
 
-        const payload = { config: compiledFullConfig };
+        const isUpdate = Boolean(savedThemeId);
+        const status = openPreviewAfterSave ? "DRAFT" : "PUBLISH";
+        const payload = {
+            config: {
+                ...compiledFullConfig,
+                status,
+                ...(isUpdate && { id: savedThemeId }),
+            },
+            action: openPreviewAfterSave ? "DRAFT" : "PUBLISH"
+        };
 
         try {
             const response = await Digit.CustomService.getResponse({
-                url: "/mdms-v2/v1/config/_create",
+                url: isUpdate ? "/mdms-v2/v1/config/_update" : "/mdms-v2/v1/config/_create",
                 method: "POST",
                 userService: true,
                 body: payload,
             });
+
+            const resolvedThemeId = response?.Configs?.[0]?.id || response?.config?.id || response?.id || savedThemeId;
+            if (resolvedThemeId) {
+                setSavedThemeId(resolvedThemeId);
+            }
 
             setShowSaveModal(false);
             setToast({
@@ -527,9 +544,8 @@ const EmployeeThemeBuilder = () => {
 
             if (openPreviewAfterSave) {
                 setOpenPreviewAfterSave(false);
-                // Pass the newly created theme's ID in the query string so upyog-ui previews that specific theme
-                const themeId = response?.Configs?.[0]?.id || response?.config?.id || response?.id;
-                const targetUrl = themeId ? `${previewUrl}?themeId=${encodeURIComponent(themeId)}` : previewUrl;
+                // Pass the theme's ID in the query string so upyog-ui previews that specific theme
+                const targetUrl = resolvedThemeId ? `${previewUrl}?themeId=${encodeURIComponent(resolvedThemeId)}` : previewUrl;
                 window.open(targetUrl, "_blank", "noopener,noreferrer");
             }
         } catch (err) {
@@ -545,7 +561,7 @@ const EmployeeThemeBuilder = () => {
                 label: errorMessage,
             });
         }
-    }, [themeName, isDefaultTheme, compiledFullConfig, t, openPreviewAfterSave, previewUrl]);
+    }, [themeName, isDefaultTheme, compiledFullConfig, savedThemeId, t, openPreviewAfterSave, previewUrl]);
     return (
         <div className="employee-theme-builder-wrapper">
             {/* Modern Header Banner */}
