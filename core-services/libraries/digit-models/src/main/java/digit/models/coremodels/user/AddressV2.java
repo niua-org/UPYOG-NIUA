@@ -127,7 +127,7 @@ public class AddressV2 {
         }
         Map<?, ?> map = (Map<?, ?>) additionalInfo;
         for (Object key : map.keySet()) {
-            if (!(key instanceof String) || AdditionalInfoKey.fromValue((String) key) == null) {
+            if (!(key instanceof String keyStr) || AdditionalInfoKey.fromValue(keyStr) == null) {
                 throw new IllegalArgumentException("Invalid additionalInfo key: " + key);
             }
         }
