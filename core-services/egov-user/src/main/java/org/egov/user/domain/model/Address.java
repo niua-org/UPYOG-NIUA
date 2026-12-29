@@ -38,6 +38,8 @@ public class Address {
     private String uuid;
 
     private String addressType;
+    private Long createdBy;
+    private Date createdDate;
     private Long LastModifiedBy;
     private Date LastModifiedDate;
 //    Adding new fields in Address model for profile update as part of V2 api

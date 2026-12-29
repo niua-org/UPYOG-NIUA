@@ -2,13 +2,12 @@ package digit.models.coremodels.user;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import digit.models.coremodels.user.enums.AdditionalInfoKey;
 import digit.models.coremodels.user.enums.AddressType;
 import lombok.*;
 import org.apache.commons.lang3.StringUtils;
-import org.egov.tracer.model.CustomException;
 
 import java.util.Date;
-import java.util.List;
 import java.util.Map;
 
 @Getter
@@ -18,92 +17,48 @@ import java.util.Map;
 @NoArgsConstructor
 @EqualsAndHashCode(of = {"id"})
 public class AddressV2 {
-    private String pinCode;
-    private String city;
-    private String address;
-    private AddressType type;
+    // Identifiers & tenancy
     private Long id;
-    private String tenantId;
+    private String uuid;
     @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     private Long userId;
+    private String tenantId;
+    private Long version;
 
-    @JsonProperty("uuid")
-    private String uuid;
-
-    private String addressType;
-    private Long LastModifiedBy;
-    private Date LastModifiedDate;
-    // Adding new fields in Address model for profile update as part of V2 api
-    private String address2;
+    // Address & location details
     private String houseNumber;
     private String houseName;
     private String streetName;
+    private String address;
+    private String address2;
     private String landmark;
     private String locality;
     private String ward;
-    private Long version;
+    private String city;
+    private String pinCode;
     private Double latitude;
     private Double longitude;
+
+    // Type & status
+    private AddressType type;
+    private String addressType;
+    private String status;
+
+    // Document / attachment
     @JsonProperty("filestoreId")
     private String filestoreId;
-    private String status;
+
+    // Audit fields
+    private Long createdBy;
+    private Date createdDate;
+    private Long LastModifiedBy;
+    private Date LastModifiedDate;
 
     /**
      * Extensible non-PII JSON object ({@link Map}) metadata associated with this address
      * (stored unencrypted as JSONB in {@code additional_info}).
      */
     private Object additionalInfo;
-
-    @JsonProperty("addressProof")
-    public void setAddressProof(Object proof) {
-        if (proof == null) return;
-        if (proof instanceof String) {
-            this.filestoreId = (String) proof;
-        } else if (proof instanceof Map) {
-            Map<?, ?> map = (Map<?, ?>) proof;
-            if (map.containsKey("filestoreId")) {
-                this.filestoreId = String.valueOf(map.get("filestoreId"));
-            } else if (map.containsKey("fileStoreId")) {
-                this.filestoreId = String.valueOf(map.get("fileStoreId"));
-            }
-        }
-    }
-
-    @JsonProperty("addressProofFileStoreId")
-    public void setAddressProofFileStoreId(String fileStoreId) {
-        if (StringUtils.isNotBlank(fileStoreId)) {
-            this.filestoreId = fileStoreId;
-        }
-    }
-
-    @JsonProperty("filestoreId")
-    public void setFilestoreId(String filestoreId) {
-        this.filestoreId = filestoreId;
-    }
-
-    @JsonProperty("fileStoreId")
-    public void setFileStoreId(String fileStoreId) {
-        if (StringUtils.isNotBlank(fileStoreId)) {
-            this.filestoreId = fileStoreId;
-        }
-    }
-
-    @JsonProperty("documents")
-    public void setAddressDocuments(List<?> docs) {
-        if (docs != null && !docs.isEmpty()) {
-            Object first = docs.get(0);
-            if (first instanceof Map) {
-                Map<?, ?> map = (Map<?, ?>) first;
-                if (map.containsKey("filestoreId")) {
-                    this.filestoreId = String.valueOf(map.get("filestoreId"));
-                } else if (map.containsKey("fileStoreId")) {
-                    this.filestoreId = String.valueOf(map.get("fileStoreId"));
-                }
-            } else if (first instanceof String) {
-                this.filestoreId = (String) first;
-            }
-        }
-    }
 
     /**
      * Checks if pinCode, city, or address length violates database constraints.
@@ -150,24 +105,31 @@ public class AddressV2 {
     /**
      * Validates {@code additionalInfo} on this address instance.
      *
-     * @throws CustomException if {@code additionalInfo} is non-null and not a JSON object ({@link Map})
+     * @throws IllegalArgumentException if {@code additionalInfo} is non-null and not a JSON object ({@link Map})
      */
     public void validateAdditionalInfo() {
         validateAdditionalInfo(this.additionalInfo);
     }
 
     /**
-     * Validates that {@code additionalInfo} (when non-null) is a JSON object ({@link Map}).
+     * Validates that {@code additionalInfo} (when non-null) is a JSON object ({@link Map})
+     * containing only keys defined in {@link AdditionalInfoKey}.
      *
      * @param additionalInfo the metadata object to validate
-     * @throws CustomException if validation fails
+     * @throws IllegalArgumentException if validation fails
      */
     public static void validateAdditionalInfo(Object additionalInfo) {
         if (additionalInfo == null) {
             return;
         }
         if (!(additionalInfo instanceof Map<?, ?>)) {
-            throw new CustomException("INVALID_ADDITIONAL_INFO", "additionalInfo must be a JSON object");
+            throw new IllegalArgumentException("additionalInfo must be a JSON object");
+        }
+        Map<?, ?> map = (Map<?, ?>) additionalInfo;
+        for (Object key : map.keySet()) {
+            if (!(key instanceof String) || AdditionalInfoKey.fromValue((String) key) == null) {
+                throw new IllegalArgumentException("Invalid additionalInfo key: " + key);
+            }
         }
     }
 
