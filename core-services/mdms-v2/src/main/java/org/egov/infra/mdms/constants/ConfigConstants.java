@@ -91,9 +91,9 @@ public final class ConfigConstants {
     /** Message used when an id and tenant do not identify a configuration. */
     public static final String CONFIG_NOT_FOUND_MESSAGE =
             "Configuration was not found for the supplied id and tenant";
-    /** Message requiring draft status before updating. */
+    /** Message requiring draft or approved status before updating. */
     public static final String CONFIG_DRAFT_REQUIRED =
-            "Only a DRAFT configuration can be updated";
+            "Only a DRAFT or APPROVED configuration can be updated";
     public static final String CONFIG_ID_REQUIRED = "CONFIG_ID_REQUIRED";
     public static final String CONFIG_ID_REQUIRED_MESSAGE = "Config id is mandatory";
     public static final String CONFIG_ID_AND_TENANT_REQUIRED = "CONFIG_ID_AND_TENANT_REQUIRED";

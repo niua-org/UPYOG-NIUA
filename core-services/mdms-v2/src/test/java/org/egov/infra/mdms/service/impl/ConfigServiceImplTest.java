@@ -135,7 +135,7 @@ class ConfigServiceImplTest {
 
         assertThatThrownBy(() -> service.update(request, RequestInfo.builder().build()))
                 .isInstanceOf(CustomException.class)
-                .hasMessageContaining("Only a DRAFT configuration can be updated");
+                .hasMessageContaining("Only a DRAFT or APPROVED configuration can be updated");
         verify(workflowService, never()).createWorkflow(any(), any());
     }
 

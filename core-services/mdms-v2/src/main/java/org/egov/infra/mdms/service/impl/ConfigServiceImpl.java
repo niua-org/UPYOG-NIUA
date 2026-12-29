@@ -107,13 +107,14 @@ public class ConfigServiceImpl implements ConfigService {
         }
 
         Config stored = findStoredConfig(config.getId(), config.getTenantId());
-        requireDraft(stored);
+        requireDraftOrApproved(stored);
         requireMatchingScope(config, stored);
 
         config.setTenantId(stored.getTenantId());
         config.setConfigType(stored.getConfigType());
         config.setEnvironment(stored.getEnvironment());
         config.setThemeType(stored.getThemeType());
+        config.setThemeName(stored.getThemeName());
         config.setBusinessService(stored.getBusinessService());
         config.setModule(stored.getModule());
         config.setCreatedBy(stored.getCreatedBy());
@@ -593,8 +594,8 @@ public class ConfigServiceImpl implements ConfigService {
      *
      * @param config stored configuration
      */
-    private void requireDraft(Config config) {
-        if (!DRAFT.equalsIgnoreCase(config.getStatus())) {
+    private void requireDraftOrApproved(Config config) {
+        if (!DRAFT.equalsIgnoreCase(config.getStatus()) && !APPROVED.equalsIgnoreCase(config.getStatus())) {
             throw configError(
                     ConfigConstants.CONFIG_STATE_INVALID,
                     ConfigConstants.CONFIG_DRAFT_REQUIRED);
