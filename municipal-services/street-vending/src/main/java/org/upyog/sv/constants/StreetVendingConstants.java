@@ -1,6 +1,5 @@
 package org.upyog.sv.constants;
 
-import digit.models.coremodels.user.AddressV2;
 public class StreetVendingConstants {
 
 	private StreetVendingConstants() {

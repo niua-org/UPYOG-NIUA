@@ -1,6 +1,5 @@
 package org.upyog.chb.repository.rowmapper;
 
-import digit.models.coremodels.user.AddressV2;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;

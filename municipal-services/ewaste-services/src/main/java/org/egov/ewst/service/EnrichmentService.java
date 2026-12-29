@@ -81,9 +81,12 @@ public class EnrichmentService {
 		eApplication.setUserUuid(resolvedUserUuid);
 
 		Long existingAddressId = eApplication.getAddressId();
-		if (existingAddressId == null && eApplication.getAddress() != null
-				&& StringUtils.isNumeric(eApplication.getAddress().getUuid())) {
-			existingAddressId = Long.parseLong(eApplication.getAddress().getUuid());
+		if (existingAddressId == null && eApplication.getAddress() != null) {
+			if (eApplication.getAddress().getId() != null) {
+				existingAddressId = eApplication.getAddress().getId();
+			} else if (StringUtils.isNumeric(eApplication.getAddress().getUuid())) {
+				existingAddressId = Long.parseLong(eApplication.getAddress().getUuid());
+			}
 		}
 		Long resolvedAddressId = userIdentityResolutionService.resolveOrCreateAddressId(
 				ewasteRegistrationRequest.getRequestInfo(),

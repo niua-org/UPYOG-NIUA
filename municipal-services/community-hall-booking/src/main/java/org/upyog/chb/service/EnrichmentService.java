@@ -123,10 +123,8 @@ public class EnrichmentService {
 			bookingDetail.getApplicantDetail().setAuditDetails(auditDetails);
 		}
 	
-		if (bookingDetail.getAddress() != null) {
-			bookingDetail.getAddress().setUuid(resolvedAddressId != null
-					? String.valueOf(resolvedAddressId)
-					: CommunityHallBookingUtil.getRandonUUID());
+		if (bookingDetail.getAddress() != null && resolvedAddressId != null) {
+			bookingDetail.getAddress().setId(resolvedAddressId);
 		}
 
 		List<String> customIds = getIdList(requestInfo, bookingDetail.getTenantId(),

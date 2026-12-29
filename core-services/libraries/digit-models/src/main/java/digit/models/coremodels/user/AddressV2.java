@@ -6,6 +6,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import digit.models.coremodels.user.enums.AdditionalInfoKey;
 import digit.models.coremodels.user.enums.AddressType;
+import jakarta.validation.constraints.NotBlank;
 import lombok.*;
 import org.apache.commons.lang3.StringUtils;
 
@@ -33,7 +34,6 @@ public class AddressV2 {
     @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     private Long userId;
     private String tenantId;
-    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private Long version;
 
     // Address & location details
@@ -43,6 +43,7 @@ public class AddressV2 {
     private String houseName;
     @JsonAlias("street")
     private String streetName;
+    @NotBlank
     @JsonAlias("addressLine1")
     private String address;
     @JsonAlias("addressLine2")
@@ -51,8 +52,10 @@ public class AddressV2 {
     @JsonAlias("localityCode")
     private String locality;
     private String ward;
+    @NotBlank
     @JsonAlias("cityCode")
     private String city;
+    @NotBlank
     @JsonAlias("pincode")
     private String pinCode;
     private Double latitude;
@@ -61,7 +64,6 @@ public class AddressV2 {
     // Type & status
     private AddressType type;
     private String addressType;
-    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private String status;
 
     // Document / attachment
@@ -69,13 +71,9 @@ public class AddressV2 {
     private String filestoreId;
 
     // Audit fields
-    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private Long createdBy;
-    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private Date createdDate;
-    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private Long LastModifiedBy;
-    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private Date LastModifiedDate;
 
     /**
@@ -252,6 +250,20 @@ public class AddressV2 {
             return this.addressType;
         }
         return this.type != null ? this.type.name() : null;
+    }
+
+    /**
+     * Clears server-owned fields before persisting or publishing client-supplied address data.
+     */
+    @JsonIgnore
+    public void clearServerOwnedFields() {
+        this.userId = null;
+        this.status = null;
+        this.version = null;
+        this.createdBy = null;
+        this.createdDate = null;
+        this.LastModifiedBy = null;
+        this.LastModifiedDate = null;
     }
 
     /**

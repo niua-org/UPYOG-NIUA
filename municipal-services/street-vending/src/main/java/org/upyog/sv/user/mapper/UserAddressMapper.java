@@ -119,8 +119,8 @@ public class UserAddressMapper {
                 .address(addr.getAddress())
                 .address2(addr.getAddress2())
                 .landmark(addr.getLandmark())
-                .locality(addr.getLocality() != null ? addr.getLocality() : addr.getLocality())
-                .city(addr.getCity() != null ? addr.getCity() : addr.getCity())
+                .locality(addr.getLocality())
+                .city(addr.getCity())
                 .pinCode(addr.getPinCode())
                 .tenantId(tenantId)
                 .build();
@@ -137,7 +137,7 @@ public class UserAddressMapper {
         if (addr == null) {
             return null;
         }
-        String resolvedType = addr.getAddressType() != null ? addr.getAddressType() : addr.getAddressType();
+        String resolvedType = addr.getAddressType();
         return AddressV2.builder()
                 .id(addr.getId())
                 .uuid(vendorId)

@@ -99,10 +99,11 @@ public class PetBackfillService {
 				} else if (getString(row, "address_row_id") != null) {
 					try {
 						AddressV2 legacyAddress = toLegacyAddress(row);
-						AddressV2 addressInput = userAddressMapper.toAddressV2Input(legacyAddress,
-								getString(row, "tenant_id"));
+						if (org.apache.commons.lang3.StringUtils.isBlank(legacyAddress.getTenantId())) {
+							legacyAddress.setTenantId(getString(row, "tenant_id"));
+						}
 						addressId = identityResolutionService.resolveOrCreateAddressId(requestInfo, null, userUuid,
-								addressInput, getString(row, "tenant_id"), true);
+								legacyAddress, getString(row, "tenant_id"), true);
 						if (addressId == null) {
 							throw new IllegalStateException("AddressV2 resolution returned no address ID");
 						}

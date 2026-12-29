@@ -41,7 +41,7 @@ public class UserAddressMapper {
 			return null;
 		}
 		String locality = addr.getLocality() == null ? null
-				: addr.getLocality() != null ? addr.getLocality() : addr.getLocality();
+				: addr.getLocality();
 		return AddressV2.builder().addressType(PTRConstants.ADDRESS_TYPE_OTHER).addressType(PTRConstants.ADDRESS_TYPE_OTHER)
 				.houseNumber(addr.getHouseNumber()).houseName(addr.getHouseName())
 				.streetName(addr.getStreetName()).address(addr.getAddress())

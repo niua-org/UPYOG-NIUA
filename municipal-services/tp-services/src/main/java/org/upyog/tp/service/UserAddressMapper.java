@@ -2,7 +2,6 @@ package org.upyog.tp.service;
 
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
-import org.upyog.tp.enums.AddressType;
 import digit.models.coremodels.user.AddressV2;
 import digit.models.coremodels.user.AddressV2;
 
@@ -26,7 +25,7 @@ public class UserAddressMapper {
         if (address == null) {
             return null;
         }
-        String localityVal = StringUtils.hasText(address.getLocality()) ? address.getLocality() : address.getLocality();
+        String localityVal = address.getLocality();
         digit.models.coremodels.user.enums.AddressType type = address.getType() != null ? address.getType() : digit.models.coremodels.user.enums.AddressType.PERMANENT;
         // Keep houseNo in houseNumber and store doorNo in additionalInfo so egov-user preserves both distinctly
         Object additionalInfo = StringUtils.hasText(address.getHouseNumber())

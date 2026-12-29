@@ -1,7 +1,6 @@
 
 package org.upyog.adv.repository.querybuilder;
 
-import digit.models.coremodels.user.AddressV2;
 import org.springframework.stereotype.Component;
 
 /**

@@ -136,10 +136,21 @@ public class PetApplicationRowMapper implements ResultSetExtractor<List<PetRegis
 		if (rs.getString("aid") == null) {
 			return;
 		}
-		AddressV2 address = AddressV2.builder().uuid(rs.getString("aid")).tenantId(rs.getString("atenantid"))
-				.houseNumber(rs.getString("adoorno")).latitude(rs.getObject("alatitude", Double.class))
+		String rawAddressId = rs.getString("aaddressid");
+		Long parsedAddressId = null;
+		if (rawAddressId != null) {
+			try {
+				parsedAddressId = Long.valueOf(rawAddressId);
+			} catch (NumberFormatException ignored) {
+				parsedAddressId = null;
+			}
+		}
+		String addrNum = rs.getString("aaddressnumber");
+		String doorNo = rs.getString("adoorno");
+		String houseNumber = org.apache.commons.lang3.StringUtils.isNotBlank(addrNum) ? addrNum : doorNo;
+		AddressV2 address = AddressV2.builder().id(parsedAddressId).uuid(rs.getString("aid")).tenantId(rs.getString("atenantid"))
+				.houseNumber(houseNumber).latitude(rs.getObject("alatitude", Double.class))
 				.longitude(rs.getObject("alongitude", Double.class)).houseName(rs.getString("abuildingname"))
-				.uuid(rs.getString("aaddressid")).houseNumber(rs.getString("aaddressnumber"))
 				.addressType(rs.getString("atype")).address(rs.getString("aaddressline1"))
 				.address2(rs.getString("aaddressline2")).landmark(rs.getString("alandmark"))
 				.streetName(rs.getString("astreet")).city(rs.getString("acity")).pinCode(rs.getString("apincode"))

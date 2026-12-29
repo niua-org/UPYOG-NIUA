@@ -151,8 +151,8 @@ public class StreetVendingApplicationRowMapper implements ResultSetExtractor<Lis
 			AddressV2 address = AddressV2.builder().id(idToMatch).uuid(rs.getString("ADDRESSVENDORID"))
 					.houseNumber(rs.getString("ADDRESSHOUSENO")).address(rs.getString("ADDRESSLINE1"))
 					.address2(rs.getString("ADDRESSLINE2")).landmark(rs.getString("ADDRESSLANDMARK"))
-					.city(rs.getString("ADDRESSCITY")).city(rs.getString("ADDRESSCITYCODE"))
-					.locality(rs.getString("ADDRESSLOCALITY")).locality(rs.getString("ADDRESSLOCALITYCODE"))
+					.city(org.apache.commons.lang3.StringUtils.isNotBlank(rs.getString("ADDRESSCITYCODE")) ? rs.getString("ADDRESSCITYCODE") : rs.getString("ADDRESSCITY"))
+					.locality(org.apache.commons.lang3.StringUtils.isNotBlank(rs.getString("ADDRESSLOCALITYCODE")) ? rs.getString("ADDRESSLOCALITYCODE") : rs.getString("ADDRESSLOCALITY"))
 					.pinCode(rs.getString("ADDRESSPINCODE")).addressType(rs.getString("ADDRESSTYPE")).build();
 			streetVendingDetail.getAddressDetails().add(address);
 		}
