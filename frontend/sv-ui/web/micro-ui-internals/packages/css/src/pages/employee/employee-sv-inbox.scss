@@ -1072,7 +1072,6 @@
 }
 
 .sv-application-detail.sv-citizen-details {
-  --sv-detail-card-inset: 0;
   --sv-flow-text: var(--sv-inbox-ink);
   --sv-flow-muted: var(--sv-inbox-muted);
   --sv-flow-accent: var(--sv-inbox-accent);
@@ -1141,25 +1140,24 @@
   }
 
   .action-bar-wrap {
-    --sv-action-menu-width: min(220px, calc(100% - 2 * var(--sv-detail-card-inset)));
+    --sv-action-padding: 10px;
+    --sv-action-width: 144px;
     box-sizing: border-box;
     position: fixed;
     bottom: calc(var(--sv-employee-footer-height) + 2px);
     inset-inline: auto;
     width: 100cqi;
     max-width: none;
-    padding: 10px;
+    padding: var(--sv-action-padding);
     border: 1px solid var(--sv-flow-border);
     border-radius: 10px;
     text-align: end;
     box-shadow: 0 -2px 8px rgb(50 28 43 / 8%);
-    // background: transparent;
-    // box-shadow: none;
-    // border: 0;
-    // padding: 10px 0;
+    z-index: 9;
 
     .submit-bar {
-      width: fit-content;
+      box-sizing: border-box;
+      width: var(--sv-action-width);
       max-width: 100%;
       min-height: 44px;
       height: auto;
@@ -1207,8 +1205,9 @@
       box-sizing: border-box;
       inset: auto;
       inset-block-end: calc(100% + 6px);
-      inset-inline-end: var(--sv-detail-card-inset);
-      width: var(--sv-action-menu-width);
+      inset-inline-end: var(--sv-action-padding);
+      width: var(--sv-action-width);
+      max-width: calc(100% - 2 * var(--sv-action-padding));
       max-height: min(280px, 45vh);
       overflow: auto;
       margin: 0;
