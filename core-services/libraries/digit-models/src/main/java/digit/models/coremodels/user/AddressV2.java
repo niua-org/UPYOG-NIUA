@@ -196,51 +196,47 @@ public class AddressV2 {
     }
 
     /**
-     * Sets the {@link AddressType} enum and synchronizes string field.
+     * Sets the {@link AddressType} enum and synchronizes {@code addressType} (clearing on {@code null}).
      *
      * @param type address type enum
      */
     public void setType(AddressType type) {
         this.type = type;
-        if (type != null) {
-            this.addressType = type.name();
-        }
+        this.addressType = type != null ? type.name() : null;
     }
 
     /**
-     * Sets address type by string name and synchronizes enum.
+     * Sets address type by string name and synchronizes {@code type} (clearing on {@code null}).
      *
      * @param addressType address type string
      */
     public void setAddressType(String addressType) {
         this.addressType = addressType;
-        if (this.type == null && addressType != null) {
-            this.type = AddressType.fromValue(addressType);
-        }
+        this.type = addressType != null ? AddressType.fromValue(addressType) : null;
     }
 
     /**
-     * Returns the {@link AddressType} enum, resolving from string if needed.
+     * Returns the {@link AddressType} enum, resolving from {@code addressType} if needed without mutating state.
      *
      * @return address type enum
      */
     public AddressType getType() {
-        if (this.type == null && this.addressType != null) {
-            this.type = AddressType.fromValue(this.addressType);
+        if (this.type != null) {
+            return this.type;
         }
-        return this.type;
+        return this.addressType != null ? AddressType.fromValue(this.addressType) : null;
     }
 
     /**
-     * Returns the address type string name.
+     * Returns the address type string name, resolving from {@code type} if needed without mutating state.
      *
      * @return address type string name
      */
     public String getAddressType() {
-        if (this.addressType == null && this.type != null) {
-            this.addressType = this.type.name();
+        if (this.addressType != null) {
+            return this.addressType;
         }
-        return this.addressType;
+        return this.type != null ? this.type.name() : null;
     }
 
     /**
@@ -275,6 +271,30 @@ public class AddressV2 {
          */
         public AddressV2Builder status(String status) {
             this.status = status != null ? status.trim().toLowerCase() : null;
+            return this;
+        }
+
+        /**
+         * Sets {@code type} and synchronizes {@code addressType}.
+         *
+         * @param type address type enum
+         * @return builder instance
+         */
+        public AddressV2Builder type(AddressType type) {
+            this.type = type;
+            this.addressType = type != null ? type.name() : null;
+            return this;
+        }
+
+        /**
+         * Sets {@code addressType} and synchronizes {@code type}.
+         *
+         * @param addressType address type string
+         * @return builder instance
+         */
+        public AddressV2Builder addressType(String addressType) {
+            this.addressType = addressType;
+            this.type = addressType != null ? AddressType.fromValue(addressType) : null;
             return this;
         }
     }
