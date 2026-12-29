@@ -33,6 +33,16 @@ class ConfigServiceImplTest {
 
     private static final String THEME_ID = "11111111-1111-4111-8111-111111111111";
     private static final String DRAFT_ID = "22222222-2222-4222-8222-222222222222";
+    private static final String TENANT_ID = "pg";
+    private static final String TENANT_ID_CITY = "pg.citya";
+    private static final String ALLOWED_ORIGIN_STAGING = "https://niuatt.niua.in";
+    private static final String ALLOWED_ORIGIN_LOCAL = "http://localhost";
+    private static final String ALLOWED_ORIGINS_BOTH = ALLOWED_ORIGIN_LOCAL + "," + ALLOWED_ORIGIN_STAGING;
+    private static final String REQUEST_ORIGIN_LOCAL = "http://localhost:3001";
+    private static final String REQUEST_ORIGIN_STAGING = "https://niuatt.niua.in";
+    private static final String REQUEST_ORIGIN_STAGING_PATH = "https://niuatt.niua.in/upyog-ui/employee";
+    private static final String REQUEST_ORIGIN_PRODUCTION = "https://production.niua.in";
+    private static final String REQUEST_ORIGIN_EMPLOYEE = "https://niuatt.niua.in/upyog-ui/employee";
 
     @Mock
     private ConfigRepository configRepository;
@@ -65,11 +75,11 @@ class ConfigServiceImplTest {
     void create_firstThemeForTenant_setsSystemDefaultAndPersists() {
         stubWorkflowDefaults();
         Config input = Config.builder()
-                .tenantId("pg.citya")
+                .tenantId(TENANT_ID_CITY)
                 .configType("THEME")
                 .themeType("LOGIN")
                 .build();
-        when(configRepository.existsConfig("pg.citya", "THEME", "PROD", "LOGIN")).thenReturn(false);
+        when(configRepository.existsConfig(TENANT_ID_CITY, "THEME", "PROD", "LOGIN")).thenReturn(false);
         when(workflowService.createWorkflow(any(), any())).thenReturn("wf-1");
 
         Config created = service.create(input, RequestInfo.builder().build());
@@ -89,13 +99,13 @@ class ConfigServiceImplTest {
     void create_duplicateThemeName_throwsCustomException() {
         stubWorkflowDefaults();
         Config input = Config.builder()
-                .tenantId("pg.citya")
+                .tenantId(TENANT_ID_CITY)
                 .configType("THEME")
                 .themeType("LOGIN")
                 .themeName("City Theme")
                 .build();
-        when(configRepository.existsConfig("pg.citya", "THEME", "PROD", "LOGIN")).thenReturn(true);
-        when(configRepository.existsConfigName("pg.citya", "THEME", "PROD", "LOGIN", "City Theme"))
+        when(configRepository.existsConfig(TENANT_ID_CITY, "THEME", "PROD", "LOGIN")).thenReturn(true);
+        when(configRepository.existsConfigName(TENANT_ID_CITY, "THEME", "PROD", "LOGIN", "City Theme"))
                 .thenReturn(true);
 
         assertThatThrownBy(() -> service.create(input, RequestInfo.builder().build()))
@@ -108,15 +118,15 @@ class ConfigServiceImplTest {
     void update_nonDraftRecordIsRejectedBeforeWorkflow() {
         Config request = Config.builder()
                 .id(THEME_ID)
-                .tenantId("pg.citya")
+                .tenantId(TENANT_ID_CITY)
                 .configType("THEME")
                 .themeType("LOGIN")
                 .themeName("City Theme")
                 .build();
-        when(configRepository.findByIdAndTenantId(THEME_ID, "pg.citya"))
+        when(configRepository.findByIdAndTenantId(THEME_ID, TENANT_ID_CITY))
                 .thenReturn(Config.builder()
                         .id(THEME_ID)
-                        .tenantId("pg.citya")
+                        .tenantId(TENANT_ID_CITY)
                         .configType("THEME")
                         .themeType("LOGIN")
                         .environment("PROD")
@@ -134,7 +144,7 @@ class ConfigServiceImplTest {
     void update_existingDraftChecksScopeBeforeStartingWorkflow() {
         Config stored = Config.builder()
                 .id(DRAFT_ID)
-                .tenantId("pg.citya")
+                .tenantId(TENANT_ID_CITY)
                 .configType("FORM")
                 .environment("PROD")
                 .businessService("CONFIG")
@@ -145,10 +155,10 @@ class ConfigServiceImplTest {
                 .build();
         Config request = Config.builder()
                 .id(DRAFT_ID)
-                .tenantId("pg.citya")
+                .tenantId(TENANT_ID_CITY)
                 .configType("FORM")
                 .build();
-        when(configRepository.findByIdAndTenantId(DRAFT_ID, "pg.citya")).thenReturn(stored);
+        when(configRepository.findByIdAndTenantId(DRAFT_ID, TENANT_ID_CITY)).thenReturn(stored);
         when(workflowService.createWorkflow(any(), any())).thenReturn("wf-2");
 
         Config updated = service.update(request, RequestInfo.builder().build(), "PUBLISH");
@@ -165,7 +175,7 @@ class ConfigServiceImplTest {
     void updateWorkflowStatus_usesStoredConfigInsteadOfRequestFields() {
         Config stored = Config.builder()
                 .id(THEME_ID)
-                .tenantId("pg.citya")
+                .tenantId(TENANT_ID_CITY)
                 .configType("THEME")
                 .themeType("LOGIN")
                 .environment("PROD")
@@ -175,14 +185,14 @@ class ConfigServiceImplTest {
                 .build();
         Config request = Config.builder()
                 .id(THEME_ID)
-                .tenantId("pg.citya")
+                .tenantId(TENANT_ID_CITY)
                 .configType("FORM")
                 .themeType("SPOOFED")
                 .environment("STAGING")
                 .businessService("OTHER")
                 .module("OTHER")
                 .build();
-        when(configRepository.findByIdAndTenantId(THEME_ID, "pg.citya")).thenReturn(stored);
+        when(configRepository.findByIdAndTenantId(THEME_ID, TENANT_ID_CITY)).thenReturn(stored);
         when(workflowService.transitionWorkflow(any(), any(), any())).thenReturn("wf-3");
 
         Config result = service.updateWorkflowStatus(request, "APPROVE", RequestInfo.builder().build());
@@ -200,16 +210,16 @@ class ConfigServiceImplTest {
     /** Verifies workflow actions are rejected unless the configuration is pending. */
     @Test
     void updateWorkflowStatus_rejectsNonPendingWorkflowActions() {
-        when(configRepository.findByIdAndTenantId(THEME_ID, "pg.citya"))
+        when(configRepository.findByIdAndTenantId(THEME_ID, TENANT_ID_CITY))
                 .thenReturn(Config.builder()
                         .id(THEME_ID)
-                        .tenantId("pg.citya")
+                        .tenantId(TENANT_ID_CITY)
                         .configType("THEME")
                         .status("APPROVED")
                         .build());
 
         assertThatThrownBy(() -> service.updateWorkflowStatus(
-                Config.builder().id(THEME_ID).tenantId("pg.citya").build(),
+                Config.builder().id(THEME_ID).tenantId(TENANT_ID_CITY).build(),
                 "REJECT",
                 RequestInfo.builder().build()))
                 .isInstanceOf(CustomException.class)
@@ -220,16 +230,16 @@ class ConfigServiceImplTest {
     /** Verifies deployment is restricted to users with the configuration-admin role. */
     @Test
     void updateWorkflowStatus_requiresConfigAdminForDeployment() {
-        when(configRepository.findByIdAndTenantId(THEME_ID, "pg.citya"))
+        when(configRepository.findByIdAndTenantId(THEME_ID, TENANT_ID_CITY))
                 .thenReturn(Config.builder()
                         .id(THEME_ID)
-                        .tenantId("pg.citya")
+                        .tenantId(TENANT_ID_CITY)
                         .configType("THEME")
                         .status("APPROVED")
                         .build());
 
         assertThatThrownBy(() -> service.updateWorkflowStatus(
-                Config.builder().id(THEME_ID).tenantId("pg.citya").build(),
+                Config.builder().id(THEME_ID).tenantId(TENANT_ID_CITY).build(),
                 "DEPLOY",
                 RequestInfo.builder().build()))
                 .isInstanceOf(CustomException.class)
@@ -241,11 +251,11 @@ class ConfigServiceImplTest {
     @Test
     void search_appliesDeployedOnlyFilterForNonAdmins() {
         service.search(
-                null, "pg.citya", "FORM", "PROD", null, "CONFIG", "MDMS",
+                null, TENANT_ID_CITY, "FORM", "PROD", null, "CONFIG", "MDMS",
                 null, false, 0, 25, RequestInfo.builder().build());
 
         verify(configRepository).search(
-                null, "pg.citya", "FORM", "PROD", null, "CONFIG", "MDMS",
+                null, TENANT_ID_CITY, "FORM", "PROD", null, "CONFIG", "MDMS",
                 "DEPLOYED", false, 0, 25);
     }
 
@@ -253,11 +263,11 @@ class ConfigServiceImplTest {
     @Test
     void search_allowsConfigAdminToSearchAllStatuses() {
         service.search(
-                null, "pg.citya", "FORM", "PROD", null, null, null,
+                null, TENANT_ID_CITY, "FORM", "PROD", null, null, null,
                 null, null, 0, 25, adminRequestInfo());
 
         verify(configRepository).search(
-                null, "pg.citya", "FORM", "PROD", null, null, null,
+                null, TENANT_ID_CITY, "FORM", "PROD", null, null, null,
                 null, null, 0, 25);
     }
 
@@ -270,23 +280,16 @@ class ConfigServiceImplTest {
     }
 
     @Test
-    void search_approvedListsAllCreatorsAcrossEnvironmentsWithoutAnId() {
-        when(applicationConfig.getThemePreviewAllowedOrigins()).thenReturn("http://localhost");
-        Config approved = Config.builder().id(THEME_ID).createdBy("other").environment("UAT").status("APPROVED").build();
-        when(configRepository.search(null, "pg", "THEME", null, "EMPLOYEE", null, null, "APPROVED", null, 0, 25))
-                .thenReturn(List.of(approved));
-
-        assertThat(service.search(null, "pg", "THEME", null, "EMPLOYEE", null, null, "approved", null,
-                0, 25, userRequestInfo("caller"), "http://localhost:3001")).containsExactly(approved);
-        verify(configRepository, never()).searchByCreator(any(), any(), any(), any(), any(), any(), any(), any(),
-                any(Integer.class), any(Integer.class), any());
+    void search_approvedRequiresAdminRole() {
+        assertThatThrownBy(() -> service.search(null, "pg", "THEME", null, "EMPLOYEE", null, null, "approved",
+                null, 0, 25, userRequestInfo("caller"), null))
+                .isInstanceOf(CustomException.class).hasMessageContaining("CONFIG_ADMIN role is required");
     }
 
     @Test
-    void search_approvedCanStillFilterAnExplicitEnvironment() {
-        when(applicationConfig.getThemePreviewAllowedOrigins()).thenReturn("http://localhost");
+    void search_approvedIsAccessibleToAdmin() {
         service.search(null, "pg", "THEME", "uat", "EMPLOYEE", null, null, "APPROVED", null,
-                0, 25, userRequestInfo("caller"), "http://localhost:3001");
+                0, 25, adminRequestInfo(), null);
 
         verify(configRepository).search(null, "pg", "THEME", "UAT", "EMPLOYEE", null, null, "APPROVED", null, 0, 25);
     }

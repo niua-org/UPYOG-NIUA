@@ -43,6 +43,8 @@ public final class ConfigConstants {
     public static final String SET_DEFAULT = "SET_DEFAULT";
     /** Role required to approve or reject configurations. */
     public static final String CONFIG_ADMIN_ROLE = "CONFIG_ADMIN";
+    /** Role required to browse and select approved themes. */
+    public static final String THEME_ADMIN_ROLE = "THEME_ADMIN";
     /** Maximum number of configurations returned by one search. */
     public static final int MAX_SEARCH_LIMIT = 500;
     /** Default zero-based offset for configuration search. */

@@ -306,20 +306,26 @@ public class ConfigServiceImpl implements ConfigService {
         String searchId = isBlank(id) ? null : validateSearchId(id);
         String safeStatus = isBlank(status) ? null : status.trim().toUpperCase(Locale.ROOT);
         boolean theme = THEME_CONFIG_TYPE.equalsIgnoreCase(configType);
-        boolean preview = theme && (searchId != null || safeStatus != null) && !DEPLOYED.equals(safeStatus)
-                && !Boolean.TRUE.equals(isActive);
-        boolean verifyLogin = theme && (preview || (searchId == null && safeStatus == null
+        boolean previewStatus = safeStatus == null || DRAFT.equals(safeStatus) || PENDING.equals(safeStatus);
+        boolean preview = theme && (searchId != null || safeStatus != null) && previewStatus
+                && !APPROVED.equals(safeStatus) && !Boolean.TRUE.equals(isActive);
+        boolean themeSelection = theme && searchId == null && safeStatus == null && !Boolean.TRUE.equals(isActive);
+        boolean unpublished = preview || APPROVED.equals(safeStatus) || themeSelection;
+        boolean verifyLogin = theme && (unpublished || (searchId == null && safeStatus == null
                 && !Boolean.TRUE.equals(isActive)));
         User verifiedUser = verifyLogin && requestInfo != null && !isBlank(requestInfo.getAuthToken())
                 ? configAuthService.authenticate(requestInfo.getAuthToken()) : null;
         boolean admin = theme ? verifiedUser != null && hasConfigAdminRole(verifiedUser)
                 : hasConfigAdminRole(requestInfo);
+        boolean themeAdmin = theme && verifiedUser != null && hasThemeAdminRole(verifiedUser);
         boolean allowedOrigin = preview && isPreviewOriginAllowed(origin);
         String actorId = verifiedUser == null ? null : verifiedUser.getUuid();
         boolean authenticatedPreview = preview && !admin && !isBlank(actorId)
                 && (allowedOrigin || isBlank(origin));
         if (!admin) {
-            if (safeStatus != null && !DEPLOYED.equals(safeStatus) && !authenticatedPreview) {
+            if (themeSelection && themeAdmin) {
+                safeStatus = APPROVED;
+            } else if (safeStatus != null && !DEPLOYED.equals(safeStatus) && !authenticatedPreview) {
                 if (verifiedUser == null) {
                     throw configError(ConfigConstants.CONFIG_AUTH_REQUIRED, ConfigConstants.CONFIG_AUTH_REQUIRED_MESSAGE);
                 }
@@ -703,6 +709,11 @@ public class ConfigServiceImpl implements ConfigService {
     private boolean hasConfigAdminRole(User user) {
         return user != null && user.getRoles() != null && user.getRoles().stream()
                 .anyMatch(role -> role != null && CONFIG_ADMIN_ROLE.equalsIgnoreCase(role.getCode()));
+    }
+
+    private boolean hasThemeAdminRole(User user) {
+        return user != null && user.getRoles() != null && user.getRoles().stream()
+                .anyMatch(role -> role != null && THEME_ADMIN_ROLE.equalsIgnoreCase(role.getCode()));
     }
 
     /**
