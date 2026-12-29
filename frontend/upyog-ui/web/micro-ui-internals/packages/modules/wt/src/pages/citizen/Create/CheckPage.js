@@ -118,16 +118,14 @@ const WTCheckPage = ({
 
           <CardSubHeader>{t("ES_TITLE_ADDRESS_DETAILS")}</CardSubHeader>
           <StatusTable className="wt-check-page-link">
-            <Row label={t("HOUSE_NO")} text={`${t(checkForNA(address?.houseNo))}`} actionButton={<ActionButton jumpTo={`${APPLICATION_PATH}/citizen/wt/request-service/address-details`} />} />
-            <Row label={t("HOUSE_NAME")} text={`${t(checkForNA(address?.houseName))}`} />
-            <Row label={t("STREET_NAME")} text={`${t(checkForNA(address?.streetName))}`} />
-            <Row label={t("ADDRESS_LINE1")} text={`${t(checkForNA(address?.addressLine1))}`} />
-            <Row label={t("ADDRESS_LINE2")} text={`${t(checkForNA(address?.addressLine2))}`} />
-            <Row label={t("LANDMARK")} text={`${t(checkForNA(address?.landmark))}`} />
-            <Row label={t("CITY")} text={`${t(checkForNA(address?.city?.city?.name))}`} />
-            <Row label={t("LOCALITY")} text={`${t(checkForNA(address?.locality?.code || address?.locality?.i18nKey))}`} />
-            <Row label={t("WARD")} text={`${t(checkForNA(address?.ward))}`} />
-            <Row label={t("PINCODE")} text={`${t(checkForNA(address?.pincode))}`} />
+            {Digit.Utils.getAddressDisplayRows(Digit.Utils.getAddressPayload(address), t).map(({ key, title, value }, index) => (
+              <Row
+                key={key}
+                label={title}
+                text={value}
+                actionButton={index === 0 ? <ActionButton jumpTo={`${APPLICATION_PATH}/citizen/wt/request-service/address-details`} /> : undefined}
+              />
+            ))}
           </StatusTable>
           {serviceType?.serviceType?.code === "WT" && <>
               <CardSubHeader>{t("WT_REQUEST_DETAILS")}</CardSubHeader>
