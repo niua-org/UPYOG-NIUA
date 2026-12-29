@@ -40,13 +40,9 @@ const getWTAcknowledgementData = async (booking, tenantInfo, t) => {
         values: [
           { title: t("WT_PINCODE"), value: booking?.address?.pincode },
           { title: t("WT_CITY"), value: booking?.address?.city },
-          { title: t("WT_LOCALITY"), value: booking?.address?.locality },
+          { title: t("WT_LOCALITY"), value: booking?.address?.localityCode || booking?.address?.locality?.code || booking?.address?.locality },
           { title: t("WT_STREET_NAME"), value: booking?.address?.streetName },
-          { title: t("WT_DOOR_NO"), value: booking?.address?.doorNo },
           { title: t("WT_HOUSE_NO"), value: booking?.address?.houseNo },
-          { title: t("WT_ADDRESS_LINE1"), value: booking?.address?.addressLine1 },
-          { title: t("WT_ADDRESS_LINE2"), value: booking?.address?.addressLine2 },
-          { title: t("WT_LANDMARK"), value: booking?.address?.landmark },
         ].filter(item => item.value),
       },
       {

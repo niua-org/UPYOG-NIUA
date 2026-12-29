@@ -19,7 +19,7 @@ export const MTSearch = {
 
   
   application: async (tenantId, filters = {}) => {
-    const response = await MTService.search({ tenantId, filters });
+    const response = await MTService.detailSearch({ tenantId, filters });
     return response.mobileToiletBookingDetails[0];
   },
   BookingDetails: ({ mobileToiletBookingDetails: response, t }) => {
@@ -46,12 +46,10 @@ export const MTSearch = {
         values: [
           { title: "PINCODE", value: response?.address?.pincode || t("CS_NA")},
           { title: "CITY", value: response?.address?.city  || t("CS_NA")},
-          { title: "LOCALITY", value: response?.address?.locality  || t("CS_NA")},
-          { title: "STREET_NAME", value: response?.address?.streetName  || t("CS_NA")},
-          { title: "HOUSE_NO", value: response?.address?.houseNo  || t("CS_NA")},
-          { title: "LANDMARK", value: response?.address?.landmark  || t("CS_NA")},
-          { title: "ADDRESS_LINE1", value: response?.address?.addressLine1  || t("CS_NA")},
-          { title: "ADDRESS_LINE2", value: response?.address?.addressLine2  || t("CS_NA")}
+          { title: "LOCALITY", value: response?.address?.localityCode || response?.address?.locality?.code || response?.address?.locality || t("CS_NA")},
+          { title: "STREET_NAME", value: response?.address?.streetName || t("CS_NA")},
+          { title: "HOUSE_NO", value: response?.address?.houseNo || t("CS_NA")},
+          { title: "LANDMARK", value: response?.address?.landmark || t("CS_NA")}
         ],
       },
       {
@@ -77,7 +75,7 @@ export const MTSearch = {
       - Provides a transformation function (`MTSearch.BookingDetails`) for employee-specific data formatting.
     */
   applicationDetails: async (t, tenantId, BookingNo, userType, args) => {
-    const filter = { BookingNo, ...args };
+    const filter = { bookingNo: BookingNo, ...args };
     const response = await MTSearch.application(tenantId, filter);
 
     return {
