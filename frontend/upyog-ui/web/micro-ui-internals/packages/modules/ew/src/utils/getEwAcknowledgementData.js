@@ -34,15 +34,15 @@ const getEwAcknowledgementData = async (application, tenantInfo, t, response) =>
       {
         title: t("EW_ADDRESS_DETAILS"), // Section title for address details
         values: [
-          { title: t("EWASTE_HOUSE_NO"), value: t(checkForNA(application?.address?.doorNo)) }, // House number
-          { title: t("EWASTE_HOUSE_NAME"), value: t(checkForNA(application?.address?.buildingName)) }, // House name
-          { title: t("EWASTE_STREET_NAME"), value: t(checkForNA(application?.address?.street)) }, // Street name
-          { title: t("EWASTE_ADDRESS_LINE1"), value: t(checkForNA(application?.address?.addressLine1)) }, // Address line 1
-          { title: t("EWASTE_ADDRESS_LINE2"), value: t(checkForNA(application?.address?.addressLine2)) }, // Address line 2
+          { title: t("EWASTE_HOUSE_NO"), value: t(checkForNA(application?.address?.houseNumber)) }, // House number
+          { title: t("EWASTE_HOUSE_NAME"), value: t(checkForNA(application?.address?.houseName)) }, // House name
+          { title: t("EWASTE_STREET_NAME"), value: t(checkForNA(application?.address?.streetName)) }, // Street name
+          { title: t("EWASTE_ADDRESS_LINE1"), value: t(checkForNA(application?.address?.address)) }, // Address line 1
+          { title: t("EWASTE_ADDRESS_LINE2"), value: t(checkForNA(application?.address?.address2)) }, // Address line 2
           { title: t("EW_CITY"), value: t(checkForNA(application?.address?.city)) }, // City
-          { title: t("EWASTE_LOCALITY"), value: t(checkForNA(application?.address?.locality?.code)) }, // Locality
+          { title: t("EWASTE_LOCALITY"), value: t(checkForNA(application?.address?.locality)) }, // Locality
           { title: t("COMMON_WARD"), value: t(checkForNA(application?.address?.ward)) }, // Ward
-          { title: t("EW_PINCODE"), value: t(checkForNA(application?.address?.pincode)) }, // Pincode
+          { title: t("EW_PINCODE"), value: t(checkForNA(application?.address?.pinCode)) }, // Pincode
           { title: t("EWASTE_LANDMARK"), value: t(checkForNA(application?.address?.landmark)) }, // Landmark
         ],
       },

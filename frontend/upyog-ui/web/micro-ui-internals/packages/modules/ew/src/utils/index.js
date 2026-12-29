@@ -25,29 +25,6 @@ export const shouldHideBackButton = (config = []) => {
     : false;
 };
 
-// Utility function to set address details in the provided data object
-export const setAddressDetails = (data) => {
-  let { address } = data;
-
-  let propAddress = {
-    ...address,
-    pincode: address?.pincode,
-    landmark: address?.landmark,
-    city: address?.city?.city?.name,
-    doorNo: address?.houseNo,
-    buildingName: address?.houseName,
-    street: address?.streetName,
-    locality: {
-      code: address?.locality?.code,
-      area: address?.locality?.area,
-      name: address?.locality?.name,
-    },
-  };
-
-  data.address = propAddress;
-  return data;
-};
-
 // Utility function to set product details in the provided data object
 export const setProductDetails = (data) => {
   let { ewdet } = data;
@@ -72,10 +49,6 @@ export const EWDataConvert = (data, { includeApplicant = true } = {}) => {
   data = setProductDetails({ ...data });
   const addressId = data?.address?.addressId;
   const userUuid = Digit.UserService.getUser()?.info?.uuid;
-
-  if (!addressId) {
-    data = setAddressDetails(data);
-  }
 
   const formdata = {
     EwasteApplication: [
@@ -102,22 +75,7 @@ export const EWDataConvert = (data, { includeApplicant = true } = {}) => {
         ewasteDetails: data?.ewdet,
         address: addressId
           ? null
-          : {
-              tenantId: data?.tenantId,
-              doorNo: data.address?.doorNo,
-              buildingName: data.address?.buildingName,
-              street: data.address?.street,
-              addressLine1: data.address?.addressLine1,
-              addressLine2: data.address?.addressLine2,
-              landmark: data.address?.landmark,
-              city: data.address?.city,
-              ward: data.address?.ward,
-              pincode: data.address?.pincode,
-              type: "OTHER",
-              locality: {
-                code: data.address?.locality?.code,
-              },
-            },
+          : Digit.Utils.getAddressPayload(data.address),
         documents: data.documents.documents || [],
         workflow: {
           businessService: "ewst",

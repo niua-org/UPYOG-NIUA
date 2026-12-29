@@ -126,15 +126,15 @@ const EWASTECitizenApplicationDetails = () => {
           {/* Address details */}
           <CardSubHeader className="ew-ewastecitizen-application-details-header">{t("EW_ADDRESS_DETAILS")}</CardSubHeader>
           <StatusTable>
-            <Row className="border-none" label={t("EWASTE_HOUSE_NO")} text={EwasteApplication?.address?.doorNo || t("CS_NA")} />
-            <Row className="border-none" label={t("EWASTE_HOUSE_NAME")} text={EwasteApplication?.address?.buildingName || t("CS_NA")} />
-            <Row className="border-none" label={t("EWASTE_STREET_NAME")} text={EwasteApplication?.address?.street || t("CS_NA")} />
-            <Row className="border-none" label={t("EWASTE_ADDRESS_LINE1")} text={EwasteApplication?.address?.addressLine1 || t("CS_NA")} />
-            <Row className="border-none" label={t("EWASTE_ADDRESS_LINE2")} text={EwasteApplication?.address?.addressLine2 || t("CS_NA")} />
+            <Row className="border-none" label={t("EWASTE_HOUSE_NO")} text={EwasteApplication?.address?.houseNumber || t("CS_NA")} />
+            <Row className="border-none" label={t("EWASTE_HOUSE_NAME")} text={EwasteApplication?.address?.houseName || t("CS_NA")} />
+            <Row className="border-none" label={t("EWASTE_STREET_NAME")} text={EwasteApplication?.address?.streetName || t("CS_NA")} />
+            <Row className="border-none" label={t("EWASTE_ADDRESS_LINE1")} text={EwasteApplication?.address?.address || t("CS_NA")} />
+            <Row className="border-none" label={t("EWASTE_ADDRESS_LINE2")} text={EwasteApplication?.address?.address2 || t("CS_NA")} />
             <Row className="border-none" label={t("EW_CITY")} text={EwasteApplication?.address?.city ? t(EwasteApplication.address.city) : t("CS_NA")} />
-            <Row className="border-none" label={t("EWASTE_LOCALITY")} text={EwasteApplication?.address?.locality?.code ? t(EwasteApplication.address.locality.code) : t("CS_NA")} />
+            <Row className="border-none" label={t("EWASTE_LOCALITY")} text={EwasteApplication?.address?.locality ? t(EwasteApplication.address.locality) : t("CS_NA")} />
             <Row className="border-none" label={t("COMMON_WARD")} text={EwasteApplication?.address?.ward || t("CS_NA")} />
-            <Row className="border-none" label={t("EW_PINCODE")} text={EwasteApplication?.address?.pincode || t("CS_NA")} />
+            <Row className="border-none" label={t("EW_PINCODE")} text={EwasteApplication?.address?.pinCode || t("CS_NA")} />
             <Row className="border-none" label={t("EWASTE_LANDMARK")} text={EwasteApplication?.address?.landmark || t("CS_NA")} />
           </StatusTable>
 
