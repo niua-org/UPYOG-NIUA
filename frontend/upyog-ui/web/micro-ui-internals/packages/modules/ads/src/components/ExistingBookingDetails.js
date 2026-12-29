@@ -42,12 +42,13 @@ export const ExistingBookingDetails = ({
           fileStoreId: doc?.fileStoreId
         }))
       },
+      // Match UserAddressDetails / CheckPage / ADSDataConvert field names (city, addressLine1, addressLine2).
       address: {
         pincode: application?.address?.pincode,
         houseNo: application?.address?.houseNo,
         streetName: application?.address?.streetName,
         landmark: application?.address?.landmark,
-        cityValue: {
+        city: {
           code: application?.address?.city,
           value: application?.address?.city,
           i18nKey: application?.address?.city,
@@ -61,8 +62,8 @@ export const ExistingBookingDetails = ({
           value: application?.address?.locality,
           i18nKey: application?.address?.locality
         },
-        addressline1: application?.address?.addressLine1,
-        addressline2: application?.address?.addressLine2
+        addressLine1: application?.address?.addressLine1,
+        addressLine2: application?.address?.addressLine2
       },
       applicant: {
         applicantName: application?.applicantDetail?.applicantName,

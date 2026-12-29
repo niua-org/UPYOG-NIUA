@@ -1,135 +1,146 @@
 import React, { useEffect, useState} from "react";
-import { FormStep, TextInput, CardLabel,CardSubHeader, Dropdown, TextArea,Card, SubmitBar, Loader, LinkButton } from "@nudmcdgnpm/digit-ui-react-components";
-import { useLocation } from "react-router-dom";
-import { useForm, Controller } from "react-hook-form";
-import Timeline from "../components/ADSTimeline";
-import ADSCartAndCancellationPolicyDetails from "../components/ADSCartAndCancellationPolicyDetails";
-import { TimerValues } from "../components/TimerValues";
+import {
+  TextInput,
+  CardLabel,
+  CardSubHeader,
+  Dropdown,
+  TextArea,
+  Loader,
+  Modal,
+  CloseSvg,
+  SubmitBar,
+} from "@nudmcdgnpm/digit-ui-react-components";
+import ADSSectionForm from "../components/ADSSectionForm";
 
-/*
- * ADSAddress component for capturing address details.
- * Integrates with hooks for fetching cities and localities.
- */
+const CUSTOM_ADDRESS_ID = "__NEW_ADS_ADDRESS__";
+
+const CloseBtn = ({ onClick }) => (
+  <div className="icon-bg-secondary" onClick={onClick}>
+    <CloseSvg />
+  </div>
+);
 
 const ADSAddress = ({
+  embedded = false,
   t,
   config,
   onSelect,
-  userType,
   formData,
-  value = formData.adslist
+  value = formData.adslist,
 }) => {
-  const {
-    pathname: url
-  } = useLocation();
-  let index = window.location.href.charAt(window.location.href.length - 1);
   const allCities = Digit.Hooks.ads.useTenants();
+  const stateId = Digit.ULBService.getStateId();
   const tenantId = Digit.ULBService.getCitizenCurrentTenant(true) || Digit.ULBService.getCurrentTenantId();
-  const {
-    pathname
-  } = useLocation();
-  let validation = {};
   const user = Digit.UserService.getUser().info;
-  const mutation = Digit.Hooks.ads.useADSCreateAPI();
-  const [pincode, setPincode] = useState(formData.address && formData.address[index] && formData.address[index].pincode || formData?.address?.pincode || value?.existingDataSet?.address?.pincode || "");
-  const [city, setCity] = useState(formData.address && formData.address[index] && formData.address[index].city || formData?.address?.city || value?.existingDataSet?.address?.city || value?.existingDataSet?.address?.cityValue || "");
-  const [locality, setLocality] = useState(formData.address && formData.address[index] && formData.address[index].locality || formData?.address?.locality || value?.existingDataSet?.address?.locality || value?.existingDataSet?.address?.locality || "");
-  const [streetName, setStreetName] = useState(formData.address && formData.address[index] && formData.address[index].streetName || formData?.address?.streetName || value?.existingDataSet?.address?.streetName || "");
-  const [houseNo, setHouseNo] = useState(formData.address && formData.address[index] && formData.address[index].houseNo || formData?.address?.houseNo || value?.existingDataSet?.address?.houseNo || "");
-  const [landmark, setLandmark] = useState(formData.address && formData.address[index] && formData.address[index].landmark || formData?.address?.landmark || value?.existingDataSet?.address?.landmark || "");
-  const [houseName, setHouseName] = useState(formData.address && formData.address[index] && formData.address[index].houseName || formData?.address?.houseName || value?.existingDataSet?.address?.houseName || "");
-  const [addressline1, setAddressline1] = useState(formData.address && formData.address[index] && formData.address[index].addressline1 || formData?.address?.addressline1 || value?.existingDataSet?.address?.addressline1 || "");
-  const [addressline2, setAddressline2] = useState(formData.address && formData.address[index] && formData.address[index].addressline2 || formData?.address?.addressline2 || value?.existingDataSet?.address?.addressline2 || "");
-  const [ward, setWard] = useState(formData.address && formData.address[index] && formData.address[index].ward || formData?.address?.ward || value?.existingDataSet?.address?.ward || "");
-  const [selectedAddressId, setSelectedAddressId] = useState(formData?.address?.addressId || null);
+
+  const initialAddr = formData?.address || value?.existingDataSet?.address || {};
+  const [pincode, setPincode] = useState(initialAddr.pincode || "");
+  const [city, setCity] = useState(initialAddr.city || initialAddr.cityValue || "");
+  const [locality, setLocality] = useState(initialAddr.locality || "");
+  const [streetName, setStreetName] = useState(initialAddr.streetName || "");
+  const [houseNo, setHouseNo] = useState(initialAddr.houseNo || "");
+  const [landmark, setLandmark] = useState(initialAddr.landmark || "");
+  const [houseName, setHouseName] = useState(initialAddr.houseName || "");
+  const [addressline1, setAddressline1] = useState(initialAddr.addressline1 || "");
+  const [addressline2, setAddressline2] = useState(initialAddr.addressline2 || "");
+  const [ward, setWard] = useState(initialAddr.ward || "");
+
+  const [selectedAddressId, setSelectedAddressId] = useState(
+    formData?.address?.addressId || (formData?.address && !formData?.address?.addressId && formData?.address?.houseNo ? CUSTOM_ADDRESS_ID : null)
+  );
+  const [customAddress, setCustomAddress] = useState(() => {
+    if (formData?.address && !formData?.address?.addressId && formData?.address?.houseNo) {
+      return {
+        id: CUSTOM_ADDRESS_ID,
+        isCustom: true,
+        houseNumber: formData.address.houseNo,
+        houseName: formData.address.houseName,
+        streetName: formData.address.streetName,
+        address: formData.address.addressline1,
+        address2: formData.address.addressline2,
+        landmark: formData.address.landmark,
+        city: formData.address.city?.city?.code || formData.address.city?.code || "",
+        locality: formData.address.locality?.code || "",
+        ward: formData.address.ward,
+        pinCode: formData.address.pincode,
+        rawCity: formData.address.city || formData.address.cityValue,
+        rawLocality: formData.address.locality,
+      };
+    }
+    return null;
+  });
   const [savedAddresses, setSavedAddresses] = useState([]);
   const [isLoadingAddresses, setIsLoadingAddresses] = useState(false);
-  const [showAddForm, setShowAddForm] = useState(false);
+  const [showAddModal, setShowAddModal] = useState(false);
   const [visibleCount, setVisibleCount] = useState(6);
 
-  const targetUserUuid = formData?.applicant?.userUuid || user?.uuid;
+  const isEmployee = user?.type === "EMPLOYEE";
+  const targetUserUuid = formData?.applicant?.userUuid || (!isEmployee ? user?.uuid : null);
   useEffect(() => {
     const fetchSavedAddresses = async () => {
-      if (!targetUserUuid) return;
+      if (!targetUserUuid) {
+        setSavedAddresses([]);
+        setSelectedAddressId((prev) => (prev === CUSTOM_ADDRESS_ID ? prev : null));
+        return;
+      }
       setIsLoadingAddresses(true);
       try {
+        const profileTenantId = isEmployee ? (stateId || tenantId) : tenantId;
         const response = await Digit.UserService.userProfileSearch(
-          tenantId,
-          {
-            uuid: targetUserUuid,
-            include: ["ADDRESS"],
-          },
+          profileTenantId,
+          { uuid: targetUserUuid, include: ["ADDRESS"] },
           {}
         );
         const addresses = response?.user?.[0]?.addresses || [];
         const activeAddresses = addresses.filter((addr) => addr && addr.status !== "inactive");
         setSavedAddresses(activeAddresses);
-        if (activeAddresses.length === 0) {
-          setSelectedAddressId(null);
-          setShowAddForm(true);
-        }
       } catch (err) {
         setSavedAddresses([]);
-        setSelectedAddressId(null);
-        setShowAddForm(true);
       } finally {
         setIsLoadingAddresses(false);
       }
     };
     fetchSavedAddresses();
-  }, [targetUserUuid]);
-  const {
-    data: fetchedLocalities,
-    isLoading: isLoadingLocalities
-  } = Digit.Hooks.useBoundaryLocalities(city?.code, "revenue", {
-    enabled: !!city
-  }, t);
+  }, [targetUserUuid, tenantId, stateId, isEmployee]);
 
-  // Fixing the locality data coming from the useboundarylocalities hook
-  let structuredLocality = [];
-  fetchedLocalities && fetchedLocalities.map((local, index) => {
-    structuredLocality.push({
-      i18nKey: local.i18nkey,
-      code: local.code,
-      label: local.label,
-      area: local.area,
-      boundaryNum: local.boundaryNum
-    });
-  });
-  const setAddressPincode = e => {
-    // Get the input value and remove any non-digit characters using a regex
-    const newPincode = e.target.value.replace(/\D/g, '').slice(0, 6); // Remove non-digits and truncate to 6 characters
-    setPincode(newPincode);
-  };
-  const setApplicantStreetName = e => {
-    setStreetName(e.target.value);
-  };
-  const setApplicantHouseNo = e => {
-    setHouseNo(e.target.value);
-  };
-  const setApplicantLandmark = e => {
-    setLandmark(e.target.value);
-  };
-  const sethouseName = e => {
-    setHouseName(e.target.value);
-  };
-  const setaddressline1 = e => {
-    setAddressline1(e.target.value);
-  };
-  const setaddressline2 = e => {
-    setAddressline2(e.target.value);
-  };
-  const setApplicantWard = e => {
-    setWard(e.target.value);
-  };
+  const { data: fetchedLocalities } = Digit.Hooks.useBoundaryLocalities(
+    city?.code,
+    "revenue",
+    { enabled: !!city },
+    t
+  );
+
+  const structuredLocality = (fetchedLocalities || []).map((local) => ({
+    i18nKey: local.i18nkey,
+    code: local.code,
+    label: local.label,
+    area: local.area,
+    boundaryNum: local.boundaryNum,
+  }));
+
   const selectSavedAddress = (addr) => {
+    if (addr.id === CUSTOM_ADDRESS_ID) {
+      setSelectedAddressId(CUSTOM_ADDRESS_ID);
+      setHouseNo(addr.houseNumber || "");
+      setHouseName(addr.houseName || "");
+      setStreetName(addr.streetName || "");
+      setAddressline1(addr.address || "");
+      setAddressline2(addr.address2 || "");
+      setLandmark(addr.landmark || "");
+      setCity(addr.rawCity || "");
+      setLocality(addr.rawLocality || "");
+      setWard(addr.ward || "");
+      setPincode(addr.pinCode || "");
+      return;
+    }
     const matchedCity =
       allCities?.find((c) => c?.city?.code === addr?.city) || {
         code: addr?.city,
         i18nKey: addr?.city,
         city: { code: addr?.city, name: addr?.city },
       };
-    setSelectedAddressId(addr?.id || null);
+    const resolvedId = addr?.id ?? addr?.addressId ?? null;
+    setSelectedAddressId(resolvedId);
     setHouseNo(addr?.houseNumber || "");
     setHouseName(addr?.houseName || "");
     setStreetName(addr?.streetName || "");
@@ -142,59 +153,66 @@ const ADSAddress = ({
     setPincode(addr?.pinCode || "");
   };
 
-  const handleOpenAddAddress = () => {
-    setSelectedAddressId(null);
-    setShowAddForm(true);
+  const handleOpenAddModal = () => {
+    if (selectedAddressId && selectedAddressId !== CUSTOM_ADDRESS_ID) {
+      setHouseNo("");
+      setHouseName("");
+      setStreetName("");
+      setAddressline1("");
+      setAddressline2("");
+      setLandmark("");
+      setCity("");
+      setLocality("");
+      setWard("");
+      setPincode("");
+    }
+    setShowAddModal(true);
   };
 
-  const goNext = () => {
-    let cartDetails = value?.cartDetails?.map((slot) => {
-      return {
-        addType:slot.addTypeCode,
-        faceArea:slot.faceAreaCode,
-        location:slot.locationCode,
-        nightLight:slot.nightLight==="Yes"? true : false,
-        bookingDate:slot.bookingDate,
-        bookingFromTime: "06:00",
-        bookingToTime: "05:59",
-        status: "BOOKING_CREATED"
-      };
-    });
-    // Create the formdata object
-    const formdata = {
-      bookingApplication: {
-        tenantId: tenantId,
-        draftId: formData?.applicant?.draftId,
-        userUuid: formData?.applicant?.userUuid || user?.uuid,
-        addressId: selectedAddressId,
-        alternateMobileNo: formData?.applicant?.alternateNumber,
-        ...(selectedAddressId
-          ? {}
-          : {
-              addressdetails: {
-                pincode: pincode,
-                cityCode: city?.city?.code,
-                localityCode: locality?.code,
-                ward: ward,
-                streetName: streetName,
-                addressLine1: addressline1,
-                addressLine2: addressline2,
-                houseNo: houseNo,
-                houseName: houseName,
-                landmark: landmark,
-              },
-            }),
-        cartDetails: cartDetails,
-        bookingStatus: "BOOKING_CREATED"
-      },
-      isDraftApplication: true
+  const isAddressFormValid = Boolean(
+    houseNo &&
+      streetName &&
+      addressline1 &&
+      landmark &&
+      city &&
+      locality &&
+      /^[0-9]{6}$/.test(pincode)
+  );
+
+  const handleSavePopupAddress = (e) => {
+    e.preventDefault();
+    if (!isAddressFormValid) return;
+    const newEntry = {
+      id: CUSTOM_ADDRESS_ID,
+      isCustom: true,
+      houseNumber: houseNo,
+      houseName,
+      streetName,
+      address: addressline1,
+      address2: addressline2,
+      landmark,
+      city: city?.city?.name || city?.name || city?.city?.code || "",
+      locality: locality?.i18nKey || locality?.code || "",
+      ward,
+      pinCode: pincode,
+      rawCity: city,
+      rawLocality: locality,
     };
-    // Trigger the mutation
-    mutation.mutate(formdata);
-    let applicantData = formData.address && formData.address[index];
-    let applicantStep = {
-      ...applicantData,
-      addressId: selectedAddressId,
+    setCustomAddress(newEntry);
+    setSelectedAddressId(CUSTOM_ADDRESS_ID);
+    setShowAddModal(false);
+  };
+
+  const allDisplayAddresses = customAddress ? [customAddress, ...savedAddresses] : savedAddresses;
+  const hasSavedAddresses = allDisplayAddresses.length > 0;
+  const hasSelectedAddress = selectedAddressId !== null && selectedAddressId !== undefined && selectedAddressId !== "";
+  const showInlineForm = !isLoadingAddresses && !hasSavedAddresses && (!isEmployee || Boolean(targetUserUuid));
+
+  const goNext = () => {
+    const resolvedAddressId = hasSavedAddresses && selectedAddressId !== CUSTOM_ADDRESS_ID ? selectedAddressId : null;
+    onSelect(config.key, {
+      ...formData[config.key],
+      addressId: resolvedAddressId,
       pincode,
       city,
       locality,
@@ -204,194 +222,293 @@ const ADSAddress = ({
       landmark,
       houseName,
       addressline1,
-      addressline2
-    };
-    onSelect(config.key, {
-      ...formData[config.key],
-      ...applicantStep
-    }, false, index);
+      addressline2,
+    });
   };
-  const {
-    control
-  } = useForm();
-  const onSkip = () => onSelect();
-  return <React.Fragment>
-    {window.location.href.includes("/citizen") ? <Timeline currentStep={2} /> : null}
-    <Card>
-      <div className="ads-address-relative">
-        <CardSubHeader className="ads-address-absolute">
-          <TimerValues timerValues={value?.existingDataSet?.timervalue?.timervalue} SlotSearchData={value?.cartDetails} draftId={value?.existingDataSet?.draftId} />
-        </CardSubHeader>
-        <ADSCartAndCancellationPolicyDetails />
+
+  const addressFieldsGrid = (
+    <div className="ads-detail-fields">
+      <div>
+        <CardLabel>
+          {t("ADS_HOUSE_NO")} <span className="check-page-link-button">*</span>
+        </CardLabel>
+        <TextInput
+          t={t}
+          type="text"
+          name="houseNo"
+          value={houseNo}
+          placeholder="Enter House No"
+          onChange={(e) => setHouseNo(e.target.value)}
+          ValidationRequired={true}
+          validation={{
+            isRequired: true,
+            pattern: "^[a-zA-Z0-9 ,\\-]+$",
+            type: "text",
+            title: t("ADS_HOUSE_NO_ERROR_MESSAGE"),
+          }}
+        />
       </div>
-    </Card>
-    {!showAddForm ? (
-      <FormStep config={config} onSelect={goNext} onSkip={onSkip} t={t} isDisabled={!selectedAddressId}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
-          <CardSubHeader style={{ margin: 0 }}>{t("ADS_SAVED_ADDRESSES")}</CardSubHeader>
-          <SubmitBar label={t("ADS_ADD_ADDRESS")} onSubmit={handleOpenAddAddress} />
-        </div>
+
+      <div>
+        <CardLabel>{t("ADS_HOUSE_NAME")}</CardLabel>
+        <TextInput
+          t={t}
+          type="text"
+          name="houseName"
+          value={houseName}
+          placeholder="Enter House Name"
+          onChange={(e) => setHouseName(e.target.value)}
+        />
+      </div>
+
+      <div>
+        <CardLabel>
+          {t("ADS_STREET_NAME")} <span className="check-page-link-button">*</span>
+        </CardLabel>
+        <TextInput
+          t={t}
+          type="text"
+          name="streetName"
+          value={streetName}
+          placeholder="Enter Street Name"
+          onChange={(e) => setStreetName(e.target.value)}
+          ValidationRequired={true}
+          validation={{
+            isRequired: true,
+            pattern: "^[a-zA-Z0-9 ,\\-]+$",
+            type: "text",
+            title: t("ADS_STREET_NAME_ERROR_MESSAGE"),
+          }}
+        />
+      </div>
+
+      <div>
+        <CardLabel>
+          {t("ADS_ADDRESS_LINE1")} <span className="check-page-link-button">*</span>
+        </CardLabel>
+        <TextInput
+          t={t}
+          type="text"
+          name="addressline1"
+          value={addressline1}
+          placeholder="Enter Address"
+          onChange={(e) => setAddressline1(e.target.value)}
+          ValidationRequired={true}
+        />
+      </div>
+
+      <div>
+        <CardLabel>{t("ADS_ADDRESS_LINE2")}</CardLabel>
+        <TextInput
+          t={t}
+          type="text"
+          name="addressline2"
+          value={addressline2}
+          placeholder="Enter Address"
+          onChange={(e) => setAddressline2(e.target.value)}
+        />
+      </div>
+
+      <div>
+        <CardLabel>
+          {t("ADS_ADDRESS_PINCODE")} <span className="check-page-link-button">*</span>
+        </CardLabel>
+        <TextInput
+          t={t}
+          type="text"
+          inputMode="numeric"
+          name="pincode"
+          value={pincode}
+          onChange={(e) => setPincode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+          placeholder="Enter Pincode"
+          ValidationRequired={true}
+          validation={{
+            pattern: "[0-9]{6}",
+            isRequired: true,
+            type: "text",
+            title: t("CHB_ADDRESS_PINCODE_INVALID"),
+          }}
+          minLength={6}
+          maxLength={6}
+        />
+      </div>
+
+      <div>
+        <CardLabel>
+          {t("ADS_CITY")} <span className="check-page-link-button">*</span>
+        </CardLabel>
+        <Dropdown
+          className="form-field"
+          selected={city}
+          select={(selectedCity) => {
+            setCity(selectedCity);
+            setLocality("");
+          }}
+          option={allCities}
+          optionKey="i18nKey"
+          t={t}
+          placeholder="Select"
+        />
+      </div>
+
+      <div>
+        <CardLabel>
+          {t("ADS_LOCALITY")} <span className="check-page-link-button">*</span>
+        </CardLabel>
+        <Dropdown
+          className="form-field"
+          selected={locality}
+          select={setLocality}
+          option={structuredLocality}
+          optionCardStyles={{ overflowY: "auto", maxHeight: "260px" }}
+          optionKey="i18nKey"
+          t={t}
+          placeholder="Select"
+        />
+      </div>
+
+      <div>
+        <CardLabel>{t("ADS_WARD")}</CardLabel>
+        <TextInput
+          t={t}
+          type="text"
+          name="ward"
+          value={ward}
+          placeholder="Enter Ward"
+          onChange={(e) => setWard(e.target.value)}
+        />
+      </div>
+
+      <div className="ads-flow-wide">
+        <CardLabel>
+          {t("ADS_LANDMARK")} <span className="check-page-link-button">*</span>
+        </CardLabel>
+        <TextArea
+          t={t}
+          type="textarea"
+          name="landmark"
+          value={landmark}
+          placeholder="Enter Landmark"
+          onChange={(e) => setLandmark(e.target.value)}
+          className="ads-address-textarea"
+          ValidationRequired={true}
+          validation={{
+            isRequired: true,
+            pattern: "^[a-zA-Z0-9 ,\\-]+$",
+            type: "textarea",
+            title: t("ADS_LANDMARK_ERROR_MESSAGE"),
+          }}
+        />
+      </div>
+    </div>
+  );
+
+  return (
+    <React.Fragment>
+      <ADSSectionForm
+        embedded={embedded}
+        config={config}
+        onSelect={goNext}
+        onSkip={() => onSelect()}
+        t={t}
+        isDisabled={hasSavedAddresses ? !hasSelectedAddress : !isAddressFormValid || (isEmployee && !targetUserUuid)}
+      >
+        {hasSavedAddresses && (
+          <div className="ads-saved-address-header">
+            <div>
+              <CardSubHeader style={{ margin: 0 }}>{t("ADS_SAVED_ADDRESSES")}</CardSubHeader>
+              <small>{t("ADS_SELECT_SAVED_ADDRESS_HINT", { defaultValue: "Select an address below or add a new one." })}</small>
+            </div>
+            <SubmitBar label={`+ ${t("ADS_ADD_ADDRESS")}`} className="ads-flow-primary" onSubmit={handleOpenAddModal} />
+          </div>
+        )}
+
         {isLoadingAddresses ? (
           <Loader />
-        ) : savedAddresses.length === 0 ? (
-          <p>{t("ADS_NO_SAVED_ADDRESS_FOUND")}</p>
+        ) : showInlineForm ? (
+          addressFieldsGrid
+        ) : !hasSavedAddresses ? (
+          <p className="ads-flow-notice">
+            {t("ADS_VERIFY_CITIZEN_FOR_ADDRESS", {
+              defaultValue: "Verify the citizen's mobile number above to load saved addresses or enter a new address.",
+            })}
+          </p>
         ) : (
-          <div className="pt-citizen-my-properties-container" style={{ padding: 0 }}>
-            <div className="pt-citizen-properties-grid">
-              {savedAddresses.slice(0, visibleCount).map((addr) => {
-                const isSelected = selectedAddressId === addr.id;
+          <>
+            <div className="ads-saved-address-grid">
+              {allDisplayAddresses.slice(0, visibleCount).map((addr, idx) => {
+                const addrKey = addr?.id ?? addr?.addressId ?? idx;
+                const isSelected = selectedAddressId === addrKey;
+                const primaryLine = [addr.houseNumber, addr.houseName, addr.streetName].filter(Boolean).join(", ");
+                const secondaryLine = [addr.address, addr.address2, addr.landmark].filter(Boolean).join(", ");
+                const areaLine = [addr.locality ? t(addr.locality) : "", addr.ward, addr.city ? t(addr.city) : ""].filter(Boolean).join(", ");
                 return (
-                  <div
-                    key={addr.id}
+                  <button
+                    type="button"
+                    key={addrKey}
+                    aria-pressed={isSelected}
                     onClick={() => selectSavedAddress(addr)}
-                    className="pt-citizen-prop-card"
-                    style={{
-                      cursor: "pointer",
-                      ...(isSelected ? { borderColor: "#f47738", backgroundColor: "#fff8f4" } : {}),
-                    }}
+                    className={`ads-saved-address-card${isSelected ? " is-selected" : ""}`}
                   >
-                    <div className="pt-citizen-prop-card-header">
-                      <div className="pt-citizen-prop-card-id-wrap">
-                        <div className="pt-citizen-prop-id-block">
-                          <span className="pt-citizen-prop-id-value">
-                            {[addr.houseNumber, addr.houseName, addr.streetName].filter(Boolean).join(", ")}
-                          </span>
-                        </div>
-                      </div>
+                    <div className="ads-saved-address-card-top">
+                      <span className="ads-saved-address-title">{primaryLine || t("CS_NA")}</span>
+                      <span className="ads-saved-address-radio" aria-hidden="true" />
+                    </div>
+                    <div className="ads-saved-address-lines">
+                      {secondaryLine && <span>{secondaryLine}</span>}
+                      {areaLine && <span>{areaLine}</span>}
+                    </div>
+                    <div className="ads-saved-address-footer">
+                      <span>{addr.pinCode ? `${t("ADS_ADDRESS_PINCODE")}: ${addr.pinCode}` : ""}</span>
                       {isSelected && (
-                        <div className="pt-citizen-prop-header-right">
-                          <span className="pt-citizen-prop-status-pill status-active">
-                            {t("ADS_SELECTED") || "SELECTED"}
-                          </span>
-                        </div>
+                        <span className="ads-saved-address-pill">{t("ADS_SELECTED") || "SELECTED"}</span>
                       )}
                     </div>
-                    <div className="pt-citizen-prop-card-body">
-                      <div className="pt-citizen-prop-info-grid">
-                        <div className="pt-citizen-prop-info-item">
-                          <span className="pt-citizen-prop-info-label">
-                            {[addr.address, addr.address2, addr.landmark].filter(Boolean).join(", ")}
-                          </span>
-                        </div>
-                        <div className="pt-citizen-prop-info-item">
-                          <span className="pt-citizen-prop-info-label">
-                            {[addr.locality ? t(addr.locality) : "", addr.ward, addr.city ? t(addr.city) : "", addr.pinCode].filter(Boolean).join(", ")}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
+                  </button>
                 );
               })}
             </div>
-            {savedAddresses.length > visibleCount && (
-              <div className="pt-citizen-properties-footer-card">
-                <div className="pt-citizen-load-more-wrap">
-                  <button
-                    type="button"
-                    className="pt-citizen-load-more-btn"
-                    onClick={() => setVisibleCount((prev) => prev + 6)}
-                  >
-                    {t("Load More?")}
-                  </button>
-                </div>
+            {allDisplayAddresses.length > visibleCount && (
+              <div className="ads-flow-actions" style={{ marginTop: "14px", justifyContent: "center" }}>
+                <button
+                  type="button"
+                  className="ads-flow-secondary"
+                  onClick={() => setVisibleCount((prev) => prev + 6)}
+                >
+                  {t("Load More?")}
+                </button>
               </div>
             )}
-          </div>
+          </>
         )}
-      </FormStep>
-    ) : (
-    <FormStep config={config} onSelect={goNext} onSkip={onSkip} t={t} isDisabled={!pincode || !city || !streetName || !houseNo || !landmark || !locality || !addressline1}>
-      {savedAddresses.length > 0 && (
-        <div style={{ marginBottom: "12px" }}>
-          <LinkButton label={t("CS_COMMON_BACK")} onClick={() => setShowAddForm(false)} />
-        </div>
+      </ADSSectionForm>
+
+      {showAddModal && (
+        <Modal
+          headerBarMain={<h1 className="heading-m">{t("ADS_ADD_ADDRESS")}</h1>}
+          headerBarEnd={<CloseBtn onClick={() => setShowAddModal(false)} />}
+          hideSubmit={true}
+          popupStyles={{ overflow: "visible" }}
+        >
+          <form className="ads-address-modal" onSubmit={handleSavePopupAddress}>
+            {addressFieldsGrid}
+
+            <div className="ads-address-modal-actions">
+              <button type="button" className="ads-flow-secondary" onClick={() => setShowAddModal(false)}>
+                {t("CS_COMMON_CANCEL") || "Cancel"}
+              </button>
+              <SubmitBar
+                submit={true}
+                label={t("CS_COMMON_SAVE") || "Save Address"}
+                className="ads-flow-primary"
+                disabled={!isAddressFormValid}
+              />
+            </div>
+          </form>
+        </Modal>
       )}
-      <div>
-        <CardLabel>{`${t("ADS_HOUSE_NO")}`} <span className="check-page-link-button">*</span></CardLabel>
-        <TextInput t={t} type={"text"} isMandatory={false} optionKey="i18nKey" name="houseNo" value={houseNo} placeholder={"Enter House No"} onChange={setApplicantHouseNo} className={user.type === "EMPLOYEE" ? "form-field-width--employee-50" : "form-field-width--citizen-86"} ValidationRequired={true} {...validation = {
-          isRequired: true,
-          pattern: "^[a-zA-Z0-9 ,\\-]+$",
-          type: "text",
-          title: t("ADS_HOUSE_NO_ERROR_MESSAGE")
-        }} />
-
-
-        <CardLabel>{`${t("ADS_HOUSE_NAME")}`}</CardLabel>
-        <TextInput t={t} type={"text"} isMandatory={false} optionKey="i18nKey" name="houseName" value={houseName} placeholder={"Enter House Name"} onChange={sethouseName} className={user.type === "EMPLOYEE" ? "form-field-width--employee-50" : "form-field-width--citizen-86"} ValidationRequired={false} />
-
-        <CardLabel>{`${t("ADS_STREET_NAME")}`} <span className="check-page-link-button">*</span></CardLabel>
-        <TextInput t={t} type={"text"} isMandatory={false} optionKey="i18nKey" name="streetName" value={streetName} placeholder={"Enter Street Name"} onChange={setApplicantStreetName} className={user.type === "EMPLOYEE" ? "form-field-width--employee-50" : "form-field-width--citizen-86"} ValidationRequired={true} {...validation = {
-          pattern: "^[a-zA-Z0-9 ,\\-]+$",
-          type: "text",
-          title: t("ADS_STREET_NAME_ERROR_MESSAGE")
-        }} />
-
-        <CardLabel>{`${t("ADS_ADDRESS_LINE1")}`} <span className="check-page-link-button">*</span></CardLabel>
-        <TextInput t={t} type={"text"} isMandatory={false} optionKey="i18nKey" name="addressline1" value={addressline1} placeholder={"Enter Address"} onChange={setaddressline1} className={user.type === "EMPLOYEE" ? "form-field-width--employee-50" : "form-field-width--citizen-86"} ValidationRequired={false} />
-
-        <CardLabel>{`${t("ADS_ADDRESS_LINE2")}`}</CardLabel>
-        <TextInput t={t} type={"text"} isMandatory={false} optionKey="i18nKey" name="addressline2" value={addressline2} placeholder={"Enter Address"} onChange={setaddressline2} className={user.type === "EMPLOYEE" ? "form-field-width--employee-50" : "form-field-width--citizen-86"} ValidationRequired={false} />
-        <CardLabel>{`${t("ADS_LANDMARK")}`} <span className="check-page-link-button">*</span></CardLabel>
-        <TextArea t={t} type={"textarea"} isMandatory={false} optionKey="i18nKey" name="landmark" value={landmark} placeholder={"Enter Landmark"} onChange={setApplicantLandmark} ValidationRequired={true} {...validation = {
-          isRequired: true,
-          pattern: "^[a-zA-Z0-9 ,\\-]+$",
-          type: "textarea",
-          title: t("ADS_LANDMARK_ERROR_MESSAGE")
-        }} className="ads-address-link-half-width" />
-
-        <CardLabel>{`${t("ADS_CITY")}`} <span className="check-page-link-button">*</span></CardLabel>
-        <Controller
-          control={control}
-          name={"city"}
-          defaultValue={city}
-          rules={{ required: t("CORE_COMMON_REQUIRED_ERRMSG") }}
-          render={({ field }) => (
-            <Dropdown
-              className="form-field"
-              selected={city}
-              select={setCity}
-              option={allCities}
-              optionKey="i18nKey"
-              t={t}
-              placeholder={"Select"}
-            />
-          )}
-        />
-        <CardLabel>{`${t("ADS_LOCALITY")}`} <span className="check-page-link-button">*</span></CardLabel>
-        <Controller
-          control={control}
-          name={"locality"}
-          defaultValue={locality}
-          rules={{ required: t("CORE_COMMON_REQUIRED_ERRMSG") }}
-          render={({ field }) => (
-            <Dropdown
-              className="form-field"
-              selected={locality}
-              select={setLocality}
-              option={structuredLocality}
-              optionCardStyles={{ overflowY: "auto", maxHeight: "300px" }}
-              optionKey="i18nKey"
-              t={t}
-              placeholder={"Select"}
-            />
-          )}
-        />
-
-        <CardLabel>{`${t("ADS_WARD")}`}</CardLabel>
-        <TextInput t={t} type={"text"} isMandatory={false} optionKey="i18nKey" name="ward" value={ward} placeholder={"Enter Ward"} onChange={setApplicantWard} className={user.type === "EMPLOYEE" ? "form-field-width--employee-50" : "form-field-width--citizen-86"} ValidationRequired={false} />
-
-        <CardLabel>{`${t("ADS_ADDRESS_PINCODE")}`} <span className="check-page-link-button">*</span></CardLabel>
-        <TextInput t={t} type="text" isMandatory={false} optionKey="i18nKey" name="pincode" value={pincode} onChange={setAddressPincode} placeholder="Enter Pincode" className={user.type === "EMPLOYEE" ? "form-field-width--employee-50" : "form-field-width--citizen-86"} ValidationRequired={true} validation={{
-          pattern: "[0-9]{6}",
-          type: "text",
-          title: t("CHB_ADDRESS_PINCODE_INVALID")
-        }} minLength={6} maxLength={6} />
-
-
-      </div>
-    </FormStep>
-    )}
-  </React.Fragment>;
+    </React.Fragment>
+  );
 };
+
 export default ADSAddress;

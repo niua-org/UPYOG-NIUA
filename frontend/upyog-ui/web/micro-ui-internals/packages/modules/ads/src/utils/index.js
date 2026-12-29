@@ -50,12 +50,12 @@ export const setaddressDetails = (data) => {
 
   let addressdetails = {
     pincode: address?.pincode,
-    cityCode:address?.city?.city?.code,
+    cityCode: address?.city?.city?.code || address?.city?.code,
     localityCode: address?.locality?.code,
     ward: address?.ward,
     streetName: address?.streetName,
-    addressLine1:address?.addressline1,
-    addressLine2:address?.addressline2,
+    addressLine1: address?.addressLine1,
+    addressLine2: address?.addressLine2,
     houseNo: address?.houseNo,
     houseName: address?.houseName,
     landmark: address?.landmark,
@@ -126,10 +126,11 @@ export const ADSDataConvert = (data, { includeApplicantDetail = false } = {}) =>
   data=setaddressDetails(data);
   data=setCartDetails(data);
   const { applicantAlternateMobileNo, ...applicantDetail } = data?.applicant?.Applicant || {};
-const formdata={
+  const draftId = data?.applicant?.draftId || data?.adslist?.existingDataSet?.draftId;
+  const formdata={
   bookingApplication: {
     tenantId: data.tenantId,
-    draftId:data.applicant.draftId,
+    draftId,
     userUuid,
     addressId,
     alternateMobileNo,

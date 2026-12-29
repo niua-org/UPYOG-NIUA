@@ -30,7 +30,7 @@ const BannerPicker = props => {
  * success or failure messages.The component handles the mutation of 
  * booking data and manages loading states effectively.
  */
-const ADSAcknowledgement = ({ data, onSuccess, mutation }) => {
+const ADSAcknowledgement = ({ mutation }) => {
   const { t } = useTranslation();
 
   const tenantId = Digit.ULBService.getCitizenCurrentTenant(true) || Digit.ULBService.getCurrentTenantId();
@@ -114,36 +114,39 @@ const ADSAcknowledgement = ({ data, onSuccess, mutation }) => {
       return () => clearTimeout(timer); // Clear timer on cleanup
     }
   }, [showToast]);
-  return mutation.isPending || mutation.isIdle ? (
+  return mutation.isPending ? (
     <Loader />
   ) : (
-    <Card>
-      <BannerPicker t={t} data={mutation.data} isSuccess={mutation.isSuccess} isLoading={mutation.isIdle || mutation.isLoading} />
-      <StatusTable>
-        {mutation.isSuccess && <Row rowContainerStyle={rowContainerStyle} last textStyle={{
-          whiteSpace: "pre",
-          width: "60%"
+    <div className="ads-acknowledgement">
+      <Card className="ads-flow-card">
+        <BannerPicker t={t} data={mutation.data} isSuccess={mutation.isSuccess} isLoading={mutation.isIdle || mutation.isLoading} />
+        <StatusTable>
+          {mutation.isSuccess && <Row rowContainerStyle={rowContainerStyle} last textStyle={{
+            whiteSpace: "pre",
+            width: "60%"
+          }} />}
+        </StatusTable>
+        {mutation.isSuccess && <div className="ads-ack-buttons-row">
+          {user.type === "EMPLOYEE" && <Link to={`/upyog-ui/employee`}>
+            <SubmitBar label={t("CORE_COMMON_GO_TO_HOME")} />
+          </Link>}
+          {user.type === "CITIZEN" && <Link to={`/upyog-ui/citizen`}>
+            <SubmitBar label={t("CORE_COMMON_GO_TO_HOME")} />
+          </Link>}
+          <SubmitBar label={t("ADS_DOWNLOAD_ACK_FORM")} onSubmit={handleDownloadPdf} />
+          <SubmitBar label={t("CS_APPLICATION_DETAILS_MAKE_PAYMENT")} onSubmit={handleMakePayment} />
+        </div>}
+        {!mutation.isSuccess && user.type === "CITIZEN" && <Link to={`/upyog-ui/citizen`}>
+          <SubmitBar label={t("CORE_COMMON_GO_TO_HOME")} />
+        </Link>}
+        {!mutation.isSuccess && user.type === "EMPLOYEE" && <Link to={`/upyog-ui/employee`}>
+          <SubmitBar label={t("CORE_COMMON_GO_TO_HOME")} />
+        </Link>}
+        {showToast && <Toast error={showToast.error} warning={showToast.warning} label={t(showToast.label)} onClose={() => {
+          setShowToast(null);
         }} />}
-      </StatusTable>
-      {mutation.isSuccess && <div className="ads-acknowledgement-flex">
-        {user.type === "EMPLOYEE" && <Link to={`/upyog-ui/employee`}>
-          <SubmitBar label={t("CORE_COMMON_GO_TO_HOME")} />
-        </Link>}
-        {user.type === "CITIZEN" && <Link to={`/upyog-ui/citizen`}>
-          <SubmitBar label={t("CORE_COMMON_GO_TO_HOME")} />
-        </Link>}
-        <SubmitBar label={t("ADS_DOWNLOAD_ACK_FORM")} onSubmit={handleDownloadPdf} />
-        <SubmitBar label={t("CS_APPLICATION_DETAILS_MAKE_PAYMENT")} onSubmit={handleMakePayment} />
-      </div>}
-      {!mutation.isSuccess && user.type === "CITIZEN" && <Link to={`/upyog-ui/citizen`}>
-        <SubmitBar label={t("CORE_COMMON_GO_TO_HOME")} />
-      </Link>}
-      {!mutation.isSuccess && user.type === "EMPLOYEE" && <Link to={`/upyog-ui/employee`}>
-        <SubmitBar label={t("CORE_COMMON_GO_TO_HOME")} />
-      </Link>}
-      {showToast && <Toast error={showToast.error} warning={showToast.warning} label={t(showToast.label)} onClose={() => {
-        setShowToast(null);
-      }} />}
-    </Card>);
+      </Card>
+    </div>
+  );
 };
 export default ADSAcknowledgement;
