@@ -66,7 +66,7 @@ class PetIdentityServiceTest {
 
 	private PetRegistrationApplication application() {
 		AddressV2 address = AddressV2.builder().uuid("a-1").tenantId("pg.citya")
-				.houseNumber("12").houseNumber("45").address("Main road").city("Amritsar")
+				.houseNumber("45").address("Main road").city("Amritsar")
 				.pinCode("143001").latitude(31.6).longitude(74.8).build();
 		return PetRegistrationApplication.builder().id("p-1").tenantId("pg.citya").applicationNumber("PT-1")
 				.applicantName("Alice").mobileNumber("9876543210").emailId("a@b.c").fatherName("Bob")
@@ -99,7 +99,6 @@ class PetIdentityServiceTest {
 		assertThat(app.getMobileNumber()).isEqualTo("9876543210");
 		assertThat(app.getEmailId()).isEqualTo("a@b.c");
 		assertThat(app.getAddress().getAddress()).isEqualTo("Main road");
-		assertThat(app.getAddress().getHouseNumber()).isEqualTo("12");
 		assertThat(app.getAddress().getHouseNumber()).isEqualTo("45");
 		assertThat(app.getUserUuid()).isEqualTo("user-1");
 		assertThat(app.getDob()).isNull();
@@ -119,7 +118,7 @@ class PetIdentityServiceTest {
 		org.mockito.ArgumentCaptor<AddressV2> captor = org.mockito.ArgumentCaptor.forClass(AddressV2.class);
 		verify(resolutionService).resolveOrCreateAddressId(any(), any(), any(), captor.capture(), any(), anyBoolean());
 		assertThat(captor.getValue().getHouseNumber()).isEqualTo("45");
-		assertThat((java.util.Map) captor.getValue().getAdditionalInfo()).containsEntry("doorNo", "12");
+		assertThat((java.util.Map) captor.getValue().getAdditionalInfo()).containsEntry("doorNo", "45");
 		assertThat(captor.getValue().getLatitude()).isEqualTo(31.6);
 		assertThat(captor.getValue().getLongitude()).isEqualTo(74.8);
 	}

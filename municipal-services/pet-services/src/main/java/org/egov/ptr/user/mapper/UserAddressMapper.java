@@ -1,5 +1,7 @@
 package org.egov.ptr.user.mapper;
 
+import java.util.Map;
+import org.apache.commons.lang3.StringUtils;
 import org.egov.common.contract.request.User;
 import digit.models.coremodels.user.AddressV2;
 import org.egov.ptr.models.Boundary;
@@ -48,7 +50,9 @@ public class UserAddressMapper {
 				.address2(addr.getAddress2()).landmark(addr.getLandmark()).locality(locality)
 				.city(addr.getCity()).pinCode(addr.getPinCode()).tenantId(tenantId)
 				.latitude(addr.getLatitude()).longitude(addr.getLongitude())
-				.additionalInfo(addr.getHouseNumber() == null ? null : Map.of("doorNo", addr.getHouseNumber())).build();
+				.additionalInfo(addr.getAdditionalInfo() != null ? addr.getAdditionalInfo()
+						: (addr.getHouseNumber() == null ? null : Map.of("doorNo", addr.getHouseNumber())))
+				.build();
 	}
 
 	/**
@@ -85,7 +89,8 @@ public class UserAddressMapper {
 		if (resolved.getAdditionalInfo() != null) address.setAdditionalInfo(resolved.getAdditionalInfo());
 		if (resolved.getLatitude() != null) address.setLatitude(resolved.getLatitude());
 		if (resolved.getLongitude() != null) address.setLongitude(resolved.getLongitude());
-		if (resolved.getAdditionalInfo() instanceof java.util.Map<?, ?> additionalMap
+		if (StringUtils.isBlank(address.getHouseNumber())
+				&& resolved.getAdditionalInfo() instanceof Map<?, ?> additionalMap
 				&& additionalMap.get("doorNo") instanceof String doorNo) {
 			address.setHouseNumber(doorNo);
 		}

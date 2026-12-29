@@ -109,8 +109,6 @@ public class EnrichmentService {
 				.createdTime(System.currentTimeMillis()).lastModifiedBy(null).lastModifiedTime(null).build();
 		eApplication.setAuditDetails(auditDetails);
 		eApplication.setId(UUID.randomUUID().toString());
-		if (eApplication.getAddress() != null) {
-		}
 		if (eApplication.getApplicant() != null) {
 			eApplication.getApplicant().setEwId(eApplication.getId());
 			eApplication.getApplicant().setId(UUID.randomUUID().toString());

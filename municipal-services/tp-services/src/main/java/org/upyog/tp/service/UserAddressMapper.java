@@ -72,7 +72,6 @@ public class UserAddressMapper {
         }
         return AddressV2.builder()
                 .uuid(addressV2.getId() != null ? String.valueOf(addressV2.getId()) : null)
-                .houseNumber(doorNo)
                 .houseNumber(addressV2.getHouseNumber())
                 .streetName(addressV2.getStreetName())
                 .address(addressV2.getAddress())

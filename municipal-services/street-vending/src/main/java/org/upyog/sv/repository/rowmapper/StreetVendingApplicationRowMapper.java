@@ -146,8 +146,9 @@ public class StreetVendingApplicationRowMapper implements ResultSetExtractor<Lis
 			}
 		}
 		final Long idToMatch = parsedAddressId;
-		if (idToMatch != null && streetVendingDetail.getAddressDetails().stream()
-				.noneMatch(address -> java.util.Objects.equals(address.getId(), idToMatch))) {
+		boolean alreadyAdded = idToMatch != null && streetVendingDetail.getAddressDetails().stream()
+				.anyMatch(address -> java.util.Objects.equals(address.getId(), idToMatch));
+		if (addressId != null && !alreadyAdded) {
 			AddressV2 address = AddressV2.builder().id(idToMatch).uuid(rs.getString("ADDRESSVENDORID"))
 					.houseNumber(rs.getString("ADDRESSHOUSENO")).address(rs.getString("ADDRESSLINE1"))
 					.address2(rs.getString("ADDRESSLINE2")).landmark(rs.getString("ADDRESSLANDMARK"))

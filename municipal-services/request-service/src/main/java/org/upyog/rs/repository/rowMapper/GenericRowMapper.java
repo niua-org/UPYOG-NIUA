@@ -215,7 +215,6 @@ public class GenericRowMapper<T> implements ResultSetExtractor<List<T>> {
     private AddressV2 extractAddressDetails(ResultSet rs) throws SQLException {
         try {
             AddressV2 address = new AddressV2();
-            address.setUserUuid(rs.getString("applicant_id"));
             address.setHouseNumber(rs.getString("house_no"));
             address.setAddress(rs.getString("address_line_1"));
             address.setAddress2(rs.getString("address_line_2"));

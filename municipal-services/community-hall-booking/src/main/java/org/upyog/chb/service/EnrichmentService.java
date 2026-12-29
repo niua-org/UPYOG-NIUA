@@ -126,6 +126,7 @@ public class EnrichmentService {
 		if (bookingDetail.getAddress() != null && resolvedAddressId != null) {
 			bookingDetail.getAddress().clearServerOwnedFields();
 			bookingDetail.getAddress().setId(resolvedAddressId);
+			bookingDetail.getAddress().setTenantId(bookingDetail.getTenantId());
 		}
 
 		List<String> customIds = getIdList(requestInfo, bookingDetail.getTenantId(),

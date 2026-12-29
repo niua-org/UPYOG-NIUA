@@ -1,12 +1,10 @@
 package digit.models.coremodels.user;
 
-import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import digit.models.coremodels.user.enums.AdditionalInfoKey;
 import digit.models.coremodels.user.enums.AddressType;
-import jakarta.validation.constraints.NotBlank;
 import lombok.*;
 import org.apache.commons.lang3.StringUtils;
 
@@ -37,26 +35,15 @@ public class AddressV2 {
     private Long version;
 
     // Address & location details
-    @JsonAlias({"houseNo", "doorNo", "addressNumber"})
     private String houseNumber;
-    @JsonAlias("buildingName")
     private String houseName;
-    @JsonAlias("street")
     private String streetName;
-    @NotBlank
-    @JsonAlias("addressLine1")
     private String address;
-    @JsonAlias("addressLine2")
     private String address2;
     private String landmark;
-    @JsonAlias("localityCode")
     private String locality;
     private String ward;
-    @NotBlank
-    @JsonAlias("cityCode")
     private String city;
-    @NotBlank
-    @JsonAlias("pincode")
     private String pinCode;
     private Double latitude;
     private Double longitude;

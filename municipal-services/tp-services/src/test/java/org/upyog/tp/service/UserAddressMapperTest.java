@@ -22,14 +22,12 @@ class UserAddressMapperTest {
     @Test
     void toAddressV2_mapsDoorNoAndLocality() {
         AddressV2 address = AddressV2.builder()
-                .houseNumber("12A")
                 .houseNumber("99")
                 .streetName("MG Road")
                 .address("Line 1")
                 .address2("Line 2")
                 .landmark("Near Park")
                 .city("CityA")
-                .locality("LocA")
                 .locality("LOC001")
                 .pinCode("110001")
                 .addressType(AddressType.PERMANENT.name())
@@ -41,7 +39,7 @@ class UserAddressMapperTest {
         @SuppressWarnings("unchecked")
         Map<String, Object> additionalInfo = (Map<String, Object>) result.getAdditionalInfo();
         assertNotNull(additionalInfo);
-        assertEquals("12A", additionalInfo.get("doorNo"));
+        assertEquals("99", additionalInfo.get("doorNo"));
         assertEquals("LOC001", result.getLocality());
         assertEquals("pg.citya", result.getTenantId());
         assertEquals("110001", result.getPinCode());
@@ -64,11 +62,10 @@ class UserAddressMapperTest {
 
         AddressV2 result = mapper.toAddress(addressV2);
         assertNotNull(result);
-        assertEquals("42", result.getUuid());
-        assertEquals("12A", result.getHouseNumber());
+        assertEquals(42L, result.getId());
         assertEquals("99", result.getHouseNumber());
         assertEquals("LOC001", result.getLocality());
-        assertEquals(AddressType.PERMANENT, result.getAddressType());
+        assertEquals(AddressType.PERMANENT.name(), result.getAddressType());
     }
 
     @Test
