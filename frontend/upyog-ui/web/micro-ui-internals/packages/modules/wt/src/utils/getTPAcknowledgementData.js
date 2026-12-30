@@ -35,11 +35,7 @@ const getTPAcknowledgementData = async (booking, tenantInfo, t) => {
       {
         title: t("WT_ADDRESS_DETAILS"),
         asSectionHeader: true,
-        values: [
-          { title: t("WT_PINCODE"), value: booking?.address?.pincode },
-          { title: t("WT_CITY"), value: booking?.address?.city },
-          { title: t("WT_LOCALITY"), value: booking?.address?.localityCode || booking?.address?.locality?.code || booking?.address?.locality },
-        ].filter(item => item.value),
+        values: Digit.Utils.getAddressDisplayRows(booking?.address, t).map(({ title, value }) => ({ title, value })),
       },
       {
         title: t("TP_REQUEST_DETAILS"),
