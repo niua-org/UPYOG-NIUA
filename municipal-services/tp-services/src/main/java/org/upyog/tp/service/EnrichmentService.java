@@ -18,7 +18,7 @@ import org.upyog.tp.web.models.ApplicantDetail;
 import org.upyog.tp.web.models.AuditDetails;
 import org.upyog.tp.web.models.treePruning.TreePruningBookingDetail;
 import org.upyog.tp.web.models.treePruning.TreePruningBookingRequest;
-import org.upyog.tp.web.models.user.AddressV2;
+import digit.models.coremodels.user.AddressV2;
 import org.upyog.tp.web.models.user.User;
 import org.apache.commons.lang3.StringUtils;
 
@@ -120,10 +120,9 @@ public class EnrichmentService {
             treePruningDetail.getApplicantDetail().setAuditDetails(auditDetails);
         }
         if (treePruningDetail.getAddress() != null) {
-            treePruningDetail.setLocalityCode(treePruningDetail.getAddress().getLocalityCode());
-            treePruningDetail.getAddress().setAddressId(TreePruningUtil.getRandonUUID());
+            treePruningDetail.setLocalityCode(treePruningDetail.getAddress().getLocality());
             if (applicantId != null) {
-                treePruningDetail.getAddress().setApplicantId(applicantId);
+                treePruningDetail.getAddress().setUserUuid(applicantId);
             }
         }
 
@@ -181,7 +180,7 @@ public class EnrichmentService {
 
         if (address != null) {
             treePruningDetail.setAddressDetailId(String.valueOf(address.getId()));
-            log.info("Address successfully enriched with ID: {}", address.getId());
+            log.info("AddressV2 successfully enriched with ID: {}", address.getId());
         } else {
             throw new CustomException(TreePruningConstants.ADDRESS_CREATION_FAILED, "Failed to create address for the given applicant UUID");
         }

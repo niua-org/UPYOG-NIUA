@@ -14,7 +14,7 @@ import org.upyog.cdwm.util.CNDServiceUtil;
 import org.upyog.cdwm.web.models.*;
 
 import lombok.extern.slf4j.Slf4j;
-import org.upyog.cdwm.web.models.user.enums.AddressType;
+import digit.models.coremodels.user.enums.AddressType;
 
 /**
  * RowMapper class to extract data from the ResultSet and map it to a list of
