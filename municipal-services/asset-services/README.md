@@ -108,8 +108,6 @@ The service uses Flyway for database migrations. Migration scripts are located i
 src/main/resources/db/migration/main/
 ```
 
----
-
 ## Service Configuration
 
 ### **Server Configurations**
@@ -118,4 +116,3 @@ server.context-path=/asset-services
 server.servlet.context-path=/asset-services
 server.port=8098
 app.timezone=UTC
-```
