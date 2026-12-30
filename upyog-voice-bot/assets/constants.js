@@ -55,6 +55,28 @@ const HINT_MESSAGES = {
     speakDigits: "Speak digits clearly, or type below"
 };
 
+// Localized audio/ASR status and error messages (keyed by "en" / "hi")
+const AUDIO_UI_MESSAGES = {
+    en: {
+        listening: "Listening...",
+        transcribing: "Transcribing...",
+        micPermissionError: "Microphone access was denied or is unavailable. Please check your browser microphone permissions.",
+        asrUnavailableFallback: "Voice transcription service is unavailable; switching to browser speech recognition.",
+        asrFailedError: "Could not transcribe your voice right now. Please try speaking again or type your message.",
+        partialVoiceNotice: "Some parts of the voice response could not be played. Please read the text above.",
+        ttsFailedNotice: "Could not convert the response to voice. Please read the text above."
+    },
+    hi: {
+        listening: "सुन रहा हूँ...",
+        transcribing: "आवाज़ को टेक्स्ट में बदला जा रहा है...",
+        micPermissionError: "माइक्रोफ़ोन की अनुमति नहीं मिली या यह उपलब्ध नहीं है। कृपया ब्राउज़र की माइक्रोफ़ोन सेटिंग्स जांचें।",
+        asrUnavailableFallback: "वॉइस ट्रांसक्रिप्शन सेवा उपलब्ध नहीं है; ब्राउज़र स्पीच रिकॉग्निशन पर स्विच किया जा रहा है।",
+        asrFailedError: "अभी आपकी आवाज़ को समझा नहीं जा सका। कृपया फिर से बोलें या नीचे टाइप करें।",
+        partialVoiceNotice: "आवाज़ का कुछ हिस्सा चलाया नहीं जा सका। कृपया ऊपर दिया गया टेक्स्ट पढ़ें।",
+        ttsFailedNotice: "इस उत्तर को आवाज़ में बदला नहीं जा सका। कृपया ऊपर दिया गया टेक्स्ट पढ़ें।"
+    }
+};
+
 // Tunable behaviour values — change here to affect the whole app
 const CONFIG = {
     minWordsToSend:   1,       // ignore speech shorter than this many words

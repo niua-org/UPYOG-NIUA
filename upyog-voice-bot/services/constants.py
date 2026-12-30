@@ -4,6 +4,9 @@ Centralized constants for UPYOG Voice Bot backend services and routes.
 
 import os
 import re
+from dotenv import load_dotenv
+
+load_dotenv()
 
 # ============== BHASHINI API & SERVICE IDS ==============
 BHASHINI_URL = "https://dhruva-api.bhashini.gov.in/services/inference/pipeline"

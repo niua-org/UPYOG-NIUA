@@ -5,6 +5,7 @@ import logging
 import asyncio
 import tempfile
 import base64
+import hashlib
 import requests
 import threading
 import time
@@ -41,18 +42,20 @@ def _normalize_session_id(session_id: Optional[str]) -> str:
     return sid or "default"
 
 
+def redact_session_id(session_id: Optional[str]) -> str:
+    """Returns a short non-reversible identifier for logs so raw session/phone IDs are never logged."""
+    sid = _normalize_session_id(session_id)
+    digest = hashlib.sha256(sid.encode("utf-8")).hexdigest()[:8]
+    return f"{digest}(len={len(sid)})"
+
+
 def register_stop_event(session_id: str) -> threading.Event:
     """Registers and resets a per-session stop Event at the start of a turn."""
     sid = _normalize_session_id(session_id)
     now = time.monotonic()
     with _stop_events_lock:
         _prune_stop_events_locked(now)
-        entry = _stop_events.get(sid)
-        if entry is None:
-            ev = threading.Event()
-        else:
-            ev = entry[0]
-            ev.clear()
+        ev = threading.Event()
         _stop_events[sid] = (ev, now)
         _stop_events.move_to_end(sid)
         return ev
@@ -69,17 +72,23 @@ def request_stop(session_id: str) -> bool:
         ev.set()
         _stop_events[sid] = (ev, now)
         _stop_events.move_to_end(sid)
-    logger.info(f"[VOICE STOP] Stop requested for session={sid}")
+    logger.info(f"[VOICE STOP] Stop requested for sid={redact_session_id(sid)}")
     return True
 
 
-def clear_stop(session_id: str) -> None:
-    """Clears and removes the stop Event for session_id."""
+def clear_stop(session_id: str, expected_event: Optional[threading.Event] = None) -> None:
+    """Clears and removes the stop Event for session_id (if it still matches expected_event when provided)."""
     sid = _normalize_session_id(session_id)
+    now = time.monotonic()
     with _stop_events_lock:
-        entry = _stop_events.pop(sid, None)
-        if entry is not None:
-            entry[0].clear()
+        _prune_stop_events_locked(now)
+        entry = _stop_events.get(sid)
+        if entry is None:
+            return
+        if expected_event is not None and entry[0] is not expected_event:
+            return
+        _stop_events.pop(sid, None)
+        entry[0].clear()
 
 
 def is_stop_requested(session_id: str) -> bool:
@@ -87,6 +96,7 @@ def is_stop_requested(session_id: str) -> bool:
     sid = _normalize_session_id(session_id)
     now = time.monotonic()
     with _stop_events_lock:
+        _prune_stop_events_locked(now)
         entry = _stop_events.get(sid)
         if entry is None:
             return False
@@ -473,6 +483,9 @@ def _get_bhashini_asr_config() -> dict:
         "timeout_sec": 15,
         "hinglish_output": True,
         "post_processors": ["itn", "transliteration"],
+        "rate_limit_per_min": 30,
+        "max_wav_bytes": 655360,
+        "debug_log_transcript": False,
     }
     try:
         import yaml
@@ -485,6 +498,42 @@ def _get_bhashini_asr_config() -> dict:
                 defaults.update({k: v for k, v in asr_cfg.items() if v is not None})
     except Exception as e:
         logger.warning(f"[BHASHINI ASR] Failed reading config.yml (using defaults): {e}")
+    return defaults
+
+
+def _get_tts_config() -> dict:
+    """Reads tts limit, rate-limit, and pool concurrency settings from config.yml / env."""
+    defaults = {
+        "max_chars": 8000,
+        "rate_limit_per_min": 60,
+        "max_concurrent_workers": 6,
+    }
+    try:
+        import yaml
+        cfg_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "config.yml")
+        if os.path.exists(cfg_path):
+            with open(cfg_path, "r", encoding="utf-8") as f:
+                cfg = yaml.safe_load(f) or {}
+            tts_cfg = cfg.get("tts") or {}
+            if isinstance(tts_cfg, dict):
+                defaults.update({k: v for k, v in tts_cfg.items() if v is not None})
+    except Exception as e:
+        logger.warning(f"[TTS CONFIG] Failed reading config.yml (using defaults): {e}")
+    if os.environ.get("TTS_MAX_CHARS"):
+        try:
+            defaults["max_chars"] = int(os.environ["TTS_MAX_CHARS"])
+        except ValueError:
+            pass
+    if os.environ.get("TTS_RATE_LIMIT_PER_MIN"):
+        try:
+            defaults["rate_limit_per_min"] = int(os.environ["TTS_RATE_LIMIT_PER_MIN"])
+        except ValueError:
+            pass
+    if os.environ.get("TTS_POOL_WORKERS"):
+        try:
+            defaults["max_concurrent_workers"] = int(os.environ["TTS_POOL_WORKERS"])
+        except ValueError:
+            pass
     return defaults
 
 
@@ -567,20 +616,25 @@ def _normalize_asr_to_hinglish(raw_text: str) -> str:
                             "(e.g., 'मेरा प्रॉपर्टी टैक्स स्टेटस बताओ'), output natural Hinglish in Roman script "
                             "('Mera property tax status batao'). Keep Hindi grammar words in natural Hinglish; "
                             "do NOT translate Hindi sentences into English.\n"
-                            "3. Always spell municipal/UPYOG terms properly:\n"
+                            "3. Preserve all numbers, digits, phone numbers, dates, amounts, and IDs verbatim.\n"
+                            "4. Always spell municipal/UPYOG terms properly:\n"
                             "   - 'ई वेस्ट' / 'ई-वेस्ट' -> E-Waste (NEVER 'E West')\n"
                             "   - UPYOG, e-challan, property tax, trade license, water and sewerage, advertisement booking, complaint, grievance.\n"
-                            "4. Output ONLY the cleaned text with no quotes or explanation."
+                            "5. Reply with ONLY the transliteration/cleaned text — no reasoning, quotes, labels, or explanation."
                         ),
                     },
                     {"role": "user", "content": raw_text},
                 ],
                 temperature=0.0,
-                max_tokens=120,
+                max_tokens=256,
             )
-            cleaned = (resp.choices[0].message.content or "").strip().strip('"').strip("'")
-            if cleaned and not any("\u0900" <= c <= "\u097f" for c in cleaned):
-                return cleaned
+            choice = resp.choices[0]
+            if getattr(choice, "finish_reason", None) == "length":
+                logger.warning("[BHASHINI ASR] LLM Hinglish normalization truncated (finish_reason=length); using offline fallback")
+            else:
+                cleaned = (choice.message.content or "").strip().strip('"').strip("'")
+                if cleaned and not any("\u0900" <= c <= "\u097f" for c in cleaned):
+                    return cleaned
     except Exception as e:
         logger.warning(f"[BHASHINI ASR] LLM Hinglish normalization failed (using offline fallback): {e}")
 
@@ -628,31 +682,46 @@ def transcribe_bhashini_asr(
     }
 
     raw_text = ""
+    asr_error = None
     try:
         resp = requests.post(BHASHINI_URL, headers=BHASHINI_HEADERS, json=payload, timeout=timeout)
         if resp.status_code == 200:
-            data = resp.json()
-            raw = (
-                data.get("pipelineResponse", [{}])[0]
-                .get("output", [{}])[0]
-                .get("source", "")
-            )
-            raw_text = str(raw or "").strip()
+            try:
+                data = resp.json()
+                raw = (
+                    data.get("pipelineResponse", [{}])[0]
+                    .get("output", [{}])[0]
+                    .get("source", "")
+                )
+                raw_text = str(raw or "").strip()
+            except Exception as parse_err:
+                asr_error = "BHASHINI_INVALID_RESPONSE"
+                logger.error(f"[BHASHINI ASR] serviceId={service_id} invalid JSON response: {parse_err}")
         else:
+            asr_error = f"BHASHINI_HTTP_{resp.status_code}"
             logger.error(f"[BHASHINI ASR] serviceId={service_id} HTTP {resp.status_code}: {resp.text[:300]}")
+    except requests.exceptions.Timeout:
+        asr_error = "BHASHINI_TIMEOUT"
+        logger.error(f"[BHASHINI ASR] serviceId={service_id} request timed out after {timeout}s")
     except Exception as e:
+        asr_error = "BHASHINI_REQUEST_FAILED"
         logger.error(f"[BHASHINI ASR] serviceId={service_id} request failed: {e}")
 
-    text = _normalize_asr_to_hinglish(raw_text) if hinglish_output else raw_text
+    text = _normalize_asr_to_hinglish(raw_text) if (hinglish_output and not asr_error) else raw_text
     detected_lang = detect_language(text).get("lang", "en") if text else "en"
     logger.info(
-        f"[BHASHINI ASR] serviceId={service_id} src={src_lang} raw='{raw_text}' -> hinglish='{text}' (detected_lang={detected_lang})"
+        f"[BHASHINI ASR] serviceId={service_id} src={src_lang} raw_len={len(raw_text)} norm_len={len(text)} detected_lang={detected_lang} err={asr_error}"
     )
-    return {
+    if bool(cfg.get("debug_log_transcript", False)) and not asr_error:
+        logger.debug(f"[BHASHINI ASR DEBUG] raw='{raw_text}' -> hinglish='{text}'")
+    result = {
         "text": text,
         "lang": detected_lang,
         "service_id": service_id,
     }
+    if asr_error:
+        result["error"] = asr_error
+    return result
 
 
 def transcribe_preroll_audio(wav_bytes: bytes) -> str:

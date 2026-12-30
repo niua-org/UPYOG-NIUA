@@ -278,6 +278,62 @@ class TestChatBargeInBackend(unittest.TestCase):
         self.assertTrue(audio_events[-1]["is_last"])
         self.assertEqual(lines[-1].get("event"), "done")
 
+    def test_tts_endpoint_rejects_oversized_text_and_enforces_rate_limit(self):
+        """Verifies /tts enforces configured max_chars (413) and rate limiting (429)."""
+        import routes.chat_routes as cr
+        cr._ENDPOINT_RATE_LIMITER._buckets.clear()
+        client = app.test_client()
+        with patch.dict(os.environ, {"TTS_MAX_CHARS": "50"}):
+            r_big = client.post("/tts", json={"text": "x" * 60, "lang": "en", "session_id": "s_tts_cap"})
+            self.assertEqual(r_big.status_code, 413)
+            self.assertEqual(r_big.get_json().get("error"), "TEXT_TOO_LONG")
+
+        with patch.dict(os.environ, {"TTS_RATE_LIMIT_PER_MIN": "1"}), \
+             patch("services.voice_service.text_to_speech", return_value="OK_B64"):
+            self.assertEqual(client.post("/tts", json={"text": "hi", "lang": "en", "session_id": "s_tts_rl"}).status_code, 200)
+            r_rl = client.post("/tts", json={"text": "hi", "lang": "en", "session_id": "s_tts_rl"})
+            self.assertEqual(r_rl.status_code, 429)
+            self.assertEqual(r_rl.get_json().get("error"), "RATE_LIMIT_EXCEEDED")
+
+    def test_tts_stream_emits_partial_and_error_on_chunk_failures(self):
+        """Verifies NDJSON stream emits partial event on partial failure and error event when all chunks fail."""
+        import json
+        import routes.chat_routes as cr
+        cr._ENDPOINT_RATE_LIMITER._buckets.clear()
+        client = app.test_client()
+
+        with patch("services.voice_service.text_to_speech", side_effect=["CHUNK_1", None]):
+            r_part = client.post(
+                "/tts",
+                json={
+                    "text": "First long sentence for testing. Second long sentence for testing.",
+                    "lang": "en",
+                    "session_id": "s_part",
+                    "stream": True,
+                },
+            )
+            self.assertEqual(r_part.status_code, 200)
+            events = [json.loads(line) for line in r_part.get_data(as_text=True).strip().splitlines() if line.strip()]
+            self.assertEqual(events[0]["audio_base64"], "CHUNK_1")
+            self.assertEqual(events[-2]["event"], "partial")
+            self.assertEqual(events[-2]["failed_chunks"], 1)
+            self.assertEqual(events[-1]["event"], "done")
+
+        with patch("services.voice_service.text_to_speech", side_effect=[None, None]):
+            r_err = client.post(
+                "/tts",
+                json={
+                    "text": "First long sentence for testing. Second long sentence for testing.",
+                    "lang": "en",
+                    "session_id": "s_allfail",
+                    "stream": True,
+                },
+            )
+            self.assertEqual(r_err.status_code, 200)
+            events = [json.loads(line) for line in r_err.get_data(as_text=True).strip().splitlines() if line.strip()]
+            self.assertEqual(events[-1]["event"], "error")
+            self.assertEqual(events[-1]["error"], "TTS_FAILED")
+
 
 class TestFrontendAudioEngineNode(unittest.TestCase):
     """Tests AudioQueue, BargeInController, and pre-roll helpers in Node.js."""

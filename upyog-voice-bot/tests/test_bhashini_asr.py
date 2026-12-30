@@ -1,5 +1,11 @@
+"""
+Unit tests for single-model multilingual Bhashini ASR, Hinglish normalization, and /asr endpoint guards.
+"""
+
 import base64
+import io
 import os
+import subprocess
 import sys
 import unittest
 from unittest.mock import MagicMock, patch
@@ -9,10 +15,14 @@ if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
 from app import app
-from services.voice_service import transcribe_bhashini_asr
+from services.voice_service import transcribe_bhashini_asr, _normalize_asr_to_hinglish
+
+
+_VALID_TEST_WAV = b"RIFF\x00\x00\x00\x00WAVEfmt " + b"\x00" * 200
 
 
 class TestBhashiniSingleMultilingualAsr(unittest.TestCase):
+    """Tests single-model Bhashini ASR, LLM Hinglish normalization, and /asr endpoint security."""
 
     def _mock_bhashini_resp(self, text: str):
         resp = MagicMock()
@@ -23,6 +33,7 @@ class TestBhashiniSingleMultilingualAsr(unittest.TestCase):
         return resp
 
     def test_single_model_english_output(self):
+        """Verifies English utterances are transcribed by the single multilingual ASR model."""
         fake_wav = b"RIFF" + b"\x00" * 200
         with patch("services.voice_service.requests.post", return_value=self._mock_bhashini_resp("what is upyog")) as mock_post:
             res = transcribe_bhashini_asr(fake_wav)
@@ -35,6 +46,7 @@ class TestBhashiniSingleMultilingualAsr(unittest.TestCase):
             self.assertEqual(res["lang"], "en")
 
     def test_single_model_hindi_converted_to_hinglish_output(self):
+        """Verifies Devanagari Hindi ASR output falls back to offline Romanized Hinglish when LLM is off."""
         fake_wav = b"RIFF" + b"\x00" * 200
         with patch("services.voice_service.requests.post", return_value=self._mock_bhashini_resp("मेरा पानी का बिल बताओ")) as mock_post, \
              patch("services.llm_client.get_llm_client", return_value=MagicMock(is_configured=MagicMock(return_value=False))):
@@ -45,6 +57,7 @@ class TestBhashiniSingleMultilingualAsr(unittest.TestCase):
             self.assertEqual(res["lang"], "hi")
 
     def test_single_model_devanagari_english_restored_via_llm_normalizer(self):
+        """Verifies phonetic Devanagari English phrases are restored cleanly via LLM normalization."""
         fake_wav = b"RIFF" + b"\x00" * 200
         mock_llm_resp = MagicMock()
         mock_llm_resp.choices = [MagicMock(message=MagicMock(content="What is the purpose of UPYOG"))]
@@ -59,6 +72,7 @@ class TestBhashiniSingleMultilingualAsr(unittest.TestCase):
             self.assertEqual(res["lang"], "en")
 
     def test_single_model_hinglish_output(self):
+        """Verifies mixed Hindi/English Hinglish output preserves Roman script and Hindi language detection."""
         fake_wav = b"RIFF" + b"\x00" * 200
         with patch("services.voice_service.requests.post", return_value=self._mock_bhashini_resp("mera property tax status batao")) as mock_post:
             res = transcribe_bhashini_asr(fake_wav)
@@ -67,8 +81,9 @@ class TestBhashiniSingleMultilingualAsr(unittest.TestCase):
             self.assertEqual(res["lang"], "hi")
 
     def test_asr_endpoint_returns_transcript_and_lang(self):
+        """Verifies /asr accepts valid WAV base64 and returns transcript, detected lang, and latency."""
         client = app.test_client()
-        wav_b64 = base64.b64encode(b"RIFF" + b"\x00" * 200).decode("utf-8")
+        wav_b64 = base64.b64encode(_VALID_TEST_WAV).decode("utf-8")
         mock_res = {
             "text": "mera property tax status batao",
             "lang": "hi",
@@ -84,6 +99,7 @@ class TestBhashiniSingleMultilingualAsr(unittest.TestCase):
             mock_asr.assert_called_once()
 
     def test_static_routes_injects_bhashini_asr_flag_and_no_lang_toggle(self):
+        """Verifies bundled index injects BHASHINI_ASR_ENABLED and hides the legacy language toggle."""
         import routes.static_routes as sr
         sr._cached_bundled_html = None
         sr._cached_bundled_sig = None
@@ -92,6 +108,204 @@ class TestBhashiniSingleMultilingualAsr(unittest.TestCase):
             self.assertIn("window.BHASHINI_ASR_ENABLED = true;", html)
             self.assertIn("BhashiniAsrRecorder", html)
             self.assertNotIn('id="lang-toggle"', html)
+
+    def test_asr_endpoint_disabled_returns_403(self):
+        """Verifies /asr rejects requests with HTTP 403 when bhashini_asr.enabled is False."""
+        client = app.test_client()
+        wav_b64 = base64.b64encode(_VALID_TEST_WAV).decode("utf-8")
+        with patch("services.voice_service._get_bhashini_asr_config", return_value={"enabled": False}):
+            resp = client.post("/asr", json={"audio_wav_base64": wav_b64, "session_id": "s_disabled"})
+        self.assertEqual(resp.status_code, 403)
+        self.assertEqual(resp.get_json().get("error"), "ASR_DISABLED")
+
+    def test_asr_endpoint_validates_payload_limits_and_types(self):
+        """Verifies /asr returns HTTP 400 for non-object JSON, bad field types, bad WAV, and oversized payloads."""
+        client = app.test_client()
+        # Non-object JSON body
+        resp_arr = client.post("/asr", data="[1, 2]", content_type="application/json")
+        self.assertEqual(resp_arr.status_code, 400)
+        # Non-string field type
+        resp_type = client.post("/asr", json={"audio_wav_base64": 12345, "session_id": "s_bad"})
+        self.assertEqual(resp_type.status_code, 400)
+        # Non-WAV payload
+        bad_wav_b64 = base64.b64encode(b"NOT_A_WAV_FILE_" + b"\x00" * 100).decode("utf-8")
+        resp_wav = client.post("/asr", json={"audio_wav_base64": bad_wav_b64, "session_id": "s_badwav"})
+        self.assertEqual(resp_wav.status_code, 400)
+        # Oversized JSON base64 payload (> custom limit)
+        big_b64 = base64.b64encode(_VALID_TEST_WAV + b"\x00" * 2048).decode("utf-8")
+        with patch.dict(os.environ, {"ASR_MAX_WAV_BYTES": "1024"}):
+            resp_big = client.post("/asr", json={"audio_wav_base64": big_b64, "session_id": "s_big"})
+            self.assertEqual(resp_big.status_code, 400)
+            # Oversized multipart upload
+            resp_mp = client.post(
+                "/asr",
+                data={"session_id": "s_mp", "audio": (io.BytesIO(_VALID_TEST_WAV + b"\x00" * 2048), "rec.wav")},
+                content_type="multipart/form-data",
+            )
+            self.assertEqual(resp_mp.status_code, 400)
+
+    def test_asr_endpoint_rate_limited_returns_429(self):
+        """Verifies /asr returns HTTP 429 once per-session/IP rate limit is exceeded."""
+        import routes.chat_routes as cr
+        cr._ENDPOINT_RATE_LIMITER._buckets.clear()
+        client = app.test_client()
+        wav_b64 = base64.b64encode(_VALID_TEST_WAV).decode("utf-8")
+        with patch.dict(os.environ, {"ASR_RATE_LIMIT_PER_MIN": "2"}), \
+             patch("services.voice_service.transcribe_bhashini_asr", return_value={"text": "ok", "lang": "en", "service_id": "s"}):
+            self.assertEqual(client.post("/asr", json={"audio_wav_base64": wav_b64, "session_id": "s_rl"}).status_code, 200)
+            self.assertEqual(client.post("/asr", json={"audio_wav_base64": wav_b64, "session_id": "s_rl"}).status_code, 200)
+            r3 = client.post("/asr", json={"audio_wav_base64": wav_b64, "session_id": "s_rl"})
+            self.assertEqual(r3.status_code, 429)
+            self.assertEqual(r3.get_json().get("error"), "RATE_LIMIT_EXCEEDED")
+
+    def test_asr_endpoint_upstream_error_returns_502_while_silence_returns_200(self):
+        """Verifies /asr returns 502 on Bhashini upstream error and 200 on genuine empty silence."""
+        client = app.test_client()
+        wav_b64 = base64.b64encode(_VALID_TEST_WAV).decode("utf-8")
+        err_resp = MagicMock(status_code=503, text="Service Unavailable")
+        with patch("services.voice_service.requests.post", return_value=err_resp):
+            r_err = client.post("/asr", json={"audio_wav_base64": wav_b64, "session_id": "s_err502"})
+        self.assertEqual(r_err.status_code, 502)
+        self.assertEqual(r_err.get_json().get("error"), "BHASHINI_HTTP_503")
+
+        with patch("services.voice_service.requests.post", return_value=self._mock_bhashini_resp("")):
+            r_sil = client.post("/asr", json={"audio_wav_base64": wav_b64, "session_id": "s_silence"})
+        self.assertEqual(r_sil.status_code, 200)
+        self.assertEqual(r_sil.get_json().get("text"), "")
+        self.assertNotIn("error", r_sil.get_json())
+
+    def test_asr_normalizer_truncated_length_falls_back_offline(self):
+        """Verifies _normalize_asr_to_hinglish falls back offline when LLM finish_reason=='length'."""
+        mock_choice = MagicMock(finish_reason="length", message=MagicMock(content="Mera paani"))
+        mock_resp = MagicMock(choices=[mock_choice])
+        mock_client = MagicMock(is_configured=MagicMock(return_value=True))
+        mock_client.create_completion.return_value = mock_resp
+
+        with patch("services.llm_client.get_llm_client", return_value=mock_client):
+            out = _normalize_asr_to_hinglish("मेरा पानी का बिल बताओ")
+        self.assertIn("batao", out.lower())
+        self.assertFalse(any("\u0900" <= c <= "\u097f" for c in out))
+
+    def test_bhashini_asr_recorder_node_checks(self):
+        """Verifies BhashiniAsrRecorder zero-gain node, start/stop race token, and seeded/short speech gating."""
+        script = r"""
+const assert = require('assert');
+global.VAD_WORKLET_CODE = 'class UpyogVadProcessor {}';
+const { BhashiniAsrRecorder } = require('./assets/audio-asr.js');
+
+(async () => {
+  // 1. start() cancelled by stop() while awaiting getUserMedia releases tracks cleanly
+  let stoppedTrack = false;
+  let resolveGum;
+  const mockMediaDevices = {
+    getUserMedia: () => new Promise((res) => { resolveGum = res; })
+  };
+  global.window = {};
+  Object.defineProperty(global, 'navigator', {
+    value: { mediaDevices: mockMediaDevices },
+    configurable: true
+  });
+  const recRace = new BhashiniAsrRecorder();
+  const startPromise = recRace.start();
+  recRace.stop();
+  resolveGum({ getTracks: () => [{ stop: () => { stoppedTrack = true; } }] });
+  const started = await startPromise;
+  assert.strictEqual(started, false);
+  assert.strictEqual(stoppedTrack, true);
+
+  // 2. Worklet connects via zero-gain GainNode to destination, disconnected on stop()
+  let gainConnectedToDest = false;
+  let gainDisconnected = false;
+  global.Blob = function() {};
+  global.URL = { createObjectURL: () => 'blob:w', revokeObjectURL: () => {} };
+  global.AudioWorkletNode = class {
+    constructor() { this.port = { onmessage: null }; }
+    connect(n) { this._to = n; }
+    disconnect() {}
+  };
+  global.window.AudioContext = class {
+    constructor() {
+      this.state = 'running';
+      this.destination = { _isDest: true };
+      this.audioWorklet = { addModule: async () => {} };
+    }
+    createMediaStreamSource() { return { connect: () => {}, disconnect: () => {} }; }
+    createGain() {
+      return {
+        gain: { value: 1 },
+        connect: (d) => { if (d && d._isDest) gainConnectedToDest = true; },
+        disconnect: () => { gainDisconnected = true; }
+      };
+    }
+    close() {}
+  };
+  mockMediaDevices.getUserMedia = async () => ({ getTracks: () => [{ stop: () => {} }] });
+  const recOk = new BhashiniAsrRecorder();
+  const ok = await recOk.start();
+  assert.strictEqual(ok, true);
+  assert.strictEqual(gainConnectedToDest, true);
+  assert.strictEqual(recOk._muteGainNode.gain.value, 0);
+  recOk.stop();
+  assert.strictEqual(gainDisconnected, true);
+
+  // 3. Seeded pre-roll + genuine short yes/no are flushed, while single-frame click is dropped
+  let fakeNow = 1000;
+  Object.defineProperty(global, 'performance', {
+    value: { now: () => fakeNow },
+    configurable: true
+  });
+  let flushCount = 0;
+  const recGate = new BhashiniAsrRecorder({ minSpeechMs: 250, silenceTimeoutMs: 100, speechRmsThreshold: 0.02 });
+  recGate._active = true;
+  recGate._flushUtterance = () => {
+    flushCount++;
+    recGate._utteranceFrames = [];
+    recGate._speechStartedAt = 0;
+    recGate._lastSpeechAt = 0;
+    recGate._hasSeededAudio = false;
+    recGate._voicedMs = 0;
+    recGate._voicedFrameCount = 0;
+  };
+
+  // Seeded utterance followed only by silence must flush
+  recGate._hasSeededAudio = true;
+  recGate._speechStartedAt = fakeNow;
+  recGate._lastSpeechAt = fakeNow;
+  recGate._voicedMs = 1500;
+  recGate._voicedFrameCount = 46;
+  recGate._utteranceFrames = [new Float32Array(2000)];
+  fakeNow += 150;
+  recGate._handleFrame(new Float32Array(512), 0.001);
+  assert.strictEqual(flushCount, 1);
+
+  // Short genuine "yes" (4 voiced frames = 128ms) must flush
+  for (let i = 0; i < 4; i++) {
+    fakeNow += 32;
+    recGate._handleFrame(new Float32Array(512), 0.08);
+  }
+  fakeNow += 150;
+  recGate._handleFrame(new Float32Array(512), 0.001);
+  assert.strictEqual(flushCount, 2);
+
+  // Single-frame click (32ms) must be dropped
+  fakeNow += 32;
+  recGate._handleFrame(new Float32Array(512), 0.08);
+  fakeNow += 150;
+  recGate._handleFrame(new Float32Array(512), 0.001);
+  assert.strictEqual(flushCount, 2);
+
+  console.log('ASR_NODE_OK');
+})();
+"""
+        proc = subprocess.run(
+            ["node", "-e", script],
+            cwd=PROJECT_ROOT,
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )
+        self.assertEqual(proc.returncode, 0, f"Node ASR test failed:\nSTDOUT: {proc.stdout}\nSTDERR: {proc.stderr}")
+        self.assertIn("ASR_NODE_OK", proc.stdout)
 
 
 if __name__ == "__main__":

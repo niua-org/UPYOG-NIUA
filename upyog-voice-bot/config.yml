@@ -27,6 +27,17 @@ bhashini_asr:
   timeout_sec: 15
   hinglish_output: true
   post_processors: ["itn", "transliteration"]
+  rate_limit_per_min: 30
+  max_wav_bytes: 655360
+  debug_log_transcript: false
+
+# ============================================================
+# TTS Limits, Rate Limiting & Worker Pool Configuration
+# ============================================================
+tts:
+  max_chars: 8000
+  rate_limit_per_min: 60
+  max_concurrent_workers: 6
 
 # ============================================================
 # System Messages & Intent Responses Configuration

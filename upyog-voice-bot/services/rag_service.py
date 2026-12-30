@@ -265,6 +265,7 @@ def get_rag_response(query: str, history: list, lang: str, search_lang: str = No
 
     # Step 1: Try FAISS for supporting context
     context = ""
+    contextual_query = ""
     if is_stop_requested(session_id):
         logger.info(f"[RAG] Stop requested for session={session_id} before FAISS/contextualization")
         return ""
@@ -352,7 +353,7 @@ Keep the answer accurate, professional, and helpful.
     messages = [{"role": "system", "content": system}]
     messages.extend(history_messages)
     user_msg_content = query
-    if 'contextual_query' in locals() and contextual_query and contextual_query.strip().lower() != query.strip().lower():
+    if contextual_query and contextual_query.strip().lower() != query.strip().lower():
         user_msg_content = f"{query}\n[Clarified Query: {contextual_query}]"
     messages.append({"role": "user", "content": user_msg_content})
 
@@ -494,10 +495,14 @@ def retrieve_document_stream(query: str, user_lang: str, history: list, phone_an
             qdrant_summary_str=qdrant_summary_str
         )
 
+        user_msg_content = query
+        if contextual_query and contextual_query.strip().lower() != query.strip().lower():
+            user_msg_content = f"{query}\n[Clarified Query: {contextual_query}]"
+
         messages = [
             {"role": "system", "content": system_instr},
             *history[-15:],
-            {"role": "user", "content": query}
+            {"role": "user", "content": user_msg_content}
         ]
 
         try:

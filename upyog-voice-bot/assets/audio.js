@@ -278,6 +278,25 @@ function getSelectedSpeechLang() {
 }
 
 /**
+ * Returns a localized audio/ASR status or error string from AUDIO_UI_MESSAGES.
+ *
+ * @param {string} key - Message key in AUDIO_UI_MESSAGES.
+ * @param {string|null} [langOverride=null] - Optional language code ("hi" or "en").
+ * @returns {string} Localized message string.
+ */
+function getLocalizedAudioMessage(key, langOverride = null) {
+  const selected = getSelectedSpeechLang();
+  const detected = (typeof lastDetectedLang !== 'undefined' && lastDetectedLang === 'hi') ? 'hi' : 'en';
+  const lang = langOverride || (selected === 'hi' || (isBhashiniAsrEnabled() && detected === 'hi') ? 'hi' : 'en');
+  if (typeof AUDIO_UI_MESSAGES !== 'undefined') {
+    const table = AUDIO_UI_MESSAGES[lang] || AUDIO_UI_MESSAGES.en;
+    if (table && table[key]) return table[key];
+    if (AUDIO_UI_MESSAGES.en && AUDIO_UI_MESSAGES.en[key]) return AUDIO_UI_MESSAGES.en[key];
+  }
+  return '';
+}
+
+/**
  * Increments recognitionGen, clears any pending restart timer, and aborts the
  * active Web Speech API or BhashiniAsrRecorder instance so stale callbacks cannot fire.
  *
@@ -413,7 +432,58 @@ function createRecognition(lang) {
  */
 function createAndStartRecognition(options = {}) {
   const seedAudio = (options && options.seedAudio) ? options.seedAudio : null;
-  if (isBhashiniAsrEnabled() && typeof BhashiniAsrRecorder !== 'undefined') {
+  const forceWebSpeech = Boolean(options && options.forceWebSpeech);
+
+  const handleAsrFatalOrFallback = (err) => {
+    const name = (err && err.name) ? String(err.name) : '';
+    const code = (err && err.code) ? String(err.code) : '';
+    const isMicHardwareOrPermErr = (
+      name === 'NotAllowedError' ||
+      name === 'NotFoundError' ||
+      name === 'NotReadableError' ||
+      name === 'OverconstrainedError' ||
+      name === 'SecurityError' ||
+      code === 'audio-capture'
+    );
+
+    clearInterimDisplay();
+    if (bhashiniAsrRecorder) {
+      try { bhashiniAsrRecorder.stop(); } catch (e) { }
+    }
+
+    if (isMicHardwareOrPermErr) {
+      sessionActive = false;
+      updateSessionBtnIcon(false);
+      setState(States.IDLE);
+      if (typeof addBotMessage === 'function') {
+        addBotMessage(getLocalizedAudioMessage('micPermissionError') || 'Microphone access was denied or is unavailable. Please check your browser microphone permissions.', 'error', null, null, null);
+      }
+      return;
+    }
+
+    const hasWebSpeech = (typeof window !== 'undefined') && Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
+    const shouldFallbackToWebSpeech = hasWebSpeech && code !== 'RATE_LIMIT_EXCEEDED';
+    if (shouldFallbackToWebSpeech && sessionActive) {
+      console.warn('[BHASHINI ASR] Falling back to Web Speech recognizer:', code || name || (err && err.message));
+      if (typeof showToast === 'function') {
+        const toastMsg = getLocalizedAudioMessage('asrUnavailableFallback');
+        if (toastMsg) showToast(toastMsg);
+      }
+      createAndStartRecognition({ forceWebSpeech: true });
+      return;
+    }
+
+    sessionActive = false;
+    updateSessionBtnIcon(false);
+    setState(States.IDLE);
+    const msgKey = (code === 'AUDIO_CAPTURE_UNSUPPORTED') ? 'micPermissionError' : 'asrFailedError';
+    const fallbackText = getLocalizedAudioMessage(msgKey) || 'Could not transcribe your voice right now. Please try speaking again or type your message.';
+    if (typeof addBotMessage === 'function') {
+      addBotMessage(fallbackText, 'error', null, null, null);
+    }
+  };
+
+  if (!forceWebSpeech && isBhashiniAsrEnabled() && typeof BhashiniAsrRecorder !== 'undefined') {
     if (bhashiniAsrRecorder) {
       try { bhashiniAsrRecorder.stop(); } catch (e) { }
     }
@@ -425,14 +495,14 @@ function createAndStartRecognition(options = {}) {
         clearSessionInactivityTimer();
         const interimText = document.getElementById('speech-preview-text');
         const interimDisplay = document.getElementById('speech-preview');
-        if (interimText) interimText.innerText = 'Listening...';
+        if (interimText) interimText.innerText = getLocalizedAudioMessage('listening') || 'Listening...';
         if (interimDisplay) interimDisplay.classList.add('show');
       },
       onTranscribing: () => {
         if (myGen !== recognitionGen) return;
         const interimText = document.getElementById('speech-preview-text');
         const interimDisplay = document.getElementById('speech-preview');
-        if (interimText) interimText.innerText = 'Transcribing...';
+        if (interimText) interimText.innerText = getLocalizedAudioMessage('transcribing') || 'Transcribing...';
         if (interimDisplay) interimDisplay.classList.add('show');
       },
       onTranscript: (text) => {
@@ -452,18 +522,13 @@ function createAndStartRecognition(options = {}) {
       },
       onError: (err) => {
         if (myGen !== recognitionGen) return;
-        const name = err && err.name ? err.name : '';
-        if (name === 'NotAllowedError' || name === 'NotFoundError' || name === 'NotReadableError') {
-          sessionActive = false;
-          updateSessionBtnIcon(false);
-          setState(States.IDLE);
-          if (typeof addBotMessage === 'function') {
-            addBotMessage('Microphone access was denied or is unavailable. Please check your browser microphone permissions.', 'error', null, null, null);
-          }
-        }
+        handleAsrFatalOrFallback(err);
       }
     });
-    bhashiniAsrRecorder.start(seedAudio);
+    Promise.resolve(bhashiniAsrRecorder.start(seedAudio)).catch((err) => {
+      if (myGen !== recognitionGen) return;
+      handleAsrFatalOrFallback(err);
+    });
     return;
   }
 
@@ -1157,6 +1222,7 @@ if (typeof window !== 'undefined') {
   window.beginStreamingAudioPlayback = beginStreamingAudioPlayback;
   window.pushStreamingAudioChunk = pushStreamingAudioChunk;
   window.endStreamingAudioPlayback = endStreamingAudioPlayback;
+  window.getLocalizedAudioMessage = getLocalizedAudioMessage;
 }
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = require('./audio-barge-in.js');

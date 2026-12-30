@@ -29,14 +29,19 @@ class BhashiniAsrRecorder {
     this._audioCtx = null;
     this._sourceNode = null;
     this._workletNode = null;
+    this._muteGainNode = null;
     this._workletBlobUrl = null;
     this._fetchAbort = null;
+    this._startGen = 0;
 
     this._preBuffer = [];
     this._maxPreFrames = 12; // ~384ms at 512 samples / 16kHz
     this._utteranceFrames = [];
     this._speechStartedAt = 0;
     this._lastSpeechAt = 0;
+    this._voicedMs = 0;
+    this._voicedFrameCount = 0;
+    this._hasSeededAudio = false;
     this._noiseFloor = 0.006;
   }
 
@@ -58,12 +63,10 @@ class BhashiniAsrRecorder {
    * @returns {Promise<void>}
    */
   async start(seedSamples = null) {
-    if (this._active) return;
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      throw new Error('getUserMedia is not supported in this browser');
-    }
+    if (this._active) return false;
 
     this._active = true;
+    const startGen = this._startGen;
     this._transcribing = false;
     this._preBuffer = [];
     if (seedSamples && seedSamples.length >= 512) {
@@ -71,17 +74,64 @@ class BhashiniAsrRecorder {
       this._utteranceFrames = [new Float32Array(seedSamples)];
       this._speechStartedAt = now;
       this._lastSpeechAt = now;
+      this._hasSeededAudio = true;
+      this._voicedMs = (seedSamples.length / this.sampleRate) * 1000;
+      this._voicedFrameCount = Math.max(1, Math.round(seedSamples.length / 512));
       console.info(`[BHASHINI ASR] Seeded utterance with ${seedSamples.length} pre-roll samples (${(seedSamples.length / this.sampleRate).toFixed(2)}s)`);
       if (typeof this.onSpeechStart === 'function') this.onSpeechStart();
     } else {
       this._utteranceFrames = [];
       this._speechStartedAt = 0;
       this._lastSpeechAt = 0;
+      this._hasSeededAudio = false;
+      this._voicedMs = 0;
+      this._voicedFrameCount = 0;
     }
+
+    let acquiredStream = null;
+    let acquiredCtx = null;
+    let acquiredSource = null;
+    let acquiredWorklet = null;
+    let acquiredGain = null;
+    let acquiredBlobUrl = null;
+
+    const releaseAcquired = () => {
+      if (acquiredWorklet) {
+        try { acquiredWorklet.port.onmessage = null; } catch (e) { }
+        try { acquiredWorklet.disconnect(); } catch (e) { }
+        acquiredWorklet = null;
+      }
+      if (acquiredGain) {
+        try { acquiredGain.disconnect(); } catch (e) { }
+        acquiredGain = null;
+      }
+      if (acquiredSource) {
+        try { acquiredSource.disconnect(); } catch (e) { }
+        acquiredSource = null;
+      }
+      if (acquiredBlobUrl) {
+        try { URL.revokeObjectURL(acquiredBlobUrl); } catch (e) { }
+        acquiredBlobUrl = null;
+      }
+      if (acquiredCtx) {
+        try { acquiredCtx.close(); } catch (e) { }
+        acquiredCtx = null;
+      }
+      if (acquiredStream) {
+        try { acquiredStream.getTracks().forEach(t => t.stop()); } catch (e) { }
+        acquiredStream = null;
+      }
+    };
 
     console.info('[BHASHINI ASR] Starting browser 16kHz mic capture (no Web Speech API)');
     try {
-      this._mediaStream = await navigator.mediaDevices.getUserMedia({
+      if (typeof navigator === 'undefined' || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        const unsupErr = new Error('getUserMedia is not supported in this browser');
+        unsupErr.code = 'AUDIO_CAPTURE_UNSUPPORTED';
+        throw unsupErr;
+      }
+
+      acquiredStream = await navigator.mediaDevices.getUserMedia({
         audio: {
           echoCancellation: true,
           noiseSuppression: true,
@@ -90,36 +140,81 @@ class BhashiniAsrRecorder {
           sampleRate: this.sampleRate
         }
       });
-
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      this._audioCtx = new AudioCtx({ sampleRate: this.sampleRate });
-      if (this._audioCtx.state === 'suspended') {
-        await this._audioCtx.resume();
+      if (this._startGen !== startGen || !this._active) {
+        releaseAcquired();
+        return false;
       }
-      this._sourceNode = this._audioCtx.createMediaStreamSource(this._mediaStream);
+      this._mediaStream = acquiredStream;
 
-      if (this._audioCtx.audioWorklet && typeof VAD_WORKLET_CODE !== 'undefined') {
+      const AudioCtx = (typeof window !== 'undefined') ? (window.AudioContext || window.webkitAudioContext) : null;
+      if (!AudioCtx) {
+        const ctxErr = new Error('AudioContext is not supported in this browser');
+        ctxErr.code = 'AUDIOCONTEXT_UNSUPPORTED';
+        throw ctxErr;
+      }
+      try {
+        acquiredCtx = new AudioCtx({ sampleRate: this.sampleRate });
+      } catch (rateErr) {
+        console.warn(`[BHASHINI ASR] AudioContext({sampleRate:${this.sampleRate}}) unsupported, falling back to default rate:`, rateErr);
+        acquiredCtx = new AudioCtx();
+      }
+      this._audioCtx = acquiredCtx;
+
+      if (acquiredCtx.state === 'suspended') {
+        await acquiredCtx.resume();
+        if (this._startGen !== startGen || !this._active) {
+          releaseAcquired();
+          return false;
+        }
+      }
+
+      acquiredSource = acquiredCtx.createMediaStreamSource(acquiredStream);
+      this._sourceNode = acquiredSource;
+
+      if (acquiredCtx.audioWorklet && typeof VAD_WORKLET_CODE !== 'undefined') {
         const blob = new Blob([VAD_WORKLET_CODE], { type: 'application/javascript' });
-        this._workletBlobUrl = URL.createObjectURL(blob);
-        await this._audioCtx.audioWorklet.addModule(this._workletBlobUrl);
-        this._workletNode = new AudioWorkletNode(this._audioCtx, 'upyog-vad-processor', {
+        acquiredBlobUrl = URL.createObjectURL(blob);
+        this._workletBlobUrl = acquiredBlobUrl;
+        await acquiredCtx.audioWorklet.addModule(acquiredBlobUrl);
+        if (this._startGen !== startGen || !this._active) {
+          releaseAcquired();
+          return false;
+        }
+
+        acquiredWorklet = new AudioWorkletNode(acquiredCtx, 'upyog-vad-processor', {
           processorOptions: { targetSampleRate: this.sampleRate, frameSize: 512 }
         });
-        this._workletNode.port.onmessage = (ev) => {
-          if (!this._active || this._transcribing) return;
+        acquiredWorklet.port.onmessage = (ev) => {
+          if (!this._active || this._transcribing || this._startGen !== startGen) return;
           const data = ev.data;
           if (data && data.frame) {
             this._handleFrame(data.frame, data.rms || 0);
           }
         };
-        this._sourceNode.connect(this._workletNode);
+        // Connect through a zero-gain node to destination so Chromium always pulls AudioWorklet.process()
+        acquiredGain = acquiredCtx.createGain();
+        acquiredGain.gain.value = 0;
+        acquiredSource.connect(acquiredWorklet);
+        acquiredWorklet.connect(acquiredGain);
+        acquiredGain.connect(acquiredCtx.destination);
+
+        this._workletNode = acquiredWorklet;
+        this._muteGainNode = acquiredGain;
+        return true;
       } else {
-        throw new Error('AudioWorklet unavailable for BhashiniAsrRecorder');
+        const workletErr = new Error('AudioWorklet unavailable for BhashiniAsrRecorder');
+        workletErr.code = 'AUDIOWORKLET_UNSUPPORTED';
+        throw workletErr;
       }
     } catch (err) {
-      console.error('[BHASHINI ASR] Failed to start mic capture:', err);
-      this.stop();
-      if (typeof this.onError === 'function') this.onError(err);
+      const wasStoppedExternally = (this._startGen !== startGen);
+      releaseAcquired();
+      if (!wasStoppedExternally) {
+        console.error('[BHASHINI ASR] Failed to start mic capture:', err);
+        this.stop();
+        if (typeof this.onError === 'function') this.onError(err);
+      }
+      return false;
     }
   }
 
@@ -132,6 +227,7 @@ class BhashiniAsrRecorder {
    */
   _handleFrame(frame, rms) {
     const now = performance.now();
+    const frameMs = (frame.length / Math.max(1, this.sampleRate)) * 1000;
     const threshold = Math.max(this.baseThreshold, this._noiseFloor * 2.5);
     const isSpeech = rms > threshold;
 
@@ -146,6 +242,8 @@ class BhashiniAsrRecorder {
       if (isSpeech) {
         this._speechStartedAt = now;
         this._lastSpeechAt = now;
+        this._voicedMs = frameMs;
+        this._voicedFrameCount = 1;
         this._utteranceFrames = [...this._preBuffer];
         this._preBuffer = [];
         console.info(`[BHASHINI ASR] Speech onset detected (rms=${rms.toFixed(4)} > thr=${threshold.toFixed(4)})`);
@@ -157,15 +255,21 @@ class BhashiniAsrRecorder {
     this._utteranceFrames.push(new Float32Array(frame));
     if (isSpeech) {
       this._lastSpeechAt = now;
+      this._voicedMs += frameMs;
+      this._voicedFrameCount += 1;
     }
 
     const silenceMs = now - this._lastSpeechAt;
     const totalMs = now - this._speechStartedAt;
     if (silenceMs >= this.silenceTimeoutMs || totalMs >= this.maxUtteranceMs) {
-      const speechMs = this._lastSpeechAt - this._speechStartedAt;
-      if (speechMs < this.minSpeechMs) {
+      const speechSpanMs = this._lastSpeechAt - this._speechStartedAt;
+      const effectiveSpeechMs = Math.max(speechSpanMs, this._voicedMs);
+      const isShortGenuineSpeech = this._voicedFrameCount >= 3 && this._voicedMs >= 90;
+      if (!this._hasSeededAudio && effectiveSpeechMs < this.minSpeechMs && !isShortGenuineSpeech) {
         this._speechStartedAt = 0;
         this._lastSpeechAt = 0;
+        this._voicedMs = 0;
+        this._voicedFrameCount = 0;
         this._utteranceFrames = [];
         return;
       }
@@ -184,6 +288,9 @@ class BhashiniAsrRecorder {
     this._utteranceFrames = [];
     this._speechStartedAt = 0;
     this._lastSpeechAt = 0;
+    this._hasSeededAudio = false;
+    this._voicedMs = 0;
+    this._voicedFrameCount = 0;
 
     let totalLen = 0;
     for (const f of frames) totalLen += f.length;
@@ -219,14 +326,28 @@ class BhashiniAsrRecorder {
         }),
         signal: this._fetchAbort ? this._fetchAbort.signal : undefined
       });
-      const data = await resp.json();
+      let data = null;
+      try {
+        data = await resp.json();
+      } catch (_) {
+        data = null;
+      }
       this._fetchAbort = null;
       this._transcribing = false;
       if (!this._active) return;
 
+      if (!resp.ok || (data && data.error)) {
+        const asrErr = new Error((data && data.error) ? `ASR error: ${data.error}` : `ASR HTTP ${resp.status}`);
+        asrErr.code = (data && data.error) ? String(data.error) : `ASR_HTTP_${resp.status}`;
+        asrErr.status = resp.status;
+        console.warn(`[BHASHINI ASR] Server/upstream ASR error (${asrErr.code}, HTTP ${resp.status})`);
+        if (typeof this.onError === 'function') this.onError(asrErr);
+        return;
+      }
+
       const text = (data && data.text) ? String(data.text).trim() : '';
       const lang = (data && data.lang) ? String(data.lang) : 'en';
-      console.info(`[BHASHINI ASR] Received transcript: "${text}" (lang=${lang}, asr_ms=${data ? data.asr_ms : 0})`);
+      console.info(`[BHASHINI ASR] Transcript ready (len=${text.length}, lang=${lang}, asr_ms=${data ? data.asr_ms : 0})`);
       if (typeof this.onTranscript === 'function') {
         this.onTranscript(text, lang);
       }
@@ -245,12 +366,16 @@ class BhashiniAsrRecorder {
    * @returns {void}
    */
   stop() {
+    this._startGen++;
     this._active = false;
     this._transcribing = false;
     this._preBuffer = [];
     this._utteranceFrames = [];
     this._speechStartedAt = 0;
     this._lastSpeechAt = 0;
+    this._hasSeededAudio = false;
+    this._voicedMs = 0;
+    this._voicedFrameCount = 0;
 
     if (this._fetchAbort) {
       try { this._fetchAbort.abort(); } catch (e) { }
@@ -260,6 +385,10 @@ class BhashiniAsrRecorder {
       try { this._workletNode.port.onmessage = null; } catch (e) { }
       try { this._workletNode.disconnect(); } catch (e) { }
       this._workletNode = null;
+    }
+    if (this._muteGainNode) {
+      try { this._muteGainNode.disconnect(); } catch (e) { }
+      this._muteGainNode = null;
     }
     if (this._sourceNode) {
       try { this._sourceNode.disconnect(); } catch (e) { }

@@ -55,17 +55,10 @@ function setSpeechLanguage(lang) {
   const targetSpeechLang = getSpeechRecognitionLang(normalized);
   console.info('[UPYOG SPEECH] Selected speech recognition language:', targetSpeechLang);
 
-  // If mic is currently active & listening, restart webkitSpeechRecognition immediately with the new language
-  if (sessionActive && currentState === States.LISTENING && typeof createRecognition === 'function') {
+  // If mic is currently active & listening, restart through createAndStartRecognition() so Bhashini mode & non-WebSpeech browsers are preserved
+  if (sessionActive && currentState === States.LISTENING && typeof createAndStartRecognition === 'function') {
     if (typeof destroyRecognition === 'function') destroyRecognition();
-    const rec = createRecognition(normalized);
-    if (rec) {
-      try {
-        rec.start();
-      } catch (err) {
-        console.warn('[UPYOG SPEECH] Restart after language switch failed:', err);
-      }
-    }
+    createAndStartRecognition();
   } else if (typeof recognition !== 'undefined' && recognition) {
     recognition.lang = targetSpeechLang;
   }
@@ -1512,6 +1505,16 @@ function addBotMessage(text, mode, inputType, options, field, minDate, timingMet
 }
 
 // ============== SEND QUERY ==============
+/**
+ * Sends a user query or document upload to /chat, renders the bot response,
+ * and awaits two-phase streaming TTS playback from /tts.
+ *
+ * @param {string} transcript - User query text (or empty when file_name is provided).
+ * @param {string|null} [file_name=null] - Uploaded document file name, if any.
+ * @param {string|null} [file_data=null] - Base64/data-URL payload of the uploaded document.
+ * @param {string|null} [display_text=null] - Optional user-bubble override text.
+ * @returns {Promise<void>} Resolves when /chat and any streaming TTS playback complete or are cancelled.
+ */
 async function sendQuery(transcript, file_name = null, file_data = null, display_text = null) {
   const activeSessionId = ensureSessionId();
   if ((!String(transcript || '').trim() && !file_name) || !activeSessionId) return;
@@ -1531,6 +1534,11 @@ async function sendQuery(transcript, file_name = null, file_data = null, display
   // One controller owns both requests. A cancelled turn cannot reset its successor.
   const turn = new AbortController();
   currentFetch = turn;
+  /**
+   * Returns true while this turn remains the active request and has not been aborted.
+   *
+   * @returns {boolean}
+   */
   const isCurrent = () => currentFetch === turn && !turn.signal.aborted;
   const thinkStart = performance.now();
 
@@ -1584,6 +1592,12 @@ async function sendQuery(transcript, file_name = null, file_data = null, display
       recognition.lang = getSpeechRecognitionLang();
     }
 
+    /**
+     * Appends Voice synthesis latency to the active bot bubble when debug timing is enabled.
+     *
+     * @param {string|null} ttsSec - Elapsed seconds string (e.g. "0.5").
+     * @returns {void}
+     */
     const _attachVoiceTimingIfDebug = (ttsSec) => {
       if (!isDebugTimingEnabled() || !ttsSec || !window._lastBotBubble) return;
       let metaDiv = window._lastBotBubble.querySelector('.bot-timing-meta');
@@ -1595,6 +1609,11 @@ async function sendQuery(transcript, file_name = null, file_data = null, display
       metaDiv.textContent = metaDiv.textContent ? `${metaDiv.textContent} · Voice: ${ttsSec}s` : `Voice: ${ttsSec}s`;
     };
 
+    /**
+     * Cleans up the thinking indicator and returns the UI to LISTENING (if active) or IDLE.
+     *
+     * @returns {void}
+     */
     const _finishSilentTurn = () => {
       removeThinkingIndicator();
       if (sessionActive) {
@@ -1647,6 +1666,12 @@ async function sendQuery(transcript, file_name = null, file_data = null, display
       let stoppedByServer = false;
       let chunkCount = 0;
 
+      /**
+       * Parses a single NDJSON event line from the /tts stream and routes audio chunks or errors.
+       *
+       * @param {string} rawLine - Single newline-delimited JSON line.
+       * @returns {void}
+       */
       const handleStreamLine = (rawLine) => {
         if (!isCurrent()) return;
         const trimmed = rawLine.trim();
@@ -1662,6 +1687,14 @@ async function sendQuery(transcript, file_name = null, file_data = null, display
           stoppedByServer = true;
           return;
         }
+        if (msg.event === 'partial') {
+          console.warn(`[UPYOG TTS] Partial synthesis: emitted=${msg.emitted_chunks}, failed=${msg.failed_chunks}`);
+          const partialMsg = (typeof getLocalizedAudioMessage === 'function')
+            ? getLocalizedAudioMessage('partialVoiceNotice', langCode === 'hi' ? 'hi' : 'en')
+            : '';
+          if (partialMsg && typeof showToast === 'function') showToast(partialMsg);
+          return;
+        }
         if (msg.event === 'done') {
           const totalSec = msg.tts_ms != null ? (msg.tts_ms / 1000).toFixed(1) : ((performance.now() - ttsStart) / 1000).toFixed(1);
           console.info(`[UPYOG TTS] Stream completed in ${totalSec}s (chunks=${msg.total_chunks ?? chunkCount})`);
@@ -1669,6 +1702,12 @@ async function sendQuery(transcript, file_name = null, file_data = null, display
         }
         if (msg.event === 'error') {
           console.warn('[UPYOG TTS] Stream reported error:', msg.error);
+          if (chunkCount === 0) {
+            const errNotice = (typeof getLocalizedAudioMessage === 'function')
+              ? getLocalizedAudioMessage('ttsFailedNotice', langCode === 'hi' ? 'hi' : 'en')
+              : '';
+            if (errNotice && typeof showToast === 'function') showToast(errNotice);
+          }
           return;
         }
         if (msg.audio_base64) {
@@ -1735,7 +1774,7 @@ async function sendQuery(transcript, file_name = null, file_data = null, display
               }
             }
           } finally {
-            if (startedPlayback) endStreamingAudioPlayback();
+            if (startedPlayback && isCurrent()) endStreamingAudioPlayback();
           }
 
           if (!isCurrent()) return;
@@ -1771,7 +1810,7 @@ async function sendQuery(transcript, file_name = null, file_data = null, display
           _finishSilentTurn();
         }
       } catch (ttsErr) {
-        if (startedPlayback) endStreamingAudioPlayback();
+        if (startedPlayback && isCurrent()) endStreamingAudioPlayback();
         if (!isCurrent() || (ttsErr && ttsErr.name === 'AbortError')) {
           // Interrupt / Stop / newer query already handled cleanup & state transition
           return;
