@@ -164,42 +164,14 @@ const CheckPage = ({ onSubmit, value = {}, isSubmitting = false }) => {
         <CardSubHeader>{t("PTR_LOCATION_DETAILS")}</CardSubHeader>
         <br></br>
         <StatusTable>
-        <Row
-            label={t("PTR_HOUSE_NO")}
-            text={`${t(checkForNA(address?.houseNo))}`}
-            actionButton={<ActionButton jumpTo={`/upyog-ui/citizen/ptr/petservice/${typeOfApplication}/address`} />}
-        />
-        {/* If data in houseName, then only it will render */}
-        {address?.houseName && <Row
-            label={t("PTR_HOUSE_NAME")}
-            text={`${t(checkForNA(address?.houseName))}`}
-            actionButton={<ActionButton jumpTo={`/upyog-ui/citizen/ptr/petservice/${typeOfApplication}/address`} />}
-        />}
-         <Row
-            label={t("PTR_STREET_NAME")}
-            text={`${t(checkForNA(address?.streetName))}`}
-            actionButton={<ActionButton jumpTo={`/upyog-ui/citizen/ptr/petservice/${typeOfApplication}/address`} />}
-        />
-         <Row
-            label={t("PTR_ADDRESS_PINCODE")}
-            text={`${t(checkForNA(address?.pincode))}`}
-            actionButton={<ActionButton jumpTo={`/upyog-ui/citizen/ptr/petservice/${typeOfApplication}/address`} />}
-        />
-         <Row
-            label={t("MYCITY_CODE_LABEL")}
-            text={`${t(checkForNA(address?.city?.city?.name))}`}
-            actionButton={<ActionButton jumpTo={`/upyog-ui/citizen/ptr/petservice/${typeOfApplication}/address`} />}
-        />
-         <Row
-            label={t("PTR_LOCALITY")}
-            text={`${t(checkForNA(address?.locality?.i18nKey))}`}
-            actionButton={<ActionButton jumpTo={`/upyog-ui/citizen/ptr/petservice/${typeOfApplication}/address`} />}
-        />
-          <Row
-            label={t("PTR_LANDMARK")}
-            text={`${t(checkForNA(address?.landmark))}`}
-            actionButton={<ActionButton jumpTo={`/upyog-ui/citizen/ptr/petservice/${typeOfApplication}/address`} />}
-        />
+          {Digit.Utils.getAddressDisplayRows(Digit.Utils.getAddressPayload(address), t).map(({ key, title, value }) => (
+            <Row
+              key={key}
+              label={title}
+              text={value}
+              actionButton={<ActionButton jumpTo={`/upyog-ui/citizen/ptr/petservice/${typeOfApplication}/address`} />}
+            />
+          ))}
         </StatusTable>
         <br></br>
        

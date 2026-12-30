@@ -41,30 +41,6 @@ export const shouldHideBackButton = (config = []) => {
 };
 
 
-/** Address details which will go in Payload of Pet */
-export const setAddressDetails = (data) => {
-  let { address } = data;
-  let propAddress = {
-    pincode: address?.pincode,
-    landmark: address?.landmark,
-    houseNo: address?.houseNo,
-    city: address?.city?.city?.name,
-    street: address?.streetName || null,
-    locality: {
-      code: address?.locality?.i18nKey || "NA",
-      area: address?.locality?.name,
-    },
-    buildingName: address?.houseName,
-    addressLine1: address?.addressline1,
-    ward: address?.ward,
-    type: "OTHER",
-    propertyId: address?.propertyId || null,
-  };
-
-  data.address = propAddress;
-  return data;
-};
-
 export const setOwnerDetails = (data, includeApplicant) => {
   let { ownerss } = data;
   let propOwners = {
@@ -103,9 +79,6 @@ export const PetDataConvert = (data, { includeApplicant = true } = {}) => {
   const addressId = data?.address?.addressId;
   const userUuid = Digit.UserService.getUser()?.info?.uuid;
   data = setOwnerDetails(data, includeApplicant);
-  if(!addressId){
-    data = setAddressDetails(data);
-  }
   data = setPetDetails(data);
 
   const formdata = {
@@ -120,24 +93,7 @@ export const PetDataConvert = (data, { includeApplicant = true } = {}) => {
       expireflag: false,
       petToken: sessionStorage.getItem("petToken")||"",
       previousapplicationnumber: sessionStorage.getItem("petId"),
-      address: !addressId
-          ? {
-              tenantId: data?.tenantId,
-              doorNo: data.address?.doorNo,
-              buildingName: data.address?.buildingName,
-              street: data.address?.street,
-              addressLine1: data.address?.addressLine1,
-              addressLine2: data.address?.addressLine2,
-              landmark: data.address?.landmark,
-              city: data.address?.city,
-              ward: data.address?.ward,
-              pincode: data.address?.pincode,
-              houseNo: data.address?.houseNo,
-              type: "OTHER",
-              locality: {
-                code: data.address?.locality?.code,
-              },
-            } : null,
+      address: addressId ? null : Digit.Utils.getAddressPayload(data?.address),
       petDetails: data.pets,
       ...data?.documents,
       propertyId: data?.address?.propertyId,

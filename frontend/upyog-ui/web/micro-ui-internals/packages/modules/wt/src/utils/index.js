@@ -216,19 +216,7 @@ export const waterTankerPayload = (data, { includeApplicant = true } = {}) =>{
             emailId: data?.owner?.emailId,
         },
         } : {}),
-        address: addressId ? null : {
-            addressType:data?.address?.addressType?.code,
-            pincode: data?.address?.pincode,
-            city: data?.address?.city?.city?.name,
-            cityCode: data?.address?.city?.city?.code,
-            addressLine1: data?.address?.addressLine1,
-            addressLine2: data?.address?.addressLine2,
-            locality: data?.address?.locality?.i18nKey,
-            localityCode: data?.address?.locality?.code,
-            streetName: data?.address?.streetName,
-            houseNo: data?.address?.houseNo,
-            landmark: data?.address?.landmark
-        },
+        address: addressId ? null : Digit.Utils.getAddressPayload(data?.address),
         
         bookingStatus: "BOOKING_CREATED",
         workflow:{
@@ -263,19 +251,7 @@ export const mobileToiletPayload = (data, { includeApplicant = true } = {}) =>{
             emailId: data?.owner?.emailId,
         },
         } : {}),
-        address: addressId ? null : {
-            addressType:data?.address?.addressType?.code,
-            pincode: data?.address?.pincode,
-            city: data?.address?.city?.city?.name,
-            cityCode: data?.address?.city?.city?.code,
-            addressLine1: data?.address?.addressLine1,
-            addressLine2: data?.address?.addressLine2,
-            locality: data?.address?.locality?.i18nKey,
-            localityCode: data?.address?.locality?.code,
-            streetName: data?.address?.streetName,
-            houseNo: data?.address?.houseNo,
-            landmark: data?.address?.landmark
-        },
+        address: addressId ? null : Digit.Utils.getAddressPayload(data?.address),
         
         bookingStatus: "BOOKING_CREATED",
         workflow:{
@@ -317,19 +293,7 @@ export const mobileToiletPayload = (data, { includeApplicant = true } = {}) =>{
         additionalDetails: {
             digipin: data?.treePruningRequestDetails?.digipin || "",
         },
-        address: addressId ? null : {
-            addressType:data?.address?.addressType?.code,
-            pincode: data?.address?.pincode,
-            city: data?.address?.city?.city?.name,
-            cityCode: data?.address?.city?.city?.code,
-            addressLine1: data?.address?.addressLine1,
-            addressLine2: data?.address?.addressLine2,
-            locality: data?.address?.locality?.i18nKey,
-            localityCode: data?.address?.locality?.code,
-            streetName: data?.address?.streetName,
-            houseNo: data?.address?.houseNo,
-            landmark: data?.address?.landmark
-        },
+        address: addressId ? null : Digit.Utils.getAddressPayload(data?.address),
         
         bookingStatus: "BOOKING_CREATED",
         workflow:{
