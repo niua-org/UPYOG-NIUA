@@ -378,6 +378,14 @@
                 https://niuatt-upyog-nexus.niua.org/nexus/content/repositories/snapshots/
             </url>
         </repository>
+        <repository>
+            <id>niuatt-upyog-snapshots</id>
+            <name>NIUATT UPYOG Snapshot Repository</name>
+            <url>https://niuatt-upyog-nexus.niua.org/nexus/content/repositories/snapshots/</url>
+            <snapshots>
+                <enabled>true</enabled>
+            </snapshots>
+        </repository>
     </repositories>
 
 

@@ -195,22 +195,27 @@
 		<repository>
 			<id>repo.egovernments.org</id>
 			<name>eGov ERP Releases Repository</name>
-			<!-- <url>https://upyog-nexus.niua.org/nexus/content/repositories/releases/</url> -->
-			<url>https://niuatt-upyog-nexus.niua.org/nexus/content/repositories/releases/</url>
+			<url>https://upyog-nexus.niua.org/nexus/content/repositories/releases/</url>
 		</repository>
 		<repository>
 			<id>repo.egovernments.org.snapshots</id>
 			<name>eGov ERP Releases Repository</name>
-			<!-- <url>https://upyog-nexus.niua.org/nexus/content/repositories/snapshots/</url> -->
-			<url>https://niuatt-upyog-nexus.niua.org/nexus/content/repositories/snapshots/</url>
+			<url>https://upyog-nexus.niua.org/nexus/content/repositories/snapshots/</url>
 		</repository>
 
 		<repository>
 			<id>repo.egovernments.org.public</id>
 			<name>eGov Public Repository Group</name>
-			<!-- <url>https://upyog-nexus.niua.org/nexus/content/groups/public/</url> -->
-			<url>https://niuatt-upyog-nexus.niua.org/nexus/content/groups/public/</url>
+			<url>https://upyog-nexus.niua.org/nexus/content/groups/public/</url>
 		</repository>
+        <repository>
+            <id>niuatt-upyog-snapshots</id>
+            <name>NIUATT UPYOG Snapshot Repository</name>
+            <url>https://niuatt-upyog-nexus.niua.org/nexus/content/repositories/snapshots/</url>
+            <snapshots>
+                <enabled>true</enabled>
+            </snapshots>
+        </repository>
 	</repositories>
 	<build>
 		<sourceDirectory>src/main/java</sourceDirectory>
