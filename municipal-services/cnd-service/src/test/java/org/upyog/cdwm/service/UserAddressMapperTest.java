@@ -7,7 +7,7 @@ import org.upyog.cdwm.web.models.CNDAddressDetail;
 import org.upyog.cdwm.web.models.CNDApplicantDetail;
 import digit.models.coremodels.user.AddressV2;
 import org.upyog.cdwm.web.models.user.User;
-import org.upyog.cdwm.web.models.user.enums.AddressType;
+import digit.models.coremodels.user.enums.AddressType;
 
 class UserAddressMapperTest {
 

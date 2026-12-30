@@ -1,7 +1,7 @@
 package org.upyog.tp.service;
 
 import org.junit.jupiter.api.Test;
-import org.upyog.tp.enums.AddressType;
+import digit.models.coremodels.user.enums.AddressType;
 import digit.models.coremodels.user.AddressV2;
 import digit.models.coremodels.user.AddressV2;
 

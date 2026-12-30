@@ -156,7 +156,7 @@ public class UserService {
                 pinCode(cndAddressDetail.getPinCode()).
                 houseNumber(cndAddressDetail.getHouseNumber()).
                 tenantId(tenantId).
-                type(cndAddressDetail.getAddressType() != null ? AddressType.fromValue(cndAddressDetail.getAddressType().toString()) : null).
+                addressType(cndAddressDetail.getAddressType() != null ? cndAddressDetail.getAddressType().name() : null).
                 build();
     }
 
@@ -353,7 +353,7 @@ public class UserService {
                 .locality(address.getLocality())
                 .pinCode(address.getPinCode())
                 .houseNumber(address.getHouseNumber())
-                .addressType(address.getType() != null ? org.upyog.cdwm.web.models.user.enums.AddressType.fromValue(address.getType().toString()) : null)
+                .addressType(address.getType() != null ? AddressType.fromValue(address.getType().toString()) : null)
                 .build();
 
     }
