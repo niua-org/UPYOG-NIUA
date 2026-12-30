@@ -3,7 +3,16 @@ import { CardSubHeader, LinkButton } from "@nudmcdgnpm/digit-ui-react-components
 import ADSCartAndCancellationPolicyDetails from "../../../components/ADSCartAndCancellationPolicyDetails";
 import ADSRequiredDoc from "../../../pageComponents/ADSRequiredDoc";
 
-// Booking Details and Summary share the same selected ad cart, policy, and document guidance.
+/**
+ * Shared sidebar for Booking Details and Summary showing selected ad slots,
+ * policy/price actions, and required document guidance.
+ *
+ * @param {Object} props Component props.
+ * @param {Object} props.adslist Selected advertisement cart state.
+ * @param {Function} props.t Translation function.
+ * @param {Function} props.onSearch Callback to return to slot search.
+ * @returns {React.ReactElement} Sidebar panel.
+ */
 export default function BookingSidebar({ adslist, t, onSearch }) {
   const cartDetails = adslist?.cartDetails || [];
 

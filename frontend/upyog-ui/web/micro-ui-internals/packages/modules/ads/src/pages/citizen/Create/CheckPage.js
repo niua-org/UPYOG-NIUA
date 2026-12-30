@@ -1,10 +1,22 @@
-import {CardHeader,CardSectionHeader,CheckBox,DeleteIcon,LinkButton,ProfileUpdateConsentModal,Row,StatusTable,SubmitBar} from "@nudmcdgnpm/digit-ui-react-components";
+import { CardHeader, CardSectionHeader, CardText, CheckBox, CustomButton, DeleteIcon, LinkButton, ProfileUpdateConsentModal, Row, StatusTable, SubmitBar } from "@nudmcdgnpm/digit-ui-react-components";
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import ADSDocument from "../../../pageComponents/ADSDocument";
 import ApplicationTable from "../../../components/ApplicationTable";
 import BookingSidebar from "./BookingSidebar";
 
+/**
+ * Renders the Advertisement booking Summary/Check page with applicant, address, cart, and document review.
+ *
+ * @param {Object} props Component props.
+ * @param {Function} props.onEdit Navigates to a specific booking section for editing.
+ * @param {Function} props.onBack Navigates back to slot search.
+ * @param {boolean} [props.pending=false] Whether submission is in progress.
+ * @param {Function} props.onSubmit Submits the booking application.
+ * @param {Object} [props.value={}] Current booking session state.
+ * @param {React.ReactNode} [props.desktopTimer] Reservation timer element.
+ * @returns {React.ReactElement} Summary review screen.
+ */
 const CheckPage = ({ onEdit, onBack, pending = false, onSubmit, value = {}, desktopTimer }) => {
   const { t } = useTranslation();
   const [params, setParams] = Digit.Hooks.useSessionStorage("ADS_CREATE", {});
@@ -32,9 +44,9 @@ const CheckPage = ({ onEdit, onBack, pending = false, onSubmit, value = {}, desk
       Header: t("DELETE_KEY"),
       accessor: "delete",
       Cell: ({ row }) => (
-        <button type="button" onClick={() => handleDelete(row.index)}>
+        <CustomButton className="ads-cart-details-delete-btn" onClick={() => handleDelete(row.index)}>
           <DeleteIcon className="delete ads-check-page-icon-action-ml-md" fill="var(--primary-main)" />
-        </button>
+        </CustomButton>
       ),
     },
   ];
@@ -66,7 +78,7 @@ const CheckPage = ({ onEdit, onBack, pending = false, onSubmit, value = {}, desk
       <div className="ads-flow-actions ads-flow-heading">
         <div>
           <CardHeader>{t("ADS_SUMMARY")}</CardHeader>
-          <p>{t("ADS_CHECK_CHECK_YOUR_ANSWERS_TEXT")}</p>
+          <CardText>{t("ADS_CHECK_CHECK_YOUR_ANSWERS_TEXT")}</CardText>
         </div>
         {desktopTimer}
       </div>
@@ -103,24 +115,8 @@ const CheckPage = ({ onEdit, onBack, pending = false, onSubmit, value = {}, desk
             </div>
             <div className="ads-flow-panel">
               <StatusTable>
-                {[
-                  ["ADS_HOUSE_NO", address?.houseNo],
-                  ["ADS_HOUSE_NAME", address?.houseName],
-                  ["ADS_STREET_NAME", address?.streetName],
-                  ["ADS_ADDRESS_LINE1", address?.addressLine1],
-                  ["ADS_ADDRESS_LINE2", address?.addressLine2],
-                  ["ADS_LANDMARK", address?.landmark],
-                  ["ADS_CITY", address?.city?.city?.name || address?.city?.name],
-                  ["ADS_LOCALITY", address?.locality?.i18nKey ? t(address.locality.i18nKey) : ""],
-                  ["ADS_WARD", address?.ward],
-                  ["ADS_ADDRESS_PINCODE", address?.pincode],
-                ].map(([label, val], index, arr) => (
-                  <Row
-                    key={label}
-                    label={t(label)}
-                    text={val == null || val === "" ? t("CS_NA") : val}
-                    last={index === arr.length - 1}
-                  />
+                {Digit.Utils.getAddressDisplayRows(Digit.Utils.getAddressPayload(address), t).map(({ key, title, value }, index, arr) => (
+                  <Row key={key} label={title} text={value} last={index === arr.length - 1} />
                 ))}
               </StatusTable>
             </div>

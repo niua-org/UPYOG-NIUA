@@ -1,9 +1,14 @@
 import React, { useState, useEffect } from "react";
-import { CardHeader, CardLabel, CardSectionHeader, CardSubHeader, Dropdown, LinkButton, Loader, SectionAccordion, SubmitBar, TextInput } from "@nudmcdgnpm/digit-ui-react-components";
+import { CardHeader, CardLabel, CardSectionHeader, CardSubHeader, CardText, Dropdown, LinkButton, Loader, SectionAccordion, SubmitBar, TextInput } from "@nudmcdgnpm/digit-ui-react-components";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import AdsApplication from "./ads-application";
 
+/**
+ * Displays citizen advertisement bookings with booking number and status filters.
+ *
+ * @returns {React.ReactElement} My Bookings page.
+ */
 export const ADSMyApplications = () => {
   const { t } = useTranslation();
   const tenantId = Digit.ULBService.getCitizenCurrentTenant(true) || Digit.ULBService.getCurrentTenantId();
@@ -140,9 +145,9 @@ export const ADSMyApplications = () => {
         {isLoading ? (
           <Loader />
         ) : isError ? (
-          <p className="ads-flow-notice ads-flow-error" role="alert">
+          <CardText className="ads-flow-notice ads-flow-error" role="alert">
             {t("CS_SOMETHING_WENT_WRONG")}
-          </p>
+          </CardText>
         ) : filteredApplications.length ? (
           <div className="ads-booking-results-grid">
             {filteredApplications.map((application) => (
@@ -156,7 +161,7 @@ export const ADSMyApplications = () => {
           </div>
         ) : (
           <div className="ads-flow-card ads-flow-empty">
-            <p>{t("ADS_NO_APPLICATION_FOUND_MSG")}</p>
+            <CardText>{t("ADS_NO_APPLICATION_FOUND_MSG")}</CardText>
           </div>
         )}
 

@@ -98,17 +98,24 @@ function ReviewApplicationButton({ sectionsRef, onReview, label, t, isCitizenVer
     <div className="ads-flow-actions ads-flow-form-actions ads-review-submit-wrap">
       <SubmitBar label={label} className="ads-flow-primary" onSubmit={onReview} disabled={!canReview} />
       {mandatoryRemaining > 0 && (
-        <p className="ads-mandatory-fields-note" role="status">
+        <CardText className="ads-mandatory-fields-note" role="status">
           {t("PLEASE_FILL_MANDATORY_FIELDS")} (
-          {t("FAMILY_MANDATORY_FIELDS_REMAINING", {
+          {t("ADS_MANDATORY_FIELDS_REMAINING", {
             count: mandatoryRemaining,
           })})
-        </p>
+        </CardText>
       )}
     </div>
   );
 }
 
+/**
+ * Renders the 1-page collapsible Booking Details accordion step (Applicant, Address, Documents)
+ * alongside the live BookingSidebar and Incomplete Saved Address modal.
+ *
+ * @param {Object} props Component props.
+ * @returns {React.ReactElement} Booking details accordion view.
+ */
 function BookingDetails({ params, update, navigate, t, desktopTimer, bookingPath }) {
   const container = useRef(null);
   const capture = useRef(null);
@@ -158,7 +165,7 @@ function BookingDetails({ params, update, navigate, t, desktopTimer, bookingPath
       <div className="ads-flow-actions ads-flow-heading">
         <div>
           <CardHeader>{t("MODULE_ADS")}</CardHeader>
-          <p>{t("ADS_BOOKING_DETAILS_SUBTITLE")}</p>
+          <CardText>{t("ADS_BOOKING_DETAILS_SUBTITLE")}</CardText>
         </div>
         {desktopTimer}
       </div>
@@ -193,9 +200,9 @@ function BookingDetails({ params, update, navigate, t, desktopTimer, bookingPath
                 }
               >
                 {key === "address" && isEmployee && !params?.applicant?.isCitizenVerified ? (
-                  <p className="ads-flow-notice">
+                  <CardText className="ads-flow-notice">
                     {t("ADS_VERIFY_CITIZEN_FOR_ADDRESS")}
-                  </p>
+                  </CardText>
                 ) : key === "address" ? (
                   <div className="ads-address-step-wrap">
                     {/* Keep UserAddressDetails (FormStep) wrapped so CSS can hide its chrome and align padding across citizen/employee. */}
@@ -260,9 +267,6 @@ function BookingDetails({ params, update, navigate, t, desktopTimer, bookingPath
             </div>
           }
           hideSubmit={true}
-          popupModuleActionBarStyles={{ display: "none" }}
-          popupStyles={{ backgroundColor: "var(--white)", maxWidth: "520px", width: "92%" }}
-          popupModuleMianStyles={{ padding: "18px 20px", borderBottom: "none" }}
         >
           <div className="ads-missing-address-modal">
             <CardLabelDesc>
@@ -298,6 +302,12 @@ function BookingDetails({ params, update, navigate, t, desktopTimer, bookingPath
   );
 }
 
+/**
+ * Coordinates the Advertisement booking wizard routes, session draft (`ADS_CREATE`),
+ * reservation timer, and application submission.
+ *
+ * @returns {React.ReactElement} Advertisement booking wizard.
+ */
 const ADSCreate = () => {
   const { t } = useTranslation();
   const { pathname, state, search, key: locationKey } = useLocation();

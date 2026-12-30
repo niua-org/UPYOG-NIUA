@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import ApplicationTable from "./ApplicationTable";
-import { CardSubHeader, CloseSvg, DeleteIcon, Modal } from "@nudmcdgnpm/digit-ui-react-components";
+import { CardSubHeader, CloseSvg, CustomButton, DeleteIcon, Modal } from "@nudmcdgnpm/digit-ui-react-components";
 import { useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 //Todo: Work in progress for cart details.
@@ -32,7 +32,6 @@ const ADSCartDetails = ({
     const updatedList = cartDetails.filter((_, idx) => idx !== index);
     setCartDetails(updatedList);
   };
-  console.log("cartDetailscartDetails", cartDetails)
   const calculateTotalPrice = () => {
     return (cartDetails || []).reduce((total, item) => total + (Number(item?.price) || 0), 0);
   };
@@ -76,32 +75,16 @@ const ADSCartDetails = ({
     accessor: "delete",
     Cell: ({
       row
-    }) => <button type="button" className="ads-cart-details-delete-btn" onClick={() => handleDelete(row.index)}>
+    }) => <CustomButton className="ads-cart-details-delete-btn" onClick={() => handleDelete(row.index)}>
         <DeleteIcon className="delete ads-cart-details-icon-action-ml-md" fill="var(--primary-main)" />
-      </button>
+      </CustomButton>
   }];
   return (
     <div className="ads-cart-details-modal-root">
       <Modal
         headerBarMain={<CardSubHeader className="ads-cart-details-icon-red-margin-lg">My Cart</CardSubHeader>}
         headerBarEnd={<CloseBtn onClick={onClose} />}
-        popupStyles={{
-          backgroundColor: "var(--white)",
-          position: "relative",
-          maxHeight: "85vh",
-          width: "92%",
-          maxWidth: "1140px",
-          overflowY: "auto"
-        }}
-        popupModuleMianStyles={{
-          padding: "0px"
-        }}
         hideSubmit={true}
-        headerBarMainStyle={{
-          position: "sticky",
-          top: 0,
-          backgroundColor: "var(--slate-50)"
-        }}
         formId="modal-action"
       >
         <div className="ads-cart-details-table-container">

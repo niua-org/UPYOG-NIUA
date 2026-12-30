@@ -1,8 +1,21 @@
-import { Loader, SubmitBar, CardHeader, CardSubHeader, CardSectionHeader } from "@nudmcdgnpm/digit-ui-react-components";
+import { Loader, SubmitBar, CardHeader, CardSubHeader, CardSectionHeader, CardText } from "@nudmcdgnpm/digit-ui-react-components";
 import React from "react";
 import { stringReplaceAll } from "../utils";
 import { TimerValues } from "../components/TimerValues";
 
+/**
+ * Displays the list of required documents and upload restrictions either as a standalone wizard step
+ * or embedded inside the booking sidebar.
+ *
+ * @param {Object} props Component props.
+ * @param {boolean} [props.embedded=false] Whether rendered inside `BookingSidebar`.
+ * @param {boolean} [props.showTimer=true] Whether to display the reservation timer in standalone mode.
+ * @param {Function} props.t Translation function.
+ * @param {Function} [props.onSelect] Callback to advance to the booking details step.
+ * @param {Object} [props.formData={}] Booking wizard session state.
+ * @param {Object} [props.value] Selected advertisement cart state.
+ * @returns {React.ReactElement} Required documents section.
+ */
 const ADSRequiredDoc = ({
   embedded = false,
   showTimer = true,
@@ -64,11 +77,11 @@ const ADSRequiredDoc = ({
         )}
       </div>
       <div className="ads-flow-panel">
-        <p>{t("ADS_DOC_REQ_SCREEN_SUB_HEADER")}</p>
-        <p className="ads-required-documents-format">{t("ADS_DOC_REQ_SCREEN_LABEL_TEXT")}</p>
-        <p className="ads-required-documents-format">
+        <CardText>{t("ADS_DOC_REQ_SCREEN_SUB_HEADER")}</CardText>
+        <CardText className="ads-required-documents-format">{t("ADS_DOC_REQ_SCREEN_LABEL_TEXT")}</CardText>
+        <CardText className="ads-required-documents-format">
           {t("ADS_UPLOAD_RESTRICTIONS_TYPES")} · {t("ADS_UPLOAD_RESTRICTIONS_SIZE")}
-        </p>
+        </CardText>
         {isLoading && <Loader />}
         {Array.isArray(docs) && (
           <div className="ads-required-documents-groups">

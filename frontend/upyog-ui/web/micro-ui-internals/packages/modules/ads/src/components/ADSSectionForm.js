@@ -1,7 +1,14 @@
 import React from "react";
 import { FormStep } from "@nudmcdgnpm/digit-ui-react-components";
 
-// Embedded forms expose their readiness to the wizard and reuse the existing field submit handler.
+/**
+ * Renders either an embedded form wrapper for the 1-page accordion or a standalone `FormStep`.
+ *
+ * @param {Object} props Component props.
+ * @param {boolean} [props.embedded=false] Whether rendered inside the `BookingDetails` accordion.
+ * @param {React.ReactNode} props.children Section form fields.
+ * @returns {React.ReactElement} Section form wrapper.
+ */
 export default function ADSSectionForm({ embedded, children, ...props }) {
   if (!embedded) return <FormStep {...props}>{children}</FormStep>;
   return (

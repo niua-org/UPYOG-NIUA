@@ -42,11 +42,13 @@ export const ExistingBookingDetails = ({
           fileStoreId: doc?.fileStoreId
         }))
       },
-      // Match UserAddressDetails / CheckPage / ADSDataConvert field names (city, addressLine1, addressLine2).
+      // Map AddressV2 response fields to UserAddressDetails's addressData shape.
       address: {
-        pincode: application?.address?.pincode,
-        houseNo: application?.address?.houseNo,
+        pincode: application?.address?.pinCode,
+        houseNo: application?.address?.houseNumber,
+        houseName: application?.address?.houseName,
         streetName: application?.address?.streetName,
+        ward: application?.address?.ward,
         landmark: application?.address?.landmark,
         city: {
           code: application?.address?.city,
@@ -54,16 +56,16 @@ export const ExistingBookingDetails = ({
           i18nKey: application?.address?.city,
           city: {
             name: application?.address?.city,
-            code: application?.address?.cityCode
+            code: application?.address?.city
           }
         },
         locality: {
-          code: application?.address?.localityCode,
+          code: application?.address?.locality,
           value: application?.address?.locality,
           i18nKey: application?.address?.locality
         },
-        addressLine1: application?.address?.addressLine1,
-        addressLine2: application?.address?.addressLine2
+        addressLine1: application?.address?.address,
+        addressLine2: application?.address?.address2
       },
       applicant: {
         applicantName: application?.applicantDetail?.applicantName,

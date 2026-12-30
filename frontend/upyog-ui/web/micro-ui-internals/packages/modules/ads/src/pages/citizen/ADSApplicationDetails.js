@@ -240,16 +240,9 @@ const ADSApplicationDetails = () => {
 
         <CardSubHeader className="ads-application-details-title-lg">{t("ADS_ADDRESS_DETAILS")}</CardSubHeader>
         <StatusTable>
-          <Row className="border-none" label={t("ADS_HOUSE_NO")} text={ads_details?.address?.houseNo || t("CS_NA")} />
-          <Row className="border-none" label={t("ADS_HOUSE_NAME")} text={ads_details?.address?.houseName || t("CS_NA")} />
-          <Row className="border-none" label={t("ADS_STREET_NAME")} text={ads_details?.address?.streetName || t("CS_NA")} />
-          <Row className="border-none" label={t("ADS_ADDRESS_LINE1")} text={ads_details?.address?.addressLine1 || t("CS_NA")} />
-          <Row className="border-none" label={t("ADS_ADDRESS_LINE2")} text={ads_details?.address?.addressLine2 || t("CS_NA")} />
-          <Row className="border-none" label={t("ADS_LANDMARK")} text={ads_details?.address?.landmark || t("CS_NA")} />
-          <Row className="border-none" label={t("ADS_CITY")} text={ads_details?.address?.cityCode || t("CS_NA")} />
-          <Row className="border-none" label={t("ADS_LOCALITY")} text={ads_details?.address?.localityCode || t("CS_NA")} />
-          <Row className="border-none" label={t("ADS_WARD")} text={ads_details?.address?.ward || t("CS_NA")} />
-          <Row className="border-none" label={t("ADS_ADDRESS_PINCODE")} text={ads_details?.address?.pincode || t("CS_NA")} />
+          {Digit.Utils.getAddressDisplayRows(ads_details?.address, t).map(({ key, title, value }) => (
+            <Row key={key} className="border-none" label={title} text={value} />
+          ))}
         </StatusTable>
         <CardSubHeader className="ads-application-details-title-lg">{t("ADS_CART_DETAILS")}</CardSubHeader>
         <ApplicationTable t={t} data={adslistRows} columns={columns} getCellProps={cellInfo => ({

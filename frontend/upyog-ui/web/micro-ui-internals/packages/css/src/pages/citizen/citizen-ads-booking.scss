@@ -797,13 +797,58 @@
   padding: 14px clamp(16px, 4vw, 24px) !important;
 }
 
-.popup-wrap > .popup-module:has(:is(.ads-address-modal, .ads-cart-details-table-container, .ads-missing-address-modal)) > .popup-module-main {
+.popup-wrap > .popup-module:has(:is(.ads-address-modal, .ads-cart-details-table-container, .ads-missing-address-modal, .ads-policy-modal-body, .ads-price-breakup-modal-body)) {
+  background-color: var(--white) !important;
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.popup-wrap > .popup-module:has(.ads-missing-address-modal) {
+  max-width: 520px;
+  width: 92%;
+}
+
+.popup-wrap > .popup-module:has(.ads-policy-modal-body) {
+  width: 80%;
+}
+
+.popup-wrap > .popup-module:has(.ads-price-breakup-modal-body) {
+  width: 60%;
+}
+
+.popup-wrap > .popup-module:has(.ads-cart-details-table-container) {
+  max-height: 85vh;
+  width: 92%;
+  max-width: 1140px;
+}
+
+.popup-wrap > .popup-module:has(:is(.ads-policy-modal-body, .ads-price-breakup-modal-body, .ads-cart-details-table-container)) .header-bar {
+  position: sticky;
+  top: 0;
+  background-color: var(--neutral-100);
+}
+
+.popup-wrap > .popup-module:has(:is(.ads-address-modal, .ads-cart-details-table-container, .ads-missing-address-modal, .ads-policy-modal-body, .ads-price-breakup-modal-body)) > .popup-module-main {
   padding: 18px clamp(16px, 4vw, 24px) 22px !important;
   overflow-y: auto;
 }
 
-.popup-wrap > .popup-module:has(:is(.ads-address-modal, .ads-cart-details-table-container, .ads-missing-address-modal)) .popup-module-action-bar:empty {
+.popup-wrap > .popup-module:has(.ads-missing-address-modal) > .popup-module-main {
+  border-bottom: none !important;
+}
+
+.popup-wrap > .popup-module:has(:is(.ads-address-modal, .ads-cart-details-table-container, .ads-missing-address-modal, .ads-policy-modal-body, .ads-price-breakup-modal-body)) .popup-module-action-bar:empty,
+.popup-wrap > .popup-module:has(:is(.ads-missing-address-modal, .ads-policy-modal-body, .ads-price-breakup-modal-body)) .popup-module-action-bar {
   display: none !important;
+}
+
+.ads-saved-address-subheader {
+  margin: 0;
+}
+
+.ads-saved-address-load-more {
+  margin-top: 14px;
+  justify-content: center;
 }
 
 .ads-address-modal,
@@ -1152,6 +1197,7 @@
   flex-wrap: wrap;
   gap: 12px;
   align-items: center;
+  justify-content: flex-end;
   margin-top: 16px;
 }
 

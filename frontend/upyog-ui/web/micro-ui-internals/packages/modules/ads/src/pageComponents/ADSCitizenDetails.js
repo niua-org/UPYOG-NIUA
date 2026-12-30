@@ -1,11 +1,20 @@
 import React, { useState } from "react";
-import { TextInput, CardLabel, MobileNumber, EmployeeCitizenVerification } from "@nudmcdgnpm/digit-ui-react-components";
+import { TextInput, CardLabel, CardText, MobileNumber, EmployeeCitizenVerification } from "@nudmcdgnpm/digit-ui-react-components";
 import ADSSectionForm from "../components/ADSSectionForm";
 
-/*
- * The ADSCitizenDetails component is responsible for gathering and validating 
- * applicant information, including name, mobile number, alternate number, 
- * and email address. It provides a structured form step for user input.
+/**
+ * Gathers and validates applicant information (name, mobile number, alternate number, email ID)
+ * and handles employee-side citizen OTP verification.
+ *
+ * @param {Object} props Component props.
+ * @param {boolean} [props.embedded=false] Whether rendered inside the accordion `BookingDetails`.
+ * @param {Function} [props.onCitizenUpdate] Notifies parent when employee verifies or resets the citizen.
+ * @param {Function} props.t Translation function.
+ * @param {Object} props.config Step configuration containing `key`.
+ * @param {Function} props.onSelect Section submit callback.
+ * @param {Object} props.formData Booking wizard session state.
+ * @param {Object} [props.value] Selected advertisement cart state.
+ * @returns {React.ReactElement} Applicant details form section.
  */
 
 const ADSCitizenDetails = ({
@@ -106,9 +115,9 @@ const ADSCitizenDetails = ({
                 }}
               />
               {!isCitizenVerified && (
-                <p className="ads-mandatory-fields-note" data-ads-mandatory-missing="true" role="status">
+                <CardText className="ads-mandatory-fields-note" data-ads-mandatory-missing="true" role="status">
                   {t("PLEASE_FILL_MANDATORY_FIELDS")}
-                </p>
+                </CardText>
               )}
             </div>
           )}
@@ -133,9 +142,9 @@ const ADSCitizenDetails = ({
             />
             {/* Render inline mandatory-field notes (with data-ads-mandatory-missing) so ReviewApplicationButton can count missing fields. */}
             {!applicantName?.trim() && (
-              <p className="ads-mandatory-fields-note" data-ads-mandatory-missing="true" role="status">
+              <CardText className="ads-mandatory-fields-note" data-ads-mandatory-missing="true" role="status">
                 {t("PLEASE_FILL_MANDATORY_FIELDS")}
-              </p>
+              </CardText>
             )}
           </div>
 
@@ -155,9 +164,9 @@ const ADSCitizenDetails = ({
                 title={t("CORE_COMMON_APPLICANT_MOBILE_NUMBER_INVALID")}
               />
               {!mobileNumber && (
-                <p className="ads-mandatory-fields-note" data-ads-mandatory-missing="true" role="status">
+                <CardText className="ads-mandatory-fields-note" data-ads-mandatory-missing="true" role="status">
                   {t("PLEASE_FILL_MANDATORY_FIELDS")}
-                </p>
+                </CardText>
               )}
             </div>
           )}
@@ -197,9 +206,9 @@ const ADSCitizenDetails = ({
               title={t("ADS_NAME_ERROR_MESSAGE")}
             />
             {!emailId?.trim() && (
-              <p className="ads-mandatory-fields-note" data-ads-mandatory-missing="true" role="status">
+              <CardText className="ads-mandatory-fields-note" data-ads-mandatory-missing="true" role="status">
                 {t("PLEASE_FILL_MANDATORY_FIELDS")}
-              </p>
+              </CardText>
             )}
           </div>
         </div>

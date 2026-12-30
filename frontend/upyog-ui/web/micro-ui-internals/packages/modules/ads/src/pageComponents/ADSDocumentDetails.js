@@ -1,12 +1,19 @@
 import React, { useEffect, useState } from "react";
-import { CardLabel, Dropdown, UploadFile, Toast, Loader, LabelFieldPair, CardSectionHeader } from "@nudmcdgnpm/digit-ui-react-components";
+import { CardLabel, CardText, Dropdown, UploadFile, Toast, Loader, LabelFieldPair, CardSectionHeader } from "@nudmcdgnpm/digit-ui-react-components";
 import ADSSectionForm from "../components/ADSSectionForm";
-/**
- * ADSDocumentDetails component allows users to upload required documents
- * for the ADS application. It manages document state, validates uploads,
- * and integrates with a document selection dropdown.
- */
 
+/**
+ * Allows users to select document types and upload required proofs for an ADS application.
+ *
+ * @param {Object} props Component props.
+ * @param {boolean} [props.embedded=false] Whether rendered inside the accordion `BookingDetails`.
+ * @param {Function} props.t Translation function.
+ * @param {Object} props.config Step configuration containing `key`.
+ * @param {Function} props.onSelect Section submit callback.
+ * @param {Object} props.formData Booking wizard session state.
+ * @param {Object} [props.value] Selected advertisement cart state.
+ * @returns {React.ReactElement} Document upload section.
+ */
 const ADSDocumentDetails = ({
   embedded = false,
   t,
@@ -45,8 +52,8 @@ const ADSDocumentDetails = ({
       {!isLoading ? (
         <ADSSectionForm embedded={embedded} t={t} config={config} onSelect={handleSubmit} onSkip={() => onSelect()} isDisabled={enableSubmit}>
           <CardSectionHeader className="ads-documents-heading">{t("ADS_PROOF_OF_DOCUMENTS")}</CardSectionHeader>
-          <p className="ads-document-proof-list">{t("ADS_UPLOAD_RESTRICTIONS_TYPES")}</p>
-          <p className="ads-document-file-guidance">{t("ADS_UPLOAD_RESTRICTIONS_SIZE")}</p>
+          <CardText className="ads-document-proof-list">{t("ADS_UPLOAD_RESTRICTIONS_TYPES")}</CardText>
+          <CardText className="ads-document-file-guidance">{t("ADS_UPLOAD_RESTRICTIONS_SIZE")}</CardText>
           <div className="ads-documents-grid">
             {data?.Advertisement?.Documents?.map((document, index) => (
               <ADSSelectDocument
@@ -169,9 +176,9 @@ function ADSSelectDocument({
       </LabelFieldPair>
       {/* Show the missing-file note only after a document type is chosen from MDMS, matching Family ID's upload card. */}
       {doc?.required && hasSelectedDocument && !uploadedFile && (
-        <p className="ads-mandatory-fields-note" role="status">
+        <CardText className="ads-mandatory-fields-note" role="status">
           {t("PLEASE_FILL_MANDATORY_FIELDS")}
-        </p>
+        </CardText>
       )}
     </div>;
 }
