@@ -1,5 +1,6 @@
 package org.egov.ptr.models;
 
+import digit.models.coremodels.user.AddressV2;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -72,7 +73,7 @@ public class PetRegistrationApplication {
 	private Map<String, Object> additionalInfo = null;
 
 	@JsonProperty("address")
-	private Address address = null;
+	private AddressV2 address = null;
 
 	@JsonProperty("auditDetails")
 	private AuditDetails auditDetails = null;

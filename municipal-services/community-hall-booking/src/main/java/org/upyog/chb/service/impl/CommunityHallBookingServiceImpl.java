@@ -28,7 +28,7 @@ import org.upyog.chb.service.DemandService;
 import org.upyog.chb.service.EnrichmentService;
 import org.upyog.chb.service.WorkflowService;
 import org.upyog.chb.user.mapper.UserAddressMapper;
-import org.upyog.chb.user.model.AddressV2;
+import digit.models.coremodels.user.AddressV2;
 import org.upyog.chb.user.model.UserV2;
 import org.upyog.chb.user.service.UserIdentityResolutionService;
 import org.upyog.chb.util.CommunityHallBookingUtil;

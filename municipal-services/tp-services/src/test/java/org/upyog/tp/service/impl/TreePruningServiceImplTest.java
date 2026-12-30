@@ -20,7 +20,7 @@ import org.upyog.tp.service.TpEncryptionService;
 import org.upyog.tp.service.UserAddressMapper;
 import org.upyog.tp.service.UserIdentityResolutionService;
 import org.upyog.tp.service.WorkflowService;
-import org.upyog.tp.web.models.Address;
+import digit.models.coremodels.user.AddressV2;
 import org.upyog.tp.web.models.ApplicantDetail;
 import org.upyog.tp.web.models.AuditDetails;
 import org.upyog.tp.web.models.Demand;
@@ -28,7 +28,7 @@ import org.upyog.tp.web.models.Workflow;
 import org.upyog.tp.web.models.treePruning.TreePruningBookingDetail;
 import org.upyog.tp.web.models.treePruning.TreePruningBookingRequest;
 import org.upyog.tp.web.models.treePruning.TreePruningBookingSearchCriteria;
-import org.upyog.tp.web.models.user.AddressV2;
+import digit.models.coremodels.user.AddressV2;
 import org.upyog.tp.web.models.workflow.State;
 
 import java.math.BigDecimal;
@@ -64,9 +64,9 @@ class TreePruningServiceImplTest {
             }
 
             @Override
-            public Address fetchAddressById(RequestInfo requestInfo, String userUuid, Long addressId, String tenantId) {
+            public AddressV2 fetchAddressById(RequestInfo requestInfo, String userUuid, Long addressId, String tenantId) {
                 callOrder.add("fetchAddressById");
-                return Address.builder().locality("LOC1").build();
+                return AddressV2.builder().locality("LOC1").build();
             }
         };
 
@@ -193,7 +193,7 @@ class TreePruningServiceImplTest {
         TreePruningBookingDetail detail = TreePruningBookingDetail.builder()
                 .tenantId("pg.citya")
                 .applicantUuid("citizen-b")
-                .address(Address.builder().localityCode("LOC1").build())
+                .address(AddressV2.builder().locality("LOC1").build())
                 .build();
         TreePruningBookingRequest request = TreePruningBookingRequest.builder()
                 .requestInfo(requestInfo)
@@ -450,7 +450,7 @@ class TreePruningServiceImplTest {
                         .mobileNumber("9876543210")
                         .emailId("alice@example.com")
                         .build())
-                .address(Address.builder().localityCode("LOC1").houseNo("12A").build())
+                .address(AddressV2.builder().locality("LOC1").houseNumber("12A").build())
                 .additionalDetails(injectedAdditional)
                 .build();
         RequestInfo employee = RequestInfo.builder()
@@ -1087,13 +1087,13 @@ class TreePruningServiceImplTest {
             }
 
             @Override
-            public Address fetchAddressById(RequestInfo requestInfo, String userUuid, Long addressId, String tenantId) {
-                return Address.builder()
-                        .addressId("101")
-                        .houseNo("46")
+            public AddressV2 fetchAddressById(RequestInfo requestInfo, String userUuid, Long addressId, String tenantId) {
+                return AddressV2.builder()
+                        .uuid("101")
+                        .houseNumber("46")
                         .locality("OTH6")
-                        .localityCode("OTH6")
-                        .pincode("143004")
+                        .locality("OTH6")
+                        .pinCode("143004")
                         .build();
             }
 
@@ -1163,8 +1163,8 @@ class TreePruningServiceImplTest {
         assertEquals("Arjun Kapoor", result.getApplicantDetail().getName());
         assertEquals("9999999999", result.getApplicantDetail().getMobileNumber());
         assertEquals("arjun@example.com", result.getApplicantDetail().getEmailId());
-        assertEquals("46", result.getAddress().getHouseNo());
-        assertEquals("OTH6", result.getAddress().getLocalityCode());
+        assertEquals("46", result.getAddress().getHouseNumber());
+        assertEquals("OTH6", result.getAddress().getLocality());
     }
 
     @Test

@@ -3,8 +3,8 @@ package org.upyog.adv.user.mapper;
 import org.egov.common.contract.request.User;
 import org.springframework.stereotype.Component;
 import org.upyog.adv.constants.BookingConstants;
-import org.upyog.adv.user.model.AddressV2;
-import org.upyog.adv.web.models.Address;
+import digit.models.coremodels.user.AddressV2;
+import digit.models.coremodels.user.AddressV2;
 import org.upyog.adv.web.models.ApplicantDetail;
 
 /**
@@ -51,55 +51,55 @@ public class UserAddressMapper {
     }
 
     /**
-     * Maps an advertisement {@link Address} input into an {@code egov-user} {@link AddressV2} payload.
+     * Maps an advertisement {@link AddressV2} input into an {@code egov-user} {@link AddressV2} payload.
      *
      * @param addr     address details from the booking request
      * @param tenantId tenant identifier for the address
      * @return {@link AddressV2} payload for {@code /address/_create}, or {@code null} if {@code addr} is {@code null}
      */
-    public AddressV2 toAddressV2Input(Address addr, String tenantId) {
+    public AddressV2 toAddressV2Input(AddressV2 addr, String tenantId) {
         if (addr == null) {
             return null;
         }
         return AddressV2.builder()
-                .type(BookingConstants.ADDRESS_TYPE_OTHER)
                 .addressType(BookingConstants.ADDRESS_TYPE_OTHER)
-                .houseNumber(addr.getHouseNo())
+                .addressType(BookingConstants.ADDRESS_TYPE_OTHER)
+                .houseNumber(addr.getHouseNumber())
                 .houseName(addr.getHouseName())
                 .streetName(addr.getStreetName())
-                .address(addr.getAddressLine1())
-                .address2(addr.getAddressLine2())
+                .address(addr.getAddress())
+                .address2(addr.getAddress2())
                 .landmark(addr.getLandmark())
-                .locality(addr.getLocalityCode())
+                .locality(addr.getLocality())
                 .ward(addr.getWard())
-                .city(addr.getCityCode())
-                .pinCode(addr.getPincode())
+                .city(addr.getCity())
+                .pinCode(addr.getPinCode())
                 .tenantId(tenantId)
                 .build();
     }
 
     /**
-     * Maps an {@code egov-user} {@link AddressV2} record into an advertisement {@link Address} response DTO.
+     * Maps an {@code egov-user} {@link AddressV2} record into an advertisement {@link AddressV2} response DTO.
      *
      * @param addr {@link AddressV2} record returned by {@code egov-user}
-     * @return mapped {@link Address}, or {@code null} if {@code addr} is {@code null}
+     * @return mapped {@link AddressV2}, or {@code null} if {@code addr} is {@code null}
      */
-    public Address toAdvAddress(AddressV2 addr) {
+    public AddressV2 toAdvAddress(AddressV2 addr) {
         if (addr == null) {
             return null;
         }
-        return Address.builder()
-                .addressId(addr.getId() != null ? String.valueOf(addr.getId()) : null)
-                .houseNo(addr.getHouseNumber())
+        return AddressV2.builder()
+                .uuid(addr.getId() != null ? String.valueOf(addr.getId()) : null)
+                .houseNumber(addr.getHouseNumber())
                 .houseName(addr.getHouseName())
                 .streetName(addr.getStreetName())
-                .addressLine1(addr.getAddress())
-                .addressLine2(addr.getAddress2())
+                .address(addr.getAddress())
+                .address2(addr.getAddress2())
                 .landmark(addr.getLandmark())
-                .localityCode(addr.getLocality())
+                .locality(addr.getLocality())
                 .ward(addr.getWard())
-                .cityCode(addr.getCity())
-                .pincode(addr.getPinCode())
+                .city(addr.getCity())
+                .pinCode(addr.getPinCode())
                 .build();
     }
 }

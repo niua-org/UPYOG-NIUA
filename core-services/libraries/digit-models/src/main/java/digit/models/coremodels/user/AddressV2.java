@@ -240,6 +240,23 @@ public class AddressV2 {
     }
 
     /**
+     * Clears server-owned fields before persisting or publishing client-supplied address data.
+     */
+    @JsonIgnore
+    public void clearServerOwnedFields() {
+        this.id = null;
+        this.uuid = null;
+        this.userId = null;
+        this.tenantId = null;
+        this.status = null;
+        this.version = null;
+        this.createdBy = null;
+        this.createdDate = null;
+        this.LastModifiedBy = null;
+        this.LastModifiedDate = null;
+    }
+
+    /**
      * Normalizes address status to lower-case.
      *
      * @param status status string

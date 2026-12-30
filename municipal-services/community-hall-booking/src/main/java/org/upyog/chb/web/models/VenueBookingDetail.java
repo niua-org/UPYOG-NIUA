@@ -1,5 +1,6 @@
 package org.upyog.chb.web.models;
 
+import digit.models.coremodels.user.AddressV2;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -92,7 +93,7 @@ public class VenueBookingDetail {
 	private ApplicantDetail applicantDetail;
 	
 	@Valid 
-	private Address address;
+	private AddressV2 address;
 	
 	private AuditDetails auditDetails;
 	
