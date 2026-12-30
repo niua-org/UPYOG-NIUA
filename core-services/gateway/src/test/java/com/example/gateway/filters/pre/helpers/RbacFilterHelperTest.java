@@ -35,6 +35,7 @@ import static com.example.gateway.constants.GatewayConstants.CORRELATION_ID_KEY;
 import static com.example.gateway.constants.GatewayConstants.CURRENT_REQUEST_SANITIZED_BODY;
 import static com.example.gateway.constants.GatewayConstants.REQUEST_INFO_FIELD_NAME_PASCAL_CASE;
 import static com.example.gateway.constants.GatewayConstants.TENANTID_MDC;
+import static com.example.gateway.utils.UpyogMcpGatewaySupport.GATEWAY_REQUEST_INFO_ATTR;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -83,6 +84,50 @@ class RbacFilterHelperTest {
 
         assertThat(result).isSameAs(body);
         assertThat(exchange.getAttributes().get(CURRENT_REQUEST_SANITIZED_BODY)).isSameAs(body);
+    }
+
+    @Test
+    void apply_mcpPath_withoutGatewayRequestInfo_throwsRuntimeException() {
+        ServerWebExchange exchange = exchangeFor("/upyog-mcp-server/mcp");
+        Map<String, Object> body = new HashMap<>();
+        when(exchange.getAttribute(GATEWAY_REQUEST_INFO_ATTR)).thenReturn(null);
+
+        assertThatThrownBy(() -> Mono.from(helper.apply(exchange, body)).block())
+                .isInstanceOf(RuntimeException.class)
+                .hasMessageContaining("User information not found");
+    }
+
+    @Test
+    void apply_mcpPath_withoutResolvableTenant_throwsTenantMissing() {
+        ServerWebExchange exchange = exchangeFor("/upyog-mcp-server/mcp");
+        Map<String, Object> body = new HashMap<>();
+        User user = User.builder().uuid("user-mcp").roles(List.of()).build();
+        RequestInfo requestInfo = RequestInfo.builder().userInfo(user).build();
+        when(exchange.getAttribute(GATEWAY_REQUEST_INFO_ATTR)).thenReturn(requestInfo);
+        when(commonUtils.getTenantIdsFromRequest(any(), eq(body))).thenReturn(Set.of());
+
+        assertThatThrownBy(() -> Mono.from(helper.apply(exchange, body)).block())
+                .isInstanceOfSatisfying(CustomException.class, ex -> {
+                    assertThat(ex.getCode()).isEqualTo(HttpStatus.BAD_REQUEST.toString());
+                    assertThat(ex.getMessage()).contains("Could not resolve tenantId");
+                });
+    }
+
+    @Test
+    void apply_mcpPath_gatewayRequestInfoWithTenant_authorizes() {
+        ServerWebExchange exchange = exchangeFor("/upyog-mcp-server/mcp");
+        Map<String, Object> body = new HashMap<>();
+        RequestInfo requestInfo = requestInfoWithUser("user-mcp", "pb.amritsar");
+        when(exchange.getAttribute(GATEWAY_REQUEST_INFO_ATTR)).thenReturn(requestInfo);
+        when(centralInstanceUtil.getIsEnvironmentCentralInstance()).thenReturn(false);
+        when(applicationProperties.getAuthorizationUrl()).thenReturn("http://access-control/actions/test");
+        when(restTemplate.postForEntity(eq("http://access-control/actions/test"), any(), eq(Void.class)))
+                .thenReturn(ResponseEntity.ok().build());
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> result = Mono.from(helper.apply(exchange, body)).block();
+
+        assertThat(result).isSameAs(body);
     }
 
     @Test
