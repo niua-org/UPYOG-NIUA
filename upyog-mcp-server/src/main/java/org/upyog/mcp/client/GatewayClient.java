@@ -22,7 +22,7 @@ public interface GatewayClient {
     JsonNode postJson(String gatewayPath, Map<String, List<String>> query, JsonNode body, boolean read);
 
     /**
-     * POST JSON with extra headers (for example {@code Auth-Token} on {@code /user/_details}).
+     * POST JSON with extra headers (for example {@code auth-token} on {@code /user/_details}).
      */
     default JsonNode postJson(String gatewayPath, Map<String, List<String>> query, JsonNode body, boolean read,
                               Map<String, String> headers) {
@@ -30,7 +30,7 @@ public interface GatewayClient {
     }
 
     /**
-     * POST JSON without injecting any {@code Auth-Token} header.
+     * POST JSON without injecting any {@code auth-token} header.
      * Use for endpoints like {@code /user/_search} where the UPYOG citizen UI proves auth is
      * sent only in {@code RequestInfo.authToken} in the body — adding the header triggers
      * gateway RBAC which blocks CITIZEN-role tokens.

@@ -1,7 +1,6 @@
 package com.example.gateway.utils;
 
 import org.springframework.http.HttpHeaders;
-import org.springframework.util.ObjectUtils;
 import org.springframework.util.StringUtils;
 
 import java.util.List;
@@ -34,7 +33,7 @@ public final class UpyogMcpGatewaySupport {
     }
 
     /**
-     * Reads the UPYOG session token from gateway headers ({@code Auth-Token} or {@code auth-token}).
+     * Reads the UPYOG session token from the {@code auth-token} gateway header.
      *
      * @param headers incoming request headers from chatbot or MCP client
      * @return trimmed token, or {@code null} if absent
@@ -43,11 +42,7 @@ public final class UpyogMcpGatewaySupport {
         if (headers == null) {
             return null;
         }
-        String token = firstHeader(headers, "Auth-Token");
-        if (ObjectUtils.isEmpty(token)) {
-            token = firstHeader(headers, "auth-token");
-        }
-        return token;
+        return firstHeader(headers, "auth-token");
     }
 
     private static String firstHeader(HttpHeaders headers, String name) {

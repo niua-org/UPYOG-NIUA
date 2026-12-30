@@ -350,7 +350,7 @@ Services call these internally. The MCP status tool should prefer the module sea
 
 ### 3.1 Incoming auth token
 
-`AuthPreCheckFilterHelper` reads `RequestInfo.authToken` from the JSON field `RequestInfo`. If the body is absent it reads the `Auth-Token` header. Open endpoints skip auth. Mixed-mode endpoints allow a missing token. Everything else without a token returns 401 `"You are not authorized to access this resource"`.
+`AuthPreCheckFilterHelper` reads `RequestInfo.authToken` from the JSON field `RequestInfo`. If the body is absent it reads the `auth-token` header. Open endpoints skip auth. Mixed-mode endpoints allow a missing token. Everything else without a token returns 401 `"You are not authorized to access this resource"`.
 
 Local gateway defaults (`application.properties`):
 

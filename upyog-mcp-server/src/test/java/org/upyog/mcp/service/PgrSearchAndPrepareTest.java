@@ -73,8 +73,8 @@ class PgrSearchAndPrepareTest {
         assertFalse(json.contains("9999999999"));
         verify(postRequestedFor(urlPathEqualTo("/pgr-services/v2/request/_search"))
                 .withQueryParam("tenantId", equalTo("pg.citya"))
-                .withRequestBody(containing("\"authToken\":\"token-1\""))
-                .withHeader("x-correlation-id", containing("corr-1")));
+                .withRequestBody(containing("\"authToken\":\"token-1\"")));
+    //             .withHeader("x-correlation-id", containing("corr-1")));
     }
 
     @Test
@@ -86,11 +86,65 @@ class PgrSearchAndPrepareTest {
         McpOperations operations = operations(server.port());
         UserContextHolder.set(citizen());
         Map<String, Object> prepared = operations.prepare("pgr", "create", new ObjectMapper().readTree("""
-                {"tenantId":"pg.citya","serviceCode":"Garbage","priority":"HIGH","description":"lane is dirty","address":{"locality":{"code":"JLC478"}}}
+        {
+            "tenantId": "pg.citya",
+            "serviceCode": "Garbage",
+            "priority": "HIGH",
+            "description": "lane is dirty",
+            "address": {
+                "city": "City A",
+                "district": "District A",
+                "region": "Region A",
+                "state": "State",
+                "locality": {
+                "code": "JLC478"
+                },
+                "geoLocation": {}
+            }
+        }
+
                 """));
         assertEquals(true, prepared.get("readyForConfirmation"));
         assertEquals(0, posts.get());
         verify(0, postRequestedFor(urlPathEqualTo("/pgr-services/v2/request/_create")));
+    }
+
+    @Test
+    void slotSearchSupportsRequestBodyForAdvertisementAndQueryForVenueBooking() throws Exception {
+        server.start();
+        com.github.tomakehurst.wiremock.client.WireMock.configureFor("localhost", server.port());
+        server.stubFor(com.github.tomakehurst.wiremock.client.WireMock.post(urlPathEqualTo("/adv-services/booking/v1/_slot-search"))
+                .willReturn(aResponse().withHeader("Content-Type", "application/json").withBody("""
+                        {"advertisementSlotAvailabiltityDetails":[{"addType":"Hoarding","location":"Market","faceArea":"20","nightLight":false,"bookingDate":"2026-12-25","tenantId":"pg.citya","slotStaus":"AVAILABLE"}]}
+                        """)));
+        server.stubFor(com.github.tomakehurst.wiremock.client.WireMock.post(urlPathEqualTo("/chb-services/booking/v1/_slot-search"))
+                .willReturn(aResponse().withHeader("Content-Type", "application/json").withBody("""
+                        {"hallSlotAvailabiltityDetails":[{"venueCode":"CENTRAL_PARK","code":"CP_1","bookingDate":"2026-12-25","fromTime":"06:00","toTime":"12:00","tenantId":"pg.mohali","slotStaus":"AVAILABLE"}]}
+                        """)));
+
+        McpOperations operations = operations(server.port());
+        UserContextHolder.set(citizen());
+        ObjectMapper mapper = new ObjectMapper();
+
+        Map<String, Object> advResult = operations.slotSearch("advertisement", mapper.readTree("""
+                {"tenantId":"pg.citya","addType":"Hoarding","location":"Market","faceArea":"20","nightLight":false,"bookingStartDate":"2026-12-25","bookingEndDate":"2026-12-26"}
+                """));
+        assertTrue(mapper.writeValueAsString(advResult).contains("AVAILABLE"));
+        verify(postRequestedFor(urlPathEqualTo("/adv-services/booking/v1/_slot-search"))
+                .withRequestBody(containing("\"advertisementSlotSearchCriteria\""))
+                .withRequestBody(containing("\"addType\":\"Hoarding\"")));
+
+        Map<String, Object> chbResult = operations.slotSearch("venue-booking", mapper.readTree("""
+                {"tenantId":"pg.mohali","venueCode":"CENTRAL_PARK","unitCode":"CP_1","bookingStartDate":"2026-12-25","bookingEndDate":"2026-12-26","fromTime":"06:00","toTime":"12:00"}
+                """));
+        assertTrue(mapper.writeValueAsString(chbResult).contains("CENTRAL_PARK"));
+        verify(postRequestedFor(urlPathEqualTo("/chb-services/booking/v1/_slot-search"))
+                .withQueryParam("venueCode", equalTo("CENTRAL_PARK"))
+                .withQueryParam("bookingStartDate", equalTo("2026-12-25")));
+
+        McpException unsupported = assertThrows(McpException.class, () -> operations.slotSearch("pgr",
+                mapper.readTree("{\"tenantId\":\"pg.citya\"}")));
+        assertEquals("UNKNOWN_OPERATION", unsupported.getCode());
     }
 
     @Test

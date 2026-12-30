@@ -21,7 +21,7 @@ import reactor.core.publisher.Mono;
  * <strong>no</strong> {@code RequestInfo} in the body. Standard {@link AuthCheckFilterHelper} expects
  * a business JSON body with {@code RequestInfo.authToken}, so MCP uses this helper instead:
  * <ol>
- *   <li>Read {@code Auth-Token} / {@code auth-token} from HTTP headers.</li>
+ *   <li>Read {@code auth-token} from HTTP headers.</li>
  *   <li>Resolve the citizen/employee via {@link UserUtils#getUser(String)} (same as other gateway auth).</li>
  *   <li>Store {@link RequestInfo} on the exchange for RBAC ({@link UpyogMcpGatewaySupport#GATEWAY_REQUEST_INFO_ATTR}).</li>
  *   <li>Forward to MCP with {@code x-user-info} (serialized user) and {@code x-pass-through-gateway: true}
@@ -72,8 +72,8 @@ public class UpyogMcpGatewayAuthHelper {
             ServerWebExchange forwarded = exchange.mutate().request(builder -> builder.headers(headers -> {
                 headers.set(USER_INFO_HEADER, userJson);
                 headers.set(PASS_THROUGH_HEADER, PASS_THROUGH_VALUE);
-                if (!headers.containsKey("Auth-Token")) {
-                    headers.set("Auth-Token", authToken);
+                if (!headers.containsKey("auth-token")) {
+                    headers.set("auth-token", authToken);
                 }
             })).build();
 

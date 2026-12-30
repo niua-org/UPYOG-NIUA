@@ -57,8 +57,8 @@ public class UserSessionClient {
 
     private JsonNode resolveViaUserSearch(String token, String uuid, JsonNode userInfo) {
         JsonNode body = searchRequestBuilder.build(token, uuid, userInfo);
-        // Citizen UI sends auth only in RequestInfo.authToken body field — no Auth-Token header.
-        // Sending Auth-Token header triggers gateway RBAC which blocks CITIZEN role on /user/_search.
+        // Citizen UI sends auth only in RequestInfo.authToken body field — no auth-token header.
+        // Sending auth-token header triggers gateway RBAC which blocks CITIZEN role on /user/_search.
         GatewayHttpDebugLog.logPostWithReplayCurl(
                 log,
                 "gateway_user_search",

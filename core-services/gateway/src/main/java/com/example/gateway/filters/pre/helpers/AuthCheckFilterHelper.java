@@ -51,7 +51,7 @@ public class AuthCheckFilterHelper implements RewriteFunction<Map, Map> {
                 authToken = requestInfo.getAuthToken();
             } else {
                 HttpHeaders httpHeader = serverWebExchange.getRequest().getHeaders();
-                authToken = httpHeader.get("Auth-Token").get(0);
+                authToken = httpHeader.get("auth-token").get(0);
             }
             User user = userUtils.getUser(authToken);
 

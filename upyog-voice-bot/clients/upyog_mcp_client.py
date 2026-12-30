@@ -94,9 +94,9 @@ class UpyogMcpClient:
         headers = {
             "Content-Type": "application/json",
             "Accept": "application/json, text/event-stream",
-            # Gateway validates Auth-Token on /upyog-mcp-server/mcp; MCP forwards it on downstream calls.
-            "Auth-Token": auth_token,
+            # Gateway validates auth-token on /upyog-mcp-server/mcp; MCP forwards it on downstream calls.
             "auth-token": auth_token,
+            "x-user-uuid": os.environ.get("UPYOG_USER_UUID"),
             "x-correlation-id": str(uuid.uuid4()),
         }
         if session_id:

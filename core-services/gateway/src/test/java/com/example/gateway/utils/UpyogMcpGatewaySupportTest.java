@@ -43,7 +43,7 @@ class UpyogMcpGatewaySupportTest {
     @Test
     void firstAuthToken_blankHeader_returnsNull() {
         HttpHeaders headers = new HttpHeaders();
-        headers.add("Auth-Token", "   ");
+        headers.add("auth-token", "   ");
 
         assertThat(UpyogMcpGatewaySupport.firstAuthToken(headers)).isNull();
     }

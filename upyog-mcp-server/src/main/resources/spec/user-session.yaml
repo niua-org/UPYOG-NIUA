@@ -5,7 +5,7 @@ contract: spec/egov-user-contract.yml
 gatewayPath: /user/_search
 
 headers:
-  Auth-Token: $sessionToken
+  auth-token: $sessionToken
 
 body:
   tenantId: $tenantId

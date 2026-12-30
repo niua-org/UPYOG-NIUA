@@ -7,7 +7,7 @@ public final class GatewayIdentityHeaders {
 
     public static final String PASS_THROUGH = "x-pass-through-gateway";
     public static final String USER_INFO = "x-user-info";
-    public static final String AUTH_TOKEN = "Auth-Token";
+    public static final String AUTH_TOKEN = "auth-token";
 
     private GatewayIdentityHeaders() {
     }

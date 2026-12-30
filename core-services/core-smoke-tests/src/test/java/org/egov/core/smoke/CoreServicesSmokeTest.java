@@ -114,7 +114,7 @@ class CoreServicesSmokeTest {
         assertThat(data.marker()).startsWith("SMOKE_");
         String token = AuthClient.from(config).accessToken();
         Response response = given().spec(spec)
-                .header("Auth-Token", token)
+                .header("auth-token", token)
                 .post(endpoint(service.basePath(), service.writePath()));
         assertThat(response.statusCode()).isBetween(200, 299);
     }
