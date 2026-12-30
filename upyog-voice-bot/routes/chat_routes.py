@@ -130,21 +130,11 @@ def _attach_sentence_audio_chunks(resp_payload: dict, lang: str, session_id: str
     return resp_payload
 
 """
-Main chat endpoint — three route aliases registered:
-  /chat                  → direct local access (localhost:8090)
-  /upyog-voice-bot/chat  → production via niautt EKS ingress
-  /upyog-voice/chat      → backward compatibility with old deployment path
-GET requests return a health check response for Kubernetes liveness probes.
+Main chat endpoint. Local and deployed clients use the same POST path.
 """
-@chat_bp.route("/chat", methods=["GET", "POST"])
-@chat_bp.route("/upyog-voice-bot/chat", methods=["GET", "POST"])
-@chat_bp.route("/upyog-voice/chat", methods=["GET", "POST"])
+@chat_bp.route("/upyog-voice-bot/chat", methods=["POST"])
 def chat():
     """Handles citizen chat/voice turns, auth resolution, document uploads, intent dispatch, and TTS chunking."""
-    if request.method == "GET":
-        logger.info("[ENDPOINT /chat GET] Health check ping")
-        return jsonify({"status": "ok", "message": "UPYOG Voice Bot Chat Endpoint"}), 200
-
     import services.rag_service as rag_service
     from services.rag_service import is_hard_blocked
     from services.voice_service import (
@@ -355,14 +345,10 @@ def log_chat_to_redis(response):
 
 
 """
-Streaming SSE endpoint — two route aliases:
-  /stream                  → direct local access
-  /upyog-voice-bot/stream  → production via niautt EKS ingress
+Streaming SSE endpoint. Local and deployed clients use /upyog-voice-bot/stream.
 GET requests return a health check response for Kubernetes liveness probes.
 """
-@chat_bp.route("/stream", methods=["GET", "POST"])
 @chat_bp.route("/upyog-voice-bot/stream", methods=["GET", "POST"])
-@chat_bp.route("/upyog-voice/stream", methods=["GET", "POST"])
 def stream():
     """Streams SSE RAG token/audio events for a query with per-session stop-event cleanup."""
     if request.method == "GET":
@@ -417,9 +403,7 @@ Stop endpoint — called when the user interrupts (barges in) while the bot is s
 # dummy-instance deployment isolation for now.
 # TODO(prod-readiness): Enforce auth/session-ownership verification and per-IP/session
 # rate limiting on /stop, /transcribe_preroll, and /tts before public production rollout.
-@chat_bp.route("/stop", methods=["POST"])
 @chat_bp.route("/upyog-voice-bot/stop", methods=["POST"])
-@chat_bp.route("/upyog-voice/stop", methods=["POST"])
 def stop():
     """Stop endpoint - called when user barges in or cancels a turn.
 
@@ -437,9 +421,7 @@ def stop():
     return jsonify({"ok": True, "session_id": session_id}), 200
 
 
-@chat_bp.route("/transcribe_preroll", methods=["POST"])
 @chat_bp.route("/upyog-voice-bot/transcribe_preroll", methods=["POST"])
-@chat_bp.route("/upyog-voice/transcribe_preroll", methods=["POST"])
 def transcribe_preroll():
     """Transcribes short mic pre-roll WAV captured during barge-in onset so opening words aren't lost.
 
@@ -471,9 +453,7 @@ def transcribe_preroll():
         return jsonify({"text": ""}), 200
 
 
-@chat_bp.route("/tts", methods=["POST"])
 @chat_bp.route("/upyog-voice-bot/tts", methods=["POST"])
-@chat_bp.route("/upyog-voice/tts", methods=["POST"])
 def synthesize_tts():
     """Synthesizes TTS audio separately so the UI can show distinct thinking vs voice-generation progress.
 

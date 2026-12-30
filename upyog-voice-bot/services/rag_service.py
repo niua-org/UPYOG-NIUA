@@ -25,7 +25,6 @@ from services.voice_service import (
 load_dotenv()
 
 logger = logging.getLogger(__name__)
-
 GROQ_MODEL = os.environ.get("GROQ_MODEL", "openai/gpt-oss-20b")
 
 # Global resources for vector search and embeddings

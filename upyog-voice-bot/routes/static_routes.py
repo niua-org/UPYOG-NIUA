@@ -4,7 +4,7 @@ import json
 import logging
 import mimetypes
 import yaml
-from flask import Blueprint, send_from_directory, Response
+from flask import Blueprint, request, send_from_directory, Response
 
 logger = logging.getLogger(__name__)
 
@@ -151,29 +151,33 @@ def get_bundled_index():
 
 
 @static_bp.route("/")
-@static_bp.route("/upyog-voice-bot", strict_slashes=False)
-@static_bp.route("/upyog-voice-bot/")
 def index_page():
-    """
-    Serves the chatbot UI (index.html).
-    Route '/' handles direct local access at localhost:8090.
-    Route '/upyog-voice-bot' handles requests routed through niautt's EKS ingress
-    at niautt.niua.in/upyog-voice-bot.
-    strict_slashes=False accepts both trailing-slash and non-trailing-slash URLs.
-    """
+    """Serves the chatbot UI at the local root URL."""
+    return _serve_chatbot_page()
+
+
+@static_bp.route("/upyog-voice-bot", strict_slashes=False)
+def iframe_page():
+    """Serve the bot page inside the portal iframe, but return 404 for direct visits."""
+    if request.headers.get("Sec-Fetch-Dest", "").lower() != "iframe":
+        return "Not Found", 404
+    return _serve_chatbot_page()
+
+
+def _serve_chatbot_page():
+    """Build and return the chatbot page."""
     try:
         bundled_html = get_bundled_index()
-        resp = Response(bundled_html, mimetype="text/html")
-        resp.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
-        return resp
-    except Exception as e:
-        logger.error("Error generating bundled index.html: %s", e)
+        response = Response(bundled_html, mimetype="text/html")
+        response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+        return response
+    except Exception as exc:
+        logger.error("Error generating bundled index.html: %s", exc)
         return send_from_directory(BASE_DIR, "index.html")
 
 
-@static_bp.route("/assets/vad/<path:filename>")
 @static_bp.route("/upyog-voice-bot/assets/vad/<path:filename>")
-@static_bp.route("/upyog-voice/assets/vad/<path:filename>")
+
 def serve_vad_assets(filename):
     """Serves vendored Silero VAD ONNX, onnxruntime-web WASM/MJS, and AudioWorklet files without indefinite caching."""
     vad_dir = os.path.join(BASE_DIR, "assets", "vad")
@@ -193,10 +197,8 @@ def serve_vad_assets(filename):
     resp.headers["Expires"] = "0"
     return resp
 
-
-@static_bp.route("/assets/<path:filename>")
 @static_bp.route("/upyog-voice-bot/assets/<path:filename>")
-@static_bp.route("/upyog-voice/assets/<path:filename>")
+
 def serve_assets(filename):
     """
     Serves static files from the assets/ folder (styles.css, constants.js, icons.js, chat.js, audio.js).

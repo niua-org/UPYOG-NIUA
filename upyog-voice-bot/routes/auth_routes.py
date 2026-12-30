@@ -13,9 +13,7 @@ logger = logging.getLogger(__name__)
 auth_bp = Blueprint("auth_routes", __name__)
 
 
-@auth_bp.route("/api/send-otp", methods=["POST"])
-@auth_bp.route("/upyog-voice-bot/api/send-otp", methods=["POST"])
-@auth_bp.route("/upyog-voice/api/send-otp", methods=["POST"])
+@auth_bp.route("/upyog-voice-bot/send-otp", methods=["POST"])
 def api_send_otp():
     """Endpoint to send OTP to citizen mobile number with rate limiting."""
     req_data = request.json or {}
@@ -41,9 +39,7 @@ def api_send_otp():
     return jsonify(res)
 
 
-@auth_bp.route("/api/verify-otp", methods=["POST"])
-@auth_bp.route("/upyog-voice-bot/api/verify-otp", methods=["POST"])
-@auth_bp.route("/upyog-voice/api/verify-otp", methods=["POST"])
+@auth_bp.route("/upyog-voice-bot/verify-otp", methods=["POST"])
 def api_verify_otp():
     """Endpoint to verify OTP and cache user session profile."""
     from services.user_service import save_user_profile_info

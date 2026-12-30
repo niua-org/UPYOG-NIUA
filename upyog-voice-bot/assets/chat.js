@@ -74,12 +74,8 @@ function setSpeechLanguage(lang) {
 let turnCount = 0;
 let lastDetectedLang = 'en';
 
-let API_URL = window.location.origin;
-if (window.location.pathname.includes('/upyog-voice-bot')) {
-  API_URL += '/upyog-voice-bot';
-} else if (window.location.pathname.includes('/upyog-voice')) {
-  API_URL += '/upyog-voice';
-}
+// Use the same API prefix locally and in deployed environments.
+let API_URL = window.location.origin + '/upyog-voice-bot';
 
 let NIAUTT_REQUEST_INFO = {};
 
@@ -159,7 +155,7 @@ async function handlePhoneLogin() {
 
   try {
     const activeBaseUrl = getActiveBaseUrl();
-    const response = await fetch(`${API_URL}/api/send-otp`, {
+    const response = await fetch(`${API_URL}/send-otp`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -226,7 +222,7 @@ async function handleOtpVerify() {
 
   try {
     const activeBaseUrl = getActiveBaseUrl();
-    const response = await fetch(`${API_URL}/api/verify-otp`, {
+    const response = await fetch(`${API_URL}/verify-otp`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
