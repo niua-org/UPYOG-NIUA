@@ -226,6 +226,8 @@ class AudioQueue {
     this._stopped = false;
     this._playToken = 0;
     this._resolveWait = null;
+    this._streamOpen = false;
+    this._waitingForChunkResolve = null;
     this.callbacks = callbacks || {};
   }
 
@@ -291,6 +293,110 @@ class AudioQueue {
   }
 
   /**
+   * Opens the queue in streaming mode so playback begins on the first pushed chunk
+   * and waits for subsequent sentence chunks until endStream() is called.
+   *
+   * @returns {void}
+   */
+  beginStream() {
+    this._streamOpen = true;
+    this._stopped = false;
+    this._paused = false;
+  }
+
+  /**
+   * Pushes a single synthesized sentence chunk into the queue and wakes up playback
+   * if it was waiting for the next streamed packet.
+   *
+   * @param {{sentence_index?: number, text?: string, audio_base64: string, is_last?: boolean}} chunk - Sentence chunk from /tts stream.
+   * @returns {void}
+   */
+  pushChunk(chunk) {
+    if (this._stopped || !chunk || !chunk.audio_base64) return;
+    this.items.push({
+      sentence_index: typeof chunk.sentence_index === 'number' ? chunk.sentence_index : this.items.length,
+      text: chunk.text || '',
+      audio_base64: chunk.audio_base64,
+      is_last: Boolean(chunk.is_last)
+    });
+    if (this._playing) {
+      this._preloadAhead(this.currentSentenceIndex, 2);
+    }
+    this._resolveWaitingForChunk('chunk');
+  }
+
+  /**
+   * Pre-decodes base64 Blob URLs and warms HTMLAudioElement buffers for up to `count`
+   * upcoming sentences so transitions between sentences have minimal gap.
+   *
+   * @param {number} startIdx - Index currently playing or about to play.
+   * @param {number} [count=2] - Number of lookahead items to preload.
+   * @returns {void}
+   */
+  _preloadAhead(startIdx, count = 2) {
+    const end = Math.min(this.items.length, startIdx + count + 1);
+    const AudioCtor = (typeof window !== 'undefined' && window.Audio)
+      ? window.Audio
+      : (typeof Audio !== 'undefined' ? Audio : null);
+    for (let i = startIdx; i < end; i++) {
+      const item = this.items[i];
+      if (!item || item._preloadedAudio) continue;
+      try {
+        if (!item._preloadedUrl) {
+          item._preloadedUrl = this._createBlobUrl(item.audio_base64);
+        }
+        if (AudioCtor) {
+          const a = new AudioCtor(item._preloadedUrl);
+          a.preload = 'auto';
+          if (typeof a.load === 'function') {
+            try { a.load(); } catch (_) { }
+          }
+          item._preloadedAudio = a;
+        }
+      } catch (_) { }
+    }
+  }
+
+  /**
+   * Marks the streaming TTS response as complete and wakes playback if waiting.
+   *
+   * @returns {void}
+   */
+  endStream() {
+    this._streamOpen = false;
+    this._resolveWaitingForChunk('ended');
+  }
+
+  /**
+   * Suspends _playIndex until either a new chunk arrives or endStream()/clear()/pause() fires.
+   *
+   * @returns {Promise<string>} Wakeup reason.
+   */
+  _waitForNextChunkOrEnd() {
+    if (!this._streamOpen || this._stopped || this._paused) {
+      return Promise.resolve('closed');
+    }
+    this._resolveWaitingForChunk('superseded');
+    return new Promise((resolve) => {
+      this._waitingForChunkResolve = resolve;
+    });
+  }
+
+  /**
+   * Resolves any pending _waitForNextChunkOrEnd promise with the given reason.
+   *
+   * @param {string} [reason='updated'] - Wakeup reason.
+   * @returns {void}
+   */
+  _resolveWaitingForChunk(reason = 'updated') {
+    if (this._waitingForChunkResolve) {
+      const fn = this._waitingForChunkResolve;
+      this._waitingForChunkResolve = null;
+      fn(reason);
+    }
+  }
+
+  /**
    * Starts sequential sentence playback from currentSentenceIndex.
    *
    * @returns {Promise<void>} Resolves when the queue finishes, pauses, or is cleared.
@@ -298,7 +404,7 @@ class AudioQueue {
   async play() {
     if (this._stopped) this._stopped = false;
     this._paused = false;
-    if (this.currentSentenceIndex >= this.items.length) {
+    if (this.currentSentenceIndex >= this.items.length && !this._streamOpen) {
       this._playing = false;
       if (typeof this.callbacks.onQueueComplete === 'function') {
         this.callbacks.onQueueComplete();
@@ -321,6 +427,11 @@ class AudioQueue {
   async _playIndex(idx, token) {
     if (this._stopped || this._paused || token !== this._playToken) return;
     if (idx >= this.items.length) {
+      if (this._streamOpen && !this._stopped && !this._paused && token === this._playToken) {
+        await this._waitForNextChunkOrEnd();
+        if (this._stopped || this._paused || token !== this._playToken) return;
+        return this._playIndex(idx, token);
+      }
       this._playing = false;
       if (typeof this.callbacks.onQueueComplete === 'function') {
         this.callbacks.onQueueComplete();
@@ -336,10 +447,13 @@ class AudioQueue {
 
     try {
       this._cleanupActiveAudioOnly();
-      const url = this._createBlobUrl(item.audio_base64);
+      this._preloadAhead(idx, 2);
+      const url = item._preloadedUrl || this._createBlobUrl(item.audio_base64);
+      item._preloadedUrl = null;
       this._activeUrl = url;
       const AudioCtor = (typeof window !== 'undefined' && window.Audio) ? window.Audio : Audio;
-      const audio = new AudioCtor(url);
+      const audio = item._preloadedAudio || new AudioCtor(url);
+      item._preloadedAudio = null;
       this._activeAudio = audio;
       if (typeof currentAudio !== 'undefined') currentAudio = audio;
 
@@ -462,6 +576,7 @@ class AudioQueue {
     }
     bargeLog(`AudioQueue paused at sentence=${this.currentSentenceIndex}`);
     this._resolvePendingWait('paused');
+    this._resolveWaitingForChunk('paused');
   }
 
   /**
@@ -501,11 +616,24 @@ class AudioQueue {
    */
   clear() {
     this._stopped = true;
+    this._streamOpen = false;
     this._playing = false;
     this._paused = false;
     this._playToken++;
     this._resolvePendingWait('cleared');
+    this._resolveWaitingForChunk('cleared');
     this._cleanupActiveAudioOnly();
+    for (const item of this.items) {
+      if (item && item._preloadedAudio) {
+        try { item._preloadedAudio.pause(); } catch (_) { }
+        try { item._preloadedAudio.src = ''; } catch (_) { }
+        item._preloadedAudio = null;
+      }
+      if (item && item._preloadedUrl) {
+        try { URL.revokeObjectURL(item._preloadedUrl); } catch (_) { }
+        item._preloadedUrl = null;
+      }
+    }
     for (const u of this._blobUrls) {
       try { URL.revokeObjectURL(u); } catch (e) { }
     }

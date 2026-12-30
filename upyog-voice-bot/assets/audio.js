@@ -3,6 +3,7 @@
 let recognition = null;
 let recognitionGen = 0;
 let recognitionStartTimer = null;
+let bhashiniAsrRecorder = null;
 let lastInterruptAt = 0;
 
 let currentAudio = null;
@@ -65,9 +66,12 @@ function ensureBargeInController() {
         confirmCapturedFinal = '';
         confirmCapturedInterim = '';
 
-        // Capture last 1200ms audio pre-roll from ring buffer so the first 1-2 words aren't lost
-        if (bargeInController) {
-          startPrerollTranscription(bargeInController.getRecentAudio(1200));
+        // Capture last 1500ms audio pre-roll from ring buffer so the first words aren't lost.
+        // In Bhashini ASR mode, pass the raw PCM pre-roll directly into BhashiniAsrRecorder
+        // so the barge-in onset + remaining speech form one continuous utterance (no gap/cutoff).
+        const prerollSamples = bargeInController ? bargeInController.getRecentAudio(1500) : null;
+        if (prerollSamples && !isBhashiniAsrEnabled()) {
+          startPrerollTranscription(prerollSamples);
         }
 
         finalTranscript = carriedFinal;
@@ -92,17 +96,14 @@ function ensureBargeInController() {
             clearInterimDisplay();
           }
 
-          // Seamlessly promote the already-running confirm recognition so opening words are not dropped
-          if (recognition) {
+          // Seamlessly promote the already-running confirm recognition, or start Bhashini/WebSpeech ASR
+          if (!isBhashiniAsrEnabled() && recognition) {
             _attachRecognitionListeners(recognition, gen);
           } else {
             recognitionStartTimer = setTimeout(() => {
               if (gen !== recognitionGen || !sessionActive) return;
-              createRecognition(lastDetectedLang);
-              if (recognition) {
-                try { recognition.start(); } catch (e) { }
-              }
-            }, 150);
+              createAndStartRecognition({ seedAudio: prerollSamples });
+            }, 100);
           }
         } else {
           clearInterimDisplay();
@@ -164,6 +165,8 @@ function startConfirmStageRecognition() {
   destroyRecognition();
   confirmCapturedFinal = '';
   confirmCapturedInterim = '';
+  // When Bhashini ASR is active, Stage 2 confirms via 500ms VAD duration + Bhashini pre-roll ASR
+  if (isBhashiniAsrEnabled()) return;
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) return;
 
@@ -260,6 +263,11 @@ function endSessionAuto() {
 }
 
 // ============== SPEECH RECOGNITION ==============
+/** Returns true when browser-mic -> Bhashini Multilingual ASR is enabled. */
+function isBhashiniAsrEnabled() {
+  return (typeof BHASHINI_ASR !== 'undefined' && Boolean(BHASHINI_ASR.enabled));
+}
+
 /**
  * Returns the currently selected UI speech language code ("hi" or "en").
  *
@@ -271,7 +279,7 @@ function getSelectedSpeechLang() {
 
 /**
  * Increments recognitionGen, clears any pending restart timer, and aborts the
- * active Web Speech API instance so stale callbacks cannot fire after state changes.
+ * active Web Speech API or BhashiniAsrRecorder instance so stale callbacks cannot fire.
  *
  * @returns {void}
  */
@@ -280,6 +288,9 @@ function destroyRecognition() {
   clearRecognitionStartTimer();
   pendingPrerollText = '';
   pendingPrerollPromise = null;
+  if (bhashiniAsrRecorder) {
+    try { bhashiniAsrRecorder.stop(); } catch (e) { }
+  }
   if (recognition) {
     recognition.onstart = null;
     recognition.onresult = null;
@@ -400,7 +411,62 @@ function createRecognition(lang) {
  *
  * @returns {void}
  */
-function createAndStartRecognition() {
+function createAndStartRecognition(options = {}) {
+  const seedAudio = (options && options.seedAudio) ? options.seedAudio : null;
+  if (isBhashiniAsrEnabled() && typeof BhashiniAsrRecorder !== 'undefined') {
+    if (bhashiniAsrRecorder) {
+      try { bhashiniAsrRecorder.stop(); } catch (e) { }
+    }
+    setState(States.LISTENING);
+    const myGen = ++recognitionGen;
+    bhashiniAsrRecorder = new BhashiniAsrRecorder({
+      onSpeechStart: () => {
+        if (myGen !== recognitionGen) return;
+        clearSessionInactivityTimer();
+        const interimText = document.getElementById('speech-preview-text');
+        const interimDisplay = document.getElementById('speech-preview');
+        if (interimText) interimText.innerText = 'Listening...';
+        if (interimDisplay) interimDisplay.classList.add('show');
+      },
+      onTranscribing: () => {
+        if (myGen !== recognitionGen) return;
+        const interimText = document.getElementById('speech-preview-text');
+        const interimDisplay = document.getElementById('speech-preview');
+        if (interimText) interimText.innerText = 'Transcribing...';
+        if (interimDisplay) interimDisplay.classList.add('show');
+      },
+      onTranscript: (text) => {
+        if (myGen !== recognitionGen) return;
+        if (!text || !text.trim()) {
+          clearInterimDisplay();
+          return;
+        }
+        const interimText = document.getElementById('speech-preview-text');
+        const interimDisplay = document.getElementById('speech-preview');
+        if (interimText) interimText.innerText = text;
+        if (interimDisplay) interimDisplay.classList.add('show');
+        if (bhashiniAsrRecorder) {
+          try { bhashiniAsrRecorder.stop(); } catch (e) { }
+        }
+        attemptSend(text);
+      },
+      onError: (err) => {
+        if (myGen !== recognitionGen) return;
+        const name = err && err.name ? err.name : '';
+        if (name === 'NotAllowedError' || name === 'NotFoundError' || name === 'NotReadableError') {
+          sessionActive = false;
+          updateSessionBtnIcon(false);
+          setState(States.IDLE);
+          if (typeof addBotMessage === 'function') {
+            addBotMessage('Microphone access was denied or is unavailable. Please check your browser microphone permissions.', 'error', null, null, null);
+          }
+        }
+      }
+    });
+    bhashiniAsrRecorder.start(seedAudio);
+    return;
+  }
+
   const lang = getSelectedSpeechLang();
   createRecognition(lang);
   if (recognition) {
@@ -506,6 +572,11 @@ function onTurnComplete() {
   }
 
   destroyRecognition();
+  if (isBhashiniAsrEnabled()) {
+    createAndStartRecognition();
+    setState(States.LISTENING);
+    return;
+  }
   createRecognition(getSelectedSpeechLang());
 
   try {
@@ -743,16 +814,23 @@ function handleInterruptClick() {
   if (sessionActive) {
     destroyRecognition();
     const gen = recognitionGen;
-    createRecognition(isBargeInV2Enabled() ? lastDetectedLang : getSelectedSpeechLang());
     setState(States.LISTENING);
     clearInterimDisplay();
     clearRecognitionStartTimer();
-    recognitionStartTimer = setTimeout(() => {
-      if (gen !== recognitionGen) return;
-      if (sessionActive && recognition) {
-        try { recognition.start(); } catch (e) { }
-      }
-    }, 150);
+    if (isBhashiniAsrEnabled()) {
+      recognitionStartTimer = setTimeout(() => {
+        if (gen !== recognitionGen || !sessionActive) return;
+        createAndStartRecognition();
+      }, 150);
+    } else {
+      createRecognition(isBargeInV2Enabled() ? lastDetectedLang : getSelectedSpeechLang());
+      recognitionStartTimer = setTimeout(() => {
+        if (gen !== recognitionGen) return;
+        if (sessionActive && recognition) {
+          try { recognition.start(); } catch (e) { }
+        }
+      }, 150);
+    }
   }
 }
 
@@ -775,25 +853,15 @@ function stopPreviousReply() {
 }
 
 /**
- * Plays synthesized sentence audio chunks via AudioQueue while running BargeInController
- * monitoring for hands-free voice interruption, then triggers onTurnComplete().
+ * Shared setup for AudioQueue playback (both pre-buffered chunks and live streaming chunks):
+ * removes voice-conversion indicator, switches UI to SPEAKING, stops ASR, wires queue
+ * callbacks, and starts Channel B monitoring when Hands-Free is enabled.
  *
- * @param {Array<{sentence_index: number, text: string, audio_base64: string, is_last: boolean}>} audioChunks - Ordered sentence TTS chunks.
- * @returns {Promise<void>}
+ * @returns {void}
  */
-async function playAudioChunks(audioChunks) {
-  if (!Array.isArray(audioChunks) || audioChunks.length === 0) {
-    hideInterruptBtn();
-    if (sessionActive) {
-      setState(States.LISTENING);
-      onTurnComplete();
-    } else {
-      setState(States.IDLE);
-    }
-    return;
-  }
-
+function _prepareAudioQueuePlayback() {
   playbackStopRequested = false;
+  if (typeof removeThinkingIndicator === 'function') removeThinkingIndicator();
   setState(States.SPEAKING);
   destroyRecognition();
   showInterruptBtn();
@@ -839,14 +907,65 @@ async function playAudioChunks(audioChunks) {
     }
   };
 
-  activeAudioQueue.enqueue(audioChunks);
-
   if (ctrl && sessionActive && !ctrl.autoDisabled) {
     ctrl.startMonitoring().catch((err) => {
       console.warn('[BARGE-IN v2] Monitoring unavailable:', err);
     });
   }
+}
 
+/**
+ * Starts streaming sentence-by-sentence playback via AudioQueue so speech begins
+ * as soon as the first sentence audio chunk arrives from /tts.
+ *
+ * @returns {Promise<void>} Resolves when all streamed chunks finish playing or queue is stopped.
+ */
+function beginStreamingAudioPlayback() {
+  _prepareAudioQueuePlayback();
+  activeAudioQueue.beginStream();
+  return activeAudioQueue.play();
+}
+
+/**
+ * Enqueues a newly arrived sentence chunk into the active streaming AudioQueue.
+ *
+ * @param {{sentence_index?: number, text?: string, audio_base64: string, is_last?: boolean}} chunk - Sentence audio chunk.
+ * @returns {void}
+ */
+function pushStreamingAudioChunk(chunk) {
+  activeAudioQueue.pushChunk(chunk);
+}
+
+/**
+ * Signals that no more sentence chunks will arrive for the current streaming turn.
+ *
+ * @returns {void}
+ */
+function endStreamingAudioPlayback() {
+  activeAudioQueue.endStream();
+}
+
+/**
+ * Plays synthesized sentence audio chunks via AudioQueue while running BargeInController
+ * monitoring for hands-free voice interruption, then triggers onTurnComplete().
+ *
+ * @param {Array<{sentence_index: number, text: string, audio_base64: string, is_last: boolean}>} audioChunks - Ordered sentence TTS chunks.
+ * @returns {Promise<void>}
+ */
+async function playAudioChunks(audioChunks) {
+  if (!Array.isArray(audioChunks) || audioChunks.length === 0) {
+    hideInterruptBtn();
+    if (sessionActive) {
+      setState(States.LISTENING);
+      onTurnComplete();
+    } else {
+      setState(States.IDLE);
+    }
+    return;
+  }
+
+  _prepareAudioQueuePlayback();
+  activeAudioQueue.enqueue(audioChunks);
   await activeAudioQueue.play();
 }
 
@@ -1035,6 +1154,9 @@ if (typeof document !== 'undefined') {
 if (typeof window !== 'undefined') {
   window.ensureBargeInController = ensureBargeInController;
   window.playAudioChunks = playAudioChunks;
+  window.beginStreamingAudioPlayback = beginStreamingAudioPlayback;
+  window.pushStreamingAudioChunk = pushStreamingAudioChunk;
+  window.endStreamingAudioPlayback = endStreamingAudioPlayback;
 }
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = require('./audio-barge-in.js');

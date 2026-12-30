@@ -348,10 +348,13 @@ Keep the answer accurate, professional, and helpful.
     # Step 5: System prompt from prompts/system_prompt.py
     system = build_rag_system_prompt(lang=lang, lang_rule=lang_rule, context_section=context_section)
 
-    # Step 6: Call Groq
+    # Step 6: Call LLM (include contextualized topic if rewrite disambiguated the query)
     messages = [{"role": "system", "content": system}]
     messages.extend(history_messages)
-    messages.append({"role": "user", "content": query})
+    user_msg_content = query
+    if 'contextual_query' in locals() and contextual_query and contextual_query.strip().lower() != query.strip().lower():
+        user_msg_content = f"{query}\n[Clarified Query: {contextual_query}]"
+    messages.append({"role": "user", "content": user_msg_content})
 
     if is_stop_requested(session_id):
         logger.info(f"[RAG] Stop requested for session={session_id} before LLM call")

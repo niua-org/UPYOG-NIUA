@@ -5,24 +5,7 @@
 (function () {
   'use strict';
 
-  // ── Video file map ─────────────────────────────────────────────────────────
-  // Filenames must match what's in /assets/avatar/
-  const AVATAR_VIDEOS = {
-    idle:      'assets/avatar/idle.mp4',
-    listening: 'assets/avatar/listening.mp4',
-    thinking:  'assets/avatar/thinking.mp4',
-    talking:   'assets/avatar/talking.mp4',
-  };
-
-  // Map each States value to an avatar emotion key
-  const STATE_TO_EMOTION = {
-    IDLE:             'idle',
-    LISTENING:        'listening',
-    PROCESSING:       'thinking',
-    GENERATING_VOICE: 'thinking',
-    SPEAKING:         'talking',
-    PAUSED_CHECK:     'listening',
-  };
+  // Avatar constants (AVATAR_VIDEOS, STATE_TO_EMOTION, EMOTION_LABELS) are defined in assets/constants.js
 
   // ── Internal state ─────────────────────────────────────────────────────────
   let currentEmotion = null;
@@ -32,14 +15,6 @@
   let avatarWrapper   = null;
   let videoEls        = {};   // { idle, listening, thinking, talking }
   let labelEl         = null;
-
-  // Label text for each emotion
-  const EMOTION_LABELS = {
-    idle:      'Ready',
-    listening: 'Listening…',
-    thinking:  'Thinking…',
-    talking:   'Speaking…',
-  };
 
   // ── Video source resolution (Blob URL from Base64 or direct asset path) ───
   function base64ToBlobUrl(base64Data, mimeType = 'video/mp4') {

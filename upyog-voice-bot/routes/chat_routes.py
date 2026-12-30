@@ -5,7 +5,7 @@ import time
 import logging
 import threading
 from typing import Dict, Any, Optional
-from flask import Blueprint, request, jsonify, Response
+from flask import Blueprint, request, jsonify, Response, stream_with_context
 from dotenv import load_dotenv
 
 from services.llm_client import get_llm_client
@@ -452,6 +452,38 @@ def stop():
     return jsonify({"ok": True, "session_id": session_id}), 200
 
 
+@chat_bp.route("/asr", methods=["POST"])
+@chat_bp.route("/upyog-voice-bot/asr", methods=["POST"])
+@chat_bp.route("/upyog-voice/asr", methods=["POST"])
+def transcribe_asr():
+    """Transcribes raw browser 16kHz WAV audio using a single multilingual Bhashini ASR model."""
+    import base64
+    from services.voice_service import transcribe_bhashini_asr
+
+    data = request.get_json(silent=True) or {}
+    audio_b64 = data.get("audio_wav_base64") or ""
+    lang = data.get("language") or data.get("lang") or None
+    session_id = str(data.get("session_id") or "default").strip() or "default"
+
+    if not audio_b64 and "audio" in request.files:
+        wav_bytes = request.files["audio"].read()
+    elif audio_b64:
+        try:
+            wav_bytes = base64.b64decode(audio_b64)
+        except Exception as e:
+            logger.warning(f"[ENDPOINT /asr] Invalid base64 audio for session={session_id}: {e}")
+            return jsonify({"text": "", "lang": "en", "error": "Invalid audio payload"}), 400
+    else:
+        return jsonify({"text": "", "lang": "en", "asr_ms": 0}), 200
+
+    t0 = time.perf_counter()
+    res = transcribe_bhashini_asr(wav_bytes, language=lang)
+    asr_ms = round((time.perf_counter() - t0) * 1000)
+    logger.info(f"[ENDPOINT /asr POST] session={session_id} asr_ms={asr_ms} lang={res.get('lang')} text='{res.get('text')}'")
+    res["asr_ms"] = asr_ms
+    return jsonify(res), 200
+
+
 @chat_bp.route("/transcribe_preroll", methods=["POST"])
 @chat_bp.route("/upyog-voice-bot/transcribe_preroll", methods=["POST"])
 @chat_bp.route("/upyog-voice/transcribe_preroll", methods=["POST"])
@@ -492,10 +524,19 @@ def transcribe_preroll():
 def synthesize_tts():
     """Synthesizes TTS audio separately so the UI can show distinct thinking vs voice-generation progress.
 
+    Supports both full JSON responses and NDJSON sentence-by-sentence streaming (stream=True)
+    so playback starts as soon as the first sentence completes TTS.
+
     NOTE: Unauthenticated prototype endpoint intended for dummy-instance testing.
     TODO(prod-readiness): Require auth/session binding and per-session rate limiting on /tts.
     """
-    from services.voice_service import text_to_speech, is_stop_requested, clear_stop
+    from services.voice_service import (
+        text_to_speech,
+        split_into_sentences,
+        synthesize_sentence_chunk,
+        is_stop_requested,
+        clear_stop,
+    )
 
     data = request.get_json(silent=True) or {}
     text = (data.get("text") or "").strip()
@@ -503,17 +544,138 @@ def synthesize_tts():
     gender = (data.get("gender") or "female").strip().lower()
     session_id = str(data.get("session_id") or "default").strip() or "default"
     chunked = bool(data.get("chunked", False))
+    stream = bool(data.get("stream", False))
 
     if not text:
-        return jsonify({"audio": None, "audio_chunks": [] if chunked else None, "tts_ms": 0}), 200
+        return jsonify({"audio": None, "audio_chunks": [] if (chunked or stream) else None, "tts_ms": 0}), 200
 
-    tts_max_chars = int(os.environ.get("TTS_MAX_CHARS", "2000"))
-    if len(text) > tts_max_chars:
-        logger.warning(f"[ENDPOINT /tts POST] Text exceeded cap ({len(text)} > {tts_max_chars}) for session={session_id}")
-        return jsonify({"error": "TEXT_TOO_LONG", "audio": None}), 413
-
+    # No character length cap enforced here so long bot responses always convert to audio.
     if is_stop_requested(session_id):
-        return jsonify({"audio": None, "audio_chunks": [] if chunked else None, "stopped": True, "tts_ms": 0}), 200
+        return jsonify({"audio": None, "audio_chunks": [] if (chunked or stream) else None, "stopped": True, "tts_ms": 0}), 200
+
+    if stream:
+        from concurrent.futures import ThreadPoolExecutor
+
+        sentences = split_into_sentences(text)
+        if not sentences:
+            return jsonify({"audio": None, "audio_chunks": [], "tts_ms": 0}), 200
+
+        # Keep packet 0 small for instant time-to-first-audio; group tiny fragments afterwards (<= 180 chars)
+        # so playback doesn't have choppy silences between short labels/list markers.
+        packets = []
+        first_pkt = sentences[0]
+        s_idx = 1
+        while s_idx < len(sentences) and len(first_pkt) < 12 and len(first_pkt) + 1 + len(sentences[s_idx]) <= 180:
+            first_pkt = f"{first_pkt} {sentences[s_idx]}"
+            s_idx += 1
+        packets.append(first_pkt)
+
+        buf = ""
+        while s_idx < len(sentences):
+            sent = sentences[s_idx]
+            if not buf:
+                buf = sent
+            elif len(buf) + 1 + len(sent) <= 180:
+                buf = f"{buf} {sent}"
+            else:
+                packets.append(buf)
+                buf = sent
+            s_idx += 1
+        if buf:
+            packets.append(buf)
+
+        def _stream_ndjson():
+            t0 = time.perf_counter()
+            emitted = 0
+            total = len(packets)
+            pool = None
+            try:
+                # Packet 0 runs immediately on this thread so the first voice chunk yields ASAP.
+                if is_stop_requested(session_id):
+                    logger.info(f"[ENDPOINT /tts STREAM] Stop requested before chunk 0/{total} for session={session_id}")
+                    yield json.dumps({"event": "stopped", "stopped": True}) + "\n"
+                    return
+                first_audio = synthesize_sentence_chunk(packets[0], lang, session_id=session_id, gender=gender)
+                if is_stop_requested(session_id):
+                    logger.info(f"[ENDPOINT /tts STREAM] Stop requested after chunk 0/{total} for session={session_id}")
+                    yield json.dumps({"event": "stopped", "stopped": True}) + "\n"
+                    return
+                if first_audio:
+                    emitted += 1
+                    yield json.dumps({
+                        "sentence_index": emitted - 1,
+                        "text": packets[0],
+                        "audio_base64": first_audio,
+                        "is_last": total == 1,
+                    }) + "\n"
+
+                remaining = packets[1:]
+                if remaining:
+                    max_workers = min(3, len(remaining))
+                    pool = ThreadPoolExecutor(max_workers=max_workers)
+                    futures = {}
+                    next_submit = 0
+                    next_emit = 0
+
+                    def _fill_window():
+                        nonlocal next_submit
+                        while next_submit < len(remaining) and len(futures) < max_workers:
+                            if is_stop_requested(session_id):
+                                break
+                            p_idx = next_submit
+                            futures[p_idx] = pool.submit(
+                                synthesize_sentence_chunk,
+                                remaining[p_idx],
+                                lang,
+                                session_id=session_id,
+                                gender=gender,
+                            )
+                            next_submit += 1
+
+                    _fill_window()
+                    while next_emit < len(remaining):
+                        if is_stop_requested(session_id):
+                            logger.info(f"[ENDPOINT /tts STREAM] Stop requested before chunk {next_emit + 1}/{total} for session={session_id}")
+                            yield json.dumps({"event": "stopped", "stopped": True}) + "\n"
+                            return
+                        fut = futures.pop(next_emit, None)
+                        if fut is None:
+                            break
+                        audio_b64 = fut.result()
+                        if is_stop_requested(session_id):
+                            logger.info(f"[ENDPOINT /tts STREAM] Stop requested after chunk {next_emit + 1}/{total} for session={session_id}")
+                            yield json.dumps({"event": "stopped", "stopped": True}) + "\n"
+                            return
+                        _fill_window()
+                        if audio_b64:
+                            emitted += 1
+                            yield json.dumps({
+                                "sentence_index": emitted - 1,
+                                "text": remaining[next_emit],
+                                "audio_base64": audio_b64,
+                                "is_last": next_emit == len(remaining) - 1,
+                            }) + "\n"
+                        next_emit += 1
+
+                tts_ms = round((time.perf_counter() - t0) * 1000)
+                logger.info(
+                    f"[ENDPOINT /tts STREAM] Streamed {emitted} chunks in {tts_ms}ms (lang={lang}, session={session_id})"
+                )
+                yield json.dumps({"event": "done", "total_chunks": emitted, "tts_ms": tts_ms}) + "\n"
+            except Exception as e:
+                tts_ms = round((time.perf_counter() - t0) * 1000)
+                logger.error(f"[ENDPOINT /tts STREAM ERROR] Voice stream failed after {tts_ms}ms: {e}", exc_info=True)
+                yield json.dumps({"event": "error", "error": "TTS_FAILED", "tts_ms": tts_ms}) + "\n"
+            finally:
+                stopped_flag = is_stop_requested(session_id)
+                if pool is not None:
+                    pool.shutdown(wait=not stopped_flag, cancel_futures=True)
+                clear_stop(session_id)
+
+        resp = Response(stream_with_context(_stream_ndjson()), mimetype="application/x-ndjson")
+        resp.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+        resp.headers["X-Accel-Buffering"] = "no"
+        return resp
 
     t0 = time.perf_counter()
     try:

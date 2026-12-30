@@ -5,6 +5,7 @@ import logging
 import mimetypes
 import yaml
 from flask import Blueprint, send_from_directory, Response
+from services.constants import NO_CACHE_ASSET_FILES as _NO_CACHE_ASSET_FILES
 
 logger = logging.getLogger(__name__)
 
@@ -15,15 +16,6 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _cached_avatar_b64 = None
 _cached_bundled_html = None
 _cached_bundled_sig = None
-
-# Files that must never be cached indefinitely (HTML bundler + /assets/* route)
-_NO_CACHE_ASSET_FILES = {
-    "audio.js",
-    "audio-barge-in.js",
-    "audio-vad-fallback.js",
-    "constants.js",
-    "chat.js",
-}
 
 
 def _get_barge_in_v2_enabled() -> bool:
@@ -37,6 +29,20 @@ def _get_barge_in_v2_enabled() -> bool:
         return bool((cfg.get("barge_in_v2") or {}).get("enabled", False))
     except Exception as err:
         logger.warning("Failed to read barge_in_v2 flag from config.yml: %s", err)
+        return False
+
+
+def _get_bhashini_asr_enabled() -> bool:
+    """Reads bhashini_asr.enabled flag from config.yml (default False)."""
+    cfg_path = os.path.join(BASE_DIR, "config.yml")
+    if not os.path.exists(cfg_path):
+        return False
+    try:
+        with open(cfg_path, "r", encoding="utf-8") as f:
+            cfg = yaml.safe_load(f) or {}
+        return bool((cfg.get("bhashini_asr") or {}).get("enabled", False))
+    except Exception as err:
+        logger.warning("Failed to read bhashini_asr flag from config.yml: %s", err)
         return False
 
 
@@ -75,6 +81,7 @@ def _compute_bundle_signature() -> tuple:
         os.path.join(assets_dir, "avatar.js"),
         os.path.join(assets_dir, "audio-vad-fallback.js"),
         os.path.join(assets_dir, "audio-barge-in.js"),
+        os.path.join(assets_dir, "audio-asr.js"),
         os.path.join(assets_dir, "audio.js"),
     ]
     mtimes = []
@@ -119,12 +126,18 @@ def get_bundled_index():
     if avatar_video_data:
         avatar_b64_script = f"<script>\nwindow.AVATAR_VIDEO_BASE64 = {json.dumps(avatar_video_data)};\n</script>\n"
 
-    # Inject feature flag before constants.js runs
+    # Inject feature flags before constants.js runs
     barge_in_v2_enabled = _get_barge_in_v2_enabled()
-    flag_script = f"<script>\nwindow.BARGE_IN_V2_ENABLED = {json.dumps(barge_in_v2_enabled)};\n</script>\n"
+    bhashini_asr_enabled = _get_bhashini_asr_enabled()
+    flag_script = (
+        f"<script>\n"
+        f"window.BARGE_IN_V2_ENABLED = {json.dumps(barge_in_v2_enabled)};\n"
+        f"window.BHASHINI_ASR_ENABLED = {json.dumps(bhashini_asr_enabled)};\n"
+        f"</script>\n"
+    )
 
     # Inline JS files in exact required dependency order
-    for js_file in ["constants.js", "icons.js", "chat.js", "avatar.js", "audio-vad-fallback.js", "audio-barge-in.js", "audio.js"]:
+    for js_file in ["constants.js", "icons.js", "chat.js", "avatar.js", "audio-vad-fallback.js", "audio-barge-in.js", "audio-asr.js", "audio.js"]:
         js_path = os.path.join(assets_dir, js_file)
         if os.path.exists(js_path):
             with open(js_path, "r", encoding="utf-8") as f:

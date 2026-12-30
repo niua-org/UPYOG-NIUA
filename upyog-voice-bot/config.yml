@@ -15,6 +15,20 @@ barge_in_v2:
   enabled: true
 
 # ============================================================
+# Bhashini Single Multilingual ASR (Speech-to-Text)
+# ============================================================
+# Uses one multilingual Bhashini ASR model for Hindi, English, and Hinglish mix.
+# Outputs Hinglish/English text so existing detect_language(), RAG, and TTS work unchanged.
+bhashini_asr:
+  enabled: true
+  service_id: "bhashini/bodhan/asr-transcribe-flex"
+  source_language: "hi"
+  sampling_rate: 16000
+  timeout_sec: 15
+  hinglish_output: true
+  post_processors: ["itn", "transliteration"]
+
+# ============================================================
 # System Messages & Intent Responses Configuration
 # ============================================================
 system_messages:

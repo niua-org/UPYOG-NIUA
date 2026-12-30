@@ -1584,30 +1584,106 @@ async function sendQuery(transcript, file_name = null, file_data = null, display
       recognition.lang = getSpeechRecognitionLang();
     }
 
-    // Two-phase TTS: render bot text first, then fetch /tts audio while keeping GENERATING_VOICE indicator visible.
+    const _attachVoiceTimingIfDebug = (ttsSec) => {
+      if (!isDebugTimingEnabled() || !ttsSec || !window._lastBotBubble) return;
+      let metaDiv = window._lastBotBubble.querySelector('.bot-timing-meta');
+      if (!metaDiv) {
+        metaDiv = document.createElement('div');
+        metaDiv.className = 'bot-timing-meta';
+        window._lastBotBubble.appendChild(metaDiv);
+      }
+      metaDiv.textContent = metaDiv.textContent ? `${metaDiv.textContent} · Voice: ${ttsSec}s` : `Voice: ${ttsSec}s`;
+    };
+
+    const _finishSilentTurn = () => {
+      removeThinkingIndicator();
+      if (sessionActive) {
+        setState(States.LISTENING);
+        if (typeof onTurnComplete === 'function') onTurnComplete();
+      } else {
+        setState(States.IDLE);
+      }
+    };
+
+    // Two-phase streaming TTS: render bot text first, then stream sentence-level audio chunks
+    // from /tts into AudioQueue so playback begins on the very first sentence packet.
     // NOTE: "Converting to voice..." is currently an English UI string.
     // TODO(prod-readiness): Localize "Converting to voice..." via i18n/config for Hindi sessions.
     /**
-     * Requests /tts for the rendered bot reply while showing Converting to voice... state.
+     * Requests streaming sentence-level /tts for the rendered bot reply and starts
+     * AudioQueue playback as soon as the first sentence packet arrives.
      *
      * @param {string} textToSpeak - Reply text to synthesize.
      * @param {string} langCode - Target language code ("en" or "hi").
-     * @returns {Promise<{audio: string|null, audio_chunks: Array|null, stopped: boolean, ttsSec: string|null}>}
+     * @returns {Promise<void>}
      */
-    const fetchSeparateTtsIfNeeded = async (textToSpeak, langCode) => {
-      const hasExistingAudio = Boolean(data.audio || (Array.isArray(data.audio_chunks) && data.audio_chunks.length > 0));
-      if (hasExistingAudio || !textToSpeak || !String(textToSpeak).trim()) {
-        return {
-          audio: data.audio || null,
-          audio_chunks: Array.isArray(data.audio_chunks) ? data.audio_chunks : null,
-          stopped: false,
-          ttsSec: null
-        };
+    const streamAndPlayTts = async (textToSpeak, langCode) => {
+      if (Array.isArray(data.audio_chunks) && data.audio_chunks.length > 0 && typeof playAudioChunks === 'function') {
+        await playAudioChunks(data.audio_chunks);
+        return;
       }
+      if (data.audio && typeof playAudio === 'function') {
+        await playAudio(data.audio);
+        return;
+      }
+      if (!textToSpeak || !String(textToSpeak).trim()) {
+        _finishSilentTurn();
+        return;
+      }
+
       setState(States.GENERATING_VOICE);
       updateThinkingIndicator('Converting to voice...');
-      console.info(`[UPYOG TTS] Requesting /tts (lang=${langCode}, chunked=${isBargeV2}, session=${activeSessionId})`);
+      const canStreamQueue = (
+        typeof beginStreamingAudioPlayback === 'function' &&
+        typeof pushStreamingAudioChunk === 'function' &&
+        typeof endStreamingAudioPlayback === 'function'
+      );
+      console.info(`[UPYOG TTS] Requesting /tts (lang=${langCode}, stream=${canStreamQueue}, bargeV2=${isBargeV2}, session=${activeSessionId})`);
+
       const ttsStart = performance.now();
+
+      let startedPlayback = false;
+      let playbackPromise = null;
+      let stoppedByServer = false;
+      let chunkCount = 0;
+
+      const handleStreamLine = (rawLine) => {
+        if (!isCurrent()) return;
+        const trimmed = rawLine.trim();
+        if (!trimmed) return;
+        let msg = null;
+        try {
+          msg = JSON.parse(trimmed);
+        } catch (parseErr) {
+          console.warn('[UPYOG TTS] Ignoring malformed stream line:', parseErr);
+          return;
+        }
+        if (msg.event === 'stopped' || msg.stopped) {
+          stoppedByServer = true;
+          return;
+        }
+        if (msg.event === 'done') {
+          const totalSec = msg.tts_ms != null ? (msg.tts_ms / 1000).toFixed(1) : ((performance.now() - ttsStart) / 1000).toFixed(1);
+          console.info(`[UPYOG TTS] Stream completed in ${totalSec}s (chunks=${msg.total_chunks ?? chunkCount})`);
+          return;
+        }
+        if (msg.event === 'error') {
+          console.warn('[UPYOG TTS] Stream reported error:', msg.error);
+          return;
+        }
+        if (msg.audio_base64) {
+          chunkCount += 1;
+          if (!startedPlayback) {
+            startedPlayback = true;
+            const firstChunkSec = ((performance.now() - ttsStart) / 1000).toFixed(1);
+            console.info(`[UPYOG TTS] First sentence packet ready in ${firstChunkSec}s — starting queue playback`);
+            _attachVoiceTimingIfDebug(firstChunkSec);
+            playbackPromise = beginStreamingAudioPlayback();
+          }
+          pushStreamingAudioChunk(msg);
+        }
+      };
+
       try {
         const ttsResp = await fetch(`${API_URL}/tts`, {
           method: 'POST',
@@ -1618,38 +1694,95 @@ async function sendQuery(transcript, file_name = null, file_data = null, display
             text: textToSpeak,
             lang: langCode,
             session_id: activeSessionId,
-            chunked: isBargeV2
+            chunked: true,
+            stream: canStreamQueue
           }),
           signal: turn.signal
         });
         if (!ttsResp.ok) {
           throw new Error(`TTS HTTP ${ttsResp.status}`);
         }
-        const ttsData = await ttsResp.json();
-        const ttsSec = ((performance.now() - ttsStart) / 1000).toFixed(1);
-        console.info(`[UPYOG TTS] /tts completed in ${ttsSec}s (chunks=${Array.isArray(ttsData.audio_chunks) ? ttsData.audio_chunks.length : 0}, hasAudio=${Boolean(ttsData.audio)}, stopped=${Boolean(ttsData.stopped)})`);
-        return {
-          audio: ttsData.audio || null,
-          audio_chunks: Array.isArray(ttsData.audio_chunks) ? ttsData.audio_chunks : null,
-          stopped: Boolean(ttsData.stopped),
-          ttsSec
-        };
-      } catch (ttsErr) {
-        if (ttsErr && ttsErr.name === 'AbortError') throw ttsErr;
-        console.warn('[UPYOG TTS] Separate TTS request failed (continuing with text):', ttsErr);
-        return { audio: null, audio_chunks: null, stopped: false, ttsSec: null };
-      }
-    };
+        if (!isCurrent()) return;
 
-    const _attachVoiceTimingIfDebug = (ttsSec) => {
-      if (!isDebugTimingEnabled() || !ttsSec || !window._lastBotBubble) return;
-      let metaDiv = window._lastBotBubble.querySelector('.bot-timing-meta');
-      if (!metaDiv) {
-        metaDiv = document.createElement('div');
-        metaDiv.className = 'bot-timing-meta';
-        window._lastBotBubble.appendChild(metaDiv);
+        const contentType = (ttsResp.headers.get('content-type') || '').toLowerCase();
+        if (canStreamQueue && contentType.includes('ndjson') && ttsResp.body && typeof ttsResp.body.getReader === 'function') {
+          const reader = ttsResp.body.getReader();
+          const decoder = new TextDecoder();
+          let lineBuffer = '';
+          try {
+            while (true) {
+              const { value, done } = await reader.read();
+              if (!isCurrent()) {
+                try { await reader.cancel(); } catch (_) { }
+                return;
+              }
+              if (done) {
+                lineBuffer += decoder.decode();
+                if (lineBuffer.trim()) handleStreamLine(lineBuffer);
+                break;
+              }
+              lineBuffer += decoder.decode(value, { stream: true });
+              let nlIdx;
+              while ((nlIdx = lineBuffer.indexOf('\n')) !== -1) {
+                const line = lineBuffer.slice(0, nlIdx);
+                lineBuffer = lineBuffer.slice(nlIdx + 1);
+                handleStreamLine(line);
+                if (stoppedByServer || !isCurrent()) break;
+              }
+              if (stoppedByServer || !isCurrent()) {
+                try { await reader.cancel(); } catch (_) { }
+                break;
+              }
+            }
+          } finally {
+            if (startedPlayback) endStreamingAudioPlayback();
+          }
+
+          if (!isCurrent()) return;
+          if (stoppedByServer) {
+            if (startedPlayback && typeof activeAudioQueue !== 'undefined') {
+              activeAudioQueue.clear();
+            }
+            _finishSilentTurn();
+            return;
+          }
+          if (startedPlayback && playbackPromise) {
+            await playbackPromise;
+            return;
+          }
+          _finishSilentTurn();
+          return;
+        }
+
+        // JSON fallback path (e.g. empty/stopped fast-path or non-streaming response)
+        const ttsData = await ttsResp.json();
+        if (!isCurrent()) return;
+        const ttsSec = ((performance.now() - ttsStart) / 1000).toFixed(1);
+        _attachVoiceTimingIfDebug(ttsSec);
+        console.info(`[UPYOG TTS] /tts completed in ${ttsSec}s (chunks=${Array.isArray(ttsData.audio_chunks) ? ttsData.audio_chunks.length : 0}, hasAudio=${Boolean(ttsData.audio)}, stopped=${Boolean(ttsData.stopped)})`);
+
+        if (ttsData.stopped) {
+          _finishSilentTurn();
+        } else if (Array.isArray(ttsData.audio_chunks) && ttsData.audio_chunks.length > 0 && typeof playAudioChunks === 'function') {
+          await playAudioChunks(ttsData.audio_chunks);
+        } else if (ttsData.audio && typeof playAudio === 'function') {
+          await playAudio(ttsData.audio);
+        } else {
+          _finishSilentTurn();
+        }
+      } catch (ttsErr) {
+        if (startedPlayback) endStreamingAudioPlayback();
+        if (!isCurrent() || (ttsErr && ttsErr.name === 'AbortError')) {
+          // Interrupt / Stop / newer query already handled cleanup & state transition
+          return;
+        }
+        console.warn('[UPYOG TTS] Streaming TTS request failed (continuing with text):', ttsErr);
+        if (startedPlayback && playbackPromise) {
+          await playbackPromise;
+        } else {
+          _finishSilentTurn();
+        }
       }
-      metaDiv.textContent = metaDiv.textContent ? `${metaDiv.textContent} · Voice: ${ttsSec}s` : `Voice: ${ttsSec}s`;
     };
 
     if (data.error) {
@@ -1665,24 +1798,7 @@ async function sendQuery(transcript, file_name = null, file_data = null, display
         }
       }
       addBotMessage(errContent, 'error', null, null, null, null, { thinkSec, ttsSec: null });
-      const errTts = await fetchSeparateTtsIfNeeded(errContent, detectedLang);
-      if (!isCurrent()) return;
-      _attachVoiceTimingIfDebug(errTts.ttsSec);
-      if (errTts.stopped) {
-        removeThinkingIndicator();
-      } else if (isBargeV2 && Array.isArray(errTts.audio_chunks) && errTts.audio_chunks.length > 0 && typeof playAudioChunks === 'function') {
-        playAudioChunks(errTts.audio_chunks);
-      } else if (errTts.audio && typeof playAudio === 'function') {
-        playAudio(errTts.audio);
-      } else {
-        removeThinkingIndicator();
-        if (sessionActive) {
-          setState(States.LISTENING);
-          if (typeof onTurnComplete === 'function') onTurnComplete();
-        } else {
-          setState(States.IDLE);
-        }
-      }
+      await streamAndPlayTts(errContent, detectedLang);
       return;
     }
 
@@ -1704,33 +1820,7 @@ async function sendQuery(transcript, file_name = null, file_data = null, display
       addBotMessage(data.response, data.mode, data.input_type, data.options, data.field, data.min_date, timingMeta);
     }
 
-    const ttsResult = await fetchSeparateTtsIfNeeded(data.response, detectedLang);
-    if (!isCurrent()) return;
-    _attachVoiceTimingIfDebug(ttsResult.ttsSec);
-    const separateAudio = ttsResult.audio;
-    const audioChunks = ttsResult.audio_chunks;
-
-    if (ttsResult.stopped) {
-      removeThinkingIndicator();
-      if (sessionActive) {
-        setState(States.LISTENING);
-        if (typeof onTurnComplete === 'function') onTurnComplete();
-      } else {
-        setState(States.IDLE);
-      }
-    } else if (isBargeV2 && Array.isArray(audioChunks) && audioChunks.length > 0 && typeof playAudioChunks === 'function') {
-      playAudioChunks(audioChunks);
-    } else if (separateAudio && typeof playAudio === 'function') {
-      playAudio(separateAudio);
-    } else {
-      removeThinkingIndicator();
-      if (sessionActive) {
-        setState(States.LISTENING);
-        if (typeof onTurnComplete === 'function') onTurnComplete();
-      } else {
-        setState(States.IDLE);
-      }
-    }
+    await streamAndPlayTts(data.response, detectedLang);
 
   } catch (error) {
     if (!isCurrent()) return;

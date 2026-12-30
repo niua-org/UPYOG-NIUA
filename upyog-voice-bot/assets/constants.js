@@ -100,3 +100,37 @@ const BARGE_IN_V2 = {
     maxFalsePausesPerMinute: 4,     // Auto-disables barge-in for the session if 4 false pauses happen in 60s
     resumeTimeoutMs:         500    // Timeout before resuming on false pause
 };
+
+// Bhashini Single Multilingual ASR (STT) configuration (controlled by config.yml -> window.BHASHINI_ASR_ENABLED)
+const BHASHINI_ASR = {
+    enabled:            (typeof window !== "undefined" && typeof window.BHASHINI_ASR_ENABLED === "boolean") ? window.BHASHINI_ASR_ENABLED : false,
+    sampleRate:         16000,
+    silenceTimeoutMs:   1800,     // Pause duration after speech before sending audio to Bhashini ASR
+    maxUtteranceMs:     15000,    // Hard cap per utterance
+    minSpeechMs:        250,      // Ignore tiny clicks/coughs under 250ms
+    speechRmsThreshold: 0.015     // Baseline RMS threshold (adapted above room noise)
+};
+
+// Avatar video paths, state-to-emotion mapping, and avatar labels
+const AVATAR_VIDEOS = {
+    idle:      "assets/avatar/idle.mp4",
+    listening: "assets/avatar/listening.mp4",
+    thinking:  "assets/avatar/thinking.mp4",
+    talking:   "assets/avatar/talking.mp4"
+};
+
+const STATE_TO_EMOTION = {
+    IDLE:             "idle",
+    LISTENING:        "listening",
+    PROCESSING:       "thinking",
+    GENERATING_VOICE: "thinking",
+    SPEAKING:         "talking",
+    PAUSED_CHECK:     "listening"
+};
+
+const EMOTION_LABELS = {
+    idle:      "Ready",
+    listening: "Listening…",
+    thinking:  "Thinking…",
+    talking:   "Speaking…"
+};

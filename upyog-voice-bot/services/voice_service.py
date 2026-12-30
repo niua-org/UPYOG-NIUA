@@ -96,31 +96,27 @@ def is_stop_requested(session_id: str) -> bool:
             return False
         return bool(ev.is_set())
 
-# Bhashini API details
-BHASHINI_URL = "https://dhruva-api.bhashini.gov.in/services/inference/pipeline"
-BHASHINI_HEADERS = {
-    "Content-Type": "application/json",
-    "ulcaApiKey": os.environ.get("BHASHINI_API_KEY"),
-    "userID": os.environ.get("BHASHINI_USER_ID"),
-    "Authorization": os.environ.get("BHASHINI_AUTH")
-}
-
-TRANSLATION_SERVICE_ID = "ai4bharat/indictrans-v2-all-gpu--t4"
-TTS_SERVICE_ID = "ai4bharat/indic-tts-coqui-indo_aryan-gpu--t4"
-TTS_SERVICE_ID_DRAVIDIAN = "ai4bharat/indic-tts-coqui-dravidian-gpu--t4"
-TTS_SERVICE_ID_MISC = "ai4bharat/indic-tts-coqui-misc-gpu--t4"
-
-# English words commonly transliterated into Devanagari
-ENGLISH_IN_DEVANAGARI = [
-    'व्हाट', 'वॉट', 'हाउ', 'व्हेन', 'व्हेयर', 'वेयर', 'व्हाई', 'हू', 'विच',
-    'इज', 'आर', 'वॉज', 'वेयर', 'हैव', 'हैज', 'डू', 'डज',
-    'कैन', 'कुड', 'विल', 'वुड', 'शुड', 'मस्ट',
-    'द', 'थे', 'ए', 'एन', 'इन', 'ऑन', 'एट', 'बाय', 'फॉर',
-    'ऑफ', 'टू', 'फ्रॉम', 'विद', 'अबाउट', 'ई', 'पे', 'पेमेंट', 'फी', 'फीस',
-    'नंबर', 'टोटल', 'लिस्ट', 'प्रोसेस', 'स्टेटस', 'ट्रेड', 'लाइसेंस', 'प्रॉपर्टी', 'टैक्स',
-    'एमओयू', 'एनयूएलएम', 'यूएलबी', 'एनयूडीएम',
-    'यूज़र', 'सर्च', 'सबमिट', 'अप्लाई', 'सर्विस', 'स्टेट', 'पोर्टल', 'अकाउंट'
-]
+from services.constants import (
+    BHASHINI_URL,
+    BHASHINI_HEADERS,
+    TRANSLATION_SERVICE_ID,
+    TTS_SERVICE_ID,
+    TTS_SERVICE_ID_DRAVIDIAN,
+    TTS_SERVICE_ID_MISC,
+    ASR_SERVICE_ID_MULTILINGUAL,
+    ENGLISH_IN_DEVANAGARI,
+    DEV_CONSONANTS as _DEV_CONSONANTS,
+    DEV_VOWELS as _DEV_VOWELS,
+    DEV_MATRAS as _DEV_MATRAS,
+    DEV_OTHER as _DEV_OTHER,
+    TTS_REGEX_PIPELINE as _TTS_REGEX_PIPELINE,
+    TTS_BRANDING_COMPILED as _TTS_BRANDING_COMPILED,
+    PROTECT_URL_RE as _PROTECT_URL_RE,
+    PROTECT_NUM_RE as _PROTECT_NUM_RE,
+    PROTECT_ABBR_RE as _PROTECT_ABBR_RE,
+    PROTECT_INITIALISM_RE as _PROTECT_INITIALISM_RE,
+    MAX_SENTENCE_CHARS as _MAX_SENTENCE_CHARS,
+)
 
 
 def detect_language(text: str) -> dict:
@@ -261,25 +257,7 @@ async def generate_edge_tts(text: str, voice: str, output_path: str):
     await communicate.save(output_path)
 
 
-# Pre-compiled Pipeline for Fast TTS Text Sanitization
-_TTS_REGEX_PIPELINE = [
-    (re.compile(r'<ui-[^>]*>'), ''),                                                       # UI tags
-    (re.compile(r'\[(?:CANCEL_DRAFT|RELOAD|CLOSE|SUBMIT|OPTION|seed:\d+)\]', re.I), ''),      # Internal commands
-    (re.compile(r'```[\s\S]*?```'), ''),                                                   # Code blocks
-    (re.compile(r'`([^`]+)`'), r'\1'),                                                     # Inline code
-    (re.compile(r'!\[[^\]]*\]\([^\)]+\)'), ''),                                            # Images
-    (re.compile(r'\[([^\]]+)\]\([^\)]+\)'), r'\1'),                                        # Links
-    (re.compile(r'(?m)^\s*(?:#{1,6}|[-*_]{3,}|>\s*|[-*+]\s+)\s*'), ''),                   # Headers, HRs, quotes, bullets
-    (re.compile(r'[*~_]{1,3}([^*~_]+)[*~_]{1,3}'), r'\1'),                                 # Bold / Italic / Strike
-    (re.compile(r'([A-Za-z0-9]+)[-_]([A-Za-z0-9]+)'), r'\1 \2'),                           # Hyphenated IDs/Dates -> Space (no "dash dash")
-    (re.compile(r'[\U00010000-\U0010ffff\U00002600-\U000027BF\U0000FE00-\U0000FE0F|•–—\-\#\*~]'), ' '), # Emojis, pipes & symbols
-    (re.compile(r'\s+'), ' ')                                                              # Normalize whitespace
-]
-
-_TTS_BRANDING_COMPILED = {
-    "hi": [(re.compile(r'\bUPYOG\b|Upyog', re.I), 'उपयोग'), (re.compile(r'\bNUDM\b'), 'एन.यू.डी.एम.'), (re.compile(r'\bMoHUA\b'), 'मोहुआ')],
-    "en": [(re.compile(r'\bUPYOG\b|Upyog', re.I), 'Oop-yog'), (re.compile(r'\bNUDM\b'), 'N-U-D-M'), (re.compile(r'\bMoHUA\b'), 'Mo-hua')]
-}
+# Pre-compiled TTS pipelines imported from services/constants.py
 
 
 def clean_text_for_tts(text: str, language_code: str = "en") -> str:
@@ -384,16 +362,6 @@ def text_to_speech(text: str, language_code: str, gender: str = "female"):
 
 # ============== SENTENCE SPLITTING & PER-CHUNK TTS ==============
 
-_PROTECT_URL_RE = re.compile(r'https?://[^\s\)\]]+|www\.[^\s\)\]]+|[A-Za-z0-9_.+-]+@[A-Za-z0-9-]+\.[A-Za-z0-9-.]+')
-_PROTECT_NUM_RE = re.compile(r'\b\d+(?:\.\d+)+\b')
-_PROTECT_ABBR_RE = re.compile(
-    r'\b(?:Mr|Mrs|Ms|Dr|Prof|Sr|Jr|St|No|Rs|Dept|Gov|Ltd|Pvt|Approx|approx|vs|etc|e\.g|i\.e|U\.S|U\.K)\.',
-    re.IGNORECASE
-)
-_PROTECT_INITIALISM_RE = re.compile(r'(?:[A-Za-z\u0900-\u097F]\.){2,}')
-
-_MAX_SENTENCE_CHARS = 180
-
 
 def _split_long_clause(clause: str, max_len: int = _MAX_SENTENCE_CHARS) -> List[str]:
     """Splits a single sentence exceeding max_len at punctuation or word boundaries."""
@@ -495,10 +463,207 @@ def synthesize_sentence_chunk(
     return audio_b64
 
 
+def _get_bhashini_asr_config() -> dict:
+    """Reads bhashini_asr settings from config.yml with safe defaults."""
+    defaults = {
+        "enabled": False,
+        "service_id": ASR_SERVICE_ID_MULTILINGUAL,
+        "source_language": "hi",
+        "sampling_rate": 16000,
+        "timeout_sec": 15,
+        "hinglish_output": True,
+        "post_processors": ["itn", "transliteration"],
+    }
+    try:
+        import yaml
+        cfg_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "config.yml")
+        if os.path.exists(cfg_path):
+            with open(cfg_path, "r", encoding="utf-8") as f:
+                cfg = yaml.safe_load(f) or {}
+            asr_cfg = cfg.get("bhashini_asr") or {}
+            if isinstance(asr_cfg, dict):
+                defaults.update({k: v for k, v in asr_cfg.items() if v is not None})
+    except Exception as e:
+        logger.warning(f"[BHASHINI ASR] Failed reading config.yml (using defaults): {e}")
+    return defaults
+
+
+# Devanagari-to-Hinglish lookup maps imported from services/constants.py
+
+
+def _devanagari_word_to_hinglish(word: str) -> str:
+    """Transliterates a single Devanagari word to natural Romanized Hinglish."""
+    out = []
+    n = len(word)
+    i = 0
+    while i < n:
+        ch = word[i]
+        if i + 1 < n and word[i + 1] == "\u093c" and (ch + "\u093c") in _DEV_CONSONANTS:
+            ch = ch + "\u093c"
+            step = 2
+        else:
+            step = 1
+
+        if ch in _DEV_CONSONANTS:
+            base = _DEV_CONSONANTS[ch]
+            nxt = word[i + step] if (i + step) < n else ""
+            if nxt == "्":
+                out.append(base)
+                i += step + 1
+            elif nxt in _DEV_MATRAS:
+                out.append(base + _DEV_MATRAS[nxt])
+                i += step + 1
+            else:
+                is_word_end = (i + step) >= n or word[i + step] in _DEV_OTHER
+                out.append(base if is_word_end else (base + "a"))
+                i += step
+        elif ch in _DEV_VOWELS:
+            out.append(_DEV_VOWELS[ch])
+            i += step
+        elif ch in _DEV_OTHER:
+            out.append(_DEV_OTHER[ch])
+            i += step
+        elif ch == "\u093c" or ch == "्":
+            i += 1
+        else:
+            out.append(ch)
+            i += 1
+    return "".join(out)
+
+
+def _devanagari_to_hinglish(text: str) -> str:
+    """Offline fallback: converts Devanagari spans into Romanized text when LLM is unavailable."""
+    if not text or not any("\u0900" <= c <= "\u097f" for c in text):
+        return text
+    return re.sub(r"[\u0900-\u097f]+", lambda m: _devanagari_word_to_hinglish(m.group(0)), text).strip()
+
+
+def _normalize_asr_to_hinglish(raw_text: str) -> str:
+    """Normalizes Bhashini ASR Devanagari output into proper English or natural Hinglish.
+
+    Why: Bhashini ASR with sourceLanguage='hi' often outputs English phrases phonetically
+    in Devanagari (e.g. 'व्हाट इज़ द पर्पस ऑफ़ उपयोग'). Naive character transliteration
+    produces broken text ('vhat iz d parpas oph upayog'). Using UnifiedLLMClient restores
+    proper English spelling and natural Romanized Hinglish, with character fallback offline.
+    """
+    if not raw_text or not any("\u0900" <= c <= "\u097f" for c in raw_text):
+        return raw_text
+
+    try:
+        from services.llm_client import get_llm_client
+        client = get_llm_client()
+        if client and client.is_configured():
+            resp = client.create_completion(
+                messages=[
+                    {
+                        "role": "system",
+                        "content": (
+                            "Convert the given raw speech transcript into clean Hinglish or English text.\n"
+                            "Rules:\n"
+                            "1. If the spoken utterance is English written phonetically in Devanagari "
+                            "(e.g., 'व्हाट इज़ द पर्पस ऑफ़ उपयोग'), output proper English spelling "
+                            "('What is the purpose of UPYOG').\n"
+                            "2. If the spoken utterance is Hindi or Hindi+English mix "
+                            "(e.g., 'मेरा प्रॉपर्टी टैक्स स्टेटस बताओ'), output natural Hinglish in Roman script "
+                            "('Mera property tax status batao'). Keep Hindi grammar words in natural Hinglish; "
+                            "do NOT translate Hindi sentences into English.\n"
+                            "3. Always spell municipal/UPYOG terms properly:\n"
+                            "   - 'ई वेस्ट' / 'ई-वेस्ट' -> E-Waste (NEVER 'E West')\n"
+                            "   - UPYOG, e-challan, property tax, trade license, water and sewerage, advertisement booking, complaint, grievance.\n"
+                            "4. Output ONLY the cleaned text with no quotes or explanation."
+                        ),
+                    },
+                    {"role": "user", "content": raw_text},
+                ],
+                temperature=0.0,
+                max_tokens=120,
+            )
+            cleaned = (resp.choices[0].message.content or "").strip().strip('"').strip("'")
+            if cleaned and not any("\u0900" <= c <= "\u097f" for c in cleaned):
+                return cleaned
+    except Exception as e:
+        logger.warning(f"[BHASHINI ASR] LLM Hinglish normalization failed (using offline fallback): {e}")
+
+    return _devanagari_to_hinglish(raw_text)
+
+
+def transcribe_bhashini_asr(
+    wav_bytes: bytes,
+    language: Optional[str] = None,
+    sampling_rate: Optional[int] = None,
+) -> dict:
+    """Transcribes 16kHz PCM WAV audio using a single multilingual Bhashini ASR model.
+
+    Requests Hinglish/Romanized output via Bhashini postProcessors ('transliteration')
+    and converts any remaining Devanagari spans into Hinglish so existing detect_language(),
+    normalizer, RAG, and TTS logic work identically to previous multilingual speech input.
+    """
+    if not wav_bytes or len(wav_bytes) < 100:
+        return {"text": "", "lang": "en", "service_id": ""}
+
+    cfg = _get_bhashini_asr_config()
+    rate = int(sampling_rate or cfg.get("sampling_rate", 16000))
+    timeout = int(cfg.get("timeout_sec", 15))
+    service_id = str(cfg.get("service_id") or ASR_SERVICE_ID_MULTILINGUAL)
+    src_lang = str(language or cfg.get("source_language") or "hi").strip().lower()
+    post_procs = cfg.get("post_processors") or ["itn", "transliteration"]
+    hinglish_output = bool(cfg.get("hinglish_output", True))
+
+    audio_b64 = base64.b64encode(wav_bytes).decode("utf-8")
+    payload = {
+        "pipelineTasks": [
+            {
+                "taskType": "asr",
+                "config": {
+                    "language": {"sourceLanguage": src_lang},
+                    "serviceId": service_id,
+                    "audioFormat": "wav",
+                    "samplingRate": rate,
+                    "preProcessors": ["vad"],
+                    "postProcessors": list(post_procs),
+                },
+            }
+        ],
+        "inputData": {"audio": [{"audioContent": audio_b64}]},
+    }
+
+    raw_text = ""
+    try:
+        resp = requests.post(BHASHINI_URL, headers=BHASHINI_HEADERS, json=payload, timeout=timeout)
+        if resp.status_code == 200:
+            data = resp.json()
+            raw = (
+                data.get("pipelineResponse", [{}])[0]
+                .get("output", [{}])[0]
+                .get("source", "")
+            )
+            raw_text = str(raw or "").strip()
+        else:
+            logger.error(f"[BHASHINI ASR] serviceId={service_id} HTTP {resp.status_code}: {resp.text[:300]}")
+    except Exception as e:
+        logger.error(f"[BHASHINI ASR] serviceId={service_id} request failed: {e}")
+
+    text = _normalize_asr_to_hinglish(raw_text) if hinglish_output else raw_text
+    detected_lang = detect_language(text).get("lang", "en") if text else "en"
+    logger.info(
+        f"[BHASHINI ASR] serviceId={service_id} src={src_lang} raw='{raw_text}' -> hinglish='{text}' (detected_lang={detected_lang})"
+    )
+    return {
+        "text": text,
+        "lang": detected_lang,
+        "service_id": service_id,
+    }
+
+
 def transcribe_preroll_audio(wav_bytes: bytes) -> str:
     """Transcribes a short (~1s) 16kHz WAV pre-roll buffer captured during barge-in onset."""
     if not wav_bytes or len(wav_bytes) < 100:
         return ""
+    cfg = _get_bhashini_asr_config()
+    if cfg.get("enabled"):
+        res = transcribe_bhashini_asr(wav_bytes)
+        if res.get("text"):
+            return res["text"]
     api_key = os.environ.get("GROQ_API_KEY", "").strip()
     if not api_key:
         return ""
